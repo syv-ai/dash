@@ -3,11 +3,12 @@ import { useResource } from '@renderer/platform';
 import { Code, Notice, TextLink } from '@renderer/ui/primitives';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { setTelemetryEnabled, telemetryStatus } from './resources';
+import { DASH_REPO_URL } from '@shared/urls';
 
 /** PostHog's public, read-only share of the dashboard behind `docs/telemetry.md`. */
 const TELEMETRY_DASHBOARD_URL = 'https://eu.posthog.com/shared/P-4kS1b8eR5ntVTBWAOtgMb5aI7mxw';
 /** Every event and property Dash sends, and where it goes. */
-const TELEMETRY_DOC_URL = 'https://github.com/syv-ai/dash/blob/main/docs/telemetry.md';
+const TELEMETRY_DOC_URL = `${DASH_REPO_URL}/blob/main/docs/telemetry.md`;
 
 export function TelemetryTab() {
   const {

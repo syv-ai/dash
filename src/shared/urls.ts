@@ -1,5 +1,8 @@
 import type { GitStatus, PrProvider } from './types';
 
+/** Dash's own repository: its source, releases, issues and docs. */
+export const DASH_REPO_URL = 'https://github.com/syv-ai/dash';
+
 /** Extract the `owner/repo` slug from a GitHub remote URL (SSH or HTTPS), or null. */
 export function githubSlug(remote: string | null): string | null {
   if (!remote) return null;

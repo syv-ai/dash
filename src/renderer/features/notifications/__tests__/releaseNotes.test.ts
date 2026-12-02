@@ -178,6 +178,14 @@ describe('the length rules', () => {
 });
 
 describe('the bundled notes', () => {
+  it('each parse, so none is left out of the app', () => {
+    const dir = join(process.cwd(), 'release-notes');
+    const files = readdirSync(dir).filter((f) => /^\d.*\.md$/.test(f));
+    for (const f of files)
+      parseReleaseNote(f.slice(0, -'.md'.length), readFileSync(join(dir, f), 'utf8'));
+    expect(bundledNotes).toHaveLength(files.length);
+  });
+
   it('are only the version-named files, never unreleased.md', () => {
     expect(bundledNotes.map((n) => n.version).filter((v) => !/^\d+\.\d+\.\d+$/.test(v))).toEqual(
       [],

@@ -103,7 +103,17 @@ export const bundledNotes: ReleaseNote[] = Object.entries(
     import: 'default',
     eager: true,
   }),
-).map(([path, raw]) => parseReleaseNote(path.slice(path.lastIndexOf('/') + 1, -'.md'.length), raw));
+).flatMap(([path, raw]) => {
+  const version = path.slice(path.lastIndexOf('/') + 1, -'.md'.length);
+  // One malformed note must not stop the app from booting: it is left out and
+  // logged here, while releaseNotes.test.ts parses every file strictly.
+  try {
+    return [parseReleaseNote(version, raw)];
+  } catch (err) {
+    console.error(`[releaseNotes] left out: ${err instanceof Error ? err.message : String(err)}`);
+    return [];
+  }
+});
 
 /** [major, minor, patch], tolerating a `v`, a `-beta.1`/`+build` suffix and the
  *  dev `.DEV` segment; missing or non-numeric parts → 0. */

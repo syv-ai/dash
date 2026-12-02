@@ -1,7 +1,7 @@
 # Unreleased
 
 User-visible changes since the last release, one line each: `- **Area:** what changed, and what the user does now.`
-Each change that users see adds its line here in the same change; at release they become `release-notes/<version>.md`.
+Each change that users see adds its line here in the same change; at release the cut-release skill (`.claude/skills/cut-release`) turns them into `release-notes/<version>.md`.
 Keep a line short: one or two plain sentences, the detail left to the code and its PR.
 
 A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitHub release:

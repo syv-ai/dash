@@ -272,8 +272,18 @@ jobs:
       - name: Create tagged release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "${{ steps.version.outputs.version }}" \
-            --title "${{ steps.version.outputs.version }}" \
-            --generate-notes \
+          # The release's notes are release-notes/<version>.md without its front
+          # matter (headline and scene are the What's-new dialog's), so "Full
+          # release notes on GitHub" lands on them rather than a commit list.
+          NOTES="release-notes/${VERSION#v}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "::error::$NOTES is missing. Run the cut-release skill before the push."
+            exit 1
+          fi
+          awk 'NR == 1 && /^---$/ { fm = 1; next } fm && /^---$/ { fm = 0; next } !fm' "$NOTES" > release-body.md
+          gh release create "$VERSION" \
+            --title "$VERSION" \
+            --notes-file release-body.md \
             artifacts/*

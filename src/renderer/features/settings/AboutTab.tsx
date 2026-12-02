@@ -5,6 +5,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
+import { DASH_REPO_URL } from '@shared/urls';
 
 export function AboutTab() {
   const appVersion = useResource(dashVersion, 'app').data ?? '';
@@ -31,7 +32,7 @@ export function AboutTab() {
 
       <p className="type-caption flex flex-wrap gap-x-3 gap-y-1">
         <TextLink href="https://syv.ai">syv.ai</TextLink>
-        <TextLink href="https://github.com/syv-ai/dash">Source on GitHub</TextLink>
+        <TextLink href={DASH_REPO_URL}>Source on GitHub</TextLink>
         <TextLink href={RELEASES_URL}>Release notes</TextLink>
       </p>
     </>

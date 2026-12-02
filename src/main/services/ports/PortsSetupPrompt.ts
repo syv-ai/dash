@@ -2,6 +2,8 @@
 // in a fresh port-setup worktree. CC auto-submits it once the trust gate clears,
 // so there's no slash-command file in the worktree. `$ARGUMENTS` is substituted
 // with the heuristic context.
+import { DASH_REPO_URL } from '@shared/urls';
+
 const COMMAND_BODY = `You're setting up per-worktree port management for this project. Dash gave you this heuristic context:
 
 $ARGUMENTS
@@ -10,7 +12,7 @@ $ARGUMENTS
 
 ## Dash, briefly
 
-The desktop app you're running in: it runs Claude Code per task, each in its own git worktree, and injects a unique per-worktree host port as an env var into every PTY it spawns. It also writes those same ports (plus any derived vars) to a sourceable export file so tools you run outside a Dash terminal see them too. Source: https://github.com/syv-ai/dash — the only URL to use if you mention Dash in docs (don't invent others).
+The desktop app you're running in: it runs Claude Code per task, each in its own git worktree, and injects a unique per-worktree host port as an env var into every PTY it spawns. It also writes those same ports (plus any derived vars) to a sourceable export file so tools you run outside a Dash terminal see them too. Source: ${DASH_REPO_URL} — the only URL to use if you mention Dash in docs (don't invent others).
 
 ## What you're writing
 

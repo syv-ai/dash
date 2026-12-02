@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { gitDirs } from '@main/services/git';
+import { DASH_REPO_URL } from '@shared/urls';
 
 /*
  * The skills Dash writes into a task's checkout: `dash` while the task has Dash
@@ -166,7 +167,7 @@ ${FEEDBACK_MARKER}
 
 # Feedback for the Dash team
 
-You run in a Dash task: Dash is the app around this session (its worktree, its terminal, \`dashctl\`, the skills it writes into \`.claude/skills/\`). Dash is open source at https://github.com/syv-ai/dash, and its issues are where feedback goes. Claude Code's own feedback tools reach Anthropic, not the Dash team.
+You run in a Dash task: Dash is the app around this session (its worktree, its terminal, \`dashctl\`, the skills it writes into \`.claude/skills/\`). Dash is open source at ${DASH_REPO_URL}, and its issues are where feedback goes. Claude Code's own feedback tools reach Anthropic, not the Dash team.
 
 Two kinds are welcome:
 
@@ -191,7 +192,7 @@ One issue per problem, so each can be closed on its own.
 **A link the user submits (the default).** It works for anyone with a GitHub account and needs nothing installed. Percent-encode each value:
 
 \`\`\`
-https://github.com/syv-ai/dash/issues/new?template=${FEEDBACK_TEMPLATE}&title=<title>&kind=<kind>&feedback=<feedback>&context=<context>
+${DASH_REPO_URL}/issues/new?template=${FEEDBACK_TEMPLATE}&title=<title>&kind=<kind>&feedback=<feedback>&context=<context>
 \`\`\`
 
 Give the user the link. The form opens filled in, and they submit it.
