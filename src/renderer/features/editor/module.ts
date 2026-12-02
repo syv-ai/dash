@@ -1,7 +1,7 @@
 import { devMemoryEvent, devMemoryProbe, onSelect, type StoreModule } from '@renderer/platform';
 import { onTaskFolderReleased, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from './editorsStore';
-import { restoreListFolded } from './treePanel';
+import { restoreListFolded } from './listFoldStore';
 import { installShowRequests } from './showFile';
 
 /** The dev memory log's events, detailed enough to pinpoint a leak: each

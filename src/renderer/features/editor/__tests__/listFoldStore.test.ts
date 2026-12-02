@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { restoreListFolded, useListFold } from '../treePanel';
+import { restoreListFolded, useListFold } from '../listFoldStore';
 
 let storage: ReturnType<typeof installWindow>;
 

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeldFrame } from '@renderer/ui/components';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
-import { createTreePanel, useListFold } from '../treePanel';
+import { useListFold } from '../listFoldStore';
+import { createTreePanel } from '../treePanel';
 
 /*
  * The file tree column's panel against a fake handle: the remembered fold

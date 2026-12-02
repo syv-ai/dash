@@ -1,6 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { IconButton } from '@renderer/ui/components';
-import { useListFold } from './treePanel';
+import { useListFold } from './listFoldStore';
 
 /** Shows or hides the editor's list column (the fold is remembered, `useListFold`). */
 export function TreeToggle() {

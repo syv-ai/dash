@@ -1,55 +1,15 @@
 import { useState } from 'react';
-import { create } from 'zustand';
-import {
-  clock,
-  createWatch,
-  onSelect,
-  storage,
-  useWatch,
-  type StorageKey,
-  type Unsubscribe,
-} from '@renderer/platform';
+import { clock, createWatch, onSelect, useWatch, type Unsubscribe } from '@renderer/platform';
 import { heldAcrossRail, type Held } from '@renderer/lib';
 import { panelEaseMs, type PanelImperativeHandle, type PanelSize } from '@renderer/ui/primitives';
 import { createSignal, useSignal, type Signal } from './binding/signal';
+import { useListFold } from './listFoldStore';
 
 /*
  * The editor's list column (the file tree, or History's list) as a panel:
- * the remembered fold (`useListFold`, one flag for every editor), what it does
- * to the panel outside React, and the hook a host spreads on its
- * `ResizablePanel`. The fold is set from the toggle at the start of the
- * editor's tab strip, and by dragging the column shut.
+ * what the remembered fold (`useListFold`) does to it outside React, and the
+ * hook a host spreads on its `ResizablePanel`.
  */
-
-/** The list column is folded away ('1'), in every workspace. The key keeps
- *  its first name, so a fold stored by an earlier build still reads. */
-const LIST_FOLDED: StorageKey<boolean> = {
-  name: 'dash:editor-tree-collapsed',
-  decode: (raw) => raw === '1',
-  encode: (folded) => (folded ? '1' : '0'),
-};
-
-interface ListFoldState {
-  /** The editor's list column is folded to its rail (every workspace's). */
-  listFolded: boolean;
-  setListFolded(folded: boolean): void;
-}
-
-/** The remembered fold of the editor's list column. */
-export const useListFold = create<ListFoldState>((set, get) => ({
-  // The stored fold comes in with `restoreListFolded`, not on import.
-  listFolded: false,
-  setListFolded: (folded) => {
-    if (get().listFolded === folded) return;
-    set({ listFolded: folded });
-    storage.set(LIST_FOLDED, folded);
-  },
-}));
-
-/** Bring back the stored fold of the editor's list column (the editor module's init). */
-export function restoreListFolded(): void {
-  useListFold.setState({ listFolded: storage.get(LIST_FOLDED) });
-}
 
 /*
  * The panel outside React: what the fold does to it, and the hold its

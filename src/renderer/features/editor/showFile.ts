@@ -1,6 +1,6 @@
 import { bus } from '@renderer/platform';
 import { useEditorTabs } from './editorTabsStore';
-import { useListFold } from './treePanel';
+import { useListFold } from './listFoldStore';
 import { previewKind } from './editor/previewDocument';
 
 /*
