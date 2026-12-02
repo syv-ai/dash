@@ -8,33 +8,33 @@ import type {
 import type { Invoke } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */
-export interface AzureDevOpsInvoke {
+export interface AdoInvoke {
   /** Whether Dash has a credential for the project's Azure DevOps: a saved
    *  PAT, or the Azure CLI's login. `afresh` asks az again, past its cache. */
-  'ado:check-configured': Invoke<
+  'ado:checkConfigured': Invoke<
     'adoCheckConfigured',
     [projectId: string, afresh?: boolean],
     IpcResponse<boolean>
   >;
   /** The Entra tenant of the organization the project's remote is on, when
    *  Dash reaches it through the Azure CLI: what `az login --tenant` takes. */
-  'ado:az-tenant': Invoke<'adoAzTenant', [projectId: string], IpcResponse<string | null>>;
-  /** A blank `pat` means the project's saved one (`ado:save-config` too). */
-  'ado:test-connection': Invoke<
+  'ado:azTenant': Invoke<'adoAzTenant', [projectId: string], IpcResponse<string | null>>;
+  /** A blank `pat` means the project's saved one (`ado:saveConfig` too). */
+  'ado:testConnection': Invoke<
     'adoTestConnection',
     [config: AzureDevOpsConfig, projectId: string],
     IpcResponse<boolean>
   >;
-  'ado:save-config': Invoke<
+  'ado:saveConfig': Invoke<
     'adoSaveConfig',
     [config: AzureDevOpsConfig, projectId: string],
     IpcResponse<Exclude<AdoTokenKept, 'unreadable'>>
   >;
-  'ado:get-config': Invoke<'adoGetConfig', [projectId: string], IpcResponse<AdoConnection | null>>;
+  'ado:getConfig': Invoke<'adoGetConfig', [projectId: string], IpcResponse<AdoConnection | null>>;
   /** False on a dev run on the installed app's data: the connections are the installed Dash's to change. */
-  'ado:connections-writable': Invoke<'adoConnectionsWritable', [], IpcResponse<boolean>>;
-  'ado:remove-config': Invoke<'adoRemoveConfig', [projectId: string], IpcResponse<void>>;
-  'ado:search-work-items': Invoke<
+  'ado:connectionsWritable': Invoke<'adoConnectionsWritable', [], IpcResponse<boolean>>;
+  'ado:removeConfig': Invoke<'adoRemoveConfig', [projectId: string], IpcResponse<void>>;
+  'ado:searchWorkItems': Invoke<
     'adoSearchWorkItems',
     [query: string, projectId: string],
     IpcResponse<AzureDevOpsWorkItem[]>

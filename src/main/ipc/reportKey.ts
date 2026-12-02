@@ -97,7 +97,7 @@ const ROWS: ReportKeyRows = {
       launchOptions: true,
     }),
   },
-  'ports:service:run': {
+  'service:run': {
     op: (req) => req.op,
     ops: allOps<PortsServiceOp>({
       start: true,

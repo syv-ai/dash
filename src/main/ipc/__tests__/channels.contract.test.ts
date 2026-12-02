@@ -142,8 +142,8 @@ async function registerMain() {
   });
   const { registerWizardIpc } = await import('../wizardIpc');
   registerWizardIpc();
-  const { registerServicesIpc } = await import('../servicesIpc');
-  registerServicesIpc();
+  const { registerServiceIpc } = await import('../serviceIpc');
+  registerServiceIpc();
   // A dev run's memory log, registered by main's devMemory.ts.
   const { registerDevMemoryIpc } = await import('../devMemoryIpc');
   registerDevMemoryIpc();
@@ -213,14 +213,14 @@ describe('IPC channel set', () => {
     }).toMatchInlineSnapshot(`
       {
         "invoke": [
-          "ado:az-tenant",
-          "ado:check-configured",
-          "ado:connections-writable",
-          "ado:get-config",
-          "ado:remove-config",
-          "ado:save-config",
-          "ado:search-work-items",
-          "ado:test-connection",
+          "ado:azTenant",
+          "ado:checkConfigured",
+          "ado:connectionsWritable",
+          "ado:getConfig",
+          "ado:removeConfig",
+          "ado:saveConfig",
+          "ado:searchWorkItems",
+          "ado:testConnection",
           "agent:scratchpad",
           "agents:list",
           "app:clipboardHasImage",
@@ -288,8 +288,8 @@ describe('IPC channel set', () => {
           "git:listKnownBranches",
           "git:push",
           "git:remoteBranchExists",
-          "github:check-available",
-          "github:search-issues",
+          "github:checkAvailable",
+          "github:searchIssues",
           "links:confirm",
           "links:open",
           "lsp:open",
@@ -300,13 +300,10 @@ describe('IPC channel set', () => {
           "memory:markSeen",
           "memory:newCounts",
           "memory:openDir",
+          "ports:getLiveness",
           "ports:list",
-          "ports:liveness:get",
           "ports:openUrl",
           "ports:refresh",
-          "ports:service:releaseTab",
-          "ports:service:run",
-          "ports:service:status",
           "pr:details",
           "pr:forCheckout",
           "pr:listOpen",
@@ -329,17 +326,20 @@ describe('IPC channel set', () => {
           "project:clone",
           "project:createEmpty",
           "project:inspectPath",
+          "pty:clearSnapshot",
+          "pty:enableRemoteControl",
+          "pty:getRemoteControlStates",
+          "pty:getSnapshot",
           "pty:kill",
           "pty:listForTask",
-          "pty:remoteControl:enable",
-          "pty:remoteControl:getAllStates",
           "pty:restartSession",
-          "pty:snapshot:clear",
-          "pty:snapshot:get",
           "pty:start",
           "pty:startDirect",
           "pty:stopSession",
           "pty:trustWorkspace",
+          "service:releaseTab",
+          "service:run",
+          "service:status",
           "session:adopt",
           "session:attach",
           "session:list",

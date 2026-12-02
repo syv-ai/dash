@@ -87,20 +87,20 @@ const invoke = {
   requestWizard: call('wizard:requestStart'),
   wizardCompleted: call('wizard:completed'),
 
-  ptyRemoteControlEnable: call('pty:remoteControl:enable'),
-  ptyRemoteControlGetAllStates: call('pty:remoteControl:getAllStates'),
+  ptyRemoteControlEnable: call('pty:enableRemoteControl'),
+  ptyRemoteControlGetAllStates: call('pty:getRemoteControlStates'),
 
   // The first read of an event that carries whole state
   eventSnapshot: call('events:snapshot'),
 
-  ptyGetSnapshot: call('pty:snapshot:get'),
-  ptyClearSnapshot: call('pty:snapshot:clear'),
+  ptyGetSnapshot: call('pty:getSnapshot'),
+  ptyClearSnapshot: call('pty:clearSnapshot'),
 
   getControlInfo: call('app:getControlInfo'),
   getClaudeAttribution: call('app:getClaudeAttribution'),
 
-  githubCheckAvailable: call('github:check-available'),
-  githubSearchIssues: call('github:search-issues'),
+  githubCheckAvailable: call('github:checkAvailable'),
+  githubSearchIssues: call('github:searchIssues'),
 
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
@@ -123,14 +123,14 @@ const invoke = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 
-  adoCheckConfigured: call('ado:check-configured'),
-  adoAzTenant: call('ado:az-tenant'),
-  adoTestConnection: call('ado:test-connection'),
-  adoSaveConfig: call('ado:save-config'),
-  adoGetConfig: call('ado:get-config'),
-  adoRemoveConfig: call('ado:remove-config'),
-  adoConnectionsWritable: call('ado:connections-writable'),
-  adoSearchWorkItems: call('ado:search-work-items'),
+  adoCheckConfigured: call('ado:checkConfigured'),
+  adoAzTenant: call('ado:azTenant'),
+  adoTestConnection: call('ado:testConnection'),
+  adoSaveConfig: call('ado:saveConfig'),
+  adoGetConfig: call('ado:getConfig'),
+  adoRemoveConfig: call('ado:removeConfig'),
+  adoConnectionsWritable: call('ado:connectionsWritable'),
+  adoSearchWorkItems: call('ado:searchWorkItems'),
 
   // Git detection
   detectGit: call('app:detectGit'),
@@ -215,11 +215,11 @@ const invoke = {
 
   portsList: call('ports:list'),
   portsRefresh: call('ports:refresh'),
-  portsLivenessGet: call('ports:liveness:get'),
+  portsLivenessGet: call('ports:getLiveness'),
   portsOpenUrl: call('ports:openUrl'),
-  portsServiceRun: call('ports:service:run'),
-  portsServiceStatus: call('ports:service:status'),
-  portsServiceReleaseTab: call('ports:service:releaseTab'),
+  portsServiceRun: call('service:run'),
+  portsServiceStatus: call('service:status'),
+  portsServiceReleaseTab: call('service:releaseTab'),
 
   linksOpen: call('links:open'),
   linksConfirm: call('links:confirm'),

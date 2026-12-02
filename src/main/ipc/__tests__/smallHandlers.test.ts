@@ -89,7 +89,7 @@ import { ipcMain } from 'electron';
 import { IpcError } from '@main/utils/errors';
 import { registerAgentIpc, scratchpadWatch } from '../agentIpc';
 import { registerAutoUpdateIpc } from '../autoUpdateIpc';
-import { registerAzureDevOpsIpc } from '../azureDevOpsIpc';
+import { registerAdoIpc } from '../adoIpc';
 import { registerClaudeUpdateIpc } from '../claudeUpdateIpc';
 import { registerDbIpc } from '../dbIpc';
 import { registerDiffCommentsIpc } from '../diffCommentsIpc';
@@ -108,7 +108,7 @@ const sender = Object.assign(new EventEmitter(), { id: 7 });
 for (const register of [
   registerAgentIpc,
   registerAutoUpdateIpc,
-  registerAzureDevOpsIpc,
+  registerAdoIpc,
   registerClaudeUpdateIpc,
   registerDbIpc,
   registerDiffCommentsIpc,
@@ -181,42 +181,42 @@ describe('what the handlers make of the wire', () => {
     expect(m.comments.prune).toHaveBeenCalledWith('t1', new Set(['a.ts']));
   });
 
-  it('github:search-issues searches the checkout it names', async () => {
+  it('github:searchIssues searches the checkout it names', async () => {
     m.github.searchIssues.mockReturnValue([{ id: 'x' }]);
-    expect(await invoke('github:search-issues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
+    expect(await invoke('github:searchIssues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
     expect(m.github.searchIssues).toHaveBeenCalledWith('/r', 'bug');
   });
 
-  it('ado:check-configured asks az afresh only when told to', async () => {
+  it('ado:checkConfigured asks az afresh only when told to', async () => {
     m.db.getProjects.mockReturnValue([{ id: 'p1', gitRemote: 'https://dev.azure.com/o/p/_git/r' }]);
     m.connections.getAdoAccess.mockReturnValue({ auth: { kind: 'az' } });
     m.ado.hasCredential.mockResolvedValue(true);
-    expect(await invoke('ado:check-configured', 'p1')).toEqual(ok(true));
+    expect(await invoke('ado:checkConfigured', 'p1')).toEqual(ok(true));
     expect(m.ado.forgetCliAnswers).not.toHaveBeenCalled();
     expect(m.connections.getAdoAccess).toHaveBeenCalledWith(
       'p1',
       'https://dev.azure.com/o/p/_git/r',
     );
-    expect(await invoke('ado:check-configured', 'p1', true)).toEqual(ok(true));
+    expect(await invoke('ado:checkConfigured', 'p1', true)).toEqual(ok(true));
     expect(m.ado.forgetCliAnswers).toHaveBeenCalledOnce();
   });
 
-  it('ado:save-config saves the connection for the project it names', async () => {
+  it('ado:saveConfig saves the connection for the project it names', async () => {
     const config = { organizationUrl: 'https://dev.azure.com/o', project: 'p', pat: 'x' };
     m.connections.saveAdoConfig.mockReturnValue('kept');
-    expect(await invoke('ado:save-config', config, 'p1')).toEqual(ok('kept'));
+    expect(await invoke('ado:saveConfig', config, 'p1')).toEqual(ok('kept'));
     expect(m.connections.saveAdoConfig).toHaveBeenCalledWith(config, 'p1');
   });
 
-  it("ado:search-work-items searches with the project's access, and refuses one with none", async () => {
+  it("ado:searchWorkItems searches with the project's access, and refuses one with none", async () => {
     m.db.getProjects.mockReturnValue([]);
     const access = { auth: { kind: 'pat' } };
     m.connections.getAdoAccess.mockReturnValue(access);
     m.ado.searchWorkItems.mockResolvedValue([row]);
-    expect(await invoke('ado:search-work-items', 'bug', 'p1')).toEqual(ok([row]));
+    expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toEqual(ok([row]));
     expect(m.ado.searchWorkItems).toHaveBeenCalledWith(access, 'bug');
     m.connections.getAdoAccess.mockReturnValue(null);
-    expect(await invoke('ado:search-work-items', 'bug', 'p1')).toMatchObject({
+    expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toMatchObject({
       success: false,
       code: 'UNAVAILABLE',
     });
@@ -378,7 +378,7 @@ describe('what the handlers make of the wire', () => {
 describe('validation', () => {
   const malformed: Array<[InvokeChannel, unknown[]]> = [
     ['claudeUpdate:restart', ['later']],
-    ['github:search-issues', ['/r']],
+    ['github:searchIssues', ['/r']],
     ['diffComments:list', [{}]],
     ['diffComments:upsert', [{}]],
     ['diffComments:delete', [{}]],
@@ -393,12 +393,12 @@ describe('validation', () => {
     ['db:restoreProject', [1]],
     ['db:getTasks', [1]],
     ['db:reorderTasks', ['p1']],
-    ['ado:check-configured', [{ projectId: 'p1' }]],
+    ['ado:checkConfigured', [{ projectId: 'p1' }]],
     [
-      'ado:save-config',
+      'ado:saveConfig',
       [{ organizationUrl: 'http://dev.azure.com/o', project: 'p', pat: 'x' }, 'p1'],
     ],
-    ['ado:search-work-items', ['bug']],
+    ['ado:searchWorkItems', ['bug']],
     ['tokenStats:getProject', [1]],
     ['watch:release', [{ kind: 'scratchpad', taskId: '' }]],
     ['autoUpdate:setEnabled', ['yes']],

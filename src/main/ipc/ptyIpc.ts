@@ -124,22 +124,22 @@ export function registerPtyIpc(): void {
   });
 
   // Snapshot handlers (shell and service tabs; agent panes repaint on attach)
-  handle('pty:snapshot:get', [z.string()], async (_event, id) => {
+  handle('pty:getSnapshot', [z.string()], async (_event, id) => {
     const data = await terminalSnapshotService.getSnapshot(id);
     return { success: true, data };
   });
 
-  handle('pty:snapshot:clear', [z.string()], async (_event, id) => {
+  handle('pty:clearSnapshot', [z.string()], async (_event, id) => {
     await terminalSnapshotService.deleteSnapshot(id);
     return { success: true };
   });
 
-  handle('pty:remoteControl:enable', [z.string()], (_event, ptyId) => {
+  handle('pty:enableRemoteControl', [z.string()], (_event, ptyId) => {
     sendRemoteControl(ptyId);
     return { success: true };
   });
 
-  handle('pty:remoteControl:getAllStates', () => {
+  handle('pty:getRemoteControlStates', () => {
     return { success: true, data: remoteControlService.getAllStates() };
   });
 

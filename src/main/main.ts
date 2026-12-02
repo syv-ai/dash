@@ -195,8 +195,8 @@ const booted = app.whenReady().then(async () => {
   registerPortsWizard();
   cleanupWizardsAtBoot();
   registerWizardIpc();
-  const { registerServicesIpc } = await import('@main/ipc');
-  registerServicesIpc();
+  const { registerServiceIpc } = await import('@main/ipc');
+  registerServiceIpc();
 
   // The memory log is a dev tool for finding causes, never in a packaged build.
   if (!app.isPackaged) (await import('./devMemory')).startDevMemoryLog();

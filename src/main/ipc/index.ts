@@ -11,7 +11,7 @@ import { gitWatch, registerGitIpc } from './gitIpc';
 import { registerGithubIpc } from './githubIpc';
 import { registerAutoUpdateIpc } from './autoUpdateIpc';
 import { registerClaudeUpdateIpc } from './claudeUpdateIpc';
-import { registerAzureDevOpsIpc } from './azureDevOpsIpc';
+import { registerAdoIpc } from './adoIpc';
 import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
 import { registerEditorIpc, treeWatch } from './editorIpc';
@@ -46,7 +46,7 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   registerGithubIpc();
   registerAutoUpdateIpc();
   registerClaudeUpdateIpc();
-  registerAzureDevOpsIpc();
+  registerAdoIpc();
   registerTelemetryIpc();
   registerSessionIpc();
   registerEditorIpc();
@@ -75,5 +75,5 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
 }
 export type { ControlPort } from './ports';
 export { registerDevMemoryIpc } from './devMemoryIpc';
-export { registerServicesIpc } from './servicesIpc';
+export { registerServiceIpc } from './serviceIpc';
 export { cleanupWizardsAtBoot, registerWizardIpc } from './wizardIpc';

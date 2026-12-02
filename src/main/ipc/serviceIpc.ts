@@ -10,8 +10,8 @@ const serviceRequestSchema = z.discriminatedUnion('op', [
   z.object({ taskId: z.string(), op: z.enum(['startAll', 'stopAll']) }),
 ]);
 
-export function registerServicesIpc(): void {
-  handle('ports:service:run', [serviceRequestSchema], async (_e, req) => {
+export function registerServiceIpc(): void {
+  handle('service:run', [serviceRequestSchema], async (_e, req) => {
     const runner = getServiceRunner();
     knownTask(req.taskId);
     switch (req.op) {
@@ -35,10 +35,10 @@ export function registerServicesIpc(): void {
       }
     }
   });
-  handle('ports:service:status', [z.string()], (_e, taskId) => {
+  handle('service:status', [z.string()], (_e, taskId) => {
     return { success: true, data: getServiceRunner().status(taskId) };
   });
-  handle('ports:service:releaseTab', [z.string(), z.string()], (_e, taskId, tabId) => {
+  handle('service:releaseTab', [z.string(), z.string()], (_e, taskId, tabId) => {
     getServiceRunner().releaseTab(taskId, tabId);
     return { success: true };
   });

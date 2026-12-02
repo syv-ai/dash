@@ -243,15 +243,15 @@ describe('ptyIpc contract', () => {
     });
   });
 
-  describe('pty:snapshot:get', () => {
-    it('pty:snapshot:get rejects a malformed argument', async () => {
-      expect(await invoke('pty:snapshot:get', { id: 's1' })).toMatchObject(validation);
+  describe('pty:getSnapshot', () => {
+    it('pty:getSnapshot rejects a malformed argument', async () => {
+      expect(await invoke('pty:getSnapshot', { id: 's1' })).toMatchObject(validation);
       expect(svc.getSnapshot).not.toHaveBeenCalled();
     });
 
-    it('pty:snapshot:get delegates to terminalSnapshotService.getSnapshot', async () => {
+    it('pty:getSnapshot delegates to terminalSnapshotService.getSnapshot', async () => {
       svc.getSnapshot.mockResolvedValue({ data: 'buf' });
-      expect(await invoke('pty:snapshot:get', 's1')).toEqual({
+      expect(await invoke('pty:getSnapshot', 's1')).toEqual({
         success: true,
         data: { data: 'buf' },
       });
@@ -259,35 +259,35 @@ describe('ptyIpc contract', () => {
     });
   });
 
-  describe('pty:snapshot:clear', () => {
-    it('pty:snapshot:clear rejects a malformed argument', async () => {
-      expect(await invoke('pty:snapshot:clear', null)).toMatchObject(validation);
+  describe('pty:clearSnapshot', () => {
+    it('pty:clearSnapshot rejects a malformed argument', async () => {
+      expect(await invoke('pty:clearSnapshot', null)).toMatchObject(validation);
       expect(svc.deleteSnapshot).not.toHaveBeenCalled();
     });
 
-    it('pty:snapshot:clear delegates to terminalSnapshotService.deleteSnapshot', async () => {
+    it('pty:clearSnapshot delegates to terminalSnapshotService.deleteSnapshot', async () => {
       svc.deleteSnapshot.mockResolvedValue(undefined);
-      expect(await invoke('pty:snapshot:clear', 's1')).toEqual({ success: true });
+      expect(await invoke('pty:clearSnapshot', 's1')).toEqual({ success: true });
       expect(svc.deleteSnapshot).toHaveBeenCalledWith('s1');
     });
   });
 
-  describe('pty:remoteControl:enable', () => {
-    it('pty:remoteControl:enable rejects a malformed argument', async () => {
-      expect(await invoke('pty:remoteControl:enable', 42)).toMatchObject(validation);
+  describe('pty:enableRemoteControl', () => {
+    it('pty:enableRemoteControl rejects a malformed argument', async () => {
+      expect(await invoke('pty:enableRemoteControl', 42)).toMatchObject(validation);
       expect(pty.sendRemoteControl).not.toHaveBeenCalled();
     });
 
-    it('pty:remoteControl:enable delegates to sendRemoteControl', async () => {
-      expect(await invoke('pty:remoteControl:enable', 't1')).toEqual({ success: true });
+    it('pty:enableRemoteControl delegates to sendRemoteControl', async () => {
+      expect(await invoke('pty:enableRemoteControl', 't1')).toEqual({ success: true });
       expect(pty.sendRemoteControl).toHaveBeenCalledWith('t1');
     });
   });
 
-  // pty:remoteControl:getAllStates takes no arguments: no malformed test.
-  it('pty:remoteControl:getAllStates delegates to remoteControlService.getAllStates', async () => {
+  // pty:getRemoteControlStates takes no arguments: no malformed test.
+  it('pty:getRemoteControlStates delegates to remoteControlService.getAllStates', async () => {
     svc.remoteGetAllStates.mockReturnValue({ t1: { enabled: true } });
-    expect(await invoke('pty:remoteControl:getAllStates')).toEqual({
+    expect(await invoke('pty:getRemoteControlStates')).toEqual({
       success: true,
       data: { t1: { enabled: true } },
     });

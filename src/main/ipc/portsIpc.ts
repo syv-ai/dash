@@ -52,7 +52,7 @@ export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
 
   // Liveness snapshot for the focused task — useful for restoring state after
   // a renderer reload without waiting for the next 2s tick.
-  handle('ports:liveness:get', [z.string()], (_event, taskId) => {
+  handle('ports:getLiveness', [z.string()], (_event, taskId) => {
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 

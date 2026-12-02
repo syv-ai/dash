@@ -5,7 +5,7 @@ import type { Invoke } from '../contract';
 export interface PortsInvoke {
   'ports:list': Invoke<'portsList', [taskId: string], IpcResponse<TaskPort[]>>;
   'ports:refresh': Invoke<'portsRefresh', [taskId: string], IpcResponse<TaskPort[]>>;
-  'ports:liveness:get': Invoke<
+  'ports:getLiveness': Invoke<
     'portsLivenessGet',
     [taskId: string],
     IpcResponse<Record<number, PortLiveness>>

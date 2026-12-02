@@ -20,7 +20,7 @@ vi.mock('@main/db', () => ({ DatabaseService: { getTask } }));
 vi.mock('@main/utils/toast', () => ({ toastRenderer }));
 
 import { ipcMain } from 'electron';
-import { registerServicesIpc } from '../servicesIpc';
+import { registerServiceIpc } from '../serviceIpc';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 
 /** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
@@ -55,7 +55,7 @@ const sink = { failure: vi.fn(), exception: vi.fn() };
 beforeAll(() => {
   // As main does (ipc/index.ts): the handlers report their failures by their report key.
   instrumentIpcHandlers(ipcMain, sink);
-  registerServicesIpc();
+  registerServiceIpc();
 });
 
 beforeEach(() => {
@@ -68,20 +68,18 @@ beforeEach(() => {
   );
 });
 
-describe('ports:service:run', () => {
+describe('service:run', () => {
   for (const op of ['start', 'stop', 'logs'] as const) {
     it(`${op} runs that one service, as main has it`, async () => {
       runner[op].mockResolvedValue({ ok: true });
-      expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'web' })).toEqual({
+      expect(await invoke('service:run', { taskId: 't1', op, label: 'web' })).toEqual({
         success: true,
       });
       expect(runner[op]).toHaveBeenCalledWith('t1', port);
     });
 
     it(`${op} of a service the task doesn't have runs nothing, and says so`, async () => {
-      expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'api' })).toEqual(
-        notFound,
-      );
+      expect(await invoke('service:run', { taskId: 't1', op, label: 'api' })).toEqual(notFound);
       expect(runner[op]).not.toHaveBeenCalled();
       expect(toastRenderer).toHaveBeenCalledWith(
         expect.objectContaining({ kind: 'error', key: 'service:api' }),
@@ -91,13 +89,13 @@ describe('ports:service:run', () => {
     it(`${op} never runs a command the renderer sends`, async () => {
       runner[op].mockResolvedValue({ ok: true });
       const forged = { ...port, runCommand: 'rm -rf ~' };
-      await invoke('ports:service:run', { taskId: 't1', op, label: 'web', port: forged });
+      await invoke('service:run', { taskId: 't1', op, label: 'web', port: forged });
       expect(runner[op]).toHaveBeenCalledWith('t1', port);
     });
 
     it(`a failed ${op} answers the runner's message`, async () => {
       runner[op].mockResolvedValue({ ok: false, message: 'web has no run command' });
-      expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'web' })).toEqual({
+      expect(await invoke('service:run', { taskId: 't1', op, label: 'web' })).toEqual({
         success: false,
         error: 'web has no run command',
         code: 'UNAVAILABLE',
@@ -105,7 +103,7 @@ describe('ports:service:run', () => {
     });
 
     it(`${op} without a label runs nothing`, async () => {
-      expect(await invoke('ports:service:run', { taskId: 't1', op })).toEqual(validation);
+      expect(await invoke('service:run', { taskId: 't1', op })).toEqual(validation);
       expect(runner[op]).not.toHaveBeenCalled();
     });
   }
@@ -113,21 +111,19 @@ describe('ports:service:run', () => {
   for (const op of ['startAll', 'stopAll'] as const) {
     it(`${op} runs every service of the task and answers success`, async () => {
       runner[op].mockResolvedValue(undefined);
-      expect(await invoke('ports:service:run', { taskId: 't1', op })).toEqual({ success: true });
+      expect(await invoke('service:run', { taskId: 't1', op })).toEqual({ success: true });
       expect(runner[op]).toHaveBeenCalledWith('t1');
     });
 
     it(`${op} of a task Dash doesn't have runs nothing`, async () => {
-      expect(await invoke('ports:service:run', { taskId: 'nope', op })).toEqual(notFound);
+      expect(await invoke('service:run', { taskId: 'nope', op })).toEqual(notFound);
       expect(runner[op]).not.toHaveBeenCalled();
     });
   }
 
   it('a run-all that carries a label still runs all, and no single service', async () => {
     runner.startAll.mockResolvedValue(undefined);
-    expect(
-      await invoke('ports:service:run', { taskId: 't1', op: 'startAll', label: 'web' }),
-    ).toEqual({
+    expect(await invoke('service:run', { taskId: 't1', op: 'startAll', label: 'web' })).toEqual({
       success: true,
     });
     expect(runner.startAll).toHaveBeenCalledWith('t1');
@@ -136,7 +132,7 @@ describe('ports:service:run', () => {
 
   it('a failure without a message names its op', async () => {
     runner.stop.mockResolvedValue({ ok: false });
-    expect(await invoke('ports:service:run', { taskId: 't1', op: 'stop', label: 'web' })).toEqual({
+    expect(await invoke('service:run', { taskId: 't1', op: 'stop', label: 'web' })).toEqual({
       success: false,
       error: 'stop failed',
       code: 'UNAVAILABLE',
@@ -144,15 +140,15 @@ describe('ports:service:run', () => {
   });
 
   it('an unknown op runs nothing', async () => {
-    expect(
-      await invoke('ports:service:run', { taskId: 't1', op: 'restart', label: 'web' }),
-    ).toEqual(validation);
+    expect(await invoke('service:run', { taskId: 't1', op: 'restart', label: 'web' })).toEqual(
+      validation,
+    );
     for (const fn of Object.values(runner)) expect(fn).not.toHaveBeenCalled();
   });
 
-  it('reports a failed stop as ports:service:run#stop', async () => {
+  it('reports a failed stop as service:run#stop', async () => {
     runner.stop.mockResolvedValue({ ok: false, message: 'stop command exited 1' });
-    await invoke('ports:service:run', { taskId: 't1', op: 'stop', label: 'web' });
-    expect(sink.failure).toHaveBeenCalledWith('ports:service:run#stop', 'UNAVAILABLE');
+    await invoke('service:run', { taskId: 't1', op: 'stop', label: 'web' });
+    expect(sink.failure).toHaveBeenCalledWith('service:run#stop', 'UNAVAILABLE');
   });
 });

@@ -62,12 +62,12 @@ export interface PtyInvoke {
     ],
     IpcResponse<string[]>
   >;
-  'pty:remoteControl:enable': Invoke<'ptyRemoteControlEnable', [ptyId: string], IpcResponse<void>>;
-  'pty:remoteControl:getAllStates': Invoke<
+  'pty:enableRemoteControl': Invoke<'ptyRemoteControlEnable', [ptyId: string], IpcResponse<void>>;
+  'pty:getRemoteControlStates': Invoke<
     'ptyRemoteControlGetAllStates',
     [],
     IpcResponse<Record<string, RemoteControlState>>
   >;
-  'pty:snapshot:get': Invoke<'ptyGetSnapshot', [id: string], IpcResponse<TerminalSnapshot | null>>;
-  'pty:snapshot:clear': Invoke<'ptyClearSnapshot', [id: string], IpcResponse<void>>;
+  'pty:getSnapshot': Invoke<'ptyGetSnapshot', [id: string], IpcResponse<TerminalSnapshot | null>>;
+  'pty:clearSnapshot': Invoke<'ptyClearSnapshot', [id: string], IpcResponse<void>>;
 }
