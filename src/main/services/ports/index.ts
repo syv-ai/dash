@@ -1,11 +1,11 @@
 import { portLivenessService } from './PortLivenessService';
-import { stopPortsConfigWatch, stopPortsConfigWatches } from './PortsConfigWatcher';
+import { stopPortsConfigWatch, stopPortsConfigWatches } from './portsConfigWatcher';
 
 export { portLivenessService } from './PortLivenessService';
-export { portsConfigEvents, startPortsConfigWatches, watchPortsConfig } from './PortsConfigWatcher';
-export type { PortsConfigEventMap } from './PortsConfigWatcher';
-export { detectPortsNeed } from './PortsHeuristic';
-export { buildPortsSetupPrompt } from './PortsSetupPrompt';
+export { portsConfigEvents, startPortsConfigWatches, watchPortsConfig } from './portsConfigWatcher';
+export type { PortsConfigEventMap } from './portsConfigWatcher';
+export { detectPortsNeed } from './portsHeuristic';
+export { buildPortsSetupPrompt } from './portsSetupPrompt';
 export { ServiceRunner } from './ServiceRunner';
 export type { OpResult } from './ServiceRunner';
 export { WorkspacePortsRuntime } from './WorkspacePortsRuntime';

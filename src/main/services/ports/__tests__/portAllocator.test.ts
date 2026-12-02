@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { hashOffset, allocatePorts } from '../PortAllocator';
-import type { WorkspacePorts } from '../WorkspacePortsService';
+import { hashOffset, allocatePorts } from '../portAllocator';
+import type { WorkspacePorts } from '../workspacePortsConfig';
 
 describe('hashOffset', () => {
   it('returns the same offset for the same input', () => {

@@ -26,7 +26,7 @@ vi.mock('@main/services/projects/projectSourcePaths', async (actual) => ({
   ...(await actual<object>()),
   expandUserPath: mocks.expandUserPath,
 }));
-vi.mock('@main/services/projects/ScaffoldService', () => ({
+vi.mock('@main/services/projects/scaffoldPty', () => ({
   startScaffold: mocks.startScaffold,
   writeScaffold: mocks.writeScaffold,
   resizeScaffold: mocks.resizeScaffold,

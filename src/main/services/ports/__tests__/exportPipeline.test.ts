@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadWorkspacePorts } from '../WorkspacePortsService';
-import { hashOffset, allocatePorts } from '../PortAllocator';
+import { loadWorkspacePorts } from '../workspacePortsConfig';
+import { hashOffset, allocatePorts } from '../portAllocator';
 import { composeWorktreeEnv, formatEnvExport } from '../derivedEnv';
 
 // End-to-end check of the export composition the runtime performs: parse

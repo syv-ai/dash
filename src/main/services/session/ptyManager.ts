@@ -324,7 +324,7 @@ function getPty() {
 }
 
 import { createBannerFilter } from './bannerFilter';
-import { remoteControlService } from './remoteControlService';
+import { remoteControlService } from './RemoteControlService';
 
 function samePath(a: string, b: string): boolean {
   if (a === b) return true;

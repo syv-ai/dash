@@ -17,7 +17,7 @@ export const memoryProjectArgsSchema = z.object({
   projectPath: z.string().refine((p) => path.isAbsolute(p), 'must be an absolute path'),
 });
 
-/** A file of the memory folder itself, by name; MemoryService checks it is a memory. */
+/** A file of the memory folder itself, by name; projectMemory checks it is a memory. */
 const memoryDeleteArgsSchema = memoryProjectArgsSchema.extend({ file: z.string().min(1) });
 
 export function registerMemoryIpc(): void {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { noteScratchpad, readTaskScratchpad, taskScratchpadDir } from '../ScratchpadService';
+import { noteScratchpad, readTaskScratchpad, taskScratchpadDir } from '../scratchpadWatch';
 
 const { sent, tasks } = vi.hoisted(() => ({
   sent: [] as unknown[][],
@@ -15,7 +15,7 @@ vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getTask: (id: string) => tasks[id] },
 }));
 
-describe('ScratchpadService', () => {
+describe('scratchpadWatch', () => {
   beforeEach(() => {
     sent.length = 0;
   });

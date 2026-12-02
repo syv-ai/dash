@@ -52,7 +52,7 @@ async function readEntry(
   } catch (err) {
     // ENOENT: deleted between readdir and read (Claude rewrites memories
     // mid-session). Anything else hides a memory that exists, so say so.
-    if (!isMissing(err)) console.warn('[MemoryService] unreadable memory', full, err);
+    if (!isMissing(err)) console.warn('[projectMemory] unreadable memory', full, err);
     return null;
   }
 }
@@ -71,7 +71,7 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
     if (isMissing(err)) {
       return { dir, exists: false, hasIndex: false, entries: [], dangling: [] };
     }
-    console.error('[MemoryService] cannot read memory folder', dir, err);
+    console.error('[projectMemory] cannot read memory folder', dir, err);
     throw err;
   }
   const index = names.includes(MEMORY_INDEX_FILE)
@@ -79,7 +79,7 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
         .readFile(path.join(dir, MEMORY_INDEX_FILE), 'utf8')
         .catch((err: unknown) => {
           if (isMissing(err)) return null;
-          console.error('[MemoryService] cannot read', MEMORY_INDEX_FILE, dir, err);
+          console.error('[projectMemory] cannot read', MEMORY_INDEX_FILE, dir, err);
           throw err;
         })
     : null;
@@ -114,7 +114,7 @@ export async function newMemoryCount(dir: string, seenAt: () => number | null): 
   try {
     names = await fs.promises.readdir(dir);
   } catch (err) {
-    if (!isMissing(err)) console.warn('[MemoryService] cannot count new memories', dir, err);
+    if (!isMissing(err)) console.warn('[projectMemory] cannot count new memories', dir, err);
     return 0;
   }
   const files = await Promise.all(

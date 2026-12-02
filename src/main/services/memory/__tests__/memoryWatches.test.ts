@@ -8,8 +8,8 @@ import {
   syncMemoryWatches,
   watchedMemoryDir,
   type WatchedProject,
-} from '../MemoryWatcher';
-import { newMemoryCount, resolveMemoryDir } from '../MemoryService';
+} from '../memoryWatches';
+import { newMemoryCount, resolveMemoryDir } from '../projectMemory';
 
 let tmp: string;
 let seen: string[];
@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 // FSEvents can lag by seconds while the full suite loads the machine.
-describe('MemoryWatcher', { timeout: 20_000 }, () => {
+describe('memoryWatches', { timeout: 20_000 }, () => {
   it('notifies the project whose memory was written, of all the watched ones', async () => {
     const a = await project('a');
     const b = await project('b');

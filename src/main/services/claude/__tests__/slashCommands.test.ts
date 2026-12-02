@@ -8,7 +8,7 @@ import {
   enabledPluginRoots,
   listAgents,
   parseFrontmatter,
-} from '../SlashCommandService';
+} from '../slashCommands';
 
 describe('parseFrontmatter', () => {
   it('reads scalars, quoted values, continued and block scalars', () => {

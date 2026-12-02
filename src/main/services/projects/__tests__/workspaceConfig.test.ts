@@ -8,7 +8,7 @@ import {
   loadWorkspaceConfig,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
-} from '../WorkspaceConfigService';
+} from '../workspaceConfig';
 
 let tmpDir: string;
 

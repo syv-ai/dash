@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { detectPortsNeed } from '../PortsHeuristic';
+import { detectPortsNeed } from '../portsHeuristic';
 
 let tmpDir: string;
 
@@ -168,7 +168,7 @@ describe('detectPortsNeed — combined signals', () => {
     const result = detectPortsNeed(tmpDir);
     // Both vite and the compose service trip signals. The compose port is a
     // real number from the project; the framework match contributes nothing
-    // to guesses by design (see narrowing rationale in PortsHeuristic.ts).
+    // to guesses by design (see narrowing rationale in portsHeuristic.ts).
     expect(result.signals.some((s) => s.includes('frontend'))).toBe(true);
     expect(result.signals.some((s) => s.includes('vite'))).toBe(true);
     expect(result.guesses).toEqual([

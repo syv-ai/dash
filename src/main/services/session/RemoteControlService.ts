@@ -18,7 +18,7 @@ interface Watcher {
   timer: ReturnType<typeof setTimeout>;
 }
 
-class RemoteControlServiceImpl {
+class RemoteControlService {
   private states = new Map<string, RemoteControlState>();
   private watchers = new Map<string, Watcher>();
   startWatching(ptyId: string): void {
@@ -94,4 +94,4 @@ class RemoteControlServiceImpl {
   }
 }
 
-export const remoteControlService = new RemoteControlServiceImpl();
+export const remoteControlService = new RemoteControlService();

@@ -7,7 +7,7 @@ import * as path from 'path';
 const broadcast = vi.fn();
 vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
-import { resolveGitDirs, watchGitStatus, stopGitStatusWatches } from '../FileWatcherService';
+import { resolveGitDirs, watchGitStatus, stopGitStatusWatches } from '../gitStatusWatch';
 
 /** Real git: a repository and a linked worktree of it, whose `.git` is a file. */
 let root: string;

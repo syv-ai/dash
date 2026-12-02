@@ -6,12 +6,12 @@ import type { DriftFinding, Frontmatter } from './types';
 /**
  * What the task sidebar's Agent tab reads of Claude Code's own files: a
  * session's scratchpad folder and its auto-memory files. Neither is an API,
- * so both checks are loose (C4): only what Dash relies on is checked.
+ * so both checks are loose: only what Dash relies on is checked.
  */
 
 /**
  * The scratchpad layout Dash derives a dir from when no payload has named one
- * yet (`services/claude/ScratchpadService.ts`): `…/<session-id>/scratchpad`
+ * yet (`services/claude/scratchpadWatch.ts`): `…/<session-id>/scratchpad`
  * (code.claude.com/docs/en/claude-directory, "Session scratchpad directory").
  * A payload's dir that isn't shaped so reports, under the payload's own
  * session id; the temp root and `<project>` aren't checked, since a user's

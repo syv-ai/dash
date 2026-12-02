@@ -38,7 +38,7 @@ export {
 } from './ptyManager';
 export type { SessionAccess, SessionAccessPort } from './ptyManager';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
-export { remoteControlService } from './remoteControlService';
+export { remoteControlService } from './RemoteControlService';
 export { supervisorService } from './SupervisorService';
 export {
   InboxWriteError,

@@ -1,6 +1,6 @@
-import { stopGitStatusWatches } from './FileWatcherService';
+import { stopGitStatusWatches } from './gitStatusWatch';
 import { stopGitPresenceWatches } from './gitPresenceWatch';
-import { stopWorkingTreeWatches } from './WorkingTreeWatcher';
+import { stopWorkingTreeWatches } from './workingTreeWatcher';
 
 export { buildSourceCommand } from './cloneMethods';
 export { listCommitFiles, listCommits } from './commitHistory';
@@ -9,7 +9,7 @@ export {
   isGitStatusWatched,
   unwatchGitStatus,
   watchGitStatus,
-} from './FileWatcherService';
+} from './gitStatusWatch';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
 export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export { gitStderr } from './gitStderr';
@@ -39,7 +39,7 @@ export { listDirectoryEntries, listPlainFolder } from './plainFolder';
 export { listCommitTree, listWorkingTree } from './repoListing';
 export { RemoteError, remoteFailure } from './remoteFailure';
 export { blameAt, showAtRevision, showStaged } from './revisionFiles';
-export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './WorkingTreeWatcher';
+export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './workingTreeWatcher';
 
 /** Close every git watch (quit). */
 export function disposeGit(): void {

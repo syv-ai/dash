@@ -2,7 +2,7 @@ import type { Project } from '@shared/types';
 import { unwiredPort } from '@main/utils/unwiredPort';
 
 /**
- * The watches that follow the project list (MemoryWatcher, gitPresenceWatch).
+ * The watches that follow the project list (memoryWatches, gitPresenceWatch).
  * DatabaseService calls them on every project save, delete and archive;
  * main.ts passes the real ones to DatabaseService.initialize.
  */

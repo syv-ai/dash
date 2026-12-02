@@ -2,7 +2,7 @@ import type { PermissionMode } from './types';
 
 /*
  * A project's workspace config (`.dash/config.json`, overlaid by
- * `config.local.json`): what main reads and writes (WorkspaceConfigService)
+ * `config.local.json`): what main reads and writes (`services/projects/workspaceConfig.ts`)
  * and the Project Settings form edits.
  */
 

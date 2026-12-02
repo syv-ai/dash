@@ -24,7 +24,7 @@ import {
   type WaitKind,
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
-import { noteScratchpad } from './ScratchpadService';
+import { noteScratchpad } from './scratchpadWatch';
 import { NO_HOOK_PORTS, type HookPorts } from './hookPorts';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';

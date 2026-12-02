@@ -6,7 +6,7 @@
 /** Entry Dash adds so the main checkout never lists task worktrees as untracked. */
 export const WORKTREES_EXCLUDE_ENTRY = '.claude/worktrees/';
 
-/** A project's personal Dash config (WorkspaceConfigService), never shared. */
+/** A project's personal Dash config (workspaceConfig), never shared. */
 export const LOCAL_CONFIG_EXCLUDE_ENTRY = '.dash/config.local.json';
 
 /** The comment line Dash writes above each entry it adds, saying why. */

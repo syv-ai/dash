@@ -1,4 +1,4 @@
-import type { WorkspacePorts, PortDeclaration } from './WorkspacePortsService';
+import type { WorkspacePorts, PortDeclaration } from './workspacePortsConfig';
 
 const DEFAULT_SLOTS = 50;
 const DEFAULT_STRIDE = 100;

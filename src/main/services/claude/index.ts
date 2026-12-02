@@ -1,7 +1,7 @@
 import { contextUsageService } from './ContextUsageService';
 import { hookServer } from './HookServer';
 import { cleanupHookSettings } from './hookSettings';
-import { stopScratchpadWatches } from './ScratchpadService';
+import { stopScratchpadWatches } from './scratchpadWatch';
 
 export { readBypassAvailability } from './claudeBypassPolicy';
 export {
@@ -44,8 +44,8 @@ export {
   taskScratchpadDir,
   unwatchTaskScratchpad,
   watchTaskScratchpad,
-} from './ScratchpadService';
-export { listAgents, listSlashCommands } from './SlashCommandService';
+} from './scratchpadWatch';
+export { listAgents, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';
 
 /** Take Dash's hooks out of the settings files, then stop the hook server and the watches (quit). */

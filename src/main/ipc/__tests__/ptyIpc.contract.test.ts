@@ -52,7 +52,7 @@ vi.mock('@main/services/session/TerminalSnapshotService', () => ({
     deleteSnapshot: svc.deleteSnapshot,
   },
 }));
-vi.mock('@main/services/session/remoteControlService', () => ({
+vi.mock('@main/services/session/RemoteControlService', () => ({
   remoteControlService: { getAllStates: svc.remoteGetAllStates },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({

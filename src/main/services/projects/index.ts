@@ -1,4 +1,4 @@
-import { killAllScaffolds } from './ScaffoldService';
+import { killAllScaffolds } from './scaffoldPty';
 
 export { broadcastProjectChanged } from './projectEvents';
 export { startProjectGitWatches } from './projectGit';
@@ -8,14 +8,14 @@ export {
   repoNameFromUrl,
   uniqueFolderName,
 } from './projectSourcePaths';
-export { killScaffold, resizeScaffold, startScaffold, writeScaffold } from './ScaffoldService';
+export { killScaffold, resizeScaffold, startScaffold, writeScaffold } from './scaffoldPty';
 export {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
   saveLocalTaskDefaults,
   writeWorkspaceConfig,
-} from './WorkspaceConfigService';
+} from './workspaceConfig';
 
 /** Kill every project generator still running (quit). */
 export function disposeProjects(): void {

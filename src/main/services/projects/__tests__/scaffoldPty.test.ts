@@ -1,7 +1,7 @@
 import * as os from 'os';
 import { describe, it, expect, vi } from 'vitest';
-import { detectCreatedFolder, killAllScaffolds, startScaffold } from '../ScaffoldService';
-import type { StartScaffoldArgs } from '../ScaffoldService';
+import { detectCreatedFolder, killAllScaffolds, startScaffold } from '../scaffoldPty';
+import type { StartScaffoldArgs } from '../scaffoldPty';
 
 const spawned = vi.hoisted(() => [] as { kill: ReturnType<typeof vi.fn> }[]);
 vi.mock('node-pty', () => ({

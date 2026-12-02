@@ -93,7 +93,7 @@ vi.mock('@main/services/session/ptyManager', () => ({
 }));
 
 let workspaceConfig: { taskDefaults?: { dashAccess?: boolean } } | null = null;
-vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
+vi.mock('@main/services/projects/workspaceConfig', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
 }));
 
@@ -101,7 +101,7 @@ vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
   WorkspacePortsRuntime: { setupTask: vi.fn() },
 }));
 const portsWatch = vi.hoisted(() => ({ stopPortsConfigWatch: vi.fn() }));
-vi.mock('@main/services/ports/PortsConfigWatcher', () => ({
+vi.mock('@main/services/ports/portsConfigWatcher', () => ({
   portsConfigEvents: {},
   startPortsConfigWatches: vi.fn(),
   stopPortsConfigWatch: portsWatch.stopPortsConfigWatch,

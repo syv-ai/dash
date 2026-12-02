@@ -22,7 +22,7 @@ import {
   stopPortsConfigWatch,
   stopPortsConfigWatches,
   watchPortsConfig,
-} from '../PortsConfigWatcher';
+} from '../portsConfigWatcher';
 
 // Real timers + real fs.watch — the 2s debounce makes these tests slow by
 // design; they cover arming/teardown semantics that only manifest through
@@ -86,7 +86,7 @@ afterEach(() => {
   fs.rmSync(worktree, { recursive: true, force: true });
 });
 
-describe('PortsConfigWatcher lifecycle', () => {
+describe('portsConfigWatcher lifecycle', () => {
   it('hears a ports.json written into a .dash/ that appeared after the watch began', async () => {
     watchPortsConfig('tA', worktree);
     await settleWatch();

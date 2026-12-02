@@ -33,7 +33,7 @@ import {
   stopWorkingTreeWatches,
   unwatchWorkingTree,
   watchWorkingTree,
-} from '../WorkingTreeWatcher';
+} from '../workingTreeWatcher';
 
 const cwd = os.tmpdir();
 
@@ -50,7 +50,7 @@ afterEach(() => {
 
 const settle = () => vi.advanceTimersByTime(WORKING_TREE_DEBOUNCE_MS);
 
-describe('WorkingTreeWatcher', () => {
+describe('workingTreeWatcher', () => {
   it('watches the whole tree and reports a folder moved or deleted out of it', () => {
     watchWorkingTree(cwd);
     expect(watches).toHaveLength(1);

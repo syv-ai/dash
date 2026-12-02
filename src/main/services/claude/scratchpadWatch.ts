@@ -86,7 +86,7 @@ export function noteScratchpad(taskId: string, payload: Record<string, unknown>)
     if (dir) named.set(taskId, dir);
     if (follow(taskId, taskScratchpadDir(taskId))) changed(taskId);
   } catch (err) {
-    console.warn('[ScratchpadService] note failed:', err);
+    console.warn('[scratchpadWatch] note failed:', err);
   }
 }
 

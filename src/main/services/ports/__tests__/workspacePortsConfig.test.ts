@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadWorkspacePorts, loadPortOverrides } from '../WorkspacePortsService';
+import { loadWorkspacePorts, loadPortOverrides } from '../workspacePortsConfig';
 
 let tmpDir: string;
 

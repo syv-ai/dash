@@ -32,10 +32,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: mocks.git }));
 vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
-vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
+vi.mock('@main/services/projects/workspaceConfig', () => ({
   loadWorkspaceConfig: mocks.loadWorkspaceConfig,
 }));
-vi.mock('@main/services/git/FileWatcherService', () => ({
+vi.mock('@main/services/git/gitStatusWatch', () => ({
   watchGitStatus: mocks.watchGitStatus,
   unwatchGitStatus: mocks.unwatchGitStatus,
   isGitStatusWatched: mocks.isGitStatusWatched,

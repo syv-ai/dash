@@ -1,5 +1,5 @@
 import { watchFolder } from '@main/utils/watchFolder';
-import { resolveMemoryDir } from './MemoryService';
+import { resolveMemoryDir } from './projectMemory';
 
 // Claude writes a memory and then its MEMORY.md line in quick succession;
 // one notification covers both.
@@ -52,7 +52,7 @@ async function sync(projects: WatchedProject[]): Promise<void> {
     try {
       memoryDir = await resolveMemoryDir(projectPath);
     } catch (err) {
-      console.warn('[MemoryWatcher] cannot resolve memory folder', projectPath, err);
+      console.warn('[memoryWatches] cannot resolve memory folder', projectPath, err);
       continue;
     }
     // Stopped while the folder resolved.
@@ -83,7 +83,7 @@ export function syncMemoryWatches(projects: WatchedProject[]): Promise<void> {
   if (!notify) return syncing;
   syncing = syncing
     .then(() => sync(projects))
-    .catch((err) => console.error('[MemoryWatcher] sync failed', err));
+    .catch((err) => console.error('[memoryWatches] sync failed', err));
   return syncing;
 }
 

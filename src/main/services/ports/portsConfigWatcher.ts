@@ -72,7 +72,7 @@ function applyConfig(taskId: string, worktreePath: string): void {
   try {
     WorkspacePortsRuntime.setupTask({ taskId, worktreePath }, errors);
   } catch (err) {
-    console.error('[PortsConfigWatcher] setupTask failed', taskId, err);
+    console.error('[portsConfigWatcher] setupTask failed', taskId, err);
     errors.push(err instanceof Error ? err.message : String(err));
   }
   // The panel reads the DB, which setupTask just re-applied or cleared.

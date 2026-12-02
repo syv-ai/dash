@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadWorkspacePorts, loadPortOverrides } from './WorkspacePortsService';
-import { allocatePorts } from './PortAllocator';
+import { loadWorkspacePorts, loadPortOverrides } from './workspacePortsConfig';
+import { allocatePorts } from './portAllocator';
 import { composeWorktreeEnv, formatEnvExport } from './derivedEnv';
 import { DatabaseService } from '@main/db';
 import type { TaskPort } from '@shared/types';

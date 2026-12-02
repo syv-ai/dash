@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({ watch: vi.fn(), unwatch: vi.fn() }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock('@main/db/DatabaseService', () => ({ DatabaseService: { getProjects: () => [] } }));
-vi.mock('@main/services/git/WorkingTreeWatcher', () => ({
+vi.mock('@main/services/git/workingTreeWatcher', () => ({
   watchWorkingTree: m.watch,
   unwatchWorkingTree: m.unwatch,
   stopWorkingTreeWatches: vi.fn(),

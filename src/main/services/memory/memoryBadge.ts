@@ -1,9 +1,9 @@
 import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
-import { newMemoryCount, resolveMemoryDir } from './MemoryService';
-import { startMemoryWatches, watchedMemoryDir } from './MemoryWatcher';
+import { newMemoryCount, resolveMemoryDir } from './projectMemory';
+import { startMemoryWatches, watchedMemoryDir } from './memoryWatches';
 
-/** The project row's "N new memories" badge, kept live by MemoryWatcher; each change also goes out as `memory:changed`. */
+/** The project row's "N new memories" badge, kept live by memoryWatches; each change also goes out as `memory:changed`. */
 
 function broadcastNewCount(projectId: string, count: number): void {
   broadcast('memory:newCount', { projectId, count });

@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { claudeProjectDir } from '@main/services/claude';
-import { deleteMemory, readProjectMemory, resolveMemoryDir } from '../MemoryService';
+import { deleteMemory, readProjectMemory, resolveMemoryDir } from '../projectMemory';
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
