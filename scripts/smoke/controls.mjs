@@ -3,6 +3,8 @@
 // controls of their own and so act through their title, a `stretched`
 // Button in a `stretch-host`. cdp.mjs calls these with its page helpers.
 
+import { sleep } from '../instance/process.mjs';
+
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
@@ -30,7 +32,6 @@ export async function noHandMadeControlChecks({ inPage, check }, where) {
  * title, and Enter or Space on it opens the task.
  */
 export async function taskCardChecks({ send, inPage, until, check }) {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function key(name) {
     const { text, ...k } = KEYS[name];
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });
@@ -136,7 +137,6 @@ export async function taskCardChecks({ send, inPage, until, check }) {
  * pointer-events decide where they land.
  */
 export async function galleryStretchedChecks({ send, inPage, check }) {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const said = (v) => JSON.stringify(v);
   /** The centre of the first `selector` in the `data-gallery=name` holder. */
   const centre = (name, selector) =>

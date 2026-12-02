@@ -6,62 +6,28 @@
 // `pnpm smoke --fresh` starts one in a temporary folder and removes it after
 // a passing run (cdp.mjs). Ctrl-C stops either and keeps the folder.
 
-import { spawn } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserClose, hasPage } from '../cdp/client.mjs';
-import { buildFixture, electronBin, fixtureEnv, ROOT } from './fixture.mjs';
+import { emptyFixtureFolder, fixtureEnv } from '../instance/fixture.mjs';
+import {
+  electronBin,
+  freePort,
+  hasExited,
+  ready,
+  ROOT,
+  signalGroup,
+  start,
+} from '../instance/process.mjs';
 import { startFakeAdo } from './fakeAdo.mjs';
+import { buildFixture } from './fixture.mjs';
 
-const START_MS = 60_000;
 const STOP_MS = 5_000;
 /** Dash's before-quit cleanup gives up after 8s (main.ts), so it is done by then. */
 const QUIT_MS = 10_000;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-
-/** A port nothing listens on now (the OS's pick). */
-export function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-const hasExited = (child) => child.exitCode !== null || child.signalCode !== null;
-
-/** Poll `probe` until it resolves truthy; throws if `child` exits first or after START_MS. */
-export async function ready(child, probe) {
-  const deadline = Date.now() + START_MS;
-  while (Date.now() < deadline) {
-    if (hasExited(child)) throw new Error(`${child.name} exited before it was up`);
-    if (await probe().catch(() => false)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`${child.name} did not start within ${START_MS / 1000}s`);
-}
-
-/** `command` in its own process group, its output in `<root>/<name>.log`. */
-export function start(root, name, command, args, env = process.env) {
-  const log = join(root, `${name}.log`);
-  const fd = openSync(log, 'w');
-  const child = spawn(command, args, { cwd: ROOT, env, detached: true, stdio: ['ignore', fd, fd] });
-  return Object.assign(child, { name, log });
-}
 
 /** Whether `child` has exited, waiting for it up to `ms` (or for good). */
 const exited = (child, ms) =>
@@ -75,19 +41,10 @@ const exited = (child, ms) =>
         });
       });
 
-/** Signal `child`'s process group. */
-function signalGroup(child, name) {
-  try {
-    process.kill(-child.pid, name);
-  } catch {
-    /* already gone */
-  }
-}
-
 /** SIGTERM `child`'s process group, SIGKILL after STOP_MS; resolves once it has exited. */
 async function end(child) {
-  signalGroup(child, 'SIGTERM');
-  if (!(await exited(child, STOP_MS))) signalGroup(child, 'SIGKILL');
+  signalGroup(child.pid, 'SIGTERM');
+  if (!(await exited(child, STOP_MS))) signalGroup(child.pid, 'SIGKILL');
   await exited(child);
 }
 
@@ -101,19 +58,13 @@ async function quit(child, cdpPort) {
   const gone = (await browserClose(cdpPort)) && (await exited(child, QUIT_MS));
   const quitMs = gone ? Date.now() - start : null;
   if (!gone) await end(child);
-  signalGroup(child, 'SIGKILL'); // helpers it left behind
+  signalGroup(child.pid, 'SIGKILL'); // helpers it left behind
   return quitMs;
 }
 
 /** `root` for `dir`, new or empty, or a new temporary folder without one. */
-function rootFolder(dir) {
-  if (!dir) return realpathSync(mkdtempSync(join(tmpdir(), 'dash-smoke-')));
-  if (existsSync(dir) && readdirSync(dir).length > 0) {
-    throw new Error(`${dir} is not empty: a fixture starts from an empty folder`);
-  }
-  mkdirSync(dir, { recursive: true });
-  return realpathSync(dir);
-}
+const rootFolder = (dir) =>
+  dir ? emptyFixtureFolder(dir) : realpathSync(mkdtempSync(join(tmpdir(), 'dash-smoke-')));
 
 /**
  * Build a fixture in `dir` (or a temporary folder) and start Vite and Electron

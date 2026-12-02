@@ -11,10 +11,18 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hasPage } from '../cdp/client.mjs';
-import { buildMain, electronBin, fixtureEnv, ROOT } from '../smoke/fixture.mjs';
-import { freePort, ready, start } from '../smoke/instance.mjs';
+import { fixtureEnv } from '../instance/fixture.mjs';
+import {
+  buildMain,
+  electronBin,
+  freePort,
+  ready,
+  ROOT,
+  signalGroup,
+  start,
+} from '../instance/process.mjs';
 import { connectRenderer, runPage } from './cdpClient.mjs';
-import { printLoad, readState, signalGroup, stateFile, writeState } from './cli.mjs';
+import { printLoad, readState, stateFile, writeState } from './cli.mjs';
 import { buildPerfFixture } from './fixture.mjs';
 
 const VITE = join(ROOT, 'node_modules/.bin/vite');

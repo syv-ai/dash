@@ -4,8 +4,9 @@
 // cleared after). `touch <fixture>/busy` first to measure it while every
 // agent streams.
 
+import { sleep } from '../instance/process.mjs';
 import { connectRenderer, recordTrace, runPage } from './cdpClient.mjs';
-import { printLoad, readState, sleep } from './cli.mjs';
+import { printLoad, readState } from './cli.mjs';
 import { keyLatency } from './summary.mjs';
 
 const CATEGORIES = ['latencyInfo', 'input', 'toplevel', 'devtools.timeline'];

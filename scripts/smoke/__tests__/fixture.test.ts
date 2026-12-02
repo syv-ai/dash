@@ -7,12 +7,13 @@ import {
   AZ_SIGNED_IN_FLAG,
   AZ_STUB,
   claudeStub,
+  FAKE_ADO_TOKEN,
   fixtureEnv,
-  fixturePlan,
   GH_SIGNED_IN_FLAG,
   GH_STUB,
-} from '../fixture.mjs';
-import { FAKE_ADO_PR, FAKE_ADO_TENANT, FAKE_ADO_TOKEN, startFakeAdo } from '../fakeAdo.mjs';
+} from '../../instance/fixture.mjs';
+import { fixturePlan } from '../fixture.mjs';
+import { FAKE_ADO_PR, FAKE_ADO_TENANT, startFakeAdo } from '../fakeAdo.mjs';
 import { azToken, forgetAzAnswers } from '@main/services/forge/azCli';
 import { orgTenant } from '@main/services/forge/adoTenant';
 import { adoPrListQuery, adoRequest, mapAdoPrList } from '@main/services/forge';

@@ -12,6 +12,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sleep } from '../instance/process.mjs';
 
 const CONFIRM = 'Open in Smoke App?';
 /** What the link flow says when a link didn't open (features/links/openLink.ts). */
@@ -227,7 +228,6 @@ const bandsOf = (hrefs) =>
  * @param {(ok: unknown, what: string) => boolean} t.check
  */
 export async function appLinkChecks({ send, inPage, until, within, check }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const said = (v) => JSON.stringify(v);
   /** A trusted press: a sandboxed frame's link opens a window only on one. */
   async function press({ x, y }) {
@@ -373,7 +373,6 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
 
 /** Markdown's links (TextLink) leave through `window.open` and main's open handler, whatever their scheme. */
 async function markdownLinkChecks({ inPage, until, check }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const said = (v) => JSON.stringify(v);
   const state = (refusals) => ({
     opened: window.__smokeOpened,

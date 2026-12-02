@@ -8,6 +8,8 @@
 // Keys, text and presses go through CDP's Input domain, so they are trusted
 // events with the browser's own focus and click rules.
 
+import { sleep } from '../instance/process.mjs';
+
 const KEYS = {
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
@@ -68,7 +70,6 @@ function centre(selector) {
  * @param {(path: string | null) => Promise<void>} t.navigate loads `path` (null: reloads), resolved once loaded
  */
 export async function suggestionChecks({ send, inPage, until, check, navigate }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function key(name) {
     const { text, ...k } = KEYS[name];
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });

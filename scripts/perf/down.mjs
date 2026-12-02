@@ -3,7 +3,8 @@
 // for helpers left behind) and its Vite. The fixture stays for the next perf up.
 
 import { browserClose } from '../cdp/client.mjs';
-import { printLoad, readState, signalGroup, sleep, writeState } from './cli.mjs';
+import { signalGroup, sleep } from '../instance/process.mjs';
+import { printLoad, readState, writeState } from './cli.mjs';
 
 const QUIT_MS = 10_000;
 

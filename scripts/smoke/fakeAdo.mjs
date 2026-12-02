@@ -7,11 +7,10 @@
 // task's `feature` branch, and every other read is empty.
 
 import { createServer } from 'node:http';
+import { FAKE_ADO_TOKEN } from '../instance/fixture.mjs';
 
 /** The tenant the stand-in names: what `az login --tenant` should carry. */
 export const FAKE_ADO_TENANT = '5d1e2f3a-4b5c-4d6e-8f70-81920a1b2c3d';
-/** The token the signed-in `az` stub prints (fixture.mjs). */
-export const FAKE_ADO_TOKEN = 'smoke-entra-token';
 /** The PR the listing has. */
 export const FAKE_ADO_PR = { number: 9, title: 'Smoke ADO PR' };
 

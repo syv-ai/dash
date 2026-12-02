@@ -1,6 +1,6 @@
 # Perf measurement
 
-`pnpm perf <command>` measures a Dash instance of its own, beside yours, over CDP (`scripts/cdp/client.mjs`, which smoke shares). Each command runs fixed page scripts (`page/*.js`) with JSON arguments and never takes code to evaluate, so any agent can run it. macOS and Linux (the fixture's stubs are bash). Like smoke, run it from a worktree while your dev Dash runs `electron .` from the main checkout (#247).
+`pnpm perf <command>` measures a Dash instance of its own, beside yours, over CDP (`scripts/cdp/client.mjs`), on what smoke's instance runs on too (`scripts/instance/`: ports, processes, stubs, the database seed, the flag parser). Each command runs fixed page scripts (`page/*.js`) with JSON arguments and never takes code to evaluate, so any agent can run it. macOS and Linux (the fixture's stubs are bash). Like smoke, run it from a worktree while your dev Dash runs `electron .` from the main checkout (#247).
 
 ## Method
 
@@ -11,7 +11,7 @@
 
 ## The fixture
 
-`perf up` builds it once in `<dir>/fixture` (`fixture.mjs`, on smoke's stubs and seed): 8 projects (`--projects <n>`; a reused fixture keeps its count), each a `git clone --shared` of this repo's main, so trees, branches and diffs are real, with three files edited; one task per project, bound to a stub job. While `<dir>/fixture/busy` exists, every attached stub streams a spinner and a line every 300 ms, like a working agent. Task numbers are the projects' (`proj-3`'s task is 3).
+`perf up` builds it once in `<dir>/fixture` (`fixture.mjs`, on the stubs and seed in `scripts/instance/fixture.mjs`): 8 projects (`--projects <n>`; a reused fixture keeps its count), each a `git clone --shared` of this repo's main, so trees, branches and diffs are real, with three files edited; one task per project, bound to a stub job. While `<dir>/fixture/busy` exists, every attached stub streams a spinner and a line every 300 ms, like a working agent. Task numbers are the projects' (`proj-3`'s task is 3).
 
 ## Commands
 

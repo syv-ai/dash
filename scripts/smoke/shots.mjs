@@ -5,6 +5,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { sleep } from '../instance/process.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
 import { closeWhatsNewNow, openWhatsNewNewest } from './whatsNew.mjs';
 
@@ -42,7 +43,6 @@ const SHOW_TASK_SIDEBAR = '[aria-label="Show task sidebar"]';
 /** The shot walk on the run's context `ctx`, writing into `dir`. */
 export function createShots(ctx, dir) {
   const { send, inPage, until, within, check, navigate } = ctx;
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /**
    * A PNG of the window, or of `clip` (window pixels): `<nn>-<name>.png` for a

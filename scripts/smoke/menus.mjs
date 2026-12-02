@@ -6,6 +6,8 @@
 // colour), so it runs over CDP; keys go through CDP's Input domain as trusted
 // events.
 
+import { sleep } from '../instance/process.mjs';
+
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
@@ -57,7 +59,6 @@ function prRows() {
  * @param {(ok: unknown, what: string) => boolean} t.check
  */
 export async function galleryPrMenuChecks({ send, inPage, check }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function key(name) {
     const { text, ...k } = KEYS[name];
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });

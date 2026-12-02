@@ -1,8 +1,8 @@
-// The fixture's database (fixture.mjs), made the way the app makes its own:
+// A fixture's database (fixture.mjs), made the way the app makes its own:
 // Electron's main process, the compiled migrations and DatabaseService, the
-// data folder set as entry.ts sets it. Run by buildFixture after `build:main`:
+// data folder set as entry.ts sets it. Run by seedDatabase after it compiles main:
 //
-//   electron scripts/smoke/seedDb.cjs '<fixturePlan as JSON>'
+//   electron scripts/instance/seedDb.cjs '<the fixture's plan as JSON>'
 
 const fs = require('node:fs');
 const Module = require('node:module');

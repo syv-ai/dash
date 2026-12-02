@@ -1,12 +1,14 @@
 // The perf fixture: `count` projects, each a `git clone --shared` of this
 // repo's main, so file trees, branches and diffs are real, with three files
 // edited for a diff; one task per project, bound to a stub job. While
-// `<fixture>/busy` exists, every attached stub streams (smoke's claudeStub).
+// `<fixture>/busy` exists, every attached stub streams (claudeStub in
+// scripts/instance/fixture.mjs).
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { emptyFixtureFolder, ROOT, seedDatabase, writeStubs } from '../smoke/fixture.mjs';
+import { emptyFixtureFolder, seedDatabase, writeStubs } from '../instance/fixture.mjs';
+import { ROOT } from '../instance/process.mjs';
 
 const EDITED = ['README.md', 'src/main/main.ts', 'src/renderer/app/AppShell.tsx'];
 

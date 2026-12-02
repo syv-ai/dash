@@ -1,8 +1,8 @@
 // The task switches perf switch and perf profile measure: each pair `a,b`
 // selects a first (unmeasured), then switches b, a, b, a… `runs` times each way.
 
+import { sleep } from '../instance/process.mjs';
 import { runPage } from './cdpClient.mjs';
-import { sleep } from './cli.mjs';
 
 /** The `performance.mark` set at each measured click. */
 export const SWITCH_MARK = 'perf:switch';

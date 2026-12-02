@@ -51,6 +51,9 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect, evaluate } from '../cdp/client.mjs';
+import { cliArgs } from '../instance/cliArgs.mjs';
+import { AZ_SIGNED_IN_FLAG, GH_SIGNED_IN_FLAG } from '../instance/fixture.mjs';
+import { sleep } from '../instance/process.mjs';
 import { galleryIconButtonChecks } from './buttons.mjs';
 import { CHANNELS, DRAWER, GIT_WATCH, LSP, PER_ID } from './channels.mjs';
 import {
@@ -63,7 +66,6 @@ import { galleryConfirmCheckboxChecks } from './confirmCheckbox.mjs';
 import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from './controls.mjs';
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
-import { AZ_SIGNED_IN_FLAG, GH_SIGNED_IN_FLAG } from './fixture.mjs';
 import { launchFresh } from './instance.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
@@ -104,33 +106,30 @@ const LOAD_MS = 60_000;
 /** Dash exits about 0.1s after Browser.close; --fresh fails a slower quit. */
 const QUIT_BUDGET_MS = 1_500;
 
-const args = process.argv.slice(2);
-/** The value after `flag`, null without the flag; exits if the flag has none. */
-function valueOf(flag) {
-  if (!args.includes(flag)) return null;
-  const value = args[args.indexOf(flag) + 1];
-  if (value === undefined || value.startsWith('--')) {
-    console.error(`smoke: ${flag} needs a value`);
+/** The command line: `{ fresh, port, shotsDir, galleryShots }`; exits 2 on a wrong one. */
+function commandLine() {
+  try {
+    const args = cliArgs(['--fresh', '--port', '--shots', '--gallery'], process.argv.slice(2));
+    const line = {
+      fresh: args.has('--fresh'),
+      port: args.value('--port', null),
+      shotsDir: args.value('--shots', null),
+      galleryShots: args.has('--gallery'),
+    };
+    if (line.fresh && line.port) throw new Error('--fresh starts its own instance; drop --port');
+    if (line.galleryShots && !line.shotsDir) throw new Error('--gallery needs --shots <dir>');
+    return line;
+  } catch (error) {
+    console.error(`smoke: ${error.message}`);
     process.exit(2);
   }
-  return value;
 }
-const fresh = args.includes('--fresh');
-if (fresh && valueOf('--port')) {
-  console.error('smoke: --fresh starts its own instance; drop --port');
-  process.exit(2);
-}
-const shotsDir = valueOf('--shots');
-const galleryShots = args.includes('--gallery');
-if (galleryShots && !shotsDir) {
-  console.error('smoke: --gallery needs --shots <dir>');
-  process.exit(2);
-}
+const { fresh, port: portFlag, shotsDir, galleryShots } = commandLine();
 
 // ── CDP ─────────────────────────────────────────────────────────────────────
 
 const instance = fresh ? await launchFresh() : null;
-const port = instance?.port ?? valueOf('--port') ?? process.env.DASH_CDP_PORT ?? '9222';
+const port = instance?.port ?? portFlag ?? process.env.DASH_CDP_PORT ?? '9222';
 const cdp = await connect(port, (url) => !url.startsWith('devtools')).catch(async (error) => {
   await instance?.stop({ keep: true });
   throw error;
@@ -148,8 +147,6 @@ const inPage = async (fn, ...fnArgs) => {
     throw new Error(`${error.message} (in the page call ${call})`, { cause: error });
   }
 };
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What CDP answers an evaluate with while the page navigates: no context to run in yet. */
 const CONTEXT_GONE =

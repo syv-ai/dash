@@ -6,6 +6,8 @@
 // reaches its own row's badge and links only. Keys go through CDP's Input domain as trusted events,
 // so `:focus-visible` is the browser's own. Run on the fixture's first project.
 
+import { sleep } from '../instance/process.mjs';
+
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
@@ -73,7 +75,6 @@ async function dropCommit(which) {
  * @param {(ok: unknown, what: string) => boolean} t.check
  */
 export async function commitGraphChecks({ send, inPage, until, check }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function key(name) {
     const { text, ...k } = KEYS[name];
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });

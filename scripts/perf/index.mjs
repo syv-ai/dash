@@ -1,7 +1,8 @@
 // pnpm perf <command> [flags]: the perf commands (README.md beside this file).
 // Only the commands below run; anything else prints the usage.
 
-import { cliArgs, command } from './cli.mjs';
+import { cliArgs } from '../instance/cliArgs.mjs';
+import { command } from './cli.mjs';
 import down from './down.mjs';
 import footprint from './footprint.mjs';
 import profile from './profile.mjs';

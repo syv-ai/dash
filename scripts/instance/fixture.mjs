@@ -1,0 +1,190 @@
+// What a Dash instance of its own runs on, for smoke's fixture and perf's:
+// an empty folder, the env that points the instance at it and nowhere else,
+// the `claude`, `gh` and `az` stubs, and the database seeded from a plan
+// (seedDb.cjs). Each fixture's plan names its projects, tasks and paths; the
+// stubs are bash scripts: macOS and Linux.
+
+import { execFileSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { buildMain, electronBin, ROOT } from './process.mjs';
+
+/** The token the signed-in `az` stub prints, which smoke's stand-in Azure DevOps takes. */
+export const FAKE_ADO_TOKEN = 'smoke-entra-token';
+
+/** What the stub answers to `claude --version`: at or past MIN_CLAUDE_VERSION (claudeCli.ts). */
+const STUB_CLAUDE_VERSION = '2.1.332';
+
+/**
+ * `env` without what would point a fixture's Electron at the caller's own Dash
+ * or Claude Code session (a Dash task's DASH_CONTROL_DIR, DASH_TOKEN, …), or
+ * run it as plain Node (ELECTRON_RUN_AS_NODE).
+ */
+const withoutCaller = (env) =>
+  Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) =>
+        !name.startsWith('DASH_') &&
+        name !== 'CLAUDE_CODE_PLUGIN_CACHE_DIR' &&
+        name !== 'CLAUDE_CODE_PROJECT_DIR_NAME' &&
+        name !== 'ELECTRON_RUN_AS_NODE',
+    ),
+  );
+
+/** The env a dev instance runs on `plan`'s data with: `base` (the caller's)
+ *  less the caller's own, then the fixture's; `adoOrigin` the stand-in Azure DevOps'. */
+export function fixtureEnv(plan, devUrl, adoOrigin, base = process.env) {
+  return {
+    ...withoutCaller(base),
+    // Ahead of yours: the instance's gh and az are the stubs, never your logins.
+    PATH: [plan.cliDir, base.PATH].filter(Boolean).join(delimiter),
+    // Dash keeps this PATH as given instead of putting the login shell's
+    // ahead of the stubs (main's `launchEnv`).
+    DASH_SKIP_SHELL_ENV: '1',
+    DASH_ADO_ORIGIN: adoOrigin,
+    DASH_USER_DATA_DIR: plan.userData,
+    DASH_CLAUDE_BIN: plan.claudeBin,
+    DASH_DEV_URL: devUrl,
+    // Links open no app; `dash-smoke:` has one to name (main's linkOpenerDeps).
+    DASH_LINKS_DRY_RUN: '1',
+    // Claude Code's config root: Dash reads transcripts and jobs there, so not yours.
+    CLAUDE_CONFIG_DIR: plan.claudeConfig,
+  };
+}
+
+const shellQuote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
+
+/**
+ * What an attached stub does: wait; or, given `busyFile` (the perf fixture's,
+ * scripts/perf/fixture.mjs), stream a spinner and a line every 300 ms while
+ * that file exists, as a working agent's terminal does.
+ */
+const attachLoop = (busyFile) =>
+  busyFile
+    ? `while true; do
+      if [ -f ${shellQuote(busyFile)} ]; then
+        for k in 1 2 3; do printf '\\e[s\\e[999;1H\\e[2K\\e[38;5;214m✢ Thinking… (%ss · ↓ %s tokens)\\e[0m\\e[u' $SECONDS $RANDOM; sleep 0.1; done
+        printf '\\e[32m⏺\\e[0m Read(src/file%s.ts) \\e[2m%s lines\\e[0m lorem ipsum dolor sit amet\\r\\n' $RANDOM $RANDOM
+      else sleep 1; fi
+    done`
+    : 'while true; do sleep 60; done';
+
+/**
+ * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
+ * (the plan's jobs, idle), `attach <job>` (a prompt that waits, or streams
+ * while `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
+ */
+export function claudeStub(plan) {
+  const jobs = plan.tasks.map((task) => ({
+    id: task.jobId,
+    sessionId: task.sessionId,
+    name: task.name,
+    cwd: task.path,
+    kind: 'background',
+    status: 'idle',
+  }));
+  return `#!/bin/bash
+# Claude Code stub for a Dash fixture (scripts/instance/fixture.mjs).
+case "$1" in
+  --version) echo '${STUB_CLAUDE_VERSION} (Claude Code)' ;;
+  agents) echo ${shellQuote(JSON.stringify(jobs))} ;;
+  attach)
+    printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
+    ${attachLoop(plan.busyFile)} ;;
+  *) exit 0 ;;
+esac
+`;
+}
+
+/** The file beside the `gh` stub that signs it in (smoke's connectForge.mjs). */
+export const GH_SIGNED_IN_FLAG = 'signed-in';
+
+/**
+ * The GitHub CLI as Dash meets it. With no login (no `signed-in` file beside
+ * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
+ * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
+ * checkout's HEAD, a GraphQL listing finds none, and the rest exits 0.
+ */
+export const GH_STUB = `#!/bin/bash
+# The GitHub CLI for a Dash fixture (scripts/instance/fixture.mjs).
+if [ ! -f "$(dirname "$0")/${GH_SIGNED_IN_FLAG}" ]; then
+  echo 'To get started with GitHub CLI, please run:  gh auth login' >&2
+  exit 1
+fi
+case "$1 $2" in
+  'pr list')
+    printf '[{"number":7,"title":"Smoke PR","url":"https://github.com/dash-smoke/smoke-2/pull/7","state":"OPEN","headRefOid":"%s","statusCheckRollup":[]}]\\n' "$(git rev-parse HEAD 2>/dev/null)" ;;
+  'api graphql')
+    echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+  *) exit 0 ;;
+esac
+`;
+
+/** The file beside the `az` stub that signs it in (smoke's connectForge.mjs). */
+export const AZ_SIGNED_IN_FLAG = 'az-signed-in';
+
+/**
+ * The Azure CLI as Dash meets it. With no login (no `az-signed-in` file
+ * beside it): every command exits 1, saying how to sign in. Signed in:
+ * `account get-access-token` prints the token the stand-in Azure DevOps
+ * takes (smoke's fakeAdo.mjs), an hour from expiry.
+ */
+export const AZ_STUB = `#!/bin/bash
+# The Azure CLI for a Dash fixture (scripts/instance/fixture.mjs).
+if [ ! -f "$(dirname "$0")/${AZ_SIGNED_IN_FLAG}" ]; then
+  echo "ERROR: Please run 'az login' to setup account." >&2
+  exit 1
+fi
+case "$1 $2" in
+  'account get-access-token')
+    printf '{"accessToken":"${FAKE_ADO_TOKEN}","expires_on":%s,"tokenType":"Bearer"}\\n' "$(( $(date +%s) + 3600 ))" ;;
+  *) exit 0 ;;
+esac
+`;
+
+/**
+ * Create `dir`, or refuse it unless empty, and return its real path: the
+ * paths Dash will see (macOS's /tmp is /private/tmp).
+ */
+export function emptyFixtureFolder(dir) {
+  if (process.platform === 'win32') {
+    throw new Error('fixture: macOS and Linux only (the Claude Code stub is bash)');
+  }
+  if (existsSync(dir) && readdirSync(dir).length > 0) {
+    throw new Error(`${dir} is not empty: a fixture starts from an empty folder`);
+  }
+  mkdirSync(dir, { recursive: true });
+  return realpathSync(dir);
+}
+
+/** Write the plan's `claude` stub, and the `gh` and `az` stubs in its CLI folder. */
+export function writeStubs(plan) {
+  writeFileSync(plan.claudeBin, claudeStub(plan));
+  chmodSync(plan.claudeBin, 0o755);
+  mkdirSync(plan.cliDir, { recursive: true });
+  for (const [name, stub] of [
+    ['gh', GH_STUB],
+    ['az', AZ_STUB],
+  ]) {
+    writeFileSync(join(plan.cliDir, name), stub);
+    chmodSync(join(plan.cliDir, name), 0o755);
+  }
+}
+
+/** The plan's database, made by compiled main's DatabaseService (seedDb.cjs). */
+export function seedDatabase(plan) {
+  buildMain();
+  // seedDb runs as Electron's main process, for its `app`.
+  execFileSync(electronBin(), [join(ROOT, 'scripts/instance/seedDb.cjs'), JSON.stringify(plan)], {
+    cwd: ROOT,
+    env: withoutCaller(process.env),
+    stdio: 'inherit',
+  });
+}

@@ -19,8 +19,8 @@
     "scripts/generate-sounds.mjs",
     // Run by claude-hook.sh, the PostToolUse hook in .claude/settings.json.
     "scripts/guard/claude-hook.mjs",
-    // Run by fixture.mjs as Electron's main process, by path.
-    "scripts/smoke/seedDb.cjs",
+    // Run by scripts/instance/fixture.mjs as Electron's main process, by path.
+    "scripts/instance/seedDb.cjs",
   ],
   "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
   "ignoreExportsUsedInFile": true,

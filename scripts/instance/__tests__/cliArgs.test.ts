@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cliArgs } from '../cli.mjs';
+import { cliArgs } from '../cliArgs.mjs';
 
 const KNOWN = ['--dir', '--pairs', '--runs', '--main'];
 
@@ -11,6 +11,14 @@ describe('cliArgs', () => {
     expect(args.value('--dir')).toBe('/tmp/p');
     expect(args.list('--runs')).toEqual([]);
     expect(args.value('--runs', 'x')).toBe('x');
+  });
+
+  it('refuses a value flag given no value', () => {
+    expect(() => cliArgs(KNOWN, ['--dir', '--main']).value('--dir')).toThrow(/--dir needs a value/);
+  });
+
+  it("drops pnpm's -- separator", () => {
+    expect(cliArgs(KNOWN, ['--', '--dir', '/tmp/p']).value('--dir')).toBe('/tmp/p');
   });
 
   it('refuses a flag it does not know, and a value before any flag', () => {

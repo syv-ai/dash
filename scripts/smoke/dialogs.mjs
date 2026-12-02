@@ -9,6 +9,7 @@
 // Keys and presses go through CDP's Input domain, so they are trusted events
 // with the browser's own focus and click rules, at CSS-pixel coordinates.
 
+import { sleep } from '../instance/process.mjs';
 import { openWhatsNewNewest } from './whatsNew.mjs';
 
 /** Longer than a close's exit (`--motion-calm`) and its fallback: a dialog still there is staying. */
@@ -38,7 +39,6 @@ function dialogEl(title, role) {
  * @param {(path: string | null) => Promise<void>} t.navigate loads `path` (null: reloads), resolved once loaded
  */
 export async function dialogChecks({ send, inPage, until, within, check, navigate }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `window.dialogEl = ${dialogEl};`,
   });
