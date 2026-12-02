@@ -386,7 +386,7 @@ describe('open: file links', () => {
   });
 });
 
-describe('open: a link whose text names another target (D184)', () => {
+describe('open: a link whose text names another target, asked by main, which knows the real path and host', () => {
   /** The text question a link would get, or its outcome when there is none. */
   const textAsk = (outcome: LinkOutcome) =>
     outcome.status === 'confirm' && outcome.ask.kind === 'text' ? outcome.ask : outcome;

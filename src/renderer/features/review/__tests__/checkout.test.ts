@@ -53,7 +53,7 @@ describe('reviewCheckout', () => {
     expect(rule({ facts: null })).toEqual({ live: false, differences: [] });
   });
 
-  it("starts read-only while the tree's status is unknown (it may be dirty, PR-review log D124)", () => {
+  it("starts read-only while the tree's status is unknown (it may be dirty)", () => {
     expect(rule({ uncommitted: null })).toEqual({ live: false, differences: [] });
     expect(rule({ uncommitted: null, wasLive: true }).live).toBe(true);
   });
