@@ -21,7 +21,7 @@ describe('taskTreeRows', () => {
   const all = groups({
     favorites: [row('f', 'asleep')],
     news: [row('w', 'work')],
-    resting: [row('i', 'idle')],
+    resting: [row('i', 'done')],
     sleeping: [row('s1', 'asleep'), row('s2', 'asleep')],
   });
 
@@ -45,14 +45,14 @@ describe('taskTreeRows', () => {
 
   it('leaves out empty groups and never starts with a gap', () => {
     expect(keys(groups({ sleeping: [row('s', 'asleep')] }))).toEqual(['sleeping']);
-    expect(keys(groups({ resting: [row('i', 'idle')] }))).toEqual(['i']);
+    expect(keys(groups({ resting: [row('i', 'done')] }))).toEqual(['i']);
     expect(keys(groups())).toEqual([]);
   });
 
   it('keeps the gap before the sleeping group after favourites alone', () => {
-    const favs = groups({ favorites: [row('f', 'idle')], sleeping: [row('s', 'asleep')] });
+    const favs = groups({ favorites: [row('f', 'done')], sleeping: [row('s', 'asleep')] });
     expect(keys(favs)).toEqual(['f', 'g:sleeping', 'sleeping']);
-    expect(keys(groups({ favorites: [row('f', 'idle')], resting: [row('i', 'idle')] }))).toEqual([
+    expect(keys(groups({ favorites: [row('f', 'done')], resting: [row('i', 'done')] }))).toEqual([
       'f',
       'i',
     ]);

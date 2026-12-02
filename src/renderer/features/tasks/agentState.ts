@@ -4,7 +4,7 @@ import type { AgentState } from '@renderer/ui/components';
 /**
  * A task's agent state, the one mapping its dot reads (the sidebar's rows, the
  * project page's dots and counts). `waiting` needs you, `error` failed, `busy`
- * works; an idle session is done until the user has seen it, then idle. A
+ * works; an idle session is unseen until the user has seen it, then done. A
  * sleeping (`stopped`) session and one that never ran are asleep: no live
  * session.
  */
@@ -17,7 +17,7 @@ export function agentState(info: ActivityInfo | undefined, unseen: boolean): Age
     case 'busy':
       return 'work';
     case 'idle':
-      return unseen ? 'done' : 'idle';
+      return unseen ? 'unseen' : 'done';
     default:
       return 'asleep';
   }
@@ -28,8 +28,8 @@ export const STATE_ORDER: readonly AgentState[] = [
   'needs',
   'fail',
   'work',
+  'unseen',
   'done',
-  'idle',
   'asleep',
 ];
 
@@ -38,23 +38,23 @@ export const STATE_LABELS: Record<AgentState, string> = {
   needs: 'Needs you',
   fail: 'Failed',
   work: 'Working',
-  done: 'Done',
-  idle: 'Idle',
+  unseen: 'Done',
+  done: 'Idle',
   asleep: 'Sleeping',
 };
 
-/** The states a project's roll-up shows: a live session's, `done` aside, as the roll-up ignores what was seen. */
-export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'idle'>;
+/** The states a project's roll-up shows: a live session's, `unseen` aside, as the roll-up ignores what was seen. */
+export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'done'>;
 
 /** The roll-up's states, most urgent first. */
-export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'idle'];
+export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'done'];
 
 /** What a project's roll-up dot says: the most urgent state among its tasks, said of one of them. */
 export const ROLLUP_LABELS: Record<RollupState, string> = {
   fail: 'A task failed',
   needs: 'A task needs you',
   work: 'Claude is working',
-  idle: 'Claude is idle',
+  done: 'Claude is idle',
 };
 
 const ERROR_LABELS: Record<ActivityError['type'], string> = {

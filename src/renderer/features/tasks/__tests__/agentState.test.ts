@@ -6,12 +6,12 @@ describe('agentState', () => {
     expect(agentState({ state: 'waiting' }, false)).toBe('needs');
     expect(agentState({ state: 'error' }, false)).toBe('fail');
     expect(agentState({ state: 'busy' }, true)).toBe('work');
-    expect(agentState({ state: 'idle' }, true)).toBe('done');
-    expect(agentState({ state: 'idle' }, false)).toBe('idle');
+    expect(agentState({ state: 'idle' }, true)).toBe('unseen');
+    expect(agentState({ state: 'idle' }, false)).toBe('done');
   });
 
   it('keeps a live session at rest apart from a sleeping one or none, so it keeps its dot', () => {
-    expect(agentState({ state: 'idle' }, false)).toBe('idle');
+    expect(agentState({ state: 'idle' }, false)).toBe('done');
     expect(agentState({ state: 'stopped' }, true)).toBe('asleep');
     expect(agentState(undefined, true)).toBe('asleep');
   });
@@ -53,7 +53,7 @@ describe('stateTooltip', () => {
   });
 
   it('names a state at rest by its label', () => {
-    expect(stateTooltip('idle', { state: 'idle' })).toBe('Idle');
-    expect(stateTooltip('done', { state: 'idle' })).toBe('Done');
+    expect(stateTooltip('done', { state: 'idle' })).toBe('Idle');
+    expect(stateTooltip('unseen', { state: 'idle' })).toBe('Done');
   });
 });

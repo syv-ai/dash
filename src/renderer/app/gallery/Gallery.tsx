@@ -126,7 +126,7 @@ import { confirm, confirmWith, toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 
-const STATES: AgentState[] = ['needs', 'fail', 'work', 'done', 'idle'];
+const STATES: AgentState[] = ['needs', 'fail', 'work', 'unseen', 'done'];
 
 const PR_PASSING: PullRequestInfo = {
   number: 412,
@@ -953,8 +953,8 @@ function Rows() {
     { id: 'needs-review', state: 'needs', time: '2m' },
     { id: 'flaky-test', state: 'fail', time: '9m' },
     { id: 'primitives', state: 'work', time: 'now' },
-    { id: 'theme-tokens', state: 'done', time: '1h' },
-    { id: 'old-spike', state: 'idle', time: '3d' },
+    { id: 'theme-tokens', state: 'unseen', time: '1h' },
+    { id: 'old-spike', state: 'done', time: '3d' },
   ];
   return (
     <Section title="ListRow · DetailList · EmptyState">
@@ -964,7 +964,7 @@ function Rows() {
             key={t.id}
             selected={t.id === current}
             onClick={() => setCurrent(t.id)}
-            dimmed={t.state === 'idle'}
+            dimmed={t.state === 'done'}
             leading={<StatusDot state={t.state} />}
             description={t.state === 'needs' ? 'Approve Bash: pnpm test' : undefined}
             trailing={t.time}
