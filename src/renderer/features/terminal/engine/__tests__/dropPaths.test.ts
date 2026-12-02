@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { droppedPathsText, escapeDroppedPath } from '../dropPaths';
+import { carriesFiles, droppedPathsText, escapeDroppedPath } from '../dropPaths';
 
 describe('escapeDroppedPath', () => {
   it('leaves a plain POSIX path alone', () => {
@@ -38,5 +38,13 @@ describe('droppedPathsText', () => {
     expect(droppedPathsText(['', '/a/x'], 'darwin')).toBe('/a/x ');
     expect(droppedPathsText(['', ''], 'darwin')).toBeNull();
     expect(droppedPathsText([], 'darwin')).toBeNull();
+  });
+});
+
+describe('carriesFiles', () => {
+  it('takes a drag of files, not a row dragged to reorder', () => {
+    expect(carriesFiles(['Files'])).toBe(true);
+    expect(carriesFiles([])).toBe(false);
+    expect(carriesFiles(['text/plain'])).toBe(false);
   });
 });

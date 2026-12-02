@@ -1,7 +1,7 @@
 import React, { useRef, useState, useCallback } from 'react';
 import { Loader2, PlugZap } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
-import { droppedPathsText } from './engine/dropPaths';
+import { carriesFiles, droppedPathsText } from './engine/dropPaths';
 import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
 import { TerminalSearch } from './TerminalSearch';
@@ -53,6 +53,7 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
         isDragOver && 'ring-2 ring-inset ring-btn/30',
       )}
       onDragOver={(e) => {
+        if (!carriesFiles(e.dataTransfer.types)) return;
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(true);

@@ -3,21 +3,17 @@ import { DragReorder } from '../useDragReorder';
 
 /*
  * Drag to reorder, played as the browser fires it: dragstart on a row, a
- * dragover per row passed, then the drop (on whatever took it) and dragend,
- * whose `dropEffect` is 'none' when the drag was cancelled (Esc, or a release
- * outside the window) and 'move' when a row or the list took the release.
+ * dragover per row passed, then a drop wherever the release was taken (a
+ * row's bubbles up to the list around it), then dragend. Esc, or a release
+ * outside the window, fires no drop.
  */
 
 type Item = { id: string };
-const event = (dropEffect: DataTransfer['dropEffect'] = 'move') => ({
+const event = () => ({
   preventDefault: vi.fn(),
   stopPropagation: vi.fn(),
   currentTarget: null,
-  dataTransfer: {
-    dropEffect,
-    effectAllowed: 'none',
-    setDragImage: vi.fn(),
-  } as unknown as DataTransfer,
+  dataTransfer: { dropEffect: 'none', effectAllowed: 'none' } as DataTransfer,
 });
 
 function list(...ids: string[]) {
@@ -31,40 +27,49 @@ function list(...ids: string[]) {
     }),
     () => {},
   );
-  const order = () => items.map((t) => t.id).join('');
-  /** Drag `from` over `to`, as a pass of the pointer previews it. */
-  const dragOver = (from: string, to: string) => {
-    drag.handlers(from, items).onDragStart(event());
-    drag.handlers(to, items).onDragOver(event());
-  };
-  return { drag, order, onCommit, dragOver, items: () => items };
+  const row = (id: string) => drag.handlers(id, items);
+  return { drag, row, onCommit, order: () => items.map((t) => t.id).join('') };
 }
 
 describe('DragReorder', () => {
-  it('keeps the previewed order when the release lands on something that took it', () => {
+  it('keeps the previewed order when the release lands on the list between rows', () => {
     const l = list('a', 'b', 'c');
-    l.dragOver('a', 'c');
+    l.row('a').onDragStart(event());
+    l.row('c').onDragOver(event());
     expect(l.order()).toBe('bca');
-    // Released on a row of another list (a task row under a project drag): no own onDrop.
-    l.drag.handlers('a', l.items()).onDragEnd(event('move'));
+    l.drag.list().onDrop(event());
+    l.row('a').onDragEnd();
     expect(l.order()).toBe('bca');
     expect(l.onCommit).toHaveBeenCalledOnce();
   });
 
-  it('puts the order back when the drag is cancelled', () => {
+  it("keeps it when the release lands on a row: the row's drop bubbles to the list", () => {
     const l = list('a', 'b', 'c');
-    l.dragOver('a', 'c');
-    l.drag.handlers('a', l.items()).onDragEnd(event('none'));
+    l.row('a').onDragStart(event());
+    l.row('c').onDragOver(event());
+    const drop = event();
+    l.row('c').onDrop(drop);
+    expect(drop.stopPropagation).not.toHaveBeenCalled();
+    l.drag.list().onDrop(drop);
+    l.row('a').onDragEnd();
+    expect(l.order()).toBe('bca');
+  });
+
+  it('puts the order back when the drag ends with no drop in the list', () => {
+    const l = list('a', 'b', 'c');
+    l.row('a').onDragStart(event());
+    l.row('c').onDragOver(event());
+    l.row('a').onDragEnd();
     expect(l.order()).toBe('abc');
     expect(l.onCommit).not.toHaveBeenCalled();
   });
 
-  it('has the list take a release between rows only while its own drag runs', () => {
+  it('has the list take only its own drag, not a file from the desktop', () => {
     const l = list('a', 'b');
     const idle = event();
     l.drag.list().onDragOver(idle);
     expect(idle.preventDefault).not.toHaveBeenCalled();
-    l.drag.handlers('a', l.items()).onDragStart(event());
+    l.row('a').onDragStart(event());
     const during = event();
     l.drag.list().onDragOver(during);
     expect(during.preventDefault).toHaveBeenCalled();

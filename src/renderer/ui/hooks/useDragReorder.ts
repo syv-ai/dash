@@ -1,18 +1,19 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useLatest } from './useLatest';
 
 /** What a drag event of this hook reads: React's and the DOM's alike. */
 interface DragEventLike {
   preventDefault(): void;
   stopPropagation(): void;
   readonly currentTarget: EventTarget | null;
-  readonly dataTransfer: DataTransfer | null;
+  readonly dataTransfer: DataTransfer;
 }
 
 export interface DragHandlers {
   onDragStart: (e: React.DragEvent<HTMLElement>) => void;
   onDragOver: (e: React.DragEvent<HTMLElement>) => void;
   onDrop: (e: React.DragEvent<HTMLElement>) => void;
-  onDragEnd: (e: React.DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
 }
 
 /** The list around the rows: it takes a release between or under them as a drop. */
@@ -28,15 +29,16 @@ export interface DragReorderOptions<T extends { id: string }> {
 }
 
 /**
- * The drag's state and rules, without React. A drag ends kept wherever a
- * release landed on something that took it (any row of the list, or the list
- * itself); Esc, or a release outside the window, ends it with no drop
- * (`dropEffect` 'none' on dragend, the HTML drag model) and puts the order back.
+ * The drag's state and rules, without React. A drag is kept when its release
+ * drops inside the list (a row's drop bubbles to the list's `onDrop`), and
+ * put back when dragend comes with no drop there: Esc, a release outside the
+ * window, or one over something else that takes drops.
  */
 export class DragReorder<T extends { id: string }> {
   private dragId: string | null = null;
   private groupId: string | undefined = undefined;
   private initialOrder: string[] | null = null;
+  private dropped = false;
 
   constructor(
     private readonly options: () => DragReorderOptions<T>,
@@ -49,8 +51,8 @@ export class DragReorder<T extends { id: string }> {
         this.dragId = itemId;
         this.groupId = groupId;
         this.initialOrder = items.map((t) => t.id);
+        this.dropped = false;
         this.setDragging(itemId);
-        if (!e.dataTransfer) return;
         e.dataTransfer.effectAllowed = 'move';
         const el = e.currentTarget as HTMLElement | null;
         if (el) e.dataTransfer.setDragImage(el, el.offsetWidth / 2, el.offsetHeight / 2);
@@ -58,7 +60,7 @@ export class DragReorder<T extends { id: string }> {
       onDragOver: (e: DragEventLike) => {
         e.preventDefault();
         e.stopPropagation();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        e.dataTransfer.dropEffect = 'move';
         const fromId = this.dragId;
         if (!fromId || fromId === itemId || this.groupId !== groupId) return;
         const fromIdx = items.findIndex((t) => t.id === fromId);
@@ -69,11 +71,9 @@ export class DragReorder<T extends { id: string }> {
         reordered.splice(toIdx, 0, moved!);
         this.options().onReorder(groupId, reordered);
       },
-      onDrop: (e: DragEventLike) => {
-        e.preventDefault();
-        e.stopPropagation();
-      },
-      onDragEnd: (e: DragEventLike) => this.end(e.dataTransfer?.dropEffect !== 'none'),
+      // Left to bubble: the list's onDrop is what counts the drop.
+      onDrop: (e: DragEventLike) => e.preventDefault(),
+      onDragEnd: () => this.end(),
     };
   }
 
@@ -83,19 +83,22 @@ export class DragReorder<T extends { id: string }> {
       onDragOver: (e: DragEventLike) => {
         if (!this.dragId) return;
         e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        e.dataTransfer.dropEffect = 'move';
       },
       onDrop: (e: DragEventLike) => {
-        if (this.dragId) e.preventDefault();
+        if (!this.dragId) return;
+        e.preventDefault();
+        this.dropped = true;
       },
     };
   }
 
-  private end(dropped: boolean): void {
-    const { groupId, initialOrder } = this;
+  private end(): void {
+    const { groupId, initialOrder, dropped } = this;
     this.dragId = null;
     this.groupId = undefined;
     this.initialOrder = null;
+    this.dropped = false;
     this.setDragging(null);
     if (!initialOrder) return;
     const { getItems, onReorder, onCommit } = this.options();
@@ -120,7 +123,7 @@ export class DragReorder<T extends { id: string }> {
  * Drag to reorder: `onReorder` previews the order on every dragOver,
  * `onCommit` persists it on a drop, and `getItems` reads the final order
  * after the previews. `groupId` is undefined for an ungrouped list. Spread
- * `listHandlers` on the list around the rows.
+ * `listHandlers` on the list around the rows: without it no drop counts.
  */
 export function useDragReorder<T extends { id: string }>(
   options: DragReorderOptions<T>,
@@ -130,10 +133,7 @@ export function useDragReorder<T extends { id: string }>(
   listHandlers: DragListHandlers;
 } {
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const latest = useRef(options);
-  useLayoutEffect(() => {
-    latest.current = options;
-  });
+  const latest = useLatest(options);
   const [drag] = useState(() => new DragReorder<T>(() => latest.current, setDraggingId));
   const getDragHandlers = useCallback(
     (itemId: string, items: T[], groupId?: string) => drag.handlers(itemId, items, groupId),

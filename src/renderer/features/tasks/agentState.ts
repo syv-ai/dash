@@ -43,14 +43,18 @@ export const STATE_LABELS: Record<AgentState, string> = {
   asleep: 'Sleeping',
 };
 
+/** The states a project's roll-up shows: a live session's, `done` aside, as the roll-up ignores what was seen. */
+export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'idle'>;
+
+/** The roll-up's states, most urgent first. */
+export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'idle'];
+
 /** What a project's roll-up dot says: the most urgent state among its tasks, said of one of them. */
-export const ROLLUP_LABELS: Record<AgentState, string> = {
-  needs: 'A task needs you',
+export const ROLLUP_LABELS: Record<RollupState, string> = {
   fail: 'A task failed',
+  needs: 'A task needs you',
   work: 'Claude is working',
-  done: 'A task is done',
   idle: 'Claude is idle',
-  asleep: 'No session running',
 };
 
 const ERROR_LABELS: Record<ActivityError['type'], string> = {

@@ -22,3 +22,8 @@ export function droppedPathsText(paths: string[], platform: Os): string | null {
   if (usable.length === 0) return null;
   return usable.map((p) => escapeDroppedPath(p, platform)).join(' ') + ' ';
 }
+
+/** Whether a drag carries files, the one kind a terminal takes: a sidebar row's drag passes over it. */
+export function carriesFiles(types: readonly string[]): boolean {
+  return types.includes('Files');
+}
