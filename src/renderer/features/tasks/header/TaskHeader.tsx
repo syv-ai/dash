@@ -131,10 +131,7 @@ export function TaskHeader({
     needs[HEADER_LABELS.indexOf(name) + 1] !== 0 && (
       <div className="titlebar-no-drag flex shrink-0 items-center">{labels[name]}</div>
     );
-  const nameClass = cn(
-    'min-w-0 truncate text-base font-semibold text-ink',
-    !sidebarCollapsed && 'pl-2',
-  );
+  const nameClass = cn('type-heading min-w-0 truncate', !sidebarCollapsed && 'pl-2');
 
   return (
     <div className="titlebar-drag flex h-11 shrink-0 items-center gap-2.5 pl-3 pr-2">

@@ -2,6 +2,7 @@ import React, { useCallback, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { bus, ipc } from '@renderer/platform';
+import { getTerminalFont } from '@renderer/features/terminal';
 
 interface ScaffoldTerminalProps {
   sessionId: string;
@@ -20,7 +21,7 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
   const { sessionId } = s;
   const term = new Terminal({
     fontSize: 12,
-    fontFamily: 'monospace',
+    fontFamily: getTerminalFont(),
     convertEol: true,
     cursorBlink: true,
   });
@@ -87,5 +88,5 @@ export function ScaffoldTerminal({
     [sessionId],
   );
 
-  return <div ref={host} className="h-55 w-full rounded-lg overflow-hidden bg-black/40" />;
+  return <div ref={host} className="h-55 w-full rounded-lg overflow-hidden bg-well" />;
 }

@@ -63,7 +63,7 @@ function TaskFinderList({ onSelectTask }: Pick<TaskFinderProps, 'onSelectTask'>)
                 >
                   <StatusDot state={state} />
                   <span className="min-w-0 flex-1 truncate">{task.name}</span>
-                  <span className="shrink-0 text-xs text-ink-3">{projectName(task.projectId)}</span>
+                  <span className="type-caption shrink-0">{projectName(task.projectId)}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

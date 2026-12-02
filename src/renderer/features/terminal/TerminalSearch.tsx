@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button, Input, Tooltip } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { useTerminalSearch } from './engine/useXtermHost';
+import { pageSearchDecorations } from './searchDecorations';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
@@ -15,19 +16,11 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
   const [caseSensitive, setCaseSensitive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Read once per search bar: the theme rarely changes while it is open.
+  const decorations = useMemo(pageSearchDecorations, []);
   const searchOptions: ISearchOptions = useMemo(
-    () => ({
-      caseSensitive,
-      decorations: {
-        matchBackground: '#515c6a',
-        matchBorder: 'transparent',
-        matchOverviewRuler: '#ffd33d',
-        activeMatchBackground: '#515c6a',
-        activeMatchBorder: '#ffd33d',
-        activeMatchColorOverviewRuler: '#ffd33d',
-      },
-    }),
-    [caseSensitive],
+    () => ({ caseSensitive, decorations }),
+    [caseSensitive, decorations],
   );
   const results = useTerminalSearch(searchAddon, inputRef, query, searchOptions);
 

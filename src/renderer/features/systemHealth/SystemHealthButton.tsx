@@ -33,10 +33,10 @@ import {
 /** The heaviest tasks the popover lists. */
 const TOP_TASKS = 5;
 /** The timeline spans at least this, so a fresh one grows in from the right
- *  rather than stretching three points across [provisional]. */
+ *  rather than stretching three points across. */
 const MIN_SPAN_MS = 10 * 60_000;
 /** Samples further apart than this (the hidden cadence's 5 min, missed twice,
- *  or sampling off) leave a gap in the line [provisional]. */
+ *  or sampling off) leave a gap in the line. */
 const GAP_MS = 12 * 60_000;
 
 /**
@@ -150,7 +150,7 @@ function HealthPanel({
           <section className="grid gap-1 px-5 pt-5">
             <h5 className="type-label">Heaviest tasks</h5>
             {snapshot.tasks.length === 0 ? (
-              <p className="type-label">No task sessions are running.</p>
+              <p className="type-caption">No task sessions are running.</p>
             ) : (
               <div className="-mx-2.5 grid">
                 {snapshot.tasks.slice(0, TOP_TASKS).map((t) => {
@@ -172,10 +172,10 @@ function HealthPanel({
           </section>
         </>
       ) : (
-        <p className="type-label px-5">Measuring…</p>
+        <p className="type-caption px-5">Measuring…</p>
       )}
       <footer className="flex items-center justify-between gap-3 px-5 pt-6 pb-5">
-        <p className="type-label">
+        <p className="type-caption">
           Auto-sleep {AUTO_SLEEP_LABELS[autoSleepAfter].toLowerCase()} ·{' '}
           <TextLink onClick={openAutoSleep}>Change</TextLink>
         </p>
@@ -199,7 +199,7 @@ function HealthPanel({
  * Dash's memory over the last two hours against the warning threshold: the
  * figure (the newest, or the point under the pointer, with its time), and the
  * line, green well under the threshold, amber as it nears, red over it
- * (`memoryColor`, D62). Main keeps the record; each new sample traces in.
+ * (`memoryColor`, a logged colour exception). Main keeps the record; each new sample traces in.
  * The figure and its headroom read the line's newest point, not the snapshot,
  * so the figure and the line's end can never disagree.
  */
@@ -226,9 +226,7 @@ function MemoryTimeline({ snapshot }: { snapshot: SystemHealthSnapshot }) {
   return (
     <div className="mx-5 grid gap-3 rounded-md bg-dialog-well px-4 pt-4 pb-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-xl font-medium text-ink tabular-nums">
-          {formatMemory(shown.value)}
-        </span>
+        <span className="type-title tabular-nums">{formatMemory(shown.value)}</span>
         <span className="type-label tabular-nums">
           {hovered ? ago(hovered.at, latest.at, 'exact') : headroomLabel(latest.value, threshold)}
         </span>

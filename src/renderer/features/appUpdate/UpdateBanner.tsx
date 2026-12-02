@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, RefreshCw, AlertTriangle, X } from 'lucide-react';
+import { CircleAlert, Download, RefreshCw, X } from 'lucide-react';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { Button, Meter } from '@renderer/ui/primitives';
@@ -38,9 +38,9 @@ export function UpdateBanner() {
       <Shell>
         <div className="flex items-center gap-2">
           <Download size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
-          <span className="truncate text-sm text-ink-2">Downloading {version}…</span>
+          <span className="type-body truncate">Downloading {version}…</span>
           {status.percent !== null && (
-            <span className="ml-auto text-sm tabular-nums text-ink-3">{status.percent}%</span>
+            <span className="type-label ml-auto tabular-nums">{status.percent}%</span>
           )}
         </div>
         <Meter
@@ -56,10 +56,10 @@ export function UpdateBanner() {
   if (status.state === 'ready' && !dismissed) {
     return (
       <Shell onClose={onClose}>
-        <p className="pr-6 text-sm text-ink">
+        <p className="type-body pr-6">
           {updateName(status.availableVersion, 'An update')} is ready.
         </p>
-        <p className="mt-0.5 text-sm text-ink-3">Your sessions re-attach after restarting.</p>
+        <p className="type-caption mt-0.5">Your sessions re-attach after restarting.</p>
         <Button
           size="sm"
           className="w-full mt-2"
@@ -80,12 +80,12 @@ export function UpdateBanner() {
     return (
       <Shell onClose={onClose}>
         <div className="flex items-start gap-2 pr-6">
-          <AlertTriangle size={14} strokeWidth={1.8} className="mt-0.5 shrink-0 text-state-fail" />
+          <CircleAlert size={14} strokeWidth={1.8} className="mt-0.5 shrink-0 text-state-fail" />
           <div className="min-w-0">
-            <p className="text-sm text-ink">
+            <p className="type-body">
               {updateName(status.availableVersion, 'An update')} could not be downloaded.
             </p>
-            <p className="mt-0.5 truncate text-sm text-ink-3" title={strandedError}>
+            <p className="type-caption mt-0.5 truncate" title={strandedError}>
               {strandedError}
             </p>
           </div>

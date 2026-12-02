@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
+import { GitCommitHorizontal, Loader2 } from 'lucide-react';
 import { useMinuteClock, useResource } from '@renderer/platform';
-import { Button } from '@renderer/ui/primitives';
+import { Button, EmptyState } from '@renderer/ui/primitives';
 import { reducedMotion } from '@renderer/lib';
 import { useRovingList } from '@renderer/ui/hooks';
 import { GraphSvg } from './GraphSvg';
@@ -139,20 +139,19 @@ export function CommitGraphView({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="flex items-center gap-3">
-          <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
-          <span className="text-base text-ink-2">Loading commit history...</span>
-        </div>
-      </div>
+      <EmptyState
+        className="h-full"
+        icon={
+          <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
+        }
+        title="Loading commit history..."
+      />
     );
   }
 
   if (!graphData || graphData.commits.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <span className="text-base text-ink-2">No commits found</span>
-      </div>
+      <EmptyState className="h-full" illustration={GitCommitHorizontal} title="No commits found" />
     );
   }
 

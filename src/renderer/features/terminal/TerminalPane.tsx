@@ -8,9 +8,9 @@ import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { cn, os } from '@renderer/lib';
 import { ipc } from '@renderer/platform';
-import { Button, Card } from '@renderer/ui/primitives';
+import { Button, Kbd } from '@renderer/ui/primitives';
 import resumingMark from '@renderer/assets/marks/resuming.svg';
-import { Overlay } from '@renderer/ui/components';
+import { Overlay, PaneCard } from '@renderer/ui/components';
 
 /** The card over an agent pane with no session: its client exited, or its start was cancelled. */
 const DETACHED_CARD = {
@@ -74,42 +74,35 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
       )}
       <Overlay open={restarting} background={terminalBg} passThrough>
         <div className="flex flex-col items-center gap-4">
-          <img src={resumingMark} alt="" className="size-16 animate-pulse opacity-60" />
-          <span className="text-base font-medium text-ink-3">Resuming your session...</span>
+          <img src={resumingMark} alt="" className="size-16 motion-safe:animate-pulse opacity-60" />
+          <span className="type-body">Resuming your session...</span>
         </div>
       </Overlay>
       <Overlay open={!!detached?.reconnecting} background={terminalBg}>
         <div className="flex items-center gap-2">
-          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
-          <span className="text-sm text-ink-2">Reconnecting…</span>
+          <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
+          <span className="type-body">Reconnecting…</span>
         </div>
       </Overlay>
       <Overlay open={!!detached && !detached.reconnecting} background={terminalBg}>
-        <Card className="max-w-90">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-hover text-icon">
-              <PlugZap size={16} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="type-heading">{card.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-2">{card.body}</p>
-            </div>
-            <Button size="sm" onClick={reattach}>
-              {card.action}
-            </Button>
-            {!cancelled && (
-              <p className="type-caption leading-relaxed">
-                Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd>{' '}
-                leaves it, <kbd>Ctrl+Z</kbd> detaches.
-              </p>
-            )}
-          </div>
-        </Card>
+        <PaneCard
+          icon={<PlugZap size={16} strokeWidth={1.8} />}
+          title={card.title}
+          body={card.body}
+        >
+          <Button size="sm" onClick={reattach}>
+            {card.action}
+          </Button>
+          {!cancelled && (
+            <p className="type-caption leading-relaxed">
+              Inside the pane: <Kbd>←</Kbd> on an empty prompt opens agent view, <Kbd>Esc</Kbd>{' '}
+              leaves it, <Kbd>Ctrl+Z</Kbd> detaches.
+            </p>
+          )}
+        </PaneCard>
       </Overlay>
       <Overlay open={isDragOver} tone="veil">
-        <div className="rounded-lg bg-select px-4 py-2 text-sm font-medium text-ink">
-          Drop files to paste paths
-        </div>
+        <div className="type-heading rounded-lg bg-select px-4 py-2">Drop files to paste paths</div>
       </Overlay>
     </div>
   );

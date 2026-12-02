@@ -204,7 +204,7 @@ function OrchestratorAccessSection() {
       >
         {enabled && (
           <div className="flex h-7.5 items-center gap-1 rounded-md bg-well pr-0.5 pl-2.5">
-            <code className="min-w-0 flex-1 truncate font-mono text-xs text-ink-2 select-all">
+            <code className="type-caption min-w-0 flex-1 truncate font-mono select-all">
               {command}
             </code>
             <CopyButton text={command} title="Copy path" />

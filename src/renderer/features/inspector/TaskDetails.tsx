@@ -241,7 +241,7 @@ function ContextPrompt({ text }: { text: string }) {
   return (
     <div className="pt-4">
       <DetailSection title="Context prompt" collapsible {...section}>
-        <div className="text-sm text-ink-2">
+        <div className="type-body">
           <Markdown text={text} />
         </div>
       </DetailSection>
