@@ -1,5 +1,5 @@
 name: Set up pnpm, Node and the dependencies
-description: pnpm at package.json's packageManager version, Node 24 with the pnpm store cached, and pnpm install.
+description: pnpm at package.json's packageManager version, Node at .nvmrc's with the pnpm store cached, and pnpm install.
 
 # Checkout stays in each job: a local action is read from the checked-out repo.
 runs:
@@ -9,7 +9,7 @@ runs:
 
     - uses: actions/setup-node@v5
       with:
-        node-version: 24
+        node-version-file: .nvmrc
         cache: pnpm
 
     - name: Install dependencies

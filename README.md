@@ -142,7 +142,7 @@ Dash needs:
 
 ## Development
 
-You need Node.js 24 (see `.nvmrc`) and [pnpm](https://pnpm.io/).
+You need Node.js 24 (see `.nvmrc`) and [pnpm](https://pnpm.io/) 12, which `packageManager` in package.json pins: an older pnpm switches to it on its own unless you turned that off.
 
 ```bash
 pnpm install  # also rebuilds the native modules for Electron
