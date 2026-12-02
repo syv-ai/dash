@@ -109,9 +109,13 @@ export async function comboboxChecks({ send, inPage, until, check, navigate }) {
   }
   const field = (placeholder) => `input[placeholder="${placeholder}"]`;
   const state = (placeholder) => inPage(pickerState, placeholder);
-  /** The state once `ok` holds of it (run in the page), else the last one read. */
-  async function stateWhen(placeholder, ok) {
-    await until(`(p) => { const s = (${pickerState})(p); return s && (${ok})(s); }`, placeholder);
+  /** The state once `ok(state, arg)` holds (run in the page, so it sees only `arg`), else the last one read. */
+  async function stateWhen(placeholder, ok, arg) {
+    await until(
+      `(p, a) => { const s = (${pickerState})(p); return s && (${ok})(s, a); }`,
+      placeholder,
+      arg,
+    );
     return state(placeholder);
   }
   /** Empty the focused field, as select-all and Backspace would. */
@@ -209,7 +213,7 @@ export async function comboboxChecks({ send, inPage, until, check, navigate }) {
     const at = ALL.indexOf(from.active[0]);
     const next = ALL[at + 1];
     await key('ArrowDown');
-    const moved = await stateWhen(ISSUES, (s) => s.active[0] !== from.active[0]);
+    const moved = await stateWhen(ISSUES, (s, was) => s.active[0] !== was, from.active[0]);
     await key('Enter');
     const ticked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
     await key('Enter');
@@ -233,7 +237,7 @@ export async function comboboxChecks({ send, inPage, until, check, navigate }) {
     await key('Enter');
     const ticked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
     await clear();
-    await stateWhen(ISSUES, (s) => s.rows.length === ALL.length);
+    await stateWhen(ISSUES, (s, n) => s.rows.length === n, ALL.length);
     const ok =
       found.active[0] === ALL[2] &&
       JSON.stringify(ticked.chips) === JSON.stringify(['#412', '#377']) &&
