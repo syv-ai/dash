@@ -144,8 +144,9 @@ const booted = app.whenReady().then(async () => {
       setOrchestratorAccess: async (enabled) =>
         (await import('@main/control')).setOrchestratorAccess(enabled),
       controlInfo: async () => (await import('@main/control')).controlInfo(),
+      // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>
-        (await import('@main/control')).answerOrchestratorAccess(answer),
+        (await import('@main/control').catch(() => null))?.answerOrchestratorAccess(answer),
     },
     links: await links,
   });
@@ -233,6 +234,9 @@ app.on('window-all-closed', () => {
 
 app.on('activate', () => {
   void (async () => {
+    // A Dock click during the first boot waits for it: the window must open
+    // after its IPC is registered.
+    await booted;
     if (!mainWindow()) await openWindow();
   })().catch((err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
