@@ -617,7 +617,7 @@ const EDITOR_SETTLE_MS = 2500;
 const WHATS_NEW_SETTLE_MS = 4500;
 // How long a task that is in review mode takes to say so once its terminal shows.
 const REVIEW_WAIT_MS = 3000;
-/** The app screens the UI plan compares step by step (U0), in their files' order. */
+/** The app screens the UI plan compares step by step, in their files' order. */
 const SCREENS = [
   'sidebar-expanded',
   'sidebar-collapsed',
