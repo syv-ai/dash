@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import type { CommitStreamEvent } from '@shared/commitStream';
+import type { CommitStreamEvent } from '@shared/git';
 import { bus, clock, ipc, unwrap, type Unsubscribe } from '@renderer/platform';
 import { commitRunReducer, initialRunningState, type CommitRunState } from './commitRunReducer';
 import { stageFiles } from './actions';

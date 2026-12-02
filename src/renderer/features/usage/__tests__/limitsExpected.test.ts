@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContextUsage, RateLimits } from '@shared/types';
+import type { ContextUsage, RateLimits } from '@shared/rateLimits';
 
 /* Whether the next start waits for the limits: learnt from this run's status lines. */
 

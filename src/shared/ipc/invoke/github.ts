@@ -1,4 +1,5 @@
-import type { GithubIssue, IpcResponse } from '../../types';
+import type { GithubIssue } from '../../github';
+import type { IpcResponse } from '../../types';
 import type { Invoke } from '../contract';
 
 /** GitHub issue search and linking (via the `gh` CLI). PRs go through prReview. */

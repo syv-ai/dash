@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project, TokenStatsRollup } from '@shared/types';
+import type { Project } from '@shared/types';
+import type { TokenStatsRollup } from '@shared/tokenStats';
 import {
   installWindow,
   makeElectronApiMock,

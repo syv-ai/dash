@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Bot, CircleCheck, Reply, RotateCcw } from 'lucide-react';
-import type { DiffComment, PrReviewThread } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReviewThread } from '@shared/pr';
 import { replyAnchor } from '@shared/diffComments';
 import { useCommentsStore } from '@renderer/features/comments';
 import { Composer } from '../DraftActions';

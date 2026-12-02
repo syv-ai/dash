@@ -19,7 +19,7 @@ import {
   type TreeSection,
   type TreeState,
 } from '../model';
-import type { FileChange, FileChangeStatus } from '@shared/types';
+import type { FileChange, FileChangeStatus } from '@shared/git';
 import { treeKey } from '@renderer/lib';
 
 function f(

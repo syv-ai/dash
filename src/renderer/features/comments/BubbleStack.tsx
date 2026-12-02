@@ -2,7 +2,7 @@ import type { Shade } from './types';
 import { CommentBubble } from './CommentBubble';
 import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
 import { lineLabel } from '@renderer/lib';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 
 interface Props {
   /** ≥1; >1 means stacked. */

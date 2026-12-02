@@ -1,4 +1,4 @@
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { commentCountsByScope, commentScope, useCommentsStore } from '@renderer/features/comments';
 import { connectWorkspaceHost } from '@renderer/features/editor/browser';
 import { gitStatus } from '@renderer/features/git';

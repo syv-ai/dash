@@ -1,4 +1,5 @@
-import type { PrListFilter, RelevantPr, RelevantPrs } from '@shared/types';
+import type { PrListFilter } from '@main/services/forge';
+import type { RelevantPr, RelevantPrs } from '@shared/pr';
 
 const newestFirst = (a: RelevantPr, b: RelevantPr) => b.number - a.number;
 

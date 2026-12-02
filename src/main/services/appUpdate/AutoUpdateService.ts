@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import { initialStatus, reduce, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
 import type { TelemetryEvent } from '@main/services/telemetry';

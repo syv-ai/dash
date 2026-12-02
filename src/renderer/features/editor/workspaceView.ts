@@ -1,6 +1,6 @@
 // What useEditorWorkspace makes of the store and the host, apart from React
 // and the stores, so Node tests reach it.
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { needsAttention } from '@shared/diffComments';
 import { commentBadge, type FileBadges } from '@renderer/features/files';
 import type { EditorView } from './types';

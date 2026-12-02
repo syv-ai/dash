@@ -1,12 +1,8 @@
 import { z } from 'zod';
 import { IpcError } from '@main/utils/errors';
-import type {
-  ActivityError,
-  ActivityState,
-  PermissionMode,
-  SupervisorSession,
-  TaskModel,
-} from '@shared/types';
+import type { ActivityError, ActivityState } from '@shared/activity';
+import type { PermissionMode, TaskModel } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
 import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '@main/claudeContract/supervisorOutput';

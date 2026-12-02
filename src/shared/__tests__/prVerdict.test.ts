@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PrReviewer } from '../types';
+import type { PrReviewer } from '../prVerdict';
 import { reviewVerdict } from '../prVerdict';
 
 describe('reviewVerdict', () => {

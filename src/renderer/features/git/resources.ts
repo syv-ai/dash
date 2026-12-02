@@ -2,13 +2,8 @@
  * What the git views read from main, keyed by what they show it for, so a
  * reply for another checkout or commit can never land under this one.
  */
-import type {
-  CommitDetail,
-  CommitGraphData,
-  CommitLinks,
-  EditorCommitListItem,
-  UpstreamCommits,
-} from '@shared/types';
+import type { CommitDetail, CommitGraphData, CommitLinks, UpstreamCommits } from '@shared/git';
+import type { EditorCommitListItem } from '@shared/editor';
 import { createResource, ipc, unwrap } from '@renderer/platform';
 
 /** Commits per page of the commit graph. */

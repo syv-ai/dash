@@ -1,4 +1,4 @@
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 import { createResource, ipc } from '@renderer/platform';
 
 export interface BlameKey {

@@ -12,7 +12,7 @@ import {
   withStaged,
 } from '../changeSections';
 import { buildTree, flattenTree, type ItemRow } from '@renderer/features/files';
-import type { FileChange, FileChangeStatus } from '@shared/types';
+import type { FileChange, FileChangeStatus } from '@shared/git';
 
 const f = (path: string, status: FileChangeStatus = 'modified', staged = false): FileChange => ({
   path,

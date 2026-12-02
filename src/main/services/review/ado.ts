@@ -4,10 +4,7 @@ import type {
   PrCheck,
   PullRequestInfo,
   PrIssue,
-  PrReaction,
-  PrReactionContent,
   PrReviewComment,
-  PrReviewer,
   PrDetailsThread,
   PrViewerInvolvement,
   PrViewerReview,
@@ -16,7 +13,9 @@ import type {
   PrVerdict,
   PrWriteError,
   RelevantPr,
-} from '@shared/types';
+} from '@shared/pr';
+import type { PrReaction, PrReactionContent } from '@shared/prReactions';
+import type { PrReviewer } from '@shared/prVerdict';
 import {
   AdoRequestError,
   AzureDevOpsService,

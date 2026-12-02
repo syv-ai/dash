@@ -5,7 +5,7 @@ import type {
   DiffCommentKind,
   DiffCommentLines,
   DiffCommentMove,
-} from '@shared/types';
+} from '@shared/diffComments';
 import { clearedBySent, linesOf, MAX_DIFF_COMMENT_MOVES, sameLines } from '@shared/diffComments';
 import { ipc, keyedQueue, offerMine, toast, writeStamps } from '@renderer/platform';
 

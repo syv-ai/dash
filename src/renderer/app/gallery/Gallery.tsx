@@ -20,7 +20,8 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import type { PullRequestInfo, RelevantPr, Task } from '@shared/types';
+import type { PullRequestInfo, RelevantPr } from '@shared/pr';
+import type { Task } from '@shared/types';
 import {
   Avatar,
   Badge,

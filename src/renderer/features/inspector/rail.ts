@@ -1,6 +1,6 @@
 /* What the collapsed task sidebar's rail (`TaskRail`) shows and where a click on it leads. */
 
-import type { GitStatus } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 import { isOutOfSync } from '@renderer/features/git';
 import type { SidebarView } from './sidebarState';
 

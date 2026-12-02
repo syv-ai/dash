@@ -1,4 +1,4 @@
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { GitService } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';

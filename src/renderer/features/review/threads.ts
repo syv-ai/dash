@@ -1,4 +1,4 @@
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import { lineSpan } from '@shared/lineRange';
 
 /** The threads still open: what prompts, counts and the new-comment toast are about. */

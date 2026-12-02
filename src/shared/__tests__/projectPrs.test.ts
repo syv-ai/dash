@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PrViewerInvolvement, RelevantPr } from '../types';
+import type { PrViewerInvolvement, RelevantPr } from '../pr';
 import { groupProjectPrs, prGroupOf, taskForPr } from '../projectPrs';
 
 const you = (over: Partial<PrViewerInvolvement> = {}): PrViewerInvolvement => ({

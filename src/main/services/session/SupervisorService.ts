@@ -4,7 +4,7 @@ import { app, powerMonitor } from 'electron';
 import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
-import type { SupervisorSession } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
 import { DatabaseService } from '@main/db';

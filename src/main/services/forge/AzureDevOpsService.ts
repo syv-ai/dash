@@ -1,4 +1,5 @@
-import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef, PrCheck } from '@shared/types';
+import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
+import type { PrCheck } from '@shared/pr';
 import { normalizeAdoProject } from '@shared/urls';
 import {
   AzCliMissingError,

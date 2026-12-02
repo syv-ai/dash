@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectPrGroups } from '@shared/projectPrs';
-import type { RelevantPr } from '@shared/types';
+import type { RelevantPr } from '@shared/pr';
 import { prListView, prRowRoute, unsupportedReason } from '../projectPrRows';
 
 const pr = { number: 1 } as RelevantPr;

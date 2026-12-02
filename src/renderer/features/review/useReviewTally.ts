@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { prScope } from '@shared/prScope';
-import type { PrReview } from '@shared/types';
+import type { PrReview } from '@shared/pr';
 import { useCommentsStore } from '@renderer/features/comments';
 import { reviewComments, reviewTally } from './outline';
 

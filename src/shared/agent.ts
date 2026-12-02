@@ -1,4 +1,4 @@
-import type { RepoListing } from './types';
+import type { RepoListing } from './editor';
 
 /**
  * A task's Claude Code scratchpad, as the Agent tab shows it: the folder its

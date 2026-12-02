@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BranchInfo } from '../types';
+import type { BranchInfo } from '../git';
 import { defaultBranch } from '../newTaskBranch';
 
 const branch = (name: string, ref = name): BranchInfo =>

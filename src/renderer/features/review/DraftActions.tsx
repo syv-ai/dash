@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Bot, Pencil, Trash2 } from 'lucide-react';
 import { canDemote } from '@shared/diffComments';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { useCommentsStore } from '@renderer/features/comments';
 import { CommentInputBar } from '@renderer/features/comments/views';
 import { IconButton } from '@renderer/ui/components';

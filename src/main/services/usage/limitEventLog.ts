@@ -2,7 +2,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { app } from 'electron';
 import { appendRotating } from '@main/utils/rotatingLog';
-import type { RateLimits } from '@shared/types';
+import type { RateLimits } from '@shared/rateLimits';
 
 /**
  * The evidence log for usage limits: every StopFailure and quota

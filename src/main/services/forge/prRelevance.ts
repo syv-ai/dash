@@ -1,4 +1,4 @@
-import type { CiState, PrCheck, PullRequestInfo } from '@shared/types';
+import type { CiState, PrCheck, PullRequestInfo } from '@shared/pr';
 
 /** Every PR from a branch, newest first, `current` on those that stand for it:
  *  every open one, else the newest merged or closed until the branch has a commit

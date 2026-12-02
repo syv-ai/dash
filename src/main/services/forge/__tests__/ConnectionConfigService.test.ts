@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AzureDevOpsConfig } from '@shared/types';
+import type { AzureDevOpsConfig } from '@shared/ado';
 
 /* A keychain as safeStorage presents it: a `v10` blob under this machine's
  * key, which another key (another build's or machine's keychain) can't open. */

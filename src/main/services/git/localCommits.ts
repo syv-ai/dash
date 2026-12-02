@@ -1,6 +1,6 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import type { CheckoutVsHead, PrFile } from '@shared/types';
+import type { CheckoutVsHead, PrFile } from '@shared/pr';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
 import { IpcError } from '@main/utils/errors';

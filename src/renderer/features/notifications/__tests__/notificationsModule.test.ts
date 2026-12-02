@@ -4,7 +4,8 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { PrReview, PrReviewThread, Project, Task } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
+import type { Project, Task } from '@shared/types';
 
 /*
  * The toasts the notifications module raises from the stores and main: each

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MoreHorizontal, Plug, Square, Trash2, Import } from 'lucide-react';
-import type { Project, SupervisorSession } from '@shared/types';
+import type { Project } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { useProjects } from '@renderer/state/projects';
 import { age } from '@shared/time';
 import { IconButton, ListRow, StatusDot, type AgentState } from '@renderer/ui/components';

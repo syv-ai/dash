@@ -1,4 +1,4 @@
-import type { ContextUsage, RateLimitInfo, RateLimits } from '@shared/types';
+import type { ContextUsage, RateLimitInfo, RateLimits } from '@shared/rateLimits';
 import { resetClock } from '@shared/rateLimits';
 import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
 import type { LimitKey } from '@renderer/state/runtime';

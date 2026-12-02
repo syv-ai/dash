@@ -4,10 +4,10 @@ import type {
   PrFile,
   PrProvider,
   PrReviewThread,
-  PrReviewer,
   PrState,
   PrWriteError,
-} from '@shared/types';
+} from '@shared/pr';
+import type { PrReviewer } from '@shared/prVerdict';
 import { dateTime, type ClockOptions } from '@shared/time';
 
 /** The forge's name, as people say it. */

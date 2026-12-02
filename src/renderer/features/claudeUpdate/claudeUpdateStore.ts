@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
 import { ipc, toast, unwrap } from '@renderer/platform';
 
 interface ClaudeUpdateStore {

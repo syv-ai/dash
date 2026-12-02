@@ -1,11 +1,4 @@
-import type {
-  PrDetails,
-  PrGitField,
-  PrReview,
-  PrState,
-  RelevantPr,
-  RelevantPrs,
-} from '@shared/types';
+import type { PrDetails, PrGitField, PrReview, PrState, RelevantPr, RelevantPrs } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { ago } from '@shared/time';
 import { githubProfileUrl } from '@shared/urls';

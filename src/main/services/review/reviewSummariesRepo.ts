@@ -1,7 +1,7 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
 import { parseDbTime } from '@shared/time';
-import type { PrProvider, PrReviewSummary } from '@shared/types';
+import type { PrProvider, PrReviewSummary } from '@shared/pr';
 
 /** A task's draft summary for a PR: the review's PR-level comment, which
  *  Submit posts and clears. */

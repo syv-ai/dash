@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActivityTelemetry, sessionCounts } from '../activityTelemetry';
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 
 const snap = (state: ActivityInfo['state'], extra: Partial<ActivityInfo> = {}) => ({
   t1: { state, ...extra } as ActivityInfo,

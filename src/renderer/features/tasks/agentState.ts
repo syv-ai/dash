@@ -1,4 +1,4 @@
-import type { ActivityError, ActivityInfo } from '@shared/types';
+import type { ActivityError, ActivityInfo } from '@shared/activity';
 import type { AgentState } from '@renderer/ui/components';
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DiffComment, PrReviewThread, PrViewerReview } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReviewThread, PrViewerReview } from '@shared/pr';
 import {
   canPost,
   draftsLine,

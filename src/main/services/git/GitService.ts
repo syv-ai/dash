@@ -17,7 +17,6 @@ import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
 import { IpcError } from '@main/utils/errors';
 import { killTree } from '@main/utils/killTree';
-import type { CommitClose, HookEvent } from '@shared/commitStream';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type {
   FileChange,
@@ -32,7 +31,9 @@ import type {
   CommitGraphData,
   CommitDetail,
   UpstreamCommits,
-} from '@shared/types';
+  CommitClose,
+  HookEvent,
+} from '@shared/git';
 
 const execFileAsync = promisify(execFile);
 

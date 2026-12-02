@@ -1,14 +1,16 @@
 import { EventEmitter } from 'events';
 import { broadcast } from '@main/utils/broadcast';
-import type {
-  ActivityState,
-  ActivityInfo,
-  ActivityTiming,
-  ToolActivity,
-  ActivityError,
-  SessionPermissionMode,
-} from '@shared/types';
+import type { ActivityState, ActivityInfo, ToolActivity, ActivityError } from '@shared/activity';
+import type { SessionPermissionMode } from '@shared/types';
 import type { SupervisorActivity } from './supervisorSession';
+
+/** When a task's session last spoke, and since when it waits; epoch ms, null when not known. */
+export interface ActivityTiming {
+  /** The last hook from the session (a prompt, a tool call, a turn's end). */
+  lastActiveAt: number | null;
+  /** When the current wait began; null unless the task waits. */
+  waitingSince: number | null;
+}
 
 interface PtyActivity {
   pid: number;

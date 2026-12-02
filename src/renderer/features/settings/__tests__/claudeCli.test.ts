@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/claude';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { claudeCli, recheckClaudeCli } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';

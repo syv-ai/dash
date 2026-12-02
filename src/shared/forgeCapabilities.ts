@@ -1,4 +1,4 @@
-import type { ForgeCapabilities, PrProvider } from './types';
+import type { ForgeCapabilities, PrProvider } from './pr';
 import { GITHUB_REACTIONS } from './prReactions';
 import { providerForRemote } from './urls';
 

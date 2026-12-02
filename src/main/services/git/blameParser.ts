@@ -1,4 +1,4 @@
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 
 /** All-zeros SHA git uses for not-yet-committed (working tree) lines. */
 export const UNCOMMITTED_SHA = '0000000000000000000000000000000000000000';

@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import type { ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/claude';
 import { knownProject } from './known';
 import {
   detectClaudeCli,

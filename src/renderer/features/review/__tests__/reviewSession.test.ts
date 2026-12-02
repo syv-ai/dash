@@ -4,7 +4,7 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { PrProvider, PrReview } from '@shared/types';
+import type { PrProvider, PrReview } from '@shared/pr';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 
 vi.mock('@renderer/platform/toast', () => ({

@@ -1,4 +1,5 @@
-import type { FileChange, RepoListing } from '@shared/types';
+import type { FileChange } from '@shared/git';
+import type { RepoListing } from '@shared/editor';
 import { createResource, ipc, unwrap } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
 

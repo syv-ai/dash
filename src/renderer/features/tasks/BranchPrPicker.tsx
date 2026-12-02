@@ -7,7 +7,8 @@ import {
   ArrowDown,
   ArrowRight,
 } from 'lucide-react';
-import type { BranchInfo, PullRequest, PullRequestState } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
+import type { PullRequest, PullRequestState } from '@shared/pr';
 import {
   Popover,
   PopoverTrigger,

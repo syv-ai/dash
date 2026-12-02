@@ -1,4 +1,5 @@
-import type { PermissionMode, PullRequest } from '@shared/types';
+import type { PermissionMode } from '@shared/types';
+import type { PullRequest } from '@shared/pr';
 
 /** A task started from a PR (the project page's Pull requests): the modal
  *  opens with the PR's head picked, and `review` enters review mode on the

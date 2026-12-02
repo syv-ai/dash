@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import { updateIndicator, interruptNote } from '../claudeUpdateCopy';
 
 const base: ClaudeUpdateState = {

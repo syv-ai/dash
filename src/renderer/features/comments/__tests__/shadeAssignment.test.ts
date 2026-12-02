@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { assignShades } from '../shadeAssignment';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 
 function c(over: Partial<DiffComment>): DiffComment {
   return {

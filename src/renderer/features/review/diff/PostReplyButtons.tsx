@@ -1,5 +1,5 @@
 import { CheckCheck, Loader2, Send } from 'lucide-react';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { useReviewSession } from '../reviewSession';
 import { Button } from '@renderer/ui/primitives';
 import type { PrThreadContext } from './usePrThreadContext';

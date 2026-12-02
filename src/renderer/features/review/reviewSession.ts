@@ -1,17 +1,16 @@
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
+import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
 import type {
-  DiffComment,
-  DiffCommentKind,
   PrProvider,
-  PrReactionContent,
   PrRef,
   PrReview,
   PrReviewComment,
   PrReviewSummary,
   PrVerdict,
   PrWriteError,
-} from '@shared/types';
+} from '@shared/pr';
+import type { PrReactionContent } from '@shared/prReactions';
 import { toggleReaction } from '@shared/prReactions';
 import { generalReplyBody } from '@shared/prGeneralReply';
 import { bus, ipc, keyedQueue, offerMine, writeStamps } from '@renderer/platform';

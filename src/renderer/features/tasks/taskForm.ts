@@ -1,10 +1,7 @@
-import type {
-  AzureDevOpsWorkItem,
-  BranchInfo,
-  GithubIssue,
-  PermissionMode,
-  TaskModel,
-} from '@shared/types';
+import type { AzureDevOpsWorkItem } from '@shared/ado';
+import type { BranchInfo } from '@shared/git';
+import type { GithubIssue } from '@shared/github';
+import type { PermissionMode, TaskModel } from '@shared/types';
 import type { TaskEffort } from '@shared/effort';
 import type { TaskModalDefaults } from '@renderer/state/ui';
 

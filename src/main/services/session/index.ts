@@ -5,6 +5,7 @@ import { forgetInbox } from './taskInbox';
 import { removeTaskSettings } from './taskSettings';
 
 export { activityEvents, activityMonitor } from './ActivityMonitor';
+export type { ActivityTiming } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
 export { isHookTarget } from './hookTarget';
 export {

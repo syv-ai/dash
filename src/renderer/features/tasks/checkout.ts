@@ -1,4 +1,5 @@
-import type { BranchInfo, CreateTaskOptions } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
+import type { CreateTaskOptions } from '@shared/types';
 
 /**
  * Whether the local branch the user picks is what the task runs on. A new

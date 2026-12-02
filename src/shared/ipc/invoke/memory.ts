@@ -1,4 +1,5 @@
-import type { IpcResponse, ProjectMemory } from '../../types';
+import type { IpcResponse } from '../../types';
+import type { ProjectMemory } from '../../memory';
 import type { Invoke } from '../contract';
 
 /** Claude Code auto-memory for a project; a memory's text is edited in the editor. */

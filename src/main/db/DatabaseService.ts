@@ -9,15 +9,14 @@ import type {
   Task,
   StoredTask,
   LinkedItem,
-  TokenStatsRollup,
   PermissionMode,
   TaskModel,
   TaskEnvChange,
   TaskLaunchOptions,
   TaskPatch,
-  TaskPort,
-  PortSource,
 } from '@shared/types';
+import type { TokenStatsRollup } from '@shared/tokenStats';
+import type { TaskPort, PortSource } from '@shared/ports';
 import { isPermissionMode, TASK_MODELS } from '@shared/types';
 import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';

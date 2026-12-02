@@ -1,4 +1,4 @@
-import type { PrReview } from '@shared/types';
+import type { PrReview } from '@shared/pr';
 import { rankMatches, replaceToken } from '@renderer/lib';
 import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
 

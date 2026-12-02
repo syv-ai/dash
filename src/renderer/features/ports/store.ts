@@ -5,7 +5,7 @@
  * page, and the probing it started is what the liveness reads.
  */
 import { create } from 'zustand';
-import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
+import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/ports';
 import {
   bus,
   createResource,

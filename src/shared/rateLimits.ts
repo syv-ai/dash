@@ -1,4 +1,52 @@
-import type { RateLimitInfo, RateLimits, StatusLineData, UsageLimitHit } from './types';
+export interface ContextUsage {
+  used: number;
+  total: number;
+  /** Always equals Math.min(100, Math.max(0, total > 0 ? (used / total) * 100 : 0)).
+   *  Pre-computed for rendering convenience; derived from used/total at creation time. */
+  percentage: number;
+}
+
+export interface SessionCost {
+  totalCostUsd: number;
+  totalDurationMs: number;
+  totalApiDurationMs: number;
+  totalLinesAdded: number;
+  totalLinesRemoved: number;
+}
+
+export interface RateLimitInfo {
+  usedPercentage: number;
+  /** When this rate limit window resets. Epoch seconds (NOT milliseconds). */
+  resetsAt: number;
+  /** The account hit this limit (`UsageLimitHit`): it reads full until it resets. */
+  reached?: true;
+}
+
+export interface RateLimits {
+  fiveHour?: RateLimitInfo;
+  sevenDay?: RateLimitInfo;
+}
+
+/**
+ * A usage limit the account has hit (a StopFailure `rate_limit`), held in
+ * main until the window resets, auto-resume fires or a turn succeeds.
+ */
+export interface UsageLimitHit {
+  /** The window that was hit; null when Dash can't tell (a "usage limit"). */
+  limit: keyof RateLimits | null;
+  /** When it resets, epoch seconds; 0 when unknown. */
+  resetsAt: number;
+  /** When it was hit, epoch ms. */
+  hitAt: number;
+}
+
+export interface StatusLineData {
+  contextUsage: ContextUsage;
+  cost?: SessionCost;
+  rateLimits?: RateLimits;
+  model?: string;
+  updatedAt: number; // epoch ms
+}
 
 /*
  * The account's rate limits, merged from every session's status line.

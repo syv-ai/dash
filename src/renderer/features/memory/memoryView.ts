@@ -3,8 +3,9 @@ import {
   MEMORY_INDEX_MAX_BYTES,
   MEMORY_INDEX_MAX_LINES,
   MEMORY_TYPES,
-} from '@shared/types';
-import type { MemoryEntry, MemoryType, ProjectMemory, Task } from '@shared/types';
+} from '@shared/memory';
+import type { MemoryEntry, MemoryType, ProjectMemory } from '@shared/memory';
+import type { Task } from '@shared/types';
 import { plural } from '@renderer/lib';
 
 export const MEMORY_TYPE_LABELS: Record<MemoryType, string> = {

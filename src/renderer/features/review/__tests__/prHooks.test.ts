@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RelevantPr } from '@shared/types';
+import type { RelevantPr } from '@shared/pr';
 import type { ResourceState } from '@renderer/platform';
 import { failure, projectPrListing } from '../prHooks';
 import type { ProjectPrsListed } from '../prStore';

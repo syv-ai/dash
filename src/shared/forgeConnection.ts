@@ -1,4 +1,5 @@
-import type { ConnectionNeeded, IpcErrorCode } from './types';
+import type { ConnectionNeeded } from './pr';
+import type { IpcErrorCode } from './types';
 
 const NEEDED: Partial<Record<IpcErrorCode, ConnectionNeeded>> = {
   UNAUTHORIZED: 'reconnect',

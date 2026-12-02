@@ -1,10 +1,5 @@
-import type {
-  IpcFailure,
-  IpcResponse,
-  RemoteControlState,
-  RendererSleepReason,
-  TerminalSnapshot,
-} from '../../types';
+import type { IpcFailure, IpcResponse } from '../../types';
+import type { RemoteControlState, RendererSleepReason, TerminalSnapshot } from '../../pty';
 import type { Invoke } from '../contract';
 
 /** Terminal lifecycle, remote control and terminal snapshots. */

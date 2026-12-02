@@ -1,5 +1,5 @@
 /** The Claude Code CLI Dash found: one value for the whole renderer. */
-import type { ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/claude';
 import { createResource, ipc, isAbortError, unwrap } from '@renderer/platform';
 
 async function detect(opts?: { refresh?: boolean }): Promise<ClaudeCliInfo> {

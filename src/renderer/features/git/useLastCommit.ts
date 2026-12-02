@@ -1,4 +1,4 @@
-import type { EditorCommitListItem } from '@shared/types';
+import type { EditorCommitListItem } from '@shared/editor';
 import { useResource } from '@renderer/platform';
 import { lastCommit } from './resources';
 

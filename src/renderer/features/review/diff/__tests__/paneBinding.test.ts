@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import {
   EditorController,
   type EditorView,

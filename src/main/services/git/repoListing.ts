@@ -1,7 +1,7 @@
 import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
-import type { RepoListing } from '@shared/types';
+import type { RepoListing } from '@shared/editor';
 import { hasCommit } from './commitHistory';
 import { withinGitRepo } from './gitPresence';
 import { isDirectory, listPlainFolder } from './plainFolder';

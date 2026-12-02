@@ -13,7 +13,7 @@ import {
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import type { HookEvent } from '@shared/commitStream';
+import type { HookEvent } from '@shared/git';
 
 const activeCommits = new Map<string, { cancel: () => void }>();
 

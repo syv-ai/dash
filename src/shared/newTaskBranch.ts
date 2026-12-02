@@ -1,4 +1,4 @@
-import type { BranchInfo } from './types';
+import type { BranchInfo } from './git';
 
 /**
  * The branch New task starts on: the project's default base (`baseRef`) when

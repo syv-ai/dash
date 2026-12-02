@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import type { IRange, editor as monacoEditor } from 'monaco-editor';
 import { isPrScope } from '@shared/prScope';
-import type { DiffComment, DiffCommentInput, DiffCommentMove } from '@shared/types';
+import type { DiffComment, DiffCommentInput, DiffCommentMove } from '@shared/diffComments';
 import {
   isDirty,
   onWorkingModel,
@@ -1203,7 +1203,7 @@ async function check(seed: number, steps: number): Promise<string | null> {
 /** What one step takes at most, with room for a shrink. */
 const MS_PER_STEP = 2;
 
-describe('diff comment positions, over random sessions (D98–D100)', () => {
+describe('diff comment positions, over random sessions', () => {
   beforeAll(() => {
     mainSide.db = new Database(':memory:');
     runMigrations({ hasGit: () => false });

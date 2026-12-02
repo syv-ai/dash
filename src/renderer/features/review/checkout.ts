@@ -1,4 +1,4 @@
-import type { CheckoutVsHead } from '@shared/types';
+import type { CheckoutVsHead } from '@shared/pr';
 import { plural } from '@renderer/lib';
 
 /** What the diff's right side is in review mode, and why it isn't the

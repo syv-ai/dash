@@ -1,4 +1,4 @@
-import type { PrDetails, PrReview } from '@shared/types';
+import type { PrDetails, PrReview } from '@shared/pr';
 import { prLocalStats } from '@main/services/git';
 import type { PrContext, ForgeProvider } from './types';
 

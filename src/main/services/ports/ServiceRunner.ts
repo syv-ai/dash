@@ -1,6 +1,6 @@
 import path from 'path';
 import type { WebContents } from 'electron';
-import type { TaskPort, PortLiveness } from '@shared/types';
+import type { TaskPort, PortLiveness } from '@shared/ports';
 import type { AddTabOpts } from '@shared/drawerTabs';
 import type { ToastPayload } from '@shared/toast';
 // Service tab ids derive from the label via the shared slugifier (50-char cap is

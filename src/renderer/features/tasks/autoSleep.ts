@@ -4,7 +4,7 @@
  * about 400 MB; a sleeping one holds nothing and wakes with its context when
  * the task is opened.
  */
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import type { AutoSleepAfter } from '@renderer/state/settings';
 import { idleTaskIds } from '@renderer/state/runtime';
 

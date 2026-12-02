@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AzureDevOpsConfig } from '@shared/types';
+import type { AzureDevOpsConfig } from '@shared/ado';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* Saving or removing a project's Azure DevOps connection tells the PR cache,

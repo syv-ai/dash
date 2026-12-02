@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Bot, Loader2 } from 'lucide-react';
-import type { DiffComment, PrReview, PrVerdict, PrWriteError } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReview, PrVerdict, PrWriteError } from '@shared/pr';
 import { prScope } from '@shared/prScope';
 import { useReviewSession } from './reviewSession';
 import { useTaskReview } from './diff/useTaskReview';

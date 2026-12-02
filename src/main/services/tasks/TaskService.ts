@@ -1,17 +1,16 @@
 import type {
   CreateTaskInput,
   CreateTaskResult,
-  CreateTaskRunOptions,
   DeleteTaskOptions,
   LinkedAdoWorkItem,
   LinkedGithubIssue,
   LinkedItem,
   Project,
-  RemoveWorktreeOptions,
   StoredTask,
   Task,
   TaskPatch,
 } from '@shared/types';
+import type { RemoveWorktreeOptions } from '@main/services/worktree';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { DatabaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
@@ -38,6 +37,10 @@ import {
 import { taskEvents } from './taskEvents';
 import { taskLifecycle } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
+
+/** How `TaskService.create` runs: who asked, and whether it starts the session
+ *  itself (the API) or leaves that to the pane that mounts next (the UI). */
+export type CreateTaskRunOptions = { startSession: boolean; source: 'ui' | 'api' };
 
 /** The line an API-created task's first message starts with. */
 export const UNATTENDED_INSTRUCTION =

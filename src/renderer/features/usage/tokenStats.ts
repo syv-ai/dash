@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { TokenStatsRollup } from '@shared/types';
+import type { TokenStatsRollup } from '@shared/tokenStats';
 import { bus, createGeneration, ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 

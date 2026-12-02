@@ -1,6 +1,6 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
-import type { PrRef } from '@shared/types';
+import type { PrRef } from '@shared/pr';
 
 /** The PR a task is in review mode for (the sidebar's PR button), until the
  *  person exits it or it stops being relevant (see `settleReviewMode`). */

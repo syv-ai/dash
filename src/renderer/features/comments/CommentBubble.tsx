@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Anchor, Bot, MessageSquare, Pencil, Undo2, X } from 'lucide-react';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import type { Shade } from './types';
 import { cn } from '@renderer/lib';
 import { BubbleShell } from './BubbleShell';

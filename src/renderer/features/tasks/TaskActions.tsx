@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Power, MoreHorizontal } from 'lucide-react';
-import type { ActivityState } from '@shared/types';
+import type { ActivityState } from '@shared/activity';
 import { IconButton } from '@renderer/ui/components';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@renderer/ui/primitives';
 import { TaskMenuItems, useTaskMenuFocus } from './TaskMenuItems';

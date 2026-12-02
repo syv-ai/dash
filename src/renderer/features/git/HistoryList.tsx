@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowUp, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { age } from '@shared/time';
-import type { FileChange } from '@shared/types';
+import type { FileChange } from '@shared/git';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';

@@ -7,7 +7,7 @@ import {
   shouldCheck,
   type UpdateEvent,
 } from '../autoUpdateState';
-import type { AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 const T0 = 1_700_000_000_000;
 

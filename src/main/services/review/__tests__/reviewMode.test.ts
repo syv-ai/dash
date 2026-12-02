@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PrRef, RelevantPr, RelevantPrs } from '@shared/types';
+import type { PrRef, RelevantPr, RelevantPrs } from '@shared/pr';
 import {
   defaultReviewPr,
   reviewModeHolds,

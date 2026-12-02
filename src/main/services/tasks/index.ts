@@ -3,4 +3,5 @@ export { taskEvents } from './taskEvents';
 export { taskNoticeBoard } from './taskNotices';
 export type { TaskNotice, TaskNoticeBoard } from './taskNotices';
 export { TaskService } from './TaskService';
+export type { CreateTaskRunOptions } from './TaskService';
 export { setTaskLifecyclePort } from './taskLifecyclePort';

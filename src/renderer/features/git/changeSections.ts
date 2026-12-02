@@ -4,7 +4,7 @@
  * which row reads as the editor's file, what a row's stage button and hover
  * actions do, and which files a whole tree marks staged.
  */
-import type { FileChange } from '@shared/types';
+import type { FileChange } from '@shared/git';
 import {
   buildTree,
   subtreeChanges,

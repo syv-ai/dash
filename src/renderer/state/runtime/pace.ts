@@ -1,4 +1,4 @@
-import type { RateLimitInfo, RateLimits } from '@shared/types';
+import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
 
 /*
  * Pace, in two parts. The barometer: how fast a usage limit is

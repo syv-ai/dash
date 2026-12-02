@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffCommentInput } from '@shared/types';
+import type { DiffCommentInput } from '@shared/diffComments';
 
 let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));

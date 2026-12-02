@@ -1,4 +1,4 @@
-import type { GitStatus } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 
 /** The branch and its upstream have moved apart: Files' sync text and the rail's counts show. */
 export const isOutOfSync = (status: Pick<GitStatus, 'hasUpstream' | 'ahead' | 'behind'>): boolean =>

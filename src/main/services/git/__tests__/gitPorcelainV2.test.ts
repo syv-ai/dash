@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseBranchHeaders, parsePorcelainV2Z } from '../GitService';
-import type { FileChange } from '@shared/types';
+import type { FileChange } from '@shared/git';
 
 /**
  * `git status --porcelain=v2 -z` emits NUL-terminated records. Unlike the

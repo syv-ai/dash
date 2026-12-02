@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { MemoryEntry, ProjectMemory, Task } from '@shared/types';
+import type { MemoryEntry, ProjectMemory } from '@shared/memory';
+import type { Task } from '@shared/types';
 import {
   listMemories,
   memoryGroups,

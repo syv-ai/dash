@@ -1,4 +1,5 @@
-import type { Task, ActivityInfo } from '@shared/types';
+import type { Task } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import { agentState, ROLLUP_ORDER, type RollupState } from '@renderer/features/tasks';
 
 /**

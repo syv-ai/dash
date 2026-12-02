@@ -9,7 +9,7 @@ import {
   DisclosureChevron,
 } from '@renderer/ui/primitives';
 import { ListRow } from '@renderer/ui/components';
-import type { HookStatus } from '@shared/commitStream';
+import type { HookStatus } from '@shared/git';
 import type { CommitRunState, HookRecord } from './commitRunReducer';
 
 interface CommitRunViewProps {

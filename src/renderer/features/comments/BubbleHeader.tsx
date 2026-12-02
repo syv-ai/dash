@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Bot, MessageSquare } from 'lucide-react';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import { Badge } from '@renderer/ui/primitives';
 import { DraftBadge, MovedBadge } from './DraftBadges';
 

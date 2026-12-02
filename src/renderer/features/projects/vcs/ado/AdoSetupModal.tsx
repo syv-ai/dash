@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { AdoConnection } from '@shared/types';
+import type { AdoConnection } from '@shared/ado';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { adoConfig, adoKeptLine, adoReadOnlyLine, useAdoConnectionsWritable } from './adoConfig';

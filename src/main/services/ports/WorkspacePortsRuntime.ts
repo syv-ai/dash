@@ -4,7 +4,7 @@ import { loadWorkspacePorts, loadPortOverrides } from './workspacePortsConfig';
 import { allocatePorts } from './portAllocator';
 import { composeWorktreeEnv, formatEnvExport } from './derivedEnv';
 import { DatabaseService } from '@main/db';
-import type { TaskPort } from '@shared/types';
+import type { TaskPort } from '@shared/ports';
 
 const GITIGNORE_FILE = '.gitignore';
 

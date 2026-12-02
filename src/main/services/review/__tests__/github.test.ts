@@ -1,6 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import type { PrSubmission } from '@shared/types';
-import type { PrContext } from '../types';
+import type { PrContext, PrSubmission } from '../types';
 import prFixture from './fixtures/github-pr.json';
 import relevantFixture from './fixtures/github-relevant-prs.json';
 import {

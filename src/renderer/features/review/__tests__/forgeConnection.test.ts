@@ -4,7 +4,8 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Project, PullRequestInfo, RelevantPr, Task } from '@shared/types';
+import type { Project, Task } from '@shared/types';
+import type { PullRequestInfo, RelevantPr } from '@shared/pr';
 
 // The projects store pulls in renderer-only modules; stub them as prStore.test does.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({

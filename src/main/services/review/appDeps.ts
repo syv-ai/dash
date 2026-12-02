@@ -1,4 +1,4 @@
-import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/types';
+import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { ConnectionConfigService } from '@main/services/forge';

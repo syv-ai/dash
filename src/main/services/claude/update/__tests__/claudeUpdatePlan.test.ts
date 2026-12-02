@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import {
   activeTaskIds,
   findOutdated,

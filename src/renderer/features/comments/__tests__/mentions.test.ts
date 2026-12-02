@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PrReviewComment, PrReviewThread } from '@shared/types';
+import type { PrReviewComment, PrReviewThread } from '@shared/pr';
 import { MENTION, mentionAt, mentionCandidates } from '../mentions';
 
 const comment = (author: string): PrReviewComment => ({

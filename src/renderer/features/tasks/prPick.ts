@@ -5,7 +5,7 @@
  */
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
-import type { PullRequest } from '@shared/types';
+import type { PullRequest } from '@shared/pr';
 import { preparePrBranch, type PreparedPr, type PrSource } from './resources';
 
 export type PrPick = { projectId: string; pr: PullRequest } & (

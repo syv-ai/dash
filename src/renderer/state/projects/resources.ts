@@ -2,7 +2,7 @@
  * What the New task dialog reads of a project before it opens, so it paints at
  * its final layout: projectsModule warms them for the active project.
  */
-import type { BranchInfo } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
 import { createResource, ipc, unwrap } from '@renderer/platform';
 
 /** The branches a checkout already knows (local refs, no fetch), by its path. */

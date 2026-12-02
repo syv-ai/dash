@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { FileChange, GitStatus } from '@shared/types';
+import type { FileChange, GitStatus } from '@shared/git';
 import { railParts, RAIL_SHOW } from '../rail';
 
 const file = (path: string, staged = false): FileChange => ({

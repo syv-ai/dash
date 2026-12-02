@@ -1,4 +1,4 @@
-import type { PrReviewThread } from '@shared/types';
+import type { PrReviewThread } from '@shared/pr';
 import type { RailMarkSource } from '@renderer/features/editor';
 import { threadHeadline } from '../outline';
 

@@ -42,7 +42,8 @@ import {
 } from './changeSections';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
-import type { FileChange, RepoListing } from '@shared/types';
+import type { FileChange } from '@shared/git';
+import type { RepoListing } from '@shared/editor';
 import { useGitStatus } from './gitStore';
 import { addToGitignore, discardFiles, stageFiles, unstageFiles } from './actions';
 import { toast } from '@renderer/platform';

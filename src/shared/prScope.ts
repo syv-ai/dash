@@ -1,4 +1,4 @@
-import type { PrProvider } from './types';
+import type { PrProvider } from './pr';
 
 /** The diff-comment scope of a PR's drafts: 'pr:<provider>:<number>'. The one
  *  owner of that format; everything that builds or reads it comes here. */

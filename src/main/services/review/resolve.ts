@@ -1,4 +1,5 @@
-import type { PrProvider, Project } from '@shared/types';
+import type { PrProvider } from '@shared/pr';
+import type { Project } from '@shared/types';
 import type { AdoAccess } from '@main/services/forge';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';

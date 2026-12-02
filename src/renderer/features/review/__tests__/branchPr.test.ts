@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PullRequestInfo, RelevantPr } from '@shared/types';
+import type { PullRequestInfo, RelevantPr } from '@shared/pr';
 import { branchPr } from '../branchPr';
 
 const listed = (number: number): RelevantPr => ({

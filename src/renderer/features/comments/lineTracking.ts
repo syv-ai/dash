@@ -1,4 +1,4 @@
-import type { DiffCommentLines } from '@shared/types';
+import type { DiffCommentLines } from '@shared/diffComments';
 
 /**
  * One change of a file's text, as lines: a range of the text before it, and

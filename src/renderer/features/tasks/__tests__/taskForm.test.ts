@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BranchInfo } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
 import { initialTaskForm, setField, taskFormReducer, type TaskForm } from '../taskForm';
 
 const branch = (name: string): BranchInfo => ({

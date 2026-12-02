@@ -1,4 +1,4 @@
-import type { PrState } from '@shared/types';
+import type { PrState } from '@shared/pr';
 import { cn } from '@renderer/lib';
 import { prStateIcon, prStatusText } from './prStatus';
 

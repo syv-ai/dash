@@ -1,4 +1,4 @@
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import {
   createSignal,
   createTrackedZones,

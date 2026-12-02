@@ -1,9 +1,6 @@
-import type {
-  ActivityError,
-  RateLimits,
-  SessionPermissionMode,
-  UsageLimitHit,
-} from '@shared/types';
+import type { ActivityError } from '@shared/activity';
+import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
+import type { SessionPermissionMode } from '@shared/types';
 import { unwiredPort } from '@main/utils/unwiredPort';
 
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */

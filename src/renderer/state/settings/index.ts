@@ -11,5 +11,7 @@ export {
   clampKeptReady,
 } from './domains';
 export type { AutoSleepAfter, TerminalThemeId } from './domains';
+/** @internal Test seam: the usage-threshold notification test builds the setting. */
+export type { UsageThresholds } from './domains';
 /** @internal Test seam: the terminal theme test checks every id has a theme. */
 export { TERMINAL_THEME_IDS } from './domains';

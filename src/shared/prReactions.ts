@@ -1,4 +1,21 @@
-import type { PrReaction, PrReactionContent } from './types';
+/** A reaction on a PR comment: GitHub's eight, or ADO's one, a like. */
+export type PrReactionContent =
+  | 'THUMBS_UP'
+  | 'THUMBS_DOWN'
+  | 'LAUGH'
+  | 'HOORAY'
+  | 'CONFUSED'
+  | 'HEART'
+  | 'ROCKET'
+  | 'EYES'
+  | 'LIKE';
+
+/** One reaction on a comment: how many gave it, and whether the viewer did. */
+export interface PrReaction {
+  content: PrReactionContent;
+  count: number;
+  viewerReacted: boolean;
+}
 
 /** Every reaction, in the order a comment lists them: GitHub's eight in
  *  GitHub's order, then ADO's like. */

@@ -6,14 +6,22 @@ import type {
   PullRequest,
   PullRequestInfo,
   PrReviewComment,
-  PrListFilter,
-  PrReactionContent,
-  PrSubmission,
+  PrVerdict,
   RelevantPr,
   SubmitResult,
-} from '@shared/types';
+} from '@shared/pr';
+import type { PrReactionContent } from '@shared/prReactions';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
-import type { AdoAccess, FailedCheck } from '@main/services/forge';
+import type { AdoAccess, FailedCheck, PrListFilter } from '@main/services/forge';
+
+/** What a submit sends: the verdict, its summary, and the task's drafts for the PR. */
+export interface PrSubmission {
+  verdict: PrVerdict;
+  body: string;
+  /** New threads, on the PR's (RIGHT) side. */
+  comments: { draftId: string; path: string; startLine: number; endLine: number; body: string }[];
+  replies: { draftId: string; threadId: string; body: string }[];
+}
 
 /** Where a PR call runs: the checkout, its project, and (ADO) the credentials. */
 export interface PrContext {

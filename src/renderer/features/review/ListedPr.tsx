@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { PrDetails, RelevantPr } from '@shared/types';
+import type { PrDetails, RelevantPr } from '@shared/pr';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
 import { Badge, Button, Card, Skeleton, TextLink, Tooltip } from '@renderer/ui/primitives';

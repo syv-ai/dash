@@ -1,5 +1,6 @@
 export { adoBuildIdOf, adoLogExcerpt, adoLogStartLine, adoTimelineFailure } from './adoCi';
 export { adoPrListQuery, mapAdoPrList, mapAdoRelevantPrs } from './adoPr';
+export type { PrListFilter } from './adoPr';
 export {
   AdoRequestError,
   AzureDevOpsService,

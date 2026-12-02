@@ -1,5 +1,5 @@
 import { MessageSquare } from 'lucide-react';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import {
   buildReviewPrompt,
   onBranchPrs,

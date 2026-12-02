@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import { BranchPrLabel } from '../BranchPrLabel';
 import type { BranchPrs } from '../prDetectionTargets';
 

@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import type { DirEntry, RepoListing } from '@shared/types';
+import type { DirEntry, RepoListing } from '@shared/editor';
 
 /** How many entries a plain folder's listing walks before it stops descending. */
 export const PLAIN_LISTING_CAP = 5000;

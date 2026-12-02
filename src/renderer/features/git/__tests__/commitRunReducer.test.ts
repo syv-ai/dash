@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { CommitStreamEvent } from '@shared/commitStream';
+import type { CommitStreamEvent } from '@shared/git';
 import { commitRunReducer, initialRunningState } from '../commitRunReducer';
 
 const REQ = 'req-1';

@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 
 /** ClaudeUpdateService's decisions, pure: outdated sessions, active tasks, the next "restart when done" step. */

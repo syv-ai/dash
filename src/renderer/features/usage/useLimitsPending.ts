@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { RateLimits } from '@shared/types';
+import type { RateLimits } from '@shared/rateLimits';
 import { storage, useStartupWindow } from '@renderer/platform';
 import { LIMITS_EXPECTED, LIMITS_WAIT_MS } from './limitsExpected';
 

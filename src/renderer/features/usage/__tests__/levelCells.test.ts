@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { RateLimits } from '@shared/types';
+import type { RateLimits } from '@shared/rateLimits';
 import { mergeRateLimits, resetClock } from '@shared/rateLimits';
 import { formatTtr } from '@renderer/lib';
 import { levelCells } from '../levels';

@@ -25,7 +25,8 @@
  * - its branch PRs show the mode PR's head past the loaded one (a push): the
  *   review at once, once per head seen (else a push lingers until the next poll).
  */
-import type { PullRequestInfo, Task } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
+import type { Task } from '@shared/types';
 import { gitStatus, headMoved, useGit } from '@renderer/features/git';
 import { clock, type Teardown } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';

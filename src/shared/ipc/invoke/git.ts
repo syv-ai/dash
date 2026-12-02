@@ -5,9 +5,9 @@ import type {
   CommitLinks,
   GitIndexRequest,
   GitStatus,
-  IpcResponse,
   UpstreamCommits,
-} from '../../types';
+} from '../../git';
+import type { IpcResponse } from '../../types';
 import type { Invoke } from '../contract';
 
 /** Git operations: detection and init, status and diff, staging, commit (with live hook events), push, branches and the commit graph. */

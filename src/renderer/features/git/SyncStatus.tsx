@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import type { GitStatus } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 import { TextLink, Tooltip } from '@renderer/ui/primitives';
 import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 

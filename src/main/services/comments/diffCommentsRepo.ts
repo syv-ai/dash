@@ -7,8 +7,8 @@ import type {
   DiffCommentInput,
   DiffCommentKind,
   DiffCommentMove,
-  PrProvider,
-} from '@shared/types';
+} from '@shared/diffComments';
+import type { PrProvider } from '@shared/pr';
 
 interface DiffCommentRow {
   id: string;

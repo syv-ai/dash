@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { RefreshCw, TriangleAlert } from 'lucide-react';
-import type { ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/claude';
 import { cn } from '@renderer/lib';
 import { recheckClaudeCli } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui/primitives';
@@ -44,11 +44,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
           {info.path && <p className="type-caption truncate">{info.path}</p>}
         </div>
         <Button variant="secondary" size="sm" onClick={() => void recheck()} disabled={checking}>
-          <RefreshCw
-            size={14}
-            strokeWidth={1.8}
-            className={cn(checking && 'animate-spin')}
-          />
+          <RefreshCw size={14} strokeWidth={1.8} className={cn(checking && 'animate-spin')} />
           Check again
         </Button>
       </PaneCard>

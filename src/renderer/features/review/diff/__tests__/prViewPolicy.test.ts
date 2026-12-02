@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { composerKind, defaultKind, draftSubmitLabel, isInlineThread } from '../prViewPolicy';
-import type { PrReviewThread } from '@shared/types';
+import type { PrReviewThread } from '@shared/pr';
 
 describe('PR view policy', () => {
   it("starts a comment on someone else's PR, else a note", () => {

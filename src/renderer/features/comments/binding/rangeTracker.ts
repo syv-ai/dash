@@ -1,6 +1,6 @@
 import type { editor as monacoEditor } from 'monaco-editor';
 import { isReplyDraft, linesOf, sameLines } from '@shared/diffComments';
-import type { DiffComment, DiffCommentLines } from '@shared/types';
+import type { DiffComment, DiffCommentLines } from '@shared/diffComments';
 import { createSignal, type Signal } from '@renderer/features/editor';
 import { WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';

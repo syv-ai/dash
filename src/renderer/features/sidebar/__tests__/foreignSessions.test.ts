@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { Project, SupervisorSession, Task } from '@shared/types';
+import type { Project, Task } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { foreignSessionsFor, taskOwnership } from '../foreignSessions';
 
 const project = { id: 'p', name: 'p', path: '/repo' } as Project;

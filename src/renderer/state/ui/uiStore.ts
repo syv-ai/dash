@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { PrRef, Project, Task } from '@shared/types';
+import type { PrRef } from '@shared/pr';
+import type { Project, Task } from '@shared/types';
 import { parseAdoRemote } from '@shared/urls';
 import { useProjects } from '@renderer/state/projects';
 import { track } from '@renderer/platform';

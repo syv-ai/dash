@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ServiceRunner } from '../ServiceRunner';
-import type { TaskPort } from '@shared/types';
+import type { TaskPort } from '@shared/ports';
 
 function port(over: Partial<TaskPort>): TaskPort {
   return {

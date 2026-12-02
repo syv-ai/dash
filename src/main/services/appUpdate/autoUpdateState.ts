@@ -1,4 +1,4 @@
-import type { AutoUpdateState, AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateState, AutoUpdateStatus } from '@shared/autoUpdate';
 
 /**
  * AutoUpdateService's pure state machine: updater event → status, and when a

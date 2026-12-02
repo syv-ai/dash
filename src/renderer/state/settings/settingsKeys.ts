@@ -15,16 +15,11 @@ import {
   clampKeptReady,
   type AutoSleepAfter,
   type TerminalThemeId,
+  type UsageThresholds,
 } from './domains';
 import { NOTIFICATION_SOUNDS, type NotificationSound } from '@renderer/platform';
 import { os } from '@renderer/lib';
-import {
-  PERMISSION_MODES,
-  TASK_MODELS,
-  type PermissionMode,
-  type TaskModel,
-  type UsageThresholds,
-} from '@shared/types';
+import { PERMISSION_MODES, TASK_MODELS, type PermissionMode, type TaskModel } from '@shared/types';
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
 import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';

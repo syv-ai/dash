@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FolderOpen, GitBranch, GitGraph, Globe, Plus, Settings, Trash2 } from 'lucide-react';
-import type { ActivityInfo, Project, Task } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
+import type { Project, Task } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
 import { useRuntime } from '@renderer/state/runtime';
 import {

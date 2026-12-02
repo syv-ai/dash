@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import type { AdoConnection } from '@shared/types';
+import type { AdoConnection } from '@shared/ado';
 import {
   adoConfig,
   useAdoConnectionsWritable,

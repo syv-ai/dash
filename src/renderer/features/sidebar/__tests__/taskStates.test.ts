@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { ActivityInfo, Project, Task } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
+import type { Project, Task } from '@shared/types';
 import { liveRows, newTaskProjectId, orderTasksByState, taskGroups } from '../taskStates';
 
 const project = (id: string) => ({ id, name: `Project ${id}` }) as Project;

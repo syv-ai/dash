@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import { prOutcomes } from '../prOutcomes';
 
 const pr = (

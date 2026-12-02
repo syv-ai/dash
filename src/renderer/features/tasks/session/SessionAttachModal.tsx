@@ -1,4 +1,4 @@
-import type { SupervisorSession } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { DialogHeader } from '@renderer/ui/blocks';
 import { Modal } from '@renderer/ui/primitives';
 import { TerminalPane } from '@renderer/features/terminal/views';

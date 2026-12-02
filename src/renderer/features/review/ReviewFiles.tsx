@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { PrReview } from '@shared/types';
+import type { PrReview } from '@shared/pr';
 import { useReviewSession } from './reviewSession';
 import { useReviewPrefs } from './reviewPrefs';
 import { AllFilesSwitch, RepoTree, type ViewedColumn } from '@renderer/features/files/views';

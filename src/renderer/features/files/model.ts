@@ -3,13 +3,9 @@
  * open, and the visible rows as one flat list the component windows. Every
  * file tree in the app (Files, a PR's files, the Agent tab) renders these rows.
  */
-import type {
-  DiffComment,
-  DiffCommentKind,
-  DirEntry,
-  FileChange,
-  RepoListing,
-} from '@shared/types';
+import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
+import type { DirEntry, RepoListing } from '@shared/editor';
+import type { FileChange } from '@shared/git';
 import { treeOrder, folderOrder } from './treeOrder';
 import type { TreeNode } from '@renderer/lib';
 

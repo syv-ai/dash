@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { SESSION_PERMISSION_MODES, STOP_FAILURE_ERRORS } from '@shared/types';
+import { SESSION_PERMISSION_MODES } from '@shared/types';
+import { STOP_FAILURE_ERRORS } from '@shared/activity';
 import { checkShape } from './check';
 import type { DriftFinding, DriftSource } from './types';
 

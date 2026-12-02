@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
-import type { TaskPort, PortLiveness } from '@shared/types';
+import type { TaskPort, PortLiveness } from '@shared/ports';
 import { writeClipboard } from '@renderer/platform';
 import { Dot, IconButton, ListRow, type DotTone } from '@renderer/ui/components';
 import { openPortInBrowser, showServiceLogs, startService, stopService } from './store';

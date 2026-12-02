@@ -1,4 +1,4 @@
-import type { AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 /** A Dash version as its release is tagged: `v0.16.1`. */
 export const versionTag = (version: string): string => `v${version}`;

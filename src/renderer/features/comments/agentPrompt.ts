@@ -1,6 +1,6 @@
 import { parsePrScope } from '@shared/prScope';
 import { isPrComment } from '@shared/diffComments';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import { lineSpan } from '@shared/lineRange';
 import { commitShortHash } from './commentScope';
 

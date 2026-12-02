@@ -1,6 +1,6 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
-import type { PrRef } from '@shared/types';
+import type { PrRef } from '@shared/pr';
 
 /** The PR files a task's reviewer marked viewed, each with the head blob it
  *  was viewed at. Whether a mark still holds (the blob at the current head

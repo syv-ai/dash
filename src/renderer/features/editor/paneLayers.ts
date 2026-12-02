@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import type { TextRange } from '@renderer/lib';
 import type { BoundEditor, EditorExtension } from './binding/EditorController';
 import type { RailMarkSource } from './editor/railMarks';

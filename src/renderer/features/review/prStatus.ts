@@ -9,7 +9,7 @@ import {
   GitPullRequestDraft,
   type LucideIcon,
 } from 'lucide-react';
-import type { CiState, PrCheck, PrState } from '@shared/types';
+import type { CiState, PrCheck, PrState } from '@shared/pr';
 
 /*
  * The one colour outside agent state the design system grants a domain (logged in

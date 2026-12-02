@@ -1,7 +1,7 @@
 import type { CSSProperties, RefCallback } from 'react';
 import { GitBranch, SquareTerminal, FolderGit2, Tag } from 'lucide-react';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
-import type { GraphCommit, CommitRef } from '@shared/types';
+import type { GraphCommit, CommitRef } from '@shared/git';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
 import { age } from '@shared/time';

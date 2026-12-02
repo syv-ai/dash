@@ -1,6 +1,6 @@
 import { errorText } from '@renderer/lib';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import { ipc, toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 

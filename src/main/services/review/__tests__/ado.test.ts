@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import threadsFixture from './fixtures/ado-threads.json';
 import prFixture from './fixtures/ado-pr.json';
-import type { PrSubmission } from '@shared/types';
+import type { PrSubmission } from '../types';
 import { AdoRequestError } from '@main/services/forge';
 import {
   adoCommentRef,

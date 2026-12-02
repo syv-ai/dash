@@ -1,6 +1,6 @@
 import { errorText } from '@renderer/lib';
 import { useState } from 'react';
-import type { AdoTokenKept } from '@shared/types';
+import type { AdoTokenKept } from '@shared/ado';
 import { adoOrganizationKey } from '@shared/urls';
 import { ipc } from '@renderer/platform';
 import { saveAdoConfig } from './adoConfig';

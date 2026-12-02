@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { PreviewImage } from '@shared/types';
+import type { PreviewImage } from '@shared/editor';
 import { useTreeVersion, isOutsideWorktree } from '@renderer/features/files';
 import { createResource, ipc, useResource } from '@renderer/platform';
 import { previewImageSources, type PreviewKind } from './previewDocument';

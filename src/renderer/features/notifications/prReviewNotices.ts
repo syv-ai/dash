@@ -1,4 +1,4 @@
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 
 /** Per task, the PR last looked at and the ids of its review comments seen so far. */
 export interface SeenReview {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import {
   installWindow,
   makeElectronApiMock,

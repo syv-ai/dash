@@ -1,6 +1,6 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 import { parseBlameIncremental } from './blameParser';
 
 const execFileAsync = promisify(execFile);

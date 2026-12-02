@@ -20,13 +20,10 @@ import {
   SettingRow,
   SwitchField,
 } from '@renderer/ui/blocks';
-import type {
-  BranchInfo,
-  CreateTaskOptions,
-  GithubIssue,
-  AzureDevOpsWorkItem,
-  LinkedItem,
-} from '@shared/types';
+import type { BranchInfo } from '@shared/git';
+import type { CreateTaskOptions, LinkedItem } from '@shared/types';
+import type { GithubIssue } from '@shared/github';
+import type { AzureDevOpsWorkItem } from '@shared/ado';
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { TaskModalDefaults } from '@renderer/state/ui';
 import { branchSlug } from '@shared/slug';

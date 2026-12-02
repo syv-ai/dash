@@ -1,5 +1,5 @@
 import type { IDisposable } from 'monaco-editor';
-import type { DiffComment, DiffCommentKind } from '@shared/types';
+import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
 import {
   createSignal,
   type EditorExtension,

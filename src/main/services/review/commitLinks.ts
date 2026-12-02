@@ -1,5 +1,5 @@
 import { forgeCommitUrl, parseForgeRepo } from '@shared/urls';
-import type { CommitLinks } from '@shared/types';
+import type { CommitLinks } from '@shared/git';
 import { GitService } from '@main/services/git';
 import { forgeForRemote } from './resolve';
 

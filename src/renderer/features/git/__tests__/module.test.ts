@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GitStatus } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* The git module's wiring: what HEAD moving reads again. */

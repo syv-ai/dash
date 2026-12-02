@@ -1,4 +1,4 @@
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 
 /** Per task, the PR last seen for it as `<number>:<state>`. */
 export type SeenPrStates = Record<string, string>;

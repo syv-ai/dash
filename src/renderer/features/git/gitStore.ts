@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { GitStatus, Task } from '@shared/types';
+import type { GitStatus } from '@shared/git';
+import type { Task } from '@shared/types';
 import { useProjects, selectProjectHasGit } from '@renderer/state/projects';
 import { onTreeChanged } from '@renderer/features/files';
 import {

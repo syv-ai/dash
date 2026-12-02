@@ -1,4 +1,5 @@
-import type { IpcResponse, PortsServiceRequest } from '../../types';
+import type { IpcResponse } from '../../types';
+import type { PortsServiceRequest } from '../../ports';
 import type { Invoke } from '../contract';
 
 /** The agent-recorded service run, stop and logs commands. */

@@ -1,4 +1,4 @@
-import type { UsageLimitHit } from '@shared/types';
+import type { UsageLimitHit } from '@shared/rateLimits';
 import { mergeRateLimits } from '@shared/rateLimits';
 import { broadcast } from '@main/utils/broadcast';
 import { activityMonitor } from '@main/services/session';

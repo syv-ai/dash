@@ -1,4 +1,4 @@
-import type { PrRef, PrState } from '@shared/types';
+import type { PrRef, PrState } from '@shared/pr';
 import { Banner } from '@renderer/ui/blocks';
 import { prStateIcon, prTone } from './prStatus';
 

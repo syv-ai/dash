@@ -29,7 +29,8 @@ import { openInIde, usePreferredIde } from '@renderer/features/ide';
 import { absolutePath } from './fileRef';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import type { OpenOptions } from './openOptions';
-import type { DiffCommentKind, FileChangeStatus } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
+import type { FileChangeStatus } from '@shared/git';
 import {
   isChanged,
   rowColumns,

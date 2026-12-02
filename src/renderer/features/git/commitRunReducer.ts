@@ -1,4 +1,4 @@
-import type { CommitStreamEvent, HookStatus } from '@shared/commitStream';
+import type { CommitStreamEvent, HookStatus } from '@shared/git';
 
 export interface HookRecord {
   name: string;

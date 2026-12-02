@@ -1,4 +1,4 @@
-import type { SupervisorState, SupervisorStatus } from '@shared/types';
+import type { SupervisorState, SupervisorStatus } from '@shared/supervisor';
 
 /** Pure parsers of what `claude --bg` prints and the enums `claude agents --json` reports. */
 

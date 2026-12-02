@@ -1,9 +1,9 @@
+import type { ActivityInfo } from '@shared/activity';
 import type {
-  ActivityInfo,
   ClaudeUpdateMode,
   ClaudeUpdateRestart,
   ClaudeUpdateState,
-} from '@shared/types';
+} from '@shared/claudeUpdate';
 import {
   activeTaskIds,
   findOutdated,

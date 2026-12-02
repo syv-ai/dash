@@ -1,5 +1,5 @@
 import { X, GitCommit, User, Clock, FileText, Loader2 } from 'lucide-react';
-import type { CommitDetail as CommitDetailType } from '@shared/types';
+import type { CommitDetail as CommitDetailType } from '@shared/git';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import { useCommitLinks } from '../useCommitLinks';
 import { fullDate } from '@shared/time';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { HookEvent } from '@shared/commitStream';
+import type { HookEvent } from '@shared/git';
 import { createParser } from '../preCommitParser';
 
 function feed(lines: string[]): HookEvent[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RelevantPr } from '@shared/types';
+import type { RelevantPr } from '@shared/pr';
 import { groupRelevantPrs, listRelevantPrs } from '../relevantPrs';
 
 const pr = (

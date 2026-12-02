@@ -1,4 +1,4 @@
-import type { PrProvider } from '@shared/types';
+import type { PrProvider } from '@shared/pr';
 
 /** Which slice of history the user is reviewing. */
 export type EditorView =

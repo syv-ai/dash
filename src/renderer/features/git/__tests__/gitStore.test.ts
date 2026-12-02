@@ -4,7 +4,8 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Task, GitStatus } from '@shared/types';
+import type { Task } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 import type { Release } from '@renderer/platform';
 
 // gitStore imports projectsStore (for the tasks at a folder) → renderer-only modules that don't

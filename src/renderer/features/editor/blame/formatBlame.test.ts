@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { blameLabel, contiguousBlock } from './formatBlame';
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 
 const NOW = 1_700_000_000;
 

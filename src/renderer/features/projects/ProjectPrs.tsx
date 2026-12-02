@@ -1,6 +1,7 @@
 import { CircleAlert, GitPullRequestArrow, Plus } from 'lucide-react';
 import type { ProjectPr } from '@shared/projectPrs';
-import type { Project, PullRequest, RelevantPr } from '@shared/types';
+import type { Project } from '@shared/types';
+import type { PullRequest, RelevantPr } from '@shared/pr';
 import { useProjectPrList, usePrDetails, prKey } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Bot, MessageSquare, Send, Trash2, Undo2 } from 'lucide-react';
 import { canPromote } from '@shared/diffComments';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { useCommentsStore, scopeLabel } from '@renderer/features/comments';
 import { Button } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';

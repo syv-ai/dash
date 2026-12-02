@@ -1,4 +1,5 @@
-import type { FileChange, Task, UpstreamCommits } from '@shared/types';
+import type { FileChange, UpstreamCommits } from '@shared/git';
+import type { Task } from '@shared/types';
 import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
 import { activePath, useListFold, type EditorView } from '@renderer/features/editor';

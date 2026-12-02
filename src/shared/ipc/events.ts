@@ -1,21 +1,18 @@
-import type {
-  ActivityInfo,
-  AutoUpdateStatus,
-  ClaudeUpdateState,
-  HeldTaskNotice,
-  PortLivenessUpdate,
-  PrRef,
-  RemoteControlState,
-  StatusLineData,
-  SupervisorSession,
-  TokenStatsUpdate,
-  UsageLimitHit,
-} from '../types';
+import type { ActivityInfo } from '../activity';
+import type { AutoUpdateStatus } from '../autoUpdate';
+import type { ClaudeUpdateState } from '../claudeUpdate';
+import type { HeldTaskNotice } from '../types';
+import type { PortLivenessUpdate } from '../ports';
+import type { PrRef } from '../pr';
+import type { RemoteControlState } from '../pty';
+import type { StatusLineData, UsageLimitHit } from '../rateLimits';
+import type { SupervisorSession } from '../supervisor';
+import type { TokenStatsUpdate } from '../tokenStats';
 import type { LspDiagnosticsEvent, LspStatusEvent } from '../lsp';
 import type { PortsMainToView } from '../portsWizardProtocol';
 import type { ShowFileRequest } from '../showFile';
 import type { MemoryAlert, SystemHealthSnapshot } from '../systemHealth';
-import type { CommitStreamEvent } from '../commitStream';
+import type { CommitStreamEvent } from '../git';
 import type { ToastPayload } from '../toast';
 
 /**

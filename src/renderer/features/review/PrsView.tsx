@@ -1,4 +1,5 @@
-import type { PullRequest, RelevantPrs, Task } from '@shared/types';
+import type { PullRequest, RelevantPrs } from '@shared/pr';
+import type { Task } from '@shared/types';
 import type { ReviewLanding } from './landing';
 import { useProjects } from '@renderer/state/projects';
 import { ListedPr } from './ListedPr';

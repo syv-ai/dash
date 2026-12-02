@@ -16,7 +16,7 @@ import type {
   EditorReadCommitResult,
   EditorReadWorkingResult,
   EditorWriteResult,
-} from '@shared/types';
+} from '@shared/editor';
 import {
   resolveEditorPath,
   resolveInsideCwd,

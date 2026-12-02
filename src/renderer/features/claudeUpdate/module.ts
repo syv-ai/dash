@@ -1,5 +1,5 @@
 import { CircleArrowUp } from 'lucide-react';
-import type { ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import { bus, onSelect, snapshot, toast, type StoreModule } from '@renderer/platform';
 import { useClaudeUpdate } from './claudeUpdateStore';
 

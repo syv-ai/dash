@@ -1,9 +1,5 @@
-import {
-  isSessionPermissionMode,
-  STOP_FAILURE_ERRORS,
-  type ActivityError,
-  type SessionPermissionMode,
-} from '@shared/types';
+import { isSessionPermissionMode, type SessionPermissionMode } from '@shared/types';
+import { STOP_FAILURE_ERRORS, type ActivityError } from '@shared/activity';
 import type { NotificationType } from '@main/claudeContract/hookSchemas';
 
 /**

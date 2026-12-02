@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Hourglass } from 'lucide-react';
-import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui/primitives';

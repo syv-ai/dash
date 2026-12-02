@@ -1,4 +1,4 @@
-import type { ForgeCapabilities, PrReviewComment } from './types';
+import type { ForgeCapabilities, PrReviewComment } from './pr';
 
 /** The general comment a reply answers: who wrote it and what. */
 export type GeneralReplyTarget = Pick<PrReviewComment, 'id' | 'author' | 'body'>;

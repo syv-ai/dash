@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo } from '@shared/pr';
 import { prsForCheckout, type CheckoutGit } from '../checkoutPrs';
 import type { ForgeProvider } from '../types';
 

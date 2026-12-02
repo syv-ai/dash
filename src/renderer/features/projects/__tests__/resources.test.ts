@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdoConnection } from '@shared/types';
+import type { AdoConnection } from '@shared/ado';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { adoConfig, adoForm, removeAdoConfig } from '../vcs/ado/adoConfig';
 import { projectSettings, remoteBranchTasks } from '../resources';

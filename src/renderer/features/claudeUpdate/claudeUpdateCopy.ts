@@ -1,4 +1,4 @@
-import type { ClaudeUpdateState } from '@shared/types';
+import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import { plural } from '@renderer/lib';
 
 export interface UpdateIndicator {

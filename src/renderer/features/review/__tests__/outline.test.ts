@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DiffComment, PrFile, PrReviewThread } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrFile, PrReviewThread } from '@shared/pr';
 import {
   DELETED_BLOB,
   checksRollup,

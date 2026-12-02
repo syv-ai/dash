@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import type { ContextUsage, StatusLineData, SessionCost, RateLimits } from '@shared/types';
+import type { ContextUsage, StatusLineData, SessionCost, RateLimits } from '@shared/rateLimits';
 
 const EMIT_DEBOUNCE_MS = 500;
 

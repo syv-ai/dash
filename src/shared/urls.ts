@@ -1,4 +1,5 @@
-import type { GitStatus, PrProvider } from './types';
+import type { GitStatus } from './git';
+import type { PrProvider } from './pr';
 
 /** Dash's own repository: its source, releases, issues and docs. */
 export const DASH_REPO_URL = 'https://github.com/syv-ai/dash';

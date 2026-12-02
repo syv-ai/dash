@@ -1,24 +1,22 @@
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
+import type { ActivityInfo } from '@shared/activity';
 import type {
-  ActivityInfo,
-  ActivityTiming,
   CreateTaskInput,
   CreateTaskResult,
-  CreateTaskRunOptions,
   DeleteTaskOptions,
   LinkedAdoWorkItem,
   LinkedGithubIssue,
   LinkedItem,
   PermissionMode,
   Project,
-  StatusLineData,
   StoredTask,
   Task,
   TaskEnvChange,
   TaskLaunchOptions,
   TaskPatch,
 } from '@shared/types';
+import type { StatusLineData } from '@shared/rateLimits';
 import { TASK_EFFORTS } from '@shared/effort';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -28,8 +26,13 @@ import type { AgentDefinition } from '@shared/slashCommands';
 import { githubSlug } from '@shared/urls';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import type { LiveSession, messageAddress } from '@main/services/claude';
-import type { TaskInbox, TaskMessageLog, TerminalMirror } from '@main/services/session';
-import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
+import type {
+  TaskInbox,
+  TaskMessageLog,
+  TerminalMirror,
+  ActivityTiming,
+} from '@main/services/session';
+import type { TaskNotice, TaskNoticeBoard, CreateTaskRunOptions } from '@main/services/tasks';
 import {
   agentNameSchema,
   permissionModeSchema,

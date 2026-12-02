@@ -1,12 +1,7 @@
 import { isPrComment } from '@shared/diffComments';
-import type {
-  CiState,
-  DiffComment,
-  FileChange,
-  PrCheck,
-  PrFile,
-  PrReviewThread,
-} from '@shared/types';
+import type { CiState, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
+import type { DiffComment } from '@shared/diffComments';
+import type { FileChange } from '@shared/git';
 import type { TextRange } from '@renderer/lib';
 import type { FileBadges } from '@renderer/features/files';
 import { threadLocation } from './threads';

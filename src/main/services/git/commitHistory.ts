@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import type { EditorCommitListItem, FileChange } from '@shared/types';
+import type { EditorCommitListItem } from '@shared/editor';
+import type { FileChange } from '@shared/git';
 import { parseRawNumstat } from './localCommits';
 
 const execFileAsync = promisify(execFile);

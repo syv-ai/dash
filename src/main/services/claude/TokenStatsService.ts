@@ -1,7 +1,7 @@
 import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
 import { aggregateTokenStatsForTaskPath } from './taskTokenAggregator';
-import type { TokenStatsRollup } from '@shared/types';
+import type { TokenStatsRollup } from '@shared/tokenStats';
 
 class TokenStatsServiceImpl {
   private running = new Set<string>();

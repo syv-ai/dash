@@ -11,7 +11,8 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { PrRef, Project, RelevantPrs, Task } from '@shared/types';
+import type { PrRef, RelevantPrs } from '@shared/pr';
+import type { Project, Task } from '@shared/types';
 
 const ws = vi.hoisted(() => ({
   views: {} as Record<string, unknown>,

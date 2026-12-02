@@ -1,4 +1,4 @@
-import type { CiState } from '@shared/types';
+import type { CiState } from '@shared/pr';
 import { Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import { checkLook } from './prStatus';

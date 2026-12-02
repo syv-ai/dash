@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BranchInfo } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
 import { readPick, shownDefault, withPrBranches } from '../branchChoice';
 
 const branch = (name: string, ref = name): BranchInfo =>

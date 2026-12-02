@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import type { DiffComment, DiffCommentKind } from '@shared/types';
+import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
 import {
   useSignal,
   type Compose,

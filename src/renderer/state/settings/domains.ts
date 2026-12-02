@@ -46,3 +46,13 @@ export const TERMINAL_THEME_IDS = [
   'everforest',
 ] as const;
 export type TerminalThemeId = (typeof TERMINAL_THEME_IDS)[number];
+
+/** When the usage panel warns, per limit. */
+export interface UsageThresholds {
+  /** Warn when context window usage exceeds this percentage (0-100), or null to disable. */
+  contextPercentage: number | null;
+  /** Warn when 5-hour rate limit usage exceeds this percentage (0-100), or null to disable. */
+  fiveHourPercentage: number | null;
+  /** Warn when 7-day rate limit usage exceeds this percentage (0-100), or null to disable. */
+  sevenDayPercentage: number | null;
+}

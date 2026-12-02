@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import { errorText } from '@renderer/lib';
-import type { ProjectMemory } from '@shared/types';
+import type { ProjectMemory } from '@shared/memory';
 import {
   bus,
   createResource,

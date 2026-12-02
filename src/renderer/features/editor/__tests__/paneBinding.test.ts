@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 import {
   installWindow,
   makeElectronApiMock,

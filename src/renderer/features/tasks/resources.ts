@@ -4,7 +4,9 @@
  * showing the same key's last value meanwhile, never another key's.
  */
 import type { AgentDefinition, SlashCommand } from '@shared/slashCommands';
-import type { BranchInfo, BypassAvailability, PullRequest, SecretStorage } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
+import type { BypassAvailability, SecretStorage } from '@shared/types';
+import type { PullRequest } from '@shared/pr';
 import { createResource, ipc, unwrap, useResource } from '@renderer/platform';
 
 /** Whether Claude Code's settings let a session in a folder (the key) skip permissions. */

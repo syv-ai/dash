@@ -9,7 +9,7 @@ import {
   kindFor,
   needsAttention,
 } from '../diffComments';
-import type { DiffCommentKind } from '../types';
+import type { DiffCommentKind } from '../diffComments';
 
 const PR = 'pr:github:4';
 

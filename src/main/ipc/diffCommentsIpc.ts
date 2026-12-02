@@ -7,7 +7,7 @@ import {
   diffCommentsRepo,
   type DiffCommentsRepo,
 } from '@main/services/comments';
-import type { DiffComment, DiffCommentMove } from '@shared/types';
+import type { DiffComment, DiffCommentMove } from '@shared/diffComments';
 
 /**
  * `taskId`'s moves, each checked on its own (`diffCommentMoveSchema`): one

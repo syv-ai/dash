@@ -1,5 +1,5 @@
 import type { ProjectPrGroups } from '@shared/projectPrs';
-import type { ConnectionNeeded } from '@shared/types';
+import type { ConnectionNeeded } from '@shared/pr';
 import type { ProjectPrListing } from '@renderer/features/review';
 
 /** The project page's groups of PRs, in order, as the page names them. */

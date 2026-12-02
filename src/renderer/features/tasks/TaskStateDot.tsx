@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import { StatusDot, type AgentState } from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 import { agentState, STATE_LABELS, stateTooltip } from './agentState';

@@ -1,4 +1,4 @@
-import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/types';
+import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { IpcError } from '@main/utils/errors';
 import { UnsupportedForgeError } from './resolve';

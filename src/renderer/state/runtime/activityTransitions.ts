@@ -1,4 +1,4 @@
-import type { ActivityInfo, ActivityState } from '@shared/types';
+import type { ActivityInfo, ActivityState } from '@shared/activity';
 
 /** A busy spell shorter than this is a flash, not a finished turn. */
 export const MIN_BUSY_DURATION_MS = 3000;

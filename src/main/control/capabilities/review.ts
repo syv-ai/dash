@@ -1,14 +1,8 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import type {
-  DiffComment,
-  PrProvider,
-  PrRef,
-  PrReview,
-  PrReviewComment,
-  PrReviewThread,
-  Task,
-} from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrProvider, PrRef, PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
+import type { Task } from '@shared/types';
 import { parsePrScope, prScope } from '@shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '@shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';

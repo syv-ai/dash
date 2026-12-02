@@ -1,4 +1,5 @@
-import type { IpcResponse, TokenStatsRollup } from '../../types';
+import type { IpcResponse } from '../../types';
+import type { TokenStatsRollup } from '../../tokenStats';
 import type { Invoke } from '../contract';
 
 /** The token-stat rollup across every task. */

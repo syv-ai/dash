@@ -1,5 +1,5 @@
 import React from 'react';
-import type { RateLimitInfo } from '@shared/types';
+import type { RateLimitInfo } from '@shared/rateLimits';
 import type { LimitKey } from '@renderer/state/runtime';
 import { resetClock } from '@shared/rateLimits';
 import { quietUsageColor } from './usageColor';

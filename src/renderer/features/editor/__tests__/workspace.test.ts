@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FileChange, PrReview, Task } from '@shared/types';
+import type { FileChange } from '@shared/git';
+import type { PrReview } from '@shared/pr';
+import type { Task } from '@shared/types';
 import type { EditorView } from '../types';
 import {
   installWindow,

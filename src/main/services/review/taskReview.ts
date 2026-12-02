@@ -1,11 +1,5 @@
-import type {
-  DiffComment,
-  PrRef,
-  PrReviewComment,
-  PrReviewSummary,
-  PrVerdict,
-  SubmitResult,
-} from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrRef, PrReviewComment, PrReviewSummary, PrVerdict, SubmitResult } from '@shared/pr';
 import { prScope } from '@shared/prScope';
 import { TelemetryService } from '@main/services/telemetry';
 import { isMoved, isPrDraft } from '@shared/diffComments';

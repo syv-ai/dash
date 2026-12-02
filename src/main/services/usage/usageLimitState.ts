@@ -1,4 +1,4 @@
-import type { RateLimits, UsageLimitHit } from '@shared/types';
+import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import { nearestLimit, resetClock } from '@shared/rateLimits';
 
 /*

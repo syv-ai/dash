@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
+import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/ports';
 
 /*
  * The ports drawer's data: the list, the liveness and the service states as

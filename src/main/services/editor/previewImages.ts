@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { resolveEditorPath } from './editorPaths';
 import { outsideRoots } from './editorRoots';
-import type { PreviewImage } from '@shared/types';
+import type { PreviewImage } from '@shared/editor';
 
 /*
  * The images a rendered preview (Markdown, HTML) names by a relative path,

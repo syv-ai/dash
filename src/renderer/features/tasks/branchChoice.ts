@@ -1,5 +1,5 @@
 import { defaultBranch } from '@shared/newTaskBranch';
-import type { BranchInfo } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
 
 /*
  * New task's branch as its list changes under it: the known branches (a project

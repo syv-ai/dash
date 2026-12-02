@@ -1,4 +1,4 @@
-import type { PortLiveness, TaskPort } from '@shared/types';
+import type { PortLiveness, TaskPort } from '@shared/ports';
 import { useResource, useWatch } from '@renderer/platform';
 import {
   portsList,

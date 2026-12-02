@@ -1,4 +1,5 @@
-import type { ActivityInfo, ActivityState, Project, Task } from '@shared/types';
+import type { ActivityInfo, ActivityState } from '@shared/activity';
+import type { Project, Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
 import { agentState, failureReason, STATE_ORDER } from '@renderer/features/tasks';
 

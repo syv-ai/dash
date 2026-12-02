@@ -1,4 +1,4 @@
-import type { AutoUpdateState } from '@shared/types';
+import type { AutoUpdateState } from '@shared/autoUpdate';
 import type { TelemetryEvent } from '@main/services/telemetry';
 
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PullRequest } from '@shared/types';
+import type { PullRequest } from '@shared/pr';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { startPrPick, usePrPick } from '../prPick';
 

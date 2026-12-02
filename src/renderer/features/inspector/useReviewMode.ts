@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { PrRef, PrReview, PrState, RelevantPrs, Task } from '@shared/types';
+import type { PrRef, PrReview, PrState, RelevantPrs } from '@shared/pr';
+import type { Task } from '@shared/types';
 import { parsePrScope } from '@shared/prScope';
 import {
   ensurePrReview,

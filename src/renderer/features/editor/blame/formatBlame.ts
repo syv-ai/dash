@@ -1,4 +1,4 @@
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 import { age } from '@shared/time';
 
 /** The fields surfaced in the ruler label card, ready to render as rows. */

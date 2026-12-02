@@ -3,8 +3,8 @@ import {
   MEMORY_INDEX_MAX_BYTES,
   MEMORY_INDEX_MAX_LINES,
   MEMORY_TYPES,
-} from '@shared/types';
-import type { MemoryEntry, MemoryFields, MemoryType } from '@shared/types';
+} from '@shared/memory';
+import type { MemoryEntry, MemoryFields, MemoryType } from '@shared/memory';
 import type { Frontmatter } from '@main/claudeContract/types';
 
 const FRONTMATTER_RE = /^---\s*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;

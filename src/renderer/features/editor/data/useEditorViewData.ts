@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { FileChange, RepoListing } from '@shared/types';
+import type { FileChange } from '@shared/git';
+import type { RepoListing } from '@shared/editor';
 import { useTreeWatch } from '@renderer/features/files';
 import { useResource, type ShownState } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';

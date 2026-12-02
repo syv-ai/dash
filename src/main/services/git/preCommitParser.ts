@@ -1,4 +1,4 @@
-import type { HookEvent, HookStatus } from '@shared/commitStream';
+import type { HookEvent, HookStatus } from '@shared/git';
 
 const HEADER = /^(.+?)\.{4,}(Passed|Failed|Skipped)\s*$/;
 const META_ID = /^- hook id: (.+)$/;

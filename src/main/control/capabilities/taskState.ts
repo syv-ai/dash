@@ -1,4 +1,5 @@
-import type { ContextUsage, SessionPermissionMode } from '@shared/types';
+import type { ContextUsage } from '@shared/rateLimits';
+import type { SessionPermissionMode } from '@shared/types';
 import type { TaskEffort } from '@shared/effort';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */

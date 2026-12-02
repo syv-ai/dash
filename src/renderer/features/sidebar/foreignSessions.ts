@@ -1,4 +1,5 @@
-import type { Project, SupervisorSession, Task } from '@shared/types';
+import type { Project, Task } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import { pathIn } from '@shared/paths';
 
 /** Job ids and directories every task (any project) owns. */

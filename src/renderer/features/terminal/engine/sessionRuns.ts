@@ -5,7 +5,7 @@
  * here, and run in Node with fakes for the port and the host.
  */
 import type { ElectronAPI } from '@renderer/platform';
-import type { TerminalSnapshot } from '@shared/types';
+import type { TerminalSnapshot } from '@shared/pty';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
 import { RESTART_WAIT_MS, type OpToken, type SessionLifecycle } from './sessionLifecycle';

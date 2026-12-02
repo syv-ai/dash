@@ -1,4 +1,5 @@
-import type { ConnectionNeeded, Project, PullRequestInfo, Task } from '@shared/types';
+import type { ConnectionNeeded, PullRequestInfo } from '@shared/pr';
+import type { Project, Task } from '@shared/types';
 
 /** Where to look up a task's PRs; main picks the forge from the project. */
 export interface PrDetectionTarget {

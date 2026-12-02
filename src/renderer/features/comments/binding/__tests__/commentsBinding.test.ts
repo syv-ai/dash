@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import { EditorController, type EditorView, type PaneSurface } from '@renderer/features/editor';
 import {
   FakeDiffEditor,
@@ -661,7 +661,7 @@ describe('two panes on one file', () => {
   });
 });
 
-describe('a working file’s notes, whatever shows the file (D99)', () => {
+describe('a working file’s notes, whatever shows the file', () => {
   const lists = (...rows: DiffComment[]) => {
     api.diffCommentsList = vi.fn(() => Promise.resolve({ success: true, data: rows }));
   };

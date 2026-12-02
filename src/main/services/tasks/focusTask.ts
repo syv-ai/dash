@@ -2,7 +2,7 @@ import { bringToFront, mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import type { EventArgs, MainEvent } from '@shared/ipc';
 import type { ShowFileRequest } from '@shared/showFile';
-import type { PrRef } from '@shared/types';
+import type { PrRef } from '@shared/pr';
 
 /**
  * Bring Dash's window to the front and send it `channel`. The caller is usually

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AtSign, Brain, FileText, FolderOpen, Link2, List, Trash2 } from 'lucide-react';
-import { MEMORY_INDEX_FILE } from '@shared/types';
-import type { MemoryEntry, ProjectMemory } from '@shared/types';
+import { MEMORY_INDEX_FILE } from '@shared/memory';
+import type { MemoryEntry, ProjectMemory } from '@shared/memory';
 import { age } from '@shared/time';
 import { copyText, confirm, revealInFolder, revealLabel, useMinuteClock } from '@renderer/platform';
 import { useSectionOpen } from '@renderer/state/ui';

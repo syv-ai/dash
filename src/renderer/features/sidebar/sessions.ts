@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { SupervisorSession, Task } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
+import type { Task } from '@shared/types';
 import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';

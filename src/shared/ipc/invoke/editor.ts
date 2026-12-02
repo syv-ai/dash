@@ -6,11 +6,11 @@ import type {
   EditorReadCommitResult,
   EditorReadWorkingResult,
   EditorWriteResult,
-  FileChange,
-  IpcResponse,
   PreviewImage,
   RepoListing,
-} from '../../types';
+} from '../../editor';
+import type { FileChange } from '../../git';
+import type { IpcResponse } from '../../types';
 import type { Invoke } from '../contract';
 
 /** The diff editor: read and write working files and browse commits. */

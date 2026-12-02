@@ -1,9 +1,6 @@
 import type {
   CheckoutVsHead,
-  IpcFailure,
-  IpcResponse,
   PrProvider,
-  PrReactionContent,
   PrRef,
   PrReview,
   PrReviewComment,
@@ -11,7 +8,9 @@ import type {
   PrVerdict,
   SubmitResult,
   TaskPrs,
-} from '../../types';
+} from '../../pr';
+import type { IpcFailure, IpcResponse } from '../../types';
+import type { PrReactionContent } from '../../prReactions';
 import type { GeneralReplyTarget } from '../../prGeneralReply';
 import type { Invoke } from '../contract';
 

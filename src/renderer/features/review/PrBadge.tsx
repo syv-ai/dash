@@ -19,7 +19,7 @@ import { PrStateIcon } from './PrStateIcon';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
-import type { PullRequestInfo, PullRequestState } from '@shared/types';
+import type { PullRequestInfo, PullRequestState } from '@shared/pr';
 
 interface PrBadgeProps {
   /** The PRs standing for the branch now, newest first (see relevantPrs). */

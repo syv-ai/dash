@@ -1,6 +1,6 @@
 import * as net from 'net';
 import { broadcast } from '@main/utils/broadcast';
-import type { PortLiveness, PortLivenessUpdate } from '@shared/types';
+import type { PortLiveness, PortLivenessUpdate } from '@shared/ports';
 
 const POLL_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 200;

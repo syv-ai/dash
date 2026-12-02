@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Check, Copy, Loader2, X } from 'lucide-react';
 import { useResource, useWatch, writeClipboard } from '@renderer/platform';
 import { remoteControlDialog, remoteControlQr } from './remoteControl';
-import type { RemoteControlState } from '@shared/types';
+import type { RemoteControlState } from '@shared/pty';
 import { Button } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogHeader } from '@renderer/ui/blocks';
 import { useFlash } from '@renderer/ui/hooks';

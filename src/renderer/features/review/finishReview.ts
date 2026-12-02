@@ -1,12 +1,7 @@
 import { isMoved, isPrComment } from '@shared/diffComments';
 import { ago } from '@shared/time';
-import type {
-  DiffComment,
-  PrProvider,
-  PrReviewThread,
-  PrVerdict,
-  PrViewerReview,
-} from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrProvider, PrReviewThread, PrVerdict, PrViewerReview } from '@shared/pr';
 import { providerName } from './labels';
 import { threadGroups, type ThreadItem } from './outline';
 import { plural } from '@renderer/lib';

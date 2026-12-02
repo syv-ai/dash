@@ -18,7 +18,7 @@
  */
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
-import type { PrRef } from '@shared/types';
+import type { PrRef } from '@shared/pr';
 import { createGeneration, ipc, reportError, toast, unwrap } from '@renderer/platform';
 import type { Generation, Unsubscribe } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';

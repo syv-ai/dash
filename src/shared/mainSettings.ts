@@ -1,4 +1,4 @@
-import type { TaskEffort } from './types';
+import type { TaskEffort } from './effort';
 import type { LinkSettings } from './links';
 import type { SystemHealthConfig } from './systemHealth';
 

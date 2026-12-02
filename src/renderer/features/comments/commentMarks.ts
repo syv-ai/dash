@@ -1,4 +1,4 @@
-import type { DiffComment } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
 import type { RailMarkSource } from '@renderer/features/editor';
 
 const firstLine = (text: string): string =>

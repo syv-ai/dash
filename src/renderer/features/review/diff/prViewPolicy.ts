@@ -1,4 +1,5 @@
-import type { DiffCommentKind, PrReview, PrReviewThread } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 
 /** True when a thread can be drawn on the PR side of its file. */
 export function isInlineThread(t: PrReviewThread): boolean {

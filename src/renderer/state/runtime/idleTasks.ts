@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 
 /**
  * Tasks that may be put to sleep: a live session at rest (the orb done or

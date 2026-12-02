@@ -3,8 +3,8 @@ import type {
   AdoTokenKept,
   AzureDevOpsConfig,
   AzureDevOpsWorkItem,
-  IpcResponse,
-} from '../../types';
+} from '../../ado';
+import type { IpcResponse } from '../../types';
 import type { Invoke } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */

@@ -1,4 +1,5 @@
-import type { IpcResponse, PortLiveness, TaskPort } from '../../types';
+import type { IpcResponse } from '../../types';
+import type { PortLiveness, TaskPort } from '../../ports';
 import type { Invoke } from '../contract';
 
 /** Workspace ports: the task's ports, their liveness, opening one. */

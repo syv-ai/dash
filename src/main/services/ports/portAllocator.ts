@@ -1,4 +1,4 @@
-import type { PortSource } from '@shared/types';
+import type { PortSource } from '@shared/ports';
 import type { WorkspacePorts, PortDeclaration } from './workspacePortsConfig';
 
 const DEFAULT_SLOTS = 50;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import { buildReviewPrompt } from '../reviewPrompt';
 

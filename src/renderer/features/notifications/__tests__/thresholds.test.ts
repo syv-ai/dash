@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UsageThresholds } from '@shared/types';
+import type { UsageThresholds } from '@renderer/state/settings';
 
 /*
  * The usage-threshold toasts (notifications/thresholds): 'a threshold

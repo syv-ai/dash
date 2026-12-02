@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { ActivityInfo, ClaudeUpdateState } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
+import type { ClaudeUpdateState } from '@shared/claudeUpdate';
 import { ClaudeUpdateController } from '../claudeUpdateController';
 
 /** A controller over fake activity and a restart that resolves when told to. */

@@ -4,18 +4,17 @@ import type {
   CiState,
   PrCheck,
   PrIssue,
-  PrReaction,
-  PrReactionContent,
-  PrListFilter,
   PrReviewComment,
-  PrReviewer,
   PrViewerReview,
   PrReviewThread,
   PrState,
   PrVerdict,
   PrWriteError,
   RelevantPr,
-} from '@shared/types';
+} from '@shared/pr';
+import type { PrReaction, PrReactionContent } from '@shared/prReactions';
+import type { PrListFilter } from '@main/services/forge';
+import type { PrReviewer } from '@shared/prVerdict';
 import { GITHUB_REACTIONS } from '@shared/prReactions';
 import { githubCliHost } from '@shared/urls';
 import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';

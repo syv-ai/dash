@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
-import type { ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/claude';
 import { shellQuote } from '@shared/shellQuote';
 import { useControlInfo } from '@renderer/features/control';
 import { useResource } from '@renderer/platform';

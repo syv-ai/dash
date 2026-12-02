@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PrReviewThread } from '@shared/types';
+import type { PrReviewThread } from '@shared/pr';
 import { threadLocation } from '../threads';
 
 const thread = (id: string, over: Partial<PrReviewThread> = {}): PrReviewThread => ({

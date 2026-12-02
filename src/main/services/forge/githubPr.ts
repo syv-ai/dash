@@ -1,4 +1,4 @@
-import type { PullRequest, PullRequestInfo, PullRequestState } from '@shared/types';
+import type { PullRequest, PullRequestInfo, PullRequestState } from '@shared/pr';
 import { ciFromRollup } from './prRelevance';
 
 /** Raw entry from `gh pr list --json` (`GITHUB_PR_FIELDS`). */

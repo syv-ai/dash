@@ -1,4 +1,5 @@
-import type { Task, TaskTokenTotals, TokenStatsRollup } from '@shared/types';
+import type { Task, TaskTokenTotals } from '@shared/types';
+import type { TokenStatsRollup } from '@shared/tokenStats';
 import type { ProjectsState } from './projectsStore';
 
 /** The tasks' tokens and cost summed, and how many tasks; a task whose totals

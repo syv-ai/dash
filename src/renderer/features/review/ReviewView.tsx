@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { GitCompareArrows, GitPullRequestArrow } from 'lucide-react';
 import { prScope } from '@shared/prScope';
-import type { PrRef, Task } from '@shared/types';
+import type { PrRef } from '@shared/pr';
+import type { Task } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { useProjects } from '@renderer/state/projects';
 import { useReviewPrefs } from './reviewPrefs';

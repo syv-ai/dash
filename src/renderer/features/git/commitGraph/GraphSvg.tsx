@@ -1,5 +1,5 @@
 import React from 'react';
-import type { GraphCommit } from '@shared/types';
+import type { GraphCommit } from '@shared/git';
 import { getLaneColor } from './graphColors';
 import { LANE_WIDTH, ROW_HEIGHT, NODE_RADIUS, LINE_WIDTH, GRAPH_PADDING_LEFT } from './graphLayout';
 

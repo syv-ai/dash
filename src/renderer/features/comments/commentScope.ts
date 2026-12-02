@@ -1,6 +1,6 @@
 import { parsePrScope, prScope } from '@shared/prScope';
 import { needsAttention } from '@shared/diffComments';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import { WORKING_VIEW, type EditorView } from '@renderer/features/editor';
 
 /** The content identity a comment is anchored to: working views share `'live'` (the live

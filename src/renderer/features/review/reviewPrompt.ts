@@ -1,4 +1,4 @@
-import type { PrReview, PrReviewThread } from '@shared/types';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import { buildAgentPrompt, type PromptItem } from '@renderer/features/comments';
 import { threadLocation } from './threads';
 import { plural } from '@renderer/lib';

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffComment, PrRef, PrReview, PrReviewThread } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrRef, PrReview, PrReviewThread } from '@shared/pr';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
 import { registerReviewCapabilities } from '../review';

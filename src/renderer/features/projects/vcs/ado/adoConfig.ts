@@ -6,7 +6,7 @@
  * through save and remove, which update the cache too; an edit to main's
  * config.json from outside Dash shows on the next read.
  */
-import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
+import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/ado';
 import { createResource, ipc, unwrap, useResource, type ResourceState } from '@renderer/platform';
 import { forgeConnectionChanged } from '@renderer/features/review';
 

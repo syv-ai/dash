@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GITHUB_REACTIONS, toggleReaction } from '../prReactions';
 import { FORGE_CAPABILITIES } from '../forgeCapabilities';
-import type { PrReaction } from '../types';
+import type { PrReaction } from '../prReactions';
 
 const r = (content: PrReaction['content'], count: number, viewerReacted = false): PrReaction => ({
   content,

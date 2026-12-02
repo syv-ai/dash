@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
-import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
+import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/ado';
 import { adoOrganizationKey, normalizeAdoProject, parseAdoRemote } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';

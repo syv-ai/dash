@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
-import type { GithubIssue, PullRequest, PullRequestInfo } from '@shared/types';
+import type { GithubIssue } from '@shared/github';
+import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
   actionsJobId,

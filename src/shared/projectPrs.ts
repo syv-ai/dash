@@ -1,4 +1,5 @@
-import type { PrViewerInvolvement, RelevantPr, Task } from './types';
+import type { PrViewerInvolvement, RelevantPr } from './pr';
+import type { Task } from './types';
 import { prTaskBranch } from './prBranch';
 
 /** A project's open PR as its PR list shows it: the PR, and the task whose

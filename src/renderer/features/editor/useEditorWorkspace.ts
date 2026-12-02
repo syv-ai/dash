@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import type { DiffComment, FileChange, PrRef } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { FileChange } from '@shared/git';
+import type { PrRef } from '@shared/pr';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import { WORKING_VIEW, type EditorView } from './types';

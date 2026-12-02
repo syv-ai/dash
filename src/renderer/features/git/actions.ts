@@ -5,7 +5,8 @@
  * folder's status again through `gitStatus`, so the read is ordered with the
  * poll's.
  */
-import type { GitIndexOp, GitIndexRequest, IpcResponse } from '@shared/types';
+import type { GitIndexOp, GitIndexRequest } from '@shared/git';
+import type { IpcResponse } from '@shared/types';
 import { ipc, problemOf, toast, unwrap } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 

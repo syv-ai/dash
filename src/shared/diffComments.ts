@@ -1,5 +1,88 @@
 import { isPrScope } from './prScope';
-import type { DiffComment, DiffCommentKind, DiffCommentLines, PrReviewThread } from './types';
+import type { PrReviewThread } from './pr';
+
+/** A persisted annotation on a working-tree file in the diff editor.
+ *  Modal-session UX, but stored in SQLite so reopens restore prior state.
+ *  Keyed by (taskId, filePath); `sent` is a per-comment flag that excludes
+ *  the comment from the next prompt bundle by default. */
+export interface DiffComment {
+  id: string;
+  taskId: string;
+  filePath: string;
+  /** 1-based, inclusive. */
+  startLine: number;
+  /** 1-based, inclusive. */
+  endLine: number;
+  text: string;
+  sent: boolean;
+  /** Diff state the anchor is meaningful against: 'live' (working/branch
+   *  views share the working file), 'commit:<hash>' for a frozen commit, or
+   *  'pr:<provider>:<n>' for a draft review comment on a PR. */
+  viewScope: string;
+  /** Which side of the diff the lines are on; always RIGHT outside PR drafts. */
+  side: 'LEFT' | 'RIGHT';
+  /** A PR draft reply: the remote thread it answers. Null for line comments. */
+  replyTo: string | null;
+  /** A PR line draft: the PR head commit its lines are in. Null for replies,
+   *  outside PR scopes, and for drafts written before Dash recorded it. */
+  commit: string | null;
+  /** Who wrote it. An agent's draft becomes the user's once they edit its text. */
+  author: 'user' | 'agent';
+  /** A note is local, for the agent; a comment is a PR review draft that
+   *  Submit posts. Only PR scopes hold comments. */
+  kind: DiffCommentKind;
+  /** Its version, which main counts (an updated_at can repeat within a
+   *  millisecond): 1 when main first has it, one
+   *  more with every write of it; 0 for one the editor has not sent yet. What
+   *  a guarded write names. */
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DiffCommentKind = 'note' | 'comment';
+
+/** Payload for `diffComments:upsert` from the renderer. The handler stamps
+ *  createdAt/updatedAt, counts the revision and reflects the row back as a
+ *  full DiffComment. */
+export interface DiffCommentInput {
+  id: string;
+  taskId: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  text: string;
+  sent: boolean;
+  viewScope: string;
+  side?: 'LEFT' | 'RIGHT';
+  replyTo?: string | null;
+  /** Defaults to 'note'. */
+  kind?: DiffCommentKind;
+  /** The PR head its lines are in; left out, it stays as it is. */
+  commit?: string | null;
+  /** Refuse the write (a CONFLICT) unless the row is still at this revision:
+   *  the one the person started editing. */
+  ifUnchangedSince?: number;
+  /** The last revision a deleted row with this id reached (the person
+   *  putting their deleted draft back): the row is written past it, so a
+   *  revision read of the deleted row never passes for the new one. */
+  afterRevision?: number;
+}
+
+/** A comment's lines in its file. */
+export interface DiffCommentLines {
+  startLine: number;
+  endLine: number;
+}
+
+/** A comment the edits of its file moved, as `diffComments:move` takes it
+ *  when the file is saved: `from` the lines main has it at, `to` its lines in
+ *  the saved file (null: the edits deleted them, and it goes with them). */
+export interface DiffCommentMove {
+  id: string;
+  from: DiffCommentLines;
+  to: DiffCommentLines | null;
+}
 
 /*
  * What a note, a comment and a reply are, and which of them each action may

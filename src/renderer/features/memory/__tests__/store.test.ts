@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectMemory } from '@shared/types';
+import type { ProjectMemory } from '@shared/memory';
 
 /* A project's memory, read again when its folder changes on disk. */
 

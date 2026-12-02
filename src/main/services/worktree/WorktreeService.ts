@@ -2,7 +2,6 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
-import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
 import {
@@ -14,6 +13,22 @@ import {
   runGit,
   WORKTREES_EXCLUDE_ENTRY,
 } from '@main/services/git';
+
+interface WorktreeInfo {
+  id: string;
+  name: string;
+  branch: string;
+  path: string;
+  projectId: string;
+  status: 'active' | 'error';
+  createdAt: string;
+}
+
+export interface RemoveWorktreeOptions {
+  deleteWorktreeDir?: boolean;
+  deleteLocalBranch?: boolean;
+  deleteRemoteBranch?: boolean;
+}
 
 /** A checkout of the whole tree (`worktree add`) or its removal. */
 const CHECKOUT_MS = 5 * 60_000;

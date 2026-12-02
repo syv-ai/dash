@@ -1,5 +1,5 @@
 import { Bot, MessageSquare } from 'lucide-react';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
 import { cn } from '@renderer/lib';
 import { Button } from '@renderer/ui/primitives';
 import type { Shade } from './types';

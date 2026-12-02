@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import type { SupervisorSession } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 
 // TaskService's mutations on the real SQLite schema (in memory), so a test
 // sees what the row keeps, not what a fake DatabaseService chose to.

@@ -1,10 +1,6 @@
-import type {
-  AzureDevOpsWorkItem,
-  GithubIssue,
-  LinkedItem,
-  LinkedGithubIssue,
-  LinkedAdoWorkItem,
-} from './types';
+import type { AzureDevOpsWorkItem } from './ado';
+import type { GithubIssue } from './github';
+import type { LinkedItem, LinkedGithubIssue, LinkedAdoWorkItem } from './types';
 
 /** A fetched GitHub issue as a task stores it (the task dialog and dashctl). */
 export function linkedGithubIssue(issue: GithubIssue): LinkedGithubIssue {

@@ -1,4 +1,4 @@
-import type { PrCheck } from '@shared/types';
+import type { PrCheck } from '@shared/pr';
 import { cn } from '@renderer/lib';
 import { checkLook } from './prStatus';
 

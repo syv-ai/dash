@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { PrRef, PrReview, PrReviewThread, RelevantPrs } from '@shared/types';
+import type { PrRef, PrReview, PrReviewThread, RelevantPrs } from '@shared/pr';
 
 /*
  * Review mode as the task sidebar shows it: useReviewMode's `reviewMode` on

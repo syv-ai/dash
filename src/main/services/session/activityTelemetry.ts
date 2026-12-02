@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'events';
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import type { HookEventMap, WaitKind } from '@main/services/claude';
 import { countBucket, durationBucket, type TelemetryEvent } from '@main/services/telemetry';
 import type { ActivityEventMap } from './ActivityMonitor';

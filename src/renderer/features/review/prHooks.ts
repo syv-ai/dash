@@ -13,8 +13,8 @@ import type {
   PrReview,
   RelevantPr,
   RelevantPrs,
-  Task,
-} from '@shared/types';
+} from '@shared/pr';
+import type { Task } from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
 import { problemOf, useResource, type Problem, type ResourceState } from '@renderer/platform';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';

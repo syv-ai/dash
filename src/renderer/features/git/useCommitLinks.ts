@@ -1,4 +1,4 @@
-import type { CommitLinks } from '@shared/types';
+import type { CommitLinks } from '@shared/git';
 import { useResource } from '@renderer/platform';
 import { commitLinks } from './resources';
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PrCheck } from '@shared/types';
+import type { PrCheck } from '@shared/pr';
 import timeline from '@main/services/forge/__tests__/fixtures/ado-build-timeline.json';
 import { AdoRequestError } from '@main/services/forge';
 import { adoBranchPrFrom, adoRowFacts, makeAdoProvider, type AdoDeps } from '../ado';

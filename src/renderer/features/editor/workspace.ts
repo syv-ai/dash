@@ -1,14 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { FixPage } from '@shared/fixPages';
-import type {
-  DiffComment,
-  FileChange,
-  GitStatus,
-  PrRef,
-  PrReview,
-  RepoListing,
-} from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { FileChange, GitStatus } from '@shared/git';
+import type { PrRef, PrReview } from '@shared/pr';
+import type { RepoListing } from '@shared/editor';
 import { absolutePath, isOutsideWorktree, onTreeChanged } from '@renderer/features/files';
 import {
   confirm,

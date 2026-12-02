@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import type { EditorCommitListItem, GitStatus, Task } from '@shared/types';
+import type { EditorCommitListItem } from '@shared/editor';
+import type { GitStatus } from '@shared/git';
+import type { Task } from '@shared/types';
 import { linkedItemUrl, upstreamBranchUrl } from '@shared/urls';
 import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';

@@ -4,7 +4,8 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { app } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
-import type { ClaudeUpdateMode, ClaudeUpdateState, SupervisorSession } from '@shared/types';
+import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
+import type { SupervisorSession } from '@shared/supervisor';
 import {
   activityEvents,
   activityMonitor,

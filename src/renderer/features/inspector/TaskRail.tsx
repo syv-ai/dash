@@ -1,5 +1,5 @@
 import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
-import type { GitStatus } from '@shared/types';
+import type { GitStatus } from '@shared/git';
 import { useMinuteClock } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';

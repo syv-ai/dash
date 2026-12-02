@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommitDetail, CommitGraphData, GraphCommit } from '@shared/types';
+import type { CommitDetail, CommitGraphData, GraphCommit } from '@shared/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { commitDetail, commitGraph, loadMoreCommits } from '../resources';
 

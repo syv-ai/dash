@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import type { TaskPort } from '@shared/types';
+import type { TaskPort } from '@shared/ports';
 
 const runner = vi.hoisted(() => ({
   start: vi.fn(),

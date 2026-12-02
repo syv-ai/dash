@@ -1,4 +1,4 @@
-import type { PullRequestInfo, RelevantPr, RelevantPrs } from '@shared/types';
+import type { PullRequestInfo, RelevantPr, RelevantPrs } from '@shared/pr';
 
 /** The branch's own PR, as far as the sidebar names it; whether it is a draft
  *  and its line counts once the relevant listing has them. */

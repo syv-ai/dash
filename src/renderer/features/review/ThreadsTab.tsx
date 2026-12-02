@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pencil, Reply } from 'lucide-react';
-import type { DiffComment, PrReview, PrReviewComment, PrReviewThread } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import { isPendingComment, useReviewSession } from './reviewSession';
 import { CommentInputBar, DraftBadge } from '@renderer/features/comments/views';
 import { openFileAt } from '@renderer/features/editor';

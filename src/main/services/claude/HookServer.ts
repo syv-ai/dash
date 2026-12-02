@@ -33,7 +33,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { getDb, tasks } from '@main/db';
-import type { UsageLimitHit } from '@shared/types';
+import type { UsageLimitHit } from '@shared/rateLimits';
 
 /** What `hookEvents` carries, by event name. */
 export interface HookEventMap {

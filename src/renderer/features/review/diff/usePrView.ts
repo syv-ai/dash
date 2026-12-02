@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import type { DiffCommentKind, PrReview } from '@shared/types';
+import type { DiffCommentKind } from '@shared/diffComments';
+import type { PrReview } from '@shared/pr';
 import { useCommentsStore } from '@renderer/features/comments';
 import { usePrReview } from '../prHooks';
 import { kindPickKey, useReviewSession } from '../reviewSession';

@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import type { RemoteControlState } from '@shared/types';
+import type { RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 

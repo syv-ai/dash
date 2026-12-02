@@ -1,4 +1,5 @@
-import type { IpcResponse, PrDetails, PullRequest, PullRequestInfo, RelevantPr } from '../../types';
+import type { IpcResponse } from '../../types';
+import type { PrDetails, PullRequest, PullRequestInfo, RelevantPr } from '../../pr';
 import type { Invoke } from '../contract';
 
 /** A project's PRs on its forge (GitHub or Azure DevOps): listing them, and starting or fixing a task on one. */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { updateHeadline } from '../updateStatus';
-import type { AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 function status(over: Partial<AutoUpdateStatus> = {}): AutoUpdateStatus {
   return {

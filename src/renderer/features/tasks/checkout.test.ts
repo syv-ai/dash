@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { BranchInfo } from '@shared/types';
+import type { BranchInfo } from '@shared/git';
 import { isDirectCheckout, taskCheckout } from './checkout';
 
 describe('isDirectCheckout', () => {

@@ -1,12 +1,7 @@
 import { create } from 'zustand';
-import type {
-  ActivityInfo,
-  ContextUsage,
-  RateLimits,
-  RemoteControlState,
-  StatusLineData,
-  UsageLimitHit,
-} from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
+import type { ContextUsage, RateLimits, StatusLineData, UsageLimitHit } from '@shared/rateLimits';
+import type { RemoteControlState } from '@shared/pty';
 import type { LimitHistories, LimitPaces } from './pace';
 
 /*

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AutoUpdateStatus } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
 
 interface AppUpdateStore {

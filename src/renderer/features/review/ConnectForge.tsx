@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import { Unplug } from 'lucide-react';
-import type { ConnectionNeeded } from '@shared/types';
+import type { ConnectionNeeded } from '@shared/pr';
 import {
   Button,
   Code,

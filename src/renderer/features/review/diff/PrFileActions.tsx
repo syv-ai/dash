@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
-import type { PrProvider } from '@shared/types';
+import type { PrProvider } from '@shared/pr';
 import { usePrReview } from '../prHooks';
 import { reviewKey, useReviewSession } from '../reviewSession';
 import { Checkbox, Label } from '@renderer/ui/primitives';

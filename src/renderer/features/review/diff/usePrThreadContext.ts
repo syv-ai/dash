@@ -1,11 +1,7 @@
 import { useMemo } from 'react';
-import type {
-  DiffComment,
-  PrReactionContent,
-  PrReview,
-  PrReviewComment,
-  PrReviewThread,
-} from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReactionContent } from '@shared/prReactions';
+import type { PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import { useReviewSession } from '../reviewSession';
 import { buildReviewPrompt } from '../reviewPrompt';
 import { writeErrorText } from '../labels';

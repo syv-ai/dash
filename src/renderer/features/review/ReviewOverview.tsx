@@ -9,7 +9,8 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { PrCheck, PrIssue, PrReview, PrReviewer } from '@shared/types';
+import type { PrCheck, PrIssue, PrReview } from '@shared/pr';
+import type { PrReviewer } from '@shared/prVerdict';
 import { githubProfileUrl } from '@shared/urls';
 import { DetailSection, LineStats } from '@renderer/ui/blocks';
 import { ListRow, Markdown } from '@renderer/ui/components';

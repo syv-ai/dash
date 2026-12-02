@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { PrProvider, PrReviewSummary } from '@shared/types';
+import type { PrProvider, PrReviewSummary } from '@shared/pr';
 import { reviewKey, useReviewSession } from '../reviewSession';
 
 export interface TaskReviewState {

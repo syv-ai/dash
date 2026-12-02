@@ -1,4 +1,4 @@
-import type { PullRequestInfo, PullRequestState } from '@shared/types';
+import type { PullRequestInfo, PullRequestState } from '@shared/pr';
 
 /** Per task branch (`<taskId>@<branch>`), each PR number seen from it and its last state. */
 export type SeenBranchPrs = Record<string, Record<number, PullRequestState>>;

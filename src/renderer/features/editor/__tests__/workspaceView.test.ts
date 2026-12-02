@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DiffComment, PrReview, PrReviewThread } from '@shared/types';
+import type { DiffComment } from '@shared/diffComments';
+import type { PrReview, PrReviewThread } from '@shared/pr';
 import type { EditorView } from '../types';
 import type { WorkspaceHost } from '../workspace';
 import { fileBadges, shownView } from '../workspaceView';

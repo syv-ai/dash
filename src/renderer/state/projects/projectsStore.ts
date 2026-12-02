@@ -7,13 +7,13 @@ import type {
   DeleteTaskOptions,
   TaskLaunchOptions,
   TaskPatch,
-  RendererSleepReason,
   CreateTaskOptions,
   LinkedItem,
   StoredTask,
   TaskTokenTotals,
-  TokenStatsUpdate,
 } from '@shared/types';
+import type { RendererSleepReason } from '@shared/pty';
+import type { TokenStatsUpdate } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import {
   confirm,

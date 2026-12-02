@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { ActivityInfo, ActivityState, Task } from '@shared/types';
+import type { ActivityInfo, ActivityState } from '@shared/activity';
+import type { Task } from '@shared/types';
 import { projectAgentState } from '../projectActivity';
 
 const task = (id: string, over: Partial<Task> = {}): Task =>

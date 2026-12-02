@@ -17,7 +17,7 @@ import {
   remoteControlService,
 } from '@main/services/session';
 import { TelemetryService } from '@main/services/telemetry';
-import type { RendererSleepReason } from '@shared/types';
+import type { RendererSleepReason } from '@shared/pty';
 
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);
 

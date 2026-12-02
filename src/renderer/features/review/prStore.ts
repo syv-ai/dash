@@ -16,13 +16,13 @@
  */
 import type {
   ConnectionNeeded,
-  IpcResponse,
   PrDetails,
   PrRef,
   PrReview,
   RelevantPr,
   RelevantPrs,
-} from '@shared/types';
+} from '@shared/pr';
+import type { IpcResponse } from '@shared/types';
 import type { FixPage } from '@shared/fixPages';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { providerForRemote } from '@shared/urls';

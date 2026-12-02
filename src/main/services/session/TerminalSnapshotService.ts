@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { app } from 'electron';
-import type { TerminalSnapshot } from '@shared/types';
+import type { TerminalSnapshot } from '@shared/pty';
 
 const MAX_SNAPSHOT_SIZE = 8 * 1024 * 1024; // 8MB per snapshot
 const MAX_TOTAL_SIZE = 64 * 1024 * 1024; // 64MB total

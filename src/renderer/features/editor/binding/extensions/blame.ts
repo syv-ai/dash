@@ -1,4 +1,4 @@
-import type { BlameLine } from '@shared/types';
+import type { BlameLine } from '@shared/editor';
 import { MOTION_MS } from '@renderer/lib';
 import { blameResource, type BlameKey } from '../../blame/blameResource';
 import { blameLabel, contiguousBlock, type BlameLabel } from '../../blame/formatBlame';

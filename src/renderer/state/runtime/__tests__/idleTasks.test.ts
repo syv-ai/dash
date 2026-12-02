@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityInfo } from '@shared/activity';
 import { idleTaskIds } from '../idleTasks';
 
 describe('idleTaskIds', () => {

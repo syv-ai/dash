@@ -42,7 +42,8 @@ import { DatabaseService } from '@main/db';
 import { writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { dropTaskInbox } from './taskInbox';
-import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/types';
+import type { PermissionMode, TaskModel } from '@shared/types';
+import type { RendererSleepReason } from '@shared/pty';
 import { ptyTaskId, sessionPtyId } from '@shared/ptyIds';
 
 export type PtyKind = 'agent' | 'shell' | 'service';

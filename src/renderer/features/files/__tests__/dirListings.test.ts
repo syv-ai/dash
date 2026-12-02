@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DirEntry } from '@shared/types';
+import type { DirEntry } from '@shared/editor';
 import { createDirListings, KEPT_CWDS, openFolderReads, type DirListings } from '../dirListings';
 import type { Listing } from '../model';
 

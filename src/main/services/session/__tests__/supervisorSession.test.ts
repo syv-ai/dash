@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SupervisorSession } from '@shared/types';
+import type { SupervisorSession } from '@shared/supervisor';
 import {
   buildDispatchArgs,
   ExtraArgsError,
