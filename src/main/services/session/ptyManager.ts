@@ -751,7 +751,10 @@ async function startTaskSessionNow(
 
   const claudePath = await untilAborted(signal, findClaudePath());
   if (!claudePath) {
-    throw new Error('Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code');
+    throw new IpcError(
+      'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
+      'UNSUPPORTED_CLI',
+    );
   }
 
   if (opts.isDark !== undefined) lastIsDark = opts.isDark;
@@ -996,8 +999,9 @@ export async function startSessionAttach(options: {
     if (ptys.has(id)) await killPtyInternal(id);
     const claudePath = await findClaudePath();
     if (!claudePath) {
-      throw new Error(
+      throw new IpcError(
         'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
+        'UNSUPPORTED_CLI',
       );
     }
     assertSamePage(options.sender, page);

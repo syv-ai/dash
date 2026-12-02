@@ -2,6 +2,7 @@ import * as path from 'path';
 import { EventEmitter } from 'events';
 import { app, powerMonitor } from 'electron';
 import { isAppOnScreen } from '@main/utils/appWindow';
+import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/types';
 import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
@@ -47,12 +48,15 @@ export interface DispatchOptions extends DispatchArgsOptions {
   env: Record<string, string>;
 }
 
-export class DispatchError extends Error {
+/** `claude --bg` started no session. `UNAVAILABLE` over IPC, answered rather
+ *  than reported: its message carries Claude Code's output, which the pane
+ *  shows and no exception report may hold. */
+export class DispatchError extends IpcError {
   constructor(
     message: string,
     readonly output: string,
   ) {
-    super(message);
+    super(message, 'UNAVAILABLE');
     this.name = 'DispatchError';
   }
 }

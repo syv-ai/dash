@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IpcError } from '@main/utils/errors';
 import type {
   ActivityError,
   ActivityState,
@@ -46,9 +47,9 @@ export interface DispatchArgsOptions {
 
 /** A task's extra arguments can't be passed: they don't parse, or name a flag
  *  Dash sets itself. The message says which and why. */
-export class ExtraArgsError extends Error {
+export class ExtraArgsError extends IpcError {
   constructor(message: string) {
-    super(message);
+    super(message, 'VALIDATION');
     this.name = 'ExtraArgsError';
   }
 }

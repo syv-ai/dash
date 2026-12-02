@@ -47,7 +47,7 @@ export function registerMemoryIpc(): void {
     const dir = await resolveMemoryDir(knownProject({ path: projectPath }).path);
     if (!fs.existsSync(dir)) throw new IpcError(`No memory folder at ${dir}`, 'NOT_FOUND');
     const failure = await shell.openPath(dir);
-    if (failure) throw new IpcError(failure, 'UNKNOWN');
+    if (failure) throw new IpcError(failure, 'UNAVAILABLE');
     return { success: true };
   });
 }

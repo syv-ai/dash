@@ -100,7 +100,7 @@ describe('ports:service:run', () => {
       expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'web' })).toEqual({
         success: false,
         error: 'web has no run command',
-        code: 'UNKNOWN',
+        code: 'UNAVAILABLE',
       });
     });
 
@@ -139,7 +139,7 @@ describe('ports:service:run', () => {
     expect(await invoke('ports:service:run', { taskId: 't1', op: 'stop', label: 'web' })).toEqual({
       success: false,
       error: 'stop failed',
-      code: 'UNKNOWN',
+      code: 'UNAVAILABLE',
     });
   });
 
@@ -153,6 +153,6 @@ describe('ports:service:run', () => {
   it('reports a failed stop as ports:service:run#stop', async () => {
     runner.stop.mockResolvedValue({ ok: false, message: 'stop command exited 1' });
     await invoke('ports:service:run', { taskId: 't1', op: 'stop', label: 'web' });
-    expect(sink.failure).toHaveBeenCalledWith('ports:service:run#stop', 'UNKNOWN');
+    expect(sink.failure).toHaveBeenCalledWith('ports:service:run#stop', 'UNAVAILABLE');
   });
 });

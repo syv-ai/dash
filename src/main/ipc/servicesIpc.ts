@@ -30,7 +30,7 @@ export function registerServicesIpc(): void {
           throw new IpcError(message, 'NOT_FOUND');
         }
         const r = await runner[req.op](req.taskId, port);
-        if (!r.ok) throw new IpcError(r.message ?? `${req.op} failed`, 'UNKNOWN');
+        if (!r.ok) throw new IpcError(r.message ?? `${req.op} failed`, 'UNAVAILABLE');
         return { success: true };
       }
     }
