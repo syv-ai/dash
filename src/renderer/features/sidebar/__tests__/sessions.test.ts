@@ -17,7 +17,7 @@ let api: ReturnType<typeof makeElectronApiMock>;
 async function fresh() {
   vi.resetModules();
   const platform = await import('@renderer/platform');
-  const { sessionsModule, useSessions } = await import('../sessionsStore');
+  const { sessionsModule, useSessions } = await import('../sessions');
   const { useProjects } = await import('@renderer/state/projects');
   return { ...platform, sessionsModule, useSessions, useProjects };
 }

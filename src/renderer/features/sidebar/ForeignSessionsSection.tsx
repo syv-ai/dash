@@ -15,7 +15,7 @@ import { selectTask, STATE_LABELS } from '@renderer/features/tasks';
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';
-import { useSessions } from './sessionsStore';
+import { useSessions } from './sessions';
 import { basename } from '@shared/paths';
 
 /** A session's state as a task dot, in the tasks' words. */

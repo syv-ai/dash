@@ -13,7 +13,7 @@ export const useTokenStats = create<TokenStats>(() => ({
   global: { totalTokens: 0, totalCostUsd: 0, taskCount: 0 },
 }));
 
-/** Main's global token sum: read now, on each task's recompute and on each project list change; the latest read wins. */
+/** Main's global token sum: read now, on each task's recompute, task change and project list change; the latest read wins. */
 export const tokenStatsModule: StoreModule = {
   name: 'tokenStats',
   after: ['projects'],
@@ -26,6 +26,8 @@ export const tokenStatsModule: StoreModule = {
       if (token.current && resp.success && resp.data) useTokenStats.setState({ global: resp.data });
     };
     add(bus.on('tokenStats:updated', () => void refresh()));
+    // A deleted task leaves the project list as it was, but not the sum.
+    add(bus.on('tasks:changed', () => void refresh()));
     add(
       onSelect(
         useProjects,

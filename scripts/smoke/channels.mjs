@@ -23,10 +23,14 @@ export const CHANNELS = {
   'claudeUpdate:state': 1,
   // The dev memory log's report request; smoke runs a dev build.
   'devMemory:requestReport': 1,
+  // Memory's new-memory badges.
   'memory:newCount': 1,
+  // The sidebar's supervisor sessions.
   'session:list': 1,
   // The projects store's per-task totals and usage's global sum.
   'tokenStats:updated': 2,
+  // The projects store's task reload and usage's global sum.
+  'tasks:changed': 2,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // The files' tree version, which the editor workspace's listing and the git
@@ -45,7 +49,6 @@ export const CHANNELS = {
   'projects:changed': 1,
   'systemHealth:alert': 1,
   'systemHealth:snapshot': 1,
-  'tasks:changed': 1,
   'tasks:noticeHeld': 1,
   'wizard:dismiss': 1,
   'wizard:show': 1,

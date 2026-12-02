@@ -44,7 +44,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import { tokenRollup, useProjects } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
 import { OPEN_PROJECTS } from './openProjects';
-import { useSessions } from './sessionsStore';
+import { useSessions } from './sessions';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
