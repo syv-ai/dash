@@ -7,7 +7,7 @@ import { warnSharedFolders } from './sharedFolder';
 import { alertThresholds } from './thresholds';
 import { offerWhatsNew } from './whatsNew';
 
-/** Every toast a store or main raises on its own (the ports wizard's: `wizardToastsModule`). */
+/** Every toast a store or main raises on its own, but the ports wizard's (ports' `wizardToastsModule`). */
 export const notificationsModule: StoreModule = {
   name: 'notifications',
   after: ['settings', 'runtime', 'projects', 'git', 'review'],

@@ -1,2 +1,2 @@
-// Browser-only: the boot module renders the ports wizard's toasts.
+// Browser-only: the review-comment offer types into a task's terminal (terminal's browser.ts).
 export { notificationsModule } from './module';

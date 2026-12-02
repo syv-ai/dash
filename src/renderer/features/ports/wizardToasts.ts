@@ -3,21 +3,15 @@ import type { PortsShow, PortsViewToMain } from '@shared/portsWizardProtocol';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { bus, ipc, onSelect, toast, type StoreModule, type Unsubscribe } from '@renderer/platform';
 
-type Send = (msg: PortsViewToMain) => void;
+/** How a wizard screen sends the user's choice back to main. */
+export type Send = (msg: PortsViewToMain) => void;
 
-/** The ports feature's view of one wizard screen; the app hands it in (a boot
- *  module reaches no view). */
+/** `WizardScreen` (views.ts); the app hands it in, since a boot module reaches no view. */
 export type WizardScreenView = ComponentType<{
   show: PortsShow;
   send: Send;
   onCancelTask: () => void;
 }>;
-
-/**
- * Drives the ports wizard toasts. Main pushes a screen at a time via
- * `wizard:show`; this turns each into a persistent toast (keyed by task so updates
- * replace in place) and sends the user's choices back via `wizard:message`.
- */
 
 /** A wizard screen pinned to a task, kept so it can be re-shown on task switch. */
 interface PinnedScreen {
@@ -27,7 +21,12 @@ interface PinnedScreen {
   interactive: boolean;
 }
 
-export function showWizardToasts(WizardScreen: WizardScreenView): Unsubscribe {
+/**
+ * Drives the ports wizard toasts. Main pushes a screen at a time via
+ * `wizard:show`; this turns each into a persistent toast (keyed by task so updates
+ * replace in place) and sends the user's choices back via `wizard:message`.
+ */
+function showWizardToasts(WizardScreen: WizardScreenView): Unsubscribe {
   // The wizard toast is logically per-task, but sonner renders globally — so
   // we hold the latest screen per task and only surface the active task's.
   // Switching tasks dismisses the others and re-shows the one you land on.

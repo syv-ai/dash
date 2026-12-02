@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { Check, Loader2, Plug, TriangleAlert } from 'lucide-react';
-import type { PortsShow, PortsViewToMain } from '@shared/portsWizardProtocol';
+import type { PortsShow } from '@shared/portsWizardProtocol';
 import { Button, toastBody } from '@renderer/ui/primitives';
 import { ToastRow } from '@renderer/ui/blocks';
 import { plural } from '@renderer/lib';
+import type { Send } from './wizardToasts';
 
 /**
  * Renders the ports wizard as a persistent toast. Main drives the flow (a state
- * machine over IPC) and pushes a screen at a time via `wizard:show`; the
- * `showWizardToasts` (notifications; its own module, so this file's only export stays a
+ * machine over IPC) and pushes a screen at a time via `wizard:show`;
+ * `wizardToasts.ts` (its own module, so this file's only export stays a
  * component for Fast Refresh) turns each screen into a sonner toast via
  * `<WizardScreen>` and sends the user's choices back.
  */
-
-export type Send = (msg: PortsViewToMain) => void;
 
 /** The wizard's content; the Toaster puts every toast on `toastSurface`. */
 function Card({ children }: { children: React.ReactNode }) {
@@ -211,7 +210,7 @@ function renderScreen(
 
 /**
  * The wizard screen for a given `show`, rendered into a sonner toast by
- * `showWizardToasts`. Wraps the internal `renderScreen` switch so this module's
+ * `wizardToasts.ts`. Wraps the internal `renderScreen` switch so this module's
  * only export is a React component (keeps Fast Refresh happy).
  */
 export function WizardScreen({

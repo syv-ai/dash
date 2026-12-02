@@ -26,8 +26,8 @@ The **rendering mechanism** a wizard uses, not a wizard itself. The wizard's UI
 is a persistent toast in the renderer. `WizardHost` (`src/main/wizard/`) tracks
 engagements and bridges each running wizard to the renderer over IPC via an
 `IpcWizardChannel`: `wizard:show` pushes a screen, `wizard:message` carries the
-user's choice back. The renderer side is `PortsWizardToasts.tsx`, which turns
-each screen into a sonner toast. Wire protocol: `src/shared/wizardProtocol.ts`
+user's choice back. The renderer side is `features/ports/wizardToasts.ts`, which turns
+each screen into a sonner toast (`PortsWizardToasts.tsx`). Wire protocol: `src/shared/wizardProtocol.ts`
 (generic envelope) + `src/shared/portsWizardProtocol.ts` (the ports
 screens/choices). `wizardHost()` (`hostInstance.ts`) is the one host; a
 wizard's `startOpts` hands it what `WizardHost.start` needs, and the wizard
