@@ -53,3 +53,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Comments:** a double click on a comment or a PR draft no longer opens it for editing; use its Edit button.
 - **Files:** a file row's copy button now shows a check once the path is copied, as every copy button does, instead of a toast. Nothing to do.
 - **Usage:** the usage row's labels (Session, 5-hour, Weekly, Pace) now read as labels, set apart from the reset time under them. Nothing to do.
+- **Look:** errors now read in the text's own colour after a red mark, with no red text, tint or button beside them; the commit popover's Dismiss is a plain ✕. Ahead, behind and unpushed counts, the saved flash and a finished wizard's check are neutral, and a plain shell's tab dot is grey: green is kept for a running service and a diff's added lines. Nothing to do.
+- **Terminal:** a wizard you haven't opened yet shows the blue unseen dot on its tab and on the folded terminal bar, which no longer turns amber. Settings › Usage's meters stay plain until a limit nears, like a task's context. Nothing to do.

@@ -40,7 +40,8 @@ interface MeterProps {
   value: number;
   tone?: MeterTone;
   /** Any CSS colour for the fill and the percent, over `tone`: a usage
-   *  meter passes `usageColor(value)`, the limits' ramp (T30). */
+   *  meter passes its level's colour on the level ramp (`usageColor` or
+   *  `quietUsageColor`, features/usage). */
   color?: string;
   /** md = the 4px track, sm = a 2px hairline for dense rows. */
   size?: 'sm' | 'md';

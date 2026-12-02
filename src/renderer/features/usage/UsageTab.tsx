@@ -2,7 +2,7 @@ import React from 'react';
 import type { RateLimitInfo } from '@shared/types';
 import type { LimitKey } from '@renderer/state/runtime';
 import { resetClock } from '@shared/rateLimits';
-import { usageColor } from './usageColor';
+import { quietUsageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
@@ -32,7 +32,7 @@ function LimitMeter({
       : info
         ? undefined
         : 'starts with the next message';
-  return <Meter label={label} value={pct} color={usageColor(pct)} detail={detail} />;
+  return <Meter label={label} value={pct} color={quietUsageColor(pct)} detail={detail} />;
 }
 
 export function UsageTab() {

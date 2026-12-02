@@ -40,8 +40,9 @@ type Cell =
   | (UsageColumn &
       ({ kind: 'pace'; rate: string; outlook: PaceOutlook | null } | { kind: 'loading' }));
 
-/** The pace's figure by its outlook: green, it resets first; amber, close;
- *  red, the limit comes first; plain ink with no projection yet. */
+/** The pace's figure by its outlook, at the level ramp's three stops: green,
+ *  it resets first; amber, close; red, the limit comes first; plain ink with
+ *  no projection yet. */
 const OUTLOOK_TEXT: Record<PaceOutlook, string> = {
   clear: 'text-state-done',
   close: 'text-warn',

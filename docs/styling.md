@@ -4,7 +4,7 @@ The rules behind Dash's look. `src/renderer/index.css` holds the tokens and type
 
 ## What lint enforces
 
-`eslint.config.mjs` (renderer, outside `ui/primitives`): `@shadcn/lint` errors on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes, restyling a ui component and class strings it cannot read (U-D14). `ui/primitives` owns raw styling and is exempt; `ui/components` may restyle the primitives it is built from (no-restyle and require-static-classes are off there). Bases whose look comes from what builds on them (`Tab` beyond its focus ring and pill look, `TabIndicator`, `CollapsibleTrigger` beyond its focus ring, `Label`, `AlertDialogTitle`/`Description`, `CharColumn`) take any class: their `className` is their look. `CollapsibleTrigger` with `asChild` takes no `className`, so that allowance can't reach the element it lends its behaviour to. Containers (`Tabs`, `VirtualList`, `MeasuringRows`) take layout and spacing: their padding is their content's inset. In the renderer's TS/TSX (CSS isn't linted), `ui/primitives` included, a `duration-N`/`duration-[…]` or stock `ease-*` class and an inline `'Nms ease'` transition are errors: motion takes a token (Motion, below). A raw `<button>`/`<input>`/`<textarea>`/`<a>` is an error everywhere but its own primitive (`button.tsx`, `input.tsx`, `textarea.tsx`, `text-link.tsx`), and a raw `<select>` everywhere: the rest, other primitives included, compose `Button`, `Input`, `Textarea`, `TextLink` and `Select`. No control is hand-made: a widget `role` (`button`, `link`, `checkbox`, `tab`, `menuitem`, `option`, `treeitem`…) is an error but in the one file that owns a widget Radix lacks (`Tree` its tree, the `SuggestionMenu` primitive its listbox), whether written on the element, on an object spread onto it or in a constant; so is a press or context-menu handler on a non-control (`div`, `span`, `li`…; an element with such a widget's own role (a `treeitem`, an `option`) takes its press and keys from that widget, and no file is excepted), a `Button` or Radix trigger lent by `asChild` to anything but a control (`CONTROL_COMPONENTS` in `scripts/guard/selectors.mjs`, or `ListRow` as a button), or keys on one made focusable by hand. A `div` row (`ListRow`) and a `Card` take no press in their types; a tree row (`TreeRow`) is the tree's own element in `ListRow`'s look (`listRowParts`), where its press, keys and focus ring sit. A card or row that holds controls of its own acts through a `stretched` Button inside a `stretch-host` (`Card`'s `interactive`), or `ListRow`'s `labelButton`. The rest of this file is judgement.
+`eslint.config.mjs` (renderer, outside `ui/primitives`): `@shadcn/lint` errors on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes, restyling a ui component and class strings it cannot read. `ui/primitives` owns raw styling and is exempt; `ui/components` may restyle the primitives it is built from (no-restyle and require-static-classes are off there). Bases whose look comes from what builds on them (`Tab` beyond its focus ring and pill look, `TabIndicator`, `CollapsibleTrigger` beyond its focus ring, `Label`, `AlertDialogTitle`/`Description`, `CharColumn`) take any class: their `className` is their look. `CollapsibleTrigger` with `asChild` takes no `className`, so that allowance can't reach the element it lends its behaviour to. Containers (`Tabs`, `VirtualList`, `MeasuringRows`) take layout and spacing: their padding is their content's inset. In the renderer's TS/TSX (CSS isn't linted), `ui/primitives` included, a `duration-N`/`duration-[…]` or stock `ease-*` class and an inline `'Nms ease'` transition are errors: motion takes a token (Motion, below). A raw `<button>`/`<input>`/`<textarea>`/`<a>` is an error everywhere but its own primitive (`button.tsx`, `input.tsx`, `textarea.tsx`, `text-link.tsx`), and a raw `<select>` everywhere: the rest, other primitives included, compose `Button`, `Input`, `Textarea`, `TextLink` and `Select`. No control is hand-made: a widget `role` (`button`, `link`, `checkbox`, `tab`, `menuitem`, `option`, `treeitem`…) is an error but in the one file that owns a widget Radix lacks (`Tree` its tree, the `SuggestionMenu` primitive its listbox), whether written on the element, on an object spread onto it or in a constant; so is a press or context-menu handler on a non-control (`div`, `span`, `li`…; an element with such a widget's own role (a `treeitem`, an `option`) takes its press and keys from that widget, and no file is excepted), a `Button` or Radix trigger lent by `asChild` to anything but a control (`CONTROL_COMPONENTS` in `scripts/guard/selectors.mjs`, or `ListRow` as a button), or keys on one made focusable by hand. A `div` row (`ListRow`) and a `Card` take no press in their types; a tree row (`TreeRow`) is the tree's own element in `ListRow`'s look (`listRowParts`), where its press, keys and focus ring sit. A card or row that holds controls of its own acts through a `stretched` Button inside a `stretch-host` (`Card`'s `interactive`), or `ListRow`'s `labelButton`. The rest of this file is judgement.
 
 ## Tokens
 
@@ -16,21 +16,40 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 
 ## Colour
 
-Colour means agent state only (S1): `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
+Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
 
-Two sanctioned uses of the state colours beyond agents, both a process's outcome read the way an agent's is: a port's liveness dot (`features/ports/PortsPanel`) says a running service as `state-done` green, a live process at rest; down and unknown stay neutral (D131). A commit hook's result (`features/git/CommitRunView`) says Passed in `state-done` and Failed in `state-fail`, with their counts; Skipped stays neutral (D132).
+The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 
-Nine logged exceptions; everything else is neutral:
+- A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-done` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
+- A commit hook's result (`features/git/CommitRunView`) shows Passed in `state-done` and Failed in `state-fail`, with their counts; Skipped stays neutral.
+- A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-done`; skipped stays neutral.
+- A wizard tab not yet opened takes the `state-unseen` dot, on its tab and on the collapsed drawer bar.
+- A failure's mark (Errors, below).
 
-1. PR state (D133); in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
-2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, PR-review log D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, PR-review log D274); no others.
-3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`, D271).
-4. A comment author's role badge (`Badge` tones `link`/`merged`, D223).
-5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`, G1).
-6. The task marks beside a task's name: the main-checkout M and a favourite's star (the same `changed` gold, via `features/tasks/MainRepoBadge` and `features/tasks/FavoriteStar`, M2, T27).
-7. The health popover's memory timeline, whose line runs `state-done` green → `warn` → `state-fail` red by its distance to the warning threshold (`memoryColor`, via `ui/components/TimelineChart`'s `colorAt`, D62), and the popover header's breathing dot by the same scale (`ui/components/Dot`'s `color`).
-8. Destructive actions are red, the platform standard: `Button`'s `destructive` variant and a destructive menu row (`menuItemDestructive` in `ui/primitives/styles.ts`), both `state-fail` (D119). Only an action that deletes or discards takes it; removing a chip or a filter is not destructive.
-9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone, D124). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, unseen blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
+### Errors
+
+An error is said in words, in the ink its place has; its only colour is one `state-fail` CircleAlert before it (`Notice`'s and `NoteLine`'s `fail`, `ErrorText`, an error toast's icon, a failed server's dot). No red text, no red tint or border and no red control beside it; a caution that lets the person go on is `warn` with TriangleAlert.
+
+### Exceptions
+
+Ten logged exceptions; everything else is neutral:
+
+1. PR state, in the colours the forge shows it in; in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
+2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, each the user's call by name); no others.
+3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`).
+4. A comment author's role badge (`Badge` tones `link`/`merged`).
+5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`).
+6. The task marks beside a task's name: the main-checkout M and a favourite's star (the same `changed` gold, via `features/tasks/MainRepoBadge` and `features/tasks/FavoriteStar`).
+7. A level ramp, where more is worse: `state-done` green → `warn` → `state-fail` red by a level's distance to its limit, mixed in OKLCH (`features/usage/usageColor`). Three uses only:
+   - the right sidebar's limits, session figures and rail, and the left rail's session rings (`usageColor`), with the pace's figure at the ramp's three stops by its outlook;
+   - a task row's context and Settings' meters, which stay ink below the amber (`quietUsageColor`: green beside a task reads as its state);
+   - the health popover's memory timeline against the warning threshold (`memoryColor`, via `ui/components/TimelineChart`'s `colorAt`), with the popover header's breathing dot on the same scale (`ui/components/Dot`'s `color`).
+
+   Only the figure, arc or line takes it, never its label.
+
+8. Destructive actions are red, the platform standard: `Button`'s `destructive` variant and a destructive menu row (`menuItemDestructive` in `ui/primitives/styles.ts`), both `state-fail`. Only an action that deletes or discards takes it; removing a chip or a filter is not destructive. Dismiss, Cancel and Close are not.
+9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, unseen blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
+10. A diff's added and removed lines, the universal convention: `loc-add` green and `loc-del` red on line counts (`ui/blocks/LineStats`), the editor's diff backgrounds and the scroll rail's marks. Lines only: a count of commits (ahead, behind, unpushed), a saved or copied mark and any other "more" or "done" stay neutral.
 
 ## Type
 
@@ -38,7 +57,7 @@ One font family: system sans for all UI text, branch names, paths, shas, version
 
 Five text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `lg` 16 · `xl` 20.
 
-Text that names something takes a type role (D38, `index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one.
+Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one.
 
 ## Shape and icons
 
@@ -54,7 +73,7 @@ Inside a `stretch-host` (a card, a commit row), a press anywhere but on a contro
 
 ## Motion
 
-Motion is calm (U6): use the motion tokens, never ad-hoc durations (`index.css`, mirrored for script in `lib/motion.ts`).
+Motion is calm: use the motion tokens, never ad-hoc durations (`index.css`, mirrored for script in `lib/motion.ts`).
 
 - `duration-quick` 150 only for direct manipulation (hover, colour, press).
 - `duration-calm` 320 for most movement (tab indicators, view switches, dialogs, menus, toasts, folds, rows).
