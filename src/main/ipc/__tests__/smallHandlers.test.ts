@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InvokeChannel, SendChannel } from '@shared/ipc';
 
-// The small handler modules: what each makes of what crossed the wire beyond
+// The small handler modules: what each makes of what crossed IPC beyond
 // passing it on (a channel that only forwards is typed by its contract in
 // @shared/ipc and answered by handle(), handle.test.ts), and what each refuses.
 // The larger modules (app, git, pty, task, projectSource) have their own tests.
@@ -147,7 +147,7 @@ beforeEach(() => {
 
 const row = { id: 'x' };
 
-describe('what the handlers make of the wire', () => {
+describe('what the handlers make of their arguments', () => {
   it('autoUpdate:check is a check the person asked for', async () => {
     m.update.checkForUpdates.mockResolvedValue(undefined);
     expect(await invoke('autoUpdate:check')).toEqual(ok());

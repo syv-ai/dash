@@ -190,7 +190,7 @@ src/
 │   │   ├── ptyIpc.ts       # Terminal spawn/kill/resize
 │   │   ├── worktreeIpc.ts  # Worktree create/remove/claim
 │   │   ├── githubIpc.ts    # GitHub issues, PRs, branch comments
-│   │   ├── azureDevOpsIpc.ts # ADO work items, PRs, config
+│   │   ├── adoIpc.ts # ADO work items, PRs, config
 │   │   └── autoUpdateIpc.ts  # Check/download/install updates
 │   └── services/
 │       ├── DatabaseService.ts

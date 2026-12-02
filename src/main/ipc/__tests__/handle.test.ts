@@ -28,7 +28,7 @@ describe('handle', () => {
     expect(sink.failure).toHaveBeenCalledWith('tokenStats:getGlobal', 'UNKNOWN');
   });
 
-  it('hands the handler the event and the parsed wire arguments', async () => {
+  it('hands the handler the event and the parsed arguments', async () => {
     const calls: unknown[] = [];
     ipc.handle = vi.fn();
     handle('tokenStats:getProject', [z.string().trim()], (_event, projectId) => {
@@ -122,7 +122,7 @@ describe('handle', () => {
       (channel: string, listener: Listener) => void registered.set(channel, listener),
     );
     const sink = { failure: vi.fn(), exception: vi.fn() };
-    // The test narrows the channel's wire to the one id it sends, so that id can be an op.
+    // The test narrows the channel's arguments to the one id it sends, so that id can be an op.
     const keyed = createReportKey<{ 'tokenStats:getProject': [projectId: 'p1'] }>({
       'tokenStats:getProject': { op: (projectId) => projectId, ops: ['p1'] },
     });
@@ -158,8 +158,13 @@ describe('handle', () => {
   it('rejects a channel, arguments or an answer outside the contract', () => {
     // @ts-expect-error not an invoke channel
     handle('tokenStats:nope', () => ({ success: true, data: rollup }));
-    // @ts-expect-error the wire carries a project id, not a number
+    // @ts-expect-error the argument is a project id, not a number
     handle('tokenStats:getProject', [z.number()], () => ({ success: true, data: rollup }));
+    // @ts-expect-error one schema per argument: too many
+    handle('tokenStats:getProject', [z.string(), z.string()], () => ({
+      success: true,
+      data: rollup,
+    }));
     // @ts-expect-error a channel with an argument names its schema
     handle('tokenStats:getProject', () => ({ success: true, data: rollup }));
     // @ts-expect-error answers a rollup, not a string
