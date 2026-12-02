@@ -1,7 +1,7 @@
 import type { IpcFailure } from '../types';
 
 /** Any `IpcResponse`: what every invoke channel answers. */
-type Answer = { success: true; data?: unknown } | IpcFailure;
+export type Answer = { success: true; data?: unknown } | IpcFailure;
 
 /**
  * One invoke channel's entry in `InvokeMap` (`./invoke`):

@@ -1,6 +1,6 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
-import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc';
+import type { Answer, InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc';
 import { errorResponse, IpcError } from '@main/utils/errors';
 import { reportIpcException } from './instrumentIpc';
 import { parseWire, type Parsed, type WireSchemas } from './validate';
@@ -14,8 +14,12 @@ import { parseWire, type Parsed, type WireSchemas } from './validate';
 type Wire<C extends InvokeChannel> = InvokeMap[C]['wire'];
 type Result<C extends InvokeChannel> = InvokeMap[C]['result'];
 
+/** Channels that answer an `IpcResponse`: every one, so a channel whose
+ *  contract answers anything else can't be registered. */
+type Answering = { [C in InvokeChannel]: Result<C> extends Answer ? C : never }[InvokeChannel];
+
 /** Channels that cross with no arguments: nothing to validate. */
-type Bare = { [C in InvokeChannel]: Wire<C> extends [] ? C : never }[InvokeChannel];
+type Bare = { [C in Answering]: Wire<C> extends [] ? C : never }[Answering];
 
 type Handler<C extends InvokeChannel> = (
   event: IpcMainInvokeEvent,
@@ -31,7 +35,7 @@ type AnyHandler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
  * as its coded failure, anything else as `UNKNOWN`, also sent to the exception sink.
  */
 export function handle<C extends Bare>(channel: C, fn: Handler<C>): void;
-export function handle<C extends InvokeChannel, S extends WireSchemas<Wire<C>>>(
+export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(
   channel: C,
   schemas: S,
   fn: (

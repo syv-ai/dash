@@ -419,11 +419,11 @@ export type IpcFailure<C extends IpcErrorCode = IpcErrorCode, D = never> = [D] e
 
 /**
  * What every invoke channel answers. `Coded` names the channel's failures
- * that carry data; every other code answers an `IpcFailure` with none.
+ * that carry data; every other code answers a plain `IpcFailure`.
  */
 export type IpcResponse<T = void, Coded extends IpcFailure = never> =
   | IpcOk<T>
-  | (IpcFailure<Exclude<IpcErrorCode, Coded['code']>> & { data?: undefined })
+  | IpcFailure<Exclude<IpcErrorCode, Coded['code']>>
   | Coded;
 
 export interface WorktreeInfo {

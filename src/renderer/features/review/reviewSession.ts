@@ -269,7 +269,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           return;
         }
         if (resp.code !== 'CONFLICT') return;
-        const theirs = (resp.data as PrReviewSummary | null | undefined) ?? null;
+        const theirs = resp.data;
         const said = theirs?.body ?? '';
         const mine = unsaved.get(key) ?? body;
         summaryEpochs.set(key, epoch + 1);

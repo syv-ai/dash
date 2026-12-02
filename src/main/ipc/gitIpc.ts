@@ -148,8 +148,7 @@ export function registerGitIpc(): void {
     } catch (error) {
       // git's own first line says more than the wrapped exec error.
       const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
-      if (stderr && error instanceof Error) error.message = stderr;
-      throw error;
+      throw stderr ? new Error(stderr) : error;
     }
   });
 

@@ -35,7 +35,7 @@ import {
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
-import { bus, ipc, openLink, unwrap } from '@renderer/platform';
+import { bus, ipc, openLink } from '@renderer/platform';
 import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
@@ -782,12 +782,15 @@ export class TerminalSessionManager {
    */
   private async pasteFromClipboard(): Promise<void> {
     const api = ipc();
-    const text = unwrap(await api.clipboardReadText());
+    const read = await api.clipboardReadText();
+    const text = read.success ? read.data : '';
     if (text) {
       this.writeInput(text);
-    } else if (!this.shellOnly && unwrap(await api.clipboardHasImage())) {
-      this.writeInput('\x16');
+      return;
     }
+    if (this.shellOnly) return;
+    const image = await api.clipboardHasImage();
+    if (image.success && image.data) this.writeInput('\x16');
   }
 
   /** Paste as the user would: bracketed when the program asked for it. */
@@ -1023,7 +1026,18 @@ export class TerminalSessionManager {
         permissionMode: this.permissionMode,
         isDark: this.isDark,
       });
-    let resp = foreignJobId
+    // Only a dispatch is refused as untrusted: an attach dispatches nothing.
+    const startTrusted = async () => {
+      const first = await startDirect();
+      if (first.success) return first;
+      const trusted =
+        first.code === 'UNTRUSTED_WORKSPACE'
+          ? await this.promptWorkspaceTrust(cols, rows)
+          : first.code === 'UNTRUSTED_ADD_DIR' &&
+            (await this.promptWorkspaceTrust(cols, rows, first.data.folder));
+      return trusted ? startDirect() : first;
+    };
+    const resp = foreignJobId
       ? await this.port.sessionAttach({
           jobId: foreignJobId,
           cwd: this.cwd,
@@ -1031,13 +1045,7 @@ export class TerminalSessionManager {
           rows,
           isDark: this.isDark,
         })
-      : await startDirect();
-    if (!resp.success && resp.code === 'UNTRUSTED_WORKSPACE') {
-      if (await this.promptWorkspaceTrust(cols, rows)) resp = await startDirect();
-    } else if (!resp.success && resp.code === 'UNTRUSTED_ADD_DIR') {
-      const folder = resp.data?.folder ?? 'a folder';
-      if (await this.promptWorkspaceTrust(cols, rows, folder)) resp = await startDirect();
-    }
+      : await startTrusted();
     this.lastStartOk = resp.success;
     if (resp.success) {
       // The PTY now has the size measured before the await. A fit that ran

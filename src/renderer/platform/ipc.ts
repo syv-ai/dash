@@ -1,7 +1,12 @@
 import { errorText } from '@renderer/lib';
 import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
 import type { FixPage } from '@shared/fixPages';
-import type { IpcErrorCode, IpcResponse } from '@shared/types';
+import type {
+  IpcErrorCode,
+  IpcFailure as IpcFailureResponse,
+  IpcOk,
+  IpcResponse,
+} from '@shared/types';
 import { createBus, type EventBus } from './bus';
 
 /** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */
@@ -37,7 +42,7 @@ export class IpcFailure extends Error {
 }
 
 /** An `IpcResponse`'s data, or a thrown `IpcFailure` with the response's `code`, `error` and `link`. */
-export function unwrap<T>(response: IpcResponse<T>): T {
+export function unwrap<T>(response: IpcOk<T> | IpcFailureResponse): T {
   if (!response.success) throw new IpcFailure(response.error, response.code, response.link);
   // A void response's `data` is absent, which is the `undefined` its `T` is.
   return response.data as T;

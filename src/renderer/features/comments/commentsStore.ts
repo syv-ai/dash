@@ -677,7 +677,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
       void persist(next, {}, { since: from.revision }).then((resp) => {
         if (resp && !resp.success && resp.code === 'CONFLICT') {
-          void onConflict(next, (resp.data as DiffComment | null | undefined) ?? undefined);
+          void onConflict(next, resp.data);
         }
       });
     },
