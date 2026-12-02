@@ -36,13 +36,13 @@ const invoke = {
   detectAvailableIDEs: call('app:detectAvailableIDEs'),
   pickExecutable: call('app:pickExecutable'),
 
-  getProjects: call('db:getProjects'),
-  saveProject: call('db:saveProject'),
-  deleteProject: call('db:deleteProject'),
-  archiveProject: call('db:archiveProject'),
-  restoreProject: call('db:restoreProject'),
+  getProjects: call('project:list'),
+  saveProject: call('project:save'),
+  deleteProject: call('project:delete'),
+  archiveProject: call('project:archive'),
+  restoreProject: call('project:restore'),
 
-  getTasks: call('db:getTasks'),
+  getTasks: call('task:list'),
 
   // Task lifecycle (TaskService in main)
   createTask: call('task:create'),
@@ -53,7 +53,7 @@ const invoke = {
   getBypassAvailability: call('claude:bypassAvailability'),
   getTaskMessageAddresses: call('task:messageAddresses'),
   getTaskLastActive: call('task:lastActive'),
-  reorderTasks: call('db:reorderTasks'),
+  reorderTasks: call('task:reorder'),
 
   getProjectTokenStats: call('tokenStats:getProject'),
   getGlobalTokenStats: call('tokenStats:getGlobal'),
@@ -97,7 +97,7 @@ const invoke = {
   ptyClearSnapshot: call('pty:clearSnapshot'),
 
   getControlInfo: call('app:getControlInfo'),
-  getClaudeAttribution: call('app:getClaudeAttribution'),
+  getClaudeAttribution: call('claude:getAttribution'),
 
   githubCheckAvailable: call('github:checkAvailable'),
   githubSearchIssues: call('github:searchIssues'),
@@ -133,17 +133,17 @@ const invoke = {
   adoSearchWorkItems: call('ado:searchWorkItems'),
 
   // Git detection
-  detectGit: call('app:detectGit'),
+  detectGit: call('git:detect'),
   gitInit: call('git:init'),
-  detectClaude: call('app:detectClaude'),
+  detectClaude: call('claude:detect'),
 
   // Workspace config (.dash/config.json)
   readWorkspaceConfig: call('workspaceConfig:read'),
   writeWorkspaceConfig: call('workspaceConfig:write'),
   readLocalTaskDefaults: call('workspaceConfig:readLocal'),
   writeLocalTaskDefaults: call('workspaceConfig:writeLocal'),
-  slashCommandsList: call('slashCommands:list'),
-  agentsList: call('agents:list'),
+  slashCommandsList: call('claude:listSlashCommands'),
+  agentsList: call('claude:listAgents'),
 
   // Project sources (clone / empty / scaffold)
   projectInspectPath: call('project:inspectPath'),

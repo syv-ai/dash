@@ -31,7 +31,7 @@ CHANNELS satisfies readonly SnapshotEvent[];
 const channelSchema = z.enum(CHANNELS);
 
 /** `events:snapshot`: a first read of an event that carries whole state. */
-export function registerSnapshotIpc(): void {
+export function registerEventsIpc(): void {
   handle('events:snapshot', [channelSchema], (_event, channel) => ({
     success: true,
     data: SNAPSHOTS[channel](),

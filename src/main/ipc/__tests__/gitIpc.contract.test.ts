@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     listKnownBranches: vi.fn(),
     getCommitGraph: vi.fn(),
     getCommitDetail: vi.fn(),
+    detectRepo: vi.fn(),
+    init: vi.fn(),
   },
   commitLinks: vi.fn(),
   loadWorkspaceConfig: vi.fn(() => ({ taskDefaults: { baseRef: 'origin/main' } })),
@@ -97,6 +99,7 @@ describe('git IPC registration', () => {
       'git:commitLinks',
       'git:commitStart',
       'git:currentBranch',
+      'git:detect',
       'git:discardFiles',
       'git:getCommitDetail',
       'git:getCommitGraph',
@@ -104,6 +107,7 @@ describe('git IPC registration', () => {
       'git:getUpstreamCommits',
       'git:gitignoreAdd',
       'git:index',
+      'git:init',
       'git:listBranches',
       'git:listKnownBranches',
       'git:push',
@@ -116,6 +120,8 @@ describe('git IPC registration', () => {
 
 describe('malformed arguments', () => {
   const cases: Array<[channel: string, raw: unknown]> = [
+    ['git:detect', 42],
+    ['git:init', 42],
     ['git:getStatus', 42],
     ['git:getUpstreamCommits', null],
     ['git:index', { cwd: '/r', op: 'stage', paths: 'a.ts' }],
@@ -306,6 +312,22 @@ describe('delegation', () => {
       callArgs: ['/r', 50, 10],
       result: { commits: [] },
       response: { success: true, data: { commits: [] } },
+    },
+    {
+      channel: 'git:detect',
+      method: 'detectRepo',
+      raw: '/repos/a',
+      callArgs: ['/repos/a'],
+      result: { isGitRepo: true },
+      response: { success: true, data: { isGitRepo: true } },
+    },
+    {
+      channel: 'git:init',
+      method: 'init',
+      raw: '/repos/a',
+      callArgs: ['/repos/a'],
+      result: undefined,
+      response: { success: true },
     },
     {
       channel: 'git:getCommitDetail',

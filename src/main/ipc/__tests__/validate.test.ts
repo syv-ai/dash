@@ -23,8 +23,8 @@ describe('parseArgs', () => {
   });
 
   it('throws with a channel-tagged, readable message on invalid input', () => {
-    expect(() => parseArgs('db:deleteProject', [z.string()], [42])).toThrow(
-      /Invalid IPC arguments for db:deleteProject/,
+    expect(() => parseArgs('project:delete', [z.string()], [42])).toThrow(
+      /Invalid IPC arguments for project:delete/,
     );
   });
 
@@ -36,7 +36,7 @@ describe('parseArgs', () => {
   it('throws an IpcError that errorResponse maps to a VALIDATION code', () => {
     let thrown: unknown;
     try {
-      parseArgs('db:deleteProject', [z.string()], [42]);
+      parseArgs('project:delete', [z.string()], [42]);
     } catch (e) {
       thrown = e;
     }

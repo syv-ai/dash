@@ -1,0 +1,115 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  getProjects: vi.fn(),
+  probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
+  claude: {
+    detectClaudeCli: vi.fn(),
+    redetectClaudeCli: vi.fn(),
+    describeUnsupportedClaude: vi.fn(),
+    MIN_CLAUDE_VERSION: '2.1.0',
+    readCommitAttribution: vi.fn(),
+    readBypassAvailability: vi.fn(),
+    listSlashCommands: vi.fn(),
+    listAgents: vi.fn(),
+  },
+}));
+
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
+vi.mock('@main/db', () => ({ DatabaseService: { getProjects: m.getProjects } }));
+vi.mock('@main/services/claude', () => m.claude);
+
+import { ipcMain } from 'electron';
+import { registerClaudeIpc } from '../claudeIpc';
+
+const VALIDATION = { success: false, code: 'VALIDATION' };
+const NOT_FOUND = { success: false, code: 'NOT_FOUND' };
+const row = { id: 'x' };
+
+// Captured once at registration: beforeEach's clearAllMocks would wipe the mock calls.
+let handleCalls: Parameters<typeof ipcMain.handle>[] = [];
+
+function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
+  const call = handleCalls.find(([ch]) => ch === channel);
+  if (!call) throw new Error(`${channel} not registered`);
+  return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, ...args));
+}
+
+beforeAll(() => {
+  registerClaudeIpc();
+  handleCalls = [...vi.mocked(ipcMain.handle).mock.calls];
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+describe('claude IPC', () => {
+  it('claude:detect rejects a malformed argument', async () => {
+    for (const malformed of ['refresh', { refresh: 'yes' }]) {
+      expect(await invoke('claude:detect', malformed)).toMatchObject(VALIDATION);
+    }
+    expect(m.claude.detectClaudeCli).not.toHaveBeenCalled();
+    expect(m.claude.redetectClaudeCli).not.toHaveBeenCalled();
+  });
+
+  it('claude:detect re-runs the probe when told to refresh', async () => {
+    m.claude.describeUnsupportedClaude.mockReturnValue(null);
+    m.claude.redetectClaudeCli.mockResolvedValue(m.probe);
+    expect(await invoke('claude:detect', { refresh: true })).toEqual({
+      success: true,
+      data: { ...m.probe, minVersion: '2.1.0', supported: true, unsupportedReason: null },
+    });
+    expect(m.claude.redetectClaudeCli).toHaveBeenCalled();
+    expect(m.claude.detectClaudeCli).not.toHaveBeenCalled();
+    expect(m.claude.describeUnsupportedClaude).toHaveBeenCalledWith(m.probe);
+  });
+
+  it('claude:getAttribution rejects a malformed argument', async () => {
+    expect(await invoke('claude:getAttribution', 42)).toMatchObject(VALIDATION);
+    expect(m.claude.readCommitAttribution).not.toHaveBeenCalled();
+  });
+
+  it('claude:getAttribution delegates to readCommitAttribution', async () => {
+    m.claude.readCommitAttribution.mockResolvedValue('Made by me');
+    expect(await invoke('claude:getAttribution', '/repos/a')).toEqual({
+      success: true,
+      data: 'Made by me',
+    });
+    expect(m.claude.readCommitAttribution).toHaveBeenCalledWith('/repos/a');
+  });
+
+  it('claude:bypassAvailability rejects a malformed argument', async () => {
+    expect(await invoke('claude:bypassAvailability', '')).toMatchObject(VALIDATION);
+    expect(m.claude.readBypassAvailability).not.toHaveBeenCalled();
+  });
+
+  it('claude:bypassAvailability delegates to readBypassAvailability', async () => {
+    const availability = { available: true };
+    m.claude.readBypassAvailability.mockResolvedValue(availability);
+    expect(await invoke('claude:bypassAvailability', '/repos/dash')).toEqual({
+      success: true,
+      data: availability,
+    });
+    expect(m.claude.readBypassAvailability).toHaveBeenCalledWith('/repos/dash');
+  });
+
+  it('claude:listSlashCommands and claude:listAgents answer only for a Dash project', async () => {
+    m.getProjects.mockReturnValue([{ path: '/p' }]);
+    m.claude.listSlashCommands.mockResolvedValue([row]);
+    m.claude.listAgents.mockResolvedValue([row]);
+    expect(await invoke('claude:listSlashCommands', { projectPath: '/p' })).toEqual({
+      success: true,
+      data: [row],
+    });
+    expect(
+      await invoke('claude:listAgents', { projectPath: '/p', extraArgs: '--plugin-dir /x' }),
+    ).toEqual({ success: true, data: [row] });
+    expect(m.claude.listAgents).toHaveBeenCalledWith('/p', ['/x']);
+    expect(await invoke('claude:listSlashCommands', { projectPath: '/other' })).toMatchObject(
+      NOT_FOUND,
+    );
+    expect(await invoke('claude:listAgents', { projectPath: '/other' })).toMatchObject(NOT_FOUND);
+  });
+});

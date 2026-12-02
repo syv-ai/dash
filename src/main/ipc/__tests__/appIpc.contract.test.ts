@@ -9,17 +9,8 @@ const m = vi.hoisted(() => {
     availableFormats: vi.fn(),
     showOpenDialog: vi.fn(),
     getFocusedWindow: vi.fn(),
-    readCommitAttribution: vi.fn(),
     editor: { availableIdes: vi.fn(), openInEditor: vi.fn(), openInIde: vi.fn() },
-    detectRepo: vi.fn(),
-    gitInit: vi.fn(),
     controlInfo: vi.fn(),
-    probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
-    cli: {
-      detectClaudeCli: vi.fn(),
-      redetectClaudeCli: vi.fn(),
-    },
-    describeUnsupportedClaude: vi.fn(),
   };
 });
 
@@ -35,18 +26,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getFocusedWindow: m.getFocusedWindow },
 }));
 vi.mock('@main/services/appUpdate/displayVersion', () => ({ displayVersion: m.displayVersion }));
-vi.mock('@main/services/claude/commitAttribution', () => ({
-  readCommitAttribution: m.readCommitAttribution,
-}));
 vi.mock('@main/services/editor/externalEditor', () => m.editor);
-vi.mock('@main/services/git/GitService', () => ({
-  GitService: { detectRepo: m.detectRepo, init: m.gitInit },
-}));
-vi.mock('@main/services/claude/cliDetection', () => m.cli);
-vi.mock('@main/services/claude/claudeCli', () => ({
-  describeUnsupportedClaude: m.describeUnsupportedClaude,
-  MIN_CLAUDE_VERSION: '2.1.0',
-}));
 
 import { ipcMain } from 'electron';
 import { resolve } from 'path';
@@ -127,45 +107,6 @@ describe('app IPC handle channels', () => {
     expect(await invoke('app:pickExecutable')).toEqual({ success: true, data: null });
   });
 
-  it('app:detectGit rejects a malformed argument', async () => {
-    expect(await invoke('app:detectGit', 42)).toMatchObject(VALIDATION);
-    expect(m.detectRepo).not.toHaveBeenCalled();
-  });
-
-  it('app:detectGit delegates to GitService.detectRepo', async () => {
-    m.detectRepo.mockResolvedValue({ isGitRepo: true });
-    expect(await invoke('app:detectGit', '/repos/a')).toEqual({
-      success: true,
-      data: { isGitRepo: true },
-    });
-    expect(m.detectRepo).toHaveBeenCalledWith('/repos/a');
-  });
-
-  it('git:init rejects a malformed argument', async () => {
-    expect(await invoke('git:init', 42)).toMatchObject(VALIDATION);
-    expect(m.gitInit).not.toHaveBeenCalled();
-  });
-
-  it('git:init delegates to GitService.init', async () => {
-    m.gitInit.mockResolvedValue(undefined);
-    expect(await invoke('git:init', '/repos/a')).toEqual({ success: true });
-    expect(m.gitInit).toHaveBeenCalledWith('/repos/a');
-  });
-
-  it('app:getClaudeAttribution rejects a malformed argument', async () => {
-    expect(await invoke('app:getClaudeAttribution', 42)).toMatchObject(VALIDATION);
-    expect(m.readCommitAttribution).not.toHaveBeenCalled();
-  });
-
-  it('app:getClaudeAttribution delegates to readCommitAttribution', async () => {
-    m.readCommitAttribution.mockResolvedValue('Made by me');
-    expect(await invoke('app:getClaudeAttribution', '/repos/a')).toEqual({
-      success: true,
-      data: 'Made by me',
-    });
-    expect(m.readCommitAttribution).toHaveBeenCalledWith('/repos/a');
-  });
-
   // app:getControlInfo takes no arguments.
   it('app:getControlInfo delegates to control.controlInfo', async () => {
     m.controlInfo.mockReturnValue({ socket: '/tmp/dash.sock' });
@@ -174,36 +115,6 @@ describe('app IPC handle channels', () => {
       data: { socket: '/tmp/dash.sock' },
     });
     expect(m.controlInfo).toHaveBeenCalled();
-  });
-
-  it('app:detectClaude rejects a malformed argument', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const malformed of ['refresh', { refresh: 'yes' }]) {
-      expect(await invoke('app:detectClaude', malformed)).toMatchObject({
-        success: false,
-        code: 'VALIDATION',
-      });
-    }
-    expect(m.cli.detectClaudeCli).not.toHaveBeenCalled();
-    expect(m.cli.redetectClaudeCli).not.toHaveBeenCalled();
-  });
-
-  it('app:detectClaude delegates to cliDetection.redetectClaudeCli', async () => {
-    m.describeUnsupportedClaude.mockReturnValue(null);
-    m.cli.detectClaudeCli.mockResolvedValue(m.probe);
-    m.cli.redetectClaudeCli.mockResolvedValue(m.probe);
-    expect(await invoke('app:detectClaude', { refresh: true })).toEqual({
-      success: true,
-      data: {
-        ...m.probe,
-        minVersion: '2.1.0',
-        supported: true,
-        unsupportedReason: null,
-      },
-    });
-    expect(m.cli.redetectClaudeCli).toHaveBeenCalled();
-    expect(m.cli.detectClaudeCli).not.toHaveBeenCalled();
-    expect(m.describeUnsupportedClaude).toHaveBeenCalledWith(m.probe);
   });
 
   it('app:openInIDE rejects a malformed argument', async () => {

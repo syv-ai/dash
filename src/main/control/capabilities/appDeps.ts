@@ -175,7 +175,7 @@ export function projectDeps(): ProjectCapabilityDeps {
     detectGit: (folderPath) => GitService.detectRepo(folderPath),
     mainCheckout,
     addProject: (input) => {
-      // As db:saveProject saves a new one; the renderer reloads on the broadcast.
+      // As project:save saves a new one; the renderer reloads on the broadcast.
       const project = DatabaseService.saveProject(input);
       TelemetryService.capture('project_added', { source: 'api' });
       broadcastProjectsChanged();

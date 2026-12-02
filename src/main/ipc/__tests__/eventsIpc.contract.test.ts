@@ -20,7 +20,7 @@ vi.mock('@main/services/claude/update', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import { registerSnapshotIpc } from '../snapshotIpc';
+import { registerEventsIpc } from '../eventsIpc';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 
 /** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
@@ -38,7 +38,7 @@ const sink = { failure: vi.fn(), exception: vi.fn() };
 beforeAll(() => {
   // As main does (ipc/index.ts): the handlers report their failures by their report key.
   instrumentIpcHandlers(ipcMain, sink);
-  registerSnapshotIpc();
+  registerEventsIpc();
 });
 
 beforeEach(() => {

@@ -155,6 +155,12 @@ Renamed channels report under their new name from the release that renamed them.
 | `pty:remoteControl:enable`, `pty:remoteControl:getAllStates`                        | `pty:enableRemoteControl`, `pty:getRemoteControlStates`           |
 | `ports:liveness:get`                                                                | `ports:getLiveness`                                               |
 | `ports:service:run` (and `#op`), `ports:service:status`, `ports:service:releaseTab` | `service:run` (and `#op`), `service:status`, `service:releaseTab` |
+| `db:getProjects`, `db:saveProject`, `db:deleteProject`                              | `project:list`, `project:save`, `project:delete`                  |
+| `db:archiveProject`, `db:restoreProject`                                            | `project:archive`, `project:restore`                              |
+| `db:getTasks`, `db:reorderTasks`                                                    | `task:list`, `task:reorder`                                       |
+| `agents:list`, `slashCommands:list`                                                 | `claude:listAgents`, `claude:listSlashCommands`                   |
+| `app:detectClaude`, `app:getClaudeAttribution`                                      | `claude:detect`, `claude:getAttribution`                          |
+| `app:detectGit`                                                                     | `git:detect`                                                      |
 
 `$exception` sources: `uncaughtException`, `unhandledRejection` (main), `ipc` (a handler threw), `renderer:window`, `renderer:unhandledrejection`, `renderer:react-uncaught`, `renderer:react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `app/ErrorBoundary.tsx` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). Every string of an `$exception` event, stack frames included, is scrubbed by the client's `before_send`; frames inside Dash's bundle keep their module path (`app:/dist/...`). Reports are throttled: one per distinct error per minute and 30 an hour in all (`errorThrottle.ts`). StopFailure counts are `turn_failed` by `error_type`.
 

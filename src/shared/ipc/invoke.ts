@@ -2,8 +2,8 @@ import type { AdoInvoke } from './invoke/ado';
 import type { AgentInvoke } from './invoke/agent';
 import type { AppInvoke } from './invoke/app';
 import type { AutoUpdateInvoke } from './invoke/autoUpdate';
+import type { ClaudeInvoke } from './invoke/claude';
 import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
-import type { DbInvoke } from './invoke/db';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
@@ -14,12 +14,12 @@ import type { LinksInvoke } from './invoke/links';
 import type { LspInvoke } from './invoke/lsp';
 import type { MemoryInvoke } from './invoke/memory';
 import type { PortsInvoke } from './invoke/ports';
+import type { PrInvoke } from './invoke/pr';
 import type { PrReviewInvoke } from './invoke/prReview';
-import type { ProjectSourceInvoke } from './invoke/projectSource';
+import type { ProjectInvoke } from './invoke/project';
 import type { PtyInvoke } from './invoke/pty';
 import type { ServiceInvoke } from './invoke/service';
 import type { SessionInvoke } from './invoke/session';
-import type { SlashCommandInvoke } from './invoke/slashCommand';
 import type { SystemHealthInvoke } from './invoke/systemHealth';
 import type { TaskInvoke } from './invoke/task';
 import type { TelemetryInvoke } from './invoke/telemetry';
@@ -40,8 +40,8 @@ export interface InvokeMap
     AgentInvoke,
     AppInvoke,
     AutoUpdateInvoke,
+    ClaudeInvoke,
     ClaudeUpdateInvoke,
-    DbInvoke,
     DiffCommentsInvoke,
     DrawerTabsInvoke,
     EditorInvoke,
@@ -52,12 +52,12 @@ export interface InvokeMap
     LspInvoke,
     MemoryInvoke,
     PortsInvoke,
+    PrInvoke,
     PrReviewInvoke,
-    ProjectSourceInvoke,
+    ProjectInvoke,
     PtyInvoke,
     ServiceInvoke,
     SessionInvoke,
-    SlashCommandInvoke,
     SystemHealthInvoke,
     TaskInvoke,
     TelemetryInvoke,

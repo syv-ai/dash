@@ -1,24 +1,19 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
+import { projectCheckoutShape } from './schemas';
 import {
   prContextFor,
-  prContextForProject,
-  UnsupportedForgeError,
   appSetReviewMode,
   appTaskPrs,
-  loadPrDetails,
   loadPrReview,
   taskReviews,
   SummaryConflictError,
-  prsForCheckout,
-  writeCiReport,
   viewedFilesRepo,
 } from '@main/services/review';
-import { checkoutVsHead, GitService } from '@main/services/git';
+import { checkoutVsHead } from '@main/services/git';
 import { PR_REACTIONS } from '@shared/prReactions';
 
-const where = { projectId: z.string(), cwd: z.string() };
 const provider = z.enum(['github', 'ado']);
 const reviewOf = { taskId: z.string(), provider, number: z.number() };
 /** Text the person wrote: not blank, and posted as written (a leading indent is a code block). */
@@ -34,102 +29,29 @@ const verdict = z.enum([
 ]);
 
 /** PR review for the diff editor, on GitHub or Azure DevOps.
- *  Every call names the project and checkout; main picks the provider from the
+ *  Every forge call names the project and checkout; main picks the provider from the
  *  project's remote, so the renderer never does. */
-export function registerReviewIpc(): void {
+export function registerPrReviewIpc(): void {
   /** The open PRs from and into the task's branch, and the PR it is in review
    *  mode for, ended when it no longer holds (see `settleReviewMode`). */
   handle('prReview:relevant', [z.looseObject({ taskId: z.string() })], async (_e, args) => {
     return { success: true, data: await appTaskPrs(args.taskId) };
   });
 
-  /** The PRs from the branch checked out at `cwd` (see `prsForCheckout`). */
   handle(
-    'pr:forCheckout',
-    [z.looseObject({ ...where, defaultBranch: z.string() })],
-    async (_e, args) => {
-      try {
-        const forge = () => prContextFor(args.projectId, args.cwd);
-        return { success: true, data: await prsForCheckout(args.cwd, args.defaultBranch, forge) };
-      } catch (err) {
-        // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
-        if (err instanceof UnsupportedForgeError) return { success: true, data: [] };
-        throw err;
-      }
-    },
-  );
-
-  /** The repo's open PRs, to start a task on. */
-  handle('pr:listOpen', [z.looseObject(where)], async (_e, args) => {
-    const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
-    return { success: true, data: await adapter.listOpen(ctx) };
-  });
-
-  /** Fetch a PR's head into a local branch for a new task's worktree. */
-  handle(
-    'pr:prepareBranch',
-    [z.looseObject({ ...where, number: z.number(), headRefName: z.string().min(1) })],
+    'prReview:load',
+    [z.looseObject({ ...projectCheckoutShape, number: z.number() })],
     async (_e, args) => {
       const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
-      const branch = await adapter.prepareBranch(ctx, args);
-      // The head may already be checked out (a prior task on this PR). The
-      // modal blocks a worktree-existing checkout on it, same as any branch.
-      const checkedOut = (await GitService.getCheckedOutBranches(args.cwd)).has(branch);
-      return { success: true, data: { branch, checkedOut } };
+      return { success: true, data: await loadPrReview(adapter, ctx, args.number) };
     },
   );
-
-  /** "Fix CI": write the PR's failed checks to a file in the checkout (see `writeCiReport`). */
-  handle(
-    'pr:writeCiReport',
-    [
-      z.looseObject({
-        ...where,
-        number: z.number(),
-        url: z.string(),
-        headSha: z.string().optional(),
-      }),
-    ],
-    async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
-      const { number, url, headSha } = args;
-      return { success: true, data: await writeCiReport(adapter, ctx, { number, url, headSha }) };
-    },
-  );
-
-  /** All the project's open PRs, newest first, with where you stand on each; null
-   *  on a forge Dash has no provider for. `pr:listOpen` lists less of each PR. */
-  handle('pr:listProject', [z.looseObject({ projectId: z.string() })], async (_e, args) => {
-    try {
-      const { adapter, ctx } = prContextForProject(args.projectId);
-      return { success: true, data: await adapter.list(ctx) };
-    } catch (err) {
-      if (err instanceof UnsupportedForgeError) return { success: true, data: null };
-      throw err;
-    }
-  });
-
-  /** PR `number` of the project as its forge tells it, with no git call
-   *  (see `PrDetails`): the project's PR list expands a row into it. */
-  handle(
-    'pr:details',
-    [z.looseObject({ projectId: z.string(), number: z.number() })],
-    async (_e, args) => {
-      const { adapter, ctx } = prContextForProject(args.projectId);
-      return { success: true, data: await loadPrDetails(adapter, ctx, args.number) };
-    },
-  );
-
-  handle('prReview:load', [z.looseObject({ ...where, number: z.number() })], async (_e, args) => {
-    const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
-    return { success: true, data: await loadPrReview(adapter, ctx, args.number) };
-  });
 
   handle(
     'prReview:setResolved',
     [
       z.looseObject({
-        ...where,
+        ...projectCheckoutShape,
         number: z.number(),
         threadId: z.string(),
         resolved: z.boolean(),
@@ -148,7 +70,7 @@ export function registerReviewIpc(): void {
     'prReview:react',
     [
       z.looseObject({
-        ...where,
+        ...projectCheckoutShape,
         number: z.number(),
         commentId: z.string().min(1),
         content: reaction,
@@ -237,7 +159,7 @@ export function registerReviewIpc(): void {
     'prReview:submit',
     [
       z.looseObject({
-        ...where,
+        ...projectCheckoutShape,
         taskId: z.string(),
         number: z.number(),
         verdict,
@@ -263,7 +185,7 @@ export function registerReviewIpc(): void {
     'prReview:reply',
     [
       z.looseObject({
-        ...where,
+        ...projectCheckoutShape,
         taskId: z.string(),
         number: z.number(),
         threadId: z.string(),
@@ -289,7 +211,7 @@ export function registerReviewIpc(): void {
     'prReview:replyGeneral',
     [
       z.looseObject({
-        ...where,
+        ...projectCheckoutShape,
         number: z.number(),
         to: z.object({ id: z.string().min(1), author: z.string(), body: z.string() }),
         body: nonBlankText,

@@ -10,8 +10,14 @@ import type {
 } from '../../types';
 import type { Invoke } from '../contract';
 
-/** Git operations: status and diff, staging, commit (with live hook events), push, branches and the commit graph. */
+/** Git operations: detection and init, status and diff, staging, commit (with live hook events), push, branches and the commit graph. */
 export interface GitInvoke {
+  'git:detect': Invoke<
+    'detectGit',
+    [folderPath: string],
+    IpcResponse<{ isGitRepo: boolean; remote: string | null; branch: string | null }>
+  >;
+  'git:init': Invoke<'gitInit', [folderPath: string], IpcResponse>;
   'git:getStatus': Invoke<'gitGetStatus', [cwd: string], IpcResponse<GitStatus>>;
   /** HEAD's unpushed commits and the upstream's tip (what "n ahead" / "m behind" count). */
   'git:getUpstreamCommits': Invoke<

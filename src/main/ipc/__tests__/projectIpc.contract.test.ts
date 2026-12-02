@@ -7,15 +7,14 @@ const mocks = vi.hoisted(() => ({
   execFile: vi.fn(),
   gitInit: vi.fn(),
   buildSourceCommand: vi.fn(),
-  getCloneMethod: vi.fn(),
-  broadcast: vi.fn(),
   getProjects: vi.fn(),
+  saveProject: vi.fn(),
+  capture: vi.fn(),
+  deleteProject: vi.fn(),
+  archiveProject: vi.fn(),
+  restoreProject: vi.fn(),
   expandUserPath: vi.fn(),
   inspectPath: vi.fn(),
-  startScaffold: vi.fn(),
-  writeScaffold: vi.fn(),
-  resizeScaffold: vi.fn(),
-  killScaffold: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -24,53 +23,48 @@ vi.mock('@main/services/git/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
 }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: { init: mocks.gitInit } }));
-vi.mock('@shared/cloneMethods', () => ({
-  getCloneMethod: mocks.getCloneMethod,
-}));
-vi.mock('@main/utils/broadcast', () => ({ broadcast: mocks.broadcast }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getProjects: mocks.getProjects },
+  DatabaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
 }));
-vi.mock('@main/services/projects/projectSourcePaths', () => ({
+vi.mock('@main/services/telemetry/TelemetryService', () => ({
+  TelemetryService: { capture: mocks.capture },
+}));
+vi.mock('@main/services/tasks/TaskService', () => ({
+  TaskService: {
+    deleteProject: mocks.deleteProject,
+    archiveProject: mocks.archiveProject,
+    restoreProject: mocks.restoreProject,
+  },
+}));
+vi.mock('@main/services/projects/projectSourcePaths', async (actual) => ({
+  ...(await actual<object>()),
   expandUserPath: mocks.expandUserPath,
   inspectPath: mocks.inspectPath,
-}));
-vi.mock('@main/services/projects/ScaffoldService', () => ({
-  startScaffold: mocks.startScaffold,
-  writeScaffold: mocks.writeScaffold,
-  resizeScaffold: mocks.resizeScaffold,
-  killScaffold: mocks.killScaffold,
 }));
 
 import { ipcMain } from 'electron';
 import { instrumentIpcHandlers } from '../instrumentIpc';
-import { registerProjectSourceIpc } from '../projectSourceIpc';
+import { registerProjectIpc } from '../projectIpc';
 
 /** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
 const registered = vi.mocked(ipcMain.handle);
 const sink = { failure: vi.fn(), exception: vi.fn() };
 
-const invoke = (channel: string, raw: unknown): Promise<unknown> => {
+const invoke = (channel: string, ...raw: unknown[]): Promise<unknown> => {
   const call = registered.mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
-  return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, raw));
-};
-
-const send = (channel: string, raw: unknown): void => {
-  const call = vi.mocked(ipcMain.on).mock.calls.find(([ch]) => ch === channel);
-  if (!call) throw new Error(`${channel} not registered`);
-  call[1]({} as Electron.IpcMainEvent, raw);
+  return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, ...raw));
 };
 
 const validation = { success: false, code: 'VALIDATION', error: expect.any(String) };
 
-describe('projectSourceIpc contract', () => {
+describe('projectIpc contract', () => {
   let tmp: string;
 
   beforeAll(() => {
     // As main does (ipc/index.ts): every handler reports to the sink.
     instrumentIpcHandlers(ipcMain, sink);
-    registerProjectSourceIpc();
+    registerProjectIpc();
   });
 
   beforeEach(() => {
@@ -167,90 +161,31 @@ describe('projectSourceIpc contract', () => {
     expect(mocks.gitInit).toHaveBeenCalledWith(path.join(tmp, 'app'));
   });
 
-  it('scaffold:start rejects a malformed argument', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => send('scaffold:start', null)).not.toThrow();
-    send('scaffold:start', { methodId: 'cookiecutter' });
-    expect(mocks.getCloneMethod).not.toHaveBeenCalled();
-    expect(mocks.startScaffold).not.toHaveBeenCalled();
-    expect(mocks.broadcast).not.toHaveBeenCalled();
-  });
-
-  it('scaffold:start drops a method Dash does not know', () => {
-    mocks.getCloneMethod.mockReturnValue(undefined);
-    send('scaffold:start', {
-      sessionId: 's1',
-      methodId: 'nope',
-      url: 'https://github.com/o/tpl',
-      parentDir: tmp,
-      cols: 80,
-      rows: 24,
+  it('project:save counts a project without an id as added', async () => {
+    mocks.saveProject.mockReturnValue({ id: 'p1' });
+    expect(await invoke('project:save', { name: 'n', path: '/p' })).toEqual({
+      success: true,
+      data: { id: 'p1' },
     });
-    expect(mocks.getCloneMethod).toHaveBeenCalledWith('nope');
-    expect(mocks.startScaffold).not.toHaveBeenCalled();
-    expect(mocks.broadcast).not.toHaveBeenCalled();
+    expect(mocks.capture).toHaveBeenCalledWith('project_added', { source: 'ui' });
+    await invoke('project:save', { id: 'p1', name: 'n', path: '/p' });
+    expect(mocks.capture).toHaveBeenCalledOnce();
   });
 
-  it('scaffold:start delegates to startScaffold', () => {
-    const url = 'https://github.com/o/tpl';
-    const built = { command: ['cookiecutter', url], cwd: tmp, detect: 'diff', dest: undefined };
-    mocks.getCloneMethod.mockReturnValue({ id: 'cookiecutter', interactive: true });
-    mocks.buildSourceCommand.mockReturnValue(built);
-    send('scaffold:start', {
-      sessionId: 's1',
-      methodId: 'cookiecutter',
-      url,
-      parentDir: tmp,
-      cols: 80,
-      rows: 24,
-    });
-    expect(mocks.getCloneMethod).toHaveBeenCalledWith('cookiecutter');
-    expect(mocks.buildSourceCommand).toHaveBeenCalledWith('cookiecutter', {
-      url,
-      parentDir: tmp,
-      name: 'tpl',
-    });
-    expect(mocks.startScaffold).toHaveBeenCalledWith({
-      sessionId: 's1',
-      command: built.command,
-      cwd: built.cwd,
-      detect: built.detect,
-      dest: built.dest,
-      cols: 80,
-      rows: 24,
-    });
+  it('project:archive and project:restore hand the project to TaskService', async () => {
+    mocks.archiveProject.mockResolvedValue(undefined);
+    expect(await invoke('project:archive', 'p1')).toEqual({ success: true });
+    expect(mocks.archiveProject).toHaveBeenCalledWith('p1');
+    expect(await invoke('project:restore', 'p1')).toEqual({ success: true });
+    expect(mocks.restoreProject).toHaveBeenCalledWith('p1');
   });
 
-  it('scaffold:input rejects a malformed argument', () => {
-    send('scaffold:input', { sessionId: 's1', data: 5 });
-    expect(mocks.writeScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:input'));
-  });
-
-  it('scaffold:input delegates to writeScaffold', () => {
-    send('scaffold:input', { sessionId: 's1', data: 'y\n' });
-    expect(mocks.writeScaffold).toHaveBeenCalledWith('s1', 'y\n');
-  });
-
-  it('scaffold:resize rejects a malformed argument', () => {
-    send('scaffold:resize', { sessionId: 's1', cols: '80', rows: 24 });
-    expect(mocks.resizeScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:resize'));
-  });
-
-  it('scaffold:resize delegates to resizeScaffold', () => {
-    send('scaffold:resize', { sessionId: 's1', cols: 100, rows: 30 });
-    expect(mocks.resizeScaffold).toHaveBeenCalledWith('s1', 100, 30);
-  });
-
-  it('scaffold:kill rejects a malformed argument', () => {
-    send('scaffold:kill', {});
-    expect(mocks.killScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:kill'));
-  });
-
-  it('scaffold:kill delegates to killScaffold', () => {
-    send('scaffold:kill', { sessionId: 's1' });
-    expect(mocks.killScaffold).toHaveBeenCalledWith('s1');
+  it.each([
+    ['project:save', [{ name: 'n' }]],
+    ['project:delete', [1, {}]],
+    ['project:archive', [1]],
+    ['project:restore', [1]],
+  ])('%s answers a malformed argument with VALIDATION', async (channel, args) => {
+    expect(await invoke(channel, ...args)).toEqual(validation);
   });
 });

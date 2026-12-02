@@ -3,7 +3,8 @@ import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc } from './appIpc';
 import type { ControlPort, LinksPort } from './ports';
-import { registerDbIpc } from './dbIpc';
+import { registerProjectIpc } from './projectIpc';
+import { registerScaffoldIpc } from './scaffoldIpc';
 import { registerSettingsIpc } from './settingsIpc';
 import { registerTaskIpc } from './taskIpc';
 import { registerPtyIpc } from './ptyIpc';
@@ -16,20 +17,20 @@ import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
 import { registerEditorIpc, treeWatch } from './editorIpc';
 import { registerDiffCommentsIpc } from './diffCommentsIpc';
-import { registerReviewIpc } from './reviewIpc';
+import { registerPrIpc } from './prIpc';
+import { registerPrReviewIpc } from './prReviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
 import { portsWatch, registerPortsIpc } from './portsIpc';
 import { drawerTabsWatch, registerDrawerTabsIpc } from './drawerTabsIpc';
 import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
-import { registerProjectSourceIpc } from './projectSourceIpc';
 import { registerMemoryIpc } from './memoryIpc';
 import { registerAgentIpc, scratchpadWatch } from './agentIpc';
 import { registerLinksIpc } from './linksIpc';
 import { registerLspIpc } from './lspIpc';
-import { registerSlashCommandIpc } from './slashCommandIpc';
+import { registerClaudeIpc } from './claudeIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
 import { registerWatchIpc } from './watchIpc';
-import { registerSnapshotIpc } from './snapshotIpc';
+import { registerEventsIpc } from './eventsIpc';
 
 export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
@@ -39,7 +40,8 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   });
   registerAppIpc(ports.control);
   registerSettingsIpc(ports);
-  registerDbIpc();
+  registerProjectIpc();
+  registerScaffoldIpc();
   registerTaskIpc();
   registerPtyIpc();
   registerGitIpc();
@@ -51,19 +53,19 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   registerSessionIpc();
   registerEditorIpc();
   registerDiffCommentsIpc();
-  registerReviewIpc();
+  registerPrIpc();
+  registerPrReviewIpc();
   registerTokenStatsIpc();
   registerPortsIpc(ports.links);
   registerDrawerTabsIpc();
   registerWorkspaceConfigIpc();
-  registerProjectSourceIpc();
   registerMemoryIpc();
   registerAgentIpc();
   registerLinksIpc(ports.links);
   registerLspIpc();
-  registerSlashCommandIpc();
+  registerClaudeIpc();
   registerSystemHealthIpc();
-  registerSnapshotIpc();
+  registerEventsIpc();
   registerWatchIpc({
     scratchpad: scratchpadWatch,
     git: gitWatch,

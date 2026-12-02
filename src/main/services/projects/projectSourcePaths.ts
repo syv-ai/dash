@@ -1,4 +1,5 @@
-import { statSync } from 'fs';
+import { existsSync, statSync } from 'fs';
+import { randomBytes } from 'crypto';
 import os from 'os';
 import path from 'path';
 import type { PathFacts } from '@shared/pathFacts';
@@ -15,6 +16,18 @@ export function expandUserPath(input: string, home = os.homedir()): string {
   const expanded = /^~(?:[\\/]|$)/.test(s) ? path.join(home, s.slice(2)) : s;
   if (!path.isAbsolute(expanded)) throw new Error(`Not a full path: ${input}`);
   return path.resolve(expanded);
+}
+
+/** The folder name a clone of `url` gets: its last path segment, without `.git`. */
+export function repoNameFromUrl(url: string): string {
+  const urlPath = url.replace(/\.git$/, '').replace(/\/$/, '');
+  return urlPath.split('/').pop() || 'project';
+}
+
+/** `base`, or `base` with a random suffix when `parentDir` already has it. */
+export function uniqueFolderName(parentDir: string, base: string): string {
+  if (!existsSync(path.join(parentDir, base))) return base;
+  return `${base}-${randomBytes(2).toString('hex')}`;
 }
 
 function statOrNull(p: string) {

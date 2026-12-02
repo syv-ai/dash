@@ -65,7 +65,7 @@ describe('preload listen', () => {
   });
 
   it('refuses a channel main never sends', () => {
-    expect(() => api().on('db:getProjects', vi.fn())).toThrow(/Not a channel main sends/);
-    expect(ipc.current.listenerCount('db:getProjects')).toBe(0);
+    expect(() => api().on('project:list', vi.fn())).toThrow(/Not a channel main sends/);
+    expect(ipc.current.listenerCount('project:list')).toBe(0);
   });
 });

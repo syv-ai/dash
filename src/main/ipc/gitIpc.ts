@@ -30,6 +30,15 @@ export const gitWatch: WatchTopicDef<'git'> = {
 };
 
 export function registerGitIpc(): void {
+  handle('git:detect', [z.string()], async (_event, folderPath) => {
+    return { success: true, data: await GitService.detectRepo(folderPath) };
+  });
+
+  handle('git:init', [z.string()], async (_event, folderPath) => {
+    await GitService.init(folderPath);
+    return { success: true };
+  });
+
   handle('git:getStatus', [z.string()], async (_event, cwd) => {
     const status = await GitService.getStatus(cwd);
     return { success: true, data: status };

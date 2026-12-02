@@ -4,11 +4,8 @@ import { knownTask } from './known';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
 import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '@shared/schemas/task';
 import { TaskService } from '@main/services/tasks';
-import {
-  messageAddresses,
-  sessionLastActiveMs,
-  readBypassAvailability,
-} from '@main/services/claude';
+import { DatabaseService } from '@main/db';
+import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
 
 const launchOptionsSchema = z.strictObject({
   extraArgs: z.string().nullable().optional(),
@@ -32,8 +29,17 @@ const updateTaskInputSchema = z.strictObject({
   }),
 });
 
-/** Task lifecycle from the task dialog and sidebar; TaskService does the work. */
+/** A project's tasks from the task dialog and sidebar; TaskService does the lifecycle. */
 export function registerTaskIpc(): void {
+  handle('task:list', [z.string()], (_event, projectId) => {
+    return { success: true, data: DatabaseService.getTasks(projectId) };
+  });
+
+  handle('task:reorder', [z.string(), z.array(z.string())], (_event, projectId, orderedTaskIds) => {
+    DatabaseService.reorderTasks(projectId, orderedTaskIds);
+    return { success: true };
+  });
+
   handle('task:create', [createTaskInputSchema], async (_event, input) => {
     // The pane that mounts next starts the session (and runs the trust
     // prompt if the folder needs it).
@@ -62,12 +68,6 @@ export function registerTaskIpc(): void {
 
   handle('task:update', [updateTaskInputSchema], (_event, { taskId, patch }) => {
     return { success: true, data: TaskService.update(taskId, patch) };
-  });
-
-  // Keyed by folder, so a task not made yet (the New task dialog) asks for its
-  // project's. Read per ask: a settings file can change while Dash runs.
-  handle('claude:bypassAvailability', [z.string().min(1)], async (_event, cwd) => {
-    return { success: true, data: await readBypassAvailability(cwd) };
   });
 
   // When the task's conversation last changed: its transcript's mtime.

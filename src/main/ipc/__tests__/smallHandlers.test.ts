@@ -5,7 +5,7 @@ import type { InvokeChannel, SendChannel } from '@shared/ipc';
 // The small handler modules: what each makes of what crossed IPC beyond
 // passing it on (a channel that only forwards is typed by its contract in
 // @shared/ipc and answered by handle(), handle.test.ts), and what each refuses.
-// The larger modules (app, git, pty, task, projectSource) have their own tests.
+// The larger modules (app, claude, git, pty, task, project) have their own tests.
 
 const m = vi.hoisted(() => {
   const fn = () => vi.fn();
@@ -32,17 +32,11 @@ const m = vi.hoisted(() => {
     db: {
       getTask: fn(),
       getProjects: fn(),
-      saveProject: fn(),
-      setProjectArchived: fn(),
-      getTasks: fn(),
-      reorderTasks: fn(),
     },
     claude: {
       readTaskScratchpad: fn(),
       watchTaskScratchpad: fn(),
       unwatchTaskScratchpad: fn(),
-      listSlashCommands: fn(),
-      listAgents: fn(),
       tokenStatsService: { getProjectStats: fn(), getGlobalStats: fn() },
     },
     health: { configure: fn(), historyPoints: fn(), setLive: fn() },
@@ -54,7 +48,6 @@ const m = vi.hoisted(() => {
       setActive: fn(),
       onChange: fn(),
     },
-    tasks: { deleteProject: fn(), archiveProject: fn(), restoreProject: fn() },
     sendTo: fn(),
     tuiHost: { routeMessage: fn() },
   };
@@ -78,7 +71,6 @@ vi.mock('@main/services/comments', () => ({
 vi.mock('@main/services/claude', () => m.claude);
 vi.mock('@main/services/health', () => ({ systemHealthService: m.health }));
 vi.mock('@main/services/session', () => ({ getDrawerTabs: () => m.tabs }));
-vi.mock('@main/services/tasks', () => ({ TaskService: m.tasks }));
 vi.mock('@main/wizard', () => ({
   decideWizardStart: vi.fn(),
   wizardHost: () => m.tuiHost,
@@ -91,11 +83,9 @@ import { registerAgentIpc, scratchpadWatch } from '../agentIpc';
 import { registerAutoUpdateIpc } from '../autoUpdateIpc';
 import { registerAdoIpc } from '../adoIpc';
 import { registerClaudeUpdateIpc } from '../claudeUpdateIpc';
-import { registerDbIpc } from '../dbIpc';
 import { registerDiffCommentsIpc } from '../diffCommentsIpc';
 import { drawerTabsWatch, registerDrawerTabsIpc } from '../drawerTabsIpc';
 import { registerGithubIpc } from '../githubIpc';
-import { registerSlashCommandIpc } from '../slashCommandIpc';
 import { healthWatch, registerSystemHealthIpc } from '../systemHealthIpc';
 import { registerTelemetryIpc } from '../telemetryIpc';
 import { registerTokenStatsIpc } from '../tokenStatsIpc';
@@ -110,11 +100,9 @@ for (const register of [
   registerAutoUpdateIpc,
   registerAdoIpc,
   registerClaudeUpdateIpc,
-  registerDbIpc,
   registerDiffCommentsIpc,
   registerDrawerTabsIpc,
   registerGithubIpc,
-  registerSlashCommandIpc,
   registerSystemHealthIpc,
   registerTelemetryIpc,
   registerTokenStatsIpc,
@@ -163,14 +151,6 @@ describe('what the handlers make of their arguments', () => {
       throw refusal;
     });
     expect(await invoke('autoUpdate:quitAndInstall')).toEqual(answer);
-  });
-
-  it('db:archiveProject and db:restoreProject hand the project to TaskService', async () => {
-    m.tasks.archiveProject.mockResolvedValue(undefined);
-    expect(await invoke('db:archiveProject', 'p1')).toEqual(ok());
-    expect(m.tasks.archiveProject).toHaveBeenCalledWith('p1');
-    expect(await invoke('db:restoreProject', 'p1')).toEqual(ok());
-    expect(m.tasks.restoreProject).toHaveBeenCalledWith('p1');
   });
 
   it('diffComments:pruneForTask keeps the comments on the files that exist and says how many went', async () => {
@@ -222,19 +202,9 @@ describe('what the handlers make of their arguments', () => {
     });
   });
 
-  it('db:reorderTasks reorders the project it names', async () => {
-    expect(await invoke('db:reorderTasks', 'p1', ['t2', 't1'])).toEqual(ok());
-    expect(m.db.reorderTasks).toHaveBeenCalledWith('p1', ['t2', 't1']);
-  });
-
   it('systemHealth:history answers the points', async () => {
     m.health.historyPoints.mockReturnValue([{ id: 'x' }]);
     expect(await invoke('systemHealth:history')).toEqual({ success: true, data: [{ id: 'x' }] });
-  });
-
-  it('db:saveProject counts a project without an id as added', async () => {
-    await invoke('db:saveProject', { name: 'n', path: '/p' });
-    expect(m.telemetry.capture).toHaveBeenCalledWith('project_added', { source: 'ui' });
   });
 
   it('telemetry:capture sends an event the renderer may send, with its properties, and drops any other', async () => {
@@ -295,19 +265,6 @@ describe('what the handlers make of their arguments', () => {
     expect(m.claude.watchTaskScratchpad.mock.calls).toEqual([['t9']]);
     page.emit('did-navigate');
     expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t9']]);
-  });
-
-  it('slashCommands:list and agents:list answer only for a Dash project', async () => {
-    m.db.getProjects.mockReturnValue([{ path: '/p' }]);
-    m.claude.listSlashCommands.mockResolvedValue([row]);
-    m.claude.listAgents.mockResolvedValue([row]);
-    expect(await invoke('slashCommands:list', { projectPath: '/p' })).toEqual(ok([row]));
-    expect(
-      await invoke('agents:list', { projectPath: '/p', extraArgs: '--plugin-dir /x' }),
-    ).toEqual(ok([row]));
-    expect(m.claude.listAgents).toHaveBeenCalledWith('/p', ['/x']);
-    expect(await invoke('slashCommands:list', { projectPath: '/other' })).toMatchObject(notFound);
-    expect(await invoke('agents:list', { projectPath: '/other' })).toMatchObject(notFound);
   });
 
   it("a drawerTabs hold sends the task's changes once per window, until released", async () => {
@@ -387,12 +344,6 @@ describe('validation', () => {
       [{ moves: [{ id: 'c1', from: { startLine: 0, endLine: 1 }, to: null }] }],
     ],
     ['diffComments:pruneForTask', [{ taskId: 't1' }]],
-    ['db:saveProject', [{ name: 'n' }]],
-    ['db:deleteProject', [1, {}]],
-    ['db:archiveProject', [1]],
-    ['db:restoreProject', [1]],
-    ['db:getTasks', [1]],
-    ['db:reorderTasks', ['p1']],
     ['ado:checkConfigured', [{ projectId: 'p1' }]],
     [
       'ado:saveConfig',

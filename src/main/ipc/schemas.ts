@@ -19,6 +19,9 @@ import type { PortsViewToMain } from '@shared/portsWizardProtocol';
  *  (`diff-tree --output=<path>` writes a file). */
 export const shaSchema = z.string().regex(/^[0-9a-f]{4,64}$/i);
 
+/** A forge call's project and the checkout it runs git in: main picks the provider from the project's remote. */
+export const projectCheckoutShape = { projectId: z.string(), cwd: z.string() };
+
 /** A single linked issue / work item (`LinkedItem`). Passthrough: the
  *  provider-specific extras are renderer-built and reflected back as-is. */
 const linkedItemCommon = { id: z.number(), title: z.string(), url: z.string() };
@@ -32,7 +35,7 @@ const linkedItemSchema = z.discriminatedUnion('provider', [
   }),
 ]);
 
-/** `db:saveProject` — `Partial<Project> & { name: string; path: string }`. */
+/** `project:save` — `Partial<Project> & { name: string; path: string }`. */
 export const projectInputSchema = z.looseObject({
   id: z.string().optional(),
   name: z.string(),

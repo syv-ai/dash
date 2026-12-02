@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   getTask: vi.fn(),
   messageAddresses: vi.fn(),
   sessionLastActiveMs: vi.fn(),
-  readBypassAvailability: vi.fn(),
+  getTasks: vi.fn(),
+  reorderTasks: vi.fn(),
 }));
 
 vi.mock('@main/services/tasks/TaskService', () => ({
@@ -26,14 +27,15 @@ vi.mock('@main/services/tasks/TaskService', () => ({
   },
 }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getTask: mocks.getTask },
+  DatabaseService: {
+    getTask: mocks.getTask,
+    getTasks: mocks.getTasks,
+    reorderTasks: mocks.reorderTasks,
+  },
 }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
   sessionLastActiveMs: mocks.sessionLastActiveMs,
-}));
-vi.mock('@main/services/claude/claudeBypassPolicy', () => ({
-  readBypassAvailability: mocks.readBypassAvailability,
 }));
 
 import { ipcMain } from 'electron';
@@ -73,12 +75,13 @@ describe('registerTaskIpc', () => {
 
   it('registers exactly the task channels, all as invoke handlers', () => {
     expect(registered.mock.calls.map(([ch]) => ch).sort()).toEqual([
-      'claude:bypassAvailability',
       'task:archive',
       'task:create',
       'task:delete',
       'task:lastActive',
+      'task:list',
       'task:messageAddresses',
+      'task:reorder',
       'task:restore',
       'task:update',
     ]);
@@ -145,19 +148,21 @@ describe('registerTaskIpc', () => {
     expect(mocks.restore).toHaveBeenCalledWith('t1');
   });
 
-  it('claude:bypassAvailability rejects a malformed argument', async () => {
-    expect(await invoke('claude:bypassAvailability', '')).toMatchObject(validation);
+  it('task:list and task:reorder reject a malformed argument', async () => {
+    expect(await invoke('task:list', 1)).toMatchObject(validation);
+    expect(await invoke('task:reorder', 'p1')).toMatchObject(validation);
     expectNoServiceCall();
   });
 
-  it('claude:bypassAvailability delegates to readBypassAvailability', async () => {
-    const availability = { available: true };
-    mocks.readBypassAvailability.mockResolvedValue(availability);
-    expect(await invoke('claude:bypassAvailability', '/repos/dash')).toEqual({
-      success: true,
-      data: availability,
-    });
-    expect(mocks.readBypassAvailability).toHaveBeenCalledWith('/repos/dash');
+  it("task:list answers the project's tasks", async () => {
+    mocks.getTasks.mockReturnValue([task]);
+    expect(await invoke('task:list', 'p1')).toEqual({ success: true, data: [task] });
+    expect(mocks.getTasks).toHaveBeenCalledWith('p1');
+  });
+
+  it('task:reorder reorders the project it names', async () => {
+    expect(await invoke('task:reorder', 'p1', ['t2', 't1'])).toEqual({ success: true });
+    expect(mocks.reorderTasks).toHaveBeenCalledWith('p1', ['t2', 't1']);
   });
 
   it('task:lastActive rejects a malformed argument', async () => {

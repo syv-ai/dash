@@ -4,30 +4,24 @@ import type { InvokeChannel } from '@shared/ipc';
 const m = vi.hoisted(() => ({
   reply: vi.fn(),
   replyGeneral: vi.fn(),
-  prsForCheckout: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/services/git', () => ({ checkoutVsHead: vi.fn(), GitService: {} }));
+vi.mock('@main/services/git', () => ({ checkoutVsHead: vi.fn() }));
 vi.mock('@main/services/review', () => ({
   prContextFor: () => ({ provider: 'github', adapter: { replyGeneral: m.replyGeneral }, ctx: {} }),
-  prContextForProject: vi.fn(),
-  UnsupportedForgeError: class extends Error {},
   appSetReviewMode: vi.fn(),
   appTaskPrs: vi.fn(),
-  loadPrDetails: vi.fn(),
   loadPrReview: vi.fn(),
   taskReviews: () => ({ reply: m.reply }),
   SummaryConflictError: class extends Error {},
-  prsForCheckout: m.prsForCheckout,
-  writeCiReport: vi.fn(),
   viewedFilesRepo: vi.fn(),
 }));
 
 import { ipcMain } from 'electron';
-import { registerReviewIpc } from '../reviewIpc';
+import { registerPrReviewIpc } from '../prReviewIpc';
 
-registerReviewIpc();
+registerPrReviewIpc();
 const handlers = new Map(
   vi.mocked(ipcMain.handle).mock.calls.map(([ch, fn]) => [ch, fn as (...a: unknown[]) => unknown]),
 );
@@ -63,19 +57,5 @@ describe('the reply channels post what the person wrote', () => {
     expect(
       await invoke('prReview:replyGeneral', { ...where, number: 4, to, body: '' }),
     ).toMatchObject({ code: 'VALIDATION' });
-  });
-});
-
-describe('pr:forCheckout', () => {
-  it("passes a failure's code through, so the renderer can tell no connection from no PRs", async () => {
-    const { IpcError } = await import('@main/utils/errors');
-    m.prsForCheckout.mockRejectedValue(
-      new IpcError("The Azure CLI isn't signed in (az login)", 'AZ_SIGNED_OUT'),
-    );
-    expect(await invoke('pr:forCheckout', { ...where, defaultBranch: 'main' })).toEqual({
-      success: false,
-      error: "The Azure CLI isn't signed in (az login)",
-      code: 'AZ_SIGNED_OUT',
-    });
   });
 });

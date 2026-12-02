@@ -1,17 +1,18 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
-// The IPC channel set, pinned before it is typed (plan 0.7, P4). The preload
-// runs against a recording ipcRenderer; every handler registers against a
-// recording ipcMain. Every channel the renderer invokes or sends must have a
-// handler (an invoke channel exactly one: Electron throws on a second), and
-// both sets are snapshotted, so a channel that appears, disappears or is
-// renamed shows in review. The preload is typed against the maps
-// (InvokeBridge), so every channel in them is invoked here. The events main
-// sends are typed by MainEvents, and the preload fails to compile when its list
-// leaves one out.
+// The IPC channel set and its names (src/main/CLAUDE.md). The preload runs
+// against a recording ipcRenderer; every handler registers against a recording
+// ipcMain. Every channel the renderer invokes or sends must have a handler (an
+// invoke channel exactly one: Electron throws on a second), and both sets are
+// snapshotted, so a channel that appears, disappears or is renamed shows in
+// review. The preload is typed against the maps (InvokeBridge), so every
+// channel in them is invoked here. The events main sends are typed by
+// MainEvents, and the preload fails to compile when its list leaves one out;
+// event and contract-file names are read from source, as types leave nothing
+// at run time.
 
 const rec = vi.hoisted(() => ({
   invoked: new Set<string>(),
@@ -19,6 +20,8 @@ const rec = vi.hoisted(() => ({
   handled: new Set<string>(),
   handledTwice: new Set<string>(),
   mainOn: new Set<string>(),
+  /** Each registered channel's handler module: `<domain>` of `main/ipc/<domain>Ipc.ts`. */
+  module: new Map<string, string>(),
   exposed: {} as Record<string, unknown>,
   userData: '',
 }));
@@ -41,12 +44,30 @@ vi.mock('electron', () => {
     removeListener: () => undefined,
     removeAllListeners: () => undefined,
   };
+  /** The `<domain>Ipc.ts` module on the stack that registers a channel. */
+  const registeringModule = () => {
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = 50;
+    const stack = new Error().stack ?? '';
+    Error.stackTraceLimit = limit;
+    return [...stack.matchAll(/main\/ipc\/(\w+)Ipc\.ts/g)]
+      .map((match) => match[1]!)
+      .find((name) => name !== 'instrument');
+  };
+  const record = (channel: string) => {
+    const module = registeringModule();
+    if (module) rec.module.set(channel, module);
+  };
   const ipcMain = {
     handle: (channel: string) => {
       if (rec.handled.has(channel)) rec.handledTwice.add(channel);
       rec.handled.add(channel);
+      record(channel);
     },
-    on: (channel: string) => rec.mainOn.add(channel),
+    on: (channel: string) => {
+      rec.mainOn.add(channel);
+      record(channel);
+    },
     removeHandler: () => undefined,
     removeListener: () => undefined,
   };
@@ -153,6 +174,74 @@ async function registerMain() {
   rec.mainOn.add(ACCESS_ANSWER_CHANNEL);
 }
 
+/** Every channel's domain: the noun the renderer sees. */
+const DOMAINS = [
+  'ado',
+  'agent',
+  'app',
+  'autoUpdate',
+  'claude',
+  'claudeUpdate',
+  'devMemory',
+  'diffComments',
+  'drawerTabs',
+  'editor',
+  'events',
+  'git',
+  'github',
+  'links',
+  'lsp',
+  'memory',
+  'ports',
+  'pr',
+  'prReview',
+  'project',
+  'pty',
+  'scaffold',
+  'service',
+  'session',
+  'settings',
+  'systemHealth',
+  'task',
+  'telemetry',
+  'tokenStats',
+  'watch',
+  'wizard',
+  'workspaceConfig',
+];
+
+/** `domain:name`, two camelCase segments. */
+const CHANNEL_NAME = /^[a-z][a-zA-Z]*:[a-z][a-zA-Z]*$/;
+
+/** Events whose name breaks a rule below, or that share a name with an invoke. */
+const EVENTS_NOT_YET_RENAMED = [
+  'lsp:status',
+  'ports:restart-task',
+  'ports:service:changed',
+  'ports:service:focusTab',
+  'ports:tui:migrated',
+  'projects:changed',
+  'rc:stateChanged',
+  'session:list',
+  'tasks:changed',
+  'tasks:noticeHeld',
+];
+
+const SHARED_IPC = join(__dirname, '../../../shared/ipc');
+
+/** The quoted keys of an interface in a contract file, read from its source. */
+const keysOf = (file: string) =>
+  [...readFileSync(file, 'utf8').matchAll(/^ {2}'([^']+)':/gm)].map((match) => match[1]!);
+
+/** Each `shared/ipc/invoke/<domain>.ts` file's channels, by domain. */
+const invokeContracts = () =>
+  readdirSync(join(SHARED_IPC, 'invoke')).map((file) => ({
+    domain: basename(file, '.ts'),
+    channels: keysOf(join(SHARED_IPC, 'invoke', file)),
+  }));
+
+const domainOf = (channel: string) => channel.split(':')[0]!;
+
 // Handlers nobody in the renderer invokes today. Listed, not ignored: a new
 // one has to be added here on purpose.
 const UNUSED: string[] = [];
@@ -202,8 +291,47 @@ describe('IPC channel set', () => {
     const { on } = rec.exposed.electronAPI as {
       on: (channel: string, handler: () => void) => () => void;
     };
-    expect(() => on('db:getProjects', () => {})).toThrow('Not a channel main sends');
+    expect(() => on('project:list', () => {})).toThrow('Not a channel main sends');
     expect(() => on('pty:nope:t1', () => {})).toThrow('Not a channel main sends');
+  });
+
+  it('names every invoke and send channel domain:name, in a known domain', () => {
+    const misnamed = [...sorted(rec.invoked), ...sorted(rec.sent)].filter(
+      (c) => !CHANNEL_NAME.test(c) || !DOMAINS.includes(domainOf(c)),
+    );
+    expect(misnamed).toEqual([]);
+  });
+
+  it("declares each invoke channel in its domain's contract file", () => {
+    const contracts = invokeContracts();
+    const stray = contracts.flatMap(({ domain, channels }) =>
+      channels.filter((c) => domainOf(c) !== domain).map((c) => `${c} in invoke/${domain}.ts`),
+    );
+    expect(stray).toEqual([]);
+    expect(contracts.flatMap(({ channels }) => channels).sort()).toEqual(sorted(rec.invoked));
+  });
+
+  it("registers each channel the renderer calls in its domain's handler module", () => {
+    const stray = [...sorted(rec.invoked), ...sorted(rec.sent)]
+      .filter((c) => rec.module.has(c) && rec.module.get(c) !== domainOf(c))
+      .map((c) => `${c} in ${rec.module.get(c)}Ipc.ts`);
+    expect(stray).toEqual([]);
+    expect(sorted(rec.invoked).filter((c) => !rec.module.has(c))).toEqual([]);
+  });
+
+  it('names every event domain:name, in a known domain, and no event as an invoke or send', () => {
+    const events = keysOf(join(SHARED_IPC, 'events.ts'));
+    const calls = new Set([...rec.invoked, ...rec.sent]);
+    const breaking = events.filter(
+      (c) => !CHANNEL_NAME.test(c) || !DOMAINS.includes(domainOf(c)) || calls.has(c),
+    );
+    expect(breaking.sort()).toEqual(EVENTS_NOT_YET_RENAMED);
+  });
+
+  it('lists only domains a channel uses', () => {
+    const events = keysOf(join(SHARED_IPC, 'events.ts'));
+    const used = new Set([...rec.invoked, ...rec.sent, ...events].map(domainOf));
+    expect(DOMAINS.filter((d) => !used.has(d))).toEqual([]);
   });
 
   it('pins the invoke and send channel sets', () => {
@@ -222,13 +350,9 @@ describe('IPC channel set', () => {
           "ado:searchWorkItems",
           "ado:testConnection",
           "agent:scratchpad",
-          "agents:list",
           "app:clipboardHasImage",
           "app:clipboardReadText",
           "app:detectAvailableIDEs",
-          "app:detectClaude",
-          "app:detectGit",
-          "app:getClaudeAttribution",
           "app:getControlInfo",
           "app:getVersion",
           "app:openInEditor",
@@ -241,15 +365,12 @@ describe('IPC channel set', () => {
           "autoUpdate:quitAndInstall",
           "autoUpdate:setEnabled",
           "claude:bypassAvailability",
+          "claude:detect",
+          "claude:getAttribution",
+          "claude:listAgents",
+          "claude:listSlashCommands",
           "claudeUpdate:cancel",
           "claudeUpdate:restart",
-          "db:archiveProject",
-          "db:deleteProject",
-          "db:getProjects",
-          "db:getTasks",
-          "db:reorderTasks",
-          "db:restoreProject",
-          "db:saveProject",
           "diffComments:delete",
           "diffComments:list",
           "diffComments:move",
@@ -276,6 +397,7 @@ describe('IPC channel set', () => {
           "git:commitLinks",
           "git:commitStart",
           "git:currentBranch",
+          "git:detect",
           "git:discardFiles",
           "git:getCommitDetail",
           "git:getCommitGraph",
@@ -323,9 +445,14 @@ describe('IPC channel set', () => {
           "prReview:setViewed",
           "prReview:submit",
           "prReview:viewed",
+          "project:archive",
           "project:clone",
           "project:createEmpty",
+          "project:delete",
           "project:inspectPath",
+          "project:list",
+          "project:restore",
+          "project:save",
           "pty:clearSnapshot",
           "pty:enableRemoteControl",
           "pty:getRemoteControlStates",
@@ -345,13 +472,14 @@ describe('IPC channel set', () => {
           "session:list",
           "session:remove",
           "session:stop",
-          "slashCommands:list",
           "systemHealth:history",
           "task:archive",
           "task:create",
           "task:delete",
           "task:lastActive",
+          "task:list",
           "task:messageAddresses",
+          "task:reorder",
           "task:restore",
           "task:update",
           "telemetry:capture",
