@@ -184,8 +184,7 @@ afterEach(() => {
 
 const term = () => FakeTerminal.last!;
 const shell = (id = 'shell:t1') => new TSM({ id, cwd: '/w', shellOnly: true });
-const agent = (id = 't1') =>
-  new TSM({ id, cwd: '/w', permissionMode: 'acceptEdits', isDark: false });
+const agent = (id = 't1') => new TSM({ id, cwd: '/w', isDark: false });
 const flush = () => vi.advanceTimersByTimeAsync(0);
 /** The terminal's buffer shows one line of `text`, a character a cell. */
 const showLine = (text: string) => {
@@ -359,10 +358,8 @@ describe('TerminalSessionManager: restart (agent)', () => {
     ]);
     expect(api.ptyStartDirect).toHaveBeenCalledWith({
       id: 't1',
-      cwd: '/w',
       cols: 80,
       rows: 24,
-      permissionMode: 'acceptEdits',
       isDark: false,
     });
     expect(term().resets).toBe(1);

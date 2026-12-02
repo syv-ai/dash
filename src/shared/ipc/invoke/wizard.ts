@@ -1,9 +1,9 @@
 import type { IpcResponse } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** The wizards that author `.dash/` config (ports), shown as a toast. */
 export interface WizardInvoke {
-  'wizard:requestStart': Direct<
+  'wizard:requestStart': Invoke<
     'requestWizard',
     [
       payload: {
@@ -18,7 +18,7 @@ export interface WizardInvoke {
     ],
     IpcResponse<{ started: boolean; reason?: string }>
   >;
-  'wizard:completed': Direct<
+  'wizard:completed': Invoke<
     'wizardCompleted',
     [q: { featureId: string; cwd: string }],
     IpcResponse<boolean>

@@ -1,12 +1,11 @@
 /**
- * The one place a terminal meets React (refactor plan D10): hosting a session in a pane's
+ * The one place a terminal meets React (one of the few files allowed effects): hosting a session in a pane's
  * container, and the session events a pane renders. Thin on purpose: the
  * rules live in `paneHost.ts` (with `restartOverlay.ts`) and `resizeVeil.ts`, where
  * Node tests reach them.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ISearchOptions, ISearchResultChangeEvent, SearchAddon } from '@xterm/addon-search';
-import type { PermissionMode } from '@shared/types';
 import { sessionRegistry } from './SessionRegistry';
 import type { DetachedInfo } from './TerminalSessionManager';
 import { onDrawerFocusRequest } from '../drawerTabs';
@@ -24,9 +23,9 @@ export interface AgentPaneHost {
 /** Hosts agent session `id` in `containerRef` while mounted with it. */
 export function useAgentPaneHost(
   containerRef: RefObject<HTMLDivElement | null>,
-  target: { id: string; cwd: string; permissionMode?: PermissionMode },
+  target: { id: string; cwd: string },
 ): AgentPaneHost {
-  const { id, cwd, permissionMode } = target;
+  const { id, cwd } = target;
   const [restarting, setRestarting] = useState(false);
   const [detached, setDetached] = useState<DetachedInfo | null>(null);
   const [searchAddon, setSearchAddon] = useState<SearchAddon | null>(null);
@@ -35,7 +34,7 @@ export function useAgentPaneHost(
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const session = sessionRegistry.getOrCreate({ id, cwd, permissionMode });
+    const session = sessionRegistry.getOrCreate({ id, cwd });
     setSearchAddon(session.getSearchAddon());
     return hostPane(
       session,
@@ -47,7 +46,7 @@ export function useAgentPaneHost(
       },
       () => sessionRegistry.detach(id),
     );
-  }, [containerRef, id, cwd, permissionMode]);
+  }, [containerRef, id, cwd]);
 
   return { restarting, detached, searchAddon, showSearch, setShowSearch };
 }

@@ -5,7 +5,6 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { ClipboardAddon } from '@xterm/addon-clipboard';
 import type { WebglAddon } from '@xterm/addon-webgl';
 import { Utf8Base64 } from './Utf8Base64';
-import type { PermissionMode } from '@shared/types';
 import { openTerminalFileLink } from './fileLinkOpener';
 import { linkText } from './oscLink';
 import { FilePathLinkProvider } from './FilePathLinkProvider';
@@ -89,7 +88,6 @@ export class TerminalSessionManager {
   private unsubData: (() => void) | null = null;
   private unsubExit: (() => void) | null = null;
   private opened = false;
-  private permissionMode: PermissionMode;
   private currentContainer: HTMLElement | null = null;
   private isDark = true;
   private onRestartingCallback: (() => void) | null = null;
@@ -148,7 +146,6 @@ export class TerminalSessionManager {
   constructor(opts: {
     id: string;
     cwd: string;
-    permissionMode?: PermissionMode;
     isDark?: boolean;
     shellOnly?: boolean;
     /**
@@ -173,7 +170,6 @@ export class TerminalSessionManager {
     this.onLive = opts.onLive ?? null;
     this.cwd = opts.cwd;
     this.liveCwd = opts.cwd;
-    this.permissionMode = opts.permissionMode ?? 'default';
     this.isDark = opts.isDark ?? true;
     this.shellOnly = opts.shellOnly ?? false;
     this.isTui = opts.isTui ?? false;
@@ -1025,10 +1021,8 @@ export class TerminalSessionManager {
     const startDirect = () =>
       this.port.ptyStartDirect({
         id: this.id,
-        cwd: this.cwd,
         cols,
         rows,
-        permissionMode: this.permissionMode,
         isDark: this.isDark,
       });
     // Only a dispatch is refused as untrusted: an attach dispatches nothing.

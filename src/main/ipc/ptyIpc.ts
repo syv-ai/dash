@@ -1,7 +1,6 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { permissionModeSchema } from '@shared/schemas/task';
 import {
   startDirectPty,
   startPty,
@@ -28,10 +27,8 @@ export function registerPtyIpc(): void {
     [
       z.looseObject({
         id: z.string(),
-        cwd: z.string(),
         cols: z.number(),
         rows: z.number(),
-        permissionMode: permissionModeSchema.optional(),
         isDark: z.boolean().optional(),
       }),
     ],

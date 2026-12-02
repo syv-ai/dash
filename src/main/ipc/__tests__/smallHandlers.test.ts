@@ -20,6 +20,8 @@ const m = vi.hoisted(() => {
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
     github: { checkAvailableAfresh: fn(), searchIssues: fn() },
+    ado: { forgetCliAnswers: fn(), hasCredential: fn(), searchWorkItems: fn() },
+    connections: { getAdoAccess: fn(), saveAdoConfig: fn() },
     comments: {
       listByTask: fn(),
       upsertFromUser: fn(),
@@ -64,7 +66,11 @@ vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 vi.mock('@main/services/appUpdate', () => ({ AutoUpdateService: m.update }));
 vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUpdate }));
 vi.mock('@main/services/telemetry', () => ({ TelemetryService: m.telemetry }));
-vi.mock('@main/services/forge', () => ({ GithubService: m.github }));
+vi.mock('@main/services/forge', () => ({
+  GithubService: m.github,
+  AzureDevOpsService: m.ado,
+  ConnectionConfigService: m.connections,
+}));
 vi.mock('@main/services/comments', () => ({
   diffCommentsRepo: () => m.comments,
   DraftConflictError: class DraftConflictError extends Error {},
@@ -83,6 +89,7 @@ import { ipcMain } from 'electron';
 import { IpcError } from '@main/utils/errors';
 import { registerAgentIpc, scratchpadWatch } from '../agentIpc';
 import { registerAutoUpdateIpc } from '../autoUpdateIpc';
+import { registerAzureDevOpsIpc } from '../azureDevOpsIpc';
 import { registerClaudeUpdateIpc } from '../claudeUpdateIpc';
 import { registerDbIpc } from '../dbIpc';
 import { registerDiffCommentsIpc } from '../diffCommentsIpc';
@@ -101,6 +108,7 @@ const sender = Object.assign(new EventEmitter(), { id: 7 });
 for (const register of [
   registerAgentIpc,
   registerAutoUpdateIpc,
+  registerAzureDevOpsIpc,
   registerClaudeUpdateIpc,
   registerDbIpc,
   registerDiffCommentsIpc,
@@ -175,10 +183,48 @@ describe('what the handlers make of the wire', () => {
 
   it('github:search-issues searches the checkout it names', async () => {
     m.github.searchIssues.mockReturnValue([{ id: 'x' }]);
-    expect(await invoke('github:search-issues', { cwd: '/r', query: 'bug' })).toEqual(
-      ok([{ id: 'x' }]),
-    );
+    expect(await invoke('github:search-issues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
     expect(m.github.searchIssues).toHaveBeenCalledWith('/r', 'bug');
+  });
+
+  it('ado:check-configured asks az afresh only when told to', async () => {
+    m.db.getProjects.mockReturnValue([{ id: 'p1', gitRemote: 'https://dev.azure.com/o/p/_git/r' }]);
+    m.connections.getAdoAccess.mockReturnValue({ auth: { kind: 'az' } });
+    m.ado.hasCredential.mockResolvedValue(true);
+    expect(await invoke('ado:check-configured', 'p1')).toEqual(ok(true));
+    expect(m.ado.forgetCliAnswers).not.toHaveBeenCalled();
+    expect(m.connections.getAdoAccess).toHaveBeenCalledWith(
+      'p1',
+      'https://dev.azure.com/o/p/_git/r',
+    );
+    expect(await invoke('ado:check-configured', 'p1', true)).toEqual(ok(true));
+    expect(m.ado.forgetCliAnswers).toHaveBeenCalledOnce();
+  });
+
+  it('ado:save-config saves the connection for the project it names', async () => {
+    const config = { organizationUrl: 'https://dev.azure.com/o', project: 'p', pat: 'x' };
+    m.connections.saveAdoConfig.mockReturnValue('kept');
+    expect(await invoke('ado:save-config', config, 'p1')).toEqual(ok('kept'));
+    expect(m.connections.saveAdoConfig).toHaveBeenCalledWith(config, 'p1');
+  });
+
+  it("ado:search-work-items searches with the project's access, and refuses one with none", async () => {
+    m.db.getProjects.mockReturnValue([]);
+    const access = { auth: { kind: 'pat' } };
+    m.connections.getAdoAccess.mockReturnValue(access);
+    m.ado.searchWorkItems.mockResolvedValue([row]);
+    expect(await invoke('ado:search-work-items', 'bug', 'p1')).toEqual(ok([row]));
+    expect(m.ado.searchWorkItems).toHaveBeenCalledWith(access, 'bug');
+    m.connections.getAdoAccess.mockReturnValue(null);
+    expect(await invoke('ado:search-work-items', 'bug', 'p1')).toMatchObject({
+      success: false,
+      code: 'UNAVAILABLE',
+    });
+  });
+
+  it('db:reorderTasks reorders the project it names', async () => {
+    expect(await invoke('db:reorderTasks', 'p1', ['t2', 't1'])).toEqual(ok());
+    expect(m.db.reorderTasks).toHaveBeenCalledWith('p1', ['t2', 't1']);
   });
 
   it('systemHealth:history answers the points', async () => {
@@ -192,12 +238,10 @@ describe('what the handlers make of the wire', () => {
   });
 
   it('telemetry:capture sends an event the renderer may send, with its properties, and drops any other', async () => {
-    expect(
-      await invoke('telemetry:capture', { event: 'file_opened', properties: { n: 1 } }),
-    ).toEqual(ok());
+    expect(await invoke('telemetry:capture', 'file_opened', { n: 1 })).toEqual(ok());
     expect(m.telemetry.capture).toHaveBeenCalledWith('file_opened', { n: 1 });
     m.telemetry.capture.mockClear();
-    await invoke('telemetry:capture', { event: 'made_up' });
+    await invoke('telemetry:capture', 'made_up');
     expect(m.telemetry.capture).not.toHaveBeenCalled();
   });
 
@@ -334,7 +378,7 @@ describe('what the handlers make of the wire', () => {
 describe('validation', () => {
   const malformed: Array<[InvokeChannel, unknown[]]> = [
     ['claudeUpdate:restart', ['later']],
-    ['github:search-issues', [{ cwd: '/r' }]],
+    ['github:search-issues', ['/r']],
     ['diffComments:list', [{}]],
     ['diffComments:upsert', [{}]],
     ['diffComments:delete', [{}]],
@@ -348,13 +392,18 @@ describe('validation', () => {
     ['db:archiveProject', [1]],
     ['db:restoreProject', [1]],
     ['db:getTasks', [1]],
-    ['db:reorderTasks', [{ projectId: 'p1' }]],
+    ['db:reorderTasks', ['p1']],
+    ['ado:check-configured', [{ projectId: 'p1' }]],
+    [
+      'ado:save-config',
+      [{ organizationUrl: 'http://dev.azure.com/o', project: 'p', pat: 'x' }, 'p1'],
+    ],
+    ['ado:search-work-items', ['bug']],
     ['tokenStats:getProject', [1]],
     ['watch:release', [{ kind: 'scratchpad', taskId: '' }]],
-    // These six threw (a rejected invoke) until handle parsed their arguments.
     ['autoUpdate:setEnabled', ['yes']],
     ['telemetry:setEnabled', [1]],
-    ['telemetry:capture', [{ event: 1 }]],
+    ['telemetry:capture', [1]],
     ['drawerTabs:list', [1]],
     ['drawerTabs:getActive', [null]],
     ['drawerTabs:add', ['t1', { kind: 'nope' }]],

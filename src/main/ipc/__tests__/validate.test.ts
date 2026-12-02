@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { z } from 'zod';
-import { parseWire } from '../validate';
+import { parseArgs } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
 import {
   createTaskInputSchema,
@@ -14,29 +14,29 @@ import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
 import type { PortsViewToMain } from '@shared/portsWizardProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 
-describe('parseWire', () => {
+describe('parseArgs', () => {
   it('returns the parsed values, one per schema', () => {
-    expect(parseWire('test:channel', [z.string(), z.number().optional()], ['hello'])).toEqual([
+    expect(parseArgs('test:channel', [z.string(), z.number().optional()], ['hello'])).toEqual([
       'hello',
       undefined,
     ]);
   });
 
   it('throws with a channel-tagged, readable message on invalid input', () => {
-    expect(() => parseWire('db:deleteProject', [z.string()], [42])).toThrow(
+    expect(() => parseArgs('db:deleteProject', [z.string()], [42])).toThrow(
       /Invalid IPC arguments for db:deleteProject/,
     );
   });
 
   it('names the offending argument and path', () => {
     const schemas = [z.string(), z.object({ id: z.string() })];
-    expect(() => parseWire('x', schemas, ['a', { id: 1 }])).toThrow(/\[1\] id:/);
+    expect(() => parseArgs('x', schemas, ['a', { id: 1 }])).toThrow(/\[1\] id:/);
   });
 
   it('throws an IpcError that errorResponse maps to a VALIDATION code', () => {
     let thrown: unknown;
     try {
-      parseWire('db:deleteProject', [z.string()], [42]);
+      parseArgs('db:deleteProject', [z.string()], [42]);
     } catch (e) {
       thrown = e;
     }

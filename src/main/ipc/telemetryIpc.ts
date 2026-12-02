@@ -20,16 +20,11 @@ const RENDERER_ALLOWED_EVENTS = new Set([
 export function registerTelemetryIpc(): void {
   handle(
     'telemetry:capture',
-    [
-      z.looseObject({
-        event: z.string(),
-        properties: z.record(z.string(), z.unknown()).optional(),
-      }),
-    ],
-    (_event, args) => {
+    [z.string(), z.record(z.string(), z.unknown()).optional()],
+    (_event, event, properties) => {
       // An event outside the list is dropped, not refused: the list is policy.
-      if (RENDERER_ALLOWED_EVENTS.has(args.event)) {
-        TelemetryService.capture(args.event, args.properties);
+      if (RENDERER_ALLOWED_EVENTS.has(event)) {
+        TelemetryService.capture(event, properties);
       }
       return { success: true };
     },

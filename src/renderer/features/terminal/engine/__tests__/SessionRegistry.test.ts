@@ -106,14 +106,12 @@ describe('SessionRegistry: one session per id', () => {
     registry.getOrCreate({
       id: 'shell:t1',
       cwd: '/w',
-      permissionMode: 'acceptEdits',
       shellOnly: true,
       isTui: false,
     });
     expect(FakeSession.created[0]!.opts).toMatchObject({
       id: 'shell:t1',
       cwd: '/w',
-      permissionMode: 'acceptEdits',
       shellOnly: true,
       isTui: false,
     });

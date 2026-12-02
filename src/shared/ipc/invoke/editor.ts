@@ -11,22 +11,22 @@ import type {
   PreviewImage,
   RepoListing,
 } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** The diff editor: read and write working files and browse commits. */
 export interface EditorInvoke {
-  'editor:readWorking': Direct<
+  'editor:readWorking': Invoke<
     'editorReadWorking',
     [args: { cwd: string; filePath: string; ref: 'HEAD' | 'index' }],
     IpcResponse<EditorReadWorkingResult>
   >;
   /** A file at `hash` against its parent, or against `base` when given (a PR's merge-base). */
-  'editor:readCommit': Direct<
+  'editor:readCommit': Invoke<
     'editorReadCommit',
     [args: { cwd: string; filePath: string; hash: string; base?: string }],
     IpcResponse<EditorReadCommitResult>
   >;
-  'editor:writeWorking': Direct<
+  'editor:writeWorking': Invoke<
     'editorWriteWorking',
     [
       args: {
@@ -39,7 +39,7 @@ export interface EditorInvoke {
     ],
     IpcResponse<EditorWriteResult>
   >;
-  'editor:listCommits': Direct<
+  'editor:listCommits': Invoke<
     'editorListCommits',
     [
       args: {
@@ -53,18 +53,18 @@ export interface EditorInvoke {
     ],
     IpcResponse<EditorCommitListItem[]>
   >;
-  'editor:listFilesInCommit': Direct<
+  'editor:listFilesInCommit': Invoke<
     'editorListFilesInCommit',
     [args: { cwd: string; hash: string; base?: string }],
     IpcResponse<FileChange[]>
   >;
-  'editor:listRepoFiles': Direct<
+  'editor:listRepoFiles': Invoke<
     'editorListRepoFiles',
     [args: { cwd: string; source: { kind: 'working' } | { kind: 'commit'; hash: string } }],
     IpcResponse<RepoListing>
   >;
   /** One directory's entries, for a folder the tree lists lazily. */
-  'editor:listDir': Direct<
+  'editor:listDir': Invoke<
     'editorListDir',
     [args: { cwd: string; dirPath: string }],
     IpcResponse<DirEntry[]>
@@ -72,18 +72,18 @@ export interface EditorInvoke {
   /** The images a rendered preview names, each `paths` entry resolved from the
    *  document's folder (repo-relative, or absolute in a task's outside
    *  folder), as `data:` URIs or refusals, in order (`previewImages.ts`). */
-  'editor:readImages': Direct<
+  'editor:readImages': Invoke<
     'editorReadImages',
     [args: { cwd: string; paths: string[] }],
     IpcResponse<PreviewImage[]>
   >;
   /** A file's text at `base` (left) and on disk (right): a live PR view. */
-  'editor:readAgainstBase': Direct<
+  'editor:readAgainstBase': Invoke<
     'editorReadAgainstBase',
     [args: { cwd: string; filePath: string; base: string }],
     IpcResponse<EditorReadBranchResult>
   >;
-  'editor:blame': Direct<
+  'editor:blame': Invoke<
     'editorBlame',
     [args: { cwd: string; filePath: string; ref: string | null }],
     IpcResponse<EditorBlameResult>

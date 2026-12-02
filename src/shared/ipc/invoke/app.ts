@@ -1,44 +1,44 @@
 import type { ClaudeCliInfo, ControlInfo, IpcResponse, SecretStorage } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** App info, dialogs, the clipboard, external/editor/IDE launch, detection and control info. */
 export interface AppInvoke {
-  'app:getVersion': Direct<'getAppVersion', [], IpcResponse<string>>;
+  'app:getVersion': Invoke<'getAppVersion', [], IpcResponse<string>>;
   /** How this run keeps the secrets Dash saves: encrypted or not, and whether it may write them. */
-  'app:secretStorage': Direct<'secretStorage', [], IpcResponse<SecretStorage>>;
-  'app:showOpenDialog': Direct<'showOpenDialog', [], IpcResponse<string[]>>;
-  'app:clipboardReadText': Direct<'clipboardReadText', [], IpcResponse<string>>;
-  'app:clipboardHasImage': Direct<'clipboardHasImage', [], IpcResponse<boolean>>;
-  'app:openInEditor': Direct<
+  'app:secretStorage': Invoke<'secretStorage', [], IpcResponse<SecretStorage>>;
+  'app:showOpenDialog': Invoke<'showOpenDialog', [], IpcResponse<string[]>>;
+  'app:clipboardReadText': Invoke<'clipboardReadText', [], IpcResponse<string>>;
+  'app:clipboardHasImage': Invoke<'clipboardHasImage', [], IpcResponse<boolean>>;
+  'app:openInEditor': Invoke<
     'openInEditor',
     [args: { cwd: string; filePath: string; line?: number; col?: number }],
     IpcResponse
   >;
-  'app:openInIDE': Direct<
+  'app:openInIDE': Invoke<
     'openInIDE',
     [args: { folderPath: string; ide?: string; customCommand?: { path: string; args: string[] } }],
     IpcResponse
   >;
-  'app:detectAvailableIDEs': Direct<
+  'app:detectAvailableIDEs': Invoke<
     'detectAvailableIDEs',
     [],
     IpcResponse<Array<{ id: string; label: string }>>
   >;
-  'app:pickExecutable': Direct<'pickExecutable', [], IpcResponse<string | null>>;
-  'app:getControlInfo': Direct<'getControlInfo', [], IpcResponse<ControlInfo>>;
-  'app:getClaudeAttribution': Direct<
+  'app:pickExecutable': Invoke<'pickExecutable', [], IpcResponse<string | null>>;
+  'app:getControlInfo': Invoke<'getControlInfo', [], IpcResponse<ControlInfo>>;
+  'app:getClaudeAttribution': Invoke<
     'getClaudeAttribution',
     [projectPath?: string],
     IpcResponse<string | null>
   >;
-  'app:detectGit': Direct<
+  'app:detectGit': Invoke<
     'detectGit',
     [folderPath: string],
     IpcResponse<{ isGitRepo: boolean; remote: string | null; branch: string | null }>
   >;
-  'git:init': Direct<'gitInit', [folderPath: string], IpcResponse>;
+  'git:init': Invoke<'gitInit', [folderPath: string], IpcResponse>;
   /** Startup `claude --version` probe. `refresh` re-runs it (after an install/update). */
-  'app:detectClaude': Direct<
+  'app:detectClaude': Invoke<
     'detectClaude',
     [args?: { refresh?: boolean }],
     IpcResponse<ClaudeCliInfo>

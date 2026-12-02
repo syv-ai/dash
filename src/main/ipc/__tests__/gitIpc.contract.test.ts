@@ -177,7 +177,7 @@ describe('malformed arguments', () => {
   });
 
   it('git:commitCancel rejects a malformed argument', async () => {
-    expect(await invoke('git:commitCancel', { requestId: 1 })).toMatchObject({
+    expect(await invoke('git:commitCancel', 1)).toMatchObject({
       success: false,
       code: 'VALIDATION',
       error: expect.stringContaining('git:commitCancel'),
@@ -361,9 +361,9 @@ describe('delegation', () => {
     const start = await invoke('git:commitStart', { cwd: '/r', message: 'msg' });
     const { requestId } = (start as { data: { requestId: string } }).data;
 
-    expect(await invoke('git:commitCancel', { requestId })).toEqual({ success: true });
+    expect(await invoke('git:commitCancel', requestId)).toEqual({ success: true });
     expect(cancel).toHaveBeenCalledOnce();
-    expect(await invoke('git:commitCancel', { requestId: 'missing' })).toEqual({
+    expect(await invoke('git:commitCancel', 'missing')).toEqual({
       success: false,
       error: 'No active commit with that id',
       code: 'NOT_FOUND',

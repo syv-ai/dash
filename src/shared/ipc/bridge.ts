@@ -15,7 +15,7 @@ type Via<C, A extends unknown[], R> = ((...args: A) => R) & { readonly __channel
 
 export type InvokeMethod<C extends InvokeChannel> = Via<
   C,
-  InvokeMap[C]['params'],
+  InvokeMap[C]['args'],
   Promise<InvokeMap[C]['result']>
 >;
 export type SendMethod<C extends SendChannel> = Via<C, SendMap[C]['args'], void>;

@@ -8,12 +8,8 @@ export function registerGithubIpc(): void {
     data: await GithubService.checkAvailableAfresh(),
   }));
 
-  handle(
-    'github:search-issues',
-    [z.looseObject({ cwd: z.string(), query: z.string() })],
-    async (_event, args) => {
-      const issues = await GithubService.searchIssues(args.cwd, args.query);
-      return { success: true, data: issues };
-    },
-  );
+  handle('github:search-issues', [z.string(), z.string()], async (_event, cwd, query) => {
+    const issues = await GithubService.searchIssues(cwd, query);
+    return { success: true, data: issues };
+  });
 }

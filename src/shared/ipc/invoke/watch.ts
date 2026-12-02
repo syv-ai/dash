@@ -1,5 +1,5 @@
 import type { IpcResponse } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** Something main watches or runs while a page holds it; a release names the same topic. */
 export type WatchTopic =
@@ -23,6 +23,6 @@ export type WatchKind = WatchTopic['kind'];
  * the last lets go, reloads or closes (`main/utils/senderWatches.ts`).
  */
 export interface WatchInvoke {
-  'watch:hold': Direct<'watchHold', [topic: WatchTopic], IpcResponse<void>>;
-  'watch:release': Direct<'watchRelease', [topic: WatchTopic], IpcResponse<void>>;
+  'watch:hold': Invoke<'watchHold', [topic: WatchTopic], IpcResponse<void>>;
+  'watch:release': Invoke<'watchRelease', [topic: WatchTopic], IpcResponse<void>>;
 }

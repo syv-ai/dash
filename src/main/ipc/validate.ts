@@ -9,11 +9,11 @@ function formatIssues(error: z.ZodError): string {
 }
 
 /**
- * One schema per wire argument of a channel, each parsing to what the contract
+ * One schema per argument of a channel, each parsing to what the contract
  * says crosses (an optional argument's schema accepts `undefined`).
  */
-export type WireSchemas<Wire extends unknown[]> = {
-  [K in keyof Wire]-?: z.ZodType<object extends Pick<Wire, K> ? Wire[K] | undefined : Wire[K]>;
+export type ArgSchemas<Args extends unknown[]> = {
+  [K in keyof Args]-?: z.ZodType<object extends Pick<Args, K> ? Args[K] | undefined : Args[K]>;
 };
 
 /** What a handler gets: each schema's output. */
@@ -22,12 +22,12 @@ export type Parsed<S extends readonly unknown[]> = {
 };
 
 /**
- * Validate an invoke channel's wire arguments, one schema each.
+ * Validate a channel's arguments, one schema each.
  * The parsed values (zod's output: defaults applied, a strict object's unknown keys
  * dropped), or an `IpcError` (`VALIDATION`) with a compact message. An argument
  * past the schemas is ignored, as a missing one is `undefined`.
  */
-export function parseWire(
+export function parseArgs(
   channel: string,
   schemas: readonly z.ZodType[],
   raw: readonly unknown[],

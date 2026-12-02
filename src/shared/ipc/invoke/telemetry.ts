@@ -1,20 +1,19 @@
 import type { IpcResponse, RendererErrorReport } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** PostHog telemetry capture and opt-in/out. */
 export interface TelemetryInvoke {
-  'telemetry:capture': {
-    method: 'telemetryCapture';
-    params: [event: string, properties?: Record<string, unknown>];
-    wire: [args: { event: string; properties?: Record<string, unknown> }];
-    result: IpcResponse<void>;
-  };
-  'telemetry:exception': Direct<
+  'telemetry:capture': Invoke<
+    'telemetryCapture',
+    [event: string, properties?: Record<string, unknown>],
+    IpcResponse<void>
+  >;
+  'telemetry:exception': Invoke<
     'telemetryException',
     [report: RendererErrorReport],
     IpcResponse<void>
   >;
-  'telemetry:getStatus': Direct<
+  'telemetry:getStatus': Invoke<
     'telemetryGetStatus',
     [],
     IpcResponse<{
@@ -24,5 +23,5 @@ export interface TelemetryInvoke {
       realData: boolean;
     }>
   >;
-  'telemetry:setEnabled': Direct<'telemetrySetEnabled', [enabled: boolean], IpcResponse>;
+  'telemetry:setEnabled': Invoke<'telemetrySetEnabled', [enabled: boolean], IpcResponse>;
 }

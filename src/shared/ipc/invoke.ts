@@ -67,12 +67,3 @@ export interface InvokeMap
     WorkspaceConfigInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;
-
-/** Channels whose bridge arguments go over the wire unchanged. Only these may use the preload's `call()`. */
-export type PassThrough = {
-  [C in InvokeChannel]: InvokeMap[C]['params'] extends InvokeMap[C]['wire']
-    ? InvokeMap[C]['wire'] extends InvokeMap[C]['params']
-      ? C
-      : never
-    : never;
-}[InvokeChannel];

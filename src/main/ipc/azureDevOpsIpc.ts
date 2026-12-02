@@ -25,16 +25,16 @@ export function registerAzureDevOpsIpc(): void {
 
   handle(
     'ado:check-configured',
-    [z.looseObject({ projectId: z.string(), afresh: z.boolean().optional() })],
-    async (_event, args) => {
-      if (args.afresh) AzureDevOpsService.forgetCliAnswers();
-      const access = accessOf(args.projectId);
+    [z.string(), z.boolean().optional()],
+    async (_event, projectId, afresh) => {
+      if (afresh) AzureDevOpsService.forgetCliAnswers();
+      const access = accessOf(projectId);
       return { success: true, data: !!access && (await AzureDevOpsService.hasCredential(access)) };
     },
   );
 
-  handle('ado:az-tenant', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
-    const access = accessOf(args.projectId);
+  handle('ado:az-tenant', [z.string()], async (_event, projectId) => {
+    const access = accessOf(projectId);
     return {
       success: true,
       data: access?.auth.kind === 'az' ? await AzureDevOpsService.tenantOf(access) : null,
@@ -43,11 +43,11 @@ export function registerAzureDevOpsIpc(): void {
 
   handle(
     'ado:test-connection',
-    [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
-    async (_event, args) => {
+    [adoConfigSchema, z.string()],
+    async (_event, config, projectId) => {
       const { organizationUrl, project, pat } = ConnectionConfigService.withSavedPat(
-        args.config,
-        args.projectId,
+        config,
+        projectId,
       );
       // A failure rejects with a message naming what to fix (PAT, project, network).
       await AzureDevOpsService.testConnection({
@@ -59,34 +59,23 @@ export function registerAzureDevOpsIpc(): void {
     },
   );
 
-  handle(
-    'ado:save-config',
-    [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
-    async (_event, args) => {
-      return {
-        success: true,
-        data: ConnectionConfigService.saveAdoConfig(args.config, args.projectId),
-      };
-    },
-  );
-
-  handle('ado:get-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
-    return { success: true, data: ConnectionConfigService.getAdoConnection(args.projectId) };
+  handle('ado:save-config', [adoConfigSchema, z.string()], async (_event, config, projectId) => {
+    return { success: true, data: ConnectionConfigService.saveAdoConfig(config, projectId) };
   });
 
-  handle('ado:remove-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
-    ConnectionConfigService.removeAdoConfig(args.projectId);
+  handle('ado:get-config', [z.string()], async (_event, projectId) => {
+    return { success: true, data: ConnectionConfigService.getAdoConnection(projectId) };
+  });
+
+  handle('ado:remove-config', [z.string()], async (_event, projectId) => {
+    ConnectionConfigService.removeAdoConfig(projectId);
     return { success: true };
   });
 
-  handle(
-    'ado:search-work-items',
-    [z.looseObject({ query: z.string(), projectId: z.string() })],
-    async (_event, args) => {
-      const access = accessOf(args.projectId);
-      if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
-      const items = await AzureDevOpsService.searchWorkItems(access, args.query);
-      return { success: true, data: items };
-    },
-  );
+  handle('ado:search-work-items', [z.string(), z.string()], async (_event, query, projectId) => {
+    const access = accessOf(projectId);
+    if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
+    const items = await AzureDevOpsService.searchWorkItems(access, query);
+    return { success: true, data: items };
+  });
 }

@@ -1,17 +1,17 @@
 import type { IpcResponse } from '../../types';
 import type { LspRequestMethod, LspStatusEvent } from '../../lsp';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** Language servers run by main, per task worktree. */
 export interface LspInvoke {
   /** Track a document and start its server; `serverId` is null when no server handles the file. */
-  'lsp:open': Direct<
+  'lsp:open': Invoke<
     'lspOpen',
     [args: { worktree: string; uri: string; version: number; text: string }],
     IpcResponse<{ serverId: string | null }>
   >;
   /** The LSP result (worktree URIs in the form `lspOpen` used). Fails with code CANCELLED, UNAVAILABLE or NOT_FOUND. */
-  'lsp:request': Direct<
+  'lsp:request': Invoke<
     'lspRequest',
     [
       args: {
@@ -23,5 +23,5 @@ export interface LspInvoke {
     ],
     IpcResponse<unknown>
   >;
-  'lsp:status': Direct<'lspStatus', [args: { worktree: string }], IpcResponse<LspStatusEvent>>;
+  'lsp:status': Invoke<'lspStatus', [args: { worktree: string }], IpcResponse<LspStatusEvent>>;
 }

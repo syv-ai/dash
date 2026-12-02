@@ -113,16 +113,12 @@ export function registerGitIpc(): void {
   );
 
   // Cancel an in-flight streamed commit (ends the git process tree).
-  handle(
-    'git:commitCancel',
-    [z.looseObject({ requestId: z.string() })],
-    async (_event, { requestId }) => {
-      const commit = activeCommits.get(requestId);
-      if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
-      commit.cancel();
-      return { success: true };
-    },
-  );
+  handle('git:commitCancel', [z.string()], async (_event, requestId) => {
+    const commit = activeCommits.get(requestId);
+    if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
+    commit.cancel();
+    return { success: true };
+  });
 
   handle('git:push', [z.string()], async (_event, cwd) => {
     await GitService.push(cwd);

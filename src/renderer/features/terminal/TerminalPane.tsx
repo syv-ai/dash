@@ -3,7 +3,6 @@ import { Loader2, PlugZap } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { carriesFiles, droppedPathsText } from './engine/dropPaths';
 import { useAgentPaneHost } from './engine/useXtermHost';
-import type { PermissionMode } from '@shared/types';
 import type { ITheme } from '@xterm/xterm';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
@@ -29,20 +28,19 @@ const CANCELLED_CARD = {
 interface TerminalPaneProps {
   id: string;
   cwd: string;
-  permissionMode?: PermissionMode;
   /** The xterm theme in use: the overlays take its background, the find bar
    *  its marks. Left out, the session's own palette as it is now. */
   terminalTheme?: ITheme;
 }
 
-export function TerminalPane({ id, cwd, permissionMode, terminalTheme }: TerminalPaneProps) {
+export function TerminalPane({ id, cwd, terminalTheme }: TerminalPaneProps) {
   const theme = terminalTheme ?? sessionRegistry.get(id)?.palette;
   const terminalBg = terminalTheme?.background || undefined;
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const { restarting, detached, searchAddon, showSearch, setShowSearch } = useAgentPaneHost(
     containerRef,
-    { id, cwd, permissionMode },
+    { id, cwd },
   );
 
   // Re-attach after a detach, and the fresh start after a cancelled one: the same attach.

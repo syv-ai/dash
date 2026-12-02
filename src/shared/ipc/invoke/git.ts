@@ -8,63 +8,58 @@ import type {
   IpcResponse,
   UpstreamCommits,
 } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** Git operations: status and diff, staging, commit (with live hook events), push, branches and the commit graph. */
 export interface GitInvoke {
-  'git:getStatus': Direct<'gitGetStatus', [cwd: string], IpcResponse<GitStatus>>;
+  'git:getStatus': Invoke<'gitGetStatus', [cwd: string], IpcResponse<GitStatus>>;
   /** HEAD's unpushed commits and the upstream's tip (what "n ahead" / "m behind" count). */
-  'git:getUpstreamCommits': Direct<
+  'git:getUpstreamCommits': Invoke<
     'gitGetUpstreamCommits',
     [cwd: string],
     IpcResponse<UpstreamCommits>
   >;
-  'git:index': Direct<'gitIndex', [req: GitIndexRequest], IpcResponse<void>>;
-  'git:discardFiles': Direct<
+  'git:index': Invoke<'gitIndex', [req: GitIndexRequest], IpcResponse<void>>;
+  'git:discardFiles': Invoke<
     'gitDiscardFiles',
     [args: { cwd: string; filePaths: string[] }],
     IpcResponse<void>
   >;
-  'git:gitignoreAdd': Direct<
+  'git:gitignoreAdd': Invoke<
     'gitignoreAdd',
     [args: { cwd: string; filePath: string }],
     IpcResponse<void>
   >;
-  'git:commitStart': Direct<
+  'git:commitStart': Invoke<
     'gitCommitStart',
     [args: { cwd: string; message: string; allowEmpty?: boolean }],
     IpcResponse<{ requestId: string }>
   >;
-  'git:commitCancel': {
-    method: 'gitCommitCancel';
-    params: [requestId: string];
-    wire: [args: { requestId: string }];
-    result: IpcResponse<void>;
-  };
-  'git:push': Direct<'gitPush', [cwd: string], IpcResponse<void>>;
-  'git:remoteBranchExists': Direct<
+  'git:commitCancel': Invoke<'gitCommitCancel', [requestId: string], IpcResponse<void>>;
+  'git:push': Invoke<'gitPush', [cwd: string], IpcResponse<void>>;
+  'git:remoteBranchExists': Invoke<
     'gitRemoteBranchExists',
     [args: { cwd: string; branch: string }],
     IpcResponse<boolean>
   >;
   /** The branch checked out at `cwd`; null on a detached HEAD. */
-  'git:currentBranch': Direct<'gitCurrentBranch', [cwd: string], IpcResponse<string | null>>;
+  'git:currentBranch': Invoke<'gitCurrentBranch', [cwd: string], IpcResponse<string | null>>;
   /** Fetches origin first: what New task's branch picker shows. */
-  'git:listBranches': Direct<'gitListBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
-  /** The branches the repo already knows, no fetch; ahead/behind on the first only (D191). */
-  'git:listKnownBranches': Direct<'gitListKnownBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
-  'git:getCommitGraph': Direct<
+  'git:listBranches': Invoke<'gitListBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
+  /** The branches the repo already knows, no fetch; ahead/behind on the first only, so a project switch spawns no fetch. */
+  'git:listKnownBranches': Invoke<'gitListKnownBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
+  'git:getCommitGraph': Invoke<
     'gitGetCommitGraph',
     [args: { cwd: string; limit?: number; skip?: number }],
     IpcResponse<CommitGraphData>
   >;
-  'git:getCommitDetail': Direct<
+  'git:getCommitDetail': Invoke<
     'gitGetCommitDetail',
     [args: { cwd: string; hash: string }],
     IpcResponse<CommitDetail>
   >;
   /** A commit's forge pages: its own once pushed, its author's where known. */
-  'git:commitLinks': Direct<
+  'git:commitLinks': Invoke<
     'gitCommitLinks',
     [args: { cwd: string; hash: string }],
     IpcResponse<CommitLinks>

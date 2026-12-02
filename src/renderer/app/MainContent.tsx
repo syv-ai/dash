@@ -122,7 +122,6 @@ export function MainContent() {
               key={activeTask.id}
               id={activeTask.id}
               cwd={activeTask.path}
-              permissionMode={activeTask.permissionMode}
               terminalTheme={terminalTheme}
             />
           )}

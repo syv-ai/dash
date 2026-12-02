@@ -41,9 +41,9 @@ export function registerDbIpc(): void {
 
   handle(
     'db:reorderTasks',
-    [z.looseObject({ projectId: z.string(), orderedTaskIds: z.array(z.string()) })],
-    (_event, args) => {
-      DatabaseService.reorderTasks(args.projectId, args.orderedTaskIds);
+    [z.string(), z.array(z.string())],
+    (_event, projectId, orderedTaskIds) => {
+      DatabaseService.reorderTasks(projectId, orderedTaskIds);
       return { success: true };
     },
   );

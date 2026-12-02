@@ -1,6 +1,5 @@
 import { TerminalSessionManager } from './TerminalSessionManager';
 import type { TerminalActivity } from './resizeVeil';
-import type { PermissionMode } from '@shared/types';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
 import { parsePtyId, type PtyId } from '@shared/ptyIds';
@@ -10,7 +9,6 @@ interface AttachOptions {
   id: string;
   cwd: string;
   container: HTMLElement;
-  permissionMode?: PermissionMode;
   shellOnly?: boolean;
   isTui?: boolean;
   themeId?: string;
@@ -34,7 +32,6 @@ class SessionRegistryImpl {
       session = new TerminalSessionManager({
         id: opts.id,
         cwd: opts.cwd,
-        permissionMode: opts.permissionMode,
         isDark: this._isDark,
         shellOnly: opts.shellOnly,
         isTui: opts.isTui,

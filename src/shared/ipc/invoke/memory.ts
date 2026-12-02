@@ -1,18 +1,18 @@
 import type { IpcResponse, ProjectMemory } from '../../types';
-import type { Direct } from '../contract';
+import type { Invoke } from '../contract';
 
 /** Claude Code auto-memory for a project; a memory's text is edited in the editor. */
 export interface MemoryInvoke {
-  'memory:get': Direct<'memoryGet', [args: { projectPath: string }], IpcResponse<ProjectMemory>>;
-  'memory:openDir': Direct<'memoryOpenDir', [args: { projectPath: string }], IpcResponse>;
+  'memory:get': Invoke<'memoryGet', [args: { projectPath: string }], IpcResponse<ProjectMemory>>;
+  'memory:openDir': Invoke<'memoryOpenDir', [args: { projectPath: string }], IpcResponse>;
   /** Move a memory (a file name in the folder) to the trash and drop its index lines. */
-  'memory:delete': Direct<
+  'memory:delete': Invoke<
     'memoryDelete',
     [args: { projectPath: string; file: string }],
     IpcResponse
   >;
   /** Each project's count of memories written since its memory was last seen, by project id. */
-  'memory:newCounts': Direct<'memoryNewCounts', [], IpcResponse<Record<string, number>>>;
+  'memory:newCounts': Invoke<'memoryNewCounts', [], IpcResponse<Record<string, number>>>;
   /** The project's memory was looked at: its memories stop counting as new. */
-  'memory:markSeen': Direct<'memoryMarkSeen', [args: { projectId: string }], IpcResponse>;
+  'memory:markSeen': Invoke<'memoryMarkSeen', [args: { projectId: string }], IpcResponse>;
 }

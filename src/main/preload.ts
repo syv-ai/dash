@@ -3,10 +3,8 @@ import type {
   EventArgs,
   InvokeBridge,
   InvokeChannel,
-  InvokeMap,
   InvokeMethod,
   MainEvent,
-  PassThrough,
   SendBridge,
   SendChannel,
   SendMethod,
@@ -17,15 +15,9 @@ import type {
 // a literal the types check: a method missing, extra or wired to another channel
 // fails to compile, as does an event channel missing from STATIC_EVENTS.
 
-/** The bridge method of a channel whose arguments cross IPC unchanged. */
-const call = <C extends PassThrough>(channel: C) =>
+/** The bridge method of an invoke channel. */
+const call = <C extends InvokeChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.invoke(channel, ...args)) as InvokeMethod<C>;
-
-/** Invoke a channel with its wire arguments, for a method that reshapes what it is given. */
-const wire = <C extends InvokeChannel>(
-  channel: C,
-  ...args: InvokeMap[C]['wire']
-): Promise<InvokeMap[C]['result']> => ipcRenderer.invoke(channel, ...args);
 
 /** The bridge method of a fire-and-forget channel. */
 const post = <C extends SendChannel>(channel: C) =>
@@ -61,8 +53,7 @@ const invoke = {
   getBypassAvailability: call('claude:bypassAvailability'),
   getTaskMessageAddresses: call('task:messageAddresses'),
   getTaskLastActive: call('task:lastActive'),
-  reorderTasks: (projectId, orderedTaskIds) =>
-    wire('db:reorderTasks', { projectId, orderedTaskIds }),
+  reorderTasks: call('db:reorderTasks'),
 
   getProjectTokenStats: call('tokenStats:getProject'),
   getGlobalTokenStats: call('tokenStats:getGlobal'),
@@ -109,7 +100,7 @@ const invoke = {
   getClaudeAttribution: call('app:getClaudeAttribution'),
 
   githubCheckAvailable: call('github:check-available'),
-  githubSearchIssues: (cwd, query) => wire('github:search-issues', { cwd, query }),
+  githubSearchIssues: call('github:search-issues'),
 
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
@@ -132,14 +123,14 @@ const invoke = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 
-  adoCheckConfigured: (projectId, afresh) => wire('ado:check-configured', { projectId, afresh }),
-  adoAzTenant: (projectId) => wire('ado:az-tenant', { projectId }),
-  adoTestConnection: (config, projectId) => wire('ado:test-connection', { config, projectId }),
-  adoSaveConfig: (config, projectId) => wire('ado:save-config', { config, projectId }),
-  adoGetConfig: (projectId) => wire('ado:get-config', { projectId }),
-  adoRemoveConfig: (projectId) => wire('ado:remove-config', { projectId }),
+  adoCheckConfigured: call('ado:check-configured'),
+  adoAzTenant: call('ado:az-tenant'),
+  adoTestConnection: call('ado:test-connection'),
+  adoSaveConfig: call('ado:save-config'),
+  adoGetConfig: call('ado:get-config'),
+  adoRemoveConfig: call('ado:remove-config'),
   adoConnectionsWritable: call('ado:connections-writable'),
-  adoSearchWorkItems: (query, projectId) => wire('ado:search-work-items', { query, projectId }),
+  adoSearchWorkItems: call('ado:search-work-items'),
 
   // Git detection
   detectGit: call('app:detectGit'),
@@ -165,7 +156,7 @@ const invoke = {
   gitDiscardFiles: call('git:discardFiles'),
   gitignoreAdd: call('git:gitignoreAdd'),
   gitCommitStart: call('git:commitStart'),
-  gitCommitCancel: (requestId) => wire('git:commitCancel', { requestId }),
+  gitCommitCancel: call('git:commitCancel'),
   gitPush: call('git:push'),
   gitRemoteBranchExists: call('git:remoteBranchExists'),
   gitCurrentBranch: call('git:currentBranch'),
@@ -207,7 +198,7 @@ const invoke = {
   sessionRemove: call('session:remove'),
   sessionAdopt: call('session:adopt'),
 
-  telemetryCapture: (event, properties) => wire('telemetry:capture', { event, properties }),
+  telemetryCapture: call('telemetry:capture'),
   telemetryException: call('telemetry:exception'),
   telemetryGetStatus: call('telemetry:getStatus'),
   telemetrySetEnabled: call('telemetry:setEnabled'),

@@ -1,8 +1,8 @@
 import type { InvokeChannel, InvokeMap, SnapshotEvent, WatchKind, WatchTopic } from '@shared/ipc';
 import type { GitIndexOp, PortsServiceOp, TaskPatch } from '@shared/types';
 
-/** Each invoke channel's wire arguments. */
-type WireMap = { [C in InvokeChannel]: InvokeMap[C]['wire'] };
+/** Each invoke channel's arguments. */
+type ArgsMap = { [C in InvokeChannel]: InvokeMap[C]['args'] };
 
 type First<W> = W extends readonly [infer A, ...unknown[]] ? A : never;
 
@@ -23,7 +23,7 @@ interface OpsOverride {
 
 type RowOps<C, A> = C extends keyof OpsOverride ? OpsOverride[C] : Literals<A>;
 
-/** How a merged channel names its op in telemetry: read from its first argument, kept only if allowed. */
+/** How a channel with several ops names its op in telemetry: read from its first argument, kept only if allowed. */
 export interface ReportKeyRow<A, O extends string = Literals<A>> {
   /** Runs on the raw, unvalidated argument: a throw, or a value outside `ops`, reports the bare channel. */
   readonly op: (first: A) => unknown;
@@ -31,18 +31,18 @@ export interface ReportKeyRow<A, O extends string = Literals<A>> {
   readonly ops: readonly O[];
 }
 
-/** One row per merged channel, typed against that channel's first wire argument. */
-export type ReportKeyRows<W = WireMap> = {
+/** One row per channel with several ops, typed against that channel's first argument. */
+export type ReportKeyRows<W = ArgsMap> = {
   readonly [C in keyof W]?: ReportKeyRow<First<W[C]>, RowOps<C, First<W[C]>>>;
 };
 
-/** The name a channel's failures are reported under: `channel#op` for a merged channel, else the channel. */
+/** The name a channel's failures are reported under: `channel#op` for a channel with several ops, else the channel. */
 export type ReportKey = (channel: string, raw: readonly unknown[]) => string;
 
 type UntypedRow = { readonly op: (first: never) => unknown; readonly ops: readonly unknown[] };
 
-/** `W` is the invoke contract; a test passes its own channels' wires instead. */
-export function createReportKey<W = WireMap>(rows: ReportKeyRows<W>): ReportKey {
+/** `W` is the invoke contract; a test passes its own channels' arguments instead. */
+export function createReportKey<W = ArgsMap>(rows: ReportKeyRows<W>): ReportKey {
   // The rows' types guard authoring only: at run time any channel and argument arrive.
   const table = rows as Partial<Record<string, UntypedRow>>;
   return (channel, raw) => {
@@ -76,13 +76,13 @@ const WATCH: ReportKeyRow<WatchTopic> = {
   }),
 };
 
-/** One row per channel that merged several, naming the ops it may report. */
+/** One row per channel that carries several ops, naming the ops it may report. */
 const ROWS: ReportKeyRows = {
   'watch:hold': WATCH,
   'watch:release': WATCH,
   'git:index': { op: (req) => req.op, ops: allOps<GitIndexOp>({ stage: true, unstage: true }) },
   'task:update': {
-    // A multi-key patch has no one op, so it reports the bare channel; none is sent today.
+    // A multi-key patch has no one op, so it reports the bare channel.
     op: ({ patch }) => {
       const keys = Object.keys(patch);
       return keys.length === 1 ? keys[0] : undefined;

@@ -94,10 +94,8 @@ describe('ptyIpc contract', () => {
   describe('pty:startDirect', () => {
     const args = {
       id: 't1',
-      cwd: '/repo',
       cols: 80,
       rows: 24,
-      permissionMode: 'auto',
       isDark: true,
     };
 
@@ -112,7 +110,6 @@ describe('ptyIpc contract', () => {
         success: true,
         data: { reattached: false },
       });
-      // cwd and permissionMode are read from the DB, not forwarded.
       expect(pty.startDirectPty).toHaveBeenCalledWith({
         id: 't1',
         cols: 80,
