@@ -2,6 +2,8 @@
 // The renderer gets the variable's name and that it is saved, never the value:
 // not in the task it holds, not in the dialog. Leaves the task's env as it was.
 
+import { openTaskSettings } from './taskSettings.mjs';
+
 const SECRET = 'smoke-secret-value';
 
 /** Saves an env var on the app's first task, opens its Task settings and checks
@@ -35,14 +37,7 @@ export async function taskEnvChecks({ inPage, until, check }) {
   }, saved.taskId);
   check(inStore === 'saved', `task env: the store holds the name, not the value (${inStore})`);
 
-  await inPage(async (taskId) => {
-    const { useProjects } = await import('/state/projects/index.ts');
-    const { useUi } = await import('/state/ui/index.ts');
-    const task = Object.values(useProjects.getState().tasksByProject)
-      .flat()
-      .find((t) => t.id === taskId);
-    useUi.getState().setTaskSettingsTarget(task);
-  }, saved.taskId);
+  await openTaskSettings({ until }, saved.taskId);
   const row = await until(() => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1);
     const input = dialog?.querySelector('input[aria-label="SMOKE_VAR value, saved"]');

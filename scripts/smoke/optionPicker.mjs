@@ -9,6 +9,8 @@
 // the trigger and the row, the path that opens Radix's select without
 // focusing its trigger.
 
+import { openTaskSettings } from './taskSettings.mjs';
+
 /** In the page: the helpers below run with, by the picker's label (the last such: a dialog's portal comes after the page). */
 const PAGE_HELPERS = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -228,16 +230,7 @@ export async function appOptionPickerChecks({ inPage, until, check }) {
     await closeTop('New task');
   }
 
-  // Through `until`, which retries: this evaluate, right after New task closes,
-  // fails about half the runs under load with "Promise was collected" (its
-  // dynamic imports' promise never settles); setting the target again is harmless.
-  await until(async () => {
-    const { useProjects } = await import('/state/projects/index.ts');
-    const { useUi } = await import('/state/ui/index.ts');
-    const task = Object.values(useProjects.getState().tasksByProject).flat()[0];
-    useUi.getState().setTaskSettingsTarget(task);
-    return true;
-  });
+  await openTaskSettings({ until });
   if (check(await dialogWith('Task settings'), 'option picker: Task settings opens')) {
     const restart = await run(
       inPage,
