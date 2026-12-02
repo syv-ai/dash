@@ -9,10 +9,7 @@ import {
 
 /* Main's Claude Code update state, and its toast: once per version per run, not mid-restart. */
 
-const s = vi.hoisted(() => ({ setOpen: vi.fn(), offer: vi.fn() }));
-vi.mock('@renderer/state/ui', () => ({
-  useUi: { getState: () => ({ setClaudeUpdateOpen: s.setOpen }) },
-}));
+const s = vi.hoisted(() => ({ offer: vi.fn() }));
 vi.mock('@renderer/platform/toast', () => ({ toast: { offer: s.offer } }));
 
 const state = (version: string | null, outdated: number, phase = 'none') =>
@@ -86,7 +83,7 @@ describe('claudeUpdateModule', () => {
     stop = booted.stop;
     expect(s.offer).toHaveBeenCalledTimes(1);
     s.offer.mock.calls[0]![1].action.onClick();
-    expect(s.setOpen).toHaveBeenCalledWith(true);
+    expect(booted.useClaudeUpdate.getState().dialogOpen).toBe(true);
   });
 
   it('unsubscribes on teardown', async () => {

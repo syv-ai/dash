@@ -4,7 +4,7 @@ import { prScope } from '@shared/prScope';
 import type { PrRef, Task } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { useProjects } from '@renderer/state/projects';
-import { useUi } from '@renderer/state/ui';
+import { useReviewPrefs } from './reviewPrefs';
 import { useTaskReview } from './diff/useTaskReview';
 import type { OpenOptions } from '@renderer/features/files';
 import type { ReviewLanding } from './landing';
@@ -84,7 +84,7 @@ function Review({
     (s) => s.projects.find((p) => p.id === task.projectId)?.gitRemote ?? null,
   );
   const { relevant } = useTaskPrs(task);
-  const pane = useUi((s) => s.reviewThreadsPane);
+  const pane = useReviewPrefs((s) => s.threadsPane);
   const [finishing, setFinishing] = useState(false);
   const scope = prScope(mode.provider, mode.number);
   const commentsReady = useCommentsStore((s) => s.taskId === task.id && !s.disabled);
@@ -147,7 +147,7 @@ function Review({
               remote={remote}
               onShowFiles={() => onShowTab('files')}
               onShowThreads={() => {
-                useUi.getState().setReviewThreadsPane('threads');
+                useReviewPrefs.setState({ threadsPane: 'threads' });
                 onShowTab('threads');
               }}
             />
@@ -170,7 +170,7 @@ function Review({
                   size="sm"
                   fullWidth={false}
                   value={pane}
-                  onChange={(p) => useUi.getState().setReviewThreadsPane(p)}
+                  onChange={(p) => useReviewPrefs.setState({ threadsPane: p })}
                   options={[
                     {
                       value: 'threads',

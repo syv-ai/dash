@@ -1,7 +1,6 @@
 import { CircleArrowUp } from 'lucide-react';
 import type { ClaudeUpdateState } from '@shared/types';
 import { bus, onSelect, snapshot, toast, type StoreModule } from '@renderer/platform';
-import { useUi } from '@renderer/state/ui';
 import { useClaudeUpdate } from './claudeUpdateStore';
 
 /**
@@ -28,7 +27,10 @@ export const claudeUpdateModule: StoreModule = {
         icon: CircleArrowUp,
         key: `claude-update:${version}`,
         topic: 'updates',
-        action: { label: 'Restart…', onClick: () => useUi.getState().setClaudeUpdateOpen(true) },
+        action: {
+          label: 'Restart…',
+          onClick: () => useClaudeUpdate.setState({ dialogOpen: true }),
+        },
       });
     };
     add(onSelect(useClaudeUpdate, (s) => s.state, offer, { immediate: true }));

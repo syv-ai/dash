@@ -71,7 +71,7 @@ import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { useUi } from '@renderer/state/ui';
+import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -161,8 +161,7 @@ export function RightInspector({
   const setShellDrawerCollapsed = useSettings((s) => s.setShellDrawerCollapsed);
   const portsDrawerCollapsed = useSettings((s) => s.portsDrawerCollapsed);
   const setPortsDrawerCollapsed = useSettings((s) => s.setPortsDrawerCollapsed);
-  const shellDrawerAnimating = useUi((s) => s.shellDrawerAnimating);
-  const setShellDrawerAnimating = useUi((s) => s.setShellDrawerAnimating);
+  const shellDrawerAnimating = useShellDrawer((s) => s.animating);
   const run = useCommitRun(task.path);
 
   // ── The editor's state: one workspace per task, open or not ──

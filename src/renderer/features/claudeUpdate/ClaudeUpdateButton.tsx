@@ -1,5 +1,4 @@
 import { CircleArrowUp, Hourglass, RefreshCw } from 'lucide-react';
-import { useUi } from '@renderer/state/ui';
 import { IconButton } from '@renderer/ui/components';
 import { updateIndicator, type UpdateIndicator } from './claudeUpdateCopy';
 import { useClaudeUpdate } from './claudeUpdateStore';
@@ -13,13 +12,12 @@ const ICONS: Record<UpdateIndicator['kind'], React.ReactNode> = {
 /** The sidebar's Claude Code update icon (`updateIndicator`); it opens the restart dialog. */
 export function ClaudeUpdateButton() {
   const indicator = updateIndicator(useClaudeUpdate((s) => s.state));
-  const setOpen = useUi((s) => s.setClaudeUpdateOpen);
   if (!indicator) return null;
   return (
     <IconButton
       title={indicator.title}
       description={indicator.description}
-      onClick={() => setOpen(true)}
+      onClick={() => useClaudeUpdate.setState({ dialogOpen: true })}
     >
       {ICONS[indicator.kind]}
     </IconButton>

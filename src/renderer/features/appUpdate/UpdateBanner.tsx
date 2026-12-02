@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
-import { useUi } from '@renderer/state/ui';
 import { Button, Meter, FailMark } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { useAppUpdate } from './store';
@@ -18,15 +17,14 @@ import { updateName } from './updateStatus';
 export function UpdateBanner() {
   const status = useAppUpdate((s) => s.status);
   const installUpdate = useAppUpdate((s) => s.install);
-  const dismissedVersion = useUi((s) => s.dismissedUpdateVersion);
-  const setDismissedVersion = useUi((s) => s.setDismissedUpdateVersion);
+  const dismissedVersion = useAppUpdate((s) => s.dismissedVersion);
   const [installing, setInstalling] = useState(false);
 
   if (!status || !status.initialized) return null;
 
   const versionKey = status.availableVersion ?? '';
   const dismissed = dismissedVersion === versionKey;
-  const onClose = () => setDismissedVersion(versionKey);
+  const onClose = () => useAppUpdate.setState({ dismissedVersion: versionKey });
 
   // A failed check is not worth a banner — Settings → Updates carries the
   // error. Only a failure that stranded a known update earns the interruption.

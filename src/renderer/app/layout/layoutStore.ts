@@ -9,6 +9,7 @@ import {
   narrowFromList,
   planExpand,
   saveInspectorWidth,
+  setShellDrawerAnimating,
   SIDEBAR_GUTTER_PX,
   type SidebarMotion,
   viewRowMinPx,
@@ -26,7 +27,6 @@ import {
 import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { useUi } from '@renderer/state/ui';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
 
 /*
@@ -518,7 +518,7 @@ export function createLayout() {
     toggleShellDrawer() {
       const panel = shellDrawerPanel.current;
       if (!panel) return;
-      useUi.getState().setShellDrawerAnimating(true);
+      setShellDrawerAnimating(true);
       if (panel.isCollapsed()) panel.expand();
       else panel.collapse();
     },

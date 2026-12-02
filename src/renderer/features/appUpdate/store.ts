@@ -6,6 +6,9 @@ interface AppUpdateStore {
   /** The updater's whole state, or null before main has answered. Drives the
    *  sidebar banner and the Settings → Updates card. */
   status: AutoUpdateStatus | null;
+  /** The update the sidebar banner was closed for. Session-only: a ready
+   *  update installs on quit, and a newer version brings the banner back. */
+  dismissedVersion: string | null;
   /** Ask main to look for an update now (bypasses the background cooldown). */
   check: () => Promise<void>;
   install: () => Promise<void>;
@@ -15,6 +18,7 @@ const statusFailed = (err: unknown) => console.warn('[autoUpdate:status] snapsho
 
 export const useAppUpdate = create<AppUpdateStore>((set) => ({
   status: null,
+  dismissedVersion: null,
 
   check: async () => {
     try {

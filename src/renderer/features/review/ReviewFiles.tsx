@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { PrReview } from '@shared/types';
 import { useReviewSession } from './reviewSession';
-import { useUi } from '@renderer/state/ui';
+import { useReviewPrefs } from './reviewPrefs';
 import { AllFilesSwitch, RepoTree, type ViewedColumn } from '@renderer/features/files/views';
 import { useEditorTabs } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
@@ -60,7 +60,7 @@ export function ReviewFiles({
     [rows, taskId, review.provider, review.number],
   );
   const viewed = useMemo<ViewedColumn>(() => ({ paths, onToggle }), [paths, onToggle]);
-  const allFiles = useUi((s) => s.reviewAllFiles);
+  const allFiles = useReviewPrefs((s) => s.allFiles);
   const expand = useEditorTabs((s) => s.expandFolder);
 
   return (
@@ -83,7 +83,7 @@ export function ReviewFiles({
         headerAction={
           <AllFilesSwitch
             checked={allFiles}
-            onChange={(v) => useUi.getState().setReviewAllFiles(v)}
+            onChange={(v) => useReviewPrefs.setState({ allFiles: v })}
           />
         }
       />

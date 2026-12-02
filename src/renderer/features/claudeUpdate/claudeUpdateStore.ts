@@ -6,6 +6,8 @@ interface ClaudeUpdateStore {
   /** Live sessions on an older Claude Code than the installed one, and any
    *  restart onto it in progress; null before main has answered. */
   state: ClaudeUpdateState | null;
+  /** The restart dialog shows (its toast's action, the sidebar icon). */
+  dialogOpen: boolean;
   /** Restart the outdated sessions on the installed Claude Code, now or once every task is done. */
   restart: (mode: ClaudeUpdateMode) => Promise<void>;
   cancel: () => Promise<void>;
@@ -14,6 +16,7 @@ interface ClaudeUpdateStore {
 /** `claudeUpdateModule` (module.ts) fills `state` from main. */
 export const useClaudeUpdate = create<ClaudeUpdateStore>(() => ({
   state: null,
+  dialogOpen: false,
 
   restart: async (mode) => {
     try {
