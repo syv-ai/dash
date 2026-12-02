@@ -47,3 +47,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Projects:** when a rename, a service's Run, Stop or Logs, or opening a port in the browser fails, a toast now says why instead of nothing happening, and the Agent tab says why it couldn't read the scratchpad instead of showing none. Nothing to do.
 - **Projects:** the project page's remote opens the repository's page for an SSH remote (`git@github.com:…`) too, and the hint under "No tasks yet" shows your own New task shortcut (Ctrl+N off a Mac). Nothing to do.
 - **Memory:** when revealing the memory folder or deleting a memory fails, the toast now says why under the title. Nothing to do.
+- **Editor:** saving a file now keeps its permissions, so a script you edit in Dash stays executable and git no longer shows a mode change. Nothing to do.

@@ -76,6 +76,18 @@ describe('the editor files', () => {
     expect(fs.readdirSync(repo).sort()).toEqual(['.git', 'a.txt']);
   });
 
+  it.runIf(process.platform !== 'win32')(
+    "keeps an existing file's mode, so a script stays executable",
+    async () => {
+      fs.chmodSync(file('a.txt'), 0o755);
+      const { mtimeMs, size } = fs.statSync(file('a.txt'));
+      expect(
+        await writeWorking(repo, 'a.txt', 'saved\n', { mtimeMs, sizeBytes: size }),
+      ).toMatchObject({ ok: true });
+      expect(fs.statSync(file('a.txt')).mode & 0o777).toBe(0o755);
+    },
+  );
+
   it('refuses a save over a file that changed since the read, and writes nothing', async () => {
     const { mtimeMs, size } = fs.statSync(file('a.txt'));
     fs.writeFileSync(file('a.txt'), 'changed elsewhere\n');

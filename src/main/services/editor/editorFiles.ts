@@ -203,18 +203,22 @@ export async function writeWorking(
   expected: { mtimeMs: number; sizeBytes: number },
 ): Promise<EditorWriteResult> {
   const { abs } = resolveEditorPath(cwd, filePath, await rootsFor(cwd, filePath), 'write');
+  // The rename puts a new file in place, so an existing file's mode (a
+  // script's +x) is carried over by hand; a new file takes the umask's default.
+  let mode: number | undefined;
   try {
     const stat = await fs.stat(abs);
     if (stat.mtimeMs !== expected.mtimeMs || stat.size !== expected.sizeBytes) {
       return { ok: false, stale: true, currentMtimeMs: stat.mtimeMs, currentSizeBytes: stat.size };
     }
+    mode = stat.mode & 0o7777;
   } catch (err: unknown) {
     if ((err as { code?: string }).code !== 'ENOENT') throw err;
     if (expected.mtimeMs !== 0 || expected.sizeBytes !== 0) {
       return { ok: false, stale: true, currentMtimeMs: 0, currentSizeBytes: 0 };
     }
   }
-  await writeFileAtomicAsync(abs, content);
+  await writeFileAtomicAsync(abs, content, { mode });
   const stat = await fs.stat(abs);
   return { ok: true, mtimeMs: stat.mtimeMs, sizeBytes: stat.size };
 }
