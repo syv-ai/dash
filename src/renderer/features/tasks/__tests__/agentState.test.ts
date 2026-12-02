@@ -34,22 +34,25 @@ describe('failureReason', () => {
 });
 
 describe('stateTooltip', () => {
-  it('says what a working task is doing', () => {
+  it('says what a working task is doing after the state', () => {
     expect(
       stateTooltip('work', { state: 'busy', tool: { toolName: 'Read', label: 'Reading a.ts' } }),
-    ).toBe('Reading a.ts');
-    expect(stateTooltip('work', { state: 'busy', compacting: true })).toBe('Compacting context…');
-    expect(stateTooltip('work', { state: 'busy' })).toBe('Claude is working');
+    ).toBe('Working: Reading a.ts');
+    expect(stateTooltip('work', { state: 'busy', compacting: true })).toBe(
+      'Working: Compacting context…',
+    );
+    expect(stateTooltip('work', { state: 'busy' })).toBe('Working');
   });
 
-  it('says what a task waits on, and why it failed', () => {
+  it('says what a task waits on, and why it failed, after the state', () => {
     expect(stateTooltip('needs', { state: 'waiting', detail: 'Approve Bash' })).toBe(
-      'Waiting: Approve Bash',
+      'Needs you: Approve Bash',
     );
-    expect(stateTooltip('needs', { state: 'waiting' })).toBe('Waiting for you');
+    expect(stateTooltip('needs', { state: 'waiting' })).toBe('Needs you');
     expect(stateTooltip('fail', { state: 'error', error: { type: 'authentication_failed' } })).toBe(
-      'Authentication failed',
+      'Failed: Authentication failed',
     );
+    expect(stateTooltip('fail', { state: 'error' })).toBe('Failed');
   });
 
   it('names a state at rest by its label', () => {

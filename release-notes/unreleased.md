@@ -60,3 +60,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Previous task (⌘⇧J) from a task left out of the rotation now goes to the last task, not the one before it. Nothing to do.
 - **History:** a file renamed in a commit now shows as one renamed row with its old path, instead of a deleted file and an added one. Nothing to do.
 - **Ports:** running, stopping or showing the logs of a service that's gone, or of a task Dash no longer has, now says "Couldn't find" it, naming the service rather than an id. Nothing to do.
+- **Tasks:** a task's state now reads the same everywhere: its dot's tooltip, the sidebar, the rail, the finder and the Details tab all say Needs you, Failed, Working, Done, Idle or Sleeping, with any detail after it ("Needs you: Approve Bash"). Nothing to do.

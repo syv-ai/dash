@@ -1,7 +1,7 @@
 import type { ActivityInfo, ActivityState } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
-import { agentState, failureReason, STATE_ORDER } from '@renderer/features/tasks';
+import { agentState, failureReason, STATE_LABELS, STATE_ORDER } from '@renderer/features/tasks';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {
@@ -52,7 +52,7 @@ export function isAtRest(state: AgentState): boolean {
 const ACTIVE_ORDER = STATE_ORDER.filter((s) => !isAtRest(s));
 
 function reasonFor(state: AgentState, info: ActivityInfo | undefined): string | undefined {
-  if (state === 'needs') return info?.detail?.trim() || 'Waiting for you';
+  if (state === 'needs') return info?.detail?.trim() || STATE_LABELS.needs;
   if (state === 'fail') return failureReason(info?.error);
   return undefined;
 }

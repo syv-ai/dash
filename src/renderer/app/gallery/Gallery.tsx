@@ -122,6 +122,7 @@ import {
   PrRow,
 } from '@renderer/features/review/views';
 import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
+import { STATE_LABELS } from '@renderer/features/tasks';
 import { usageColor } from '@renderer/features/usage';
 import { confirm, confirmWith, toast } from '@renderer/platform';
 
@@ -685,8 +686,8 @@ function Badges() {
       <Line>
         {STATES.map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-            <StatusDot state={s} label={s} />
-            {s}
+            <StatusDot state={s} />
+            {STATE_LABELS[s]}
           </span>
         ))}
       </Line>

@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@renderer/ui/primitives';
-import { selectTask, STATE_LABELS } from '@renderer/features/tasks';
+import { selectTask, stateLabel } from '@renderer/features/tasks';
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';
@@ -22,8 +22,7 @@ import { basename } from '@shared/paths';
 /** A session's state as a task dot, in the tasks' words. */
 function sessionDot(s: SupervisorSession): { state: AgentState; label: string } {
   const state = sessionState(s);
-  const label = state === 'needs' && s.waitingFor ? s.waitingFor : STATE_LABELS[state];
-  return { state, label };
+  return { state, label: stateLabel(state, state === 'needs' ? s.waitingFor : undefined) };
 }
 
 function sessionState(s: SupervisorSession): AgentState {

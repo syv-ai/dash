@@ -155,7 +155,12 @@ describe('taskDetailSections', () => {
     );
     expect(s.task.find((r) => r.label === 'Kind')?.value).toBe('Main checkout');
     expect(labels(s.task)).toContain('Folder');
-    expect(s.session.find((r) => r.label === 'State')?.value).toMatch(/^Stopped /);
+    expect(s.session.find((r) => r.label === 'State')?.value).toMatch(/^Sleeping since /);
+  });
+
+  it("says a session that never ran sleeps, in the task dot's word", () => {
+    const s = taskDetailSections(input({}, { jobId: null }));
+    expect(s.session.find((r) => r.label === 'State')?.value).toBe('Sleeping: not started');
   });
 });
 

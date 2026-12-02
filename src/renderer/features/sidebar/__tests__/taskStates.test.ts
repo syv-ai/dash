@@ -44,9 +44,9 @@ describe('orderTasksByState', () => {
     ]);
   });
 
-  it('says the task waits for you when no detail came with it', () => {
+  it('says the task needs you when no detail came with it', () => {
     const list = orderTasksByState([task('w', 'x')], { w: { state: 'waiting' } }, new Set(), []);
-    expect(list.active[0]!.reason).toBe('Waiting for you');
+    expect(list.active[0]!.reason).toBe('Needs you');
   });
 
   it('orders a state most recently updated first, ties by id', () => {

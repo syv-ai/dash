@@ -33,7 +33,7 @@ import {
   askDeleteTask,
   openNewTask,
   restoreTask,
-  ROLLUP_LABELS,
+  rollupLabel,
 } from '@renderer/features/tasks';
 import { askDeleteProject, openAddProject } from '@renderer/features/projects';
 import { listedActivity } from './taskStates';
@@ -211,7 +211,7 @@ export function ProjectsSection() {
                   rest={
                     <span className="flex w-2.5 items-center justify-center">
                       {!open && rollup && (
-                        <StatusDot size="sm" state={rollup} label={ROLLUP_LABELS[rollup]} />
+                        <StatusDot size="sm" state={rollup} label={rollupLabel(rollup)} />
                       )}
                     </span>
                   }

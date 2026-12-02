@@ -4,7 +4,7 @@ import type { AgentState } from '@renderer/ui/components';
 /**
  * A task's agent state, the one mapping its dot reads (the sidebar's rows, the
  * project page's dots and counts). `waiting` needs you, `error` failed, `busy`
- * works; an idle session is unseen until the user has seen it, then done. A
+ * works; an idle session is done until the user has seen it, then idle. A
  * sleeping (`stopped`) session and one that never ran are asleep: no live
  * session.
  */
@@ -43,19 +43,22 @@ export const STATE_LABELS: Record<AgentState, string> = {
   asleep: 'Sleeping',
 };
 
-/** The states a project's roll-up shows: a live session's, `unseen` aside, as the roll-up ignores what was seen. */
+/** The states a project's roll-up shows: a live session's, `done` aside, as the roll-up ignores what was seen. */
 export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'idle'>;
 
 /** The roll-up's states, most urgent first. */
 export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'idle'];
 
-/** What a project's roll-up dot says: the most urgent state among its tasks, said of one of them. */
-export const ROLLUP_LABELS: Record<RollupState, string> = {
-  fail: 'A task failed',
-  needs: 'A task needs you',
-  work: 'Claude is working',
-  idle: 'Claude is idle',
-};
+/** What a project's roll-up dot says: the most urgent state among its tasks. */
+export function rollupLabel(state: RollupState): string {
+  return `Most urgent task: ${STATE_LABELS[state]}`;
+}
+
+/** A state's word, with any detail after it ("Needs you: Approve Bash"). */
+export function stateLabel(state: AgentState, detail?: string): string {
+  const word = STATE_LABELS[state];
+  return detail && detail !== word ? `${word}: ${detail}` : word;
+}
 
 const ERROR_LABELS: Record<ActivityError['type'], string> = {
   rate_limit: 'Rate limited',
@@ -80,10 +83,9 @@ export function failureReason(error: ActivityError | undefined): string {
 /** What a task's state dot says on hover: the tool at work, the wait, the failure. */
 export function stateTooltip(state: AgentState, info: ActivityInfo | undefined): string {
   if (state === 'work') {
-    if (info?.compacting) return 'Compacting context…';
-    return info?.tool?.label || 'Claude is working';
+    return stateLabel(state, info?.compacting ? 'Compacting context…' : info?.tool?.label);
   }
-  if (state === 'needs') return info?.detail ? `Waiting: ${info.detail}` : 'Waiting for you';
-  if (state === 'fail') return failureReason(info?.error);
+  if (state === 'needs') return stateLabel(state, info?.detail?.trim());
+  if (state === 'fail') return stateLabel(state, failureReason(info?.error));
   return STATE_LABELS[state];
 }

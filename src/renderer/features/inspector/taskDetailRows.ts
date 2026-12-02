@@ -5,7 +5,7 @@ import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';
 import { unreadableEnvMessage } from '@shared/taskEnv';
-import { liveModelDiffers } from '@renderer/features/tasks';
+import { agentState, liveModelDiffers, STATE_LABELS, stateLabel } from '@renderer/features/tasks';
 import { tildePath, formatCost, formatTokensPrecise } from '@renderer/lib';
 
 /** One key/value line in the Details tab. */
@@ -66,21 +66,16 @@ const PERMISSION_LABELS: Record<SessionPermissionMode, string> = {
   bypassPermissions: 'Skip all prompts',
 };
 
-const ACTIVITY_LABELS: Record<Exclude<ActivityState, 'stopped'>, string> = {
-  busy: 'Working',
-  idle: 'Idle',
-  waiting: 'Needs you',
-  error: 'Failed',
-};
-
-/** The session's state now: live when attached; else when it last stopped,
- *  or that it never started. */
+/** The session's state now, in the task dot's words: live when attached;
+ *  else asleep, with when it last stopped or that it never started. The task
+ *  on screen has been seen, so a finished session reads as idle. */
 function sessionState(task: Task, activity: ActivityState | null): string {
-  if (activity && activity !== 'stopped') return ACTIVITY_LABELS[activity];
+  const state = agentState(activity ? { state: activity } : undefined, false);
+  if (state !== 'asleep') return STATE_LABELS[state];
   const stopped = parseDbTime(task.sessionStoppedAt);
-  if (stopped) return `Stopped ${fullDate(stopped)}`;
-  if (activity === 'stopped') return 'Stopped';
-  return task.jobId ? 'Not attached' : 'Not started';
+  if (stopped) return `${STATE_LABELS.asleep} since ${fullDate(stopped)}`;
+  if (activity === 'stopped') return STATE_LABELS.asleep;
+  return stateLabel('asleep', task.jobId ? 'not attached' : 'not started');
 }
 
 const MODEL_LABELS: Record<TaskModel, string> = {
