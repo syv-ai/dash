@@ -165,7 +165,6 @@ describe('prCheckouts', () => {
 });
 
 describe('prReviews', () => {
-  // R2
   it("is keyed by project and checkout: another project's same-numbered PR is not there", async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review(12, { title: 'X#12' }))));
     const { prReviews, reloadPrReview } = await fresh();
@@ -288,7 +287,6 @@ describe('taskRelevant and the review mode', () => {
     expect(await taskRelevant.refresh('t1')).toBeNull();
   });
 
-  // R4
   it('an older listing does not overwrite a newer one', async () => {
     const older = deferred<unknown>();
     api.prReviewRelevant = vi

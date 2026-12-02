@@ -100,7 +100,7 @@ export interface LayoutState {
 }
 
 /** The app sidebar's least width: its view row's, once measured, never
- *  under its floor. Narrower, it snaps to its rail (T16). */
+ *  under its floor. Narrower, it snaps to its rail. */
 export const sidebarMinSize = (s: LayoutState): number =>
   s.sidebarTabsPx === undefined ? LEFT_SIDEBAR_MIN_PX : leftSidebarMinPx(s.sidebarTabsPx);
 

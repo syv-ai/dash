@@ -7,7 +7,7 @@ import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
  * TerminalSessionManager's lifecycle outside attach (restart, PTY exit,
  * input, dispose), pinned through its public surface with xterm faked out:
  * the order of IPC calls and what the pane is told. attach() needs a laid-out
- * DOM container and is left to the dev-instance checks (plan P10).
+ * DOM container and is left to the dev-instance checks.
  */
 
 const { FakeTerminal } = vi.hoisted(() => {
@@ -314,7 +314,7 @@ describe('TerminalSessionManager: restart (shell)', () => {
     expect(api.listeners('shell:t1')).toEqual({ data: 1, exit: 1 });
   });
 
-  it('two overlapping restarts start the PTY once (T2)', async () => {
+  it('two overlapping restarts start the PTY once', async () => {
     const s = shell();
     const release = api.holdKill();
     const a = s.restart();
@@ -324,7 +324,7 @@ describe('TerminalSessionManager: restart (shell)', () => {
     expect(api.ptyStart).toHaveBeenCalledTimes(1);
   });
 
-  it('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
+  it('dispose during restart: no ptyStart after the kill resolves', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();
@@ -774,7 +774,7 @@ describe('TerminalSessionManager: detach and dispose', () => {
     expect(ready).not.toHaveBeenCalled();
   });
 
-  it('detach during restart keeps the session busy, so eviction holds it (T4)', async () => {
+  it('detach during restart keeps the session busy, so eviction holds it', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();
