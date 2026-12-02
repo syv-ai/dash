@@ -87,7 +87,7 @@ const MARKDOWN = new Set([
 ]);
 const MARKDOWN_DIR = /^(?:docs|\.claude\/skills)\//;
 const PAGE_FILE = /\.(?:md|html)$/;
-const SKIP = /(?:^|\/)(?:__tests__|plans)(?:\/|$)|^scripts\/guard\/planRefs\.mjs$/;
+const SKIP = /(?:^|\/)plans(?:\/|$)|^scripts\/guard\/(?:__tests__\/)?planRefs\.(?:mjs|test\.ts)$/;
 
 /**
  * The files the repo ships: tracked or new, never gitignored. Walking the folders

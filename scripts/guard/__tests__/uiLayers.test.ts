@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 
-// The UI layers' edges (D89; UI plan U1), each judged twice: by allowed(), the
+// The UI layers' edges, each judged twice: by allowed(), the
 // table read directly, and by dependency-cruiser running the generated rules
 // on a small tree of real files. The tree sits under the repo's .cache/ so its
 // npm imports resolve as the app's do (a package's types first).
