@@ -10,6 +10,7 @@ export { ExtraArgsField } from './ExtraArgsField';
 export { LinkedItemLinks } from './header/LinkedItemLinks';
 export { SleepTaskButton, TaskActions } from './TaskActions';
 export { TaskContextMenu } from './TaskContextMenu';
+export { TaskStateDot } from './TaskStateDot';
 export type { MenuParts } from './TaskMenuItems';
 export { TaskModal } from './TaskModal';
 // Browser-only: it restarts sessions through xterm's registry.

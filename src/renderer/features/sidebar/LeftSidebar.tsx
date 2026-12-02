@@ -1,5 +1,6 @@
 import { Plus, Search, Settings } from 'lucide-react';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
+import { openAddProject } from '@renderer/features/projects';
 import { selectTask } from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
 import { os } from '@renderer/lib';
@@ -21,7 +22,6 @@ interface LeftSidebarProps {
   onTabsMinWidth?: (px: number) => void;
 }
 
-const openAddProject = () => useUi.getState().setShowAddProjectModal(true);
 const openSettings = () => useUi.getState().openSettings();
 
 const isMac = os === 'darwin';

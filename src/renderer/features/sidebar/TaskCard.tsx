@@ -7,17 +7,16 @@ import {
   closeTask,
   openTaskSettings,
   selectTask,
-  STATE_LABELS,
-  stateTooltip,
 } from '@renderer/features/tasks';
 import {
   SleepTaskButton,
   TaskContextMenu,
   MainRepoBadge,
   FavoriteStar,
+  TaskStateDot,
 } from '@renderer/features/tasks/views';
 import { TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
-import { StatusDot, type AgentState, HoverSwapSlot } from '@renderer/ui/components';
+import { type AgentState, HoverSwapSlot } from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
@@ -118,15 +117,7 @@ export function TaskCard({
           // by its lowercase, whose x-height centres ~1px lower. A two-line
           // row's orb centres on both lines and stays put.
           <span className={cn('flex pr-1', !description && 'translate-y-px')}>
-            {state === 'asleep' ? (
-              <StatusDot state={state} />
-            ) : (
-              <Tooltip content={stateTooltip(state, activityInfo)}>
-                <span className="flex">
-                  <StatusDot state={state} label={STATE_LABELS[state]} />
-                </span>
-              </Tooltip>
-            )}
+            <TaskStateDot state={state} info={activityInfo} />
           </span>
         }
         badges={badges}

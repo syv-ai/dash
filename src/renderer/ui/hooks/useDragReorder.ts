@@ -1,102 +1,144 @@
-import { useRef, useState, useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+
+/** What a drag event of this hook reads: React's and the DOM's alike. */
+interface DragEventLike {
+  preventDefault(): void;
+  stopPropagation(): void;
+  readonly currentTarget: EventTarget | null;
+  readonly dataTransfer: DataTransfer | null;
+}
 
 export interface DragHandlers {
   onDragStart: (e: React.DragEvent<HTMLElement>) => void;
   onDragOver: (e: React.DragEvent<HTMLElement>) => void;
   onDrop: (e: React.DragEvent<HTMLElement>) => void;
-  onDragEnd: () => void;
+  onDragEnd: (e: React.DragEvent<HTMLElement>) => void;
 }
 
-interface UseDragReorderReturn<T extends { id: string }> {
-  draggingId: string | null;
-  getDragHandlers: (itemId: string, items: T[], groupId?: string) => DragHandlers;
+/** The list around the rows: it takes a release between or under them as a drop. */
+export interface DragListHandlers {
+  onDragOver: (e: React.DragEvent<HTMLElement>) => void;
+  onDrop: (e: React.DragEvent<HTMLElement>) => void;
 }
 
-/**
- * Drag to reorder: `onReorder` previews the order on every dragOver,
- * `onCommit` persists it on a drop, and `getItems` reads the final order
- * after the previews. `groupId` is undefined for an ungrouped list.
- */
-export function useDragReorder<T extends { id: string }>({
-  onReorder,
-  onCommit,
-  getItems,
-}: {
+export interface DragReorderOptions<T extends { id: string }> {
   onReorder: (groupId: string | undefined, reordered: T[]) => void;
   onCommit?: (groupId: string | undefined, reordered: T[]) => void;
   getItems: (groupId: string | undefined) => T[];
-}): UseDragReorderReturn<T> {
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const dragIdRef = useRef<string | null>(null);
-  const dragGroupIdRef = useRef<string | undefined>(undefined);
-  const initialOrderRef = useRef<string[] | null>(null);
-  const didDropRef = useRef(false);
+}
 
-  const getDragHandlers = useCallback(
-    (itemId: string, items: T[], groupId?: string): DragHandlers => ({
-      onDragStart(e) {
-        dragIdRef.current = itemId;
-        dragGroupIdRef.current = groupId;
-        initialOrderRef.current = items.map((t) => t.id);
-        didDropRef.current = false;
-        setDraggingId(itemId);
+/**
+ * The drag's state and rules, without React. A drag ends kept wherever a
+ * release landed on something that took it (any row of the list, or the list
+ * itself); Esc, or a release outside the window, ends it with no drop
+ * (`dropEffect` 'none' on dragend, the HTML drag model) and puts the order back.
+ */
+export class DragReorder<T extends { id: string }> {
+  private dragId: string | null = null;
+  private groupId: string | undefined = undefined;
+  private initialOrder: string[] | null = null;
+
+  constructor(
+    private readonly options: () => DragReorderOptions<T>,
+    private readonly setDragging: (id: string | null) => void,
+  ) {}
+
+  handlers(itemId: string, items: T[], groupId?: string) {
+    return {
+      onDragStart: (e: DragEventLike) => {
+        this.dragId = itemId;
+        this.groupId = groupId;
+        this.initialOrder = items.map((t) => t.id);
+        this.setDragging(itemId);
+        if (!e.dataTransfer) return;
         e.dataTransfer.effectAllowed = 'move';
-        const el = e.currentTarget;
-        e.dataTransfer.setDragImage(el, el.offsetWidth / 2, el.offsetHeight / 2);
+        const el = e.currentTarget as HTMLElement | null;
+        if (el) e.dataTransfer.setDragImage(el, el.offsetWidth / 2, el.offsetHeight / 2);
       },
-
-      onDragOver(e) {
+      onDragOver: (e: DragEventLike) => {
         e.preventDefault();
         e.stopPropagation();
-        e.dataTransfer.dropEffect = 'move';
-        const fromId = dragIdRef.current;
-        if (!fromId || fromId === itemId) return;
-        if (dragGroupIdRef.current !== groupId) return;
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const fromId = this.dragId;
+        if (!fromId || fromId === itemId || this.groupId !== groupId) return;
         const fromIdx = items.findIndex((t) => t.id === fromId);
         const toIdx = items.findIndex((t) => t.id === itemId);
         if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
         const reordered = [...items];
         const [moved] = reordered.splice(fromIdx, 1);
         reordered.splice(toIdx, 0, moved!);
-        onReorder(groupId, reordered);
+        this.options().onReorder(groupId, reordered);
       },
-
-      onDrop(e) {
+      onDrop: (e: DragEventLike) => {
         e.preventDefault();
         e.stopPropagation();
-        didDropRef.current = true;
       },
+      onDragEnd: (e: DragEventLike) => this.end(e.dataTransfer?.dropEffect !== 'none'),
+    };
+  }
 
-      onDragEnd() {
-        const gId = dragGroupIdRef.current;
-        const initialOrder = initialOrderRef.current;
-        const didDrop = didDropRef.current;
-        dragIdRef.current = null;
-        dragGroupIdRef.current = undefined;
-        initialOrderRef.current = null;
-        didDropRef.current = false;
-        setDraggingId(null);
-
-        if (!initialOrder) return;
-        const finalItems = getItems(gId);
-        const finalIds = finalItems.map((t) => t.id);
-        const unchanged =
-          finalIds.length === initialOrder.length &&
-          finalIds.every((id, i) => id === initialOrder[i]);
-
-        if (!didDrop && !unchanged) {
-          // Cancelled drag (Esc / dropped outside): revert
-          const byId = new Map(finalItems.map((t) => [t.id, t]));
-          const reverted = initialOrder.map((id) => byId.get(id)).filter((t): t is T => !!t);
-          onReorder(gId, reverted);
-          return;
-        }
-        if (unchanged) return;
-        onCommit?.(gId, finalItems);
+  /** Only while this drag runs, so the list doesn't take other drags (a file from the desktop). */
+  list() {
+    return {
+      onDragOver: (e: DragEventLike) => {
+        if (!this.dragId) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
       },
-    }),
-    [onReorder, onCommit, getItems],
+      onDrop: (e: DragEventLike) => {
+        if (this.dragId) e.preventDefault();
+      },
+    };
+  }
+
+  private end(dropped: boolean): void {
+    const { groupId, initialOrder } = this;
+    this.dragId = null;
+    this.groupId = undefined;
+    this.initialOrder = null;
+    this.setDragging(null);
+    if (!initialOrder) return;
+    const { getItems, onReorder, onCommit } = this.options();
+    const finalItems = getItems(groupId);
+    const unchanged =
+      finalItems.length === initialOrder.length &&
+      finalItems.every((t, i) => t.id === initialOrder[i]);
+    if (unchanged) return;
+    if (!dropped) {
+      const byId = new Map(finalItems.map((t) => [t.id, t]));
+      onReorder(
+        groupId,
+        initialOrder.map((id) => byId.get(id)).filter((t): t is T => !!t),
+      );
+      return;
+    }
+    onCommit?.(groupId, finalItems);
+  }
+}
+
+/**
+ * Drag to reorder: `onReorder` previews the order on every dragOver,
+ * `onCommit` persists it on a drop, and `getItems` reads the final order
+ * after the previews. `groupId` is undefined for an ungrouped list. Spread
+ * `listHandlers` on the list around the rows.
+ */
+export function useDragReorder<T extends { id: string }>(
+  options: DragReorderOptions<T>,
+): {
+  draggingId: string | null;
+  getDragHandlers: (itemId: string, items: T[], groupId?: string) => DragHandlers;
+  listHandlers: DragListHandlers;
+} {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const latest = useRef(options);
+  useLayoutEffect(() => {
+    latest.current = options;
+  });
+  const [drag] = useState(() => new DragReorder<T>(() => latest.current, setDraggingId));
+  const getDragHandlers = useCallback(
+    (itemId: string, items: T[], groupId?: string) => drag.handlers(itemId, items, groupId),
+    [drag],
   );
-
-  return { draggingId, getDragHandlers };
+  const [listHandlers] = useState(() => drag.list());
+  return { draggingId, getDragHandlers, listHandlers };
 }

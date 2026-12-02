@@ -13,7 +13,7 @@ const input = (over: Partial<ProjectTreeInput> = {}): ProjectTreeInput => ({
     b: [],
   },
   activeProjectId: null,
-  expanded: new Set(),
+  openProjects: new Set(),
   openArchived: new Set(),
   archivedProjects: [],
   archivedProjectsOpen: false,
@@ -30,7 +30,7 @@ describe('projectTreeRows', () => {
   });
 
   it('opens a project onto its live tasks, its archived drawer (closed) and a gap', () => {
-    expect(keys({ expanded: new Set(['a']) })).toEqual([
+    expect(keys({ openProjects: new Set(['a']) })).toEqual([
       'p:a',
       't:a1',
       't:a2',
@@ -41,7 +41,7 @@ describe('projectTreeRows', () => {
   });
 
   it('lists the archived tasks once their drawer opens', () => {
-    expect(keys({ expanded: new Set(['a']), openArchived: new Set(['a']) })).toEqual([
+    expect(keys({ openProjects: new Set(['a']), openArchived: new Set(['a']) })).toEqual([
       'p:a',
       't:a1',
       't:a2',
@@ -53,8 +53,8 @@ describe('projectTreeRows', () => {
   });
 
   it('says "no tasks yet" only under the active project', () => {
-    expect(keys({ expanded: new Set(['b']) })).toEqual(['p:a', 'p:b', 'g:b']);
-    expect(keys({ expanded: new Set(['b']), activeProjectId: 'b' })).toEqual([
+    expect(keys({ openProjects: new Set(['b']) })).toEqual(['p:a', 'p:b', 'g:b']);
+    expect(keys({ openProjects: new Set(['b']), activeProjectId: 'b' })).toEqual([
       'p:a',
       'p:b',
       'e:b',
@@ -63,7 +63,7 @@ describe('projectTreeRows', () => {
   });
 
   it("adds a project's other sessions after its tasks, when it has some", () => {
-    const rows = keys({ expanded: new Set(['a']), hasOtherSessions: (p) => p.id === 'a' });
+    const rows = keys({ openProjects: new Set(['a']), hasOtherSessions: (p) => p.id === 'a' });
     expect(rows).toEqual(['p:a', 't:a1', 't:a2', 's:a', 'a:a', 'g:a', 'p:b']);
   });
 
@@ -83,7 +83,7 @@ describe('projectTreeRows', () => {
   });
 
   it('nests tasks a level under their project; branches carry their open state', () => {
-    const rows = projectTreeRows(input({ expanded: new Set(['a']) }));
+    const rows = projectTreeRows(input({ openProjects: new Set(['a']) }));
     expect(rows.map((r) => [r.key, r.depth, r.open, r.focusable])).toEqual([
       ['p:a', 0, true, true],
       ['t:a1', 1, undefined, true],

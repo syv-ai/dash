@@ -25,11 +25,6 @@ export const LIMITS_EXPECTED: StorageKey<boolean> = {
   encode: (expected) => (expected ? '1' : '0'),
 };
 
-/**
- * Learns, for the next start, whether the account has limits. A wait with no
- * status line at all (no session spoke yet) proves nothing and leaves the
- * answer as it was.
- */
 /** The name `LIMITS_EXPECTED` had before the keys took one style; read once into the new name. */
 const OLD_NAME = 'dash:limits-expected';
 
@@ -42,6 +37,11 @@ function adoptOldName(): void {
   storage.byName.removeItem(OLD_NAME);
 }
 
+/**
+ * Learns, for the next start, whether the account has limits. A wait with no
+ * status line at all (no session spoke yet) proves nothing and leaves the
+ * answer as it was.
+ */
 export const limitsExpectedModule: StoreModule = {
   name: 'limitsExpected',
   after: ['runtime'],

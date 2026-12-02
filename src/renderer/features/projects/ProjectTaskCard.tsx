@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ArchiveRestore, Trash2 } from 'lucide-react';
 import type { LinkedItem, Project, Task } from '@shared/types';
 import { ago } from '@shared/time';
+import { useMinuteClock } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '@renderer/features/git';
 import { openInIde } from '@renderer/features/ide';
@@ -15,12 +16,16 @@ import {
   restoreTask,
   selectTask,
 } from '@renderer/features/tasks';
-import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
+import {
+  LinkedItemLinks,
+  MainRepoBadge,
+  TaskActions,
+  TaskStateDot,
+} from '@renderer/features/tasks/views';
 import { TaskTokenBadge } from '@renderer/features/usage/views';
 import { IconButton } from '@renderer/ui/components';
 import { Button, Card } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
-import { ActivityDot } from './ActivityDot';
 
 /** The card's footer actions show on hover or focus; they keep their room at rest, so nothing shifts. */
 const revealOnHover =
@@ -30,7 +35,7 @@ const revealOnHover =
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-start gap-1.5">
-      <span className="type-caption shrink-0 leading-5">{label}</span>
+      <span className="type-label shrink-0">{label}</span>
       <span className="type-body min-w-0 truncate">{children}</span>
     </div>
   );
@@ -60,6 +65,7 @@ function PrDetail({ taskId }: { taskId: string }) {
  * footer with its age, tokens and actions.
  */
 export function ProjectTaskCard({ project, task }: { project: Project; task: Task }) {
+  const now = useMinuteClock();
   const activity = useRuntime((s) => s.taskActivity[task.id]);
   const branch = useGit((s) => s.branchByTask[task.id]) ?? task.branch;
   // Its "…" menu open: the actions stay shown off-hover.
@@ -71,7 +77,7 @@ export function ProjectTaskCard({ project, task }: { project: Project; task: Tas
       <div className="flex h-full flex-col p-4">
         <div className="mb-3 flex min-w-0 items-start gap-2.5 pr-6">
           <span className="mt-1.5 shrink-0">
-            <ActivityDot info={activity} />
+            <TaskStateDot info={activity} />
           </span>
           <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
             <Button
@@ -105,7 +111,7 @@ export function ProjectTaskCard({ project, task }: { project: Project; task: Tas
 
         <div className="mt-3 flex min-w-0 items-center justify-between gap-2 border-t border-line pt-2.5">
           <div className="type-caption flex min-w-0 items-center gap-2">
-            <span className="shrink-0">Updated {ago(task.updatedAt, Date.now())}</span>
+            <span className="shrink-0">Updated {ago(task.updatedAt, now)}</span>
             <TaskTokenBadge taskId={task.id} size="sm" />
           </div>
           <div className={cn('shrink-0', menuOpen ? 'opacity-100' : revealOnHover)}>
@@ -128,27 +134,29 @@ export function ProjectTaskCard({ project, task }: { project: Project; task: Tas
 
 /** An archived task on the project page: its name, branch and age, with restore and delete on hover. */
 export function ArchivedTaskCard({ project, task }: { project: Project; task: Task }) {
+  const now = useMinuteClock();
   return (
-    // Not a `Card`: an archived task sits back on the well, which Card's raised surface would lose.
-    <article className="group flex min-w-0 flex-col rounded-xl border border-line bg-well p-4">
-      <h3 className="type-heading mb-2 truncate">{task.name}</h3>
-      {project.isGitRepo && task.branch && <Detail label="Branch:">{task.branch}</Detail>}
-      <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5">
-        <span className="type-caption">Archived {ago(task.archivedAt!, Date.now())}</span>
-        <div className={cn('flex items-center gap-0.5', revealOnHover)}>
-          <IconButton onClick={() => restoreTask(task.id)} title="Restore task" size="sm">
-            <ArchiveRestore size={14} strokeWidth={1.8} />
-          </IconButton>
-          <IconButton
-            onClick={() => askDeleteTask(task.id)}
-            title="Delete task"
-            variant="destructive"
-            size="sm"
-          >
-            <Trash2 size={14} strokeWidth={1.8} />
-          </IconButton>
+    <Card surface="well" padding="none" className="group">
+      <div className="flex flex-col p-4">
+        <h3 className="type-heading mb-2 truncate">{task.name}</h3>
+        {project.isGitRepo && task.branch && <Detail label="Branch:">{task.branch}</Detail>}
+        <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5">
+          <span className="type-caption">Archived {ago(task.archivedAt!, now)}</span>
+          <div className={cn('flex items-center gap-0.5', revealOnHover)}>
+            <IconButton onClick={() => restoreTask(task.id)} title="Restore task" size="sm">
+              <ArchiveRestore size={14} strokeWidth={1.8} />
+            </IconButton>
+            <IconButton
+              onClick={() => askDeleteTask(task.id)}
+              title="Delete task"
+              variant="destructive"
+              size="sm"
+            >
+              <Trash2 size={14} strokeWidth={1.8} />
+            </IconButton>
+          </div>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

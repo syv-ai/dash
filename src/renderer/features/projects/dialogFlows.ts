@@ -5,6 +5,11 @@ import { isAbortError } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
 import { archivedProjectTasks } from './resources';
 
+/** Open the new-project dialog. */
+export function openAddProject(): void {
+  useUi.getState().setShowAddProjectModal(true);
+}
+
 /** The new-project dialog's last step: close it, open the project, and offer ADO setup for an ADO remote. */
 export async function finishProjectCreation(projectId: string): Promise<void> {
   useUi.getState().setShowAddProjectModal(false);

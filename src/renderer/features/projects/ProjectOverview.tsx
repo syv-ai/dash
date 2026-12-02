@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FolderOpen, GitBranch, GitGraph, Globe, Plus, Settings, Trash2 } from 'lucide-react';
-import type { Project, Task } from '@shared/types';
+import type { ActivityInfo, Project, Task } from '@shared/types';
+import { useShallow } from 'zustand/react/shallow';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -51,18 +52,18 @@ function RemoteLink({ remote }: { remote: string }) {
   );
 }
 
-/** How many of the tasks are in each live state, in `STATE_ORDER`; asleep isn't counted. */
-function useStateCounts(tasks: Task[]): [AgentState, number][] {
-  const taskActivity = useRuntime((s) => s.taskActivity);
-  const counts = new Map<AgentState, number>();
+/** How many of the tasks are in each live state; asleep isn't counted. */
+function stateCounts(
+  tasks: Task[],
+  taskActivity: Record<string, ActivityInfo>,
+): Partial<Record<AgentState, number>> {
+  const counts: Partial<Record<AgentState, number>> = {};
   for (const task of tasks) {
     // The project page doesn't track what was seen, as its dots don't.
     const state = agentState(taskActivity[task.id], false);
-    if (state !== 'asleep') counts.set(state, (counts.get(state) ?? 0) + 1);
+    if (state !== 'asleep') counts[state] = (counts[state] ?? 0) + 1;
   }
-  return STATE_ORDER.flatMap((s) =>
-    counts.has(s) ? [[s, counts.get(s)!] as [AgentState, number]] : [],
-  );
+  return counts;
 }
 
 /** A project's page: its header (path, remote, base branch, actions, counts)
@@ -76,7 +77,8 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
   const [picked, setView] = useState<ProjectView>('tasks');
   const view: ProjectView = hasGit ? picked : 'tasks';
   const prCount = useProjectPrList(project.id).listing?.prs?.length;
-  const stateCounts = useStateCounts(tasks);
+  // The counts, not the activity: a tool call that changes no count re-renders nothing.
+  const counts = useRuntime(useShallow((s) => stateCounts(tasks, s.taskActivity)));
   const prActions: ProjectPrActions = {
     goToTask: (taskId) => selectTask(project.id, taskId),
     startTask: (pr, review) => void openNewTask(project.id, { pr, review }),
@@ -148,10 +150,10 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
         {tasks.length > 0 && (
           <div className="type-caption mt-3 ml-12 flex items-center gap-4">
             <span>{plural(tasks.length, 'task')}</span>
-            {stateCounts.map(([state, count]) => (
+            {STATE_ORDER.filter((state) => counts[state]).map((state) => (
               <span key={state} className="flex items-center gap-1.5">
                 <StatusDot state={state} size="sm" />
-                {count} {STATE_LABELS[state].toLowerCase()}
+                {counts[state]} {STATE_LABELS[state].toLowerCase()}
               </span>
             ))}
             {projectTokens && projectTokens.totalTokens > 0 && (

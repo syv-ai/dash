@@ -11,6 +11,7 @@ import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { stageAll, unstageAll, useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
+import { openAddProject } from '@renderer/features/projects';
 import { openNewTask } from '@renderer/features/tasks';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
@@ -346,7 +347,7 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
     },
     toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),
     toggleSettings: () => (ui().showSettings ? ui().closeSettings() : ui().openSettings()),
-    openFolder: () => ui().setShowAddProjectModal(true),
+    openFolder: openAddProject,
     get remoteControlOpen() {
       return !!ui().remoteControlModalPtyId;
     },

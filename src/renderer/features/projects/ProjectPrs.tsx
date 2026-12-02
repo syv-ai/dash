@@ -1,3 +1,4 @@
+import { TaskStateDot } from '@renderer/features/tasks/views';
 import { CircleAlert, GitPullRequestArrow, Plus } from 'lucide-react';
 import type { ProjectPr } from '@shared/projectPrs';
 import type { Project, PullRequest, RelevantPr } from '@shared/types';
@@ -7,7 +8,6 @@ import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { ConnectForgeAction, connectForgeWhy, PrCard } from '@renderer/features/review/views';
 import { Badge, Button, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui/primitives';
-import { ActivityDot } from './ActivityDot';
 import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrRows';
 
 /** What a row's actions do, by the page. */
@@ -196,7 +196,7 @@ function TaskChip({
           actions.goToTask(taskId);
         }}
       >
-        <ActivityDot info={activity} />
+        <TaskStateDot info={activity} />
         <span className="truncate">{task.name}</span>
       </Button>
     </Tooltip>

@@ -33,23 +33,21 @@ import {
   askDeleteTask,
   openNewTask,
   restoreTask,
-  STATE_LABELS,
+  ROLLUP_LABELS,
 } from '@renderer/features/tasks';
-import { askDeleteProject } from '@renderer/features/projects';
+import { askDeleteProject, openAddProject } from '@renderer/features/projects';
 import { listedActivity } from './taskStates';
 import { useShallow } from 'zustand/react/shallow';
 import { newMemoriesLabel, showProjectMemory } from '@renderer/features/memory';
 import { useSettings } from '@renderer/state/settings';
-import { useUi } from '@renderer/state/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
-import { EXPANDED_PROJECTS } from './expandedProjects';
+import { OPEN_PROJECTS } from './openProjects';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 
-const openAddProject = () => useUi.getState().setShowAddProjectModal(true);
 const selectProject = (id: string) => {
   useProjects.getState().setActiveProject(id);
   useProjects.getState().setActiveTask(null);
@@ -88,7 +86,7 @@ export function ProjectsSection() {
   const [archivedProjectsOpen, setArchivedProjectsOpen] = useState(false);
 
   // Read once; each fold writes it, so it holds across restarts.
-  const [openProjects, setOpenProjects] = useState(() => storage.get(EXPANDED_PROJECTS));
+  const [openProjects, setOpenProjects] = useState(() => storage.get(OPEN_PROJECTS));
 
   // Projects whose archived-tasks list is open.
   const [openArchived, setOpenArchived] = useState<Set<string>>(new Set());
@@ -110,7 +108,7 @@ export function ProjectsSection() {
     if (next.has(projectId)) next.delete(projectId);
     else next.add(projectId);
     setOpenProjects(next);
-    storage.set(EXPANDED_PROJECTS, next);
+    storage.set(OPEN_PROJECTS, next);
   }
 
   function toggleArchived(projectId: string) {
@@ -129,7 +127,7 @@ export function ProjectsSection() {
     projects,
     tasksByProject,
     activeProjectId,
-    expanded: openProjects,
+    openProjects,
     openArchived,
     archivedProjects,
     archivedProjectsOpen,
@@ -211,7 +209,7 @@ export function ProjectsSection() {
                   rest={
                     <span className="flex w-2.5 items-center justify-center">
                       {!open && rollup && (
-                        <StatusDot size="sm" state={rollup} label={STATE_LABELS[rollup]} />
+                        <StatusDot size="sm" state={rollup} label={ROLLUP_LABELS[rollup]} />
                       )}
                     </span>
                   }
@@ -353,23 +351,37 @@ export function ProjectsSection() {
     }
   };
 
+  // Either drag's release between or under the rows lands in the list, so it keeps its order.
+  const listDrop = {
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      projectDrag.listHandlers.onDragOver(e);
+      taskDrag.listHandlers.onDragOver(e);
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      projectDrag.listHandlers.onDrop(e);
+      taskDrag.listHandlers.onDrop(e);
+    },
+  };
+
   return (
-    <Tree
-      aria-label="Projects"
-      rows={rows}
-      nodeOf={ownNode}
-      reveal={reveal}
-      variant="sidebar"
-      className="min-h-0 flex-1"
-      isSelected={(row) => row.kind === 'task' && row.task.id === activeTaskId}
-      onToggle={(row) => {
-        if (row.kind === 'project') toggleFold(row.project.id);
-        else if (row.kind === 'archived') toggleArchived(row.project.id);
-        else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
-      }}
-      estimateSize={estimate}
-      renderRow={renderRow}
-    />
+    <div className="flex min-h-0 flex-1 flex-col" {...listDrop}>
+      <Tree
+        aria-label="Projects"
+        rows={rows}
+        nodeOf={ownNode}
+        reveal={reveal}
+        variant="sidebar"
+        className="min-h-0 flex-1"
+        isSelected={(row) => row.kind === 'task' && row.task.id === activeTaskId}
+        onToggle={(row) => {
+          if (row.kind === 'project') toggleFold(row.project.id);
+          else if (row.kind === 'archived') toggleArchived(row.project.id);
+          else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
+        }}
+        estimateSize={estimate}
+        renderRow={renderRow}
+      />
+    </div>
   );
 }
 

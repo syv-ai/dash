@@ -5,7 +5,7 @@ import { EmptyState, Button, quietAtRest } from '@renderer/ui/primitives';
 import type { AgentState } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { useUi } from '@renderer/state/ui';
+import { openAddProject } from '@renderer/features/projects';
 import {
   LAUNCHED_AT,
   taskGroups,
@@ -14,8 +14,6 @@ import {
 } from './taskStates';
 import { taskTreeRows, type TaskTreeRow } from './taskTree';
 import { TaskCard } from './TaskCard';
-
-const openAddProject = () => useUi.getState().setShowAddProjectModal(true);
 
 /**
  * The left sidebar's default view: the tasks across projects in `taskGroups`,

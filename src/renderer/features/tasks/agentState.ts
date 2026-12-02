@@ -43,6 +43,16 @@ export const STATE_LABELS: Record<AgentState, string> = {
   asleep: 'Sleeping',
 };
 
+/** What a project's roll-up dot says: the most urgent state among its tasks, said of one of them. */
+export const ROLLUP_LABELS: Record<AgentState, string> = {
+  needs: 'A task needs you',
+  fail: 'A task failed',
+  work: 'Claude is working',
+  done: 'A task is done',
+  idle: 'Claude is idle',
+  asleep: 'No session running',
+};
+
 const ERROR_LABELS: Record<ActivityError['type'], string> = {
   rate_limit: 'Rate limited',
   authentication_failed: 'Authentication failed',

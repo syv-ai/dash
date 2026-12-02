@@ -29,7 +29,7 @@ export interface ProjectTreeInput {
   tasksByProject: Record<string, Task[]>;
   activeProjectId: string | null;
   /** Open projects. */
-  expanded: ReadonlySet<string>;
+  openProjects: ReadonlySet<string>;
   /** Projects whose archived tasks are open. */
   openArchived: ReadonlySet<string>;
   archivedProjects: Project[];
@@ -47,7 +47,7 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
     const all = input.tasksByProject[project.id] ?? [];
     const tasks = all.filter((t) => !t.archivedAt);
     const archived = all.filter((t) => t.archivedAt);
-    const open = input.expanded.has(project.id);
+    const open = input.openProjects.has(project.id);
     const id = project.id;
     rows.push({ kind: 'project', key: `p:${id}`, depth: 0, open, focusable: true, project, tasks });
     if (!open) continue;

@@ -2,7 +2,8 @@ import type { StorageKey } from '@renderer/platform';
 
 /** The projects whose task lists are unfolded in the sidebar, by id; none
  *  when nothing is stored or what is stored is not a list. */
-export const EXPANDED_PROJECTS: StorageKey<ReadonlySet<string>> = {
+export const OPEN_PROJECTS: StorageKey<ReadonlySet<string>> = {
+  // The name it was first stored under: a new one would drop every saved fold.
   name: 'expandedProjects',
   decode: (raw) => {
     try {

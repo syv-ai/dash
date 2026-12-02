@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agentState, failureReason, stateTooltip } from '@renderer/features/tasks';
+import { agentState, failureReason, stateTooltip } from '../agentState';
 
 describe('agentState', () => {
   it('maps activity onto the agent states', () => {

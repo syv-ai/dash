@@ -1,4 +1,4 @@
-export { agentState, failureReason, STATE_LABELS, STATE_ORDER, stateTooltip } from './agentState';
+export { agentState, failureReason, ROLLUP_LABELS, STATE_LABELS, STATE_ORDER } from './agentState';
 export { useTaskModelName } from './modelName';
 export { liveModelDiffers } from './sessionSettingPlan';
 export { askDeleteTask, openTaskSettings } from './dialogFlows';
