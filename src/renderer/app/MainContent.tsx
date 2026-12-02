@@ -49,9 +49,10 @@ export function MainContent() {
   const inspectorCollapsed = useSettings((s) => s.changesPanelCollapsed);
   // The terminal palette's background: the sheet takes it so the Claude
   // terminal sits flush (the default palette's is the well).
-  const terminalTheme = useSettings((s) => s.terminalTheme);
+  const terminalThemeId = useSettings((s) => s.terminalTheme);
   const isDark = useIsDark();
-  const terminalBg = resolveTheme(terminalTheme, isDark).background || undefined;
+  const terminalTheme = resolveTheme(terminalThemeId, isDark);
+  const terminalBg = terminalTheme.background || undefined;
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
   const toggleSidebarBinding = useSettings((s) => s.keybindings.toggleSidebar);
 
@@ -122,7 +123,7 @@ export function MainContent() {
               id={activeTask.id}
               cwd={activeTask.path}
               permissionMode={activeTask.permissionMode}
-              terminalBg={terminalBg}
+              terminalTheme={terminalTheme}
             />
           )}
         </div>

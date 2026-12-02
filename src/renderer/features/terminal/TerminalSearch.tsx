@@ -1,23 +1,28 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
+import type { ITheme } from '@xterm/xterm';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button, Input, Tooltip } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { useTerminalSearch } from './engine/useXtermHost';
-import { pageSearchDecorations } from './searchDecorations';
+import { pageFocus, searchDecorations } from './searchDecorations';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
+  /** The xterm theme the terminal draws in, which its marks are built on. */
+  theme: ITheme;
   onClose: () => void;
 }
 
-export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
+export function TerminalSearch({ searchAddon, theme, onClose }: TerminalSearchProps) {
   const [query, setQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Read once per search bar: the theme rarely changes while it is open.
-  const decorations = useMemo(pageSearchDecorations, []);
+  // Read each render (one computed-style read): the app's theme can change
+  // the focus colour while the terminal's palette stays the same object.
+  const focus = pageFocus();
+  const decorations = useMemo(() => searchDecorations(theme, focus), [theme, focus]);
   const searchOptions: ISearchOptions = useMemo(
     () => ({ caseSensitive, decorations }),
     [caseSensitive, decorations],

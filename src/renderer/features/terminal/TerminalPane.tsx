@@ -4,6 +4,7 @@ import { sessionRegistry } from './engine/SessionRegistry';
 import { carriesFiles, droppedPathsText } from './engine/dropPaths';
 import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
+import type { ITheme } from '@xterm/xterm';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { cn, os } from '@renderer/lib';
@@ -28,10 +29,14 @@ interface TerminalPaneProps {
   id: string;
   cwd: string;
   permissionMode?: PermissionMode;
-  terminalBg?: string;
+  /** The xterm theme in use: the overlays take its background, the find bar
+   *  its marks. Left out, the session's own palette as it is now. */
+  terminalTheme?: ITheme;
 }
 
-export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPaneProps) {
+export function TerminalPane({ id, cwd, permissionMode, terminalTheme }: TerminalPaneProps) {
+  const theme = terminalTheme ?? sessionRegistry.get(id)?.palette;
+  const terminalBg = terminalTheme?.background || undefined;
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const { restarting, detached, searchAddon, showSearch, setShowSearch } = useAgentPaneHost(
@@ -69,8 +74,12 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
     >
       <div ref={containerRef} className="terminal-container w-full h-full" />
       <TerminalResizeVeil id={id} />
-      {showSearch && searchAddon && (
-        <TerminalSearch searchAddon={searchAddon} onClose={() => setShowSearch(false)} />
+      {showSearch && searchAddon && theme && (
+        <TerminalSearch
+          searchAddon={searchAddon}
+          theme={theme}
+          onClose={() => setShowSearch(false)}
+        />
       )}
       <Overlay open={restarting} background={terminalBg} passThrough>
         <div className="flex flex-col items-center gap-4">

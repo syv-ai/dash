@@ -898,6 +898,11 @@ export class TerminalSessionManager {
     this.setTerminalTheme(this.themeId, isDark);
   }
 
+  /** The palette the terminal draws in now (its theme and the app's look). */
+  get palette(): ITheme {
+    return resolveTheme(this.themeId, this.isDark);
+  }
+
   /** Shell-only sessions sit on the right pane's glass: a transparent background (with `allowTransparency`) lets its frost show through. */
   private effectiveTheme(theme: ITheme): ITheme {
     return this.shellOnly ? { ...theme, background: 'rgba(0,0,0,0)' } : theme;
