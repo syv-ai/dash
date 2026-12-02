@@ -3,8 +3,7 @@ import type { Project, PullRequest } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
-import { usePrPick } from '@renderer/features/tasks';
-import { openNewTask } from '../newTask';
+import { openNewTask, usePrPick } from '@renderer/features/tasks';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },

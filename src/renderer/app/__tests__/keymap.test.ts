@@ -32,7 +32,7 @@ vi.mock('@renderer/lib/os', () => ({
 }));
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
-vi.mock('../newTask', () => ({ openNewTask: m.openNewTask }));
+vi.mock('@renderer/features/tasks/newTask', () => ({ openNewTask: m.openNewTask }));
 vi.mock('@renderer/features/terminal/browser', () => ({
   sessionRegistry: { focusActive: m.focusActive },
 }));

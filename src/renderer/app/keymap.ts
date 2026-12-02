@@ -11,10 +11,10 @@ import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { stageAll, unstageAll, useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
+import { openNewTask } from '@renderer/features/tasks';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 import type { LayoutActions } from './layout/layoutStore';
-import { openNewTask } from './newTask';
 
 /*
  * The app's global keyboard handling: one keydown listener (`keymapModule`)

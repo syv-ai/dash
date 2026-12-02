@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/types';
+import type { ActivityError, ActivityInfo } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
 
 /**
@@ -21,4 +21,55 @@ export function agentState(info: ActivityInfo | undefined, unseen: boolean): Age
     default:
       return 'asleep';
   }
+}
+
+/** Every state, most urgent first: the order lists and counts show them in. */
+export const STATE_ORDER: readonly AgentState[] = [
+  'needs',
+  'fail',
+  'work',
+  'done',
+  'idle',
+  'asleep',
+];
+
+/** What each state is called wherever words are needed (labels, group headings, counts). */
+export const STATE_LABELS: Record<AgentState, string> = {
+  needs: 'Needs you',
+  fail: 'Failed',
+  work: 'Working',
+  done: 'Done',
+  idle: 'Idle',
+  asleep: 'Sleeping',
+};
+
+const ERROR_LABELS: Record<ActivityError['type'], string> = {
+  rate_limit: 'Rate limited',
+  authentication_failed: 'Authentication failed',
+  oauth_org_not_allowed: 'Organization not allowed',
+  account_on_hold: 'Account on hold',
+  billing_error: 'Billing error',
+  invalid_request: 'Invalid request',
+  model_not_found: 'Model not found',
+  server_error: 'API server error',
+  max_output_tokens: 'Output token limit reached',
+  cloud_credential_error: 'Cloud credentials failed',
+  supervisor: 'Session failed',
+  unknown: 'Failed',
+};
+
+/** A failed task's reason: the error's own message, else a label for its type. */
+export function failureReason(error: ActivityError | undefined): string {
+  return error?.message?.trim() || ERROR_LABELS[error?.type ?? 'unknown'];
+}
+
+/** What a task's state dot says on hover: the tool at work, the wait, the failure. */
+export function stateTooltip(state: AgentState, info: ActivityInfo | undefined): string {
+  if (state === 'work') {
+    if (info?.compacting) return 'Compacting context…';
+    return info?.tool?.label || 'Claude is working';
+  }
+  if (state === 'needs') return info?.detail ? `Waiting: ${info.detail}` : 'Waiting for you';
+  if (state === 'fail') return failureReason(info?.error);
+  return STATE_LABELS[state];
 }

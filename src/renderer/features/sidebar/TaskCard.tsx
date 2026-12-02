@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
-import type { Task, ActivityInfo } from '@shared/types';
+import type { Task } from '@shared/types';
+import {
+  archiveTask,
+  askDeleteTask,
+  closeTask,
+  openTaskSettings,
+  selectTask,
+  STATE_LABELS,
+  stateTooltip,
+} from '@renderer/features/tasks';
 import {
   SleepTaskButton,
   TaskContextMenu,
@@ -13,8 +22,10 @@ import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
 import { useRuntime } from '@renderer/state/runtime';
+import { useProjects } from '@renderer/state/projects';
 import { useBranchPrs } from '@renderer/features/review';
-import { STATE_LABELS, failureReason, isAtRest } from './taskStates';
+import { openInIde } from '@renderer/features/ide';
+import { isAtRest } from './taskStates';
 import { ContextLevel } from './ContextLevel';
 import { cn } from '@renderer/lib';
 
@@ -31,38 +42,27 @@ interface TaskCardProps {
   /** Drag to reorder (the Projects view). */
   drag?: { isDragging: boolean; handlers: DragHandlers };
   /** Set the percent column apart from the name and its marks (the Tasks
-   *  view, whose rows lead with the name; T28). */
+   *  view, whose rows lead with the name). */
   spacedEnd?: boolean;
-  onSelect: () => void;
-  onOpenIde: () => void;
-  onClose: () => void;
-  onSettings: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
 }
 
-/** What the state dot's tooltip says: the tool at work, the wait, the failure. */
-function dotTooltip(state: AgentState, info: ActivityInfo | undefined): string {
-  if (state === 'work') {
-    if (info?.compacting) return 'Compacting context…';
-    return info?.tool?.label ?? 'Claude is working';
-  }
-  if (state === 'needs') return info?.detail ? `Waiting: ${info.detail}` : 'Waiting for you';
-  if (state === 'fail') return failureReason(info?.error);
-  return STATE_LABELS[state];
+/** The task's own folder, else its project's (a task that never got one). */
+function openTaskInIde(task: Task): void {
+  const project = useProjects.getState().projects.find((p) => p.id === task.projectId);
+  void openInIde(task.path || project?.path || '');
 }
 
 /** A project's tasks sit 10px in: the dot just past the chevron's ink, the
- *  name under the project's name (T26). */
+ *  name under the project's name. */
 export const TASK_INDENT_PX = 10;
 
 /**
  * A task row, the same in the Tasks and Projects views: the state dot, the
  * name with its marks (a favourite's star, the main-checkout M: labels, not
- * controls, T22), the second line if any; at the end the status badges, then
+ * controls), the second line if any; at the end the status badges, then
  * the last column: the context percent at rest, the sleep button in its
- * place on hover or keyboard focus (T24), its room kept on every row. Dot and end centre
- * on the row. The task menu is right-click only (T23).
+ * place on hover or keyboard focus, its room kept on every row. Dot and end centre
+ * on the row. The task menu is right-click only.
  */
 export function TaskCard({
   task,
@@ -72,12 +72,6 @@ export function TaskCard({
   indentStep,
   drag,
   spacedEnd = false,
-  onSelect,
-  onOpenIde,
-  onClose,
-  onSettings,
-  onArchive,
-  onDelete,
 }: TaskCardProps) {
   // Its own entries, not the maps: one task's hook or status line re-renders its row only.
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
@@ -97,16 +91,16 @@ export function TaskCard({
   return (
     <TaskContextMenu
       taskId={task.id}
-      onOpenIde={onOpenIde}
-      onSleep={onClose}
-      onSettings={onSettings}
-      onArchive={onArchive}
-      onDelete={onDelete}
+      onOpenIde={() => openTaskInIde(task)}
+      onSleep={() => closeTask(task.id)}
+      onSettings={() => openTaskSettings(task.id)}
+      onArchive={() => archiveTask(task.id)}
+      onDelete={() => askDeleteTask(task.id)}
     >
       <TreeRow
         ctx={ctx}
         indentStep={indentStep}
-        // Its project's rhythm (`dense`, T25); a second line grows it.
+        // Its project's rhythm (`dense`); a second line grows it.
         size="dense"
         draggable={!!drag}
         {...drag?.handlers}
@@ -115,19 +109,19 @@ export function TaskCard({
         pressable
         dimmed={isAtRest(state)}
         strong={ctx.selected}
-        onActivate={onSelect}
+        onActivate={() => selectTask(task.projectId, task.id)}
         leading={
           // A little more room than the row's gap between the orb and the
-          // name and project (T28). On a one-line row the orb sits a pixel
+          // name and project. On a one-line row the orb sits a pixel
           // low: it centres on the line box, which the 13px system font's
           // caps (and the M, the star, the percent) share, but a name reads
           // by its lowercase, whose x-height centres ~1px lower. A two-line
-          // row's orb centres on both lines (T21) and stays put.
+          // row's orb centres on both lines and stays put.
           <span className={cn('flex pr-1', !description && 'translate-y-px')}>
             {state === 'asleep' ? (
               <StatusDot state={state} />
             ) : (
-              <Tooltip content={dotTooltip(state, activityInfo)}>
+              <Tooltip content={stateTooltip(state, activityInfo)}>
                 <span className="flex">
                   <StatusDot state={state} label={STATE_LABELS[state]} />
                 </span>
@@ -157,8 +151,8 @@ export function TaskCard({
             {/* One column at the row's end: the
                 percent at rest, the sleep button in its place on hover or
                 keyboard focus. It is as wide as the wider of the two, so the
-                name keeps its width (T24) and a short percent leaves no slack
-                before it (T26); right-aligned, the column lines up down the
+                name keeps its width and a short percent leaves no slack
+                before it; right-aligned, the column lines up down the
                 list. It is on every row, sleeping ones too, at least a
                 two-digit percent wide, so no name moves as a percent comes
                 or changes. */}
@@ -169,7 +163,7 @@ export function TaskCard({
                 actions={
                   <SleepTaskButton
                     activityState={activityInfo?.state}
-                    onClose={onClose}
+                    onClose={() => closeTask(task.id)}
                     variant="ink"
                   />
                 }

@@ -38,13 +38,10 @@ import {
   sidebarMinSize,
   useLayout,
 } from './layout/layoutStore';
-import { openNewTask } from './newTask';
 
 /** The shell group's panels; the task sidebar mounts only with an active task. */
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
-
-const newTaskIn = (projectId: string) => void openNewTask(projectId);
 
 export function App() {
   const activeProjectId = useProjects((s) => s.activeProjectId);
@@ -70,7 +67,7 @@ export function App() {
   const activeTaskId = useProjects((s) => selectActiveTask(s)?.id ?? null);
 
   // The left sidebar shows its collapsed rail once its panel is there: while
-  // the task sidebar's motion collapses or restores it (PR-review log D259), it keeps its
+  // the task sidebar's motion collapses or restores it, it keeps its
   // full content through the ease, so collapsing switches after it and
   // restoring before it, not on the ease's first frame.
   const sidebarRail = sidebarCollapsed && !(motionPhase === 'easing' && sidebarAnimating);
@@ -113,11 +110,7 @@ export function App() {
               its open width and faded (`leftHold`). */}
           <HeldFrame held={leftHold} railed={sidebarRail} bodyRef={refs.sidebarBody}>
             <ErrorBoundary area="The sidebar">
-              <LeftSidebar
-                collapsed={sidebarRail}
-                onNewTask={newTaskIn}
-                onTabsMinWidth={actions.setSidebarTabsPx}
-              />
+              <LeftSidebar collapsed={sidebarRail} onTabsMinWidth={actions.setSidebarTabsPx} />
             </ErrorBoundary>
           </HeldFrame>
         </ResizablePanel>
@@ -154,7 +147,7 @@ export function App() {
                   xterm re-lay out once shown. */}
               {/* Held at its width while it eases (`sidebarMotion`), clipped
                   here (the panel itself would scroll); its content doesn't
-                  fade (PR-review log D264), its rail fades in as it comes. */}
+                  fade, its rail fades in as it comes. */}
               <HeldFrame
                 held={sidebarMotion && { width: sidebarMotion.width }}
                 railed={taskRailed}

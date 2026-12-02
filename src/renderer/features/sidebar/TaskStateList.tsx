@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import { FolderPlus } from 'lucide-react';
-import type { Project, Task } from '@shared/types';
 import { Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
 import { EmptyState, Button, quietAtRest } from '@renderer/ui/primitives';
 import type { AgentState } from '@renderer/ui/components';
-import { openInIde } from '@renderer/features/ide';
+import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
 import {
   LAUNCHED_AT,
   taskGroups,
@@ -15,32 +15,15 @@ import {
 import { taskTreeRows, type TaskTreeRow } from './taskTree';
 import { TaskCard } from './TaskCard';
 
-export interface TaskRowActions {
-  onSelectTask: (projectId: string, taskId: string) => void;
-  onCloseTask: (id: string) => void;
-  onTaskSettings: (id: string) => void;
-  onArchiveTask: (id: string) => void;
-  onDeleteTask: (id: string) => void;
-}
-
-interface TaskStateListProps extends TaskRowActions {
-  rows: Rows;
-  projects: Project[];
-  activeTaskId: string | null;
-  onOpenFolder: () => void;
-}
+const openAddProject = () => useUi.getState().setShowAddProjectModal(true);
 
 /**
  * The left sidebar's default view: the tasks across projects in `taskGroups`,
  * each a `TaskCard` with its project (and why) on a second line.
  */
-export function TaskStateList({
-  rows: list,
-  projects,
-  activeTaskId,
-  onOpenFolder,
-  ...actions
-}: TaskStateListProps) {
+export function TaskStateList({ rows: list }: { rows: Rows }) {
+  const hasProjects = useProjects((s) => s.projects.length > 0);
+  const activeTaskId = useProjects((s) => s.activeTaskId);
   const sleepingOpen = useSettings((s) => s.sleepingTasksOpen);
   const setSleepingOpen = useSettings((s) => s.setSleepingTasksOpen);
   const rows = useMemo(
@@ -48,13 +31,13 @@ export function TaskStateList({
     [list, sleepingOpen],
   );
 
-  if (projects.length === 0) {
+  if (!hasProjects) {
     return (
       <EmptyState
         icon={<FolderPlus size={14} strokeWidth={1.8} />}
         title="Add a project to start"
         action={
-          <Button size="sm" variant="secondary" onClick={onOpenFolder}>
+          <Button size="sm" variant="secondary" onClick={openAddProject}>
             Add project
           </Button>
         }
@@ -64,8 +47,6 @@ export function TaskStateList({
   if (list.active.length === 0 && list.idle.length === 0) {
     return <EmptyState title="No tasks yet" />;
   }
-
-  const projectPath = (task: Task) => projects.find((p) => p.id === task.projectId)?.path;
 
   return (
     <Tree
@@ -86,14 +67,7 @@ export function TaskStateList({
             </TreeRow>
           );
         }
-        return (
-          <TaskStateRowItem
-            row={r.row}
-            ctx={ctx}
-            projectPath={projectPath(r.row.task)}
-            {...actions}
-          />
-        );
+        return <TaskStateRowItem row={r.row} ctx={ctx} />;
       }}
     />
   );
@@ -106,20 +80,7 @@ function estimate(r: TaskTreeRow): number {
   return 54;
 }
 
-function TaskStateRowItem({
-  row,
-  ctx,
-  projectPath,
-  onSelectTask,
-  onCloseTask,
-  onTaskSettings,
-  onArchiveTask,
-  onDeleteTask,
-}: TaskRowActions & {
-  row: TaskStateRow;
-  ctx: TreeRowContext;
-  projectPath?: string;
-}) {
+function TaskStateRowItem({ row, ctx }: { row: TaskStateRow; ctx: TreeRowContext }) {
   const { task, state, reason, projectName } = row;
   return (
     <TaskCard
@@ -139,12 +100,6 @@ function TaskStateRowItem({
           </>
         )
       }
-      onSelect={() => onSelectTask(task.projectId, task.id)}
-      onOpenIde={() => void openInIde(task.path || projectPath || '')}
-      onClose={() => onCloseTask(task.id)}
-      onSettings={() => onTaskSettings(task.id)}
-      onArchive={() => onArchiveTask(task.id)}
-      onDelete={() => onDeleteTask(task.id)}
     />
   );
 }

@@ -207,7 +207,7 @@ export async function appOptionPickerChecks({ inPage, until, check }) {
     await closeTop('Settings');
   }
 
-  await inPage(() => import('/app/newTask.ts').then((m) => m.openNewTask('p1')));
+  await inPage(() => import('/features/tasks/newTask.ts').then((m) => m.openNewTask('p1')));
   if (check(await dialogWith('New task'), 'option picker: New task opens')) {
     await until(() => document.querySelector('[role=dialog] [aria-label=Agent]'));
     // Agent's ⓘ says what an agent is, whichever is picked; the fixture has none to pick.

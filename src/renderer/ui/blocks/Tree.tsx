@@ -69,7 +69,7 @@ export interface TreeProps<R> {
  * The app's one tree: the file trees and the left sidebar's projects and
  * tasks. Rows come in flat (the caller flattens its own model) and windowed,
  * so a repo-sized tree stays light, and move calmly as they change
- * (`VirtualList`, T14). The tree owns focus (one tab stop, moved by the arrow
+ * (`VirtualList`). The tree owns focus (one tab stop, moved by the arrow
  * keys; `useRovingList`) and the selection's tint; the caller owns the rows,
  * which branches are open, and every row's look (`TreeRow`).
  */
@@ -141,8 +141,9 @@ export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
   > & {
     ctx: TreeRowContext;
     /** A click, or Enter / Space on the row itself (a control inside handles
-     *  its own keys): open a file, toggle a folder, select a task. */
-    onActivate: (e: React.MouseEvent | React.KeyboardEvent) => void;
+     *  its own keys): open a file, toggle a folder, select a task. Absent on a
+     *  row only its own controls act on. */
+    onActivate?: (e: React.MouseEvent | React.KeyboardEvent) => void;
     /** Space's own action (Files: stage); absent, Space activates like Enter. */
     onSpace?: () => void;
   };
@@ -215,7 +216,7 @@ export function TreeRow({
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         if (e.key === ' ' && onSpace) onSpace();
-        else onActivate(e);
+        else onActivate?.(e);
       }}
     />
   );
@@ -240,7 +241,7 @@ export function BranchChevron({ open }: { open: boolean }) {
 
 /** `TreeRow`'s own chevron, its ink on the row's start: lucide's glyph sits
  *  ~3.5px inside its 14px box, so at rest it read as indented past a
- *  same-depth file's name, which starts on the padding (PR-review log D268). `left` moves
+ *  same-depth file's name, which starts on the padding. `left` moves
  *  only the ink; the folder's name keeps its place. A chevron centred in its
  *  own button (the left sidebar) keeps the box. */
 function FlushChevron({ open }: { open: boolean }) {

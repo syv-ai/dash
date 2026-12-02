@@ -21,7 +21,7 @@ export interface UiState {
   showTaskModal: boolean;
   taskModalProjectId: string | null;
   /** The PR the new task starts from, and the project's task defaults:
-   *  set as the dialog opens, by `openNewTask` alone (app/newTask.ts). */
+   *  set as the dialog opens, by `openNewTask` alone (features/tasks/newTask.ts). */
   taskModalFromPr: TaskFromPr | null;
   taskModalDefaults: TaskModalDefaults | null;
   showAddProjectModal: boolean;

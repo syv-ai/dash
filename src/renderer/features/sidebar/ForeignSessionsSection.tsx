@@ -12,23 +12,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@renderer/ui/primitives';
+import { selectTask, STATE_LABELS } from '@renderer/features/tasks';
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';
 import { basename } from '@shared/paths';
 
-interface ForeignSessionsSectionProps {
-  project: Project;
-  onSelectTask: (projectId: string, taskId: string) => void;
+/** A session's state as a task dot, in the tasks' words. */
+function sessionDot(s: SupervisorSession): { state: AgentState; label: string } {
+  const state = sessionState(s);
+  const label = state === 'needs' && s.waitingFor ? s.waitingFor : STATE_LABELS[state];
+  return { state, label };
 }
 
-/** A session's state as a task dot. */
-function sessionDot(s: SupervisorSession): { state: AgentState; label: string } {
-  if (s.state === 'failed') return { state: 'fail', label: 'Failed' };
-  if (s.state === 'stopped' || s.pid === undefined) return { state: 'asleep', label: 'Sleeping' };
-  if (s.status === 'busy') return { state: 'work', label: 'Working' };
-  if (s.status === 'waiting') return { state: 'needs', label: s.waitingFor ?? 'Waiting' };
-  return { state: 'idle', label: 'Idle' };
+function sessionState(s: SupervisorSession): AgentState {
+  if (s.state === 'failed') return 'fail';
+  if (s.state === 'stopped' || s.pid === undefined) return 'asleep';
+  if (s.status === 'busy') return 'work';
+  if (s.status === 'waiting') return 'needs';
+  return 'idle';
 }
 
 /**
@@ -36,7 +38,7 @@ function sessionDot(s: SupervisorSession): { state: AgentState; label: string } 
  * the project that no Dash task owns. Background sessions can be attached,
  * stopped, removed or adopted; interactive ones (no job id) show state only.
  */
-export function ForeignSessionsSection({ project, onSelectTask }: ForeignSessionsSectionProps) {
+export function ForeignSessionsSection({ project }: { project: Project }) {
   const [open, setOpen] = useState(false);
   const [attachRow, setAttachRow] = useState<SupervisorSession | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function ForeignSessionsSection({ project, onSelectTask }: ForeignSession
                               onSelect={() =>
                                 void run(row.id!, async () => {
                                   const task = await adoptSession(project.id, row.id!);
-                                  if (task) onSelectTask(project.id, task.id);
+                                  if (task) selectTask(project.id, task.id);
                                 })
                               }
                             >

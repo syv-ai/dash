@@ -1,9 +1,9 @@
-export { agentState } from './agentState';
+export { agentState, failureReason, STATE_LABELS, STATE_ORDER, stateTooltip } from './agentState';
 export { useTaskModelName } from './modelName';
 export { liveModelDiffers } from './sessionSettingPlan';
 export { askDeleteTask, openTaskSettings } from './dialogFlows';
 export { archiveTask, closeTask, restoreTask, selectTask, showCommitGraph } from './actions';
-export { startPrPick } from './prPick';
+export { openNewTask } from './newTask';
 /** @internal Test seam: the new-task flow's test sets and reads the pick. */
 export { usePrPick } from './prPick';
 export { tasksModule } from './module';

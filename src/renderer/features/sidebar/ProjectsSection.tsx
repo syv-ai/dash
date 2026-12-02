@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Plus, Trash2, ArchiveRestore, MoreHorizontal, FolderPlus } from 'lucide-react';
 import {
   Badge,
@@ -27,13 +27,20 @@ import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { projectTreeRows, type ProjectTreeRow } from './projectTree';
-import { getProjectActivity, projectActivityDot } from './projectActivity';
-import { agentState } from '@renderer/features/tasks';
+import { projectAgentState } from './projectActivity';
+import {
+  agentState,
+  askDeleteTask,
+  openNewTask,
+  restoreTask,
+  STATE_LABELS,
+} from '@renderer/features/tasks';
+import { askDeleteProject } from '@renderer/features/projects';
 import { listedActivity } from './taskStates';
 import { useShallow } from 'zustand/react/shallow';
 import { newMemoriesLabel, showProjectMemory } from '@renderer/features/memory';
-import { openInIde } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
@@ -42,53 +49,31 @@ import { EXPANDED_PROJECTS } from './expandedProjects';
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 
-interface ProjectsSectionProps {
-  projects: Project[];
-  activeProjectId: string | null;
-  tasksByProject: Record<string, Task[]>;
-  activeTaskId: string | null;
-  unseenTaskIds?: Set<string>;
-  onSelectProject: (id: string) => void;
-  onOpenFolder: () => void;
-  onDeleteProject: (id: string) => void;
-  onProjectSettings: (id: string) => void;
-  onShowCommitGraph: (projectId: string) => void;
-  onSelectTask: (projectId: string, taskId: string) => void;
-  onNewTask: (projectId: string) => void;
-  onDeleteTask: (id: string) => void;
-  onArchiveTask: (id: string) => void;
-  onRestoreTask: (id: string) => void;
-  onCloseTask: (id: string) => void;
-  onTaskSettings: (id: string) => void;
-  onReorderProjects?: (reordered: Project[]) => void;
-  onReorderTasks?: (projectId: string, reordered: Task[]) => void;
-  onReorderTasksCommit?: (projectId: string, reordered: Task[]) => void;
-}
+const openAddProject = () => useUi.getState().setShowAddProjectModal(true);
+const selectProject = (id: string) => {
+  useProjects.getState().setActiveProject(id);
+  useProjects.getState().setActiveTask(null);
+};
+const reorderProjects = (_group: string | undefined, reordered: Project[]) =>
+  useProjects.getState().reorderProjects(reordered);
+const projectsInOrder = () => useProjects.getState().projects;
+const reorderTasks = (projectId: string | undefined, reordered: Task[]) => {
+  if (projectId) useProjects.getState().reorderTasks(projectId, reordered);
+};
+const commitTaskReorder = (projectId: string | undefined, reordered: Task[]) => {
+  if (projectId) void useProjects.getState().commitTaskReorder(projectId, reordered);
+};
+const liveTasksOf = (projectId: string | undefined) =>
+  (useProjects.getState().tasksByProject[projectId ?? ''] ?? []).filter((t) => !t.archivedAt);
 
 /** Expanded-sidebar "Projects" list: project rows, their task trees, and
- *  the per-project archived drawer. Owns expand/collapse and drag state. */
-export function ProjectsSection({
-  projects,
-  activeProjectId,
-  tasksByProject,
-  activeTaskId,
-  unseenTaskIds,
-  onSelectProject,
-  onOpenFolder,
-  onDeleteProject,
-  onProjectSettings,
-  onShowCommitGraph,
-  onSelectTask,
-  onNewTask,
-  onDeleteTask,
-  onArchiveTask,
-  onRestoreTask,
-  onCloseTask,
-  onTaskSettings,
-  onReorderProjects,
-  onReorderTasks,
-  onReorderTasksCommit,
-}: ProjectsSectionProps) {
+ *  the per-project archived drawer. Owns each project's fold and the drags. */
+export function ProjectsSection() {
+  const projects = useProjects((s) => s.projects);
+  const tasksByProject = useProjects((s) => s.tasksByProject);
+  const activeProjectId = useProjects((s) => s.activeProjectId);
+  const activeTaskId = useProjects((s) => s.activeTaskId);
+  const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
   const showProjectTokens = useSettings((s) => s.showProjectTokens);
   const projectTokenStats = useRuntime((s) => s.projectTokenStats);
   // States only: a tool call re-renders the one row (`TaskCard`), not the tree.
@@ -99,49 +84,32 @@ export function ProjectsSection({
   const justCreatedProjectId = useProjects((s) => s.justCreatedProjectId);
   const clearJustCreatedProject = useProjects((s) => s.clearJustCreatedProject);
   const archivedProjects = useProjects((s) => s.archivedProjects);
-  const archiveProject = useProjects((s) => s.archiveProject);
   const restoreProject = useProjects((s) => s.restoreProject);
   const [archivedProjectsOpen, setArchivedProjectsOpen] = useState(false);
 
   // Read once; each fold writes it, so it holds across restarts.
-  const [expandedProjects, setExpandedProjects] = useState(() => storage.get(EXPANDED_PROJECTS));
+  const [openProjects, setOpenProjects] = useState(() => storage.get(EXPANDED_PROJECTS));
 
   // Projects whose archived-tasks list is open.
   const [openArchived, setOpenArchived] = useState<Set<string>>(new Set());
   // Project whose "…" menu is open: its toolbar stays revealed off-hover.
   const [menuOpenProjectId, setMenuOpenProjectId] = useState<string | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const dragIdRef = useRef<string | null>(null);
-  const taskOnReorder = useCallback(
-    (groupId: string | undefined, reordered: Task[]) => {
-      if (groupId) onReorderTasks?.(groupId, reordered);
-    },
-    [onReorderTasks],
-  );
-  const taskOnCommit = useCallback(
-    (groupId: string | undefined, reordered: Task[]) => {
-      if (groupId) onReorderTasksCommit?.(groupId, reordered);
-    },
-    [onReorderTasksCommit],
-  );
-  const taskGetItems = useCallback(
-    (groupId: string | undefined) =>
-      (tasksByProject[groupId ?? ''] || []).filter((t) => !t.archivedAt),
-    [tasksByProject],
-  );
-  const { draggingId: draggingTaskId, getDragHandlers: getTaskDragHandlers } = useDragReorder<Task>(
-    {
-      onReorder: taskOnReorder,
-      onCommit: taskOnCommit,
-      getItems: taskGetItems,
-    },
-  );
+  // A project drag previews and saves the order on every pass (`reorderProjects`), so it has no commit.
+  const projectDrag = useDragReorder<Project>({
+    onReorder: reorderProjects,
+    getItems: projectsInOrder,
+  });
+  const taskDrag = useDragReorder<Task>({
+    onReorder: reorderTasks,
+    onCommit: commitTaskReorder,
+    getItems: liveTasksOf,
+  });
 
-  function toggleCollapse(projectId: string) {
-    const next = new Set(expandedProjects);
+  function toggleFold(projectId: string) {
+    const next = new Set(openProjects);
     if (next.has(projectId)) next.delete(projectId);
     else next.add(projectId);
-    setExpandedProjects(next);
+    setOpenProjects(next);
     storage.set(EXPANDED_PROJECTS, next);
   }
 
@@ -161,7 +129,7 @@ export function ProjectsSection({
     projects,
     tasksByProject,
     activeProjectId,
-    expanded: expandedProjects,
+    expanded: openProjects,
     openArchived,
     archivedProjects,
     archivedProjectsOpen,
@@ -184,87 +152,50 @@ export function ProjectsSection({
     [justCreatedProjectId, clearJustCreatedProject],
   );
 
-  /** A project row drags to reorder the projects, previewing on every pass. */
-  const projectDrag = (project: Project) => ({
-    draggable: true,
-    onDragStart: (e: React.DragEvent<HTMLElement>) => {
-      dragIdRef.current = project.id;
-      setDraggingId(project.id);
-      e.dataTransfer.effectAllowed = 'move';
-      const el = e.currentTarget;
-      e.dataTransfer.setDragImage(el, el.offsetWidth / 2, el.offsetHeight / 2);
-    },
-    onDragOver: (e: React.DragEvent<HTMLElement>) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      const fromId = dragIdRef.current;
-      if (!fromId || fromId === project.id) return;
-      const fromIdx = projects.findIndex((p) => p.id === fromId);
-      const toIdx = projects.findIndex((p) => p.id === project.id);
-      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
-      const reordered = [...projects];
-      const [moved] = reordered.splice(fromIdx, 1);
-      reordered.splice(toIdx, 0, moved!);
-      onReorderProjects?.(reordered);
-    },
-    onDrop: (e: React.DragEvent<HTMLElement>) => e.preventDefault(),
-    onDragEnd: () => {
-      dragIdRef.current = null;
-      setDraggingId(null);
-    },
-  });
-
   const renderProject = (
     row: Extract<ProjectTreeRow, { kind: 'project' }>,
     ctx: TreeRowContext,
   ) => {
     const { project, tasks: projectTasks } = row;
     const isActive = project.id === activeProjectId;
-    const isProjectCollapsed = !row.open;
-    const activityDot = projectActivityDot(getProjectActivity(projectTasks, taskActivity));
+    const open = !!row.open;
+    const rollup = projectAgentState(projectTasks, taskActivity);
     const stats = projectTokenStats[project.id];
     const tokenTip =
       showProjectTokens && stats && stats.totalTokens > 0
         ? `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)} across ${plural(stats.taskCount, 'task')}`
         : null;
-    const menu = {
-      project,
-      onShowCommitGraph: () => onShowCommitGraph(project.id),
-      onSettings: () => onProjectSettings(project.id),
-      onOpenMemory: () => showProjectMemory(project.id),
-      onArchive: () => void archiveProject(project.id),
-      onDelete: () => onDeleteProject(project.id),
-    };
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <TreeRow
             ctx={ctx}
-            {...projectDrag(project)}
+            draggable
+            {...projectDrag.getDragHandlers(project.id, projects)}
             // 32px, the file tree's rhythm: a list of closed projects reads
             // as one block, the name keeps the row's 13px.
             size="dense"
             className="group/swap"
-            dragging={draggingId === project.id}
-            dimmed={!isActive && isProjectCollapsed && !activityDot}
+            dragging={projectDrag.draggingId === project.id}
+            dimmed={!isActive && !open && !rollup}
             strong={isActive}
             // A click selects and opens; Enter or Space selects and toggles.
             onActivate={(e) => {
-              onSelectProject(project.id);
-              if (e.type !== 'click' || isProjectCollapsed) toggleCollapse(project.id);
+              selectProject(project.id);
+              if (e.type !== 'click' || !open) toggleFold(project.id);
             }}
             leading={
               <IconButton
                 size="sm"
-                title={isProjectCollapsed ? 'Expand' : 'Collapse'}
+                title={open ? 'Collapse' : 'Expand'}
                 className="-ml-1.5"
                 tabIndex={-1}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleCollapse(project.id);
+                  toggleFold(project.id);
                 }}
               >
-                <BranchChevron open={!isProjectCollapsed} />
+                <BranchChevron open={open} />
               </IconButton>
             }
             trailing={
@@ -279,8 +210,8 @@ export function ProjectsSection({
                   revealed={menuOpenProjectId === project.id}
                   rest={
                     <span className="flex w-2.5 items-center justify-center">
-                      {isProjectCollapsed && activityDot && (
-                        <StatusDot size="sm" state={activityDot.state} label={activityDot.label} />
+                      {!open && rollup && (
+                        <StatusDot size="sm" state={rollup} label={STATE_LABELS[rollup]} />
                       )}
                     </span>
                   }
@@ -289,7 +220,7 @@ export function ProjectsSection({
                       <IconButton
                         onClick={(e) => {
                           e.stopPropagation();
-                          onNewTask(project.id);
+                          void openNewTask(project.id);
                         }}
                         title="New task"
                         size="sm"
@@ -309,7 +240,7 @@ export function ProjectsSection({
                           </IconButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                          <ProjectMenuItems {...menu} parts={DROPDOWN_PARTS} />
+                          <ProjectMenuItems project={project} parts={DROPDOWN_PARTS} />
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </>
@@ -328,11 +259,7 @@ export function ProjectsSection({
           </TreeRow>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ProjectMenuItems
-            {...menu}
-            parts={CONTEXT_PARTS}
-            onNewTask={() => onNewTask(project.id)}
-          />
+          <ProjectMenuItems project={project} parts={CONTEXT_PARTS} withNewTask />
         </ContextMenuContent>
       </ContextMenu>
     );
@@ -346,7 +273,7 @@ export function ProjectsSection({
             icon={<FolderPlus size={14} strokeWidth={1.8} />}
             title="Add a project to start"
             action={
-              <Button size="sm" variant="secondary" onClick={onOpenFolder}>
+              <Button size="sm" variant="secondary" onClick={openAddProject}>
                 Add project
               </Button>
             }
@@ -360,18 +287,12 @@ export function ProjectsSection({
           <TaskCard
             task={task}
             ctx={ctx}
-            state={agentState(taskActivity[task.id], !!unseenTaskIds?.has(task.id))}
+            state={agentState(taskActivity[task.id], unseenTaskIds.has(task.id))}
             indentStep={TASK_INDENT_PX}
             drag={{
-              isDragging: draggingTaskId === task.id,
-              handlers: getTaskDragHandlers(task.id, row.siblings, project.id),
+              isDragging: taskDrag.draggingId === task.id,
+              handlers: taskDrag.getDragHandlers(task.id, row.siblings, project.id),
             }}
-            onSelect={() => onSelectTask(project.id, task.id)}
-            onOpenIde={() => void openInIde(task.path || project.path)}
-            onClose={() => onCloseTask(task.id)}
-            onSettings={() => onTaskSettings(task.id)}
-            onArchive={() => onArchiveTask(task.id)}
-            onDelete={() => onDeleteTask(task.id)}
           />
         );
       }
@@ -386,7 +307,7 @@ export function ProjectsSection({
         // Sessions in this project that no task owns: their own disclosure.
         return (
           <div className="pl-2.5">
-            <ForeignSessionsSection project={row.project} onSelectTask={onSelectTask} />
+            <ForeignSessionsSection project={row.project} />
           </div>
         );
       case 'archived':
@@ -407,8 +328,8 @@ export function ProjectsSection({
             ctx={ctx}
             name={row.task.name}
             kind="task"
-            onRestore={() => onRestoreTask(row.task.id)}
-            onDelete={() => onDeleteTask(row.task.id)}
+            onRestore={() => restoreTask(row.task.id)}
+            onDelete={() => askDeleteTask(row.task.id)}
           />
         );
       case 'archivedProjects':
@@ -424,7 +345,7 @@ export function ProjectsSection({
             name={row.project.name}
             kind="project"
             onRestore={() => void restoreProject(row.project.id)}
-            onDelete={() => onDeleteProject(row.project.id)}
+            onDelete={() => void askDeleteProject(row.project.id)}
           />
         );
       case 'gap':
@@ -442,7 +363,7 @@ export function ProjectsSection({
       className="min-h-0 flex-1"
       isSelected={(row) => row.kind === 'task' && row.task.id === activeTaskId}
       onToggle={(row) => {
-        if (row.kind === 'project') toggleCollapse(row.project.id);
+        if (row.kind === 'project') toggleFold(row.project.id);
         else if (row.kind === 'archived') toggleArchived(row.project.id);
         else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
       }}
@@ -463,8 +384,6 @@ function estimate(row: ProjectTreeRow): number {
     case 'noProjects':
     case 'empty':
       return 96;
-    case 'sessions':
-      return 32;
     default:
       return 32;
   }
@@ -491,7 +410,6 @@ function ArchivedRow({
       size="sm"
       dimmed
       className="group/archived"
-      onActivate={() => {}}
       trailing={
         <span className="hidden gap-0.5 group-hover/archived:flex group-focus-within/archived:flex">
           <IconButton onClick={onRestore} title={`Restore ${kind}`} size="sm">

@@ -4,7 +4,8 @@ import { useSettings } from '@renderer/state/settings';
 import { levelCells } from '@renderer/features/usage/views';
 import { ProgressRing, RailItem, StatusDot } from '@renderer/ui/components';
 import { railInitials } from './railInitials';
-import { STATE_LABELS, type TaskStateRow } from './taskStates';
+import { STATE_LABELS } from '@renderer/features/tasks';
+import type { TaskStateRow } from './taskStates';
 
 /** A session's ring (px): an 8px clearing between it and its dot, the
  *  rail's width around it. */
@@ -19,7 +20,7 @@ const RING_STROKE_PX = 2;
  * level (`levelCells`, so the figures never disagree), coloured as the
  * limits are (`usageColor`, the task rail's ramp: the ring sits apart from
  * the state dot inside it, so its green doesn't read as the session's
- * state, X1), just the track until the session has replied or while the
+ * state), just the track until the session has replied or while the
  * setting hides it. The tooltip names the task, its project, state and
  * context; a click selects it.
  */

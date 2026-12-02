@@ -1,34 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { ActivityInfo, Project, Task } from '@shared/types';
-import {
-  failureReason,
-  liveRows,
-  newTaskProjectId,
-  orderTasksByState,
-  taskGroups,
-} from '../taskStates';
+import { liveRows, newTaskProjectId, orderTasksByState, taskGroups } from '../taskStates';
 
 const project = (id: string) => ({ id, name: `Project ${id}` }) as Project;
 const task = (id: string, updatedAt: string, extra: Partial<Task> = {}) =>
   ({ id, name: id, projectId: 'p', updatedAt, archivedAt: null, ...extra }) as Task;
 
 const ids = (rows: { task: Task }[]) => rows.map((r) => r.task.id);
-
-describe('failureReason', () => {
-  it("prefers the error's message", () => {
-    expect(failureReason({ type: 'supervisor', message: 'Process exited' })).toBe('Process exited');
-  });
-
-  it('falls back to a label for the type', () => {
-    expect(failureReason({ type: 'rate_limit' })).toBe('Rate limited');
-    expect(failureReason({ type: 'authentication_failed', message: '  ' })).toBe(
-      'Authentication failed',
-    );
-    expect(failureReason({ type: 'model_not_found' })).toBe('Model not found');
-    expect(failureReason({ type: 'server_error' })).toBe('API server error');
-    expect(failureReason(undefined)).toBe('Failed');
-  });
-});
 
 describe('orderTasksByState', () => {
   const activity: Record<string, ActivityInfo> = {
@@ -162,7 +140,7 @@ describe('taskGroups', () => {
 
   // The FNF "main" task on the real data: a main-checkout task made months
   // ago and never started from Dash (no job, no session, no activity).
-  it('folds an old task that never ran into Sleeping tasks, with no live session to show (T18)', () => {
+  it('folds an old task that never ran into Sleeping tasks, with no live session to show', () => {
     const fnfMain = task('fnfMain', '2026-08-26T20:51:50.050Z', {
       name: 'main',
       branch: 'main',

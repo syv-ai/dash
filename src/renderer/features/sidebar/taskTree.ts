@@ -1,6 +1,6 @@
 /*
  * The Tasks view as the shared tree's rows (`ui/Tree`), pure: favourites at
- * the top (no heading: their always-shown star says it, T13), the live
+ * the top (no heading: their always-shown star says it), the live
  * tasks, then "Sleeping tasks", a branch holding the sleeping ones.
  */
 import type { TaskGroups, TaskStateRow } from './taskStates';

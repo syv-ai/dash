@@ -1,6 +1,6 @@
-import type { ActivityError, ActivityInfo, ActivityState, Project, Task } from '@shared/types';
+import type { ActivityInfo, ActivityState, Project, Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
-import { agentState } from '@renderer/features/tasks';
+import { agentState, failureReason, STATE_ORDER } from '@renderer/features/tasks';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {
@@ -43,45 +43,12 @@ export interface TaskStateList {
   idle: TaskStateRow[];
 }
 
-/** Every state, in list order. */
-export const STATE_ORDER: AgentState[] = ['needs', 'fail', 'work', 'done', 'idle', 'asleep'];
-
 /** Idle or asleep: nothing to tell the user, so the row is dimmed. */
 export function isAtRest(state: AgentState): boolean {
   return state === 'idle' || state === 'asleep';
 }
 
 const ACTIVE_ORDER = STATE_ORDER.filter((s) => !isAtRest(s));
-
-/** What each state is called where words are needed (labels, group headings). */
-export const STATE_LABELS: Record<AgentState, string> = {
-  needs: 'Needs you',
-  fail: 'Failed',
-  work: 'Working',
-  done: 'Done',
-  idle: 'Idle',
-  asleep: 'Sleeping',
-};
-
-const ERROR_LABELS: Record<ActivityError['type'], string> = {
-  rate_limit: 'Rate limited',
-  authentication_failed: 'Authentication failed',
-  oauth_org_not_allowed: 'Organization not allowed',
-  account_on_hold: 'Account on hold',
-  billing_error: 'Billing error',
-  invalid_request: 'Invalid request',
-  model_not_found: 'Model not found',
-  server_error: 'API server error',
-  max_output_tokens: 'Output token limit reached',
-  cloud_credential_error: 'Cloud credentials failed',
-  supervisor: 'Session failed',
-  unknown: 'Failed',
-};
-
-/** A failed task's reason: the error's own message, else a label for its type. */
-export function failureReason(error: ActivityError | undefined): string {
-  return error?.message?.trim() || ERROR_LABELS[error?.type ?? 'unknown'];
-}
 
 function reasonFor(state: AgentState, info: ActivityInfo | undefined): string | undefined {
   if (state === 'needs') return info?.detail?.trim() || 'Waiting for you';
@@ -143,7 +110,7 @@ export interface TaskGroups {
 /** A task that never ran: asleep with no session ever dispatched. */
 export const neverRan = (row: TaskStateRow) => row.state === 'asleep' && row.task.jobId === null;
 
-/** When this renderer started: a task made since then is "just made" (T18). */
+/** When this renderer started: a task made since then is "just made". */
 export const LAUNCHED_AT = new Date().toISOString();
 
 /**
@@ -152,7 +119,7 @@ export const LAUNCHED_AT = new Date().toISOString();
  * the sleeping ones last (the "Sleeping tasks" group). A task that never
  * ran stays up with the live ones only if it was made since `launchedAt`, so
  * a task just made never hides; an old one never started from Dash has no
- * session to show and folds away with the sleeping ones (T18).
+ * session to show and folds away with the sleeping ones.
  */
 export function taskGroups(list: TaskStateList, launchedAt: string): TaskGroups {
   const isFavorite = (r: TaskStateRow) => r.task.favorite;

@@ -11,7 +11,7 @@ import {
 import { StatusDot } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useTaskStateList } from './useTaskStateList';
-import { STATE_LABELS, STATE_ORDER } from './taskStates';
+import { STATE_LABELS, STATE_ORDER } from '@renderer/features/tasks';
 
 interface TaskFinderProps {
   onSelectTask: (projectId: string, taskId: string) => void;

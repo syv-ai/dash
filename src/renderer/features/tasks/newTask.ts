@@ -1,5 +1,5 @@
 import { ipc } from '@renderer/platform';
-import { startPrPick } from '@renderer/features/tasks';
+import { startPrPick } from './prPick';
 import { useProjects } from '@renderer/state/projects';
 import { useUi, type TaskFromPr, type TaskModalDefaults } from '@renderer/state/ui';
 
