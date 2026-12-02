@@ -27,7 +27,7 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
     expect(t.parentTaskId).toBeNull();
   });
 
-  it('writes both on insert and never changes them on update', () => {
+  it('writes both on insert, and a rename keeps them', () => {
     const parent = DatabaseService.saveTask({ ...base, name: 'parent', path: '/repo/p' });
     const t = DatabaseService.saveTask({
       ...base,
@@ -38,38 +38,34 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
     expect(t.dashAccess).toBe(true);
     expect(t.parentTaskId).toBe(parent.id);
 
-    const renamed = DatabaseService.saveTask({
-      ...base,
-      id: t.id,
+    DatabaseService.updateTask(t.id, { name: 'renamed' });
+    expect(DatabaseService.getTask(t.id)).toMatchObject({
       name: 'renamed',
-      dashAccess: false,
-      parentTaskId: null,
+      dashAccess: true,
+      parentTaskId: parent.id,
     });
-    expect(renamed.name).toBe('renamed');
-    expect(renamed.dashAccess).toBe(true);
-    expect(renamed.parentTaskId).toBe(parent.id);
   });
 
-  it('setTaskDashAccess flips the flag alone', () => {
+  it('flips Dash access alone', () => {
     const t = DatabaseService.saveTask({ ...base, name: 'a', contextPrompt: 'ctx' });
-    DatabaseService.setTaskDashAccess(t.id, true);
+    DatabaseService.updateTask(t.id, { dashAccess: true });
     expect(DatabaseService.getTask(t.id)).toMatchObject({ dashAccess: true, contextPrompt: 'ctx' });
-    DatabaseService.setTaskDashAccess(t.id, false);
+    DatabaseService.updateTask(t.id, { dashAccess: false });
     expect(DatabaseService.getTask(t.id)?.dashAccess).toBe(false);
   });
 
-  it('setTaskFavorite flips the flag alone, without bumping updatedAt; a save keeps it', () => {
+  it('flips the favourite alone, without bumping updatedAt; a rename keeps it', () => {
     const t = DatabaseService.saveTask({ ...base, name: 'a', contextPrompt: 'ctx' });
     expect(t.favorite).toBe(false);
-    DatabaseService.setTaskFavorite(t.id, true);
+    DatabaseService.updateTask(t.id, { favorite: true });
     expect(DatabaseService.getTask(t.id)).toMatchObject({
       favorite: true,
       contextPrompt: 'ctx',
       updatedAt: t.updatedAt,
     });
-    const renamed = DatabaseService.saveTask({ ...base, id: t.id, name: 'renamed' });
-    expect(renamed.favorite).toBe(true);
-    DatabaseService.setTaskFavorite(t.id, false);
+    DatabaseService.updateTask(t.id, { name: 'renamed' });
+    expect(DatabaseService.getTask(t.id)?.favorite).toBe(true);
+    DatabaseService.updateTask(t.id, { favorite: false });
     expect(DatabaseService.getTask(t.id)?.favorite).toBe(false);
   });
 });
@@ -98,6 +94,24 @@ describe('DatabaseService tasks: updateTask', () => {
       protected: true,
       dashAccess: true,
       effort: 'high',
+    });
+  });
+
+  it('renames and changes the mode and model, leaving the branch, folder and linked items', () => {
+    const linkedItems = [{ provider: 'github' as const, id: 7, title: 'Bug', url: 'u' }];
+    const t = DatabaseService.saveTask({ ...base, name: 'a', linkedItems });
+    DatabaseService.updateTask(t.id, {
+      name: 'renamed',
+      permissionMode: 'acceptEdits',
+      model: 'opus',
+    });
+    expect(DatabaseService.getTask(t.id)).toMatchObject({
+      name: 'renamed',
+      permissionMode: 'acceptEdits',
+      model: 'opus',
+      branch: base.branch,
+      path: base.path,
+      linkedItems,
     });
   });
 
@@ -147,14 +161,6 @@ describe('DatabaseService tasks: the folder rule', () => {
       name: 'co',
     });
     expect(() => DatabaseService.restoreTask(plain.id)).toThrow(/"co"/);
-  });
-
-  it('lets a task be saved again beside the tasks it shares its folder with', () => {
-    const a = DatabaseService.saveTask({ ...inPlace, name: 'a', branch: '' });
-    DatabaseService.saveTask({ ...inPlace, name: 'b', branch: '' });
-    expect(DatabaseService.saveTask({ ...inPlace, id: a.id, name: 'a2', branch: '' }).name).toBe(
-      'a2',
-    );
   });
 });
 

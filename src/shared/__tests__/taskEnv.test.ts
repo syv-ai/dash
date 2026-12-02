@@ -103,4 +103,8 @@ describe('launchOptionsProblem env', () => {
     );
     expect(launchOptionsProblem({ env: { NODE_OPTIONS: '--x' } })).toBeNull();
   });
+
+  it('lets a change remove a key it would refuse to set', () => {
+    expect(launchOptionsProblem({ env: { DASH_CALLER: null, SEAT: 'lead' } })).toBeNull();
+  });
 });

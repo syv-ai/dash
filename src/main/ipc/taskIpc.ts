@@ -1,17 +1,14 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { IpcError } from './validate';
 import { knownTask } from './known';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
-import { taskEffortSchema } from '@shared/schemas/task';
-import { TaskService, taskEvents } from '@main/services/tasks';
-import { DatabaseService } from '@main/db';
+import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '@shared/schemas/task';
+import { TaskService } from '@main/services/tasks';
 import {
   messageAddresses,
   sessionLastActiveMs,
   readBypassAvailability,
 } from '@main/services/claude';
-import { launchOptionsProblem } from '@shared/launchOptions';
 
 const launchOptionsSchema = z.strictObject({
   extraArgs: z.string().nullable().optional(),
@@ -25,6 +22,9 @@ const launchOptionsSchema = z.strictObject({
 const updateTaskInputSchema = z.strictObject({
   taskId: z.string(),
   patch: z.strictObject({
+    name: z.string().trim().min(1).optional(),
+    permissionMode: permissionModeSchema.optional(),
+    model: taskModelSchema.optional(),
     favorite: z.boolean().optional(),
     protected: z.boolean().optional(),
     dashAccess: z.boolean().optional(),
@@ -60,21 +60,8 @@ export function registerTaskIpc(): void {
     return { success: true };
   });
 
-  // Every check before any write, so a refused patch changes nothing.
   handle('task:update', [updateTaskInputSchema], (_event, { taskId, patch }) => {
-    const task = knownTask(taskId);
-    if (Object.values(patch).every((value) => value === undefined)) {
-      throw new IpcError('Nothing to update', 'VALIDATION');
-    }
-    const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
-    if (problem) throw new IpcError(problem, 'VALIDATION');
-    // Only the flags and options: protection applies at the next archive or delete
-    // over dashctl; for Dash access and launch options the renderer restarts a
-    // running session afterwards (applySessionSetting), and the session start
-    // writes or drops its dashctl access (taskAccess.ts) and passes the options.
-    DatabaseService.updateTask(taskId, patch);
-    taskEvents.emitChanged(task.projectId);
-    return { success: true, data: DatabaseService.getTask(taskId) };
+    return { success: true, data: TaskService.update(taskId, patch) };
   });
 
   // Keyed by folder, so a task not made yet (the New task dialog) asks for its

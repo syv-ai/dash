@@ -1,4 +1,4 @@
-import type { DeleteTaskOptions, IpcResponse, Project, StoredTask, Task } from '../../types';
+import type { DeleteTaskOptions, IpcResponse, Project, StoredTask } from '../../types';
 import type { Direct } from '../contract';
 
 /** SQLite-backed records: projects and tasks. */
@@ -18,11 +18,6 @@ export interface DbInvoke {
   'db:archiveProject': Direct<'archiveProject', [id: string], IpcResponse<void>>;
   'db:restoreProject': Direct<'restoreProject', [id: string], IpcResponse<void>>;
   'db:getTasks': Direct<'getTasks', [projectId: string], IpcResponse<StoredTask[]>>;
-  'db:saveTask': Direct<
-    'saveTask',
-    [task: Partial<Task> & { projectId: string; name: string; branch: string; path: string }],
-    IpcResponse<Task>
-  >;
   'db:reorderTasks': {
     method: 'reorderTasks';
     params: [projectId: string, orderedTaskIds: string[]];

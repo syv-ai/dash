@@ -51,7 +51,6 @@ const invoke = {
   restoreProject: call('db:restoreProject'),
 
   getTasks: call('db:getTasks'),
-  saveTask: call('db:saveTask'),
 
   // Task lifecycle (TaskService in main)
   createTask: call('task:create'),

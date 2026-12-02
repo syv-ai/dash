@@ -144,7 +144,7 @@ async function registerMain() {
   registerWizardIpc();
   const { registerServicesIpc } = await import('../servicesIpc');
   registerServicesIpc();
-  // A dev run's (D205), registered by main's devMemory.ts.
+  // A dev run's memory log, registered by main's devMemory.ts.
   const { registerDevMemoryIpc } = await import('../devMemoryIpc');
   registerDevMemoryIpc();
   // control/accessPrompt.ts listens for its answer only while a prompt is
@@ -250,7 +250,6 @@ describe('IPC channel set', () => {
           "db:reorderTasks",
           "db:restoreProject",
           "db:saveProject",
-          "db:saveTask",
           "diffComments:delete",
           "diffComments:list",
           "diffComments:move",

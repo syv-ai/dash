@@ -45,29 +45,6 @@ export const projectInputSchema = z.looseObject({
   updatedAt: z.string().optional(),
 });
 
-/** `db:saveTask` —
- *  `Partial<Task> & { projectId: string; name: string; branch: string; path: string }`. */
-export const taskInputSchema = z.looseObject({
-  id: z.string().optional(),
-  projectId: z.string(),
-  name: z.string(),
-  branch: z.string(),
-  path: z.string(),
-  useWorktree: z.boolean().optional(),
-  permissionMode: permissionModeSchema.optional(),
-  model: taskModelSchema.optional(),
-  branchCreatedByDash: z.boolean().optional(),
-  linkedItems: z.array(linkedItemSchema).nullable().optional(),
-  contextPrompt: z.string().nullable().optional(),
-  archivedAt: z.string().nullable().optional(),
-  dashAccess: z.boolean().optional(),
-  parentTaskId: z.string().nullable().optional(),
-  sortOrder: z.number().optional(),
-  tokensBackfilledAt: z.string().nullable().optional(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-});
-
 const createTaskCommon = {
   projectId: z.string(),
   name: z.string().min(1),

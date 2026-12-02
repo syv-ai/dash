@@ -18,7 +18,7 @@ import type {
   TaskPort,
   PortSource,
 } from '@shared/types';
-import { isPermissionMode } from '@shared/types';
+import { isPermissionMode, TASK_MODELS } from '@shared/types';
 import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -57,9 +57,10 @@ function normalizePermissionMode(value: string | null | undefined): PermissionMo
   return isPermissionMode(value) ? value : 'default';
 }
 
-const TASK_MODELS: readonly TaskModel[] = ['default', 'opus', 'sonnet', 'haiku', 'fable'];
 function normalizeModel(value: string | null | undefined): TaskModel {
-  return TASK_MODELS.includes(value as TaskModel) ? (value as TaskModel) : 'default';
+  return (TASK_MODELS as readonly string[]).includes(value ?? '')
+    ? (value as TaskModel)
+    : 'default';
 }
 
 export class DatabaseService {
@@ -250,6 +251,7 @@ export class DatabaseService {
     return occupant ? { id: occupant.id, name: occupant.name } : null;
   }
 
+  /** Insert a new task; a change to one goes through updateTask. */
   static saveTask(
     data: Partial<Omit<Task, 'env'>> & {
       projectId: string;
@@ -266,7 +268,7 @@ export class DatabaseService {
     const now = new Date().toISOString();
 
     if (data.useWorktree === false) {
-      const conflict = this.findFolderOccupant(data.projectId, data.path, data.branch, id);
+      const conflict = this.findFolderOccupant(data.projectId, data.path, data.branch);
       if (conflict) {
         throw new FolderOccupiedError(
           `Cannot save non-worktree task at "${data.path}": active task "${conflict.name}" already occupies this directory. Archive it first.`,
@@ -279,7 +281,7 @@ export class DatabaseService {
     // Wrap read-min + insert in a transaction so concurrent creates don't race on sortOrder
     db.transaction((tx) => {
       let sortOrder = data.sortOrder;
-      if (sortOrder === undefined && !data.id) {
+      if (sortOrder === undefined) {
         const minRow = tx
           .select({ min: sql<number | null>`MIN(${tasks.sortOrder})` })
           .from(tasks)
@@ -314,22 +316,6 @@ export class DatabaseService {
           sortOrder: sortOrder ?? 0,
           createdAt: now,
           updatedAt: now,
-        })
-        // INSERT-only for the deep config fields on purpose: `useWorktree` is
-        // immutable, and `contextPrompt`, `dashAccess`, `favorite`, the launch
-        // options and `parentTaskId` have their own setters (or are fixed at
-        // creation), so a partial save like a rename can't null them out.
-        .onConflictDoUpdate({
-          target: tasks.id,
-          set: {
-            name: data.name,
-            branch: data.branch,
-            path: data.path,
-            permissionMode: data.permissionMode ?? 'default',
-            model: data.model ?? 'default',
-            linkedItems: linkedItemsJson,
-            updatedAt: now,
-          },
         })
         .run();
     });
@@ -367,6 +353,17 @@ export class DatabaseService {
     // options go last: they can refuse (an env write), and they update the
     // in-memory unreadable marks once their row is written.
     getDb().transaction(() => {
+      const settings: Partial<typeof tasks.$inferInsert> = {};
+      if (patch.name !== undefined) settings.name = patch.name;
+      if (patch.permissionMode !== undefined) settings.permissionMode = patch.permissionMode;
+      if (patch.model !== undefined) settings.model = patch.model;
+      if (Object.keys(settings).length > 0) {
+        getDb()
+          .update(tasks)
+          .set({ ...settings, updatedAt: new Date().toISOString() })
+          .where(eq(tasks.id, id))
+          .run();
+      }
       if (patch.favorite !== undefined) this.setTaskFavorite(id, patch.favorite);
       if (patch.protected !== undefined) this.setTaskProtected(id, patch.protected);
       if (patch.dashAccess !== undefined) this.setTaskDashAccess(id, patch.dashAccess);
@@ -374,9 +371,8 @@ export class DatabaseService {
     });
   }
 
-  /** Turn a task's Dash access (dashctl, the control API) on or off. Kept
-   *  separate from saveTask so partial saves can't flip it. */
-  static setTaskDashAccess(id: string, enabled: boolean): void {
+  /** Turn a task's Dash access (dashctl, the control API) on or off. */
+  private static setTaskDashAccess(id: string, enabled: boolean): void {
     const db = getDb();
     db.update(tasks)
       .set({ dashAccess: enabled, updatedAt: new Date().toISOString() })
@@ -384,8 +380,7 @@ export class DatabaseService {
       .run();
   }
 
-  /** Change a task's launch options (the keys given only). Kept separate
-   *  from saveTask so partial saves can't reset them. */
+  /** Change a task's launch options (the keys given only). */
   static setTaskLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): void {
     const set: Partial<typeof tasks.$inferInsert> = {};
     if (patch.extraArgs !== undefined) set.extraArgs = patch.extraArgs?.trim() || null;
@@ -478,9 +473,8 @@ export class DatabaseService {
     }
   }
 
-  /** Protect a task from agents archiving or deleting it, or not. Kept
-   *  separate from saveTask so partial saves can't lift it. */
-  static setTaskProtected(id: string, value: boolean): void {
+  /** Protect a task from agents archiving or deleting it, or not. */
+  private static setTaskProtected(id: string, value: boolean): void {
     const db = getDb();
     db.update(tasks)
       .set({ protected: value, updatedAt: new Date().toISOString() })
@@ -490,7 +484,7 @@ export class DatabaseService {
 
   /** Mark a task a favourite or not. Leaves `updatedAt` alone: pinning a
    *  task isn't activity, and the task list orders by recency. */
-  static setTaskFavorite(id: string, favorite: boolean): void {
+  private static setTaskFavorite(id: string, favorite: boolean): void {
     const db = getDb();
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }

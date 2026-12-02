@@ -37,11 +37,11 @@ import {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  writeLocalTaskDefaults,
+  saveLocalTaskDefaults,
   writeWorkspaceConfig,
   broadcastProjectsChanged,
 } from '@main/services/projects';
-import { LOCAL_CONFIG_EXCLUDE_ENTRY, GitService, mainCheckout } from '@main/services/git';
+import { GitService, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
@@ -166,11 +166,10 @@ export function projectDeps(): ProjectCapabilityDeps {
       }
       if (patch.extraArgs !== undefined || patch.addDirs !== undefined) {
         const own = loadLocalTaskDefaults(projectPath);
-        writeLocalTaskDefaults(projectPath, {
+        await saveLocalTaskDefaults(projectPath, {
           extraArgs: patch.extraArgs ?? own.extraArgs,
           addDirs: patch.addDirs ?? own.addDirs,
         });
-        await GitService.ensureExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
       }
     },
     detectGit: (folderPath) => GitService.detectRepo(folderPath),
@@ -216,18 +215,7 @@ export function taskDeps(): TaskCapabilityDeps {
     archiveTask: (id) => TaskService.archive(id),
     restoreTask: (id) => TaskService.restore(id),
     deleteTask: (id, opts) => TaskService.delete(id, opts),
-    setLaunchOptions: (id, patch) => {
-      DatabaseService.setTaskLaunchOptions(id, patch);
-      const task = DatabaseService.getTask(id)!;
-      taskEvents.emitChanged(task.projectId);
-      return task;
-    },
-    setProtected: (id, value) => {
-      DatabaseService.setTaskProtected(id, value);
-      const task = DatabaseService.getTask(id)!;
-      taskEvents.emitChanged(task.projectId);
-      return task;
-    },
+    updateTask: (id, patch) => TaskService.update(id, patch),
     listAgents,
     restartSession: restartAndStartTaskSession,
     startSession: (id) => startTaskSession(id),

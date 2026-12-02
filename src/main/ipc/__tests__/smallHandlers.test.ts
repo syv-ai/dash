@@ -33,7 +33,6 @@ const m = vi.hoisted(() => {
       saveProject: fn(),
       setProjectArchived: fn(),
       getTasks: fn(),
-      saveTask: fn(),
       reorderTasks: fn(),
     },
     claude: {
@@ -53,8 +52,7 @@ const m = vi.hoisted(() => {
       setActive: fn(),
       onChange: fn(),
     },
-    stopTaskSession: fn(),
-    deleteProject: fn(),
+    tasks: { deleteProject: fn(), archiveProject: fn(), restoreProject: fn() },
     sendTo: fn(),
     tuiHost: { routeMessage: fn() },
   };
@@ -73,11 +71,8 @@ vi.mock('@main/services/comments', () => ({
 }));
 vi.mock('@main/services/claude', () => m.claude);
 vi.mock('@main/services/health', () => ({ systemHealthService: m.health }));
-vi.mock('@main/services/session', () => ({
-  stopTaskSession: m.stopTaskSession,
-  getDrawerTabs: () => m.tabs,
-}));
-vi.mock('@main/services/tasks', () => ({ TaskService: { deleteProject: m.deleteProject } }));
+vi.mock('@main/services/session', () => ({ getDrawerTabs: () => m.tabs }));
+vi.mock('@main/services/tasks', () => ({ TaskService: m.tasks }));
 vi.mock('@main/wizard', () => ({
   decideWizardStart: vi.fn(),
   wizardHost: () => m.tuiHost,
@@ -162,9 +157,12 @@ describe('what the handlers make of the wire', () => {
     expect(await invoke('autoUpdate:quitAndInstall')).toEqual(answer);
   });
 
-  it('db:restoreProject un-archives the project', async () => {
+  it('db:archiveProject and db:restoreProject hand the project to TaskService', async () => {
+    m.tasks.archiveProject.mockResolvedValue(undefined);
+    expect(await invoke('db:archiveProject', 'p1')).toEqual(ok());
+    expect(m.tasks.archiveProject).toHaveBeenCalledWith('p1');
     expect(await invoke('db:restoreProject', 'p1')).toEqual(ok());
-    expect(m.db.setProjectArchived).toHaveBeenCalledWith('p1', false);
+    expect(m.tasks.restoreProject).toHaveBeenCalledWith('p1');
   });
 
   it('diffComments:pruneForTask keeps the comments on the files that exist and says how many went', async () => {
@@ -191,29 +189,6 @@ describe('what the handlers make of the wire', () => {
   it('db:saveProject counts a project without an id as added', async () => {
     await invoke('db:saveProject', { name: 'n', path: '/p' });
     expect(m.telemetry.capture).toHaveBeenCalledWith('project_added', { source: 'ui' });
-  });
-
-  it('db:saveTask updates an existing task and refuses one without an id', async () => {
-    const task = { id: 't1', projectId: 'p1', name: 'n', branch: 'b', path: '/t' };
-    m.db.saveTask.mockReturnValue(row);
-    expect(await invoke('db:saveTask', task)).toEqual(ok(row));
-    expect(await invoke('db:saveTask', { ...task, id: undefined })).toMatchObject({
-      success: false,
-      error: expect.stringContaining('task:create'),
-    });
-    expect(m.db.saveTask).toHaveBeenCalledOnce();
-  });
-
-  it('db:archiveProject stops the live sessions, then archives', async () => {
-    m.db.getTasks.mockReturnValue([
-      { id: 'live', name: 'a', jobId: 'j1' },
-      { id: 'asleep', name: 'b' },
-      { id: 'gone', name: 'c', jobId: 'j2', archivedAt: '2026-01-01' },
-    ]);
-    m.stopTaskSession.mockResolvedValue(undefined);
-    expect(await invoke('db:archiveProject', 'p1')).toEqual(ok());
-    expect(m.stopTaskSession.mock.calls).toEqual([['live', 'project_archived']]);
-    expect(m.db.setProjectArchived).toHaveBeenCalledWith('p1', true);
   });
 
   it('telemetry:capture sends an event the renderer may send, with its properties, and drops any other', async () => {
@@ -373,7 +348,6 @@ describe('validation', () => {
     ['db:archiveProject', [1]],
     ['db:restoreProject', [1]],
     ['db:getTasks', [1]],
-    ['db:saveTask', [{ id: 't1' }]],
     ['db:reorderTasks', [{ projectId: 'p1' }]],
     ['tokenStats:getProject', [1]],
     ['watch:release', [{ kind: 'scratchpad', taskId: '' }]],

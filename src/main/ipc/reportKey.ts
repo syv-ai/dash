@@ -27,7 +27,7 @@ type RowOps<C, A> = C extends keyof OpsOverride ? OpsOverride[C] : Literals<A>;
 export interface ReportKeyRow<A, O extends string = Literals<A>> {
   /** Runs on the raw, unvalidated argument: a throw, or a value outside `ops`, reports the bare channel. */
   readonly op: (first: A) => unknown;
-  /** The only ops that may reach telemetry, so no renderer string does (D166). */
+  /** The only ops that may reach telemetry, so no renderer string does. */
   readonly ops: readonly O[];
 }
 
@@ -76,18 +76,21 @@ const WATCH: ReportKeyRow<WatchTopic> = {
   }),
 };
 
-/** Each IPC-merge step adds its channel's row here (D166). */
+/** One row per channel that merged several, naming the ops it may report. */
 const ROWS: ReportKeyRows = {
   'watch:hold': WATCH,
   'watch:release': WATCH,
   'git:index': { op: (req) => req.op, ops: allOps<GitIndexOp>({ stage: true, unstage: true }) },
   'task:update': {
-    // A multi-key patch reports the bare channel (D166 allows it): none is sent today.
+    // A multi-key patch has no one op, so it reports the bare channel; none is sent today.
     op: ({ patch }) => {
       const keys = Object.keys(patch);
       return keys.length === 1 ? keys[0] : undefined;
     },
     ops: allOps<keyof TaskPatch>({
+      name: true,
+      permissionMode: true,
+      model: true,
       favorite: true,
       protected: true,
       dashAccess: true,

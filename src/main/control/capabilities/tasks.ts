@@ -17,6 +17,7 @@ import type {
   Task,
   TaskEnvChange,
   TaskLaunchOptions,
+  TaskPatch,
 } from '@shared/types';
 import { TASK_EFFORTS } from '@shared/effort';
 import { launchOptionsProblem } from '@shared/launchOptions';
@@ -75,10 +76,8 @@ export interface TaskCapabilityDeps {
   archiveTask(id: string): Promise<void>;
   restoreTask(id: string): Promise<void>;
   deleteTask(id: string, opts: DeleteTaskOptions): Promise<void>;
-  /** Save a task's launch options (the keys given), as Task settings does. */
-  setLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): StoredTask;
-  /** Protect a task from agents archiving or deleting it. */
-  setProtected(id: string, value: boolean): StoredTask;
+  /** Save a patch to a task (TaskService.update), as Task settings does. */
+  updateTask(id: string, patch: TaskPatch): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(projectPath: string, pluginDirs: string[]): Promise<AgentDefinition[]>;
@@ -1295,33 +1294,37 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (ctx, input) => {
         const task = taskOrThrow(input.taskId);
         assertNotArchived(task);
-        const patch: Partial<TaskLaunchOptions> = {};
+        const launchOptions: Partial<TaskLaunchOptions> = {};
         if (input.effort !== undefined)
-          patch.effort = input.effort === 'default' ? null : input.effort;
-        if (input.addDir !== undefined) patch.addDirs = normalizeAddDirs(input.addDir);
-        if (input.extraArgs !== undefined) patch.extraArgs = input.extraArgs.trim() || null;
+          launchOptions.effort = input.effort === 'default' ? null : input.effort;
+        if (input.addDir !== undefined) launchOptions.addDirs = normalizeAddDirs(input.addDir);
+        if (input.extraArgs !== undefined) {
+          launchOptions.extraArgs = input.extraArgs.trim() || null;
+        }
         const given = envOf(input.env);
         const env = envChange(task.env, given, input.unset);
-        if (env !== undefined) patch.env = env;
+        if (env !== undefined) launchOptions.env = env;
         if (input.denyInsteadOfPrompting !== undefined) {
-          patch.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
+          launchOptions.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
         }
         assertLaunchOptions(ctx.caller, {
-          extraArgs: patch.extraArgs,
-          addDirs: patch.addDirs,
+          extraArgs: launchOptions.extraArgs,
+          addDirs: launchOptions.addDirs,
           env: given?.env,
         });
         assertCanSetProtected(input.protected);
-        const relaunch = Object.keys(patch).length > 0;
+        const relaunch = Object.keys(launchOptions).length > 0;
         if (!relaunch && input.protected === undefined) {
           throw new ControlError(
             400,
             'nothing to change: give --effort, --add-dir, --extra-args, --env, --unset, --deny-instead-of-prompting or --protected',
           );
         }
-        // The launch options first: a refused env write then changes nothing.
-        if (relaunch) deps.setLaunchOptions(task.id, patch);
-        if (input.protected !== undefined) deps.setProtected(task.id, input.protected);
+        // One write: a refused env write changes nothing, the protection included.
+        deps.updateTask(task.id, {
+          launchOptions: relaunch ? launchOptions : undefined,
+          protected: input.protected,
+        });
         // Like Task settings: a session (live or parked) holds the old flags.
         const started = relaunch && task.jobId !== null ? await deps.restartSession(task.id) : null;
         return {

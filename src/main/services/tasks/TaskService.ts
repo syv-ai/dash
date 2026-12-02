@@ -10,11 +10,12 @@ import type {
   RemoveWorktreeOptions,
   StoredTask,
   Task,
+  TaskPatch,
 } from '@shared/types';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { DatabaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
-import { GitService } from '@main/services/git';
+import { GitService, gitDirs } from '@main/services/git';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
 import { WorkspacePortsRuntime, forgetPortsTask, watchPortsConfig } from '@main/services/ports';
@@ -22,6 +23,8 @@ import { loadWorkspaceConfig } from '@main/services/projects';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
+import { sessionPtyId } from '@shared/ptyIds';
+import { IpcError } from '@main/utils/errors';
 import {
   setInitialPrompt,
   startTaskSession,
@@ -30,6 +33,7 @@ import {
   listForTask,
   killPtyAwait,
   forgetSessionTask,
+  supervisorService,
 } from '@main/services/session';
 import { taskEvents } from './taskEvents';
 import { taskLifecycle } from './taskLifecyclePort';
@@ -52,8 +56,9 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
   ]);
 }
 
-/** Task lifecycle: create, archive, restore, delete. The task dialog and the
- *  control API both come here, so the side effects happen the same way whoever asked. */
+/** Task lifecycle: create, update, archive, restore, delete, adopt. The task
+ *  dialog and the control API both come here, so the side effects happen the
+ *  same way whoever asked. */
 export class TaskService {
   static async create(
     input: CreateTaskInput,
@@ -214,6 +219,25 @@ export class TaskService {
     return { task: DatabaseService.getTask(task.id) ?? task, session };
   }
 
+  /**
+   * Change a task's name, flags and launch settings: every check before the
+   * write, so a refused patch changes nothing. Protection applies at the next
+   * archive or delete over dashctl; the rest at the next session start, which
+   * the caller makes when a session runs (applySessionSetting, tasks.configure).
+   */
+  static update(id: string, patch: TaskPatch): StoredTask {
+    const task = DatabaseService.getTask(id);
+    if (!task) throw new IpcError(`No Dash task ${id}`, 'NOT_FOUND');
+    if (Object.values(patch).every((value) => value === undefined)) {
+      throw new IpcError('Nothing to update', 'VALIDATION');
+    }
+    const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
+    if (problem) throw new IpcError(problem, 'VALIDATION');
+    DatabaseService.updateTask(id, patch);
+    taskEvents.emitChanged(task.projectId);
+    return DatabaseService.getTask(id) ?? task;
+  }
+
   /** Link issues / work items to a task as the dialog does at creation: stored,
    *  added to the persisted context (re-injected on /clear and /compact, never
    *  sent to the running session), and the branch commented on each new item. */
@@ -277,6 +301,57 @@ export class TaskService {
     if (removed) TelemetryService.capture('worktree_removed');
     TelemetryService.capture('task_deleted');
     taskEvents.emitChanged(task.projectId);
+  }
+
+  /**
+   * Archive a project: every live session in it sleeps (`claude stop`), as
+   * with an archived task. Its tasks keep their own archived state, so
+   * restoring the project brings it back as it was.
+   */
+  static async archiveProject(projectId: string): Promise<void> {
+    const live = DatabaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
+    await Promise.all(
+      live.map((t) =>
+        stopTaskSession(t.id, 'project_archived').catch((err) =>
+          console.warn(`[TaskService] archiveProject: session stop failed for ${t.name}:`, err),
+        ),
+      ),
+    );
+    DatabaseService.setProjectArchived(projectId, true);
+    TelemetryService.capture('project_archived');
+  }
+
+  static restoreProject(projectId: string): void {
+    DatabaseService.setProjectArchived(projectId, false);
+    TelemetryService.capture('project_restored');
+  }
+
+  /**
+   * Turn a supervisor session Dash doesn't own into a task at its cwd. The
+   * branch is read from the folder; the task uses a worktree when the cwd is
+   * a linked worktree of its repository (its git dir isn't the common one).
+   */
+  static async adopt(projectId: string, jobId: string): Promise<StoredTask> {
+    const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
+    if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
+    if (DatabaseService.getTaskByJobId(jobId)) {
+      throw new IpcError('That session already belongs to a task', 'VALIDATION');
+    }
+    // A plain folder, or git that can't tell: in place, with no branch label.
+    const dirs = gitDirs(row.cwd);
+    const branch = dirs ? ((await GitService.getBranch(row.cwd)) ?? '') : '';
+    await killPtyAwait(sessionPtyId(jobId));
+    const task = DatabaseService.saveTask({
+      projectId,
+      name: row.name || `session ${jobId}`,
+      branch,
+      path: row.cwd,
+      useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
+    });
+    DatabaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+    TelemetryService.capture('session_adopted');
+    taskEvents.emitChanged(projectId);
+    return DatabaseService.getTask(task.id) ?? task;
   }
 
   /** Delete a project: each task, archived ones too, through `delete`; then the row. */

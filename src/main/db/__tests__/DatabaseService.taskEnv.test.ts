@@ -56,7 +56,7 @@ beforeEach(() => {
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 });
 
-describe('DatabaseService task env (D159)', () => {
+describe('DatabaseService task env, encrypted with the keychain', () => {
   it('keeps values encrypted under a keychain: the task shows names only, the session start reads them', async () => {
     const DatabaseService = await freshRun();
     const t = DatabaseService.saveTask({ ...base, env: { API_URL: 'https://secret@host' } });
@@ -119,7 +119,8 @@ describe('DatabaseService task env (D159)', () => {
     ).toThrow(refused);
     expect(column(t.id)).toBe(before);
     // Everything else still saves: a rename, a task without env.
-    expect(DatabaseService.saveTask({ ...base, id: t.id, name: 'renamed' }).name).toBe('renamed');
+    DatabaseService.updateTask(t.id, { name: 'renamed' });
+    expect(DatabaseService.getTask(t.id)?.name).toBe('renamed');
     DatabaseService.setTaskLaunchOptions(t.id, { effort: 'high' });
   });
 

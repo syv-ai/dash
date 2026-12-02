@@ -40,7 +40,6 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     restoreProject: vi.fn(() => ok(undefined)),
     showOpenDialog: vi.fn(() => ok([])),
     detectGit: vi.fn(() => ok({ isGitRepo: false, remote: null, branch: null })),
-    saveTask: vi.fn(),
     deleteTask: vi.fn(() => ok(undefined)),
     archiveTask: vi.fn(() => ok(undefined)),
     restoreTask: vi.fn(() => ok(undefined)),

@@ -233,6 +233,10 @@ export type TaskLaunchOptions = Pick<
 
 /** What `task:update` changes on a task: only the keys given, at least one. */
 export type TaskPatch = {
+  name?: string;
+  /** Like the launch options, a running session picks it up when it restarts. */
+  permissionMode?: PermissionMode;
+  model?: TaskModel;
   /** Pinned to the top of the sidebar's task list. */
   favorite?: boolean;
   /** Agents (dashctl) can't archive or delete it. */
@@ -242,7 +246,7 @@ export type TaskPatch = {
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 
-/** `task:update`: change a task's flags and launch options in one write. */
+/** `task:update`: change a task's name, flags and launch settings in one write. */
 export type UpdateTaskInput = { taskId: string; patch: TaskPatch };
 
 /**

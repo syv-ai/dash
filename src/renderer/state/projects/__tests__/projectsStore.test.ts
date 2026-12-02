@@ -537,14 +537,13 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(toast.error).toHaveBeenCalledWith('claude stop failed');
   });
 
-  it('updateTask saves, reloads, and returns the updated task', async () => {
+  it('updateTask sends only the changed key as a patch, never the whole row', async () => {
     const useProjects = await freshStore();
     const updated = task('t1', 'p1', { name: 'renamed' });
-    api.saveTask.mockResolvedValue({ success: true, data: updated });
-    api.getTasks.mockResolvedValue({ success: true, data: [updated] });
+    api.updateTask.mockResolvedValue({ success: true, data: updated });
     const result = await useProjects.getState().updateTask(task('t1', 'p1'), { name: 'renamed' });
     expect(result?.name).toBe('renamed');
-    expect(api.saveTask).toHaveBeenCalled();
+    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { name: 'renamed' } });
   });
 });
 
@@ -735,7 +734,6 @@ describe('projectsStore createTask', () => {
     expect(ok).toBe(true);
     expect(api.createTask).toHaveBeenCalledWith({ ...options, projectId: 'p1' });
     expect(api.createTask).toHaveBeenCalledTimes(1);
-    expect(api.saveTask).not.toHaveBeenCalled();
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t9']);
     expect(useProjects.getState().activeTaskId).toBe('t9');
     expect(useProjects.getState().isCreatingTask).toBe(false);

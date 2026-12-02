@@ -1,10 +1,9 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse, IpcError } from './validate';
-import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
+import { errorResponse } from './validate';
+import { deleteTaskOptionsSchema, projectInputSchema } from './schemas';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
-import { stopTaskSession } from '@main/services/session';
 import { TaskService } from '@main/services/tasks';
 
 export function registerDbIpc(): void {
@@ -32,25 +31,12 @@ export function registerDbIpc(): void {
   });
 
   handle('db:archiveProject', [z.string()], async (_event, id) => {
-    // Every live session in the project sleeps (`claude stop`), as with an
-    // archived task; tasks keep their own archived state, so restoring the
-    // project brings it back as it was.
-    const live = DatabaseService.getTasks(id).filter((t) => t.jobId && !t.archivedAt);
-    await Promise.all(
-      live.map((t) =>
-        stopTaskSession(t.id, 'project_archived').catch((err) =>
-          console.warn(`[db:archiveProject] session stop failed for ${t.name}:`, err),
-        ),
-      ),
-    );
-    DatabaseService.setProjectArchived(id, true);
-    TelemetryService.capture('project_archived');
+    await TaskService.archiveProject(id);
     return { success: true };
   });
 
   handle('db:restoreProject', [z.string()], (_event, id) => {
-    DatabaseService.setProjectArchived(id, false);
-    TelemetryService.capture('project_restored');
+    TaskService.restoreProject(id);
     return { success: true };
   });
 
@@ -58,15 +44,6 @@ export function registerDbIpc(): void {
 
   handle('db:getTasks', [z.string()], (_event, projectId) => {
     const data = DatabaseService.getTasks(projectId);
-    return { success: true, data };
-  });
-
-  handle('db:saveTask', [taskInputSchema], (_event, task) => {
-    // Updates only: a new task goes through task:create (TaskService), which
-    // owns the creation side effects (ports, telemetry, first prompt).
-    if (!task.id)
-      throw new IpcError('db:saveTask updates an existing task; use task:create', 'VALIDATION');
-    const data = DatabaseService.saveTask(task);
     return { success: true, data };
   });
 

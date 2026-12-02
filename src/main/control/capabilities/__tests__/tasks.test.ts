@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import type { ActivityInfo, CreateTaskInput, StoredTask, TaskLaunchOptions } from '@shared/types';
+import type { ActivityInfo, CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -131,14 +131,10 @@ beforeEach(() => {
       state: 'New',
     })),
     linkItems: vi.fn(async (taskId: string) => tasks.find((t) => t.id === taskId)!),
-    setProtected: vi.fn((id: string, value: boolean) => {
+    updateTask: vi.fn((id: string, patch: TaskPatch) => {
       const task = tasks.find((t) => t.id === id)!;
-      task.protected = value;
-      return task;
-    }),
-    setLaunchOptions: vi.fn((id: string, patch: Partial<TaskLaunchOptions>) => {
-      const task = tasks.find((t) => t.id === id)!;
-      const { env, ...rest } = patch;
+      if (patch.protected !== undefined) task.protected = patch.protected;
+      const { env, ...rest } = patch.launchOptions ?? {};
       Object.assign(task, rest);
       // As main keeps it: names only, never a value.
       if (env) task.env = Object.fromEntries(Object.keys(env).map((k) => [k, 'saved' as const]));
@@ -787,7 +783,7 @@ describe('protected tasks', () => {
       protected: true,
     });
     expect(result).toMatchObject({ restarted: false, task: { protected: true } });
-    expect(deps.setLaunchOptions).not.toHaveBeenCalled();
+    expect(deps.updateTask.mock.calls).toEqual([['child', { protected: true }]]);
     expect(deps.restartSession).not.toHaveBeenCalled();
     for (const call of [
       registry.call(orch, 'tasks.configure', { taskId: 'child', protected: false }),
@@ -1208,9 +1204,11 @@ describe('tasks.configure', () => {
       effort: 'high',
       addDir: ['/lib', ''],
     });
-    expect(deps.setLaunchOptions).toHaveBeenCalledWith('child', {
-      effort: 'high',
-      addDirs: ['/lib'],
+    expect(deps.updateTask).toHaveBeenCalledWith('child', {
+      launchOptions: {
+        effort: 'high',
+        addDirs: ['/lib'],
+      },
     });
     expect(deps.restartSession).toHaveBeenCalledWith('child');
     expect(result).toMatchObject({ restarted: true, task: { effort: 'high', addDirs: ['/lib'] } });
@@ -1222,9 +1220,11 @@ describe('tasks.configure', () => {
       effort: 'default',
       extraArgs: '  ',
     });
-    expect(deps.setLaunchOptions).toHaveBeenCalledWith('sibling', {
-      effort: null,
-      extraArgs: null,
+    expect(deps.updateTask).toHaveBeenCalledWith('sibling', {
+      launchOptions: {
+        effort: null,
+        extraArgs: null,
+      },
     });
     expect(deps.restartSession).not.toHaveBeenCalled();
     expect(result).toMatchObject({ restarted: false });
@@ -1259,7 +1259,7 @@ describe('tasks.configure', () => {
       extraArgs: '--chrome',
     });
     await registry.call(orch, 'tasks.configure', { taskId: 'child', extraArgs: '--tools Read' });
-    expect(deps.setLaunchOptions).toHaveBeenCalledTimes(2);
+    expect(deps.updateTask).toHaveBeenCalledTimes(2);
   });
 
   it("sets a child's env and deny-instead-of-prompting from its parent, keeping its other vars", async () => {
@@ -1271,9 +1271,11 @@ describe('tasks.configure', () => {
       env: ['SEAT=lead', 'NOTE=a=b'],
       denyInsteadOfPrompting: true,
     });
-    expect(deps.setLaunchOptions).toHaveBeenCalledWith('child', {
-      env: { SEAT: 'lead', API_URL: null, NOTE: 'a=b' },
-      denyInsteadOfPrompting: true,
+    expect(deps.updateTask).toHaveBeenCalledWith('child', {
+      launchOptions: {
+        env: { SEAT: 'lead', API_URL: null, NOTE: 'a=b' },
+        denyInsteadOfPrompting: true,
+      },
     });
     expect(result).toMatchObject({ restarted: true, task: { denyInsteadOfPrompting: true } });
     expect((result as { task: Record<string, unknown> }).task).not.toHaveProperty('env');
@@ -1289,16 +1291,20 @@ describe('tasks.configure', () => {
   it("removes a var with --unset, drops all with --env '', and replaces them with --env '' and assignments", async () => {
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', unset: ['NOTE'] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { SEAT: null } });
+    expect(deps.updateTask).toHaveBeenLastCalledWith('child', {
+      launchOptions: { env: { SEAT: null } },
+    });
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: [''] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: {} });
+    expect(deps.updateTask).toHaveBeenLastCalledWith('child', { launchOptions: { env: {} } });
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['', 'TEAM=a'] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { TEAM: 'a' } });
+    expect(deps.updateTask).toHaveBeenLastCalledWith('child', {
+      launchOptions: { env: { TEAM: 'a' } },
+    });
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: [''], unset: ['NOTE'] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: {} });
+    expect(deps.updateTask).toHaveBeenLastCalledWith('child', { launchOptions: { env: {} } });
   });
 
   it('refuses a bare name, removing a var the task lacks or one the call sets, and changes nothing', async () => {
@@ -1322,15 +1328,17 @@ describe('tasks.configure', () => {
         registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', env: ['SEAT'] }),
       ),
     ).toEqual({ status: 400, message: '--env SEAT: write KEY=VALUE' });
-    expect(deps.setLaunchOptions).not.toHaveBeenCalled();
+    expect(deps.updateTask).not.toHaveBeenCalled();
     expect(deps.createTask).not.toHaveBeenCalled();
   });
 
   it("lets a task set a child's var beside a code-running one a person set, which it keeps", async () => {
     tasks.find((t) => t.id === 'child')!.env = { NODE_OPTIONS: 'saved' };
     await registry.call(asTask('me'), 'tasks.configure', { taskId: 'child', env: ['SEAT=lead'] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', {
-      env: { NODE_OPTIONS: null, SEAT: 'lead' },
+    expect(deps.updateTask).toHaveBeenLastCalledWith('child', {
+      launchOptions: {
+        env: { NODE_OPTIONS: null, SEAT: 'lead' },
+      },
     });
   });
 
@@ -1362,7 +1370,7 @@ describe('tasks.configure', () => {
     ).toBe(403);
     // A person (an outside orchestrator) may.
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['NODE_OPTIONS=--x'] });
-    expect(deps.setLaunchOptions).toHaveBeenCalledTimes(1);
+    expect(deps.updateTask).toHaveBeenCalledTimes(1);
   });
 
   it('says it did not restart when the folder now needs trust', async () => {
@@ -1388,7 +1396,7 @@ describe('tasks.configure', () => {
     expect(
       await status(registry.call(asTask('me'), 'tasks.configure', { taskId: 'me', effort: 'low' })),
     ).toBe(403);
-    expect(deps.setLaunchOptions).not.toHaveBeenCalled();
+    expect(deps.updateTask).not.toHaveBeenCalled();
   });
 });
 

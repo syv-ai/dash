@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
 import {
+  createTaskInputSchema,
   diffCommentInputSchema,
   diffCommentMoveSchema,
   diffCommentMovesSchema,
   portsViewToMainSchema,
   projectInputSchema,
-  taskInputSchema,
 } from '../schemas';
 import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
 import type { PortsViewToMain } from '@shared/portsWizardProtocol';
@@ -56,33 +56,23 @@ describe('domain schemas', () => {
     expect((parsed as Record<string, unknown>).futureField).toBe('keep');
   });
 
-  it('taskInputSchema requires projectId, name, branch, path', () => {
-    expect(
-      taskInputSchema.safeParse({ projectId: 'a', name: 'n', branch: 'b', path: '/p' }).success,
-    ).toBe(true);
-    expect(taskInputSchema.safeParse({ name: 'n' }).success).toBe(false);
-  });
-
-  it('taskInputSchema holds each linked item to its provider', () => {
-    const task = { projectId: 'a', name: 'n', branch: 'b', path: '/p' };
-    const github = { provider: 'github', id: 1, title: 't', url: 'u' };
-    const ado = { provider: 'ado', id: 2, title: 't', url: 'u', type: 'Bug', state: 'New' };
-    expect(taskInputSchema.safeParse({ ...task, linkedItems: [github, ado] }).success).toBe(true);
-    const adoWithoutType = { provider: 'ado', id: 2, title: 't', url: 'u', state: 'New' };
-    expect(taskInputSchema.safeParse({ ...task, linkedItems: [adoWithoutType] }).success).toBe(
-      false,
-    );
-  });
-
-  it('taskInputSchema rejects an invalid permissionMode', () => {
-    const bad = taskInputSchema.safeParse({
+  it('createTaskInputSchema holds each linked item to its provider', () => {
+    const task = {
+      kind: 'in-place-no-git',
       projectId: 'a',
       name: 'n',
-      branch: 'b',
-      path: '/p',
-      permissionMode: 'nope',
-    });
-    expect(bad.success).toBe(false);
+      permissionMode: 'default',
+      model: 'default',
+    };
+    const github = { provider: 'github', id: 1, title: 't', url: 'u' };
+    const ado = { provider: 'ado', id: 2, title: 't', url: 'u', type: 'Bug', state: 'New' };
+    expect(createTaskInputSchema.safeParse({ ...task, linkedItems: [github, ado] }).success).toBe(
+      true,
+    );
+    const adoWithoutType = { provider: 'ado', id: 2, title: 't', url: 'u', state: 'New' };
+    expect(
+      createTaskInputSchema.safeParse({ ...task, linkedItems: [adoWithoutType] }).success,
+    ).toBe(false);
   });
 
   it('permissionModeSchema accepts the three valid modes', () => {

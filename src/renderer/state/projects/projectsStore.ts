@@ -121,7 +121,12 @@ export interface ProjectsActions {
   restoreTask: (id: string) => Promise<void>;
   /** Put the task to sleep; `reason` is for telemetry ('manual' by default). */
   closeTask: (id: string, reason?: RendererSleepReason) => Promise<void>;
-  updateTask: (taskItem: Task, patch: Partial<Task>) => Promise<Task | null>;
+  /** Rename a task or change its mode or model; returns the updated task. A
+   *  session picks the mode and model up when it restarts. */
+  updateTask: (
+    taskItem: Task,
+    patch: Pick<TaskPatch, 'name' | 'permissionMode' | 'model'>,
+  ) => Promise<Task | null>;
   /** Whether it was deleted (a failure shows its toast). */
   deleteTask: (taskItem: Task, options?: DeleteTaskOptions) => Promise<boolean>;
   /** Whether it was deleted (a failure shows its toast). */
@@ -454,26 +459,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     const resp = await ipc().ptyStopSession(id, reason);
     if (!resp.success) toast.error(resp.error || 'Failed to put task to sleep');
   },
-  updateTask: async (taskItem, patch) => {
-    const resp = await ipc().saveTask({
-      id: taskItem.id,
-      projectId: taskItem.projectId,
-      name: patch.name ?? taskItem.name,
-      branch: taskItem.branch,
-      path: taskItem.path,
-      useWorktree: taskItem.useWorktree,
-      permissionMode: patch.permissionMode ?? taskItem.permissionMode,
-      model: patch.model ?? taskItem.model,
-      branchCreatedByDash: taskItem.branchCreatedByDash,
-      linkedItems: taskItem.linkedItems,
-    });
-    if (!resp.success || !resp.data) {
-      toast.error(resp.error || 'Failed to save task');
-      return null;
-    }
-    await useProjects.getState().loadTasks(taskItem.projectId);
-    return resp.data;
-  },
+  updateTask: (taskItem, patch) => updateTask(taskItem, patch, 'Failed to save task'),
   deleteTask: async (taskItem, options) => {
     // Main removes the worktree (as the dialog asked; branches only when Dash
     // created them), the supervisor session and the row.
