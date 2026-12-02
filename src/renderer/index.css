@@ -55,7 +55,7 @@
   --color-ink-4: hsl(var(--ink-4));
   --color-icon: hsl(var(--icon));
   /* A link in running text (TextLink, Markdown): a soft blue, the one
-     colour outside state (user-requested, PR-review log D191). */
+     colour outside state (user-requested). */
   --color-link: hsl(var(--link));
   /* A changed file's name in the file trees (Files, a PR's files): a calm
      gold, like VS Code's, user-requested (G1). Not warn amber, which
@@ -105,7 +105,7 @@
      folding or resizing (panels, drawers, dialogs, fades, tab indicators). */
   --ease-settle: cubic-bezier(0.33, 1, 0.68, 1);
   /* `ease-calm`: an ease-in-out, for a move that travels or leaves (rows
-     sliding, exits, the task sidebar's planned motion; PR-review log D258, D264), so it
+     sliding, exits, the task sidebar's planned motion), so it
      neither lurches off nor brakes hard. */
   --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
   /* Durations: `quick` only for direct manipulation (hover, colour, press),
@@ -139,7 +139,7 @@
   --animate-breathe: breathe 2.4s ease-in-out infinite;
   /* `animate-breathe-few`: finished, not yet seen: a few of the same breaths,
      then it holds in its colour, so a window left on unseen dots stops
-     drawing (D59). Its own keyframes, so a dot that goes work → unseen starts
+     drawing. Its own keyframes, so a dot that goes work → unseen starts
      its breaths afresh rather than carrying on the work dot's timeline. Each
      breath ends at full opacity, so the hold doesn't jump. */
   --animate-breathe-few: breathe-few 2.4s ease-in-out 3;
@@ -175,7 +175,7 @@
     }
   }
 
-  /* ── Type scale (UI-overhaul log D7): five sizes, nothing else ── */
+  /* ── Type scale: five sizes, nothing else ── */
   --text-*: initial;
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -188,7 +188,7 @@
   --text-xl: 20px;
   --text-xl--line-height: 28px;
 
-  /* ── Radii (UI-overhaul log D7): badges/kbd, controls, rows/menus, sheets, dialogs ── */
+  /* ── Radii: badges/kbd, controls, rows/menus, sheets, dialogs ── */
   --radius-sm: 4px;
   --radius-md: 7px;
   --radius-lg: 8px;
@@ -246,7 +246,7 @@
   top: -9999px;
 }
 
-/* ── Type roles (UI-overhaul log D38): size, weight, ink and tracking in one class ──
+/* ── Type roles: size, weight, ink and tracking in one class ──
    Text that names something uses its role, never a hand-built
    `text-sm font-medium text-ink-2`. Each fixes its colour; don't add a
    `text-ink-*` beside it (pick the role that reads right instead).
@@ -423,7 +423,7 @@
     --ink: 220 6% 91%;
     /* On ground / well / raised — ink-2 12.6 / 11.7 / 10.4, icon 11.1 / 10.2
        / 9.1, ink-3 9.1 / 8.4 / 7.5 (were 9.8 / 9.4 / 8.8, 8.2 / 7.9 / 7.4,
-       6.0 / 5.7 / 5.4 before PR-review log D183): muted labels and resting icons read
+       6.0 / 5.7 / 5.4 before that): muted labels and resting icons read
        light, still under ink (16.2). */
     --ink-2: 220 5% 81%;
     --ink-3: 220 4% 69%;
@@ -712,7 +712,7 @@
 /* Height-animated disclosure — expands from 0 to auto without measuring.
    `ui/primitives/collapsible`'s `CollapsibleContent` renders it: the grid
    around Radix's content, open while that content's `data-state` is; the
-   content is clipped while collapsing. Every drawer folds with it (PR-review log D273), its
+   content is clipped while collapsing. Every drawer folds with it, its
    chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
 .collapse-grid {
   display: grid;
@@ -1197,7 +1197,7 @@
   color: hsl(var(--btn)) !important;
   font-weight: 600;
 }
-/* A comment's kind beside its lines (PR-review log D10: shape, not colour): a dashed
+/* A comment's kind beside its lines (shape, as colour means agent state only): a dashed
  * rule for a note to the agent, a solid one for a PR comment. */
 .monaco-comment-rule-note,
 .monaco-comment-rule-comment {
