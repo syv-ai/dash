@@ -9,13 +9,13 @@
  *   is not called.
  */
 
-export type Unsubscribe = () => void;
+import type { PayloadArgs, Unsubscribe } from '@shared/ipc';
 
-type Args<M, K extends keyof M> = M[K] extends void ? [] : [payload: M[K]];
+export type { Unsubscribe };
 
 export interface EventBus<M> {
-  on<K extends keyof M>(channel: K, handler: (...args: Args<M, K>) => void): Unsubscribe;
-  emit<K extends keyof M>(channel: K, ...args: Args<M, K>): void;
+  on<K extends keyof M>(channel: K, handler: (...args: PayloadArgs<M, K>) => void): Unsubscribe;
+  emit<K extends keyof M>(channel: K, ...args: PayloadArgs<M, K>): void;
   /** Handlers per channel, for tests and the CDP smoke script. A channel with none is absent. */
   counts(): Record<string, number>;
 }

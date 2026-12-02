@@ -25,7 +25,7 @@ import type { ToastPayload } from '../toast';
  * renderer subscribes with `bus.on` (`renderer/platform`), all typed by this map.
  */
 export interface MainEvents {
-  /** `projectId` is absent only from an older sender; then only the task is selected. */
+  /** `projectId` is absent when main couldn't look the task's project up; then only the task is selected. */
   'app:focusTask': { taskId: string; projectId?: string };
   /** `dashctl show`: a file for a task's editor to show. */
   'app:showFile': ShowFileRequest;
@@ -120,9 +120,10 @@ export const SNAPSHOT_EVENTS = [
 
 export type SnapshotEvent = (typeof SNAPSHOT_EVENTS)[number];
 
+/** A channel map's arguments for one channel: its payload, or none for `void`. */
+export type PayloadArgs<M, K extends keyof M> = M[K] extends void ? [] : [payload: M[K]];
+
 /** One payload per event, or none. Multi-argument sends are not allowed. */
-export type EventArgs<K extends MainEvent> = MainEvents[K] extends void
-  ? []
-  : [payload: MainEvents[K]];
+export type EventArgs<K extends MainEvent> = PayloadArgs<MainEvents, K>;
 
 export type Unsubscribe = () => void;

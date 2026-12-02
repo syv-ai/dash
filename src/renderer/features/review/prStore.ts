@@ -53,14 +53,14 @@ export type { BranchPrs } from './prDetectionTargets';
 export const prKey = (provider: PrRef['provider'], number: number): string =>
   `${provider}:${number}`;
 
-/** A project's PR. */
-export interface ProjectPr {
+/** A PR by its project and number: the key a PR's details are fetched under. */
+export interface ProjectPrRef {
   projectId: string;
   number: number;
 }
 
 /** A project's PR as fetched into one checkout: the review reads its commits there. */
-export interface PrTarget extends ProjectPr {
+export interface PrTarget extends ProjectPrRef {
   cwd: string;
 }
 
@@ -136,10 +136,10 @@ export const onBranchPrs = (
     if (state.data && state.data !== before.data) listener(taskId, state.data, before.data);
   });
 
-const detailsId = ({ projectId, number }: ProjectPr): string => `${projectId}\0${number}`;
+const detailsId = ({ projectId, number }: ProjectPrRef): string => `${projectId}\0${number}`;
 
 /** Per project PR: its details (forge only, no git), as the PR cards show. */
-export const prDetails: Resource<ProjectPr, PrDetails> = createResource({
+export const prDetails: Resource<ProjectPrRef, PrDetails> = createResource({
   name: 'prDetails',
   key: detailsId,
   fetch: async ({ projectId, number }) => {

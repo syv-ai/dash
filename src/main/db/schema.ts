@@ -138,7 +138,7 @@ export const taskPorts = sqliteTable(
     envVar: text('env_var'),
     defaultPort: integer('default_port'),
     hostPort: integer('host_port').notNull(),
-    // 'fixed' | 'hash' | 'override' | 'probe' — see PortSource in portAllocator
+    // 'fixed' | 'hash' | 'override' | 'probe' — see PortSource in shared/types
     source: text('source').notNull(),
     // Optional repo-specific service commands (see workspacePortsConfig.ServiceCommands).
     runCommand: text('run_command'),

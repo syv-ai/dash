@@ -1,3 +1,4 @@
+import type { PortSource } from '@shared/types';
 import type { WorkspacePorts, PortDeclaration } from './workspacePortsConfig';
 
 const DEFAULT_SLOTS = 50;
@@ -14,9 +15,6 @@ export function hashOffset(name: string, slots: number, stride: number): number 
   }
   return (Math.abs(h) % slots) * stride;
 }
-
-/** Where a host port ultimately came from. Surfaced in tooltips. */
-export type PortSource = 'fixed' | 'hash' | 'override' | 'probe';
 
 export interface PortAssignment {
   label: string;
