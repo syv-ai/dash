@@ -3,13 +3,7 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
 import { addScheme } from '@shared/links';
-import {
-  createMainBackedSetting,
-  detectIdes,
-  preferredIdeAfterDetect,
-  syncAutoUpdate,
-  syncSettings,
-} from '../settingsSync';
+import { detectIdes, syncAutoUpdate, syncSettings } from '../settingsSync';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
@@ -154,71 +148,73 @@ describe('auto-update (main-backed)', () => {
     stop();
   });
 
-  it('a failed read still hydrates, so a change made meanwhile and later ones are pushed', async () => {
-    let rejectRead!: (error: Error) => void;
-    const write = vi.fn();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const stop = createMainBackedSetting<boolean>({
-      read: () => new Promise((_, reject) => (rejectRead = reject)),
-      write,
-      select: (s) => s.autoUpdateEnabled,
-      apply: vi.fn(),
-    });
-    useSettings.getState().setAutoUpdateEnabled(false);
-    rejectRead(new Error('main is gone'));
-    await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith(false));
-    useSettings.getState().setAutoUpdateEnabled(true);
-    expect(write).toHaveBeenLastCalledWith(true);
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
-    stop();
-  });
+  it.each([
+    ['refused', () => Promise.resolve({ success: false, error: 'no file' })],
+    ['thrown', () => Promise.reject(new Error('main is gone'))],
+  ])(
+    'a %s read still hydrates, so a change made meanwhile and later ones are pushed',
+    async (_, fail) => {
+      useSettings.getState().setAutoUpdateEnabled(true);
+      const read = deferred<void>();
+      api.autoUpdateGetEnabled = vi.fn(() => read.promise.then(fail));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const stop = started(syncAutoUpdate());
+      useSettings.getState().setAutoUpdateEnabled(false);
+      read.resolve();
+      await vi.waitFor(() =>
+        expect(api.autoUpdateSetEnabled).toHaveBeenCalledExactlyOnceWith(false),
+      );
+      useSettings.getState().setAutoUpdateEnabled(true);
+      expect(api.autoUpdateSetEnabled).toHaveBeenLastCalledWith(true);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+      stop();
+    },
+  );
 
   it('a read that lands after teardown changes nothing', async () => {
-    const read = deferred<boolean | undefined>();
-    const write = vi.fn();
-    const apply = vi.fn();
-    const stop = createMainBackedSetting({
-      read: () => read.promise,
-      write,
-      select: (s) => s.autoUpdateEnabled,
-      apply,
-    });
+    useSettings.getState().setAutoUpdateEnabled(true);
+    const read = deferred<{ success: boolean; data: boolean }>();
+    api.autoUpdateGetEnabled = vi.fn(() => read.promise);
+    const stop = syncAutoUpdate();
     stop();
-    read.resolve(false);
-    await Promise.resolve();
-    expect(apply).not.toHaveBeenCalled();
-    expect(write).not.toHaveBeenCalled();
+    read.resolve({ success: true, data: false });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(useSettings.getState().autoUpdateEnabled).toBe(true);
+    expect(api.autoUpdateSetEnabled).not.toHaveBeenCalled();
   });
 });
 
-describe('detectIdes', () => {
-  it('lists the installed IDEs and drops a stored one that is gone', async () => {
-    useSettings.getState().setPreferredIDE('zed');
-    api.detectAvailableIDEs = vi.fn(() =>
-      Promise.resolve({ success: true, data: [{ id: 'cursor', label: 'Cursor' }] }),
-    );
+describe('detectIdes (self-heal an uninstalled IDE)', () => {
+  const detect = async (stored: string, installed: string[]) => {
+    useSettings.getState().setPreferredIDE(stored);
+    const data = installed.map((id) => ({ id, label: id }));
+    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: true, data }));
     detectIdes();
-    await vi.waitFor(() =>
-      expect(useProjects.getState().availableIDEs).toEqual([{ id: 'cursor', label: 'Cursor' }]),
-    );
-    expect(useSettings.getState().preferredIDE).toBe('auto');
-  });
-});
+    await vi.waitFor(() => expect(useProjects.getState().availableIDEs).toEqual(data));
+    return useSettings.getState().preferredIDE;
+  };
 
-describe('preferredIdeAfterDetect (self-heal an uninstalled IDE)', () => {
-  const detected = [{ id: 'vscode' }, { id: 'cursor' }];
-
-  it('keeps an installed choice', () => {
-    expect(preferredIdeAfterDetect('cursor', detected)).toBe('cursor');
+  it('lists the installed IDEs and keeps an installed choice', async () => {
+    expect(await detect('cursor', ['vscode', 'cursor'])).toBe('cursor');
   });
 
-  it('falls back to auto when the chosen IDE is gone', () => {
-    expect(preferredIdeAfterDetect('zed', detected)).toBe('auto');
+  it('falls back to auto when the chosen IDE is gone', async () => {
+    expect(await detect('zed', ['vscode', 'cursor'])).toBe('auto');
   });
 
-  it('never touches auto or custom', () => {
-    expect(preferredIdeAfterDetect('auto', [])).toBe('auto');
-    expect(preferredIdeAfterDetect('custom', [])).toBe('custom');
+  it('never touches auto or custom', async () => {
+    expect(await detect('auto', [])).toBe('auto');
+    expect(await detect('custom', [])).toBe('custom');
+  });
+
+  it('a refused detection keeps the stored choice', async () => {
+    useSettings.getState().setPreferredIDE('zed');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: false, error: 'x' }));
+    detectIdes();
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    expect(useSettings.getState().preferredIDE).toBe('zed');
+    warn.mockRestore();
   });
 });

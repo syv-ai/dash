@@ -4,6 +4,7 @@ import type { LimitKey } from '@renderer/state/runtime';
 import { resetClock } from '@shared/rateLimits';
 import { usageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';
+import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
@@ -14,12 +15,20 @@ const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];
 
 /** A limit's meter; a window that isn't running (it reset, and no message
  *  has started the next) reads 0%, as in the task sidebar, not "-". */
-function LimitMeter({ label, info }: { label: string; info: RateLimitInfo | undefined }) {
+function LimitMeter({
+  label,
+  info,
+  now,
+}: {
+  label: string;
+  info: RateLimitInfo | undefined;
+  now: number;
+}) {
   const pct = info?.usedPercentage ?? 0;
   const detail = info?.reached
-    ? `reached · resets at ${info.resetsAt ? resetClock(info.resetsAt, Date.now()) : 'its reset'}`
+    ? `reached · resets at ${info.resetsAt ? resetClock(info.resetsAt, now) : 'its reset'}`
     : info?.resetsAt
-      ? `resets ${formatResetTime(info.resetsAt)}`
+      ? `resets ${formatResetTime(info.resetsAt, now)}`
       : info
         ? undefined
         : 'starts with the next message';
@@ -43,6 +52,7 @@ export function UsageTab() {
   const setShowTaskCost = useSettings((s) => s.setShowTaskCost);
   const showProjectTokens = useSettings((s) => s.showProjectTokens);
   const setShowProjectTokens = useSettings((s) => s.setShowProjectTokens);
+  const now = useMinuteClock();
 
   return (
     <>
@@ -63,7 +73,12 @@ export function UsageTab() {
         {latestRateLimits ? (
           <div className="grid gap-3">
             {LIMIT_KEYS.map((key) => (
-              <LimitMeter key={key} label={LIMIT_LABELS[key]} info={latestRateLimits[key]} />
+              <LimitMeter
+                key={key}
+                label={LIMIT_LABELS[key]}
+                info={latestRateLimits[key]}
+                now={now}
+              />
             ))}
           </div>
         ) : (

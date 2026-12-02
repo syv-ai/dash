@@ -16,7 +16,14 @@ import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
 import { FilesTopRow, FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
-import { copyText, ipc, revealInFolder, revealLabel, confirm } from '@renderer/platform';
+import {
+  copyText,
+  ipc,
+  revealInFolder,
+  revealLabel,
+  confirm,
+  useMinuteClock,
+} from '@renderer/platform';
 import {
   deleteMemory,
   revealMemoryFolder,
@@ -322,6 +329,7 @@ function MemoryPane({
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
   useMemoryShown(projectId, projectPath);
+  const now = useMinuteClock();
 
   const pathOf = (file: string) => `${dir}/${file}`;
   const remove = async (entry: MemoryEntry) => {
@@ -337,7 +345,6 @@ function MemoryPane({
   };
 
   const noMemory = entries.length === 0 && !hasIndex;
-  const now = Date.now();
   return (
     <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2">
       <div className="px-1.5">

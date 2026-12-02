@@ -6,7 +6,7 @@
  */
 import { defaultEffortFrom } from '@shared/effort';
 import type { MainSettings } from '@shared/mainSettings';
-import { ipc, onSelect, shallowEqual, type Unsubscribe } from '@renderer/platform';
+import { ipc, onSelect, shallowEqual, unwrap, type Unsubscribe } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 
@@ -42,7 +42,7 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
     indicator: s.systemHealthIcon,
     thresholdGb: s.memoryWarningGb,
   }),
-  // Main fails closed until this first push (D167).
+  // Main fails closed (opens no link without asking) until this first push.
   links: (s) => s.links,
 };
 
@@ -58,7 +58,7 @@ export function syncSettings(): Unsubscribe {
   return () => offs.forEach((off) => off());
 }
 
-export interface MainBackedSetting<T> {
+interface MainBackedSetting<T> {
   /** Main's value; undefined when it has none. */
   read: () => Promise<T | undefined>;
   write: (value: T) => void;
@@ -71,7 +71,7 @@ export interface MainBackedSetting<T> {
  * A setting main owns. Nothing is pushed until main's value is read (or the
  * read fails); a change made here meanwhile wins and is pushed once.
  */
-export function createMainBackedSetting<T>({
+function createMainBackedSetting<T>({
   read,
   write,
   select,
@@ -115,10 +115,7 @@ export function createMainBackedSetting<T>({
 /** Auto-update: main's file is the source of truth. */
 export function syncAutoUpdate(): Unsubscribe {
   return createMainBackedSetting<boolean>({
-    read: async () => {
-      const res = await ipc().autoUpdateGetEnabled();
-      return res.success && typeof res.data === 'boolean' ? res.data : undefined;
-    },
+    read: async () => unwrap(await ipc().autoUpdateGetEnabled()),
     write: (value) => void ipc().autoUpdateSetEnabled(value),
     select: (s) => s.autoUpdateEnabled,
     apply: (value) => useSettings.getState().setAutoUpdateEnabled(value),
@@ -126,10 +123,7 @@ export function syncAutoUpdate(): Unsubscribe {
 }
 
 /** The stored IDE, or auto when it is no longer installed (an uninstalled IDE would 404). */
-export function preferredIdeAfterDetect(
-  current: string,
-  detected: ReadonlyArray<{ id: string }>,
-): string {
+function preferredIdeAfterDetect(current: string, detected: ReadonlyArray<{ id: string }>): string {
   if (current === 'auto' || current === 'custom') return current;
   if (detected.some((d) => d.id === current)) return current;
   return 'auto';
@@ -138,20 +132,18 @@ export function preferredIdeAfterDetect(
 /** Detect the installed IDEs once, and drop a stored choice that is gone. */
 export function detectIdes(): Unsubscribe {
   let cancelled = false;
-  void ipc()
-    .detectAvailableIDEs()
-    .then((res) => {
+  void (async () => {
+    try {
+      const detected = unwrap(await ipc().detectAvailableIDEs());
       if (cancelled) return;
-      if (!res.success || !res.data) {
-        console.warn('[openInIDE] Failed to detect available IDEs:', res.error);
-        return;
-      }
-      const detected = res.data;
       useProjects.getState().setAvailableIDEs(detected);
       useSettings
         .getState()
         .setPreferredIDE((current) => preferredIdeAfterDetect(current, detected));
-    });
+    } catch (error) {
+      console.warn('[openInIDE] Failed to detect available IDEs:', error);
+    }
+  })();
   return () => {
     cancelled = true;
   };

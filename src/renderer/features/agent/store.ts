@@ -28,7 +28,8 @@ export const scratchpad = createResource<string, TaskScratchpad | null>({
 export const scratchpadWatch = createWatch<string>({
   key: (taskId) => taskId,
   start: async (taskId) => {
-    await ipc().watchHold({ kind: 'scratchpad', taskId });
+    // A refused hold fails the start, so the watch reports it and the next holder tries again.
+    unwrap(await ipc().watchHold({ kind: 'scratchpad', taskId }));
     scratchpad.invalidate(taskId);
     return () =>
       void ipc()

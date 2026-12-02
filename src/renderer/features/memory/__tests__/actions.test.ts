@@ -1,32 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { toast } from '@renderer/platform';
+import { problemOf, toast } from '@renderer/platform';
 import { deleteMemory } from '../actions';
 
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
 }));
 
-beforeEach(() => vi.mocked(toast.error).mockClear());
+beforeEach(() => vi.mocked(toast.failure).mockClear());
+
+const toasted = () => {
+  const [title, error] = vi.mocked(toast.failure).mock.calls[0] ?? [];
+  return { title, message: problemOf(error).message };
+};
 
 describe('deleteMemory', () => {
-  it("deleteMemory toasts main's error on failure", async () => {
+  it("toasts main's error on failure", async () => {
     const memoryDelete = vi.fn(() => Promise.resolve({ success: false, error: 'In use' }));
-    const api = makeElectronApiMock({ memoryDelete });
-    vi.stubGlobal('window', { electronAPI: api });
+    vi.stubGlobal('window', { electronAPI: makeElectronApiMock({ memoryDelete }) });
     await deleteMemory('/code/app', 'note.md');
     expect(memoryDelete).toHaveBeenCalledWith({ projectPath: '/code/app', file: 'note.md' });
-    expect(toast.error).toHaveBeenCalledWith('In use');
+    expect(toasted()).toEqual({ title: 'Couldn’t delete the memory', message: 'In use' });
   });
 
-  it('toasts the fallback when the call itself throws', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('toasts the thrown error when the call itself fails', async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
         memoryDelete: vi.fn(() => Promise.reject(new Error('gone'))),
       }),
     });
     await deleteMemory('/code/app', 'note.md');
-    expect(toast.error).toHaveBeenCalledWith('Could not delete the memory');
+    expect(toasted()).toEqual({ title: 'Couldn’t delete the memory', message: 'gone' });
   });
 });

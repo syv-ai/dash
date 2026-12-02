@@ -6,22 +6,26 @@
  */
 import { create } from 'zustand';
 import type { ControlInfo } from '@shared/types';
-import { bus, createResource, ipc, useResource, type StoreModule } from '@renderer/platform';
+import {
+  bus,
+  createResource,
+  ipc,
+  unwrap,
+  useResource,
+  type StoreModule,
+} from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
 const INFO = 'info' as const;
 
-/** Null when main could not say; a failed load is tried again by the next reader. */
-export const controlInfo = createResource<typeof INFO, ControlInfo | null>({
+/** A failed load (refused or thrown) is tried again by the next reader. */
+export const controlInfo = createResource<typeof INFO, ControlInfo>({
   name: 'control.info',
   key: () => INFO,
-  fetch: async () => {
-    const res = await ipc().getControlInfo();
-    return res.success && res.data ? res.data : null;
-  },
+  fetch: async () => unwrap(await ipc().getControlInfo()),
 });
 
-/** Null until loaded; every Dash access toggle stays hidden until `supported` is true. */
+/** Null until loaded (or when main could not say); every Dash access toggle stays hidden until `supported` is true. */
 export function useControlInfo(): ControlInfo | null {
   return useResource(controlInfo, INFO).data ?? null;
 }

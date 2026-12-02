@@ -50,11 +50,15 @@ describe('control info', () => {
     expect(api.getControlInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('a failed load is null', async () => {
+  it('a refused load reads as nothing and is tried again by the next reader', async () => {
     api.getControlInfo.mockResolvedValueOnce({ success: false, error: 'x' });
-    const a = read();
+    stops.push(store.controlInfo.subscribe('info', () => {}));
     await settle();
-    expect(a()).toBeNull();
+    expect(store.controlInfo.get('info').data).toBeUndefined();
+    stops.splice(0).forEach((stop) => stop());
+    const again = read();
+    await settle();
+    expect(again()).toEqual(info);
   });
 
   it('a thrown load is tried again by the next reader', async () => {

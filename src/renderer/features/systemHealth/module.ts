@@ -11,29 +11,6 @@ function actOnWarning(): void {
   track('memory_warning_acted', { task_count: sleepIdleTasks() });
 }
 
-/** The newest alert waiting for Dash to get focus (main raised a desktop
- *  notification meanwhile); shown then, with the idle count of that moment. */
-let pending: MemoryAlert | null = null;
-
-function onAlert(alert: MemoryAlert): void {
-  if (document.hasFocus()) {
-    showWarning(alert);
-    return;
-  }
-  if (!pending) {
-    window.addEventListener(
-      'focus',
-      () => {
-        const next = pending;
-        pending = null;
-        if (next) showWarning(next);
-      },
-      { once: true },
-    );
-  }
-  pending = alert;
-}
-
 function showWarning(alert: MemoryAlert): void {
   const copy = memoryWarningCopy(alert, idleTasksNow().length);
   if (copy.action) {
@@ -68,7 +45,22 @@ export const systemHealthModule: StoreModule = {
         },
       ),
     );
-    add(bus.on('systemHealth:alert', onAlert));
+    // The newest alert waiting for Dash to get focus (main raised a desktop
+    // notification meanwhile); shown then, with the idle count of that moment.
+    let pending: MemoryAlert | null = null;
+    const onFocus = () => {
+      const next = pending;
+      pending = null;
+      if (next) showWarning(next);
+    };
+    window.addEventListener('focus', onFocus);
+    add(() => window.removeEventListener('focus', onFocus));
+    add(
+      bus.on('systemHealth:alert', (alert) => {
+        if (document.hasFocus()) showWarning(alert);
+        else pending = alert;
+      }),
+    );
     add(
       bus.on('systemHealth:snapshot', (snapshot) =>
         useSystemHealthStore.getState().setSnapshot(snapshot),

@@ -154,6 +154,15 @@ describe('systemHealthModule: memory alerts', () => {
     });
   });
 
+  it('teardown drops an alert still waiting for focus', () => {
+    focused = false;
+    const h = boot();
+    api.alert(alert());
+    h.unmount();
+    win.dispatchEvent(new Event('focus'));
+    expect(s.toast.warning).not.toHaveBeenCalled();
+  });
+
   it('teardown drops the alert and snapshot subscriptions', () => {
     const h = boot();
     h.unmount();
