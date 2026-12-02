@@ -85,6 +85,7 @@ export function cycledTaskId(
 ): string | undefined {
   if (tasks.length === 0) return undefined;
   const currentIdx = tasks.findIndex((t) => t.id === activeTaskId);
+  if (currentIdx === -1) return (direction === 1 ? tasks[0] : tasks.at(-1))!.id;
   const nextIdx = (currentIdx + direction + tasks.length) % tasks.length;
   return tasks[nextIdx]!.id;
 }

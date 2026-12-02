@@ -127,10 +127,9 @@ describe('cycledTaskId (next / previous task)', () => {
     expect(cycledTaskId(list, 'a', -1)).toBe('c');
   });
 
-  it('with no active task in the list, forward lands on the first and back on the last but one', () => {
+  it('with no active task in the list, forward lands on the first and back on the last', () => {
     expect(cycledTaskId(list, null, 1)).toBe('a');
-    // Today: index -1 stepping back lands on n-2, not the last task.
-    expect(cycledTaskId(list, null, -1)).toBe('b');
+    expect(cycledTaskId(list, null, -1)).toBe('c');
   });
 
   it('has nothing to cycle in an empty list', () => {

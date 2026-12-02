@@ -68,10 +68,10 @@ import {
   useReviewTally,
 } from '@renderer/features/review';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
+import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
