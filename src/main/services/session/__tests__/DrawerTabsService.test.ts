@@ -42,19 +42,29 @@ describe('DrawerTabsService', () => {
   it('add() preserves position order across multiple tabs', () => {
     const a = svc.add('t1', { kind: 'shell', label: '1' });
     const b = svc.add('t1', { kind: 'shell', label: '2' });
-    const c = svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports' });
+    const c = svc.add('t1', {
+      kind: 'tui',
+      label: 'Ports',
+      featureId: 'ports',
+      id: 'tui:ports:t1',
+    });
     expect(svc.list('t1').map((t) => t.id)).toEqual([a.id, b.id, c.id]);
     expect(c.featureId).toBe('ports');
   });
 
   it('add() never auto-activates a tui tab, even as the first tab', () => {
-    const tui = svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports' });
+    const tui = svc.add('t1', {
+      kind: 'tui',
+      label: 'Ports',
+      featureId: 'ports',
+      id: 'tui:ports:t1',
+    });
     expect(svc.getActive('t1')).toBeNull();
     expect(svc.list('t1').map((t) => t.id)).toEqual([tui.id]);
   });
 
   it('add() activates a non-tui tab when the task has no active tab', () => {
-    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports' });
+    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports', id: 'tui:ports:t1' });
     const shell = svc.add('t1', { kind: 'shell', label: '1' });
     expect(svc.getActive('t1')).toBe(shell.id);
   });
@@ -68,7 +78,7 @@ describe('DrawerTabsService', () => {
   });
 
   it('ensureShell after a TUI tab still adds the shell and makes it active', () => {
-    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports' });
+    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports', id: 'tui:ports:t1' });
     svc.ensureShell('t1', { id: 'shell:t1', label: '1' });
     expect(svc.list('t1').map((t) => t.kind)).toEqual(['tui', 'shell']);
     expect(svc.getActive('t1')).toBe('shell:t1');
@@ -113,7 +123,12 @@ describe('DrawerTabsService', () => {
 
   it('sweepEphemeralTabs() removes all tui rows and clears stale active pointers', () => {
     const shell = svc.add('t1', { kind: 'shell', label: '1' });
-    const tui = svc.add('t1', { kind: 'tui', featureId: 'ports', label: 'Ports' });
+    const tui = svc.add('t1', {
+      kind: 'tui',
+      featureId: 'ports',
+      label: 'Ports',
+      id: 'tui:ports:t1',
+    });
     svc.setActive('t1', tui.id);
     expect(svc.getActive('t1')).toBe(tui.id);
 

@@ -10,10 +10,15 @@ export interface Tab {
   createdAt: number;
 }
 
-export interface AddTabOpts {
-  kind: TabKind;
+interface AddTabBase {
   label?: string;
   featureId?: string;
-  /** Pre-existing id (e.g. a PTY id for a shell tab) — optional. */
-  id?: string;
 }
+
+/**
+ * A new tab. A shell may come without an id (it gets a fresh one); a TUI or a
+ * service tab names the PTY main already runs for it.
+ */
+export type AddTabOpts =
+  | (AddTabBase & { kind: 'shell'; id?: string })
+  | (AddTabBase & { kind: 'tui' | 'service'; id: string });

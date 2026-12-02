@@ -20,9 +20,6 @@ export const shellPtyId = (taskId: string, tab?: string): string =>
 export const servicePtyId = (taskId: string, slug: string, logs = false): string =>
   `service:${taskId}:${slug}${logs ? ':logs' : ''}`;
 
-/** A feature's side-car TUI for a task. */
-export const tuiPtyId = (featureId: string, taskId: string): string => `tui:${featureId}:${taskId}`;
-
 /** The attach client for a supervisor session that belongs to no task. */
 export const sessionPtyId = (jobId: string): string => `session:${jobId}`;
 

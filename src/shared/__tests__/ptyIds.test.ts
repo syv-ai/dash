@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parsePtyId, ptyTaskId, servicePtyId, sessionPtyId, shellPtyId, tuiPtyId } from '../ptyIds';
+import { parsePtyId, ptyTaskId, servicePtyId, sessionPtyId, shellPtyId } from '../ptyIds';
 
 describe('PTY ids', () => {
   it.each([
@@ -7,7 +7,7 @@ describe('PTY ids', () => {
     [shellPtyId('t1', 't9'), { kind: 'shell', taskId: 't1', tab: 't9' }],
     [servicePtyId('t1', 'web'), { kind: 'service', taskId: 't1', slug: 'web', logs: false }],
     [servicePtyId('t1', 'web', true), { kind: 'service', taskId: 't1', slug: 'web', logs: true }],
-    [tuiPtyId('ports', 't1'), { kind: 'tui', featureId: 'ports', taskId: 't1' }],
+    ['tui:ports:t1', { kind: 'tui', featureId: 'ports', taskId: 't1' }],
     [sessionPtyId('5ebbd6cc'), { kind: 'session', jobId: '5ebbd6cc' }],
     ['t1', { kind: 'agent', taskId: 't1' }],
   ])('reads %s back as what built it', (id, parts) => {
@@ -22,9 +22,7 @@ describe('PTY ids', () => {
 
   it('names the task of every kind but a foreign session', () => {
     expect(
-      ['t1', shellPtyId('t1', 'a'), servicePtyId('t1', 'web'), tuiPtyId('ports', 't1')].map(
-        ptyTaskId,
-      ),
+      ['t1', shellPtyId('t1', 'a'), servicePtyId('t1', 'web'), 'tui:ports:t1'].map(ptyTaskId),
     ).toEqual(['t1', 't1', 't1', 't1']);
     expect(ptyTaskId(sessionPtyId('j1'))).toBeNull();
   });
