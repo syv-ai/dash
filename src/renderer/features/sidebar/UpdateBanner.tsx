@@ -7,9 +7,8 @@ import { IconButton } from '@renderer/ui/components';
 
 /**
  * Persistent update surface at the foot of the sidebar. It stays put until the
- * user acts, which is the whole point: the old flow used transient toasts, so
- * missing one meant missing the update, and a check every four hours stacked a
- * fresh never-dismissing toast on top of the last (#173).
+ * user acts: a passing toast is easy to miss, and a check every four hours
+ * would stack a fresh one on the last.
  *
  * Silent unless there is something to say — idle and checking render nothing.
  * The ready and failed notices can be closed for the rest of the session

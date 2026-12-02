@@ -21,8 +21,9 @@ export function taskOwnership(tasksByProject: Record<string, Task[]>): {
 /**
  * Rows of the supervisor listing that live inside `project` and belong to no
  * task. A row is owned when a task recorded its job id, or when it runs in a
- * task's directory — the renderer's task list can lag a fresh dispatch by one
- * reload, and one task per directory is an invariant Dash keeps (phase 1).
+ * task's directory: the renderer's task list can lag a fresh dispatch by one
+ * reload. Tasks with no branch may share a folder, so a row there is one of
+ * theirs, which of them aside; either way it is no stranger's.
  */
 export function foreignSessionsFor(
   project: Project,

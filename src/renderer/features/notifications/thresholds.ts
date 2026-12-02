@@ -26,8 +26,8 @@ export function alertThresholds(): Unsubscribe {
     const { contextUsage, rateLimits } = useRuntime.getState();
     const thresholds = useSettings.getState().usageThresholds;
     const taskNames = taskNamesOf(useProjects.getState().tasksByProject);
-    // Forget fired context keys for PTYs that no longer exist. Account-wide
-    // rate-limit keys ('global:*') are kept across PTY churn.
+    // Forget fired context keys for tasks with no context reading any more.
+    // Account-wide rate-limit keys ('global:*') are kept across task churn.
     for (const key of fired) {
       if (key.startsWith('global:')) continue;
       if (!contextUsage[key.split(':')[0]!]) fired.delete(key);
@@ -45,13 +45,13 @@ export function alertThresholds(): Unsubscribe {
       }
     };
 
-    // Context window is per session, so each PTY on its own.
-    for (const [ptyId, usage] of Object.entries(contextUsage)) {
+    // Context window is per session, so each task on its own.
+    for (const [taskId, usage] of Object.entries(contextUsage)) {
       // Unnamed, the toast can't say which task: the key stays unfired until it is.
-      const taskName = taskNames[ptyId];
+      const taskName = taskNames[taskId];
       if (!taskName) continue;
       fire(
-        `${ptyId}:context`,
+        `${taskId}:context`,
         usage.percentage,
         thresholds.contextPercentage,
         `${taskName}: Context window at ${Math.round(usage.percentage)}%`,

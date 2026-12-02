@@ -57,21 +57,19 @@ export function offerReviewComments(): Unsubscribe {
   // to look at every open one (at most once a minute each).
   const newest = new Map<string, PullRequestInfo | undefined>();
   const off = onBranchPrs((changed, found) => {
-    {
-      newest.set(changed, found.current[0]);
-      const projectsState = useProjects.getState();
-      const now = clock.now();
-      for (const [taskId, pr] of newest) {
-        if (!pr || pr.state !== 'open' || inFlight.has(taskId)) continue;
-        if (now - (lastLook[taskId] ?? 0) < MIN_INTERVAL_MS) continue;
-        const task = selectTaskById(projectsState, taskId);
-        const project = projectsState.projects.find((p) => p.id === task?.projectId);
-        const cwd = task?.path || project?.path;
-        if (!task || task.archivedAt || !cwd) continue;
-        lastLook[taskId] = now;
-        inFlight.add(taskId);
-        void look(taskId, task.projectId, cwd, pr.number).finally(() => inFlight.delete(taskId));
-      }
+    newest.set(changed, found.current[0]);
+    const projectsState = useProjects.getState();
+    const now = clock.now();
+    for (const [taskId, pr] of newest) {
+      if (!pr || pr.state !== 'open' || inFlight.has(taskId)) continue;
+      if (now - (lastLook[taskId] ?? 0) < MIN_INTERVAL_MS) continue;
+      const task = selectTaskById(projectsState, taskId);
+      const project = projectsState.projects.find((p) => p.id === task?.projectId);
+      const cwd = task?.path || project?.path;
+      if (!task || task.archivedAt || !cwd) continue;
+      lastLook[taskId] = now;
+      inFlight.add(taskId);
+      void look(taskId, task.projectId, cwd, pr.number).finally(() => inFlight.delete(taskId));
     }
   });
   return () => {

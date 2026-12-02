@@ -10,8 +10,7 @@ import { plural } from '@renderer/lib';
  * machine over IPC) and pushes a screen at a time via `wizard:show`; the
  * `showWizardToasts` (notifications; its own module, so this file's only export stays a
  * component for Fast Refresh) turns each screen into a sonner toast via
- * `<WizardScreen>` and sends the user's choices back. Replaces the old side-car
- * terminal entirely.
+ * `<WizardScreen>` and sends the user's choices back.
  */
 
 export type Send = (msg: PortsTuiToMain) => void;
