@@ -5,7 +5,7 @@ export { useCommitLinks } from './useCommitLinks';
 export { useCommitRun } from './commitRun';
 export { useLastCommit } from './useLastCommit';
 export { useUnpushedCommits } from './useUnpushedCommits';
-export { upstreamCommits } from './resources';
+export { commitGraph, upstreamCommits } from './resources';
 export { defaultFilesScope, loadFilesScope, saveFilesScope } from './filesScope';
 export type { FilesScope } from './filesScope';
 export { gitModule } from './module';

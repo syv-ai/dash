@@ -21,7 +21,7 @@ const PREVIEW_PAGE = 'smoke-links.html';
 
 /** Raises a toast as main does, with a link action labelled `label`, and clicks that action. */
 async function clickToastLink(label, url) {
-  const { toast } = await import('/platform/index.ts');
+  const { toast } = window.__dashSmoke;
   toast.fromMain({
     kind: 'info',
     title: `Smoke: ${label}`,
@@ -66,7 +66,7 @@ const MARKDOWN_NOTE = {
 };
 
 /** Shows `note` in the What's-new dialog, and records every `window.open` the page makes until put back. */
-async function showMarkdownLinks(note) {
+function showMarkdownLinks(note) {
   window.__smokeOpened = [];
   const open = window.open;
   window.__smokeRestoreOpen = () => (window.open = open);
@@ -74,7 +74,7 @@ async function showMarkdownLinks(note) {
     window.__smokeOpened.push(String(args[0]));
     return open.apply(window, args);
   };
-  const { useWhatsNew } = await import('/features/notifications/whatsNew.ts');
+  const { useWhatsNew } = window.__dashSmoke;
   useWhatsNew.setState({ shown: { version: note.version, notes: [note] } });
 }
 
@@ -88,8 +88,8 @@ function clickMarkdownLink(label) {
 }
 
 /** The task open in the app: its id and folder, or null. */
-async function activeTask() {
-  const { selectActiveTask, useProjects } = await import('/state/projects/index.ts');
+function activeTask() {
+  const { selectActiveTask, useProjects } = window.__dashSmoke;
   const task = selectActiveTask(useProjects.getState());
   return task ? { id: task.id, path: task.path } : null;
 }
@@ -98,8 +98,8 @@ async function activeTask() {
 const TERMINAL_LINK = 'dash-smoke://terminal';
 
 /** Whether task `id`'s drawer shell is live and shown. */
-async function drawerShown(id) {
-  const { sessionRegistry } = await import('/features/terminal/browser.ts');
+function drawerShown(id) {
+  const { sessionRegistry } = window.__dashSmoke;
   const session = sessionRegistry.get(`shell:${id}`);
   return Boolean(session?.isLive && session.isShown);
 }
@@ -121,7 +121,7 @@ async function printInDrawer(id, link) {
     for (let i = 0; i < 50 && !ok(); i++) await wait(100);
     return ok();
   };
-  const { sessionRegistry } = await import('/features/terminal/browser.ts');
+  const { sessionRegistry } = window.__dashSmoke;
   const session = await until(() => {
     const s = sessionRegistry.get(`shell:${id}`);
     return s?.isLive && s.isShown ? s : null;
@@ -154,8 +154,8 @@ async function printInDrawer(id, link) {
 }
 
 /** Shows `path` of task `id` rendered in its editor, as `dashctl show` does. */
-async function showRendered(id, path) {
-  const { useEditorTabs } = await import('/features/editor/index.ts');
+function showRendered(id, path) {
+  const { useEditorTabs } = window.__dashSmoke;
   useEditorTabs.getState().show(id, path, { lines: null, rendered: true });
 }
 
@@ -168,10 +168,8 @@ async function showRendered(id, path) {
  * under load the fold lands seconds late, and a point read before it misses
  * the frame.
  */
-async function previewBands(id, href, why) {
-  const { useEditorTabs } = await import('/features/editor/index.ts');
-  const { useLayout } = await import('/app/layout/layoutStore.ts');
-  const { RAIL_PX } = await import('/ui/components/Rail.tsx');
+function previewBands(id, href, why) {
+  const { RAIL_PX, useEditorTabs, useLayout } = window.__dashSmoke;
   const frame = document.querySelector('iframe[title="HTML preview"]');
   const r = frame?.getBoundingClientRect();
   const onScreen = Boolean(useEditorTabs.getState().shown[id]?.onScreen);
@@ -204,8 +202,8 @@ async function previewBands(id, href, why) {
 }
 
 /** The task's active editor file; with `want`, that file once it is active (else null). */
-async function activeFile(id, want) {
-  const { useEditorTabs } = await import('/features/editor/index.ts');
+function activeFile(id, want) {
+  const { useEditorTabs } = window.__dashSmoke;
   const layout = useEditorTabs.getState().layouts[id];
   const active = layout?.groups[layout.focused]?.active ?? null;
   return want === undefined || active === want ? active : null;
@@ -237,8 +235,8 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons: 1, ...at });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...at });
   }
-  const before = await inPage(async () => {
-    const { useSettings } = await import('/state/settings/index.ts');
+  const before = await inPage(() => {
+    const { useSettings } = window.__dashSmoke;
     const links = useSettings.getState().links;
     const other = (scheme) => scheme !== 'dash-smoke';
     useSettings.getState().setLinks({
@@ -253,8 +251,8 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
   try {
     await linkSettingsChecks({ inPage, until, within, check });
     // Whatever the Settings checks left, the checks below need `dash-smoke` added and not remembered.
-    await inPage(async () => {
-      const { useSettings } = await import('/state/settings/index.ts');
+    await inPage(() => {
+      const { useSettings } = window.__dashSmoke;
       useSettings.getState().setLinks((l) => ({
         ...l,
         schemes: [...l.schemes, 'dash-smoke'],
@@ -369,10 +367,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     await markdownLinkChecks({ inPage, until, check });
   } finally {
     if (page) rmSync(page, { force: true });
-    await inPage(async (links) => {
-      const { useSettings } = await import('/state/settings/index.ts');
-      useSettings.getState().setLinks(links);
-    }, before);
+    await inPage((links) => window.__dashSmoke.useSettings.getState().setLinks(links), before);
   }
 }
 
@@ -423,10 +418,9 @@ async function markdownLinkChecks({ inPage, until, check }) {
       `links: a Markdown javascript: link runs nothing (${said(script)})`,
     );
   } finally {
-    await inPage(async () => {
+    await inPage(() => {
       window.__smokeRestoreOpen?.();
-      const { closeWhatsNew } = await import('/features/notifications/whatsNew.ts');
-      closeWhatsNew();
+      window.__dashSmoke.closeWhatsNew();
     });
     await until(() => !document.querySelector('[role=dialog]'));
   }
@@ -436,8 +430,8 @@ async function markdownLinkChecks({ inPage, until, check }) {
  * The selections, [line, column], of the editors showing README.md (a diff's
  * both sides); with `want`, that one once an editor has it (else null).
  */
-async function readmeSelection(want) {
-  const { monaco } = await import('/features/editor/monaco-workers.ts');
+function readmeSelection(want) {
+  const { monaco } = window.__dashSmoke;
   const sels = monaco.editor
     .getEditors()
     .filter((e) => e.getModel()?.uri.path.endsWith('/README.md') && e.getSelection())
@@ -448,10 +442,7 @@ async function readmeSelection(want) {
 
 /** A `file:` link to the file already open in Dash's editor moves it to the link's line (VS Code's `#L3,2`). */
 async function openFileRevealCheck({ inPage, until, check }, readmeUrl) {
-  await inPage(async (url) => {
-    const { openLink } = await import('/platform/index.ts');
-    await openLink(url);
-  }, `${readmeUrl}#L3,2`);
+  await inPage((url) => window.__dashSmoke.openLink(url), `${readmeUrl}#L3,2`);
   const at = await until(readmeSelection, [3, 2]);
   check(
     at,
@@ -498,7 +489,7 @@ function linkTypeDescription() {
  * A probe that asks issues a ticket and MAX_PENDING_TICKETS evicts the oldest, so never probe while a real confirm is pending.
  */
 async function mainAnswers(url, status) {
-  const { ipc, unwrap } = await import('/platform/index.ts');
+  const { ipc, unwrap } = window.__dashSmoke;
   return unwrap(await ipc().linksOpen({ url })).status === status;
 }
 
@@ -520,8 +511,8 @@ function settingsButtons() {
 }
 
 /** Opens a link through the app's link port, as any click in the app does. */
-async function openThroughPort(url) {
-  const { openLink } = await import('/platform/index.ts');
+function openThroughPort(url) {
+  const { openLink } = window.__dashSmoke;
   void openLink(url);
 }
 
@@ -549,8 +540,8 @@ async function tickAndPress(label) {
 }
 
 /** Whether `dash-smoke` opens without asking, in the store. */
-async function smokeRemembered() {
-  const { useSettings } = await import('/state/settings/index.ts');
+function smokeRemembered() {
+  const { useSettings } = window.__dashSmoke;
   return useSettings.getState().links.alwaysOpenSchemes.includes('dash-smoke');
 }
 
@@ -572,10 +563,7 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
     await inPage(cancelConfirm);
     await until(() => !document.querySelector('[role=alertdialog]'));
   };
-  await inPage(async () => {
-    const { useUi } = await import('/state/ui/index.ts');
-    useUi.getState().openSettings();
-  });
+  await inPage(() => window.__dashSmoke.useUi.getState().openSettings());
   try {
     await until(settingsShows, 'Theme', true);
     await inPage(openThroughPort, 'foo://x');
@@ -662,10 +650,7 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
     );
     if (hosts) await settle();
   } finally {
-    await inPage(async () => {
-      const { useUi } = await import('/state/ui/index.ts');
-      useUi.getState().closeSettings();
-    });
+    await inPage(() => window.__dashSmoke.useUi.getState().closeSettings());
     await until(() => !document.querySelector('[role=dialog]'));
   }
 }
@@ -679,25 +664,15 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
 async function monacoOpenerChecks({ inPage, until, check }) {
   const said = (v) => JSON.stringify(v);
   const seen = await inPage(async () => {
-    // Monaco's internal service, through the module URLs Vite serves the
-    // editor's opener, so the page gets the instance the app holds.
-    const source = await (await fetch('/features/editor/linkOpener.ts')).text();
-    const url = (pattern) => source.match(new RegExp(`from ["']([^"']*${pattern}[^"']*)["']`))?.[1];
-    const servicesUrl = url('standaloneServices');
-    const openerUrl = url('opener[_/]common[_/]opener');
-    if (!servicesUrl || !openerUrl) return { why: 'linkOpener.ts no longer imports the service' };
-    const { StandaloneServices } = await import(servicesUrl);
-    const { IOpenerService } = await import(openerUrl);
-    const service = StandaloneServices.get(IOpenerService);
-    const { setLinkHandler } = await import('/platform/index.ts');
-    const { openLink } = await import('/features/links/openLink.ts');
+    const { editorOpener, linksHandler, setLinkHandler } = window.__dashSmoke;
+    const service = editorOpener();
     const urls = [];
     setLinkHandler(async (link) => void urls.push(link));
     try {
       await service.open('https://x/?a=1&b=2');
     } finally {
       // The links module's own handler back, so its release at teardown still matches it.
-      setLinkHandler(openLink);
+      setLinkHandler(linksHandler);
     }
     await service.open('command:type');
     return { urls };

@@ -5,6 +5,9 @@ import { openLink } from '@renderer/platform';
 
 let installed = false;
 
+/** Monaco's opener service: what the editor's text, hovers and diagnostics open a link through. */
+export const editorOpener = () => StandaloneServices.get(IOpenerService);
+
 /**
  * Every link the editor opens (one clicked in the text, one in a hover, a
  * `command:` too) goes through Dash's link port, ahead of Monaco's own
@@ -17,7 +20,7 @@ export function installLinkOpener(): void {
   // On the service, not `monaco.editor.registerLinkOpener`: that parses the
   // link Monaco found into a URI first, and its `toString()` encodes a query's
   // `=` and `&`, so a mailto: subject or a page's query wouldn't survive.
-  StandaloneServices.get(IOpenerService).registerOpener({
+  editorOpener().registerOpener({
     open(target: string | Uri) {
       // As Monaco's own external opener spells a URI (`_doOpenExternal`).
       void openLink(typeof target === 'string' ? target : encodeURI(target.toString(true)));

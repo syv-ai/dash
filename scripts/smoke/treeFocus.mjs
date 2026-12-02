@@ -99,7 +99,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
     // its place. (Scrolled to the end, the list's end comes up by the one
     // row it lost; a refocus would scroll back up to many/.)
     const cwd = await run(`
-      const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+      const { useProjects, selectActiveTask } = window.__dashSmoke;
       return selectActiveTask(useProjects.getState())?.path ?? null;
     `);
     gone = cwd && join(cwd, 'many', 'a-gone.md');
@@ -219,7 +219,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
 
   const revealed = await run(`
     document.activeElement?.blur();
-    const { useEditorTabs } = await import('/features/editor/editorTabsStore.ts');
+    const { useEditorTabs } = window.__dashSmoke;
     useEditorTabs.getState().requestExpandFolder('src');
     const opened = await until(() => open() === 'true');
     await until(() => document.activeElement === folder());
@@ -240,8 +240,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
   // tree unmounted), the signal waits for the sidebar to show it. The
   // sidebar is left as it was found.
   const project = await run(`
-    const { useProjects } = await import('/state/projects/projectsStore.ts');
-    const { layout } = await import('/app/layout/layoutStore.ts');
+    const { layout, useProjects } = window.__dashSmoke;
     const tree = () => document.querySelector('[role=tree][aria-label=Projects]');
     const sidebar = async (show) => {
       if (!!tree() !== show) layout.actions.toggleSidebar();

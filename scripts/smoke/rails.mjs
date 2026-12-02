@@ -88,8 +88,7 @@ export async function railChecks({ inPage, check }) {
     check(
       // Through the store, so no row is left selected for the shots after.
       await run(`
-        const { useEditors } = await import('/features/editor/index.ts');
-        const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+        const { selectActiveTask, useEditors, useProjects } = window.__dashSmoke;
         const cwd = selectActiveTask(useProjects.getState())?.path;
         if (cwd) useEditors.getState().open({ cwd, filePath: 'README.md' });
         return await until(() => panel('list') && width('list') > RAIL_PX);
@@ -153,9 +152,7 @@ export async function railChecks({ inPage, check }) {
  *  (the walk may leave it expanded on a folder's tab, which has no Monaco to
  *  press Esc in), and the task sidebar and the left sidebar off their rails. */
 const restoreLayout = `
-  const { layout } = await import('/app/layout/layoutStore.ts');
-  const { useListFold } = await import('/features/editor/index.ts');
-  const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+  const { layout, selectActiveTask, useListFold, useProjects } = window.__dashSmoke;
   useListFold.getState().setListFolded(false);
   const cwd = selectActiveTask(useProjects.getState())?.path;
   if (cwd) layout.actions.closeEditor(cwd);

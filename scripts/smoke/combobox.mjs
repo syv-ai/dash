@@ -77,9 +77,9 @@ function centre(selector, name) {
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.inPage
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.until
  * @param {(ok: unknown, what: string) => boolean} t.check
- * @param {string} t.origin
+ * @param {(path: string | null) => Promise<void>} t.navigate loads `path` (null: reloads), resolved once loaded
  */
-export async function comboboxChecks({ send, inPage, until, check, origin }) {
+export async function comboboxChecks({ send, inPage, until, check, navigate }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function key(name, modifiers = 0) {
     const { text, ...k } = KEYS[name];
@@ -121,7 +121,7 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
   }
 
   async function fresh() {
-    await send('Page.navigate', { url: `${origin}/?gallery` });
+    await navigate('/?gallery');
     await until((sel) => !!document.querySelector(sel), field('Search issues…'));
     // The gallery pins its menus and popover open; the picker's list is then the one popover.
     await inPage(() => {

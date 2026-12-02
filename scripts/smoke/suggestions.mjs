@@ -65,9 +65,9 @@ function centre(selector) {
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.inPage
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.until
  * @param {(ok: unknown, what: string) => boolean} t.check
- * @param {string} t.origin
+ * @param {(path: string | null) => Promise<void>} t.navigate loads `path` (null: reloads), resolved once loaded
  */
-export async function suggestionChecks({ send, inPage, until, check, origin }) {
+export async function suggestionChecks({ send, inPage, until, check, navigate }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function key(name) {
     const { text, ...k } = KEYS[name];
@@ -243,7 +243,7 @@ export async function suggestionChecks({ send, inPage, until, check, origin }) {
   });
 
   // ── The reply composer's @mentions, in the gallery ──
-  await send('Page.navigate', { url: `${origin}/?gallery` });
+  await navigate('/?gallery');
   await until(() =>
     [...document.querySelectorAll('button')].some(
       (b) => b.innerText.trim() === 'Open reply dialog',
@@ -333,5 +333,5 @@ export async function suggestionChecks({ send, inPage, until, check, origin }) {
     return [ok, { closed, cancelled }];
   });
 
-  await send('Page.navigate', { url: `${origin}/` });
+  await navigate('/');
 }

@@ -35,9 +35,9 @@ function dialogEl(title, role) {
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.until
  * @param {(ms: number, fn: Function, ...args: any[]) => Promise<any>} t.within
  * @param {(ok: unknown, what: string) => boolean} t.check
- * @param {string} t.origin
+ * @param {(path: string | null) => Promise<void>} t.navigate loads `path` (null: reloads), resolved once loaded
  */
-export async function dialogChecks({ send, inPage, until, within, check, origin }) {
+export async function dialogChecks({ send, inPage, until, within, check, navigate }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   // A new document's script runs only with the Page domain on.
   await send('Page.enable');
@@ -152,7 +152,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   const BACKDROP = { x: 4, y: 4 };
 
   async function fresh() {
-    await send('Page.navigate', { url: `${origin}/?gallery` });
+    await navigate('/?gallery');
     await until(() =>
       [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Open dialog'),
     );
@@ -591,8 +591,8 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
   });
 
-  // What's new, in the app: the dev server serves the renderer from its root.
-  await send('Page.navigate', { url: `${origin}/` });
+  // What's new, in the app.
+  await navigate('/');
   await until(
     () => document.querySelectorAll('[role=tree][aria-label=Projects] [role=treeitem]').length,
   );
@@ -631,27 +631,23 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   await test("the app's confirm(): Enter answers true, a confirm right after keeps it, and focus goes back", async () => {
     await focusSettled();
     const opener = await focusSettings();
-    await inPage(() =>
-      import('/platform/index.ts').then(({ confirm }) => {
-        window.__answers = [];
-        confirm({ message: 'First smoke ask?', confirmLabel: 'Yes' }).then((a) =>
-          window.__answers.push(['first', a]),
-        );
-      }),
-    );
+    await inPage(() => {
+      window.__answers = [];
+      window.__dashSmoke
+        .confirm({ message: 'First smoke ask?', confirmLabel: 'Yes' })
+        .then((a) => window.__answers.push(['first', a]));
+    });
     if (!(await confirmUp())) return false;
     await key('Enter');
     // Within the first one's exit, which still has the focus: the second
     // returns it to the first's opener.
-    const fading = await inPage(() =>
-      import('/platform/index.ts').then(({ confirm }) => {
-        const first = Boolean(dialogEl('First smoke ask?', 'alertdialog'));
-        confirm({ message: 'Second smoke ask?', confirmLabel: 'Yes' }).then((a) =>
-          window.__answers.push(['second', a]),
-        );
-        return first;
-      }),
-    );
+    const fading = await inPage(() => {
+      const first = Boolean(dialogEl('First smoke ask?', 'alertdialog'));
+      window.__dashSmoke
+        .confirm({ message: 'Second smoke ask?', confirmLabel: 'Yes' })
+        .then((a) => window.__answers.push(['second', a]));
+      return first;
+    });
     if (!(await shows('Second smoke ask?', 'alertdialog'))) return false;
     if (!(await confirmUp())) return false;
     await key('Escape');
@@ -673,15 +669,11 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   await test("a confirm() that replaces an unanswered one gives the focus back to the first's opener", async () => {
     const opener = await focusSettings();
     const ask = (which) =>
-      inPage(
-        (w) =>
-          import('/platform/index.ts').then(({ confirm }) => {
-            confirm({ message: `Replaced smoke ask (${w})?`, confirmLabel: 'Yes' }).then((a) =>
-              window.__answers.push([w, a]),
-            );
-          }),
-        which,
-      );
+      inPage((w) => {
+        window.__dashSmoke
+          .confirm({ message: `Replaced smoke ask (${w})?`, confirmLabel: 'Yes' })
+          .then((a) => window.__answers.push([w, a]));
+      }, which);
     await inPage(() => void (window.__answers = []));
     await ask('first');
     if (!(await confirmUp())) return false;
@@ -705,14 +697,12 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
 
   await test('a confirm() with focusCancel opens on Cancel, so Enter answers false', async () => {
     const opener = await focusSettings();
-    await inPage(() =>
-      import('/platform/index.ts').then(({ confirm }) => {
-        window.__answers = [];
-        confirm({ message: 'Careful smoke ask?', confirmLabel: 'Yes', focusCancel: true }).then(
-          (a) => window.__answers.push(a),
-        );
-      }),
-    );
+    await inPage(() => {
+      window.__answers = [];
+      window.__dashSmoke
+        .confirm({ message: 'Careful smoke ask?', confirmLabel: 'Yes', focusCancel: true })
+        .then((a) => window.__answers.push(a));
+    });
     if (!(await confirmUp())) return false;
     const focused = await inPage(() => document.activeElement?.innerText.trim());
     await key('Enter');

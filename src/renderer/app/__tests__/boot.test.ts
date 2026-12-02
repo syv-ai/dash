@@ -14,6 +14,11 @@ vi.mock('@renderer/features/editor/models', () => ({
   subscribeDirty: () => () => {},
   workingUri: (path: string) => path,
 }));
+vi.mock('@renderer/features/editor/monaco-workers', () => ({ monaco: {} }));
+vi.mock('@renderer/features/editor/linkOpener', () => ({
+  editorOpener: vi.fn(),
+  installLinkOpener: vi.fn(),
+}));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),

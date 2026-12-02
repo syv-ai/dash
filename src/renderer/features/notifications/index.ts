@@ -1,1 +1,2 @@
-export { openWhatsNew } from './whatsNew';
+export { closeWhatsNew, openWhatsNew, useWhatsNew } from './whatsNew';
+export { bundledNotes, compareVersions } from './releaseNotes';

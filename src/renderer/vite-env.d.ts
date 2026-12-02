@@ -25,10 +25,11 @@ declare module 'monaco-editor/esm/vs/editor/browser/widget/diffEditor/features/o
 }
 
 // The editor's opener service (features/editor/linkOpener.ts), typed to the
-// one call made on it.
+// calls made on it.
 declare module 'monaco-editor/esm/vs/editor/standalone/browser/standaloneServices.js' {
   export const StandaloneServices: {
     get(id: unknown): {
+      open(target: string): Promise<boolean>;
       registerOpener(opener: {
         open(target: string | import('monaco-editor').Uri): Promise<boolean>;
       }): import('monaco-editor').IDisposable;

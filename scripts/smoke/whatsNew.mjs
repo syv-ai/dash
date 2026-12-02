@@ -20,19 +20,11 @@ const DELAYS = [4, 5, 6, 7, 8, 9, 9, 9].map((place) => 0.6 * 320 + 0.4 * 150 * p
 
 /** Open the dialog on the newest bundled notes, as an update would; that note. */
 export function openWhatsNewNewest(inPage) {
-  return inPage(async () => {
-    const { bundledNotes, compareVersions, notesSince } =
-      await import('/features/notifications/releaseNotes.ts');
-    const { useWhatsNew } = await import('/features/notifications/whatsNew.ts');
+  return inPage(() => {
+    const { bundledNotes, compareVersions, openWhatsNew } = window.__dashSmoke;
     const newest = [...bundledNotes].sort((a, b) => compareVersions(b.version, a.version))[0];
-    if (!newest) return null;
-    useWhatsNew.setState({
-      shown: {
-        version: newest.version,
-        notes: notesSince(newest.version, undefined, bundledNotes),
-      },
-    });
-    return newest;
+    if (newest) openWhatsNew(newest.version);
+    return newest ?? null;
   });
 }
 
@@ -60,18 +52,14 @@ const read = (inPage) =>
 /** Take the dialog down from its store, past its exit; dialogs.mjs checks
  *  that Esc and Got it close it. */
 export async function closeWhatsNewNow(inPage, until) {
-  await inPage(async () => {
-    const { closeWhatsNew } = await import('/features/notifications/whatsNew.ts');
-    closeWhatsNew();
-  });
+  await inPage(() => window.__dashSmoke.closeWhatsNew());
   await until(() => !document.querySelector('[role=dialog]'));
 }
 
 /** Open the dialog on `FIXTURE`; it shows once its steps have rendered (or `until` gives up). */
 async function openFixture(inPage, until) {
-  await inPage(async (note) => {
-    const { useWhatsNew } = await import('/features/notifications/whatsNew.ts');
-    useWhatsNew.setState({ shown: { version: note.version, notes: [note] } });
+  await inPage((note) => {
+    window.__dashSmoke.useWhatsNew.setState({ shown: { version: note.version, notes: [note] } });
   }, FIXTURE);
   return until(
     (n) => document.querySelectorAll('[role=dialog] li').length === n,

@@ -30,8 +30,8 @@
 // focus. Exit 0, or 1 with the list of failed checks. CDP through
 // scripts/cdp/client.mjs, which perf shares.
 //
-// A step that adds a boot module adds it to the lists below; a bus channel goes
-// in channels.mjs.
+// A bus channel goes in channels.mjs; the boot order is the page's own
+// (`__dashBootOrder`).
 // The Select's keys, pointer and Esc checks are in select.mjs; the option
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
@@ -44,10 +44,11 @@
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
 // the What's-new dialog's content and reveal in whatsNew.mjs; a toast's link
-// through main's link opener in links.mjs.
+// through main's link opener in links.mjs; the gallery's folds in
+// galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
+// context, `ctx` below.
 
 import { writeFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { connect, evaluate } from '../cdp/client.mjs';
 import { galleryIconButtonChecks } from './buttons.mjs';
@@ -70,7 +71,10 @@ import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
-import { closeWhatsNewNow, openWhatsNewNewest, whatsNewChecks } from './whatsNew.mjs';
+import { whatsNewChecks } from './whatsNew.mjs';
+import { galleryFoldChecks } from './galleryFolds.mjs';
+import { appShown, listedTasks, select } from './nav.mjs';
+import { createShots } from './shots.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
 import { wheelChecks } from './wheel.mjs';
@@ -84,44 +88,6 @@ import {
 import { dialogChecks } from './dialogs.mjs';
 import { suggestionChecks } from './suggestions.mjs';
 
-/** The boot modules, in order (app/boot.ts BOOT_ORDER). */
-const BOOT = [
-  'platform',
-  'settings',
-  'projects',
-  'runtime',
-  'settingsSync',
-  'ide',
-  'terminal',
-  'files',
-  'git',
-  'comments',
-  'commentRanges',
-  'review',
-  'reviewCheckout',
-  'editor',
-  'links',
-  'editorWorkspace',
-  'workspaceHost',
-  'layout',
-  'taskSidebar',
-  'tasks',
-  'sessions',
-  'systemHealth',
-  'ports',
-  'memory',
-  'agent',
-  'appUpdate',
-  'claudeUpdate',
-  'limitsExpected',
-  'tokenStats',
-  'control',
-  'notifications',
-  'wizardToasts',
-  'keymap',
-];
-/** The gallery's (GALLERY_ORDER). */
-const GALLERY_BOOT = ['platform', 'settings'];
 /** `expected` plus each overlay's handlers, channel by channel. */
 const plus = (expected, ...overlays) =>
   Object.fromEntries(
@@ -133,6 +99,8 @@ const plus = (expected, ...overlays) =>
 
 const TASK_SWITCHES = 5;
 const WAIT_MS = 15_000;
+/** A reload or navigation that has not fired its load event by then fails the run. */
+const LOAD_MS = 60_000;
 /** Dash exits about 0.1s after Browser.close; --fresh fails a slower quit. */
 const QUIT_BUDGET_MS = 1_500;
 
@@ -173,17 +141,56 @@ const inPage = (fn, ...fnArgs) => evaluate(cdp, `(${fn})(...${JSON.stringify(fnA
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Poll `fn` in the page until it returns something truthy; undefined after `ms`. */
+/** What CDP answers an evaluate with while the page navigates: no context to run in yet. */
+const CONTEXT_GONE =
+  /Execution context was destroyed|Cannot find (default )?(execution )?context|Inspected target navigated or closed/;
+
+/**
+ * Poll `fn` in the page until it returns something truthy; undefined after
+ * `ms`. An exception in the page throws at once; only a missing context
+ * (mid-navigation) is polled through, and named if it outlasts `ms`.
+ */
 async function within(ms, fn, ...fnArgs) {
   const deadline = Date.now() + ms;
+  let gone = null;
   while (Date.now() < deadline) {
-    const value = await inPage(fn, ...fnArgs).catch(() => undefined); // mid-navigation: no context yet
-    if (value) return value;
+    try {
+      const value = await inPage(fn, ...fnArgs);
+      if (value) return value;
+      gone = null;
+    } catch (error) {
+      if (!CONTEXT_GONE.test(error.message)) throw error;
+      gone = error;
+    }
     await sleep(150);
   }
+  if (gone) console.log(`      (the page had no context when the wait gave up: ${gone.message})`);
   return undefined;
 }
 const until = (fn, ...fnArgs) => within(WAIT_MS, fn, ...fnArgs);
+
+const origin = new URL(cdp.url).origin;
+await cdp.send('Page.enable');
+
+/** Load `path` of the dev server's origin (null: reload the page) and resolve once its load event fires. */
+async function navigate(path) {
+  let timer;
+  const loaded = new Promise((resolve, reject) => {
+    cdp.on('Page.loadEventFired', resolve);
+    timer = setTimeout(
+      () => reject(new Error(`${path ?? 'the reload'} did not load within ${LOAD_MS / 1000}s`)),
+      LOAD_MS,
+    );
+  });
+  loaded.catch(() => {}); // awaited below; a timeout during `send` is not unhandled
+  try {
+    if (path === null) await cdp.send('Page.reload');
+    else await cdp.send('Page.navigate', { url: `${origin}${path}` });
+    await loaded;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // ── Checks ──────────────────────────────────────────────────────────────────
 
@@ -242,54 +249,37 @@ async function checkBus(when, expected = CHANNELS) {
   );
 }
 
-async function checkBoot(when, expected) {
-  const started = await until(() => window.__dashBoot?.().length && window.__dashBoot());
+/** Every module of the page's boot order started, once each, in order. */
+async function checkBoot(when) {
+  const boot = await until(
+    () =>
+      window.__dashBoot?.().length && {
+        started: window.__dashBoot(),
+        order: window.__dashBootOrder,
+      },
+  );
   check(
-    same(started, expected),
-    `boot ran ${expected.join(', ')} once each ${when} (got ${started})`,
+    boot && same(boot.started, boot.order),
+    `boot ran ${boot?.order?.join(', ')} once each ${when} (got ${boot?.started})`,
   );
 }
 
-/** The project list, brought out of its rail if an open editor folded the sidebar. */
-const appShown = () =>
-  until(() => {
-    document.querySelector('[aria-label="Show sidebar"]')?.click();
-    return document.querySelectorAll('[role=tree][aria-label=Projects] [role=treeitem]').length;
-  });
-
-const select = (key) =>
-  inPage((k) => document.querySelector(`[role=treeitem][data-key="${k}"]`)?.click(), key);
-
-/** The first `count` task rows' keys, unfolding projects until that many show. */
-const listedTasks = (count) =>
-  until(async (n) => {
-    const taskKeys = () =>
-      [...document.querySelectorAll('[role=treeitem][data-key^="t:"]')].map(
-        (row) => row.dataset.key,
-      );
-    for (const fold of document.querySelectorAll(
-      '[role=treeitem][data-key^="p:"] [aria-label=Expand]',
-    )) {
-      if (taskKeys().length >= n) break;
-      fold.click();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    return taskKeys().length >= n ? taskKeys().slice(0, n) : null;
-  }, count);
+/** What every check module gets: the page, the waits, the verdict and CDP. */
+const ctx = { send: cdp.send, inPage, until, within, check, navigate };
 
 // ── The run ─────────────────────────────────────────────────────────────────
 
-const origin = new URL(cdp.url).origin;
+const shots = shotsDir && createShots(ctx, shotsDir);
 
 async function run() {
-  check(await appShown(), 'the project list rendered');
-  await checkBoot('on first load', BOOT);
+  check(await appShown(ctx), 'the project list rendered');
+  await checkBoot('on first load');
   await checkBus('on first load');
 
-  const tasks = await listedTasks(2);
+  const tasks = await listedTasks(ctx, 2);
   if (!check(tasks, 'two tasks are listed')) return;
 
-  await select(tasks[0]);
+  await select(ctx, tasks[0]);
   const terminal = await until(() => {
     const screen = document.querySelector('.xterm .xterm-screen');
     if (!screen || screen.clientHeight === 0) return false;
@@ -298,7 +288,7 @@ async function run() {
   check(terminal, 'selecting a task shows a terminal with rows');
 
   // A task left in review mode shows the PR's files; the smoke wants the task's own.
-  if (shotsDir) await reviewShot();
+  if (shots) await shots.reviewShot();
   await inPage(() => document.querySelector('[aria-label="Exit review"]')?.click());
   const filesOpened = await until(() => {
     const tab = [...document.querySelectorAll('[role=tab]')].find((t) =>
@@ -330,34 +320,34 @@ async function run() {
     ));
   check(content, 'opening a file shows a Monaco editor with content');
   if (content) {
-    await taskSidebarTabChecks({ inPage, check });
-    await editorTabChecks({ inPage, check, send: cdp.send });
+    await taskSidebarTabChecks(ctx);
+    await editorTabChecks(ctx);
   }
-  await terminalTabChecks({ inPage, check, send: cdp.send });
+  await terminalTabChecks(ctx);
   if (content) {
-    await wheelChecks({ inPage, check, send: cdp.send });
-    await treeFocusChecks({ inPage, check, send: cdp.send });
-    await swapActionChecks({ inPage, check, send: cdp.send });
-    await railChecks({ inPage, check });
+    await wheelChecks(ctx);
+    await treeFocusChecks(ctx);
+    await swapActionChecks(ctx);
+    await railChecks(ctx);
   }
-  await viewRowChecks({ inPage, check });
-  await commitGraphChecks({ send: cdp.send, inPage, until, check });
-  await noHandMadeControlChecks({ inPage, check }, 'a task open');
-  await taskCardChecks({ send: cdp.send, inPage, until, check });
+  await viewRowChecks(ctx);
+  await commitGraphChecks(ctx);
+  await noHandMadeControlChecks(ctx, 'a task open');
+  await taskCardChecks(ctx);
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>
     document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
   );
-  if (opened) await dialogSelectChecks({ inPage, check });
+  if (opened) await dialogSelectChecks(ctx);
   await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
   const closed = await until(() => !document.querySelector('[role=dialog]'));
   check(opened && closed, 'the settings dialog opens and closes');
 
-  await appShown();
+  await appShown(ctx);
   for (let i = 1; i <= TASK_SWITCHES; i++) {
     const key = tasks[i % 2];
-    await select(key);
+    await select(ctx, key);
     await until(
       (k) =>
         document.querySelector(`[role=treeitem][data-key="${k}"]`)?.dataset.selected === 'true',
@@ -367,15 +357,13 @@ async function run() {
   }
   await checkBus(`after switching tasks ${TASK_SWITCHES} times`);
 
-  await cdp.send('Page.reload');
-  await sleep(500);
-  check(await appShown(), 'the app is back after a reload');
-  await checkBoot('after the reload', BOOT);
+  await navigate(null);
+  check(await appShown(ctx), 'the app is back after a reload');
+  await checkBoot('after the reload');
   await checkBus('after the reload');
 
-  await cdp.send('Page.navigate', { url: `${origin}/?gallery` });
-  await sleep(500);
-  await checkBoot('in the gallery', GALLERY_BOOT);
+  await navigate('/?gallery');
+  await checkBoot('in the gallery');
   const gallery = await until(
     () =>
       document.querySelector('#root')?.children.length &&
@@ -384,493 +372,50 @@ async function run() {
   check(gallery, 'the gallery loads');
   // The gallery boots platform too, which answers the dev memory log's report request in a dev build.
   await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
-  await galleryFolds();
+  await galleryFoldChecks(ctx);
   if (gallery) {
-    await gallerySelectChecks({ inPage, check });
-    await galleryOptionPickerChecks({ inPage, check });
-    await gallerySegmentedChecks({ inPage, check, send: cdp.send });
-    await galleryTabChecks({ inPage, check, send: cdp.send });
-    await galleryIconButtonChecks({ inPage, check });
-    await galleryPrMenuChecks({ send: cdp.send, inPage, check });
-    await galleryConnectForgeChecks({ inPage, check });
-    await galleryStretchedChecks({ send: cdp.send, inPage, check });
-    await galleryConfirmCheckboxChecks({ send: cdp.send, inPage, until, check });
-    await noHandMadeControlChecks({ inPage, check }, 'the gallery');
+    await gallerySelectChecks(ctx);
+    await galleryOptionPickerChecks(ctx);
+    await gallerySegmentedChecks(ctx);
+    await galleryTabChecks(ctx);
+    await galleryIconButtonChecks(ctx);
+    await galleryPrMenuChecks(ctx);
+    await galleryConnectForgeChecks(ctx);
+    await galleryStretchedChecks(ctx);
+    await galleryConfirmCheckboxChecks(ctx);
+    await noHandMadeControlChecks(ctx, 'the gallery');
   }
 
-  await cdp.send('Page.navigate', { url: `${origin}/` });
-  await sleep(500);
-  check(await appShown(), 'the app is back after the gallery');
+  await navigate('/');
+  check(await appShown(ctx), 'the app is back after the gallery');
   await checkBus('after the gallery');
 
-  await dialogChecks({ send: cdp.send, inPage, until, within, check, origin });
-  check(await appShown(), 'the app is back after the dialog checks');
+  await dialogChecks(ctx);
+  check(await appShown(ctx), 'the app is back after the dialog checks');
 
-  await comboboxChecks({ send: cdp.send, inPage, until, check, origin });
-  await cdp.send('Page.navigate', { url: `${origin}/` });
-  check(await appShown(), 'the app is back after the combobox checks');
+  await comboboxChecks(ctx);
+  await navigate('/');
+  check(await appShown(ctx), 'the app is back after the combobox checks');
 
-  await appOptionPickerChecks({ inPage, until, check });
-  check(await appShown(), 'the app is back after the option picker checks');
-  await taskEnvChecks({ inPage, until, check });
-  check(await appShown(), 'the app is back after the task env checks');
-  await whatsNewChecks({ send: cdp.send, inPage, until, check });
-  check(await appShown(), "the app is back after the what's new checks");
-  await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
-  check(await appShown(), 'the app is back after the suggestion checks');
-  const [linkTask] = (await listedTasks(1)) ?? [];
-  if (linkTask) await select(linkTask);
-  await appLinkChecks({ send: cdp.send, inPage, until, within, check });
-  check(await appShown(), 'the app is back after the link checks');
+  await appOptionPickerChecks(ctx);
+  check(await appShown(ctx), 'the app is back after the option picker checks');
+  await taskEnvChecks(ctx);
+  check(await appShown(ctx), 'the app is back after the task env checks');
+  await whatsNewChecks(ctx);
+  check(await appShown(ctx), "the app is back after the what's new checks");
+  await suggestionChecks(ctx);
+  check(await appShown(ctx), 'the app is back after the suggestion checks');
+  const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
+  if (linkTask) await select(ctx, linkTask);
+  await appLinkChecks(ctx);
+  check(await appShown(ctx), 'the app is back after the link checks');
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
-  await appAzureCliChecks({ inPage, until, check, signIn: signInAz });
+  await appAzureCliChecks({ ...ctx, signIn: signInAz });
   // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
-  await appSignedOutGithubChecks({ inPage, until, check, signIn });
-}
-
-// ── The gallery's folds ─────────────────────────────────────────────────────
-
-const FOLDS_SECTION = 'DetailSection · DisclosureButton · Expandable';
-
-/** Install `window.__folds` (the section's triggers) and `__foldOf(trigger)`
- *  (the `.collapse-grid` it folds: what `aria-controls` names, which a shut
- *  fold may name only while open, so each is opened once to find it; else the
- *  one beside it); the number of triggers. */
-const findFolds = () =>
-  until(async (title) => {
-    const section = [...document.querySelectorAll('section')].find(
-      (s) => s.querySelector('h2')?.innerText === title,
-    );
-    if (!section) return 0;
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const gridOf = (t) => {
-      const named = document.getElementById(t.getAttribute('aria-controls') ?? '');
-      if (named) return named.closest('.collapse-grid');
-      for (let el = t.parentElement, up = 0; el && up < 2; el = el.parentElement, up++) {
-        const grid = el.querySelector('.collapse-grid');
-        if (grid) return grid;
-      }
-      return null;
-    };
-    const folds = [...section.querySelectorAll('[aria-expanded]')];
-    const grids = new Map();
-    for (const t of folds) {
-      const shut = t.getAttribute('aria-expanded') === 'false';
-      if (shut) t.click();
-      await wait(450);
-      grids.set(t, gridOf(t));
-      if (shut) t.click();
-      await wait(450);
-    }
-    window.__folds = folds;
-    window.__foldOf = (t) => grids.get(t) ?? null;
-    return folds.length;
-  }, FOLDS_SECTION);
-
-/**
- * Click each fold and sample it: its `aria-expanded`, its grid's transition and
- * rows, its chevron's turn, 120ms in and once settled. Each is clicked back.
- */
-const sampleFolds = () =>
-  inPage(async () => {
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const px = (rows) => parseFloat(rows) || 0;
-    const turn = (svg) => (svg ? parseFloat(getComputedStyle(svg).rotate) || 0 : null);
-    const samples = [];
-    for (const t of window.__folds) {
-      const grid = window.__foldOf(t);
-      const chevron = t.querySelector('svg');
-      const before = {
-        expanded: t.getAttribute('aria-expanded'),
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
-        turn: turn(chevron),
-      };
-      t.click();
-      await wait(120);
-      const mid = {
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
-        turn: turn(chevron),
-      };
-      await wait(450);
-      const after = {
-        expanded: t.getAttribute('aria-expanded'),
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
-        turn: turn(chevron),
-      };
-      t.click();
-      await wait(450);
-      samples.push({
-        name: t.innerText.replace(/\s+/g, ' ').trim(),
-        duration: grid && getComputedStyle(grid).transitionDuration,
-        chevronDuration: chevron && getComputedStyle(chevron).transitionDuration,
-        before,
-        mid,
-        after,
-        back: t.getAttribute('aria-expanded'),
-      });
-    }
-    return samples;
-  });
-
-const between = (x, a, b) => x > Math.min(a, b) && x < Math.max(a, b);
-
-/** The folds in the gallery: what they say, that they keep their children, and their motion. */
-async function galleryFolds() {
-  if (!check(await findFolds(), `the gallery shows "${FOLDS_SECTION}"`)) return;
-  const calm = await inPage(
-    () =>
-      `${parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-calm')) / 1000}s`,
-  );
-  const samples = await sampleFolds();
-  check(
-    samples.every(
-      (s) =>
-        s.after.expanded === String(s.before.expanded !== 'true') && s.back === s.before.expanded,
-    ),
-    `aria-expanded follows open (${samples.map((s) => `${s.name}: ${s.before.expanded}→${s.after.expanded}→${s.back}`).join('; ')})`,
-  );
-  const moving = samples.filter((s) => s.duration);
-  check(
-    moving.length >= 2 &&
-      moving.every(
-        (s) =>
-          s.duration === calm &&
-          s.chevronDuration === calm &&
-          between(s.mid.rows, s.before.rows, s.after.rows) &&
-          between(s.mid.turn, s.before.turn, s.after.turn),
-      ),
-    `the fold animates on the calm token (${calm}): rows and chevron mid-way at 120ms (${moving.map((s) => `${s.name}: ${s.duration}, rows ${Math.round(s.before.rows)}→${Math.round(s.mid.rows)}→${Math.round(s.after.rows)}, turn ${s.before.turn}→${Math.round(s.mid.turn)}→${s.after.turn}`).join('; ')})`,
-  );
-  await cdp.send('Emulation.setEmulatedMedia', {
-    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
-  });
-  try {
-    const reduced = (await sampleFolds()).filter((s) => s.duration);
-    check(
-      reduced.length >= 2 &&
-        reduced.every(
-          (s) =>
-            s.duration === '0s' &&
-            s.chevronDuration === '0s' &&
-            s.mid.rows === s.after.rows &&
-            s.mid.turn === s.after.turn,
-        ),
-      `the fold does not animate under reduced motion (${reduced.map((s) => `${s.name}: ${s.duration}`).join('; ')})`,
-    );
-  } finally {
-    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
-  }
-  const kept = await inPage(async () => {
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const field = () => document.querySelector('[aria-label="Fold keeps this"]');
-    const t = window.__folds.find((f) => f.innerText.includes('Context prompt'));
-    const input = field();
-    const mountedShut = t.getAttribute('aria-expanded') === 'false' && !!input;
-    t.click();
-    await wait(450);
-    input.focus();
-    document.execCommand('insertText', false, 'kept');
-    t.click();
-    await wait(450);
-    const keptShut = field() === input && input.value === 'kept';
-    t.click();
-    await wait(450);
-    const keptOpen = field()?.value === 'kept';
-    t.click();
-    await wait(450);
-    return { mountedShut, keptShut, keptOpen };
-  });
-  check(
-    kept.mountedShut && kept.keptShut && kept.keptOpen,
-    `children stay mounted while shut, and keep what was typed (${JSON.stringify(kept)})`,
-  );
-  const hidden = await inPage(async () => {
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const input = document.querySelector('[aria-label="Fold keeps this"]');
-    const t = window.__folds.find((f) => f.innerText.includes('Context prompt'));
-    input.focus();
-    const focusableShut = document.activeElement === input;
-    t.click();
-    await wait(16);
-    const shownOpening = getComputedStyle(input).visibility === 'visible';
-    t.click();
-    await wait(120);
-    const shownClosing = getComputedStyle(input).visibility === 'visible';
-    await wait(450);
-    const hiddenShut = getComputedStyle(input).visibility === 'hidden';
-    return { focusableShut, shownOpening, shownClosing, hiddenShut };
-  });
-  check(
-    !hidden.focusableShut && hidden.shownOpening && hidden.shownClosing && hidden.hiddenShut,
-    `a shut fold's content is out of the Tab order, and shows while it moves (${JSON.stringify(hidden)})`,
-  );
-}
-
-// ── Screenshots (--shots) ───────────────────────────────────────────────────
-
-// Well past the slowest motion token (duration-slow, 480ms): a panel's slide is
-// followed by the terminal's and the tab indicator's own layout, so nothing is mid-move.
-const SETTLE_MS = 1500;
-// Opening the editor slides the panels, then Monaco lays out at the new width.
-const EDITOR_SETTLE_MS = 2500;
-// The What's-new scene's one pass ends at 8.5 × duration-slow (4080ms).
-const WHATS_NEW_SETTLE_MS = 4500;
-// How long a task that is in review mode takes to say so once its terminal shows.
-const REVIEW_WAIT_MS = 3000;
-/** The app screens a UI change is compared by, in their files' order. */
-const SCREENS = [
-  'sidebar-expanded',
-  'sidebar-collapsed',
-  'task-terminal',
-  'editor-diff',
-  'files-narrow',
-  'review',
-  'settings',
-  'confirm-over-dialog',
-  'new-task',
-  'command-palette',
-  'whats-new',
-  'whats-new-reduced',
-];
-
-/**
- * A PNG of the window, or of `clip` (window pixels): `<nn>-<name>.png` for a
- * screen, numbered by its place in SCREENS so a skip renames none after it;
- * `<name>.png` for a gallery section.
- */
-async function shoot(name, clip, settle = SETTLE_MS) {
-  await sleep(settle);
-  const { data } = await cdp.send('Page.captureScreenshot', {
-    format: 'png',
-    ...(clip && { clip: { ...clip, scale: 1 } }),
-  });
-  const place = SCREENS.indexOf(name);
-  const file = `${place < 0 ? '' : `${String(place + 1).padStart(2, '0')}-`}${name}.png`;
-  await writeFile(join(shotsDir, file), Buffer.from(data, 'base64'));
-  console.log(`shot  ${file}`);
-}
-const skip = (name, why) => console.log(`skip  ${name}: ${why}`);
-/** A screen whose UI should have opened and did not. */
-const missed = (name, why) => check(false, `shot ${name}: ${why}`);
-
-/** A keydown on the focused element, so it passes the document (a dialog's
- *  Esc) on its way to the window (the app's keymap). */
-const press = (init) =>
-  inPage(
-    (i) =>
-      (document.activeElement ?? document.body).dispatchEvent(
-        new KeyboardEvent('keydown', { bubbles: true, ...i }),
-      ),
-    init,
-  );
-const ESCAPE = { key: 'Escape', code: 'Escape' };
-const TOGGLE_SIDEBAR = { key: 'b', code: 'KeyB', metaKey: true };
-// The left sidebar's own button: there only while it shows (collapsed, it is a rail).
-const FIND_TASK = 'button[aria-label="Find a task"]';
-const HIDE_TASK_SIDEBAR = '[aria-label="Hide task sidebar"]';
-const SHOW_TASK_SIDEBAR = '[aria-label="Show task sidebar"]';
-/** A DOM click on `selector`; whether it was there. */
-const click = (selector) =>
-  inPage((s) => {
-    const el = document.querySelector(s);
-    el?.click();
-    return Boolean(el);
-  }, selector);
-/** A click the walk needs: a missing `selector` fails, so the screen after it says why. */
-const clickNeeded = async (selector) => {
-  if (!(await click(selector))) check(false, `the walk finds ${selector} to click`);
-};
-/**
- * Close the editor with Esc from inside it, as a person would. `press` goes to
- * the focused element, which after a page load is the terminal (the app
- * focuses it), and the terminal keeps Esc for the agent (keymap.ts skips text
- * fields): an Esc there leaves the editor open and the left sidebar collapsed.
- */
-async function closeEditor() {
-  if (!(await inPage(() => !!document.querySelector('.monaco-editor')))) return;
-  await inPage(() => document.querySelector('.monaco-editor textarea')?.focus());
-  await press(ESCAPE);
-  check(
-    await until(() => !document.querySelector('.monaco-editor')),
-    'Esc in the editor closes it',
-  );
-}
-const dialogShown = (label) =>
-  until(
-    (l) => [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(l)),
-    label,
-  );
-const noDialog = () => until(() => !document.querySelector('[role=dialog], [role=alertdialog]'));
-
-/** The review screen, on the selected task, before the walk leaves its review mode. */
-async function reviewShot() {
-  await mkdir(shotsDir, { recursive: true });
-  // The banner's ✕, or the button of a PR that could not load.
-  const inReview = await within(
-    REVIEW_WAIT_MS,
-    () =>
-      !!document.querySelector('[aria-label="Exit review"]') ||
-      [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Exit review'),
-  );
-  if (inReview) {
-    await shoot('review');
-  } else skip('review', 'the first task is not reviewing a PR (needs a reachable forge)');
-}
-
-/** The other app screens, on the first task. */
-async function screens() {
-  const [task] = (await listedTasks(1)) ?? [];
-  if (!task) return missed('screens', 'no task listed');
-  await appShown();
-  await select(task);
-  await until(() => document.querySelector('.xterm .xterm-screen')?.clientHeight);
-  await closeEditor(); // one left open
-  await shoot('sidebar-expanded');
-
-  // Each toggle waits for the state it asks for, so every screen after starts
-  // from a known layout.
-  await press(TOGGLE_SIDEBAR);
-  check(await until((s) => !document.querySelector(s), FIND_TASK), 'the sidebar collapses on ⌘B');
-  await shoot('sidebar-collapsed');
-  await press(TOGGLE_SIDEBAR);
-  check(await until((s) => !!document.querySelector(s), FIND_TASK), 'the sidebar shows on ⌘B');
-  await appShown();
-
-  if (await click(HIDE_TASK_SIDEBAR)) {
-    check(
-      await until((s) => !!document.querySelector(s), SHOW_TASK_SIDEBAR),
-      'the task sidebar hides',
-    );
-    await shoot('task-terminal');
-    await clickNeeded(SHOW_TASK_SIDEBAR);
-    check(
-      await until((s) => !!document.querySelector(s), HIDE_TASK_SIDEBAR),
-      'the task sidebar shows',
-    );
-  } else missed('task-terminal', 'no "Hide task sidebar"');
-
-  // A changed file's row (`<section>:f:<path>` outside the all-files tree) opens its diff.
-  const changed = await until(() => {
-    const tab = [...document.querySelectorAll('[role=tab]')].find((t) =>
-      /^Files/.test(t.innerText.trim()),
-    );
-    if (tab?.getAttribute('aria-selected') === 'false') tab.click();
-    const row = document.querySelector(
-      '[role=treeitem][data-key*=":f:"]:not([data-key^="files:"])',
-    );
-    row?.click();
-    return Boolean(row);
-  });
-  if (!changed) skip('editor-diff', 'the task has no changed file');
-  else if (await until(() => !!document.querySelector('.monaco-diff-editor .view-lines'))) {
-    await shoot('editor-diff', undefined, EDITOR_SETTLE_MS);
-  } else missed('editor-diff', 'the diff editor did not show');
-  await closeEditor();
-  await shoot('files-narrow');
-
-  await clickNeeded('[aria-label=Settings]');
-  if (await dialogShown('Settings')) {
-    await shoot('settings');
-    // The dev server serves the renderer from its root (vite.config.ts), so this is the
-    // app's own platform module and its one confirm queue.
-    await inPage(() =>
-      import('/platform/index.ts').then(({ confirm }) => {
-        void confirm({
-          title: 'Discard changes?',
-          message: 'Unsaved edits are lost.',
-          confirmLabel: 'Discard',
-          destructive: true,
-        });
-      }),
-    );
-    if (await until(() => !!document.querySelector('[role=alertdialog]'))) {
-      await shoot('confirm-over-dialog');
-      await inPage(() =>
-        [...document.querySelectorAll('[role=alertdialog] button')]
-          .find((b) => b.innerText === 'Cancel')
-          ?.click(),
-      );
-    } else missed('confirm-over-dialog', 'the confirm did not show');
-    await clickNeeded('[role=dialog] [aria-label=Close]');
-  } else missed('settings', 'the dialog did not open');
-  check(await noDialog(), 'no dialog is left open after Settings');
-
-  await clickNeeded('[aria-label="New task"]');
-  if (await dialogShown('New task')) await shoot('new-task');
-  else missed('new-task', 'the dialog did not open');
-  await press(ESCAPE);
-  check(await noDialog(), 'no dialog is left open after New task');
-
-  await clickNeeded(FIND_TASK);
-  if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
-  else missed('command-palette', 'the finder did not open');
-  await press(ESCAPE);
-  check(await noDialog(), 'no dialog is left open after the task finder');
-
-  // At rest once its scene has played, then under reduced motion just after opening.
-  if (await openWhatsNewNewest(inPage)) await shoot('whats-new', undefined, WHATS_NEW_SETTLE_MS);
-  else missed('whats-new', 'no bundled notes');
-  await closeWhatsNewNow(inPage, until);
-  await cdp.send('Emulation.setEmulatedMedia', {
-    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
-  });
-  try {
-    if (await openWhatsNewNewest(inPage)) await shoot('whats-new-reduced', undefined, 120);
-    await closeWhatsNewNow(inPage, until);
-  } finally {
-    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
-  }
-}
-
-/**
- * Each gallery section, the window made as tall as the gallery so none is cut.
- * The metrics and the clip are in window pixels, the page's boxes in CSS
- * pixels: Dash's UI zoom (webFrame) is the factor between them.
- */
-async function gallerySections() {
-  await cdp.send('Page.navigate', { url: `${origin}/?gallery` });
-  await until(() => document.querySelectorAll('section:has(> h2)').length);
-  const { zoom } = (await cdp.send('Page.getLayoutMetrics')).cssVisualViewport;
-  const { width, height } = await inPage(() => ({
-    width: window.innerWidth,
-    height: document.querySelector('#root > div')?.scrollHeight ?? window.innerHeight,
-  }));
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: Math.round(width * zoom),
-    height: Math.round(height * zoom),
-    deviceScaleFactor: 0,
-    mobile: false,
-  });
-  try {
-    await sleep(SETTLE_MS);
-    const boxes = await inPage(() =>
-      [...document.querySelectorAll('section:has(> h2)')].map((el) => {
-        const { x, y, width: w, height: h } = el.getBoundingClientRect();
-        return { title: el.querySelector('h2').innerText, box: { x, y, width: w, height: h } };
-      }),
-    );
-    for (const { title, box } of boxes) {
-      const slug = title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-      const clip = Object.fromEntries(Object.entries(box).map(([k, v]) => [k, v * zoom]));
-      await shoot(`gallery-${slug}`, clip);
-    }
-  } finally {
-    await cdp.send('Emulation.clearDeviceMetricsOverride');
-    await cdp.send('Page.navigate', { url: `${origin}/` });
-    await appShown();
-  }
-}
-
-async function takeShots() {
-  await mkdir(shotsDir, { recursive: true });
-  await screens();
-  if (galleryShots) await gallerySections();
+  await appSignedOutGithubChecks({ ...ctx, signIn });
 }
 
 /** Quit a --fresh `instance`, check it took at most QUIT_BUDGET_MS, and stop it. */
@@ -885,7 +430,7 @@ async function checkQuit(instance, who) {
 
 try {
   await run();
-  if (shotsDir) await takeShots();
+  if (shots) await shots.takeShots({ gallery: galleryShots });
 } catch (error) {
   check(false, `the run threw: ${error.message}`);
 } finally {

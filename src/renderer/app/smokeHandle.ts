@@ -1,0 +1,58 @@
+import { editorOpener, monaco } from '@renderer/features/editor/browser';
+import { useEditors, useEditorTabs, useListFold } from '@renderer/features/editor';
+import { commitGraph, useGit } from '@renderer/features/git';
+import { openLink as linksHandler } from '@renderer/features/links';
+import {
+  bundledNotes,
+  closeWhatsNew,
+  compareVersions,
+  openWhatsNew,
+  useWhatsNew,
+} from '@renderer/features/notifications';
+import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
+import { sessionRegistry } from '@renderer/features/terminal/browser';
+import { confirm, ipc, openLink, setLinkHandler, toast, unwrap } from '@renderer/platform';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
+import { RAIL_PX } from '@renderer/ui/components';
+import { layout, useLayout } from './layout/layoutStore';
+
+/**
+ * What the CDP smoke run (scripts/smoke) reaches in the page, read
+ * synchronously as `window.__dashSmoke`: a dynamic `import()` evaluated over
+ * CDP can leave a promise V8 collects, which fails the evaluate.
+ */
+export const dashSmoke = {
+  bundledNotes,
+  closeWhatsNew,
+  commitGraph,
+  compareVersions,
+  confirm,
+  editorOpener,
+  ipc,
+  layout,
+  linksHandler,
+  monaco,
+  openLink,
+  openNewTask,
+  openTaskSettings,
+  openWhatsNew,
+  RAIL_PX,
+  selectActiveTask,
+  sessionRegistry,
+  setLinkHandler,
+  toast,
+  unwrap,
+  useEditors,
+  useEditorTabs,
+  useGit,
+  useLayout,
+  useListFold,
+  useProjects,
+  useSettings,
+  useUi,
+  useWhatsNew,
+};
+
+export type DashSmoke = typeof dashSmoke;

@@ -23,11 +23,6 @@
     "scripts/smoke/seedDb.cjs",
   ],
   "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
-  "paths": {
-    // The smoke scripts import renderer modules in the page by their dev-server
-    // URL; vite's root is src/renderer.
-    "/*": ["src/renderer/*"],
-  },
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled

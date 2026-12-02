@@ -10,8 +10,7 @@ const SECRET = 'smoke-secret-value';
  *  that neither the store nor the dialog holds the value. */
 export async function taskEnvChecks({ inPage, until, check }) {
   const saved = await inPage(async (secret) => {
-    const { ipc } = await import('/platform/index.ts');
-    const { useProjects } = await import('/state/projects/index.ts');
+    const { ipc, useProjects } = window.__dashSmoke;
     const task = Object.values(useProjects.getState().tasksByProject).flat()[0];
     if (!task) return null;
     const resp = await ipc().updateTask({
@@ -29,15 +28,15 @@ export async function taskEnvChecks({ inPage, until, check }) {
     return;
   }
 
-  const inStore = await until(async (taskId) => {
-    const { useProjects } = await import('/state/projects/index.ts');
+  const inStore = await until((taskId) => {
+    const { useProjects } = window.__dashSmoke;
     return Object.values(useProjects.getState().tasksByProject)
       .flat()
       .find((t) => t.id === taskId)?.env?.SMOKE_VAR;
   }, saved.taskId);
   check(inStore === 'saved', `task env: the store holds the name, not the value (${inStore})`);
 
-  await openTaskSettings({ until }, saved.taskId);
+  await openTaskSettings({ inPage }, saved.taskId);
   const row = await until(() => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1);
     const input = dialog?.querySelector('input[aria-label="SMOKE_VAR value, saved"]');
@@ -60,8 +59,9 @@ export async function taskEnvChecks({ inPage, until, check }) {
       ?.click(),
   );
   await until(() => ![...document.querySelectorAll('[role=dialog]')].length);
-  await inPage(async (taskId) => {
-    const { ipc } = await import('/platform/index.ts');
-    await ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } });
-  }, saved.taskId);
+  await inPage(
+    (taskId) =>
+      window.__dashSmoke.ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } }),
+    saved.taskId,
+  );
 }

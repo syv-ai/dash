@@ -44,8 +44,7 @@ function focusState() {
  *  Tab stop's). Returns its hash and the focus events the removal
  *  dispatched, by type and whether they named where the focus went. */
 async function dropCommit(which) {
-  const { useProjects } = await import('/state/projects/index.ts');
-  const { commitGraph } = await import('/features/git/resources.ts');
+  const { commitGraph, useProjects } = window.__dashSmoke;
   const { activeProjectId, projects } = useProjects.getState();
   const cwd = projects.find((p) => p.id === activeProjectId)?.path;
   const data = cwd && commitGraph.get(cwd).data;
@@ -193,13 +192,7 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
   }
 
   const show = (open) =>
-    inPage(
-      (o) =>
-        import('/features/git/index.ts').then(({ useGit }) =>
-          useGit.getState().setShowCommitGraph(o),
-        ),
-      open,
-    );
+    inPage((o) => window.__dashSmoke.useGit.getState().setShowCommitGraph(o), open);
   await show(true);
   // The fixture's projects have four commits each.
   const shown = await until(
