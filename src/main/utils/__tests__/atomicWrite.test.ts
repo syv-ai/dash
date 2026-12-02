@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { writeFileAtomic } from '../atomicWrite';
+import { writeFileAtomic, writeFileAtomicAsync } from '../atomicWrite';
 
 let dir: string;
 
@@ -14,30 +14,36 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('writeFileAtomic', () => {
-  it('replaces the file and leaves no tmp file behind', () => {
+type Write = (file: string, data: string, opts?: { mode?: number }) => Promise<void>;
+const writers: Array<[string, Write]> = [
+  ['writeFileAtomic', async (...args) => writeFileAtomic(...args)],
+  ['writeFileAtomicAsync', writeFileAtomicAsync],
+];
+
+describe.each(writers)('%s', (_name, write) => {
+  it('replaces the file and leaves no tmp file behind', async () => {
     const file = path.join(dir, 'a.json');
     fs.writeFileSync(file, 'old');
-    writeFileAtomic(file, 'new');
+    await write(file, 'new');
     expect(fs.readFileSync(file, 'utf8')).toBe('new');
     expect(fs.readdirSync(dir)).toEqual(['a.json']);
   });
 
-  it.runIf(process.platform !== 'win32')('applies the mode despite the umask', () => {
+  it.runIf(process.platform !== 'win32')('applies the mode despite the umask', async () => {
     const file = path.join(dir, 'run');
     const prev = process.umask(0o077);
     try {
-      writeFileAtomic(file, '#!/bin/sh\n', { mode: 0o755 });
+      await write(file, '#!/bin/sh\n', { mode: 0o755 });
     } finally {
       process.umask(prev);
     }
     expect(fs.statSync(file).mode & 0o777).toBe(0o755);
   });
 
-  it('cleans up the tmp file when the rename fails', () => {
+  it('cleans up the tmp file when the rename fails', async () => {
     const target = path.join(dir, 'taken');
     fs.mkdirSync(path.join(target, 'child'), { recursive: true });
-    expect(() => writeFileAtomic(target, 'x')).toThrow();
+    await expect(write(target, 'x')).rejects.toThrow();
     expect(fs.readdirSync(dir)).toEqual(['taken']);
   });
 });

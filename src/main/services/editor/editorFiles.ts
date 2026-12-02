@@ -7,7 +7,7 @@ import {
   showStaged,
   withinGitRepo,
 } from '@main/services/git';
-import { writeFileAtomic } from '@main/utils/atomicWrite';
+import { writeFileAtomicAsync } from '@main/utils/atomicWrite';
 import { IpcError } from '@main/utils/errors';
 import type {
   BlameLine,
@@ -214,7 +214,7 @@ export async function writeWorking(
       return { ok: false, stale: true, currentMtimeMs: 0, currentSizeBytes: 0 };
     }
   }
-  writeFileAtomic(abs, content);
+  await writeFileAtomicAsync(abs, content);
   const stat = await fs.stat(abs);
   return { ok: true, mtimeMs: stat.mtimeMs, sizeBytes: stat.size };
 }
