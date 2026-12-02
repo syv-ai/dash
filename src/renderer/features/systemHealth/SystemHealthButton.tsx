@@ -25,6 +25,7 @@ import {
   Dot,
   IconButton,
   InfoTip,
+  LEAD_FIGURE,
   ListRow,
   TimelineChart,
   type TimelinePoint,
@@ -226,7 +227,7 @@ function MemoryTimeline({ snapshot }: { snapshot: SystemHealthSnapshot }) {
   return (
     <div className="mx-5 grid gap-3 rounded-md bg-dialog-well px-4 pt-4 pb-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="type-title tabular-nums">{formatMemory(shown.value)}</span>
+        <span className={LEAD_FIGURE}>{formatMemory(shown.value)}</span>
         <span className="type-label tabular-nums">
           {hovered ? ago(hovered.at, latest.at, 'exact') : headroomLabel(latest.value, threshold)}
         </span>

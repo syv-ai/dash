@@ -11,7 +11,7 @@ export { HeldFrame } from './HeldFrame';
 export { HoverSwapSlot } from './HoverSwapSlot';
 export { IconButton } from './IconButton';
 export { InfoTip } from './InfoTip';
-export { LEVEL_FIGURE, LevelText } from './LevelText';
+export { LEAD_FIGURE, LEVEL_FIGURE, LevelText } from './LevelText';
 export type { LevelSize } from './LevelText';
 export { LIST_ROW_PX, ListRow, listRowParts } from './ListRow';
 export type { ListRowLookProps } from './ListRow';

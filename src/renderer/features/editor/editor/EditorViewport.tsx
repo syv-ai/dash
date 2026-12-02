@@ -5,7 +5,7 @@ import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
 import type { EditorTheme } from '../binding/extensions/appearance';
 import { useSettleIn } from '@renderer/ui/hooks';
-import { ErrorText } from '@renderer/ui/primitives';
+import { EmptyState, ErrorText } from '@renderer/ui/primitives';
 
 /** The opacity a newly shown file settles in from. */
 const FILE_SETTLE_FROM = 0.4;
@@ -45,34 +45,23 @@ export function EditorViewport({
   return (
     <div ref={areaRef} className="flex-1 relative overflow-hidden">
       {currentState.kind === 'loading' && displayed.kind !== 'loaded' && (
-        <div className="flex items-center justify-center h-full">
-          <div className="flex items-center gap-3">
-            <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
-            <span className="text-base text-ink-3">Loading…</span>
-          </div>
-        </div>
+        <EmptyState
+          className="h-full"
+          icon={<Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />}
+          title="Loading…"
+        />
       )}
       {currentState.kind === 'empty' && (
-        <div className="flex items-center justify-center h-full">
-          <span className="text-base text-ink-3">Select a file from the sidebar</span>
-        </div>
+        <EmptyState className="h-full" title="Select a file from the sidebar" />
       )}
       {currentState.kind === 'error' && (
-        <div className="flex items-center justify-center h-full">
-          <span className="text-base text-ink-3">
-            <ErrorText>{currentState.message}</ErrorText>
-          </span>
-        </div>
+        <EmptyState className="h-full" title={<ErrorText className="justify-center">{currentState.message}</ErrorText>} />
       )}
       {displayed.kind === 'loaded' && displayed.isBinary && (
-        <div className="flex items-center justify-center h-full">
-          <span className="text-base text-ink-3">Binary file — cannot display diff</span>
-        </div>
+        <EmptyState className="h-full" title="Binary file — cannot display diff" />
       )}
       {displayed.kind === 'loaded' && displayed.isLargeFile && (
-        <div className="flex items-center justify-center h-full">
-          <span className="text-base text-ink-3">File too large to preview here (&gt;5 MB).</span>
-        </div>
+        <EmptyState className="h-full" title="File too large to preview here (>5 MB)." />
       )}
       {displayed.kind === 'loaded' && !displayed.isBinary && !displayed.isLargeFile && (
         // pl-2: a slice of room between the sheet's edge and the line numbers,

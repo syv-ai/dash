@@ -57,7 +57,7 @@ One font family: system sans for all UI text, branch names, paths, shas, version
 
 Five text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `lg` 16 · `xl` 20.
 
-Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one.
+Text that names something takes a type role (`index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one. A figure (a number read as a value) isn't a name: it takes a named figure style from `ui/components/LevelText` (`LEVEL_FIGURE` for a level, `LEAD_FIGURE` for a popover's lead number).
 
 ## Shape and icons
 

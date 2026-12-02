@@ -7,6 +7,11 @@ import { clampPercent } from '@renderer/ui/primitives';
  *  one for the other. */
 export const LEVEL_FIGURE = 'text-base font-semibold tabular-nums';
 
+/** A popover's lead figure, the one number it is about (the health popover's
+ *  memory): the type scale's largest step, as a figure is a reading, not a
+ *  name a type role fits. */
+export const LEAD_FIGURE = 'text-xl font-medium tabular-nums text-ink';
+
 /** The figure's sizes: `md` the usage row's and the rail's (`LEVEL_FIGURE`),
  *  `sm` a list row's end, a step under the row's 13px label so the figure
  *  reads as a value beside the name, not a second name. */

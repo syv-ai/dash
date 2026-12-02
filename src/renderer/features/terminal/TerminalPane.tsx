@@ -112,7 +112,7 @@ export function TerminalPane({ id, cwd, permissionMode, terminalTheme }: Termina
         </PaneCard>
       </Overlay>
       <Overlay open={isDragOver} tone="veil">
-        <div className="type-heading rounded-lg bg-select px-4 py-2">Drop files to paste paths</div>
+        <div className="type-body rounded-lg bg-select px-4 py-2">Drop files to paste paths</div>
       </Overlay>
     </div>
   );
