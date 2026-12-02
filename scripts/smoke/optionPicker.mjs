@@ -209,7 +209,11 @@ export async function appOptionPickerChecks({ inPage, until, check }) {
     await closeTop('Settings');
   }
 
-  await inPage(() => window.__dashSmoke.openNewTask('p1'));
+  // Not awaited in the page: an evaluate held on a page promise that waits on main can have
+  // that promise collected ("Promise was collected"); the dialog showing is the check.
+  await inPage(() => {
+    void window.__dashSmoke.openNewTask('p1');
+  });
   if (check(await dialogWith('New task'), 'option picker: New task opens')) {
     await until(() => !!document.querySelector('[role=dialog] [aria-label=Agent]'));
     // Agent's ⓘ says what an agent is, whichever is picked; the fixture has none to pick.
