@@ -12,7 +12,6 @@ import { Info, X } from 'lucide-react';
 import { WorkingFiles, type RepoView, CommitBar, HistoryList } from '@renderer/features/git/views';
 import {
   useCommitRun,
-  viewOfSection,
   useUnpushedCommits,
   useGit,
   useGitStatus,
@@ -52,7 +51,6 @@ import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
 import { activePath } from '@renderer/features/editor';
-import { type OpenOptions } from '@renderer/features/files';
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
@@ -206,7 +204,7 @@ export function RightInspector({
     historyShown: sidebarView === 'history',
     prLive: checkout.live,
   });
-  const { view, selectView } = ws;
+  const { view: editorView, selectView } = ws;
   // Expanded, Details takes the whole body; the editor stays mounted out of
   // sight, so leaving Details finds it as it was.
   const split = expanded && sidebarView !== 'details';
@@ -217,7 +215,8 @@ export function RightInspector({
   if (landedSplit && (!split || motion)) setLandedSplit(false);
   // Agent's pane: the session's scratchpad or the project's memory.
   const agentPane = useTaskSidebar((s) => s.agentPane);
-  // Expanded, the list column folds to the rail, never to nothing.
+  // Expanded, the list column folds to the collapsed sidebar's rail, never to
+  // nothing, so a click on it always brings the column back.
   const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
 
   const nav = useSidebarNavigation({
@@ -375,7 +374,7 @@ export function RightInspector({
       cwd={task.path}
       commits={nav.commits}
       loading={review.commits ? review.commits.loading : ws.data.commitsLoading}
-      view={view}
+      view={editorView}
       onSelectView={selectView}
       commentCountByScope={ws.commentCountByScope}
       pr={
@@ -384,7 +383,7 @@ export function RightInspector({
           icon: <PrStateIcon state={review.historyPr.state} />,
         }
       }
-      commitFiles={view.kind === 'commit' ? ws.data.changedFiles : []}
+      commitFiles={editorView.kind === 'commit' ? ws.data.changedFiles : []}
       activePath={activePath(ws.layout)}
       onOpenFile={openFile}
       unpushed={reviewing ? undefined : unpushed}
@@ -400,19 +399,6 @@ export function RightInspector({
     />
   );
 
-  // Files: the changes (staged and unstaged) or the whole repo with them,
-  // narrow and expanded alike. A change opens its diff: narrow, through the
-  // editor's target (which expands); expanded, in the view of its section,
-  // as a preview like any file's.
-  const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
-    if (!expanded) {
-      nav.viewDiff(path, staged);
-      return;
-    }
-    const next = viewOfSection(staged ? 'staged' : 'unstaged');
-    if (view.kind !== 'working' || view.ref !== next.ref) selectView(next);
-    openFile(path, opts);
-  };
   const repo: RepoView = {
     git: ws.git,
     paths: ws.data.repoPaths,
@@ -422,7 +408,7 @@ export function RightInspector({
     loading: ws.data.repoPathsLoading || ws.data.changedFilesLoading,
     badges: ws.badgeCounts,
     // A badge opens the file at its first note, in the editor.
-    openComment: (path, commentId) => review.navigate(commentScope(view), path, commentId),
+    openComment: (path, commentId) => review.navigate(commentScope(editorView), path, commentId),
   };
   const filesView = (
     <WorkingFiles
@@ -430,10 +416,10 @@ export function RightInspector({
       scope={scope}
       onScope={pickScope}
       run={run}
-      onOpenChange={openChange}
+      onOpenChange={nav.openChange}
       onOpenFile={openFile}
       activePath={activePath(ws.layout)}
-      view={view}
+      view={editorView}
       canOpenToSide={ws.layout.groups.length < 2}
       repo={repo}
       syncLinks={syncLinks}

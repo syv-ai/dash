@@ -1,5 +1,5 @@
 import type { FileChange, Task, UpstreamCommits } from '@shared/types';
-import { upstreamCommits, useGit, type FilesScope } from '@renderer/features/git';
+import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
 import { activePath, useEditorTabs, type EditorView } from '@renderer/features/editor';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
@@ -52,7 +52,7 @@ export function useSidebarNavigation({
   // opens on Overview, and review mode moves it between renders.
   const sidebarView = useTaskSidebar((s) => s.view);
   const lastTab = useTaskSidebar((s) => s.lastTab);
-  const { view, selectView } = ws;
+  const { view: editorView, selectView } = ws;
 
   const openEditor = () => {
     if (!expanded) onOpenEditor();
@@ -79,6 +79,18 @@ export function useSidebarNavigation({
     taskSidebar.show('files');
     onViewDiff(filePath, staged);
   };
+  // Files' change opens its diff: narrow, through the editor's target (which
+  // expands); expanded, in the view of its section, as a preview like any
+  // file's.
+  const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
+    if (!expanded) {
+      viewDiff(path, staged);
+      return;
+    }
+    const next = viewOfSection(staged ? 'staged' : 'unstaged');
+    if (editorView.kind !== 'working' || editorView.ref !== next.ref) selectView(next);
+    openFile(path, opts);
+  };
   // Expanding on History opens the editor on the commit it picks. A row's
   // own click only picks it (unfolding its files): a file opens the editor.
   const showEditorView = (next: EditorView) => {
@@ -98,7 +110,7 @@ export function useSidebarNavigation({
       return;
     }
     if (on === 'history') {
-      const hash = view.kind === 'commit' ? view.hash : commits[0]?.hash;
+      const hash = editorView.kind === 'commit' ? editorView.hash : commits[0]?.hash;
       if (hash) showEditorView({ kind: 'commit', hash });
       else openEditor();
       return;
@@ -166,9 +178,8 @@ export function useSidebarNavigation({
     review,
     /** History's commits: the PR's in review mode, else the branch's. */
     commits,
-    openEditor,
     openFile,
-    viewDiff,
+    openChange,
     selectTab,
     pickTab,
     /** The folded list column's rail: the pick, unfolding the column. */

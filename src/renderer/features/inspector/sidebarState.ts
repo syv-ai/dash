@@ -11,8 +11,8 @@
  *
  * Review mode (spec Revision 4) has its own views, each scoped to a PR:
  * Overview, Files (the PR's changed files, or all of them at its head),
- * Threads and History, then Agent as in normal mode; the editor shows the
- * PR's view, except a commit picked in History.
+ * Threads and History (no Agent: the PR is the subject, not the session);
+ * the editor shows the PR's view, except a commit picked in History.
  */
 
 import { treeOrder } from '@renderer/features/files';
@@ -164,8 +164,9 @@ export function sidebarViewAvailable<S extends TabView | 'details'>(
 
 /**
  * What picking a view does to the editor's view: leaving History drops
- * the commit it showed, for the PR's view in review mode and the working
- * tree otherwise. Null: the view stays.
+ * the commit it showed, so the editor doesn't keep a view its list no longer
+ * shows; for the PR's view in review mode, the working tree otherwise. Null:
+ * the view stays.
  */
 export function editorViewOnPick({
   reviewing,
