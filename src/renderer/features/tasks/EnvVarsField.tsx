@@ -1,5 +1,5 @@
 import React from 'react';
-import type { TaskEnvChange, TaskEnvValue } from '@shared/types';
+import type { TaskEnvChange, TaskEnvValue } from '@shared/taskEnv';
 import { ENV_KEY, envProblems, unreadableEnvMessage } from '@shared/taskEnv';
 import { Button } from '@renderer/ui/primitives';
 import { EnvVarList, Field, NoteLine } from '@renderer/ui/blocks';

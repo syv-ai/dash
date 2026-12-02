@@ -1,4 +1,4 @@
-import type { ContextUsage } from '@shared/rateLimits';
+import type { ContextUsage } from '@shared/statusLine';
 import { Tooltip } from '@renderer/ui/primitives';
 import { LevelText } from '@renderer/ui/components';
 import { levelCells } from '@renderer/features/usage';

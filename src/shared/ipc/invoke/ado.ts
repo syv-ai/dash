@@ -4,7 +4,7 @@ import type {
   AzureDevOpsConfig,
   AzureDevOpsWorkItem,
 } from '../../ado';
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */

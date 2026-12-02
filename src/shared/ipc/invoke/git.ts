@@ -7,7 +7,7 @@ import type {
   GitStatus,
   UpstreamCommits,
 } from '../../git';
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** Git operations: detection and init, status and diff, staging, commit (with live hook events), push, branches and the commit graph. */

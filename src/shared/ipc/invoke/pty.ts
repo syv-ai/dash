@@ -1,4 +1,4 @@
-import type { IpcFailure, IpcResponse } from '../../types';
+import type { IpcFailure, IpcResponse } from '../../ipcResponse';
 import type { RemoteControlState, RendererSleepReason, TerminalSnapshot } from '../../pty';
 import type { Invoke } from '../contract';
 

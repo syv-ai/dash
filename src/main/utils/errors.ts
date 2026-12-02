@@ -1,5 +1,5 @@
 import type { FixPage } from '@shared/fixPages';
-import type { IpcErrorCode, IpcFailure } from '@shared/types';
+import type { IpcErrorCode, IpcFailure } from '@shared/ipcResponse';
 
 /**
  * A known refusal, answered to the renderer as an `IpcFailure` with its code

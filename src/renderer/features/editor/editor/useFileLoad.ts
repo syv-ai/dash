@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { IpcErrorCode, IpcFailure } from '@shared/types';
+import type { IpcErrorCode, IpcFailure } from '@shared/ipcResponse';
 import { createResource, ipc, useResource, type Resource } from '@renderer/platform';
 import { useLatest } from '@renderer/ui/hooks';
 import { frozenCommit, type EditorView } from '../types';

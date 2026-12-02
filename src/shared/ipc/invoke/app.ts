@@ -1,4 +1,6 @@
-import type { ControlInfo, IpcResponse, SecretStorage } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
+import type { ControlInfo } from '../../control';
+import type { SecretStorage } from '../../taskEnv';
 import type { Invoke } from '../contract';
 
 /** App info, dialogs, the clipboard, external/editor/IDE launch and control info. */

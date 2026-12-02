@@ -3,7 +3,7 @@
  * names readable and each value marked by how it is kept. A bare string is a
  * value from before the mark, in plain text.
  */
-import type { TaskEnvChange, TaskEnvValue } from '@shared/types';
+import type { TaskEnvChange, TaskEnvValue } from '@shared/taskEnv';
 import { decryptSecret, encryptSecret, keychainAvailable } from '@main/utils/keychain';
 import { IpcError } from '@main/utils/errors';
 

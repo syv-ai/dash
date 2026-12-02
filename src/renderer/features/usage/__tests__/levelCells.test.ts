@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { RateLimits } from '@shared/rateLimits';
-import { mergeRateLimits, resetClock } from '@shared/rateLimits';
+import { mergeRateLimits, resetClock, type RateLimits } from '@shared/rateLimits';
 import { formatTtr } from '@renderer/lib';
 import { levelCells } from '../levels';
 
@@ -47,12 +46,10 @@ describe('levelCells', () => {
     const merged = mergeRateLimits(
       {
         idle: {
-          contextUsage: { used: 0, total: 0, percentage: 0 },
           rateLimits: {
             fiveHour: { usedPercentage: 42, resetsAt: now / 1000 - 60 },
             sevenDay: { usedPercentage: 59, resetsAt: now / 1000 + 3600 },
           },
-          updatedAt: now - 6 * 3600_000,
         },
       },
       now,

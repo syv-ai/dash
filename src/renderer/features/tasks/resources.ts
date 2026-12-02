@@ -5,7 +5,8 @@
  */
 import type { AgentDefinition, SlashCommand } from '@shared/slashCommands';
 import type { BranchInfo } from '@shared/git';
-import type { BypassAvailability, SecretStorage } from '@shared/types';
+import type { BypassAvailability } from '@shared/types';
+import type { SecretStorage } from '@shared/taskEnv';
 import type { PullRequest } from '@shared/pr';
 import { createResource, ipc, unwrap, useResource } from '@renderer/platform';
 

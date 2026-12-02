@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { TokenStatsRollup } from '../../tokenStats';
 import type { Invoke } from '../contract';
 

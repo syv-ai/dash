@@ -1,5 +1,6 @@
 import type { ActivityInfo } from '@shared/activity';
-import type { StatusLineData, UsageLimitHit } from '@shared/rateLimits';
+import type { UsageLimitHit } from '@shared/rateLimits';
+import type { StatusLineData } from '@shared/statusLine';
 import { bus, ipc, snapshot, type InitScope, type StoreModule } from '@renderer/platform';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';

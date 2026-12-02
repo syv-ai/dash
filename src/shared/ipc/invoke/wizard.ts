@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** The wizards that author `.dash/` config (ports), shown as a toast. */

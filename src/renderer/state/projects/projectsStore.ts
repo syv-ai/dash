@@ -10,10 +10,9 @@ import type {
   CreateTaskOptions,
   LinkedItem,
   StoredTask,
-  TaskTokenTotals,
 } from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
-import type { TokenStatsUpdate } from '@shared/tokenStats';
+import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import {
   confirm,

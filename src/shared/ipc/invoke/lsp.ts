@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { LspRequestMethod, LspStatusEvent } from '../../lsp';
 import type { Invoke } from '../contract';
 

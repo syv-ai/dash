@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { LocalTaskDefaults, WorkspaceConfig } from '../../workspaceConfig';
 import type { Invoke } from '../contract';
 

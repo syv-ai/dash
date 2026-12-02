@@ -1,4 +1,4 @@
-import type { ControlInfo } from '@shared/types';
+import type { ControlInfo } from '@shared/control';
 import type { LinkOpener } from '@main/utils/linkOpener';
 
 /** The control API (`control/index.ts`), which ipc may not import; main.ts passes it. */

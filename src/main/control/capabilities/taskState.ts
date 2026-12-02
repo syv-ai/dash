@@ -1,4 +1,4 @@
-import type { ContextUsage } from '@shared/rateLimits';
+import type { ContextUsage } from '@shared/statusLine';
 import type { SessionPermissionMode } from '@shared/types';
 import type { TaskEffort } from '@shared/effort';
 

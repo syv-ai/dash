@@ -5,7 +5,8 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { LinkOutcome } from '@shared/links';
-import type { IpcResponse, Task } from '@shared/types';
+import type { Task } from '@shared/types';
+import type { IpcResponse } from '@shared/ipcResponse';
 
 // The stores behind the editor pull in renderer-only modules.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({

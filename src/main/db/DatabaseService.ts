@@ -11,10 +11,10 @@ import type {
   LinkedItem,
   PermissionMode,
   TaskModel,
-  TaskEnvChange,
   TaskLaunchOptions,
   TaskPatch,
 } from '@shared/types';
+import type { TaskEnvChange } from '@shared/taskEnv';
 import type { TokenStatsRollup } from '@shared/tokenStats';
 import type { TaskPort, PortSource } from '@shared/ports';
 import { isPermissionMode, TASK_MODELS } from '@shared/types';

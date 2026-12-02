@@ -2,12 +2,12 @@ import type {
   CreateTaskInput,
   CreateTaskResult,
   DeleteTaskOptions,
-  IpcResponse,
   StoredTask,
   Task,
   TaskMessageAddresses,
   UpdateTaskInput,
 } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** A project's tasks: their order, lifecycle through main's TaskService, and a task's flags and launch options. */

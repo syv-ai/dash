@@ -1,5 +1,5 @@
 import type { LinkOutcome } from '../../links';
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** Links leaving Dash: main classifies each itself and is the only one to reach the OS, so the renderer can't change what opens. */

@@ -6,7 +6,7 @@ import type {
   IpcFailure as IpcFailureResponse,
   IpcOk,
   IpcResponse,
-} from '@shared/types';
+} from '@shared/ipcResponse';
 import { createBus, type EventBus } from './bus';
 
 /** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */

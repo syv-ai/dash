@@ -68,7 +68,8 @@ import {
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
-import type { HeldTaskNotice, IpcErrorCode } from '@shared/types';
+import type { HeldTaskNotice } from '@shared/types';
+import type { IpcErrorCode } from '@shared/ipcResponse';
 
 /** Kept apart from the capability modules so their tests run on fakes without electron. */
 

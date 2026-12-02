@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { AddTabOpts, Tab } from '../../drawerTabs';
 import type { Invoke } from '../contract';
 

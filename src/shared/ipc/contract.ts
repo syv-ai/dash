@@ -1,4 +1,4 @@
-import type { IpcFailure } from '../types';
+import type { IpcFailure } from '../ipcResponse';
 
 /** Any `IpcResponse`: what every invoke channel answers. */
 export type Answer = { success: true; data?: unknown } | IpcFailure;

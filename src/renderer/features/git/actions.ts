@@ -6,7 +6,7 @@
  * poll's.
  */
 import type { GitIndexOp, GitIndexRequest } from '@shared/git';
-import type { IpcResponse } from '@shared/types';
+import type { IpcResponse } from '@shared/ipcResponse';
 import { ipc, problemOf, toast, unwrap } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 

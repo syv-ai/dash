@@ -231,3 +231,20 @@ export function unreadableEnvMessage(keys: readonly string[]): string {
   const one = keys.length === 1;
   return `Dash can't read the ${one ? 'value' : 'values'} of ${names}: saved by another build of Dash or on another machine. Enter ${one ? 'it' : 'them'} again in Task settings → Environment, under the same name.`;
 }
+
+/** A task env var's value as the renderer and the control API see it: never
+ *  the value. `unreadable`: saved under a keychain this build can't open
+ *  (another build's or machine's), so the session won't start until it is entered again. */
+export type TaskEnvValue = 'saved' | 'unreadable';
+
+/** A task's env vars, all of them, as a change sets them: a value, or null
+ *  to keep the saved one (the renderer never holds it). */
+export type TaskEnvChange = Record<string, string | null>;
+
+/** How this run keeps the secrets Dash saves (a task's env values). */
+export interface SecretStorage {
+  /** Encrypted with an OS keychain; else stored in plain text. */
+  keychain: boolean;
+  /** Not on a dev run on the installed app's data (`--real-data`), whose keychain isn't this build's. */
+  writable: boolean;
+}

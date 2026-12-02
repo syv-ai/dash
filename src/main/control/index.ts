@@ -21,7 +21,7 @@ import {
   showDeps,
   taskDeps,
 } from './capabilities/appDeps';
-import type { ControlInfo } from '@shared/types';
+import type { ControlInfo } from '@shared/control';
 import type { SessionAccessPort } from './capabilities/appDeps';
 
 /** Started after the HookServer at boot, stopped after it at quit. */

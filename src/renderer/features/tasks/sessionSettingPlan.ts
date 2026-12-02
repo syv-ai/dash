@@ -3,10 +3,9 @@ import type {
   PermissionMode,
   SessionPermissionMode,
   Task,
-  TaskEnvChange,
-  TaskEnvValue,
   TaskModel,
 } from '@shared/types';
+import type { TaskEnvChange, TaskEnvValue } from '@shared/taskEnv';
 import { normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
 import { EFFORT_LABELS, type TaskEffort } from '@shared/effort';
 

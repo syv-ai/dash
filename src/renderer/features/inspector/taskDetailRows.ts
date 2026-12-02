@@ -1,5 +1,6 @@
 import type { ActivityState } from '@shared/activity';
-import type { SessionPermissionMode, Task, TaskModel, TaskTokenTotals } from '@shared/types';
+import type { SessionPermissionMode, Task, TaskModel } from '@shared/types';
+import type { TaskTokenTotals } from '@shared/tokenStats';
 import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';

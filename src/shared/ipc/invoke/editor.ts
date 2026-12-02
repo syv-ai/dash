@@ -10,7 +10,7 @@ import type {
   RepoListing,
 } from '../../editor';
 import type { FileChange } from '../../git';
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** The diff editor: read and write working files and browse commits. */

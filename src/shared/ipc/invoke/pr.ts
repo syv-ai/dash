@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { PrDetails, PullRequest, PullRequestInfo, RelevantPr } from '../../pr';
 import type { Invoke } from '../contract';
 

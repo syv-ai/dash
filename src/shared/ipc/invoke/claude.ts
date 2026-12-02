@@ -1,4 +1,5 @@
-import type { BypassAvailability, IpcResponse } from '../../types';
+import type { BypassAvailability } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { ClaudeCliInfo } from '../../claude';
 import type { AgentDefinition, SlashCommand } from '../../slashCommands';
 import type { Invoke } from '../contract';

@@ -1,4 +1,4 @@
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** Electron auto-updater. Updates download on their own and install on quit; the renderer observes `autoUpdate:status` and restarts once it's ready. */

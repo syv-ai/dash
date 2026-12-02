@@ -1,19 +1,3 @@
-export interface ContextUsage {
-  used: number;
-  total: number;
-  /** Always equals Math.min(100, Math.max(0, total > 0 ? (used / total) * 100 : 0)).
-   *  Pre-computed for rendering convenience; derived from used/total at creation time. */
-  percentage: number;
-}
-
-export interface SessionCost {
-  totalCostUsd: number;
-  totalDurationMs: number;
-  totalApiDurationMs: number;
-  totalLinesAdded: number;
-  totalLinesRemoved: number;
-}
-
 export interface RateLimitInfo {
   usedPercentage: number;
   /** When this rate limit window resets. Epoch seconds (NOT milliseconds). */
@@ -38,14 +22,6 @@ export interface UsageLimitHit {
   resetsAt: number;
   /** When it was hit, epoch ms. */
   hitAt: number;
-}
-
-export interface StatusLineData {
-  contextUsage: ContextUsage;
-  cost?: SessionCost;
-  rateLimits?: RateLimits;
-  model?: string;
-  updatedAt: number; // epoch ms
 }
 
 /*
@@ -82,7 +58,7 @@ function supersedes(a: RateLimitInfo, b: RateLimitInfo): boolean {
 
 /** Each limit's best current reading across the sessions; undefined when none reports one. */
 export function mergeRateLimits(
-  data: Record<string, StatusLineData>,
+  data: Record<string, { rateLimits?: RateLimits }>,
   nowMs: number,
 ): RateLimits | undefined {
   const merged: RateLimits = {};

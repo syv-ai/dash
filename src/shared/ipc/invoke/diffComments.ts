@@ -1,5 +1,5 @@
 import type { DiffComment, DiffCommentInput, DiffCommentMove } from '../../diffComments';
-import type { IpcFailure, IpcResponse } from '../../types';
+import type { IpcFailure, IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** A task's review comments attached to diffs. */

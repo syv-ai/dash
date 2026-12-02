@@ -9,7 +9,7 @@ import type {
   SubmitResult,
   TaskPrs,
 } from '../../pr';
-import type { IpcFailure, IpcResponse } from '../../types';
+import type { IpcFailure, IpcResponse } from '../../ipcResponse';
 import type { PrReactionContent } from '../../prReactions';
 import type { GeneralReplyTarget } from '../../prGeneralReply';
 import type { Invoke } from '../contract';

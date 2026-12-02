@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UsageThresholds } from '@renderer/state/settings';
+import type { useSettings } from '@renderer/state/settings';
+
+type UsageThresholds = ReturnType<typeof useSettings.getState>['usageThresholds'];
 
 /*
  * The usage-threshold toasts (notifications/thresholds): 'a threshold

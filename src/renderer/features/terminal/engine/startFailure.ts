@@ -1,4 +1,4 @@
-import type { IpcFailure } from '@shared/types';
+import type { IpcFailure } from '@shared/ipcResponse';
 import { clackBlock } from './clackLines';
 
 /**

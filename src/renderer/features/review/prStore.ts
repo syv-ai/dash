@@ -22,7 +22,7 @@ import type {
   RelevantPr,
   RelevantPrs,
 } from '@shared/pr';
-import type { IpcResponse } from '@shared/types';
+import type { IpcResponse } from '@shared/ipcResponse';
 import type { FixPage } from '@shared/fixPages';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { providerForRemote } from '@shared/urls';

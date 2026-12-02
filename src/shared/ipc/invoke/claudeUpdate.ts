@@ -1,5 +1,5 @@
 import type { ClaudeUpdateMode } from '../../claudeUpdate';
-import type { IpcResponse } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** A Claude Code update that live task sessions don't run yet. */

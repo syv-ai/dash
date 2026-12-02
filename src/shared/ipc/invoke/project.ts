@@ -1,4 +1,5 @@
-import type { DeleteTaskOptions, IpcResponse, Project } from '../../types';
+import type { DeleteTaskOptions, Project } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { PathFacts } from '../../pathFacts';
 import type { Invoke } from '../contract';
 

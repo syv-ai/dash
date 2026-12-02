@@ -1,4 +1,5 @@
-import type { IpcResponse, RendererErrorReport } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
+import type { RendererErrorReport } from '../../telemetry';
 import type { Invoke } from '../contract';
 
 /** PostHog telemetry capture and opt-in/out. */

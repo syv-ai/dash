@@ -5,7 +5,7 @@
  * is off (main closes one nobody answered in time).
  */
 import { create } from 'zustand';
-import type { ControlInfo } from '@shared/types';
+import type { ControlInfo } from '@shared/control';
 import {
   bus,
   createResource,

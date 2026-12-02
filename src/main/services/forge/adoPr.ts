@@ -1,10 +1,5 @@
 import type { PullRequest, RelevantPr } from '@shared/pr';
-
-/** Narrows a PR listing to those from (`head`) or into (`base`) a branch. */
-export interface PrListFilter {
-  head?: string;
-  base?: string;
-}
+import type { PrListFilter } from './prList';
 
 /** Raw entry from the ADO `git/pullrequests` REST `value[]`. */
 interface RawAdoPr {

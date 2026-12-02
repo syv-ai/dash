@@ -1,4 +1,5 @@
-import type { IpcResponse, Task } from '../../types';
+import type { Task } from '../../types';
+import type { IpcResponse } from '../../ipcResponse';
 import type { Invoke } from '../contract';
 
 /** Sessions under Claude Code's supervisor (`claude agents --json`; the listing is the `session:list` event), including ones started outside Dash. Task-owned sessions are driven through pty. */

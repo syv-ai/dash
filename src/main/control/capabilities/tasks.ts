@@ -12,11 +12,11 @@ import type {
   Project,
   StoredTask,
   Task,
-  TaskEnvChange,
   TaskLaunchOptions,
   TaskPatch,
 } from '@shared/types';
-import type { StatusLineData } from '@shared/rateLimits';
+import type { TaskEnvChange } from '@shared/taskEnv';
+import type { StatusLineData } from '@shared/statusLine';
 import { TASK_EFFORTS } from '@shared/effort';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { normalizeAddDirs } from '@shared/addDirs';

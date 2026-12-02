@@ -1,5 +1,3 @@
-// ── Branch Types ─────────────────────────────────────────────
-
 export interface BranchInfo {
   name: string; // "main", "develop"
   ref: string; // "origin/main", "origin/develop"
@@ -16,8 +14,6 @@ export interface BranchInfo {
   // so the modal can say *who* has the branch instead of a bare "in use".
   checkedOutPath?: string;
 }
-
-// ── Git Types ────────────────────────────────────────────────
 
 export type FileChangeStatus =
   | 'modified'
@@ -88,8 +84,6 @@ export interface GitUpstream {
   branch: string;
 }
 
-// ── Commit Graph Types ──────────────────────────────────────
-
 export interface CommitRef {
   name: string;
   type: 'local' | 'remote' | 'tag' | 'head';
@@ -132,8 +126,6 @@ export interface CommitDetail {
   body: string;
   stats: { additions: number; deletions: number; filesChanged: number };
 }
-
-// ── Commit stream ────────────────────────────────────────────
 
 /** A pre-commit hook's verdict, as pre-commit and prek print it. */
 export type HookStatus = 'Passed' | 'Failed' | 'Skipped';

@@ -9,7 +9,7 @@ import { handle, on } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
-import type { IpcResponse } from '@shared/types';
+import type { IpcResponse } from '@shared/ipcResponse';
 
 const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;

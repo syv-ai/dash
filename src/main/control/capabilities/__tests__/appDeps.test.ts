@@ -6,7 +6,7 @@ import { getServiceRunner, taskMessageLog } from '@main/services/session';
 import { taskNoticeBoard } from '@main/services/tasks';
 import { FolderOccupiedError } from '@main/db';
 import { IpcError } from '@main/utils/errors';
-import type { IpcErrorCode } from '@shared/types';
+import type { IpcErrorCode } from '@shared/ipcResponse';
 import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
 
 // The capabilities' tests run on fakes; these pin what appDeps hands them for real.
