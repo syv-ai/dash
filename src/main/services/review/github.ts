@@ -410,18 +410,21 @@ export type Gql = (
 
 /** Runs `gh` in `cwd` and returns its parsed JSON output; a failure throws with gh's message. */
 async function gh(cwd: string, args: string[]): Promise<unknown> {
+  let stdout: string;
   try {
-    const { stdout } = await execFileAsync('gh', args, {
+    ({ stdout } = await execFileAsync('gh', args, {
       cwd,
       timeout: TIMEOUT_MS,
       env: process.env as Record<string, string>,
       maxBuffer: 16 * 1024 * 1024,
-    });
-    return JSON.parse(stdout) as unknown;
+    }));
   } catch (err) {
-    const e = err as { stderr?: string; stdout?: string; message?: string };
-    throw new Error([e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim());
+    const e = err as { code?: unknown; stderr?: string; stdout?: string; message?: string };
+    const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
+    // The exit status and stderr stay, for `githubCliFailure` to tell gh's refusal.
+    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr });
   }
+  return JSON.parse(stdout) as unknown;
 }
 
 export const ghGql: Gql = async (cwd, query, vars) => {

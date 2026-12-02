@@ -90,7 +90,7 @@ describe('the ADO forge', () => {
     ]);
   });
 
-  it('says a refused PAT is UNAUTHORIZED on every listing, and leaves any other failure as it is', async () => {
+  it('says a refused PAT is UNAUTHORIZED on every listing, and any other refusal REMOTE', async () => {
     const failing = (status: number, contentType: string | null = 'application/json') => {
       const { d } = deps({});
       d.request = async () => {
@@ -109,9 +109,25 @@ describe('the ADO forge', () => {
         await expect(read).rejects.toThrow(AdoUnauthorizedError);
       }
     }
-    // A 5xx stays ADO's own error: the PR views read it as failed, not as reconnect.
-    await expect(failing(503).prsFrom(ctx, 'feature/x')).rejects.toThrow(AdoRequestError);
+    // A 5xx is ADO's answer, not a bug: answered as REMOTE, which the PR views
+    // read as failed, not as reconnect.
+    await expect(failing(503).prsFrom(ctx, 'feature/x')).rejects.toMatchObject({
+      name: 'IpcError',
+      code: 'REMOTE',
+      message: 'HTTP 503',
+    });
     await expect(failing(503).list(ctx)).rejects.not.toThrow(AdoUnauthorizedError);
+  });
+
+  it('answers Azure DevOps out of reach as REMOTE, not as an exception', async () => {
+    const { d } = deps({});
+    d.request = async () => {
+      throw new AdoRequestError("Couldn't reach Azure DevOps", undefined, null);
+    };
+    await expect(makeAdoProvider(d).list(ctx)).rejects.toMatchObject({
+      code: 'REMOTE',
+      message: "Couldn't reach Azure DevOps",
+    });
   });
 
   it('says a refused Azure CLI token is AZ_SIGNED_OUT: az login, or a token, fixes it', async () => {
@@ -130,11 +146,10 @@ describe('the ADO forge', () => {
     d.request = async () => {
       throw new AdoRequestError('no access', 403, 'application/json', 'az');
     };
-    const err = await makeAdoProvider(d)
-      .list(ctx)
-      .catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AdoRequestError);
-    expect(err).not.toHaveProperty('code');
+    await expect(makeAdoProvider(d).list(ctx)).rejects.toMatchObject({
+      code: 'REMOTE',
+      message: 'no access',
+    });
   });
 
   it('lists the open PRs to start a task on', async () => {

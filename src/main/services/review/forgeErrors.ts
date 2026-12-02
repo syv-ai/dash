@@ -34,9 +34,14 @@ export class AdoTokenUnreadableError extends IpcError {
  *  which a signed-in person without access gets, and signing in again
  *  wouldn't fix; else as it is. */
 export function adoAuthFailure(err: unknown): unknown {
-  if (!(err instanceof AdoRequestError) || !isAdoAuthRefusal(err)) return err;
-  if (err.auth === 'pat') return new AdoUnauthorizedError(err.message);
-  return err.status === 403 ? err : new AzSignedOutError(err.message);
+  if (!(err instanceof AdoRequestError)) return err;
+  if (isAdoAuthRefusal(err)) {
+    if (err.auth === 'pat') return new AdoUnauthorizedError(err.message);
+    if (err.status !== 403) return new AzSignedOutError(err.message);
+  }
+  // Out of reach, or refused for another reason: Azure DevOps' answer, not a
+  // bug in Dash, so it is answered rather than reported as an exception.
+  return new IpcError(err.message, 'REMOTE');
 }
 
 /** A GitHub read failed and the GitHub CLI has no login. `GH_SIGNED_OUT`
@@ -57,10 +62,21 @@ export class GithubCliMissingError extends IpcError {
   }
 }
 
+/** gh's first line of stderr when `err` is gh exiting non-zero (an exec
+ *  error, whose `code` is the exit status), else null. */
+function ghExitLine(err: unknown): string | null {
+  const { code, stderr } = (err ?? {}) as { code?: unknown; stderr?: unknown };
+  if (typeof code !== 'number') return null;
+  const line = typeof stderr === 'string' ? stderr.trim().split('\n')[0] : '';
+  return line || `gh exited with status ${code}`;
+}
+
 /** `err` as why gh couldn't read, when its login check (asked only now that
- *  a read failed) says it has no login or isn't there; else as it is. The
- *  check's exit status decides, never the read's error: a read in a deleted
- *  checkout is ENOENT too, with gh installed. */
+ *  a read failed) says it has no login or isn't there. Else gh's own refusal
+ *  (offline, no such repository) as `REMOTE`, answered rather than reported:
+ *  it is GitHub's answer, not a bug; anything else as it is. The check's exit
+ *  status decides, never the read's error: a read in a deleted checkout is
+ *  ENOENT too, with gh installed. */
 export async function githubCliFailure(
   err: unknown,
   cliStatus: () => Promise<GhCliStatus>,
@@ -68,5 +84,6 @@ export async function githubCliFailure(
   const status = await cliStatus();
   if (status === 'signed-out') return new GithubSignedOutError();
   if (status === 'missing') return new GithubCliMissingError();
-  return err;
+  const exit = ghExitLine(err);
+  return exit === null ? err : new IpcError(exit, 'REMOTE');
 }

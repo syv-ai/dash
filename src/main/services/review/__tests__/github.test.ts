@@ -584,6 +584,20 @@ describe('the GitHub listings, when gh fails', () => {
     }
   });
 
+  it("answers gh's own refusal (offline) as REMOTE with gh's first line, not as an exception", async () => {
+    const offline = Object.assign(new Error('Command failed: gh pr list'), {
+      code: 1,
+      stderr: 'error connecting to api.github.com\ncheck your internet connection\n',
+    });
+    for (const read of failingListings('signed-in', offline).reads()) {
+      await expect(read).rejects.toMatchObject({
+        name: 'IpcError',
+        code: 'REMOTE',
+        message: 'error connecting to api.github.com',
+      });
+    }
+  });
+
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
     const { cliStatus, reads } = failingListings('signed-out');
     const at = (remote: string) => ({ ...ctx, remote });
