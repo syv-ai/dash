@@ -6,7 +6,8 @@ import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
-import { LevelReading, levelCells } from '@renderer/features/usage/views';
+import { levelCells } from '@renderer/features/usage';
+import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 import { getBindingKeys, plural } from '@renderer/lib';
 

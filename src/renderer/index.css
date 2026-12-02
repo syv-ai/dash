@@ -50,12 +50,12 @@
   --color-ink-2: hsl(var(--ink-2));
   --color-ink-3: hsl(var(--ink-3));
   /* The faintest ink, a step under ink-3: what a list shows but the work
-     leaves out (a file tree's gitignored paths, U3; the left sidebar's
+     leaves out (a file tree's gitignored paths; the left sidebar's
      "Archived projects", per-project "Archived" and "Sleeping tasks" folds). Via `ListRow`'s `faint`. */
   --color-ink-4: hsl(var(--ink-4));
   --color-icon: hsl(var(--icon));
   /* A link in running text (TextLink, Markdown): a soft blue, the one
-     colour outside state (user-requested). */
+     colour outside state, at the user's request. */
   --color-link: hsl(var(--link));
   /* A changed file's name in the file trees (Files, a PR's files): a calm
      gold, like VS Code's, user-requested (G1). Not warn amber, which
@@ -97,7 +97,7 @@
   --color-comment-shade-1: hsl(var(--shade-1));
   --color-comment-shade-2: hsl(var(--shade-2));
 
-  /* ── Motion (U6): calm, longer than you'd expect, small distances, no
+  /* ── Motion: calm, longer than you'd expect, small distances, no
      bounce. Two curves and four durations (`--motion-*`, below), three
      general and the tooltip's own; `lib/motion.ts` mirrors them for script
      (`motion.test.ts`).
@@ -175,7 +175,7 @@
     }
   }
 
-  /* ── Type scale: five sizes, nothing else ── */
+  /* ── Type scale: five sizes, nothing else, under Tailwind's own names ── */
   --text-*: initial;
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -188,7 +188,7 @@
   --text-xl: 20px;
   --text-xl--line-height: 28px;
 
-  /* ── Radii: badges/kbd, controls, rows/menus, sheets, dialogs ── */
+  /* ── Radii, under Tailwind's own names: badges/kbd, controls, rows/menus, sheets, dialogs ── */
   --radius-sm: 4px;
   --radius-md: 7px;
   --radius-lg: 8px;
@@ -211,6 +211,12 @@
    room under its label (Field's `fill`). */
 @utility grid-cols-detail {
   grid-template-columns: 6.5rem minmax(0, 1fr);
+}
+/* The usage row's columns, one per child at a fixed most (UsageSection), so
+   a wider sidebar centres them rather than spreading them. */
+@utility grid-cols-usage {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 6rem);
 }
 @utility grid-rows-fill {
   grid-template-rows: auto minmax(0, 1fr);
@@ -275,7 +281,7 @@
   @apply text-xs font-normal text-ink-3;
 }
 
-/* ── Motion durations (U6): the only lengths a transition or animation
+/* ── Motion durations: the only lengths a transition or animation
    takes. `quick` only for direct manipulation (hover, colour, press);
    `calm` for most movement (tab indicators, view switches, dialogs, menus,
    toasts, folds, list rows); `slow` for panels and large reveals; `tooltip`
@@ -423,7 +429,7 @@
     --ink: 220 6% 91%;
     /* On ground / well / raised — ink-2 12.6 / 11.7 / 10.4, icon 11.1 / 10.2
        / 9.1, ink-3 9.1 / 8.4 / 7.5 (were 9.8 / 9.4 / 8.8, 8.2 / 7.9 / 7.4,
-       6.0 / 5.7 / 5.4 before that): muted labels and resting icons read
+       6.0 / 5.7 / 5.4 before the contrast pass): muted labels and resting icons read
        light, still under ink (16.2). */
     --ink-2: 220 5% 81%;
     --ink-3: 220 4% 69%;
@@ -634,7 +640,7 @@
 /* Shown, it covers the terminal at once (a short fade); lifted, its left edge
    sweeps across to the right, revealing the settled terminal, and only then
    goes clear. When it shows and lifts is `terminal/resizeVeil.ts`'s.
-   Motion exception (U6): the cover is 80ms, under `--motion-quick`, since
+   Motion exception: the cover is 80ms, under `--motion-quick`, since
    it must land before the terminal's reflow shows. */
 .terminal-curtain {
   clip-path: inset(0 0 0 100%);
@@ -712,7 +718,7 @@
 /* Height-animated disclosure — expands from 0 to auto without measuring.
    `ui/primitives/collapsible`'s `CollapsibleContent` renders it: the grid
    around Radix's content, open while that content's `data-state` is; the
-   content is clipped while collapsing. Every drawer folds with it, its
+   content is clipped while collapsing. Every drawer folds with it, so they all match, its
    chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
 .collapse-grid {
   display: grid;
@@ -1197,7 +1203,7 @@
   color: hsl(var(--btn)) !important;
   font-weight: 600;
 }
-/* A comment's kind beside its lines (shape, as colour means agent state only): a dashed
+/* A comment's kind beside its lines, by shape, since colour means agent state: a dashed
  * rule for a note to the agent, a solid one for a PR comment. */
 .monaco-comment-rule-note,
 .monaco-comment-rule-comment {

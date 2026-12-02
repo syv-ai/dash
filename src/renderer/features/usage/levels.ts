@@ -1,0 +1,124 @@
+import type { ContextUsage, RateLimitInfo, RateLimits } from '@shared/types';
+import { resetClock } from '@shared/rateLimits';
+import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
+import type { LimitKey } from '@renderer/state/runtime';
+import type { RichTooltip } from '@renderer/ui/primitives';
+
+/** Each limit's name, as its column and the Usage settings label it. */
+export const LIMIT_LABELS: Record<LimitKey, string> = {
+  fiveHour: '5-hour',
+  sevenDay: 'Weekly',
+};
+
+/** What every usage column has: its tooltip, its label, and the caption
+ *  under the label (a limit's TTR, the pace's look-back). */
+export interface UsageColumn {
+  key: string;
+  tooltip: RichTooltip;
+  label: string;
+  caption?: string;
+}
+
+/** A level's column: the session's context, or a limit. */
+export type LevelCell = UsageColumn & { kind: 'level'; pct: number | null; aria: string };
+
+/**
+ * A limit's column. A window missing from the account's limits is one that
+ * isn't running: Claude Code drops a window from its status line once its
+ * reset time passes (as `mergeRateLimits` drops an expired reading), and the
+ * next message starts a new one. Nothing has been used in it, so it reads
+ * 0%, not "—".
+ */
+function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number): LevelCell {
+  const long = LIMIT_LABELS[limit];
+  const pct = info ? Math.round(info.usedPercentage) : 0;
+  const resetsAt = info?.resetsAt ?? 0;
+  const ttr = resetsAt ? formatTtr(resetsAt * 1000 - now) : undefined;
+  const used = { label: 'Used', value: `${pct}%` };
+  // The account hit it (`withLimitHit`): full, and the caption says when it's back.
+  const reached = info?.reached === true;
+  const caption = reached && resetsAt ? `Resets ${resetClock(resetsAt, now)}` : ttr;
+  const tooltip: RichTooltip = reached
+    ? {
+        title: `${long} limit reached`,
+        body: 'Tasks pause until it resets.',
+        rows: [used, ...(resetsAt ? [{ label: 'Resets', value: formatResetAt(resetsAt) }] : [])],
+      }
+    : info
+      ? {
+          title: `${long} limit`,
+          ...(ttr ? { body: TTR_MEANING } : {}),
+          rows: [
+            used,
+            ...(ttr ? [{ label: 'Resets', value: `${formatResetAt(resetsAt)} (${ttr})` }] : []),
+          ],
+        }
+      : {
+          title: `${long} limit`,
+          body: 'No window running; the next message starts one.',
+          rows: [used],
+        };
+  return {
+    key: limit,
+    kind: 'level',
+    pct,
+    aria: reached ? `${long} limit reached` : `${long} limit used`,
+    caption,
+    tooltip,
+    label: long,
+  };
+}
+
+function sessionCell(ctx: ContextUsage | null): LevelCell {
+  return {
+    key: 'session',
+    kind: 'level',
+    pct: ctx ? Math.round(ctx.percentage) : null,
+    aria: 'Session context used',
+    label: 'Session',
+    tooltip: ctx
+      ? {
+          title: 'Session context',
+          body: "Context used by this task's Claude session.",
+          rows: [
+            { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
+            { label: 'Tokens', value: `${formatTokens(ctx.used)} of ${formatTokens(ctx.total)}` },
+          ],
+        }
+      : {
+          title: 'Session context',
+          body: "Context used by this task's Claude session, once it has replied.",
+        },
+  };
+}
+
+/**
+ * The levels the usage row shows, in its order: the session's context, then
+ * the account's limits, each where its setting shows it. The task rail shows
+ * the same, so the two never disagree.
+ */
+export function levelCells({
+  contextUsage,
+  rateLimits,
+  showSession,
+  showLimits,
+  now,
+}: {
+  contextUsage?: ContextUsage;
+  rateLimits?: RateLimits;
+  showSession: boolean;
+  showLimits: boolean;
+  now: number;
+}): LevelCell[] {
+  const cells: LevelCell[] = [];
+  if (showSession) {
+    cells.push(sessionCell(contextUsage && contextUsage.percentage > 0 ? contextUsage : null));
+  }
+  // Both limits show once the account reports either: a window that isn't
+  // running (it reset, and no message has started the next) reads 0%.
+  if (showLimits && rateLimits) {
+    cells.push(limitCell('fiveHour', rateLimits.fiveHour, now));
+    cells.push(limitCell('sevenDay', rateLimits.sevenDay, now));
+  }
+  return cells;
+}

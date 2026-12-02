@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { RateLimits } from '@shared/types';
 import { mergeRateLimits, resetClock } from '@shared/rateLimits';
 import { formatTtr } from '@renderer/lib';
-import { levelCells } from '../UsageSection';
+import { levelCells } from '../levels';
 
 const rateLimits: RateLimits = {
   fiveHour: { usedPercentage: 35, resetsAt: 0 },

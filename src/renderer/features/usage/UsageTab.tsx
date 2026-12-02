@@ -9,7 +9,7 @@ import { useSettings } from '@renderer/state/settings';
 import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Input, Meter } from '@renderer/ui/primitives';
-import { LIMIT_LABELS } from './UsageSection';
+import { LIMIT_LABELS } from './levels';
 
 const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];
 

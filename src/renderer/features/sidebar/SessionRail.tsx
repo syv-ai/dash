@@ -1,7 +1,6 @@
-import { usageColor } from '@renderer/features/usage';
+import { levelCells, usageColor } from '@renderer/features/usage';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
-import { levelCells } from '@renderer/features/usage/views';
 import { ProgressRing, RailItem, StatusDot } from '@renderer/ui/components';
 import { railInitials } from './railInitials';
 import { STATE_LABELS } from '@renderer/features/tasks';

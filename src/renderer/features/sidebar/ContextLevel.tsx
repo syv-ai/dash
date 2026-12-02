@@ -1,7 +1,8 @@
 import type { ContextUsage } from '@shared/types';
 import { Tooltip } from '@renderer/ui/primitives';
 import { LevelText } from '@renderer/ui/components';
-import { LevelReading, levelCells } from '@renderer/features/usage/views';
+import { levelCells } from '@renderer/features/usage';
+import { LevelReading } from '@renderer/features/usage/views';
 import { useSettings } from '@renderer/state/settings';
 
 /** The widest everyday reading: with `tabular-nums` every two-digit percent
