@@ -52,13 +52,13 @@ describe('bus', () => {
   it('the first bus.on attaches one IPC listener, a second handler adds none', () => {
     const first = vi.fn();
     const second = vi.fn();
-    const offFirst = bus.on('tasks:changed', first);
-    const offSecond = bus.on('tasks:changed', second);
+    const offFirst = bus.on('task:changed', first);
+    const offSecond = bus.on('task:changed', second);
     expect(bridge.on).toHaveBeenCalledOnce();
-    expect(bridge.on.mock.calls[0]![0]).toBe('tasks:changed');
+    expect(bridge.on.mock.calls[0]![0]).toBe('task:changed');
 
     // What main sends reaches both handlers.
-    bridge.attached.get('tasks:changed')!({ projectId: 'p1' });
+    bridge.attached.get('task:changed')!({ projectId: 'p1' });
     expect(first).toHaveBeenCalledWith({ projectId: 'p1' });
     expect(second).toHaveBeenCalledWith({ projectId: 'p1' });
     offFirst();
@@ -66,12 +66,12 @@ describe('bus', () => {
   });
 
   it('the last handler leaving detaches it', () => {
-    const offFirst = bus.on('projects:changed', () => {});
-    const offSecond = bus.on('projects:changed', () => {});
+    const offFirst = bus.on('project:changed', () => {});
+    const offSecond = bus.on('project:changed', () => {});
     offFirst();
-    expect(bridge.attached.has('projects:changed')).toBe(true);
+    expect(bridge.attached.has('project:changed')).toBe(true);
     offSecond();
-    expect(bridge.attached.has('projects:changed')).toBe(false);
+    expect(bridge.attached.has('project:changed')).toBe(false);
     expect(bus.counts()).toEqual({});
   });
 
@@ -106,7 +106,7 @@ describe('installElectronApiStub', () => {
       code: 'UNKNOWN',
     });
     expect(ipc().getHomeDir()).toBe('');
-    expect(ipc().on('tasks:changed', () => {})()).toBeUndefined();
+    expect(ipc().on('task:changed', () => {})()).toBeUndefined();
   });
 
   it('is not a thenable, so it can be awaited or resolved as itself', async () => {

@@ -6,21 +6,10 @@ import { TaskService } from '@main/services/tasks';
 
 /**
  * Sessions under Claude Code's supervisor that Dash shows but does not own:
- * listing, attach/stop/remove, and "Adopt as task". Task-owned sessions go
+ * attach/stop/remove, and "Adopt as task". Task-owned sessions go
  * through the pty:* handlers (their lifecycle follows the task).
  */
 export function registerSessionIpc(): void {
-  handle(
-    'session:list',
-    [z.looseObject({ refresh: z.boolean().optional() }).optional()],
-    async (_event, args) => {
-      const rows = args?.refresh
-        ? await supervisorService.refresh('renderer')
-        : supervisorService.getSessions();
-      return { success: true, data: rows };
-    },
-  );
-
   handle(
     'session:attach',
     [

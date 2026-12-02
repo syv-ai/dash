@@ -39,7 +39,7 @@ describe('bridge/method-value', () => {
     'const b = <Button onClick={() => ipc().autoUpdateCheck()} />;',
     'void ipc().getProjects();',
     'window.electronAPI.pushSettings?.({ isDark: true });',
-    'const off = ipc().on("tasks:changed", () => {});',
+    'const off = ipc().on("task:changed", () => {});',
     'type R = ReturnType<typeof window.electronAPI.getProjects>;',
   ])('lets a call or a type through: %s', (code) => {
     expect(findings(code)).toBe(0);

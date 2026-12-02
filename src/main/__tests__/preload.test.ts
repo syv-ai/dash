@@ -34,19 +34,19 @@ describe('preload listen', () => {
 
   it('forwards the payload without the IPC event, and unsubscribes', () => {
     const cb = vi.fn();
-    const off = api().on('tasks:changed', cb);
-    ipc.current.emit('tasks:changed', {}, { projectId: 'p1' });
+    const off = api().on('task:changed', cb);
+    ipc.current.emit('task:changed', {}, { projectId: 'p1' });
     expect(cb).toHaveBeenCalledWith({ projectId: 'p1' });
     off();
-    ipc.current.emit('tasks:changed', {}, { projectId: 'p2' });
+    ipc.current.emit('task:changed', {}, { projectId: 'p2' });
     expect(cb).toHaveBeenCalledOnce();
-    expect(ipc.current.listenerCount('tasks:changed')).toBe(0);
+    expect(ipc.current.listenerCount('task:changed')).toBe(0);
   });
 
   it('works for payload-less channels', () => {
     const cb = vi.fn();
-    const off = api().on('projects:changed', cb);
-    ipc.current.emit('projects:changed', {});
+    const off = api().on('project:changed', cb);
+    ipc.current.emit('project:changed', {});
     expect(cb).toHaveBeenCalledOnce();
     off();
   });

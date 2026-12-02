@@ -46,13 +46,13 @@ export interface MainEvents {
   'devMemory:requestReport': void;
 
   // Projects and tasks
-  /** Main changed the project list (the control API added a project). */
-  'projects:changed': void;
+  /** Main added or changed a project (the control API added one, its folder became a git checkout). */
+  'project:changed': { projectId: string };
   /** A project's tasks changed in main (created, archived, restored, deleted). */
-  'tasks:changed': { projectId: string };
+  'task:changed': { projectId: string };
   /** A task's notice to whoever messaged it reached none of their watches; Dash holds it. */
-  'tasks:noticeHeld': HeldTaskNotice;
-  'tokenStats:updated': TokenStatsUpdate;
+  'task:noticeHeld': HeldTaskNotice;
+  'tokenStats:changed': TokenStatsUpdate;
   /** A project's new-memory count changed (main watches every project's memory folder). */
   'memory:newCount': { projectId: string; count: number };
   /** Something in a project's memory folder changed. */
@@ -63,12 +63,13 @@ export interface MainEvents {
   'pty:activity': Record<string, ActivityInfo>;
   'pty:statusLine': Record<string, StatusLineData>;
   /** The account's usage limit hit, or null; sent on every change. */
-  'pty:usageLimit': UsageLimitHit | null;
-  'rc:stateChanged': { ptyId: string; state: RemoteControlState | null };
+  'usage:limit': UsageLimitHit | null;
+  /** A PTY's remote control state, or null once it has none. */
+  'pty:remoteControlChanged': { ptyId: string; state: RemoteControlState | null };
   /** The supervisor's sessions, after every reconcile. */
   'session:list': SupervisorSession[];
-  /** The task whose drawer tabs changed. */
-  'drawerTabs:changed': string;
+  /** A task's drawer tabs changed. */
+  'drawerTabs:changed': { taskId: string };
   [channel: `pty:data:${string}`]: string;
   /** `reattach`: Dash cycled the task's session and is starting it again, so an agent pane re-attaches. */
   [channel: `pty:exit:${string}`]: { exitCode: number; signal?: number; reattach?: boolean };
@@ -76,11 +77,11 @@ export interface MainEvents {
   // Ports and wizards
   'ports:configChanged': { taskId: string };
   'ports:liveness': PortLivenessUpdate;
-  /** The task whose services the ports wizard asks to restart. */
-  'ports:restart-task': string;
-  'ports:service:changed': { taskId: string };
-  'ports:service:focusTab': { taskId: string; tabId: string; reset: boolean };
-  'ports:tui:migrated': { fromTaskId: string; toTaskId: string; projectId: string };
+  /** The ports wizard asks to restart a task's services. */
+  'ports:restartRequested': { taskId: string };
+  'service:changed': { taskId: string };
+  'service:focusTab': { taskId: string; tabId: string; reset: boolean };
+  'wizard:migrated': { fromTaskId: string; toTaskId: string; projectId: string };
   'wizard:show': { featureId: string; taskId: string; msg: PortsMainToView };
   'wizard:dismiss': { featureId: string; taskId: string };
   'scaffold:data': { sessionId: string; data: string };
@@ -88,30 +89,35 @@ export interface MainEvents {
 
   // Git, editor and review
   'git:commitEvent': { requestId: string; event: CommitStreamEvent };
-  /** The id of the git hold (`watch:hold`) whose files changed. */
-  'git:fileChanged': string;
+  /** The git internals under a git hold (`watch:hold`, by its `id`) changed. */
+  'git:statusChanged': { id: string };
   /** A file or folder under a watched `cwd` came, went or was renamed. */
   'editor:treeChanged': { cwd: string };
   /** A task's diff comments changed outside the editor (agent drafts, a submit). */
   'diffComments:changed': { taskId: string };
   /** Diagnostics for a document this window opened; drop when `version` is older than the model's. */
   'lsp:diagnostics': LspDiagnosticsEvent;
-  'lsp:status': LspStatusEvent;
+  /** The language servers Dash runs for a worktree changed. */
+  'lsp:statusChanged': LspStatusEvent;
 }
 
 export type MainEvent = keyof MainEvents;
 
 /**
  * The events that carry main's whole state each time, so `events:snapshot`
- * answers the same payload for a first read. A delta or a keyed event (`rc:stateChanged`,
- * `memory:newCount`) is not one.
+ * answers the same payload for a first read. A delta or a keyed event
+ * (`pty:remoteControlChanged`, `memory:newCount`) is not one.
  */
-export type SnapshotEvent =
-  | 'pty:activity'
-  | 'pty:statusLine'
-  | 'pty:usageLimit'
-  | 'autoUpdate:status'
-  | 'claudeUpdate:state';
+export const SNAPSHOT_EVENTS = [
+  'pty:activity',
+  'pty:statusLine',
+  'usage:limit',
+  'session:list',
+  'autoUpdate:status',
+  'claudeUpdate:state',
+] as const satisfies readonly MainEvent[];
+
+export type SnapshotEvent = (typeof SNAPSHOT_EVENTS)[number];
 
 /** One payload per event, or none. Multi-argument sends are not allowed. */
 export type EventArgs<K extends MainEvent> = MainEvents[K] extends void

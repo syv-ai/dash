@@ -15,7 +15,7 @@ export type HookEvent =
 /** How a streamed commit ended. */
 export interface CommitClose {
   exitCode: number | null;
-  signal: NodeJS.Signals | null;
+  signal: string | null;
   /** Dash cancelled it. Not read off `signal`: on Windows a tree kill ends git with exit 1. */
   cancelled: boolean;
 }

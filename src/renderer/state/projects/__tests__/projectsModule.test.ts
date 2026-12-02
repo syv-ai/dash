@@ -86,21 +86,21 @@ describe('projectsModule', () => {
     await vi.waitFor(() => expect(ghLogin.get('app').data).toBe(true));
   });
 
-  it('tasks:changed reloads that project only, and only if it is listed', async () => {
+  it('task:changed reloads that project only, and only if it is listed', async () => {
     const { bus } = await boot();
     api.getTasks.mockClear();
-    bus.emit('tasks:changed', { projectId: 'p2' });
-    bus.emit('tasks:changed', { projectId: 'archived' });
+    bus.emit('task:changed', { projectId: 'p2' });
+    bus.emit('task:changed', { projectId: 'archived' });
     expect(api.getTasks.mock.calls).toEqual([['p2']]);
   });
 
-  it('projects:changed reloads the list and keeps the active project', async () => {
+  it('project:changed reloads the list and keeps the active project', async () => {
     const { bus, useProjects } = await boot();
     useProjects.getState().setActiveProject('p2');
     projects = [...projects, proj('p3')];
     tasks.p3 = [];
     api.getTasks.mockClear();
-    bus.emit('projects:changed');
+    bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().projects).toHaveLength(3));
     expect(useProjects.getState().activeProjectId).toBe('p2');
     // Only the new project's tasks load.
@@ -123,7 +123,7 @@ describe('projectsModule', () => {
     api.getTasks.mockClear();
     projects = [...projects, proj('p3')];
     tasks.p3 = [];
-    platform.bus.emit('projects:changed');
+    platform.bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p2).toEqual(tasks.p2));
     expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p2', 'p3']);
   });
@@ -132,7 +132,7 @@ describe('projectsModule', () => {
     const { bus, useProjects } = await boot();
     projects = [proj('p1', { name: 'renamed' }), projects[1]!];
     api.getTasks.mockClear();
-    bus.emit('projects:changed');
+    bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().projects[0]!.name).toBe('renamed'));
     expect(api.getTasks).not.toHaveBeenCalled();
   });
@@ -144,10 +144,10 @@ describe('projectsModule', () => {
     expect(useProjects.getState().activeTaskId).toBe('t3');
   });
 
-  it("ports:tui:migrated loads the project's tasks, then selects the new task", async () => {
+  it("wizard:migrated loads the project's tasks, then selects the new task", async () => {
     const { bus, useProjects } = await boot();
     tasks.p2 = [...tasks.p2!, task('moved', 'p2')];
-    bus.emit('ports:tui:migrated', { fromTaskId: 't3', toTaskId: 'moved', projectId: 'p2' });
+    bus.emit('wizard:migrated', { fromTaskId: 't3', toTaskId: 'moved', projectId: 'p2' });
     await vi.waitFor(() => expect(useProjects.getState().activeTaskId).toBe('moved'));
     expect(useProjects.getState().activeProjectId).toBe('p2');
     expect(useProjects.getState().tasksByProject.p2!.map((t) => t.id)).toContain('moved');
@@ -164,7 +164,7 @@ describe('projectsModule', () => {
     const { bus, useProjects, useSettings } = await boot();
     useSettings.getState().setRotationOrder(['t2', 't1']);
     tasks.p1 = [task('t1', 'p1')];
-    bus.emit('tasks:changed', { projectId: 'p1' });
+    bus.emit('task:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p1).toHaveLength(1));
     expect(useSettings.getState().rotationOrder).toEqual(['t1']);
   });
@@ -223,7 +223,7 @@ describe('projectsModule', () => {
   it("writes main's token push into that task's totals, leaving its Task alone", async () => {
     const { bus, useProjects } = await boot();
     const before = useProjects.getState().tasksByProject.p1;
-    bus.emit('tokenStats:updated', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
+    bus.emit('tokenStats:changed', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tokenTotals.t2).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tasksByProject.p1).toBe(before);
   });

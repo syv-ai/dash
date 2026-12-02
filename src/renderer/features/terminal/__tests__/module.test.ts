@@ -13,6 +13,7 @@ vi.mock('../engine/SessionRegistry', () => {
     dispose: vi.fn(),
     disposeTaskShells: vi.fn(),
     disposeTaskServices: vi.fn(),
+    restartAllForTask: vi.fn(),
   };
   return { sessionRegistry };
 });
@@ -54,6 +55,13 @@ describe('terminalModule', () => {
     const { useProjects } = await import('@renderer/state/projects');
     await useProjects.getState().closeTask('t1');
     expect(await disposed()).toEqual({ agents: ['t1'], shells: ['t1'], services: [] });
+  });
+
+  it("restarts a task's terminals when the ports wizard asks", async () => {
+    const { bus } = await import('@renderer/platform');
+    const { sessionRegistry } = await import('../engine/SessionRegistry');
+    bus.emit('ports:restartRequested', { taskId: 't1' });
+    expect(sessionRegistry.restartAllForTask).toHaveBeenCalledWith('t1');
   });
 
   it('stops listening once torn down', async () => {

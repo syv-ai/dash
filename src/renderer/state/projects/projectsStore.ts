@@ -409,7 +409,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return { tokenTotals: { ...s.tokenTotals, [taskId]: next } };
     }),
   // Archive, restore, delete and the Dash-access flag reload the task list
-  // through main's `tasks:changed` push (projectsModule), not here.
+  // through main's `task:changed` push (projectsModule), not here.
   // A protected task is archived by a person only after a confirm that says so.
   archiveTask: async (id) => {
     // In flight from the confirm on, so a second archive meanwhile asks nothing.
@@ -535,7 +535,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       const { linkedItems } = options;
       if (linkedItems && linkedItems.length > 0) notifyContextInjected(linkedItems);
 
-      // Reload here as well as on main's `tasks:changed` push: the push's
+      // Reload here as well as on main's `task:changed` push: the push's
       // reload may land after the selection below, and the new task must be
       // in the list before it is selected.
       await get().loadTasks(targetProjectId);

@@ -3,6 +3,7 @@ import type { Project, Task } from '@shared/types';
 import {
   installWindow,
   makeElectronApiMock,
+  mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
@@ -29,9 +30,9 @@ beforeEach(() => {
 afterEach(() => resetWindow());
 
 describe('sessions', () => {
-  it('seeds from sessionList and follows pushed listings', async () => {
+  it('seeds from the session:list snapshot and follows pushed listings', async () => {
     const row = { id: 'abcd1234', cwd: '/p/a', kind: 'background', startedAt: 1 };
-    api.sessionList = vi.fn(() => Promise.resolve({ success: true, data: [row] }));
+    api.eventSnapshot = mockSnapshots({ 'session:list': [row] });
     const { bus, runInit, sessionsModule, useSessions } = await fresh();
     const stop = runInit(sessionsModule.init);
     await vi.waitFor(() => expect(useSessions.getState().sessions).toEqual([row]));

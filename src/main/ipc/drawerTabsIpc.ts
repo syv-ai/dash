@@ -19,7 +19,7 @@ export const drawerTabsWatch: WatchTopicDef<'drawerTabs'> = {
   key: ({ taskId }, senderId) => `drawerTabs:${senderId}:${taskId}`,
   // sendTo skips a destroyed sender itself.
   start: ({ taskId }, sender) =>
-    getDrawerTabs().onChange(taskId, (id) => sendTo(sender, 'drawerTabs:changed', id)),
+    getDrawerTabs().onChange(taskId, (id) => sendTo(sender, 'drawerTabs:changed', { taskId: id })),
 };
 
 export function registerDrawerTabsIpc(): void {

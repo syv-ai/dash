@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import type { MainEvent, MainEvents } from '@shared/ipc';
 
 // The IPC channel set and its names (src/main/CLAUDE.md). The preload runs
 // against a recording ipcRenderer; every handler registers against a recording
@@ -188,6 +189,7 @@ const DOMAINS = [
   'task',
   'telemetry',
   'tokenStats',
+  'usage',
   'watch',
   'wizard',
   'workspaceConfig',
@@ -196,19 +198,19 @@ const DOMAINS = [
 /** `domain:name`, two camelCase segments. */
 const CHANNEL_NAME = /^[a-z][a-zA-Z]*:[a-z][a-zA-Z]*$/;
 
-/** Events whose name breaks a rule below, or that share a name with an invoke. */
-const EVENTS_NOT_YET_RENAMED = [
-  'lsp:status',
-  'ports:restart-task',
-  'ports:service:changed',
-  'ports:service:focusTab',
-  'ports:tui:migrated',
-  'projects:changed',
-  'rc:stateChanged',
-  'session:list',
-  'tasks:changed',
-  'tasks:noticeHeld',
-];
+/** The "re-read" events: a name that ends in `Changed` (or is `<domain>:changed`). */
+type ChangedEvent = Extract<MainEvent, `${string}Changed` | `${string}:changed`>;
+
+// Each one carries an object, never a bare id, an array or nothing, so a field
+// can join it later without a change at every subscriber; the type-check fails
+// on one that doesn't.
+({}) as Record<ChangedEvent, true> satisfies {
+  [K in ChangedEvent]: MainEvents[K] extends readonly unknown[]
+    ? never
+    : MainEvents[K] extends object
+      ? true
+      : never;
+};
 
 const SHARED_IPC = join(__dirname, '../../../shared/ipc');
 
@@ -281,7 +283,7 @@ describe('IPC channel set', () => {
     const { on } = rec.exposed.electronAPI as {
       on: (channel: string, handler: () => void) => () => void;
     };
-    expect(typeof on('tasks:changed', () => {})).toBe('function');
+    expect(typeof on('task:changed', () => {})).toBe('function');
     expect(typeof on('pty:data:<id>', () => {})).toBe('function');
   });
 
@@ -330,7 +332,7 @@ describe('IPC channel set', () => {
     const breaking = events.filter(
       (c) => !CHANNEL_NAME.test(c) || !DOMAINS.includes(domainOf(c)) || calls.has(c),
     );
-    expect(breaking.sort()).toEqual(EVENTS_NOT_YET_RENAMED);
+    expect(breaking).toEqual([]);
   });
 
   it('lists only domains a channel uses', () => {
@@ -474,7 +476,6 @@ describe('IPC channel set', () => {
           "service:status",
           "session:adopt",
           "session:attach",
-          "session:list",
           "session:remove",
           "session:stop",
           "systemHealth:history",

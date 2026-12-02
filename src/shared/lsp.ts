@@ -39,7 +39,7 @@ export interface LspServerStatus {
   source?: 'workspace' | 'bundled' | 'path';
 }
 
-/** `lsp:status` push and invoke result: every server Dash runs for one worktree. */
+/** `lsp:statusChanged` push and `lsp:status` invoke result: every server Dash runs for one worktree. */
 export interface LspStatusEvent {
   worktree: string;
   servers: LspServerStatus[];

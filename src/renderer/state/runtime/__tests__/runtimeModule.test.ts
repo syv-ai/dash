@@ -102,7 +102,7 @@ describe('runtimeModule — snapshots', () => {
       eventSnapshot: mockSnapshots({
         'pty:activity': { a: { state: 'busy' } },
         'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
-        'pty:usageLimit': limit,
+        'usage:limit': limit,
       }),
     });
     installWindow(api);
@@ -117,7 +117,7 @@ describe('runtimeModule — snapshots', () => {
     expect(api.eventSnapshot.mock.calls.map(([channel]) => channel).sort()).toEqual([
       'pty:activity',
       'pty:statusLine',
-      'pty:usageLimit',
+      'usage:limit',
     ]);
     cleanup();
   });
@@ -140,7 +140,7 @@ describe('runtimeModule — snapshots', () => {
     expect(warn.mock.calls.map(([message]) => message).sort()).toEqual([
       '[pty:activity] snapshot failed:',
       '[pty:statusLine] snapshot failed:',
-      '[pty:usageLimit] snapshot failed:',
+      '[usage:limit] snapshot failed:',
     ]);
     expect(toast.error).not.toHaveBeenCalled();
     cleanup();
@@ -209,9 +209,9 @@ describe('runtimeModule — remote control', () => {
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
 
-    bus.emit('rc:stateChanged', { ptyId: 'p', state: { foo: 1 } } as never);
+    bus.emit('pty:remoteControlChanged', { ptyId: 'p', state: { foo: 1 } } as never);
     expect(useRuntime.getState().remoteControlStates.p).toEqual({ foo: 1 });
-    bus.emit('rc:stateChanged', { ptyId: 'p', state: null } as never);
+    bus.emit('pty:remoteControlChanged', { ptyId: 'p', state: null } as never);
     expect(useRuntime.getState().remoteControlStates.p).toBeUndefined();
     cleanup();
   });
@@ -228,8 +228,8 @@ describe('runtimeModule — cleanup', () => {
       expect.arrayContaining([
         'pty:activity',
         'pty:statusLine',
-        'pty:usageLimit',
-        'rc:stateChanged',
+        'usage:limit',
+        'pty:remoteControlChanged',
       ]),
     );
 

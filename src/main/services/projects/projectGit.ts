@@ -1,6 +1,6 @@
 import { hasGit, GitService, startGitPresenceWatches } from '@main/services/git';
 import { DatabaseService } from '@main/db';
-import { broadcastProjectsChanged } from './projectEvents';
+import { broadcastProjectChanged } from './projectEvents';
 
 /**
  * Re-read whether a project's folder is a git checkout and, when that
@@ -20,7 +20,7 @@ async function redetectProjectGit(projectId: string): Promise<void> {
     gitRemote: detected?.remote ?? null,
     gitBranch: detected?.branch ?? null,
   });
-  broadcastProjectsChanged();
+  broadcastProjectChanged(projectId);
 }
 
 /** At startup: follow every project's git presence live (`gitPresenceWatch`). */

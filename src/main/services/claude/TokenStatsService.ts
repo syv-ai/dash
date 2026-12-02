@@ -54,7 +54,7 @@ class TokenStatsServiceImpl {
         : undefined;
       const stats = await aggregateTokenStatsForTaskPath([task.path, task.previousPath], sessions);
       DatabaseService.updateTaskTokenStats(taskId, stats);
-      broadcast('tokenStats:updated', { taskId, ...stats });
+      broadcast('tokenStats:changed', { taskId, ...stats });
     } catch (err) {
       console.warn('[TokenStatsService] recomputeForTask failed', { taskId, err });
     }

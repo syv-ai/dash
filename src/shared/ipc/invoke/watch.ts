@@ -5,7 +5,7 @@ import type { Invoke } from '../contract';
 export type WatchTopic =
   /** The task session's scratchpad: its files, or a new session's folder (`agent:scratchpadChanged`). */
   | { kind: 'scratchpad'; taskId: string }
-  /** A checkout's git internals (`git:fileChanged`); a release reads only `id`. */
+  /** A checkout's git internals (`git:statusChanged`); a release reads only `id`. */
   | { kind: 'git'; id: string; cwd: string }
   /** Entries under `cwd` coming, going or renamed, for the all-files tree (`editor:treeChanged`). */
   | { kind: 'tree'; cwd: string }

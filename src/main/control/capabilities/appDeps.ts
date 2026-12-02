@@ -39,7 +39,7 @@ import {
   loadWorkspaceConfig,
   saveLocalTaskDefaults,
   writeWorkspaceConfig,
-  broadcastProjectsChanged,
+  broadcastProjectChanged,
 } from '@main/services/projects';
 import { GitService, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
@@ -178,7 +178,7 @@ export function projectDeps(): ProjectCapabilityDeps {
       // As project:save saves a new one; the renderer reloads on the broadcast.
       const project = DatabaseService.saveProject(input);
       TelemetryService.capture('project_added', { source: 'api' });
-      broadcastProjectsChanged();
+      broadcastProjectChanged(project.id);
       return project;
     },
   };
@@ -256,7 +256,7 @@ export function taskDeps(): TaskCapabilityDeps {
     transcriptPathFor: sessionTranscriptPath,
     readTranscript: (file) => fs.promises.readFile(file, 'utf8').catch(() => null),
     showHeldNotice: (task, notice) =>
-      broadcast('tasks:noticeHeld', {
+      broadcast('task:noticeHeld', {
         taskId: task.id,
         projectId: task.projectId,
         taskName: task.name,

@@ -84,7 +84,7 @@ function setupStart(args: { taskId: string; projectId: string; cwd: string }): S
         getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
         restartAllForTask: async (tid: string) => {
           const win = mainWindow();
-          if (win) sendTo(win, 'ports:restart-task', tid);
+          if (win) sendTo(win, 'ports:restartRequested', { taskId: tid });
         },
       }),
   };
@@ -149,7 +149,7 @@ async function handleMigrate(args: {
 
   const win = mainWindow();
   if (win) {
-    sendTo(win, 'ports:tui:migrated', {
+    sendTo(win, 'wizard:migrated', {
       fromTaskId: args.currentTaskId,
       toTaskId: task.id,
       projectId: args.currentProjectId,

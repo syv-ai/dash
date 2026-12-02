@@ -195,7 +195,7 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
     void ipc()
       .watchHold({ kind: 'git', id, cwd })
       .catch(() => {});
-    const offGit = bus.on('git:fileChanged', (changedId) => {
+    const offGit = bus.on('git:statusChanged', ({ id: changedId }) => {
       if (changedId === id) readAgain(cwd);
     });
     // While the all-files tree watches the task's files, a file made, deleted

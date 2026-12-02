@@ -100,13 +100,13 @@ function followUsageLimit({ add }: InitScope): void {
         withLimitHit(s.rateLimits, usageLimit, Date.now()),
       ),
     }));
-  add(bus.on('pty:usageLimit', receive));
-  void snapshot('pty:usageLimit').then(receive, snapshotFailed('pty:usageLimit'));
+  add(bus.on('usage:limit', receive));
+  void snapshot('usage:limit').then(receive, snapshotFailed('usage:limit'));
 }
 
 function followRemoteControl({ add }: InitScope): void {
   add(
-    bus.on('rc:stateChanged', ({ ptyId, state }) => {
+    bus.on('pty:remoteControlChanged', ({ ptyId, state }) => {
       set((s) => {
         if (!state) {
           const next = { ...s.remoteControlStates };

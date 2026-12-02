@@ -4,12 +4,16 @@ const svc = vi.hoisted(() => ({
   activity: vi.fn(),
   statusLine: vi.fn(),
   usageLimit: vi.fn(),
+  sessions: vi.fn(),
   autoUpdate: vi.fn(),
   claudeUpdate: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/services/session', () => ({ activityMonitor: { getAll: svc.activity } }));
+vi.mock('@main/services/session', () => ({
+  activityMonitor: { getAll: svc.activity },
+  supervisorService: { getSessions: svc.sessions },
+}));
 vi.mock('@main/services/claude', () => ({
   contextUsageService: { getAllStatusLine: svc.statusLine },
 }));
@@ -49,7 +53,8 @@ describe('events:snapshot', () => {
   const cases = [
     ['pty:activity', svc.activity, { t1: { state: 'busy' } }],
     ['pty:statusLine', svc.statusLine, { t1: { model: 'Opus' } }],
-    ['pty:usageLimit', svc.usageLimit, null],
+    ['usage:limit', svc.usageLimit, null],
+    ['session:list', svc.sessions, [{ id: 'abcd1234', cwd: '/p/a' }]],
     ['autoUpdate:status', svc.autoUpdate, { state: 'ready', availableVersion: '0.27.0' }],
     ['claudeUpdate:state', svc.claudeUpdate, { outdated: [] }],
   ] as const;
@@ -63,7 +68,7 @@ describe('events:snapshot', () => {
   }
 
   it('an event that carries a delta, not whole state, is refused', async () => {
-    expect(await invoke('events:snapshot', 'rc:stateChanged')).toEqual(validation);
+    expect(await invoke('events:snapshot', 'pty:remoteControlChanged')).toEqual(validation);
     expect(await invoke('events:snapshot')).toEqual(validation);
     for (const fn of Object.values(svc)) expect(fn).not.toHaveBeenCalled();
   });

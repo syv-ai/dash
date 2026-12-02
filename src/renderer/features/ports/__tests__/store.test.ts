@@ -156,7 +156,7 @@ describe('ports store: events', () => {
 
     // Another task's events touch nothing of t1's.
     platform.bus.emit('ports:configChanged', { taskId: 't2' });
-    platform.bus.emit('ports:service:changed', { taskId: 't2' });
+    platform.bus.emit('service:changed', { taskId: 't2' });
     platform.bus.emit('ports:liveness', { taskId: 't2', results: { 1: 'up' } });
     await settle();
     expect(api.portsList).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe('ports store: events', () => {
     api.portsServiceStatus.mockReturnValue(ok({ new: { ownedTabId: 'tab' } }));
     platform.bus.emit('ports:configChanged', { taskId: 't1' });
     platform.bus.emit('ports:configChanged', { taskId: 't1' });
-    platform.bus.emit('ports:service:changed', { taskId: 't1' });
+    platform.bus.emit('service:changed', { taskId: 't1' });
     platform.bus.emit('ports:liveness', { taskId: 't1', results: { 2: 'up' } });
     await settle();
     stale.resolve({ success: true, data: [port('old', 1)] });

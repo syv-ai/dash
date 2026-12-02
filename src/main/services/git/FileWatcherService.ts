@@ -32,7 +32,7 @@ export function gitWatchCount(): number {
   return entries.size;
 }
 
-/** Watch a directory's .git internals; sends 'git:fileChanged' to every window on a change. */
+/** Watch a directory's .git internals; sends 'git:statusChanged' to every window on a change. */
 export function watchGitStatus(id: string, cwd: string): void {
   // A plain folder has no git to watch (the project's git presence watch
   // tells the renderer if it gains one).
@@ -114,5 +114,5 @@ export function stopGitStatusWatches(): void {
 }
 
 function notifyRenderers(id: string): void {
-  broadcast('git:fileChanged', id);
+  broadcast('git:statusChanged', { id });
 }

@@ -113,10 +113,10 @@ describe('drawerTabs: the feed', () => {
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
     api.drawerTabsGetActive.mockClear();
-    bus.emit('drawerTabs:changed', 't2');
+    bus.emit('drawerTabs:changed', { taskId: 't2' });
     await settle();
     expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
-    bus.emit('drawerTabs:changed', 't1');
+    bus.emit('drawerTabs:changed', { taskId: 't1' });
     await settle();
     expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
     release();
@@ -127,7 +127,7 @@ describe('drawerTabs: the feed', () => {
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
     api.drawerTabsGetActive.mockClear();
-    bus.emit('ports:service:changed', { taskId: 't1' });
+    bus.emit('service:changed', { taskId: 't1' });
     await settle();
     expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
     release();
@@ -154,7 +154,7 @@ describe('drawerTabs: the feed', () => {
     store.drawerTabsFeed.acquire('t1')();
     await settle();
     api.drawerTabsGetActive.mockClear();
-    bus.emit('drawerTabs:changed', 't1');
+    bus.emit('drawerTabs:changed', { taskId: 't1' });
     await settle();
     expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
   });
@@ -189,8 +189,8 @@ describe('drawerTabs: focus requests', () => {
     const release = store.drawerTabsFeed.acquire('t1');
     const heard = vi.fn();
     const off = store.onDrawerFocusRequest('t1', heard);
-    bus.emit('ports:service:focusTab', { taskId: 't2', tabId: 'service:t2:web', reset: false });
-    bus.emit('ports:service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: true });
+    bus.emit('service:focusTab', { taskId: 't2', tabId: 'service:t2:web', reset: false });
+    bus.emit('service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: true });
     expect(heard.mock.calls).toEqual([[{ tabId: 'service:t1:web', reset: true }]]);
     expect(api.drawerTabsSetActive.mock.calls).toEqual([['t1', 'service:t1:web']]);
     off();
@@ -200,7 +200,7 @@ describe('drawerTabs: focus requests', () => {
   it('without the feed held, a request does nothing', () => {
     const heard = vi.fn();
     store.onDrawerFocusRequest('t1', heard);
-    bus.emit('ports:service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: false });
+    bus.emit('service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: false });
     expect(heard).not.toHaveBeenCalled();
     expect(api.drawerTabsSetActive).not.toHaveBeenCalled();
   });

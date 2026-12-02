@@ -46,7 +46,7 @@ describe('tokenStatsModule', () => {
     expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
     useProjects.setState({ activeTaskId: 't1' });
     expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
-    bus.emit('tokenStats:updated', { taskId: 't1', totalTokens: 1, totalCostUsd: 0 });
+    bus.emit('tokenStats:changed', { taskId: 't1', totalTokens: 1, totalCostUsd: 0 });
     expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(3);
 
     stop();
@@ -64,7 +64,7 @@ describe('tokenStatsModule', () => {
         ),
     );
     const { bus, useTokenStats } = await boot();
-    bus.emit('tokenStats:updated', { taskId: 't1', totalTokens: 1, totalCostUsd: 0 });
+    bus.emit('tokenStats:changed', { taskId: 't1', totalTokens: 1, totalCostUsd: 0 });
     answers[1]!(200);
     await vi.waitFor(() => expect(useTokenStats.getState().global).toEqual(rollup(200)));
     answers[0]!(100);

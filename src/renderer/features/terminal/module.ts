@@ -20,7 +20,12 @@ export const terminalModule: StoreModule = {
       }),
     );
     add(syncKeptTerminals());
-    add(bus.on('ports:restart-task', (taskId) => void sessionRegistry.restartAllForTask(taskId)));
+    add(
+      bus.on(
+        'ports:restartRequested',
+        ({ taskId }) => void sessionRegistry.restartAllForTask(taskId),
+      ),
+    );
     if (import.meta.env.DEV) {
       add(devMemoryProbe('terminals', () => sessionRegistry.memoryStats()));
     }

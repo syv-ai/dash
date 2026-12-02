@@ -1,14 +1,8 @@
-import type { IpcResponse, SupervisorSession, Task } from '../../types';
+import type { IpcResponse, Task } from '../../types';
 import type { Invoke } from '../contract';
 
-/** Sessions under Claude Code's supervisor (`claude agents --json`), including ones started outside Dash. Task-owned sessions are driven through pty. */
+/** Sessions under Claude Code's supervisor (`claude agents --json`; the listing is the `session:list` event), including ones started outside Dash. Task-owned sessions are driven through pty. */
 export interface SessionInvoke {
-  /** Last listing main holds; `refresh` re-reads the supervisor first. */
-  'session:list': Invoke<
-    'sessionList',
-    [args?: { refresh?: boolean }],
-    IpcResponse<SupervisorSession[]>
-  >;
   /** Open a `claude attach` PTY for a session that belongs to no task; the PTY
    *  id is `session:<jobId>`. */
   'session:attach': Invoke<

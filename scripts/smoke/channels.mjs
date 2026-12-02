@@ -16,8 +16,8 @@ export const CHANNELS = {
   // The runtime store's feeds.
   'pty:activity': 1,
   'pty:statusLine': 1,
-  'pty:usageLimit': 1,
-  'rc:stateChanged': 1,
+  'usage:limit': 1,
+  'pty:remoteControlChanged': 1,
   // The update features' state.
   'autoUpdate:status': 1,
   'claudeUpdate:state': 1,
@@ -28,9 +28,9 @@ export const CHANNELS = {
   // The sidebar's supervisor sessions.
   'session:list': 1,
   // The projects store's per-task totals and usage's global sum.
-  'tokenStats:updated': 2,
+  'tokenStats:changed': 2,
   // The projects store's task reload and usage's global sum.
-  'tasks:changed': 2,
+  'task:changed': 2,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // The files' tree version, which the editor workspace's listing and the git
@@ -43,26 +43,26 @@ export const CHANNELS = {
   'memory:changed': 1,
   'ports:configChanged': 1,
   'ports:liveness': 1,
-  'ports:restart-task': 1,
-  'ports:service:changed': 1,
-  'ports:tui:migrated': 1,
-  'projects:changed': 1,
+  'ports:restartRequested': 1,
+  'service:changed': 1,
+  'wizard:migrated': 1,
+  'project:changed': 1,
   'systemHealth:alert': 1,
   'systemHealth:snapshot': 1,
-  'tasks:noticeHeld': 1,
+  'task:noticeHeld': 1,
   'wizard:dismiss': 1,
   'wizard:show': 1,
 };
 /** What a shown task's terminal drawer adds on top: its one tab feed (drawerTabsFeed), however often it was switched to. */
 export const DRAWER = {
   'drawerTabs:changed': 1,
-  'ports:service:changed': 1,
-  'ports:service:focusTab': 1,
+  'service:changed': 1,
+  'service:focusTab': 1,
 };
 /** What the active task's git status watch adds when its project has git: it hears git's changes (the tree's come through the files' one handler). */
-export const GIT_WATCH = { 'git:fileChanged': 1 };
+export const GIT_WATCH = { 'git:statusChanged': 1 };
 /** What the editor's code intelligence adds once an editor has loaded (installLsp), for the page's life. */
-export const LSP = { 'lsp:diagnostics': 1, 'lsp:status': 1 };
+export const LSP = { 'lsp:diagnostics': 1, 'lsp:statusChanged': 1 };
 /** Per-id channel families, whose handlers come and go with what is open. */
 export const PER_ID = [/^pty:(data|exit):/];
 

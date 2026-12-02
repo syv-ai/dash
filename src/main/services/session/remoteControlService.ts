@@ -90,7 +90,7 @@ class RemoteControlServiceImpl {
   }
 
   private emit(ptyId: string, state: RemoteControlState | null): void {
-    broadcast('rc:stateChanged', { ptyId, state });
+    broadcast('pty:remoteControlChanged', { ptyId, state });
   }
 }
 

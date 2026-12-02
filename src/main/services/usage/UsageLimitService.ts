@@ -80,7 +80,7 @@ class UsageLimitServiceImpl {
   }
 
   private emit(): void {
-    broadcast('pty:usageLimit', this.state.hit);
+    broadcast('usage:limit', this.state.hit);
   }
 }
 

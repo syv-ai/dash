@@ -11,7 +11,7 @@ const NOTICE_CHARS = 300;
  */
 export function showHeldNotices(): Unsubscribe {
   const unseen = new Map<string, number>();
-  return bus.on('tasks:noticeHeld', ({ taskId, projectId, taskName, text }) => {
+  return bus.on('task:noticeHeld', ({ taskId, projectId, taskName, text }) => {
     const count = (unseen.get(taskId) ?? 0) + 1;
     unseen.set(taskId, count);
     toast.offer(

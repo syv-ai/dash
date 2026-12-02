@@ -1,11 +1,11 @@
 import { broadcast } from '@main/utils/broadcast';
 
 /**
- * "The project list changed" in main (a project the control API added), for
- * the renderer (`projects:changed`), which reloads its list. Like
- * `tasks:changed` (taskEvents.ts); the renderer's own project edits reload
- * themselves.
+ * "A project changed" in main (the control API added it, its folder became or
+ * stopped being a git checkout), for the renderer (`project:changed`), which
+ * reloads its list. Like `task:changed` (taskEvents.ts); the renderer's own
+ * project edits reload themselves.
  */
-export function broadcastProjectsChanged(): void {
-  broadcast('projects:changed');
+export function broadcastProjectChanged(projectId: string): void {
+  broadcast('project:changed', { projectId });
 }

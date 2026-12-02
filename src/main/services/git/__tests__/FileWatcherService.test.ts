@@ -38,9 +38,9 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-/** Resolves once `git:fileChanged` went out for `id`. */
+/** Resolves once `git:statusChanged` went out for `id`. */
 const changed = (id: string) =>
-  vi.waitFor(() => expect(broadcast).toHaveBeenCalledWith('git:fileChanged', id), {
+  vi.waitFor(() => expect(broadcast).toHaveBeenCalledWith('git:statusChanged', { id }), {
     timeout: 4000,
     interval: 50,
   });

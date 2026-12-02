@@ -16,7 +16,7 @@ export const useLspStatus = create<LspStatusState>((set) => ({
 
 /** Follow main's status pushes (once, for the window's lifetime). */
 export function startLspStatusFeed(): () => void {
-  return bus.on('lsp:status', (event) => useLspStatus.getState().apply(event));
+  return bus.on('lsp:statusChanged', (event) => useLspStatus.getState().apply(event));
 }
 
 /** Ask main for a worktree's servers (a push only comes on a change). */

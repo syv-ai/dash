@@ -300,7 +300,7 @@ describe('git actions (in the checkout they were asked from, then read it again)
     await settle();
 
     // The watch hears an edit and reads; the user stages meanwhile.
-    bus.emit('git:fileChanged', 'a');
+    bus.emit('git:statusChanged', { id: 'a' });
     const action = actions.stageFiles('/wt/a', ['x.ts']);
     await settle();
     const [forPoll, forAction] = [held.shift()!, held.shift()!];
@@ -355,9 +355,9 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     await vi.advanceTimersByTimeAsync(0);
     api.gitGetStatus.mockClear();
 
-    bus.emit('git:fileChanged', 'other'); // different task → ignored
+    bus.emit('git:statusChanged', { id: 'other' }); // different task → ignored
     expect(api.gitGetStatus).not.toHaveBeenCalled();
-    bus.emit('git:fileChanged', 't1'); // matching task → refresh
+    bus.emit('git:statusChanged', { id: 't1' }); // matching task → refresh
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
   });
 
@@ -383,8 +383,8 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     watch(task('t1', 'p1'));
     expect(held).toHaveLength(1);
 
-    bus.emit('git:fileChanged', 't1');
-    bus.emit('git:fileChanged', 't1');
+    bus.emit('git:statusChanged', { id: 't1' });
+    bus.emit('git:statusChanged', { id: 't1' });
     expect(held).toHaveLength(1); // the read in flight stands
     held.shift()!.answer(status());
     await vi.advanceTimersByTimeAsync(0);

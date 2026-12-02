@@ -1,14 +1,10 @@
-/** The one main → renderer toast contract. Main raises toasts through
- *  `toastRenderer` (main/utils/toast.ts); the renderer shows them with
- *  `toast.fromMain` (renderer/platform/toast.ts). */
-export const TOAST_CHANNEL = 'app:toast';
-
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 /** A toast's one action when it comes from main: main can't send a callback,
  *  so the action is data the renderer knows how to run. */
 export type ToastLink = { type: 'openUrl'; label: string; url: string };
 
+/** A toast main raises (`app:toast`, through `toastRenderer` in main/utils/toast.ts); the renderer shows it with `toast.fromMain`. */
 export interface ToastPayload {
   kind: ToastKind;
   title: string;

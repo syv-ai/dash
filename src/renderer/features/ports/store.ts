@@ -95,7 +95,7 @@ export async function refreshPorts(taskId: string): Promise<void> {
 }
 
 // What a row and the drawer's header ask of main. Main pushes the outcome
-// (`ports:service:changed`, `ports:liveness`) and toasts a service op's
+// (`service:changed`, `ports:liveness`) and toasts a service op's
 // failure itself, so each only waits for the call.
 
 const serviceRun = async (req: PortsServiceRequest): Promise<void> => {
@@ -191,7 +191,7 @@ export const portsModule: StoreModule = {
   after: ['projects'],
   init({ add }) {
     add(bus.on('ports:configChanged', ({ taskId }) => portsList.invalidate(taskId)));
-    add(bus.on('ports:service:changed', ({ taskId }) => portsServices.invalidate(taskId)));
+    add(bus.on('service:changed', ({ taskId }) => portsServices.invalidate(taskId)));
     add(bus.on('ports:liveness', ({ taskId, results }) => portsLiveness.set(taskId, results)));
   },
 };

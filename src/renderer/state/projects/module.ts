@@ -131,15 +131,15 @@ export const projectsModule: StoreModule = {
     // Main changed a project's tasks (possibly through the control API).
     // Archived projects keep no task list.
     add(
-      bus.on('tasks:changed', ({ projectId }) => {
+      bus.on('task:changed', ({ projectId }) => {
         const { projects, loadTasks } = useProjects.getState();
         if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
       }),
     );
     // A task's tokens were recounted: its totals, leaving its Task alone.
-    add(bus.on('tokenStats:updated', (update) => useProjects.getState().applyTokenStats(update)));
+    add(bus.on('tokenStats:changed', (update) => useProjects.getState().applyTokenStats(update)));
     // The control API added a project; the active one stays.
-    add(bus.on('projects:changed', () => void useProjects.getState().loadProjects()));
+    add(bus.on('project:changed', () => void useProjects.getState().loadProjects()));
     // A notification click, or the control API's tasks.open: the task may live in another project.
     add(
       bus.on('app:focusTask', ({ taskId, projectId }) => {
@@ -151,7 +151,7 @@ export const projectsModule: StoreModule = {
     // The ports TUI's migrate flow made a worktree task: show it, in the
     // payload's project (the person may have switched meanwhile).
     add(
-      bus.on('ports:tui:migrated', ({ toTaskId, projectId }) => {
+      bus.on('wizard:migrated', ({ toTaskId, projectId }) => {
         void (async () => {
           const store = useProjects.getState();
           await store.loadTasks(projectId);

@@ -1,6 +1,6 @@
 import { killAllScaffolds } from './ScaffoldService';
 
-export { broadcastProjectsChanged } from './projectEvents';
+export { broadcastProjectChanged } from './projectEvents';
 export { startProjectGitWatches } from './projectGit';
 export {
   expandUserPath,

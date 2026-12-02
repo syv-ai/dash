@@ -277,7 +277,7 @@ describe('what the handlers make of their arguments', () => {
 
     const onChange = m.tabs.onChange.mock.calls[0]![1] as (taskId: string) => void;
     onChange('t1');
-    expect(m.sendTo).toHaveBeenCalledWith(sender, 'drawerTabs:changed', 't1');
+    expect(m.sendTo).toHaveBeenCalledWith(sender, 'drawerTabs:changed', { taskId: 't1' });
 
     expect(await invoke('watch:release', feed)).toEqual(ok());
     expect(unsubscribe).toHaveBeenCalledOnce();
@@ -295,7 +295,7 @@ describe('what the handlers make of their arguments', () => {
     expect(m.tabs.onChange).toHaveBeenCalledTimes(2);
     const toOther = m.tabs.onChange.mock.calls[1]![1] as (taskId: string) => void;
     toOther('t2');
-    expect(m.sendTo).toHaveBeenCalledWith(other, 'drawerTabs:changed', 't2');
+    expect(m.sendTo).toHaveBeenCalledWith(other, 'drawerTabs:changed', { taskId: 't2' });
     page.emit('did-navigate');
     expect(unsubscribe).toHaveBeenCalledOnce();
   });

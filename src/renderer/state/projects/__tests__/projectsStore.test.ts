@@ -460,7 +460,7 @@ describe('projectsStore archive/restore/close/update', () => {
   });
   afterEach(() => resetWindow());
 
-  // The list reloads on main's `tasks:changed` push, not from the action.
+  // The list reloads on main's `task:changed` push, not from the action.
   it('archiveTask calls IPC and leaves the reload to the push', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
@@ -587,7 +587,7 @@ describe('projectsStore delete', () => {
     expect(api.deleteTask).toHaveBeenCalledWith('t1', options);
     expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
-    // The list reloads on main's `tasks:changed` push.
+    // The list reloads on main's `task:changed` push.
     expect(api.getTasks).not.toHaveBeenCalled();
   });
 

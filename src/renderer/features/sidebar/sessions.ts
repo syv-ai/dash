@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupervisorSession, Task } from '@shared/types';
-import { bus, ipc, toast, unwrap, type StoreModule } from '@renderer/platform';
+import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 
@@ -54,10 +54,9 @@ export const sessionsModule: StoreModule = {
     const receive = (rows: SupervisorSession[]) =>
       useSessions.setState((s) => ({ sessions: replaceEqualDeep(s.sessions, rows) }));
     add(bus.on('session:list', receive));
-    void ipc()
-      .sessionList()
-      .then((resp) => {
-        if (resp.success && resp.data) receive(resp.data);
-      });
+    // A failed first read leaves the list as it was until the next push.
+    void snapshot('session:list').then(receive, (err: unknown) =>
+      console.warn('[session:list] snapshot failed:', err),
+    );
   },
 };

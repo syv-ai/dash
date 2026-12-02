@@ -7,7 +7,8 @@ import type { MainEvents, SnapshotEvent } from '@shared/ipc';
 const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
   'pty:activity': {},
   'pty:statusLine': {},
-  'pty:usageLimit': null,
+  'usage:limit': null,
+  'session:list': [],
   'autoUpdate:status': {
     state: 'idle',
     availableVersion: null,
@@ -99,7 +100,6 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     ptyKill: vi.fn(() => ok(undefined)),
     ptyStopSession: vi.fn(() => ok(undefined)),
     ptyClearSnapshot: vi.fn(),
-    sessionList: vi.fn(() => ok([])),
     sessionStop: vi.fn(() => ok(undefined)),
     sessionRemove: vi.fn(() => ok(undefined)),
     sessionAdopt: vi.fn(() => ok(null)),

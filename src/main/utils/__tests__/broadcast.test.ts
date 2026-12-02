@@ -28,23 +28,23 @@ describe('broadcast', () => {
     const a = fakeWin();
     const b = fakeWin();
     windows.push(a, b);
-    broadcast('git:fileChanged', 'w1');
-    expect(a.webContents.send).toHaveBeenCalledWith('git:fileChanged', 'w1');
-    expect(b.webContents.send).toHaveBeenCalledWith('git:fileChanged', 'w1');
+    broadcast('git:statusChanged', { id: 'w1' });
+    expect(a.webContents.send).toHaveBeenCalledWith('git:statusChanged', { id: 'w1' });
+    expect(b.webContents.send).toHaveBeenCalledWith('git:statusChanged', { id: 'w1' });
   });
 
   it('sends with no payload when given none', () => {
     const a = fakeWin();
     windows.push(a);
-    broadcast('projects:changed');
-    expect(a.webContents.send).toHaveBeenCalledWith('projects:changed');
+    broadcast('devMemory:requestReport');
+    expect(a.webContents.send).toHaveBeenCalledWith('devMemory:requestReport');
   });
 
   it('skips destroyed windows', () => {
     const dead = fakeWin({ destroyed: true });
     const live = fakeWin();
     windows.push(dead, live);
-    broadcast('tasks:changed', { projectId: 'p' });
+    broadcast('task:changed', { projectId: 'p' });
     expect(dead.webContents.send).not.toHaveBeenCalled();
     expect(live.webContents.send).toHaveBeenCalledOnce();
   });
@@ -64,8 +64,8 @@ describe('broadcast', () => {
 describe('sendTo', () => {
   it('sends to a window through its web contents and reports it sent', () => {
     const win = fakeWin();
-    expect(sendTo(win as unknown as BrowserWindow, 'tasks:changed', { projectId: 'p' })).toBe(true);
-    expect(win.webContents.send).toHaveBeenCalledWith('tasks:changed', { projectId: 'p' });
+    expect(sendTo(win as unknown as BrowserWindow, 'task:changed', { projectId: 'p' })).toBe(true);
+    expect(win.webContents.send).toHaveBeenCalledWith('task:changed', { projectId: 'p' });
   });
 
   it('sends to web contents directly, dynamic channels included', () => {
@@ -76,14 +76,14 @@ describe('sendTo', () => {
 
   it('skips a destroyed target and reports it did not send', () => {
     const win = fakeWin({ destroyed: true });
-    expect(sendTo(win as unknown as BrowserWindow, 'projects:changed')).toBe(false);
+    expect(sendTo(win as unknown as BrowserWindow, 'devMemory:requestReport')).toBe(false);
     expect(win.webContents.send).not.toHaveBeenCalled();
   });
 
   it('reports a failed send instead of throwing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const win = fakeWin({ throws: true });
-    expect(sendTo(win as unknown as BrowserWindow, 'projects:changed')).toBe(false);
+    expect(sendTo(win as unknown as BrowserWindow, 'devMemory:requestReport')).toBe(false);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -92,11 +92,11 @@ describe('sendTo', () => {
     const win = fakeWin() as unknown as BrowserWindow;
     // @ts-expect-error not a channel main sends
     sendTo(win, 'nope:channel');
-    // @ts-expect-error tasks:changed carries a projectId
-    sendTo(win, 'tasks:changed', { taskId: 't' });
+    // @ts-expect-error task:changed carries a projectId
+    sendTo(win, 'task:changed', { taskId: 't' });
     // @ts-expect-error one payload per event
-    sendTo(win, 'git:fileChanged', 'w1', { extra: 1 });
-    // @ts-expect-error projects:changed has no payload
-    sendTo(win, 'projects:changed', {});
+    sendTo(win, 'git:statusChanged', { id: 'w1' }, { extra: 1 });
+    // @ts-expect-error devMemory:requestReport has no payload
+    sendTo(win, 'devMemory:requestReport', {});
   });
 });

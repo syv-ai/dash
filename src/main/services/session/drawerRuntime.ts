@@ -51,10 +51,10 @@ export function getServiceRunner(): ServiceRunner {
       processName,
       killPid: killPidTree,
       liveness: (taskId, hostPort) => portLivenessService.getStates(taskId)[hostPort] ?? 'unknown',
-      notifyChanged: (taskId) => broadcast('ports:service:changed', { taskId }),
+      notifyChanged: (taskId) => broadcast('service:changed', { taskId }),
       toast: toastRenderer,
       focusTab: (taskId, tabId, opts) =>
-        broadcast('ports:service:focusTab', { taskId, tabId, reset: opts?.reset ?? false }),
+        broadcast('service:focusTab', { taskId, tabId, reset: opts?.reset ?? false }),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       ptyText: readPtyText,
     });

@@ -120,14 +120,14 @@ export const drawerTabsFeed = createWatch<string>({
       .catch(() => {});
     const refetch = () => drawerTabs.invalidate(taskId);
     const offs = [
-      bus.on('drawerTabs:changed', (id) => {
+      bus.on('drawerTabs:changed', ({ taskId: id }) => {
         if (id === taskId) refetch();
       }),
-      bus.on('ports:service:changed', ({ taskId: id }) => {
+      bus.on('service:changed', ({ taskId: id }) => {
         if (id === taskId) refetch();
       }),
       refetchOnExit(taskId),
-      bus.on('ports:service:focusTab', ({ taskId: id, tabId, reset }) => {
+      bus.on('service:focusTab', ({ taskId: id, tabId, reset }) => {
         if (id !== taskId) return;
         for (const listener of [...(focusListeners.get(taskId) ?? [])]) listener({ tabId, reset });
         selectDrawerTab(taskId, tabId);

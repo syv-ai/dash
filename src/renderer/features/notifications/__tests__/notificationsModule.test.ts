@@ -264,8 +264,8 @@ describe('held notices', () => {
   it('one toast per task, counting, and the bus is released at teardown', async () => {
     const { bus } = await boot();
     const notice = { taskId: 't1', projectId: 'p1', taskName: 'Alpha', text: 'hi' } as never;
-    bus.emit('tasks:noticeHeld', notice);
-    bus.emit('tasks:noticeHeld', notice);
+    bus.emit('task:noticeHeld', notice);
+    bus.emit('task:noticeHeld', notice);
     expect(s.toast.offer.mock.calls.map(([title]) => title)).toEqual([
       'Alpha sent a notice no one was watching for',
       'Alpha sent 2 notices no one was watching for',

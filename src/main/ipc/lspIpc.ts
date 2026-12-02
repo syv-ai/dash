@@ -9,7 +9,7 @@
  * - lsp:change / lsp:close / lsp:cancel are ordered after a preceding lsp:open;
  *   a change's version strictly increases.
  * - lsp:diagnostics goes to the renderer that opened `uri`: drop it when its
- *   `version` is older than the model's. lsp:status goes to every window.
+ *   `version` is older than the model's. lsp:statusChanged goes to every window.
  *
  * A renderer's documents close when it reloads or goes away.
  */

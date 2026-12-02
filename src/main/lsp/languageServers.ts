@@ -13,7 +13,7 @@ export const languageServers = new LanguageServerManager({
     const target = webContents.fromId(owner);
     if (target) sendTo(target, 'lsp:diagnostics', event);
   },
-  onStatus: (worktree, servers) => broadcast('lsp:status', { worktree, servers }),
+  onStatus: (worktree, servers) => broadcast('lsp:statusChanged', { worktree, servers }),
   onFailed: (serverId) => TelemetryService.capture('lsp_failed', { language_id: serverId }),
 });
 
