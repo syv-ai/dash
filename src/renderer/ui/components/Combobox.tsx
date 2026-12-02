@@ -1,6 +1,6 @@
 import { errorText } from '@renderer/lib';
 import * as React from 'react';
-import { Loader2, X } from 'lucide-react';
+import { CircleAlert, Loader2, X } from 'lucide-react';
 import {
   BadgeButton,
   CheckboxMark,
@@ -212,8 +212,9 @@ export function Combobox<T>({
                   Searching…
                 </p>
               ) : error && results.length === 0 ? (
-                <p className="type-caption px-2.5 py-3 text-center break-words text-state-fail">
-                  {error}
+                <p className="type-caption flex items-start justify-center gap-1.5 px-2.5 py-3 break-words">
+                  <CircleAlert size={14} strokeWidth={1.8} className="shrink-0 text-state-fail" />
+                  <span className="min-w-0">{error}</span>
                 </p>
               ) : results.length === 0 ? (
                 <p className="type-caption py-3 text-center">No results</p>

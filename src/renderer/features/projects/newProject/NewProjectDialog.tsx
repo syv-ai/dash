@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
 import { clock, ipc, pickFolder, problemOf, useResource, type Problem } from '@renderer/platform';
 import { Button, Input, useModalClose, Select, Switch } from '@renderer/ui/primitives';
-import { ProblemText } from '@renderer/ui/components';
+import { ErrorText, ProblemText } from '@renderer/ui/components';
 import {
   Dialog,
   DialogBody,
@@ -281,9 +281,11 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
       <DialogFooter
         status={
           error && (
-            <p className="text-xs break-words text-state-fail">
-              <ProblemText {...error} />
-            </p>
+            <div className="type-caption">
+              <ErrorText>
+                <ProblemText {...error} />
+              </ErrorText>
+            </div>
           )
         }
       >

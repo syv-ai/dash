@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   Archive,
   Bot,
+  CircleAlert,
   Copy,
   FileText,
   Flame,
@@ -318,7 +319,7 @@ function Banners() {
         This file changed on disk since you opened it.
       </Banner>
       <Banner
-        tone="fail"
+        icon={<CircleAlert size={14} strokeWidth={1.8} className="text-state-fail" />}
         actions={[
           { label: 'Retry', onAction: () => {} },
           { label: 'Dismiss', onAction: () => {}, variant: 'ghost' },

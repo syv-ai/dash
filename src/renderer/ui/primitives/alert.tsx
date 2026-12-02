@@ -1,19 +1,24 @@
 import * as React from 'react';
+import { CircleAlert } from 'lucide-react';
 import { cn } from '@renderer/lib';
 
 /** `warn`: a caution that still lets the person go on (the `warn` role,
- *  never agent state), in its tint and with its icon colour; the text keeps
- *  its caption ink. */
-export type NoticeTone = 'warn';
+ *  never agent state), in its tint and with its icon colour; `fail`: an
+ *  error, on the neutral surface with only its icon in `state-fail` (a red
+ *  CircleAlert unless the caller names another). The text keeps its caption
+ *  ink either way. */
+export type NoticeTone = 'warn' | 'fail';
 
 const SURFACE: Record<NoticeTone | 'neutral', string> = {
   neutral: 'border-line bg-well',
   warn: 'border-warn/25 bg-warn/8',
+  fail: 'border-line bg-well',
 };
 
 const ICON: Record<NoticeTone | 'neutral', string> = {
   neutral: 'text-icon',
   warn: 'text-warn',
+  fail: 'text-state-fail',
 };
 
 /** A quiet note inside a surface, saying why it reads as it does (a checkout
@@ -31,6 +36,7 @@ export function Notice({
   children: React.ReactNode;
 }) {
   const key = tone ?? 'neutral';
+  const mark = icon ?? (tone === 'fail' ? <CircleAlert size={14} strokeWidth={1.8} /> : null);
   return (
     <p
       role="status"
@@ -41,7 +47,7 @@ export function Notice({
       )}
       {...props}
     >
-      {icon && <span className={cn('flex h-4 shrink-0 items-center', ICON[key])}>{icon}</span>}
+      {mark && <span className={cn('flex h-4 shrink-0 items-center', ICON[key])}>{mark}</span>}
       <span className="min-w-0 flex-1">{children}</span>
     </p>
   );

@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from '@renderer/ui/primitives';
 import { problemOf, type Problem } from '@renderer/platform';
-import { IconButton, CheckboxField, ProblemText } from '@renderer/ui/components';
+import { IconButton, CheckboxField, ErrorText, ProblemText } from '@renderer/ui/components';
 import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
@@ -131,16 +131,11 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
             </span>
           </div>
           {error && (
-            <div className="flex shrink-0 items-start gap-1.5 rounded-md bg-state-fail/12 px-2 py-1.5 text-xs text-state-fail">
-              <span className="min-w-0 flex-1 wrap-break-word">
+            <div className="type-body flex shrink-0 items-start gap-1.5 rounded-md bg-hover px-2 py-1.5">
+              <ErrorText className="my-1 flex-1">
                 <ProblemText {...error} />
-              </span>
-              <IconButton
-                title="Dismiss"
-                size="sm"
-                variant="destructive"
-                onClick={() => setError(null)}
-              >
+              </ErrorText>
+              <IconButton title="Dismiss" size="sm" onClick={() => setError(null)}>
                 <X size={14} strokeWidth={1.8} />
               </IconButton>
             </div>

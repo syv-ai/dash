@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { CircleAlert } from 'lucide-react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
 import { Button, useModalClose } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
-import { ProblemText } from '@renderer/ui/components';
+import { ErrorText, ProblemText } from '@renderer/ui/components';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,
@@ -124,15 +123,14 @@ function ProjectSettingsForm({
       <DialogFooter
         status={
           unreadable && (
-            <p className="flex items-start gap-1.5 type-caption break-words">
-              <CircleAlert size={14} strokeWidth={1.8} className="shrink-0 text-state-fail" />
-              <span>
+            <div className="type-caption">
+              <ErrorText>
                 <ProblemText
                   {...unreadable}
                   message={`${unreadable.message} Fix it, then open Project settings again.`}
                 />
-              </span>
-            </p>
+              </ErrorText>
+            </div>
           )
         }
       >

@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
+import { Check, CircleAlert, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import type { ToastKind } from '@shared/toast';
 import { cn, isFixPage, type FixPage } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
@@ -25,7 +25,7 @@ const ICONS: Record<Exclude<ToastViewKind, 'offer'>, LucideIcon> = {
   info: Info,
   success: Check,
   warning: TriangleAlert,
-  error: CircleX,
+  error: CircleAlert,
   copied: Copy,
   progress: Loader2,
 };

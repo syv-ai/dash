@@ -5,6 +5,7 @@ import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
 import type { EditorTheme } from '../binding/extensions/appearance';
 import { useSettleIn } from '@renderer/ui/hooks';
+import { ErrorText } from '@renderer/ui/components';
 
 /** The opacity a newly shown file settles in from. */
 const FILE_SETTLE_FROM = 0.4;
@@ -35,7 +36,7 @@ export function EditorViewport({
   fadeLoadId,
   children,
 }: Props) {
-  // The new file settles in place (U6): its opacity eases up from
+  // The new file settles in place: its opacity eases up from
   // FILE_SETTLE_FROM, never from clear (a blink) and never with a move (a
   // page of code sliding is dizzying). On the wrapper, so Monaco's DOM stays.
   const monacoWrapRef = useRef<HTMLDivElement | null>(null);
@@ -46,7 +47,7 @@ export function EditorViewport({
       {currentState.kind === 'loading' && displayed.kind !== 'loaded' && (
         <div className="flex items-center justify-center h-full">
           <div className="flex items-center gap-3">
-            <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
+            <Loader2 size={16} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
             <span className="text-base text-ink-3">Loading…</span>
           </div>
         </div>
@@ -58,7 +59,9 @@ export function EditorViewport({
       )}
       {currentState.kind === 'error' && (
         <div className="flex items-center justify-center h-full">
-          <span className="text-base text-state-fail">{currentState.message}</span>
+          <span className="text-base text-ink-3">
+            <ErrorText>{currentState.message}</ErrorText>
+          </span>
         </div>
       )}
       {displayed.kind === 'loaded' && displayed.isBinary && (

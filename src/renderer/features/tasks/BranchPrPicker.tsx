@@ -3,7 +3,6 @@ import {
   GitBranch,
   GitPullRequestArrow,
   Loader2,
-  AlertCircle,
   ArrowUp,
   ArrowDown,
   ArrowRight,
@@ -23,7 +22,7 @@ import {
   SelectTrigger,
   TextLink,
 } from '@renderer/ui/primitives';
-import { Segmented } from '@renderer/ui/components';
+import { ErrorText, Segmented } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
 import { cn, errorText } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
@@ -138,7 +137,7 @@ export function BranchPrPicker({
   // A worktree can't be created without a branch: a failed fetch offers a retry.
   if (branchError) {
     return (
-      <Notice icon={<AlertCircle size={14} strokeWidth={1.8} />}>
+      <Notice tone="fail">
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate">{branchError}</span>
           <TextLink onClick={onRetry}>Retry</TextLink>
@@ -238,9 +237,8 @@ export function BranchPrPicker({
                   </div>
                 )}
                 {prError && !prLoading && (
-                  <div className="type-caption flex items-center gap-2 px-2.5 py-3">
-                    <AlertCircle size={14} strokeWidth={1.8} className="shrink-0 text-state-fail" />
-                    <span className="min-w-0 flex-1 text-state-fail">{prError}</span>
+                  <div className="type-caption flex items-start gap-2 px-2.5 py-3">
+                    <ErrorText className="flex-1">{prError}</ErrorText>
                     <TextLink
                       onClick={() => {
                         setPrepareError(null);

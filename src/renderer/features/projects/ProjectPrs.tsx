@@ -79,7 +79,7 @@ export function ProjectPrs({
   return (
     <div className="grid max-w-5xl gap-6">
       {view.error && (
-        <Notice icon={<CircleAlert size={14} strokeWidth={1.8} />}>
+        <Notice tone="fail">
           Could not list them again ({view.error}); these are as last listed.
         </Notice>
       )}

@@ -17,6 +17,7 @@ import {
   Field,
   LineStats,
 } from '@renderer/ui/blocks';
+import { ErrorText } from '@renderer/ui/components';
 import { PrStateIcon } from './PrStateIcon';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
@@ -307,11 +308,15 @@ function WriteError({
   // The fix is shown below, to copy.
   const why = `Could not post the review: ${writeErrorText(error, false)}. ${kept}`;
   if (error.kind !== 'scope') {
-    return <p className="text-xs break-words text-state-fail">{why}</p>;
+    return (
+      <div className="type-caption">
+        <ErrorText>{why}</ErrorText>
+      </div>
+    );
   }
   return (
-    <div className="grid gap-1 text-xs">
-      <span className="text-state-fail">{why}</span>
+    <div className="type-caption grid gap-1">
+      <ErrorText>{why}</ErrorText>
       <div className="flex items-center gap-1 rounded-md bg-well px-2 py-1">
         <span className="flex-1 font-mono break-words text-ink-2">{error.fix}</span>
         <CopyButton text={error.fix} />

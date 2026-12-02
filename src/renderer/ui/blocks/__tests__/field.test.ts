@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Field, SettingRow, type FieldControlProps } from '../Field';
+import { Field, NoteLine, SettingRow, type FieldControlProps } from '../Field';
 import { root, tags } from '@renderer/ui/__tests__/helpers/markup';
 
 const input = createElement('input');
@@ -99,5 +99,14 @@ describe('SettingRow', () => {
       t.classes.has('type-body'),
     );
     expect(name?.name).toBe('span');
+  });
+});
+
+describe('NoteLine', () => {
+  it("says an error in the note's ink, only its mark in state-fail", () => {
+    const all = tags(createElement(NoteLine, { tone: 'fail', children: 'Not a folder' }));
+    const red = all.filter((t) => t.classes.has('text-state-fail'));
+    expect(red).toHaveLength(1);
+    expect(all[all.indexOf(red[0]!) + 1]?.attrs.class).toContain('lucide-circle-alert');
   });
 });

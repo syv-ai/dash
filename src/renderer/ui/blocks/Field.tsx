@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { InfoTip } from '@renderer/ui/components';
+import { ErrorText, InfoTip } from '@renderer/ui/components';
 import { FormControl, Label, type TooltipContent } from '@renderer/ui/primitives';
 
 /**
@@ -57,22 +57,19 @@ function Note({ id, children }: { id?: string; children: React.ReactNode }) {
   );
 }
 
-/** `fail`: an error that stops the form (a blocked flag); `warn`: a caution
- *  that lets it through (a risky flag). Neutral notes need no line. */
+/** `fail`: an error that stops the form (a blocked flag), said in the note's
+ *  ink after a red CircleAlert; `warn`: a caution that lets it through (a
+ *  risky flag), in the `warn` ink. Neutral notes need no line. */
 export type NoteTone = 'fail' | 'warn';
-
-const NOTE_TONES: Record<NoteTone, string> = {
-  fail: 'text-state-fail',
-  warn: 'text-warn',
-};
 
 /**
  * One toned line inside a `note`, so a note can hold an error and a caution
  * side by side: `note={<NoteLine tone="fail">…</NoteLine>}`. The note keeps
- * its caption size; only the ink changes.
+ * its caption size.
  */
 export function NoteLine({ tone, children }: { tone: NoteTone; children: React.ReactNode }) {
-  return <div className={NOTE_TONES[tone]}>{children}</div>;
+  if (tone === 'warn') return <div className="text-warn">{children}</div>;
+  return <ErrorText>{children}</ErrorText>;
 }
 
 /** What a `Field`'s function child spreads onto the control its label names and its note describes. */

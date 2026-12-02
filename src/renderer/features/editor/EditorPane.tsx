@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { Loader2 } from 'lucide-react';
+import { CircleAlert, Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
 import type { GroupIndex } from './tabs/editorLayout';
@@ -289,7 +289,7 @@ export function EditorPane({
 
       {saveError && (
         <Banner
-          tone="fail"
+          icon={<CircleAlert size={14} strokeWidth={1.8} className="text-state-fail" />}
           className="mx-2 mt-2 shrink-0"
           actions={[
             { label: 'Retry', onAction: () => void save() },

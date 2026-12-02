@@ -4,6 +4,7 @@ import { useMinuteClock, useResource } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { Button, Code, Meter, TextLink } from '@renderer/ui/primitives';
+import { ErrorText } from '@renderer/ui/components';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
@@ -66,9 +67,9 @@ export function UpdatesTab({
             <Meter role="progressbar" value={status.percent ?? 0} aria-label="Downloading update" />
           )}
           {status?.lastError && (
-            <div className="grid gap-0.5">
-              <p className="text-xs text-state-fail">{status.lastError}</p>
-              <p className="type-caption">
+            <div className="type-caption grid gap-0.5">
+              <ErrorText>{status.lastError}</ErrorText>
+              <p>
                 Details: <Code>logs/updater.log</Code> in Dash&rsquo;s data folder.
               </p>
             </div>
