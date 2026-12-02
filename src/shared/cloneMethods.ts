@@ -1,8 +1,8 @@
 /**
  * Clone/scaffold method registry — pure metadata, no node dependencies, so it's
  * safe to import from both the main process and the renderer bundle. The
- * path-building (`buildSourceCommand`) lives in the main-process module
- * `src/main/services/cloneMethods.ts`, which re-exports everything here.
+ * command each method runs (`buildSourceCommand`) is main's, in
+ * `src/main/services/git/cloneMethods.ts`.
  */
 
 export type DetectStrategy = 'dest' | 'diff';

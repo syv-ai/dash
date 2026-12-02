@@ -10,9 +10,9 @@ import { shellSplit } from './shellQuote';
  */
 
 /** Where a blocked flag's setting lives in Dash instead. */
-export type FlagRoute = 'permissions' | 'model' | 'effort' | 'agent' | 'remoteControl';
+type FlagRoute = 'permissions' | 'model' | 'effort' | 'agent' | 'remoteControl';
 
-export interface FlagNote {
+interface FlagNote {
   /** The flag as typed (`-n`, `--model=opus`). */
   flag: string;
   /** Its long name (`--name`, `--model`), what the rules are keyed on. */
@@ -22,7 +22,7 @@ export interface FlagNote {
   route?: FlagRoute;
 }
 
-export interface ExtraArgsCheck {
+interface ExtraArgsCheck {
   /** True when the args can be passed: they parse and nothing is blocked. */
   ok: boolean;
   /** The words to pass, as typed (empty when not ok). */
@@ -182,7 +182,7 @@ export function flagNoteText(note: FlagNote): string {
 }
 
 /** One line a check says: `fail` stops the line being passed, `warn` lets it through. */
-export interface ExtraArgsMessage {
+interface ExtraArgsMessage {
   text: string;
   tone: 'fail' | 'warn';
 }

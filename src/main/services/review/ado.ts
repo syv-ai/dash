@@ -225,7 +225,7 @@ export function adoBranchPrFrom(
 
 // A reviewer's vote: 10 approved, 5 with suggestions, 0 none yet, -5 waiting, -10 rejected.
 /** How many commits a PR's commits answer lists; null when it lists none. */
-export function adoCommitCount(res: unknown): number | null {
+function adoCommitCount(res: unknown): number | null {
   const value = (res as { value?: unknown } | null)?.value;
   return Array.isArray(value) ? value.length : null;
 }
@@ -324,7 +324,7 @@ const isHumanThread = (t: RawThread) =>
  *  reviewer list without a vote (a vote adds you to the list too, so being
  *  on it alone doesn't mean you were asked); ADO has no assignees. A group's
  *  request isn't you. Null without an id. */
-export function adoViewerOn(pr: unknown, me: string): PrViewerInvolvement | null {
+function adoViewerOn(pr: unknown, me: string): PrViewerInvolvement | null {
   if (!me) return null;
   const p = (pr ?? {}) as RawPr;
   return {
@@ -410,7 +410,7 @@ export function threadPaths(threads: unknown): string[] {
 
 /** The work items of a `wit/workitems?ids=…&fields=System.Title` answer, as
  *  the PR's issues, each linked to its page. */
-export function adoIssuesFrom(items: unknown, ctx: AdoRepoContext): PrIssue[] {
+function adoIssuesFrom(items: unknown, ctx: AdoRepoContext): PrIssue[] {
   const org = ctx.organizationUrl.replace(/\/+$/, '');
   return list<{ id?: number; fields?: { 'System.Title'?: string } }>(
     (items as { value?: unknown } | null)?.value,

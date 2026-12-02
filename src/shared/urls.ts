@@ -14,7 +14,7 @@ export function githubSlug(remote: string | null): string | null {
 }
 
 /** Convert a git remote URL (SSH or HTTPS) to a GitHub issue URL */
-export function githubIssueUrl(remote: string, num: number): string | null {
+function githubIssueUrl(remote: string, num: number): string | null {
   const ssh = remote.match(/git@github\.com:(.+?)(?:\.git)?$/);
   if (ssh) return `https://github.com/${ssh[1]}/issues/${num}`;
   const https = remote.match(/https:\/\/github\.com\/(.+?)(?:\.git)?$/);

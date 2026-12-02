@@ -7,7 +7,7 @@ export interface WizardMeta {
 }
 
 /**
- * Wizards offered in the drawer "+" dropdown. Single source of truth for the
- * menu — adding a wizard is one entry here (plus its main-side registration).
+ * Wizards offered in the drawer "+" dropdown. A new one also needs its id in
+ * `WIZARD_FEATURE_IDS` and its registration in main.
  */
 export const WIZARDS: WizardMeta[] = [{ id: 'ports', label: 'Service management' }];

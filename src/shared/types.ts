@@ -546,7 +546,7 @@ export const STOP_FAILURE_ERRORS = [
   'unknown',
 ] as const;
 
-export type StopFailureError = (typeof STOP_FAILURE_ERRORS)[number];
+type StopFailureError = (typeof STOP_FAILURE_ERRORS)[number];
 
 export interface ActivityError {
   /** A StopFailure's error, or `supervisor` for a failed session row. */

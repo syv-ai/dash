@@ -13,7 +13,7 @@
 
 /** Who sets the env: a person (Task settings, an orchestrator outside Dash's
  *  tasks), or an agent in a task, for a task it created. */
-export type EnvSetter = 'person' | 'task';
+type EnvSetter = 'person' | 'task';
 
 /**
  * Keys a session's env never takes from a person or a task: the terminal and
@@ -224,7 +224,7 @@ export function parseEnvAssignments(
   return { ok: true, clear, env };
 }
 
-/** Why a session won't start on env values Dash can't decrypt, naming them (D159). */
+/** Why a session won't start on env values Dash can't decrypt, naming them. */
 export function unreadableEnvMessage(keys: readonly string[]): string {
   const names =
     keys.length > 1 ? `${keys.slice(0, -1).join(', ')} and ${keys.at(-1)}` : (keys[0] ?? '');

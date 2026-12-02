@@ -7,8 +7,8 @@ import type { RateLimitInfo, RateLimits, StatusLineData, UsageLimitHit } from '.
  * and drops a window once its reset time has passed, until its next request
  * brings the new one. A session that hasn't made a request yet (every task
  * resumed at launch) reports what it last knew: often the weekly window
- * alone, at an old percentage. Taking the newest report whole, as before,
- * let such a session hide the 5-hour limit and show a stale weekly one.
+ * alone, at an old percentage. Taking the newest report whole would let such
+ * a session hide the 5-hour limit and show a stale weekly one.
  *
  * So each limit is merged on its own: the latest window any session reports
  * wins, and within a window the highest reading (use only grows inside a
@@ -50,7 +50,7 @@ export function mergeRateLimits(
 }
 
 /** At or above this a window counts as the one a limit hit that names none was on. */
-export const NEAR_LIMIT_PCT = 90;
+const NEAR_LIMIT_PCT = 90;
 
 /** The window closest to full, when it is at least NEAR_LIMIT_PCT; else null. */
 export function nearestLimit(limits: RateLimits | undefined): keyof RateLimits | null {
