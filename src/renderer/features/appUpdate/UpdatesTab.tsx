@@ -1,14 +1,15 @@
 import { RefreshCw } from 'lucide-react';
 import { ago } from '@shared/time';
 import { useMinuteClock, useResource } from '@renderer/platform';
-import { updateHeadline } from '@renderer/features/claudeUpdate';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { Button, Code, Meter, TextLink } from '@renderer/ui/primitives';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
-import { RELEASES_URL } from './releases';
+import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
+import { updateHeadline } from './updateStatus';
 
+/** Settings › Updates: where the updater has got to, and how it behaves. */
 export function UpdatesTab({
   onShowWhatsNew,
 }: {
@@ -74,7 +75,7 @@ export function UpdatesTab({
           )}
           {status?.availableVersion && (
             <p className="type-caption">
-              <TextLink href={`${RELEASES_URL}/tag/v${status.availableVersion}`}>
+              <TextLink href={releaseUrl(status.availableVersion)}>
                 What&rsquo;s new in {status.availableVersion}
               </TextLink>
             </p>

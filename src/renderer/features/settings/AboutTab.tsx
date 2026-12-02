@@ -1,12 +1,10 @@
 import appIcon from '../../../../build/icon.svg';
 import { useResource } from '@renderer/platform';
-import { updateHeadline } from '@renderer/features/claudeUpdate';
+import { RELEASES_URL, dashVersion, updateHeadline } from '@renderer/features/appUpdate';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
-import { RELEASES_URL } from './releases';
-import { dashVersion } from './resources';
 
 export function AboutTab() {
   const appVersion = useResource(dashVersion, 'app').data ?? '';

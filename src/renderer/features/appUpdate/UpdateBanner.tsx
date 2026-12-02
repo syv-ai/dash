@@ -4,6 +4,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { Button, Meter } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
+import { updateName } from './updateStatus';
 
 /**
  * Persistent update surface at the foot of the sidebar. It stays put until the
@@ -32,7 +33,7 @@ export function UpdateBanner() {
   const strandedError = status.lastError && status.state === 'available' ? status.lastError : null;
 
   if (status.state === 'downloading') {
-    const version = status.availableVersion ? `v${status.availableVersion}` : 'Update';
+    const version = updateName(status.availableVersion);
     return (
       <Shell>
         <div className="flex items-center gap-2">
@@ -56,7 +57,7 @@ export function UpdateBanner() {
     return (
       <Shell onClose={onClose}>
         <p className="pr-6 text-sm text-ink">
-          {status.availableVersion ? `v${status.availableVersion}` : 'An update'} is ready.
+          {updateName(status.availableVersion, 'An update')} is ready.
         </p>
         <p className="mt-0.5 text-sm text-ink-3">Your sessions re-attach after restarting.</p>
         <Button
@@ -82,8 +83,7 @@ export function UpdateBanner() {
           <AlertTriangle size={14} strokeWidth={1.8} className="mt-0.5 shrink-0 text-state-fail" />
           <div className="min-w-0">
             <p className="text-sm text-ink">
-              {status.availableVersion ? `v${status.availableVersion}` : 'An update'} could not be
-              downloaded.
+              {updateName(status.availableVersion, 'An update')} could not be downloaded.
             </p>
             <p className="mt-0.5 truncate text-sm text-ink-3" title={strandedError}>
               {strandedError}

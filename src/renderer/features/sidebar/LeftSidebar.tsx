@@ -1,4 +1,5 @@
 import { Plus, Search, Settings } from 'lucide-react';
+import { UpdateBanner } from '@renderer/features/appUpdate/views';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
 import { openAddProject } from '@renderer/features/projects';
 import { selectTask } from '@renderer/features/tasks';
@@ -9,7 +10,6 @@ import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
 import { ProjectsSection } from './ProjectsSection';
 import { SessionRail } from './SessionRail';
 import { TaskStateList } from './TaskStateList';
-import { UpdateBanner } from './UpdateBanner';
 import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
 import { useProjects } from '@renderer/state/projects';

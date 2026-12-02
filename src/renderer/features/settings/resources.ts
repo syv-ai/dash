@@ -19,13 +19,6 @@ export const claudeAttribution = createResource<string, string | null>({
   staleMs: 0,
 });
 
-/** Dash's version. One key; it never changes while Dash runs. */
-export const dashVersion = createResource<'app', string>({
-  name: 'dashVersion',
-  key: () => 'app',
-  fetch: () => ipc().getAppVersion(),
-});
-
 interface TelemetryStatus {
   enabled: boolean;
   /** `TELEMETRY_ENABLED` turned it off: the switch can't turn it on. */

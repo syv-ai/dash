@@ -17,9 +17,10 @@ import { useUi } from '@renderer/state/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { Dialog } from '@renderer/ui/blocks';
 import { Dot } from '@renderer/ui/components';
+import { dashVersion } from '@renderer/features/appUpdate';
+import { UpdatesTab } from '@renderer/features/appUpdate/views';
 import { UsageTab } from '@renderer/features/usage/views';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
-import { dashVersion } from './resources';
 import { AboutTab } from './AboutTab';
 import { AppearanceTab } from './AppearanceTab';
 import { ClaudeTab } from './ClaudeTab';
@@ -29,7 +30,6 @@ import { LinksTab } from './LinksTab';
 import { NotificationsTab } from './NotificationsTab';
 import { PerformanceTab } from './PerformanceTab';
 import { TelemetryTab } from './TelemetryTab';
-import { UpdatesTab } from './UpdatesTab';
 
 type SettingsTab =
   | 'appearance'
