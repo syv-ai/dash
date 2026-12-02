@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installWindow,
   makeElectronApiMock,
@@ -98,6 +98,15 @@ async function boot(seed: Record<string, string> = {}) {
   stop = platform.runInit(notificationsModule.init);
   return { bus: platform.bus, useProjects, useSettings, useTokenStats, useGit };
 }
+
+// The first boot transforms the whole module graph: a second alone, past a
+// test's 5 s timeout under a loaded run, and a boot that times out runs on into
+// the next test. Transform it once here; each boot then only re-evaluates it.
+beforeAll(async () => {
+  installWindow(makeElectronApiMock());
+  await import('../module');
+  resetWindow();
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
