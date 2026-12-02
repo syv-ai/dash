@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { EventEmitter } from 'node:events';
 import { URI } from 'vscode-uri';
 
 vi.mock('electron', () => ({
@@ -31,7 +32,7 @@ vi.mock('@main/lsp/languageServers', () => ({ languageServers: manager }));
 import { ipcMain } from 'electron';
 import { registerLspIpc } from '../lspIpc';
 
-const sender = { id: 4, on: vi.fn(), once: vi.fn() };
+const sender = Object.assign(new EventEmitter(), { id: 4 });
 
 function invoke(
   channel: string,
@@ -76,7 +77,15 @@ describe('lsp IPC', () => {
   it('opens a file inside a live task worktree for the calling renderer', async () => {
     expect(await open()).toEqual({ success: true, data: { serverId: 'typescript' } });
     expect(manager.open).toHaveBeenCalledWith(4, { worktree, uri: fileUri, version: 1, text: 'x' });
-    expect(sender.once).toHaveBeenCalledWith('destroyed', expect.any(Function));
+  });
+
+  it("closes the renderer's documents each time its page ends: reload, crash, destroyed", async () => {
+    await open();
+    for (const end of ['did-navigate', 'render-process-gone', 'destroyed']) {
+      manager.closeOwner.mockClear();
+      sender.emit(end);
+      expect(manager.closeOwner, end).toHaveBeenCalledExactlyOnceWith(4);
+    }
   });
 
   it('rejects non-file URIs', async () => {

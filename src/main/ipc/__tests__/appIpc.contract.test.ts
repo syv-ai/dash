@@ -11,6 +11,7 @@ const m = vi.hoisted(() => {
     getFocusedWindow: vi.fn(),
     editor: { availableIdes: vi.fn(), openInEditor: vi.fn(), openInIde: vi.fn() },
     controlInfo: vi.fn(),
+    answerOrchestratorAccess: vi.fn(async () => {}),
   };
 });
 
@@ -52,7 +53,10 @@ function send(channel: string, ...args: unknown[]): void {
 
 beforeAll(() => {
   // The control API's port, as main.ts passes it.
-  registerAppIpc({ controlInfo: async () => m.controlInfo() });
+  registerAppIpc({
+    controlInfo: async () => m.controlInfo(),
+    answerOrchestratorAccess: m.answerOrchestratorAccess,
+  });
   handleCalls = [...vi.mocked(ipcMain.handle).mock.calls];
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });
@@ -175,5 +179,15 @@ describe('app IPC on channels', () => {
   it('app:showItemInFolder delegates to shell.showItemInFolder', () => {
     send('app:showItemInFolder', '/repos/a/file.ts');
     expect(m.showItemInFolder).toHaveBeenCalledWith('/repos/a/file.ts');
+  });
+
+  it('app:orchestratorAccessAnswer rejects a malformed answer', () => {
+    send('app:orchestratorAccessAnswer', { id: 'a', allowed: 'yes' });
+    expect(m.answerOrchestratorAccess).not.toHaveBeenCalled();
+  });
+
+  it('app:orchestratorAccessAnswer hands the answer to the control API', () => {
+    send('app:orchestratorAccessAnswer', { id: 'a', allowed: true });
+    expect(m.answerOrchestratorAccess).toHaveBeenCalledWith({ id: 'a', allowed: true });
   });
 });

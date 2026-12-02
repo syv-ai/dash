@@ -7,7 +7,9 @@ import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 import { isAbsolute, resolve } from 'path';
 
-export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void {
+export function registerAppIpc(
+  control: Pick<ControlPort, 'controlInfo' | 'answerOrchestratorAccess'>,
+): void {
   handle('app:getVersion', async () => ({ success: true, data: await displayVersion() }));
 
   handle('app:secretStorage', () => ({
@@ -49,6 +51,12 @@ export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void 
     const picked = result.canceled ? undefined : result.filePaths[0];
     return { success: true, data: picked ?? null };
   });
+
+  on(
+    'app:orchestratorAccessAnswer',
+    [z.object({ id: z.string(), allowed: z.boolean() })],
+    (_event, answer) => void control.answerOrchestratorAccess(answer),
+  );
 
   handle('app:getControlInfo', async () => ({ success: true, data: await control.controlInfo() }));
 

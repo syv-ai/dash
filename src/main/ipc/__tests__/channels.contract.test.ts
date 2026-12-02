@@ -21,8 +21,6 @@ const rec = vi.hoisted(() => ({
   handled: new Set<string>(),
   handledTwice: new Set<string>(),
   mainOn: new Set<string>(),
-  /** The one channel main listens on outside `ipc/`: control's access answer. */
-  accessAnswer: '',
   exposed: {} as Record<string, unknown>,
   userData: '',
 }));
@@ -125,7 +123,7 @@ async function runPreload() {
   return threw;
 }
 
-/** Every main-process registration: registerAllIpc plus the ones main.ts (a dev run's too) and the control API make. */
+/** Every main-process registration, a dev run's included: registerAllIpc. */
 async function registerMain() {
   // As main.ts does first: some registrations open their store (a real
   // SQLite file under the temp userData).
@@ -136,7 +134,11 @@ async function registerMain() {
   });
   const { registerAllIpc } = await import('../index');
   registerAllIpc({
-    control: { setOrchestratorAccess: async () => {}, controlInfo: () => new Promise(() => {}) },
+    control: {
+      setOrchestratorAccess: async () => {},
+      controlInfo: () => new Promise(() => {}),
+      answerOrchestratorAccess: async () => {},
+    },
     links: {
       open: async () => ({ status: 'opened' }),
       confirm: async () => ({ status: 'opened' }),
@@ -144,18 +146,6 @@ async function registerMain() {
       setSettings: () => {},
     },
   });
-  const { registerWizardIpc } = await import('../wizardIpc');
-  registerWizardIpc();
-  const { registerServiceIpc } = await import('../serviceIpc');
-  registerServiceIpc();
-  // A dev run's memory log, registered by main's devMemory.ts.
-  const { registerDevMemoryIpc } = await import('../devMemoryIpc');
-  registerDevMemoryIpc();
-  // control/accessPrompt.ts listens for its answer only while a prompt is
-  // open; its channel name comes from there, so a rename on one side fails here.
-  const { ACCESS_ANSWER_CHANNEL } = await import('@main/control/accessPrompt');
-  rec.mainOn.add(ACCESS_ANSWER_CHANNEL);
-  rec.accessAnswer = ACCESS_ANSWER_CHANNEL;
 }
 
 /** Every channel's domain: the noun the renderer sees. */
@@ -318,7 +308,6 @@ describe('IPC channel set', () => {
     );
     expect(stray).toEqual([]);
     const registered = new Set([...rec.handled, ...rec.mainOn]);
-    registered.delete(rec.accessAnswer);
     expect(modules.flatMap(({ channels }) => channels).sort()).toEqual(sorted(registered));
   });
 

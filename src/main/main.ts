@@ -15,31 +15,17 @@ const links = app.whenReady().then(async () => {
 let opening: Promise<void> | null = null;
 
 /**
- * Open Dash's window with what each window needs of the services. Services
- * reach the renderer through broadcast, so a window reopened from the Dock
- * (macOS) needs nothing else. One at a time: a fast second Dock click, or one
- * during boot, finds no window yet and would open another.
+ * Open Dash's window, at boot and from the Dock (macOS). One at a time: a fast
+ * second Dock click, or one during boot, finds no window yet and would open another.
  */
 function openWindow(): Promise<void> {
-  opening ??= createAppWindow().finally(() => {
+  opening ??= (async () => {
+    const { createWindow } = await import('./window');
+    createWindow(await links);
+  })().finally(() => {
     opening = null;
   });
   return opening;
-}
-
-async function createAppWindow(): Promise<void> {
-  const { createWindow } = await import('./window');
-  const win = createWindow(await links);
-  const { killByOwner, releasePageClients } = await import('@main/services/session');
-  const page = win.webContents;
-  // Kill the PTYs this window owns on close (⌘W on macOS).
-  win.on('close', () => killByOwner(page));
-  // A reload or a crash drops the page that started the agent panes' attach
-  // clients, and the next page never re-adopts them (shells it does). Release
-  // them at the commit of the next page, before its scripts run; `did-navigate`
-  // is main-frame only and skips navigations `will-frame-navigate` refused.
-  page.on('did-navigate', () => releasePageClients(page));
-  page.on('render-process-gone', () => releasePageClients(page));
 }
 
 const booted = app.whenReady().then(async () => {
@@ -121,13 +107,20 @@ const booted = app.whenReady().then(async () => {
     console.error('[main] Control API failed to start:', err);
   }
 
-  const { registerAllIpc } = await import('@main/ipc');
+  // Before IPC, so the renderer's first wizard request finds its wizard and
+  // its drawer tabs carry none of the last run's dead service tabs.
+  const { registerPortsWizard } = await import('@main/wizard');
+  registerPortsWizard();
+  const { registerAllIpc, cleanupWizardsAtBoot } = await import('@main/ipc');
+  cleanupWizardsAtBoot();
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.
     control: {
       setOrchestratorAccess: async (enabled) =>
         (await import('@main/control')).setOrchestratorAccess(enabled),
       controlInfo: async () => (await import('@main/control')).controlInfo(),
+      answerOrchestratorAccess: async (answer) =>
+        (await import('@main/control')).answerOrchestratorAccess(answer),
     },
     links: await links,
   });
@@ -189,14 +182,6 @@ const booted = app.whenReady().then(async () => {
     const { AutoUpdateService } = await import('@main/services/appUpdate');
     AutoUpdateService.initialize();
   }
-
-  const { registerWizardIpc, cleanupWizardsAtBoot } = await import('@main/ipc');
-  const { registerPortsWizard } = await import('@main/wizard');
-  registerPortsWizard();
-  cleanupWizardsAtBoot();
-  registerWizardIpc();
-  const { registerServiceIpc } = await import('@main/ipc');
-  registerServiceIpc();
 
   // The memory log is a dev tool for finding causes, never in a packaged build.
   if (!app.isPackaged) (await import('./devMemory')).startDevMemoryLog();

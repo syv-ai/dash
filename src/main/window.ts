@@ -1,13 +1,19 @@
 import { BrowserWindow } from 'electron';
 import * as path from 'path';
+import { killByOwner, releasePageClients } from '@main/services/session';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
 import { mayNavigate } from '@main/utils/navigation';
 import { realData } from '@main/utils/realData';
+import { onPageEnd } from '@main/utils/senderWatches';
 
 const isDev = process.argv.includes('--dev');
 
+/**
+ * Dash's window, with its page's lifecycle wired here so a window reopened from
+ * the Dock (macOS) gets the same as the first.
+ */
 export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1400,
@@ -45,12 +51,17 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     mainWindow.show();
   });
 
+  const page = mainWindow.webContents;
+  // Kill the PTYs this window owns on close (⌘W on macOS).
+  mainWindow.on('close', () => killByOwner(page));
+  // A reload or a crash drops the page that started the agent panes' attach
+  // clients, and the next page never re-adopts them (shells it does). Released
+  // at the commit of the next page, before its scripts run.
+  onPageEnd(page, () => releasePageClients(page));
   // A wizard's toast dies with the renderer, so tear every wizard down (and
   // clear the session suppression set) and the fresh renderer re-offers
-  // anything still relevant. Fires on the initial load too, where it's a no-op.
-  mainWindow.webContents.on('did-navigate', () => {
-    void wizardHost().handleRendererReload();
-  });
+  // anything still relevant.
+  onPageEnd(page, () => void wizardHost().handleRendererReload());
 
   // A new window is a link leaving the app (an editor preview's links all
   // are): it goes through main's link opener, never into a window of its own.

@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { app, ipcMain } from 'electron';
 import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc } from './appIpc';
@@ -31,6 +31,9 @@ import { registerClaudeIpc } from './claudeIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
 import { registerWatchIpc } from './watchIpc';
 import { registerEventsIpc } from './eventsIpc';
+import { registerWizardIpc } from './wizardIpc';
+import { registerServiceIpc } from './serviceIpc';
+import { registerDevMemoryIpc } from './devMemoryIpc';
 
 export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
@@ -74,8 +77,10 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
     drawerTabs: drawerTabsWatch,
     health: healthWatch,
   });
+  registerWizardIpc();
+  registerServiceIpc();
+  // The memory log is a dev tool for finding causes, never in a packaged build.
+  if (!app.isPackaged) registerDevMemoryIpc();
 }
 export type { ControlPort } from './ports';
-export { registerDevMemoryIpc } from './devMemoryIpc';
-export { registerServiceIpc } from './serviceIpc';
-export { cleanupWizardsAtBoot, registerWizardIpc } from './wizardIpc';
+export { cleanupWizardsAtBoot } from './wizardIpc';

@@ -23,6 +23,7 @@ import { IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
 import { DatabaseService } from '@main/db';
 import { languageServers } from '@main/lsp';
+import { onPageEnd } from '@main/utils/senderWatches';
 
 function isFileUri(value: string): boolean {
   try {
@@ -70,16 +71,13 @@ function assertInsideTask(channel: string, args: { worktree: string; uri: string
 
 const watchedOwners = new Set<number>();
 
-/** Close an owner's documents once it reloads or is destroyed. */
+/** Close an owner's documents when its page ends. */
 function watchOwner(sender: WebContents): void {
   const id = sender.id;
   if (watchedOwners.has(id)) return;
   watchedOwners.add(id);
-  sender.on('did-navigate', () => languageServers.closeOwner(id));
-  sender.once('destroyed', () => {
-    watchedOwners.delete(id);
-    languageServers.closeOwner(id);
-  });
+  onPageEnd(sender, () => languageServers.closeOwner(id));
+  sender.once('destroyed', () => watchedOwners.delete(id));
 }
 
 function logDropped(channel: string, err: unknown): void {

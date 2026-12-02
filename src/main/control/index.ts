@@ -55,6 +55,9 @@ const requestOrchestratorAccess = createAccessGate({
   },
 });
 
+/** The person's answer to an access prompt, which ipc hands over (the control port). */
+export { answerOrchestratorAccess } from './accessPrompt';
+
 /** Registers every capability. Each capability module adds itself here. */
 function registerCapabilities(): void {
   if (capabilitiesRegistered) return;

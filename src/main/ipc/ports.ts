@@ -5,6 +5,8 @@ import type { LinkOpener } from '@main/utils/linkOpener';
 export interface ControlPort {
   setOrchestratorAccess(enabled: boolean): Promise<void>;
   controlInfo(): Promise<ControlInfo>;
+  /** The person's Allow / Deny for the access prompt `id`. */
+  answerOrchestratorAccess(answer: { id: string; allowed: boolean }): Promise<void>;
 }
 
 /** Main's one link opener, which main.ts builds with what it reaches (the DB, the windows). */

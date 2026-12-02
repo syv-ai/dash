@@ -3,8 +3,7 @@ import type { WebContents } from 'electron';
 /**
  * Main-side watches held for a page, keyed by its web contents. A renderer's own
  * ref-count dies with a reload or a re-created window while main would keep
- * watching, so a sender's watches end with its page: `did-navigate`,
- * `render-process-gone` (the reload after keeps the id) and `destroyed`.
+ * watching, so a sender's watches end with its page (`onPageEnd`).
  *
  * Per sender a key is held once (the renderer ref-counts its holders,
  * `createWatch`); across senders `start` runs for the first and its stop when
@@ -34,20 +33,29 @@ function log(what: string, key: string): void {
   if (debug) console.log(`[senderWatches] ${what} ${key} (${held.size} live)`);
 }
 
+/**
+ * Run `fn` whenever `sender`'s page ends: the commit of the next page in the same
+ * contents (a reload; `did-navigate` is main-frame only), its renderer gone (the
+ * reload after keeps the id) and the contents destroyed. The first page's commit
+ * runs it too, and a crash and the reload after it each do, so it must bear a
+ * call with nothing to end.
+ */
+export function onPageEnd(sender: Sender, fn: () => void): void {
+  sender.on('did-navigate', () => fn());
+  sender.on('render-process-gone', () => fn());
+  sender.on('destroyed', () => fn());
+}
+
 function listen(sender: Sender): Set<string> {
   const known = bySender.get(sender.id);
   if (known) return known;
   const keys = new Set<string>();
   bySender.set(sender.id, keys);
-  const releaseAll = () => {
+  onPageEnd(sender, () => {
     for (const key of [...keys]) release(sender, key);
-  };
-  sender.on('did-navigate', releaseAll);
-  sender.on('render-process-gone', releaseAll);
-  sender.on('destroyed', () => {
-    releaseAll();
-    bySender.delete(sender.id);
   });
+  // After onPageEnd's own, so the keys are released first.
+  sender.on('destroyed', () => bySender.delete(sender.id));
   return keys;
 }
 

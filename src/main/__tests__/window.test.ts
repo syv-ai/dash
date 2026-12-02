@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow } from 'electron';
 import { createLinkOpener } from '@main/utils/linkOpener';
@@ -6,16 +7,22 @@ import { createWindow } from '../window';
 
 // Tests never reach the OS: Electron's shell records, and the window is a fake
 // that keeps its open handler and what it sends its page.
-const m = vi.hoisted(() => ({ opened: [] as string[], sent: [] as unknown[][] }));
-vi.mock('electron', () => {
-  class FakeWindow {
-    webContents = {
+const m = vi.hoisted(() => ({
+  opened: [] as string[],
+  sent: [] as unknown[][],
+  /** What the page's lifecycle did, in order: `<what>:<web contents id>`. */
+  lifecycle: [] as string[],
+}));
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events');
+  let nextId = 1;
+  class FakeWindow extends EventEmitter {
+    webContents = Object.assign(new EventEmitter(), {
+      id: nextId++,
       setWindowOpenHandler: vi.fn(),
-      on: vi.fn(),
       send: (...args: unknown[]) => void m.sent.push(args),
-    };
+    });
     isDestroyed = () => false;
-    on = vi.fn();
     once = vi.fn();
     setMenu = vi.fn();
     setTitle = vi.fn();
@@ -28,7 +35,13 @@ vi.mock('electron', () => {
     app: { isPackaged: true, getApplicationNameForProtocol: () => '' },
   };
 });
-vi.mock('@main/wizard', () => ({ wizardHost: () => ({ handleRendererReload: async () => {} }) }));
+vi.mock('@main/wizard', () => ({
+  wizardHost: () => ({ handleRendererReload: async () => void m.lifecycle.push('wizards') }),
+}));
+vi.mock('@main/services/session', () => ({
+  killByOwner: (page: { id: number }) => void m.lifecycle.push(`kill:${page.id}`),
+  releasePageClients: (page: { id: number }) => void m.lifecycle.push(`release:${page.id}`),
+}));
 vi.mock('../zoom', () => ({ applyZoom: () => {} }));
 
 type OpenHandler = (details: { url: string }) => { action: string };
@@ -43,6 +56,7 @@ function openHandler(): OpenHandler {
 beforeEach(() => {
   m.opened.length = 0;
   m.sent.length = 0;
+  m.lifecycle.length = 0;
 });
 
 describe('a window.open from the page', () => {
@@ -56,5 +70,26 @@ describe('a window.open from the page', () => {
     expect(openHandler()({ url: 'slack://open' })).toEqual({ action: 'deny' });
     expect(m.sent).toEqual([['links:incoming', { url: 'slack://open' }]]);
     expect(m.opened).toEqual([]);
+  });
+});
+
+describe("the page's lifecycle", () => {
+  /** A window as boot and a Dock reopen both make it. */
+  const open = () =>
+    createWindow(
+      createLinkOpener(linkOpenerDeps({ getTask: () => undefined })),
+    ) as unknown as EventEmitter & { webContents: EventEmitter & { id: number } };
+
+  it('is wired on every window, a Dock reopen as much as the first', () => {
+    for (const win of [open(), open()]) {
+      const page = win.webContents;
+      m.lifecycle.length = 0;
+      for (const end of ['did-navigate', 'render-process-gone', 'destroyed']) page.emit(end);
+      win.emit('close');
+      expect(m.lifecycle).toEqual([
+        ...Array.from({ length: 3 }, () => [`release:${page.id}`, 'wizards']).flat(),
+        `kill:${page.id}`,
+      ]);
+    }
   });
 });

@@ -103,11 +103,12 @@ describe('senderWatches', () => {
 
   it('listens to a sender once, however many keys it watches', () => {
     const page = sender();
-    for (const key of ['a', 'b', 'c']) watches.watchFor(page, key, counted().start);
+    watches.watchFor(page, 'a', counted().start);
+    const listeners = page.eventNames().map((e) => page.listenerCount(e));
+    for (const key of ['b', 'c']) watches.watchFor(page, key, counted().start);
     page.emit('did-navigate');
     watches.watchFor(page, 'a', counted().start);
-    expect(page.listenerCount('did-navigate')).toBe(1);
-    expect(page.listenerCount('destroyed')).toBe(1);
+    expect(page.eventNames().map((e) => page.listenerCount(e))).toEqual(listeners);
   });
 
   it('two senders watching one key stop only when both left', () => {
@@ -166,5 +167,21 @@ describe('senderWatches', () => {
       { key: 'a', senders: 2 },
       { key: 'b', senders: 1 },
     ]);
+  });
+});
+
+describe('onPageEnd', () => {
+  it('runs once for each end of a page: the next commit, a crash, destroyed', () => {
+    const page = sender();
+    let ends = 0;
+    watches.onPageEnd(page, () => void ends++);
+    for (const [end, count] of [
+      ['did-navigate', 1],
+      ['render-process-gone', 2],
+      ['destroyed', 3],
+    ] as const) {
+      page.emit(end);
+      expect(ends, end).toBe(count);
+    }
   });
 });
