@@ -210,9 +210,9 @@ export function RightInspector({
   // Expanded, Details takes the whole body; the editor stays mounted out of
   // sight, so leaving Details finds it as it was.
   const split = expanded && sidebarView !== 'details';
-  // Mounted split with no motion (a task switch lands its layout, which
-  // plans none): the editor fades in, this once; the user's own moves fade
-  // it themselves.
+  // Mounted split with no motion (a task switch lands its layout at once, as
+  // easing on every switch is too much movement): the editor fades in, this
+  // once; the user's own moves fade it themselves.
   const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
   if (landedSplit && (!split || motion)) setLandedSplit(false);
   // Agent's pane: the session's scratchpad or the project's memory.
