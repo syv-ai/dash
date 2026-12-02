@@ -787,7 +787,7 @@ describe('projectsStore createTask', () => {
     });
     const created = useProjects.getState().createTask({ name: 'x' } as CreateTaskOptions);
     await vi.waitFor(() => expect(api.getTasks).toHaveBeenCalledTimes(1));
-    // Main's tasks:changed push reloads before createTask's own load answers,
+    // Main's task:changed push reloads before createTask's own load answers,
     // which then lands stale.
     const push = useProjects.getState().loadTasks('p1');
     answerOwn();
