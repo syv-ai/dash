@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { resolveEditorPath } from './editorPaths';
+import { outsideRoots } from './editorRoots';
 import type { PreviewImage } from '@shared/types';
 
 /*
@@ -12,11 +13,11 @@ import type { PreviewImage } from '@shared/types';
  * root with no link out of it (`resolveEditorPath`'s `embed`), and capped.
  */
 
-/** [provisional] One image's cap, and one document's, so a page can't make
+/** One image's cap, and one document's, so a page can't make
  *  main read (and the renderer hold) much more than a page of screenshots. */
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
-/** [provisional] More references than this in one document read nothing. */
+/** More references than this in one document read nothing. */
 export const DOCUMENT_MAX_IMAGES = 200;
 
 type ImageType =
@@ -67,8 +68,10 @@ export function sniffImageType(buf: Buffer): ImageType | null {
 export async function readPreviewImages(
   cwd: string,
   paths: readonly string[],
-  outside: readonly string[],
 ): Promise<PreviewImage[]> {
+  // Only an absolute path can name an outside folder (a scratchpad, memory),
+  // so only then are the task's outside roots worth looking up.
+  const outside = paths.some((p) => path.isAbsolute(p)) ? await outsideRoots(cwd) : [];
   let budget = DOCUMENT_MAX_BYTES;
   const out: PreviewImage[] = [];
   for (const [i, p] of paths.entries()) {

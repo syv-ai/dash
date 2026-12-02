@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import path from 'path';
 import { shaSchema } from './schemas';
 import type { WatchTopicDef } from './watchIpc';
 import {
@@ -14,7 +13,6 @@ import {
 import {
   blameFile,
   listDirectory,
-  outsideRoots,
   readAgainstBase,
   readCommitFile,
   readPreviewImages,
@@ -131,12 +129,10 @@ export function registerEditorIpc(): void {
   handle(
     'editor:readImages',
     [z.looseObject({ cwd: z.string(), paths: z.array(z.string()) })],
-    async (_event, args) => {
-      const outside = args.paths.some((p) => path.isAbsolute(p))
-        ? await outsideRoots(args.cwd)
-        : [];
-      return { success: true, data: await readPreviewImages(args.cwd, args.paths, outside) };
-    },
+    async (_event, args) => ({
+      success: true,
+      data: await readPreviewImages(args.cwd, args.paths),
+    }),
   );
 
   handle(

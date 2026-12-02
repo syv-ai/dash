@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { IMAGE_MAX_BYTES, readPreviewImages, sniffImageType } from '../previewImages';
+import { outsideRoots } from '../editorRoots';
+
+vi.mock('../editorRoots', () => ({ outsideRoots: vi.fn() }));
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
@@ -46,10 +49,18 @@ describe('readPreviewImages', () => {
     fs.writeFileSync(path.join(cwd, 'my pic.jpg'), JPEG);
     fs.writeFileSync(path.join(outside, 'note.png'), PNG);
     fs.writeFileSync(path.join(elsewhere, 'secret.png'), PNG);
+    vi.mocked(outsideRoots).mockReset().mockResolvedValue([outside]);
   });
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  const read = (paths: string[]) => readPreviewImages(cwd, paths, [outside]);
+  const read = (paths: string[]) => readPreviewImages(cwd, paths);
+
+  it("looks up the task's outside folders only for an absolute path", async () => {
+    await read(['docs/shot.png']);
+    expect(outsideRoots).not.toHaveBeenCalled();
+    await read([path.join(outside, 'note.png')]);
+    expect(outsideRoots).toHaveBeenCalledWith(cwd);
+  });
 
   it('inlines images in the worktree and in an outside folder', async () => {
     const [a, b, c] = await read(['docs/shot.png', 'my pic.jpg', path.join(outside, 'note.png')]);
