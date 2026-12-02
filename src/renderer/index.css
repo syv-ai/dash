@@ -298,6 +298,16 @@
     --motion-slow: 0s;
   }
 }
+/* Spinners and pulses (Tailwind's `animate-spin`, `animate-pulse`) run on
+   their own lengths, not a token, so the zeroed tokens above don't reach
+   them: under reduced motion they hold still here, at the root, rather than
+   each use carrying `motion-safe:`. Unlayered, so it wins over the utility. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse {
+    animation: none;
+  }
+}
 @utility duration-quick {
   --tw-duration: var(--motion-quick);
   transition-duration: var(--motion-quick);

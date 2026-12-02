@@ -77,7 +77,7 @@ export function ToastView({
             size={14}
             strokeWidth={1.8}
             aria-hidden
-            className={cn('text-icon', kind === 'progress' && 'motion-safe:animate-spin')}
+            className={cn('text-icon', kind === 'progress' && 'animate-spin')}
           />
         ) : (
           <FailMark />

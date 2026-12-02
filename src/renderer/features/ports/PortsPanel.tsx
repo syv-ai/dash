@@ -109,7 +109,7 @@ function PortRow({
                 onClick={() => void runStop()}
               >
                 {busy ? (
-                  <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
+                  <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
                 ) : showStop ? (
                   <Square size={14} strokeWidth={1.8} />
                 ) : (

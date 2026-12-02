@@ -81,7 +81,7 @@ Motion is calm: use the motion tokens, never ad-hoc durations (`index.css`, mirr
 - `duration-slow` 480 for panels and large reveals.
 - Curves: `ease-settle` (gentle ease-out) and `ease-calm` (ease-in-out, for travel and exits).
 
-No bounce, small distances, and the editor's code never slides sideways. Every motion skips under reduced motion.
+No bounce, small distances, and the editor's code never slides sideways. Every motion skips under reduced motion. The token-timed ones do through the tokens, and `animate-spin` and `animate-pulse` through one rule in `index.css`, so neither needs `motion-safe:`.
 
 ## What's-new scenes
 

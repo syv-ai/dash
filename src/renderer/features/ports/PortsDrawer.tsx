@@ -60,7 +60,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
               className="mr-1"
             >
               {startingAll ? (
-                <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
+                <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
               ) : (
                 <Play size={14} strokeWidth={1.8} />
               )}
@@ -75,7 +75,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
               className="mr-1"
             >
               {stoppingAll ? (
-                <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
+                <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
               ) : (
                 <Square size={14} strokeWidth={1.8} />
               )}
@@ -93,7 +93,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
             <RefreshCw
               size={14}
               strokeWidth={1.8}
-              className={cn(state.refreshing && 'motion-safe:animate-spin')}
+              className={cn(state.refreshing && 'animate-spin')}
             />
           </IconButton>
           <IconButton size="sm" title="Collapse" onClick={onCollapse} className="mr-1">

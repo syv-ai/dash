@@ -47,7 +47,7 @@ export function EditorViewport({
       {currentState.kind === 'loading' && displayed.kind !== 'loaded' && (
         <div className="flex items-center justify-center h-full">
           <div className="flex items-center gap-3">
-            <Loader2 size={16} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
+            <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
             <span className="text-base text-ink-3">Loading…</span>
           </div>
         </div>

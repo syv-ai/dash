@@ -26,7 +26,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
   }
 
   return (
-    <div className="flex h-full motion-safe:animate-fade-in items-center justify-center px-6">
+    <div className="flex h-full animate-fade-in items-center justify-center px-6">
       <PaneCard
         icon={<TriangleAlert size={16} strokeWidth={1.8} />}
         tone="warn"
@@ -47,7 +47,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
           <RefreshCw
             size={14}
             strokeWidth={1.8}
-            className={cn(checking && 'motion-safe:animate-spin')}
+            className={cn(checking && 'animate-spin')}
           />
           Check again
         </Button>

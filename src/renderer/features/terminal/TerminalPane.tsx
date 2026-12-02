@@ -84,13 +84,13 @@ export function TerminalPane({ id, cwd, permissionMode, terminalTheme }: Termina
       )}
       <Overlay open={restarting} background={terminalBg} passThrough>
         <div className="flex flex-col items-center gap-4">
-          <img src={resumingMark} alt="" className="size-16 motion-safe:animate-pulse opacity-60" />
+          <img src={resumingMark} alt="" className="size-16 animate-pulse opacity-60" />
           <span className="type-body">Resuming your session...</span>
         </div>
       </Overlay>
       <Overlay open={!!detached?.reconnecting} background={terminalBg}>
         <div className="flex items-center gap-2">
-          <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
+          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
           <span className="type-body">Reconnecting…</span>
         </div>
       </Overlay>

@@ -142,7 +142,7 @@ export function CommitGraphView({
       <EmptyState
         className="h-full"
         icon={
-          <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin text-icon" />
+          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
         }
         title="Loading commit history..."
       />
