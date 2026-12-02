@@ -2,7 +2,13 @@
 // session on a target, Dash's page target, an expression run in the page, and
 // Browser.close. Node's built-in WebSocket and fetch.
 
-/** A CDP session on `url`: `send` resolves with the result or throws its error; `on` hears events. */
+/** How long a CDP call may go unanswered: a page that never settles a call, or a hung renderer, must not hang the run. */
+const SEND_MS = 120_000;
+
+/**
+ * A CDP session on `url`: `send` resolves with the result or throws its error,
+ * and throws if the socket closes or `SEND_MS` passes first; `on` hears events.
+ */
 export async function openSocket(url) {
   const socket = new WebSocket(url);
   await new Promise((resolve, reject) => {
@@ -14,18 +20,28 @@ export async function openSocket(url) {
   const listeners = new Map();
   socket.onmessage = (message) => {
     const data = JSON.parse(message.data);
-    if (data.id !== undefined) {
-      pending.get(data.id)?.(data);
-      pending.delete(data.id);
-    } else listeners.get(data.method)?.(data.params);
+    if (data.id !== undefined) pending.get(data.id)?.(data);
+    else listeners.get(data.method)?.(data.params);
+  };
+  // A crashed or closed target answers nothing more.
+  socket.onclose = () => {
+    for (const settle of pending.values()) settle({ error: { message: 'the CDP socket closed' } });
   };
   return {
     send: (method, params = {}) =>
       new Promise((resolve, reject) => {
         const id = ++lastId;
-        pending.set(id, (data) =>
-          data.error ? reject(new Error(`${method}: ${data.error.message}`)) : resolve(data.result),
+        const timer = setTimeout(
+          () => settle({ error: { message: `no answer within ${SEND_MS / 1000}s` } }),
+          SEND_MS,
         );
+        function settle(data) {
+          clearTimeout(timer);
+          pending.delete(id);
+          if (data.error) reject(new Error(`${method}: ${data.error.message}`));
+          else resolve(data.result);
+        }
+        pending.set(id, settle);
         socket.send(JSON.stringify({ id, method, params }));
       }),
     on: (method, listener) => listeners.set(method, listener),
