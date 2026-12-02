@@ -1,4 +1,4 @@
-// The commit graph's rows from the keyboard (F1): a list whose items' subject
+// The commit graph's rows from the keyboard: a list whose items' subject
 // buttons share one Tab stop (`lib/treeNav`'s roving model, as `Tree`). Tab
 // reaches a subject, the arrow keys and Home/End move along them, Enter does
 // what a click does (selects the commit and opens its detail; again on it,

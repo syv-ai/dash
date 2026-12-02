@@ -2,7 +2,7 @@
 // shows (labels and counts) and whether its end control (Details) shows,
 // with Details off and on; at 200px, under the tabs' least and the end's,
 // the end gives way. cdp.mjs calls this on the fixture's first task;
-// `EXPECTED` is what the row showed when this check was written (B5a).
+// `EXPECTED` is what the row showed when this check was written.
 
 const WIDTHS = [200, 250, 300, 420, 800];
 

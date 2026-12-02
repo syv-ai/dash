@@ -1,4 +1,4 @@
-// The OptionPicker block's checks (UI plan U6a), which the Node tests cannot
+// The OptionPicker block's checks, which the Node tests cannot
 // reach: the open list, the ⓘ tooltips, and focus after a pick. cdp.mjs calls
 // these with its page helpers. The gallery holds an "Approval" picker whose
 // Reckless is off with a reason; the app's pickers are Settings → Claude's

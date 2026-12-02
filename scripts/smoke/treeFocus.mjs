@@ -1,4 +1,4 @@
-// A tree's focus and reveal (`Tree`, D103), which the Node tests cannot run:
+// A tree's focus and reveal (`Tree`), which the Node tests cannot run:
 // the arrow keys move focus to the next row once it renders; a row that
 // leaves the tree hands the focus on, one scrolled out of view never does; a
 // request to show a folder (a folder's editor tab) opens it and focuses its

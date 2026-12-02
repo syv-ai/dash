@@ -20,7 +20,7 @@
     "test:watch": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
     "test:coverage": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage",
     "type-check": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
-    "lint": "eslint src && pnpm lint:boundaries && pnpm lint:baselines && pnpm lint:dead",
+    "lint": "eslint src && node scripts/guard/planRefs.mjs && pnpm lint:boundaries && pnpm lint:baselines && pnpm lint:dead",
     "lint:boundaries": "depcruise src --config .dependency-cruiser.cjs && node scripts/guard/indexes.mjs",
     "lint:baselines": "node scripts/guard/ratchet.mjs",
     "lint:dead": "knip --no-config-hints && knip --production --treat-config-hints-as-errors",

@@ -1,4 +1,4 @@
-// The PR list behind a PrBadge (UI plan U6c), in the gallery's "Badge ·
+// The PR list behind a PrBadge, in the gallery's "Badge ·
 // StatusDot" section: `PR #398` (open, checks failing, with a task) lists PRs
 // #412, #398 and #377 as a DropdownMenu, with "Fix CI for #398" under #398.
 // Under it, the task details' PR rows (`data-gallery-pr-rows`). What it pins
@@ -137,7 +137,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   );
   check(tabbed && onFixCi, 'pr rows: Tab from the failing PR reaches its Fix CI');
 
-  // Fix CI deletes and discards nothing, so it isn't red (D119): hovered (the
+  // Fix CI deletes and discards nothing, so it isn't red (red is for deleting or discarding): hovered (the
   // only state a red icon button shows it in), its ink is not the failing
   // label's beside it.
   await send('DOM.getDocument');

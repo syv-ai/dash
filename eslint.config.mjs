@@ -15,8 +15,9 @@ import {
   linkDoorRule,
 } from './scripts/guard/selectors.mjs';
 import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
+import { noPlanRefsRule } from './scripts/guard/planRefs.mjs';
 
-const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS] = GUARDED_PLUGINS;
 
 // Motion is calm: every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -87,6 +88,13 @@ export default tseslint.config(
     ignores: PRE_ALIAS_BOOT_FILES,
     plugins: { [IMPORTS]: { rules: { 'through-alias': throughAliasRule } } },
     rules: { [`${IMPORTS}/through-alias`]: 'error' },
+  },
+  // A comment says its reason, never a private planning log's ID (planRefs.mjs).
+  // A warning until the last references are reworded; then an error.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { [COMMENTS]: { rules: { 'no-plan-refs': noPlanRefsRule } } },
+    rules: { [`${COMMENTS}/no-plan-refs`]: 'warn' },
   },
   // Main sends the renderer events only through broadcast/sendTo, which are
   // typed by MainEvents (@shared/ipc). The selector goes by the literal

@@ -17,4 +17,4 @@ A phone-sized page for reviewing architecture and design decisions one card at a
 3. A meta reviewer read the deck start to finish. It merged duplicate cards, gave each section its own job (Architecture explains, Decisions is what you vote on), picked better visuals and cut the deck to about 15 minutes of reading.
 4. A fact-checker verified every claim against the code.
 
-Writing the cards is also an audit: whatever the authors find not working is fixed, not only noted (decision D156).
+Writing the cards is also an audit: whatever the authors find not working is fixed, not only noted.

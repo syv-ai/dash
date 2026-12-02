@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Summarise a dev run's memory log (D205): `pnpm memlog [file|dir] [--real-data]`.
+// Summarise a dev run's memory log: `pnpm memlog [file|dir] [--real-data]`.
 // Reads `memory-log.1.jsonl` then `memory-log.jsonl` from the dev data folder
 // (`Dash-dev`; `Dash` with --real-data; DASH_USER_DATA_DIR wins), or the file
 // or folder given. Prints per hour each kind's min/median/max, the biggest
@@ -108,7 +108,7 @@ function slopePerHour(points) {
 
 /** Whether `field` going from `prev` to `next` is a jump: +JUMP_MB for memory,
  *  for a count at least +2 and half again what it was. The machine's free
- *  memory rising is no jump, and D193's measures saw-tooth by design. */
+ *  memory rising is no jump, and React's dev performance measures, cleared each minute, saw-tooth by design. */
 export function isJump(field, prev, next) {
   if (field.startsWith('machine.') || field === 'renderer.measuresAtClear') return false;
   const rise = next - prev;

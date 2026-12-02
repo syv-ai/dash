@@ -1,4 +1,4 @@
-// Completion lists (`useSuggestionField` under `SuggestionMenu`, UI plan U6b),
+// Completion lists (`useSuggestionField` under `SuggestionMenu`),
 // which the Node tests cannot reach (no DOM there): cdp.mjs calls it with its
 // page helpers. In the app, the `/` list of New task's context prompt, over
 // the two commands the fixture gives the user's Claude Code config; in the

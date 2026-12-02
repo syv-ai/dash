@@ -1,4 +1,4 @@
-// Task settings' Environment (D159): a task's saved env value stays in main.
+// Task settings' Environment: a task's saved env value stays in main.
 // The renderer gets the variable's name and that it is saved, never the value:
 // not in the task it holds, not in the dialog. Leaves the task's env as it was.
 

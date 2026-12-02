@@ -1,4 +1,4 @@
-// The dialog checks of the smoke run (UI plan U3a): what a dialog, a confirm
+// The dialog checks of the smoke run: what a dialog, a confirm
 // and the things inside them do with real keys, presses and focus. They run in
 // a browser because Node has no DOM: vitest here has no DOM environment, and
 // what they pin (Radix's layers, focus scopes, pointer-events, animationend)

@@ -1,4 +1,4 @@
-// The issue picker's interactive behaviour (UI plan U3g), which the Node
+// The issue picker's interactive behaviour, which the Node
 // tests cannot reach (no DOM there): cdp.mjs calls it with its page helpers.
 // The gallery's picker section holds "Search issues…" over five issues with
 // #412 picked, "Search work items…" whose search fails, and an "Open picker

@@ -334,6 +334,7 @@ export const GUARDED_PLUGINS = /** @type {const} */ ([
   'platform',
   'links',
   'imports',
+  'comments',
 ]);
 
 const TESTS = ['src/renderer/**/__tests__/**'];
