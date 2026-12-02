@@ -3,7 +3,12 @@ import { tmpdir } from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Project } from '@shared/types';
-import { expandUserPath, inspectPath } from '../projectSourcePaths';
+import {
+  expandUserPath,
+  inspectPath,
+  repoNameFromUrl,
+  uniqueFolderName,
+} from '../projectSourcePaths';
 
 function project(id: string, p: string, archived = false): Project {
   return {
@@ -83,5 +88,35 @@ describe('inspectPath', () => {
       checkoutOf: () => path.join(root, 'main'),
     });
     expect(facts.project?.relation).toBe('worktree');
+  });
+});
+
+describe('repoNameFromUrl', () => {
+  it("names a clone after the URL's last segment, without .git or a trailing slash", () => {
+    expect(repoNameFromUrl('https://github.com/o/repo.git')).toBe('repo');
+    expect(repoNameFromUrl('https://github.com/o/repo/')).toBe('repo');
+    expect(repoNameFromUrl('git@github.com:o/repo.git')).toBe('repo');
+  });
+
+  it('falls back to project when the URL has no last segment', () => {
+    expect(repoNameFromUrl('/')).toBe('project');
+    expect(repoNameFromUrl('')).toBe('project');
+  });
+});
+
+describe('uniqueFolderName', () => {
+  let parent: string;
+  beforeEach(() => {
+    parent = mkdtempSync(path.join(tmpdir(), 'dash-unique-'));
+  });
+  afterEach(() => rmSync(parent, { recursive: true, force: true }));
+
+  it('keeps a free name', () => {
+    expect(uniqueFolderName(parent, 'app')).toBe('app');
+  });
+
+  it('suffixes a name the folder already has', () => {
+    mkdirSync(path.join(parent, 'app'));
+    expect(uniqueFolderName(parent, 'app')).toMatch(/^app-[0-9a-f]{4}$/);
   });
 });

@@ -20,8 +20,8 @@ const rec = vi.hoisted(() => ({
   handled: new Set<string>(),
   handledTwice: new Set<string>(),
   mainOn: new Set<string>(),
-  /** Each registered channel's handler module: `<domain>` of `main/ipc/<domain>Ipc.ts`. */
-  module: new Map<string, string>(),
+  /** The one channel main listens on outside `ipc/`: control's access answer. */
+  accessAnswer: '',
   exposed: {} as Record<string, unknown>,
   userData: '',
 }));
@@ -44,30 +44,12 @@ vi.mock('electron', () => {
     removeListener: () => undefined,
     removeAllListeners: () => undefined,
   };
-  /** The `<domain>Ipc.ts` module on the stack that registers a channel. */
-  const registeringModule = () => {
-    const limit = Error.stackTraceLimit;
-    Error.stackTraceLimit = 50;
-    const stack = new Error().stack ?? '';
-    Error.stackTraceLimit = limit;
-    return [...stack.matchAll(/main\/ipc\/(\w+)Ipc\.ts/g)]
-      .map((match) => match[1]!)
-      .find((name) => name !== 'instrument');
-  };
-  const record = (channel: string) => {
-    const module = registeringModule();
-    if (module) rec.module.set(channel, module);
-  };
   const ipcMain = {
     handle: (channel: string) => {
       if (rec.handled.has(channel)) rec.handledTwice.add(channel);
       rec.handled.add(channel);
-      record(channel);
     },
-    on: (channel: string) => {
-      rec.mainOn.add(channel);
-      record(channel);
-    },
+    on: (channel: string) => rec.mainOn.add(channel),
     removeHandler: () => undefined,
     removeListener: () => undefined,
   };
@@ -172,6 +154,7 @@ async function registerMain() {
   // open; its channel name comes from there, so a rename on one side fails here.
   const { ACCESS_ANSWER_CHANNEL } = await import('@main/control/accessPrompt');
   rec.mainOn.add(ACCESS_ANSWER_CHANNEL);
+  rec.accessAnswer = ACCESS_ANSWER_CHANNEL;
 }
 
 /** Every channel's domain: the noun the renderer sees. */
@@ -242,6 +225,21 @@ const invokeContracts = () =>
 
 const domainOf = (channel: string) => channel.split(':')[0]!;
 
+const MAIN_IPC = join(__dirname, '..');
+
+/** Each `main/ipc/<domain>Ipc.ts` module's registered channels, read from its `handle`/`on` literals. */
+const handlerModules = () =>
+  readdirSync(MAIN_IPC)
+    .filter((file) => file.endsWith('Ipc.ts') && file !== 'instrumentIpc.ts')
+    .map((file) => ({
+      domain: basename(file, 'Ipc.ts'),
+      channels: [
+        ...readFileSync(join(MAIN_IPC, file), 'utf8').matchAll(
+          /(?<![.\w])(?:handle|on)\(\s*'([^']+)'/g,
+        ),
+      ].map((match) => match[1]!),
+    }));
+
 // Handlers nobody in the renderer invokes today. Listed, not ignored: a new
 // one has to be added here on purpose.
 const UNUSED: string[] = [];
@@ -311,12 +309,19 @@ describe('IPC channel set', () => {
     expect(contracts.flatMap(({ channels }) => channels).sort()).toEqual(sorted(rec.invoked));
   });
 
-  it("registers each channel the renderer calls in its domain's handler module", () => {
-    const stray = [...sorted(rec.invoked), ...sorted(rec.sent)]
-      .filter((c) => rec.module.has(c) && rec.module.get(c) !== domainOf(c))
-      .map((c) => `${c} in ${rec.module.get(c)}Ipc.ts`);
+  it("registers each channel in its domain's handler module", () => {
+    const modules = handlerModules();
+    const stray = modules.flatMap(({ domain, channels }) =>
+      channels.filter((c) => domainOf(c) !== domain).map((c) => `${c} in ${domain}Ipc.ts`),
+    );
     expect(stray).toEqual([]);
-    expect(sorted(rec.invoked).filter((c) => !rec.module.has(c))).toEqual([]);
+    const registered = new Set([...rec.handled, ...rec.mainOn]);
+    registered.delete(rec.accessAnswer);
+    expect(modules.flatMap(({ channels }) => channels).sort()).toEqual(sorted(registered));
+  });
+
+  it('names no invoke and send alike', () => {
+    expect(sorted(rec.invoked).filter((c) => rec.sent.has(c))).toEqual([]);
   });
 
   it('names every event domain:name, in a known domain, and no event as an invoke or send', () => {
