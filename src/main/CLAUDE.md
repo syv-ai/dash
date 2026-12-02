@@ -42,4 +42,6 @@ The 17 service packages (`services/<pkg>/`):
 - `claude/update`: updating Claude Code.
 - `tasks`: `TaskService` (the task lifecycle), task events, notices and focus.
 
+A module's shape follows whether it owns state with a lifecycle (timers, watchers, sockets, caches that need a dispose). Yes: a class in a PascalCase.ts file, with the app's instance exported in camelCase (`supervisorService`); export the class itself only if something else constructs it; its dependencies come through the constructor or a port. No: plain exported functions in a camelCase.ts file named for its noun; each function name carries the noun, so importers never rename on import. No new all-static classes. So a PascalCase file name means a class, camelCase means functions, and `*Service` means a stateful singleton. The existing static classes convert only when they're next reworked.
+
 A package imports only the index of one in a lower tier; the tiers are `SERVICE_TIERS` in `scripts/guard/layers.cjs`. A call to a higher package, or into `lsp`, `wizard` or `control`, goes through a port that `main.ts` sets (`setTaskLifecyclePort`, for one).
