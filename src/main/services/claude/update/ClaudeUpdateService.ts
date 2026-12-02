@@ -191,7 +191,8 @@ async function readSessionVersion(jobId: string, pid: number): Promise<string | 
   }
 }
 
-/** Drift in a job's `state.json` (read here only as U2's fallback). */
+/** Drift in a job's `state.json` (read here only for a session's version its executable
+ *  doesn't name). */
 function reportJobStateDrift(text: string): void {
   let raw: unknown;
   try {

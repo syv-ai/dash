@@ -64,7 +64,7 @@ const sameCheckout = (a: ReviewCheckout, b: ReviewCheckout): boolean =>
  * Keep `useLiveCheckout` derived for the active task until the returned stop
  * (the review checkout boot module). The head the right side was last live
  * at is kept per task, across task switches, so edits made there keep it
- * live; out of review mode it is forgotten (PR-review log D124).
+ * live; out of review mode it is forgotten.
  */
 export function installLiveCheckout(edits: UnsavedEdits): Teardown {
   /** Per task: the PR head its right side was last live at (`nextLiveAt`). */
@@ -88,7 +88,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
     claim.release = prCheckouts.subscribe(target, update);
   };
 
-  /** Any unsaved edit in a file the task holds (D100): a main-checkout
+  /** Any unsaved edit in a file the task holds: a main-checkout
    *  task's edits leave out the worktrees under it. */
   const unsavedIn = (taskId: string): boolean => {
     const folders = activeTaskFolders(useProjects.getState().tasksByProject);

@@ -8,7 +8,7 @@ import { useLatest } from './useLatest';
  * to a threshold, steps once, and then holds the rest of the gesture: the
  * rest of the swipe and the momentum tail macOS sends after the fingers lift
  * (a second or more at one event a frame). The gesture ends at the first
- * quiet gap; a swipe begun inside the last one's tail is held with it (D90).
+ * quiet gap; a swipe begun inside the last one's tail is held with it.
  *
  * A gesture has one owner, settled by its first moving event and kept until
  * it goes quiet: a vertical start is a scroll (it never switches, however it

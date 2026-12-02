@@ -31,7 +31,7 @@ export interface ReviewNav {
 
 /**
  * Next/previous thread or draft in a PR view: on in the open file from the
- * cursor, then across files in the Review outline's order (PR-review log D42). The editor
+ * cursor, then across files in the Review outline's order. The editor
  * groups own it: the stops are worked out once here, each pane lends its
  * editor through `attach` (which binds VS Code's comment-thread keys, ⌥F9 /
  * ⇧⌥F9, on it), and the tab strip's buttons `step` the focused one.

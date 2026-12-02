@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BUILTIN_APPS, NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
 
 /* Settings › Links: the link types the person added, and what opens without
- * asking, each removable; Dash's own app links are fixed (D167). */
+ * asking, each removable; Dash's own app links are fixed. */
 
 // Server rendering reads a store's initial state: read the settings as they stand.
 let settings: { links: LinkSettings; setLinks: () => void };

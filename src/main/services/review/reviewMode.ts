@@ -16,7 +16,7 @@ export interface ReviewModeDeps {
 const samePr = (a: PrRef, b: PrRef) => a.provider === b.provider && a.number === b.number;
 
 /** Review mode for `mode` holds while the PR is open and from or into the
- *  task's branch (D-R3a): merged, closed, or the branch moved off it, it ends. */
+ *  task's branch: merged, closed, or the branch moved off it, it ends. */
 export function reviewModeHolds(mode: PrRef, relevant: RelevantPrs): boolean {
   return [...relevant.from, ...relevant.into].some((p) => samePr(p, mode));
 }
@@ -58,7 +58,7 @@ export async function settleReviewMode(taskId: string, deps: ReviewModeDeps): Pr
 }
 
 /**
- * The PR `dashctl review` works on without `--number` (D-R3b): the one the
+ * The PR `dashctl review` works on without `--number`: the one the
  * task is in review mode for, else the newest open PR from its branch, else
  * null. When the forge can't be asked, a stored mode still answers; without
  * one the forge's error does.

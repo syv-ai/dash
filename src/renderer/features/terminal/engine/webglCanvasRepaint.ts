@@ -13,8 +13,7 @@ interface RenderServiceInternals {
  * next animation frame, so the frame between is blank. At a fractional device
  * pixel ratio (Dash's default zoom) a box that only slides sideways flips its
  * device width by a pixel, so the terminal flickered all through a ⌘B ease
- * with the task sidebar expanded, which holds the column's width but moves it
- * (F1).
+ * with the task sidebar expanded, which holds the column's width but moves it.
  *
  * An observer on the same box, created after xterm's, runs after it (observers
  * run in creation order) and renders at once, before the frame paints, through

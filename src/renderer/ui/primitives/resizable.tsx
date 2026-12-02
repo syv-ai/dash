@@ -20,7 +20,7 @@ export type { PanelImperativeHandle, PanelSize };
 const PANEL_EASE_MS = MOTION_MS.slow;
 /** The task sidebar's planned motion (narrow ⇄ expanded, closing the editor,
  *  hide ⇄ show), slower and calmer: the panels take it while an ancestor sets
- *  `--panel-ease` to it (PR-review log D258, D264). */
+ *  `--panel-ease` to it. */
 export const EXPAND_EASE_MS = 1000;
 
 /** The ease's length now (`ms`, the panels' own by default): 0 when the user

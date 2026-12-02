@@ -4,7 +4,7 @@ import { handle } from './handle';
 import type { LinksPort } from './ports';
 
 // Only an id crosses for the task: main reads its worktree from the DB, so the
-// renderer never names the root a file link may open in (D167).
+// renderer never names the root a file link may open in.
 const openArgs = z.object({
   url: z.string(),
   taskId: z.string().optional(),

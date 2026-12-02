@@ -8,7 +8,7 @@ import { useCommentsStore } from './commentsStore';
  * task's comments behind the editor's back; main says so, and the store
  * refetches them. And where a file's unsaved edits moved its comments is
  * saved with the file, as they were when the save began, or dropped with the
- * edits (D98).
+ * edits.
  */
 export const commentsModule: StoreModule = {
   name: 'comments',

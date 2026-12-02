@@ -94,7 +94,7 @@ async function managedFiles(): Promise<string[]> {
 /**
  * The macOS configuration profile (the `com.anthropic.claudecode` managed
  * preferences domain) as JSON, or undefined. Where macOS keeps a managed
- * domain is the OS's convention, not Claude Code's docs [provisional].
+ * domain is the OS's convention, not Claude Code's docs.
  */
 async function managedPlist(): Promise<unknown> {
   if (process.platform !== 'darwin') return undefined;

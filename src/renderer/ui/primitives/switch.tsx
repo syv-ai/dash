@@ -48,7 +48,7 @@ export type SwitchProps = Omit<
 /**
  * The on/off switch, on Radix Switch. On is an ink-3 track under a ground
  * thumb, off a select tint under an ink-2 one: clearly on without the button
- * tone's glare in dark (G4). For a labelled row use `SwitchField`. Inside a
+ * tone's glare in dark. For a labelled row use `SwitchField`. Inside a
  * `<form>`, Radix adds a hidden input that dispatches a bubbling `click` when
  * `checked` changes from code (TaskModal's `setUseWorktree`), so a form
  * ancestor's onClick sees it.

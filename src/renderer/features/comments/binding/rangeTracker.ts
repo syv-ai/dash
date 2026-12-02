@@ -68,9 +68,9 @@ export interface RangeTracker {
  * lines (clamped to the file), so a move from outside (an agent's, a revert
  * of unsaved edits) is followed in every scope. `of` names whose comments
  * they are now: one task's in an anchored scope, every task's that has the
- * file in the working tree's (D100). The ones of a task the store does not
+ * file in the working tree's. The ones of a task the store does not
  * hold (yet) are left out, and the rest stay tracked. What an edit of the
- * model does depends on the scope (D98):
+ * model does depends on the scope:
  * - the working tree's comments move with the text (`followsEdits`): each
  *   is a set of whole lines, which an edit keeps, moves or takes
  *   (`followEdits`), and an undo or redo puts back where they were at that
@@ -283,7 +283,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
 
 type Tracker = ReturnType<typeof createRangeTracker>;
 
-// ── The working tree's comments: tracked for the model's life (D99) ──
+// ── The working tree's comments: tracked for the model's life ──
 
 /** A task that has a working file, and the file's path in its folder. */
 export interface FileOwner {
@@ -316,7 +316,7 @@ export interface WorkingFiles {
  * opening to its closing: whichever view the panes on it show (a PR's live
  * view edits the same file), whether or not one shows it (a rename across
  * files edits a file in a background tab), and whichever task the editor
- * shows. They are the notes of every task that has the file (D100): the
+ * shows. They are the notes of every task that has the file: the
  * buffer is one, so an edit moves them all, and the store holds those tasks'
  * comments for as long as the file is open (`holdTasks`). One task's notes
  * come in when its list does: on a buffer edited before that, they are

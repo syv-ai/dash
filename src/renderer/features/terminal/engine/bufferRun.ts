@@ -11,11 +11,11 @@ export interface BufferRun {
 
 /**
  * The wrapped run around `row` (1-based) as one text, read no further from the
- * row than `maxChars` could reach (D184): a link provider asks on every hover,
+ * row than `maxChars` could reach: a link provider asks on every hover,
  * and minified output wraps one line over thousands of rows. A run whose start
  * scrolled out of the scrollback is cut too.
  *
- * A string index isn't a cell (D182): a wide character takes two cells and one
+ * A string index isn't a cell: a wide character takes two cells and one
  * character, an astral one two characters and one cell, a zero-width one rides
  * in the cell before it; so each character keeps the cell it came from, as
  * xterm's web links addon maps them.

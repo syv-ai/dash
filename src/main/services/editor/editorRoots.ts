@@ -4,7 +4,7 @@ import { resolveMemoryDir } from '@main/services/memory';
 import { taskScratchpadDir } from '@main/services/claude';
 
 /**
- * The folders a task's editor may open besides its worktree (A10): Claude
+ * The folders a task's editor may open besides its worktree: Claude
  * Code's own folders for that task, the session's scratchpad and the
  * project's memory. The renderer names such a file by its absolute path
  * beside the worktree's `cwd`; main works these folders out from the tasks

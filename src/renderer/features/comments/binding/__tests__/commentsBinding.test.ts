@@ -772,7 +772,7 @@ describe('a PR’s live view beside the working file', () => {
 });
 
 /*
- * Two tasks working in one folder share the file's buffer (D100): its
+ * Two tasks working in one folder share the file's buffer: its
  * tracker follows the notes of both, whichever the editor shows, so an edit
  * made for one moves the other's, and an undo reaches what an edit hid.
  */

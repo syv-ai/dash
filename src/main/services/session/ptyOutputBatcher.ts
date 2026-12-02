@@ -5,7 +5,7 @@
  */
 
 /** How long the first chunk of a batch waits for others. A keystroke's echo
- *  waits at most this, well under a frame. [provisional] */
+ *  waits at most this, well under a frame. */
 export const OUTPUT_BATCH_MS = 8;
 
 /** A batch this large (UTF-16 code units) is sent at once, without waiting. */

@@ -8,7 +8,7 @@ const event = z.object({
   fields: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
 });
 
-/** The renderer's half of the dev memory log (D205). Only a dev renderer
+/** The renderer's half of the dev memory log. Only a dev renderer
  *  sends, and the log drops both until a dev run starts it. */
 export function registerDevMemoryIpc(): void {
   on('devMemory:report', [report], (_event, r) => devMemoryLog.noteRenderer(r));

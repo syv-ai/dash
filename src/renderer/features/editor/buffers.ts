@@ -17,7 +17,7 @@ const listeners = new Set<BufferListener>();
 
 /**
  * Follow working files' unsaved edits to their end: what is kept beside a
- * buffer until then (its comments' lines, D98) is saved or dropped with it.
+ * buffer until then (its comments' lines) is saved or dropped with it.
  * `models.ts` says when; apart from it so a follower doesn't load Monaco.
  */
 export function onBuffer(listener: BufferListener): () => void {

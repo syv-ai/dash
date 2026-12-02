@@ -33,7 +33,7 @@ export interface VirtualListHandle {
  * The virtualizer's own measure, except for an item that isn't rendered (a
  * `display: none` ancestor, e.g. the railed task sidebar): hiding fires every
  * item's ResizeObserver with 0, and caching that would collapse the rows,
- * which only the ones in view ever measure again (B1). It keeps the size it
+ * which only the ones in view ever measure again. It keeps the size it
  * had instead. Checks only a 0, so a re-render's measure stays layout-free.
  */
 export function measureShown<T extends Element>(
@@ -92,7 +92,7 @@ interface Shown {
 }
 
 /**
- * Plays the list's motion (`VirtualListMotion`, T14) as it changes: rows
+ * Plays the list's motion (`VirtualListMotion`) as it changes: rows
  * that stay slide, new rows uncover, removed rows stay as ghosts while they
  * cover; a slide cut short by a later change (or a row's first measure)
  * carries on from where it shows. Only compositor properties, and nothing
@@ -287,7 +287,7 @@ function useListMotion(
  * `estimateSize` only places the ones not yet seen. The element it renders
  * is the scroller: size it through `className` (`flex-1 min-h-0`).
  *
- * Rows move as the list changes (`useListMotion`, T14): a new `keys` array
+ * Rows move as the list changes (`useListMotion`): a new `keys` array
  * that differs from the last is a change; pass the same array (or an equal
  * one) when nothing changed.
  */

@@ -23,7 +23,7 @@ export class StartDeadlineError extends Error {
 
 /**
  * One serial queue of session lifecycle operations per task, so no two
- * interleave across their awaits (races M1–M3).
+ * interleave across their awaits.
  *
  * - `start` joins a start in flight, but waits behind a stop, remove or restart.
  * - `queueStart` waits behind everything, then is a start a later `start` joins
@@ -34,7 +34,7 @@ export class StartDeadlineError extends Error {
  *   StartDeadlineError, so a start always settles. Work that lands after the
  *   abort must undo itself, not record anything.
  * - `isRemoving` is a tombstone until a remove settles, so a hook from the
- *   dying session can't bring the task back (race M4).
+ *   dying session can't bring the task back.
  */
 export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
   const tails = new Map<string, Op<S>>();
@@ -122,7 +122,7 @@ export interface StartIntent {
  * Per PTY id, the starts in flight and whether each is still wanted: `begin`
  * before the first await, `assertWanted` after the last, `end` when done. A
  * kill in between (`supersede`, PTY or not) makes it throw instead of spawning
- * a client nobody owns (race M1).
+ * a client nobody owns.
  */
 export function createStartIntents() {
   const pending = new Map<string, Set<StartIntent>>();

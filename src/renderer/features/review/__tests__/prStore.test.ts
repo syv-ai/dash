@@ -112,7 +112,6 @@ describe('branchPrs', () => {
     expect(api.prForCheckout).not.toHaveBeenCalled();
   });
 
-  // G2
   it('an older lookup for a task does not overwrite a newer one; a failed one keeps the last', async () => {
     const older = deferred<unknown>();
     api.prForCheckout = vi

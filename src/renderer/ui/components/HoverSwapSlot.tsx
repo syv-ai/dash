@@ -15,8 +15,8 @@ interface HoverSwapSlotProps {
   revealed?: boolean;
   /** Lay `rest` and `actions` in one cell, the hidden one invisible, so the
    *  slot is always the wider of the two and nothing beside it moves on
-   *  hover (the task card's last column, T24/T26). Default: whichever shows
-   *  takes the room, the other none (B2). */
+   *  hover (the task card's last column). Default: whichever shows
+   *  takes the room, the other none. */
   reserve?: boolean;
 }
 
@@ -46,7 +46,7 @@ const LAYERS = {
 } as const;
 
 /** The trailing end of a sidebar row: quiet values at rest, the row's actions
- *  on hover or keyboard focus (B2). The row must carry the `group/swap` class. */
+ *  on hover or keyboard focus. The row must carry the `group/swap` class. */
 export function HoverSwapSlot({
   rest,
   actions,

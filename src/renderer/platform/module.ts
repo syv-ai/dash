@@ -1,5 +1,5 @@
 /**
- * The store `init()` contract (refactor plan D8). A store's subscriptions, timers and first
+ * The store `init()` contract. A store's subscriptions, timers and first
  * loads live in its module's `init`, which `app/boot.ts` runs once, in a
  * listed order, before React renders. What every `init` keeps:
  *
@@ -59,12 +59,12 @@ export function runInit(init: (scope: InitScope) => void): Teardown {
   return stop;
 }
 
-/** First in every boot: from here on an uncaught error or rejection is reported; in dev React's performance measures are cleared every minute and the memory log's reports start (D205). */
+/** First in every boot: from here on an uncaught error or rejection is reported; in dev React's performance measures are cleared every minute and the memory log's reports start. */
 export const platformModule: StoreModule = {
   name: 'platform',
   init: ({ add }) => {
     add(installErrorReporting());
-    // D193: React's dev build records a measure per render and nothing clears
+    // React's dev build records a measure per render and nothing clears
     // them, so the renderer grows ~120 MB an hour. Not paused while hidden: a
     // night in the background would pile up hours of them before the catch-up.
     if (import.meta.env.DEV) {

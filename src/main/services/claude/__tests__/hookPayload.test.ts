@@ -149,7 +149,7 @@ describe('statusLineTaskId', () => {
   });
 });
 
-// Shapes from a live Claude Code 2.1.332 session (S3): a Stop while two
+// Shapes from a live Claude Code 2.1.332 session: a Stop while two
 // background subagents ran, and the turn a finished one starts on its own.
 const stopWithAgents = {
   hook_event_name: 'Stop',

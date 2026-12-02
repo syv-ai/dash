@@ -52,8 +52,8 @@ import { registerDiffCommentsIpc } from '@main/ipc/diffCommentsIpc';
 import { diffCommentsRepo } from '@main/services/comments';
 
 /*
- * Where a diff comment's lines are kept, checked against random sessions
- * (D98–D100). Each sequence is a seeded run of what a person, an agent and
+ * Where a diff comment's lines are kept, checked against random sessions.
+ * Each sequence is a seeded run of what a person, an agent and
  * the disk do to one or two files that one or two tasks share: typing lines
  * around and inside comments, deleting them, undo and redo, saves that land
  * or fail, reloads from disk, closing and reopening, a second pane, a task
@@ -490,7 +490,7 @@ async function run(
   }
 
   // The app as it boots: the comments module, and the working models'
-  // trackers for the tasks whose folder holds them (here: every task, D100).
+  // trackers for the tasks whose folder holds them (here: every task).
   const stopModule = runInit(commentsModule.init);
   const ranges = workingRanges({
     ownersOf: (uri) => {
@@ -890,7 +890,7 @@ async function run(
         const file = pick(p0, closed);
         await openFile(file);
         // A task's comments come in with its list: in the app that is long
-        // before the person types (D99 as built: earlier edits miss them).
+        // before the person types, so no edit comes before them.
         await settle();
         return `open ${file}`;
       }

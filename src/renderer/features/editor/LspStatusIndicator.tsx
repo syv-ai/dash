@@ -4,7 +4,7 @@ import { useLspHealth } from './lsp/healthWatch';
 import { Dot, type DotTone } from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 
-/** A server's dot (H4): it isn't an agent, so no agent colour; red only
+/** A server's dot: it isn't an agent, so no agent colour; red only
  *  when it failed, a breathing neutral dot while it comes up. */
 export const LSP_DOT: Record<LspServerState, { tone: DotTone; pulse: boolean }> = {
   starting: { tone: 'neutral', pulse: true },

@@ -34,7 +34,7 @@ export function HoverCard({
       closeDelay={CLOSE_DELAY_MS}
       onOpenChange={(open) => open && onOpen?.()}
     >
-      {/* Radix's touchstart preventDefault is a no-op: React listens to touchstart passively, so taps still click (D109). */}
+      {/* Radix's touchstart preventDefault is a no-op: React listens to touchstart passively, so taps still click. */}
       <HoverCardPrimitive.Trigger asChild>{children}</HoverCardPrimitive.Trigger>
       <HoverCardPrimitive.Portal>
         <HoverCardPrimitive.Content

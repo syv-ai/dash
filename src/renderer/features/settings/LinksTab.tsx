@@ -36,7 +36,7 @@ const BUILTIN_APP_NAMES = BUILTIN_APPS.map(({ app }, i) =>
 /** In the words of the checkbox it points at. */
 const EMPTY = `Nothing yet. Tick "Don't ask again" when Dash asks.`;
 
-/** Settings › Links: the link types the person added, and what opens without asking (D167). */
+/** Settings › Links: the link types the person added, and what opens without asking. */
 export function LinksTab() {
   const links = useSettings((s) => s.links);
   const setLinks = useSettings((s) => s.setLinks);

@@ -19,7 +19,7 @@ import {
 
 /** A PR's viewed marks: a changed file read through is quiet, with a check
  *  beside its counts; hovering (or Space) marks it viewed or not; the header
- *  tallies them (PR-review log D270). */
+ *  tallies them. */
 export interface ViewedColumn {
   paths: ReadonlySet<string>;
   onToggle: (path: string, viewed: boolean) => void;
@@ -65,7 +65,7 @@ interface RepoTreeProps {
   /** A control at the header's end (review Files' "All files"): the header
    *  is then the pane's top row. */
   headerAction?: React.ReactNode;
-  /** Draws its tally; false: the host's top row shows it (Files, PR-review log D269). */
+  /** Draws its tally; false: the host's top row shows it (Files). */
   tally?: boolean;
 }
 

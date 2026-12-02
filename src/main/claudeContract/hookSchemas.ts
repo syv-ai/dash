@@ -6,7 +6,7 @@ import type { DriftFinding, DriftSource } from './types';
 /**
  * What Dash expects of every hook payload it registers for, per event, from
  * the hooks reference (code.claude.com/docs/en/hooks, fetched 2026-11-26 for
- * Claude Code 2.1.332) and the live payload logs of the S2/S3/H2/H3 runs.
+ * Claude Code 2.1.332) and the payload logs of live sessions.
  * Every documented field is modelled, optional where the docs say so, so a
  * documented field never reports; anything else reports `unexpected-field`.
  * Free-form values (tool input and output, MCP schemas, permission
@@ -51,7 +51,7 @@ export const BACKGROUND_TASK_TYPES = [
 /**
  * `background_tasks[].status`: undocumented ("current task status"). Only
  * `running` is seen live; the rest are Claude Code's task states as far as
- * Dash knows them [provisional, C5]. Dash counts `running` only.
+ * Dash knows them. Dash counts `running` only.
  */
 export const BACKGROUND_TASK_STATUSES = [
   'pending',

@@ -31,7 +31,7 @@ export const DELETED_BLOB = '0'.repeat(40);
 export const viewedBlob = (file: Pick<PrFile, 'blob'>): string => file.blob ?? DELETED_BLOB;
 
 /** A file is viewed while its mark names its blob at the current head: a push
- *  that changes it un-views it (PR-review log D6). */
+ *  that changes it un-views it. */
 export const isViewed = (file: PrFile, marks: Readonly<Record<string, string>>): boolean =>
   marks[file.path] === viewedBlob(file);
 
@@ -272,7 +272,7 @@ export function trayNotes(byFile: Readonly<Record<string, DiffComment[]>>): {
 }
 
 /**
- * Review mode's counts (PR-review log D171): Threads counts the threads of its Unresolved
+ * Review mode's counts: Threads counts the threads of its Unresolved
  * group (open threads, on the code or off it, and the person's draft
  * threads; a draft reply sits in its thread), which the
  * view switch's tab shows too; Notes counts the task's unsent notes, as its

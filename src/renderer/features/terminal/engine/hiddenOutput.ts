@@ -12,7 +12,7 @@
  */
 
 /** Chars (UTF-16 code units) held for a hidden terminal before it parses
- *  live again. About 20 ms of xterm parsing to replay. [provisional] */
+ *  live again. About 20 ms of xterm parsing to replay. */
 const HIDDEN_OUTPUT_MAX_CHARS = 1024 * 1024;
 
 /**

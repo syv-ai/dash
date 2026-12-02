@@ -35,8 +35,7 @@ export function stopFailureText(payload: Record<string, unknown>): string | unde
  * The quota types (2.1.234+): `_fired` resumes the task; `_stale` (the reset
  * passed while the computer slept) waits on Enter; `_disabled` (Claude Code
  * stopped waiting: auto-continue off, a reset over a day away, the limit hit
- * again) leaves the task red with its error, the limit already announced
- * [provisional].
+ * again) leaves the task red with its error, the limit already announced.
  */
 export const WAIT_NOTIFICATIONS: Readonly<
   Partial<Record<NotificationType, 'needs' | 'answered' | 'idle' | 'resumed' | 'noted'>>

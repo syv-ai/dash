@@ -2,8 +2,8 @@ import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/types';
 
 /*
- * New task's branch as its list changes under it: the known branches, then
- * the fetched ones (D191).
+ * New task's branch as its list changes under it: the known branches (a project
+ * switch lists local refs only, never fetching), then the fetched ones.
  */
 
 /**

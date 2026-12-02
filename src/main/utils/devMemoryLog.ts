@@ -2,7 +2,7 @@ import * as path from 'path';
 import type { DevMemoryFields, RendererMemoryReport } from '@shared/devMemory';
 import { appendRotating } from './rotatingLog';
 
-/** The dev memory log (D205), in Dash's data folder; `pnpm memlog` reads it. */
+/** The dev memory log, in Dash's data folder; `pnpm memlog` reads it. */
 export const MEMORY_LOG_FILE = 'memory-log.jsonl';
 /** What a full log rotates into (replaced on each rotation). */
 export const MEMORY_LOG_ROTATED_FILE = 'memory-log.1.jsonl';

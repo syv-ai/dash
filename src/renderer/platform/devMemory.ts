@@ -1,5 +1,5 @@
 /**
- * The renderer's half of the dev memory log (D205): its report, sent when
+ * The renderer's half of the dev memory log: its report, sent when
  * main asks as it takes a sample, and the lifecycle events that explain a
  * jump in it. Off until `startDevMemory`, which only a dev build's platform
  * module calls.
@@ -34,7 +34,7 @@ export function devMemoryProbe(name: string, probe: DevMemoryProbe): () => void 
   };
 }
 
-/** How many React measures D193's minute clear found: the growth it stops. */
+/** How many React measures the minute clear found: the growth it stops. */
 export function noteMeasuresCleared(count: number): void {
   measuresAtClear = count;
 }

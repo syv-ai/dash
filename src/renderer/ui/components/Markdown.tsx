@@ -162,7 +162,7 @@ function inline(tokens: Token[]): ReactNode[] {
       case 'link':
       case 'image': {
         const l = t as Tokens.Link | Tokens.Image;
-        // Long URLs break anywhere rather than widen the text (PR-review log D92).
+        // Long URLs break anywhere rather than widen the text.
         return (
           <span key={i} className="wrap-anywhere">
             <TextLink href={l.href} title={l.href}>

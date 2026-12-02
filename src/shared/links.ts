@@ -1,4 +1,4 @@
-/** Link settings the user controls; main sanitises them again before acting (D167). */
+/** Link settings the user controls; main sanitises them again before acting. */
 export interface LinkSettings {
   /** Schemes the user added (lowercase, no colon). Open after a confirm. */
   readonly schemes: readonly string[];
@@ -59,7 +59,7 @@ export type LinkAsk =
       rememberable: boolean;
     }
   /**
-   * The link's shown text isn't where it goes, and nothing else would ask (D184). `name` names the
+   * The link's shown text isn't where it goes, and nothing else would ask. `name` names the
    * destination (a page's host, a mail's recipient, the app, a file's path); `href` is all of it.
    */
   | {
@@ -70,7 +70,7 @@ export type LinkAsk =
       href: string;
     };
 
-/** What main did with a link, or what it needs from the person first (D167). */
+/** What main did with a link, or what it needs from the person first. */
 export type LinkOutcome =
   | { status: 'opened' }
   /** `path` is relative to the task's worktree. */
@@ -85,7 +85,7 @@ interface BuiltinApp {
   readonly schemes: readonly string[];
 }
 
-/** The apps Dash knows links to, each by the schemes that open it; fixed, not user-editable (D167). */
+/** The apps Dash knows links to, each by the schemes that open it; fixed, not user-editable. */
 export const BUILTIN_APPS: readonly BuiltinApp[] = Object.freeze(
   (
     [
@@ -132,7 +132,7 @@ export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze(
 const BUILTIN = new Set(BUILTIN_APP_SCHEMES);
 
 /*
- * Never opened, never addable (D167). Sources: Chromium's kDeniedSchemes
+ * Never opened, never addable, with no override. Sources: Chromium's kDeniedSchemes
  * (chrome/browser/external_protocol/external_protocol_handler.cc), CVE-2022-30190 (ms-msdt),
  * Positive Security's "Allow arbitrary URLs, expect arbitrary code execution" (mounts, WinSCP),
  * CVE-2025-3155 (ghelp).
@@ -213,7 +213,7 @@ const WEB_SCHEMES = new Set(['http', 'https', 'mailto']);
 
 /**
  * Files the OS would run, install or mount rather than show: revealed in the file manager only, never
- * remembered (D167). Windows: Outlook's blocked attachments (support.microsoft.com, "Blocked attachments
+ * remembered. Windows: Outlook's blocked attachments (support.microsoft.com, "Blocked attachments
  * in Outlook"), plus types since abused through links.
  */
 const EXECUTABLE_EXTENSIONS = new Set(
@@ -288,7 +288,7 @@ const MAILTO_ADDRESS_HEADERS = new Set(['to', 'cc', 'bcc']);
 /** A decoded address that could smuggle a header past a client's own parser. */
 const MAILTO_ADDRESS_UNSAFE = /[&?;#\p{Cc}]/u;
 
-/** Decides what a link may do; main acts only on its own call, the renderer uses it for hints (D167). */
+/** Decides what a link may do; main acts only on its own call, the renderer uses it for hints. */
 export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
   const url = parseUrl(raw);
   if (!url) return MALFORMED;
@@ -475,7 +475,7 @@ function classifyFile(target: FileTarget, ctx: LinkContext): LinkVerdict | null 
     if (rel !== null)
       return { kind: 'project-file', root, rel, line: target.line, col: target.col };
   }
-  // An outside file is judged, opened and named by what it really is (D167).
+  // An outside file is judged, opened and named by what it really is.
   return outsideFile(real, win, openChoice(real, ctx.settings));
 }
 

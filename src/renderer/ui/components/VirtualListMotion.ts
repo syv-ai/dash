@@ -19,7 +19,7 @@ import type { Key } from 'react';
 import { MOTION_MS } from '@renderer/lib';
 
 /** A list row's motion: calm (`MOTION_MS.calm`; the panels' 1s ease is too
- *  slow for a list), on the app's travelling curve (`EASE.calm`). T14, U6. */
+ *  slow for a list), on the app's travelling curve (`EASE.calm`). */
 export const LIST_MOTION_MS = MOTION_MS.calm;
 
 /** A rendered row: its key and where it sits (px from the list's top). */

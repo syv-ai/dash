@@ -52,7 +52,7 @@ export function resolveImageSrc(docPath: string, src: string): ImageSrc {
 
   const doc = docPath.replace(/\\/g, '/');
   const docRoot = ROOT.exec(doc)?.[0] ?? '';
-  // [provisional] A leading `/` is the repo's root, as on GitHub; an outside
+  // A leading `/` is the repo's root, as on GitHub; an outside
   // document (named absolutely) has no repo, so it refuses one.
   if (name.startsWith('/') && docRoot) return { kind: 'refused' };
   const base = name.startsWith('/') ? [] : doc.slice(docRoot.length).split('/').slice(0, -1);

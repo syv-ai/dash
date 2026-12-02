@@ -1,5 +1,5 @@
 /**
- * The dev memory log (D205): a dev run's main writes a sample a minute and
+ * The dev memory log: a dev run's main writes a sample a minute and
  * every lifecycle event to `<userData>/memory-log.jsonl`, and the renderer
  * sends its own figures and events over two dev-only send channels.
  * `pnpm memlog` reads the file.

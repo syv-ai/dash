@@ -24,7 +24,8 @@ export interface LinkOpenerDeps {
   showItemInFolder(path: string): void;
   /** Electron's `app.getApplicationNameForProtocol`, unsanitised. */
   appNameForProtocol(protocol: string): string;
-  /** Must be the native resolver, nearest existing ancestor for a missing file (D170). */
+  /** Must be the native resolver (only it turns a mapped Windows drive into UNC); the nearest
+   *  existing ancestor for a missing file. */
   realpath(absPath: string): string;
   platform: LinkContext['platform'];
   localHost: string;
@@ -35,7 +36,8 @@ export interface LinkOpenerDeps {
   now(): number;
 }
 
-/** Main's only door from a link to the OS: it classifies every request itself (D167). */
+/** Main's only door from a link to the OS: it classifies every request itself, so a renderer
+ *  can't change what opens. */
 export interface LinkOpener {
   open(request: LinkRequest): Promise<LinkOutcome>;
   /** Runs what a `confirm` outcome's ticket was issued for, once, if the link still leads there. */
@@ -50,7 +52,7 @@ export interface LinkOpener {
 interface LinkRequest {
   url: string;
   taskId?: string;
-  /** What the link showed (an OSC 8 link's text), checked against where it goes (D184). */
+  /** What the link showed (an OSC 8 link's text), checked against where it goes. */
   text?: string;
 }
 
@@ -78,7 +80,7 @@ const MAX_SHOWN_PATH = 1024;
 /** How much of a link's text, or a mail's recipient, a question shows. */
 const MAX_SHOWN_TEXT = 200;
 /** The schemes whose link a text may name without its scheme (`e.com/a`, `a@b.dk`, `/tmp/a.pdf`): an
- *  app link's text must name its scheme, so it always says which app runs it (D184). */
+ *  app link's text must name its scheme, so it always says which app runs it. */
 const SCHEMELESS_TEXT = new Set(['http:', 'https:', 'mailto:', 'file:']);
 const NAMES_SCHEME = /^[a-z][a-z\d+.-]*:\/\/|^mailto:/i;
 /** A URL's authority as written, before the parser maps it. */
@@ -104,7 +106,7 @@ const parse = (s: string): URL | null => {
 };
 
 /**
- * The host a reading names reads as the target's (D186): written in ASCII, or already the target's
+ * The host a reading names reads as the target's: written in ASCII, or already the target's
  * hostname. IDNA maps a Cyrillic lookalike or a division slash (`∕`) to another site's punycode.
  */
 function hostReadsAsTarget(reading: string, target: URL): boolean {
@@ -119,7 +121,7 @@ function hostReadsAsTarget(reading: string, target: URL): boolean {
  * slash don't count), or, for a page, a mail or a file, that URL without its scheme. A URL with a
  * user name always asks: `https://bank.com@evil.com` goes to evil.com. A backslash never counts
  * but in a Windows path: the parser reads it as a slash, so `https://evil.com\@good.com` would equal
- * `https://evil.com/@good.com` (D186).
+ * `https://evil.com/@good.com`.
  */
 function textIsTarget(text: string, target: URL, windows: boolean): boolean {
   const shown = text.trim();
@@ -144,7 +146,7 @@ function recipient(url: URL): string {
 }
 
 export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
-  // Fails closed until the renderer's first push: no user scheme, nothing remembered (D167).
+  // Fails closed until the renderer's first push: no user scheme, nothing remembered.
   let settings: LinkSettings = NO_LINK_SETTINGS;
   const tickets = new Map<string, { request: LinkRequest; action: Action; expires: number }>();
 
@@ -186,14 +188,14 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     return id;
   }
 
-  /** The handler's name for display only; remembering keys on the scheme (D167). */
+  /** The handler's name for display only; remembering keys on the scheme. */
   function appName(scheme: string): string {
     // Only `<scheme>://`: the OS needs no more to name a handler, and the link's text stays out of it.
     const raw = deps.appNameForProtocol(`${scheme}://`);
     return visibleText(visibleText(raw).replace(/\.desktop$/i, ''), MAX_APP_NAME);
   }
 
-  /** What a plan that asks nothing asks once its link's text names another target (D184). */
+  /** What a plan that asks nothing asks once its link's text names another target. */
   function textAsk(text: string, action: Unasked): LinkAsk | undefined {
     const windows = deps.platform === 'win32';
     const target =

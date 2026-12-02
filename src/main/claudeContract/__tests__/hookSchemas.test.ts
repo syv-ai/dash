@@ -24,7 +24,7 @@ const documented: Record<string, unknown>[] = [
     error_details: 'x',
     last_assistant_message: 'x',
   },
-  // H1, live: a 400 gave no error_details.
+  // Seen live: a 400 gave no error_details.
   { ...base, hook_event_name: 'StopFailure', error: 'unknown', last_assistant_message: 'x' },
   {
     ...base,

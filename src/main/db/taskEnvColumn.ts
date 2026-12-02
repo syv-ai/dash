@@ -1,5 +1,5 @@
 /**
- * `tasks.env` as stored (D159): a JSON object of the task's env vars, the
+ * `tasks.env` as stored: a JSON object of the task's env vars, the
  * names readable and each value marked by how it is kept. A bare string is a
  * value from before the mark, in plain text.
  */

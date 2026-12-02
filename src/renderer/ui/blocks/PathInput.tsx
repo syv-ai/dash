@@ -6,8 +6,8 @@ import { Input } from '@renderer/ui/primitives';
 
 /**
  * A text field for a folder path with a folder picker at its end. The caller
- * brings the picker (`pickFolder`, the platform's native one): a primitive
- * does not reach main (D89, D94).
+ * brings the picker (`pickFolder`, the platform's native one): nothing in
+ * `ui/` reaches main.
  */
 export function PathInput({
   value,

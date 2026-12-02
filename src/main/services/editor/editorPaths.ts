@@ -3,7 +3,7 @@ import path from 'path';
 import { IpcError } from '@main/utils/errors';
 
 /*
- * Where an editor path may lead (A10): inside a task's worktree, or inside one
+ * Where an editor path may lead: inside a task's worktree, or inside one
  * of the folders outside it a task's editor may open. Pure (the disk only),
  * shared by the editor's IPC and the control API's `show`.
  */
@@ -101,7 +101,7 @@ function namedInside(dir: string, p: string): boolean {
 }
 
 /**
- * Where an editor file lives, checked (A10): in `cwd`, the worktree, or, by
+ * Where an editor file lives, checked: in `cwd`, the worktree, or, by
  * absolute path, in one of `outside` (`outsideRoots`) as a plain file; the path
  * and its real path must stay in that folder, or this throws. A worktree read
  * may follow a symlink out; an `embed` (a file a document pulls in, nobody

@@ -25,7 +25,7 @@ describe('observeActivity', () => {
     expect(r[2]!.finished).toEqual(['a']);
   });
 
-  // The user stopped it (S2): seen, so neither flagged unseen nor chimed.
+  // The user stopped it: seen, so neither flagged unseen nor chimed.
   it('does not finish a turn the user interrupted', () => {
     let tracker = emptyTracker();
     tracker = observeActivity(tracker, { a: { state: 'busy' } }, 0).tracker;

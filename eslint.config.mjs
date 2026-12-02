@@ -90,11 +90,10 @@ export default tseslint.config(
     rules: { [`${IMPORTS}/through-alias`]: 'error' },
   },
   // A comment says its reason, never a private planning log's ID (planRefs.mjs).
-  // A warning until the last references are reworded; then an error.
   {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { [COMMENTS]: { rules: { 'no-plan-refs': noPlanRefsRule } } },
-    rules: { [`${COMMENTS}/no-plan-refs`]: 'warn' },
+    rules: { [`${COMMENTS}/no-plan-refs`]: 'error' },
   },
   // Main sends the renderer events only through broadcast/sendTo, which are
   // typed by MainEvents (@shared/ipc). The selector goes by the literal

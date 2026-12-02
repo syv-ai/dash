@@ -5,7 +5,7 @@ import { prStateIcon, prTone } from './prStatus';
 /**
  * Review mode's band across the task sidebar: "Reviewing PR #n" in the PR's state
  * colour (neutral until it loads), its ✕ exiting the mode.
- * PR state is the one colour outside agent state the sidebar shows (D133).
+ * PR state is the one colour outside agent state the sidebar shows (logged in docs/styling.md).
  */
 export function ReviewBanner({
   mode,

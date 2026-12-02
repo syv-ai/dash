@@ -15,10 +15,10 @@ const listRowVariants = cva(
   {
     variants: {
       // `dense`: `sm`'s 32px with `md`'s 13px label, the left sidebar's
-      // projects and tasks (the file tree's rhythm, T25).
+      // projects and tasks (the file tree's rhythm).
       size: { xs: 'h-6.5 text-sm', sm: 'h-8 text-sm', dense: 'h-8 text-base', md: 'h-9 text-base' },
       // A second line: the row grows; leading and trailing centre on both
-      // lines (T21).
+      // lines.
       twoLine: { true: 'h-auto py-2', false: '' },
       dimmed: {
         true: 'text-ink-3 hover:text-ink data-[selected=true]:text-ink',
@@ -28,7 +28,7 @@ const listRowVariants = cva(
         true: 'text-ink-4 hover:text-ink data-[selected=true]:text-ink',
         false: '',
       },
-      // A changed file's name (G1); a dimmed row stays dimmed.
+      // A changed file's name; a dimmed row stays dimmed.
       changed: { true: '', false: '' },
       dragging: { true: 'opacity-40', false: '' },
       // `duration-quick` is a logged motion exception: direct manipulation
@@ -68,7 +68,7 @@ export type ListRowLookProps = Pick<VariantProps<typeof listRowVariants>, 'size'
   /** Quieter than `dimmed`: a row listed but outside the work (a gitignored
    *  path, the left sidebar's "Archived" and "Sleeping tasks" folds). */
   faint?: boolean;
-  /** A changed file or folder: its label in the `changed` gold (G1). */
+  /** A changed file or folder: its label in the `changed` gold. */
   changed?: boolean;
   dragging?: boolean;
   /** Shrinks a touch while pressed, a physical click (the task cards). */
@@ -208,7 +208,7 @@ export function listRowParts({
         {!labelButton && lead}
         {/* Label and trailing keep the badges' gap (gap-1), not the row's: a
             truncated name runs as close to the end as its marks sit to each
-            other (T26). */}
+            other. */}
         <span className="flex min-w-0 flex-1 items-center gap-1">
           {labelButton ? (
             <LabelButton {...labelButton}>

@@ -47,7 +47,7 @@ export const NO_LIMIT: UsageLimitState = { hit: null, tasks: new Set() };
 /**
  * A task's turn ended on the limit. `notify` once per hit: the first task
  * to hit it, or a different window than the one held (the 5-hour limit
- * resets into the weekly one) [provisional]. A repeat keeps its first
+ * resets into the weekly one). A repeat keeps its first
  * `hitAt` and learns a reset time it lacked.
  */
 export function hitLimit(

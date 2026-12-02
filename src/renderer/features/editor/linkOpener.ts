@@ -7,7 +7,7 @@ let installed = false;
 
 /**
  * Every link the editor opens (one clicked in the text, one in a hover, a
- * `command:` too) goes through Dash's link port (D167), ahead of Monaco's own
+ * `command:` too) goes through Dash's link port, ahead of Monaco's own
  * openers, whose `window.open` and `location.href` it never reaches. Once per
  * window.
  */

@@ -6,13 +6,13 @@ import { readAround } from './bufferRun';
  * A `scheme://` token the terminal prints, other than http(s) (the web links
  * addon's), is a link when Dash could open it: an app link, or a file. Any
  * program writes here, so the classification decides what's underlined and
- * main's opener decides again on the click (D167).
+ * main's opener decides again on the click.
  */
 
 /**
  * A token starts a line or follows a space, a quote or a bracket that ends a
  * web link, so a scheme inside one (`https://x/?to=slack://y`,
- * `https://x/a[slack://y]`) isn't a token (D182); it runs to the next space,
+ * `https://x/a[slack://y]`) isn't a token; it runs to the next space,
  * quote or bracket.
  */
 const TOKEN = /(?<=^|[\s({<"'`])[a-z][a-z\d+.-]*:\/\/[^\s"'`<>()[\]{}]+/gi;

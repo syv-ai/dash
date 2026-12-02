@@ -112,7 +112,7 @@ export function FileTree({
   // sections change), then bring its row into view, focused, once it is
   // there (inside a lazy folder, once that is read). Only where a section
   // can show it: a tree that can't (changed only) waits for no row, so it
-  // never takes focus later (D103). A null request cancels.
+  // never takes focus later. A null request cancels.
   const [asked, setAsked] = useState<{ expand: FileTreeProps['expand']; shows: boolean }>({
     expand: null,
     shows: false,

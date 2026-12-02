@@ -38,7 +38,7 @@ export const badgeVariants = cva(
         'icon-sm': 'size-2.75 justify-center',
       },
       // `normal` for a label that reads as a value, not a mark: the token
-      // count and the task header's model (PR-review log D276).
+      // count and the task header's model.
       weight: { medium: 'font-medium', normal: 'font-normal' },
     },
     defaultVariants: { tone: 'neutral', size: 'md', weight: 'medium' },

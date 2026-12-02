@@ -8,7 +8,7 @@ import { MAX_URL_LENGTH } from '@shared/links';
 export type LinkHandler = (url: string, options?: LinkOptions) => Promise<void>;
 
 export interface LinkOptions {
-  /** What the link showed, where it isn't its URL (an OSC 8 link's text); main asks when it names another target (D184). */
+  /** What the link showed, where it isn't its URL (an OSC 8 link's text); main asks when it names another target. */
   text?: string;
 }
 
@@ -22,9 +22,9 @@ export function setLinkHandler(next: LinkHandler): () => void {
   };
 }
 
-/** Opens `url` through main's link opener (D167): the port every link in the renderer opens through. */
+/** Opens `url` through main's link opener: the port every link in the renderer opens through. */
 export function openLink(url: string, options?: LinkOptions): Promise<void> {
-  // Cut text can't be its link, so main asks about it rather than refusing it (D186).
+  // Cut text can't be its link, so main asks about it rather than refusing it.
   const text = options?.text?.slice(0, MAX_URL_LENGTH + 1);
   if (handler) return handler(url, options && { ...options, text });
   console.warn('[links] a link was clicked before the links module set its handler');

@@ -63,7 +63,7 @@ export interface TaskPrsView {
  * The task's relevant PRs and review mode, as main settles them (a mode whose
  * PR merged, closed or left the branch ends there). `prSync` lists them again
  * on a task switch, a branch change, a change in the branch's own PRs, and
- * when the review-mode PR's loaded state changes (D-R3a).
+ * when the review-mode PR's loaded state changes.
  */
 export function useTaskPrs(task: Pick<Task, 'id'>): TaskPrsView {
   const taskId = task.id;

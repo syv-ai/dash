@@ -168,8 +168,8 @@ export function openPaths(layout: EditorLayout): string[] {
   return [...new Set(layout.groups.flatMap((g) => g.tabs))];
 }
 
-/** The prefix of the retired non-file tabs (the PR overview's `dash:pr/…`,
- *  D-R2a): a stored layout drops them. No repo path starts with it. */
+/** The prefix of the retired non-file tabs (the PR overview's `dash:pr/…`): a stored layout
+ *  drops them. No repo path starts with it. */
 const RETIRED_TAB = 'dash:';
 
 /** A stored layout, validated; null when it isn't one. */

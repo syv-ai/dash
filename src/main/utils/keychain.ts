@@ -16,7 +16,7 @@ export function keychainAvailable(): boolean {
 }
 
 /** Whether this run may write secrets: not a dev run on the installed app's
- *  data (`--real-data`), whose keychain isn't this build's (D136), so what it
+ *  data (`--real-data`), whose keychain isn't this build's, so what it
  *  encrypted would stop decrypting in the installed app. */
 export function secretsWritable(): boolean {
   return realData() === 'off';
@@ -28,7 +28,7 @@ export function encryptSecret(text: string): string {
 }
 
 /** A blob's text, or null when this build can't decrypt it (another build's
- *  or machine's keychain, D136, or no keychain here). */
+ *  or machine's keychain, or no keychain here). */
 export function decryptSecret(blob: string): string | null {
   if (!safeStorage.isEncryptionAvailable()) return null;
   try {

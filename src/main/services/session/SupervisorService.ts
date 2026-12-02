@@ -87,7 +87,7 @@ class SupervisorServiceImpl extends EventEmitter {
   private listed = false;
   /**
    * Per job, when Dash last changed it (dispatch, stop, respawn, rm), on a
-   * counter: a listing that began earlier can't speak for it (race M6).
+   * counter: a listing that began earlier can't speak for it.
    */
   private changedAt = new Map<string, number>();
   private changes = 0;

@@ -5,9 +5,9 @@ import { linkBase, linkClass } from './styles';
 
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
- * still underlines on hover (PR-review log D274, user-requested, each by name): the review
+ * still underlines on hover, each asked for by name: the review
  * header's PR title, Files' "n commits ahead, m behind" and the task header's
- * branch. A closed list, not a look: a new place is a logged decision and a
+ * branch. A closed list, not a look: a new place is a deliberate decision and a
  * new member here.
  */
 export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
@@ -19,8 +19,8 @@ const hasScheme = (href: string) => /^[a-z][a-z\d+.-]*:/i.test(href);
  * A link inside text. An `href` with a scheme leaves the app: a click is
  * always prevented (no Alt-click download, no navigation) and opens a new
  * window, which main's window-open handler hands to its link opener
- * (`setWindowOpenHandler`, window.ts; D167), so the primitive never reaches
- * main itself (D94). An `href` without one goes nowhere. An `href` renders an `<a>`;
+ * (`setWindowOpenHandler`, window.ts), so the primitive never reaches
+ * main itself. An `href` without one goes nowhere. An `href` renders an `<a>`;
  * without one, `onClick` acts in the app through a `Button` in the same look
  * (`variant="link"`): an `<a>` is only ever a real link.
  */
@@ -37,7 +37,7 @@ export function TextLink({
   href?: string;
   onClick?: () => void;
   title?: string;
-  /** One of the logged places that keeps its text's ink (PR-review log D274). */
+  /** One of the listed places that keeps its text's ink. */
   inkAt?: InkLinkSite;
   /** -1 takes it out of the Tab order: a link inside a roving container,
    *  reached by Tab only from the container's current item. */

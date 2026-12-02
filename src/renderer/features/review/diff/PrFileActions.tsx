@@ -11,7 +11,7 @@ import type { ReviewNav } from './useReviewNavigation';
 const NO_MARKS: Record<string, string> = {};
 
 /**
- * A PR view's reading controls in its file's toolbar (D-R2c): previous and
+ * A PR view's reading controls in its file's toolbar: previous and
  * next thread or draft (⇧⌥F9 / ⌥F9), and the Viewed tick for the file (a
  * file the PR doesn't change has none); once it is ticked, Next unviewed file
  * opens the first file after it still to read (the tree's ticks are the same

@@ -7,7 +7,7 @@ interface TaskTokenBadgeProps {
   precise?: boolean;
 }
 
-/** The task's token badge, read by id so a recompute re-renders only this (D203). */
+/** The task's token badge, read by id so a recompute re-renders only this. */
 export function TaskTokenBadge({ taskId, ...badge }: TaskTokenBadgeProps) {
   const totals = useProjects((s) => selectTokenTotals(s, taskId));
   if (!totals) return null;

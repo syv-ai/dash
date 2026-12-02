@@ -49,7 +49,7 @@ function changeLabel(c: RailChange): string {
 
 /**
  * Where the open file's changes, PR threads, comment drafts and notes are, on
- * a rail in the modified editor's scrollbar column, under its slider (PR-review log D80):
+ * a rail in the modified editor's scrollbar column, under its slider:
  * the diff's changes as bars down one lane, the rest as bars down the other.
  * Monaco's diff editor forces the minimap off, so this stands in for minimap
  * marks. A click centres the line; hovering previews it. The column's width

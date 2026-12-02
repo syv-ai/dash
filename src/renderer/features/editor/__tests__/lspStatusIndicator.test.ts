@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LSP_DOT } from '../LspStatusIndicator';
 
-// H4: a language server isn't an agent, so it draws no agent colour; only
+// A language server isn't an agent, so it draws no agent colour; only
 // a failure is red (state-fail).
 describe('LSP_DOT', () => {
   it('shows a stopped or missing server as neutral, not green', () => {

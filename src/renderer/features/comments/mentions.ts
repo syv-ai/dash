@@ -6,7 +6,7 @@ import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
  * @mentions in the reply composer, as data: who can be tagged, which `@…`
  * the caret is in, and the text once a name is picked. Pure, so the rules
  * are tested without a DOM. Mentions are plain `@name` text: GitHub links
- * `@login` itself; ADO's `@<GUID>` form isn't written (PR-review log D196).
+ * `@login` itself; ADO's `@<GUID>` form isn't written.
  */
 
 /** Placeholder authors that aren't people to tag. */

@@ -4,7 +4,7 @@ import type { DiffCommentKind } from '@shared/types';
 import { Badge } from '@renderer/ui/primitives';
 import { DraftBadge, MovedBadge } from './DraftBadges';
 
-/** The kind's icon and name, the same in every list (PR-review log D10). */
+/** The kind's icon and name, the same in every list. */
 function KindLabel({ kind }: { kind: DiffCommentKind }) {
   return (
     <span className="type-caption inline-flex items-center gap-1">

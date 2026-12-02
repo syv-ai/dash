@@ -4,9 +4,9 @@
  *  Between narrow and expanded it holds the expanded layout at the expanded
  *  width (the editor mounting clear, then fading in or out with the ease),
  *  the list split at `listPct` of it, as wide as the narrow column was (where
- *  it was, going narrow), so only the panel's edge and the editor move
- *  (PR-review log D258). Shown or hidden, it holds the layout it has, at its open width,
- *  the editor as it is (PR-review log D264). */
+ *  it was, going narrow), so only the panel's edge and the editor move.
+ *  Shown or hidden, it holds the layout it has, at its open width,
+ *  the editor as it is. */
 export interface SidebarMotion {
   width: number;
   to: 'expanded' | 'narrow' | 'shown' | 'hidden';

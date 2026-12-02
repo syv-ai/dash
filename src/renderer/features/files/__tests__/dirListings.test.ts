@@ -5,7 +5,7 @@ import type { Listing } from '../model';
 
 /*
  * A tree's lazy folders (ignored, or symlinks), read when they open: per
- * folder of each cwd, once per disk version, held per cwd (D103) so one
+ * folder of each cwd, once per disk version, held per cwd so one
  * checkout's reads never wipe another's.
  */
 

@@ -6,7 +6,7 @@ import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
  *  the task sidebar's, and its list column folded (it folds to the rail,
  *  never to nothing). As wide as its figures need ("100%", "Weekly", a
  *  session's ring with room around its dot) whatever the window's; on the
- *  4px grid (X1). */
+ *  4px grid. */
 export const RAIL_PX = 56;
 
 /**

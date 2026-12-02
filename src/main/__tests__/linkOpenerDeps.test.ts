@@ -60,7 +60,7 @@ describe('linkOpenerDeps', () => {
   });
 
   it('resolves through the native realpath, a missing file by its nearest existing ancestor', () => {
-    // Native resolution is a contract (D170) macOS can't show: only it turns a mapped Windows drive into UNC.
+    // Native resolution is a contract macOS can't show: only it turns a mapped Windows drive into UNC.
     const native = vi.spyOn(fs.realpathSync, 'native');
     const { realpath } = linkOpenerDeps({ getTask: () => undefined });
     expect(realpath(path.join(root, 'link', 'missing', 'a.pdf'))).toBe(

@@ -9,7 +9,7 @@ import type {
  * runs both: one queue the calls wait in, answered in the order they were
  * asked (`answer`), so a test can leave some in flight while the person goes
  * on typing; the files on disk; the renderer events; and a watch on the
- * revisions main hands out (D100). The comment rows are main's: `invoke`
+ * revisions main hands out. The comment rows are main's: `invoke`
  * runs its registered handler.
  */
 

@@ -103,7 +103,7 @@ const FIX_CI_ICON = <Wrench size={14} strokeWidth={1.8} />;
 const fixCiLabel = (pr: PullRequestInfo) => `Fix CI for #${pr.number}`;
 
 /** "Fix CI" for a PR with failing checks: types a prompt pointing at them into the task.
- *  Neutral: it neither deletes nor discards (D119); the failing state is the label's. */
+ *  Neutral: only an action that deletes or discards is red; the failing state is the label's. */
 function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   if (!canFixCi(pr, taskId)) return null;
   return (
@@ -121,7 +121,7 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   );
 }
 
-/** A PR's state icon in its state's colour (D133); its row writes the state
+/** A PR's state icon in its state's colour; its row writes the state
  *  beside it (`PrStateLabel`), so the icon is hidden from screen readers. */
 function PrMark({ pr }: { pr: PullRequestInfo }) {
   return (

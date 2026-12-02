@@ -167,7 +167,7 @@ export function widthOnShow({
 }
 
 /*
- * Narrow ⇄ expanded as one planned motion (PR-review log D258): the list column keeps its
+ * Narrow ⇄ expanded as one planned motion: the list column keeps its
  * width throughout, so only the panel's edge moves and the editor fades in
  * or out beside the list. Expanding also collapses the left sidebar, its
  * room going to the editor; going narrow gives it back.

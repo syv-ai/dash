@@ -52,7 +52,7 @@ function targetLines(ed: monacoEditor.ICodeEditor, clickedLine: number | null): 
 
 /**
  * Right-click menu for the diff editor: add a comment or a note on the
- * selection or the clicked line (D-R2d: Add comment stays, disabled, outside
+ * selection or the clicked line (Add comment stays, disabled, outside
  * a PR view); copy a `path:line` reference, the relative or absolute path, or
  * the selected text. Replaces Monaco's own menu, which is turned off.
  */

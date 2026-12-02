@@ -38,7 +38,7 @@ describe('measureShown', () => {
 
   it('keeps an item’s size while the list is hidden (the railed task sidebar)', () => {
     // Hiding fires every item's ResizeObserver with 0; caching that collapses
-    // the rows, and only those in view ever measure again (B1).
+    // the rows, and only those in view ever measure again.
     expect(measureShown(item(3, 0, false), entry(0), virtualizer({ 3: 32 }))).toBe(32);
   });
 

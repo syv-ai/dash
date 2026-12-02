@@ -12,8 +12,8 @@ import {
 import type { CiState, PrCheck, PrState } from '@shared/types';
 
 /*
- * The one colour outside agent state the design system grants a domain (D133):
- * a PR's state as GitHub shows it, with GitHub's icons, on every PR surface.
+ * The one colour outside agent state the design system grants a domain (logged in
+ * docs/styling.md): a PR's state as GitHub shows it, with GitHub's icons, on every PR surface.
  */
 
 /** The state's icon: GitHub's open-PR icon has the arrowhead (ca7987b). */
@@ -46,8 +46,8 @@ export function prStatusText(state: PrState): string {
   }
 }
 
-/** The tone that says a PR's state on a tinted surface, its logged colour
- *  (D133): `Badge`'s and `Banner`'s `tone` (both have these). */
+/** The tone that says a PR's state on a tinted surface, its colour logged in
+ *  docs/styling.md: `Badge`'s and `Banner`'s `tone` (both have these). */
 export type PrTone = 'done' | 'merged' | 'fail' | 'quiet';
 export function prTone(state: PrState): PrTone {
   switch (state) {
@@ -64,7 +64,7 @@ export function prTone(state: PrState): PrTone {
 }
 
 /** A PR icon's breaths while its checks run, else nothing: a few, then it
- *  holds in the running colour (D59). */
+ *  holds in the running colour. */
 export function ciPulse(ci: CiState): string {
   return ci === 'pending' ? 'motion-safe:animate-breathe-few' : '';
 }

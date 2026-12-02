@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pendingReveal, type Reveal } from '../useReveal';
 
-/* A tree's reveal waits for its row, but never past its request (D103). */
+/* A tree's reveal waits for its row, but never past its request. */
 
 const at = (): Reveal<number> => ({ at: (row) => row === 1 });
 

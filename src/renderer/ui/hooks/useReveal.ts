@@ -18,7 +18,7 @@ export const pendingReveal = <R>(
 ): Reveal<R> | null => (reveal && reveal !== revealed ? reveal : null);
 
 /**
- * A request to bring a row into view (D103, D107): it waits until its row is
+ * A request to bring a row into view: it waits until its row is
  * among `rows`, then focuses it or only scrolls to it, once per request,
  * through the list's own roving focus (`useRovingList`'s `focusRow` and
  * `scrollTo`), so a row is reached one way.

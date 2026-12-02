@@ -208,7 +208,7 @@ function DraftThreadCard({
 
 /**
  * A general comment, the PR's conversation: the comment and a Reply that
- * opens a composer (`@` mentions) whose Post reply posts at once (PR-review log D225) —
+ * opens a composer (`@` mentions) whose Post reply posts at once —
  * no draft, not part of Finish review. A reply posting shows at the
  * conversation's end; a refused one leaves the composer with its text.
  */

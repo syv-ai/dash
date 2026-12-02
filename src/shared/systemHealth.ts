@@ -12,7 +12,7 @@ export type MemoryPressure = 'normal' | 'warn' | 'critical';
  * The default threshold for the memory measure each platform uses. macOS
  * measures physical footprint (Activity Monitor's Memory), which runs ~0.65
  * of the RSS the 8 GB default was tuned on, so 6 keeps the warning near where
- * it fired [provisional, 2026-11-28]. Linux (RSS) and Windows (working set)
+ * it fired. Linux (RSS) and Windows (working set)
  * still measure what 8 was tuned on.
  */
 export function memoryWarningDefaultGb(isMac: boolean): number {

@@ -153,7 +153,7 @@ export function EditorPane({
   // Commit views, and a PR's head that isn't the live file, are read-only.
   const isCommitView = readOnlyView(view);
 
-  // A plain file (outside the worktree, A10) compares with the disk: once
+  // A plain file (outside the worktree) compares with the disk: once
   // saved, what was written is the original, so the saved edits stop showing
   // as changes.
   const plain = isOutsideWorktree(filePath);

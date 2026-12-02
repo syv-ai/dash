@@ -17,7 +17,7 @@ export const linkBase = cn(
 );
 
 /**
- * The one link look (PR-review log D191, D272): the `link` colour, no underline until
+ * The one link look: the `link` colour, no underline until
  * hovered; it inherits size, weight and wrapping. `TextLink` and `Button`'s
  * `link` take it, Markdown's links too; the only other look is `InkLinkSite`'s.
  */
@@ -47,7 +47,7 @@ export const toastBody = 'px-3 py-2.5';
 
 /** A row in a floating menu; its icons rest in the icon token. That is a
  *  zero-specificity default (`:where`), so an icon that colours itself (a PR's
- *  state, D133; a checkbox's tick) keeps its own. */
+ *  state, a checkbox's tick) keeps its own. */
 export const menuItem =
   'relative flex h-8 cursor-default select-none items-center gap-2 rounded-md px-3 text-sm text-ink outline-none transition-colors [&_svg]:shrink-0 [:where(&)_svg]:text-icon';
 

@@ -7,12 +7,13 @@ import { driftValue, type DriftFinding } from './types';
  * Claude Code's internal files Dash reads: a job's `state.json`, the session
  * registry (`sessions/<pid>.json`) and transcript lines. None is a documented
  * interface and each release adds keys, so these checks are loose: only the
- * fields Dash reads are checked, and new fields don't report (C4).
+ * fields Dash reads are checked, and new fields don't report.
  */
 
 const opt = <T extends z.ZodType>(t: T) => t.optional();
 
-/** A job's `state.json` `cliVersion` (U2's fallback): absent before the first turn, which doesn't report. */
+/** A job's `state.json` `cliVersion`, a session's version where its executable doesn't name one:
+ *  absent before the first turn, which doesn't report. */
 export function checkJobState(raw: unknown): DriftFinding[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return [{ kind: 'wrong-type', path: '$' }];

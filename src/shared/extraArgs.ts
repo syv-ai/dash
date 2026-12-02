@@ -6,7 +6,7 @@ import { shellSplit } from './shellQuote';
  * adds flags most weeks, and what Dash owns is small and stable, so a new
  * flag passes and an unknown or misspelled one fails at dispatch with the
  * CLI's own message. Flag facts: code.claude.com/docs/en/cli-reference and
- * `claude --help` on 2.1.332 (docs/plans/2026-11-27-claude-cli-flags.md).
+ * `claude --help` on 2.1.332.
  */
 
 /** Where a blocked flag's setting lives in Dash instead. */

@@ -1,5 +1,5 @@
 /*
- * Auto-sleep (D59): an opt-in setting that puts a task's session to sleep
+ * Auto-sleep: an opt-in setting that puts a task's session to sleep
  * (`claude stop`) once it has rested, seen, for a while. A live session holds
  * about 400 MB; a sleeping one holds nothing and wakes with its context when
  * the task is opened.
