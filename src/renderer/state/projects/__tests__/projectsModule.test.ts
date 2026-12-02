@@ -200,6 +200,14 @@ describe('projectsModule', () => {
     expect(api.gitListBranches).not.toHaveBeenCalled();
   });
 
+  it("writes main's token push into that task's totals, leaving its Task alone", async () => {
+    const { bus, useProjects } = await boot();
+    const before = useProjects.getState().tasksByProject.p1;
+    bus.emit('tokenStats:updated', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
+    expect(useProjects.getState().tokenTotals.t2).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
+    expect(useProjects.getState().tasksByProject.p1).toBe(before);
+  });
+
   it('teardown stops listening', async () => {
     const { bus } = await boot();
     stop!();

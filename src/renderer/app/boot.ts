@@ -19,8 +19,10 @@ import { tasksModule } from '@renderer/features/tasks';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { agentModule } from '@renderer/features/agent';
+import { appUpdateModule } from '@renderer/features/appUpdate';
 import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
-import { limitsExpectedModule } from '@renderer/features/usage';
+import { limitsExpectedModule, tokenStatsModule } from '@renderer/features/usage';
+import { sessionsModule } from '@renderer/features/sidebar';
 import { controlModule } from '@renderer/features/control';
 import { filesModule } from '@renderer/features/files';
 import { memoryModule } from '@renderer/features/memory';
@@ -44,8 +46,8 @@ import { layout, layoutModule } from './layout/layoutStore';
 export const BOOT_ORDER: readonly StoreModule[] = [
   platformModule,
   settingsModule,
-  runtimeModule,
   projectsModule,
+  runtimeModule,
   settingsSyncModule,
   ideModule,
   terminalModule,
@@ -67,12 +69,15 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   }),
   sidebarModule({ showNarrow: layout.actions.showNarrowIfRailed }),
   tasksModule,
+  sessionsModule,
   systemHealthModule,
   portsModule,
   memoryModule,
   agentModule,
+  appUpdateModule,
   claudeUpdateModule,
   limitsExpectedModule,
+  tokenStatsModule,
   controlModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),

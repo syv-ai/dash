@@ -2,8 +2,9 @@
  * A project's memory as a resource keyed by its path, read again each time
  * its folder changes on disk (main watches every project's: `memory:changed`):
  * an edit saved in the editor, a memory Claude writes, one made or deleted
- * from the Agent tab.
+ * from the Agent tab. Beside it, each project's "new memories" badge.
  */
+import { create } from 'zustand';
 import { errorText } from '@renderer/lib';
 import type { ProjectMemory } from '@shared/types';
 import {
@@ -16,7 +17,23 @@ import {
   useWatch,
   type StoreModule,
 } from '@renderer/platform';
-import { useRuntime } from '@renderer/state/runtime';
+
+interface MemoryBadges {
+  /** Memories written since each project's memory last showed (the Agent tab), by project id. */
+  newCounts: Record<string, number>;
+  /** The project's memory showed: clear its badge, here and in the DB. */
+  markSeen: (projectId: string) => Promise<void>;
+}
+
+/** The "new memories" badges; main counts them (it watches every project's memory folder). */
+export const useMemoryBadges = create<MemoryBadges>((set) => ({
+  newCounts: {},
+  markSeen: async (projectId) => {
+    set((s) => ({ newCounts: { ...s.newCounts, [projectId]: 0 } }));
+    const resp = await ipc().memoryMarkSeen({ projectId });
+    if (!resp.success) console.warn('[memoryMarkSeen] failed:', resp.error);
+  },
+}));
 
 /** @internal Test seam: the store's tests run without React; components read it through `useProjectMemory`. */
 export const projectMemory = createResource<string, ProjectMemory>({
@@ -54,7 +71,7 @@ interface MemoryShown {
 export const memorySeen = createWatch<MemoryShown>({
   key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,
   start: ({ projectId, projectPath }) => {
-    const mark = () => void useRuntime.getState().markMemorySeen(projectId);
+    const mark = () => void useMemoryBadges.getState().markSeen(projectId);
     mark();
     return projectMemory.watch((path, state, before) => {
       if (path === projectPath && state.data !== before.data) mark();
@@ -80,5 +97,18 @@ export const memoryModule: StoreModule = {
         }),
       ),
     );
+    add(
+      bus.on('memory:newCount', ({ projectId, count }) =>
+        useMemoryBadges.setState((s) => ({ newCounts: { ...s.newCounts, [projectId]: count } })),
+      ),
+    );
+    void ipc()
+      .memoryNewCounts()
+      .then(
+        (resp) => {
+          if (resp.success && resp.data) useMemoryBadges.setState({ newCounts: resp.data });
+        },
+        (err: unknown) => console.warn('[memoryNewCounts] failed:', err),
+      );
   },
 };

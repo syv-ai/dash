@@ -3,8 +3,8 @@ import { runInit } from '@renderer/platform';
 
 /*
  * The active task's git wiring, from boot: the git module's watch, what the
- * store is told and when it is told again. (The token rollups moved to the
- * runtime module, and PR detection to review's `prSync`, each pinned there.)
+ * store is told and when it is told again. (PR detection is review's
+ * `prSync`, pinned there.)
  */
 
 const s = await vi.hoisted(async () => {
@@ -12,14 +12,6 @@ const s = await vi.hoisted(async () => {
   type P = { id: string; isGitRepo?: boolean };
   type T = { id: string; projectId: string; path: string };
   const log: string[] = [];
-  const offInit = vi.fn(() => void log.push('runtime.off'));
-  const runtime = {
-    init: vi.fn(() => {
-      log.push('runtime.init');
-      return offInit;
-    }),
-    refreshTokenRollups: vi.fn(async () => void log.push('rollups')),
-  };
   const statusWatch = {
     acquire: vi.fn(({ id }: { id: string; cwd: string }) => {
       log.push(`watch:${id}`);
@@ -35,15 +27,11 @@ const s = await vi.hoisted(async () => {
   const gitStore = createStore(() => ({
     branchByTask: {} as Record<string, string | null>,
   }));
-  const runtimeStore = createStore(() => ({ ...runtime }));
   return {
     log,
-    offInit,
-    runtime,
     statusWatch,
     useProjects: projects,
     useGit: gitStore,
-    useRuntime: runtimeStore,
   };
 });
 
@@ -63,7 +51,6 @@ vi.mock('@renderer/features/git/gitStore', () => ({
   statusWatch: s.statusWatch,
   gitStatus: { watch: () => () => {} },
 }));
-vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 
 const { gitModule } = await import('../module');
 

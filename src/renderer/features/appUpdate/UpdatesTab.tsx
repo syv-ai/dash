@@ -1,12 +1,12 @@
 import { RefreshCw } from 'lucide-react';
 import { ago } from '@shared/time';
 import { useMinuteClock, useResource } from '@renderer/platform';
-import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { Button, Code, Meter, TextLink, ErrorText } from '@renderer/ui/primitives';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
+import { useAppUpdate } from './store';
 import { updateHeadline } from './updateStatus';
 
 /** Settings › Updates: where the updater has got to, and how it behaves. */
@@ -17,9 +17,9 @@ export function UpdatesTab({
   onShowWhatsNew: (version: string) => void;
 }) {
   const appVersion = useResource(dashVersion, 'app').data ?? '';
-  const status = useRuntime((s) => s.updateStatus);
-  const check = useRuntime((s) => s.checkForUpdates);
-  const install = useRuntime((s) => s.installUpdate);
+  const status = useAppUpdate((s) => s.status);
+  const check = useAppUpdate((s) => s.check);
+  const install = useAppUpdate((s) => s.install);
   const autoUpdate = useSettings((s) => s.autoUpdateEnabled);
   const setAutoUpdate = useSettings((s) => s.setAutoUpdateEnabled);
   const announce = useSettings((s) => s.updateNotificationsEnabled);

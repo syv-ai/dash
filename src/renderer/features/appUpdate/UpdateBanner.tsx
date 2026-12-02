@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
-import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { Button, Meter, FailMark } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
+import { useAppUpdate } from './store';
 import { updateName } from './updateStatus';
 
 /**
@@ -16,8 +16,8 @@ import { updateName } from './updateStatus';
  * (Settings → Updates still offers the restart); a newer version reopens them.
  */
 export function UpdateBanner() {
-  const status = useRuntime((s) => s.updateStatus);
-  const installUpdate = useRuntime((s) => s.installUpdate);
+  const status = useAppUpdate((s) => s.status);
+  const installUpdate = useAppUpdate((s) => s.install);
   const dismissedVersion = useUi((s) => s.dismissedUpdateVersion);
   const setDismissedVersion = useUi((s) => s.setDismissedUpdateVersion);
   const [installing, setInstalling] = useState(false);

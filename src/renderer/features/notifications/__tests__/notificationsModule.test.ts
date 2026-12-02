@@ -88,7 +88,7 @@ async function boot(seed: Record<string, string> = {}) {
   const { useProjects } = await import('@renderer/state/projects');
   const { useSettings } = await import('@renderer/state/settings');
   void useSettings.persist.rehydrate();
-  const { useRuntime } = await import('@renderer/state/runtime');
+  const { useTokenStats } = await import('@renderer/features/usage');
   const { useGit } = await import('@renderer/features/git');
   const { notificationsModule } = await import('../module');
   useProjects.setState({
@@ -96,7 +96,7 @@ async function boot(seed: Record<string, string> = {}) {
     tasksByProject: { p1: [task('t1'), task('t2')] },
   });
   stop = platform.runInit(notificationsModule.init);
-  return { bus: platform.bus, useProjects, useSettings, useRuntime, useGit };
+  return { bus: platform.bus, useProjects, useSettings, useTokenStats, useGit };
 }
 
 beforeEach(() => {
@@ -252,10 +252,10 @@ describe("what's new", () => {
 
 describe('billions', () => {
   it('a live step across a billion celebrates it; the first reading does not', async () => {
-    const { useRuntime } = await boot();
+    const { useTokenStats } = await boot();
     const stats = (totalTokens: number) => ({ totalTokens, totalCostUsd: 0, taskCount: 0 });
-    useRuntime.setState({ globalTokenStats: stats(3_999_999_000) });
-    useRuntime.setState({ globalTokenStats: stats(4_000_001_000) });
+    useTokenStats.setState({ global: stats(3_999_999_000) });
+    useTokenStats.setState({ global: stats(4_000_001_000) });
     expect(s.toast.success).toHaveBeenCalledTimes(1);
   });
 });

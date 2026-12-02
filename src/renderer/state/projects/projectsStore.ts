@@ -15,15 +15,7 @@ import type {
   TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import {
-  playPeonSound,
-  track,
-  toast,
-  confirm,
-  ipc,
-  storage,
-  type StorageKey,
-} from '@renderer/platform';
+import { track, toast, confirm, ipc, storage, type StorageKey } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
 /** Toast shown after a task is created with linked issues/work-items whose
@@ -164,6 +156,15 @@ export function onTaskTerminalsReleased(
 
 function releaseTaskTerminals(taskId: string, services: boolean) {
   for (const listener of releasedListeners) listener({ taskId, services });
+}
+
+const createdListeners = new Set<(task: Task) => void>();
+
+/** Heard when a task the person asked for here is made and selected (the sounds
+ *  listen); not for one main or the control API made. */
+export function onTaskCreated(listener: (task: Task) => void): () => void {
+  createdListeners.add(listener);
+  return () => createdListeners.delete(listener);
 }
 
 const folderListeners = new Set<(path: string) => void>();
@@ -542,7 +543,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       useProjects.getState().setActiveProject(targetProjectId);
       useProjects.getState().setActiveTask(resp.data.task.id);
 
-      if (useSettings.getState().notificationSound === 'peon') playPeonSound('what');
+      for (const listener of createdListeners) listener(resp.data.task);
       return true;
     } finally {
       set({ isCreatingTask: false });

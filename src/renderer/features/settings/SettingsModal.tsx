@@ -14,10 +14,9 @@ import {
 } from 'lucide-react';
 import { useResource } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
-import { useRuntime } from '@renderer/state/runtime';
 import { Dialog } from '@renderer/ui/blocks';
 import { Dot } from '@renderer/ui/components';
-import { dashVersion } from '@renderer/features/appUpdate';
+import { dashVersion, useAppUpdate } from '@renderer/features/appUpdate';
 import { UpdatesTab } from '@renderer/features/appUpdate/views';
 import { UsageTab } from '@renderer/features/usage/views';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
@@ -79,7 +78,7 @@ export function SettingsModal({
   onShowWhatsNew: (version: string) => void;
   onClose: () => void;
 }) {
-  const updateStatus = useRuntime((s) => s.updateStatus);
+  const updateStatus = useAppUpdate((s) => s.status);
   // The store holds the page, so a link opening Settings turns an open one to its page too.
   const page = useUi((s) => s.settingsPage);
   const showTab = useUi((s) => s.setSettingsPage);

@@ -3,7 +3,11 @@ import { FolderOpen, GitBranch, GitGraph, Globe, Plus, Settings, Trash2 } from '
 import type { ActivityInfo, Project, Task } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
 import { useRuntime } from '@renderer/state/runtime';
-import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
+import {
+  selectProjectHasGit,
+  selectProjectTokenRollup,
+  useProjects,
+} from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useProjectPrList, useReviewModes } from '@renderer/features/review';
 import {
@@ -70,7 +74,7 @@ function stateCounts(
  *  over its tasks as cards, or its pull requests. */
 export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOverviewProps) {
   const newTaskBinding = useSettings((s) => s.keybindings.newTask);
-  const projectTokens = useRuntime((s) => s.projectTokenStats[project.id]);
+  const projectTokens = useProjects(useShallow((s) => selectProjectTokenRollup(s, project.id)));
   // A plain folder has no PRs: its page is its tasks, with no switch
   // (as its tasks' sidebars have no git views, `normalViews`).
   const hasGit = useProjects((s) => selectProjectHasGit(s, project.id));
@@ -156,7 +160,7 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
                 {counts[state]} {STATE_LABELS[state].toLowerCase()}
               </span>
             ))}
-            {projectTokens && projectTokens.totalTokens > 0 && (
+            {projectTokens.totalTokens > 0 && (
               <TokenBadge
                 totalTokens={projectTokens.totalTokens}
                 totalCostUsd={projectTokens.totalCostUsd}

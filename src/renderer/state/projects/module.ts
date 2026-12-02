@@ -61,7 +61,7 @@ function pruneRotationOrder(): () => void {
   );
 }
 
-/** The dev memory log's view (D205): each task switch, and how many tasks the lists hold. */
+/** The dev memory log's view: each task switch, and how many tasks the lists hold. */
 function reportToMemoryLog(): () => void {
   const switches = onSelect(
     useProjects,
@@ -97,7 +97,9 @@ function deselectVanishedTask(): () => void {
 
 /**
  * The active project's ADO config and branches, so the task dialog opens at
- * its final layout. The refs the repo already knows: a switch never fetches (D191).
+ * its final layout. The refs the repo already knows: a switch never fetches, as a
+ * fetch on every switch cost a network round and ~25 git spawns; the dialog fetches
+ * its own when it opens.
  */
 function prefetchForActiveProject(): () => void {
   return onSelect(
@@ -120,11 +122,11 @@ function prefetchForActiveProject(): () => void {
   );
 }
 
-/** The project list and every listed project's tasks: the stored selection, main's pushes
- *  and the rules that follow the lists. */
+/** The project list and every listed project's tasks and token totals: the stored
+ *  selection, main's pushes and the rules that follow the lists. */
 export const projectsModule: StoreModule = {
   name: 'projects',
-  after: ['runtime'],
+  after: ['settings'],
   init({ add }) {
     useProjects.setState({
       activeProjectId: storage.get(ACTIVE_PROJECT_ID),
@@ -139,6 +141,8 @@ export const projectsModule: StoreModule = {
         if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
       }),
     );
+    // A task's tokens were recounted: its totals, leaving its Task alone.
+    add(bus.on('tokenStats:updated', (update) => useProjects.getState().applyTokenStats(update)));
     // The control API added a project; the active one stays.
     add(bus.on('projects:changed', () => void useProjects.getState().loadProjects()));
     // A notification click, or the control API's tasks.open: the task may live in another project.

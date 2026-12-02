@@ -38,12 +38,13 @@ import {
 import { askDeleteProject, openAddProject } from '@renderer/features/projects';
 import { listedActivity } from './taskStates';
 import { useShallow } from 'zustand/react/shallow';
-import { newMemoriesLabel, showProjectMemory } from '@renderer/features/memory';
+import { newMemoriesLabel, showProjectMemory, useMemoryBadges } from '@renderer/features/memory';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
-import { useProjects } from '@renderer/state/projects';
+import { tokenRollup, useProjects } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
 import { OPEN_PROJECTS } from './openProjects';
+import { useSessions } from './sessionsStore';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
@@ -73,11 +74,12 @@ export function ProjectsSection() {
   const activeTaskId = useProjects((s) => s.activeTaskId);
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
   const showProjectTokens = useSettings((s) => s.showProjectTokens);
-  const projectTokenStats = useRuntime((s) => s.projectTokenStats);
+  // Only while shown: each token recompute replaces the map.
+  const tokenTotals = useProjects((s) => (showProjectTokens ? s.tokenTotals : null));
   // States only: a tool call re-renders the one row (`TaskCard`), not the tree.
   const taskActivity = useRuntime(useShallow((s) => listedActivity(s.taskActivity)));
-  const newMemoryCounts = useRuntime((s) => s.newMemoryCounts);
-  const supervisorSessions = useRuntime((s) => s.supervisorSessions);
+  const newMemoryCounts = useMemoryBadges((s) => s.newCounts);
+  const supervisorSessions = useSessions((s) => s.sessions);
   const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
   const justCreatedProjectId = useProjects((s) => s.justCreatedProjectId);
   const clearJustCreatedProject = useProjects((s) => s.clearJustCreatedProject);
@@ -158,9 +160,9 @@ export function ProjectsSection() {
     const isActive = project.id === activeProjectId;
     const open = !!row.open;
     const rollup = projectAgentState(projectTasks, taskActivity);
-    const stats = projectTokenStats[project.id];
+    const stats = tokenTotals && tokenRollup(tasksByProject[project.id], tokenTotals);
     const tokenTip =
-      showProjectTokens && stats && stats.totalTokens > 0
+      stats && stats.totalTokens > 0
         ? `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)} across ${plural(stats.taskCount, 'task')}`
         : null;
     return (

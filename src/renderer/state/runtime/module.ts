@@ -1,0 +1,138 @@
+import type { ActivityInfo, StatusLineData, UsageLimitHit } from '@shared/types';
+import { bus, ipc, snapshot, type InitScope, type StoreModule } from '@renderer/platform';
+import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
+import { replaceEqualDeep } from '@renderer/lib';
+import { useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
+import { emptyTracker, observeActivity } from './activityTransitions';
+import { readClaudeCli } from './claudeCli';
+import { limitPaces, recordLimits } from './pace';
+import { useRuntime } from './runtimeStore';
+
+/** The tasks an activity push moved: `finished` a turn, `started` one (`observeActivity`). */
+export interface ActivityTransitions {
+  finished: string[];
+  started: string[];
+}
+
+const transitionListeners = new Set<(transitions: ActivityTransitions) => void>();
+
+/** Heard on each activity push that moved a task; never for the first read,
+ *  so nothing reacts to a transition nobody saw. */
+export function onActivityTransitions(
+  listener: (transitions: ActivityTransitions) => void,
+): () => void {
+  transitionListeners.add(listener);
+  return () => transitionListeners.delete(listener);
+}
+
+/** A failed first read leaves the store as it was; the event's next push fills it. */
+const snapshotFailed = (channel: string) => (err: unknown) =>
+  console.warn(`[${channel}] snapshot failed:`, err);
+
+const set = useRuntime.setState;
+
+function followActivity({ add }: InitScope): void {
+  let tracker = emptyTracker();
+  const observe = (activity: Record<string, ActivityInfo>) => {
+    const r = observeActivity(tracker, activity, Date.now());
+    tracker = r.tracker;
+    return r;
+  };
+
+  add(
+    bus.on('pty:activity', (newActivity) => {
+      const { finished, started } = observe(newActivity);
+      if (finished.length > 0 || started.length > 0) {
+        for (const listener of transitionListeners) listener({ finished, started });
+      }
+      if (finished.length > 0) {
+        const currentActiveId = useProjects.getState().activeTaskId;
+        const toMarkUnseen = finished.filter((id) => id !== currentActiveId);
+        if (toMarkUnseen.length > 0) {
+          useSettings.getState().setUnseenTaskIds((prev) => new Set([...prev, ...toMarkUnseen]));
+        }
+      }
+      set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, newActivity) }));
+    }),
+  );
+
+  // Observed but not handled as a push: a turn under way still finishes.
+  void snapshot('pty:activity').then((activity) => {
+    observe(activity);
+    set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, activity) }));
+  }, snapshotFailed('pty:activity'));
+}
+
+// Stale entries go with ContextUsageService.unregister() on PTY exit.
+function followStatusLines({ add }: InitScope): void {
+  const receive = (data: Record<string, StatusLineData>) => {
+    const now = Date.now();
+    set((s) => {
+      const statusLine = replaceEqualDeep(s.statusLine, data);
+      const contextUsage = replaceEqualDeep(
+        s.contextUsage,
+        Object.fromEntries(Object.entries(statusLine).map(([id, sl]) => [id, sl.contextUsage])),
+      );
+      const rateLimits = replaceEqualDeep(s.rateLimits, mergeRateLimits(statusLine, now));
+      const limitHistories = rateLimits
+        ? recordLimits(s.limitHistories, rateLimits, now)
+        : s.limitHistories;
+      const paces = replaceEqualDeep(s.paces, limitPaces(limitHistories, rateLimits ?? {}));
+      const shownLimits = replaceEqualDeep(
+        s.shownLimits,
+        withLimitHit(rateLimits, s.usageLimit, now),
+      );
+      return { statusLine, contextUsage, rateLimits, shownLimits, limitHistories, paces };
+    });
+  };
+  add(bus.on('pty:statusLine', receive));
+  void snapshot('pty:statusLine').then(receive, snapshotFailed('pty:statusLine'));
+}
+
+/** The account-wide usage limit, held in main. */
+function followUsageLimit({ add }: InitScope): void {
+  const receive = (usageLimit: UsageLimitHit | null) =>
+    set((s) => ({
+      usageLimit,
+      shownLimits: replaceEqualDeep(
+        s.shownLimits,
+        withLimitHit(s.rateLimits, usageLimit, Date.now()),
+      ),
+    }));
+  add(bus.on('pty:usageLimit', receive));
+  void snapshot('pty:usageLimit').then(receive, snapshotFailed('pty:usageLimit'));
+}
+
+function followRemoteControl({ add }: InitScope): void {
+  add(
+    bus.on('rc:stateChanged', ({ ptyId, state }) => {
+      set((s) => {
+        if (!state) {
+          const next = { ...s.remoteControlStates };
+          delete next[ptyId];
+          return { remoteControlStates: next };
+        }
+        return { remoteControlStates: { ...s.remoteControlStates, [ptyId]: state } };
+      });
+    }),
+  );
+  void ipc()
+    .ptyRemoteControlGetAllStates()
+    .then((resp) => {
+      if (resp.success && resp.data) set({ remoteControlStates: resp.data });
+    });
+}
+
+/** The live sessions: activity, status lines, limits, remote control, and the Claude CLI floor. */
+export const runtimeModule: StoreModule = {
+  name: 'runtime',
+  after: ['settings', 'projects'],
+  init(scope) {
+    followActivity(scope);
+    followStatusLines(scope);
+    followUsageLimit(scope);
+    followRemoteControl(scope);
+    void readClaudeCli();
+  },
+};

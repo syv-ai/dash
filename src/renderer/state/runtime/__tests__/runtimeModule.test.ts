@@ -1,0 +1,239 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  makeElectronApiMock,
+  mockSnapshots,
+  installWindow,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { runInit } from '@renderer/platform';
+
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
+  sessionRegistry: {
+    dispose: vi.fn(),
+    disposeTaskServices: vi.fn(),
+    restartAllForTask: vi.fn(),
+  },
+}));
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+}));
+
+async function freshStores() {
+  vi.resetModules();
+  const rt = await import('@renderer/state/runtime');
+  const projects = await import('@renderer/state/projects');
+  const settings = await import('@renderer/state/settings');
+  const platform = await import('@renderer/platform');
+  return {
+    bus: platform.bus,
+    useRuntime: rt.useRuntime,
+    init: rt.runtimeModule.init,
+    useProjects: projects.useProjects,
+    useSettings: settings.useSettings,
+    onActivityTransitions: rt.onActivityTransitions,
+  };
+}
+
+describe('runtimeModule — activity', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    resetWindow();
+  });
+
+  it('stores the latest activity snapshot', async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    bus.emit('pty:activity', { a: { state: 'busy' } } as never);
+    expect(useRuntime.getState().taskActivity).toEqual({ a: { state: 'busy' } });
+    cleanup();
+  });
+
+  it('marks a finished task unseen unless it is the active one', async () => {
+    const { bus, useProjects, useSettings, init } = await freshStores();
+    useProjects.setState({ activeTaskId: 'active' });
+    const setUnseenTaskIds = vi.fn();
+    useSettings.setState({ setUnseenTaskIds } as never);
+    const cleanup = runInit(init);
+
+    const push = (state: string) =>
+      bus.emit('pty:activity', { x: { state }, active: { state } } as never);
+    push('idle');
+    push('busy');
+    vi.advanceTimersByTime(4000); // past the shortest turn that counts
+    push('idle');
+
+    expect(setUnseenTaskIds).toHaveBeenCalledTimes(1);
+    const update = setUnseenTaskIds.mock.calls[0]![0] as (prev: Set<string>) => Set<string>;
+    expect([...update(new Set(['y']))]).toEqual(['y', 'x']);
+    cleanup();
+  });
+
+  it('tells its listeners each push that moved a task, and not the first read', async () => {
+    api.eventSnapshot = mockSnapshots({ 'pty:activity': { x: { state: 'idle' } } });
+    const { bus, onActivityTransitions, init } = await freshStores();
+    const heard = vi.fn();
+    const off = onActivityTransitions(heard);
+    const cleanup = runInit(init);
+    await vi.runAllTimersAsync();
+    expect(heard).not.toHaveBeenCalled();
+
+    bus.emit('pty:activity', { x: { state: 'busy' } } as never);
+    expect(heard).toHaveBeenCalledWith({ finished: [], started: ['x'] });
+    bus.emit('pty:activity', { x: { state: 'busy' } } as never);
+    expect(heard).toHaveBeenCalledTimes(1);
+    off();
+    cleanup();
+  });
+});
+
+describe('runtimeModule — snapshots', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  afterEach(() => resetWindow());
+
+  it('fills each whole-state event from its snapshot on boot', async () => {
+    const limit = { kind: 'session', resetsAt: 0 };
+    api = makeElectronApiMock({
+      eventSnapshot: mockSnapshots({
+        'pty:activity': { a: { state: 'busy' } },
+        'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
+        'pty:usageLimit': limit,
+      }),
+    });
+    installWindow(api);
+    const { useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    await vi.waitFor(() => expect(useRuntime.getState().usageLimit).toEqual(limit));
+
+    const s = useRuntime.getState();
+    expect(s.taskActivity).toEqual({ a: { state: 'busy' } });
+    expect(s.statusLine.a?.model).toBe('Opus');
+    expect(s.usageLimit).toEqual(limit);
+    expect(api.eventSnapshot.mock.calls.map(([channel]) => channel).sort()).toEqual([
+      'pty:activity',
+      'pty:statusLine',
+      'pty:usageLimit',
+    ]);
+    cleanup();
+  });
+  it('leaves the store as it was and only warns when a snapshot fails', async () => {
+    const { toast } = await import('@renderer/platform');
+    vi.mocked(toast.error).mockClear();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    api = makeElectronApiMock();
+    api.eventSnapshot.mockRejectedValue(new Error('main went away'));
+    installWindow(api);
+    const { useRuntime, init } = await freshStores();
+    const before = useRuntime.getState();
+    const cleanup = runInit(init);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(3));
+
+    const s = useRuntime.getState();
+    expect(s.taskActivity).toBe(before.taskActivity);
+    expect(s.statusLine).toBe(before.statusLine);
+    expect(s.usageLimit).toBeNull();
+    expect(warn.mock.calls.map(([message]) => message).sort()).toEqual([
+      '[pty:activity] snapshot failed:',
+      '[pty:statusLine] snapshot failed:',
+      '[pty:usageLimit] snapshot failed:',
+    ]);
+    expect(toast.error).not.toHaveBeenCalled();
+    cleanup();
+    warn.mockRestore();
+  });
+});
+
+describe('runtimeModule — structural sharing', () => {
+  beforeEach(() => installWindow(makeElectronApiMock()));
+  afterEach(() => resetWindow());
+
+  it("keeps an unchanged task's activity entry, and the map when nothing changed", async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    bus.emit('pty:activity', {
+      a: { state: 'busy', tool: { name: 'Read' } },
+      b: { state: 'idle' },
+    } as never);
+    const first = useRuntime.getState().taskActivity;
+    bus.emit('pty:activity', {
+      a: { state: 'busy', tool: { name: 'Edit' } },
+      b: { state: 'idle' },
+    } as never);
+    const second = useRuntime.getState().taskActivity;
+    expect(second.b).toBe(first.b);
+    expect(second.a).not.toBe(first.a);
+    bus.emit('pty:activity', {
+      a: { state: 'busy', tool: { name: 'Edit' } },
+      b: { state: 'idle' },
+    } as never);
+    expect(useRuntime.getState().taskActivity).toBe(second);
+    cleanup();
+  });
+
+  it("derives each task's context and keeps it while only the cost moves", async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+    const line = (cost: number) => ({
+      contextUsage: { used: 10, total: 100, percentage: 10 },
+      cost: { totalCostUsd: cost },
+      model: 'Opus',
+      updatedAt: cost,
+    });
+    bus.emit('pty:statusLine', { a: line(1) } as never);
+    const first = useRuntime.getState();
+    expect(first.contextUsage.a).toEqual({ used: 10, total: 100, percentage: 10 });
+    bus.emit('pty:statusLine', { a: line(2) } as never);
+    const second = useRuntime.getState();
+    expect(second.statusLine).not.toBe(first.statusLine);
+    expect(second.contextUsage).toBe(first.contextUsage);
+    expect(second.rateLimits).toBeUndefined();
+    cleanup();
+  });
+});
+
+describe('runtimeModule — remote control', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    api.ptyRemoteControlGetAllStates = vi.fn(() => Promise.resolve({ success: true, data: {} }));
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  it('adds and removes remote-control states by ptyId', async () => {
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+
+    bus.emit('rc:stateChanged', { ptyId: 'p', state: { foo: 1 } } as never);
+    expect(useRuntime.getState().remoteControlStates.p).toEqual({ foo: 1 });
+    bus.emit('rc:stateChanged', { ptyId: 'p', state: null } as never);
+    expect(useRuntime.getState().remoteControlStates.p).toBeUndefined();
+    cleanup();
+  });
+});
+
+describe('runtimeModule — cleanup', () => {
+  beforeEach(() => installWindow(makeElectronApiMock()));
+  afterEach(() => resetWindow());
+
+  it('unsubscribes everything on cleanup', async () => {
+    const { bus, init } = await freshStores();
+    const cleanup = runInit(init);
+    expect(Object.keys(bus.counts())).toEqual(
+      expect.arrayContaining([
+        'pty:activity',
+        'pty:statusLine',
+        'pty:usageLimit',
+        'rc:stateChanged',
+      ]),
+    );
+
+    cleanup();
+    expect(bus.counts()).toEqual({});
+  });
+});

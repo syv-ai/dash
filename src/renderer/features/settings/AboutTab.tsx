@@ -1,7 +1,11 @@
 import appIcon from '../../../../build/icon.svg';
 import { useResource } from '@renderer/platform';
-import { RELEASES_URL, dashVersion, updateHeadline } from '@renderer/features/appUpdate';
-import { useRuntime } from '@renderer/state/runtime';
+import {
+  RELEASES_URL,
+  dashVersion,
+  updateHeadline,
+  useAppUpdate,
+} from '@renderer/features/appUpdate';
 import { useUi } from '@renderer/state/ui';
 import { TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
@@ -9,7 +13,7 @@ import { DASH_REPO_URL } from '@shared/urls';
 
 export function AboutTab() {
   const appVersion = useResource(dashVersion, 'app').data ?? '';
-  const updateStatus = useRuntime((s) => s.updateStatus);
+  const updateStatus = useAppUpdate((s) => s.status);
   const showPage = useUi((s) => s.setSettingsPage);
   return (
     <>

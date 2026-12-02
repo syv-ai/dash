@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project, Task } from '@shared/types';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+
+/* The supervisor's sessions, and adopting one as a task. */
+
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+}));
+
+let api: ReturnType<typeof makeElectronApiMock>;
+
+async function fresh() {
+  vi.resetModules();
+  const platform = await import('@renderer/platform');
+  const { sessionsModule, useSessions } = await import('../sessionsStore');
+  const { useProjects } = await import('@renderer/state/projects');
+  return { ...platform, sessionsModule, useSessions, useProjects };
+}
+
+beforeEach(() => {
+  api = makeElectronApiMock();
+  installWindow(api);
+});
+afterEach(() => resetWindow());
+
+describe('sessions', () => {
+  it('seeds from sessionList and follows pushed listings', async () => {
+    const row = { id: 'abcd1234', cwd: '/p/a', kind: 'background', startedAt: 1 };
+    api.sessionList = vi.fn(() => Promise.resolve({ success: true, data: [row] }));
+    const { bus, runInit, sessionsModule, useSessions } = await fresh();
+    const stop = runInit(sessionsModule.init);
+    await vi.waitFor(() => expect(useSessions.getState().sessions).toEqual([row]));
+    bus.emit('session:list', []);
+    expect(useSessions.getState().sessions).toEqual([]);
+    stop();
+    expect(bus.counts()['session:list']).toBeUndefined();
+  });
+
+  it('adopt reloads the project tasks and returns the task', async () => {
+    const adopted = { id: 't9', projectId: 'a', jobId: 'abcd1234', archivedAt: null } as Task;
+    api.sessionAdopt = vi.fn(() => Promise.resolve({ success: true, data: adopted }));
+    api.getTasks = vi.fn(() => Promise.resolve({ success: true, data: [adopted] }));
+    const { useSessions, useProjects } = await fresh();
+    useProjects.setState({ projects: [{ id: 'a' } as Project] });
+    const result = await useSessions.getState().adopt('a', 'abcd1234');
+    expect(result).toEqual(adopted);
+    expect(api.sessionAdopt).toHaveBeenCalledWith({ projectId: 'a', jobId: 'abcd1234' });
+    expect(useProjects.getState().tasksByProject.a).toEqual([adopted]);
+  });
+});

@@ -1,20 +1,22 @@
 import { TTR_MEANING, cn } from '@renderer/lib';
 import {
   LOOK_BACK_MS,
-  paceOutlook,
-  CLOSE_AT_PCT,
-  formatProjection,
-  formatRate,
-  formatRateFigure,
-  pressingPace,
-  RATE_UNIT,
   type Pace,
-  type PaceOutlook,
-  type PressingPace,
   type LimitPaces,
   type LimitKey,
   useRuntime,
 } from '@renderer/state/runtime';
+import {
+  CLOSE_AT_PCT,
+  RATE_UNIT,
+  formatProjection,
+  formatRate,
+  formatRateFigure,
+  paceOutlook,
+  pressingPace,
+  type PaceOutlook,
+  type PressingPace,
+} from './paceView';
 import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';

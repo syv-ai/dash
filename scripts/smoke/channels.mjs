@@ -14,17 +14,19 @@ export const CHANNELS = {
   'app:showFile': 1,
   'app:toast': 1,
   // The runtime store's feeds.
+  'pty:activity': 1,
+  'pty:statusLine': 1,
+  'pty:usageLimit': 1,
+  'rc:stateChanged': 1,
+  // The update features' state.
   'autoUpdate:status': 1,
   'claudeUpdate:state': 1,
   // The dev memory log's report request; smoke runs a dev build.
   'devMemory:requestReport': 1,
   'memory:newCount': 1,
-  'pty:activity': 1,
-  'pty:statusLine': 1,
-  'pty:usageLimit': 1,
-  'rc:stateChanged': 1,
   'session:list': 1,
-  'tokenStats:updated': 1,
+  // The projects store's per-task totals and usage's global sum.
+  'tokenStats:updated': 2,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // The files' tree version, which the editor workspace's listing and the git

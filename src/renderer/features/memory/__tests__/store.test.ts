@@ -17,7 +17,10 @@ function later<T>() {
   return { promise, resolve };
 }
 
-let api: Record<'memoryGet' | 'on', ReturnType<typeof vi.fn>>;
+let api: Record<
+  'memoryGet' | 'memoryNewCounts' | 'memoryMarkSeen' | 'on',
+  ReturnType<typeof vi.fn>
+>;
 const stops: Array<() => void> = [];
 
 beforeEach(async () => {
@@ -26,6 +29,8 @@ beforeEach(async () => {
     memoryGet: vi.fn(({ projectPath }: { projectPath: string }) =>
       ok(memory(`${projectPath}/mem`)),
     ),
+    memoryNewCounts: vi.fn(() => ok({ p1: 2, p2: 0 })),
+    memoryMarkSeen: vi.fn(() => ok(null)),
     on: vi.fn(() => () => {}),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
@@ -72,9 +77,8 @@ describe('memory store', () => {
   });
 
   it('shown memories are marked seen as they show, and on a new read of their own path only', async () => {
-    const { useRuntime } = await import('@renderer/state/runtime');
     const markMemorySeen = vi.fn();
-    useRuntime.setState({ markMemorySeen } as never);
+    store.useMemoryBadges.setState({ markSeen: markMemorySeen });
     const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
     expect(markMemorySeen.mock.calls).toEqual([['p']]);
 
@@ -87,5 +91,24 @@ describe('memory store', () => {
     await settle();
     store.projectMemory.set('/p', memory('/p/mem', 2));
     expect(markMemorySeen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('new-memory badges', () => {
+  it('loads the counts on init and takes each pushed count', async () => {
+    await vi.waitFor(() =>
+      expect(store.useMemoryBadges.getState().newCounts).toEqual({ p1: 2, p2: 0 }),
+    );
+    platform.bus.emit('memory:newCount', { projectId: 'p2', count: 1 });
+    expect(store.useMemoryBadges.getState().newCounts).toEqual({ p1: 2, p2: 1 });
+  });
+
+  it('markSeen clears the badge and records the look in main', async () => {
+    await vi.waitFor(() => expect(api.memoryNewCounts).toHaveBeenCalled());
+    await Promise.resolve();
+    store.useMemoryBadges.setState({ newCounts: { p1: 4, p2: 1 } });
+    await store.useMemoryBadges.getState().markSeen('p1');
+    expect(store.useMemoryBadges.getState().newCounts).toEqual({ p1: 0, p2: 1 });
+    expect(api.memoryMarkSeen).toHaveBeenCalledWith({ projectId: 'p1' });
   });
 });

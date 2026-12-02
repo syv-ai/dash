@@ -1,4 +1,4 @@
-import { useRuntime } from '@renderer/state/runtime';
+import { useTokenStats } from '@renderer/features/usage';
 import { onSelect, toast, type Unsubscribe } from '@renderer/platform';
 import { billionMilestones, getBillionToastContent } from './billionToast';
 
@@ -9,8 +9,8 @@ import { billionMilestones, getBillionToastContent } from './billionToast';
  */
 export function celebrateBillions(): Unsubscribe {
   return onSelect(
-    useRuntime,
-    (s) => s.globalTokenStats.totalTokens,
+    useTokenStats,
+    (s) => s.global.totalTokens,
     (total, prev) => {
       for (const b of billionMilestones(prev ?? null, total)) {
         const { title, description } = getBillionToastContent(b, total);

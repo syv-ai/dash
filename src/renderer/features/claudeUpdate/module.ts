@@ -1,17 +1,23 @@
 import { CircleArrowUp } from 'lucide-react';
 import type { ClaudeUpdateState } from '@shared/types';
-import { onSelect, toast, type StoreModule } from '@renderer/platform';
-import { useRuntime } from '@renderer/state/runtime';
+import { bus, onSelect, snapshot, toast, type StoreModule } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
+import { useClaudeUpdate } from './claudeUpdateStore';
 
 /**
- * The Claude Code update toast: once per version per run when sessions lag
- * behind a newly installed version, not while a restart is under way.
+ * Main's Claude Code update state, and its toast: once per version per run
+ * when sessions lag behind a newly installed version, not while a restart is
+ * under way. A failed first read waits for the next push.
  */
 export const claudeUpdateModule: StoreModule = {
   name: 'claudeUpdate',
-  after: ['runtime'],
   init({ add }) {
+    const receive = (state: ClaudeUpdateState) => useClaudeUpdate.setState({ state });
+    add(bus.on('claudeUpdate:state', receive));
+    void snapshot('claudeUpdate:state').then(receive, (err: unknown) =>
+      console.warn('[claudeUpdate:state] snapshot failed:', err),
+    );
+
     let toasted: string | null = null;
     const offer = (state: ClaudeUpdateState | null) => {
       const version = state?.installedVersion ?? null;
@@ -25,6 +31,6 @@ export const claudeUpdateModule: StoreModule = {
         action: { label: 'Restart…', onClick: () => useUi.getState().setClaudeUpdateOpen(true) },
       });
     };
-    add(onSelect(useRuntime, (s) => s.claudeUpdate, offer, { immediate: true }));
+    add(onSelect(useClaudeUpdate, (s) => s.state, offer, { immediate: true }));
   },
 };

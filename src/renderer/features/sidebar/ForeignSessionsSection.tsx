@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MoreHorizontal, Plug, Square, Trash2, Import } from 'lucide-react';
 import type { Project, SupervisorSession } from '@shared/types';
-import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { age } from '@shared/time';
 import { IconButton, ListRow, StatusDot, type AgentState } from '@renderer/ui/components';
@@ -16,6 +15,7 @@ import { selectTask, STATE_LABELS } from '@renderer/features/tasks';
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';
+import { useSessions } from './sessionsStore';
 import { basename } from '@shared/paths';
 
 /** A session's state as a task dot, in the tasks' words. */
@@ -42,10 +42,10 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
   const [open, setOpen] = useState(false);
   const [attachRow, setAttachRow] = useState<SupervisorSession | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const sessions = useRuntime((s) => s.supervisorSessions);
-  const stopSession = useRuntime((s) => s.stopSession);
-  const removeSession = useRuntime((s) => s.removeSession);
-  const adoptSession = useRuntime((s) => s.adoptSession);
+  const sessions = useSessions((s) => s.sessions);
+  const stopSession = useSessions((s) => s.stop);
+  const removeSession = useSessions((s) => s.remove);
+  const adoptSession = useSessions((s) => s.adopt);
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
 

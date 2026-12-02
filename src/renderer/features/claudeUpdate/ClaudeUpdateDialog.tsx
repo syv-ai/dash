@@ -7,6 +7,7 @@ import { Button } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 import { Segmented } from '@renderer/ui/components';
 import { interruptNote, outdatedLine, updateIndicator } from './claudeUpdateCopy';
+import { useClaudeUpdate } from './claudeUpdateStore';
 
 const MODE_HINT: Record<ClaudeUpdateMode, string> = {
   now: 'Stops any turn in progress, with its subagents.',
@@ -44,8 +45,8 @@ export function ClaudeUpdateDialog({
   state: ClaudeUpdateState;
   onClose: () => void;
 }) {
-  const restart = useRuntime((s) => s.restartClaudeSessions);
-  const cancel = useRuntime((s) => s.cancelClaudeRestart);
+  const restart = useClaudeUpdate((s) => s.restart);
+  const cancel = useClaudeUpdate((s) => s.cancel);
   const waiting = state.restart.phase === 'waiting';
   const restarting = state.restart.phase === 'restarting';
   const [mode, setMode] = useState<ClaudeUpdateMode>(waiting ? 'whenDone' : 'now');

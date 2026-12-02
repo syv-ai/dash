@@ -10,6 +10,7 @@ import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Input, Meter } from '@renderer/ui/primitives';
 import { LIMIT_LABELS } from './levels';
+import { useTokenStats } from './tokenStats';
 
 const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];
 
@@ -37,7 +38,7 @@ function LimitMeter({
 
 export function UsageTab() {
   const latestRateLimits = useRuntime((s) => s.shownLimits);
-  const globalTokenStats = useRuntime((s) => s.globalTokenStats);
+  const globalTokenStats = useTokenStats((s) => s.global);
   const thresholds = useSettings((s) => s.usageThresholds);
   const setThresholds = useSettings((s) => s.setUsageThresholds);
   const showRateLimits = useSettings((s) => s.showRateLimits);

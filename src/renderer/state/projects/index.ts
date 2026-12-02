@@ -11,5 +11,6 @@ export {
 export { projectsModule } from './module';
 export { allTasksLoaded } from './taskRules';
 export { activeTaskFolders, holdersOf, sameTaskFolders } from './taskFolders';
-export { onTaskFolderReleased, onTaskTerminalsReleased } from './projectsStore';
+export { onTaskCreated, onTaskFolderReleased, onTaskTerminalsReleased } from './projectsStore';
 export { PROTECTED_HINT } from './protectedTask';
+export { selectProjectTokenRollup, tokenRollup } from './tokenRollup';
