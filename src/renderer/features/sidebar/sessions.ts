@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupervisorSession, Task } from '@shared/types';
-import { bus, ipc, toast, type StoreModule } from '@renderer/platform';
+import { bus, ipc, toast, unwrap, type StoreModule } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 
@@ -19,23 +19,31 @@ export const useSessions = create<SessionsStore>(() => ({
   sessions: [],
 
   stop: async (jobId) => {
-    const resp = await ipc().sessionStop(jobId);
-    if (!resp.success) toast.error(resp.error ?? 'Could not stop the session');
+    try {
+      unwrap(await ipc().sessionStop(jobId));
+    } catch (e) {
+      toast.failure('Could not stop the session', e);
+    }
   },
 
   remove: async (jobId) => {
-    const resp = await ipc().sessionRemove(jobId);
-    if (!resp.success) toast.error(resp.error ?? 'Could not remove the session');
+    try {
+      unwrap(await ipc().sessionRemove(jobId));
+    } catch (e) {
+      toast.failure('Could not remove the session', e);
+    }
   },
 
   adopt: async (projectId, jobId) => {
-    const resp = await ipc().sessionAdopt({ projectId, jobId });
-    if (!resp.success) {
-      toast.error(resp.error);
+    let task: Task;
+    try {
+      task = unwrap(await ipc().sessionAdopt({ projectId, jobId }));
+    } catch (e) {
+      toast.failure('Could not adopt the session', e);
       return null;
     }
     await useProjects.getState().loadTasks(projectId);
-    return resp.data;
+    return task;
   },
 }));
 

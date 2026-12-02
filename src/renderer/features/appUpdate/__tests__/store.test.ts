@@ -9,7 +9,7 @@ import {
 /* The updater's state from main, and the check and install actions. */
 
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
 }));
 
 const status = (over: Record<string, unknown> = {}) => ({
@@ -93,7 +93,10 @@ describe('appUpdate', () => {
     api.autoUpdateCheck = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
     const { toast, useAppUpdate } = await fresh();
     await useAppUpdate.getState().check();
-    expect(toast.error).toHaveBeenCalledWith('offline');
+    expect(toast.failure).toHaveBeenCalledWith(
+      'Could not check for updates',
+      expect.objectContaining({ message: 'offline' }),
+    );
   });
 
   it('surfaces a failed install instead of swallowing it', async () => {
@@ -102,6 +105,9 @@ describe('appUpdate', () => {
     );
     const { toast, useAppUpdate } = await fresh();
     await useAppUpdate.getState().install();
-    expect(toast.error).toHaveBeenCalledWith('not ready');
+    expect(toast.failure).toHaveBeenCalledWith(
+      'Could not install the update',
+      expect.objectContaining({ message: 'not ready' }),
+    );
   });
 });

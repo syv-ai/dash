@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AutoUpdateStatus } from '@shared/types';
-import { bus, ipc, snapshot, toast, type StoreModule } from '@renderer/platform';
+import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
 
 interface AppUpdateStore {
   /** The updater's whole state, or null before main has answered. Drives the
@@ -17,9 +17,10 @@ export const useAppUpdate = create<AppUpdateStore>((set) => ({
   status: null,
 
   check: async () => {
-    const resp = await ipc().autoUpdateCheck();
-    if (!resp.success) {
-      toast.error(resp.error ?? 'Could not check for updates');
+    try {
+      unwrap(await ipc().autoUpdateCheck());
+    } catch (e) {
+      toast.failure('Could not check for updates', e);
       return;
     }
     // The check may have been a no-op (already downloading, or in the cooldown)
@@ -28,8 +29,11 @@ export const useAppUpdate = create<AppUpdateStore>((set) => ({
   },
 
   install: async () => {
-    const resp = await ipc().autoUpdateQuitAndInstall();
-    if (!resp.success) toast.error(resp.error ?? 'Could not install the update');
+    try {
+      unwrap(await ipc().autoUpdateQuitAndInstall());
+    } catch (e) {
+      toast.failure('Could not install the update', e);
+    }
   },
 }));
 

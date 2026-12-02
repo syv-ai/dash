@@ -9,7 +9,7 @@ import {
 /* The supervisor's sessions, and adopting one as a task. */
 
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
 }));
 
 let api: ReturnType<typeof makeElectronApiMock>;
