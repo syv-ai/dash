@@ -5,6 +5,7 @@
   "main": "dist/main/main/entry.js",
   "author": "mhenrichsen <mads@syv.ai>, nthomsencph <nicolai@syv.ai>, FabianScott <fabian@syv.ai>",
   "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "concurrently --passthrough-arguments --kill-others-on-fail -n main,renderer -c blue,green \"pnpm dev:main {@}\" \"pnpm dev:renderer\"",
     "dev:main": "tsc -p tsconfig.main.json && electron . --dev",
