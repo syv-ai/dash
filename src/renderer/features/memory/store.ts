@@ -17,6 +17,7 @@ import {
 } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 
+/** @internal Test seam: the store's tests run without React; components read it through `useProjectMemory`. */
 export const projectMemory = createResource<string, ProjectMemory>({
   name: 'memory.project',
   key: (projectPath) => projectPath,
@@ -49,6 +50,7 @@ interface MemoryShown {
 /**
  * Shown, a project's memories are seen: its "new" badge clears as the pane
  * shows them and again on each new read while it does.
+ * @internal Test seam: the store's tests run without React; components hold it through `useMemoryShown`.
  */
 export const memorySeen = createWatch<MemoryShown>({
   key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,

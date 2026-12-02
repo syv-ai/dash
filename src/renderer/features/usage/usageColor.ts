@@ -4,13 +4,14 @@
  *
  * - `usageColor`: the done green up to 40 %, easing to the warn amber at
  *   65 % and the fail red at 100 % — the right sidebar's limits and session
- *   figures, its rail, the left sidebar's rail's session rings (X1), and
- *   Settings' meters (T30).
+ *   figures, its rail, the left sidebar's rail's session rings, and
+ *   Settings' meters.
  * - `quietUsageColor`: the same top half, plain ink below 65 % — a task row's
  *   context in the left sidebar, where green would read as the session's
- *   state (S1).
+ *   state, and colour means agent state there.
  * - `memoryColor`: memory against the warning threshold, the health
- *   popover's timeline (D62): green to half the threshold, amber by 90 %,
+ *   popover's timeline (one of the logged colour exceptions in
+ *   docs/styling.md): green to half the threshold, amber by 90 %,
  *   red at the threshold and over.
  *
  * Both mix the role tokens in OKLCH (perceptually even, no muddy midpoint),
@@ -18,15 +19,15 @@
  */
 
 /** Where the green starts to move, turns amber, and reaches red (%). */
-export interface RampStops {
+interface RampStops {
   calm: number;
   warn: number;
   full: number;
 }
 
-export const USAGE_STOPS: RampStops = { calm: 40, warn: 65, full: 100 };
-/** Memory as a percent of the warning threshold [provisional, D62]. */
-export const MEMORY_STOPS: RampStops = { calm: 50, warn: 90, full: 100 };
+const USAGE_STOPS: RampStops = { calm: 40, warn: 65, full: 100 };
+/** Memory as a percent of the warning threshold. */
+const MEMORY_STOPS: RampStops = { calm: 50, warn: 90, full: 100 };
 
 const DONE = 'hsl(var(--state-done))';
 const INK = 'hsl(var(--ink))';

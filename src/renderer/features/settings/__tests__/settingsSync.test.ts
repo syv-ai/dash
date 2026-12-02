@@ -134,7 +134,6 @@ describe('auto-update (main-backed)', () => {
     stop();
   });
 
-  // Race #4 (V7).
   it('a toggle before hydration wins and is pushed once', async () => {
     useSettings.getState().setAutoUpdateEnabled(true);
     const read = deferred<{ success: boolean; data: boolean }>();

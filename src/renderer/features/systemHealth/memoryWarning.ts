@@ -13,7 +13,7 @@ export function formatMemory(bytes: number): string {
   return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
-export interface MemoryWarningCopy {
+interface MemoryWarningCopy {
   title: string;
   description: string;
   /** The action's label, or null when nothing is idle. */
@@ -49,7 +49,7 @@ export const PRESSURE_LABEL: Record<MemoryPressure, string> = {
 };
 
 /** "6.8 GB of 8 GB": Dash's total against the threshold. */
-export function usageOfThreshold(s: SystemHealthSnapshot): string {
+function usageOfThreshold(s: SystemHealthSnapshot): string {
   return `${formatMemory(s.totalBytes)} of ${formatMemory(s.thresholdBytes)}`;
 }
 

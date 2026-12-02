@@ -9,9 +9,7 @@ import type { PathFacts } from '@shared/pathFacts';
 import { parseAdoRemote } from '@shared/urls';
 import { basename, dirname, isAbsolutePath, isRootPath } from '@shared/paths';
 
-export type { PathFacts };
-
-export type RemoteKind = 'github' | 'ado' | 'other-git';
+type RemoteKind = 'github' | 'ado' | 'other-git';
 
 export type Source =
   | { kind: 'empty' }

@@ -40,7 +40,7 @@ export interface AdoDraft {
 }
 
 /** What the form starts from: the key's config, or empty while it loads or when there is none. */
-export function adoDraft(config: AdoConnection | null | undefined): AdoDraft {
+function adoDraft(config: AdoConnection | null | undefined): AdoDraft {
   return config
     ? { orgUrl: config.organizationUrl, project: config.project, configured: true }
     : { orgUrl: '', project: '', configured: false };

@@ -20,7 +20,7 @@ export const MEMORY_ISSUE_LABELS: Record<MemoryIssue, string> = {
 };
 
 /** How much of the index Claude loads, in words. */
-export const MEMORY_INDEX_LIMIT = `${MEMORY_INDEX_MAX_LINES} lines or ${MEMORY_INDEX_MAX_BYTES / 1000}KB`;
+const MEMORY_INDEX_LIMIT = `${MEMORY_INDEX_MAX_LINES} lines or ${MEMORY_INDEX_MAX_BYTES / 1000}KB`;
 
 export interface ListedMemory {
   entry: MemoryEntry;

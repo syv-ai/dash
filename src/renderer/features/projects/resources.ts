@@ -48,7 +48,7 @@ let openings = 0;
 /** A new opening's number, for `projectSettings`' key. */
 export const nextOpening = (): number => ++openings;
 
-export type BranchTask = Pick<Task, 'id' | 'path' | 'branch'>;
+type BranchTask = Pick<Task, 'id' | 'path' | 'branch'>;
 
 /**
  * Which of a project's tasks have their branch on the remote, so deleting the

@@ -70,6 +70,7 @@ function setRefreshing(taskId: string, on: boolean): void {
   });
 }
 
+/** @internal Test seam: the store's tests run without React, so they read what `usePortsRefreshing` reads. */
 export const isRefreshing = (taskId: string): boolean => useRefreshing.getState().tasks.has(taskId);
 
 /** Whether a re-scan of the task's ports is running (the refresh button spins). */

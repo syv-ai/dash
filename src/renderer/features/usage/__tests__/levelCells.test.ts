@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { RateLimits } from '@shared/types';
 import { mergeRateLimits, resetClock } from '@shared/rateLimits';
 import { formatTtr } from '@renderer/lib';
-import { levelCells, limitCell } from '../UsageSection';
+import { levelCells } from '../UsageSection';
 
 const rateLimits: RateLimits = {
   fiveHour: { usedPercentage: 35, resetsAt: 0 },
@@ -39,7 +39,7 @@ describe('levelCells', () => {
     expect(keys({ rateLimits: undefined })).toEqual([['session', 20]]);
   });
 
-  it('reads 0% for a window that has ended with nothing since (R16)', () => {
+  it('reads 0% for a window that has ended with nothing since', () => {
     // A dormant session: its 5-hour window passed its reset, so Claude Code
     // drops `five_hour` from the status line (and Dash drops an expired one
     // too) while the weekly window still runs.
@@ -65,20 +65,30 @@ describe('levelCells', () => {
   });
 });
 
-describe('limitCell', () => {
+describe("a limit's cell", () => {
+  /** The cell `levelCells` makes for `limit`, the account reporting `limits`. */
+  const limitCell = (limit: 'fiveHour' | 'sevenDay', limits: RateLimits) => {
+    const cells = levelCells({ rateLimits: limits, showSession: false, showLimits: true, now: 0 });
+    const cell = cells.find((c) => c.key === limit);
+    if (!cell) throw new Error(`no ${limit} cell`);
+    return cell;
+  };
+
   it('rounds a running window, with its time to reset', () => {
-    const cell = limitCell('fiveHour', { usedPercentage: 34.6, resetsAt: 3600 }, 0);
+    const cell = limitCell('fiveHour', { fiveHour: { usedPercentage: 34.6, resetsAt: 3600 } });
     expect([cell.pct, cell.caption]).toEqual([35, formatTtr(3600_000)]);
   });
 
   it('reads a window that is not running as 0%, with no reset time', () => {
-    const cell = limitCell('sevenDay', undefined, 0);
+    const cell = limitCell('sevenDay', { fiveHour: { usedPercentage: 10, resetsAt: 3600 } });
     expect([cell.pct, cell.caption]).toEqual([0, undefined]);
     expect(cell.tooltip.rows).toEqual([{ label: 'Used', value: '0%' }]);
   });
 
   it('reads a reached limit full, its caption the clock time it resets at', () => {
-    const cell = limitCell('fiveHour', { usedPercentage: 100, resetsAt: 3600, reached: true }, 0);
+    const cell = limitCell('fiveHour', {
+      fiveHour: { usedPercentage: 100, resetsAt: 3600, reached: true },
+    });
     expect([cell.pct, cell.caption]).toEqual([100, `Resets ${resetClock(3600, 0)}`]);
     expect(cell.tooltip.title).toBe('5-hour limit reached');
   });

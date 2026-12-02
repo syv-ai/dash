@@ -14,13 +14,8 @@ import {
   SettingRow,
   PathInput,
 } from '@renderer/ui/blocks';
-import {
-  classifySource,
-  isPathInput,
-  usualProjectsDir,
-  type PathFacts,
-  type Source,
-} from './classifySource';
+import type { PathFacts } from '@shared/pathFacts';
+import { classifySource, isPathInput, usualProjectsDir, type Source } from './classifySource';
 import { ScaffoldTerminal } from './ScaffoldTerminal';
 import { pathFacts } from '../resources';
 import { initGitRepo } from '@renderer/features/git';

@@ -26,7 +26,7 @@ export const dashVersion = createResource<'app', string>({
   fetch: () => ipc().getAppVersion(),
 });
 
-export interface TelemetryStatus {
+interface TelemetryStatus {
   enabled: boolean;
   /** `TELEMETRY_ENABLED` turned it off: the switch can't turn it on. */
   envDisabled: boolean;

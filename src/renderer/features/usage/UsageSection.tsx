@@ -55,7 +55,7 @@ type Cell = { key: string; tooltip: RichTooltip; label: string; caption?: string
 );
 
 /** A level's column: the session's context, or a limit. */
-export type LevelCell = Extract<Cell, { kind: 'level' }>;
+type LevelCell = Extract<Cell, { kind: 'level' }>;
 
 /** The pace's figure by its outlook: green, it resets first; amber, close;
  *  red, the limit comes first; plain ink with no projection yet. */
@@ -123,7 +123,7 @@ function Figure({ cell, density }: { cell: Cell; density: UsageDensity }) {
 /** A level as its percent alone, coloured by how close it is to full: the
  *  compact row's figure, the collapsed sidebar's rail's, and (`sm`, `quiet`)
  *  a task row's context in the left sidebar, plain ink until it nears full
- *  (`quietUsageColor`, T30). */
+ *  (`quietUsageColor`). */
 export function LevelReading({
   cell: { pct, aria },
   size,
@@ -155,13 +155,9 @@ const shown = (cells: Cell[], density: UsageDensity) =>
  * isn't running: Claude Code drops a window from its status line once its
  * reset time passes (as `mergeRateLimits` drops an expired reading), and the
  * next message starts a new one. Nothing has been used in it, so it reads
- * 0%, not "—" (R16).
+ * 0%, not "—".
  */
-export function limitCell(
-  limit: LimitKey,
-  info: RateLimitInfo | undefined,
-  now: number,
-): LevelCell {
+function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number): LevelCell {
   const long = LIMIT_LABELS[limit];
   const pct = info ? Math.round(info.usedPercentage) : 0;
   const resetsAt = info?.resetsAt ?? 0;
@@ -320,8 +316,8 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
 
 /**
  * The top of the task sidebar: the session's context use, the account's
- * 5-hour and weekly limits as rings, and (opt-in, once there's a rate, UI-overhaul log D33)
- * how fast the limits are being used.
+ * 5-hour and weekly limits as rings, and how fast the limits are being used
+ * (a setting, off by default, and only once there is a rate to show).
  */
 export function UsageSection({ taskId }: { taskId: string }) {
   const contextUsage = useRuntime((s) => s.contextUsage[taskId]);

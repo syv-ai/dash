@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classifySource, isPathInput, usualProjectsDir, type PathFacts } from '../classifySource';
+import type { PathFacts } from '@shared/pathFacts';
+import { classifySource, isPathInput, usualProjectsDir } from '../classifySource';
 
 function facts(input: string, over: Partial<PathFacts> = {}): PathFacts {
   return {
