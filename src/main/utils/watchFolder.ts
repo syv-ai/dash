@@ -40,8 +40,10 @@ export interface WatchFolderOptions {
  * (idempotent).
  */
 export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
-  let watcher: fs.FSWatcher | null = null;
+  let watchers: fs.FSWatcher[] = [];
   let watched: string | null = null;
+  // Bumped by each arm: a closed watch can still deliver events already queued for it.
+  let armed = 0;
   let identity: string | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
@@ -55,12 +57,14 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
     }, opts.debounceMs);
   };
   const disarm = () => {
-    try {
-      watcher?.close();
-    } catch {
-      // Already closed.
+    for (const w of watchers) {
+      try {
+        w.close();
+      } catch {
+        // Already closed.
+      }
     }
-    watcher = null;
+    watchers = [];
     watched = null;
   };
   // An event naming the folder itself: was it replaced (or removed)? A watch
@@ -78,9 +82,17 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
     const target = nearestExisting(dir, opts.root);
     if (!target || (!force && target === watched)) return;
     disarm();
+    const generation = ++armed;
     const own = target === dir;
+    const lost = (err: Error) => {
+      console.warn('[watchFolder] watch lost; re-arming', target, err);
+      disarm();
+      arm(true);
+      schedule();
+    };
     try {
-      watcher = fs.watch(target, { recursive: own }, (event, filename) => {
+      const watcher = fs.watch(target, { recursive: own }, (event, filename) => {
+        if (generation !== armed) return;
         const self = own && (!filename || filename === name);
         const replaced = self && replacedBy(event);
         if (own && !replaced && filename && opts.ignore?.(filename)) return;
@@ -88,12 +100,22 @@ export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
         if (!own || replaced || event === 'rename') arm(replaced);
         if (own || watched !== before) schedule();
       });
-      watcher.on('error', (err) => {
-        console.warn('[watchFolder] watch lost; re-arming', target, err);
-        disarm();
-        arm(true);
-        schedule();
-      });
+      watcher.on('error', lost);
+      watchers = [watcher];
+      // Node builds Linux's recursive watch itself, one inotify watch per
+      // folder. A folder replaced at its path before Node stats it passes for
+      // the old one: Node reports nothing, and its watch stays on the removed
+      // inode. A plain watch on the folder still hears its own removal, named
+      // for the folder (a child of the same name only costs a spare re-arm).
+      if (own && process.platform === 'linux') {
+        const sentinel = fs.watch(dir, { recursive: false }, (event, filename) => {
+          if (generation !== armed || event !== 'rename' || filename !== name) return;
+          arm(true);
+          schedule();
+        });
+        sentinel.on('error', lost);
+        watchers.push(sentinel);
+      }
       watched = target;
       identity = own ? folderIdentity(dir) : null;
     } catch (err) {

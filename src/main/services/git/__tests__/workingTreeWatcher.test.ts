@@ -36,6 +36,8 @@ import {
 } from '../workingTreeWatcher';
 
 const cwd = os.tmpdir();
+// The tree's own watches; on Linux each also has a plain one on the folder, for its removal.
+const treeWatches = () => watches.filter((w) => w.recursive);
 
 beforeEach(() => {
   watches.length = 0;
@@ -53,8 +55,7 @@ const settle = () => vi.advanceTimersByTime(WORKING_TREE_DEBOUNCE_MS);
 describe('workingTreeWatcher', () => {
   it('watches the whole tree and reports a folder moved or deleted out of it', () => {
     watchWorkingTree(cwd);
-    expect(watches).toHaveLength(1);
-    expect(watches[0]!.recursive).toBe(true);
+    expect(treeWatches()).toHaveLength(1);
     // FSEvents reports `mv dir out` and `rm -rf dir` as renames of the paths.
     watches[0]!.listener('rename', 'smoke-review/shots-truncate');
     settle();
@@ -97,7 +98,7 @@ describe('workingTreeWatcher', () => {
   it('watches a folder once, and its unwatch closes it', () => {
     watchWorkingTree(cwd);
     watchWorkingTree(cwd);
-    expect(watches).toHaveLength(1);
+    expect(treeWatches()).toHaveLength(1);
     unwatchWorkingTree(cwd);
     expect(watches[0]!.watcher.close).toHaveBeenCalled();
     watches[0]!.listener('rename', 'a');
