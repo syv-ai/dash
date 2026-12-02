@@ -158,6 +158,23 @@ describe('shouldCheck', () => {
     }
   });
 
+  it('retries a failed download: a user check at once, a background one after the cooldown', () => {
+    const status = replay([
+      { type: 'check-started' },
+      { type: 'available', version: '1.0.0' },
+      { type: 'progress', percent: 40 },
+      { type: 'error', message: 'net::ERR_CONNECTION_RESET' },
+    ] as UpdateEvent[]);
+    expect(status.state).toBe('available');
+    const justAfter = status.lastCheckAt! + 1000;
+    expect(shouldCheck(status, 'user', justAfter)).toBe(true);
+    expect(shouldCheck(status, 'background', justAfter)).toBe(false);
+    expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
+    // The retry's own check clears the error, so the update counts as found again.
+    const retrying = reduce(status, { type: 'check-started' }, justAfter);
+    expect(shouldCheck(retrying, 'user', justAfter)).toBe(false);
+  });
+
   it('holds background checks to the cooldown but lets a user check through', () => {
     const status = replay([{ type: 'check-started' }, { type: 'not-available' }]);
     const justAfter = status.lastCheckAt! + 1000;

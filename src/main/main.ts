@@ -73,6 +73,13 @@ function openWindow(): Promise<void> {
 const booted = app.whenReady().then(async () => {
   TelemetryService.initialize();
 
+  // The auto-updater (the packaged app only, so never a run on its data under
+  // --real-data; disabled on Windows custom builds) starts before anything that
+  // can throw: a release that fails to boot must still take the next one.
+  if (app.isPackaged && !process.argv.includes('--dev') && process.platform !== 'win32') {
+    AutoUpdateService.initialize();
+  }
+
   // Claude Code contract drift (claudeContract/): the local log, ready before
   // the first hook or listing arrives.
   installDriftReporter({
@@ -191,12 +198,6 @@ const booted = app.whenReady().then(async () => {
 
   // Live sessions on an older Claude Code than the installed one.
   claudeUpdateService.start();
-
-  // Initialize auto-updater (the packaged app only, so never a run on its data
-  // under --real-data; disabled on Windows custom builds)
-  if (app.isPackaged && !process.argv.includes('--dev') && process.platform !== 'win32') {
-    AutoUpdateService.initialize();
-  }
 
   // The memory log is a dev tool for finding causes, never in a packaged build.
   if (!app.isPackaged) startDevMemoryLog();

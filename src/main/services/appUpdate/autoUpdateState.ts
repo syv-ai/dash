@@ -116,7 +116,8 @@ export function reduce(
 
 /**
  * Whether to actually run a check now. A `user` check bypasses the cooldown —
- * someone is watching a button — but nothing bypasses an update already found.
+ * someone is watching a button — but nothing bypasses an update already found,
+ * except a download that failed: its check downloads again.
  */
 export function shouldCheck(
   status: AutoUpdateStatus,
@@ -124,7 +125,9 @@ export function shouldCheck(
   now: number,
 ): boolean {
   if (!status.initialized) return false;
-  if (isSettled(status.state)) return false;
+  // A check clears lastError, so an available update holding one is a failed download.
+  const failedDownload = status.state === 'available' && status.lastError !== null;
+  if (isSettled(status.state) && !failedDownload) return false;
   if (status.state === 'checking') {
     return status.checkStartedAt !== null && now - status.checkStartedAt >= CHECK_STALE_MS;
   }
