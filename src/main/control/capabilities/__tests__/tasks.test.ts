@@ -10,6 +10,8 @@ import {
   makeTask,
 } from '../../__tests__/fixtures';
 import { registerProjectCapabilities } from '../projects';
+import { IpcError } from '@main/utils/errors';
+import { launchOptionsProblem } from '@shared/launchOptions';
 import type { LiveSession } from '@main/services/claude';
 import {
   registerTaskCapabilities,
@@ -38,6 +40,15 @@ let taskListeners: Array<() => void>;
 let deps: Record<keyof TaskCapabilityDeps, Mock<(...args: any[]) => any>>;
 let registry: Registry;
 let mirror: { write: Mock; toPlainText: Mock; dispose: Mock };
+
+/** TaskService's own check, which create and update run before they write. */
+function refuseAsTaskService(opts: Parameters<typeof launchOptionsProblem>[0]): void {
+  const problem = launchOptionsProblem(opts);
+  if (problem) throw new IpcError(problem, 'VALIDATION');
+}
+
+/** The updates that wrote: a refused one throws before it does. */
+const written = () => deps.updateTask.mock.results.filter((r) => r.type === 'return');
 
 function emitActivity(next: Record<string, ActivityInfo>): void {
   activity = next;
@@ -100,6 +111,7 @@ beforeEach(() => {
     branchExists: vi.fn(async () => true),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
     createTask: vi.fn(async (input: CreateTaskInput) => {
+      refuseAsTaskService({ extraArgs: input.extraArgs, addDirs: input.addDirs, env: input.env });
       const task = makeTask({
         id: 'new',
         projectId: input.projectId,
@@ -132,6 +144,7 @@ beforeEach(() => {
     })),
     linkItems: vi.fn(async (taskId: string) => tasks.find((t) => t.id === taskId)!),
     updateTask: vi.fn((id: string, patch: TaskPatch) => {
+      if (patch.launchOptions) refuseAsTaskService(patch.launchOptions);
       const task = tasks.find((t) => t.id === id)!;
       if (patch.protected !== undefined) task.protected = patch.protected;
       const { env, ...rest } = patch.launchOptions ?? {};
@@ -147,7 +160,10 @@ beforeEach(() => {
     sessionConfig: vi.fn(() => undefined),
     configure: vi.fn(async () => {}),
   } as never;
-  registry = createRegistry(fakeLookups(projects, tasks));
+  // The app answers TaskService's refusal with its code's status (appDeps.registryDeps).
+  registry = createRegistry(fakeLookups(projects, tasks), {
+    errorStatus: (err) => (err instanceof IpcError && err.code === 'VALIDATION' ? 400 : undefined),
+  });
   registerProjectCapabilities(registry, deps as never);
   registerTaskCapabilities(registry, deps as never);
 });
@@ -482,7 +498,7 @@ describe('tasks.create', () => {
     expect((await refusalOf(create({ agent: 'ghost' }))).message).toBe(
       'no agent "ghost" in pA: its agents are reviewer',
     );
-    expect(deps.createTask).not.toHaveBeenCalled();
+    expect(tasks.some((t) => t.id === 'new')).toBe(false);
   });
 
   it("passes a child's env and deny-instead-of-prompting, refusing a code-running key from a task", async () => {
@@ -1370,7 +1386,7 @@ describe('tasks.configure', () => {
     ).toBe(403);
     // A person (an outside orchestrator) may.
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['NODE_OPTIONS=--x'] });
-    expect(deps.updateTask).toHaveBeenCalledTimes(1);
+    expect(written()).toHaveLength(1);
   });
 
   it('says it did not restart when the folder now needs trust', async () => {
@@ -1396,7 +1412,7 @@ describe('tasks.configure', () => {
     expect(
       await status(registry.call(asTask('me'), 'tasks.configure', { taskId: 'me', effort: 'low' })),
     ).toBe(403);
-    expect(deps.updateTask).not.toHaveBeenCalled();
+    expect(written()).toEqual([]);
   });
 });
 

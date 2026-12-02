@@ -20,11 +20,10 @@ import type {
   TaskPatch,
 } from '@shared/types';
 import { TASK_EFFORTS } from '@shared/effort';
-import { launchOptionsProblem } from '@shared/launchOptions';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
-import { envProblems, parseEnvAssignments } from '@shared/taskEnv';
+import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
 import { githubSlug } from '@shared/urls';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -299,22 +298,24 @@ function envChange(
 }
 
 /** From a task caller, a risky flag or a code-running env var is a 403: one
- *  agent must not loosen another's checks; a person can, in Task settings. */
+ *  agent must not loosen another's checks; a person can, in Task settings.
+ *  What nobody may set is TaskService's refusal (a 400). */
 function assertLaunchOptions(
   caller: Caller,
-  opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string> },
+  opts: { extraArgs?: string | null; env?: Record<string, string> },
 ): void {
-  const problem = launchOptionsProblem(opts);
-  if (problem) throw new ControlError(400, problem);
   if (caller.kind !== 'task') return;
-  const risky = validateExtraArgs(opts.extraArgs).risky;
+  const args = validateExtraArgs(opts.extraArgs);
+  const risky = args.ok ? args.risky : [];
   if (risky.length > 0) {
     throw new ControlError(
       403,
       `a task can't give another task ${risky.map((r) => r.flag).join(', ')}: ${risky.map(flagNoteText).join(' ')} A person can set it in Task settings.`,
     );
   }
-  const env = envProblems(opts.env ?? {}, 'task');
+  const env = envProblems(opts.env ?? {}, 'task').filter(
+    ({ key }) => envKeyProblem(key, 'person') === null,
+  );
   if (env.length > 0) {
     throw new ControlError(
       403,
@@ -577,11 +578,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
         const env = envOf(input.env)?.env;
-        assertLaunchOptions(ctx.caller, {
-          extraArgs: input.extraArgs,
-          addDirs: input.addDir,
-          env,
-        });
+        assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env });
         assertCanSetProtected(input.protected);
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
@@ -1307,11 +1304,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (input.denyInsteadOfPrompting !== undefined) {
           launchOptions.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
         }
-        assertLaunchOptions(ctx.caller, {
-          extraArgs: launchOptions.extraArgs,
-          addDirs: launchOptions.addDirs,
-          env: given?.env,
-        });
+        assertLaunchOptions(ctx.caller, { extraArgs: launchOptions.extraArgs, env: given?.env });
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(launchOptions).length > 0;
         if (!relaunch && input.protected === undefined) {

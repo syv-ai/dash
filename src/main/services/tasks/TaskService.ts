@@ -71,7 +71,7 @@ export class TaskService {
     const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
     const addDirs = normalizeAddDirs(input.addDirs ?? projectDefaults?.addDirs);
     const problem = launchOptionsProblem({ extraArgs: extraArgs ?? null, addDirs, env: input.env });
-    if (problem) throw new Error(problem);
+    if (problem) throw new IpcError(problem, 'VALIDATION');
     // Before the worktree: a refused env must leave nothing behind.
     if (input.env && Object.keys(input.env).length > 0) DatabaseService.assertTaskEnvWritable();
 

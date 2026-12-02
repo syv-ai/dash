@@ -398,6 +398,16 @@ describe('TaskService.create', () => {
     expect(seen).toEqual(['p1']);
   });
 
+  it('refuses launch options nobody may set as a validation error, before the worktree', async () => {
+    await expect(
+      TaskService.create(newBranchInput({ extraArgs: '--settings x' }), UI),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/^Extra arguments/),
+    });
+    expect(worktree.createWorktree).not.toHaveBeenCalled();
+  });
+
   it('rejects an unknown project', async () => {
     await expect(TaskService.create(newBranchInput({ projectId: 'nope' }), UI)).rejects.toThrow(
       /project/i,
