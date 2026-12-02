@@ -28,7 +28,6 @@ describe('startCommandPty onExit hook', () => {
       owner: null,
       taskId: 't1',
       featureId: 'ports',
-      kind: 'service',
       onExit,
     });
     await vi.waitFor(() => expect(onExit).toHaveBeenCalled(), { timeout: 5000 });
@@ -48,7 +47,6 @@ describe('startCommandPty onExit hook', () => {
       owner: null,
       taskId: 't1',
       featureId: 'ports',
-      kind: 'service',
       onExit,
     });
     await new Promise((r) => setTimeout(r, 300)); // let the shell start

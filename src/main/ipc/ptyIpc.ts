@@ -149,7 +149,7 @@ export function registerPtyIpc(): void {
       z.string(),
       z
         .looseObject({
-          kinds: z.array(z.enum(['agent', 'shell', 'tui', 'service'])).optional(),
+          kinds: z.array(z.enum(['agent', 'shell', 'service'])).optional(),
           featureId: z.string().optional(),
         })
         .optional(),

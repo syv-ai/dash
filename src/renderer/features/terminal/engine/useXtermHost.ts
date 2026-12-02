@@ -58,22 +58,22 @@ export function useAgentPaneHost(
  */
 export function useDrawerTabHost(
   containerRef: RefObject<HTMLDivElement | null>,
-  tab: { id: string; cwd: string; isTui: boolean } | null,
+  tab: { id: string; cwd: string; mainOwned: boolean } | null,
   pendingFocus: RefObject<string | null>,
 ): void {
   const id = tab?.id ?? null;
   const cwd = tab?.cwd;
-  const isTui = tab?.isTui ?? false;
+  const mainOwned = tab?.mainOwned ?? false;
   useEffect(() => {
     const container = containerRef.current;
     if (!container || id === null || cwd === undefined) return;
     while (container.firstChild) container.removeChild(container.firstChild);
-    const session = sessionRegistry.getOrCreate({ id, cwd, shellOnly: true, isTui });
+    const session = sessionRegistry.getOrCreate({ id, cwd, shellOnly: true, mainOwned });
     const autoFocus = pendingFocus.current === id;
     if (autoFocus) pendingFocus.current = null;
     void session.attach(container, { autoFocus });
     return () => sessionRegistry.detach(id);
-  }, [containerRef, pendingFocus, id, cwd, isTui]);
+  }, [containerRef, pendingFocus, id, cwd, mainOwned]);
 }
 
 /** Focuses terminal `id` when its drawer goes from collapsed to expanded. */
@@ -133,42 +133,6 @@ export function useTerminalSearch(
     else searchAddon.clearDecorations();
   }, [query, options, searchAddon]);
   return results;
-}
-
-/** Minimum drawer height (px) for a side-car TUI's CTA start screen. */
-const MIN_TUI_DRAWER_PX = 300;
-/** Rough canvas px (52 cols × ~8px) if the real measurement never lands. */
-const TUI_COLS_FALLBACK_PX = 420;
-
-/**
- * Sizes the drawer around the active side-car TUI tab: grows it so the CTA
- * screen fits and reports the pinned canvas's width. The canvas lays out a
- * frame or two after the attach, so it is measured over a few frames. Reports
- * false on unmount (a task switch), so the panel restores.
- */
-export function useTuiDrawer(
-  tuiId: string | null,
-  onEnsureHeight?: (px: number) => void,
-  onTuiActiveChange?: (active: boolean, canvasPx?: number) => void,
-): void {
-  useEffect(() => {
-    if (tuiId === null) {
-      onTuiActiveChange?.(false);
-      return;
-    }
-    onEnsureHeight?.(MIN_TUI_DRAWER_PX);
-    let raf = 0;
-    let tries = 0;
-    const measure = () => {
-      const px = sessionRegistry.get(tuiId)?.getCanvasWidthPx() ?? 0;
-      if (px > 0) onTuiActiveChange?.(true, px);
-      else if (tries++ < 8) raf = requestAnimationFrame(measure);
-      else onTuiActiveChange?.(true, TUI_COLS_FALLBACK_PX);
-    };
-    raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
-  }, [tuiId, onEnsureHeight, onTuiActiveChange]);
-  useEffect(() => () => onTuiActiveChange?.(false), [onTuiActiveChange]);
 }
 
 /**

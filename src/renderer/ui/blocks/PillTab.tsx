@@ -8,9 +8,9 @@ const pillTabVariants = cva(
   ),
   {
     variants: {
-      // Plain on the select tint when active; `primary` (Dash speaking, e.g. a
-      // wizard) and `service` (a dev server) carry a wash of their own.
-      tone: { plain: '', primary: '', service: '' },
+      // Plain on the select tint when active; `service` (a dev server) carries
+      // a wash of its own.
+      tone: { plain: '', service: '' },
       // The active tint is the strip's sliding `TabIndicator`
       // (`PillTabIndicator`), not the tab's own.
       active: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
@@ -19,7 +19,6 @@ const pillTabVariants = cva(
     },
     compoundVariants: [
       { tone: 'plain', active: false, className: 'hover:bg-hover' },
-      { tone: 'primary', active: false, className: 'bg-btn/10 hover:bg-btn/15' },
       {
         tone: 'service',
         active: false,
@@ -34,7 +33,7 @@ const pillTabVariants = cva(
  *  (it changes colour as it slides onto a tab of another tone). */
 const pillTabIndicator = cva('rounded-md transition-colors', {
   variants: {
-    tone: { plain: 'bg-select', primary: 'bg-btn/20', service: 'bg-terminal-service/25' },
+    tone: { plain: 'bg-select', service: 'bg-terminal-service/25' },
   },
   defaultVariants: { tone: 'plain' },
 });

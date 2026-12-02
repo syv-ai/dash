@@ -70,7 +70,7 @@ function rig(over: Partial<SessionHost> = {}) {
     id: 'shell:t1',
     cwd: '/w/repo',
     shellOnly: true,
-    isTui: false,
+    mainOwned: false,
     foreign: false,
     get container() {
       return container;
@@ -316,11 +316,11 @@ describe('runAttach', () => {
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
   });
 
-  it('a TUI tab whose PTY is gone says so, counts as started and finishes nothing', async () => {
-    const r = rig({ id: 'tui:ports:t1', isTui: true });
+  it('a service tab whose PTY is gone says so, counts as started and finishes nothing', async () => {
+    const r = rig({ id: 'service:t1:web', mainOwned: true });
     await r.attach(pane);
     expect(r.calls.at(-1)).toContain('Backing process not running');
-    expect(r.port.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['tui', 'service'] });
+    expect(r.port.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['service'] });
     expect(r.life.ptyStarted).toBe(true);
   });
 

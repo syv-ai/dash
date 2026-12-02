@@ -90,7 +90,6 @@ describe('start', () => {
     expect(opts.command).toBe('/bin/zsh');
     expect(opts.args).toEqual(['-lc', 'pnpm dev']);
     expect(opts.cwd).toBe('/wt/apps/web');
-    expect(opts.kind).toBe('service');
     expect(runner.status('t1').Web!.ownedTabId).toBe('service:t1:web');
     expect(deps.notifyChanged).toHaveBeenCalledWith('t1');
   });

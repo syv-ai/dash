@@ -52,7 +52,6 @@ async function spawnSleep(id: string, script = 'sleep 30') {
     owner: null,
     taskId: 't1',
     featureId: 'ports',
-    kind: 'service',
   });
   await new Promise((r) => setTimeout(r, 200)); // let the shell start
 }

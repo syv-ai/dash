@@ -10,7 +10,7 @@ interface AttachOptions {
   cwd: string;
   container: HTMLElement;
   shellOnly?: boolean;
-  isTui?: boolean;
+  mainOwned?: boolean;
   themeId?: string;
 }
 
@@ -34,7 +34,7 @@ class SessionRegistryImpl {
         cwd: opts.cwd,
         isDark: this._isDark,
         shellOnly: opts.shellOnly,
-        isTui: opts.isTui,
+        mainOwned: opts.mainOwned,
         themeId: opts.themeId ?? this._themeId,
         onActivity: (activity) => {
           for (const listener of this.activityListeners.get(opts.id) ?? []) listener(activity);
@@ -196,8 +196,7 @@ class SessionRegistryImpl {
 
   /**
    * Restart every agent + shell PTY of a task, so new env vars (ports) are
-   * picked up. Not TUI PTYs: they don't read the same env, and a restart would
-   * tear down their state machine mid-flow.
+   * picked up. Not service PTYs: main spawns them, so it restarts them.
    */
   async restartAllForTask(taskId: string): Promise<void> {
     const resp = await ipc().ptyListForTask(taskId, {

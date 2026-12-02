@@ -8,7 +8,7 @@ const tabBase = { label: z.string().optional(), featureId: z.string().optional()
 
 const addTabOptsSchema = z.union([
   z.looseObject({ ...tabBase, kind: z.literal('shell'), id: z.string().optional() }),
-  z.looseObject({ ...tabBase, kind: z.enum(['tui', 'service']), id: z.string() }),
+  z.looseObject({ ...tabBase, kind: z.literal('service'), id: z.string() }),
 ]);
 
 /**

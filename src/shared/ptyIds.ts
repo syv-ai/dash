@@ -1,15 +1,14 @@
 /**
  * PTY ids, the one place either process builds or reads one. A task's agent
  * PTY is the task id itself; every other kind leads with its name:
- * `shell:<taskId>[:<tab>]`, `service:<taskId>:<slug>[:logs]`,
- * `tui:<featureId>:<taskId>` and `session:<jobId>` (an attach client for a
+ * `shell:<taskId>[:<tab>]`, `service:<taskId>:<slug>[:logs]`
+ * and `session:<jobId>` (an attach client for a
  * session that belongs to no task). Task ids, slugs and tabs hold no colon.
  */
 export type PtyId =
   | { kind: 'agent'; taskId: string }
   | { kind: 'shell'; taskId: string; tab?: string }
   | { kind: 'service'; taskId: string; slug: string; logs: boolean }
-  | { kind: 'tui'; featureId: string; taskId: string }
   | { kind: 'session'; jobId: string };
 
 /** A task's drawer shell: the first is `shell:<taskId>`, a tab added beside it `shell:<taskId>:<tab>`. */
@@ -33,8 +32,6 @@ export function parsePtyId(id: string): PtyId {
       return b ? { kind: 'shell', taskId: a, tab: b } : { kind: 'shell', taskId: a };
     case 'service':
       return { kind: 'service', taskId: a, slug: b, logs: c === 'logs' };
-    case 'tui':
-      return { kind: 'tui', featureId: a, taskId: b };
     case 'session':
       return { kind: 'session', jobId: id.slice(colon + 1) };
     default:

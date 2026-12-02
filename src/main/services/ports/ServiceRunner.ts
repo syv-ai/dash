@@ -33,7 +33,6 @@ export interface RunnerDeps {
     owner: WebContents | null;
     taskId: string;
     featureId: string;
-    kind: 'service';
     /** Fires only on self-death — explicit kills never reach it (see startCommandPty). */
     onExit?: () => void;
   }): Promise<unknown>;
@@ -132,7 +131,6 @@ export class ServiceRunner {
       owner: null,
       taskId,
       featureId: 'ports',
-      kind: 'service',
       onExit: opts.onExit,
     });
   }

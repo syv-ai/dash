@@ -1,6 +1,6 @@
 /**
  * A task's drawer tabs as main holds them: the rows, the active one, and which
- * main-spawned PTYs (service runs, side-car TUIs) are live. One resource per
+ * main-spawned PTYs (service runs) are live. One resource per
  * task, refetched whenever main says the task's tabs or services changed or one
  * of its main-spawned PTYs exits. One watch per task holds main's change feed
  * and seeds the task's shell tab.
@@ -20,7 +20,7 @@ import { shellPtyId } from '@shared/ptyIds';
 export interface DrawerTabs {
   tabs: Tab[];
   activeTabId: string | null;
-  /** Service and TUI tabs whose PTY main is running. */
+  /** Service tabs whose PTY main is running. */
   liveIds: string[];
 }
 
@@ -39,7 +39,7 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
     const [list, active, live] = await Promise.all([
       ipc().drawerTabsList(taskId),
       ipc().drawerTabsGetActive(taskId),
-      ipc().ptyListForTask(taskId, { kinds: ['tui', 'service'] }),
+      ipc().ptyListForTask(taskId, { kinds: ['service'] }),
     ]);
     const had = drawerTabs.get(taskId).data ?? NO_DRAWER_TABS;
     return {
@@ -51,8 +51,8 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
 });
 
 /**
- * Gives the task its first shell tab if it has none (a TUI tab that came
- * first does not count). Main checks and adds in one call, so drawers on one
+ * Gives the task its first shell tab if it has none (a service tab that
+ * came first does not count). Main checks and adds in one call, so drawers on one
  * task in two windows cannot both add it (#117).
  */
 export async function seedShellTab(taskId: string): Promise<void> {
@@ -60,7 +60,7 @@ export async function seedShellTab(taskId: string): Promise<void> {
 }
 
 /** A main-spawned PTY dying on its own sends no service change: refetch on
- *  each service or TUI tab's exit, so its live dot drops. */
+ *  each service tab's exit, so its live dot drops. */
 function refetchOnExit(taskId: string): Unsubscribe {
   const exits = new Map<string, Unsubscribe>();
   const follow = () => {
@@ -149,8 +149,8 @@ export const newShellTabId = (taskId: string): string => shellPtyId(taskId, `t${
 /**
  * Adds shell tab `id` after the others and makes it active. Its label is one
  * past the highest numeric one: counting the tabs would repeat a label after
- * a close (close "1" of "1", "2", add: another "2"). A service's or TUI's
- * label is no number and counts for nothing.
+ * a close (close "1" of "1", "2", add: another "2"). A service's label is
+ * no number and counts for nothing.
  */
 export async function addShellTab(taskId: string, id: string, labels: string[]): Promise<void> {
   const highest = Math.max(0, ...labels.map((l) => (/^\d+$/.test(l) ? Number(l) : 0)));

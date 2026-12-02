@@ -15,7 +15,7 @@ describe('ptyExitFallback', () => {
     expect(ptyExitFallback('shell:task-1', false, true, true)).toEqual({
       action: 'respawn-shell',
     });
-    expect(ptyExitFallback('tui:ports:task-1', true, true, true).action).toBe('message');
+    expect(ptyExitFallback('service:task-1:web', true, true, true).action).toBe('message');
   });
 
   it('treats foreign-session attach panes like agent panes', () => {
@@ -37,14 +37,6 @@ describe('ptyExitFallback', () => {
 
   it('shows a close-tab message for dead service logs tabs', () => {
     const result = ptyExitFallback('service:task-1:web:logs', true);
-    expect(result.action).toBe('message');
-    if (result.action === 'message') {
-      expect(result.message).not.toContain('Run in the Ports panel');
-    }
-  });
-
-  it('shows a close-tab message for dead tui tabs', () => {
-    const result = ptyExitFallback('tui:ports:task-1', true);
     expect(result.action).toBe('message');
     if (result.action === 'message') {
       expect(result.message).not.toContain('Run in the Ports panel');

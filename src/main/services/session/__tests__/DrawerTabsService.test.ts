@@ -43,30 +43,23 @@ describe('DrawerTabsService', () => {
     const a = svc.add('t1', { kind: 'shell', label: '1' });
     const b = svc.add('t1', { kind: 'shell', label: '2' });
     const c = svc.add('t1', {
-      kind: 'tui',
-      label: 'Ports',
+      kind: 'service',
+      label: 'Web',
       featureId: 'ports',
-      id: 'tui:ports:t1',
+      id: 'service:t1:web',
     });
     expect(svc.list('t1').map((t) => t.id)).toEqual([a.id, b.id, c.id]);
     expect(c.featureId).toBe('ports');
   });
 
-  it('add() never auto-activates a tui tab, even as the first tab', () => {
-    const tui = svc.add('t1', {
-      kind: 'tui',
-      label: 'Ports',
+  it('add() activates a service tab when the task has no active tab', () => {
+    const web = svc.add('t1', {
+      kind: 'service',
+      label: 'Web',
       featureId: 'ports',
-      id: 'tui:ports:t1',
+      id: 'service:t1:web',
     });
-    expect(svc.getActive('t1')).toBeNull();
-    expect(svc.list('t1').map((t) => t.id)).toEqual([tui.id]);
-  });
-
-  it('add() activates a non-tui tab when the task has no active tab', () => {
-    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports', id: 'tui:ports:t1' });
-    const shell = svc.add('t1', { kind: 'shell', label: '1' });
-    expect(svc.getActive('t1')).toBe(shell.id);
+    expect(svc.getActive('t1')).toBe(web.id);
   });
 
   it('ensureShell twice leaves one shell tab', () => {
@@ -77,11 +70,10 @@ describe('DrawerTabsService', () => {
     expect(svc.list('t1').map((t) => t.id)).toEqual(['shell:t1']);
   });
 
-  it('ensureShell after a TUI tab still adds the shell and makes it active', () => {
-    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports', id: 'tui:ports:t1' });
+  it('ensureShell after a service tab still adds the shell', () => {
+    svc.add('t1', { kind: 'service', label: 'Web', featureId: 'ports', id: 'service:t1:web' });
     svc.ensureShell('t1', { id: 'shell:t1', label: '1' });
-    expect(svc.list('t1').map((t) => t.kind)).toEqual(['tui', 'shell']);
-    expect(svc.getActive('t1')).toBe('shell:t1');
+    expect(svc.list('t1').map((t) => t.kind)).toEqual(['service', 'shell']);
   });
 
   it('ensureShell leaves a task with any shell alone', () => {
@@ -121,16 +113,14 @@ describe('DrawerTabsService', () => {
     expect(calls.length).toBe(2);
   });
 
-  it('sweepEphemeralTabs() removes all tui rows and clears stale active pointers', () => {
+  it("sweepEphemeralTabs() removes an older Dash's tui rows and clears stale active pointers", () => {
     const shell = svc.add('t1', { kind: 'shell', label: '1' });
-    const tui = svc.add('t1', {
-      kind: 'tui',
-      featureId: 'ports',
-      label: 'Ports',
-      id: 'tui:ports:t1',
-    });
-    svc.setActive('t1', tui.id);
-    expect(svc.getActive('t1')).toBe(tui.id);
+    db.prepare(
+      `INSERT INTO drawer_tabs (id, task_id, kind, feature_id, label, position, created_at)
+       VALUES ('tui:ports:t1', 't1', 'tui', 'ports', 'Ports', 1, 0)`,
+    ).run();
+    svc.setActive('t1', 'tui:ports:t1');
+    expect(svc.getActive('t1')).toBe('tui:ports:t1');
 
     const swept = svc.sweepEphemeralTabs();
 
@@ -148,7 +138,7 @@ describe('DrawerTabsService', () => {
     expect(svc.list('t1').map((t) => t.id)).toEqual([shell.id]);
   });
 
-  it('sweepEphemeralTabs() is a no-op when no tui rows exist', () => {
+  it('sweepEphemeralTabs() is a no-op when no ephemeral rows exist', () => {
     svc.add('t1', { kind: 'shell', label: '1' });
     expect(svc.sweepEphemeralTabs()).toEqual([]);
     expect(svc.list('t1')).toHaveLength(1);

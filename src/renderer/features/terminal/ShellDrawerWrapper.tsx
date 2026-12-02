@@ -1,11 +1,4 @@
-import {
-  useRef,
-  useCallback,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -28,7 +21,6 @@ interface ShellDrawerWrapperProps {
   onAnimate: () => void;
   onCollapse: () => void;
   onExpand: () => void;
-  onTuiActiveChange?: (active: boolean, canvasPx?: number) => void;
   children: ReactNode;
 }
 
@@ -61,32 +53,14 @@ export function ShellDrawerWrapper({
   onAnimate,
   onCollapse,
   onExpand,
-  onTuiActiveChange,
   children,
 }: ShellDrawerWrapperProps) {
-  const groupRef = useRef<HTMLDivElement>(null);
   // The default size follows the collapsed state at mount only: a changing
   // defaultSize re-registers the panel, which forgets the size to expand to.
   const [startedCollapsed] = useState(collapsed);
 
-  // Side-car TUI start screens need a minimum height to render fully.
-  const ensureHeight = useCallback(
-    (px: number) => {
-      const total = groupRef.current?.clientHeight ?? 0;
-      const panel = panelRef.current;
-      if (!panel || total <= 0) return;
-      const pct = Math.min(90, (px / total) * 100);
-      if (panel.isCollapsed() || panel.getSize().asPercentage < pct) {
-        onAnimate();
-        panel.expand();
-        if (panel.getSize().asPercentage < pct) panel.resize(`${pct}%`);
-      }
-    },
-    [panelRef, onAnimate],
-  );
-
   return (
-    <div ref={groupRef} className="h-full">
+    <div className="h-full">
       <ResizablePanelGroup
         orientation="vertical"
         autoSaveId="task-terminal"
@@ -132,8 +106,6 @@ export function ShellDrawerWrapper({
                   onAnimate();
                   expandShellDrawer(panel);
                 }}
-                onEnsureHeight={ensureHeight}
-                onTuiActiveChange={onTuiActiveChange}
               />
             </div>
           </div>

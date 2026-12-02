@@ -116,7 +116,6 @@ interface RightInspectorProps {
   onNarrow: () => void;
   onCloseDiff: () => void;
   shellDrawerRef: RefObject<PanelImperativeHandle | null>;
-  onTuiActiveChange: (active: boolean, canvasPx?: number) => void;
   onTaskSettings: () => void;
   /** The view tabs' least width (px), as measured: the host keeps the sidebar
    *  that wide (`viewRowMinPx`), so the labels read in full. */
@@ -150,7 +149,6 @@ export function RightInspector({
   onNarrow,
   onCloseDiff,
   shellDrawerRef,
-  onTuiActiveChange,
   onTaskSettings,
   onTabsMinWidth,
   railed,
@@ -606,7 +604,6 @@ export function RightInspector({
                     onAnimate={() => setShellDrawerAnimating(true)}
                     onCollapse={() => settleShellDrawer(true)}
                     onExpand={() => settleShellDrawer(false)}
-                    onTuiActiveChange={onTuiActiveChange}
                   >
                     {/* Mounted while open, out of sight while narrow: its tabs,
                     scroll and unsaved edits wait for the next file to open. */}

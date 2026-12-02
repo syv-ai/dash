@@ -50,10 +50,7 @@ export class DrawerTabsService {
       createdAt,
     };
 
-    // TUI tabs never steal focus — they announce themselves via the tab
-    // header styling instead. Any other kind becomes active when the task
-    // has no active tab yet (covers the shell seeded after a TUI tab).
-    if (opts.kind !== 'tui' && this.getActive(taskId) === null) {
+    if (this.getActive(taskId) === null) {
       this.setActiveInternal(taskId, id);
     }
     this.emit(taskId);
@@ -61,7 +58,7 @@ export class DrawerTabsService {
   }
 
   /**
-   * The task's first shell tab unless it has one (a TUI tab doesn't count). One
+   * The task's first shell tab unless it has one (a service tab doesn't count). One
    * synchronous call, so two drawers on a task can't both add it.
    */
   ensureShell(taskId: string, opts: { id: string; label: string }): Tab | null {
@@ -99,8 +96,9 @@ export class DrawerTabsService {
   }
 
   /**
-   * At boot, delete the 'tui' and 'service' rows: their processes died with
-   * Dash, and a stale row would collide with the re-added tab. Returns the
+   * At boot, delete the 'service' rows (and 'tui' ones an older Dash left):
+   * their processes died with Dash, and a stale row would collide with the
+   * re-added tab. Returns the
    * task ids that had rows cleared.
    */
   sweepEphemeralTabs(): string[] {

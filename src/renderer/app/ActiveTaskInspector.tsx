@@ -42,7 +42,6 @@ export function ActiveTaskInspector({ railed }: { railed: boolean }) {
       onNarrow={actions.narrowEditor}
       onCloseDiff={() => actions.closeEditor(task.path)}
       shellDrawerRef={refs.shellDrawerPanel}
-      onTuiActiveChange={actions.tuiPanelActive}
       onTaskSettings={() => openTaskSettings(task.id)}
       onTabsMinWidth={actions.setInspectorTabsPx}
       railed={railed}

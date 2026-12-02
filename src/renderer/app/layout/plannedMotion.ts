@@ -81,8 +81,7 @@ export function createPlannedMotion({
 
   // Ends the running plan, as `how` says, and lets its content go. Its owed
   // move and `done` run last, so a plan its `done` starts is left be.
-  // `allFlags`: clear the `animate` flags whoever set them (another ease, the
-  // TUI's resize).
+  // `allFlags`: clear the `animate` flags whoever set them (another ease).
   const end = (how: 'drop' | 'finish' = 'drop', allFlags = false) => {
     const ending = endRunning;
     endRunning = () => {};

@@ -215,7 +215,9 @@ describe('TerminalSessionManager: what kind of pane', () => {
   it('only an agent pane is a task pane', () => {
     expect(agent().isTaskPane).toBe(true);
     expect(shell().isTaskPane).toBe(false);
-    expect(new TSM({ id: 'tui:x', cwd: '/w', isTui: true }).isTaskPane).toBe(false);
+    expect(
+      new TSM({ id: 'service:t1:web', cwd: '/w', shellOnly: true, mainOwned: true }).isTaskPane,
+    ).toBe(false);
     expect(new TSM({ id: 'session:job1', cwd: '/w' }).isTaskPane).toBe(false);
   });
 
@@ -466,8 +468,8 @@ describe('TerminalSessionManager: PTY exit', () => {
     expect(s.isLive).toBe(false);
   });
 
-  it('a side-car TUI that exits says so and does not respawn', async () => {
-    const s = new TSM({ id: 'service:t1:web', cwd: '/w', isTui: true, shellOnly: true });
+  it('a service that exits says so and does not respawn', async () => {
+    const s = new TSM({ id: 'service:t1:web', cwd: '/w', mainOwned: true, shellOnly: true });
     await s.restart();
     api.order.length = 0;
     api.emitExit('service:t1:web', { exitCode: 1 });

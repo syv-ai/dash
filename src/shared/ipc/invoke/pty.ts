@@ -56,10 +56,7 @@ export interface PtyInvoke {
   'pty:restartSession': Invoke<'ptyRestartSession', [taskId: string], IpcResponse<void>>;
   'pty:listForTask': Invoke<
     'ptyListForTask',
-    [
-      taskId: string,
-      opts?: { kinds?: ('agent' | 'shell' | 'tui' | 'service')[]; featureId?: string },
-    ],
+    [taskId: string, opts?: { kinds?: ('agent' | 'shell' | 'service')[]; featureId?: string }],
     IpcResponse<string[]>
   >;
   'pty:enableRemoteControl': Invoke<'ptyRemoteControlEnable', [ptyId: string], IpcResponse<void>>;

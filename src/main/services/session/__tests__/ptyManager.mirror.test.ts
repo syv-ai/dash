@@ -35,7 +35,6 @@ function spawnService(id: string, command: string): Promise<unknown> {
     owner: null,
     taskId: 't1',
     featureId: 'ports',
-    kind: 'service',
   });
 }
 

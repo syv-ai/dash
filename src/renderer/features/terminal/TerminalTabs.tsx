@@ -1,12 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
-import {
-  useDrawerFocusRequests,
-  useDrawerTabHost,
-  useFocusOnExpand,
-  useTuiDrawer,
-} from './engine/useXtermHost';
+import { useDrawerFocusRequests, useDrawerTabHost, useFocusOnExpand } from './engine/useXtermHost';
 import {
   addShellTab,
   closeDrawerTab,
@@ -88,10 +83,9 @@ function computeTabLayout(
   };
 }
 
-/** A tab's tint: TUI tabs are Dash speaking (primary), a service keeps the
- *  port-terminal wash, a shell is plain. */
-function toneOf(kind: Tab['kind'] | undefined): 'primary' | 'service' | 'plain' {
-  return kind === 'tui' ? 'primary' : kind === 'service' ? 'service' : 'plain';
+/** A tab's tint: a service keeps the port-terminal wash, a shell is plain. */
+function toneOf(kind: Tab['kind'] | undefined): 'service' | 'plain' {
+  return kind === 'service' ? 'service' : 'plain';
 }
 
 interface TerminalTabsProps {
@@ -101,14 +95,6 @@ interface TerminalTabsProps {
   label?: string;
   onCollapse: () => void;
   onExpand: () => void;
-  /** Grow the drawer to at least this many px (expands first if collapsed). */
-  onEnsureHeight?: (px: number) => void;
-  /**
-   * Fires true while a side-car TUI tab is the active tab (with the pinned
-   * canvas width in px so the host can size the panel to hug it), false
-   * otherwise.
-   */
-  onTuiActiveChange?: (active: boolean, canvasPx?: number) => void;
 }
 
 export function TerminalTabs({
@@ -118,16 +104,12 @@ export function TerminalTabs({
   label = 'Terminal',
   onCollapse,
   onExpand,
-  onEnsureHeight,
-  onTuiActiveChange,
 }: TerminalTabsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   useWatch(drawerTabsFeed, taskId);
   const { tabs, activeTabId, liveIds } = useResource(drawerTabs, taskId).data ?? NO_DRAWER_TABS;
-  // TUI tabs pulse until first activated.
-  const [seenTuiIds, setSeenTuiIds] = useState<Set<string>>(new Set());
   const pendingFocusRef = useRef<string | null>(null);
   // A hidden row lays out every tab off-screen so even tabs in the dropdown
   // have a real measured width (an estimate would over- or under-fill the bar).
@@ -137,19 +119,12 @@ export function TerminalTabs({
   const [, setWidthsVersion] = useState(0);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
-  const activeKind = activeTab?.kind;
-  if (activeTab?.kind === 'tui' && !seenTuiIds.has(activeTab.id)) {
-    setSeenTuiIds(new Set(seenTuiIds).add(activeTab.id));
-  }
-  useTuiDrawer(activeKind === 'tui' ? activeTabId : null, onEnsureHeight, onTuiActiveChange);
 
-  // 'service' tabs are TUI-like for attach: main spawned the PTY (never
-  // self-spawn a shell) and output won't redraw on reattach, so it replays.
+  // Main spawned a service tab's PTY (never self-spawn a shell) and its output
+  // won't redraw on reattach, so it replays.
   useDrawerTabHost(
     containerRef,
-    activeTab
-      ? { id: activeTab.id, cwd, isTui: activeTab.kind === 'tui' || activeTab.kind === 'service' }
-      : null,
+    activeTab ? { id: activeTab.id, cwd, mainOwned: activeTab.kind === 'service' } : null,
     pendingFocusRef,
   );
 
@@ -218,21 +193,15 @@ export function TerminalTabs({
 
   /** A strip tab, or (`measuring`) its copy in the measuring row. */
   function renderTab(tab: Tab, measuring = false) {
-    // TUI tabs are Dash speaking, so they take a tint; a service tab keeps the
-    // port-terminal wash, so it reads apart from a plain shell.
-    const isHotTui = tab.kind === 'tui' && !seenTuiIds.has(tab.id);
+    // A service tab keeps the port-terminal wash, so it reads apart from a
+    // plain shell.
     const closeable = tabs.length > 1;
-    const showDot = isHotTui || (tab.kind !== 'tui' && liveIds.includes(tab.id));
-    // A wizard not yet opened takes the unseen dot, a running service the
-    // live port's green; a plain shell's process says nothing about an
-    // outcome, so its dot is neutral. A service is a steady state (solid);
-    // shells and unseen wizards breathe a few times, then hold, as an unseen
-    // agent's dot does.
-    const dotColor = isHotTui
-      ? 'bg-state-unseen'
-      : tab.kind === 'service'
-        ? 'bg-state-done'
-        : 'bg-icon';
+    const showDot = liveIds.includes(tab.id);
+    // A running service takes the live port's green; a plain shell's process
+    // says nothing about an outcome, so its dot is neutral. A service is a
+    // steady state (solid); a shell's breathes a few times, then holds, as an
+    // unseen agent's dot does.
+    const dotColor = tab.kind === 'service' ? 'bg-state-done' : 'bg-icon';
     return (
       <PillTab
         key={tab.id}
@@ -260,25 +229,20 @@ export function TerminalTabs({
     );
   }
 
-  const hasUnseenTui = tabs.some((t) => t.kind === 'tui' && !seenTuiIds.has(t.id));
   const hasLiveService = tabs.some((t) => t.kind === 'service' && liveIds.includes(t.id));
-  const activeTabIsTui = activeKind === 'tui';
 
-  // Shell/service tabs live in the scrolling track; TUI tabs are right-aligned.
-  const stripTabs = tabs.filter((t) => t.kind !== 'tui');
   const { visibleTabs, overflowTabs } = computeTabLayout(
-    stripTabs,
+    tabs,
     activeTabId,
     fit,
     tabWidthsRef.current,
   );
 
-  // The tabs in the strip's order (shells and services, then TUIs): a switch
-  // slides the active tab's tint along them and the terminal in from the side
+  // The tabs in the strip's order: a switch slides the active tab's tint along them and the terminal in from the side
   // of travel (only its place moves: the session stays attached, and a
   // translate changes neither its size nor its device-pixel box), and a
   // sideways scroll over the strip or the terminal steps along them.
-  const order = [...stripTabs, ...tabs.filter((t) => t.kind === 'tui')].map((t) => t.id);
+  const order = tabs.map((t) => t.id);
   const activeTone = toneOf(tabs.find((t) => t.id === activeTabId)?.kind);
   useSlideIn(paneRef, activeTabId, order);
   // Over the strip or the terminal under it (xterm doesn't scroll sideways).
@@ -291,7 +255,7 @@ export function TerminalTabs({
         <DrawerBar
           icon={<Terminal size={14} strokeWidth={1.8} />}
           label={label}
-          signal={hasUnseenTui ? 'unseen' : hasLiveService ? 'live' : null}
+          live={hasLiveService}
           onExpand={onExpand}
         />
       ) : (
@@ -311,7 +275,7 @@ export function TerminalTabs({
               aria-hidden
               className="absolute left-0 top-0 flex items-center gap-0.5 h-full opacity-0 pointer-events-none"
             >
-              {stripTabs.map((t) => renderTab(t, true))}
+              {tabs.map((t) => renderTab(t, true))}
             </div>
             <div
               ref={trackRef}
@@ -319,7 +283,6 @@ export function TerminalTabs({
             >
               {visibleTabs.map((t) => renderTab(t))}
             </div>
-            {tabs.filter((t) => t.kind === 'tui').map((t) => renderTab(t))}{' '}
           </Tabs>
           {/* The overflow keeps every tab and the trailing +/collapse controls
               reachable when the panel is narrow. */}
@@ -387,14 +350,12 @@ export function TerminalTabs({
           </IconButton>
         </div>
       )}
-      {/* Always in the DOM, to avoid a re-attach on expand. A TUI's pinned
-          80-col frame is centred, so it reads as a dialog. */}
+      {/* Always in the DOM, to avoid a re-attach on expand. */}
       <div ref={paneRef} className="relative min-h-0 flex-1">
         <div
           ref={containerRef}
           className={cn(
             'terminal-container terminal-drawer',
-            activeTabIsTui && 'tui-canvas-host',
             collapsed ? 'h-0 overflow-hidden' : 'h-full px-2 pb-1.5',
           )}
         />

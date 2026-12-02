@@ -76,7 +76,7 @@ describe('drawerTabs: what loads', () => {
       activeTabId: 'shell:t1',
       liveIds: ['service:t1:web'],
     });
-    expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['tui', 'service'] });
+    expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['service'] });
   });
 
   it('a part main fails to answer keeps what the task had', async () => {

@@ -1,6 +1,6 @@
 /**
  * Clack-style message blocks for lines Dash writes into terminals itself,
- * matching the @clack/prompts look of the ports side-car TUI:
+ * in the @clack/prompts look:
  *
  *   │
  *   ■  headline            (◇ info · ■ error · ▲ warn, tone-colored)

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import { panelEaseMs, type PanelImperativeHandle } from '@renderer/ui/primitives';
+import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
@@ -40,14 +40,9 @@ import { createPlannedMotion, type MotionPlan, type MotionState } from './planne
  * expanded follows the active task's editor, which `layoutModule` watches.
  */
 
-/** Chrome around the pinned TUI canvas (panel padding + drawer gutter), in px. */
-const TUI_PANEL_CHROME_PX = 52;
-/** The canvas has built-in right whitespace, so the hugging panel can sit narrower. */
-const TUI_PANEL_WIDTH_SCALE = 0.85;
-/** Bounds for the hugged right-panel width (%): the panel's min, and the
- *  widest a narrow sidebar opens at. */
-export const TUI_PANEL_MIN_PCT = 14;
-export const TUI_PANEL_MAX_PCT = 40;
+/** The task sidebar's least share (%), and the widest it opens at narrow. */
+export const INSPECTOR_MIN_PCT = 14;
+const INSPECTOR_NARROW_MAX_PCT = 40;
 /** The task sidebar's widest (expanded): wide enough that the centre can go
  *  down to its own floor, MAIN_MIN_PX, beside a review. */
 export const INSPECTOR_MAX_PCT = 85;
@@ -107,7 +102,7 @@ export const sidebarMinSize = (s: LayoutState): number =>
 /** The task sidebar's least width: its view row's once measured (its tabs'
  *  labels in full), its floor share until then. */
 export const inspectorMinSize = (s: LayoutState): number | string =>
-  s.inspectorTabsPx === undefined ? `${TUI_PANEL_MIN_PCT}%` : viewRowMinPx(s.inspectorTabsPx);
+  s.inspectorTabsPx === undefined ? `${INSPECTOR_MIN_PCT}%` : viewRowMinPx(s.inspectorTabsPx);
 
 /** Whether the active task's editor shows expanded. */
 export function selectExpanded(
@@ -159,7 +154,6 @@ export function createLayout() {
   // Whether the width the task sidebar comes back at is the expanded one
   // (set however it collapsed).
   let expandedAtCollapse = false;
-  let sizeBeforeTui: number | null = null;
   // The width (%) the panel had when the user last hid it: showing goes back
   // to it (the library's own is out of reach, and the motion holds the
   // content at it before the panel opens).
@@ -230,7 +224,7 @@ export function createLayout() {
         expanded,
         restored,
         widths,
-        narrowMax: TUI_PANEL_MAX_PCT,
+        narrowMax: INSPECTOR_NARROW_MAX_PCT,
       }) ?? restored;
     // A switch finishes the show before React swaps the task in: the
     // terminal it focuses would be the outgoing task's.
@@ -340,7 +334,12 @@ export function createLayout() {
       const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
       const listPx = list?.getBoundingClientRect().width;
       if (listPx) {
-        width = narrowFromList({ groupPx, listPx, min: TUI_PANEL_MIN_PCT, max: TUI_PANEL_MAX_PCT });
+        width = narrowFromList({
+          groupPx,
+          listPx,
+          min: INSPECTOR_MIN_PCT,
+          max: INSPECTOR_NARROW_MAX_PCT,
+        });
         // The split holds till the ease ends, its list where it was.
         listPct = (listPx / (panel.getSize().inPixels - SIDEBAR_GUTTER_PX)) * 100;
       }
@@ -457,7 +456,7 @@ export function createLayout() {
               inspector: inspectorBefore,
               leftBefore,
               leftAfter: panel.getSize().asPercentage,
-              min: TUI_PANEL_MIN_PCT,
+              min: INSPECTOR_MIN_PCT,
               max: INSPECTOR_MAX_PCT,
             })}%`,
           );
@@ -475,10 +474,7 @@ export function createLayout() {
         return;
       }
       shownPct = panel.getSize().asPercentage;
-      // The TUI's hugging width isn't a width the user chose.
-      if (sizeBeforeTui === null) {
-        saveInspectorWidth(get().expanded ? 'expanded' : 'narrow', panel.getSize().asPercentage);
-      }
+      saveInspectorWidth(get().expanded ? 'expanded' : 'narrow', panel.getSize().asPercentage);
       const hadFocus = inspectorBody.current?.contains(document.activeElement) ?? false;
       runMotion({
         hold: { width: Math.round(panel.getSize().inPixels), to: 'hidden' },
@@ -556,39 +552,6 @@ export function createLayout() {
      *  seen. */
     editorShown: () => get().expanded && inspector?.isCollapsed() === false,
 
-    /**
-     * While a side-car TUI is the active drawer tab, size the task sidebar to
-     * hug its pinned canvas (clack can't reflow); the user's width comes back
-     * when it ends. A collapsed sidebar is never expanded by it.
-     */
-    tuiPanelActive(active: boolean, canvasPx?: number) {
-      const panel = inspector;
-      if (!panel) return;
-      if (active) {
-        // canvasPx may be 0/undefined on the first frame: wait for a real one.
-        if (!canvasPx || sizeBeforeTui !== null) return;
-        if (panel.isCollapsed()) return;
-        const targetPct = Math.max(
-          TUI_PANEL_MIN_PCT,
-          Math.min(
-            TUI_PANEL_MAX_PCT,
-            (((canvasPx + TUI_PANEL_CHROME_PX) * TUI_PANEL_WIDTH_SCALE) / window.innerWidth) * 100,
-          ),
-        );
-        sizeBeforeTui = panel.getSize().asPercentage;
-        set({ taskSidebarAnimating: true });
-        panel.resize(`${targetPct}%`);
-        clearAnimating('taskSidebarAnimating', panelEaseMs());
-      } else {
-        const prev = sizeBeforeTui;
-        sizeBeforeTui = null;
-        if (prev === null || panel.isCollapsed()) return;
-        set({ taskSidebarAnimating: true });
-        panel.resize(`${prev}%`);
-        clearAnimating('taskSidebarAnimating', panelEaseMs());
-      }
-    },
-
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
       useSettings.getState().setSidebarCollapsed(true);
@@ -616,7 +579,7 @@ export function createLayout() {
         expanded: get().expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
-        narrowMax: TUI_PANEL_MAX_PCT,
+        narrowMax: INSPECTOR_NARROW_MAX_PCT,
       });
       if (width !== null) panel.resize(`${width}%`);
     },

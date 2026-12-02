@@ -38,12 +38,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
       className={cn('ports-drawer-enter flex h-full flex-col', collapsed && 'border-t border-line')}
     >
       {collapsed ? (
-        <DrawerBar
-          label={LABEL}
-          status={status}
-          signal={state.anyRunning ? 'live' : null}
-          onExpand={onExpand}
-        />
+        <DrawerBar label={LABEL} status={status} live={state.anyRunning} onExpand={onExpand} />
       ) : (
         <div className="ports-header flex items-center h-10 shrink-0 border-t border-line">
           <span className="ports-label type-subheading ml-3 uppercase tracking-widest">

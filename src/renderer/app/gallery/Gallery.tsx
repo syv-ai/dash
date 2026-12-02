@@ -1083,9 +1083,6 @@ function PillTabs() {
         <PillTab tone="service" value="api">
           api
         </PillTab>
-        <PillTab tone="primary" value="ports">
-          Ports setup
-        </PillTab>
       </Strip>
     </Section>
   );

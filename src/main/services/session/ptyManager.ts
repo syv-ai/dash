@@ -45,7 +45,7 @@ import { dropTaskInbox } from './taskInbox';
 import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/types';
 import { ptyTaskId, sessionPtyId } from '@shared/ptyIds';
 
-export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
+export type PtyKind = 'agent' | 'shell' | 'service';
 
 // ── Session access port ──────────────────────────────────────
 // control/taskAccess builds a task's Dash access; main.ts hands it in so
@@ -139,16 +139,13 @@ function persistAndDisposeMirror(id: string, record: PtyRecord): void {
   const mirror = record.mirror;
   record.mirror = null;
   if (!mirror) return;
-  // TUI tabs never restore from file snapshots (their side-car is torn down
-  // and re-offered instead) — persisting would only leave orphan files.
-  if (record.kind !== 'tui') persistMirrorSync(id, mirror);
+  persistMirrorSync(id, mirror);
   mirror.dispose();
 }
 
 /** Serialize every live mirror to disk — before-quit + crash-resilience interval. */
 export function persistAllMirrors(): void {
   for (const [id, record] of ptys) {
-    if (record.kind === 'tui') continue;
     if (record.mirror) persistMirrorSync(id, record.mirror);
   }
 }
@@ -287,7 +284,7 @@ function refreshActivePtyHooks(): void {
 
 /** Live PTYs by kind (the dev memory log). */
 export function ptyCounts(): Record<PtyKind, number> {
-  const counts: Record<PtyKind, number> = { agent: 0, shell: 0, tui: 0, service: 0 };
+  const counts: Record<PtyKind, number> = { agent: 0, shell: 0, service: 0 };
   for (const record of ptys.values()) counts[record.kind] += 1;
   return counts;
 }
@@ -1594,7 +1591,7 @@ export function listForTask(
   return result;
 }
 
-/** Spawn a command in a PTY (a side-car TUI by default, or a service) for a drawer tab. */
+/** Spawn a service's command in a PTY for its drawer tab. */
 export async function startCommandPty(options: {
   id: string;
   command: string;
@@ -1607,8 +1604,6 @@ export async function startCommandPty(options: {
   owner: WebContents | null;
   taskId: string;
   featureId: string;
-  /** PTY registry kind. Side-car TUIs (default) vs user-facing service runs. */
-  kind?: 'tui' | 'service';
   /** Only when the process exits on its own: killPty removes the record first. */
   onExit?: (info: PtyExit) => void;
 }): Promise<{ reattached: boolean }> {
@@ -1633,7 +1628,7 @@ export async function startCommandPty(options: {
     cwd: options.cwd,
     isDirectSpawn: false,
     owner: options.owner,
-    kind: options.kind ?? 'tui',
+    kind: 'service',
     taskId: options.taskId,
     featureId: options.featureId,
     jobId: null,

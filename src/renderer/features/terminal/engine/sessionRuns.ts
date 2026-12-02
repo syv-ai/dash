@@ -42,8 +42,8 @@ export interface SessionHost {
   readonly id: string;
   readonly cwd: string;
   readonly shellOnly: boolean;
-  /** The PTY is main's (a side-car TUI or a service run): never spawn one here. */
-  readonly isTui: boolean;
+  /** The PTY is main's (a service run): never spawn one here. */
+  readonly mainOwned: boolean;
   /** A session started outside Dash, attached by job id. */
   readonly foreign: boolean;
 
@@ -153,12 +153,12 @@ export async function runAttach(
     host.bufferStartup();
 
     if (host.shellOnly) {
-      // A TUI or service tab whose backing PTY is gone: the orchestrator or
-      // side-car died. Falling back to a shell would hide the failure behind
-      // a plausible-looking prompt, so say so and stop.
-      if (host.isTui) {
+      // A service tab whose backing PTY is gone: the service died. Falling
+      // back to a shell would hide the failure behind a plausible-looking
+      // prompt, so say so and stop.
+      if (host.mainOwned) {
         const targets = await port.ptyListForTask(ptyTaskId(host.id) ?? '', {
-          kinds: ['tui', 'service'],
+          kinds: ['service'],
         });
         if (await overtaken(false)) return;
         const exists = targets.success && targets.data && targets.data.includes(host.id);

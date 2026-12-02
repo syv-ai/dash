@@ -40,18 +40,6 @@ import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
 
-/**
- * Fixed side-car terminal dimensions. Clack's resize handler re-renders with
- * a fragile diff that garbles when dims change, so the canvas is truly pinned:
- * the PTY spawns at these dims and xterm is locked to them, never fit-resized.
- * 52 cols fit the right panel at its widened size down to the app's 1200px
- * minimum window, with margin; the canvas is left-aligned so the gutter
- * survives a narrower panel. 15 rows clear the tallest screen's header,
- * wrapped copy and three options.
- */
-const TUI_COLS = 52;
-const TUI_ROWS = 15;
-
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
 // mark must clear baseline usage or the trim fires constantly.
@@ -63,12 +51,12 @@ const MIN_SCROLLBACK = 10_000;
 // main's mirror restores only its last 1,000 lines on a reload anyway, so a
 // hidden shell can't hold 100k lines (118 MB of heap at 86 columns,
 // measured) for nobody to see. Lines trimmed while hidden don't come back
-// when it is shown again. [provisional]
+// when it is shown again.
 const SHELL_SCROLLBACK = 100_000;
 // An agent pane is a `claude attach` view: the session keeps its own history
 // and repaints on every attach, so the pane needs no deep scrollback (10k
 // lines: 12 MB at 86 columns, against 118 MB for 100k). Claude Code's
-// fullscreen TUI uses the alternate screen, which has none. [provisional]
+// fullscreen TUI uses the alternate screen, which has none.
 const AGENT_SCROLLBACK = MIN_SCROLLBACK;
 
 export type { DetachedInfo };
@@ -132,13 +120,7 @@ export class TerminalSessionManager {
   // ghost shows until real output wipes it. True only while it is on screen.
   private placeholderActive = false;
   readonly shellOnly: boolean;
-  readonly isTui: boolean;
-  /**
-   * Side-car clack TUIs (`tui:` ids) render on a fixed TUI_COLS×TUI_ROWS
-   * canvas: clack never repaints on resize, so they are exempt from fitting.
-   * Service tabs share isTui but stay fitted.
-   */
-  private readonly pinnedTui: boolean;
+  readonly mainOwned: boolean;
   private themeId: string;
   // Claude Code's TUI rewrites cells continuously, so xterm drops the selection
   // before the copy shortcut; the copy keys fall back to the last non-empty one.
@@ -149,11 +131,11 @@ export class TerminalSessionManager {
     isDark?: boolean;
     shellOnly?: boolean;
     /**
-     * True when the underlying PTY was spawned by main (side-car TUIs and
-     * service runs). The attach path then verifies the PTY exists instead
-     * of falling back to a shell, and renders an error line if it's gone.
+     * True when the underlying PTY was spawned by main (a service run). The
+     * attach path then verifies the PTY exists instead of falling back to a
+     * shell, and renders an error line if it's gone.
      */
-    isTui?: boolean;
+    mainOwned?: boolean;
     themeId?: string;
     /** Hears its resizes, fits and output (see `ResizeVeil`). */
     onActivity?: (activity: TerminalActivity) => void;
@@ -172,9 +154,8 @@ export class TerminalSessionManager {
     this.liveCwd = opts.cwd;
     this.isDark = opts.isDark ?? true;
     this.shellOnly = opts.shellOnly ?? false;
-    this.isTui = opts.isTui ?? false;
+    this.mainOwned = opts.mainOwned ?? false;
     const pty = parsePtyId(opts.id);
-    this.pinnedTui = this.isTui && pty.kind === 'tui';
     this.foreignJobId = pty.kind === 'session' ? pty.jobId || null : null;
     this.themeId = opts.themeId ?? 'default';
     this.scrollbackCap = this.shellOnly ? SHELL_SCROLLBACK : AGENT_SCROLLBACK;
@@ -191,7 +172,7 @@ export class TerminalSessionManager {
       // Shell-only sessions sit on the right pane's glass, which shows through.
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
-      cursorBlink: !this.pinnedTui,
+      cursorBlink: true,
       // OSC 8 links of any scheme go to the opener with the text they show:
       // main asks when that text names another target, since only main knows
       // the real path, the host and the task root to classify it.
@@ -307,7 +288,7 @@ export class TerminalSessionManager {
       id: this.id,
       cwd: this.cwd,
       shellOnly: this.shellOnly,
-      isTui: this.isTui,
+      mainOwned: this.mainOwned,
       foreign: this.foreignJobId !== null,
       get container() {
         return session.currentContainer;
@@ -421,9 +402,6 @@ export class TerminalSessionManager {
     if (!this.opened) {
       this.terminal.open(container);
       this.opened = true;
-      if (this.pinnedTui) {
-        this.terminal.resize(TUI_COLS, TUI_ROWS);
-      }
       const bg = this.effectiveTheme(resolveTheme(this.themeId, this.isDark)).background;
       if (this.terminal.element && bg) {
         this.terminal.element.style.backgroundColor = bg;
@@ -475,11 +453,9 @@ export class TerminalSessionManager {
     // Size the grid to the pane before spawning so the PTY's initial cols
     // match the visible width. Otherwise the process spawns against xterm's
     // default 80 cols and visibly reflows once the first rAF fit lands.
-    if (!this.pinnedTui) {
-      const initDims = this.proposeDims();
-      if (initDims && initDims.cols > 0 && initDims.rows > 0) {
-        this.terminal.resize(initDims.cols, initDims.rows);
-      }
+    const initDims = this.proposeDims();
+    if (initDims && initDims.cols > 0 && initDims.rows > 0) {
+      this.terminal.resize(initDims.cols, initDims.rows);
     }
   }
 
@@ -487,9 +463,9 @@ export class TerminalSessionManager {
     result: { isDirectSpawn: boolean; showShellPlaceholder: boolean; autoFocus?: boolean },
     token: OpToken,
   ): void {
-    // Ink (direct spawns) and clack (pinned TUIs) draw their own caret; xterm's
-    // would blink at the wrong position.
-    if ((result.isDirectSpawn && !this.shellOnly) || this.pinnedTui) {
+    // Ink (direct spawns) draws its own caret; xterm's would blink at the
+    // wrong position.
+    if (result.isDirectSpawn && !this.shellOnly) {
       this.terminal.write('\x1b[?25l');
     }
 
@@ -513,9 +489,7 @@ export class TerminalSessionManager {
       // would send \x1b[I as PTY input before the new Ink process is ready,
       // causing stray "O"/"I" chars in the input field.
       this.terminal.write('\x1b[?1004l');
-      // Fitting a pinned TUI mid-drawer animation shrank the PTY to transitional
-      // dims and garbled the clack frame.
-      if (!this.pinnedTui) this.fitTerminal();
+      this.fitTerminal();
       if (result.autoFocus !== false) {
         this.terminal.focus();
       }
@@ -613,10 +587,10 @@ export class TerminalSessionManager {
     return { bufferLines: this.terminal.buffer.normal.length, webgl: this.gpu?.loaded ?? false };
   }
 
-  /** A task's agent pane: not a drawer shell, side-car TUI, service tab or
-   *  foreign session. Only these are kept or disposed by recency. */
+  /** A task's agent pane: not a drawer shell, service tab or foreign
+   *  session. Only these are kept or disposed by recency. */
   get isTaskPane(): boolean {
-    return !this.shellOnly && !this.isTui && this.foreignJobId === null;
+    return !this.shellOnly && !this.mainOwned && this.foreignJobId === null;
   }
 
   /** Mounted in a pane now. */
@@ -629,10 +603,10 @@ export class TerminalSessionManager {
     return this.lifecycle.busy;
   }
 
-  /** A drawer shell (not a side-car TUI or service tab, whose output only
-   *  main can replay). */
+  /** A drawer shell (not a service tab, whose output only main can
+   *  replay). */
   private get isDrawerShell(): boolean {
-    return this.shellOnly && !this.isTui;
+    return this.shellOnly && !this.mainOwned;
   }
 
   get isDetached(): boolean {
@@ -798,13 +772,6 @@ export class TerminalSessionManager {
     this.terminal.focus();
   }
 
-  /** CSS px width of the rendered grid, for the drawer to hug a pinned TUI
-   *  (clack can't reflow); 0 before layout. */
-  getCanvasWidthPx(): number {
-    const screen = this.terminal.element?.querySelector('.xterm-screen') as HTMLElement | null;
-    return screen?.offsetWidth ?? 0;
-  }
-
   /**
    * Columns/rows that fill the padded content box: FitAddon's
    * proposeDimensions without its ~15–19px scrollbar reserve, for a scrollbar
@@ -921,8 +888,7 @@ export class TerminalSessionManager {
     }
 
     // rows+1 then rows forces a SIGWINCH so the TUI redraws in the new palette.
-    // Not for pinned TUIs: clack's ANSI-16 colours re-theme without a repaint.
-    if (this.lifecycle.ptyStarted && this.opened && !this.pinnedTui) {
+    if (this.lifecycle.ptyStarted && this.opened) {
       const dims = this.proposeDims();
       if (dims) {
         const cols = this.ptyCols(dims.cols);
@@ -968,7 +934,6 @@ export class TerminalSessionManager {
   /** Size the xterm grid to the container and sync the PTY: the one place
    *  attach() and the resize observer route through. */
   private fitTerminal(): void {
-    if (this.pinnedTui) return;
     const dims = this.proposeDims();
     if (
       !dims ||
@@ -993,13 +958,12 @@ export class TerminalSessionManager {
   /** Whether a box `height` px tall (visible) fits a different grid than
    *  the one shown: the fit to come will resize it (and the PTY). */
   private gridWillChange(height: number): boolean {
-    if (this.pinnedTui || !this.onActivity || height < 10) return false;
+    if (!this.onActivity || height < 10) return false;
     const dims = this.proposeDims();
     return !!dims && (dims.cols !== this.terminal.cols || dims.rows !== this.terminal.rows);
   }
 
   private fit() {
-    if (this.pinnedTui) return;
     try {
       // Never fit against a hidden container — FitAddon clamps to a 1-row
       // minimum, which would squash the PTY and desync the shell's prompt
@@ -1167,7 +1131,7 @@ export class TerminalSessionManager {
 
       void this.port.ptyKill(this.id);
 
-      const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
+      const fallback = ptyExitFallback(this.id, this.mainOwned, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
         this.lifecycle.stopped();
         this.resetTerminal();

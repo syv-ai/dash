@@ -23,7 +23,6 @@ The state colours also say a process's outcome, read the way an agent's is, and 
 - A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-done` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
 - A commit hook's result (`features/git/CommitRunView`) shows Passed in `state-done` and Failed in `state-fail`, with their counts; Skipped stays neutral.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-done`; skipped stays neutral.
-- A wizard tab not yet opened takes the `state-unseen` dot, on its tab and on the collapsed drawer bar.
 - A failure's mark (Errors, below).
 
 ### Errors

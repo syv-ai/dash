@@ -13,7 +13,7 @@ import {
   INSPECTOR_MAX_PCT,
   inspectorMinSize,
   sidebarMinSize,
-  TUI_PANEL_MIN_PCT,
+  INSPECTOR_MIN_PCT,
   type Layout,
 } from '../layoutStore';
 
@@ -183,7 +183,7 @@ describe('least widths', () => {
   });
 
   it("the inspector's min width is its floor share until its tabs measure, then its view row's", () => {
-    expect(inspectorMinSize(state())).toBe(`${TUI_PANEL_MIN_PCT}%`);
+    expect(inspectorMinSize(state())).toBe(`${INSPECTOR_MIN_PCT}%`);
     layout.actions.setInspectorTabsPx(180);
     expect(inspectorMinSize(state())).toBe(viewRowMinPx(180));
   });
@@ -590,18 +590,10 @@ describe('widths', () => {
     await settle();
     expect(parseFloat(inspector.resizes.at(-1)!)).toBe(INSPECTOR_MAX_PCT);
     // Back again from near its least: never under it.
-    inspector.pct = TUI_PANEL_MIN_PCT + 1;
+    inspector.pct = INSPECTOR_MIN_PCT + 1;
     layout.actions.toggleSidebar();
     await settle();
-    expect(parseFloat(inspector.resizes.at(-1)!)).toBe(TUI_PANEL_MIN_PCT);
-  });
-
-  it('a side-car TUI hugs its canvas within the narrow bounds, and gives the width back', () => {
-    mount();
-    layout.actions.tuiPanelActive(true, 40);
-    expect(inspector.pct).toBe(TUI_PANEL_MIN_PCT);
-    layout.actions.tuiPanelActive(false);
-    expect(inspector.pct).toBe(26);
+    expect(parseFloat(inspector.resizes.at(-1)!)).toBe(INSPECTOR_MIN_PCT);
   });
 });
 

@@ -17,11 +17,11 @@ export type PtyExitFallback =
  */
 export function ptyExitFallback(
   tabId: string,
-  isTui: boolean,
+  mainOwned: boolean,
   shellOnly = parsePtyId(tabId).kind === 'shell',
   reattach = false,
 ): PtyExitFallback {
-  if (isTui) {
+  if (mainOwned) {
     const parsed = parsePtyId(tabId);
     if (parsed.kind === 'service' && !parsed.logs) {
       return {

@@ -23,7 +23,7 @@ const { FakeSession } = vi.hoisted(() => {
       },
     ) {
       this.id = opts.id;
-      this.isTaskPane = !opts.shellOnly && !opts.isTui;
+      this.isTaskPane = !opts.shellOnly && !opts.mainOwned;
       FakeSession.created.push(this);
     }
     attach = vi.fn(async (container: unknown) => {
@@ -107,13 +107,13 @@ describe('SessionRegistry: one session per id', () => {
       id: 'shell:t1',
       cwd: '/w',
       shellOnly: true,
-      isTui: false,
+      mainOwned: false,
     });
     expect(FakeSession.created[0]!.opts).toMatchObject({
       id: 'shell:t1',
       cwd: '/w',
       shellOnly: true,
-      isTui: false,
+      mainOwned: false,
     });
   });
 
@@ -183,7 +183,12 @@ describe('SessionRegistry: dispose', () => {
 
   it("disposeTaskServices takes a task's run and logs tabs, and leaves t10's and its shell", () => {
     for (const id of ['shell:t1', 'service:t1:web', 'service:t1:web:logs', 'service:t10:web']) {
-      registry.getOrCreate({ id, cwd: '/w', shellOnly: true, isTui: id.startsWith('service:') });
+      registry.getOrCreate({
+        id,
+        cwd: '/w',
+        shellOnly: true,
+        mainOwned: id.startsWith('service:'),
+      });
     }
     registry.disposeTaskServices('t1');
     expect(registry.has('service:t1:web') || registry.has('service:t1:web:logs')).toBe(false);
@@ -264,16 +269,16 @@ describe('SessionRegistry: kept terminals (eviction)', () => {
     expect(kept).toHaveLength(KEPT_READY_MIN);
   });
 
-  it('only task panes count: shells, TUIs and service tabs are never evicted by recency', () => {
+  it('only task panes count: shells and service tabs are never evicted by recency', () => {
     registry.setKeptReady(2, () => false);
     registry.getOrCreate({ id: 'shell:a', cwd: '/w', shellOnly: true });
-    registry.getOrCreate({ id: 'tui:a', cwd: '/w', isTui: true });
+    registry.getOrCreate({ id: 'service:a:web', cwd: '/w', shellOnly: true, mainOwned: true });
     fake('shell:a').show();
-    fake('tui:a').show();
+    fake('service:a:web').show();
     fake('shell:a').hide();
-    fake('tui:a').hide();
+    fake('service:a:web').hide();
     viewInTurn(['a', 'b', 'c']);
-    expect(registry.has('shell:a') && registry.has('tui:a')).toBe(true);
+    expect(registry.has('shell:a') && registry.has('service:a:web')).toBe(true);
   });
 
   it('a session not yet shown is not in the recency list, so eviction never takes it', () => {
@@ -296,13 +301,13 @@ describe('SessionRegistry: restarts', () => {
   it('restartAllForTask asks main for the agent and shell PTYs and restarts the mounted ones', async () => {
     registry.getOrCreate({ id: 't1', cwd: '/w' });
     registry.getOrCreate({ id: 'shell:t1', cwd: '/w', shellOnly: true });
-    registry.getOrCreate({ id: 'tui:t1', cwd: '/w', isTui: true });
+    registry.getOrCreate({ id: 'service:t1:web', cwd: '/w', shellOnly: true, mainOwned: true });
     api.ptyListForTask.mockResolvedValue({ success: true, data: ['t1', 'shell:t1', 'gone'] });
     await registry.restartAllForTask('t1');
     expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['agent', 'shell'] });
     expect(fake('t1').restart).toHaveBeenCalledTimes(1);
     expect(fake('shell:t1').restart).toHaveBeenCalledTimes(1);
-    expect(fake('tui:t1').restart).not.toHaveBeenCalled();
+    expect(fake('service:t1:web').restart).not.toHaveBeenCalled();
   });
 
   it('restartAllForTask restarts nothing when main fails', async () => {
