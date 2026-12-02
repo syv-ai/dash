@@ -13,7 +13,7 @@ export const SCROLL_RAIL_BAR_MIN_PX = 8;
 /** A bar's least hit box (taller than it draws, so a short bar is easy to hit). */
 export const SCROLL_RAIL_HIT_MIN_PX = 10;
 
-export interface RailRect {
+export interface ScrollRailRect {
   top: number;
   height: number;
 }
@@ -28,7 +28,7 @@ export function scrollRailBar(
   size: number,
   railHeight: number,
   minPx: number = SCROLL_RAIL_BAR_MIN_PX,
-): RailRect {
+): ScrollRailRect {
   const height = Math.min(Math.max(size * railHeight, minPx), railHeight);
   const middle = (at + size / 2) * railHeight;
   const top = Math.min(Math.max(middle - height / 2, 0), railHeight - height);
