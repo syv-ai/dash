@@ -55,7 +55,13 @@ import {
   Notice,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { DetailSection, ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui/blocks';
+import {
+  CopyButton,
+  DetailSection,
+  ViewPanel,
+  ViewTabs,
+  type ViewTabsOption,
+} from '@renderer/ui/blocks';
 import { useTruncated } from '@renderer/ui/hooks';
 import { IconButton, ListRow } from '@renderer/ui/components';
 import { tildePath } from '@renderer/lib';
@@ -97,13 +103,11 @@ export function AgentView({
   const end =
     pane === 'scratchpad'
       ? scratchpad?.exists && (
-          <IconButton
-            size="sm"
+          <CopyButton
+            text={scratchpad.dir}
             title="Copy scratchpad path"
-            onClick={() => copyText(scratchpad.dir, 'path')}
-          >
-            <Copy size={14} strokeWidth={1.8} />
-          </IconButton>
+            description={scratchpad.dir}
+          />
         )
       : project &&
         memory && (

@@ -1,10 +1,11 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Check, Copy, Loader2, X } from 'lucide-react';
-import { useResource, useWatch } from '@renderer/platform';
+import { useResource, useWatch, writeClipboard } from '@renderer/platform';
 import { remoteControlDialog, remoteControlQr } from './remoteControl';
 import type { RemoteControlState } from '@shared/types';
 import { Button } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogHeader } from '@renderer/ui/blocks';
+import { useFlash } from '@renderer/ui/hooks';
 
 interface RemoteControlModalProps {
   ptyId: string;
@@ -26,7 +27,7 @@ interface RemoteControlBodyProps {
 }
 
 function RemoteControlBody({ ptyId, state }: RemoteControlBodyProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash();
   useWatch(remoteControlDialog, ptyId);
   // Opened with no state: the dialog asked for remote control, and says so
   // until the link arrives.
@@ -34,12 +35,11 @@ function RemoteControlBody({ ptyId, state }: RemoteControlBodyProps) {
   const enabling = askedOnOpen && !state?.url;
   const qrDataUrl = useResource(remoteControlQr, state?.url ?? null).data ?? null;
 
-  const handleCopy = useCallback(() => {
+  const handleCopy = () => {
     if (!state?.url) return;
-    void navigator.clipboard.writeText(state.url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }, [state?.url]);
+    writeClipboard(state.url);
+    flashCopied();
+  };
 
   return (
     <>

@@ -11,8 +11,10 @@
    their common ancestor, keeps `:focus-within`. Without it the actions are
    hidden at the check (`display: none`, or `invisible` reserved) and the
    focus falls to <body>. Plain
-   `:focus-within` would also show them on a row focused by a click. */
-@custom-variant swap-shown (&:is(:where(.group\/swap):hover *, :where(.group\/swap):focus-visible *, :where(.group\/swap):has(:focus-visible) *, :where(.group\/swap):focus-within:not(:focus, :has(:focus)) *, :where(.group\/slot):has([data-state=open]) *));
+   `:focus-within` would also show them on a row focused by a click. A copy
+   button saying Copied (`data-copied`) keeps them shown, so its check
+   doesn't vanish with the pointer. */
+@custom-variant swap-shown (&:is(:where(.group\/swap):hover *, :where(.group\/swap):focus-visible *, :where(.group\/swap):has(:focus-visible) *, :where(.group\/swap):focus-within:not(:focus, :has(:focus)) *, :where(.group\/slot):has([data-state=open]) *, :where(.group\/slot):has([data-copied]) *));
 
 @theme {
   /* ── Role colours: the source of truth ─────────────────────

@@ -1,9 +1,9 @@
 import React from 'react';
-import { AlertCircle, Check, Copy } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
 import { shellQuote } from '@shared/shellQuote';
 import { useControlInfo } from '@renderer/features/control';
-import { useResource, writeClipboard } from '@renderer/platform';
+import { useResource } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
 import { claudeCli } from '@renderer/state/runtime';
@@ -14,9 +14,8 @@ import {
   PermissionModePicker,
 } from '@renderer/features/tasks/views';
 import { Code, Notice, Textarea, TextLink } from '@renderer/ui/primitives';
-import { EnvVarList, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
-import { IconButton, Segmented } from '@renderer/ui/components';
-import { useFlash } from '@renderer/ui/hooks';
+import { CopyButton, EnvVarList, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
+import { Segmented } from '@renderer/ui/components';
 
 const DASH_DEFAULT_ATTRIBUTION =
   '\n\nCo-Authored-By: Claude <noreply@anthropic.com> via Dash <dash@syv.ai>';
@@ -187,8 +186,6 @@ function OrchestratorAccessSection() {
   const enabled = useSettings((s) => s.orchestratorAccess);
   const setEnabled = useSettings((s) => s.setOrchestratorAccess);
   const info = useControlInfo();
-  const [copied, flashCopied] = useFlash();
-
   if (!info?.supported) return null;
   const command = shellQuote(info.dashctlPath);
 
@@ -210,20 +207,7 @@ function OrchestratorAccessSection() {
             <code className="min-w-0 flex-1 truncate font-mono text-xs text-ink-2 select-all">
               {command}
             </code>
-            <IconButton
-              size="sm"
-              title={copied ? 'Copied' : 'Copy path'}
-              onClick={() => {
-                writeClipboard(command);
-                flashCopied();
-              }}
-            >
-              {copied ? (
-                <Check size={14} strokeWidth={1.8} />
-              ) : (
-                <Copy size={14} strokeWidth={1.8} />
-              )}
-            </IconButton>
+            <CopyButton text={command} title="Copy path" />
           </div>
         )}
       </SwitchField>

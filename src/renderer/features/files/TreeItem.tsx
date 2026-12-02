@@ -113,7 +113,9 @@ export function TreeItem({
           )}
           <HoverSwapSlot
             rest={values && <Values values={values} badges={badges} />}
-            actions={actions ?? <CopyButton text={path} title="Copy relative path" />}
+            actions={
+              actions ?? <CopyButton text={path} title="Copy relative path" description={path} />
+            }
           />
         </>
       }

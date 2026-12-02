@@ -17,8 +17,10 @@ const ClipboardWriteContext = React.createContext<ClipboardWrite | null>(null);
 export const ClipboardWriteProvider = ClipboardWriteContext.Provider;
 
 /** Copies `text`; shows a check for a moment once the write has landed. Its
- *  click stays its own, so a copy in a clickable row never opens the row.
- *  `description`: a line under the title in its tooltip (what it copies). */
+ *  click, double click and Enter or Space stay its own, so a copy in a
+ *  clickable row never opens the row; while it says Copied, a hover slot it
+ *  sits in stays shown (`swap-shown`). `description`: a line under the title
+ *  in its tooltip (what it copies). */
 export function CopyButton({
   text,
   title = 'Copy',
@@ -47,6 +49,10 @@ export function CopyButton({
             console.error('[CopyButton] copy failed', error);
           }
         })();
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
       }}
     >
       {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}
