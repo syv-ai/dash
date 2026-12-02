@@ -10,10 +10,22 @@ const serviceRequestSchema = z.discriminatedUnion('op', [
   z.object({ taskId: z.string(), op: z.enum(['startAll', 'stopAll']) }),
 ]);
 
+/** A run that names what main lacks: the runner toasts its own refusals, so
+ *  this one, which comes before it, is toasted here too. */
+function notFound(title: string, reason: string, key: string): never {
+  toastRenderer({ kind: 'error', title, description: reason, key });
+  throw new IpcError(reason, 'NOT_FOUND');
+}
+
 export function registerServiceIpc(): void {
   handle('service:run', [serviceRequestSchema], async (_e, req) => {
     const runner = getServiceRunner();
-    knownTask(req.taskId);
+    try {
+      knownTask(req.taskId);
+    } catch (error) {
+      if (!(error instanceof IpcError)) throw error;
+      notFound("Couldn't find the task", 'Dash no longer has it.', `task:${req.taskId}`);
+    }
     switch (req.op) {
       case 'startAll':
       case 'stopAll':
@@ -24,10 +36,11 @@ export function registerServiceIpc(): void {
         // The row, not the renderer's copy of it: its commands are what runs.
         const port = runner.findPort(req.taskId, req.label);
         if (!port) {
-          // The runner toasts its own refusals; this one comes before it.
-          const message = `No service ${req.label} in task ${req.taskId}`;
-          toastRenderer({ kind: 'error', title: message, key: `service:${req.label}` });
-          throw new IpcError(message, 'NOT_FOUND');
+          notFound(
+            `Couldn't find ${req.label}`,
+            `The task has no service named ${req.label}.`,
+            `service:${req.label}`,
+          );
         }
         const r = await runner[req.op](req.taskId, port);
         if (!r.ok) throw new IpcError(r.message ?? `${req.op} failed`, 'UNAVAILABLE');

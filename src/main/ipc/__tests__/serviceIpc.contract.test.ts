@@ -81,9 +81,12 @@ describe('service:run', () => {
     it(`${op} of a service the task doesn't have runs nothing, and says so`, async () => {
       expect(await invoke('service:run', { taskId: 't1', op, label: 'api' })).toEqual(notFound);
       expect(runner[op]).not.toHaveBeenCalled();
-      expect(toastRenderer).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'error', key: 'service:api' }),
-      );
+      expect(toastRenderer).toHaveBeenCalledWith({
+        kind: 'error',
+        title: "Couldn't find api",
+        description: 'The task has no service named api.',
+        key: 'service:api',
+      });
     });
 
     it(`${op} never runs a command the renderer sends`, async () => {
@@ -115,9 +118,12 @@ describe('service:run', () => {
       expect(runner[op]).toHaveBeenCalledWith('t1');
     });
 
-    it(`${op} of a task Dash doesn't have runs nothing`, async () => {
+    it(`${op} of a task Dash doesn't have runs nothing, and says so`, async () => {
       expect(await invoke('service:run', { taskId: 'nope', op })).toEqual(notFound);
       expect(runner[op]).not.toHaveBeenCalled();
+      expect(toastRenderer).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'error', title: "Couldn't find the task" }),
+      );
     });
   }
 
