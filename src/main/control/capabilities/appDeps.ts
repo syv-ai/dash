@@ -68,9 +68,38 @@ import {
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
-import type { HeldTaskNotice } from '@shared/types';
+import type { HeldTaskNotice, IpcErrorCode } from '@shared/types';
 
 /** Kept apart from the capability modules so their tests run on fakes without electron. */
+
+/**
+ * The HTTP status each app error answers with. A Record, so a new code fails the
+ * type-check until it has one. 401 and 403 are kept for the caller's own token
+ * (server.ts), so Dash's sign-in to a forge failing reads as the upstream's
+ * refusal (502); 400 is dashctl's usage exit, so only a bad argument takes it.
+ */
+const IPC_ERROR_STATUS: Record<IpcErrorCode, number> = {
+  VALIDATION: 400,
+  IS_DIRECTORY: 400,
+  NOT_FOUND: 404,
+  // The state the call needs isn't the one it found: the caller can act on it.
+  CONFLICT: 409,
+  ENV_UNREADABLE: 409,
+  UNTRUSTED_WORKSPACE: 409,
+  UNTRUSTED_ADD_DIR: 409,
+  CANCELLED: 409,
+  UNAUTHORIZED: 502,
+  GH_SIGNED_OUT: 502,
+  AZ_SIGNED_OUT: 502,
+  REMOTE: 502,
+  // A tool or server Dash needs is missing, too old or held for now.
+  UNSUPPORTED_CLI: 503,
+  UNAVAILABLE: 503,
+  GH_MISSING: 503,
+  AZ_MISSING: 503,
+  BUSY: 503,
+  UNKNOWN: 500,
+};
 
 function taskDefaults(projectPath: string) {
   try {
@@ -98,12 +127,10 @@ export function registryDeps(): {
           command: name,
           source: callerKind,
         }),
-      // The folder rule's refusal and an env value Dash can't read are the
-      // caller's conflict, not Dash's failure.
+      // The folder rule's refusal is the caller's conflict, not Dash's failure.
       errorStatus: (err) => {
         if (err instanceof FolderOccupiedError) return 409;
-        if (err instanceof IpcError && err.code === 'ENV_UNREADABLE') return 409;
-        if (err instanceof IpcError && err.code === 'VALIDATION') return 400;
+        if (err instanceof IpcError) return IPC_ERROR_STATUS[err.code];
         return undefined;
       },
     },

@@ -5,6 +5,8 @@ import { SummaryConflictError } from '@main/services/review';
 import { getServiceRunner, taskMessageLog } from '@main/services/session';
 import { taskNoticeBoard } from '@main/services/tasks';
 import { FolderOccupiedError } from '@main/db';
+import { IpcError } from '@main/utils/errors';
+import type { IpcErrorCode } from '@shared/types';
 import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
 
 // The capabilities' tests run on fakes; these pin what appDeps hands them for real.
@@ -13,6 +15,22 @@ describe('appDeps', () => {
     const { errorStatus } = registryDeps().hooks;
     expect(errorStatus?.(new FolderOccupiedError('active task "Busy" uses it'))).toBe(409);
     expect(errorStatus?.(new Error('boom'))).toBeUndefined();
+  });
+
+  it("answers an app error with its code's status, never the caller's own 401 or 403", () => {
+    const { errorStatus } = registryDeps().hooks;
+    const status = (code: IpcErrorCode) => errorStatus?.(new IpcError('x', code));
+    expect(status('VALIDATION')).toBe(400);
+    expect(status('NOT_FOUND')).toBe(404);
+    expect(status('CONFLICT')).toBe(409);
+    expect(status('ENV_UNREADABLE')).toBe(409);
+    expect(status('UNTRUSTED_WORKSPACE')).toBe(409);
+    expect(status('UNAUTHORIZED')).toBe(502);
+    expect(status('GH_SIGNED_OUT')).toBe(502);
+    expect(status('REMOTE')).toBe(502);
+    expect(status('GH_MISSING')).toBe(503);
+    expect(status('BUSY')).toBe(503);
+    expect(status('UNKNOWN')).toBe(500);
   });
 
   it("gives the task capabilities the session registry's address, the message log and the notice board", () => {
