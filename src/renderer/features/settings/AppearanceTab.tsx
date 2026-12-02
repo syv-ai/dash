@@ -5,10 +5,11 @@ import {
   TERMINAL_FONTS,
   resolveTerminalFontValue,
 } from '@renderer/features/terminal';
-import { useIsDark, useSettings } from '@renderer/state/settings';
+import { useSettings } from '@renderer/state/settings';
 import { Select } from '@renderer/ui/primitives';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
 import { Segmented } from '@renderer/ui/components';
+import { useIsDark } from './useIsDark';
 import { SwatchStrip } from './SwatchStrip';
 
 export function AppearanceTab() {

@@ -1,9 +1,8 @@
 import { RightInspector } from '@renderer/features/inspector/views';
 import { useEditors } from '@renderer/features/editor';
 import { openTaskSettings } from '@renderer/features/tasks';
-import { useResolvedTerminalTheme } from '@renderer/features/terminal';
+import { useIsDark, useResolvedTerminalTheme } from '@renderer/features/settings';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
-import { useIsDark } from '@renderer/state/settings';
 import { layout, useLayout } from './layout/layoutStore';
 
 /** The active task's sidebar; it reads the task itself, so the shell doesn't render on its updates. */

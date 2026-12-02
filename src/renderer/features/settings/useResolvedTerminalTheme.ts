@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { ITheme } from '@xterm/xterm';
-import { useIsDark, useSettings } from '@renderer/state/settings';
-import { resolveTheme } from './engine/terminalThemes';
+import { useSettings } from '@renderer/state/settings';
+import { resolveTheme } from '@renderer/features/terminal';
+import { useIsDark } from './useIsDark';
 
 /** The terminal palette Settings picked, in the app's light or dark: what the
  *  task's terminal and the editor beside it paint with. */

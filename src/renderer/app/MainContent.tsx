@@ -14,7 +14,7 @@ import {
   openTaskSettings,
   showCommitGraph,
 } from '@renderer/features/tasks';
-import { useResolvedTerminalTheme } from '@renderer/features/terminal';
+import { useResolvedTerminalTheme } from '@renderer/features/settings';
 import { claudeCli } from '@renderer/state/runtime';
 import {
   selectActiveProject,
