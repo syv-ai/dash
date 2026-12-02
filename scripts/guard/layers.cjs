@@ -1,5 +1,5 @@
 // The layer table: which layer a file is in, and what each layer may import.
-// The one owner of the boundary rules (plan A10). .dependency-cruiser.cjs is
+// The one owner of the boundary rules. .dependency-cruiser.cjs is
 // generated from it (toDepcruiseRules); the tests call classify and allowed.
 //
 // A layer's files are named by specs, relative to the repo root:
@@ -14,7 +14,7 @@
 // allows only x's index.ts, `typeOnly(x)` only type imports. Anything not
 // listed is forbidden. Targets under __tests__/ are left to `not-to-test`.
 // A `sealed` layer's components (.tsx) do not import each other either: what
-// composes one is a layer above (D89, ui/components). A `spansProcesses`
+// composes one is a layer above (ui/components). A `spansProcesses`
 // layer is a renderer test that runs main's code beside the renderer's, so
 // `no-renderer-to-main` leaves it to its grants.
 
@@ -22,9 +22,9 @@ const idx = (layer) => ({ layer, index: true });
 const typeOnly = (layer) => ({ layer, typeOnly: true });
 const typeOnlyIdx = (layer) => ({ layer, index: true, typeOnly: true });
 
-// ── Main services (map §1.3). Tiers lowest first; a package may import the
-// index of a package in a strictly lower tier. The order is the one the code
-// has after P3 (3.6), measured, not the map's guess. HookServer (claude)
+// ── Main services. Tiers lowest first; a package may import the index of a
+// package in a strictly lower tier. The order is the one the code has,
+// measured, not a guess. HookServer (claude)
 // reaches session and usage through the HookPorts main.ts connects.
 const SERVICE_TIERS = [
   ['telemetry'],
@@ -40,7 +40,7 @@ const SERVICE_TIERS = [
 const S = 'src/main/services/';
 const files = (dir, names) => names.map((n) => dir + n);
 
-// ── Renderer features (map §2.2, §2.3). Same tier rule as the services.
+// ── Renderer features. Same tier rule as the services.
 const FEATURE_TIERS = [
   // "Open in IDE": what any feature that names a folder or a file offers.
   ['ide'],
@@ -53,7 +53,9 @@ const FEATURE_TIERS = [
   ['review'],
   ['tasks'],
   ['projects'],
-  ['inspector', 'sidebar', 'notifications', 'settings'],
+  ['inspector', 'sidebar', 'notifications'],
+  // Settings › Updates opens the What's-new dialog.
+  ['settings'],
 ];
 
 const R = 'src/renderer/';
@@ -94,7 +96,7 @@ const LAYERS = [
     name: 'main-contract',
     path: ['src/main/claudeContract/'],
     mayImport: ['main-utils', 'shared'],
-    hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (refactor plan D6), never import a service.',
+    hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (parsing what Claude Code prints is its job), never import a service.',
   },
   {
     name: 'main-db',
@@ -222,7 +224,7 @@ const LAYERS = [
     mayImport: ['r-lib', 'shared', 'shared-ipc'],
     hint: 'platform sits under ui, state and features: lib and shared only.',
   },
-  // The UI layers (D89; UI plan U1): hooks under primitives under components
+  // The UI layers: hooks under primitives under components
   // under blocks, each imported through its index.
   {
     name: 'r-ui:tests',
@@ -377,7 +379,7 @@ function requiredIndexes() {
   return [...indexed].map((name) => ({ layer: name, file: indexFileOf(name) }));
 }
 /** Its surface files: index.ts, and beside it views.ts and browser.ts, where a feature keeps
- *  its components so its index stays Node-safe (refactor plan D15). */
+ *  its components so its index stays Node-safe. */
 const surfaceOf = (name) => {
   const index = indexFileOf(name);
   return index
@@ -534,7 +536,7 @@ function toDepcruiseRules() {
       from: { path: REGEX.get('r-lib'), pathNot: TESTS },
       to: { path: '(^|/)node_modules/(react|react-dom|zustand)/' },
     },
-    // refactor plan D15: an index.ts is Node-safe, so a store test or a boot module that
+    // An index.ts is Node-safe, so a store test or a boot module that
     // imports it loads no view. ui's one barrel is the exception.
     // `export type … from './X.tsx'` is flagged too, though it is erased: a
     // `reachable` rule takes paths only (no `dependencyTypesNot`), so it
@@ -600,7 +602,8 @@ function toDepcruiseRules() {
         viaOnly: { dependencyTypesNot: TYPE_DEPS },
       },
     },
-    // Any other cycle has at least one type-only edge (refactor plan D3).
+    // Any other cycle has at least one type-only edge: a type import still
+    // couples, though only a runtime cycle breaks module load order.
     {
       name: 'no-type-cycle',
       severity: 'error',

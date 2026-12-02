@@ -6,6 +6,8 @@ import { useControlInfo } from '@renderer/features/control';
 import { useResource, writeClipboard } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
+import { claudeCli } from '@renderer/state/runtime';
+import { selectActiveProject, useProjects } from '@renderer/state/projects';
 import {
   DefaultEffortPicker,
   ModelPicker,
@@ -24,14 +26,10 @@ function cliVersion(info: ClaudeCliInfo): string | null {
   return info.version?.replace(/\s*\(Claude Code\)\s*$/, '') ?? null;
 }
 
-export function ClaudeTab({
-  claudeInfo,
-  activeProjectPath,
-}: {
-  claudeInfo: ClaudeCliInfo | null;
-  /** Whose Claude Code settings name the default commit trailer. */
-  activeProjectPath?: string;
-}) {
+export function ClaudeTab() {
+  const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
+  // Whose Claude Code settings name the default commit trailer.
+  const activeProjectPath = useProjects((s) => selectActiveProject(s)?.path);
   const syncShellEnv = useSettings((s) => s.syncShellEnv);
   const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
   const stopSessionsOnQuit = useSettings((s) => s.stopSessionsOnQuit);
