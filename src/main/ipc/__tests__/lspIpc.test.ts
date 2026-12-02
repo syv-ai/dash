@@ -26,7 +26,7 @@ const manager = vi.hoisted(() => ({
   status: vi.fn(() => []),
   closeOwner: vi.fn(),
 }));
-vi.mock('../../lsp/languageServers', () => ({ languageServers: manager }));
+vi.mock('@main/lsp/languageServers', () => ({ languageServers: manager }));
 
 import { ipcMain } from 'electron';
 import { registerLspIpc } from '../lspIpc';

@@ -27,7 +27,7 @@ vi.mock('@main/services/git/GitService', () => ({ GitService: { init: mocks.gitI
 vi.mock('@shared/cloneMethods', () => ({
   getCloneMethod: mocks.getCloneMethod,
 }));
-vi.mock('../../utils/broadcast', () => ({ broadcast: mocks.broadcast }));
+vi.mock('@main/utils/broadcast', () => ({ broadcast: mocks.broadcast }));
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getProjects: mocks.getProjects },
 }));

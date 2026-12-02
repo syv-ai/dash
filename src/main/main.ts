@@ -48,7 +48,7 @@ const booted = app.whenReady().then(async () => {
 
   // Claude Code contract drift (claudeContract/): the local log, ready before
   // the first hook or listing arrives.
-  const { installDriftReporter } = await import('./claudeContract');
+  const { installDriftReporter } = await import('@main/claudeContract');
   installDriftReporter({
     dir: app.getPath('userData'),
     send: (report) => TelemetryService.captureDrift(report),
@@ -103,8 +103,8 @@ const booted = app.whenReady().then(async () => {
   const { setTaskLifecyclePort, taskEvents } = await import('@main/services/tasks');
   const { setTaskListChanged } = await import('@main/services/session');
   setTaskListChanged((projectId) => taskEvents.emitChanged(projectId));
-  const { languageServers } = await import('./lsp');
-  const { wizardHost } = await import('./wizard');
+  const { languageServers } = await import('@main/lsp');
+  const { wizardHost } = await import('@main/wizard');
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
@@ -114,20 +114,20 @@ const booted = app.whenReady().then(async () => {
   // sessions start with no Dash access (ptyManager's default port). Wired
   // before any task session starts (IPC and the control API both start them).
   try {
-    const control = await import('./control');
+    const control = await import('@main/control');
     setSessionAccess(control.sessionAccessPort);
     await control.startControl();
   } catch (err) {
     console.error('[main] Control API failed to start:', err);
   }
 
-  const { registerAllIpc } = await import('./ipc');
+  const { registerAllIpc } = await import('@main/ipc');
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.
     control: {
       setOrchestratorAccess: async (enabled) =>
-        (await import('./control')).setOrchestratorAccess(enabled),
-      controlInfo: async () => (await import('./control')).controlInfo(),
+        (await import('@main/control')).setOrchestratorAccess(enabled),
+      controlInfo: async () => (await import('@main/control')).controlInfo(),
     },
     links: await links,
   });
@@ -190,12 +190,12 @@ const booted = app.whenReady().then(async () => {
     AutoUpdateService.initialize();
   }
 
-  const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc');
-  const { registerPortsWizard } = await import('./wizard');
+  const { registerWizardIpc, cleanupWizardsAtBoot } = await import('@main/ipc');
+  const { registerPortsWizard } = await import('@main/wizard');
   registerPortsWizard();
   cleanupWizardsAtBoot();
   registerWizardIpc();
-  const { registerServicesIpc } = await import('./ipc');
+  const { registerServicesIpc } = await import('@main/ipc');
   registerServicesIpc();
 
   // The memory log is a dev tool for finding causes, never in a packaged build.
@@ -256,7 +256,7 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => Promise<unknown>]
   ['appUpdate', async () => (await import('@main/services/appUpdate')).disposeAppUpdate()],
   ['claude', async () => (await import('@main/services/claude')).disposeClaude()],
   // Removes the control API's port file.
-  ['control', async () => (await import('./control')).stopControl()],
+  ['control', async () => (await import('@main/control')).stopControl()],
   [
     'claude/update',
     async () => (await import('@main/services/claude/update')).disposeClaudeUpdate(),
@@ -265,12 +265,12 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => Promise<unknown>]
   ['usage', async () => (await import('@main/services/usage')).disposeUsage()],
   ['session', async () => (await import('@main/services/session')).disposeSession()],
   // A shutdown handshake, SIGKILL after each server's budget.
-  ['lsp', async () => (await import('./lsp')).languageServers.shutdownAll()],
+  ['lsp', async () => (await import('@main/lsp')).languageServers.shutdownAll()],
   ['projects', async () => (await import('@main/services/projects')).disposeProjects()],
   ['git', async () => (await import('@main/services/git')).disposeGit()],
   ['ports', async () => (await import('@main/services/ports')).disposePorts()],
   ['memory', async () => (await import('@main/services/memory')).disposeMemory()],
-  ['claudeContract', async () => (await import('./claudeContract')).flushDriftLog()],
+  ['claudeContract', async () => (await import('@main/claudeContract')).flushDriftLog()],
   ['telemetry', async () => (await import('@main/services/telemetry')).disposeTelemetry()],
 ];
 

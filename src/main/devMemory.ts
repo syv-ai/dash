@@ -6,8 +6,8 @@ import { memoryWatchCount } from '@main/services/memory';
 import { ptyCounts } from '@main/services/session';
 import { devMemoryLog, MEMORY_LOG_FILE } from '@main/utils/devMemoryLog';
 import { heldWatchCount } from '@main/utils/senderWatches';
-import { registerDevMemoryIpc } from './ipc';
-import { languageServers } from './lsp';
+import { registerDevMemoryIpc } from '@main/ipc';
+import { languageServers } from '@main/lsp';
 
 /**
  * Dev runs only (D205): start the memory log, a sample a minute with main's

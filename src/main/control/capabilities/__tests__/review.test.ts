@@ -7,7 +7,7 @@ import { registerReviewCapabilities } from '../review';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 
 let db: Database.Database;
-vi.mock('../../../db/client', () => ({ getRawDb: () => db }));
+vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import {

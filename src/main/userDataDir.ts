@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import type { RealData } from '@main/utils/realData';
+import type { RealData } from './utils/realData';
 
 /** The data folder a run uses (null: Electron's default, the installed app's) and whether it is the installed app's, or why the run must not start. */
 export type DataFolder = { dir: string | null; realData: RealData } | { refusal: string };

@@ -47,6 +47,22 @@ describe('imports/through-alias', () => {
       '@main/services/claude/update/run',
     ],
     ['src/main/services/git/a.ts', "const m = import('../../utils/x');", '@main/utils/x'],
+    ['src/main/devMemory.ts', "import { x } from './lsp/index';", '@main/lsp'],
+    [
+      'src/main/ipc/__tests__/a.test.ts',
+      "import { p } from '../../control/accessPrompt';",
+      '@main/control/accessPrompt',
+    ],
+    [
+      'src/main/control/__tests__/a.test.ts',
+      "vi.mock('../../db/client', () => ({}));",
+      '@main/db/client',
+    ],
+    [
+      'src/main/ipc/__tests__/a.test.ts',
+      "vi.doMock('../../utils/broadcast');",
+      '@main/utils/broadcast',
+    ],
   ])('flags a relative import into another module from %s', (file, code, alias) => {
     const [message] = findings(file, code);
     expect(message).toContain(`import it as ${alias}`);
@@ -57,6 +73,7 @@ describe('imports/through-alias', () => {
     ['src/main/services/session/pty/a.ts', "import { x } from '../ptyManager';"],
     ['src/main/control/capabilities/a.ts', "import { x } from '../registry';"],
     ['src/main/control/a.ts', "import { x } from '@shared/shellQuote';"],
+    ['src/main/ipc/__tests__/a.test.ts', "vi.mock('../gitIpc');"],
     ['src/renderer/a.ts', "import { x } from '../shared/y';"],
   ])('lets an import within its module, or by alias, through: %s', (file, code) => {
     expect(findings(file, code)).toEqual([]);

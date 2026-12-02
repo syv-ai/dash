@@ -14,7 +14,7 @@ import {
   RENDERER_RULES,
   linkDoorRule,
 } from './scripts/guard/selectors.mjs';
-import { throughAliasRule } from './scripts/guard/relativeImports.mjs';
+import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
 
 const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS] = GUARDED_PLUGINS;
 
@@ -80,11 +80,11 @@ export default tseslint.config(
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
     },
   },
-  // Main reaches shared, utils and another service package by alias (relativeImports.mjs).
-  // entry.ts loads before it installs the aliases, so it stays relative.
+  // Main reaches another module by alias (relativeImports.mjs), but for the
+  // boot files that load before the aliases exist.
   {
     files: ['src/main/**/*.ts'],
-    ignores: ['src/main/entry.ts'],
+    ignores: PRE_ALIAS_BOOT_FILES,
     plugins: { [IMPORTS]: { rules: { 'through-alias': throughAliasRule } } },
     rules: { [`${IMPORTS}/through-alias`]: 'error' },
   },

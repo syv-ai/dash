@@ -149,7 +149,7 @@ async function registerMain() {
   registerDevMemoryIpc();
   // control/accessPrompt.ts listens for its answer only while a prompt is
   // open; its channel name comes from there, so a rename on one side fails here.
-  const { ACCESS_ANSWER_CHANNEL } = await import('../../control/accessPrompt');
+  const { ACCESS_ANSWER_CHANNEL } = await import('@main/control/accessPrompt');
   rec.mainOn.add(ACCESS_ANSWER_CHANNEL);
 }
 

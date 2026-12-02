@@ -73,10 +73,11 @@ import type { HeldTaskNotice, IpcErrorCode } from '@shared/types';
 /** Kept apart from the capability modules so their tests run on fakes without electron. */
 
 /**
- * The HTTP status each app error answers with. A Record, so a new code fails the
- * type-check until it has one. 401 and 403 are kept for the caller's own token
- * (server.ts), so Dash's sign-in to a forge failing reads as the upstream's
- * refusal (502); 400 is dashctl's usage exit, so only a bad argument takes it.
+ * The HTTP status each app error answers with on the JSON API (/v1/call;
+ * dashctl's answer folds every refusal into 422). A Record, so a new code fails
+ * the type-check until it has one. There 401 and 403 mean the caller's own
+ * token was refused, so Dash's sign-in to a forge failing reads as the
+ * upstream's refusal (502).
  */
 const IPC_ERROR_STATUS: Record<IpcErrorCode, number> = {
   VALIDATION: 400,
