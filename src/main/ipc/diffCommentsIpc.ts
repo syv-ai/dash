@@ -1,13 +1,13 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
+import { IpcError } from './validate';
 import { diffCommentInputSchema, diffCommentMoveSchema, diffCommentMovesSchema } from './schemas';
 import {
   DraftConflictError,
   diffCommentsRepo,
   type DiffCommentsRepo,
 } from '@main/services/comments';
-import type { DiffComment, DiffCommentMove, IpcResponse } from '@shared/types';
+import type { DiffComment, DiffCommentMove } from '@shared/types';
 
 /**
  * `taskId`'s moves, each checked on its own (`diffCommentMoveSchema`): one
@@ -41,16 +41,16 @@ export function registerDiffCommentsIpc(): void {
     return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
   });
 
-  handle('diffComments:upsert', [diffCommentInputSchema], (_e, c): IpcResponse<DiffComment> => {
+  handle('diffComments:upsert', [diffCommentInputSchema], (_e, c) => {
     try {
       return { success: true, data: diffCommentsRepo().upsertFromUser(c) };
     } catch (err) {
       // The agent changed or deleted it since the person started editing: say
       // so, with the row as it is now, rather than overwrite it.
       if (err instanceof DraftConflictError) {
-        return { success: false, error: err.message, code: 'CONFLICT', data: err.current };
+        throw new IpcError(err.message, 'CONFLICT', { data: err.current });
       }
-      return errorResponse(err);
+      throw err;
     }
   });
 

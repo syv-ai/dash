@@ -3,21 +3,21 @@ import type { Direct } from '../contract';
 
 /** App info, dialogs, the clipboard, external/editor/IDE launch, detection and control info. */
 export interface AppInvoke {
-  'app:getVersion': Direct<'getAppVersion', [], string>;
+  'app:getVersion': Direct<'getAppVersion', [], IpcResponse<string>>;
   /** How this run keeps the secrets Dash saves: encrypted or not, and whether it may write them. */
-  'app:secretStorage': Direct<'secretStorage', [], SecretStorage>;
+  'app:secretStorage': Direct<'secretStorage', [], IpcResponse<SecretStorage>>;
   'app:showOpenDialog': Direct<'showOpenDialog', [], IpcResponse<string[]>>;
-  'app:clipboardReadText': Direct<'clipboardReadText', [], string>;
-  'app:clipboardHasImage': Direct<'clipboardHasImage', [], boolean>;
+  'app:clipboardReadText': Direct<'clipboardReadText', [], IpcResponse<string>>;
+  'app:clipboardHasImage': Direct<'clipboardHasImage', [], IpcResponse<boolean>>;
   'app:openInEditor': Direct<
     'openInEditor',
     [args: { cwd: string; filePath: string; line?: number; col?: number }],
-    IpcResponse<null>
+    IpcResponse
   >;
   'app:openInIDE': Direct<
     'openInIDE',
     [args: { folderPath: string; ide?: string; customCommand?: { path: string; args: string[] } }],
-    IpcResponse<null>
+    IpcResponse
   >;
   'app:detectAvailableIDEs': Direct<
     'detectAvailableIDEs',
@@ -36,7 +36,7 @@ export interface AppInvoke {
     [folderPath: string],
     IpcResponse<{ isGitRepo: boolean; remote: string | null; branch: string | null }>
   >;
-  'git:init': Direct<'gitInit', [folderPath: string], IpcResponse<null>>;
+  'git:init': Direct<'gitInit', [folderPath: string], IpcResponse>;
   /** Startup `claude --version` probe. `refresh` re-runs it (after an install/update). */
   'app:detectClaude': Direct<
     'detectClaude',

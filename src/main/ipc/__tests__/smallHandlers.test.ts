@@ -181,9 +181,9 @@ describe('what the handlers make of the wire', () => {
     expect(m.github.searchIssues).toHaveBeenCalledWith('/r', 'bug');
   });
 
-  it('systemHealth:history answers the points bare', async () => {
+  it('systemHealth:history answers the points', async () => {
     m.health.historyPoints.mockReturnValue([{ id: 'x' }]);
-    expect(await invoke('systemHealth:history')).toEqual([{ id: 'x' }]);
+    expect(await invoke('systemHealth:history')).toEqual({ success: true, data: [{ id: 'x' }] });
   });
 
   it('db:saveProject counts a project without an id as added', async () => {

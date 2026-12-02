@@ -1,4 +1,4 @@
-import type { IpcResponse } from '@shared/types';
+import type { IpcFailure } from '@shared/types';
 import { clackBlock } from './clackLines';
 
 /**
@@ -9,17 +9,17 @@ import { clackBlock } from './clackLines';
  * a native module rather than to reinstall.
  */
 export function startFailureBlock(
-  resp: Pick<IpcResponse, 'success' | 'error' | 'code'>,
+  resp: { success: true } | IpcFailure,
   dev: boolean,
 ): string | null {
   if (resp.success || resp.code === 'CANCELLED') return null;
   // Normally ClaudeCliGate shows instead of this terminal; if not, say why
   // and stay put: a shell here would hide the real problem.
   if (resp.code === 'UNSUPPORTED_CLI') {
-    return clackBlock('error', 'Cannot start the task session.', resp.error ?? 'Unsupported CLI');
+    return clackBlock('error', 'Cannot start the task session.', resp.error);
   }
   const errorLines = resp.error ? [resp.error] : [];
-  if (resp.error?.includes('[native module]')) {
+  if (resp.error.includes('[native module]')) {
     return clackBlock(
       'error',
       'Terminal failed to start: native module error.',

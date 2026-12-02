@@ -21,6 +21,8 @@ vi.mock('@renderer/state/projects', () => ({
 type Store = typeof import('../systemHealthStore');
 let store: Store;
 
+const ok = <T>(data: T) => ({ success: true as const, data });
+
 function later<T>() {
   let resolve!: (v: T) => void;
   const promise = new Promise<T>((r) => (resolve = r));
@@ -38,7 +40,7 @@ beforeEach(async () => {
   api = {
     watchHold: vi.fn(() => Promise.resolve({ success: true })),
     watchRelease: vi.fn(() => Promise.resolve({ success: true })),
-    systemHealthHistory: vi.fn(() => Promise.resolve([] as HealthPoint[])),
+    systemHealthHistory: vi.fn(() => Promise.resolve(ok([] as HealthPoint[]))),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
   store = await import('../systemHealthStore');
@@ -101,7 +103,7 @@ describe('systemHealthStore: the timeline', () => {
 
 describe('systemHealthStore: live mode', () => {
   it('health live mode is acquired while the popover is open', async () => {
-    api.systemHealthHistory.mockResolvedValue([pt(5)]);
+    api.systemHealthHistory.mockResolvedValue(ok([pt(5)]));
     const release = store.healthLive.acquire('popover');
     expect(api.watchHold.mock.calls).toEqual([[{ kind: 'health' }]]);
     await settle();
@@ -113,18 +115,26 @@ describe('systemHealthStore: live mode', () => {
   });
 
   it('history load after close is dropped', async () => {
-    const answer = later<HealthPoint[]>();
+    const answer = later<{ success: true; data: HealthPoint[] }>();
     api.systemHealthHistory.mockReturnValue(answer.promise);
     const release = store.healthLive.acquire('popover');
     release();
     await settle();
-    answer.resolve([pt(5)]);
+    answer.resolve(ok([pt(5)]));
     await settle();
     expect(times()).toEqual([]);
   });
 
   it('a failed history load leaves the timeline as it was', async () => {
     api.systemHealthHistory.mockRejectedValue(new Error('gone'));
+    store.useSystemHealthStore.getState().setSnapshot(snap(1));
+    store.healthLive.acquire('popover');
+    await settle();
+    expect(times()).toEqual([1]);
+  });
+
+  it('a history main answers as failed leaves the timeline as it was', async () => {
+    api.systemHealthHistory.mockResolvedValue({ success: false, error: 'gone', code: 'UNKNOWN' });
     store.useSystemHealthStore.getState().setSnapshot(snap(1));
     store.healthLive.acquire('popover');
     await settle();

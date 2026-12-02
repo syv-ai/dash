@@ -24,5 +24,5 @@ export interface TelemetryInvoke {
       realData: boolean;
     }>
   >;
-  'telemetry:setEnabled': Direct<'telemetrySetEnabled', [enabled: boolean], IpcResponse<null>>;
+  'telemetry:setEnabled': Direct<'telemetrySetEnabled', [enabled: boolean], IpcResponse>;
 }

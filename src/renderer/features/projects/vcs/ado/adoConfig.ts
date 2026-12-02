@@ -13,7 +13,7 @@ import { forgeConnectionChanged } from '@renderer/features/review';
 export const adoConfig = createResource<string, AdoConnection | null>({
   name: 'adoConfig',
   key: (projectId) => projectId,
-  fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)) ?? null,
+  fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)),
 });
 
 /** Whether this run may change connections: false on a dev run on the
@@ -21,7 +21,7 @@ export const adoConfig = createResource<string, AdoConnection | null>({
 export const adoConnectionsWritable = createResource<'app', boolean>({
   name: 'adoConnectionsWritable',
   key: () => 'app',
-  fetch: () => ipc().adoConnectionsWritable(),
+  fetch: async () => unwrap(await ipc().adoConnectionsWritable()),
 });
 
 /** `adoConnectionsWritable` as the form and dialog read it: undefined until

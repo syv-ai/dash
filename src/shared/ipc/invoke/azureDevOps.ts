@@ -45,7 +45,7 @@ export interface AzureDevOpsInvoke {
     result: IpcResponse<AdoConnection | null>;
   };
   /** False on a dev run on the installed app's data: the connections are the installed Dash's to change. */
-  'ado:connections-writable': Direct<'adoConnectionsWritable', [], boolean>;
+  'ado:connections-writable': Direct<'adoConnectionsWritable', [], IpcResponse<boolean>>;
   'ado:remove-config': {
     method: 'adoRemoveConfig';
     params: [projectId: string];

@@ -1,17 +1,12 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
 import { GithubService } from '@main/services/forge';
 
 export function registerGithubIpc(): void {
-  handle('github:check-available', async () => {
-    try {
-      const available = await GithubService.checkAvailableAfresh();
-      return { success: true, data: available };
-    } catch (err) {
-      return errorResponse(err);
-    }
-  });
+  handle('github:check-available', async () => ({
+    success: true,
+    data: await GithubService.checkAvailableAfresh(),
+  }));
 
   handle(
     'github:search-issues',

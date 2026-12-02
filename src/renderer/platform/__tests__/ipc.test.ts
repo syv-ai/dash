@@ -35,16 +35,10 @@ describe('unwrap', () => {
   });
 
   it('unwrap throws IpcFailure with the code', () => {
-    const failed = { success: false, error: 'no such task', code: 'NOT_FOUND' as const };
+    const failed = { success: false, error: 'no such task', code: 'NOT_FOUND' } as const;
     expect(() => unwrap(failed)).toThrow(IpcFailure);
     expect(() => unwrap(failed)).toThrow(
       expect.objectContaining({ name: 'IpcFailure', message: 'no such task', code: 'NOT_FOUND' }),
-    );
-  });
-
-  it('unwrap reports a failure that names no code or error as UNKNOWN', () => {
-    expect(() => unwrap({ success: false })).toThrow(
-      expect.objectContaining({ code: 'UNKNOWN', message: 'The request failed' }),
     );
   });
 });

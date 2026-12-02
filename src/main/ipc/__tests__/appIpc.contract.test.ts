@@ -87,22 +87,22 @@ describe('app IPC handle channels', () => {
   // app:getVersion takes no arguments.
   it('app:getVersion delegates to displayVersion', async () => {
     m.displayVersion.mockResolvedValue('1.2.3');
-    expect(await invoke('app:getVersion')).toBe('1.2.3');
+    expect(await invoke('app:getVersion')).toEqual({ success: true, data: '1.2.3' });
   });
 
   // app:clipboardReadText takes no arguments.
   it('app:clipboardReadText delegates to clipboard.readText', async () => {
     m.clipboardReadText.mockReturnValue('copied');
-    expect(await invoke('app:clipboardReadText')).toBe('copied');
+    expect(await invoke('app:clipboardReadText')).toEqual({ success: true, data: 'copied' });
     expect(m.clipboardReadText).toHaveBeenCalled();
   });
 
   // app:clipboardHasImage takes no arguments.
   it('app:clipboardHasImage delegates to clipboard.availableFormats', async () => {
     m.availableFormats.mockReturnValue(['text/plain', 'image/png']);
-    expect(await invoke('app:clipboardHasImage')).toBe(true);
+    expect(await invoke('app:clipboardHasImage')).toEqual({ success: true, data: true });
     m.availableFormats.mockReturnValue(['text/plain']);
-    expect(await invoke('app:clipboardHasImage')).toBe(false);
+    expect(await invoke('app:clipboardHasImage')).toEqual({ success: true, data: false });
   });
 
   // app:showOpenDialog takes no arguments.
@@ -148,7 +148,7 @@ describe('app IPC handle channels', () => {
 
   it('git:init delegates to GitService.init', async () => {
     m.gitInit.mockResolvedValue(undefined);
-    expect(await invoke('git:init', '/repos/a')).toEqual({ success: true, data: null });
+    expect(await invoke('git:init', '/repos/a')).toEqual({ success: true });
     expect(m.gitInit).toHaveBeenCalledWith('/repos/a');
   });
 
@@ -215,7 +215,7 @@ describe('app IPC handle channels', () => {
     m.editor.openInIde.mockResolvedValue(undefined);
     const customCommand = { path: '/bin/ide', args: ['--open', '{path}'] };
     const args = { folderPath: '/repos/a', ide: 'custom', customCommand };
-    expect(await invoke('app:openInIDE', args)).toEqual({ success: true, data: null });
+    expect(await invoke('app:openInIDE', args)).toEqual({ success: true });
     expect(m.editor.openInIde).toHaveBeenCalledWith('/repos/a', 'custom', customCommand);
   });
 
@@ -236,7 +236,7 @@ describe('app IPC handle channels', () => {
   it('app:openInEditor delegates to openInEditor with the path resolved against cwd', async () => {
     m.editor.openInEditor.mockResolvedValue(undefined);
     const args = { cwd: '/repos/a', filePath: 'src/x.ts', line: 3 };
-    expect(await invoke('app:openInEditor', args)).toEqual({ success: true, data: null });
+    expect(await invoke('app:openInEditor', args)).toEqual({ success: true });
     expect(m.editor.openInEditor).toHaveBeenCalledWith(
       resolve('/repos/a', 'src/x.ts'),
       3,

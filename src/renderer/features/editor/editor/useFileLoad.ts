@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { IpcErrorCode } from '@shared/types';
+import type { IpcErrorCode, IpcFailure } from '@shared/types';
 import { createResource, ipc, useResource, type Resource } from '@renderer/platform';
 import { useLatest } from '@renderer/ui/hooks';
 import { frozenCommit, type EditorView } from '../types';
@@ -39,9 +39,9 @@ type Settled = Extract<LoadState, { kind: 'loaded' | 'error' }>;
 
 let loadSeq = 0;
 
-const failure = (resp: { error?: string; code?: IpcErrorCode }): Settled => ({
+const failure = (resp: IpcFailure): Settled => ({
   kind: 'error',
-  message: resp.error ?? 'Failed to load file',
+  message: resp.error,
   code: resp.code,
 });
 
@@ -54,7 +54,7 @@ async function readFile({ cwd, filePath, view }: FileKey): Promise<Settled> {
       view.kind === 'working'
         ? await ipc().editorReadWorking({ cwd, filePath, ref: view.ref })
         : await ipc().editorReadAgainstBase({ cwd, filePath, base: view.base });
-    if (!resp.success || !resp.data) return failure(resp);
+    if (!resp.success) return failure(resp);
     return {
       kind: 'loaded',
       loadId: ++loadSeq,
@@ -76,7 +76,7 @@ async function readFile({ cwd, filePath, view }: FileKey): Promise<Settled> {
     hash: frozen.hash,
     base: frozen.base,
   });
-  if (!resp.success || !resp.data) return failure(resp);
+  if (!resp.success) return failure(resp);
   return {
     kind: 'loaded',
     loadId: ++loadSeq,
@@ -145,7 +145,8 @@ export function useFileLoad(
     if (shown.data !== undefined) return shown.data;
     // The read itself threw (the bridge, not the file).
     if (shown.status === 'error') {
-      return failure({ error: shown.error instanceof Error ? shown.error.message : undefined });
+      const message = shown.error instanceof Error ? shown.error.message : 'Failed to load file';
+      return { kind: 'error', message };
     }
     return LOADING;
   }, [shown, empty]);

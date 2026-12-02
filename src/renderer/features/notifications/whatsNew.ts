@@ -28,7 +28,8 @@ export function offerWhatsNew(): Unsubscribe {
   let cancelled = false;
   void ipc()
     .getAppVersion()
-    .then((current) => {
+    .then((resp) => {
+      const current = resp.success ? resp.data : '';
       if (cancelled || !current) return;
       const settings = useSettings.getState();
       const since = settings.lastSeenReleaseNotesVersion;

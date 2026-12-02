@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
 import { tokenStatsService } from '@main/services/claude';
 
 export function registerTokenStatsIpc(): void {
@@ -8,11 +7,8 @@ export function registerTokenStatsIpc(): void {
     return { success: true, data: tokenStatsService.getProjectStats(projectId) };
   });
 
-  handle('tokenStats:getGlobal', () => {
-    try {
-      return { success: true, data: tokenStatsService.getGlobalStats() };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+  handle('tokenStats:getGlobal', () => ({
+    success: true,
+    data: tokenStatsService.getGlobalStats(),
+  }));
 }

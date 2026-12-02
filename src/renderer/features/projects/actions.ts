@@ -17,8 +17,7 @@ export async function addProjectFolder(path: string, name: string): Promise<stri
     gitRemote: info?.remote ?? null,
     gitBranch: info?.branch ?? null,
   });
-  if (!saved.success || !saved.data) throw new Error(saved.error || 'Couldn’t save the project');
-  return saved.data.id;
+  return unwrap(saved).id;
 }
 
 /** Create an empty folder (with git if asked); resolves with its path. */
@@ -27,9 +26,7 @@ export async function createEmptyFolder(options: {
   name: string;
   initGit: boolean;
 }): Promise<string> {
-  const resp = await ipc().projectCreateEmpty(options);
-  if (!resp.success || !resp.data) throw new Error(resp.error || 'Couldn’t create the folder');
-  return resp.data.path;
+  return unwrap(await ipc().projectCreateEmpty(options)).path;
 }
 
 /** Clone a repository into `parentDir`; resolves with the clone's path. */

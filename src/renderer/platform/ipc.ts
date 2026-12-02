@@ -38,13 +38,8 @@ export class IpcFailure extends Error {
 
 /** An `IpcResponse`'s data, or a thrown `IpcFailure` with the response's `code`, `error` and `link`. */
 export function unwrap<T>(response: IpcResponse<T>): T {
-  if (!response.success) {
-    throw new IpcFailure(
-      response.error ?? 'The request failed',
-      response.code ?? 'UNKNOWN',
-      response.link,
-    );
-  }
+  if (!response.success) throw new IpcFailure(response.error, response.code, response.link);
+  // A void response's `data` is absent, which is the `undefined` its `T` is.
   return response.data as T;
 }
 
@@ -84,7 +79,7 @@ export const bus: EventBus<MainEvents> = createBus<MainEvents>({
 });
 
 /** What the stub answers every invoke with. */
-const NO_MAIN: IpcResponse<never> = {
+const NO_MAIN: IpcResponse = {
   success: false,
   error: 'No main process',
   code: 'UNKNOWN',

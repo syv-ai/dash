@@ -14,8 +14,7 @@ import { useUi } from '@renderer/state/ui';
 export const claudeAttribution = createResource<string, string | null>({
   name: 'claudeAttribution',
   key: (projectPath) => projectPath,
-  fetch: async (projectPath) =>
-    unwrap(await ipc().getClaudeAttribution(projectPath || undefined)) ?? null,
+  fetch: async (projectPath) => unwrap(await ipc().getClaudeAttribution(projectPath || undefined)),
   staleMs: 0,
 });
 

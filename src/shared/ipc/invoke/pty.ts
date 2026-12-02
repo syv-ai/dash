@@ -1,10 +1,10 @@
 import type {
+  IpcFailure,
   IpcResponse,
   PermissionMode,
   RemoteControlState,
   RendererSleepReason,
   TerminalSnapshot,
-  UntrustedAddDirFailure,
 } from '../../types';
 import type { Direct } from '../contract';
 
@@ -22,12 +22,14 @@ export interface PtyInvoke {
         isDark?: boolean;
       },
     ],
-    | IpcResponse<{
+    IpcResponse<
+      {
         reattached: boolean;
         isDirectSpawn: boolean;
         /** Supervisor job the pane is attached to. */ jobId: string;
-      }>
-    | UntrustedAddDirFailure
+      },
+      IpcFailure<'UNTRUSTED_ADD_DIR', { folder: string }>
+    >
   >;
   /** After ptyStartDirect failed with UNTRUSTED_WORKSPACE: run Claude Code's
    *  trust prompt in the pane. `trusted` once accepted; false if it exited. */

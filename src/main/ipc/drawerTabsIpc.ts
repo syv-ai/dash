@@ -26,32 +26,32 @@ export function registerDrawerTabsIpc(): void {
   const svc = getDrawerTabs();
 
   handle('drawerTabs:list', [z.string()], (_e, taskId) => {
-    return { success: true as const, data: svc.list(taskId) };
+    return { success: true, data: svc.list(taskId) };
   });
 
   handle('drawerTabs:getActive', [z.string()], (_e, taskId) => {
-    return { success: true as const, data: svc.getActive(taskId) };
+    return { success: true, data: svc.getActive(taskId) };
   });
 
   handle('drawerTabs:add', [z.string(), addTabOptsSchema], (_e, taskId, opts) => {
-    return { success: true as const, data: svc.add(taskId, opts) };
+    return { success: true, data: svc.add(taskId, opts) };
   });
 
   handle(
     'drawerTabs:ensureShell',
     [z.string(), z.looseObject({ id: z.string(), label: z.string() })],
     (_e, taskId, opts) => {
-      return { success: true as const, data: svc.ensureShell(taskId, opts) };
+      return { success: true, data: svc.ensureShell(taskId, opts) };
     },
   );
 
   handle('drawerTabs:close', [z.string()], (_e, tabId) => {
     svc.close(tabId);
-    return { success: true as const };
+    return { success: true };
   });
 
   handle('drawerTabs:setActive', [z.string(), z.string()], (_e, taskId, tabId) => {
     svc.setActive(taskId, tabId);
-    return { success: true as const };
+    return { success: true };
   });
 }

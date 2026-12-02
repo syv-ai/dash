@@ -1,3 +1,8 @@
+import type { IpcFailure } from '../types';
+
+/** Any `IpcResponse`: what every invoke channel answers. */
+type Answer = { success: true; data?: unknown } | IpcFailure;
+
 /**
  * One invoke channel's entry in `InvokeMap` (`./invoke`):
  *
@@ -10,7 +15,7 @@
  * of them. One that reshapes its arguments (positional → one object) writes
  * `params` and `wire` out instead.
  */
-export interface Direct<Method extends string, Args extends unknown[], Result> {
+export interface Direct<Method extends string, Args extends unknown[], Result extends Answer> {
   method: Method;
   params: Args;
   wire: Args;

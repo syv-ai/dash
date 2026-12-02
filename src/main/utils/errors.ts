@@ -1,39 +1,40 @@
 import type { FixPage } from '@shared/fixPages';
-import type { IpcErrorCode, IpcResponse } from '@shared/types';
+import type { IpcErrorCode, IpcFailure } from '@shared/types';
 
 /**
- * An error carrying a machine-readable IPC error code. Thrown by the validation
- * layer (and any handler that wants to signal a specific category) so that
- * `errorResponse` can surface the code to the renderer instead of flattening
- * every failure to an opaque string.
+ * A known refusal, answered to the renderer as an `IpcFailure` with its code
+ * (and `data`, for a channel whose coded failure carries some) rather than
+ * reported as an exception.
  */
 export class IpcError extends Error {
   readonly code: IpcErrorCode;
-  /** Dash's page for the fix (see `IpcResponse.link`). */
+  /** Dash's page for the fix (see `IpcFailure.link`). */
   readonly link?: FixPage;
+  /** What the channel's coded failure carries (see `IpcResponse`'s `Coded`). */
+  readonly data?: unknown;
 
-  constructor(message: string, code: IpcErrorCode, link?: FixPage) {
+  constructor(message: string, code: IpcErrorCode, extra: { link?: FixPage; data?: unknown } = {}) {
     super(message);
     this.name = 'IpcError';
     this.code = code;
-    if (link) this.link = link;
+    if (extra.link) this.link = extra.link;
+    if (extra.data !== undefined) this.data = extra.data;
   }
 }
 
 /**
- * Build a failure IpcResponse from a caught error. An `IpcError` contributes its
- * code; anything else is reported as `UNKNOWN`. The message is the Error's
- * `.message` (or the stringified value) — no `Error:` prefix, consistent across
- * every handler.
+ * The failure `handle` answers for a caught error: an `IpcError`'s code, link
+ * and data, or `UNKNOWN`. The message is the Error's `.message` (or the
+ * stringified value), with no `Error:` prefix.
  */
-export function errorResponse(error: unknown): IpcResponse<never> {
-  const code: IpcErrorCode = error instanceof IpcError ? error.code : 'UNKNOWN';
+export function errorResponse(error: unknown): IpcFailure & { data?: unknown } {
   const message = error instanceof Error ? error.message : String(error);
-  const link = error instanceof IpcError ? error.link : undefined;
-  return { success: false, error: message, code, ...(link ? { link } : {}) };
-}
-
-/** Build a failure IpcResponse for an explicit domain failure (e.g. NOT_FOUND). */
-export function ipcError(message: string, code: IpcErrorCode): IpcResponse<never> {
-  return { success: false, error: message, code };
+  if (!(error instanceof IpcError)) return { success: false, error: message, code: 'UNKNOWN' };
+  return {
+    success: false,
+    error: message,
+    code: error.code,
+    ...(error.link ? { link: error.link } : {}),
+    ...(error.data !== undefined ? { data: error.data } : {}),
+  };
 }

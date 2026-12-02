@@ -64,14 +64,11 @@ describe('memory store', () => {
     expect(store.projectMemory.get('/p').data?.dir).toBe('/p/mem');
   });
 
-  it('a failed read is an error, with main’s message or a fallback', async () => {
-    api.memoryGet.mockResolvedValueOnce({ success: false, error: 'denied' });
-    api.memoryGet.mockResolvedValueOnce({ success: false });
+  it('a failed read is an error, with main’s message', async () => {
+    api.memoryGet.mockResolvedValueOnce({ success: false, error: 'denied', code: 'UNKNOWN' });
     hold('/a');
-    hold('/b');
     await settle();
     expect((store.projectMemory.get('/a').error as Error).message).toBe('denied');
-    expect((store.projectMemory.get('/b').error as Error).message).toBe('Could not read memory');
   });
 
   it('shown memories are marked seen as they show, and on a new read of their own path only', async () => {

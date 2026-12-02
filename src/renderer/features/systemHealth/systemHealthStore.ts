@@ -6,7 +6,7 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
-import { createWatch, ipc } from '@renderer/platform';
+import { createWatch, ipc, unwrap } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -63,6 +63,7 @@ export const healthLive = createWatch<'popover'>({
       .catch(() => {});
     void ipc()
       .systemHealthHistory()
+      .then(unwrap)
       .then(
         (history) => {
           if (open) useSystemHealthStore.getState().setHistory(history);

@@ -158,8 +158,8 @@ function makeApi() {
     }),
     ptyInput: vi.fn(),
     clipboardWriteText: vi.fn(),
-    clipboardReadText: vi.fn(async () => ''),
-    clipboardHasImage: vi.fn(async () => false),
+    clipboardReadText: vi.fn(async () => ({ success: true, data: '' })),
+    clipboardHasImage: vi.fn(async () => ({ success: true, data: false })),
   };
   return api;
 }

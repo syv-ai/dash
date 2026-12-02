@@ -23,11 +23,7 @@ const reread = (cwd: string): Promise<void> =>
 
 /** Run a change to `cwd`'s files and reread it; a failure says so in a toast
  *  titled `failed` and answers false. */
-async function act(
-  cwd: string,
-  failed: string,
-  run: Promise<IpcResponse<unknown>>,
-): Promise<boolean> {
+async function act(cwd: string, failed: string, run: Promise<IpcResponse>): Promise<boolean> {
   let done = true;
   try {
     unwrap(await run);

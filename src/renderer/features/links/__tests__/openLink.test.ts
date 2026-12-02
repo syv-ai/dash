@@ -202,7 +202,7 @@ describe('openLink', () => {
   it('a ticked Open main fails to open is not remembered and says so', async () => {
     api.linksOpen.mockImplementation(() => ok(appAsk()));
     api.linksConfirm.mockImplementation(() =>
-      Promise.resolve({ success: false, error: 'No application' }),
+      Promise.resolve({ success: false, error: 'No application', code: 'UNAVAILABLE' }),
     );
     await openAndAnswer('slack://open', { confirmed: true, checked: true });
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
@@ -348,7 +348,9 @@ describe('openLink', () => {
   });
 
   it('a failed request says the link did not open', async () => {
-    api.linksOpen.mockImplementation(() => Promise.resolve({ success: false, error: 'boom' }));
+    api.linksOpen.mockImplementation(() =>
+      Promise.resolve({ success: false, error: 'boom', code: 'UNKNOWN' }),
+    );
     await platform.openLink('slack://open');
     expect(toasts.map((t) => t.title)).toEqual(["Couldn't open the link"]);
   });

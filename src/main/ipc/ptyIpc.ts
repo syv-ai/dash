@@ -1,6 +1,6 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
+import { IpcError } from './validate';
 import { permissionModeSchema } from '@shared/schemas/task';
 import {
   startDirectPty,
@@ -18,7 +18,6 @@ import {
   remoteControlService,
 } from '@main/services/session';
 import { TelemetryService } from '@main/services/telemetry';
-import { ipcError } from '@main/utils/errors';
 import type { RendererSleepReason } from '@shared/types';
 
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);
@@ -52,19 +51,12 @@ export function registerPtyIpc(): void {
         TelemetryService.capture('terminal_started');
         return { success: true, data: result };
       } catch (error) {
-        if (error instanceof UntrustedWorkspaceError) {
-          // The pane runs the same trust prompt for both, in `root`; an
-          // added folder is named, since it isn't the task's own.
-          return error.kind === 'addDir'
-            ? {
-                success: false,
-                error: error.message,
-                code: 'UNTRUSTED_ADD_DIR',
-                data: { folder: error.root },
-              }
-            : ipcError(error.message, 'UNTRUSTED_WORKSPACE');
-        }
-        return errorResponse(error);
+        if (!(error instanceof UntrustedWorkspaceError)) throw error;
+        // The pane runs the same trust prompt for both, in `root`; an
+        // added folder is named, since it isn't the task's own.
+        throw error.kind === 'addDir'
+          ? new IpcError(error.message, 'UNTRUSTED_ADD_DIR', { data: { folder: error.root } })
+          : new IpcError(error.message, 'UNTRUSTED_WORKSPACE');
       }
     },
   );

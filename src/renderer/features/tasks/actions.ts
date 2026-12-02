@@ -4,11 +4,11 @@ import { useProjects } from '@renderer/state/projects';
 
 /** The new-task dialog's issue search: GitHub issues of the project's remote. */
 export const queryGithubIssues = async (projectPath: string, query: string) =>
-  unwrap(await ipc().githubSearchIssues(projectPath, query)) ?? [];
+  unwrap(await ipc().githubSearchIssues(projectPath, query));
 
 /** The new-task dialog's work item search, over the project's Azure DevOps connection. */
 export const queryAdoWorkItems = async (projectId: string, query: string) =>
-  unwrap(await ipc().adoSearchWorkItems(query, projectId)) ?? [];
+  unwrap(await ipc().adoSearchWorkItems(query, projectId));
 
 // What a task row or menu does, as module functions: a list gets the same
 // callbacks on every render.

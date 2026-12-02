@@ -116,7 +116,7 @@ export class MissingCommitError extends IpcError {
         ? `Could not fetch ${sha.slice(0, 8)} from origin: ${failure.message}`
         : `Could not fetch ${sha.slice(0, 8)}: origin doesn't have it`,
       failure ? 'REMOTE' : 'NOT_FOUND',
-      failure?.link,
+      { link: failure?.link },
     );
     this.name = 'MissingCommitError';
   }

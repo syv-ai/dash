@@ -1,6 +1,5 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
-import type { IpcResponse } from '@shared/types';
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc';
 import { errorResponse, IpcError } from '@main/utils/errors';
 import { reportIpcException } from './instrumentIpc';
@@ -18,24 +17,21 @@ type Result<C extends InvokeChannel> = InvokeMap[C]['result'];
 /** Channels that cross with no arguments: nothing to validate. */
 type Bare = { [C in InvokeChannel]: Wire<C> extends [] ? C : never }[InvokeChannel];
 
-/** Channels whose answer is an `IpcResponse`, so a failure can be answered instead of thrown. */
-type Answering = {
-  [C in InvokeChannel]: IpcResponse<never> extends Result<C> ? C : never;
-}[InvokeChannel];
-
 type Handler<C extends InvokeChannel> = (
   event: IpcMainInvokeEvent,
   ...args: Wire<C>
 ) => Result<C> | Promise<Result<C>>;
 
+type AnyHandler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+
 /**
  * Through `ipcMain.handle`, so `instrumentIpc` wraps it. A bad argument answers
  * `{ success: false, code: 'VALIDATION' }` without running `fn`, and a throw from
- * `fn` answers through `errorResponse`, never a rejected invoke; a non-`IpcError`
- * throw also goes to the exception sink.
+ * `fn` answers through `errorResponse`, never a rejected invoke: an `IpcError`
+ * as its coded failure, anything else as `UNKNOWN`, also sent to the exception sink.
  */
 export function handle<C extends Bare>(channel: C, fn: Handler<C>): void;
-export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(
+export function handle<C extends InvokeChannel, S extends WireSchemas<Wire<C>>>(
   channel: C,
   schemas: S,
   fn: (
@@ -45,15 +41,11 @@ export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(
 ): void;
 export function handle(
   channel: InvokeChannel,
-  schemasOrFn: readonly z.ZodType[] | ((event: IpcMainInvokeEvent, ...args: never[]) => unknown),
-  maybeFn?: (event: IpcMainInvokeEvent, ...args: never[]) => unknown,
+  schemasOrFn: readonly z.ZodType[] | AnyHandler,
+  maybeFn?: AnyHandler,
 ): void {
-  if (typeof schemasOrFn === 'function') {
-    ipcMain.handle(channel, schemasOrFn as Parameters<typeof ipcMain.handle>[1]);
-    return;
-  }
-  const schemas = schemasOrFn;
-  const fn = maybeFn as (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+  const [schemas, fn] =
+    typeof schemasOrFn === 'function' ? [[], schemasOrFn] : [schemasOrFn, maybeFn as AnyHandler];
   ipcMain.handle(channel, async (event, ...raw: unknown[]) => {
     try {
       return await fn(event, ...parseWire(channel, schemas, raw));

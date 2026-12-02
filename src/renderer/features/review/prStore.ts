@@ -77,7 +77,7 @@ async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
-  const all = unwrap(reply) ?? [];
+  const all = unwrap(reply);
   return { current: all.filter((p) => p.current), all };
 }
 
@@ -183,7 +183,7 @@ export const projectPrList: Resource<string, ProjectPrsListed> = createResource(
     const reply = await ipc().prListProject({ projectId });
     const unreachable = connectionNeeded(reply);
     if (unreachable) return { unreachable };
-    const prs = unwrap(reply) ?? null;
+    const prs = unwrap(reply);
     if (prs && !signal.aborted) noteListed(projectId, prs);
     return prs;
   },
@@ -415,7 +415,7 @@ export const ensurePrReview = (target: PrTarget): Promise<PrLoadResult> =>
 /**
  * Change a loaded review in place (a write shown before the PR confirms it).
  * Nothing loaded: nothing happens. The edit supersedes a fetch under way, so
- * that one is made again: a reload waiting on it (a forced one, PR-review log D96) then
+ * that one is made again: a reload waiting on it (a forced one, as after the PR's head moved) then
  * answers with what the PR holds now, not the review from before it.
  */
 export function editPrReview(target: PrTarget, edit: (review: PrReview) => PrReview): void {

@@ -397,24 +397,34 @@ export interface ClaudeCliInfo {
   unsupportedReason: string | null;
 }
 
-export interface IpcResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  /** Present on failures (`success: false`); absent on success. */
-  code?: IpcErrorCode;
-  /** On a failure, Dash's page for the fix (one of `FIX_PAGES`): never a URL
-   *  a server or git wrote, which stays plain text in `error`. */
+/** A handler's answer when it succeeded; with no `T`, `{ success: true }`. */
+export type IpcOk<T> = [T] extends [void]
+  ? { success: true; data?: undefined }
+  : { success: true; data: T };
+
+interface IpcFailureOf<C extends IpcErrorCode> {
+  success: false;
+  error: string;
+  code: C;
+  /** Dash's page for the fix (one of `FIX_PAGES`): never a URL a server or
+   *  git wrote, which stays plain text in `error`. */
   link?: FixPage;
 }
 
-/** `pty:startDirect` refused: a folder the task adds (`--add-dir`) is not trusted yet. */
-export interface UntrustedAddDirFailure {
-  success: false;
-  error: string;
-  code: 'UNTRUSTED_ADD_DIR';
-  data: { folder: string };
-}
+/** A handler's answer when it failed: always coded; `D` is what a channel's
+ *  coded failure carries (the current row on `CONFLICT`). */
+export type IpcFailure<C extends IpcErrorCode = IpcErrorCode, D = never> = [D] extends [never]
+  ? IpcFailureOf<C>
+  : IpcFailureOf<C> & { data: D };
+
+/**
+ * What every invoke channel answers. `Coded` names the channel's failures
+ * that carry data; every other code answers an `IpcFailure` with none.
+ */
+export type IpcResponse<T = void, Coded extends IpcFailure = never> =
+  | IpcOk<T>
+  | (IpcFailure<Exclude<IpcErrorCode, Coded['code']>> & { data?: undefined })
+  | Coded;
 
 export interface WorktreeInfo {
   id: string;

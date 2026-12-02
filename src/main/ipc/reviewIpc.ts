@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
+import { IpcError } from './validate';
 import {
   prContextFor,
   prContextForProject,
@@ -54,7 +54,7 @@ export function registerReviewIpc(): void {
       } catch (err) {
         // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
         if (err instanceof UnsupportedForgeError) return { success: true, data: [] };
-        return errorResponse(err);
+        throw err;
       }
     },
   );
@@ -105,7 +105,7 @@ export function registerReviewIpc(): void {
       return { success: true, data: await adapter.list(ctx) };
     } catch (err) {
       if (err instanceof UnsupportedForgeError) return { success: true, data: null };
-      return errorResponse(err);
+      throw err;
     }
   });
 
@@ -223,9 +223,9 @@ export function registerReviewIpc(): void {
         return { success: true, data: reviews.getSummary(args.taskId, args) };
       } catch (err) {
         if (err instanceof SummaryConflictError) {
-          return { success: false, error: err.message, code: 'CONFLICT', data: err.current };
+          throw new IpcError(err.message, 'CONFLICT', { data: err.current });
         }
-        return errorResponse(err);
+        throw err;
       }
     },
   );

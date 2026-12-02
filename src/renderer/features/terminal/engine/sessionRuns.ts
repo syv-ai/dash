@@ -191,12 +191,12 @@ export async function runAttach(
       const size = host.spawnSize();
       let shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
       if (await overtaken(true)) return;
-      reattached = shellResp.data?.reattached ?? false;
+      reattached = shellResp.success && shellResp.data.reattached;
 
       // Self-heal: an old bug could have spawned Claude into this shell-mode
       // PTY id, and ptyStart reattaches blindly. Kill the stray and respawn a
       // real shell; its snapshot is the Claude session's, so drop it too.
-      if (reattached && shellResp.data?.isDirectSpawn) {
+      if (reattached && shellResp.success && shellResp.data.isDirectSpawn) {
         console.warn(
           `[terminal] stray direct-spawn at shell id ${host.id} — killing and respawning as shell`,
         );
@@ -205,7 +205,7 @@ export async function runAttach(
         await new Promise((r) => setTimeout(r, 50));
         shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
         if (await overtaken(true)) return;
-        reattached = shellResp.data?.reattached ?? false;
+        reattached = shellResp.success && shellResp.data.reattached;
       }
       life.setStarted(token, true);
 
@@ -218,7 +218,8 @@ export async function runAttach(
         existingSnapshot?.data && !isPromptOnlySnapshot(existingSnapshot.data, promptLabel)
           ? existingSnapshot.data
           : null;
-      const restoreData = reattached ? (shellResp.data?.serializedState ?? null) : snapshotData;
+      const restoreData =
+        reattached && shellResp.success ? (shellResp.data.serializedState ?? null) : snapshotData;
       showShellPlaceholder = !reattached && !restoreData;
       if (restoreData) {
         try {

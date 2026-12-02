@@ -1,5 +1,6 @@
 import type {
   CheckoutVsHead,
+  IpcFailure,
   IpcResponse,
   PrDetails,
   PrProvider,
@@ -190,6 +191,6 @@ export interface PrReviewInvoke {
         ifUnchangedSince?: string;
       },
     ],
-    IpcResponse<PrReviewSummary | null>
+    IpcResponse<PrReviewSummary | null, IpcFailure<'CONFLICT', PrReviewSummary | null>>
   >;
 }

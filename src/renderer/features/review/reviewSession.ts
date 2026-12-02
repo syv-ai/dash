@@ -446,8 +446,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           body: draft.text,
           draftId: draft.id,
         });
-        if (!resp.success || !resp.data)
-          return { ok: false, error: ipcError(resp.error ?? 'unknown error') };
+        if (!resp.success) return { ok: false, error: ipcError(resp.error) };
         appendComment({ projectId, cwd, number: review.number }, threadId, resp.data);
         if (!resolve) return { ok: true };
         const resolved = await get().setResolved(projectId, cwd, review, threadId, true);
@@ -482,11 +481,11 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           to: { id: to.id, author: to.author, body: to.body },
           body: text,
         });
-        if (resp.success && resp.data) {
+        if (resp.success) {
           const posted = resp.data;
           // In the pending one's place, or at the end if a poll since dropped it.
           mapConversation(key, (list) => putComment(list, posted, pending.id));
-        } else error = ipcError(resp.error ?? 'unknown error');
+        } else error = ipcError(resp.error);
       } catch (err) {
         error = ipcError(errorText(err));
       } finally {
@@ -507,8 +506,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           verdict,
           body,
         });
-        if (!resp.success || !resp.data)
-          return { ok: false, error: ipcError(resp.error ?? 'unknown error') };
+        if (!resp.success) return { ok: false, error: ipcError(resp.error) };
         const { postedDraftIds, error, heldBackDraftIds = [] } = resp.data;
         // Main clears the summary once the submit got through (drafts written
         // on an older head are held back, as drafts).

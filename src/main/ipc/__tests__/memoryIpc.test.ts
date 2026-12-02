@@ -65,7 +65,7 @@ describe('memory handlers', () => {
   it('opens only the memory folder it computes itself', async () => {
     const dir = await resolveMemoryDir(project);
     fs.mkdirSync(dir, { recursive: true });
-    expect(await openDir({ projectPath: project })).toEqual({ success: true, data: null });
+    expect(await openDir({ projectPath: project })).toEqual({ success: true });
     expect(shell.openPath).toHaveBeenCalledWith(dir);
   });
 
@@ -111,7 +111,6 @@ describe('memory handlers', () => {
     expect(setMemorySeenAt).not.toHaveBeenCalled();
     expect(await invoke('memory:markSeen', { projectId: `id:${project}` })).toEqual({
       success: true,
-      data: null,
     });
     expect(setMemorySeenAt).toHaveBeenCalledWith(`id:${project}`, expect.any(Number));
   });

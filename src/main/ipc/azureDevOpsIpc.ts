@@ -1,4 +1,5 @@
 import { handle } from './handle';
+import { IpcError } from './validate';
 import { z } from 'zod';
 import { DatabaseService } from '@main/db';
 import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
@@ -17,7 +18,10 @@ function accessOf(projectId: string) {
 }
 
 export function registerAzureDevOpsIpc(): void {
-  handle('ado:connections-writable', () => ConnectionConfigService.writable());
+  handle('ado:connections-writable', () => ({
+    success: true,
+    data: ConnectionConfigService.writable(),
+  }));
 
   handle(
     'ado:check-configured',
@@ -80,7 +84,7 @@ export function registerAzureDevOpsIpc(): void {
     [z.looseObject({ query: z.string(), projectId: z.string() })],
     async (_event, args) => {
       const access = accessOf(args.projectId);
-      if (!access) return { success: false, error: 'Azure DevOps not configured' };
+      if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
       const items = await AzureDevOpsService.searchWorkItems(access, args.query);
       return { success: true, data: items };
     },

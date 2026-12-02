@@ -104,7 +104,7 @@ beforeEach(() => {
   s.load.mockReset().mockResolvedValue({ ok: false });
   s.heard.clear();
   api = makeElectronApiMock() as typeof api;
-  api.getAppVersion = vi.fn(() => Promise.resolve(''));
+  api.getAppVersion = vi.fn(() => Promise.resolve({ success: true, data: '' }));
   localStorage = installWindow(api);
   stop = null;
 });
@@ -205,7 +205,7 @@ describe("what's new", () => {
   // Notes for 0.26.0 only; the running version is 0.26.0 unless a test says otherwise.
   const shown = async () => (await import('../whatsNew')).useWhatsNew.getState().shown;
   beforeEach(() => {
-    api.getAppVersion = vi.fn(() => Promise.resolve('0.26.0'));
+    api.getAppVersion = vi.fn(() => Promise.resolve({ success: true, data: '0.26.0' }));
   });
 
   it('opens once per version, from the last version seen', async () => {
@@ -241,7 +241,7 @@ describe("what's new", () => {
   });
 
   it('stays shut for a newer version with no notes, and records it', async () => {
-    api.getAppVersion = vi.fn(() => Promise.resolve('0.27.0'));
+    api.getAppVersion = vi.fn(() => Promise.resolve({ success: true, data: '0.27.0' }));
     const { useSettings } = await boot({ lastSeenReleaseNotesVersion: '0.26.0' });
     await vi.waitFor(() =>
       expect(useSettings.getState().lastSeenReleaseNotesVersion).toBe('0.27.0'),

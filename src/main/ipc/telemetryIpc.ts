@@ -51,6 +51,6 @@ export function registerTelemetryIpc(): void {
 
   handle('telemetry:setEnabled', [z.boolean()], (_event, enabled) => {
     TelemetryService.setEnabled(enabled);
-    return { success: true, data: null };
+    return { success: true };
   });
 }

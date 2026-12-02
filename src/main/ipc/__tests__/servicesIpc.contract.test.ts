@@ -100,6 +100,7 @@ describe('ports:service:run', () => {
       expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'web' })).toEqual({
         success: false,
         error: 'web has no run command',
+        code: 'UNKNOWN',
       });
     });
 
@@ -138,6 +139,7 @@ describe('ports:service:run', () => {
     expect(await invoke('ports:service:run', { taskId: 't1', op: 'stop', label: 'web' })).toEqual({
       success: false,
       error: 'stop failed',
+      code: 'UNKNOWN',
     });
   });
 

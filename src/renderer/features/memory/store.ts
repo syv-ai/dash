@@ -11,6 +11,7 @@ import {
   createResource,
   createWatch,
   ipc,
+  unwrap,
   useResource,
   useWatch,
   type StoreModule,
@@ -22,9 +23,7 @@ export const projectMemory = createResource<string, ProjectMemory>({
   name: 'memory.project',
   key: (projectPath) => projectPath,
   fetch: async (projectPath) => {
-    const res = await ipc().memoryGet({ projectPath });
-    if (!res.success || !res.data) throw new Error(res.error ?? 'Could not read memory');
-    return res.data;
+    return unwrap(await ipc().memoryGet({ projectPath }));
   },
 });
 

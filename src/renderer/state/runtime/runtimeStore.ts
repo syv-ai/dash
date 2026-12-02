@@ -143,8 +143,8 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
   adoptSession: async (projectId, jobId) => {
     const resp = await ipc().sessionAdopt({ projectId, jobId });
-    if (!resp.success || !resp.data) {
-      toast.error(resp.error ?? 'Could not adopt the session');
+    if (!resp.success) {
+      toast.error(resp.error);
       return null;
     }
     await useProjects.getState().loadTasks(projectId);

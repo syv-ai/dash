@@ -8,17 +8,14 @@ describe('startFailureBlock', () => {
     expect(startFailureBlock({ success: false, code: 'CANCELLED', error: 'x' }, false)).toBeNull();
   });
 
-  it('names an unsupported CLI, with a fallback reason', () => {
+  it('names an unsupported CLI', () => {
     expect(startFailureBlock({ success: false, code: 'UNSUPPORTED_CLI', error: 'v1' }, false)).toBe(
       clackBlock('error', 'Cannot start the task session.', 'v1'),
-    );
-    expect(startFailureBlock({ success: false, code: 'UNSUPPORTED_CLI' }, false)).toBe(
-      clackBlock('error', 'Cannot start the task session.', 'Unsupported CLI'),
     );
   });
 
   it('tells a dev build to rebuild a native module and a packaged one to reinstall', () => {
-    const resp = { success: false, error: '[native module] bad ABI' };
+    const resp = { success: false, code: 'UNKNOWN', error: '[native module] bad ABI' } as const;
     expect(startFailureBlock(resp, true)).toBe(
       clackBlock(
         'error',
@@ -31,7 +28,7 @@ describe('startFailureBlock', () => {
   });
 
   it('points any other failure at Restart', () => {
-    expect(startFailureBlock({ success: false, error: 'refused' }, false)).toBe(
+    expect(startFailureBlock({ success: false, code: 'UNKNOWN', error: 'refused' }, false)).toBe(
       clackBlock(
         'error',
         'Could not start the Claude session.',
@@ -39,7 +36,7 @@ describe('startFailureBlock', () => {
         'Use Restart in the task menu to try again.',
       ),
     );
-    expect(startFailureBlock({ success: false }, false)).toBe(
+    expect(startFailureBlock({ success: false, code: 'UNKNOWN', error: '' }, false)).toBe(
       clackBlock(
         'error',
         'Could not start the Claude session.',

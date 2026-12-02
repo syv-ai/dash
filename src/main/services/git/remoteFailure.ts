@@ -243,7 +243,7 @@ export class RemoteError extends IpcError {
   readonly failure: RemoteFailure | null;
 
   constructor(message: string, failure: RemoteFailure | null, cause?: unknown) {
-    super(message, 'REMOTE', failure?.link);
+    super(message, 'REMOTE', { link: failure?.link });
     this.name = 'RemoteError';
     this.failure = failure;
     if (cause !== undefined) (this as Error & { cause?: unknown }).cause = maskedCause(cause);

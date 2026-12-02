@@ -9,6 +9,7 @@ import { handle, on } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
+import type { IpcResponse, TokenStatsRollup } from '@shared/types';
 
 const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
@@ -43,7 +44,7 @@ describe('handle', () => {
   });
 
   it('answers a bad argument with VALIDATION and never runs the handler', async () => {
-    const fn = vi.fn(() => ({ success: true, data: rollup }));
+    const fn = vi.fn((): IpcResponse<TokenStatsRollup> => ({ success: true, data: rollup }));
     ipc.handle = vi.fn();
     handle('tokenStats:getProject', [z.string()], fn);
     const listener = ipc.handle.mock.calls[0]![1] as Listener;
@@ -73,6 +74,46 @@ describe('handle', () => {
       code: 'UNKNOWN',
     });
     expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject');
+  });
+
+  it('answers and reports a throw from a channel with no arguments the same way', async () => {
+    const registered = new Map<string, Listener>();
+    ipc.handle = vi.fn(
+      (channel: string, listener: Listener) => void registered.set(channel, listener),
+    );
+    const sink = { failure: vi.fn(), exception: vi.fn() };
+    instrumentIpcHandlers(ipc, sink);
+    const boom = new Error('no db');
+    handle('tokenStats:getGlobal', () => {
+      throw boom;
+    });
+    expect(await registered.get('tokenStats:getGlobal')!({} as IpcMainInvokeEvent)).toEqual({
+      success: false,
+      error: 'no db',
+      code: 'UNKNOWN',
+    });
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getGlobal');
+    expect(sink.failure).toHaveBeenCalledWith('tokenStats:getGlobal', 'UNKNOWN');
+  });
+
+  it("answers an IpcError's code and data, as a channel's coded failure", async () => {
+    const registered = new Map<string, Listener>();
+    ipc.handle = vi.fn(
+      (channel: string, listener: Listener) => void registered.set(channel, listener),
+    );
+    const sink = { failure: vi.fn(), exception: vi.fn() };
+    instrumentIpcHandlers(ipc, sink);
+    handle('diffComments:upsert', [z.any()], () => {
+      throw new IpcError('changed', 'CONFLICT', { data: { id: 'c1' } });
+    });
+    expect(await registered.get('diffComments:upsert')!({} as IpcMainInvokeEvent, {})).toEqual({
+      success: false,
+      error: 'changed',
+      code: 'CONFLICT',
+      data: { id: 'c1' },
+    });
+    expect(sink.exception).not.toHaveBeenCalled();
+    expect(sink.failure).toHaveBeenCalledWith('diffComments:upsert', 'CONFLICT');
   });
 
   it('reports a throw from a keyed channel to the exception sink by channel#op', async () => {

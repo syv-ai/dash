@@ -35,7 +35,7 @@ import {
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
-import { bus, ipc, openLink } from '@renderer/platform';
+import { bus, ipc, openLink, unwrap } from '@renderer/platform';
 import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
@@ -782,10 +782,10 @@ export class TerminalSessionManager {
    */
   private async pasteFromClipboard(): Promise<void> {
     const api = ipc();
-    const text = await api.clipboardReadText();
+    const text = unwrap(await api.clipboardReadText());
     if (text) {
       this.writeInput(text);
-    } else if (!this.shellOnly && (await api.clipboardHasImage())) {
+    } else if (!this.shellOnly && unwrap(await api.clipboardHasImage())) {
       this.writeInput('\x16');
     }
   }
@@ -1035,7 +1035,7 @@ export class TerminalSessionManager {
     if (!resp.success && resp.code === 'UNTRUSTED_WORKSPACE') {
       if (await this.promptWorkspaceTrust(cols, rows)) resp = await startDirect();
     } else if (!resp.success && resp.code === 'UNTRUSTED_ADD_DIR') {
-      const folder = (resp.data as { folder?: string } | undefined)?.folder ?? 'a folder';
+      const folder = resp.data?.folder ?? 'a folder';
       if (await this.promptWorkspaceTrust(cols, rows, folder)) resp = await startDirect();
     }
     this.lastStartOk = resp.success;

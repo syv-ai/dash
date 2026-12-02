@@ -22,7 +22,7 @@ import {
 export const scratchpad = createResource<string, TaskScratchpad | null>({
   name: 'agent.scratchpad',
   key: (taskId) => taskId,
-  fetch: async (taskId) => unwrap(await ipc().agentScratchpad({ taskId })) ?? null,
+  fetch: async (taskId) => unwrap(await ipc().agentScratchpad({ taskId })),
 });
 
 export const scratchpadWatch = createWatch<string>({

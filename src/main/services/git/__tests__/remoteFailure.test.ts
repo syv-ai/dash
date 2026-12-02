@@ -239,7 +239,9 @@ describe('RemoteError', () => {
 
   it('takes no link but a fix page', () => {
     // @ts-expect-error An arbitrary URL is not a `FixPage`.
-    expect(new IpcError('x', 'REMOTE', 'https://evil.example').link).toBe('https://evil.example');
+    expect(new IpcError('x', 'REMOTE', { link: 'https://evil.example' }).link).toBe(
+      'https://evil.example',
+    );
   });
 
   it('keeps what an earlier RemoteError found', () => {

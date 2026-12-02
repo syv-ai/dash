@@ -109,7 +109,7 @@ export function createDirListings(read: Read = readDir): DirListings {
 
 async function readDir(cwd: string, dirPath: string): Promise<Listing> {
   const resp = await ipc().editorListDir({ cwd, dirPath });
-  return resp.success && resp.data ? resp.data : { error: resp.error ?? 'Could not list folder' };
+  return resp.success ? resp.data : { error: resp.error };
 }
 
 /** The lazy folders a tree shows open, at its cwd and disk version. */

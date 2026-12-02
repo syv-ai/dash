@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema } from './schemas';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
@@ -9,14 +8,7 @@ import { TaskService } from '@main/services/tasks';
 export function registerDbIpc(): void {
   // ── Projects ─────────────────────────────────────────────
 
-  handle('db:getProjects', () => {
-    try {
-      const data = DatabaseService.getProjects();
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+  handle('db:getProjects', () => ({ success: true, data: DatabaseService.getProjects() }));
 
   handle('db:saveProject', [projectInputSchema], (_event, project) => {
     const isNew = !project.id;

@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
-import { errorResponse, ipcError } from './validate';
+import { IpcError } from './validate';
 import { shaSchema } from './schemas';
 import { randomBytes } from 'crypto';
 import {
@@ -118,7 +118,7 @@ export function registerGitIpc(): void {
     [z.looseObject({ requestId: z.string() })],
     async (_event, { requestId }) => {
       const commit = activeCommits.get(requestId);
-      if (!commit) return ipcError('No active commit with that id', 'NOT_FOUND');
+      if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
       commit.cancel();
       return { success: true };
     },
@@ -144,13 +144,12 @@ export function registerGitIpc(): void {
 
   handle('git:listBranches', [z.string()], async (_event, cwd) => {
     try {
-      const branches = await GitService.fetchAndListBranches(cwd);
-      return { success: true, data: branches };
+      return { success: true, data: await GitService.fetchAndListBranches(cwd) };
     } catch (error) {
       // git's own first line says more than the wrapped exec error.
       const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
-      const failure = errorResponse(error);
-      return stderr ? { ...failure, error: stderr } : failure;
+      if (stderr && error instanceof Error) error.message = stderr;
+      throw error;
     }
   });
 

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { IpcError } from '@main/utils/errors';
 
-// Re-exported so handlers get validation + error-response helpers from one place.
-export { IpcError, errorResponse, ipcError } from '@main/utils/errors';
+// Re-exported so a handler gets its refusal from where its schemas' helpers are.
+export { IpcError } from '@main/utils/errors';
 
 function formatIssues(error: z.ZodError): string {
   return error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');

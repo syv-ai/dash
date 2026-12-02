@@ -213,7 +213,7 @@ function splitTokenTotals(
 /** Save a patch in main: the updated task, or null after a toast saying why. */
 async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
   const resp = await ipc().updateTask({ taskId: taskItem.id, patch });
-  if (resp.success && resp.data) return resp.data;
+  if (resp.success) return resp.data;
   toast.error(resp.error || failure);
   return null;
 }
@@ -528,7 +528,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       // Main does the work (worktree, row, ports, first prompt, reserve refill,
       // branch comments); what's left here is UI.
       const resp = await ipc().createTask({ ...options, projectId: targetProjectId });
-      if (!resp.success || !resp.data) {
+      if (!resp.success) {
         toast.error(resp.error || 'Failed to create task');
         return false;
       }

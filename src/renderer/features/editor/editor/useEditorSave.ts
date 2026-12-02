@@ -75,8 +75,8 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
             // A genuine failure (path rejected, fs error) comes back as
             // success:false — surface it instead of faking a stale conflict, which
             // would show a phantom "changed on disk" prompt and drop the edit.
-            if (!resp.success || !resp.data) {
-              setSaveError(resp.error ?? 'Could not save the file.');
+            if (!resp.success) {
+              setSaveError(resp.error);
               return null;
             }
             if (resp.data.ok === false) {
