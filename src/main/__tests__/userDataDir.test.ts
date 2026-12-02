@@ -99,14 +99,29 @@ describe("dataFolder on another spelling of the installed app's folder", () => {
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
+  /**
+   * As a volume that ignores case finds a folder's database, on any host: the
+   * test's own tmp volume may tell cases apart (Linux), where `dash` is not `Dash`.
+   */
+  const hasDbIgnoringCase = (d: string) => {
+    const name = path.basename(d).toLowerCase();
+    return fs
+      .readdirSync(path.dirname(d))
+      .some(
+        (entry) =>
+          entry.toLowerCase() === name &&
+          fs.existsSync(path.join(path.dirname(d), entry, 'app.db')),
+      );
+  };
+
   /** As entry.ts reads the disk, with `dir` as DASH_USER_DATA_DIR. */
-  const onDisk = (dir: string, platform: NodeJS.Platform = process.platform) =>
+  const onDisk = (dir: string, platform?: 'darwin' | 'win32') =>
     dataFolder({
       argv: ['/electron', '.', '--dev'],
       env: { DASH_USER_DATA_DIR: dir },
       isPackaged: false,
       appData: realAppData,
-      hasDb: (d) => fs.existsSync(path.join(d, 'app.db')),
+      hasDb: platform ? hasDbIgnoringCase : (d) => fs.existsSync(path.join(d, 'app.db')),
       canonical: (d) => canonicalDir(d, platform),
     });
 

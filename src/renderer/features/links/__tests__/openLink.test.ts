@@ -16,6 +16,11 @@ vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
   playNotificationSound: vi.fn(),
 }));
+// The reveal ask names the platform's file manager; these words are macOS's.
+vi.mock('@renderer/lib', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/lib')>()),
+  os: 'darwin',
+}));
 
 const task = { id: 't1', projectId: 'p1', path: '/wt/t1', archivedAt: null } as Task;
 const ok = (data: LinkOutcome): Promise<IpcResponse<LinkOutcome>> =>
