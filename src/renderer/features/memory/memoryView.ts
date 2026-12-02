@@ -1,4 +1,9 @@
-import { MEMORY_INDEX_FILE, MEMORY_INDEX_MAX_BYTES, MEMORY_INDEX_MAX_LINES } from '@shared/types';
+import {
+  MEMORY_INDEX_FILE,
+  MEMORY_INDEX_MAX_BYTES,
+  MEMORY_INDEX_MAX_LINES,
+  MEMORY_TYPES,
+} from '@shared/types';
 import type { MemoryEntry, MemoryType, ProjectMemory, Task } from '@shared/types';
 import { plural } from '@renderer/lib';
 
@@ -100,4 +105,20 @@ export function memoryTaskOf(
  */
 export function memoryMention(path: string): string {
   return /\s/.test(path) ? `@"${path}" ` : `@${path} `;
+}
+
+/** One type's memories, as the Memory pane lists them. */
+export interface MemoryGroup {
+  type: MemoryType;
+  entries: MemoryEntry[];
+}
+
+/** The memories by type, in `MEMORY_TYPES`' order (standing rules first, untyped last), each by name; no empty groups. */
+export function memoryGroups(entries: readonly MemoryEntry[]): MemoryGroup[] {
+  return MEMORY_TYPES.map((type) => ({
+    type,
+    entries: entries
+      .filter((e) => e.type === type)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+  })).filter((g) => g.entries.length > 0);
 }

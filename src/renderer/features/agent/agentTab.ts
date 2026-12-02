@@ -1,10 +1,10 @@
 /*
  * The task sidebar's Agent tab: the session's scratchpad, and the project's
- * auto memory (shared by every worktree) with the repo's CLAUDE.md files.
+ * auto memory (shared by every worktree, memory's `MemoryPane`) with the
+ * repo's CLAUDE.md files.
  */
 
-import { MEMORY_TYPES } from '@shared/types';
-import type { MemoryEntry, MemoryType, Task } from '@shared/types';
+import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { tildePath } from '@renderer/lib';
 import { treeOrder } from '@renderer/features/files';
@@ -38,22 +38,6 @@ export function scratchpadScope(
     text: `In the system temp folder · ${task.name}'s session`,
     tooltip: `Claude Code's scratchpad for ${task.name}'s last session, ${dir}. ${task.name} has no background job now, so this is the session's own folder, kept in the system temp folder rather than with the task. ${elsewhere}`,
   };
-}
-
-/** One type's memories, as the Memory pane lists them. */
-export interface MemoryGroup {
-  type: MemoryType;
-  entries: MemoryEntry[];
-}
-
-/** The memories by type, in `MEMORY_TYPES`' order (standing rules first, untyped last), each by name; no empty groups. */
-export function memoryGroups(entries: readonly MemoryEntry[]): MemoryGroup[] {
-  return MEMORY_TYPES.map((type) => ({
-    type,
-    entries: entries
-      .filter((e) => e.type === type)
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-  })).filter((g) => g.entries.length > 0);
 }
 
 /** The instruction files Claude Code loads as memory, in the order it reads

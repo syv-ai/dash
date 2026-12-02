@@ -1,0 +1,256 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { AtSign, Brain, FileText, FolderOpen, Link2, List, Trash2 } from 'lucide-react';
+import { MEMORY_INDEX_FILE } from '@shared/types';
+import type { MemoryEntry, ProjectMemory } from '@shared/types';
+import { age } from '@shared/time';
+import { copyText, confirm, revealInFolder, revealLabel, useMinuteClock } from '@renderer/platform';
+import { useSectionOpen } from '@renderer/state/ui';
+import {
+  Badge,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItems,
+  ContextMenuTrigger,
+  EmptyState,
+  Input,
+  Notice,
+} from '@renderer/ui/primitives';
+import { DetailSection } from '@renderer/ui/blocks';
+import { ListRow } from '@renderer/ui/components';
+import { deleteMemory } from './actions';
+import {
+  MEMORY_ISSUE_LABELS,
+  MEMORY_TYPE_LABELS,
+  listMemories,
+  memoryGroups,
+  memoryIssueTexts,
+  memoryMatches,
+  memoryMention,
+  memoryNotices,
+} from './memoryView';
+import { useMemoryShown } from './store';
+
+/**
+ * A project's memories by type, with MEMORY.md and the instruction files
+ * Claude Code loads beside them; search, and a menu per memory. Shown, the
+ * memories count as seen.
+ */
+export function MemoryPane({
+  projectId,
+  projectPath,
+  memory,
+  instructions,
+  activePath,
+  onOpenFile,
+  onMention,
+}: {
+  projectId: string;
+  projectPath: string;
+  memory: ProjectMemory;
+  /** The repo's CLAUDE.md files, as the editor opens them. */
+  instructions: readonly string[];
+  /** The file the editor shows, to mark its row. */
+  activePath: string | null;
+  /** Open a memory (absolute) or an instruction file in the editor. */
+  onOpenFile: (path: string) => void;
+  /** Type a memory's mention into the task's prompt. */
+  onMention: (mention: string) => void;
+}) {
+  const { dir, hasIndex, entries } = memory;
+  const notices = useMemo(() => memoryNotices(memory), [memory]);
+  const [query, setQuery] = useState('');
+  const issues = useMemo(
+    () => new Map(listMemories(entries).map((m) => [m.entry.file, m])),
+    [entries],
+  );
+  const groups = useMemo(
+    () => memoryGroups(entries.filter((e) => memoryMatches(e, query))),
+    [entries, query],
+  );
+  // Shown, the memories are seen: the project row's "new" badge clears, and
+  // stays clear while the pane follows the folder.
+  useMemoryShown(projectId, projectPath);
+  const now = useMinuteClock();
+
+  const pathOf = (file: string) => `${dir}/${file}`;
+  const remove = async (entry: MemoryEntry) => {
+    const ok = await confirm({
+      message: hasIndex
+        ? `Move "${entry.name}" to the Trash and drop its line from ${MEMORY_INDEX_FILE}?`
+        : `Move "${entry.name}" to the Trash?`,
+      confirmLabel: 'Move to Trash',
+      destructive: true,
+    });
+    if (!ok) return;
+    await deleteMemory(projectPath, entry.file);
+  };
+
+  const noMemory = entries.length === 0 && !hasIndex;
+  return (
+    <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2">
+      <div className="px-1.5">
+        {notices.map((notice) => (
+          <Notice key={notice} className="mx-1 mb-2">
+            {notice}
+          </Notice>
+        ))}
+        {entries.length > 0 && (
+          <div className="mx-1 mb-1">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.stopPropagation();
+                  setQuery('');
+                }
+              }}
+              placeholder="Search memories"
+              aria-label="Search memories"
+            />
+          </div>
+        )}
+        {noMemory ? (
+          <EmptyState
+            illustration={Brain}
+            title="No memories yet"
+            description="Claude writes memories here as it learns about the project."
+            className="flex-none"
+          />
+        ) : (
+          hasIndex &&
+          !query.trim() && (
+            <ListRow
+              size="sm"
+              selected={activePath === pathOf(MEMORY_INDEX_FILE)}
+              leading={<List size={14} strokeWidth={1.8} />}
+              description="Index, loaded at session start"
+              onClick={() => onOpenFile(pathOf(MEMORY_INDEX_FILE))}
+            >
+              {MEMORY_INDEX_FILE}
+            </ListRow>
+          )
+        )}
+      </div>
+      {!noMemory && (
+        <>
+          {groups.map((group) => (
+            <GroupSection
+              key={group.type}
+              id={`memory.${group.type}`}
+              label={MEMORY_TYPE_LABELS[group.type]}
+              count={group.entries.length}
+            >
+              {group.entries.map((entry) => {
+                const listed = issues.get(entry.file);
+                const flags = (listed?.issues ?? []).filter((i) => i !== 'untyped');
+                return (
+                  <ContextMenu key={entry.file}>
+                    <ContextMenuTrigger asChild>
+                      <ListRow
+                        size="sm"
+                        selected={activePath === pathOf(entry.file)}
+                        description={entry.description || undefined}
+                        title={[
+                          `${entry.file} · edited ${age(entry.mtimeMs, now)}`,
+                          ...(listed ? memoryIssueTexts(listed) : []),
+                        ].join('\n')}
+                        // Each flag a caution badge, as the task header's
+                        // labels are drawn (`md`, `normal`), in the warn role.
+                        trailing={
+                          flags.length > 0
+                            ? flags.map((i) => (
+                                <Badge key={i} tone="warn" size="md" weight="normal">
+                                  {MEMORY_ISSUE_LABELS[i]}
+                                </Badge>
+                              ))
+                            : undefined
+                        }
+                        onClick={() => onOpenFile(pathOf(entry.file))}
+                      >
+                        {entry.name}
+                      </ListRow>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItems
+                        items={[
+                          {
+                            label: 'Open',
+                            icon: FileText,
+                            onSelect: () => onOpenFile(pathOf(entry.file)),
+                          },
+                          {
+                            label: 'Mention in prompt',
+                            icon: AtSign,
+                            onSelect: () => onMention(memoryMention(pathOf(entry.file))),
+                          },
+                          'separator',
+                          {
+                            label: 'Copy path',
+                            icon: Link2,
+                            onSelect: () => copyText(pathOf(entry.file), 'path'),
+                          },
+                          {
+                            label: revealLabel(),
+                            icon: FolderOpen,
+                            onSelect: () => revealInFolder(pathOf(entry.file)),
+                          },
+                          'separator',
+                          {
+                            label: 'Delete',
+                            icon: Trash2,
+                            destructive: true,
+                            onSelect: () => void remove(entry),
+                          },
+                        ]}
+                      />
+                    </ContextMenuContent>
+                  </ContextMenu>
+                );
+              })}
+            </GroupSection>
+          ))}
+          {query.trim() && groups.length === 0 && (
+            <p className="type-caption px-4 py-3">No matches</p>
+          )}
+        </>
+      )}
+      {instructions.length > 0 && !query.trim() && (
+        <GroupSection id="memory.instructions" label="Instructions" count={instructions.length}>
+          {instructions.map((path) => (
+            <ListRow
+              key={path}
+              size="sm"
+              selected={activePath === path}
+              leading={<FileText size={14} strokeWidth={1.8} />}
+              onClick={() => onOpenFile(path)}
+            >
+              {path}
+            </ListRow>
+          ))}
+        </GroupSection>
+      )}
+    </div>
+  );
+}
+
+/** A group ("Feedback · 4") that folds away, as the PR overview's sections
+ *  do; open until folded, and kept for the session under `id`. */
+function GroupSection({
+  id,
+  label,
+  count,
+  children,
+}: {
+  id: string;
+  label: string;
+  count: number;
+  children: ReactNode;
+}) {
+  const section = useSectionOpen(id, true);
+  return (
+    <DetailSection title={label} summary={String(count)} collapsible {...section}>
+      {children}
+    </DetailSection>
+  );
+}

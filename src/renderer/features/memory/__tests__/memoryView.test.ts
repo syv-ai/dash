@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { MemoryEntry, ProjectMemory, Task } from '@shared/types';
 import {
   listMemories,
+  memoryGroups,
   memoryIssueTexts,
   memoryMatches,
   memoryMention,
@@ -126,5 +127,21 @@ describe('memoryMention', () => {
     expect(memoryMention('/Users/Jo Doe/.claude/projects/x/memory/a b.md')).toBe(
       '@"/Users/Jo Doe/.claude/projects/x/memory/a b.md" ',
     );
+  });
+});
+
+describe('memoryGroups', () => {
+  it('groups by type in display order, each by name, without empty groups', () => {
+    const groups = memoryGroups([
+      entry({ file: 'p.md', type: 'project' }),
+      entry({ file: 'b.md', type: 'feedback', name: 'beta' }),
+      entry({ file: 'x.md', type: 'other' }),
+      entry({ file: 'a.md', type: 'feedback', name: 'Alpha' }),
+    ]);
+    expect(groups.map((g) => [g.type, g.entries.map((e) => e.name)])).toEqual([
+      ['feedback', ['Alpha', 'beta']],
+      ['project', ['p']],
+      ['other', ['x']],
+    ]);
   });
 });
