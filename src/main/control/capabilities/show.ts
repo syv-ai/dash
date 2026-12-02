@@ -19,7 +19,7 @@ export interface ShowCapabilityDeps {
   show(request: ShowFileRequest): boolean;
 }
 
-/** Larger than this, the editor won't show a file's text (`editorIpc.ts`). */
+/** Larger than this, the editor won't show a file's text (`services/editor/editorFiles.ts`). */
 const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 
 /**

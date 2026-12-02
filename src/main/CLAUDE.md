@@ -4,7 +4,7 @@
 - **Task sessions** run under Claude Code's supervisor (`claude --bg`); Dash only attaches. A session runs in a pre-spawned process, so the launch command's env never reaches it: anything it needs goes in the task's settings file (`services/session/taskSettings.ts`, rewritten every start, re-read on respawn).
 - **Hooks** (`services/claude/hookSettings.ts`): an unknown hook key makes Claude Code drop the whole file, so gate any event newer than `MIN_CLAUDE_VERSION` with `isClaudeVersionAtLeast`.
 - **Control API** (`control/`): `scope.ts` is the only gate for who sees what; don't scope-check in handlers. Task lifecycle (create/archive/restore/delete, project delete) goes through `TaskService`.
-- **Claude Code contract** (`claudeContract/`): every place Dash reads Claude Code (a hook payload, the statusLine, CLI output or exit codes, its internal files) has a schema there and reports drift through `reportFindings`/`reportDrift`; a new integration gets both. Validation only watches: on a mismatch Dash does what it did, plus a report, and it never throws into the hook path. Facts about Claude Code come from the current docs (code.claude.com/docs) and a live payload log, not memory. Drift is logged to `<userData>/claude-drift.jsonl` (`Dash-dev/` for a dev run; one record per version, source, kind and path, with first/last seen and a count; rotated to `claude-drift.1.jsonl`), printed once per run as `[claude-drift]` on stderr, and sent to PostHog once per key as `claude_contract_drift`. Usage-limit evidence goes beside it: every StopFailure and `quota_*` Notification payload, paths and session ids dropped, home folder as `~`, strings capped, with the task's last `rate_limits`, one line each in `<userData>/claude-limits.jsonl` (rotated at 128 KB to `claude-limits.1.jsonl`; `services/usage/limitEventLog.ts`); local only. A dev run (never a packaged one) also writes `<userData>/memory-log.jsonl` (D206; `utils/devMemoryLog.ts`, rotated at 2 MB): a sample a minute (`services/health/memoryRecord.ts`, with the renderer's report, asked for at sample time: `devMemory:requestReport`, answered on `devMemory:report`) and an event line wherever memory can move (`devMemoryLog.event`, the renderer's `devMemoryEvent`); `pnpm memlog` summarises it.
+- **Claude Code contract** (`claudeContract/`): every place Dash reads Claude Code (a hook payload, the statusLine, CLI output or exit codes, its internal files) has a schema there and reports drift through `reportFindings`/`reportDrift`; a new integration gets both. Validation only watches: on a mismatch Dash does what it did, plus a report, and it never throws into the hook path. Facts about Claude Code come from the current docs (code.claude.com/docs) and a live payload log, not memory. Drift is logged to `<userData>/claude-drift.jsonl` (`Dash-dev/` for a dev run; one record per version, source, kind and path, with first/last seen and a count; rotated to `claude-drift.1.jsonl`), printed once per run as `[claude-drift]` on stderr, and sent to PostHog once per key as `claude_contract_drift`. Usage-limit evidence goes beside it: every StopFailure and `quota_*` Notification payload, paths and session ids dropped, home folder as `~`, strings capped, with the task's last `rate_limits`, one line each in `<userData>/claude-limits.jsonl` (rotated at 128 KB to `claude-limits.1.jsonl`; `services/usage/limitEventLog.ts`); local only. A dev run (never a packaged one) also writes `<userData>/memory-log.jsonl` (`utils/devMemoryLog.ts`, rotated at 2 MB): a sample a minute (`services/health/memoryRecord.ts`, with the renderer's report, asked for at sample time: `devMemory:requestReport`, answered on `devMemory:report`) and an event line wherever memory can move (`devMemoryLog.event`, the renderer's `devMemoryEvent`); `pnpm memlog` summarises it.
 
 ## Packages
 
@@ -25,7 +25,7 @@ The 17 service packages (`services/<pkg>/`):
 
 - `telemetry`: PostHog events, the global error handlers, the usage ledger.
 - `appUpdate`: Dash's own auto-update.
-- `git`: the git CLI, file and working-tree watchers, blame, git presence.
+- `git`: the git CLI, file and working-tree watchers, blame, commit history, repo listings, git presence.
 - `projects`: project scaffolding, workspace config, project events and git watches.
 - `forge`: the GitHub and Azure DevOps clients, their connections, CI and PR mapping.
 - `comments`: diff comments (the repo and its change events).
@@ -33,7 +33,7 @@ The 17 service packages (`services/<pkg>/`):
 - `review`: PR review (loading, review mode, viewed files, summaries, CI reports).
 - `claude`: the Claude CLI and its detection, the hook server and hook settings, token stats, context usage, scratchpad, slash commands.
 - `memory`: Claude's memory files, their watches and badges.
-- `editor`: resolving editor paths inside a task's folder, preview images.
+- `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images.
 - `session`: task sessions under the supervisor, PTYs, activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
 - `usage`: usage limits and the limit event log.

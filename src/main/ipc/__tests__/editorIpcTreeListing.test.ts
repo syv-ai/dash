@@ -10,19 +10,15 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import {
-  listDirectory,
-  listIgnoredRepoFiles,
-  listWorkingRepoFiles,
-  parseLsFilesStageZ,
-  registerEditorIpc,
-} from '../editorIpc';
+import { registerEditorIpc } from '../editorIpc';
+import { listDirectory } from '@main/services/editor';
 
 const invoke = (channel: string, args: unknown): Promise<unknown> => {
   const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
   return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, args));
 };
+const working = (cwd: string) => ({ cwd, source: { kind: 'working' } });
 
 /*
  * A worktree as Dash sees one: `node_modules` a symlink to a directory
@@ -64,17 +60,14 @@ describe('the editor tree listing', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it('lists symlinked directories as dirs and file symlinks as files', async () => {
-    expect(await listWorkingRepoFiles(repo)).toEqual({
-      files: ['.gitignore', '.husky/pre-commit', 'link-file.ts', 'src/a.ts', 'untracked.md'],
-      dirs: ['link-dir', 'untracked-link-dir'],
-    });
-  });
-
-  it('lists ignored directories, symlinked or not, as dirs without walking them', async () => {
-    expect(await listIgnoredRepoFiles(repo)).toEqual({
-      files: [],
-      dirs: ['.husky/_', 'node_modules'],
+  it('lists symlinked directories as dirs, file symlinks as files, and ignored directories unwalked', async () => {
+    expect(await invoke('editor:listRepoFiles', working(repo))).toEqual({
+      success: true,
+      data: {
+        files: ['.gitignore', '.husky/pre-commit', 'link-file.ts', 'src/a.ts', 'untracked.md'],
+        dirs: ['link-dir', 'untracked-link-dir'],
+        ignored: { files: [], dirs: ['.husky/_', 'node_modules'] },
+      },
     });
   });
 
@@ -153,26 +146,9 @@ describe('the working listing mid-merge', () => {
   afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
 
   it('lists a conflicted file once, a skip-worktree one, and odd untracked names as they are', async () => {
-    expect(await listWorkingRepoFiles(repo)).toEqual({
-      files: ['? q.md', 'H 100644 abc 0\tx.md', 'both.ts', 'hidden.ts'],
-      dirs: [],
+    expect(await invoke('editor:listRepoFiles', working(repo))).toMatchObject({
+      success: true,
+      data: { files: ['? q.md', 'H 100644 abc 0\tx.md', 'both.ts', 'hidden.ts'], dirs: [] },
     });
-  });
-});
-
-describe('parseLsFilesStageZ', () => {
-  it('flags symlinks and lists a conflicted path once', () => {
-    const out = [
-      '100644 aaa 0\tsrc/a.ts',
-      '120000 bbb 0\tlink',
-      '100644 ccc 1\tboth.ts',
-      '100644 ddd 2\tboth.ts',
-      '',
-    ].join('\0');
-    expect(parseLsFilesStageZ(out)).toEqual([
-      { path: 'src/a.ts', symlink: false },
-      { path: 'link', symlink: true },
-      { path: 'both.ts', symlink: false },
-    ]);
   });
 });
