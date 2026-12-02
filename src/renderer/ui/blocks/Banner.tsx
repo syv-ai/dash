@@ -8,7 +8,7 @@ import { useTruncated } from '@renderer/ui/hooks';
 /** A banner's colour, neutral without: `warn` (a caution the person answers,
  *  the `warn` role) or a PR's state, a logged colour exception (`prTone`):
  *  `done`, `merged`, `fail` (closed), `quiet` (a draft). An error is a
- *  neutral banner with a `state-fail` CircleAlert as its `icon`, never `fail`. */
+ *  neutral banner with a `FailMark` as its `icon`, never `fail`. */
 export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'quiet';
 
 const TINT: Record<BannerTone, string> = {

@@ -4,8 +4,8 @@ import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
 import { clock, ipc, pickFolder, problemOf, useResource, type Problem } from '@renderer/platform';
-import { Button, Input, useModalClose, Select, Switch } from '@renderer/ui/primitives';
-import { ErrorText, ProblemText } from '@renderer/ui/components';
+import { Button, Input, useModalClose, Select, Switch, ErrorText } from '@renderer/ui/primitives';
+import { ProblemText } from '@renderer/ui/components';
 import {
   Dialog,
   DialogBody,

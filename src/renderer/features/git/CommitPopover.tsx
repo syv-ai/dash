@@ -9,9 +9,10 @@ import {
   Textarea,
   Kbd,
   Tooltip,
+  ErrorText,
 } from '@renderer/ui/primitives';
 import { problemOf, type Problem } from '@renderer/platform';
-import { IconButton, CheckboxField, ErrorText, ProblemText } from '@renderer/ui/components';
+import { IconButton, CheckboxField, ProblemText } from '@renderer/ui/components';
 import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';

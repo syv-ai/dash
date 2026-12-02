@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Check, CircleAlert, Loader2, Plug } from 'lucide-react';
+import { Check, Loader2, Plug } from 'lucide-react';
 import type { PortsShow } from '@shared/portsWizardProtocol';
-import { Button, toastBody } from '@renderer/ui/primitives';
+import { Button, toastBody, FailMark } from '@renderer/ui/primitives';
 import { ToastRow } from '@renderer/ui/blocks';
 import { plural } from '@renderer/lib';
 import type { Send } from './wizardToasts';
@@ -153,7 +153,7 @@ function renderScreen(
     case 'config-invalid':
       return (
         <Card>
-          <Status icon={<CircleAlert size={14} strokeWidth={1.8} className="text-state-fail" />}>
+          <Status icon={<FailMark />}>
             <div className="type-heading">ports.json is invalid</div>
             <ul className="mt-0.5 space-y-0.5">
               {show.props.errors.slice(0, 4).map((e, i) => (

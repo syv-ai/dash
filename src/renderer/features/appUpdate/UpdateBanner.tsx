@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CircleAlert, Download, RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw, X } from 'lucide-react';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
-import { Button, Meter } from '@renderer/ui/primitives';
+import { Button, Meter, FailMark } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { updateName } from './updateStatus';
 
@@ -80,7 +80,7 @@ export function UpdateBanner() {
     return (
       <Shell onClose={onClose}>
         <div className="flex items-start gap-2 pr-6">
-          <CircleAlert size={14} strokeWidth={1.8} className="mt-0.5 shrink-0 text-state-fail" />
+          <FailMark className="mt-0.5" />
           <div className="min-w-0">
             <p className="type-body">
               {updateName(status.availableVersion, 'An update')} could not be downloaded.

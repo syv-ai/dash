@@ -21,8 +21,9 @@ import {
   Notice,
   SelectTrigger,
   TextLink,
+  ErrorText,
 } from '@renderer/ui/primitives';
-import { ErrorText, Segmented } from '@renderer/ui/components';
+import { Segmented } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
 import { cn, errorText } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';

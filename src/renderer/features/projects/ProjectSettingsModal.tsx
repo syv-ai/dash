@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
-import { Button, useModalClose } from '@renderer/ui/primitives';
+import { Button, useModalClose, ErrorText } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
-import { ErrorText, ProblemText } from '@renderer/ui/components';
+import { ProblemText } from '@renderer/ui/components';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,

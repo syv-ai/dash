@@ -2,6 +2,41 @@ import * as React from 'react';
 import { CircleAlert } from 'lucide-react';
 import { cn } from '@renderer/lib';
 
+/** An error's one colour: a `state-fail` CircleAlert at 14px/1.8, set before
+ *  the words that say the error (docs/styling.md, Errors). */
+export function FailMark({ className }: { /** Layout only. */ className?: string }) {
+  return (
+    <CircleAlert
+      size={14}
+      strokeWidth={1.8}
+      aria-hidden
+      className={cn('shrink-0 text-state-fail', className)}
+    />
+  );
+}
+
+/**
+ * An error said in words after its `FailMark`. The words take the type and
+ * ink of the place they sit in (wrap it in that place's role), never red.
+ */
+export function ErrorText({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  /** Layout only. */
+  className?: string;
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-start gap-1.5', className)}>
+      <span className="flex h-lh shrink-0 items-center">
+        <FailMark />
+      </span>
+      <span className="min-w-0 break-words">{children}</span>
+    </span>
+  );
+}
+
 /** `warn`: a caution that still lets the person go on (the `warn` role,
  *  never agent state), in its tint and with its icon colour; `fail`: an
  *  error, on the neutral surface with only its icon in `state-fail` (a red
@@ -36,7 +71,7 @@ export function Notice({
   children: React.ReactNode;
 }) {
   const key = tone ?? 'neutral';
-  const mark = icon ?? (tone === 'fail' ? <CircleAlert size={14} strokeWidth={1.8} /> : null);
+  const mark = icon ?? (tone === 'fail' ? <FailMark /> : null);
   return (
     <p
       role="status"

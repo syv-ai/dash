@@ -6,7 +6,14 @@ import { useReviewSession } from './reviewSession';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from '@renderer/features/comments/views';
-import { Button, TextLink, useModalClose, Select, Textarea } from '@renderer/ui/primitives';
+import {
+  Button,
+  TextLink,
+  useModalClose,
+  Select,
+  Textarea,
+  ErrorText,
+} from '@renderer/ui/primitives';
 import {
   CopyButton,
   DetailItem,
@@ -17,7 +24,6 @@ import {
   Field,
   LineStats,
 } from '@renderer/ui/blocks';
-import { ErrorText } from '@renderer/ui/components';
 import { PrStateIcon } from './PrStateIcon';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';

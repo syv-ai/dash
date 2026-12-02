@@ -2,7 +2,6 @@ import * as React from 'react';
 import {
   Archive,
   Bot,
-  CircleAlert,
   Copy,
   FileText,
   Flame,
@@ -64,6 +63,7 @@ import {
   Textarea,
   Tooltip,
   useModalClose,
+  FailMark,
 } from '@renderer/ui/primitives';
 import {
   ConfirmModal,
@@ -319,7 +319,7 @@ function Banners() {
         This file changed on disk since you opened it.
       </Banner>
       <Banner
-        icon={<CircleAlert size={14} strokeWidth={1.8} className="text-state-fail" />}
+        icon={<FailMark />}
         actions={[
           { label: 'Retry', onAction: () => {} },
           { label: 'Dismiss', onAction: () => {}, variant: 'ghost' },

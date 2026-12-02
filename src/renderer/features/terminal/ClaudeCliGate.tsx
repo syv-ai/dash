@@ -4,7 +4,7 @@ import type { ClaudeCliInfo } from '@shared/types';
 import { cn } from '@renderer/lib';
 import { recheckClaudeCli } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui/primitives';
-import { PaneCard } from '@renderer/ui/components';
+import { PaneCard } from './PaneCard';
 
 /**
  * Replaces the task terminal when the Claude Code CLI is missing or older

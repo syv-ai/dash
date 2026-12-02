@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { CircleAlert, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
 import type { GroupIndex } from './tabs/editorLayout';
@@ -24,7 +24,7 @@ import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
-import { Badge, Button } from '@renderer/ui/primitives';
+import { Badge, Button, FailMark } from '@renderer/ui/primitives';
 import { Banner } from '@renderer/ui/blocks';
 import { dirname } from '@shared/paths';
 
@@ -289,7 +289,7 @@ export function EditorPane({
 
       {saveError && (
         <Banner
-          icon={<CircleAlert size={14} strokeWidth={1.8} className="text-state-fail" />}
+          icon={<FailMark />}
           className="mx-2 mt-2 shrink-0"
           actions={[
             { label: 'Retry', onAction: () => void save() },

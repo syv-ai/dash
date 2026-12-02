@@ -1,12 +1,12 @@
 import type * as React from 'react';
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Check, CircleAlert, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
+import { Check, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import type { ToastKind } from '@shared/toast';
 import { cn, isFixPage, type FixPage } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';
-import { Button, TextLink, toastBody, Tooltip } from '@renderer/ui/primitives';
+import { Button, TextLink, toastBody, Tooltip, FailMark } from '@renderer/ui/primitives';
 
 /** Whether a line-clamped child cuts its text, so the whole of it can go in
  *  a tooltip: measured as the text changes and as the toast resizes. */
@@ -21,11 +21,10 @@ function useClamped<T extends HTMLElement>(text: string) {
 
 export type ToastViewKind = ToastKind | 'copied' | 'offer' | 'progress';
 
-const ICONS: Record<Exclude<ToastViewKind, 'offer'>, LucideIcon> = {
+const ICONS: Record<Exclude<ToastViewKind, 'offer' | 'error'>, LucideIcon> = {
   info: Info,
   success: Check,
   warning: TriangleAlert,
-  error: CircleAlert,
   copied: Copy,
   progress: Loader2,
 };
@@ -64,7 +63,7 @@ export function ToastView({
   icon,
   onDismiss,
 }: ToastViewProps) {
-  const Icon = kind === 'offer' ? (icon ?? Info) : ICONS[kind];
+  const Icon = kind === 'offer' ? (icon ?? Info) : kind === 'error' ? null : ICONS[kind];
   const alwaysDismiss = kind === 'offer' || kind === 'error';
   const [textRef, clamped] = useClamped<HTMLDivElement>(`${title}\n${description ?? ''}`);
   return (
@@ -73,15 +72,16 @@ export function ToastView({
       role={kind === 'error' ? 'alert' : undefined}
       className={toastBody}
       icon={
-        <Icon
-          size={14}
-          strokeWidth={1.8}
-          aria-hidden
-          className={cn(
-            kind === 'error' ? 'text-state-fail' : 'text-icon',
-            kind === 'progress' && 'motion-safe:animate-spin',
-          )}
-        />
+        Icon ? (
+          <Icon
+            size={14}
+            strokeWidth={1.8}
+            aria-hidden
+            className={cn('text-icon', kind === 'progress' && 'motion-safe:animate-spin')}
+          />
+        ) : (
+          <FailMark />
+        )
       }
     >
       {/* Text past three lines is cut; the tooltip then carries all of it. */}

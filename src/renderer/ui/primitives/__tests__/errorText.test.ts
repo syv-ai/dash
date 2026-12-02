@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { tags } from '../../__tests__/helpers/markup';
-import { ErrorText } from '../ErrorText';
+import { ErrorText } from '../alert';
 
 describe('ErrorText', () => {
   it('colours only its CircleAlert, leaving the words in the ink around them', () => {

@@ -5,7 +5,7 @@ import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
 import type { EditorTheme } from '../binding/extensions/appearance';
 import { useSettleIn } from '@renderer/ui/hooks';
-import { ErrorText } from '@renderer/ui/components';
+import { ErrorText } from '@renderer/ui/primitives';
 
 /** The opacity a newly shown file settles in from. */
 const FILE_SETTLE_FROM = 0.4;

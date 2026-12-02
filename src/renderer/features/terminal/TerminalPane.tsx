@@ -11,7 +11,8 @@ import { cn, os } from '@renderer/lib';
 import { ipc } from '@renderer/platform';
 import { Button, Kbd } from '@renderer/ui/primitives';
 import resumingMark from '@renderer/assets/marks/resuming.svg';
-import { Overlay, PaneCard } from '@renderer/ui/components';
+import { Overlay } from '@renderer/ui/components';
+import { PaneCard } from './PaneCard';
 
 /** The card over an agent pane with no session: its client exited, or its start was cancelled. */
 const DETACHED_CARD = {
