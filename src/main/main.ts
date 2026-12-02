@@ -1,16 +1,59 @@
 import { app } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
+import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
+import { disposeTelemetry, TelemetryService } from '@main/services/telemetry';
+import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
+import { DatabaseService, MigrationRefusedError } from '@main/db';
+import { disposeMemory, startMemoryBadges, syncMemoryWatches } from '@main/services/memory';
+import { disposeGit, hasGit, syncGitPresenceWatches } from '@main/services/git';
+import { ConnectionConfigService } from '@main/services/forge';
+import {
+  detectClaudeCli,
+  disposeClaude,
+  hookEvents,
+  hookServer,
+  tokenStatsService,
+} from '@main/services/claude';
+import {
+  activityEvents,
+  activityMonitor,
+  disposeSession,
+  isHookTarget,
+  noteHookSession,
+  persistAllMirrors,
+  sessionCounts,
+  setSessionAccess,
+  setTaskInbox,
+  setTaskListChanged,
+  supervisorService,
+  trackActivity,
+} from '@main/services/session';
+import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
+import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
+import { disposeProjects, startProjectGitWatches } from '@main/services/projects';
+import { disposePorts, startPortsConfigWatches } from '@main/services/ports';
+import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
+import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
+import { disposeHealth } from '@main/services/health';
+import { languageServers } from '@main/lsp';
+import { registerPortsWizard, wizardHost } from '@main/wizard';
+import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
+import { linkOpenerDeps } from './linkOpenerDeps';
+import { createWindow } from './window';
+import { installAppMenu } from './zoom';
+import { startDevMemoryLog } from './devMemory';
 
-// The single-instance lock is taken in entry.ts, before this loads.
+// The single-instance lock is taken in entry.ts, before this loads. Every
+// module is imported here, before `ready`, so none may touch the app at load;
+// the control API stays dynamic, as its load may fail and must not stop boot.
 
 /** Main's one door from a link to the OS, which re-classifies every request: IPC's and every window's. */
-const links = app.whenReady().then(async () => {
-  const { createLinkOpener } = await import('@main/utils/linkOpener');
-  const { linkOpenerDeps } = await import('./linkOpenerDeps');
-  const { DatabaseService } = await import('@main/db');
-  return createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) }));
-});
+const links = app
+  .whenReady()
+  .then(() =>
+    createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) })),
+  );
 
 let opening: Promise<void> | null = null;
 
@@ -19,22 +62,19 @@ let opening: Promise<void> | null = null;
  * second Dock click, or one during boot, finds no window yet and would open another.
  */
 function openWindow(): Promise<void> {
-  opening ??= (async () => {
-    const { createWindow } = await import('./window');
-    createWindow(await links);
-  })().finally(() => {
-    opening = null;
-  });
+  opening ??= links
+    .then((opener) => void createWindow(opener))
+    .finally(() => {
+      opening = null;
+    });
   return opening;
 }
 
 const booted = app.whenReady().then(async () => {
-  const { TelemetryService } = await import('@main/services/telemetry');
   TelemetryService.initialize();
 
   // Claude Code contract drift (claudeContract/): the local log, ready before
   // the first hook or listing arrives.
-  const { installDriftReporter } = await import('@main/claudeContract');
   installDriftReporter({
     dir: app.getPath('userData'),
     send: (report) => TelemetryService.captureDrift(report),
@@ -42,9 +82,6 @@ const booted = app.whenReady().then(async () => {
 
   // Initialize database, with the project watches, so no project change
   // misses them; each does nothing until its own start below.
-  const { DatabaseService } = await import('@main/db');
-  const { syncMemoryWatches } = await import('@main/services/memory');
-  const { hasGit, syncGitPresenceWatches } = await import('@main/services/git');
   // On the installed app's data, an older installed Dash must still open the
   // database after this build has run, so a schema change waits for consent.
   DatabaseService.initialize({
@@ -58,20 +95,14 @@ const booted = app.whenReady().then(async () => {
 
   // Connections saved before their PAT's storage was recorded, kept again
   // before anything reads one (safeStorage needs the app ready).
-  const { ConnectionConfigService } = await import('@main/services/forge');
   ConnectionConfigService.sweepLegacyEntries();
   // Tasks' env values from before they were encrypted, likewise.
   DatabaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
 
   // Start hook server (must be ready before any PTY spawns).
-  const { hookServer } = await import('@main/services/claude');
-  const { isHookTarget, setSessionAccess, noteHookSession, setTaskInbox } =
-    await import('@main/services/session');
-  const { activityMonitor: activity } = await import('@main/services/session');
-  const { limitNotice, logLimitEvent, usageLimitService } = await import('@main/services/usage');
   // Before start: the first hook already reports to session and usage.
   hookServer.connect({
-    activity,
+    activity: activityMonitor,
     setTaskInbox,
     noteHookSession,
     usage: {
@@ -86,11 +117,7 @@ const booted = app.whenReady().then(async () => {
 
   // Archiving and deleting a task reach lsp and the wizard host through
   // TaskService's port; wired before its callers (control, IPC) start.
-  const { setTaskLifecyclePort, taskEvents } = await import('@main/services/tasks');
-  const { setTaskListChanged } = await import('@main/services/session');
   setTaskListChanged((projectId) => taskEvents.emitChanged(projectId));
-  const { languageServers } = await import('@main/lsp');
-  const { wizardHost } = await import('@main/wizard');
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
@@ -109,9 +136,7 @@ const booted = app.whenReady().then(async () => {
 
   // Before IPC, so the renderer's first wizard request finds its wizard and
   // its drawer tabs carry none of the last run's dead service tabs.
-  const { registerPortsWizard } = await import('@main/wizard');
   registerPortsWizard();
-  const { registerAllIpc, cleanupWizardsAtBoot } = await import('@main/ipc');
   cleanupWizardsAtBoot();
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.
@@ -126,30 +151,22 @@ const booted = app.whenReady().then(async () => {
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
-  const { startMemoryBadges } = await import('@main/services/memory');
   void startMemoryBadges();
   // Follow each project's folder gaining or losing git while Dash runs.
-  const { startProjectGitWatches } = await import('@main/services/projects');
   startProjectGitWatches();
   // Keep each live worktree task's ports in step with its .dash/ports.json.
-  const { startPortsConfigWatches } = await import('@main/services/ports');
   startPortsConfigWatches();
 
   // The app menu, with Dash's zoom items.
-  const { installAppMenu } = await import('./zoom');
   installAppMenu();
 
   await openWindow();
 
-  const { tokenStatsService } = await import('@main/services/claude');
   void tokenStatsService.backfillPending();
 
-  const { activityMonitor, activityEvents } = await import('@main/services/session');
   activityMonitor.start();
   // Turns, waits and failed turns as analytics, and the sessions working at
   // once for the daily usage snapshot (docs/telemetry.md).
-  const { trackActivity, sessionCounts } = await import('@main/services/session');
-  const { hookEvents } = await import('@main/services/claude');
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
     (event, props) => TelemetryService.capture(event, props),
@@ -169,41 +186,33 @@ const booted = app.whenReady().then(async () => {
 
   // Supervisor reconcile loop: `claude agents --json` is the truth for task
   // sessions Dash was not around to see (restart, idle stop, sleep).
-  const { supervisorService } = await import('@main/services/session');
   supervisorService.startPolling();
 
   // Live sessions on an older Claude Code than the installed one.
-  const { claudeUpdateService } = await import('@main/services/claude/update');
   claudeUpdateService.start();
 
   // Initialize auto-updater (the packaged app only, so never a run on its data
   // under --real-data; disabled on Windows custom builds)
   if (app.isPackaged && !process.argv.includes('--dev') && process.platform !== 'win32') {
-    const { AutoUpdateService } = await import('@main/services/appUpdate');
     AutoUpdateService.initialize();
   }
 
   // The memory log is a dev tool for finding causes, never in a packaged build.
-  if (!app.isPackaged) (await import('./devMemory')).startDevMemoryLog();
+  if (!app.isPackaged) startDevMemoryLog();
 
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
   // paths persist too — this only bounds what a hard crash can lose).
-  setInterval(() => {
-    void import('@main/services/session').then(({ persistAllMirrors }) => {
-      persistAllMirrors();
-    });
-  }, 60_000);
+  setInterval(persistAllMirrors, 60_000);
 
   // Cached for the settings UI.
-  void import('@main/services/claude').then(({ detectClaudeCli }) => detectClaudeCli());
+  void detectClaudeCli();
 });
 
-void booted.catch(async (err: unknown) => {
+void booted.catch((err: unknown) => {
   // Elsewhere a boot error is the last-resort handler's (boot.ts), which
   // keeps Dash running. On the installed app's data that would leave a
   // windowless run holding its lock and database, so it stops instead.
   if (realData() === 'off') throw err;
-  const { MigrationRefusedError } = await import('@main/db');
   console.error(
     err instanceof MigrationRefusedError
       ? `[dash] This build would migrate the installed app's app.db (${err.changes.join(', ')}), which an older installed Dash may fail to open. To migrate it, after a backup beside it: pnpm dev --real-data --migrate`
@@ -225,10 +234,9 @@ app.on('window-all-closed', () => {
 app.on('activate', () => {
   void (async () => {
     if (!mainWindow()) await openWindow();
-  })().catch(async (err: unknown) => {
+  })().catch((err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
     console.error('[main] reopening the window failed:', err);
-    const { TelemetryService } = await import('@main/services/telemetry');
     TelemetryService.captureException(err, { source: 'activate', severity: 'error' });
   });
 });
@@ -237,26 +245,23 @@ app.on('activate', () => {
  * What quit disposes, in order: the hook server stops before the PTYs die, and
  * telemetry goes last, to send what the others reported.
  */
-const QUIT_STEPS: readonly (readonly [name: string, run: () => Promise<unknown>])[] = [
-  ['appUpdate', async () => (await import('@main/services/appUpdate')).disposeAppUpdate()],
-  ['claude', async () => (await import('@main/services/claude')).disposeClaude()],
+const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
+  ['appUpdate', disposeAppUpdate],
+  ['claude', disposeClaude],
   // Removes the control API's port file.
   ['control', async () => (await import('@main/control')).stopControl()],
-  [
-    'claude/update',
-    async () => (await import('@main/services/claude/update')).disposeClaudeUpdate(),
-  ],
-  ['health', async () => (await import('@main/services/health')).disposeHealth()],
-  ['usage', async () => (await import('@main/services/usage')).disposeUsage()],
-  ['session', async () => (await import('@main/services/session')).disposeSession()],
+  ['claude/update', disposeClaudeUpdate],
+  ['health', disposeHealth],
+  ['usage', disposeUsage],
+  ['session', disposeSession],
   // A shutdown handshake, SIGKILL after each server's budget.
-  ['lsp', async () => (await import('@main/lsp')).languageServers.shutdownAll()],
-  ['projects', async () => (await import('@main/services/projects')).disposeProjects()],
-  ['git', async () => (await import('@main/services/git')).disposeGit()],
-  ['ports', async () => (await import('@main/services/ports')).disposePorts()],
-  ['memory', async () => (await import('@main/services/memory')).disposeMemory()],
-  ['claudeContract', async () => (await import('@main/claudeContract')).flushDriftLog()],
-  ['telemetry', async () => (await import('@main/services/telemetry')).disposeTelemetry()],
+  ['lsp', () => languageServers.shutdownAll()],
+  ['projects', disposeProjects],
+  ['git', disposeGit],
+  ['ports', disposePorts],
+  ['memory', disposeMemory],
+  ['claudeContract', flushDriftLog],
+  ['telemetry', disposeTelemetry],
 ];
 
 // Set once cleanup has finished so the re-issued quit passes straight through.
