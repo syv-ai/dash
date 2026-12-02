@@ -4,7 +4,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ## Rules
 
-- **One client, in main.** `TelemetryService` (posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/lib/telemetry.ts`), and main accepts only the events listed under `RENDERER_ALLOWED_EVENTS` in `telemetryIpc.ts`.
+- **One client, in main.** `TelemetryService` (posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events listed under `RENDERER_ALLOWED_EVENTS` in `telemetryIpc.ts`.
 - **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. Free text that has to go (an exception message or stack) is scrubbed first (`telemetryScrub.ts`: paths become `<path>`, tokens and email addresses `<redacted>`).
 - **Allowlisted.** An event or property missing from `ALLOWED_EVENTS` / `ALLOWED_PROPERTIES` is dropped silently. Adding one means adding it there and here.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
@@ -65,7 +65,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 | Event                | When                                                        | Properties                                                                     |
 | -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `session_started`    | a task's Claude Code session is dispatched (`claude --bg`)  | `resumed`, `model` (alias), `permission_mode`, `extra_flags`                   |
+| `session_started`    | a task's Claude Code session is dispatched (`claude --bg`)  | `resumed`, `model` (alias), `permission_mode`, `extra_flags`, `effort`         |
 | `session_woken`      | a sleeping session is respawned                             |                                                                                |
 | `session_slept`      | a session is stopped (sleep)                                | `reason` (`manual`, `auto_sleep`, `task_archived`, `project_archived`, `quit`) |
 | `session_restarted`  | a session is re-dispatched (env change, update restart)     |                                                                                |
@@ -80,6 +80,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 - `wait_ended.kind` is what opened the wait: `permission` (PermissionRequest, or the `permission_prompt` notification), `question` (AskUserQuestion), `elicitation` (an MCP Elicitation, or its dialog notifications), `quota` (`quota_auto_resume_stale`), or `unknown` (the supervisor listing reported the wait with no hook).
 - `turn_completed.tool_call_bucket` counts every PreToolUse in the turn, the main agent's and its subagents' (count buckets as above); `subagent_used` is true when a SubagentStart came in it.
 - `session_slept.reason`: `manual` (Put to sleep, Sleep idle tasks), `auto_sleep` (Settings → System health → Sleep idle sessions), `task_archived`, `project_archived` (each live session in it), `quit` (with "Stop sessions on quit" on). Claude Code's own idle stop isn't Dash's to see.
+- `session_started.effort`: the task's effort (`low`, `medium`, `high`, `xhigh`, `max`, `ultracode`), else Settings → Claude's default effort, else `default`.
 - `session_started.extra_flags`: the flag names in the task's Extra arguments, sorted and comma-joined (`--add-dir,--chrome`), `''` for none. Never their values: those can be paths or prompts.
 - `terminal_started` lost its `source` (always `direct`): main can't tell a first open from a re-attach or a restore.
 
@@ -155,7 +156,7 @@ Renamed channels report under their new name from the release that renamed them.
 | `ports:liveness:get`                                                                | `ports:getLiveness`                                               |
 | `ports:service:run` (and `#op`), `ports:service:status`, `ports:service:releaseTab` | `service:run` (and `#op`), `service:status`, `service:releaseTab` |
 
-`$exception` sources: `uncaughtException`, `unhandledRejection` (main), `ipc` (a handler threw), `renderer:window`, `renderer:unhandledrejection`, `renderer:react-uncaught`, `renderer:react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `ui/ErrorBoundary` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). Every string of an `$exception` event, stack frames included, is scrubbed by the client's `before_send`; frames inside Dash's bundle keep their module path (`app:/dist/...`). Reports are throttled: one per distinct error per minute and 30 an hour in all (`errorThrottle.ts`). StopFailure counts are `turn_failed` by `error_type`.
+`$exception` sources: `uncaughtException`, `unhandledRejection` (main), `ipc` (a handler threw), `renderer:window`, `renderer:unhandledrejection`, `renderer:react-uncaught`, `renderer:react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `app/ErrorBoundary.tsx` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). Every string of an `$exception` event, stack frames included, is scrubbed by the client's `before_send`; frames inside Dash's bundle keep their module path (`app:/dist/...`). Reports are throttled: one per distinct error per minute and 30 an hour in all (`errorThrottle.ts`). StopFailure counts are `turn_failed` by `error_type`.
 
 ## The primary dashboard
 
