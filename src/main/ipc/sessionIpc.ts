@@ -2,12 +2,8 @@ import { handle } from './handle';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { z } from 'zod';
-import {
-  supervisorService,
-  startSessionAttach,
-  killPtyAwait,
-  FOREIGN_SESSION_PTY_PREFIX,
-} from '@main/services/session';
+import { supervisorService, startSessionAttach, killPtyAwait } from '@main/services/session';
+import { sessionPtyId } from '@shared/ptyIds';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
@@ -50,13 +46,13 @@ export function registerSessionIpc(): void {
   );
 
   handle('session:stop', [z.string()], async (_event, jobId) => {
-    await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
+    await killPtyAwait(sessionPtyId(jobId));
     await supervisorService.stop(jobId);
     return { success: true };
   });
 
   handle('session:remove', [z.string()], async (_event, jobId) => {
-    await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
+    await killPtyAwait(sessionPtyId(jobId));
     await supervisorService.stop(jobId).catch(() => {});
     await supervisorService.remove(jobId);
     return { success: true };
@@ -91,7 +87,7 @@ export function registerSessionIpc(): void {
           // Git failed: in place, with no branch label.
         }
       }
-      await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${args.jobId}`);
+      await killPtyAwait(sessionPtyId(args.jobId));
       const task = DatabaseService.saveTask({
         projectId: args.projectId,
         name: row.name || `session ${args.jobId}`,

@@ -6,6 +6,7 @@ import type { ToastPayload } from '@shared/toast';
 // Service tab ids derive from the label via the shared slugifier (50-char cap is
 // inconsequential for short port labels and keeps tabId/ownership in lockstep).
 import { slugify as slug } from '@shared/slug';
+import { servicePtyId } from '@shared/ptyIds';
 
 export interface RunnerDeps {
   getTaskPath(taskId: string): string | undefined;
@@ -142,7 +143,7 @@ export class ServiceRunner {
     const taskPath = this.deps.getTaskPath(taskId);
     if (!taskPath) return this.refuse(port, refused, `task ${taskId} not found`);
 
-    const tabId = `service:${taskId}:${slug(port.label)}`;
+    const tabId = servicePtyId(taskId, slug(port.label));
     if (this.owned.get(this.key(taskId, port.label))) {
       try {
         this.deps.killPty(tabId);
@@ -270,7 +271,7 @@ export class ServiceRunner {
     if (!port.logsCommand) return this.refuse(port, refused, `${port.label} has no logs command`);
     const taskPath = this.deps.getTaskPath(taskId);
     if (!taskPath) return this.refuse(port, refused, `task ${taskId} not found`);
-    const tabId = `service:${taskId}:${slug(port.label)}:logs`;
+    const tabId = servicePtyId(taskId, slug(port.label), true);
     try {
       // Logs tabs are NOT ownership — closing one just kills the tail.
       if (this.deps.ptyAlive(tabId)) this.deps.killPty(tabId);

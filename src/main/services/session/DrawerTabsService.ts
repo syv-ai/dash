@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import crypto from 'crypto';
 import type { Tab, AddTabOpts } from '@shared/drawerTabs';
+import { shellPtyId, tuiPtyId } from '@shared/ptyIds';
 
 type Listener = (taskId: string) => void;
 
@@ -29,9 +30,9 @@ export class DrawerTabsService {
     const existing = this.list(taskId);
     const id =
       opts.id ??
-      `${opts.kind === 'tui' ? `${opts.featureId ?? 'tui'}-tui` : 'shell'}:${taskId}:${crypto
-        .randomBytes(3)
-        .toString('hex')}`;
+      (opts.kind === 'tui'
+        ? tuiPtyId(opts.featureId ?? 'tui', taskId)
+        : shellPtyId(taskId, crypto.randomBytes(3).toString('hex')));
     const position = existing.length;
     const label = opts.label ?? String(position + 1);
     const createdAt = Date.now();

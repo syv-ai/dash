@@ -43,6 +43,7 @@ import { writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { dropTaskInbox } from './taskInbox';
 import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/types';
+import { ptyTaskId, sessionPtyId } from '@shared/ptyIds';
 
 export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
 
@@ -110,9 +111,6 @@ function outputFor(
     if (record.owner) sendTo(record.owner, `pty:data:${id}`, data);
   });
 }
-
-/** PTY id of the attach client for a session that belongs to no task. */
-export const FOREIGN_SESSION_PTY_PREFIX = 'session:';
 
 /** Persist a mirror's state to the snapshot files (sync — quit-safe). */
 function persistMirrorSync(id: string, mirror: TerminalMirror): void {
@@ -991,7 +989,7 @@ export async function startSessionAttach(options: {
   isDark?: boolean;
   sender?: WebContents;
 }): Promise<{ id: string }> {
-  const id = `${FOREIGN_SESSION_PTY_PREFIX}${options.jobId}`;
+  const id = sessionPtyId(options.jobId);
   const page = pageOf(options.sender);
   const intent = startIntents.begin(id);
   try {
@@ -1202,13 +1200,9 @@ export async function startPty(options: {
 
   const pty = getPty();
 
-  // Shell ids are `shell:<taskId>[:N]`: the task id lets listForTask find this
-  // PTY without prefix matching, and gives the shell the task's history file.
-  const shellPrefix = 'shell:';
-  const shellRest = options.id.startsWith(shellPrefix)
-    ? options.id.slice(shellPrefix.length)
-    : options.id;
-  const shellTaskId = shellRest.split(':')[0]!;
+  // The task id lets listForTask find this PTY without prefix matching, and
+  // gives the shell the task's history file.
+  const shellTaskId = ptyTaskId(options.id) ?? options.id;
 
   const isWin = process.platform === 'win32';
   const shell = isWin ? 'powershell.exe' : process.env.SHELL || '/bin/bash';
