@@ -16,7 +16,7 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 
 ## Colour
 
-Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
+Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-done` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/done. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
 
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 
@@ -47,7 +47,7 @@ Ten logged exceptions; everything else is neutral:
    Only the figure, arc or line takes it, never its label.
 
 8. Destructive actions are red, the platform standard: `Button`'s `destructive` variant and a destructive menu row (`menuItemDestructive` in `ui/primitives/styles.ts`), both `state-fail`. Only an action that deletes or discards takes it; removing a chip or a filter is not destructive. Dismiss, Cancel and Close are not.
-9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, unseen blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
+9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, done blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
 10. A diff's added and removed lines, the universal convention: `loc-add` green and `loc-del` red on line counts (`ui/blocks/LineStats`), the editor's diff backgrounds and the scroll rail's marks. Lines only: a count of commits (ahead, behind, unpushed), a saved or copied mark and any other "more" or "done" stay neutral.
 
 ## Type

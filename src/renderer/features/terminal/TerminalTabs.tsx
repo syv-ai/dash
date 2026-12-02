@@ -200,7 +200,7 @@ export function TerminalTabs({
     // A running service takes the live port's green; a plain shell's process
     // says nothing about an outcome, so its dot is neutral. A service is a
     // steady state (solid); a shell's breathes a few times, then holds, as an
-    // unseen agent's dot does.
+    // done agent's dot does.
     const dotColor = tab.kind === 'service' ? 'bg-state-idle' : 'bg-icon';
     return (
       <PillTab

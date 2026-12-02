@@ -127,7 +127,7 @@ import { confirm, confirmWith, toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 
-const STATES: AgentState[] = ['needs', 'fail', 'work', 'unseen', 'idle'];
+const STATES: AgentState[] = ['needs', 'fail', 'work', 'done', 'idle'];
 
 const PR_PASSING: PullRequestInfo = {
   number: 412,
@@ -954,7 +954,7 @@ function Rows() {
     { id: 'needs-review', state: 'needs', time: '2m' },
     { id: 'flaky-test', state: 'fail', time: '9m' },
     { id: 'primitives', state: 'work', time: 'now' },
-    { id: 'theme-tokens', state: 'unseen', time: '1h' },
+    { id: 'theme-tokens', state: 'done', time: '1h' },
     { id: 'old-spike', state: 'idle', time: '3d' },
   ];
   return (

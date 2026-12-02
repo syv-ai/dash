@@ -17,7 +17,7 @@ export function agentState(info: ActivityInfo | undefined, unseen: boolean): Age
     case 'busy':
       return 'work';
     case 'idle':
-      return unseen ? 'unseen' : 'idle';
+      return unseen ? 'done' : 'idle';
     default:
       return 'asleep';
   }
@@ -28,7 +28,7 @@ export const STATE_ORDER: readonly AgentState[] = [
   'needs',
   'fail',
   'work',
-  'unseen',
+  'done',
   'idle',
   'asleep',
 ];
@@ -38,7 +38,7 @@ export const STATE_LABELS: Record<AgentState, string> = {
   needs: 'Needs you',
   fail: 'Failed',
   work: 'Working',
-  unseen: 'Done',
+  done: 'Done',
   idle: 'Idle',
   asleep: 'Sleeping',
 };

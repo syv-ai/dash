@@ -23,7 +23,7 @@
      icons (between ink-2 and ink-3), hover/select = row states,
      btn/btn-ink = the neutral primary button. Colour means agent
      state only: work (amber, breathes), needs (purple, breathes: a
-     question or permission prompt), unseen (blue, breathes: finished, not
+     question or permission prompt), done (blue, breathes: finished, not
      yet opened), idle (green: a live session at rest), fail (red). Beside
      them, two roles that aren't agent state: warn (amber: caution, getting
      close: usage, pace, confirm) and focus (blue: the keyboard focus ring).
@@ -72,7 +72,7 @@
   --color-state-needs: hsl(var(--state-needs));
   --color-state-fail: hsl(var(--state-fail));
   --color-state-work: hsl(var(--state-work));
-  --color-state-unseen: hsl(var(--state-unseen));
+  --color-state-done: hsl(var(--state-done));
   --color-state-idle: hsl(var(--state-idle));
   /* Caution (usage, pace, confirm): a role, not agent state. */
   --color-warn: hsl(var(--warn));
@@ -138,8 +138,8 @@
      (work, needs); pair with `motion-safe:`. */
   --animate-breathe: breathe 2.4s ease-in-out infinite;
   /* `animate-breathe-few`: finished, not yet seen: a few of the same breaths,
-     then it holds in its colour, so a window left on unseen dots stops
-     drawing. Its own keyframes, so a dot that goes work → unseen starts
+     then it holds in its colour, so a window left on done dots stops
+     drawing. Its own keyframes, so a dot that goes work → done starts
      its breaths afresh rather than carrying on the work dot's timeline. Each
      breath ends at full opacity, so the hold doesn't jump. */
   --animate-breathe-few: breathe-few 2.4s ease-in-out 3;
@@ -360,12 +360,12 @@
     --btn: 225 14% 22%;
     --btn-ink: 0 0% 100%;
     /* State dots and their text, contrast on ground / well: work 3.1 / 3.8,
-       needs 4.7 / 5.7, unseen 3.6 / 4.4,
+       needs 4.7 / 5.7, done 3.6 / 4.4,
        idle 3.5 / 4.2, fail 3.9 / 4.6. */
     --state-needs: 278 48% 50%;
     --state-fail: 4 58% 52%;
     --state-work: 34 78% 41%;
-    --state-unseen: 212 58% 50%;
+    --state-done: 212 58% 50%;
     --state-idle: 152 42% 38%;
     /* Caution (usage, pace, confirm, git-modified): the same amber as work,
        its own role so the two can part. */
@@ -389,7 +389,7 @@
 
     --status-idle: var(--state-idle);
     --status-wait: var(--state-needs);
-    --status-unseen: var(--state-unseen);
+    --status-done: var(--state-done);
 
     /* Service ("port") terminals: a muted periwinkle, distinct from shells. */
     --terminal-service: 248 24% 50%;
@@ -402,7 +402,7 @@
        exception (docs/styling.md): graph data, one colour per lane so a line
        can be followed through merges. The first is neutral; the four hues
        keep 35° or more from every state, link and PR colour (red 4, amber
-       34, state green 152, blue 212 for unseen and links, merged 262,
+       34, state green 152, blue 212 for done and links, merged 262,
        purple 278), and where one comes nearest (teal 180, 28° from state
        green and 32° from blue) its lightness sets it apart: yellow-green 85,
        green 110, teal 180, magenta 315. On well / dialog a line reads 6.5:1
@@ -462,12 +462,12 @@
     --btn: 220 6% 91%;
     --btn-ink: 220 6% 5%;
     /* On ground / well / raised: work 10.7 / 9.9 / 8.8, needs
-       8.1 / 7.5 / 6.7, unseen 8.0 / 7.4 / 6.6, idle 8.5 / 7.8 / 7.0,
+       8.1 / 7.5 / 6.7, done 8.0 / 7.4 / 6.6, idle 8.5 / 7.8 / 7.0,
        fail 6.1 / 5.7 / 5.1. */
     --state-needs: 276 68% 74%;
     --state-fail: 2 65% 64%;
     --state-work: 40 75% 62%;
-    --state-unseen: 214 65% 68%;
+    --state-done: 214 65% 68%;
     --state-idle: 150 40% 55%;
     --warn: 40 75% 62%;
     --focus: 214 65% 68%;
@@ -1070,8 +1070,8 @@
 .status-dot-wait {
   background: hsl(var(--status-wait));
 }
-.status-dot-unseen {
-  background: hsl(var(--status-unseen));
+.status-dot-done {
+  background: hsl(var(--status-done));
 }
 .status-dot-stopped {
   background: hsl(var(--ink-3));

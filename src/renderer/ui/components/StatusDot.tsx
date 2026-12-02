@@ -1,10 +1,10 @@
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 
-/** Each state is named for the `state-*` token it paints. `unseen`: finished,
- *  not yet seen; `done`: a live session at rest (seen); `asleep`: no live
- *  session (sleeping, or never run). */
-export type AgentState = 'needs' | 'fail' | 'work' | 'unseen' | 'idle' | 'asleep';
+/** Each state is named for the word it reads as and the `state-*` token it
+ *  paints. `done`: finished, not yet seen; `idle`: a live session at rest
+ *  (seen); `asleep`: no live session (sleeping, or never run). */
+export type AgentState = 'needs' | 'fail' | 'work' | 'done' | 'idle' | 'asleep';
 
 const dotVariants = cva('inline-block shrink-0 rounded-full', {
   variants: {
@@ -15,11 +15,11 @@ const dotVariants = cva('inline-block shrink-0 rounded-full', {
       needs: 'bg-state-needs',
       fail: 'bg-state-fail',
       work: 'bg-state-work',
-      unseen: 'bg-state-unseen',
+      done: 'bg-state-done',
       idle: 'bg-state-idle',
       asleep: 'invisible',
     },
-    // Work and needs breathe until they change; unseen breathes a few
+    // Work and needs breathe until they change; done breathes a few
     // times, then holds, so a finished task asks for a look without nagging.
     breath: {
       on: 'motion-safe:animate-breathe',
@@ -32,7 +32,7 @@ const dotVariants = cva('inline-block shrink-0 rounded-full', {
 /** How each state breathes: the ones that want a look do. */
 function breathOf(state: AgentState): 'on' | 'few' | 'none' {
   if (state === 'work' || state === 'needs') return 'on';
-  if (state === 'unseen') return 'few';
+  if (state === 'done') return 'few';
   return 'none';
 }
 

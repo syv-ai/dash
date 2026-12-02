@@ -14,7 +14,7 @@ describe('Dot (H4)', () => {
 
   it('never wears an agent colour that means waiting or working', () => {
     for (const tone of ['neutral', 'live', 'fail'] as const) {
-      for (const c of ['bg-state-work', 'bg-state-needs', 'bg-state-unseen'])
+      for (const c of ['bg-state-work', 'bg-state-needs', 'bg-state-done'])
         expect(classes(tone)).not.toContain(c);
     }
   });
