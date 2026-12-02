@@ -1,4 +1,4 @@
-import type { PortsTuiToMain } from '../portsTuiProtocol';
+import type { PortsViewToMain } from '../portsWizardProtocol';
 import type { MainSettingsPatch } from '../mainSettings';
 import type { DevMemoryEvent, RendererMemoryReport } from '../devMemory';
 
@@ -48,11 +48,11 @@ export interface SendMap {
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
   'wizard:message': {
     method: 'wizardMessage';
-    args: [p: { featureId: string; taskId: string; msg: PortsTuiToMain }];
+    args: [p: { featureId: string; taskId: string; msg: PortsViewToMain }];
   };
-  /** Dev runs only (D205): the renderer's figures for the memory log, once a minute. */
+  /** Dev runs only: the renderer's figures for the memory log, once a minute. */
   'devMemory:report': { method: 'devMemoryReport'; args: [report: RendererMemoryReport] };
-  /** Dev runs only (D205): a renderer event for the memory log. */
+  /** Dev runs only: a renderer event for the memory log. */
   'devMemory:event': { method: 'devMemoryEvent'; args: [event: DevMemoryEvent] };
 }
 

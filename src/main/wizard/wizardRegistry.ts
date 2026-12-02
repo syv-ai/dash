@@ -1,4 +1,4 @@
-import type { SpawnOpts } from './WizardHost';
+import type { StartOpts } from './WizardHost';
 
 /** Payload of the wizard:requestStart IPC (minus featureId, which routes it). */
 export interface RequestStartPayload {
@@ -12,10 +12,10 @@ export interface RequestStartPayload {
 export interface Wizard {
   /** Feature id this wizard belongs to (routes the request, tags its tab). */
   id: string;
-  /** Wire this wizard's orchestrator + env into a host SpawnOpts for the request path. */
-  buildSpawn(payload: RequestStartPayload): SpawnOpts;
+  /** Wire this wizard's orchestrator + env into the host's StartOpts for the request path. */
+  startOpts(payload: RequestStartPayload): StartOpts;
   /**
-   * Cheap pre-spawn gate: false means the wizard has nothing to offer for
+   * Cheap pre-start gate: false means the wizard has nothing to offer for
    * this task (e.g. ports onboarding when .dash/ports.json already exists).
    * Absent = always relevant.
    */

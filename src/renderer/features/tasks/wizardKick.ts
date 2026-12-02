@@ -1,9 +1,9 @@
-import { TUI_FEATURE_IDS } from '@shared/tuiProtocol';
+import { WIZARD_FEATURE_IDS } from '@shared/wizardProtocol';
 import { ipc, onSelect, type Unsubscribe } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 
 /**
- * Side-car TUI features (ports onboarding): when a task becomes active, ask
+ * Wizards (ports onboarding): when a task becomes active, ask
  * main to start each feature's flow. Main owns the state machine and refuses
  * what shouldn't run, so the renderer asks once per switch and checks nothing. An
  * edit to a project or a task does not ask again (race #16).
@@ -20,7 +20,7 @@ export function kickWizards(): Unsubscribe {
       const task = selectActiveTask(state);
       const project = state.projects.find((p) => p.id === task?.projectId);
       if (!task || !project) return;
-      for (const featureId of TUI_FEATURE_IDS) {
+      for (const featureId of WIZARD_FEATURE_IDS) {
         void ipc().requestWizard({
           featureId,
           taskId: task.id,

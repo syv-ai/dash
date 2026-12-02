@@ -1,4 +1,4 @@
-import type { MainToTui, TuiToMain } from './tuiProtocol';
+import type { MainToView, ViewToMain } from './wizardProtocol';
 
 export type ExitReason = 'not-now' | 'not-relevant' | 'later' | 'migrated' | 'error';
 
@@ -15,5 +15,5 @@ export type PortsChoice =
   | { type: 'choice'; screen: 'onboarding'; value: 'setup' | 'not-now' | 'not-relevant' }
   | { type: 'choice'; screen: 'done'; value: 'restart' | 'later' };
 
-export type PortsMainToTui = MainToTui<PortsShow>;
-export type PortsTuiToMain = TuiToMain<PortsChoice>;
+export type PortsMainToView = MainToView<PortsShow>;
+export type PortsViewToMain = ViewToMain<PortsChoice>;

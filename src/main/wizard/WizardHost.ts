@@ -1,8 +1,7 @@
 import { mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import { IpcWizardChannel } from './WizardChannel';
-import { TUI_PROTOCOL_VERSION } from '../../shared/tuiProtocol';
-import type { PortsMainToTui, PortsTuiToMain } from '@shared/portsTuiProtocol';
+import type { PortsMainToView, PortsViewToMain } from '@shared/portsWizardProtocol';
 
 export interface WizardHandle {
   start(): Promise<void>;
@@ -10,14 +9,14 @@ export interface WizardHandle {
 }
 
 /** The host's channel speaks the ports wizard's protocol: the only wizard, and what `wizard:show` carries. */
-type PortsChannel = IpcWizardChannel<PortsTuiToMain, PortsMainToTui>;
+type PortsChannel = IpcWizardChannel<PortsViewToMain, PortsMainToView>;
 
 export interface WizardWiring {
-  socket: PortsChannel;
+  channel: PortsChannel;
   onTeardown(reason: string | null): void;
 }
 
-export interface SpawnOpts {
+export interface StartOpts {
   featureId: string;
   taskId: string;
   projectId: string;
@@ -26,9 +25,9 @@ export interface SpawnOpts {
 }
 
 /** One wizard's lifecycle within the host, one state per engagement:
- *  `pending` (spawn in flight, recorded synchronously so the renderer's
+ *  `pending` (start in flight, recorded synchronously so the renderer's
  *  task-switch effect can't race in a second), `active` (its toast is live),
- *  `suppressed` (finished this session; a restart asks again). A failed spawn
+ *  `suppressed` (finished this session; a restart asks again). A failed start
  *  is removed, so switching tasks retries. */
 type EngagementState = 'pending' | 'active' | 'suppressed';
 interface Engagement {
@@ -38,7 +37,7 @@ interface Engagement {
 }
 
 /** Hosts wizard flows whose UI is a persistent renderer toast: the orchestrator's
- *  messages go out as `ports:wizard:show`, the choices come back via
+ *  messages go out as `wizard:show`, the choices come back via
  *  `routeMessage`. Engagements are keyed `${featureId}:${taskId}`. */
 export class WizardHost {
   private engagements = new Map<string, Engagement>();
@@ -70,7 +69,7 @@ export class WizardHost {
     return state === 'pending' || state === 'active';
   }
 
-  async spawn(opts: SpawnOpts): Promise<{ taskId: string }> {
+  async start(opts: StartOpts): Promise<{ taskId: string }> {
     const key = this.key(opts.featureId, opts.taskId);
     let registered = false;
     this.engagements.set(key, { state: 'pending' });
@@ -82,14 +81,14 @@ export class WizardHost {
 
     try {
       const wizard = opts.createWizard({
-        socket: channel,
+        channel,
         onTeardown: (reason) => {
           const win = mainWindow();
           if (win) {
             sendTo(win, 'wizard:dismiss', { featureId: opts.featureId, taskId: opts.taskId });
           }
           if (!registered) return;
-          // A clean exit suppresses respawn for the session; an 'error' frees
+          // A clean exit suppresses a restart for the session; an 'error' frees
           // the key so the user can retry by switching back to the task.
           if (reason === 'error') this.engagements.delete(key);
           else this.engagements.set(key, { state: 'suppressed' });
@@ -104,9 +103,6 @@ export class WizardHost {
       this.engagements.set(key, { state: 'active', wizard, channel });
       registered = true;
 
-      // The toast needs no `ready` handshake; one is synthesized to drive the first screen.
-      channel.receive({ type: 'ready', version: TUI_PROTOCOL_VERSION });
-
       return { taskId: opts.taskId };
     } catch (err) {
       this.engagements.delete(key);
@@ -114,7 +110,7 @@ export class WizardHost {
     }
   }
 
-  routeMessage(featureId: string, taskId: string, msg: PortsTuiToMain): void {
+  routeMessage(featureId: string, taskId: string, msg: PortsViewToMain): void {
     this.engagements.get(this.key(featureId, taskId))?.channel?.receive(msg);
   }
 

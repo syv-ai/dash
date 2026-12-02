@@ -6,7 +6,7 @@ type Show =
   | { type: 'show'; screen: 'exit'; props: { reason: string } };
 type Choice = { type: 'choice'; screen: 'main'; value: 'go' | 'quit' };
 
-class FakeSocket {
+class FakeChannel {
   sent: unknown[] = [];
   private messageHandlers = new Set<(m: unknown) => void>();
   private closeHandlers = new Set<() => void>();
@@ -31,17 +31,13 @@ class FakeSocket {
 }
 
 class TestWizard extends WizardOrchestrator<Show, Choice> {
-  readyCount = 0;
   choices: Choice[] = [];
   cleanupRuns = 0;
 
-  protected override async onStart(): Promise<void> {
+  protected async onStart(): Promise<void> {
     this.onCleanup(() => {
       this.cleanupRuns++;
     });
-  }
-  protected async onReady(): Promise<void> {
-    this.readyCount++;
     await this.show({ type: 'show', screen: 'main' });
     this.setTimer('test', 60_000, () => {
       void this.exit('error');
@@ -56,14 +52,14 @@ class TestWizard extends WizardOrchestrator<Show, Choice> {
   }
 }
 
-let sock: FakeSocket;
+let channel: FakeChannel;
 let onTeardown: ReturnType<typeof vi.fn>;
 let flow: TestWizard;
 
 function makeFlow() {
-  sock = new FakeSocket();
+  channel = new FakeChannel();
   onTeardown = vi.fn();
-  flow = new TestWizard('t1', 'p1', { socket: sock, onTeardown } as unknown as WizardIo<
+  flow = new TestWizard('t1', 'p1', { channel: channel, onTeardown } as unknown as WizardIo<
     Show,
     Choice
   >);
@@ -81,47 +77,41 @@ beforeEach(() => {
 });
 
 describe('WizardOrchestrator lifecycle', () => {
-  it('routes ready -> onReady exactly once (dup-ready guard)', async () => {
+  it('start shows the first screen without waiting on the view', async () => {
     await makeFlow().start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    expect(flow.readyCount).toBe(1);
+    expect(channel.sent).toEqual([{ type: 'show', screen: 'main' }]);
   });
 
   it('routes choice messages to onChoice', async () => {
     await makeFlow().start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.receive({ type: 'choice', screen: 'main', value: 'go' });
+    channel.receive({ type: 'choice', screen: 'main', value: 'go' });
     await flush();
     expect(flow.choices).toHaveLength(1);
   });
 
   it('exit() shows the exit screen then tears down with the reason', async () => {
     await makeFlow().start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.receive({ type: 'choice', screen: 'main', value: 'quit' });
+    channel.receive({ type: 'choice', screen: 'main', value: 'quit' });
     await vi.advanceTimersByTimeAsync(300); // graceful-shutdown dance
-    expect(sock.sent).toContainEqual({ type: 'show', screen: 'exit', props: { reason: 'quit' } });
-    expect(sock.sent).toContainEqual({ type: 'shutdown' });
+    expect(channel.sent).toContainEqual({
+      type: 'show',
+      screen: 'exit',
+      props: { reason: 'quit' },
+    });
+    expect(channel.sent).toContainEqual({ type: 'shutdown' });
     expect(onTeardown).toHaveBeenCalledWith('quit');
     expect(onTeardown).toHaveBeenCalledTimes(1);
   });
 
-  it('socket close tears down with reason null and clears timers', async () => {
+  it('channel close tears down with reason null and clears timers', async () => {
     await makeFlow().start();
-    sock.receive({ type: 'ready', version: 1 }); // arms the 60s timer
-    await flush();
-    sock.triggerClose();
+    channel.triggerClose();
     await vi.advanceTimersByTimeAsync(300);
     expect(onTeardown).toHaveBeenCalledWith(null);
     expect(flow.cleanupRuns).toBe(1);
     // Timer was cleared: advancing past it must not fire exit('error').
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(sock.sent).not.toContainEqual({
+    expect(channel.sent).not.toContainEqual({
       type: 'show',
       screen: 'exit',
       props: { reason: 'error' },
@@ -130,10 +120,8 @@ describe('WizardOrchestrator lifecycle', () => {
 
   it('teardown is idempotent', async () => {
     await makeFlow().start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.triggerClose();
-    sock.triggerClose();
+    channel.triggerClose();
+    channel.triggerClose();
     await vi.advanceTimersByTimeAsync(600);
     await flow.teardown();
     expect(onTeardown).toHaveBeenCalledTimes(1);

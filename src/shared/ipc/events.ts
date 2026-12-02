@@ -12,7 +12,7 @@ import type {
   UsageLimitHit,
 } from '../types';
 import type { LspDiagnosticsEvent, LspStatusEvent } from '../lsp';
-import type { PortsMainToTui } from '../portsTuiProtocol';
+import type { PortsMainToView } from '../portsWizardProtocol';
 import type { ShowFileRequest } from '../showFile';
 import type { MemoryAlert, SystemHealthSnapshot } from '../systemHealth';
 import type { CommitStreamEvent } from '../commitStream';
@@ -81,7 +81,7 @@ export interface MainEvents {
   'ports:service:changed': { taskId: string };
   'ports:service:focusTab': { taskId: string; tabId: string; reset: boolean };
   'ports:tui:migrated': { fromTaskId: string; toTaskId: string; projectId: string };
-  'wizard:show': { featureId: string; taskId: string; msg: PortsMainToTui };
+  'wizard:show': { featureId: string; taskId: string; msg: PortsMainToView };
   'wizard:dismiss': { featureId: string; taskId: string };
   'scaffold:data': { sessionId: string; data: string };
   'scaffold:exit': { sessionId: string; exitCode: number; resultPath: string | null };

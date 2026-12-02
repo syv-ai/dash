@@ -3,8 +3,8 @@ import { sendTo } from '@main/utils/broadcast';
 import path from 'path';
 import * as fs from 'fs';
 import { registerWizard, type RequestStartPayload } from '../wizardRegistry';
-import type { SpawnOpts } from '../WizardHost';
-import { getTuiHost } from '../hostInstance';
+import type { StartOpts } from '../WizardHost';
+import { wizardHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
 import { PortsSetupWizard } from './PortsSetupWizard';
 import {
@@ -17,7 +17,7 @@ import {
 import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { setInitialPrompt } from '@main/services/session';
-import { toastRenderer } from '../../utils/toast';
+import { toastRenderer } from '@main/utils/toast';
 
 const FEATURE_ID = 'ports';
 
@@ -34,7 +34,7 @@ function portsOnboardingRelevant(cwd: string): boolean {
 export function registerPortsWizard(): void {
   registerWizard({
     id: FEATURE_ID,
-    buildSpawn: onboardingSpawn,
+    startOpts: onboardingStart,
     // Only with no ports config yet and services the heuristic detects, or the
     // onboarding flow would start only to find nothing.
     isRelevant: (payload) =>
@@ -44,7 +44,7 @@ export function registerPortsWizard(): void {
 }
 
 /** Renderer-requested path: offer ports setup for the user's current task. */
-function onboardingSpawn(payload: RequestStartPayload): SpawnOpts {
+function onboardingStart(payload: RequestStartPayload): StartOpts {
   return {
     featureId: FEATURE_ID,
     taskId: payload.taskId,
@@ -71,8 +71,8 @@ function onboardingSpawn(payload: RequestStartPayload): SpawnOpts {
   };
 }
 
-/** Migrate-spawned path: drive the agent's setup run in the new task. */
-function setupSpawn(args: { taskId: string; projectId: string; cwd: string }): SpawnOpts {
+/** Migrate-started path: drive the agent's setup run in the new task. */
+function setupStart(args: { taskId: string; projectId: string; cwd: string }): StartOpts {
   return {
     featureId: FEATURE_ID,
     taskId: args.taskId,
@@ -91,7 +91,7 @@ function setupSpawn(args: { taskId: string; projectId: string; cwd: string }): S
 }
 
 /** The user picked "Set it up": create a local `port-setup` worktree task, switch
- *  the renderer to it and spawn its setup wizard. The host records the spawn as
+ *  the renderer to it and start its setup wizard. The host records the start as
  *  pending synchronously, so the renderer's requestStart effect can't race in. */
 async function handleMigrate(args: {
   currentTaskId: string;
@@ -139,8 +139,8 @@ async function handleMigrate(args: {
   // Started synchronously so the host's pending set holds the new task before
   // the renderer hears of it (wizard:requestStart checks the host's isActive);
   // awaited after, so failures reach migrate()'s caller.
-  const spawnPromise = getTuiHost().spawn(
-    setupSpawn({
+  const startPromise = wizardHost().start(
+    setupStart({
       taskId: task.id,
       projectId: args.currentProjectId,
       cwd: task.path,
@@ -157,13 +157,13 @@ async function handleMigrate(args: {
   }
 
   try {
-    await spawnPromise;
+    await startPromise;
   } catch (err) {
     // The renderer is on the new task already, so the old wizard's error screen
     // is off-screen: toast where the user looks.
     toastRenderer({
       kind: 'error',
-      title: 'Port-setup TUI failed to start',
+      title: 'Port setup failed to start',
       description: err instanceof Error ? err.message : String(err),
     });
     throw err;

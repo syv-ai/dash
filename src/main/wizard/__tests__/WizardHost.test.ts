@@ -9,15 +9,15 @@ vi.mock('@main/utils/appWindow', () => ({ mainWindow: () => app.window }));
 import { WizardHost, type WizardWiring } from '../WizardHost';
 
 /**
- * Spawn a wizard whose teardown we can drive manually. Captures the host-side
+ * Start a wizard whose teardown we can drive manually. Captures the host-side
  * `onTeardown` so a test can simulate the wizard exiting with a given reason.
  */
-async function spawnCapturing(
+async function startCapturing(
   host: WizardHost,
   opts: { featureId: string; taskId: string; projectId: string },
 ): Promise<(reason: string | null) => void> {
   let capturedOnTeardown: ((reason: string | null) => void) | null = null;
-  await host.spawn({
+  await host.start({
     ...opts,
     cwd: '/tmp/x',
     createWizard: (wiring: WizardWiring) => {
@@ -35,7 +35,7 @@ describe('WizardHost project snooze', () => {
   });
 
   it('"Not now" snoozes the whole project, covering sibling tasks', async () => {
-    const teardown = await spawnCapturing(host, {
+    const teardown = await startCapturing(host, {
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
@@ -50,7 +50,7 @@ describe('WizardHost project snooze', () => {
   });
 
   it('a clean non-"not-now" exit does not snooze the project', async () => {
-    const teardown = await spawnCapturing(host, {
+    const teardown = await startCapturing(host, {
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
@@ -60,7 +60,7 @@ describe('WizardHost project snooze', () => {
   });
 
   it('renderer reload clears the session snooze (re-offers)', async () => {
-    const teardown = await spawnCapturing(host, {
+    const teardown = await startCapturing(host, {
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
@@ -81,21 +81,21 @@ describe('WizardHost channel', () => {
       isDestroyed: () => false,
       webContents: { send: (...a: unknown[]) => void sent.push(a) },
     };
-    let socket: WizardWiring['socket'] | null = null;
-    await host.spawn({
+    let channel: WizardWiring['channel'] | null = null;
+    await host.start({
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
       cwd: '/tmp/x',
       createWizard: (wiring) => {
-        socket = wiring.socket;
+        channel = wiring.channel;
         return { async start() {}, async teardown() {} };
       },
     });
     const received: unknown[] = [];
-    socket!.onMessage((m) => received.push(m));
+    channel!.onMessage((m) => received.push(m));
 
-    await socket!.send({ type: 'show', screen: 'restarting' });
+    await channel!.send({ type: 'show', screen: 'restarting' });
     const msg = { type: 'show', screen: 'restarting' };
     expect(sent).toEqual([['wizard:show', { featureId: 'ports', taskId: 't1', msg }]]);
 

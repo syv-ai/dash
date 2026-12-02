@@ -28,7 +28,7 @@ vi.mock('electron', () => {
     app: { isPackaged: true, getApplicationNameForProtocol: () => '' },
   };
 });
-vi.mock('@main/wizard', () => ({ getTuiHost: () => ({ handleRendererReload: async () => {} }) }));
+vi.mock('@main/wizard', () => ({ wizardHost: () => ({ handleRendererReload: async () => {} }) }));
 vi.mock('../zoom', () => ({ applyZoom: () => {} }));
 
 type OpenHandler = (details: { url: string }) => { action: string };

@@ -1,8 +1,8 @@
-import type { TuiFeatureId } from './tuiProtocol';
+import type { WizardFeatureId } from './wizardProtocol';
 
 /** A wizard the drawer dropdown can launch, with its human-facing label. */
 export interface WizardMeta {
-  id: TuiFeatureId;
+  id: WizardFeatureId;
   label: string;
 }
 

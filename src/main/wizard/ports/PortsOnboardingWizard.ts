@@ -1,5 +1,5 @@
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
-import type { PortsShow, PortsChoice, ExitReason } from '../../../shared/portsTuiProtocol';
+import type { PortsShow, PortsChoice, ExitReason } from '@shared/portsWizardProtocol';
 
 export interface OnboardingServices {
   heuristic(): Promise<{ signals: string[]; guesses: string[] }>;
@@ -7,9 +7,9 @@ export interface OnboardingServices {
   /**
    * Hand-off to the ports feature when the user picks "Set it up": create a
    * fresh 'port-setup' worktree task, stash the inlined setup prompt for the
-   * new agent PTY, switch the renderer's active task, and spawn a
-   * PortsSetupWizard TUI in the new task's drawer. Resolves once the new TUI
-   * is spawned; this flow then exits with 'migrated'.
+   * new agent PTY, switch the renderer's active task, and start a
+   * PortsSetupWizard for the new task. Resolves once it has started; this
+   * flow then exits with 'migrated'.
    */
   migrate(opts: { signals: string[]; guesses: string[] }): Promise<void>;
 }
@@ -28,13 +28,10 @@ export class PortsOnboardingWizard extends WizardOrchestrator<PortsShow, PortsCh
     super(taskId, projectId, io);
   }
 
-  protected override async onStart(): Promise<void> {
+  protected async onStart(): Promise<void> {
     const { signals, guesses } = await this.services.heuristic();
     this.signals = signals;
     this.guesses = guesses;
-  }
-
-  protected async onReady(): Promise<void> {
     await this.show({
       type: 'show',
       screen: 'onboarding',

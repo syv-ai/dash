@@ -3,9 +3,9 @@ import { describe, it, expect, vi } from 'vitest';
 /*
  * The renderer asks for a task's wizards on every task switch and leaves the
  * dedupe to main (renderer wizardKick, race #16): requestStart checks the
- * engagement and spawn marks it pending in one synchronous stretch, so a
+ * engagement and start marks it pending in one synchronous stretch, so a
  * second request for the same task sees it live. This pins that reliance;
- * the host here records pending at spawn entry, as WizardHost.spawn does.
+ * the host here records pending at start entry, as WizardHost.start does.
  */
 
 vi.mock('electron', () => ({
@@ -17,14 +17,14 @@ const host = vi.hoisted(() => {
   const live = new Set<string>();
   return {
     live,
-    spawned: [] as string[],
+    started: [] as string[],
     reloadSettled: () => Promise.resolve(),
     isLive: (featureId: string, taskId: string) => live.has(`${featureId}:${taskId}`),
     isActive: () => false,
     isProjectSnoozed: () => false,
-    spawn(opts: { key: string }) {
+    start(opts: { key: string }) {
       live.add(opts.key);
-      host.spawned.push(opts.key);
+      host.started.push(opts.key);
       return new Promise((resolve) => setTimeout(() => resolve({ taskId: opts.key }), 5));
     },
   };
@@ -32,9 +32,9 @@ const host = vi.hoisted(() => {
 
 vi.mock('@main/wizard', async (importActual) => ({
   decideWizardStart: (await importActual<typeof import('@main/wizard')>()).decideWizardStart,
-  getTuiHost: () => host,
+  wizardHost: () => host,
   getWizard: () => ({
-    buildSpawn: (p: { featureId: string; taskId: string }) => ({
+    startOpts: (p: { featureId: string; taskId: string }) => ({
       key: `${p.featureId}:${p.taskId}`,
     }),
   }),
@@ -46,7 +46,7 @@ import { ipcMain } from 'electron';
 import { registerWizardIpc } from '../wizardIpc';
 
 describe('wizard:requestStart', () => {
-  it('two requestStart calls for one task spawn once', async () => {
+  it('two requestStart calls for one task start once', async () => {
     registerWizardIpc();
     const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === 'wizard:requestStart');
     const request = (raw: unknown) =>
@@ -60,7 +60,7 @@ describe('wizard:requestStart', () => {
       cwd: '/w',
     };
     const [a, b] = await Promise.all([request(payload), request(payload)]);
-    expect(host.spawned).toEqual(['ports:t1']);
+    expect(host.started).toEqual(['ports:t1']);
     expect([a, b]).toContainEqual({
       success: true,
       data: { started: false, reason: 'already-active' },

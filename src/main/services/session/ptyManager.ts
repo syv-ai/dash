@@ -1549,8 +1549,7 @@ function assertSamePage(owner: WebContents | undefined, page: number): void {
  * main keeps their mirror and the next page re-adopts them by id (startPty,
  * startCommandPty). An agent PTY is an attach client (or the trust prompt)
  * that the next page never re-adopts, since startDirectPty always spawns
- * afresh, so it would run until quit. TUI side-cars go with TuiHost's own
- * reload teardown.
+ * afresh, so it would run until quit.
  */
 export function outlivesPage(kind: PtyKind): boolean {
   return kind !== 'agent';

@@ -6,7 +6,7 @@ import {
   taskModelSchema,
 } from '@shared/schemas/task';
 import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
-import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
+import type { PortsViewToMain } from '@shared/portsWizardProtocol';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
@@ -173,9 +173,8 @@ export const diffCommentMovesSchema = z.object({
     .max(MAX_DIFF_COMMENT_MOVES),
 });
 
-/** `PortsTuiToMain`: what the ports wizard's toast sends back. */
-export const portsTuiToMainSchema = z.union([
-  z.object({ type: z.literal('ready'), version: z.number() }),
+/** `PortsViewToMain`: what the ports wizard's toast sends back. */
+export const portsViewToMainSchema = z.union([
   z.object({
     type: z.literal('choice'),
     screen: z.literal('onboarding'),
@@ -188,4 +187,4 @@ export const portsTuiToMainSchema = z.union([
   }),
   z.object({ type: z.literal('exit'), reason: z.enum(['user', 'shutdown-ack', 'error']) }),
   z.object({ type: z.literal('error'), message: z.string() }),
-]) satisfies z.ZodType<PortsTuiToMain>;
+]) satisfies z.ZodType<PortsViewToMain>;

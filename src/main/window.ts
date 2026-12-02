@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron';
 import * as path from 'path';
-import { getTuiHost } from '@main/wizard';
+import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from './utils/linkOpener';
 import { mayNavigate } from './utils/navigation';
@@ -45,12 +45,11 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
     mainWindow.show();
   });
 
-  // Side-car TUIs can't survive a renderer reload — replaying clack output
-  // into a fresh xterm breaks formatting. Tear them down (and clear the
-  // session suppression set) so the fresh renderer re-offers anything still
-  // relevant. Fires on the initial load too, where it's a no-op.
+  // A wizard's toast dies with the renderer, so tear every wizard down (and
+  // clear the session suppression set) and the fresh renderer re-offers
+  // anything still relevant. Fires on the initial load too, where it's a no-op.
   mainWindow.webContents.on('did-navigate', () => {
-    void getTuiHost().handleRendererReload();
+    void wizardHost().handleRendererReload();
   });
 
   // A new window is a link leaving the app (an editor preview's links all

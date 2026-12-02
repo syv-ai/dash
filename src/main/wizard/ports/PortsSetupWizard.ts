@@ -1,7 +1,7 @@
 import type { EventEmitter } from 'events';
 import type { PortsConfigEventMap } from '@main/services/ports';
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
-import type { PortsShow, PortsChoice, ExitReason } from '../../../shared/portsTuiProtocol';
+import type { PortsShow, PortsChoice, ExitReason } from '@shared/portsWizardProtocol';
 
 const PORTS_JSON_TIMEOUT_MS = 30 * 60_000; // cap waiting for ports.json
 
@@ -16,14 +16,14 @@ export interface SetupServices {
 }
 
 /**
- * Destination-task flow, spawned by the migrate path. The agent PTY was
+ * Destination-task flow, started by the migrate path. The agent PTY was
  * spawned with the inlined setup prompt as `claude`'s positional arg (via
  * ptyManager.setInitialPrompt), so the agent self-starts as soon as the user
  * accepts the trust gate — this flow never injects keystrokes; it just
  * listens for the watcher's events and walks the spinner screens.
  */
 export class PortsSetupWizard extends WizardOrchestrator<PortsShow, PortsChoice> {
-  private phase: 'pending' | 'waiting-config' | 'done' | 'restarting' = 'pending';
+  private phase: 'waiting-config' | 'done' | 'restarting' = 'waiting-config';
   private allocatedCount = 0;
 
   constructor(
@@ -35,7 +35,7 @@ export class PortsSetupWizard extends WizardOrchestrator<PortsShow, PortsChoice>
     super(taskId, projectId, io);
   }
 
-  protected override async onStart(): Promise<void> {
+  protected async onStart(): Promise<void> {
     const onConfig = (p: { taskId: string }) => {
       if (p.taskId === this.taskId) void this.onPortsConfig();
     };
@@ -46,10 +46,6 @@ export class PortsSetupWizard extends WizardOrchestrator<PortsShow, PortsChoice>
     this.services.portsEvents.on('ports:configError', onConfigError);
     this.onCleanup(() => this.services.portsEvents.off('ports:config', onConfig));
     this.onCleanup(() => this.services.portsEvents.off('ports:configError', onConfigError));
-  }
-
-  protected async onReady(): Promise<void> {
-    this.phase = 'waiting-config';
     await this.show({ type: 'show', screen: 'waiting-ports-json' });
     this.setTimer('ports-json', PORTS_JSON_TIMEOUT_MS, () => {
       void this.exit('error', "Agent didn't write ports.json within 30 minutes.");

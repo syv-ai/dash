@@ -27,10 +27,13 @@ is a persistent toast in the renderer. `WizardHost` (`src/main/wizard/`) tracks
 engagements and bridges each running wizard to the renderer over IPC via an
 `IpcWizardChannel`: `wizard:show` pushes a screen, `wizard:message` carries the
 user's choice back. The renderer side is `PortsWizardToasts.tsx`, which turns
-each screen into a sonner toast. Wire protocol: `src/shared/tuiProtocol.ts`
-(generic envelope) + `src/shared/portsTuiProtocol.ts` (the ports
-screens/choices). The orchestrator is transport-agnostic (it only needs a
-`WizardChannel`), so the same wizard could render through any surface.
+each screen into a sonner toast. Wire protocol: `src/shared/wizardProtocol.ts`
+(generic envelope) + `src/shared/portsWizardProtocol.ts` (the ports
+screens/choices). `wizardHost()` (`hostInstance.ts`) is the one host; a
+wizard's `startOpts` hands it what `WizardHost.start` needs, and the wizard
+shows its first screen as it starts. The orchestrator is transport-agnostic (it
+only needs a `WizardChannel`), so the same wizard could render through any
+surface.
 
 ## In one line
 

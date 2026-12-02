@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { TUI_FEATURE_IDS } from '@shared/tuiProtocol';
+import { WIZARD_FEATURE_IDS } from '@shared/wizardProtocol';
 import type { Project, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { kickWizards } from '../wizardKick';
@@ -40,7 +40,7 @@ afterEach(() => {
 describe('kickWizards', () => {
   it("activating a task requests each feature's wizard once", () => {
     useProjects.setState({ activeTaskId: 't1' });
-    expect(requests()).toEqual(TUI_FEATURE_IDS.map((f) => `${f}:t1`));
+    expect(requests()).toEqual(WIZARD_FEATURE_IDS.map((f) => `${f}:t1`));
     expect(api.requestWizard).toHaveBeenCalledWith(
       expect.objectContaining({ projectName: 'p1', taskName: 'name-t1', cwd: '/w/t1' }),
     );
@@ -50,20 +50,20 @@ describe('kickWizards', () => {
     useProjects.setState({ activeTaskId: 't1' });
     useProjects.setState({ projects: [proj('p1', 'renamed')] });
     useProjects.setState({ projects: [proj('p1', 'again')] });
-    expect(requests()).toHaveLength(TUI_FEATURE_IDS.length);
+    expect(requests()).toHaveLength(WIZARD_FEATURE_IDS.length);
   });
 
   it('two activations in a row do not double-request', () => {
     useProjects.setState({ activeTaskId: 't1' });
     useProjects.setState({ activeTaskId: 't1' });
     useProjects.setState({ tasksByProject: { p1: [task('t1'), task('t2')] } });
-    expect(requests()).toHaveLength(TUI_FEATURE_IDS.length);
+    expect(requests()).toHaveLength(WIZARD_FEATURE_IDS.length);
   });
 
   it('a task restored before its project lists waits for it', () => {
     useProjects.setState({ projects: [], activeTaskId: 't2' });
     expect(api.requestWizard).not.toHaveBeenCalled();
     useProjects.setState({ projects: [proj('p1')] });
-    expect(requests()).toEqual(TUI_FEATURE_IDS.map((f) => `${f}:t2`));
+    expect(requests()).toEqual(WIZARD_FEATURE_IDS.map((f) => `${f}:t2`));
   });
 });

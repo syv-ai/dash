@@ -1,22 +1,21 @@
 import type { WizardChannel } from './WizardChannel';
-import type { MainToTui, TuiToMain } from '../../shared/tuiProtocol';
+import type { MainToView, ViewToMain } from '@shared/wizardProtocol';
 
 export interface WizardIo<Show, Choice> {
-  socket: WizardChannel<TuiToMain<Choice>, MainToTui<Show>>;
+  channel: WizardChannel<ViewToMain<Choice>, MainToView<Show>>;
   /** Called once at the end of teardown with the exit reason, or null when torn
-   *  down without one; the host closes up and decides whether to suppress a respawn. */
+   *  down without one; the host closes up and decides whether to suppress a restart. */
   onTeardown(reason: string | null): void;
 }
 
-/** Base lifecycle for a wizard flow, one instance per run: the envelope (ready,
- *  choices, exit and teardown) and its timers and cleanups; subclasses own the
+/** Base lifecycle for a wizard flow, one instance per run: the envelope (choices,
+ *  exit and teardown) and its timers and cleanups; subclasses own the
  *  screens and side effects. taskId/projectId are fixed at construction, so a
  *  task switch can't retarget a flow mid-run. */
 export abstract class WizardOrchestrator<
   Show extends { type: 'show' },
   Choice extends { type: 'choice' },
 > {
-  private readyHandled = false;
   private tornDown = false;
   private exitReason: string | null = null;
   private timers = new Map<string, NodeJS.Timeout>();
@@ -29,31 +28,21 @@ export abstract class WizardOrchestrator<
   ) {}
 
   async start(): Promise<void> {
-    this.onCleanup(this.io.socket.onMessage((m) => void this.handleMessage(m)));
-    this.onCleanup(this.io.socket.onClose(() => void this.teardown()));
+    this.onCleanup(this.io.channel.onMessage((m) => void this.handleMessage(m)));
+    this.onCleanup(this.io.channel.onClose(() => void this.teardown()));
     await this.onStart();
   }
 
-  protected async onStart(): Promise<void> {
-    /* default: nothing */
-  }
-
-  protected abstract onReady(): Promise<void>;
+  /** Sets the flow up and shows its first screen. */
+  protected abstract onStart(): Promise<void>;
 
   protected abstract onChoice(msg: Choice): Promise<void>;
 
   /** The feature's exit screen for exit(); shown before teardown. */
   protected abstract exitScreen(reason: string, errorMessage?: string): Show;
 
-  private async handleMessage(m: TuiToMain<Choice>): Promise<void> {
+  private async handleMessage(m: ViewToMain<Choice>): Promise<void> {
     const type = (m as { type?: string }).type;
-    if (type === 'ready') {
-      // A second 'ready' must not reset the flow or stack a second timeout.
-      if (this.readyHandled) return;
-      this.readyHandled = true;
-      await this.onReady();
-      return;
-    }
     if (type === 'choice') {
       await this.onChoice(m as Choice);
       return;
@@ -65,17 +54,17 @@ export abstract class WizardOrchestrator<
 
   protected async show(msg: Show): Promise<void> {
     try {
-      await this.io.socket.send(msg);
+      await this.io.channel.send(msg);
     } catch {
-      // Socket may already be closed; teardown handles cleanup.
+      // The channel may already be closed; teardown handles cleanup.
     }
   }
 
   protected async progress(text: string): Promise<void> {
     try {
-      await this.io.socket.send({ type: 'progress', text } as MainToTui<Show>);
+      await this.io.channel.send({ type: 'progress', text } as MainToView<Show>);
     } catch {
-      // Socket may already be closed.
+      // The channel may already be closed.
     }
   }
 
@@ -101,7 +90,7 @@ export abstract class WizardOrchestrator<
   }
 
   async teardown(): Promise<void> {
-    // Idempotent — socket close and exit-message paths both land here.
+    // Idempotent — channel close and exit-message paths both land here.
     if (this.tornDown) return;
     this.tornDown = true;
     for (const t of this.timers.values()) clearTimeout(t);
@@ -113,16 +102,16 @@ export abstract class WizardOrchestrator<
         // Cleanup must not break teardown.
       }
     }
-    // Shut the other end down gracefully before closing the channel, so its
+    // Shut the toast down gracefully before closing the channel, so its
     // final screen isn't cut off mid-render.
     try {
-      await this.io.socket.send({ type: 'shutdown' } as MainToTui<Show>);
+      await this.io.channel.send({ type: 'shutdown' } as MainToView<Show>);
       await new Promise((resolve) => setTimeout(resolve, 200));
     } catch {
-      // Side-car already gone — fall through to unconditional close.
+      // The toast is already gone — fall through to unconditional close.
     }
     try {
-      await this.io.socket.close();
+      await this.io.channel.close();
     } catch {
       // Already closed.
     }

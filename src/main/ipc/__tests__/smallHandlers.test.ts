@@ -80,7 +80,7 @@ vi.mock('@main/services/session', () => ({
 vi.mock('@main/services/tasks', () => ({ TaskService: { deleteProject: m.deleteProject } }));
 vi.mock('@main/wizard', () => ({
   decideWizardStart: vi.fn(),
-  getTuiHost: () => m.tuiHost,
+  wizardHost: () => m.tuiHost,
   getWizard: vi.fn(),
 }));
 

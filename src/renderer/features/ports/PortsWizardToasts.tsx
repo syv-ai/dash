@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Loader2, Plug, TriangleAlert } from 'lucide-react';
-import type { PortsShow, PortsTuiToMain } from '@shared/portsTuiProtocol';
+import type { PortsShow, PortsViewToMain } from '@shared/portsWizardProtocol';
 import { Button, toastBody } from '@renderer/ui/primitives';
 import { ToastRow } from '@renderer/ui/blocks';
 import { plural } from '@renderer/lib';
@@ -13,7 +13,7 @@ import { plural } from '@renderer/lib';
  * `<WizardScreen>` and sends the user's choices back.
  */
 
-export type Send = (msg: PortsTuiToMain) => void;
+export type Send = (msg: PortsViewToMain) => void;
 
 /** The wizard's content; the Toaster puts every toast on `toastSurface`. */
 function Card({ children }: { children: React.ReactNode }) {

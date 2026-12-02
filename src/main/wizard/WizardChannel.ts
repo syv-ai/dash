@@ -1,8 +1,7 @@
 /**
- * Transport between a WizardOrchestrator and its view. Historically this was a
- * UNIX socket to a side-car TUI process; it's now an IPC bridge to a persistent
- * toast in the renderer. The orchestrator only needs these four methods, so the
- * surface can be anything that can deliver `Out` messages and surface `In` ones.
+ * Transport between a WizardOrchestrator and its view, a persistent toast in
+ * the renderer. The orchestrator only needs these four methods, so the surface
+ * can be anything that can deliver `Out` messages and surface `In` ones.
  */
 export interface WizardChannel<In = unknown, Out = unknown> {
   send(msg: Out): Promise<void>;

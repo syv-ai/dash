@@ -104,7 +104,7 @@ export const tasks = sqliteTable(
   }),
 );
 
-// Drawer tabs per task, so main can change the tab list (add the ports TUI tab)
+// Drawer tabs per task, so main can change the tab list (add a service's tab)
 // without the renderer. `id` matches the PTY id when the tab owns one.
 export const drawerTabs = sqliteTable(
   'drawer_tabs',
@@ -113,7 +113,7 @@ export const drawerTabs = sqliteTable(
     taskId: text('task_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
-    kind: text('kind').notNull(), // 'shell' | 'tui'
+    kind: text('kind').notNull(), // TabKind: 'shell' | 'tui' | 'service'
     featureId: text('feature_id'),
     label: text('label').notNull(),
     position: integer('position').notNull(),
@@ -154,7 +154,7 @@ export const taskPorts = sqliteTable(
   }),
 );
 
-// Per-project dismissal of a TUI feature ("Never for this project"); absence =
+// Per-project dismissal of a wizard ("Never for this project"); absence =
 // never dismissed.
 export const featureDismissals = sqliteTable(
   'feature_dismissals',

@@ -1,9 +1,9 @@
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import type { PortsShow, PortsTuiToMain } from '@shared/portsTuiProtocol';
+import type { PortsShow, PortsViewToMain } from '@shared/portsWizardProtocol';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { bus, ipc, onSelect, toast, type StoreModule, type Unsubscribe } from '@renderer/platform';
 
-type Send = (msg: PortsTuiToMain) => void;
+type Send = (msg: PortsViewToMain) => void;
 
 /** The ports feature's view of one wizard screen; the app hands it in (a boot
  *  module reaches no view). */

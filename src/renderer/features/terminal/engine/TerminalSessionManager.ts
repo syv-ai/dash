@@ -25,7 +25,6 @@ import { repaintOnCanvasResize } from './webglCanvasRepaint';
 import { MouseModeTracker } from './mouseModeFilter';
 import { HiddenOutput } from './hiddenOutput';
 import { terminalKeyAction, type TerminalKeyAction } from './terminalKeys';
-import { TUI_COLS, TUI_ROWS } from '@shared/tuiProtocol';
 import { SessionLifecycle, type OpToken } from './sessionLifecycle';
 import {
   runAttach,
@@ -41,6 +40,18 @@ import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
+
+/**
+ * Fixed side-car terminal dimensions. Clack's resize handler re-renders with
+ * a fragile diff that garbles when dims change, so the canvas is truly pinned:
+ * the PTY spawns at these dims and xterm is locked to them, never fit-resized.
+ * 52 cols fit the right panel at its widened size down to the app's 1200px
+ * minimum window, with margin; the canvas is left-aligned so the gutter
+ * survives a narrower panel. 15 rows clear the tallest screen's header,
+ * wrapped copy and three options.
+ */
+const TUI_COLS = 52;
+const TUI_ROWS = 15;
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the

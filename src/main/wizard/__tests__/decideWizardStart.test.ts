@@ -8,7 +8,7 @@ describe('decideWizardStart', () => {
     });
   });
 
-  it('blocks with already-active when a side-car is live (even when forced)', () => {
+  it('blocks with already-active when a wizard is live (even when forced)', () => {
     expect(decideWizardStart({ dismissed: false, relevant: true, engagement: 'live' })).toEqual({
       start: false,
       reason: 'already-active',

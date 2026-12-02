@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { EventEmitter } from 'events';
 import { PortsSetupWizard } from '../PortsSetupWizard';
 import type { PortsConfigEventMap } from '@main/services/ports';
-import type { PortsMainToTui } from '../../../../shared/portsTuiProtocol';
+import type { PortsMainToView } from '@shared/portsWizardProtocol';
 
-class FakeSocket {
-  sent: PortsMainToTui[] = [];
+class FakeChannel {
+  sent: PortsMainToView[] = [];
   private messageHandlers = new Set<(m: unknown) => void>();
   private closeHandlers = new Set<() => void>();
-  async send(msg: PortsMainToTui) {
+  async send(msg: PortsMainToView) {
     this.sent.push(msg);
   }
   async close() {}
@@ -28,7 +28,7 @@ class FakeSocket {
   }
 }
 
-let sock: FakeSocket;
+let channel: FakeChannel;
 let portsEvents: EventEmitter<PortsConfigEventMap>;
 let services: ReturnType<typeof makeServices>;
 let onTeardown: Mock<(reason: string | null) => void>;
@@ -43,10 +43,10 @@ function makeServices() {
 }
 
 function makeFlow() {
-  sock = new FakeSocket();
+  channel = new FakeChannel();
   services = makeServices();
   onTeardown = vi.fn<(reason: string | null) => void>();
-  return new PortsSetupWizard('t1', 'p1', { socket: sock as never, onTeardown }, services);
+  return new PortsSetupWizard('t1', 'p1', { channel: channel as never, onTeardown }, services);
 }
 
 async function flush() {
@@ -55,10 +55,8 @@ async function flush() {
   await Promise.resolve();
 }
 
-async function readyAndConfig(flow: PortsSetupWizard) {
+async function startAndConfig(flow: PortsSetupWizard) {
   await flow.start();
-  sock.receive({ type: 'ready', version: 1 });
-  await flush();
   portsEvents.emit('ports:config', { taskId: 't1' });
   await flush();
 }
@@ -68,31 +66,27 @@ beforeEach(() => {
 });
 
 describe('PortsSetupWizard', () => {
-  it('shows WAITING_PORTS_JSON on ready', async () => {
+  it('shows WAITING_PORTS_JSON on start', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    expect(sock.sent[0]).toMatchObject({ type: 'show', screen: 'waiting-ports-json' });
+    expect(channel.sent[0]).toMatchObject({ type: 'show', screen: 'waiting-ports-json' });
     void flow;
   });
 
   it('ignores ports:config for other tasks', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
     portsEvents.emit('ports:config', { taskId: 'other' });
     await flush();
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(false);
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(false);
     void flow;
   });
 
   it('ports:config -> DONE with count', async () => {
     const flow = makeFlow();
-    await readyAndConfig(flow);
+    await startAndConfig(flow);
     expect(
-      sock.sent.some((m) => m.type === 'show' && m.screen === 'done' && m.props.count === 8),
+      channel.sent.some((m) => m.type === 'show' && m.screen === 'done' && m.props.count === 8),
     ).toBe(true);
     expect(services.getPortCount).toHaveBeenCalledWith('t1');
   });
@@ -100,76 +94,48 @@ describe('PortsSetupWizard', () => {
   it('ports:configError -> CONFIG_INVALID with the errors, no advance', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
     portsEvents.emit('ports:configError', {
       taskId: 't1',
       errors: ['ports[0].envVar must match /^[A-Z_]/'],
     });
     await flush();
-    const invalid = sock.sent.find((m) => m.type === 'show' && m.screen === 'config-invalid') as
-      | Extract<PortsMainToTui, { type: 'show'; screen: 'config-invalid' }>
+    const invalid = channel.sent.find((m) => m.type === 'show' && m.screen === 'config-invalid') as
+      | Extract<PortsMainToView, { type: 'show'; screen: 'config-invalid' }>
       | undefined;
     expect(invalid?.props.errors).toEqual(['ports[0].envVar must match /^[A-Z_]/']);
     // Did NOT advance past waiting-config.
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(false);
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(false);
     void flow;
   });
 
   it('config-invalid is recoverable: a corrected ports:config still advances', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
     portsEvents.emit('ports:configError', { taskId: 't1', errors: ['bad'] });
     await flush();
     portsEvents.emit('ports:config', { taskId: 't1' });
     await flush();
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(true);
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(true);
     void flow;
   });
 
   it('ignores ports:configError for other tasks', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
     portsEvents.emit('ports:configError', { taskId: 'other', errors: ['bad'] });
     await flush();
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'config-invalid')).toBe(false);
-    void flow;
-  });
-
-  it('ports:config before ready is ignored (pending gate)', async () => {
-    const flow = makeFlow();
-    await flow.start();
-    portsEvents.emit('ports:config', { taskId: 't1' });
-    await flush();
-    expect(sock.sent).toHaveLength(0);
-    void flow;
-  });
-
-  it('duplicate ready mid-flow does not reset to waiting-ports-json', async () => {
-    const flow = makeFlow();
-    await readyAndConfig(flow);
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    const waitingShows = sock.sent.filter(
-      (m) => m.type === 'show' && m.screen === 'waiting-ports-json',
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'config-invalid')).toBe(
+      false,
     );
-    expect(waitingShows).toHaveLength(1);
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'done')).toBe(true);
     void flow;
   });
 
   it('30-min cap on waiting exits with error', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
     await vi.advanceTimersByTimeAsync(30 * 60_000 + 1000);
-    const exit = sock.sent.find((m) => m.type === 'show' && m.screen === 'exit') as
-      | Extract<PortsMainToTui, { type: 'show'; screen: 'exit' }>
+    const exit = channel.sent.find((m) => m.type === 'show' && m.screen === 'exit') as
+      | Extract<PortsMainToView, { type: 'show'; screen: 'exit' }>
       | undefined;
     expect(exit?.props.reason).toBe('error');
     void flow;
@@ -177,10 +143,10 @@ describe('PortsSetupWizard', () => {
 
   it('DONE + restart -> RESTARTING, restarts sessions, tears down with null reason', async () => {
     const flow = makeFlow();
-    await readyAndConfig(flow);
-    sock.receive({ type: 'choice', screen: 'done', value: 'restart' });
+    await startAndConfig(flow);
+    channel.receive({ type: 'choice', screen: 'done', value: 'restart' });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'restarting')).toBe(true);
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'restarting')).toBe(true);
     expect(services.restartAllForTask).toHaveBeenCalledWith('t1');
     expect(onTeardown).toHaveBeenCalledWith(null);
     void flow;
@@ -188,8 +154,8 @@ describe('PortsSetupWizard', () => {
 
   it('DONE + later exits with later', async () => {
     const flow = makeFlow();
-    await readyAndConfig(flow);
-    sock.receive({ type: 'choice', screen: 'done', value: 'later' });
+    await startAndConfig(flow);
+    channel.receive({ type: 'choice', screen: 'done', value: 'later' });
     await vi.advanceTimersByTimeAsync(300);
     expect(onTeardown).toHaveBeenCalledWith('later');
     void flow;
@@ -197,8 +163,8 @@ describe('PortsSetupWizard', () => {
 
   it('teardown unsubscribes from ports events', async () => {
     const flow = makeFlow();
-    await readyAndConfig(flow);
-    sock.triggerClose();
+    await startAndConfig(flow);
+    channel.triggerClose();
     await vi.advanceTimersByTimeAsync(300);
     expect(portsEvents.listenerCount('ports:config')).toBe(0);
     expect(portsEvents.listenerCount('ports:configError')).toBe(0);

@@ -6,12 +6,12 @@ import {
   diffCommentInputSchema,
   diffCommentMoveSchema,
   diffCommentMovesSchema,
-  portsTuiToMainSchema,
+  portsViewToMainSchema,
   projectInputSchema,
   taskInputSchema,
 } from '../schemas';
 import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
-import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
+import type { PortsViewToMain } from '@shared/portsWizardProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 
 describe('parseWire', () => {
@@ -153,10 +153,9 @@ describe('diffCommentInputSchema', () => {
   });
 });
 
-describe('portsTuiToMainSchema', () => {
-  /** One of each PortsTuiToMain variant, every choice value included. */
-  const every: PortsTuiToMain[] = [
-    { type: 'ready', version: 1 },
+describe('portsViewToMainSchema', () => {
+  /** One of each PortsViewToMain variant, every choice value included. */
+  const every: PortsViewToMain[] = [
     { type: 'choice', screen: 'onboarding', value: 'setup' },
     { type: 'choice', screen: 'onboarding', value: 'not-now' },
     { type: 'choice', screen: 'onboarding', value: 'not-relevant' },
@@ -169,17 +168,17 @@ describe('portsTuiToMainSchema', () => {
   ];
 
   it('has a schema for every variant: a new one fails to compile until it gets one', () => {
-    expectTypeOf<PortsTuiToMain>().toExtend<z.output<typeof portsTuiToMainSchema>>();
-    expectTypeOf<z.output<typeof portsTuiToMainSchema>>().toExtend<PortsTuiToMain>();
+    expectTypeOf<PortsViewToMain>().toExtend<z.output<typeof portsViewToMainSchema>>();
+    expectTypeOf<z.output<typeof portsViewToMainSchema>>().toExtend<PortsViewToMain>();
   });
 
   it.each(every)('accepts %o', (msg) => {
-    expect(portsTuiToMainSchema.safeParse(msg).success).toBe(true);
+    expect(portsViewToMainSchema.safeParse(msg).success).toBe(true);
   });
 
   it('refuses a choice its screen does not offer', () => {
     expect(
-      portsTuiToMainSchema.safeParse({ type: 'choice', screen: 'done', value: 'setup' }).success,
+      portsViewToMainSchema.safeParse({ type: 'choice', screen: 'done', value: 'setup' }).success,
     ).toBe(false);
   });
 });

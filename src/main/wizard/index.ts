@@ -1,4 +1,4 @@
 export { decideWizardStart } from './decideWizardStart';
-export { getTuiHost } from './hostInstance';
+export { wizardHost } from './hostInstance';
 export { registerPortsWizard } from './ports';
 export { getWizard } from './wizardRegistry';

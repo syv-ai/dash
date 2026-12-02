@@ -2,8 +2,8 @@ import { WizardHost } from './WizardHost';
 
 let host: WizardHost | null = null;
 
-/** Lazy singleton for the wizard host (its UI is a persistent renderer toast). */
-export function getTuiHost(): WizardHost {
+/** The wizard host, created on first use (its UI is a persistent renderer toast). */
+export function wizardHost(): WizardHost {
   if (!host) host = new WizardHost();
   return host;
 }

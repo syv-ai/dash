@@ -104,10 +104,10 @@ const booted = app.whenReady().then(async () => {
   const { setTaskListChanged } = await import('@main/services/session');
   setTaskListChanged((projectId) => taskEvents.emitChanged(projectId));
   const { languageServers } = await import('./lsp');
-  const { getTuiHost } = await import('./wizard');
+  const { wizardHost } = await import('./wizard');
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
-    cancelWizards: (taskId) => getTuiHost().cancelForTask(taskId),
+    cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
   });
 
   // Control API for agents (dashctl). Never blocks boot: without it, task

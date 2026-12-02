@@ -1,10 +1,10 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
 import { errorResponse } from './validate';
-import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
+import { decideWizardStart, wizardHost, getWizard } from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { getDrawerTabs } from '@main/services/session';
-import { portsTuiToMainSchema } from './schemas';
+import { portsViewToMainSchema } from './schemas';
 
 export function registerWizardIpc(): void {
   handle(
@@ -28,8 +28,8 @@ export function registerWizardIpc(): void {
       }
       // A freshly reloaded renderer can request before the reload teardown
       // finishes — wait so isActive doesn't report a wizard that's mid-death.
-      await getTuiHost().reloadSettled();
-      const host = getTuiHost();
+      await wizardHost().reloadSettled();
+      const host = wizardHost();
       // A project the user snoozed with "Not now" blocks the auto-offer on
       // every task in it (treated like a suppressed engagement) — a forced
       // start from the drawer dropdown still bypasses via `force`.
@@ -51,7 +51,7 @@ export function registerWizardIpc(): void {
         };
       }
       try {
-        await host.spawn(wizard.buildSpawn(payload));
+        await host.start(wizard.startOpts(payload));
         return { success: true as const, data: { started: true as const } };
       } catch (err) {
         console.error('[wizardIpc] requestStart failed for', featureId, taskId, err);
@@ -64,8 +64,8 @@ export function registerWizardIpc(): void {
   // here; route them into the matching wizard's channel.
   on(
     'wizard:message',
-    [z.looseObject({ featureId: z.string(), taskId: z.string(), msg: portsTuiToMainSchema })],
-    (_e, p) => getTuiHost().routeMessage(p.featureId, p.taskId, p.msg),
+    [z.looseObject({ featureId: z.string(), taskId: z.string(), msg: portsViewToMainSchema })],
+    (_e, p) => wizardHost().routeMessage(p.featureId, p.taskId, p.msg),
   );
 
   handle(

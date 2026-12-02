@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { PortsOnboardingWizard } from '../PortsOnboardingWizard';
-import type { PortsMainToTui } from '../../../../shared/portsTuiProtocol';
+import type { PortsMainToView } from '@shared/portsWizardProtocol';
 
-class FakeSocket {
-  sent: PortsMainToTui[] = [];
+class FakeChannel {
+  sent: PortsMainToView[] = [];
   private messageHandlers = new Set<(m: unknown) => void>();
   private closeHandlers = new Set<() => void>();
-  async send(msg: PortsMainToTui) {
+  async send(msg: PortsMainToView) {
     this.sent.push(msg);
   }
   async close() {}
@@ -34,15 +34,15 @@ function makeServices() {
   };
 }
 
-let sock: FakeSocket;
+let channel: FakeChannel;
 let services: ReturnType<typeof makeServices>;
 let onTeardown: Mock<(reason: string | null) => void>;
 
 function makeFlow() {
-  sock = new FakeSocket();
+  channel = new FakeChannel();
   services = makeServices();
   onTeardown = vi.fn<(reason: string | null) => void>();
-  return new PortsOnboardingWizard('t1', 'p1', { socket: sock as never, onTeardown }, services);
+  return new PortsOnboardingWizard('t1', 'p1', { channel: channel as never, onTeardown }, services);
 }
 
 async function flush() {
@@ -51,9 +51,9 @@ async function flush() {
   await Promise.resolve();
 }
 
-function exitShow(s: FakeSocket) {
+function exitShow(s: FakeChannel) {
   return s.sent.find((m) => m.type === 'show' && m.screen === 'exit') as
-    | Extract<PortsMainToTui, { type: 'show'; screen: 'exit' }>
+    | Extract<PortsMainToView, { type: 'show'; screen: 'exit' }>
     | undefined;
 }
 
@@ -62,12 +62,10 @@ beforeEach(() => {
 });
 
 describe('PortsOnboardingWizard', () => {
-  it('shows ONBOARDING with heuristic results on ready', async () => {
+  it('shows ONBOARDING with heuristic results on start', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    expect(sock.sent[0]).toMatchObject({
+    expect(channel.sent[0]).toMatchObject({
       type: 'show',
       screen: 'onboarding',
       props: { signals: ['vite'], guesses: ['frontend:5173'] },
@@ -77,21 +75,19 @@ describe('PortsOnboardingWizard', () => {
   it('setup -> MIGRATING, migrate called with heuristic output, exit migrated', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'setup' });
     await flush();
-    sock.receive({ type: 'choice', screen: 'onboarding', value: 'setup' });
-    await flush();
-    expect(sock.sent.some((m) => m.type === 'show' && m.screen === 'migrating')).toBe(true);
+    expect(channel.sent.some((m) => m.type === 'show' && m.screen === 'migrating')).toBe(true);
     expect(services.migrate).toHaveBeenCalledWith({
       signals: ['vite'],
       guesses: ['frontend:5173'],
     });
-    expect(exitShow(sock)?.props.reason).toBe('migrated');
+    expect(exitShow(channel)?.props.reason).toBe('migrated');
     void flow;
   });
 
   it('migrate failure surfaces as error exit', async () => {
-    sock = new FakeSocket();
+    channel = new FakeChannel();
     services = makeServices();
     services.migrate = vi.fn(async () => {
       throw new Error('git worktree add failed');
@@ -100,27 +96,23 @@ describe('PortsOnboardingWizard', () => {
     const failing = new PortsOnboardingWizard(
       't1',
       'p1',
-      { socket: sock as never, onTeardown },
+      { channel: channel as never, onTeardown },
       services,
     );
     await failing.start();
-    sock.receive({ type: 'ready', version: 1 });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'setup' });
     await flush();
-    sock.receive({ type: 'choice', screen: 'onboarding', value: 'setup' });
-    await flush();
-    expect(exitShow(sock)?.props.reason).toBe('error');
-    expect(exitShow(sock)?.props.errorMessage).toContain('git worktree add failed');
+    expect(exitShow(channel)?.props.reason).toBe('error');
+    expect(exitShow(channel)?.props.errorMessage).toContain('git worktree add failed');
   });
 
   it('not-now exits without dismissing', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.receive({ type: 'choice', screen: 'onboarding', value: 'not-now' });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'not-now' });
     await vi.advanceTimersByTimeAsync(300);
     expect(services.markDismissed).not.toHaveBeenCalled();
-    expect(exitShow(sock)?.props.reason).toBe('not-now');
+    expect(exitShow(channel)?.props.reason).toBe('not-now');
     expect(onTeardown).toHaveBeenCalledWith('not-now');
     void flow;
   });
@@ -128,21 +120,17 @@ describe('PortsOnboardingWizard', () => {
   it('not-relevant dismisses and exits', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.receive({ type: 'choice', screen: 'onboarding', value: 'not-relevant' });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'not-relevant' });
     await vi.advanceTimersByTimeAsync(300);
     expect(services.markDismissed).toHaveBeenCalledOnce();
-    expect(exitShow(sock)?.props.reason).toBe('not-relevant');
+    expect(exitShow(channel)?.props.reason).toBe('not-relevant');
     void flow;
   });
 
-  it('socket close mid-flow reports onTeardown(null)', async () => {
+  it('channel close mid-flow reports onTeardown(null)', async () => {
     const flow = makeFlow();
     await flow.start();
-    sock.receive({ type: 'ready', version: 1 });
-    await flush();
-    sock.triggerClose();
+    channel.triggerClose();
     await vi.advanceTimersByTimeAsync(300);
     expect(onTeardown).toHaveBeenCalledWith(null);
     void flow;

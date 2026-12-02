@@ -5,21 +5,21 @@ export type WizardStartDecision = { start: true } | { start: false; reason: Wiza
 
 /**
  * How engaged this feature+task already is:
- *   - `live`       a side-car is genuinely running (pending or active) — a
- *                  second spawn would collide, so even a forced start is refused.
+ *   - `live`       a wizard is genuinely running (pending or active) — a
+ *                  second start would collide, so even a forced start is refused.
  *   - `suppressed` engaged earlier this session but finished (declined/completed/
- *                  migrated); no live side-car. Blocks the auto-offer path but a
+ *                  migrated); none running. Blocks the auto-offer path but a
  *                  forced start (user picked it from the dropdown) re-runs it.
  *   - `none`       never engaged this session.
  */
 export type WizardEngagement = 'live' | 'suppressed' | 'none';
 
 /**
- * Pure gate deciding whether a wizard:requestStart should spawn. `force` (a
+ * Pure gate deciding whether a wizard:requestStart should start. `force` (a
  * user explicitly picking the wizard from the drawer dropdown) bypasses the
  * `dismissed`, `not-relevant`, and `suppressed` gates so a completed/dismissed/
- * declined wizard can be re-run — but a `live` side-car is always honored, since
- * re-spawning over one would collide on the tab id.
+ * declined wizard can be re-run — but a `live` wizard is always honored, since
+ * starting over one would collide on its engagement.
  */
 export function decideWizardStart(opts: {
   dismissed: boolean;
