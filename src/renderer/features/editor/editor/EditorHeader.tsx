@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  Check,
   Columns2,
-  Copy,
   Eye,
   GitCommit,
   History,
@@ -10,7 +8,6 @@ import {
   MoreHorizontal,
   WrapText,
 } from 'lucide-react';
-import { writeClipboard } from '@renderer/platform';
 import type { EditorView } from '../types';
 import {
   Tooltip,
@@ -21,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
-import { useFlash } from '@renderer/ui/hooks';
+import { CopyButton } from '@renderer/ui/blocks';
 
 interface Props {
   /** The file is in a task's worktree; otherwise blame has no repository to ask. */
@@ -76,13 +73,7 @@ export function EditorHeader({
     view.kind === 'commit'
       ? { label: `Showing commit ${view.hash.slice(0, 7)}`, hash: view.hash, Icon: GitCommit }
       : null;
-  const [copied, flashCopied] = useFlash();
   const folder = dirname(filePath);
-
-  function copyPath() {
-    writeClipboard(filePath);
-    flashCopied();
-  }
 
   // The view toggles: icon buttons, folded into a "More" menu when the pane
   // is narrow (a split group) so the folder path keeps its room.
@@ -149,18 +140,7 @@ export function EditorHeader({
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {reviewActions}
-        <IconButton
-          size="sm"
-          title={copied ? 'Copied' : 'Copy path'}
-          description={copied ? undefined : filePath}
-          onClick={copyPath}
-        >
-          {copied ? (
-            <Check size={14} strokeWidth={1.8} className="text-loc-add" />
-          ) : (
-            <Copy size={14} strokeWidth={1.8} />
-          )}
-        </IconButton>
+        <CopyButton text={filePath} title="Copy path" description={filePath} />
         {canPreview && (
           <IconButton
             size="sm"

@@ -50,3 +50,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Editor:** saving a file now keeps its permissions, so a script you edit in Dash stays executable and git no longer shows a mode change. Nothing to do.
 - **Projects:** a task's state reads the same on the project page, the sidebar and the project rows: a failed task's dot gives Claude Code's own reason, the counts say "needs you", "failed", "working" and "idle", and a dragged project or task stays where you drop it anywhere in the list, while Esc puts it back. Nothing to do.
 - **Tasks:** renaming a task, or changing its mode or model, no longer drops the issues or work items `dashctl tasks link` linked to it meanwhile. Nothing to do.
+- **Files:** a file row's copy button now shows a check once the path is copied, as every copy button does, instead of a toast. Nothing to do.

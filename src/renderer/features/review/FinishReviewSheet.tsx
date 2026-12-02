@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
-import { Bot, Check, Copy, Loader2 } from 'lucide-react';
+import { Bot, Loader2 } from 'lucide-react';
 import type { DiffComment, PrReview, PrVerdict, PrWriteError } from '@shared/types';
 import { prScope } from '@shared/prScope';
 import { useReviewSession } from './reviewSession';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from '@renderer/features/comments/views';
-import { useFlash } from '@renderer/ui/hooks';
 import { Button, TextLink, useModalClose, Select, Textarea } from '@renderer/ui/primitives';
 import {
+  CopyButton,
   DetailItem,
   DetailList,
   Dialog,
@@ -17,7 +17,6 @@ import {
   Field,
   LineStats,
 } from '@renderer/ui/blocks';
-import { IconButton } from '@renderer/ui/components';
 import { PrStateIcon } from './PrStateIcon';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
@@ -35,7 +34,7 @@ import {
 import { diffTotals, providerName, writeErrorText } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
-import { toast, writeClipboard } from '@renderer/platform';
+import { toast } from '@renderer/platform';
 import { plural } from '@renderer/lib';
 
 interface Props {
@@ -305,7 +304,6 @@ function WriteError({
     posted > 0
       ? `${posted} ${posted === 1 ? 'comment was' : 'comments were'} posted; the rest are kept as drafts.`
       : 'Your drafts are kept.';
-  const [copied, flashCopied] = useFlash();
   // The fix is shown below, to copy.
   const why = `Could not post the review: ${writeErrorText(error, false)}. ${kept}`;
   if (error.kind !== 'scope') {
@@ -316,16 +314,7 @@ function WriteError({
       <span className="text-state-fail">{why}</span>
       <div className="flex items-center gap-1 rounded-md bg-well px-2 py-1">
         <span className="flex-1 font-mono break-words text-ink-2">{error.fix}</span>
-        <IconButton
-          title="Copy"
-          size="sm"
-          onClick={() => {
-            writeClipboard(error.fix);
-            flashCopied();
-          }}
-        >
-          {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}
-        </IconButton>
+        <CopyButton text={error.fix} />
       </div>
     </div>
   );

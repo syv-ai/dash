@@ -10,14 +10,24 @@ const ClipboardWriteContext = React.createContext<ClipboardWrite | null>(null);
 
 /**
  * How a copy button writes, given once at each React root (the platform's
- * `writeClipboard`, main's clipboard: the web one is unreliable on Linux): a
- * primitive does not reach main (D89, D94). A copy button under no provider
- * throws, so a missing one fails loudly rather than silently.
+ * `writeClipboard`, main's clipboard: the web one is unreliable on Linux): ui
+ * reaches main only through what the app hands it. A copy button under no
+ * provider throws, so a missing one fails loudly rather than silently.
  */
 export const ClipboardWriteProvider = ClipboardWriteContext.Provider;
 
-/** Copies `text`; shows a check for a moment once the write has landed. */
-export function CopyButton({ text, title = 'Copy' }: { text: string; title?: string }) {
+/** Copies `text`; shows a check for a moment once the write has landed. Its
+ *  click stays its own, so a copy in a clickable row never opens the row.
+ *  `description`: a line under the title in its tooltip (what it copies). */
+export function CopyButton({
+  text,
+  title = 'Copy',
+  description,
+}: {
+  text: string;
+  title?: string;
+  description?: React.ReactNode;
+}) {
   const write = React.useContext(ClipboardWriteContext);
   const [copied, flashCopied] = useFlash();
   if (!write) throw new Error('CopyButton needs a ClipboardWriteProvider above it');
@@ -25,8 +35,10 @@ export function CopyButton({ text, title = 'Copy' }: { text: string; title?: str
     <IconButton
       size="sm"
       title={copied ? 'Copied' : title}
+      description={copied ? undefined : description}
       data-copied={copied || undefined}
-      onClick={() => {
+      onClick={(e) => {
+        e.stopPropagation();
         void (async () => {
           try {
             await write(text);

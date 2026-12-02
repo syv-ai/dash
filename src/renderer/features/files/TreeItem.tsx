@@ -22,14 +22,8 @@ import {
   Button,
   Tooltip,
 } from '@renderer/ui/primitives';
-import {
-  CharColumn,
-  HoverSwapSlot,
-  IconButton,
-  ListRow,
-  type LIST_ROW_PX,
-} from '@renderer/ui/components';
-import { LineStats, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
+import { CharColumn, HoverSwapSlot, ListRow, type LIST_ROW_PX } from '@renderer/ui/components';
+import { CopyButton, LineStats, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { openInIde, usePreferredIde } from '@renderer/features/ide';
 import { absolutePath } from './fileRef';
@@ -98,7 +92,8 @@ export function TreeItem({
   const folder = row.kind === 'folder';
   const path = folder ? row.folder.path : row.file.path;
   const values = rowValues(row, cols, badges);
-  // A file starts where its level's chevrons do (PR-review log D268): no leading slot.
+  // A file starts where its level's chevrons do, so a root file never reads as
+  // nested under the folder above it: no leading slot.
   const item = (
     <TreeRow
       ctx={ctx}
@@ -118,7 +113,7 @@ export function TreeItem({
           )}
           <HoverSwapSlot
             rest={values && <Values values={values} badges={badges} />}
-            actions={actions ?? <CopyPathAction path={path} />}
+            actions={actions ?? <CopyButton text={path} title="Copy relative path" />}
           />
         </>
       }
@@ -361,21 +356,6 @@ function CommentBadge({
         </span>
       )}
     </Tooltip>
-  );
-}
-
-function CopyPathAction({ path }: { path: string }) {
-  return (
-    <IconButton
-      title="Copy relative path"
-      size="sm"
-      onClick={(e) => {
-        e.stopPropagation();
-        copyText(path, 'relative path');
-      }}
-    >
-      <Copy size={14} strokeWidth={1.8} />
-    </IconButton>
   );
 }
 
