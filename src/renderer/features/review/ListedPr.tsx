@@ -85,7 +85,8 @@ export function PrCard({
           </div>
         </div>
         <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
-        <p className="type-body text-ink-2">
+        {/* A div: the skeleton is one, which a <p> can't hold. */}
+        <div className="type-body text-ink-2">
           {details ? (
             yourStanding(details, Date.now())
           ) : error ? (
@@ -93,7 +94,7 @@ export function PrCard({
           ) : (
             <Skeleton className="inline-block h-4 w-44 align-middle" />
           )}
-        </p>
+        </div>
       </div>
     </Card>
   );

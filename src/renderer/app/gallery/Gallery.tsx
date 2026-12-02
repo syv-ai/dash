@@ -1187,9 +1187,13 @@ function Switches() {
 }
 
 function Menus({ pinned }: { pinned: boolean }) {
+  // Controlled throughout: `pinned` holds them open, and a switch between
+  // controlled and not is one React warns about.
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [popoverOpen, setPopoverOpen] = React.useState(false);
   return (
     <Section title="DropdownMenu · Popover · ContextMenu · Command">
-      <DropdownMenu open={pinned || undefined} modal={false}>
+      <DropdownMenu open={pinned || menuOpen} onOpenChange={setMenuOpen} modal={false}>
         <DropdownMenuTrigger asChild>
           <IconButton title="More actions">
             <MoreHorizontal size={14} strokeWidth={1.8} />
@@ -1219,7 +1223,7 @@ function Menus({ pinned }: { pinned: boolean }) {
       </DropdownMenu>
       <div className="h-44" />
       <Line>
-        <Popover open={pinned || undefined} modal={false}>
+        <Popover open={pinned || popoverOpen} onOpenChange={setPopoverOpen} modal={false}>
           <PopoverTrigger asChild>
             <Button size="sm" variant="secondary">
               Popover
