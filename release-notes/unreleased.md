@@ -52,3 +52,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** renaming a task, or changing its mode or model, no longer drops the issues or work items `dashctl tasks link` linked to it meanwhile. Nothing to do.
 - **Comments:** a double click on a comment or a PR draft no longer opens it for editing; use its Edit button.
 - **Files:** a file row's copy button now shows a check once the path is copied, as every copy button does, instead of a toast. Nothing to do.
+- **Usage:** the usage row's labels (Session, 5-hour, Weekly, Pace) now read as labels, set apart from the reset time under them. Nothing to do.

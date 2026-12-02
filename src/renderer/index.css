@@ -22,7 +22,7 @@
      line = hairlines, ink/ink-2/ink-3 = text tiers, icon = resting
      icons (between ink-2 and ink-3), hover/select = row states,
      btn/btn-ink = the neutral primary button. Colour means agent
-     state only (S1): work (amber, breathes), needs (purple, breathes: a
+     state only: work (amber, breathes), needs (purple, breathes: a
      question or permission prompt), unseen (blue, breathes: finished, not
      yet opened), done (green: a live session at rest), fail (red). Beside
      them, two roles that aren't agent state: warn (amber: caution, getting
@@ -58,12 +58,12 @@
      colour outside state, at the user's request. */
   --color-link: hsl(var(--link));
   /* A changed file's name in the file trees (Files, a PR's files): a calm
-     gold, like VS Code's, user-requested (G1). Not warn amber, which
+     gold, like VS Code's, at the user's request. Not warn amber, which
      means caution. */
   --color-changed: hsl(var(--changed));
   /* Inline code's ink (ui/Code, Markdown's codespans): a calm rose, so a
-     command or path reads apart from the prose around it, user-requested
-     (S2). Not link blue, not a state's colour. */
+     command or path reads apart from the prose around it, at the user's
+     request. Not link blue, not a state's colour. */
   --color-code-ink: hsl(var(--code-ink));
   --color-hover: hsl(var(--hover));
   --color-select: hsl(var(--select));
@@ -212,10 +212,10 @@
 @utility grid-cols-detail {
   grid-template-columns: 6.5rem minmax(0, 1fr);
 }
-/* The usage row's columns, one per child at a fixed most (UsageSection), so
-   a wider sidebar centres them rather than spreading them. */
-@utility grid-cols-usage {
-  grid-auto-flow: column;
+/* The usage row's columns (UsageSection, with `grid-flow-col`): one per
+   child, each at most 6rem, so a wider sidebar centres them rather than
+   spreading them. */
+@utility auto-cols-usage {
   grid-auto-columns: minmax(0, 6rem);
 }
 @utility grid-rows-fill {
@@ -349,8 +349,8 @@
     --select: 225 20% 20% / 0.09;
     --btn: 225 14% 22%;
     --btn-ink: 0 0% 100%;
-    /* State dots and their text, on ground / well (S1): work 3.1 / 3.8
-       (was 34 72% 44%, 2.9 / 3.4), needs 4.7 / 5.7, unseen 3.6 / 4.4,
+    /* State dots and their text, contrast on ground / well: work 3.1 / 3.8,
+       needs 4.7 / 5.7, unseen 3.6 / 4.4,
        done 3.5 / 4.2, fail 3.9 / 4.6. */
     --state-needs: 278 48% 50%;
     --state-fail: 4 58% 52%;
@@ -358,7 +358,7 @@
     --state-unseen: 212 58% 50%;
     --state-done: 152 42% 38%;
     /* Caution (usage, pace, confirm, git-modified): the same amber as work,
-       its own role so the two can part (S1). */
+       its own role so the two can part. */
     --warn: 34 78% 41%;
     --focus: 212 58% 50%;
     --scrim: 225 20% 30% / 0.16;
@@ -428,9 +428,8 @@
     --line: 0 0% 100% / 0.065;
     --ink: 220 6% 91%;
     /* On ground / well / raised — ink-2 12.6 / 11.7 / 10.4, icon 11.1 / 10.2
-       / 9.1, ink-3 9.1 / 8.4 / 7.5 (were 9.8 / 9.4 / 8.8, 8.2 / 7.9 / 7.4,
-       6.0 / 5.7 / 5.4 before the contrast pass): muted labels and resting icons read
-       light, still under ink (16.2). */
+       / 9.1, ink-3 9.1 / 8.4 / 7.5: muted labels and resting icons read light,
+       still under ink (16.2). */
     --ink-2: 220 5% 81%;
     --ink-3: 220 4% 69%;
     /* 5.2 / 5.6 / 4.6:1 on well / ground / raised: quiet, still legible. */
@@ -452,7 +451,7 @@
     --select: 0 0% 100% / 0.09;
     --btn: 220 6% 91%;
     --btn-ink: 220 6% 5%;
-    /* On ground / well / raised (S1): work 10.7 / 9.9 / 8.8, needs
+    /* On ground / well / raised: work 10.7 / 9.9 / 8.8, needs
        8.1 / 7.5 / 6.7, unseen 8.0 / 7.4 / 6.6, done 8.5 / 7.8 / 7.0,
        fail 6.1 / 5.7 / 5.1. */
     --state-needs: 276 68% 74%;
@@ -718,8 +717,8 @@
 /* Height-animated disclosure — expands from 0 to auto without measuring.
    `ui/primitives/collapsible`'s `CollapsibleContent` renders it: the grid
    around Radix's content, open while that content's `data-state` is; the
-   content is clipped while collapsing. Every drawer folds with it, so they all match, its
-   chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
+   content is clipped while collapsing. Every drawer folds with it, so all
+   fold alike, its chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
 .collapse-grid {
   display: grid;
   grid-template-rows: 0fr;

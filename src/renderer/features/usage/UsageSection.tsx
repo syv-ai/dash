@@ -26,7 +26,7 @@ import { useLimitsPending } from './useLimitsPending';
 import { LIMIT_LABELS, levelCells, type LevelCell, type UsageColumn } from './levels';
 
 /*
- * Fixed-width columns (`grid-cols-usage`), centred as a group with a fixed
+ * Fixed-width columns (`auto-cols-usage`), centred as a group with a fixed
  * gap, each a ring (or the pace's figure) over its label and a limit's time
  * to reset: an expanded sidebar leaves them where they are instead of
  * spreading them apart. The row never wraps or overflows: it gives way by its
@@ -56,7 +56,7 @@ function Column({ cell, density, bare }: { cell: Cell; density: UsageDensity; ba
     <div className="flex min-w-0 flex-col items-center gap-2">
       <Figure cell={cell} density={density} />
       <span className="flex w-full flex-col items-center">
-        <span className="max-w-full truncate type-caption">{cell.label}</span>
+        <span className="max-w-full truncate type-label">{cell.label}</span>
         {cell.kind === 'loading'
           ? density !== 'compact' && <Skeleton className="h-4 w-14" />
           : caption && (
@@ -229,7 +229,7 @@ export function UsageSection({ taskId }: { taskId: string }) {
     <div className="shrink-0 px-1">
       <div
         ref={rootRef}
-        className="relative grid grid-cols-usage items-start justify-center gap-x-2 pt-6 pb-4"
+        className="relative grid grid-flow-col auto-cols-usage items-start justify-center gap-x-2 pt-6 pb-4"
       >
         {live.map((cell) => (
           <Column key={cell.key} cell={cell} density={density} />

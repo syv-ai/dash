@@ -2,8 +2,7 @@
 // dialog shows.
 
 import { marked, type Token, type Tokens } from 'marked';
-
-const RELEASE_TAG_BASE = 'https://github.com/syv-ai/dash/releases/tag';
+import { releaseUrl as tagUrl } from '@renderer/features/appUpdate';
 
 /** The scenes a note's `scene:` may name; `WhatsNewScene` draws one for each. */
 export const SCENES = ['keyboard'] as const;
@@ -150,7 +149,7 @@ export function notesSince(
   return notes.filter(shown).sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** GitHub release page for a version, e.g. `…/releases/tag/v0.13.0`. */
+/** A note's GitHub release page, its version normalised (`0.13.0.DEV` → `…/tag/v0.13.0`). */
 export function releaseUrl(version: string): string {
-  return `${RELEASE_TAG_BASE}/v${normalizeVersion(version)}`;
+  return tagUrl(normalizeVersion(version));
 }
