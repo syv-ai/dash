@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { IpcError } from '@main/utils/errors';
+import { GitService, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
 import {
@@ -157,8 +158,8 @@ export function loadLocalTaskDefaults(projectPath: string): LocalTaskDefaults {
 }
 
 /** Set the local-only task defaults in `.dash/config.local.json`, keeping its
- *  other keys; an empty value removes its key. The caller keeps the file out of
- *  git. Throws, writing nothing, over a file that isn't a JSON object. */
+ *  other keys; an empty value removes its key. Throws, writing nothing, over a
+ *  file that isn't a JSON object. */
 export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefaults): void {
   const dashDir = path.join(projectPath, DASH_DIR);
   const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
@@ -179,6 +180,16 @@ export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefa
 
   if (!fs.existsSync(dashDir)) fs.mkdirSync(dashDir, { recursive: true });
   fs.writeFileSync(localPath, JSON.stringify(base, null, 2) + '\n', 'utf-8');
+}
+
+/** `writeLocalTaskDefaults`, then keep the file out of git: it is the person's own. */
+export async function saveLocalTaskDefaults(
+  projectPath: string,
+  patch: LocalTaskDefaults,
+): Promise<void> {
+  writeLocalTaskDefaults(projectPath, patch);
+  // Best effort: a folder that isn't a repository has nothing to commit it to.
+  await GitService.ensureExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
 }
 
 /** Write `.dash/config.json`, keeping keys Dash doesn't model; only taskDefaults

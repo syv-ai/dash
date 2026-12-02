@@ -8,7 +8,7 @@ export {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
-  writeLocalTaskDefaults,
+  saveLocalTaskDefaults,
   writeWorkspaceConfig,
 } from './WorkspaceConfigService';
 

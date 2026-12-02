@@ -2,10 +2,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
+  saveLocalTaskDefaults,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
 } from '../WorkspaceConfigService';
@@ -208,5 +210,17 @@ describe('session.appendSystemPrompt', () => {
     expect(loadSharedWorkspaceConfig(proj)).toEqual({ taskDefaults: { useWorktree: true } });
     writeWorkspaceConfig(proj, { session: { appendSystemPrompt: 'Be brief.' } });
     expect(loadSharedWorkspaceConfig(proj)?.session).toEqual({ appendSystemPrompt: 'Be brief.' });
+  });
+
+  it('saves local-only defaults out of git, in a repository and in a plain folder alike', async () => {
+    const repo = tmpProject();
+    const plain = tmpProject();
+    dirs.push(repo, plain);
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    await saveLocalTaskDefaults(repo, { extraArgs: '--chrome' });
+    const exclude = fs.readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf-8');
+    expect(exclude.split('\n')).toContain('.dash/config.local.json');
+    await saveLocalTaskDefaults(plain, { extraArgs: '--chrome' });
+    expect(loadLocalTaskDefaults(plain)).toEqual({ extraArgs: '--chrome' });
   });
 });

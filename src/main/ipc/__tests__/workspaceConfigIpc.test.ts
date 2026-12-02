@@ -4,18 +4,13 @@ const m = vi.hoisted(() => ({
   loadLocalTaskDefaults: vi.fn(),
   loadSharedWorkspaceConfig: vi.fn(),
   loadWorkspaceConfig: vi.fn(),
-  writeLocalTaskDefaults: vi.fn(),
+  saveLocalTaskDefaults: vi.fn(),
   writeWorkspaceConfig: vi.fn(),
-  ensureExcluded: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock('@main/db', () => ({ DatabaseService: { getProjects: () => [{ id: 'p1', path: '/p' }] } }));
 vi.mock('@main/services/projects', () => m);
-vi.mock('@main/services/git', () => ({
-  GitService: { ensureExcluded: m.ensureExcluded },
-  LOCAL_CONFIG_EXCLUDE_ENTRY: '.dash/config.local.json',
-}));
 
 import { ipcMain } from 'electron';
 import { registerWorkspaceConfigIpc } from '../workspaceConfigIpc';
@@ -31,7 +26,7 @@ const notFound = { success: false, code: 'NOT_FOUND' };
 beforeAll(() => registerWorkspaceConfigIpc());
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
-  m.ensureExcluded.mockResolvedValue(undefined);
+  m.saveLocalTaskDefaults.mockResolvedValue(undefined);
 });
 
 describe("workspace config answers only for one of Dash's projects", () => {
@@ -43,8 +38,7 @@ describe("workspace config answers only for one of Dash's projects", () => {
     expect(await invoke('workspaceConfig:writeLocal', { projectPath: '/p', defaults: {} })).toEqual(
       { success: true },
     );
-    expect(m.writeLocalTaskDefaults).toHaveBeenCalledWith('/p', {});
-    expect(m.ensureExcluded).toHaveBeenCalledWith('/p', '.dash/config.local.json');
+    expect(m.saveLocalTaskDefaults).toHaveBeenCalledWith('/p', {});
   });
 
   it('writes nothing into any other folder', async () => {
@@ -55,8 +49,7 @@ describe("workspace config answers only for one of Dash's projects", () => {
       await invoke('workspaceConfig:writeLocal', { projectPath: '/elsewhere', defaults: {} }),
     ).toMatchObject(notFound);
     expect(m.writeWorkspaceConfig).not.toHaveBeenCalled();
-    expect(m.writeLocalTaskDefaults).not.toHaveBeenCalled();
-    expect(m.ensureExcluded).not.toHaveBeenCalled();
+    expect(m.saveLocalTaskDefaults).not.toHaveBeenCalled();
   });
 
   it('reads nothing from any other folder', async () => {
