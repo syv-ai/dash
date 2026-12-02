@@ -223,10 +223,16 @@ export function TerminalTabs({
     const isHotTui = tab.kind === 'tui' && !seenTuiIds.has(tab.id);
     const closeable = tabs.length > 1;
     const showDot = isHotTui || (tab.kind !== 'tui' && liveIds.includes(tab.id));
-    // Hot wizard = red; live shell/service = green. A running service is a
-    // steady state (solid); shells and hot wizards breathe a few times, then
-    // hold, as an unseen agent's dot does.
-    const dotColor = isHotTui ? 'bg-state-fail' : 'bg-state-done';
+    // A wizard not yet opened takes the unseen dot, a running service the
+    // live port's green; a plain shell's process says nothing about an
+    // outcome, so its dot is neutral. A service is a steady state (solid);
+    // shells and unseen wizards breathe a few times, then hold, as an unseen
+    // agent's dot does.
+    const dotColor = isHotTui
+      ? 'bg-state-unseen'
+      : tab.kind === 'service'
+        ? 'bg-state-done'
+        : 'bg-icon';
     return (
       <PillTab
         key={tab.id}
@@ -240,9 +246,11 @@ export function TerminalTabs({
         indicator={
           showDot && (
             <span
-              className={`size-1.5 rounded-full ${dotColor} ${
-                tab.kind === 'service' ? '' : 'motion-safe:animate-breathe-few'
-              }`}
+              className={cn(
+                'size-1.5 rounded-full',
+                dotColor,
+                tab.kind !== 'service' && 'motion-safe:animate-breathe-few',
+              )}
             />
           )
         }
@@ -283,7 +291,7 @@ export function TerminalTabs({
         <DrawerBar
           icon={<Terminal size={14} strokeWidth={1.8} />}
           label={label}
-          signal={hasUnseenTui ? 'attention' : hasLiveService ? 'live' : null}
+          signal={hasUnseenTui ? 'unseen' : hasLiveService ? 'live' : null}
           onExpand={onExpand}
         />
       ) : (
@@ -333,9 +341,14 @@ export function TerminalTabs({
               <DropdownMenuContent align="end" sideOffset={6}>
                 {overflowTabs.map((t) => (
                   <DropdownMenuItem key={t.id} onSelect={() => handleSelectTab(t.id)}>
-                    <span className="flex-1 text-base">{t.label}</span>
+                    <span className="flex-1">{t.label}</span>
                     {liveIds.includes(t.id) && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-state-done" />
+                      <span
+                        className={cn(
+                          'size-1.5 rounded-full',
+                          t.kind === 'service' ? 'bg-state-done' : 'bg-icon',
+                        )}
+                      />
                     )}
                   </DropdownMenuItem>
                 ))}
@@ -355,17 +368,15 @@ export function TerminalTabs({
             <DropdownMenuContent align="end" sideOffset={6}>
               <DropdownMenuItem onSelect={() => void handleAddTab()}>
                 <Terminal size={13} strokeWidth={1.8} />
-                <span className="text-base">Terminal</span>
+                <span>Terminal</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Wizards</DropdownMenuLabel>
                 {WIZARDS.map((w) => (
                   <DropdownMenuItem key={w.id} onSelect={() => launchWizard(taskId, w.id, cwd)}>
-                    <span className="flex-1 text-base">{w.label}</span>
-                    {wizardDone[w.id] && (
-                      <Check size={13} strokeWidth={2} className="text-state-done" />
-                    )}
+                    <span className="flex-1">{w.label}</span>
+                    {wizardDone[w.id] && <Check size={13} strokeWidth={2} className="text-icon" />}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuGroup>

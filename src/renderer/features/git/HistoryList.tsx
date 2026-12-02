@@ -214,7 +214,7 @@ function CommitRow({
                 <ArrowUp
                   size={14}
                   strokeWidth={1.8}
-                  className="text-loc-add"
+                  className="text-icon"
                   aria-label="Not pushed"
                 />
               )}

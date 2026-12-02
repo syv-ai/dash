@@ -739,24 +739,31 @@
   transition: visibility 0s linear var(--motion-calm);
 }
 
-/* Save-button success flash: brief pulse toward git-added green, soft glow.
-   A pulse, not a move: its length is its look (logged motion exception). */
+/* Save-button saved flash: a brief pulse to the button's full ink and a soft
+   glow. Neutral: a save is not a diff's added line, and green beside a task
+   reads as its state. A pulse, not a move: its length is its look (logged
+   motion exception). */
 @keyframes save-flash {
   0% {
     background-color: hsl(var(--btn) / 0.7);
-    box-shadow: 0 0 0 0 hsl(var(--git-added) / 0);
+    box-shadow: 0 0 0 0 hsl(var(--ink) / 0);
   }
   30% {
-    background-color: hsl(var(--git-added) / 0.85);
-    box-shadow: 0 0 18px 2px hsl(var(--git-added) / 0.45);
+    background-color: hsl(var(--btn));
+    box-shadow: 0 0 18px 2px hsl(var(--ink) / 0.25);
   }
   100% {
     background-color: hsl(var(--btn) / 0.7);
-    box-shadow: 0 0 0 0 hsl(var(--git-added) / 0);
+    box-shadow: 0 0 0 0 hsl(var(--ink) / 0);
   }
 }
 .animate-save-flash {
   animation: save-flash 700ms var(--ease-settle);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-save-flash {
+    animation: none;
+  }
 }
 @keyframes popoverIn {
   from {

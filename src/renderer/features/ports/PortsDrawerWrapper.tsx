@@ -6,7 +6,7 @@ import {
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui/primitives';
-import { storage } from '@renderer/platform';
+import { clock, storage } from '@renderer/platform';
 import { PortsDrawer } from './PortsDrawer';
 import { usePortsState } from './usePortsState';
 
@@ -59,11 +59,11 @@ export function PortsDrawerWrapper({
         collapsedSize={COLLAPSED_SIZE}
         onCollapse={() => {
           onCollapse();
-          setTimeout(() => setAnimating(false), panelEaseMs());
+          clock.after(panelEaseMs(), () => setAnimating(false));
         }}
         onExpand={() => {
           onExpand();
-          setTimeout(() => setAnimating(false), panelEaseMs());
+          clock.after(panelEaseMs(), () => setAnimating(false));
         }}
       >
         <PortsDrawer

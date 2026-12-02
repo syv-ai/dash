@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
 import type { TaskPort, PortLiveness } from '@shared/types';
-import { cn } from '@renderer/lib';
 import { writeClipboard } from '@renderer/platform';
-import { IconButton, ListRow } from '@renderer/ui/components';
+import { Dot, IconButton, ListRow, type DotTone } from '@renderer/ui/components';
 import { openPortInBrowser, showServiceLogs, startService, stopService } from './store';
 
 interface PortsPanelProps {
@@ -18,12 +17,6 @@ const SOURCE_LABEL: Record<TaskPort['source'], string> = {
   hash: 'Auto-allocated (deterministic hash)',
   override: 'Pinned via .dash/ports.local.json',
   probe: 'Auto-allocated (probed past collision)',
-};
-
-const STATE_DOT_CLASS: Record<PortLiveness, string> = {
-  up: 'bg-state-done',
-  down: 'bg-ink/25',
-  unknown: 'bg-ink/40 animate-pulse',
 };
 
 export function PortsPanel({ taskId, ports, liveness, serviceStates }: PortsPanelProps) {
@@ -72,11 +65,11 @@ function PortRow({
     }
   };
 
-  const dotClass = running
-    ? STATE_DOT_CLASS.up
-    : state === 'unknown'
-      ? STATE_DOT_CLASS.unknown
-      : STATE_DOT_CLASS.down;
+  // Running is the live green; down and still checking stay neutral, the
+  // check breathing while it lasts.
+  const dot: { tone: DotTone; pulse: boolean } = running
+    ? { tone: 'live', pulse: false }
+    : { tone: 'neutral', pulse: state === 'unknown' };
   const statusText =
     state === 'up'
       ? 'listening'
@@ -104,10 +97,10 @@ function PortRow({
             writeClipboard(e.shiftKey ? String(port.hostPort) : url);
           },
         }}
-        leading={<span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />}
+        leading={<Dot {...dot} />}
         trailing={
           <>
-            <span className="text-xs tabular-nums text-ink-2">:{port.hostPort}</span>
+            <span className="type-caption tabular-nums">:{port.hostPort}</span>
             {(showRun || showStop) && (
               <IconButton
                 size="sm"
@@ -117,7 +110,7 @@ function PortRow({
                 onClick={() => void runStop()}
               >
                 {busy ? (
-                  <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
+                  <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
                 ) : showStop ? (
                   <Square size={14} strokeWidth={1.8} />
                 ) : (

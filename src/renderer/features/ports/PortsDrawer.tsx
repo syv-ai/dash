@@ -35,10 +35,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
 
   return (
     <div
-      className={cn(
-        'ports-drawer-enter flex h-full flex-col',
-        collapsed && 'border-t border-edge/8',
-      )}
+      className={cn('ports-drawer-enter flex h-full flex-col', collapsed && 'border-t border-line')}
     >
       {collapsed ? (
         <DrawerBar
@@ -48,8 +45,8 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
           onExpand={onExpand}
         />
       ) : (
-        <div className="ports-header flex items-center h-10 shrink-0 border-t border-edge/8">
-          <span className="ports-label ml-3 text-xs font-semibold uppercase tracking-widest text-ink">
+        <div className="ports-header flex items-center h-10 shrink-0 border-t border-line">
+          <span className="ports-label type-subheading ml-3 uppercase tracking-widest">
             {LABEL}
           </span>
           <span className="ports-status type-caption ml-2 tabular-nums">{status}</span>
@@ -63,7 +60,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
               className="mr-1"
             >
               {startingAll ? (
-                <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
+                <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
               ) : (
                 <Play size={14} strokeWidth={1.8} />
               )}
@@ -79,7 +76,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
               className="mr-1"
             >
               {stoppingAll ? (
-                <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
+                <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
               ) : (
                 <Square size={14} strokeWidth={1.8} />
               )}
@@ -97,7 +94,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
             <RefreshCw
               size={14}
               strokeWidth={1.8}
-              className={state.refreshing ? 'animate-spin' : ''}
+              className={cn(state.refreshing && 'motion-safe:animate-spin')}
             />
           </IconButton>
           <IconButton size="sm" title="Collapse" onClick={onCollapse} className="mr-1">

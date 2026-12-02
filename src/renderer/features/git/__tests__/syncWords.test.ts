@@ -1,5 +1,13 @@
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { fitSync, SYNC_COMFORT_PX as comfort, syncSentence, syncWords } from '../SyncStatus';
+import { tags } from '@renderer/ui/__tests__/helpers/markup';
+import {
+  fitSync,
+  SYNC_COMFORT_PX as comfort,
+  SyncArrowsStacked,
+  syncSentence,
+  syncWords,
+} from '../SyncStatus';
 
 describe('syncWords', () => {
   it('names the commits once, on the first part', () => {
@@ -39,5 +47,16 @@ describe('fitSync', () => {
 
   it('starts on arrows, never overflowing, until measured', () => {
     expect(fitSync(1000, [])).toBe('arrows');
+  });
+});
+
+describe('SyncArrowsStacked', () => {
+  it('counts commits in ink with icon arrows, not the diff green and red', () => {
+    const classes = tags(createElement(SyncArrowsStacked, { ahead: 3, behind: 1 })).flatMap((t) => [
+      ...t.classes,
+    ]);
+    expect(classes).toContain('text-ink');
+    expect(classes).toContain('text-icon');
+    expect(classes.some((c) => c.startsWith('text-loc-'))).toBe(false);
   });
 });

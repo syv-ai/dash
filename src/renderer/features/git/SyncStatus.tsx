@@ -1,6 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { GitStatus } from '@shared/types';
-import { cn } from '@renderer/lib';
 import { TextLink, Tooltip } from '@renderer/ui/primitives';
 import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 
@@ -28,16 +27,16 @@ export function SyncStatus({ status, links }: { status: Sync; links: SyncLinks }
       {ahead > 0 && (
         <TextLink title="Show the unpushed commits" onClick={links.onShowUnpushed}>
           <span className="inline-flex items-center gap-1">
-            <ArrowUp size={14} strokeWidth={1.8} className="text-loc-add" />
-            <span className="text-loc-add">{ahead}</span> ahead
+            <ArrowUp size={14} strokeWidth={1.8} className="text-icon" />
+            <span className="text-ink">{ahead}</span> ahead
           </span>
         </TextLink>
       )}
       {behind > 0 && (
         <TextLink title="Show the upstream's commits" onClick={links.onShowUpstream}>
           <span className="inline-flex items-center gap-1">
-            <ArrowDown size={14} strokeWidth={1.8} className="text-loc-del" />
-            <span className="text-loc-del">{behind}</span> behind
+            <ArrowDown size={14} strokeWidth={1.8} className="text-icon" />
+            <span className="text-ink">{behind}</span> behind
           </span>
         </TextLink>
       )}
@@ -93,19 +92,19 @@ function SyncPart({
   side: 'ahead' | 'behind';
   density: SyncDensity;
 }) {
-  const tone = side === 'ahead' ? 'text-loc-add' : 'text-loc-del';
+  // A count of commits, not of lines: neutral, unlike the diff's green and red.
   if (density === 'words') {
     return (
       <>
-        <span className={tone}>{count}</span> {words}
+        <span className="text-ink">{count}</span> {words}
       </>
     );
   }
   const Arrow = side === 'ahead' ? ArrowUp : ArrowDown;
   return (
-    <span className={cn('inline-flex items-center', tone)}>
-      <Arrow {...arrowIcon} />
-      {count}
+    <span className="inline-flex items-center">
+      <Arrow {...arrowIcon} className="text-icon" />
+      <span className="text-ink">{count}</span>
     </span>
   );
 }
@@ -161,8 +160,8 @@ export function SyncTextLeast({ status }: { status: Sync }) {
 
 /**
  * "3 commits ahead, 1 behind", for a branch and upstream that have moved apart
- * (`isOutOfSync`): Files' top row, always. Secondary ink, the counts green and
- * red, each part a link to those commits that keeps that ink (one of the
+ * (`isOutOfSync`): Files' top row, always. Secondary ink, the counts in ink,
+ * each part a link to those commits that keeps that ink (one of the
  * link exceptions logged in docs/styling.md); it inherits size. Where the words don't fit (`fitSync`) it reads "↑3 ↓1".
  */
 export function SyncText({ status, links }: { status: Sync; links: SyncLinks }) {
