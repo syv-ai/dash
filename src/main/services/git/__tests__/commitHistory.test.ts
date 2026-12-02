@@ -103,6 +103,22 @@ describe('listCommitFiles', () => {
     ]);
   });
 
+  it('lists a rename as one file, with the path it had', async () => {
+    fs.renameSync(path.join(repo, 'a.txt'), path.join(repo, 'moved.txt'));
+    git('add', '-A');
+    git('commit', '-qm', 'rename');
+    expect(await listCommitFiles(repo, git('rev-parse', 'HEAD'))).toEqual([
+      {
+        path: 'moved.txt',
+        status: 'renamed',
+        oldPath: 'a.txt',
+        staged: true,
+        additions: 0,
+        deletions: 0,
+      },
+    ]);
+  });
+
   it('compares against a given base instead of the parent', async () => {
     expect((await listCommitFiles(repo, second, second)).length).toBe(0);
   });

@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import type { EditorCommitListItem, FileChange, FileChangeStatus } from '@shared/types';
+import type { EditorCommitListItem, FileChange } from '@shared/types';
+import { parseRawNumstat } from './localCommits';
 
 const execFileAsync = promisify(execFile);
 const HISTORY_MAX_BUFFER = 5 * 1024 * 1024;
@@ -101,27 +102,9 @@ export async function listCommits(
   return parseCommitLog(stdout);
 }
 
-function statusFromGitCode(code: string): FileChangeStatus {
-  // git diff-tree --name-status emits A, M, D, R<score>, C<score>, T.
-  if (code.startsWith('A')) return 'added';
-  if (code.startsWith('D')) return 'deleted';
-  if (code.startsWith('R')) return 'renamed';
-  if (code.startsWith('C')) return 'renamed'; // treat copy like rename for UX
-  return 'modified';
-}
-
-const diffTree = async (cwd: string, format: string, base: string, hash: string) =>
-  (
-    await execFileAsync('git', ['diff-tree', '--no-commit-id', '-r', format, base, hash], {
-      cwd,
-      maxBuffer: HISTORY_MAX_BUFFER,
-      timeout: 15000,
-    })
-  ).stdout;
-
 /** The files `hash` changed against `base` when given (a PR's merge-base),
  *  else against its parent (the empty tree for a root commit), with their
- *  line counts. A commit the checkout no longer has changed nothing: an
+ *  line counts; a rename is one file (`-M`: diff-tree ignores `diff.renames`). A commit the checkout no longer has changed nothing: an
  *  answer, as its listing is, which the renderer drops a restored view on. */
 export async function listCommitFiles(
   cwd: string,
@@ -137,32 +120,23 @@ export async function listCommitFiles(
     }
   }
 
-  let nameStatusOut: string;
+  let stdout: string;
   try {
-    nameStatusOut = await diffTree(cwd, '--name-status', against, hash);
+    ({ stdout } = await execFileAsync(
+      'git',
+      ['diff-tree', '--no-commit-id', '-r', '-z', '--raw', '--numstat', '-M', against, hash],
+      { cwd, maxBuffer: HISTORY_MAX_BUFFER, timeout: 15000 },
+    ));
   } catch (error) {
     if (!(await hasCommit(cwd, hash))) return [];
     throw error;
   }
-  const stats = new Map(
-    parseNumstat(await diffTree(cwd, '--numstat', against, hash)).map((r) => [r.path, r]),
-  );
-
-  const files: FileChange[] = [];
-  for (const line of nameStatusOut.split('\n')) {
-    if (!line.trim()) continue;
-    const parts = line.split('\t');
-    const code = parts[0]!;
-    const filePath = parts[parts.length - 1]!;
-    const stat = stats.get(filePath);
-    files.push({
-      path: filePath,
-      status: statusFromGitCode(code),
-      staged: true,
-      additions: stat?.additions ?? 0,
-      deletions: stat?.deletions ?? 0,
-      oldPath: code.startsWith('R') || code.startsWith('C') ? parts[1] : undefined,
-    });
-  }
-  return files;
+  return parseRawNumstat(stdout).map(({ path, status, oldPath, additions, deletions }) => ({
+    path,
+    status,
+    staged: true,
+    additions,
+    deletions,
+    ...(oldPath ? { oldPath } : {}),
+  }));
 }
