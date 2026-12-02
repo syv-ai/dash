@@ -69,13 +69,13 @@ export function memoryNotices(memory: ProjectMemory): string[] {
   const cut = memory.entries.filter((e) => e.pastIndexLimit).length;
   if (cut > 0) {
     notices.push(
-      `${MEMORY_INDEX_FILE} is over the ${MEMORY_INDEX_LIMIT} Claude loads into a session: ${cut} ${cut === 1 ? 'memory sits' : 'memories sit'} past the cut and ${cut === 1 ? "isn't" : "aren't"} seen. Shorten the hooks or drop stale lines.`,
+      `${MEMORY_INDEX_FILE} is over the ${MEMORY_INDEX_LIMIT} Claude loads into a session: past the cut, Claude doesn't see ${plural(cut, 'memory', 'memories')}. Shorten the hooks or drop stale lines.`,
     );
   }
   const gone = memory.dangling;
   if (gone.length > 0) {
     notices.push(
-      `${MEMORY_INDEX_FILE} points at ${gone.length === 1 ? 'a memory that no longer exists' : `${gone.length} memories that no longer exist`}: ${gone.join(', ')}.`,
+      `${MEMORY_INDEX_FILE} points at ${plural(gone.length, 'missing memory', 'missing memories')}: ${gone.join(', ')}.`,
     );
   }
   return notices;

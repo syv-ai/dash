@@ -21,10 +21,10 @@ describe('updateIndicator', () => {
     expect(updateIndicator(base)).toEqual({
       kind: 'available',
       title: 'Claude Code 2.1.333 is installed',
-      description: '2 tasks run an older version',
+      description: 'An older version runs in 2 tasks',
     });
     expect(updateIndicator({ ...base, outdated: [base.outdated[0]!] })!.description).toBe(
-      '1 task runs an older version',
+      'An older version runs in 1 task',
     );
   });
 

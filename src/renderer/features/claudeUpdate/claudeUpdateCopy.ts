@@ -40,9 +40,9 @@ export function updateIndicator(state: ClaudeUpdateState | null): UpdateIndicato
   };
 }
 
-/** How many live sessions lag behind ("2 tasks run an older version"). */
+/** How many live sessions lag behind ("An older version runs in 2 tasks"). */
 export function outdatedLine(n: number): string {
-  return `${taskCount(n)} ${n === 1 ? 'runs' : 'run'} an older version`;
+  return `An older version runs in ${taskCount(n)}`;
 }
 
 /**

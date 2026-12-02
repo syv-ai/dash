@@ -77,16 +77,16 @@ describe('memoryNotices', () => {
     const cut = entry({ file: 'b.md', pastIndexLimit: true });
     const [notice] = memoryNotices({ ...memory, entries: [...memory.entries, cut] });
     expect(notice!).toContain('200 lines or 25KB');
-    expect(notice!).toContain("1 memory sits past the cut and isn't seen");
+    expect(notice!).toContain("past the cut, Claude doesn't see 1 memory.");
     expect(listMemories([cut])[0]!.issues).toContain('not-loaded');
   });
 
   it('names the index lines for memories that are gone', () => {
     expect(memoryNotices({ ...memory, dangling: ['old.md'] })).toEqual([
-      'MEMORY.md points at a memory that no longer exists: old.md.',
+      'MEMORY.md points at 1 missing memory: old.md.',
     ]);
     const [two] = memoryNotices({ ...memory, dangling: ['a.md', 'b.md'] });
-    expect(two!).toContain('2 memories that no longer exist: a.md, b.md');
+    expect(two!).toContain('2 missing memories: a.md, b.md');
   });
 });
 

@@ -130,9 +130,10 @@ function Sheet({
       // With nothing else to post, the review posted nothing at all.
       const nothing = !r.posted && verdict === 'comment' && !body.trim();
       toast.warning(
-        `${nothing ? 'Nothing was posted' : 'Review posted'}. ${n} ${n === 1 ? 'comment was' : 'comments were'} kept as drafts`,
+        `${nothing ? 'Nothing was posted' : 'Review posted'}. Kept ${plural(n, 'comment')} as drafts`,
         {
-          description: `Written on an older version of the PR, ${n === 1 ? 'its lines' : 'their lines'} may be other code now. Check ${n === 1 ? 'it' : 'them'} (marked "PR moved"), then post again.`,
+          description:
+            'Written on an older version of the PR, the lines may be other code now. Check the ones marked "PR moved", then post again.',
         },
       );
       close();
@@ -309,7 +310,7 @@ function WriteError({
 }) {
   const kept =
     posted > 0
-      ? `${posted} ${posted === 1 ? 'comment was' : 'comments were'} posted; the rest are kept as drafts.`
+      ? `Posted ${plural(posted, 'comment')}; the rest are kept as drafts.`
       : 'Your drafts are kept.';
   // The fix is shown below, to copy.
   const why = `Could not post the review: ${writeErrorText(error, false)}. ${kept}`;
