@@ -1,7 +1,7 @@
 import type { FileChange, Task, UpstreamCommits } from '@shared/types';
 import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
-import { activePath, useEditorTabs, type EditorView } from '@renderer/features/editor';
+import { activePath, useListFold, type EditorView } from '@renderer/features/editor';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { OpenOptions } from '@renderer/features/files';
 import { firstOpenThread } from '@renderer/features/review';
@@ -17,7 +17,7 @@ import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { useReviewMode } from './useReviewMode';
 
 /** Unfold the expanded sidebar's list column from its rail. */
-const unfoldList = () => useEditorTabs.getState().setTreeCollapsed(false);
+const unfoldList = () => useListFold.getState().setListFolded(false);
 
 /**
  * Where the task sidebar goes: the view picked (a tab, the rail, Details), what

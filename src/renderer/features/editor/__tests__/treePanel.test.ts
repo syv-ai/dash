@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeldFrame } from '@renderer/ui/components';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
-import { useEditorTabs } from '../editorTabsStore';
-import { createTreePanel } from '../treePanel';
+import { createTreePanel, useListFold } from '../treePanel';
 
 /*
  * The file tree column's panel against a fake handle: the remembered fold
@@ -34,7 +33,7 @@ beforeEach(() => {
     setTimeout(() => cb(Date.now()), 16),
   );
   vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
-  useEditorTabs.setState({ treeCollapsed: false });
+  useListFold.setState({ listFolded: false });
 });
 
 afterEach(() => {
@@ -48,7 +47,7 @@ describe('tree panel', () => {
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
-    useEditorTabs.setState({ treeCollapsed: true });
+    useListFold.setState({ listFolded: true });
     expect(tree.shown.get().animate).toBe(true);
     vi.advanceTimersByTime(16);
     expect(panel.collapse).toHaveBeenCalledOnce();
@@ -62,10 +61,10 @@ describe('tree panel', () => {
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
-    useEditorTabs.setState({ treeCollapsed: true });
+    useListFold.setState({ listFolded: true });
     stop();
     expect(vi.getTimerCount()).toBe(0);
-    useEditorTabs.setState({ treeCollapsed: false });
+    useListFold.setState({ listFolded: false });
     vi.advanceTimersByTime(1000);
     expect(panel.collapse).not.toHaveBeenCalled();
     expect(panel.expand).not.toHaveBeenCalled();
@@ -99,7 +98,7 @@ describe('tree panel', () => {
     tree.resized({ inPixels: 300, asPercentage: 30 });
     tree.cross(false);
     // The toggle folds it; the panel says so as it reaches the rail.
-    useEditorTabs.setState({ treeCollapsed: true });
+    useListFold.setState({ listFolded: true });
     vi.advanceTimersByTime(16);
     tree.cross(true);
     const { held, folded } = tree.shown.get();
@@ -118,7 +117,7 @@ describe('tree panel', () => {
     const tree = createTreePanel(RAIL, false);
     const stop = tree.follow();
     // The flag folds while the split has still to commit: no handle yet.
-    useEditorTabs.setState({ treeCollapsed: true });
+    useListFold.setState({ listFolded: true });
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     tree.resized({ inPixels: 300, asPercentage: 30 });
@@ -136,8 +135,8 @@ describe('tree panel', () => {
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
-    useEditorTabs.setState({ treeCollapsed: true });
-    useEditorTabs.setState({ treeCollapsed: false });
+    useListFold.setState({ listFolded: true });
+    useListFold.setState({ listFolded: false });
     expect(tree.shown.get().animate).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(panel.collapse).not.toHaveBeenCalled();

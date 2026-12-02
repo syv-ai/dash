@@ -154,9 +154,9 @@ export async function railChecks({ inPage, check }) {
  *  press Esc in), and the task sidebar and the left sidebar off their rails. */
 const restoreLayout = `
   const { layout } = await import('/app/layout/layoutStore.ts');
-  const { useEditorTabs } = await import('/features/editor/index.ts');
+  const { useListFold } = await import('/features/editor/index.ts');
   const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
-  useEditorTabs.getState().setTreeCollapsed(false);
+  useListFold.getState().setListFolded(false);
   const cwd = selectActiveTask(useProjects.getState())?.path;
   if (cwd) layout.actions.closeEditor(cwd);
   await wait(1500);

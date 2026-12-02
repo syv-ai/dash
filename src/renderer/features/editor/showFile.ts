@@ -1,5 +1,6 @@
 import { bus } from '@renderer/platform';
 import { useEditorTabs } from './editorTabsStore';
+import { useListFold } from './treePanel';
 import { previewKind } from './editor/previewDocument';
 
 /*
@@ -32,7 +33,6 @@ export function pendingShow(taskId: string): number | null {
 /** The editor shows expanded: the list column folds to the task rail beside
  *  it, in the tree toggle's motion, so the shown file has the room. */
 export function putShownOnScreen(taskId: string, nonce: number): void {
-  const tabs = useEditorTabs.getState();
-  tabs.setTreeCollapsed(true);
-  tabs.markShownOnScreen(taskId, nonce);
+  useListFold.getState().setListFolded(true);
+  useEditorTabs.getState().markShownOnScreen(taskId, nonce);
 }

@@ -48,9 +48,9 @@ import { AgentView } from '@renderer/features/agent/views';
 import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
-import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
+import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath } from '@renderer/features/editor';
+import { activePath, useTreePanel } from '@renderer/features/editor';
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
@@ -69,7 +69,7 @@ import {
 } from '@renderer/features/review';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
-import type { DiffFileTarget } from '@renderer/features/editor';
+import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import type { Task } from '@shared/types';
@@ -100,7 +100,7 @@ interface RightInspectorProps {
   task: Task;
   /** What the editor opened on, or null while it isn't mounted (closed, or
    *  not yet: it mounts once the sidebar has eased to its expanded width). */
-  diff: DiffFileTarget | null;
+  diff: EditorTarget | null;
   /** The editor shows beside the list (expanded); otherwise the sidebar is
    *  narrow, an open editor kept mounted out of sight. */
   expanded: boolean;

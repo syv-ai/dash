@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { runInit } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
-import { useEditors, useEditorTabs } from '@renderer/features/editor';
+import { useEditors, useEditorTabs, useListFold } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
@@ -651,7 +651,8 @@ describe('a shown file', () => {
   const shown = (taskId = task.id) => useEditorTabs.getState().shown[taskId];
 
   beforeEach(() => {
-    useEditorTabs.setState({ shown: {}, treeCollapsed: false });
+    useEditorTabs.setState({ shown: {} });
+    useListFold.setState({ listFolded: false });
     useSettings.setState({ changesPanelCollapsed: false });
   });
 
@@ -660,7 +661,7 @@ describe('a shown file', () => {
     show();
     await flush();
     expect(state().expanded).toBe(true);
-    expect(useEditorTabs.getState().treeCollapsed).toBe(true);
+    expect(useListFold.getState().listFolded).toBe(true);
     expect(shown()?.onScreen).toBe(true);
   });
 
@@ -692,7 +693,7 @@ describe('a shown file', () => {
     await flush();
     expect(state().expanded).toBe(true);
     expect(useEditors.getState().byCwd[t2.path]).toBeDefined();
-    expect(useEditorTabs.getState().treeCollapsed).toBe(true);
+    expect(useListFold.getState().listFolded).toBe(true);
     expect(shown('t2')?.onScreen).toBe(true);
   });
 });

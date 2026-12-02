@@ -1,15 +1,61 @@
-import { clock, createWatch, onSelect, type Unsubscribe } from '@renderer/platform';
+import { useState } from 'react';
+import { create } from 'zustand';
+import {
+  clock,
+  createWatch,
+  onSelect,
+  storage,
+  useWatch,
+  type StorageKey,
+  type Unsubscribe,
+} from '@renderer/platform';
 import { heldAcrossRail, type Held } from '@renderer/lib';
-import { panelEaseMs, type PanelImperativeHandle } from '@renderer/ui/primitives';
-import { createSignal, type Signal } from './binding/signal';
-import { useEditorTabs } from './editorTabsStore';
+import { panelEaseMs, type PanelImperativeHandle, type PanelSize } from '@renderer/ui/primitives';
+import { createSignal, useSignal, type Signal } from './binding/signal';
 
 /*
- * The editor's file tree column as a panel, outside React: what the
- * remembered fold (`editorTabsStore.treeCollapsed`) does to it, and the
- * hold its content takes as it crosses to or from the rail. One per
- * `useTreePanel`, following the flag while mounted (`treePanelFollows`); every
- * timer it starts stops with it.
+ * The editor's list column (the file tree, or History's list) as a panel:
+ * the remembered fold (`useListFold`, one flag for every editor), what it does
+ * to the panel outside React, and the hook a host spreads on its
+ * `ResizablePanel`. The fold is set from the toggle at the start of the
+ * editor's tab strip, and by dragging the column shut.
+ */
+
+/** The list column is folded away ('1'), in every workspace. The key keeps
+ *  its first name, so a fold stored by an earlier build still reads. */
+const LIST_FOLDED: StorageKey<boolean> = {
+  name: 'dash:editor-tree-collapsed',
+  decode: (raw) => raw === '1',
+  encode: (folded) => (folded ? '1' : '0'),
+};
+
+interface ListFoldState {
+  /** The editor's list column is folded to its rail (every workspace's). */
+  listFolded: boolean;
+  setListFolded(folded: boolean): void;
+}
+
+/** The remembered fold of the editor's list column. */
+export const useListFold = create<ListFoldState>((set, get) => ({
+  // The stored fold comes in with `restoreListFolded`, not on import.
+  listFolded: false,
+  setListFolded: (folded) => {
+    if (get().listFolded === folded) return;
+    set({ listFolded: folded });
+    storage.set(LIST_FOLDED, folded);
+  },
+}));
+
+/** Bring back the stored fold of the editor's list column (the editor module's init). */
+export function restoreListFolded(): void {
+  useListFold.setState({ listFolded: storage.get(LIST_FOLDED) });
+}
+
+/*
+ * The panel outside React: what the fold does to it, and the hold its
+ * content takes as it crosses to or from the rail. One per `useTreePanel`,
+ * following the flag while mounted (`treePanelFollows`); every timer it
+ * starts stops with it.
  */
 
 export interface TreePanelShown {
@@ -122,12 +168,12 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
       // flag was; line it up.
       if (panelRef.current && panelRef.current !== attached) {
         attached = panelRef.current;
-        if (following) drive(useEditorTabs.getState().treeCollapsed);
+        if (following) drive(useListFold.getState().listFolded);
       }
     },
     follow() {
       following = true;
-      const off = onSelect(useEditorTabs, (s) => s.treeCollapsed, drive, { immediate: true });
+      const off = onSelect(useListFold, (s) => s.listFolded, drive, { immediate: true });
       return () => {
         following = false;
         off();
@@ -143,3 +189,37 @@ export const treePanelFollows = createWatch<TreePanel>({
   key: (panel) => String(panel.id),
   start: (panel) => panel.follow(),
 });
+
+/** Props for the `ResizablePanel` holding the list column: collapsible to
+ *  `collapsedSize` (px; the host's rail), easing when the toggle drives it,
+ *  and kept in step with the remembered fold. `held`: its content's hold
+ *  while it crosses to or from the rail (`ui/HeldFrame`). */
+export function useTreePanel(collapsedSize: number) {
+  // At mount the panel takes the flag without easing; after, the flag eases
+  // it there, while mounted.
+  const [tree] = useState(() => createTreePanel(collapsedSize, useListFold.getState().listFolded));
+  const [startFolded] = useState(() => tree.shown.get().folded);
+  useWatch(treePanelFollows, tree);
+  const { animate, held, folded } = useSignal(tree.shown);
+
+  const set = (next: boolean) => useListFold.getState().setListFolded(next);
+  return {
+    held,
+    // Its rail shows once it has folded and until it unfolds.
+    railed: folded && !held,
+    panelRef: tree.panelRef,
+    animate,
+    collapsible: true,
+    collapsedSize,
+    ...(startFolded ? { defaultSize: collapsedSize } : {}),
+    onResize: (size: PanelSize) => tree.resized(size),
+    onCollapse: () => {
+      tree.cross(true);
+      set(true);
+    },
+    onExpand: () => {
+      tree.cross(false);
+      set(false);
+    },
+  };
+}

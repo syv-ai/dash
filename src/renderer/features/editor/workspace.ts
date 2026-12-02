@@ -24,7 +24,7 @@ import { createSignal } from './binding/signal';
 import { addCloseGuard } from './closeGuard';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
 import { commitFiles, commitFilesKey, repoListing, repoListingKey } from './data/viewResources';
-import { useEditors, type DiffFileTarget } from './editorsStore';
+import { useEditors, type EditorTarget } from './editorsStore';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import {
   anyDirtyUnder,
@@ -342,7 +342,7 @@ function holdTabs(ws: Workspace, open: boolean): void {
 
 // ── Targets (a file clicked in the changes list, "Files", a comment) ──
 
-function applyTarget(key: string, target: DiffFileTarget): void {
+function applyTarget(key: string, target: EditorTarget): void {
   if (target.initialView) setView(target.initialView);
   if (target.filePath) useEditorTabs.getState().open(key, target.filePath);
   else wait.wantReadme = openPaths(layoutOf(key)).length === 0;

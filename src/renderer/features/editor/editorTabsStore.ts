@@ -75,9 +75,6 @@ interface EditorTabsState {
   show(key: string, path: string, opts: { lines: LineRange | null; rendered: boolean }): void;
   /** The sidebar has put the workspace's shown file on screen. */
   markShownOnScreen(key: string, nonce: number): void;
-  /** The editor's file tree column is folded away (every workspace's). */
-  treeCollapsed: boolean;
-  setTreeCollapsed(collapsed: boolean): void;
 }
 
 /** A workspace's stored tabs and groups; empty when nothing is stored or it does not parse. */
@@ -92,13 +89,6 @@ const persisted = new Set<string>();
 function writeStored(key: string, layout: EditorLayout): void {
   if (persisted.has(key)) storage.set(editorTabsKey(key), layout);
 }
-
-/** The editor's file tree column is folded away ('1'), in every workspace. */
-const EDITOR_TREE_COLLAPSED: StorageKey<boolean> = {
-  name: 'dash:editor-tree-collapsed',
-  decode: (raw) => raw === '1',
-  encode: (collapsed) => (collapsed ? '1' : '0'),
-};
 
 let nonce = 0;
 
@@ -168,22 +158,10 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     },
     expandFolder: null,
     requestExpandFolder: (path) => set({ expandFolder: { path, nonce: ++nonce } }),
-    // The stored fold comes in with `restoreTreeCollapsed`, not on import.
-    treeCollapsed: false,
-    setTreeCollapsed: (collapsed) => {
-      if (get().treeCollapsed === collapsed) return;
-      set({ treeCollapsed: collapsed });
-      storage.set(EDITOR_TREE_COLLAPSED, collapsed);
-    },
   };
 });
 
 /** A workspace's layout (the empty one until it loads). */
 export function selectLayout(key: string) {
   return (s: EditorTabsState): EditorLayout => s.layouts[key] ?? EMPTY_LAYOUT;
-}
-
-/** Bring back the stored fold of the editor's list column (the editor module's init). */
-export function restoreTreeCollapsed(): void {
-  useEditorTabs.setState({ treeCollapsed: storage.get(EDITOR_TREE_COLLAPSED) });
 }

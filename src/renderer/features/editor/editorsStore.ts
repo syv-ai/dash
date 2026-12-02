@@ -1,21 +1,18 @@
 import { create } from 'zustand';
-import type { PrProvider } from '@shared/types';
+import type { EditorView } from './types';
 
 /** What an editor opens on: a file, and the view to show it in. */
-export interface DiffFileTarget {
+export interface EditorTarget {
   cwd: string;
   /** The file to open, or '' to show the editor's open tabs. */
   filePath: string;
-  initialView?:
-    | { kind: 'working'; ref: 'HEAD' | 'index' }
-    | { kind: 'commit'; hash: string }
-    | { kind: 'pr'; provider: PrProvider; number: number; base: string; head: string };
+  initialView?: EditorView;
 }
 
 /** A folder's open editor. */
 export interface OpenEditor {
   /** What it last opened on (each new one opens its file). */
-  target: DiffFileTarget;
+  target: EditorTarget;
   /** Open but out of sight: a task's sidebar went narrow and keeps the
    *  editor mounted (tabs, unsaved edits) until the next file opens. */
   hidden: boolean;
@@ -26,7 +23,7 @@ interface EditorsState {
    *  edits) while another is active; no entry, closed. */
   byCwd: Record<string, OpenEditor>;
   /** Open (or show) `target.cwd`'s editor on `target`: a task's sidebar expands. */
-  open(target: DiffFileTarget): void;
+  open(target: EditorTarget): void;
   /** Keep `cwd`'s editor but out of sight: its task's sidebar goes narrow. */
   hide(cwd: string): void;
   /** Close `cwd`'s editor (its unsaved edits go: the caller asked first). */
@@ -36,7 +33,7 @@ interface EditorsState {
   park(cwd: string): void;
 }
 
-const RESTORE_TABS = (cwd: string): DiffFileTarget => ({ cwd, filePath: '' });
+const RESTORE_TABS = (cwd: string): EditorTarget => ({ cwd, filePath: '' });
 
 export const useEditors = create<EditorsState>((set, get) => {
   const put = (cwd: string, next: OpenEditor | null) =>

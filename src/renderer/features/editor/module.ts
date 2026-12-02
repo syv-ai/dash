@@ -1,7 +1,7 @@
 import { devMemoryEvent, devMemoryProbe, onSelect, type StoreModule } from '@renderer/platform';
 import { onTaskFolderReleased, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from './editorsStore';
-import { restoreTreeCollapsed } from './editorTabsStore';
+import { restoreListFolded } from './treePanel';
 import { installShowRequests } from './showFile';
 
 /** The dev memory log's events, detailed enough to pinpoint a leak: each
@@ -27,7 +27,7 @@ export const editorModule: StoreModule = {
   name: 'editor',
   after: ['projects'],
   init({ add }) {
-    restoreTreeCollapsed();
+    restoreListFolded();
     add(installShowRequests());
     add(onTaskFolderReleased((path) => useEditors.getState().close(path)));
     add(

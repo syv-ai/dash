@@ -1,8 +1,9 @@
 export { mayCloseEditor } from './closeGuard';
 export { useRangeCommits } from './data/useRangeCommits';
 export { useEditors } from './editorsStore';
-export type { DiffFileTarget } from './editorsStore';
+export type { EditorTarget } from './editorsStore';
 export { useEditorTabs } from './editorTabsStore';
+export { useListFold, useTreePanel } from './treePanel';
 export { editorModule } from './module';
 export { onBuffer } from './buffers';
 export { openFileAt } from './openFileAt';
