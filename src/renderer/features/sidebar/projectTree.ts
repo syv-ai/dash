@@ -5,6 +5,7 @@
  */
 import type { Project, Task } from '@shared/types';
 import type { TreeNode } from '@renderer/lib';
+import { selectArchivedTasks, selectLiveTasks } from '@renderer/state/projects';
 
 export type ProjectTreeRow = TreeNode &
   (
@@ -44,9 +45,8 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
     rows.push({ kind: 'noProjects', key: 'none', depth: -1, focusable: false });
   }
   for (const project of input.projects) {
-    const all = input.tasksByProject[project.id] ?? [];
-    const tasks = all.filter((t) => !t.archivedAt);
-    const archived = all.filter((t) => t.archivedAt);
+    const tasks = selectLiveTasks(input, project.id);
+    const archived = selectArchivedTasks(input, project.id);
     const open = input.openProjects.has(project.id);
     const id = project.id;
     rows.push({ kind: 'project', key: `p:${id}`, depth: 0, open, focusable: true, project, tasks });

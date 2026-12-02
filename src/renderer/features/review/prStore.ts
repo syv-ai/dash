@@ -36,7 +36,13 @@ import {
   unwrap,
 } from '@renderer/platform';
 import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
-import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
+import {
+  recheckAdo,
+  recheckGh,
+  selectActiveTask,
+  selectTaskById,
+  useProjects,
+} from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
 import type { CheckoutFacts } from './checkout';
 import { useReviewModes } from './reviewMode';
@@ -270,10 +276,9 @@ interface HeldList {
  * is no failure: what superseded it answers.
  */
 async function askForgeAgain(projectId: string): Promise<void> {
-  const store = useProjects.getState();
-  const remote = store.projects.find((p) => p.id === projectId)?.gitRemote ?? null;
-  if (providerForRemote(remote) === 'ado') await store.checkAdo(projectId, true);
-  else await store.checkGh();
+  const remote = useProjects.getState().projects.find((p) => p.id === projectId)?.gitRemote ?? null;
+  if (providerForRemote(remote) === 'ado') await recheckAdo(projectId);
+  else await recheckGh();
   const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
   const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
   const listOf = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({

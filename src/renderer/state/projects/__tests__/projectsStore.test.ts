@@ -9,7 +9,7 @@ import type { Project, Task, CreateTaskOptions } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -198,16 +198,6 @@ describe('projectsStore loadProjects / loadTasks', () => {
     api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
     await useProjects.getState().loadProjects();
     expect(useProjects.getState().justCreatedProjectId).toBeNull();
-  });
-
-  it('loadProjects shortens Windows-style path names', async () => {
-    const useProjects = await freshStore();
-    api.getProjects.mockResolvedValue({
-      success: true,
-      data: [proj('p1', { name: 'C:\\repos\\app' })],
-    });
-    await useProjects.getState().loadProjects();
-    expect(useProjects.getState().projects[0]!.name).toBe('app');
   });
 
   it('a superseded loadProjects resolves after the winning list lands', async () => {
@@ -510,6 +500,25 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(useProjects.getState().archivingTaskIds).toEqual({});
   });
 
+  it('archiveTask and restoreTask say why when main refuses', async () => {
+    const useProjects = await freshStore();
+    const { toast } = await import('@renderer/platform');
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
+    api.archiveTask.mockResolvedValueOnce({ success: false, error: 'worktree busy' });
+    await useProjects.getState().archiveTask('t1');
+    expect(toast.failure).toHaveBeenLastCalledWith(
+      'Failed to archive task',
+      expect.objectContaining({ message: 'worktree busy' }),
+    );
+    expect(useProjects.getState().archivingTaskIds).toEqual({});
+    api.restoreTask.mockResolvedValueOnce({ success: false, error: 'folder taken' });
+    await useProjects.getState().restoreTask('t1');
+    expect(toast.failure).toHaveBeenLastCalledWith(
+      'Failed to restore task',
+      expect.objectContaining({ message: 'folder taken' }),
+    );
+  });
+
   it('restoreTask calls IPC and leaves the reload to the push', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { archivedAt: '5' })] } });
@@ -534,7 +543,10 @@ describe('projectsStore archive/restore/close/update', () => {
     api.ptyStopSession.mockResolvedValueOnce({ success: false, error: 'claude stop failed' });
     await useProjects.getState().closeTask('t1');
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('claude stop failed');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'claude stop failed' }),
+    );
   });
 
   it('updateTask sends only the changed key as a patch, never the whole row', async () => {
@@ -589,7 +601,10 @@ describe('projectsStore delete', () => {
       deleteRemoteBranch: false,
     });
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('busy');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'busy' }),
+    );
     expect(useProjects.getState().activeTaskId).toBe('t1');
   });
 
@@ -702,7 +717,10 @@ describe('projectsStore project archive', () => {
       deleteRemoteBranches: false,
     });
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('nope');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'nope' }),
+    );
     expect(useProjects.getState().activeProjectId).toBe('p1');
   });
 });
@@ -784,7 +802,10 @@ describe('projectsStore createTask', () => {
     } as CreateTaskOptions);
     expect(ok).toBe(false);
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('nope');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'nope' }),
+    );
     expect(useProjects.getState().isCreatingTask).toBe(false);
   });
 
@@ -823,7 +844,10 @@ describe('projectsStore setDashAccess', () => {
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
     expect(result).toBeNull();
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('nope');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'nope' }),
+    );
   });
 });
 
@@ -861,7 +885,10 @@ describe('projectsStore setFavorite', () => {
     await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
     const { toast } = await import('@renderer/platform');
-    expect(toast.error).toHaveBeenCalledWith('nope');
+    expect(toast.failure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: 'nope' }),
+    );
   });
 });
 

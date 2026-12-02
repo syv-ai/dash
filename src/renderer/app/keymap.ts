@@ -3,6 +3,7 @@ import { matchesBinding, os } from '@renderer/lib';
 import { onSelect, type StoreModule } from '@renderer/platform';
 import {
   selectActiveProjectTasks,
+  selectLiveTasks,
   selectActiveTask,
   selectProjectHasGit,
   useProjects,
@@ -388,7 +389,7 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
       const { projects: list, tasksByProject, setActiveProject, setActiveTask } = projects();
       const projectId = list[index]!.id;
       setActiveProject(projectId);
-      const tasks = (tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
+      const tasks = selectLiveTasks({ tasksByProject }, projectId);
       if (tasks.length > 0) setActiveTask(tasks[0]!.id);
     },
     get taskCount() {

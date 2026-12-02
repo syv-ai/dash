@@ -15,9 +15,15 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
-const toastError = vi.hoisted(() => vi.fn());
+const toastFailure = vi.hoisted(() => vi.fn());
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: toastError },
+  toast: {
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    failure: toastFailure,
+  },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -113,7 +119,10 @@ describe('delete confirmations', () => {
 
     await confirmDeleteProject(p, {} as never);
 
-    expect(toastError).toHaveBeenCalledWith('in use');
+    expect(toastFailure).toHaveBeenCalledWith(
+      'Failed to delete project',
+      expect.objectContaining({ message: 'in use' }),
+    );
     expect(useUi.getState().deleteProjectTarget).toBe(p);
   });
 });

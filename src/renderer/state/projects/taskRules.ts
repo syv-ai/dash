@@ -4,8 +4,8 @@ import type { Task } from '@shared/types';
 
 type TasksByProject = Record<string, Task[]>;
 
-/** The unseen set once `taskId` is opened: the same set when it wasn't unseen. */
-export function withoutUnseen(prev: Set<string>, taskId: string): Set<string> {
+/** The set without `taskId`: the same set when it lacks it, so its readers don't re-render. */
+export function withoutTask(prev: Set<string>, taskId: string): Set<string> {
   if (!prev.has(taskId)) return prev;
   const next = new Set(prev);
   next.delete(taskId);

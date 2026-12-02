@@ -254,7 +254,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
     const wasShown = !!tree();
 
     await sidebar(true);
-    useProjects.getState().setJustCreatedProject(id);
+    useProjects.setState({ justCreatedProjectId: id });
     const cleared = await until(() => signal() === null);
     const row = tree()?.querySelector('[role=treeitem][data-key="p:' + id + '"]');
     const box = row?.getBoundingClientRect();
@@ -262,7 +262,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
     const inView = !!box && !!view && box.top >= view.top && box.bottom <= view.bottom && box.height > 0;
 
     await sidebar(false);
-    useProjects.getState().setJustCreatedProject(id);
+    useProjects.setState({ justCreatedProjectId: id });
     await wait(1000);
     const waited = signal();
     useProjects.getState().clearJustCreatedProject();

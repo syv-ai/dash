@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { protectedArchiveConfirm } from './protectedTask';
+import { withoutTask } from './taskRules';
 import type {
   Project,
   Task,
-  BranchInfo,
   DeleteTaskOptions,
   TaskLaunchOptions,
   TaskPatch,
@@ -15,7 +15,18 @@ import type {
   TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { track, toast, confirm, ipc, storage, type StorageKey } from '@renderer/platform';
+import {
+  confirm,
+  createGeneration,
+  ipc,
+  storage,
+  toast,
+  track,
+  unwrap,
+  type Generation,
+  type StorageKey,
+  type Token,
+} from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
 /** Toast shown after a task is created with linked issues/work-items whose
@@ -40,9 +51,6 @@ export interface ProjectsState {
   tokenTotals: Record<string, TaskTokenTotals>;
   activeProjectId: string | null;
   activeTaskId: string | null;
-  branchesByProject: Record<string, BranchInfo[]>;
-  ghAvailable: boolean;
-  adoConfiguredById: Record<string, boolean>;
   isCreatingTask: boolean;
   /** Tasks whose archive is in flight: main waits for a session start in flight first (up to its deadline). */
   archivingTaskIds: Record<string, true>;
@@ -79,23 +87,12 @@ const PROJECT_ORDER: StorageKey<string[]> = {
 };
 
 export interface ProjectsActions {
-  setProjects: (projects: Project[]) => void;
   setActiveProject: (id: string | null) => void;
   setActiveTask: (id: string | null) => void;
   /** A person picked this task: select it and its project, and bring it back
    *  into the rotation if it was excluded. */
   selectTask: (projectId: string, taskId: string) => void;
-  setJustCreatedProject: (id: string | null) => void;
   clearJustCreatedProject: () => void;
-  /** Ask main again, never from its cache, whether gh has a login for its
-   *  default host (`gh auth token`, a process spawn): at boot, and when the
-   *  person says they signed in. */
-  checkGh: () => Promise<void>;
-  /** Whether Dash has a credential for the project's Azure DevOps (a saved
-   *  PAT, or the Azure CLI's login); `afresh` asks az again, past main's cache. */
-  checkAdo: (projectId: string, afresh?: boolean) => Promise<void>;
-  setAdoConfigured: (projectId: string, v: boolean) => void;
-  setBranchesForProject: (projectId: string, branches: BranchInfo[]) => void;
   /** Latest wins: a list that an overlapping load overtook is dropped. */
   loadProjects: () => Promise<void>;
   /** Latest wins per project. */
@@ -176,10 +173,15 @@ export function onTaskFolderReleased(listener: (path: string) => void): () => vo
   return () => folderListeners.delete(listener);
 }
 
-/** Per project, the latest loadTasks call; an older response that lands later is stale. */
-const taskLoadSeq = new Map<string, number>();
-/** The latest loadProjects call, likewise, and its run: a superseded call joins it. */
-let projectsLoadSeq = 0;
+/** Per project, the loadTasks calls: an older response that lands later is stale. */
+const taskLoads = new Map<string, Generation>();
+function taskLoadsOf(projectId: string): Generation {
+  let loads = taskLoads.get(projectId);
+  if (!loads) taskLoads.set(projectId, (loads = createGeneration()));
+  return loads;
+}
+/** The loadProjects calls, likewise, and the latest one's run: a superseded call waits for it. */
+const projectsLoads = createGeneration();
 let latestProjectsLoad: Promise<void> = Promise.resolve();
 
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
@@ -213,10 +215,12 @@ function splitTokenTotals(
 
 /** Save a patch in main: the updated task, or null after a toast saying why. */
 async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
-  const resp = await ipc().updateTask({ taskId: taskItem.id, patch });
-  if (resp.success) return resp.data;
-  toast.error(resp.error || failure);
-  return null;
+  try {
+    return unwrap(await ipc().updateTask({ taskId: taskItem.id, patch }));
+  } catch (e) {
+    toast.failure(failure, e);
+    return null;
+  }
 }
 
 /** UI cleanup for a task main deleted; its snapshot goes so a new task in its cwd starts fresh. */
@@ -259,16 +263,10 @@ function applyProjectOrder(projectList: Project[]): Project[] {
 export type ProjectsStore = ProjectsState & ProjectsActions;
 
 /** Fetch the project list and apply it, unless a later loadProjects call began meanwhile. */
-async function landProjects(seq: number): Promise<void> {
+async function landProjects(token: Token): Promise<void> {
   const resp = await ipc().getProjects();
-  if (seq !== projectsLoadSeq) return;
-  if (!resp.success || !resp.data) return;
-  // On Windows, older projects may have been saved with the full path as the
-  // name; derive the folder name so the sidebar shows short names.
-  const all = resp.data.map((p) => {
-    const looksLikePath = p.name.includes('\\') || p.name.includes('/');
-    return looksLikePath ? { ...p, name: p.name.split(/[\\/]/).pop() || p.name } : p;
-  });
+  if (!token.current || !resp.success) return;
+  const all = resp.data;
   const projects = all.filter((p) => !p.archivedAt);
   const archivedProjects = all
     .filter((p) => p.archivedAt)
@@ -313,14 +311,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   // The stored selection comes in with `projectsModule`, not on import.
   activeProjectId: null,
   activeTaskId: null,
-  branchesByProject: {},
-  ghAvailable: false,
-  adoConfiguredById: {},
   isCreatingTask: false,
   archivingTaskIds: {},
   justCreatedProjectId: null,
 
-  setProjects: (projects) => set({ projects }),
   setActiveProject: (id) => {
     const prev = get().activeProjectId;
     persistActive(ACTIVE_PROJECT_ID, id);
@@ -334,31 +328,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   selectTask: (projectId, taskId) => {
     get().setActiveProject(projectId);
     get().setActiveTask(taskId);
-    useSettings.getState().setRotationExclusions((prev) => {
-      if (!prev.has(taskId)) return prev;
-      const next = new Set(prev);
-      next.delete(taskId);
-      return next;
-    });
+    useSettings.getState().setRotationExclusions((prev) => withoutTask(prev, taskId));
   },
-  setJustCreatedProject: (id) => set({ justCreatedProjectId: id }),
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
-  checkGh: async () => {
-    const r = await ipc().githubCheckAvailable();
-    if (r.success) set({ ghAvailable: !!r.data });
-  },
-  checkAdo: async (projectId, afresh = false) => {
-    const r = await ipc().adoCheckConfigured(projectId, afresh);
-    if (r.success) get().setAdoConfigured(projectId, !!r.data);
-  },
-  setAdoConfigured: (projectId, v) =>
-    set((s) => ({ adoConfiguredById: { ...s.adoConfiguredById, [projectId]: v } })),
-  setBranchesForProject: (projectId, branches) =>
-    set((s) => ({ branchesByProject: { ...s.branchesByProject, [projectId]: branches } })),
 
   loadProjects: async () => {
-    const seq = ++projectsLoadSeq;
-    let run = (latestProjectsLoad = landProjects(seq));
+    let run = (latestProjectsLoad = landProjects(projectsLoads.begin()));
     await run;
     // Superseded: the caller reads the list, so wait for the one that lands.
     while (run !== latestProjectsLoad) {
@@ -367,27 +342,25 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }
   },
   loadTasks: async (projectId) => {
-    const seq = (taskLoadSeq.get(projectId) ?? 0) + 1;
-    taskLoadSeq.set(projectId, seq);
+    const token = taskLoadsOf(projectId).begin();
     const resp = await ipc().getTasks(projectId);
     // A stale list would read a task created since as deleted.
-    if (taskLoadSeq.get(projectId) !== seq) return;
-    if (resp.success && resp.data) {
-      // The list holds archived tasks too, so a task that left it was deleted.
-      const kept = new Set(resp.data.map((t) => t.id));
-      const previous = useProjects.getState().tasksByProject[projectId] ?? [];
-      const removed = previous.filter((t) => !kept.has(t.id));
-      // Main ended a newly archived task's terminals (from the sidebar or the
-      // control API); drop their sessions so a restore starts fresh ones.
-      const wasActive = new Set(previous.filter((t) => !t.archivedAt).map((t) => t.id));
-      const archived = resp.data.filter((t) => t.archivedAt && wasActive.has(t.id));
-      set((s) => {
-        const { tasks, tokenTotals } = splitTokenTotals(resp.data!, s.tokenTotals, removed);
-        return { tasksByProject: { ...s.tasksByProject, [projectId]: tasks }, tokenTotals };
-      });
-      for (const t of removed) forgetDeletedTask(t);
-      for (const t of archived) forgetArchivedTask(t);
-    }
+    if (!token.current || !resp.success) return;
+    const rows = resp.data;
+    // The list holds archived tasks too, so a task that left it was deleted.
+    const kept = new Set(rows.map((t) => t.id));
+    const previous = get().tasksByProject[projectId] ?? [];
+    const removed = previous.filter((t) => !kept.has(t.id));
+    // Main ended a newly archived task's terminals (from the sidebar or the
+    // control API); drop their sessions so a restore starts fresh ones.
+    const wasLive = new Set(selectLiveTasks(get(), projectId).map((t) => t.id));
+    const archived = rows.filter((t) => t.archivedAt && wasLive.has(t.id));
+    set((s) => {
+      const { tasks, tokenTotals } = splitTokenTotals(rows, s.tokenTotals, removed);
+      return { tasksByProject: { ...s.tasksByProject, [projectId]: tasks }, tokenTotals };
+    });
+    for (const t of removed) forgetDeletedTask(t);
+    for (const t of archived) forgetArchivedTask(t);
   },
   reorderProjects: (reordered) => {
     set({ projects: reordered });
@@ -398,26 +371,28 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   reorderTasks: (projectId, reordered) =>
     set((s) => {
-      const current = s.tasksByProject[projectId] || [];
-      const archived = current.filter((t) => t.archivedAt);
+      const archived = selectArchivedTasks(s, projectId);
       return { tasksByProject: { ...s.tasksByProject, [projectId]: [...reordered, ...archived] } };
     }),
   commitTaskReorder: async (projectId, reordered) => {
-    const resp = await ipc().reorderTasks(
-      projectId,
-      reordered.map((t) => t.id),
-    );
-    if (resp.success) return;
-    console.error('Failed to persist task reorder:', resp.error);
-    toast.error('Failed to save task order');
-    // Through loadTasks, so a newer load's list is not overwritten (race #26).
-    await get().loadTasks(projectId);
+    try {
+      unwrap(
+        await ipc().reorderTasks(
+          projectId,
+          reordered.map((t) => t.id),
+        ),
+      );
+    } catch (e) {
+      toast.failure('Failed to save task order', e);
+      // Through loadTasks, so a newer load's list is not overwritten (race #26).
+      await get().loadTasks(projectId);
+    }
   },
   openCreatedProject: async (projectId) => {
     await get().loadProjects();
     get().setActiveTask(null);
     get().setActiveProject(projectId);
-    get().setJustCreatedProject(projectId);
+    set({ justCreatedProjectId: projectId });
   },
   applyTokenStats: ({ taskId, totalTokens, totalCostUsd }) =>
     set((s) => {
@@ -426,7 +401,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return { tokenTotals: { ...s.tokenTotals, [taskId]: next } };
     }),
   // Archive, restore, delete and the Dash-access flag reload the task list
-  // through main's `tasks:changed` push (App.tsx), not here.
+  // through main's `tasks:changed` push (projectsModule), not here.
   // A protected task is archived by a person only after a confirm that says so.
   archiveTask: async (id) => {
     // In flight from the confirm on, so a second archive meanwhile asks nothing.
@@ -435,7 +410,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     try {
       const task = selectTaskById(get(), id);
       if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
-      await ipc().archiveTask(id);
+      unwrap(await ipc().archiveTask(id));
+    } catch (e) {
+      toast.failure('Failed to archive task', e);
     } finally {
       set((s) => {
         const archiving = { ...s.archivingTaskIds };
@@ -445,24 +422,32 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }
   },
   restoreTask: async (id) => {
-    await ipc().restoreTask(id);
+    try {
+      unwrap(await ipc().restoreTask(id));
+    } catch (e) {
+      toast.failure('Failed to restore task', e);
+    }
   },
   closeTask: async (id, reason = 'manual') => {
     releaseTaskTerminals(id, false);
     void ipc().ptyClearSnapshot(id);
-    if (useProjects.getState().activeTaskId === id) useProjects.getState().setActiveTask(null);
+    if (get().activeTaskId === id) get().setActiveTask(null);
     // "Put to sleep" = `claude stop` under the supervisor. A bare ptyKill only
     // detaches the attach client and leaves the session running.
-    const resp = await ipc().ptyStopSession(id, reason);
-    if (!resp.success) toast.error(resp.error || 'Failed to put task to sleep');
+    try {
+      unwrap(await ipc().ptyStopSession(id, reason));
+    } catch (e) {
+      toast.failure('Failed to put task to sleep', e);
+    }
   },
   updateTask: (taskItem, patch) => updateTask(taskItem, patch, 'Failed to save task'),
   deleteTask: async (taskItem, options) => {
     // Main removes the worktree (as the dialog asked; branches only when Dash
     // created them), the supervisor session and the row.
-    const resp = await ipc().deleteTask(taskItem.id, options);
-    if (!resp.success) {
-      toast.error(resp.error || 'Failed to delete task');
+    try {
+      unwrap(await ipc().deleteTask(taskItem.id, options));
+    } catch (e) {
+      toast.failure('Failed to delete task', e);
       return false;
     }
     forgetDeletedTask(taskItem);
@@ -472,65 +457,71 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     // Main deletes each task as a single delete would (session, terminals,
     // worktree); an archived project's tasks aren't loaded here, so fetch
     // them for the pane cleanup.
-    let projectTasks = useProjects.getState().tasksByProject[project.id];
+    let projectTasks = get().tasksByProject[project.id];
     projectTasks ??= await fetchProjectTasks(project.id);
-    const resp = await ipc().deleteProject(project.id, {
-      deleteWorktreeDir: options.deleteWorktreeDirs,
-      deleteLocalBranch: options.deleteLocalBranches,
-      deleteRemoteBranch: options.deleteRemoteBranches,
-    });
-    if (!resp.success) {
-      toast.error(resp.error || 'Failed to delete project');
+    try {
+      unwrap(
+        await ipc().deleteProject(project.id, {
+          deleteWorktreeDir: options.deleteWorktreeDirs,
+          deleteLocalBranch: options.deleteLocalBranches,
+          deleteRemoteBranch: options.deleteRemoteBranches,
+        }),
+      );
+    } catch (e) {
+      toast.failure('Failed to delete project', e);
       return false;
     }
     for (const t of projectTasks) forgetDeletedTask(t);
-    if (useProjects.getState().activeProjectId === project.id) {
-      useProjects.getState().setActiveProject(null);
-      useProjects.getState().setActiveTask(null);
+    if (get().activeProjectId === project.id) {
+      get().setActiveProject(null);
+      get().setActiveTask(null);
     }
     set((s) => {
       const next = { ...s.tasksByProject };
       delete next[project.id];
       return { tasksByProject: next };
     });
-    await useProjects.getState().loadProjects();
+    await get().loadProjects();
     return true;
   },
   archiveProject: async (id) => {
-    const projectTasks = useProjects.getState().tasksByProject[id] ?? [];
-    const resp = await ipc().archiveProject(id);
-    if (!resp.success) {
-      toast.error(resp.error || 'Failed to archive project');
+    const projectTasks = get().tasksByProject[id] ?? [];
+    try {
+      unwrap(await ipc().archiveProject(id));
+    } catch (e) {
+      toast.failure('Failed to archive project', e);
       return;
     }
     for (const t of projectTasks) releaseTaskTerminals(t.id, false);
-    const { activeProjectId, activeTaskId, setActiveProject, setActiveTask } =
-      useProjects.getState();
+    const { activeProjectId, activeTaskId, setActiveProject, setActiveTask } = get();
     if (activeTaskId && projectTasks.some((t) => t.id === activeTaskId)) setActiveTask(null);
-    await useProjects.getState().loadProjects();
-    if (activeProjectId === id) {
-      setActiveProject(useProjects.getState().projects[0]?.id ?? null);
-    }
+    await get().loadProjects();
+    if (activeProjectId === id) setActiveProject(get().projects[0]?.id ?? null);
   },
   restoreProject: async (id) => {
-    const resp = await ipc().restoreProject(id);
-    if (!resp.success) {
-      toast.error(resp.error || 'Failed to restore project');
+    try {
+      unwrap(await ipc().restoreProject(id));
+    } catch (e) {
+      toast.failure('Failed to restore project', e);
       return;
     }
-    await useProjects.getState().loadProjects();
+    await get().loadProjects();
   },
   createTask: async (options, projectId) => {
-    const targetProjectId = projectId ?? useProjects.getState().activeProjectId;
+    const targetProjectId = projectId ?? get().activeProjectId;
     if (!targetProjectId) return false;
 
     set({ isCreatingTask: true });
     try {
       // Main does the work (worktree, row, ports, first prompt, reserve refill,
       // branch comments); what's left here is UI.
-      const resp = await ipc().createTask({ ...options, projectId: targetProjectId });
-      if (!resp.success) {
-        toast.error(resp.error || 'Failed to create task');
+      let created: Task;
+      try {
+        ({ task: created } = unwrap(
+          await ipc().createTask({ ...options, projectId: targetProjectId }),
+        ));
+      } catch (e) {
+        toast.failure('Failed to create task', e);
         return false;
       }
       const { linkedItems } = options;
@@ -539,11 +530,11 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       // Reload here as well as on main's `tasks:changed` push: the push's
       // reload may land after the selection below, and the new task must be
       // in the list before it is selected.
-      await useProjects.getState().loadTasks(targetProjectId);
-      useProjects.getState().setActiveProject(targetProjectId);
-      useProjects.getState().setActiveTask(resp.data.task.id);
+      await get().loadTasks(targetProjectId);
+      get().setActiveProject(targetProjectId);
+      get().setActiveTask(created.id);
 
-      for (const listener of createdListeners) listener(resp.data.task);
+      for (const listener of createdListeners) listener(created);
       return true;
     } finally {
       set({ isCreatingTask: false });
@@ -620,5 +611,16 @@ export const selectTokenTotals = (
 export const selectActiveTask = (s: ProjectsState): Task | null =>
   s.activeTaskId ? (selectTaskById(s, s.activeTaskId) ?? null) : null;
 
+/** A project's live tasks, in their order; a fresh array: read it with useShallow. */
+export const selectLiveTasks = (s: TaskLookupState, projectId: string | null | undefined): Task[] =>
+  (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
+
+/** A project's archived tasks; a fresh array: read it with useShallow. */
+export const selectArchivedTasks = (
+  s: TaskLookupState,
+  projectId: string | null | undefined,
+): Task[] => (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => t.archivedAt);
+
+/** The active project's live tasks; a fresh array: read it with useShallow. */
 export const selectActiveProjectTasks = (s: ProjectsState): Task[] =>
-  s.activeProjectId ? (s.tasksByProject[s.activeProjectId] ?? []).filter((t) => !t.archivedAt) : [];
+  selectLiveTasks(s, s.activeProjectId);

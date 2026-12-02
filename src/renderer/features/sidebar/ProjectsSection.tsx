@@ -41,7 +41,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { newMemoriesLabel, showProjectMemory, useMemoryBadges } from '@renderer/features/memory';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
-import { tokenRollup, useProjects } from '@renderer/state/projects';
+import { selectLiveTasks, tokenRollup, useProjects } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
 import { OPEN_PROJECTS } from './openProjects';
 import { useSessions } from './sessions';
@@ -63,7 +63,7 @@ const commitTaskReorder = (projectId: string | undefined, reordered: Task[]) => 
   if (projectId) void useProjects.getState().commitTaskReorder(projectId, reordered);
 };
 const liveTasksOf = (projectId: string | undefined) =>
-  (useProjects.getState().tasksByProject[projectId ?? ''] ?? []).filter((t) => !t.archivedAt);
+  selectLiveTasks(useProjects.getState(), projectId);
 
 /** Expanded-sidebar "Projects" list: project rows, their task trees, and
  *  the per-project archived drawer. Owns each project's fold and the drags. */

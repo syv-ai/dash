@@ -2,7 +2,6 @@ import {
   bus,
   devMemoryEvent,
   devMemoryProbe,
-  ipc,
   onSelect,
   shallowEqual,
   storage,
@@ -16,7 +15,8 @@ import {
   selectTaskById,
   useProjects,
 } from './projectsStore';
-import { prunedRotationOrder, shouldDeselectActiveTask, withoutUnseen } from './taskRules';
+import { adoConfigured, ghLogin, knownBranches } from './resources';
+import { prunedRotationOrder, shouldDeselectActiveTask, withoutTask } from './taskRules';
 
 /**
  * Each listed project's tasks, loaded when it joins the list, and again on a
@@ -42,7 +42,7 @@ function clearUnseenOnSelect(): () => void {
     useProjects,
     (s) => s.activeTaskId,
     (id) => {
-      if (id) useSettings.getState().setUnseenTaskIds((prev) => withoutUnseen(prev, id));
+      if (id) useSettings.getState().setUnseenTaskIds((prev) => withoutTask(prev, id));
     },
     { immediate: true },
   );
@@ -96,10 +96,10 @@ function deselectVanishedTask(): () => void {
 }
 
 /**
- * The active project's ADO config and branches, so the task dialog opens at
- * its final layout. The refs the repo already knows: a switch never fetches, as a
- * fetch on every switch cost a network round and ~25 git spawns; the dialog fetches
- * its own when it opens.
+ * The active project's ADO config and branches, read again on each switch, so
+ * the task dialog opens at its final layout. The refs the repo already knows:
+ * a switch never fetches, as a fetch on every switch cost a network round and
+ * ~25 git spawns; the dialog fetches its own when it opens.
  */
 function prefetchForActiveProject(): () => void {
   return onSelect(
@@ -110,13 +110,8 @@ function prefetchForActiveProject(): () => void {
     },
     ([id, path, isGit]) => {
       if (!id) return;
-      void useProjects.getState().checkAdo(id);
-      if (!isGit || !path) return;
-      void ipc()
-        .gitListKnownBranches(path)
-        .then((r) => {
-          if (r.success && r.data) useProjects.getState().setBranchesForProject(id, r.data);
-        });
+      void adoConfigured.refresh(id);
+      if (isGit && path) void knownBranches.refresh(path);
     },
     { immediate: true, equals: shallowEqual },
   );
@@ -175,6 +170,6 @@ export const projectsModule: StoreModule = {
 
     void useProjects.getState().loadProjects();
     // Warmed once so the task dialog reads it at once.
-    void useProjects.getState().checkGh();
+    void ghLogin.ensure('app');
   },
 };

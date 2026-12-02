@@ -11,7 +11,14 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },
+  toast: {
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    failure: vi.fn(),
+    offer: vi.fn(),
+  },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -22,7 +29,7 @@ vi.mock('@renderer/platform/sounds', () => ({
  * which the connection form's save and remove call): the PR lists are
  * forgotten and asked again, its PRs' details and reviews only go stale. */
 
-const { useProjects } = await import('@renderer/state/projects');
+const { useProjects, ghLogin, adoConfigured } = await import('@renderer/state/projects');
 const {
   branchPrs,
   taskRelevant,
@@ -204,7 +211,7 @@ describe('checkForgeAgain', () => {
 
   it('once signed in, asks gh afresh first, then the PR views show the PRs', async () => {
     await shownFailing('GH_SIGNED_OUT');
-    useProjects.setState({ ghAvailable: false });
+    ghLogin.set('app', false);
     let signedIn!: (v: unknown) => void;
     api.githubCheckAvailable = vi.fn(() => new Promise((r) => (signedIn = r)));
     answerPrs();
@@ -215,7 +222,7 @@ describe('checkForgeAgain', () => {
     expect(api.prForCheckout).not.toHaveBeenCalled();
     signedIn(ok(true));
     await checked;
-    expect(useProjects.getState().ghAvailable).toBe(true);
+    expect(ghLogin.get('app').data).toBe(true);
     expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr] });
     expect(projectPrList.get('p1').data).toEqual([listed]);
     expect(taskRelevant.get('t1').data?.from).toEqual([listed]);
@@ -309,7 +316,7 @@ describe('checkForgeAgain', () => {
     await checkForgeAgain('p1');
     expect(api.adoCheckConfigured).toHaveBeenCalledWith('p1', true);
     expect(api.githubCheckAvailable).not.toHaveBeenCalled();
-    expect(useProjects.getState().adoConfiguredById.p1).toBe(true);
+    expect(adoConfigured.get('p1').data).toBe(true);
     expect(projectPrList.get('p1').data).toEqual([listed]);
   });
 

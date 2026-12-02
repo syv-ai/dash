@@ -4,7 +4,7 @@ import {
   allTasksLoaded,
   prunedRotationOrder,
   shouldDeselectActiveTask,
-  withoutUnseen,
+  withoutTask,
 } from '../taskRules';
 
 const task = (id: string, projectId = 'p1', over: Partial<Task> = {}): Task =>
@@ -19,20 +19,20 @@ const task = (id: string, projectId = 'p1', over: Partial<Task> = {}): Task =>
     ...over,
   }) as Task;
 
-describe('withoutUnseen (selecting a task clears its unseen mark)', () => {
+describe('withoutTask (selecting a task clears its unseen mark and its rotation exclusion)', () => {
   it('drops the opened task and leaves the others', () => {
-    const next = withoutUnseen(new Set(['a', 'b']), 'a');
+    const next = withoutTask(new Set(['a', 'b']), 'a');
     expect([...next]).toEqual(['b']);
   });
 
-  it('returns the same set when the task was not unseen, so the store does not change', () => {
+  it('returns the same set when the task was not in it, so the store does not change', () => {
     const prev = new Set(['b']);
-    expect(withoutUnseen(prev, 'a')).toBe(prev);
+    expect(withoutTask(prev, 'a')).toBe(prev);
   });
 
   it('never mutates the set it was given', () => {
     const prev = new Set(['a']);
-    withoutUnseen(prev, 'a');
+    withoutTask(prev, 'a');
     expect(prev.has('a')).toBe(true);
   });
 });

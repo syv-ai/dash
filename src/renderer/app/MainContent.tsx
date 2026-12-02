@@ -20,6 +20,7 @@ import { claudeCli } from '@renderer/state/runtime';
 import {
   selectActiveProject,
   selectActiveProjectTasks,
+  selectArchivedTasks,
   selectActiveTask,
   useProjects,
 } from '@renderer/state/projects';
@@ -38,13 +39,7 @@ export function MainContent() {
   const activeProject = useProjects(selectActiveProject);
   // Fresh arrays every call: useShallow, or they loop.
   const tasks = useProjects(useShallow(selectActiveProjectTasks));
-  const archivedTasks = useProjects(
-    useShallow((s) =>
-      s.activeProjectId
-        ? (s.tasksByProject[s.activeProjectId] ?? []).filter((t) => t.archivedAt)
-        : [],
-    ),
-  );
+  const archivedTasks = useProjects(useShallow((s) => selectArchivedTasks(s, s.activeProjectId)));
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const inspectorCollapsed = useSettings((s) => s.changesPanelCollapsed);
   // The terminal palette's background: the sheet takes it so the Claude

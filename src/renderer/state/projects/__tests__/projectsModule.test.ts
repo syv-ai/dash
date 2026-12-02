@@ -7,7 +7,7 @@ import {
 import type { Project, Task } from '@shared/types';
 
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -48,7 +48,8 @@ let tasks: Record<string, Task[]>;
 async function boot() {
   vi.resetModules();
   const platform = await import('@renderer/platform');
-  const { projectsModule, useProjects } = await import('@renderer/state/projects');
+  const { projectsModule, useProjects, ghLogin, adoConfigured, knownBranches } =
+    await import('@renderer/state/projects');
   const { useSettings } = await import('@renderer/state/settings');
   stop = platform.runInit(projectsModule.init);
   const settled = () =>
@@ -57,7 +58,7 @@ async function boot() {
   await vi.waitFor(() =>
     expect(Object.keys(useProjects.getState().tasksByProject)).toHaveLength(projects.length),
   );
-  return { bus: platform.bus, useProjects, useSettings };
+  return { bus: platform.bus, useProjects, useSettings, ghLogin, adoConfigured, knownBranches };
 }
 
 beforeEach(() => {
@@ -80,9 +81,9 @@ afterEach(() => {
 
 describe('projectsModule', () => {
   it('loads the projects, then each one’s tasks once', async () => {
-    const { useProjects } = await boot();
+    const { ghLogin } = await boot();
     expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p1', 'p2']);
-    expect(useProjects.getState().ghAvailable).toBe(true);
+    await vi.waitFor(() => expect(ghLogin.get('app').data).toBe(true));
   });
 
   it('tasks:changed reloads that project only, and only if it is listed', async () => {
@@ -193,11 +194,30 @@ describe('projectsModule', () => {
   });
 
   it('prefetches the active project’s ADO config and local branches, never fetching', async () => {
-    const { useProjects } = await boot();
+    const { useProjects, adoConfigured, knownBranches } = await boot();
+    const known = [{ name: 'main', ref: 'main' }];
+    api.adoCheckConfigured.mockResolvedValue({ success: true, data: true });
+    api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
     expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2', false);
     expect(api.gitListKnownBranches).toHaveBeenLastCalledWith('/p/p2');
     expect(api.gitListBranches).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(adoConfigured.get('p2').data).toBe(true));
+    expect(knownBranches.get('/p/p2').data).toEqual(known);
+  });
+
+  it('reads them again on a switch back, keeping what it knew meanwhile', async () => {
+    const { useProjects, knownBranches } = await boot();
+    const known = [{ name: 'main', ref: 'main' }];
+    api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
+    useProjects.getState().setActiveProject('p2');
+    await vi.waitFor(() => expect(knownBranches.get('/p/p2').data).toEqual(known));
+    useProjects.getState().setActiveProject('p1');
+    api.gitListKnownBranches.mockClear();
+    api.gitListKnownBranches.mockReturnValueOnce(new Promise(() => {}));
+    useProjects.getState().setActiveProject('p2');
+    expect(api.gitListKnownBranches).toHaveBeenCalledWith('/p/p2');
+    expect(knownBranches.get('/p/p2')).toMatchObject({ data: known, status: 'ready' });
   });
 
   it("writes main's token push into that task's totals, leaving its Task alone", async () => {

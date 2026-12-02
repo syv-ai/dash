@@ -15,9 +15,15 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
-const toastError = vi.hoisted(() => vi.fn());
+const toastFailure = vi.hoisted(() => vi.fn());
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: toastError },
+  toast: {
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    failure: toastFailure,
+  },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -79,7 +85,10 @@ describe('confirmDeleteTask', () => {
 
     await confirmDeleteTask(shown);
 
-    expect(toastError).toHaveBeenCalledWith('worktree locked');
+    expect(toastFailure).toHaveBeenCalledWith(
+      'Failed to delete task',
+      expect.objectContaining({ message: 'worktree locked' }),
+    );
     expect(useUi.getState().deleteTaskTarget).toBe(shown);
   });
 

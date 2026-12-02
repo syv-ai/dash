@@ -3,7 +3,8 @@ import { folderSharers } from '@shared/folderSharing';
 import { TaskModal } from '@renderer/features/tasks/views';
 import { refreshProjectGit } from '@renderer/features/projects';
 import { useReviewModes } from '@renderer/features/review';
-import { useProjects } from '@renderer/state/projects';
+import { useResource } from '@renderer/platform';
+import { adoConfigured, ghLogin, knownBranches, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 
 /** The new-task dialog while it is open (`openNewTask` opens it). */
@@ -21,11 +22,9 @@ function NewTask({ projectId }: { projectId: string | null }) {
   const tasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
   // Pre-resolved so the issue picker and branch banner render at their final
   // size on first paint, instead of popping in mid-mount.
-  const ghAvailable = useProjects((s) => s.ghAvailable);
-  const adoConfigured = useProjects((s) =>
-    projectId ? (s.adoConfiguredById[projectId] ?? false) : false,
-  );
-  const branches = useProjects((s) => (projectId ? s.branchesByProject[projectId] : undefined));
+  const ghAvailable = useResource(ghLogin, 'app').data ?? false;
+  const adoReady = useResource(adoConfigured, projectId).data ?? false;
+  const branches = useResource(knownBranches, project?.isGitRepo ? project.path : null).data;
   const fromPr = useUi((s) => s.taskModalFromPr);
   const defaults = useUi((s) => s.taskModalDefaults);
   const setOpen = useUi((s) => s.setShowTaskModal);
@@ -54,7 +53,7 @@ function NewTask({ projectId }: { projectId: string | null }) {
           : []
       }
       ghAvailable={ghAvailable}
-      adoConfigured={adoConfigured}
+      adoConfigured={adoReady}
       initialBranches={branches}
       taskDefaults={defaults}
       onClose={() => setOpen(false)}

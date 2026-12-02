@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import type { Project } from '@shared/types';
 import { CommitGraphModal } from './CommitGraphModal';
 import { useGit } from '../gitStore';
-import { selectActiveProject, useProjects } from '@renderer/state/projects';
+import { useShallow } from 'zustand/react/shallow';
+import { selectActiveProject, selectLiveTasks, useProjects } from '@renderer/state/projects';
 
 /** The active project's commit graph while it is open. A plain folder has no commits to graph. */
 export function CommitGraphHost() {
@@ -13,13 +14,13 @@ export function CommitGraphHost() {
 }
 
 function CommitGraph({ project }: { project: Project }) {
-  const tasks = useProjects((s) => s.tasksByProject[project.id]);
+  const tasks = useProjects(useShallow((s) => selectLiveTasks(s, project.id)));
   const focusHash = useGit((s) => s.commitGraphFocusHash);
   const taskBranches = useMemo(
     () =>
       new Map(
-        (tasks ?? [])
-          .filter((t) => !t.archivedAt && t.branch)
+        tasks
+          .filter((t) => t.branch)
           .map((t) => [t.branch, { id: t.id, name: t.name, useWorktree: t.useWorktree }]),
       ),
     [tasks],
