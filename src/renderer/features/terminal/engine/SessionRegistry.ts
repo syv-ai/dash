@@ -196,7 +196,8 @@ class SessionRegistryImpl {
 
   /**
    * Restart every agent + shell PTY of a task, so new env vars (ports) are
-   * picked up. Not service PTYs: main spawns them, so it restarts them.
+   * picked up. Not service PTYs: main owns them; a service takes the new ports
+   * on its next run.
    */
   async restartAllForTask(taskId: string): Promise<void> {
     const resp = await ipc().ptyListForTask(taskId, {

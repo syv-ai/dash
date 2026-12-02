@@ -69,7 +69,7 @@ export function memoryNotices(memory: ProjectMemory): string[] {
   const cut = memory.entries.filter((e) => e.pastIndexLimit).length;
   if (cut > 0) {
     notices.push(
-      `${MEMORY_INDEX_FILE} is over the ${MEMORY_INDEX_LIMIT} Claude loads into a session: past the cut, Claude doesn't see ${plural(cut, 'memory', 'memories')}. Shorten the hooks or drop stale lines.`,
+      `${MEMORY_INDEX_FILE} is over the ${MEMORY_INDEX_LIMIT} Claude loads into a session: Claude doesn't see ${plural(cut, 'memory', 'memories')} past the cut. Shorten the hooks or drop stale lines.`,
     );
   }
   const gone = memory.dangling;

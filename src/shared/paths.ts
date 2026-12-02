@@ -18,7 +18,7 @@ const WINDOWS_SEPARATORS = { any: /[\\/]/, leading: /^[\\/]/, trailing: /[\\/]+$
 const POSIX_SEPARATORS = { any: /\//, leading: /^\//, trailing: /\/+$/ };
 
 /** The separators `path` takes: either for a Windows path, only `/` for any
- *  other (a POSIX name may hold a `\`). */
+ *  other, a relative one included (a POSIX name may hold a `\`). */
 const separators = (path: string) => (isWindowsPath(path) ? WINDOWS_SEPARATORS : POSIX_SEPARATORS);
 
 /**

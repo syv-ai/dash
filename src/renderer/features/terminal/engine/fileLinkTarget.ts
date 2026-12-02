@@ -23,8 +23,9 @@ export function resolveLinkPath(cwd: string, filePath: string): string | null {
 
 /**
  * The folder an OSC 7 report (`file://host/path`) names; null for anything
- * else. On Windows a host names a share (`\\host\share\…`); elsewhere it is
- * the machine's own name, which a POSIX shell sends with every report.
+ * else. On Windows a host names a share (`\\host\share\…`), unless the path
+ * starts with a drive; elsewhere it is the machine's own name, which a POSIX
+ * shell sends with every report.
  */
 export function osc7Path(data: string, windows: boolean): string | null {
   try {
@@ -33,6 +34,12 @@ export function osc7Path(data: string, windows: boolean): string | null {
     const pathname = decodeURIComponent(url.pathname);
     // A Windows shell names `/C:/…`: the drive starts the path.
     if (/^\/[A-Za-z]:/.test(pathname)) return pathname.slice(1);
+    if (windows) {
+      // Git Bash, MSYS and Cygwin name the drive as a folder (`/c/…`), with
+      // the machine's own name as the host.
+      const msys = /^\/([A-Za-z])(?:\/|$)/.exec(pathname);
+      if (msys) return `${msys[1]!.toUpperCase()}:/${pathname.slice(3)}`;
+    }
     if (windows && url.hostname && url.hostname !== 'localhost') {
       return `\\\\${url.hostname}${pathname.replace(/\//g, '\\')}`;
     }

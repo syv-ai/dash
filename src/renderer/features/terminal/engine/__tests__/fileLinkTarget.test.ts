@@ -43,6 +43,12 @@ describe('osc7Path', () => {
     expect(osc7Path('file://localhost/C:/Users/me', true)).toBe('C:/Users/me');
     expect(osc7Path('file://srv/share/dir', false)).toBe('/share/dir');
   });
+
+  it("reads Git Bash's drive folder as the drive on Windows", () => {
+    expect(osc7Path('file://pc/c/Users/me', true)).toBe('C:/Users/me');
+    expect(osc7Path('file://pc/c', true)).toBe('C:/');
+    expect(osc7Path('file://pc/c/Users/me', false)).toBe('/c/Users/me');
+  });
 });
 
 describe('linkRange', () => {

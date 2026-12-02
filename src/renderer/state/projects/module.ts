@@ -148,7 +148,7 @@ export const projectsModule: StoreModule = {
         setActiveTask(taskId);
       }),
     );
-    // The ports TUI's migrate flow made a worktree task: show it, in the
+    // The ports setup wizard moved to a worktree task: show it, in the
     // payload's project (the person may have switched meanwhile).
     add(
       bus.on('wizard:migrated', ({ toTaskId, projectId }) => {

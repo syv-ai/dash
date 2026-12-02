@@ -55,7 +55,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Files:** a file row's copy button now shows a check once the path is copied, as every copy button does, instead of a toast. Nothing to do.
 - **Usage:** the usage row's labels (Session, 5-hour, Weekly, Pace) now read as labels, set apart from the reset time, and Settings › Usage's meters stay plain until a limit nears, like a task's context. A task's token totals no longer lag a turn behind. Nothing to do.
 - **Look:** errors now read in the text's own colour after one red mark, and ahead, behind and unpushed counts, saved and finished marks and a plain shell's tab dot are neutral. Green stays for a running service and a diff's added lines. Nothing to do.
-- **Terminal:** a wizard you haven't opened yet shows the blue unseen dot on its tab and on the folded terminal bar, which no longer turns amber. Find marks follow the terminal's own colour theme and read more clearly. Nothing to do.
+- **Terminal:** find marks follow the terminal's own colour theme and read more clearly. Nothing to do.
 - **Tasks:** when an archive or restore fails, a toast now says why instead of nothing happening. Failure toasts for tasks, projects, sessions and updates also link the page with the fix when there is one. Nothing to do.
 - **Keyboard:** Previous task (⌘⇧J) from a task left out of the rotation now goes to the last task, not the one before it. Nothing to do.
 - **History:** a file renamed in a commit now shows as one renamed row with its old path, instead of a deleted file and an added one. Nothing to do.

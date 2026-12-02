@@ -104,7 +104,8 @@ export async function listCommits(
 
 /** The files `hash` changed against `base` when given (a PR's merge-base),
  *  else against its parent (the empty tree for a root commit), with their
- *  line counts; a rename is one file (`-M`: diff-tree ignores `diff.renames`). A commit the checkout no longer has changed nothing: an
+ *  line counts; a rename is one file (`-M`: diff-tree ignores
+ *  `diff.renames`). A commit the checkout no longer has changed nothing: an
  *  answer, as its listing is, which the renderer drops a restored view on. */
 export async function listCommitFiles(
   cwd: string,

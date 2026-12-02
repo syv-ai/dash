@@ -77,7 +77,7 @@ describe('memoryNotices', () => {
     const cut = entry({ file: 'b.md', pastIndexLimit: true });
     const [notice] = memoryNotices({ ...memory, entries: [...memory.entries, cut] });
     expect(notice!).toContain('200 lines or 25KB');
-    expect(notice!).toContain("past the cut, Claude doesn't see 1 memory.");
+    expect(notice!).toContain("Claude doesn't see 1 memory past the cut.");
     expect(listMemories([cut])[0]!.issues).toContain('not-loaded');
   });
 

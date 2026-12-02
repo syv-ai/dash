@@ -119,6 +119,25 @@ describe('listCommitFiles', () => {
     ]);
   });
 
+  it('keeps a renamed path with a space and unicode verbatim', async () => {
+    fs.writeFileSync(path.join(repo, 'plain.txt'), 'x\n');
+    git('add', '-A');
+    git('commit', '-qm', 'plain');
+    fs.renameSync(path.join(repo, 'plain.txt'), path.join(repo, 'møde notes.txt'));
+    git('add', '-A');
+    git('commit', '-qm', 'rename unicode');
+    expect(await listCommitFiles(repo, git('rev-parse', 'HEAD'))).toEqual([
+      {
+        path: 'møde notes.txt',
+        status: 'renamed',
+        oldPath: 'plain.txt',
+        staged: true,
+        additions: 0,
+        deletions: 0,
+      },
+    ]);
+  });
+
   it('compares against a given base instead of the parent', async () => {
     expect((await listCommitFiles(repo, second, second)).length).toBe(0);
   });
