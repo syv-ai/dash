@@ -258,22 +258,26 @@ function Values({
   const lines = cols.add > 0 || cols.del > 0;
   if (!lines && !cols.status && !cols.viewed) return null;
   return (
-    <span className="flex items-center gap-1.5 text-xs">
+    // The counts are one group and the file's marks another: a wider gap
+    // between the two than inside either.
+    <span className="flex items-center gap-3 text-xs">
       {lines && <LineStats add={add} del={del} columns={{ add: cols.add, del: cols.del }} />}
-      {cols.status && (
-        <CharColumn chars={1} align="center">
-          {status && badges?.staged ? (
-            <StagedLetter staged={badges.staged} letter={status} />
-          ) : (
-            status
-          )}
-        </CharColumn>
-      )}
-      {cols.viewed && (
-        <span className="flex w-3.5 justify-center">
-          {badges?.viewed && <Check size={12} strokeWidth={1.8} aria-label="Viewed" />}
-        </span>
-      )}
+      <span className="flex items-center gap-1.5">
+        {cols.status && (
+          <CharColumn chars={1} align="center">
+            {status && badges?.staged ? (
+              <StagedLetter staged={badges.staged} letter={status} />
+            ) : (
+              status
+            )}
+          </CharColumn>
+        )}
+        {cols.viewed && (
+          <span className="flex w-3.5 justify-center">
+            {badges?.viewed && <Check size={12} strokeWidth={1.8} aria-label="Viewed" />}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

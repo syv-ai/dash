@@ -45,7 +45,7 @@ export function LineStats({
   if (columns) {
     // Half a character over: the signs run a touch wider than a digit.
     return (
-      <span className="inline-flex gap-2">
+      <span className="inline-flex gap-1">
         {columns.add > 0 && (
           <CharColumn chars={columns.add + 0.5} className="text-loc-add">
             {add ? `+${add}` : null}
