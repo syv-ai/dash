@@ -87,15 +87,11 @@ export function newMemoriesLabel(count: number): string {
 }
 
 /**
- * The task whose Agent tab shows a project's memory: the active task when it is
- * the project's, else its first open one. Every task of a repo shares one memory.
+ * The task whose Agent tab shows a project's memory, of its live tasks: the
+ * active task when it is one, else the first. Every task of a repo shares one memory.
  */
-export function memoryTaskOf(
-  projectTasks: readonly Task[],
-  activeTaskId: string | null,
-): Task | null {
-  const open = projectTasks.filter((t) => !t.archivedAt);
-  return open.find((t) => t.id === activeTaskId) ?? open[0] ?? null;
+export function memoryTaskOf(liveTasks: readonly Task[], activeTaskId: string | null): Task | null {
+  return liveTasks.find((t) => t.id === activeTaskId) ?? liveTasks[0] ?? null;
 }
 
 /**

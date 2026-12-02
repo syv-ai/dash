@@ -105,13 +105,9 @@ describe('memoryTaskOf', () => {
     expect(memoryTaskOf([task('a'), task('b')], 'b')?.id).toBe('b');
   });
 
-  it("is the project's first open task otherwise", () => {
-    expect(memoryTaskOf([task('a', { archivedAt: 'x' }), task('b')], 'elsewhere')?.id).toBe('b');
+  it("is the project's first live task otherwise, and none without one", () => {
+    expect(memoryTaskOf([task('a'), task('b')], 'elsewhere')?.id).toBe('a');
     expect(memoryTaskOf([task('a'), task('b')], null)?.id).toBe('a');
-  });
-
-  it('is never an archived task, and none without an open one', () => {
-    expect(memoryTaskOf([task('a', { archivedAt: 'x' })], 'a')).toBeNull();
     expect(memoryTaskOf([], null)).toBeNull();
   });
 });

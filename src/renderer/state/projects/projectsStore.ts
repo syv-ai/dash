@@ -93,9 +93,9 @@ export interface ProjectsActions {
    *  into the rotation if it was excluded. */
   selectTask: (projectId: string, taskId: string) => void;
   clearJustCreatedProject: () => void;
-  /** Latest wins: a list that an overlapping load overtook is dropped. */
+  /** Latest wins: a list that an overlapping load overtook is dropped, and every call resolves once the latest has landed. */
   loadProjects: () => Promise<void>;
-  /** Latest wins per project. */
+  /** Latest wins per project, likewise. */
   loadTasks: (projectId: string) => Promise<void>;
   /** A project the wizard just created: list it, select it and flag it for the sidebar's scroll. */
   openCreatedProject: (projectId: string) => Promise<void>;
@@ -173,16 +173,30 @@ export function onTaskFolderReleased(listener: (path: string) => void): () => vo
   return () => folderListeners.delete(listener);
 }
 
-/** Per project, the loadTasks calls: an older response that lands later is stale. */
-const taskLoads = new Map<string, Generation>();
-function taskLoadsOf(projectId: string): Generation {
-  let loads = taskLoads.get(projectId);
-  if (!loads) taskLoads.set(projectId, (loads = createGeneration()));
-  return loads;
+/**
+ * A load per key where the latest wins (an older response that lands later is
+ * stale) and every caller resolves once the latest run has landed: callers
+ * read the list next, so a superseded one waits for the list that lands
+ * rather than returning before it.
+ */
+function landingLoads(
+  land: (key: string, token: Token) => Promise<void>,
+): (key: string) => Promise<void> {
+  const loads = new Map<string, { generation: Generation; latest: Promise<void> }>();
+  return async (key) => {
+    let load = loads.get(key);
+    if (!load)
+      loads.set(key, (load = { generation: createGeneration(), latest: Promise.resolve() }));
+    let run = (load.latest = land(key, load.generation.begin()));
+    await run;
+    while (run !== load.latest) {
+      run = load.latest;
+      await run;
+    }
+  };
 }
-/** The loadProjects calls, likewise, and the latest one's run: a superseded call waits for it. */
-const projectsLoads = createGeneration();
-let latestProjectsLoad: Promise<void> = Promise.resolve();
+const loadProjectList = landingLoads((_list, token) => landProjects(token));
+const loadProjectTasks = landingLoads(landTasks);
 
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
 async function fetchProjectTasks(projectId: string): Promise<Task[]> {
@@ -303,6 +317,28 @@ async function landProjects(token: Token): Promise<void> {
   }
 }
 
+/** Fetch a project's tasks and apply them, unless a later loadTasks call for it began meanwhile. */
+async function landTasks(projectId: string, token: Token): Promise<void> {
+  const resp = await ipc().getTasks(projectId);
+  // A stale list would read a task created since as deleted.
+  if (!token.current || !resp.success) return;
+  const rows = resp.data;
+  const state = useProjects.getState();
+  // The list holds archived tasks too, so a task that left it was deleted.
+  const kept = new Set(rows.map((t) => t.id));
+  const removed = (state.tasksByProject[projectId] ?? []).filter((t) => !kept.has(t.id));
+  // Main ended a newly archived task's terminals (from the sidebar or the
+  // control API); drop their sessions so a restore starts fresh ones.
+  const wasLive = new Set(selectLiveTasks(state, projectId).map((t) => t.id));
+  const archived = rows.filter((t) => t.archivedAt && wasLive.has(t.id));
+  useProjects.setState((s) => {
+    const { tasks, tokenTotals } = splitTokenTotals(rows, s.tokenTotals, removed);
+    return { tasksByProject: { ...s.tasksByProject, [projectId]: tasks }, tokenTotals };
+  });
+  for (const t of removed) forgetDeletedTask(t);
+  for (const t of archived) forgetArchivedTask(t);
+}
+
 export const useProjects = create<ProjectsStore>((set, get) => ({
   projects: [],
   archivedProjects: [],
@@ -332,36 +368,8 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
 
-  loadProjects: async () => {
-    let run = (latestProjectsLoad = landProjects(projectsLoads.begin()));
-    await run;
-    // Superseded: the caller reads the list, so wait for the one that lands.
-    while (run !== latestProjectsLoad) {
-      run = latestProjectsLoad;
-      await run;
-    }
-  },
-  loadTasks: async (projectId) => {
-    const token = taskLoadsOf(projectId).begin();
-    const resp = await ipc().getTasks(projectId);
-    // A stale list would read a task created since as deleted.
-    if (!token.current || !resp.success) return;
-    const rows = resp.data;
-    // The list holds archived tasks too, so a task that left it was deleted.
-    const kept = new Set(rows.map((t) => t.id));
-    const previous = get().tasksByProject[projectId] ?? [];
-    const removed = previous.filter((t) => !kept.has(t.id));
-    // Main ended a newly archived task's terminals (from the sidebar or the
-    // control API); drop their sessions so a restore starts fresh ones.
-    const wasLive = new Set(selectLiveTasks(get(), projectId).map((t) => t.id));
-    const archived = rows.filter((t) => t.archivedAt && wasLive.has(t.id));
-    set((s) => {
-      const { tasks, tokenTotals } = splitTokenTotals(rows, s.tokenTotals, removed);
-      return { tasksByProject: { ...s.tasksByProject, [projectId]: tasks }, tokenTotals };
-    });
-    for (const t of removed) forgetDeletedTask(t);
-    for (const t of archived) forgetArchivedTask(t);
-  },
+  loadProjects: () => loadProjectList('projects'),
+  loadTasks: (projectId) => loadProjectTasks(projectId),
   reorderProjects: (reordered) => {
     set({ projects: reordered });
     storage.set(

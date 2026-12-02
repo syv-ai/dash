@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@shared/types';
 import { CommitGraphModal } from './CommitGraphModal';
 import { useGit } from '../gitStore';
-import { useShallow } from 'zustand/react/shallow';
 import { selectActiveProject, selectLiveTasks, useProjects } from '@renderer/state/projects';
 
 /** The active project's commit graph while it is open. A plain folder has no commits to graph. */

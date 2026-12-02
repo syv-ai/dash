@@ -757,6 +757,48 @@ describe('projectsStore createTask', () => {
     expect(useProjects.getState().isCreatingTask).toBe(false);
   });
 
+  it("selects the new task only once it is listed, when main's push started a newer load meanwhile", async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
+    api.createTask.mockResolvedValue({
+      success: true,
+      data: { task: task('t9', 'p1'), session: 'deferred' },
+    });
+    let answerOwn!: () => void;
+    let answerPush!: () => void;
+    api.getTasks
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerOwn = () => resolve({ success: true, data: [task('t9', 'p1')] });
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerPush = () => resolve({ success: true, data: [task('t9', 'p1')] });
+          }),
+      );
+    let listedWhenSelected: string[] | undefined;
+    const stop = useProjects.subscribe((s, prev) => {
+      if (s.activeTaskId === 't9' && prev.activeTaskId !== 't9') {
+        listedWhenSelected = (s.tasksByProject.p1 ?? []).map((t) => t.id);
+      }
+    });
+    const created = useProjects.getState().createTask({ name: 'x' } as CreateTaskOptions);
+    await vi.waitFor(() => expect(api.getTasks).toHaveBeenCalledTimes(1));
+    // Main's tasks:changed push reloads before createTask's own load answers,
+    // which then lands stale.
+    const push = useProjects.getState().loadTasks('p1');
+    answerOwn();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(useProjects.getState().activeTaskId).toBeNull();
+    answerPush();
+    await Promise.all([created, push]);
+    stop();
+    expect(listedWhenSelected).toEqual(['t9']);
+  });
+
   it("passes the dialog's dashAccess choice through to main", async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });

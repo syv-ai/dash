@@ -1,4 +1,4 @@
-import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { selectLiveTasks, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { memoryTaskOf } from './memoryView';
 import { toast } from '@renderer/platform';
@@ -6,7 +6,7 @@ import { toast } from '@renderer/platform';
 /**
  * Show a task's memory: select the task and have its sidebar open on Agent's
  * Memory pane (shown narrow if it was collapsed), which takes the ask once
- * it mounts (A12). The entry point for a task menu's "Memories".
+ * it mounts. The entry point for a task menu's "Memories".
  */
 export function showTaskMemory(taskId: string): void {
   const task = selectTaskById(useProjects.getState(), taskId);
@@ -20,12 +20,12 @@ export function showTaskMemory(taskId: string): void {
  * project with no open task says so instead.
  */
 export function showProjectMemory(projectId: string): void {
-  const { projects, tasksByProject, activeTaskId } = useProjects.getState();
-  const task = memoryTaskOf(tasksByProject[projectId] ?? [], activeTaskId);
+  const state = useProjects.getState();
+  const task = memoryTaskOf(selectLiveTasks(state, projectId), state.activeTaskId);
   if (task) {
     showTaskMemory(task.id);
     return;
   }
-  const name = projects.find((p) => p.id === projectId)?.name ?? 'this project';
+  const name = state.projects.find((p) => p.id === projectId)?.name ?? 'this project';
   toast.info(`Memory shows in a task's Agent tab. Start a task in ${name} to see it.`);
 }

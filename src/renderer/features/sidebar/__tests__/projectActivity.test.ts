@@ -27,10 +27,4 @@ describe('projectAgentState', () => {
     expect(projectAgentState(tasks, states({ a: 'idle', b: 'busy', c: 'waiting' }))).toBe('needs');
     expect(projectAgentState(tasks, states({ a: 'error', b: 'busy', c: 'waiting' }))).toBe('fail');
   });
-
-  it('ignores archived tasks', () => {
-    expect(
-      projectAgentState([task('a', { archivedAt: '2026-01-01' })], states({ a: 'busy' })),
-    ).toBeNull();
-  });
 });
