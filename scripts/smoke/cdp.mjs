@@ -185,7 +185,11 @@ async function navigate(path) {
   loaded.catch(() => {}); // awaited below; a timeout during `send` is not unhandled
   try {
     if (path === null) await cdp.send('Page.reload');
-    else await cdp.send('Page.navigate', { url: `${origin}${path}` });
+    else {
+      // A failed navigation answers with errorText and never fires a load.
+      const { errorText } = await cdp.send('Page.navigate', { url: `${origin}${path}` });
+      if (errorText) throw new Error(`${path} did not load: ${errorText}`);
+    }
     await loaded;
   } finally {
     clearTimeout(timer);

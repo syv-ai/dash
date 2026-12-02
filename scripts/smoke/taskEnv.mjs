@@ -28,40 +28,44 @@ export async function taskEnvChecks({ inPage, until, check }) {
     return;
   }
 
-  const inStore = await until((taskId) => {
-    const { useProjects } = window.__dashSmoke;
-    return Object.values(useProjects.getState().tasksByProject)
-      .flat()
-      .find((t) => t.id === taskId)?.env?.SMOKE_VAR;
-  }, saved.taskId);
-  check(inStore === 'saved', `task env: the store holds the name, not the value (${inStore})`);
+  // A wait that throws must not leave the value saved on a long-lived fixture.
+  try {
+    const inStore = await until((taskId) => {
+      const { useProjects } = window.__dashSmoke;
+      return Object.values(useProjects.getState().tasksByProject)
+        .flat()
+        .find((t) => t.id === taskId)?.env?.SMOKE_VAR;
+    }, saved.taskId);
+    check(inStore === 'saved', `task env: the store holds the name, not the value (${inStore})`);
 
-  await openTaskSettings({ inPage }, saved.taskId);
-  const row = await until(() => {
-    const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1);
-    const input = dialog?.querySelector('input[aria-label="SMOKE_VAR value, saved"]');
-    return input ? { value: input.value, placeholder: input.placeholder } : null;
-  });
-  const leaked = await inPage(
-    (secret) =>
-      [...document.querySelectorAll('[role=dialog]')].some((d) => d.outerHTML.includes(secret)),
-    SECRET,
-  );
-  check(
-    row?.value === '' && row.placeholder === 'Saved' && !leaked,
-    `task env: Task settings shows the variable as saved, without its value (${JSON.stringify({ row, leaked })})`,
-  );
+    await openTaskSettings({ inPage }, saved.taskId);
+    const row = await until(() => {
+      const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1);
+      const input = dialog?.querySelector('input[aria-label="SMOKE_VAR value, saved"]');
+      return input ? { value: input.value, placeholder: input.placeholder } : null;
+    });
+    const leaked = await inPage(
+      (secret) =>
+        [...document.querySelectorAll('[role=dialog]')].some((d) => d.outerHTML.includes(secret)),
+      SECRET,
+    );
+    check(
+      row?.value === '' && row.placeholder === 'Saved' && !leaked,
+      `task env: Task settings shows the variable as saved, without its value (${JSON.stringify({ row, leaked })})`,
+    );
 
-  await inPage(() =>
-    [...document.querySelectorAll('[role=dialog]')]
-      .at(-1)
-      ?.querySelector('[aria-label=Close]')
-      ?.click(),
-  );
-  await until(() => ![...document.querySelectorAll('[role=dialog]')].length);
-  await inPage(
-    (taskId) =>
-      window.__dashSmoke.ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } }),
-    saved.taskId,
-  );
+    await inPage(() =>
+      [...document.querySelectorAll('[role=dialog]')]
+        .at(-1)
+        ?.querySelector('[aria-label=Close]')
+        ?.click(),
+    );
+    await until(() => ![...document.querySelectorAll('[role=dialog]')].length);
+  } finally {
+    await inPage(
+      (taskId) =>
+        window.__dashSmoke.ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } }),
+      saved.taskId,
+    );
+  }
 }

@@ -39,8 +39,6 @@ function dialogEl(title, role) {
  */
 export async function dialogChecks({ send, inPage, until, within, check, navigate }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  // A new document's script runs only with the Page domain on.
-  await send('Page.enable');
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `window.dialogEl = ${dialogEl};`,
   });
