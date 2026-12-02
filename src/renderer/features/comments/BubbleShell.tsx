@@ -13,9 +13,8 @@ interface Props {
   tailLeftPx: number;
   onMouseEnter?(): void;
   onMouseLeave?(): void;
-  onDoubleClick?(): void;
   /** The kind's left rule: dashed for a note to the agent, solid for a PR
-   *  comment (PR-review log D10: shape, not colour). */
+   *  comment (the kinds differ by shape, as colour means agent state only). */
   rule?: 'dashed' | 'solid';
   children: ReactNode;
 }
@@ -29,7 +28,6 @@ export function BubbleShell({
   tailLeftPx,
   onMouseEnter,
   onMouseLeave,
-  onDoubleClick,
   rule,
   children,
 }: Props) {
@@ -38,7 +36,6 @@ export function BubbleShell({
     <div
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      onDoubleClick={onDoubleClick}
       className={cn(
         'relative rounded-xl px-4 py-6 text-base leading-relaxed text-ink/92 shadow-bubble transition-colors duration-quick ease-settle',
         FILL[shade][tone],

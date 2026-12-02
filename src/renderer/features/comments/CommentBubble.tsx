@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Anchor, Bot, MessageSquare, Pencil, Undo2, X } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import type { Shade } from './types';
@@ -25,8 +25,8 @@ interface Props {
   tailLeftPx: number;
   onMouseEnter(): void;
   onMouseLeave(): void;
-  /** Dbl-click → re-open the WIP input prefilled with this comment's text. */
-  onDoubleClick(): void;
+  /** Its Edit action: re-open the composer prefilled with this comment's text. */
+  onEdit(): void;
   /** Click the in-bubble × → delete this comment. ESC is taken by the
    *  surrounding Modal, so a button is the keyboard-free path. */
   onDelete(): void;
@@ -62,7 +62,7 @@ export function CommentBubble({
   tailLeftPx,
   onMouseEnter,
   onMouseLeave,
-  onDoubleClick,
+  onEdit,
   onDelete,
   onReopen,
   isFadingOut,
@@ -75,18 +75,12 @@ export function CommentBubble({
   // A sent comment fades back so it reads as "already pushed" without
   // disappearing (it stays editable/removable). A bubble mid-edit takes
   // precedence and fades fully out as the draft crossfades in.
-  // The bubble's double-click edits: an action's clicks stay with it.
-  const act = (fn: () => void) => (e: MouseEvent) => {
-    e.stopPropagation();
-    fn();
-  };
   const action = (title: string, icon: ReactNode, fn: () => void, destructive = false) => (
     <IconButton
       size="sm"
       title={title}
       variant={destructive ? 'destructive' : 'default'}
-      onClick={act(fn)}
-      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={fn}
     >
       {icon}
     </IconButton>
@@ -107,7 +101,6 @@ export function CommentBubble({
         tailLeftPx={tailLeftPx}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
-        onDoubleClick={onDoubleClick}
         rule={kind === 'note' ? 'dashed' : 'solid'}
       >
         <div className="flex flex-col gap-2">
@@ -120,7 +113,7 @@ export function CommentBubble({
             movedFrom={movedFrom}
             actions={
               <div className="flex items-center opacity-0 transition-opacity group-hover/bubble:opacity-100 focus-within:opacity-100">
-                {action('Edit', <Pencil size={14} strokeWidth={1.8} />, onDoubleClick)}
+                {action('Edit', <Pencil size={14} strokeWidth={1.8} />, onEdit)}
                 {onPromote &&
                   action(
                     'Make it a comment for the author',

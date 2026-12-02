@@ -343,7 +343,7 @@ export function createCommentsBinding(page: Page) {
       composer.set({ ...composer.get(), range: lines });
     },
 
-    /** Open the composer over an existing comment (a double-click on it). */
+    /** Open the composer over an existing comment (its Edit action). */
     beginEdit(comment: DiffComment): void {
       const range = bound?.rangeOf(comment);
       if (!range) return;

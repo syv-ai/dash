@@ -135,8 +135,7 @@ export function PostedComment({
 /**
  * A comment that is only here: the person's or the agent's draft (a reply, a
  * line comment, the review's summary). Its "Draft" badge tells it from a
- * posted one; a double click edits it, as a comment's bubble in the editor
- * does, and its actions edit, demote and delete; a reply on the own PR posts
+ * posted one; its actions edit, demote and delete it; a reply on the own PR posts
  * from here, any other draft with Finish review.
  */
 export function DraftComment({
@@ -161,37 +160,28 @@ export function DraftComment({
   if (editing) {
     return <DraftEditor comment={draft} mentions={mentions} onDone={() => setEditing(false)} />;
   }
-  // The comment's double click edits; its controls' clicks stay their own.
-  const own = (node: ReactNode) => (
-    <div className="contents" onDoubleClick={(e) => e.stopPropagation()}>
-      {node}
-    </div>
-  );
   return (
-    <div onDoubleClick={() => setEditing(true)}>
-      <CommentFrame
-        avatar={<Avatar name={agent ? 'Agent' : 'You'} icon={agent ? Bot : Pencil} />}
-        name={agent ? 'Agent' : 'You'}
-        badge={
-          <>
-            <DraftBadge />
-            {moved && draft.commit && <MovedBadge from={draft.commit} />}
-          </>
-        }
-        subtitle={place && own(place)}
-        actions={own(<DraftActions comment={draft} onEdit={() => setEditing(true)} />)}
-        footer={
-          postReply &&
-          draft.replyTo &&
-          own(
-            <div className="flex flex-wrap justify-end gap-1.5">
-              <PostReplyButtons draft={draft} postReply={postReply} />
-            </div>,
-          )
-        }
-      >
-        <Markdown text={draft.text} />
-      </CommentFrame>
-    </div>
+    <CommentFrame
+      avatar={<Avatar name={agent ? 'Agent' : 'You'} icon={agent ? Bot : Pencil} />}
+      name={agent ? 'Agent' : 'You'}
+      badge={
+        <>
+          <DraftBadge />
+          {moved && draft.commit && <MovedBadge from={draft.commit} />}
+        </>
+      }
+      subtitle={place}
+      actions={<DraftActions comment={draft} onEdit={() => setEditing(true)} />}
+      footer={
+        postReply &&
+        draft.replyTo && (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <PostReplyButtons draft={draft} postReply={postReply} />
+          </div>
+        )
+      }
+    >
+      <Markdown text={draft.text} />
+    </CommentFrame>
   );
 }

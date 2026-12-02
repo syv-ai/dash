@@ -78,7 +78,7 @@ export function BubbleStack({
             tailLeftPx={tailLeftPx}
             onMouseEnter={() => onBubbleHover(c.id)}
             onMouseLeave={() => onBubbleHover(null)}
-            onDoubleClick={() => onEdit(c)}
+            onEdit={() => onEdit(c)}
             onDelete={() => onDelete(c.id)}
             onReopen={() => onReopen(c.id)}
             isFadingOut={c.id === editingId}
