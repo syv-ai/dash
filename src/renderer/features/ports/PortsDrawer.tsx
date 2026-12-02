@@ -69,7 +69,6 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
           {state.anyRunnable && (
             <IconButton
               size="sm"
-              variant="destructive"
               title="Stop all services"
               onClick={stopAll}
               disabled={!state.anyRunning || stoppingAll}

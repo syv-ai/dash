@@ -104,7 +104,6 @@ function PortRow({
             {(showRun || showStop) && (
               <IconButton
                 size="sm"
-                variant={showStop ? 'destructive' : 'default'}
                 title={showStop ? `Stop ${port.label}` : `Run: ${port.runCommand}`}
                 disabled={busy}
                 onClick={() => void runStop()}
