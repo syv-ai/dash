@@ -5,7 +5,8 @@
 //   node scripts/guard/planRefs.mjs   checks scripts/ and the Markdown and HTML the repo ships
 //   (src/ is checked by the eslint rule below, so an agent's edit hears it at once)
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -76,26 +77,30 @@ export const noPlanRefsRule = {
 
 // Outside src: scripts (their comments, by line) and the Markdown and HTML
 // pages the repo ships. Release notes are user-facing prose and docs/plans is the logs.
-const SCRIPT_DIRS = ['scripts'];
+const SCRIPT_DIR = /^scripts\//;
 const SCRIPT_FILE = /\.(?:m?js|cjs|ts|sh)$/;
-const MARKDOWN = ['CLAUDE.md', 'README.md', 'src/main/CLAUDE.md', 'src/renderer/CLAUDE.md'];
-const MARKDOWN_DIRS = ['docs', '.claude/skills'];
+const MARKDOWN = new Set([
+  'CLAUDE.md',
+  'README.md',
+  'src/main/CLAUDE.md',
+  'src/renderer/CLAUDE.md',
+]);
+const MARKDOWN_DIR = /^(?:docs|\.claude\/skills)\//;
 const PAGE_FILE = /\.(?:md|html)$/;
-const SKIP = /(?:^|\/)(?:node_modules|__tests__|plans)(?:\/|$)|^scripts\/guard\/planRefs\.mjs$/;
+const SKIP = /(?:^|\/)(?:__tests__|plans)(?:\/|$)|^scripts\/guard\/planRefs\.mjs$/;
 
-function walk(dir, keep) {
-  const abs = join(ROOT, dir);
-  let names;
-  try {
-    names = readdirSync(abs);
-  } catch {
-    return [];
-  }
-  return names.flatMap((name) => {
-    const rel = join(dir, name);
-    if (SKIP.test(rel)) return [];
-    return statSync(join(ROOT, rel)).isDirectory() ? walk(rel, keep) : keep(rel) ? [rel] : [];
-  });
+/**
+ * The files the repo ships: tracked or new, never gitignored. Walking the folders
+ * would also read ignored ones (docs/specs), which only some checkouts have.
+ */
+function shippedFiles() {
+  return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\0')
+    .filter((f) => f && !SKIP.test(f));
 }
 
 /** A script line's comment text: after `//` or `#`, or inside a block comment's line. */
@@ -106,15 +111,13 @@ const scriptComment = (line) => {
 
 /** Every planning reference outside src, as `file:line  match (what)`. */
 export function planRefsOutsideSrc() {
-  const files = [
-    ...SCRIPT_DIRS.flatMap((d) => walk(d, (f) => SCRIPT_FILE.test(f))).map((f) => [
-      f,
-      scriptComment,
-    ]),
-    ...[...MARKDOWN, ...MARKDOWN_DIRS.flatMap((d) => walk(d, (f) => PAGE_FILE.test(f)))].map(
-      (f) => [f, (line) => line],
-    ),
-  ];
+  const files = shippedFiles().flatMap((f) => {
+    if (SCRIPT_DIR.test(f) && SCRIPT_FILE.test(f)) return [[f, scriptComment]];
+    if (MARKDOWN.has(f) || (MARKDOWN_DIR.test(f) && PAGE_FILE.test(f))) {
+      return [[f, (line) => line]];
+    }
+    return [];
+  });
   const out = [];
   for (const [file, textOf] of files) {
     let lines;

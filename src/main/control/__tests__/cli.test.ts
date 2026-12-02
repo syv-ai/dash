@@ -407,10 +407,20 @@ describe('the dashctl script', () => {
     fs.rmSync(userData, { recursive: true, force: true });
   });
 
+  /**
+   * The env without the DASH_* variables of the Dash task this test may run in: its
+   * DASH_CONTROL_DIR would point the script at that Dash instead of the test's server.
+   */
+  const scriptEnv = (extraEnv: Record<string, string> = {}): Record<string, string> => {
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v !== undefined && !k.startsWith('DASH_')) env[k] = v;
+    }
+    return { ...env, ...extraEnv };
+  };
+
   const run = (args: string[], input?: string, extraEnv: Record<string, string> = {}) => {
-    const env: NodeJS.ProcessEnv = { ...process.env, ...extraEnv };
-    if (!('DASH_CALLER' in extraEnv)) delete env.DASH_CALLER;
-    if (!('DASH_TOKEN' in extraEnv)) delete env.DASH_TOKEN;
+    const env = scriptEnv(extraEnv);
     delete env.PWD; // so sh sets it to the cwd below
     // Async: the server answering it runs in this process.
     return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
@@ -505,11 +515,10 @@ describe('the dashctl script', () => {
   });
 
   it.runIf(hasCurl)("doesn't wait on a terminal for stdin", async () => {
-    const env: Record<string, string> = {};
-    for (const [k, v] of Object.entries(process.env)) {
-      if (v !== undefined && k !== 'DASH_CALLER' && k !== 'DASH_TOKEN') env[k] = v;
-    }
-    const term = pty.spawn(script, ['notes', 'write', 'a title'], { env, cwd: userData });
+    const term = pty.spawn(script, ['notes', 'write', 'a title'], {
+      env: scriptEnv(),
+      cwd: userData,
+    });
     let output = '';
     term.onData((d) => (output += d));
     const exitCode = await new Promise<number>((resolve) => {
