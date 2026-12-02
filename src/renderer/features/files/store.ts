@@ -11,6 +11,7 @@ import {
   bus,
   createWatch,
   ipc,
+  unwrap,
   useWatch,
   type StoreModule,
   type Unsubscribe,
@@ -19,7 +20,7 @@ import {
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
   start: async (cwd) => {
-    await ipc().watchHold({ kind: 'tree', cwd });
+    unwrap(await ipc().watchHold({ kind: 'tree', cwd }));
     return () =>
       void ipc()
         .watchRelease({ kind: 'tree', cwd })

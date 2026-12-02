@@ -108,7 +108,7 @@ export interface TaskGroups {
 }
 
 /** A task that never ran: asleep with no session ever dispatched. */
-export const neverRan = (row: TaskStateRow) => row.state === 'asleep' && row.task.jobId === null;
+const neverRan = (row: TaskStateRow) => row.state === 'asleep' && row.task.jobId === null;
 
 /** When this renderer started: a task made since then is "just made". */
 export const LAUNCHED_AT = new Date().toISOString();

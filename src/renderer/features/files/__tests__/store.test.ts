@@ -55,6 +55,16 @@ describe('files store: the tree watch', () => {
     expect(api.watchRelease).not.toHaveBeenCalled();
   });
 
+  it('a refused hold holds nothing, so letting go releases nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.watchHold.mockResolvedValue({ success: false, error: 'No Dash task', code: 'NOT_FOUND' });
+    const release = store.treeWatch.acquire('/r');
+    await settle();
+    release();
+    await settle();
+    expect(api.watchRelease).not.toHaveBeenCalled();
+  });
+
   it('teardown drops the subscription', () => {
     stops.splice(0).forEach((stop) => stop());
     expect(platform.bus.counts()).toEqual({});

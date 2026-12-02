@@ -30,8 +30,11 @@ export const useMemoryBadges = create<MemoryBadges>((set) => ({
   newCounts: {},
   markSeen: async (projectId) => {
     set((s) => ({ newCounts: { ...s.newCounts, [projectId]: 0 } }));
-    const resp = await ipc().memoryMarkSeen({ projectId });
-    if (!resp.success) console.warn('[memoryMarkSeen] failed:', resp.error);
+    try {
+      unwrap(await ipc().memoryMarkSeen({ projectId }));
+    } catch (err) {
+      console.warn('[memoryMarkSeen] failed:', err);
+    }
   },
 }));
 
@@ -102,13 +105,12 @@ export const memoryModule: StoreModule = {
         useMemoryBadges.setState((s) => ({ newCounts: { ...s.newCounts, [projectId]: count } })),
       ),
     );
-    void ipc()
-      .memoryNewCounts()
-      .then(
-        (resp) => {
-          if (resp.success && resp.data) useMemoryBadges.setState({ newCounts: resp.data });
-        },
-        (err: unknown) => console.warn('[memoryNewCounts] failed:', err),
-      );
+    void (async () => {
+      try {
+        useMemoryBadges.setState({ newCounts: unwrap(await ipc().memoryNewCounts()) });
+      } catch (err) {
+        console.warn('[memoryNewCounts] failed:', err);
+      }
+    })();
   },
 };
