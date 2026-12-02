@@ -46,10 +46,10 @@ describe('settings registry', () => {
 
   it('registers the phase-1b booleans with correct defaults', () => {
     const byField = Object.fromEntries(SETTINGS_REGISTRY.map((r) => [r.field, r]));
-    expect(byField.showRateLimits!.codec.decode(null)).toBe(true); // boolNotFalse
+    expect(byField.showRateLimits!.codec.decode(null)).toBe(true); // boolDefaultTrue
     expect(byField.showUsageInline!.codec.decode('false')).toBe(false);
-    expect(byField.showPace!.codec.decode(null)).toBe(false); // opt-in (UI-overhaul log D33)
-    // A renamed field, its stored key kept (PR-review log D248).
+    expect(byField.showPace!.codec.decode(null)).toBe(false); // opt-in
+    // A renamed field, its stored key kept.
     expect(byField.showPace!.key).toBe('showBurnRate');
     expect(byField.desktopNotification!.codec.decode(null)).toBe(false); // boolDefaultFalse
     expect(byField.syncShellEnv!.codec.decode('true')).toBe(true);
@@ -64,6 +64,9 @@ describe('settings registry', () => {
     expect(byField.terminalTheme!.codec.decode('legacy')).toBe('default'); // removed palette
     expect(byField.terminalTheme!.codec.decode('nord')).toBe('nord');
     expect(byField.notificationSound!.codec.decode(null)).toBe('off');
+    expect(byField.notificationSound!.codec.decode('chime')).toBe('chime');
+    // A sound Dash no longer ships plays nothing rather than a missing file.
+    expect(byField.notificationSound!.codec.decode('gone')).toBe('off');
   });
 
   it('registers the phase-1d json settings', () => {
@@ -108,7 +111,9 @@ describe('settings registry', () => {
   it('registers the phase-1i panel-collapse settings', () => {
     const byField = Object.fromEntries(SETTINGS_REGISTRY.map((r) => [r.field, r]));
     expect(byField.sidebarCollapsed!.codec.decode(null)).toBe(false);
-    expect(byField.changesPanelCollapsed!.codec.decode('true')).toBe(true);
+    expect(byField.taskSidebarCollapsed!.codec.decode('true')).toBe(true);
+    // Renamed in code; the stored key stays, so the collapse carries over.
+    expect(byField.taskSidebarCollapsed!.key).toBe('changesPanelCollapsed');
     expect(byField.shellDrawerCollapsed!.codec.decode(null)).toBe(false);
     expect(byField.portsDrawerCollapsed!.codec.decode(null)).toBe(true); // boolDefaultTrue
   });

@@ -41,7 +41,7 @@ export function MainContent() {
   const tasks = useProjects(useShallow(selectActiveProjectTasks));
   const archivedTasks = useProjects(useShallow((s) => selectArchivedTasks(s, s.activeProjectId)));
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  const inspectorCollapsed = useSettings((s) => s.changesPanelCollapsed);
+  const inspectorCollapsed = useSettings((s) => s.taskSidebarCollapsed);
   // The terminal palette's background: the sheet takes it so the Claude
   // terminal sits flush (the default palette's is the well).
   const terminalThemeId = useSettings((s) => s.terminalTheme);

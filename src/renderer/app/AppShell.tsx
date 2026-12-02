@@ -39,28 +39,30 @@ import {
   useLayout,
 } from './layout/layoutStore';
 
-/** The shell group's panels; the task sidebar mounts only with an active task. */
+/** The shell group's panels; the task sidebar mounts only with an active task.
+ *  Its id stays "changes": the shell's autosave keys the saved sizes by panel
+ *  id, so a new id would forget every saved layout. */
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
 
 export function App() {
   const activeProjectId = useProjects((s) => s.activeProjectId);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  const changesPanelCollapsed = useSettings((s) => s.changesPanelCollapsed);
+  const taskSidebarCollapsed = useSettings((s) => s.taskSidebarCollapsed);
 
   // Panels take their collapsed state at launch as their default size, and
   // keep it: a changing defaultSize re-registers the panel, which forgets the
   // size to expand back to.
   const [startedCollapsed] = useState(() => {
-    const { sidebarCollapsed, changesPanelCollapsed } = useSettings.getState();
-    return { sidebar: sidebarCollapsed, inspector: changesPanelCollapsed };
+    const { sidebarCollapsed, taskSidebarCollapsed } = useSettings.getState();
+    return { sidebar: sidebarCollapsed, inspector: taskSidebarCollapsed };
   });
   const { refs, actions } = layout;
   const sidebarMotion = useLayout((s) => s.motion);
   const leftHold = useLayout((s) => s.leftHold);
   const motionPhase = useLayout((s) => s.motionPhase);
   const sidebarAnimating = useLayout((s) => s.sidebarAnimating);
-  const changesAnimating = useLayout((s) => s.changesAnimating);
+  const taskSidebarAnimating = useLayout((s) => s.taskSidebarAnimating);
   const sidebarMinPx = useLayout(sidebarMinSize);
   const inspectorMinPx = useLayout(inspectorMinSize);
   // Only the id: the task's own updates (its token stats) re-render what shows it, not the shell.
@@ -72,7 +74,7 @@ export function App() {
   // restoring before it, not on the ease's first frame.
   const sidebarRail = sidebarCollapsed && !(motionPhase === 'easing' && sidebarAnimating);
   // The task sidebar shows its rail once it has closed and until it opens.
-  const taskRailed = changesPanelCollapsed && !sidebarMotion;
+  const taskRailed = taskSidebarCollapsed && !sidebarMotion;
 
   return (
     <div
@@ -118,7 +120,7 @@ export function App() {
 
         <ResizablePanel
           id="main"
-          animate={sidebarAnimating || changesAnimating}
+          animate={sidebarAnimating || taskSidebarAnimating}
           minSize={MAIN_MIN_PX}
         >
           <ErrorBoundary area="This view" resetKey={activeTaskId ?? activeProjectId}>
@@ -132,7 +134,7 @@ export function App() {
             <ResizablePanel
               id="changes"
               panelRef={refs.inspectorPanel}
-              animate={changesAnimating}
+              animate={taskSidebarAnimating}
               defaultSize={startedCollapsed.inspector ? RAIL_PX : '26%'}
               // Never narrower than its view tabs' labels, once measured.
               minSize={inspectorMinPx}

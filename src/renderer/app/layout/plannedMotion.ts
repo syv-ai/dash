@@ -36,7 +36,7 @@ export interface PlannedMotion {
    *  superseded before its move lands it at once, without the ease, so a
    *  quick second toggle never loses the first. Its own cancel drops it. */
   run(plan: MotionPlan): () => void;
-  /** Moves the panels at once, at no ease (a task switch, D199): supersedes
+  /** Moves the panels at once, at no ease (a task switch): supersedes
    *  the running plan without landing the move it owes, which was for the
    *  layout being left. */
   land(plan: Pick<MotionPlan, 'move' | 'done'>): void;
@@ -44,7 +44,7 @@ export interface PlannedMotion {
   stop(): void;
   /** Ends the running motion at once, its layout kept: a move it still owes
    *  lands, unheld and without the ease, and its `done` runs (a task switch
-   *  that keeps the shell's state, D199, D201), every `animate` flag
+   *  that keeps the shell's state), every `animate` flag
    *  cleared. Nothing running: nothing to do. */
   finish(): void;
   /** The ease in force, for clearing panels' `animate` flags: the slower
@@ -53,12 +53,12 @@ export interface PlannedMotion {
 }
 
 /**
- * The shell's planned motion (PR-review log D258, D262, D264, D266), one for every way its
- * sidebars move, so they can't drift: the content takes its held layout first
- * (`held`: it paints, clipped by the panel), then, once frames settle, every
- * panel eases (`easing`), and the content lets go after. A new motion
+ * The shell's planned motion, one for every way its sidebars move, so they
+ * can't drift: the content takes its held layout first (`held`: it paints,
+ * clipped by the panel), then, once frames settle, every panel eases
+ * (`easing`), and the content lets go after. A new motion
  * supersedes the one running: one not yet moved moves at once, unheld. A
- * task switch lands instead (`land`, D199): no hold, no ease.
+ * task switch lands instead (`land`): no hold, no ease.
  */
 export function createPlannedMotion({
   onState,
@@ -67,7 +67,7 @@ export function createPlannedMotion({
 }: {
   onState: (state: MotionState | null) => void;
   measureLeft: () => PanelExtent | null;
-  animate: (panels: { changes?: boolean; sidebar?: boolean }) => void;
+  animate: (panels: { taskSidebar?: boolean; sidebar?: boolean }) => void;
 }): PlannedMotion {
   let running = false;
   // The running plan set the panels' `animate` flags and its ease hasn't
@@ -89,7 +89,7 @@ export function createPlannedMotion({
     running = false;
     if (flagged || allFlags) {
       flagged = false;
-      animate({ changes: false, sidebar: false });
+      animate({ taskSidebar: false, sidebar: false });
     }
     onState(null);
     ending(how);
@@ -117,7 +117,7 @@ export function createPlannedMotion({
       const ease = () => {
         owed = false;
         flagged = true;
-        animate(plan.movesLeft ? { changes: true, sidebar: true } : { changes: true });
+        animate(plan.movesLeft ? { taskSidebar: true, sidebar: true } : { taskSidebar: true });
         const leftBefore = plan.movesLeft ? measureLeft() : null;
         const width = plan.move();
         const leftAfter = leftBefore && measureLeft();
@@ -128,13 +128,13 @@ export function createPlannedMotion({
           running = false;
           flagged = false;
           endRunning = () => {};
-          animate({ changes: false, sidebar: false });
+          animate({ taskSidebar: false, sidebar: false });
           onState(null);
           plan.done?.();
         }, panelEaseMs(EXPAND_EASE_MS));
       };
       // The ease starts once the held layout has painted and its long frames
-      // are over, from a task of its own (PR-review log D112): a transition's
+      // are over, from a task of its own: a transition's
       // clock starts at the frame its style change lands in.
       const settleThenEase = () => {
         cancelSettle = whenFramesSettle(ease, SETTLE_CAP_MS);

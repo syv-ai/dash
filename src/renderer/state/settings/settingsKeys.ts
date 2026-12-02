@@ -3,7 +3,6 @@ import {
   str,
   boolDefaultTrue,
   boolDefaultFalse,
-  boolNotFalse,
   strEnum,
   json,
   jsonParsed,
@@ -15,8 +14,9 @@ import {
   TERMINAL_THEME_IDS,
   clampKeptReady,
   type AutoSleepAfter,
+  type TerminalThemeId,
 } from './domains';
-import type { NotificationSound } from '@renderer/platform';
+import { NOTIFICATION_SOUNDS, type NotificationSound } from '@renderer/platform';
 import {
   PERMISSION_MODES,
   TASK_MODELS,
@@ -30,15 +30,15 @@ import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
 import { parseKeybindings, type KeyBindingMap } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 
-/** The slice of settings managed by settingsStore. Grows as fields migrate. */
+/** Every setting settingsStore holds. */
 export interface SettingsState {
-  /** System follows the OS's appearance (lib/theme.ts, hooks/useIsDark). */
+  /** System follows the OS's appearance (state/settings/theme.ts, useIsDark). */
   theme: ThemeChoice;
   showTaskTokens: boolean;
   showTaskCost: boolean;
   showRateLimits: boolean;
   showUsageInline: boolean;
-  /** Pace beside the limits in the right sidebar's usage row (UI-overhaul log D33). */
+  /** Pace beside the limits in the task sidebar's usage row; opt-in. */
   showPace: boolean;
   /** The left sidebar's view: the project tree (the default) or the
    *  state-ordered task list. */
@@ -55,7 +55,7 @@ export interface SettingsState {
    *  through dashctl. Off by default. */
   orchestratorAccess: boolean;
   notificationSound: NotificationSound;
-  terminalTheme: string;
+  terminalTheme: TerminalThemeId;
   terminalFontFamily: string;
   /** "Terminals kept ready": how many recently viewed task terminals stay
    *  ready, attach client and all (see keptTerminals). Clamped to
@@ -77,11 +77,11 @@ export interface SettingsState {
   commitAttribution: string | undefined;
   preferredIDE: string;
   /** Where a file path clicked in a terminal opens: the task's own editor, or
-   *  the external one (lib/openFileLink). */
+   *  the external one (`openFileLink`, features/editor). */
   openFilesIn: 'dash' | 'ide';
   keybindings: KeyBindingMap;
   sidebarCollapsed: boolean;
-  changesPanelCollapsed: boolean;
+  taskSidebarCollapsed: boolean;
   shellDrawerCollapsed: boolean;
   portsDrawerCollapsed: boolean;
   autoUpdateEnabled: boolean;
@@ -96,7 +96,7 @@ export interface SettingsState {
   systemHealthIcon: boolean;
   /** Put a session to sleep once it has rested, seen, this long (autoSleep.ts). Off by default. */
   autoSleepAfter: AutoSleepAfter;
-  /** Added link schemes and what opens without asking (D167); change it through `setLinks`. */
+  /** Added link schemes and what opens without asking; change it through `setLinks`. */
   links: LinkSettings;
 }
 
@@ -133,9 +133,9 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('theme', 'theme', strEnum(THEME_CHOICES, 'system')),
   entry('showTaskTokens', 'showTaskTokens', boolDefaultTrue()),
   entry('showTaskCost', 'showTaskCost', boolDefaultTrue()),
-  entry('showRateLimits', 'showRateLimits', boolNotFalse()),
-  entry('showUsageInline', 'showUsageInline', boolNotFalse()),
-  // Renamed from showBurnRate (PR-review log D248); the stored key stays, so the opt-in
+  entry('showRateLimits', 'showRateLimits', boolDefaultTrue()),
+  entry('showUsageInline', 'showUsageInline', boolDefaultTrue()),
+  // Renamed from showBurnRate; the stored key stays, so the opt-in
   // carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),
   // Removed keys (showActiveTasksSection, showContextUsageOnTaskCards,
@@ -149,9 +149,9 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('syncShellEnv', 'syncShellEnv', boolDefaultFalse()),
   entry('stopSessionsOnQuit', 'stopSessionsOnQuit', boolDefaultFalse()),
   entry('orchestratorAccess', 'orchestratorAccess', boolDefaultFalse()),
-  entry('notificationSound', 'notificationSound', str('off') as Codec<NotificationSound>),
+  entry('notificationSound', 'notificationSound', strEnum(NOTIFICATION_SOUNDS, 'off')),
   // A removed palette (e.g. the old 'legacy') falls back to the default.
-  entry('terminalTheme', 'terminalTheme', strEnum<string>(TERMINAL_THEME_IDS, 'default')),
+  entry('terminalTheme', 'terminalTheme', strEnum(TERMINAL_THEME_IDS, 'default')),
   entry('terminalFontFamily', 'terminalFontFamily', str('system')),
   // parseFloat gives NaN for absent, empty or garbage values; clampKeptReady
   // maps NaN to the default.
@@ -186,7 +186,8 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('openFilesIn', 'openFilesIn', strEnum(['dash', 'ide'] as const, 'dash')),
   entry('keybindings', 'keybindings', keybindingsCodec()),
   entry('sidebarCollapsed', 'sidebarCollapsed', boolDefaultFalse()),
-  entry('changesPanelCollapsed', 'changesPanelCollapsed', boolDefaultFalse()),
+  // Renamed from changesPanelCollapsed; the stored key stays, so the collapse carries over.
+  entry('taskSidebarCollapsed', 'changesPanelCollapsed', boolDefaultFalse()),
   entry('shellDrawerCollapsed', 'shellDrawerCollapsed', boolDefaultFalse()),
   entry('portsDrawerCollapsed', 'portsDrawerCollapsed', boolDefaultTrue()),
   entry('autoUpdateEnabled', 'autoUpdateEnabled', boolDefaultTrue()),

@@ -3,7 +3,6 @@ import {
   str,
   boolDefaultTrue,
   boolDefaultFalse,
-  boolNotFalse,
   strEnum,
   json,
   jsonParsed,
@@ -19,22 +18,18 @@ describe('str codec', () => {
 });
 
 describe('boolean codecs', () => {
-  const codecs = { boolDefaultTrue, boolDefaultFalse, boolNotFalse };
+  const codecs = { boolDefaultTrue, boolDefaultFalse };
 
-  // 'yes' (a hand-edited store) is where boolDefaultTrue and boolNotFalse part.
+  // 'yes' (a hand-edited store) falls back to the default.
   it.each([
     ['boolDefaultTrue', null, true],
     ['boolDefaultTrue', 'true', true],
     ['boolDefaultTrue', 'false', false],
-    ['boolDefaultTrue', 'yes', false],
+    ['boolDefaultTrue', 'yes', true],
     ['boolDefaultFalse', null, false],
     ['boolDefaultFalse', 'true', true],
     ['boolDefaultFalse', 'false', false],
     ['boolDefaultFalse', 'yes', false],
-    ['boolNotFalse', null, true],
-    ['boolNotFalse', 'true', true],
-    ['boolNotFalse', 'false', false],
-    ['boolNotFalse', 'yes', true],
   ] as const)('%s decodes %s as %s', (codec, raw, expected) => {
     expect(codecs[codec]().decode(raw)).toBe(expected);
   });

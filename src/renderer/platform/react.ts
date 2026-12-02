@@ -1,7 +1,8 @@
 /**
  * The platform primitives as hooks. Thin on purpose: the rules live in
  * `resource.ts`, `watch.ts` and `clock.ts`, where Node tests reach them. One
- * of the few files where a React effect is allowed (refactor plan D10).
+ * of the few files where a React effect is allowed: stores own side effects,
+ * and these hooks only tie a primitive to a component's life.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
@@ -124,10 +125,9 @@ export function useSettledTrack(
   const reported = useRef(value);
   useEffect(() => {
     if (value === reported.current) return;
-    const timer = setTimeout(() => {
+    return clock.after(settleMs, () => {
       reported.current = value;
       track(event, { [property]: value });
-    }, settleMs);
-    return () => clearTimeout(timer);
+    });
   }, [event, property, value, settleMs]);
 }

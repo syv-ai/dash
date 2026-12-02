@@ -206,14 +206,14 @@ describe('narrow ⇄ expanded', () => {
     chunk.resolve();
     await vi.advanceTimersByTimeAsync(300);
     expect(state().motionPhase).toBe('easing');
-    expect(state()).toMatchObject({ changesAnimating: true, sidebarAnimating: true });
+    expect(state()).toMatchObject({ taskSidebarAnimating: true, sidebarAnimating: true });
     expect(left.collapsed).toBe(true);
     expect(px(inspector.pct)).toBeCloseTo(held.width, 0);
     await settle();
     expect(state()).toMatchObject({
       motion: null,
       motionPhase: null,
-      changesAnimating: false,
+      taskSidebarAnimating: false,
       sidebarAnimating: false,
     });
     // The narrow width it left is kept for going back.
@@ -307,7 +307,7 @@ describe('narrow ⇄ expanded', () => {
     expect(state().motion).toBeNull();
     await Promise.resolve();
     // At once, no ease: the expanded width, the left sidebar's room taken.
-    expect(state()).toMatchObject({ motion: null, motionPhase: null, changesAnimating: false });
+    expect(state()).toMatchObject({ motion: null, motionPhase: null, taskSidebarAnimating: false });
     expect(inspector.pct).toBeGreaterThan(26);
     expect(left.collapsed).toBe(true);
   });
@@ -346,7 +346,7 @@ describe('leaving the task', () => {
     layout.refs.inspectorPanel(null);
     inspector.phase = 'dead';
     expect(() => settle()).not.toThrow();
-    expect(state()).toMatchObject({ motion: null, changesAnimating: false });
+    expect(state()).toMatchObject({ motion: null, taskSidebarAnimating: false });
   });
 });
 
@@ -357,7 +357,7 @@ describe('a task switch', () => {
     expect(state()).toMatchObject({
       motion: null,
       motionPhase: null,
-      changesAnimating: false,
+      taskSidebarAnimating: false,
       sidebarAnimating: false,
     });
 
@@ -653,7 +653,7 @@ describe('a shown file', () => {
   beforeEach(() => {
     useEditorTabs.setState({ shown: {} });
     useListFold.setState({ listFolded: false });
-    useSettings.setState({ changesPanelCollapsed: false });
+    useSettings.setState({ taskSidebarCollapsed: false });
   });
 
   it('opens its editor expanded, then folds the list beside it once on screen', async () => {
@@ -667,7 +667,7 @@ describe('a shown file', () => {
 
   it('behind a collapsed sidebar, it comes out of its rail first', async () => {
     mount({ inspectorCollapsed: true });
-    useSettings.setState({ changesPanelCollapsed: true });
+    useSettings.setState({ taskSidebarCollapsed: true });
     show();
     await flush();
     expect(state().expanded).toBe(true);
@@ -695,5 +695,16 @@ describe('a shown file', () => {
     expect(useEditors.getState().byCwd[t2.path]).toBeDefined();
     expect(useListFold.getState().listFolded).toBe(true);
     expect(shown('t2')?.onScreen).toBe(true);
+  });
+});
+
+describe('teardown', () => {
+  it("cancels a panel's pending animate clear", async () => {
+    layout.useLayout.setState({ taskSidebarAnimating: true });
+    layout.actions.inspectorCollapsed();
+    stop();
+    stop = () => {};
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(state().taskSidebarAnimating).toBe(true);
   });
 });

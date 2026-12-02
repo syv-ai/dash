@@ -32,8 +32,12 @@ describe('settingsStore generated actions', () => {
     }
   });
 
-  it('updater-capable actions accept either a value or a function', () => {
+  it('every setter accepts either a value or a function of the current one', () => {
     const s = useSettings.getState();
+    s.setShowTaskCost(true);
+    s.setShowTaskCost((v) => !v);
+    expect(useSettings.getState().showTaskCost).toBe(false);
+
     s.setUnseenTaskIds(new Set(['a']));
     expect([...useSettings.getState().unseenTaskIds]).toEqual(['a']);
     s.setUnseenTaskIds((prev) => new Set([...prev, 'b']));

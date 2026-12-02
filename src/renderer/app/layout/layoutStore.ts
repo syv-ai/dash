@@ -23,7 +23,7 @@ import {
   useEditors,
   useEditorTabs,
 } from '@renderer/features/editor';
-import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
+import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
@@ -93,7 +93,7 @@ export interface LayoutState {
   motionPhase: SidebarMotion['phase'] | null;
   /** The panels' `animate` flags: set as a move starts, cleared once eased. */
   sidebarAnimating: boolean;
-  changesAnimating: boolean;
+  taskSidebarAnimating: boolean;
   /** The view tabs' least width (px), once measured. */
   sidebarTabsPx: number | undefined;
   inspectorTabsPx: number | undefined;
@@ -133,7 +133,7 @@ const INITIAL: LayoutState = {
   leftHold: null,
   motionPhase: null,
   sidebarAnimating: false,
-  changesAnimating: false,
+  taskSidebarAnimating: false,
   sidebarTabsPx: undefined,
   inspectorTabsPx: undefined,
 };
@@ -190,9 +190,9 @@ export function createLayout() {
         motion: state?.hold ? { ...state.hold, phase: state.phase } : null,
         leftHold: state?.left ?? null,
       }),
-    animate: ({ changes, sidebar }) =>
+    animate: ({ taskSidebar, sidebar }) =>
       set({
-        ...(changes !== undefined && { changesAnimating: changes }),
+        ...(taskSidebar !== undefined && { taskSidebarAnimating: taskSidebar }),
         ...(sidebar !== undefined && { sidebarAnimating: sidebar }),
       }),
   });
@@ -202,8 +202,15 @@ export function createLayout() {
     const id = useProjects.getState().activeTaskId;
     if (id) requestAnimationFrame(() => deps.focusTask(id));
   };
-  const clearAnimating = (flag: 'sidebarAnimating' | 'changesAnimating', ms: number) =>
-    setTimeout(() => set({ [flag]: false }), ms);
+  // Cancelled on teardown, so a clear can't land on the next init's store.
+  const pendingClears = new Set<() => void>();
+  const clearAnimating = (flag: 'sidebarAnimating' | 'taskSidebarAnimating', ms: number) => {
+    const cancel = clock.after(ms, () => {
+      pendingClears.delete(cancel);
+      set({ [flag]: false });
+    });
+    pendingClears.add(cancel);
+  };
 
   // Hide ⇄ show is the planned motion too: hiding, the content stays,
   // clipped by the closing panel, until it has closed; showing, it is there at
@@ -569,16 +576,16 @@ export function createLayout() {
           ),
         );
         sizeBeforeTui = panel.getSize().asPercentage;
-        set({ changesAnimating: true });
+        set({ taskSidebarAnimating: true });
         panel.resize(`${targetPct}%`);
-        clearAnimating('changesAnimating', panelEaseMs());
+        clearAnimating('taskSidebarAnimating', panelEaseMs());
       } else {
         const prev = sizeBeforeTui;
         sizeBeforeTui = null;
         if (prev === null || panel.isCollapsed()) return;
-        set({ changesAnimating: true });
+        set({ taskSidebarAnimating: true });
         panel.resize(`${prev}%`);
-        clearAnimating('changesAnimating', panelEaseMs());
+        clearAnimating('taskSidebarAnimating', panelEaseMs());
       }
     },
 
@@ -593,15 +600,15 @@ export function createLayout() {
     },
     inspectorCollapsed() {
       expandedAtCollapse = get().expanded;
-      useSettings.getState().setChangesPanelCollapsed(true);
-      clearAnimating('changesAnimating', motion.easeNow());
+      useSettings.getState().setTaskSidebarCollapsed(true);
+      clearAnimating('taskSidebarAnimating', motion.easeNow());
     },
     /** The panel comes back at the width it collapsed from, unless it went
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
      *  quit with the editor shown). */
     inspectorExpanded() {
-      useSettings.getState().setChangesPanelCollapsed(false);
-      clearAnimating('changesAnimating', motion.easeNow());
+      useSettings.getState().setTaskSidebarCollapsed(false);
+      clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
       if (!panel) return;
       const width = widthOnShow({
@@ -645,7 +652,7 @@ export function createLayout() {
 
   /** The task sidebar shows its rail: once it has closed and until it opens
    *  (`AppShell`'s `taskRailed`). */
-  const inspectorRailed = () => useSettings.getState().changesPanelCollapsed && !get().motion;
+  const inspectorRailed = () => useSettings.getState().taskSidebarCollapsed && !get().motion;
 
   /** The active task, its file `dashctl show`n and still to come on screen
    *  (its nonce), and whether the task sidebar shows its editor expanded
@@ -706,6 +713,8 @@ export function createLayout() {
       add(() => {
         cancelExpandPlan();
         motion.stop();
+        for (const cancel of pendingClears) cancel();
+        pendingClears.clear();
         deps = NO_DEPS;
       });
     },

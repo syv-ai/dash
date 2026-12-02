@@ -3,10 +3,10 @@ import { createPlannedMotion, type MotionState } from '../plannedMotion';
 
 /*
  * The shell's planned motion on its own: what a plan ending early leaves the
- * panels' `animate` flags at, and a task switch landing at once (D199).
+ * panels' `animate` flags at, and a task switch landing at once.
  */
 
-type Flags = { changes: boolean; sidebar: boolean };
+type Flags = { taskSidebar: boolean; sidebar: boolean };
 
 let flags: Flags;
 let states: (MotionState | null)[];
@@ -19,7 +19,7 @@ beforeEach(() => {
     setTimeout(() => cb(Date.now()), 16),
   );
   vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
-  flags = { changes: false, sidebar: false };
+  flags = { taskSidebar: false, sidebar: false };
   states = [];
   motion = createPlannedMotion({
     onState: (s) => states.push(s),
@@ -50,27 +50,27 @@ async function easing() {
 describe('stop', () => {
   it('mid-ease clears the flags the plan set', async () => {
     await easing();
-    expect(flags).toEqual({ changes: true, sidebar: true });
+    expect(flags).toEqual({ taskSidebar: true, sidebar: true });
     motion.stop();
-    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
     expect(states.at(-1)).toBeNull();
   });
 
   it("leaves a flag no plan set (another ease's) as it is", () => {
-    flags.changes = true;
+    flags.taskSidebar = true;
     motion.stop();
-    expect(flags.changes).toBe(true);
+    expect(flags.taskSidebar).toBe(true);
   });
 });
 
 describe('land', () => {
   it('moves and ends at once, its flags cleared and no state held', () => {
-    flags = { changes: true, sidebar: true };
+    flags = { taskSidebar: true, sidebar: true };
     const plan = { move: vi.fn(), done: vi.fn() };
     motion.land(plan);
     expect(plan.move).toHaveBeenCalledTimes(1);
     expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
     expect(states.at(-1)).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe('land', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(plan.move).toHaveBeenCalledTimes(1);
     expect(plan.done).not.toHaveBeenCalled();
-    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
     expect(states.at(-1)).toBeNull();
   });
 });
@@ -112,7 +112,7 @@ describe('finish', () => {
     motion.finish();
     expect(plan.move).toHaveBeenCalledTimes(1);
     expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
     expect(states.at(-1)).toBeNull();
   });
 
@@ -125,15 +125,15 @@ describe('finish', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(plan.move).toHaveBeenCalledTimes(1);
     expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
     expect(states.at(-1)).toBeNull();
   });
 
   it("clears a flag another ease set, so the landed move doesn't ease", async () => {
     motion.run({ move: vi.fn() });
-    flags.changes = true;
+    flags.taskSidebar = true;
     motion.finish();
-    expect(flags.changes).toBe(false);
+    expect(flags.taskSidebar).toBe(false);
   });
 
   it('does nothing with no motion running', () => {

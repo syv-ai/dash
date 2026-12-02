@@ -10,19 +10,14 @@ export function str(def: string): Codec<string> {
   return { decode: (raw) => (raw === null ? def : raw), encode: (v) => v };
 }
 
-/** Boolean stored as 'true'/'false', defaulting to true when the key is absent. */
+/** Boolean stored as 'true'/'false'; absent or anything but 'false' decodes to true. */
 export function boolDefaultTrue(): Codec<boolean> {
-  return { decode: (raw) => (raw === null ? true : raw === 'true'), encode: (v) => String(v) };
+  return { decode: (raw) => raw !== 'false', encode: (v) => String(v) };
 }
 
-/** Boolean stored as 'true'/'false', defaulting to false when absent. */
+/** Boolean stored as 'true'/'false'; absent or anything but 'true' decodes to false. */
 export function boolDefaultFalse(): Codec<boolean> {
   return { decode: (raw) => raw === 'true', encode: (v) => String(v) };
-}
-
-/** Boolean defaulting to true unless explicitly 'false'. */
-export function boolNotFalse(): Codec<boolean> {
-  return { decode: (raw) => raw !== 'false', encode: (v) => String(v) };
 }
 
 /** String constrained to `allowed`; invalid/absent values fall back to `def`. */
