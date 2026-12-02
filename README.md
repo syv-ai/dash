@@ -20,7 +20,7 @@ The main idea: you open a project, create tasks, and each task gets an isolated 
 - **Azure DevOps** — Search and link ADO work items to tasks. PR detection and branch comments. Per-project ADO configuration with PAT token storage.
 - **Remote control** — Generate a QR code / URL to control a task's terminal from another device.
 - **Activity indicators** — Busy (amber), waiting, idle (green) and sleeping (grey) status per task, driven by Claude Code hooks and reconciled against `claude agents --json`, with desktop notifications and sound alerts (chime, cash, ping, droplet, marimba).
-- **Editor integration** — Open changed files in your editor (Cursor, VS Code, Zed, Vim) with line navigation. Clickable file paths in terminal output.
+- **Editor integration** — Open changed files in your editor (Cursor, VS Code, Zed, or `$VISUAL`/`$EDITOR`) with line navigation. Clickable file paths in terminal output.
 - **Commit attribution** — Configurable co-author line on commits (default, none, or custom text).
 - **Task archiving** — Archive inactive tasks to keep the sidebar clean; restore when needed.
 - **Auto-update** — Background update checking with manual download and install.
@@ -151,7 +151,7 @@ pnpm install  # also rebuilds the native modules for Electron
 pnpm dev      # Vite on port 3000, and Electron pointing at it
 ```
 
-Renderer changes hot-reload; main-process changes need a restart. A dev run keeps its data apart from an installed Dash's, so the two run side by side. [CLAUDE.md](CLAUDE.md) covers the data folders, running on real data, a second dev instance, the smoke and perf runs, and the code's rules.
+Renderer changes hot-reload; main-process changes need a restart. A dev run keeps its data apart from an installed Dash's, so the two run side by side and outside `dashctl` calls keep going to the installed app. [CLAUDE.md](CLAUDE.md) covers the data folders, running on real data, a second dev instance, the smoke and perf runs, and the code's rules.
 
 To rebuild and launch only the main process:
 
@@ -183,7 +183,7 @@ Output goes to `release/`.
 
 ## Default keybindings
 
-⌘ on macOS, Ctrl on Windows and Linux.
+⌘ ⌥ ⇧ on macOS; Ctrl, Alt, Shift on Windows and Linux.
 
 | Shortcut | Action              |
 | -------- | ------------------- |

@@ -10,7 +10,6 @@ import { emptyFixtureFolder, ROOT, seedDatabase, writeStubs } from '../smoke/fix
 
 const EDITED = ['README.md', 'src/main/main.ts', 'src/renderer/app/AppShell.tsx'];
 
-/** Where everything goes under `root`, and the rows to seed. */
 function perfPlan(root, count) {
   const projects = Array.from({ length: count }, (_, i) => ({
     id: `p${i + 1}`,

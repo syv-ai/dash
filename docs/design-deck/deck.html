@@ -2297,7 +2297,7 @@
         {
           id: 'arch-colour',
           title: 'Five state tokens mean agent state',
-          eli5: 'An agent state takes one of five tokens; past nine logged exceptions, the rest is neutral.',
+          eli5: 'An agent state takes one of five tokens; past ten logged exceptions, the rest is neutral.',
           body: {
             kind: 'table',
             head: ['Token', 'Means'],
@@ -3255,7 +3255,7 @@
               items: [
                 "An agent's state: five colours",
                 'Port dot, hook result: allowed',
-                'Nine exceptions, each logged',
+                'Ten exceptions, each logged',
                 'Delete and discard: red',
               ],
             },
@@ -3271,7 +3271,7 @@
           },
           refs: ['docs/styling.md'],
           objections: [
-            'Nine exceptions already: the rule is leaking',
+            'Ten exceptions already: the rule is leaking',
             'All-neutral UI is hard to scan for non-state info',
             'Colour-coded state is hard for colour-blind users',
           ],
