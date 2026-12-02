@@ -13,6 +13,7 @@ import { editorWorkspaceModule } from '@renderer/features/editor/browser';
 import { loadEditorGroups } from '@renderer/features/editor/views';
 import { sidebarModule, workspaceHostModule } from '@renderer/features/inspector/browser';
 import { gitModule } from '@renderer/features/git';
+import { ideModule } from '@renderer/features/ide';
 import { linksModule } from '@renderer/features/links';
 import { tasksModule } from '@renderer/features/tasks';
 import { systemHealthModule } from '@renderer/features/systemHealth';
@@ -46,6 +47,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   runtimeModule,
   projectsModule,
   settingsSyncModule,
+  ideModule,
   terminalModule,
   filesModule,
   gitModule,

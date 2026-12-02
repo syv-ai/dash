@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { FolderOpen } from 'lucide-react';
-import { useProjects } from '@renderer/state/projects';
+import { useAvailableIdes } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
 import { Code, Input, Select, Textarea } from '@renderer/ui/primitives';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
@@ -8,7 +8,7 @@ import { IconButton, Segmented } from '@renderer/ui/components';
 import { browseCustomIde } from './actions';
 
 export function IdeTab() {
-  const availableIDEs = useProjects((s) => s.availableIDEs);
+  const availableIDEs = useAvailableIdes();
   const preferredIDE = useSettings((s) => s.preferredIDE);
   const setPreferredIDE = useSettings((s) => s.setPreferredIDE);
   const customIDE = useSettings((s) => s.customIDE);

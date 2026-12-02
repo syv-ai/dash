@@ -197,6 +197,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'runtime',
       'projects',
       'settingsSync',
+      'ide',
       'terminal',
       'files',
       'git',

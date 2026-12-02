@@ -91,6 +91,7 @@ const BOOT = [
   'runtime',
   'projects',
   'settingsSync',
+  'ide',
   'terminal',
   'files',
   'git',

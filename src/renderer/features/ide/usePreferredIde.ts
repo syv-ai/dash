@@ -1,5 +1,5 @@
 import { useSettings } from '@renderer/state/settings';
-import { useProjects } from '@renderer/state/projects';
+import { useAvailableIdes } from './ideStore';
 
 /**
  * The IDE "Open in IDE" will launch, and its label: an explicit preference
@@ -27,6 +27,6 @@ export function preferredIde(
  */
 export function usePreferredIde(): { ideId: string | null; openLabel: string } {
   const preferredIDE = useSettings((s) => s.preferredIDE);
-  const availableIDEs = useProjects((s) => s.availableIDEs);
+  const availableIDEs = useAvailableIdes();
   return preferredIde(preferredIDE, availableIDEs);
 }

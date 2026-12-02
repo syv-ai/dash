@@ -7,7 +7,6 @@
 import { defaultEffortFrom } from '@shared/effort';
 import type { MainSettings } from '@shared/mainSettings';
 import { ipc, onSelect, shallowEqual, unwrap, type Unsubscribe } from '@renderer/platform';
-import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 
 type Settings = ReturnType<typeof useSettings.getState>;
@@ -120,31 +119,4 @@ export function syncAutoUpdate(): Unsubscribe {
     select: (s) => s.autoUpdateEnabled,
     apply: (value) => useSettings.getState().setAutoUpdateEnabled(value),
   });
-}
-
-/** The stored IDE, or auto when it is no longer installed (an uninstalled IDE would 404). */
-function preferredIdeAfterDetect(current: string, detected: ReadonlyArray<{ id: string }>): string {
-  if (current === 'auto' || current === 'custom') return current;
-  if (detected.some((d) => d.id === current)) return current;
-  return 'auto';
-}
-
-/** Detect the installed IDEs once, and drop a stored choice that is gone. */
-export function detectIdes(): Unsubscribe {
-  let cancelled = false;
-  void (async () => {
-    try {
-      const detected = unwrap(await ipc().detectAvailableIDEs());
-      if (cancelled) return;
-      useProjects.getState().setAvailableIDEs(detected);
-      useSettings
-        .getState()
-        .setPreferredIDE((current) => preferredIdeAfterDetect(current, detected));
-    } catch (error) {
-      console.warn('[openInIDE] Failed to detect available IDEs:', error);
-    }
-  })();
-  return () => {
-    cancelled = true;
-  };
 }

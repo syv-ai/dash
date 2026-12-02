@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useSettings } from '@renderer/state/settings';
-import { useProjects } from '@renderer/state/projects';
 import { addScheme } from '@shared/links';
-import { detectIdes, syncAutoUpdate, syncSettings } from '../settingsSync';
+import { syncAutoUpdate, syncSettings } from '../settingsSync';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
@@ -181,39 +180,5 @@ describe('auto-update (main-backed)', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(useSettings.getState().autoUpdateEnabled).toBe(true);
     expect(api.autoUpdateSetEnabled).not.toHaveBeenCalled();
-  });
-});
-
-describe('detectIdes (self-heal an uninstalled IDE)', () => {
-  const detect = async (stored: string, installed: string[]) => {
-    useSettings.getState().setPreferredIDE(stored);
-    const data = installed.map((id) => ({ id, label: id }));
-    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: true, data }));
-    detectIdes();
-    await vi.waitFor(() => expect(useProjects.getState().availableIDEs).toEqual(data));
-    return useSettings.getState().preferredIDE;
-  };
-
-  it('lists the installed IDEs and keeps an installed choice', async () => {
-    expect(await detect('cursor', ['vscode', 'cursor'])).toBe('cursor');
-  });
-
-  it('falls back to auto when the chosen IDE is gone', async () => {
-    expect(await detect('zed', ['vscode', 'cursor'])).toBe('auto');
-  });
-
-  it('never touches auto or custom', async () => {
-    expect(await detect('auto', [])).toBe('auto');
-    expect(await detect('custom', [])).toBe('custom');
-  });
-
-  it('a refused detection keeps the stored choice', async () => {
-    useSettings.getState().setPreferredIDE('zed');
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: false, error: 'x' }));
-    detectIdes();
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
-    expect(useSettings.getState().preferredIDE).toBe('zed');
-    warn.mockRestore();
   });
 });

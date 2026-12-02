@@ -51,7 +51,6 @@ export interface ProjectsState {
   branchesByProject: Record<string, BranchInfo[]>;
   ghAvailable: boolean;
   adoConfiguredById: Record<string, boolean>;
-  availableIDEs: Array<{ id: string; label: string }>;
   isCreatingTask: boolean;
   /** Tasks whose archive is in flight: main waits for a session start in flight first (up to its deadline). */
   archivingTaskIds: Record<string, true>;
@@ -105,7 +104,6 @@ export interface ProjectsActions {
   checkAdo: (projectId: string, afresh?: boolean) => Promise<void>;
   setAdoConfigured: (projectId: string, v: boolean) => void;
   setBranchesForProject: (projectId: string, branches: BranchInfo[]) => void;
-  setAvailableIDEs: (list: Array<{ id: string; label: string }>) => void;
   /** Latest wins: a list that an overlapping load overtook is dropped. */
   loadProjects: () => Promise<void>;
   /** Latest wins per project. */
@@ -317,7 +315,6 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   branchesByProject: {},
   ghAvailable: false,
   adoConfiguredById: {},
-  availableIDEs: [],
   isCreatingTask: false,
   archivingTaskIds: {},
   justCreatedProjectId: null,
@@ -357,7 +354,6 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     set((s) => ({ adoConfiguredById: { ...s.adoConfiguredById, [projectId]: v } })),
   setBranchesForProject: (projectId, branches) =>
     set((s) => ({ branchesByProject: { ...s.branchesByProject, [projectId]: branches } })),
-  setAvailableIDEs: (list) => set({ availableIDEs: list }),
 
   loadProjects: async () => {
     const seq = ++projectsLoadSeq;
