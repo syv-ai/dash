@@ -37,7 +37,7 @@ const m = vi.hoisted(() => {
       readTaskScratchpad: fn(),
       watchTaskScratchpad: fn(),
       unwatchTaskScratchpad: fn(),
-      tokenStatsService: { getProjectStats: fn(), getGlobalStats: fn() },
+      tokenStatsService: { getGlobalStats: fn() },
     },
     health: { configure: fn(), historyPoints: fn(), setLive: fn() },
     tabs: {
@@ -350,7 +350,6 @@ describe('validation', () => {
       [{ organizationUrl: 'http://dev.azure.com/o', project: 'p', pat: 'x' }, 'p1'],
     ],
     ['ado:searchWorkItems', ['bug']],
-    ['tokenStats:getProject', [1]],
     ['watch:release', [{ kind: 'scratchpad', taskId: '' }]],
     ['autoUpdate:setEnabled', ['yes']],
     ['telemetry:setEnabled', [1]],

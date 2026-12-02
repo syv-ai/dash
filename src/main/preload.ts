@@ -55,7 +55,6 @@ const invoke = {
   getTaskLastActive: call('task:lastActive'),
   reorderTasks: call('task:reorder'),
 
-  getProjectTokenStats: call('tokenStats:getProject'),
   getGlobalTokenStats: call('tokenStats:getGlobal'),
 
   // Claude auto-memory

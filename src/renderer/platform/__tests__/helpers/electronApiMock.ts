@@ -80,9 +80,6 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     ptyRemoteControlGetAllStates: vi.fn(() => ok({})),
     eventSnapshot: mockSnapshots(),
     getGlobalTokenStats: vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
-    getProjectTokenStats: vi.fn((_id: string) =>
-      ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 }),
-    ),
     memoryNewCounts: vi.fn(() => ok({})),
     memoryMarkSeen: vi.fn(() => ok(null)),
     detectClaude: vi.fn(() =>

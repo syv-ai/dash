@@ -9,7 +9,7 @@ import { handle, on } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
-import type { IpcResponse, TokenStatsRollup } from '@shared/types';
+import type { IpcResponse } from '@shared/types';
 
 const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
@@ -31,27 +31,24 @@ describe('handle', () => {
   it('hands the handler the event and the parsed arguments', async () => {
     const calls: unknown[] = [];
     ipc.handle = vi.fn();
-    handle('tokenStats:getProject', [z.string().trim()], (_event, projectId) => {
-      calls.push(projectId);
-      return { success: true, data: rollup };
+    handle('task:lastActive', [z.string().trim()], (_event, taskId) => {
+      calls.push(taskId);
+      return { success: true, data: 1 };
     });
     const listener = ipc.handle.mock.calls[0]![1] as Listener;
-    expect(await listener({} as IpcMainInvokeEvent, ' p1 ')).toEqual({
-      success: true,
-      data: rollup,
-    });
-    expect(calls).toEqual(['p1']);
+    expect(await listener({} as IpcMainInvokeEvent, ' t1 ')).toEqual({ success: true, data: 1 });
+    expect(calls).toEqual(['t1']);
   });
 
   it('answers a bad argument with VALIDATION and never runs the handler', async () => {
-    const fn = vi.fn((): IpcResponse<TokenStatsRollup> => ({ success: true, data: rollup }));
+    const fn = vi.fn((): IpcResponse<number | null> => ({ success: true, data: 1 }));
     ipc.handle = vi.fn();
-    handle('tokenStats:getProject', [z.string()], fn);
+    handle('task:lastActive', [z.string()], fn);
     const listener = ipc.handle.mock.calls[0]![1] as Listener;
     expect(await listener({} as IpcMainInvokeEvent, 42)).toEqual({
       success: false,
       code: 'VALIDATION',
-      error: expect.stringContaining('tokenStats:getProject'),
+      error: expect.stringContaining('task:lastActive'),
     });
     expect(await listener({} as IpcMainInvokeEvent)).toMatchObject({ code: 'VALIDATION' });
     expect(fn).not.toHaveBeenCalled();
@@ -65,15 +62,15 @@ describe('handle', () => {
     const sink = { failure: vi.fn(), exception: vi.fn() };
     instrumentIpcHandlers(ipc, sink);
     const boom = new Error('boom');
-    handle('tokenStats:getProject', [z.string()], () => {
+    handle('task:lastActive', [z.string()], () => {
       throw boom;
     });
-    expect(await registered.get('tokenStats:getProject')!({} as IpcMainInvokeEvent, 'p1')).toEqual({
+    expect(await registered.get('task:lastActive')!({} as IpcMainInvokeEvent, 't1')).toEqual({
       success: false,
       error: 'boom',
       code: 'UNKNOWN',
     });
-    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject');
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'task:lastActive');
   });
 
   it('answers and reports a throw from a channel with no arguments the same way', async () => {
@@ -123,16 +120,16 @@ describe('handle', () => {
     );
     const sink = { failure: vi.fn(), exception: vi.fn() };
     // The test narrows the channel's arguments to the one id it sends, so that id can be an op.
-    const keyed = createReportKey<{ 'tokenStats:getProject': [projectId: 'p1'] }>({
-      'tokenStats:getProject': { op: (projectId) => projectId, ops: ['p1'] },
+    const keyed = createReportKey<{ 'task:lastActive': [id: 't1'] }>({
+      'task:lastActive': { op: (id) => id, ops: ['t1'] },
     });
     instrumentIpcHandlers(ipc, sink, keyed);
     const boom = new Error('boom');
-    handle('tokenStats:getProject', [z.string()], () => {
+    handle('task:lastActive', [z.string()], () => {
       throw boom;
     });
-    await registered.get('tokenStats:getProject')!({} as IpcMainInvokeEvent, 'p1');
-    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject#p1');
+    await registered.get('task:lastActive')!({} as IpcMainInvokeEvent, 't1');
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'task:lastActive#t1');
   });
 
   it('answers an IpcError as a plain failure, not an exception', async () => {
@@ -142,31 +139,28 @@ describe('handle', () => {
     );
     const sink = { failure: vi.fn(), exception: vi.fn() };
     instrumentIpcHandlers(ipc, sink);
-    handle('tokenStats:getProject', [z.string()], () => {
-      throw new IpcError('no such project', 'NOT_FOUND');
+    handle('task:lastActive', [z.string()], () => {
+      throw new IpcError('no such task', 'NOT_FOUND');
     });
-    const listener = registered.get('tokenStats:getProject')!;
-    expect(await listener({} as IpcMainInvokeEvent, 'p1')).toMatchObject({ code: 'NOT_FOUND' });
+    const listener = registered.get('task:lastActive')!;
+    expect(await listener({} as IpcMainInvokeEvent, 't1')).toMatchObject({ code: 'NOT_FOUND' });
     expect(await listener({} as IpcMainInvokeEvent, 1)).toMatchObject({ code: 'VALIDATION' });
     expect(sink.exception).not.toHaveBeenCalled();
     expect(sink.failure.mock.calls).toEqual([
-      ['tokenStats:getProject', 'NOT_FOUND'],
-      ['tokenStats:getProject', 'VALIDATION'],
+      ['task:lastActive', 'NOT_FOUND'],
+      ['task:lastActive', 'VALIDATION'],
     ]);
   });
 
   it('rejects a channel, arguments or an answer outside the contract', () => {
     // @ts-expect-error not an invoke channel
     handle('tokenStats:nope', () => ({ success: true, data: rollup }));
-    // @ts-expect-error the argument is a project id, not a number
-    handle('tokenStats:getProject', [z.number()], () => ({ success: true, data: rollup }));
+    // @ts-expect-error the argument is a task id, not a number
+    handle('task:lastActive', [z.number()], () => ({ success: true, data: 1 }));
     // @ts-expect-error one schema per argument: too many
-    handle('tokenStats:getProject', [z.string(), z.string()], () => ({
-      success: true,
-      data: rollup,
-    }));
+    handle('task:lastActive', [z.string(), z.string()], () => ({ success: true, data: 1 }));
     // @ts-expect-error a channel with an argument names its schema
-    handle('tokenStats:getProject', () => ({ success: true, data: rollup }));
+    handle('task:lastActive', () => ({ success: true, data: 1 }));
     // @ts-expect-error answers a rollup, not a string
     handle('tokenStats:getGlobal', () => ({ success: true, data: 'rollup' }));
   });

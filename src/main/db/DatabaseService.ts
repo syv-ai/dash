@@ -569,24 +569,6 @@ export class DatabaseService {
       .run();
   }
 
-  static getProjectTokenStats(projectId: string): TokenStatsRollup {
-    const db = getDb();
-    const row = db
-      .select({
-        totalTokens: sql<number>`COALESCE(SUM(${tasks.totalTokens}), 0)`,
-        totalCostUsd: sql<number>`COALESCE(SUM(${tasks.totalCostUsd}), 0)`,
-        taskCount: sql<number>`COUNT(*)`,
-      })
-      .from(tasks)
-      .where(eq(tasks.projectId, projectId))
-      .get();
-    return {
-      totalTokens: row?.totalTokens ?? 0,
-      totalCostUsd: row?.totalCostUsd ?? 0,
-      taskCount: row?.taskCount ?? 0,
-    };
-  }
-
   static getGlobalTokenStats(): TokenStatsRollup {
     const db = getDb();
     const row = db

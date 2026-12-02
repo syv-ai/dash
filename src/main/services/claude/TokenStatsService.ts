@@ -40,10 +40,6 @@ class TokenStatsServiceImpl {
     }
   }
 
-  getProjectStats(projectId: string): TokenStatsRollup {
-    return DatabaseService.getProjectTokenStats(projectId);
-  }
-
   getGlobalStats(): TokenStatsRollup {
     return DatabaseService.getGlobalTokenStats();
   }
