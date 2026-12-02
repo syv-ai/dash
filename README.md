@@ -65,6 +65,7 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | ---------------------------- | ------------------------------------------------------------------------------------ | ------------------- |
 | `projects list`              | List projects (orchestrator only)                                                    |                     |
 | `projects add <path>`        | Open a folder already on this machine as a project (orchestrator only)               |                     |
+| `projects configure`         | Change a project's appended system prompt and task defaults (orchestrator only)      |                     |
 | `tasks list`                 | List tasks with their state: idle, working, waiting, error, stopped or needs-trust   | yes                 |
 | `tasks get <task-id>`        | One task: name, branch, worktree path, state and what it waits for                   | yes                 |
 | `tasks create <name>`        | Create a task (new worktree by default) and start its session with a prompt          |                     |
@@ -81,6 +82,8 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | `tasks restore <task-id>`    | Restore an archived task                                                             |                     |
 | `tasks delete <task-id>`     | Delete a task, its worktree and optionally its branch (orchestrator only)            |                     |
 | `tasks restart <task-id>`    | Restart a task's session in the same conversation (never the caller's own task)      |                     |
+| `tasks configure <task-id>`  | Change a task's effort, folders, extra arguments or env vars, as Task settings does  |                     |
+| `show <path>`                | Open a file in the task's editor, Markdown and HTML rendered (`--lines` to point)    | yes                 |
 | `services list`              | A task's services from `.dash/ports.json`, with ports and whether they're up         | yes                 |
 | `services start <label>`     | Start a service's run command in a Dash terminal tab                                 |                     |
 | `services stop <label>`      | Stop a service                                                                       |                     |
@@ -128,149 +131,102 @@ Claude Code's own `SendMessage` to a task's `messageAddress` still works too. A 
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/syv-ai/dash/releases/latest). Open the `.dmg` and drag `Dash.app` to `/Applications`.
+Download the latest build from [Releases](https://github.com/syv-ai/dash/releases/latest):
 
-## Prerequisites
+- **macOS** (Apple silicon): open the `.dmg` and drag `Dash.app` to `/Applications`.
+- **Linux** (x64): the `.AppImage`; make it executable and run it.
+- **Windows** (x64): run the `.exe` installer.
 
-- Node.js 22+
-- [pnpm](https://pnpm.io/)
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) 2.1.257 or newer (`npm install -g @anthropic-ai/claude-code`, then `claude update`)
+Dash needs:
+
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 2.1.257 or newer (`npm install -g @anthropic-ai/claude-code`, then `claude update`)
 - Git 2.15 or newer
-
-## Development setup
-
-```bash
-pnpm install  # also rebuilds the native modules for Electron
-```
 
 ## Development
 
+You need Node.js 24 (see `.nvmrc`) and [pnpm](https://pnpm.io/).
+
 ```bash
-pnpm dev
+pnpm install  # also rebuilds the native modules for Electron
+pnpm dev      # Vite on port 3000, and Electron pointing at it
 ```
 
-This starts Vite on port 3000 and launches Electron pointing at it. Renderer changes hot-reload; main process changes need a restart (`pnpm dev:main` or just kill and re-run `pnpm dev`).
+Renderer changes hot-reload; main-process changes need a restart. A dev run keeps its data apart from an installed Dash's, so the two run side by side. [CLAUDE.md](CLAUDE.md) covers the data folders, running on real data, a second dev instance, the smoke and perf runs, and the code's rules.
 
-A dev run keeps its data in `~/Library/Application Support/Dash-dev/`, apart from an installed Dash's, so the two can run side by side and outside `dashctl` calls keep going to the installed app. A fresh dev run starts with an empty database: to work with real data, quit the dev run and copy the installed app's database over. The database runs in WAL mode, so copy it with `sqlite3 ~/Library/Application\ Support/Dash/app.db ".backup '$HOME/Library/Application Support/Dash-dev/app.db'"`, or quit Dash too and copy `app.db` with its `app.db-wal` and `app.db-shm` files. For an extra isolated instance (a second checkout, say), set `DASH_USER_DATA_DIR` to its own folder, and `DASH_DEV_URL` to that checkout's Vite server on another port.
-
-To just rebuild and launch the main process:
+To rebuild and launch only the main process:
 
 ```bash
 pnpm build:main
-npx electron . --dev
+pnpm exec electron . --dev
 ```
+
+`pnpm verify` runs the type-check, lint and tests, as CI does.
 
 ## Build
 
 ```bash
-pnpm build              # compile both main + renderer
-pnpm package:mac        # build + package as macOS .dmg
+pnpm build           # compile main and renderer
+pnpm package:mac     # build, then package a .dmg
+pnpm package:linux   # build, then package an AppImage
+pnpm package:win     # build, then package an installer
 ```
 
 Output goes to `release/`.
 
 ## Project structure
 
-```
-src/
-├── main/                   # Electron main process
-│   ├── entry.ts            # App name, path aliases, loads main.ts
-│   ├── main.ts             # Boot: PATH fix, DB init, IPC, window
-│   ├── preload.ts          # contextBridge API
-│   ├── window.ts           # BrowserWindow creation
-│   ├── db/                 # SQLite + Drizzle ORM
-│   │   ├── schema.ts       # drizzle mirror of the tables DatabaseService queries
-│   │   ├── client.ts       # better-sqlite3 singleton
-│   │   ├── migrate.ts      # SQL migration runner
-│   │   └── path.ts         # DB file location
-│   ├── ipc/                # IPC handlers
-│   │   ├── appIpc.ts       # Dialogs, CLI/IDE detection
-│   │   ├── dbIpc.ts        # CRUD for projects/tasks/conversations
-│   │   ├── gitIpc.ts       # Git status, diff, stage/unstage, commit graph
-│   │   ├── ptyIpc.ts       # Terminal spawn/kill/resize
-│   │   ├── worktreeIpc.ts  # Worktree create/remove/claim
-│   │   ├── githubIpc.ts    # GitHub issues, PRs, branch comments
-│   │   ├── adoIpc.ts # ADO work items, PRs, config
-│   │   └── autoUpdateIpc.ts  # Check/download/install updates
-│   └── services/
-│       ├── DatabaseService.ts
-│       ├── GitService.ts
-│       ├── GithubService.ts
-│       ├── AzureDevOpsService.ts
-│       ├── ConnectionConfigService.ts
-│       ├── AutoUpdateService.ts
-│       ├── FileWatcherService.ts
-│       ├── WorktreeService.ts
-│       ├── WorktreePoolService.ts
-│       ├── ptyManager.ts
-│       ├── TerminalSnapshotService.ts
-│       ├── HookServer.ts
-│       ├── ActivityMonitor.ts
-│       └── remoteControlService.ts
-├── renderer/               # React UI
-│   ├── App.tsx             # Root: state, keyboard shortcuts, layout
-│   ├── keybindings.ts      # Keybinding system (defaults, load/save, matching)
-│   ├── components/
-│   │   ├── LeftSidebar.tsx  # Projects + nested tasks
-│   │   ├── MainContent.tsx  # Terminal area + project overview
-│   │   ├── ProjectOverview.tsx  # Project dashboard
-│   │   ├── FileChangesPanel.tsx
-│   │   ├── DiffViewer.tsx
-│   │   ├── TaskModal.tsx
-│   │   ├── SettingsModal.tsx
-│   │   ├── ProjectSettingsModal.tsx
-│   │   ├── DeleteProjectModal.tsx
-│   │   ├── RemoteControlModal.tsx
-│   │   ├── AdoSetupModal.tsx
-│   │   ├── CommitGraph/    # DAG-style commit graph visualization
-│   │   ├── TerminalPane.tsx
-│   │   ├── TerminalDrawer.tsx
-│   │   └── ShellDrawerWrapper.tsx
-│   └── terminal/
-│       ├── TerminalSessionManager.ts  # xterm.js lifecycle
-│       ├── SessionRegistry.ts         # Session pool (preserves state on task switch)
-│       └── FilePathLinkProvider.ts    # Clickable file paths → IDE
-├── shared/
-│   └── types.ts            # Shared types (Project, Task, GitStatus, etc.)
-└── types/
-    └── electron-api.d.ts   # window.electronAPI type declarations
-```
+- `src/main/`: the Electron main process: services, IPC handlers, the database, the control API ([src/main/CLAUDE.md](src/main/CLAUDE.md)).
+- `src/renderer/`: the React UI: features, stores, the design system ([src/renderer/CLAUDE.md](src/renderer/CLAUDE.md)).
+- `src/shared/`: pure code both processes run, and the IPC contract between them.
+- `scripts/`: the guards behind `pnpm lint`, the git hooks, and the smoke and perf runs.
+- `release-notes/`: one file per release, and `unreleased.md` for what's next.
 
 ## Default keybindings
 
-| Shortcut      | Action         |
-| ------------- | -------------- |
-| `Cmd+N`       | New task       |
-| `Cmd+Shift+K` | Next task      |
-| `Cmd+Shift+J` | Previous task  |
-| `Cmd+Shift+A` | Stage all      |
-| `Cmd+Shift+U` | Unstage all    |
-| `Cmd+,`       | Settings       |
-| `Cmd+O`       | Open folder    |
-| `Cmd+`` ` ``  | Focus terminal |
-| `Esc`         | Close overlay  |
+⌘ on macOS, Ctrl on Windows and Linux.
 
-All keybindings are customizable in Settings > Keybindings.
+| Shortcut | Action              |
+| -------- | ------------------- |
+| `⌘N`     | New task            |
+| `⌘K`     | Find task           |
+| `⌘⇧K`    | Next task           |
+| `⌘⇧J`    | Previous task       |
+| `⌘⇧A`    | Stage all files     |
+| `⌘⇧U`    | Unstage all files   |
+| `⌘⇧G`    | Commit graph        |
+| `⌘,`     | Open settings       |
+| `⌘B`     | Toggle sidebar      |
+| `⌘⌥B`    | Toggle task sidebar |
+| `⌘O`     | Open folder         |
+| `` ⌘` `` | Focus terminal      |
+| `⌘J`     | Toggle shell        |
+| `⌘F`     | Find in terminal    |
+| `⌘S`     | Save file           |
+| `⌘W`     | Close editor tab    |
+| `Esc`    | Close overlay       |
+
+All keybindings can be changed in Settings → Keybindings.
 
 ## Tech stack
 
-|          |                                       |
-| -------- | ------------------------------------- |
-| Shell    | Electron 30, electron-updater         |
-| UI       | React 18, TypeScript, Tailwind CSS 3  |
-| Build    | Vite 8, pnpm                          |
-| Terminal | xterm.js + node-pty                   |
-| Database | SQLite (better-sqlite3) + Drizzle ORM |
-| Package  | electron-builder                      |
+|          |                                             |
+| -------- | ------------------------------------------- |
+| Shell    | Electron 42, electron-updater               |
+| UI       | React 19, TypeScript, Tailwind CSS 4, Radix |
+| Build    | Vite 8, pnpm                                |
+| Terminal | xterm.js + node-pty                         |
+| Editor   | Monaco                                      |
+| Database | SQLite (better-sqlite3) + Drizzle ORM       |
+| Package  | electron-builder                            |
 
 ## Data storage
 
-- **Data folder**: `~/Library/Application Support/Dash/` (macOS); a dev run uses `Dash-dev/` instead, and `DASH_USER_DATA_DIR` overrides both
-- **Database**: `~/Library/Application Support/Dash/app.db` (macOS)
-- **Terminal snapshots**: `~/Library/Application Support/Dash/terminal-snapshots/`
-- **Worktrees**: `{project}/.claude/worktrees/{task-slug}-{hash}/` (ignored via `.git/info/exclude`; pre-0.16 tasks at `{project}/../worktrees/` are offered a one-time move at launch)
-- **Hook port**: `~/Library/Application Support/Dash/hook-port` while Dash runs — the per-worktree `.claude/settings.local.json` hooks read the hook server's port from it, so a session that keeps running after Dash quits no-ops instead of erroring
-- **Control API**: `~/Library/Application Support/Dash/control/` — the token secret, the API's port file, the orchestrator token, and `bin/dashctl`
+- **Data folder**: `~/Library/Application Support/Dash/` on macOS, `~/.config/Dash/` on Linux, `%APPDATA%\Dash\` on Windows; a dev run uses `Dash-dev/` beside it, and `DASH_USER_DATA_DIR` overrides both
+- **Database**: `app.db` in the data folder
+- **Terminal snapshots**: `terminal-snapshots/` in the data folder
+- **Worktrees**: `{project}/.claude/worktrees/{task-slug}-{hash}/` (ignored via `.git/info/exclude`; tasks from before 0.16 keep theirs at `{project}/../worktrees/`)
+- **Hook port**: `hook-port` in the data folder while Dash runs. The per-worktree `.claude/settings.local.json` hooks read the hook server's port from it, so a session that keeps running after Dash quits does nothing instead of erroring
+- **Control API**: `control/` in the data folder: the token secret, the API's port file, the orchestrator token, and `bin/dashctl`
 - **Sessions**: owned by Claude Code under `~/.claude/jobs/` (never read by Dash; `claude agents --json` is the interface)
 
 ## Acknowledgements

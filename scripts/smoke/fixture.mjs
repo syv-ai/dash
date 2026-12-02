@@ -37,7 +37,7 @@ const AZ_ADO_REMOTE = 'https://dev.azure.com/dash-smoke/smoke-3/_git/smoke-3';
 const REMOTES = { 2: SIGNED_OUT_GITHUB_REMOTE, 3: AZ_ADO_REMOTE };
 
 /** What the stub answers to `claude --version`: at or past MIN_CLAUDE_VERSION (claudeCli.ts). */
-export const STUB_CLAUDE_VERSION = '2.1.332';
+const STUB_CLAUDE_VERSION = '2.1.332';
 
 /**
  * Where everything goes under `root`, and the rows to seed. Each task runs in
