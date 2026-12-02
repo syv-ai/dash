@@ -2,8 +2,8 @@ import { stopGitStatusWatches } from './FileWatcherService';
 import { stopGitPresenceWatches } from './gitPresenceWatch';
 import { stopWorkingTreeWatches } from './WorkingTreeWatcher';
 
-export { parseBlameIncremental } from './blameParser';
 export { buildSourceCommand } from './cloneMethods';
+export { listCommitFiles, listCommits } from './commitHistory';
 export {
   gitWatchCount,
   isGitStatusWatched,
@@ -35,8 +35,10 @@ export {
   runGit,
 } from './localCommits';
 export type { RunGit } from './localCommits';
-export { listPlainFolder } from './plainFolder';
+export { listDirectoryEntries, listPlainFolder } from './plainFolder';
+export { listCommitTree, listWorkingTree } from './repoListing';
 export { RemoteError, remoteFailure } from './remoteFailure';
+export { blameAt, showAtRevision, showStaged } from './revisionFiles';
 export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './WorkingTreeWatcher';
 
 /** Close every git watch (quit). */

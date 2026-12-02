@@ -1,0 +1,60 @@
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import type { BlameLine } from '@shared/types';
+import { parseBlameIncremental } from './blameParser';
+
+const execFileAsync = promisify(execFile);
+/** Twice the editor's large-file cut, so a file just over it still reads, and shows as large. */
+const SHOW_MAX_BUFFER = 10 * 1024 * 1024;
+const BLAME_MAX_BUFFER = 5 * 1024 * 1024;
+
+/** Git specs need forward slashes: on Windows path.relative() yields '\\', and
+ *  `git show HEAD:sub\file` returns '' (the whole file shows as added). Windows
+ *  only: on POSIX a backslash is a legal filename character. */
+export function toGitPath(relPath: string): string {
+  return process.platform === 'win32' ? relPath.replace(/\\/g, '/') : relPath;
+}
+
+async function gitShow(cwd: string, spec: string): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync('git', ['show', spec], {
+      cwd,
+      maxBuffer: SHOW_MAX_BUFFER,
+      timeout: 15000,
+    });
+    return stdout;
+  } catch {
+    return '';
+  }
+}
+
+/** The text of `relPath` (relative to the worktree's root) at `revision`; ''
+ *  when it has none (a file added since, or absent from a root commit's parent). */
+export function showAtRevision(cwd: string, revision: string, relPath: string): Promise<string> {
+  return gitShow(cwd, `${revision}:${toGitPath(relPath)}`);
+}
+
+/** The staged text of `relPath`; '' when the index has none (an untracked file). */
+export function showStaged(cwd: string, relPath: string): Promise<string> {
+  return gitShow(cwd, `:0:${toGitPath(relPath)}`);
+}
+
+/** Each line of `relPath`'s blame, at `revision` or else the working tree.
+ *  Untracked, new, binary or unreadable files have none. */
+export async function blameAt(
+  cwd: string,
+  relPath: string,
+  revision: string | null,
+): Promise<BlameLine[]> {
+  let stdout: string;
+  try {
+    ({ stdout } = await execFileAsync(
+      'git',
+      ['blame', '--incremental', ...(revision ? [revision] : []), '--', toGitPath(relPath)],
+      { cwd, maxBuffer: BLAME_MAX_BUFFER, timeout: 15000 },
+    ));
+  } catch {
+    return [];
+  }
+  return parseBlameIncremental(stdout);
+}

@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import type { RepoListing } from '@shared/types';
+import type { DirEntry, RepoListing } from '@shared/types';
 
 /** How many entries a plain folder's listing walks before it stops descending. */
 export const PLAIN_LISTING_CAP = 5000;
@@ -39,7 +39,23 @@ export async function listPlainFolder(
   return { files: files.sort(), dirs: dirs.sort() };
 }
 
-async function isDirectory(abs: string): Promise<boolean> {
+/** One directory's entries for the tree, `.git` left out. Symlinks are
+ *  followed to tell folders from files; nothing below is walked. */
+export async function listDirectoryEntries(abs: string): Promise<DirEntry[]> {
+  const entries = await fs.readdir(abs, { withFileTypes: true });
+  const listed = await Promise.all(
+    entries
+      .filter((e) => e.name !== '.git')
+      .map(async (e) => ({
+        name: e.name,
+        dir: e.isDirectory() || (e.isSymbolicLink() && (await isDirectory(path.join(abs, e.name)))),
+      })),
+  );
+  return listed.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** Whether `abs` is a directory, following symlinks (a broken link isn't). */
+export async function isDirectory(abs: string): Promise<boolean> {
   try {
     return (await fs.stat(abs)).isDirectory();
   } catch {
