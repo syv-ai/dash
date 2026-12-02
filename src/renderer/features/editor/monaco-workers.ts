@@ -18,7 +18,7 @@ const SLIM_ONE_OVERVIEW_WIDTH = 6;
 OverviewRulerFeature.ONE_OVERVIEW_WIDTH = SLIM_ONE_OVERVIEW_WIDTH;
 OverviewRulerFeature.ENTIRE_DIFF_OVERVIEW_WIDTH = SLIM_ONE_OVERVIEW_WIDTH * 2;
 
-// Curated basic-language grammars (mirror src/main/ipc/fileIpc.ts#detectLanguage).
+// Curated basic-language grammars (mirror src/main/services/editor/editorFiles.ts#detectLanguage).
 import 'monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution';
 import 'monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution';
 import 'monaco-editor/esm/vs/basic-languages/python/python.contribution';
