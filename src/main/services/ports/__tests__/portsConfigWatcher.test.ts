@@ -19,7 +19,7 @@ import * as os from 'os';
 import {
   portsConfigEvents as events,
   startPortsConfigWatches,
-  stopPortsConfigWatch,
+  retirePortsConfigWatch,
   stopPortsConfigWatches,
   watchPortsConfig,
 } from '../portsConfigWatcher';
@@ -179,18 +179,19 @@ describe('portsConfigWatcher lifecycle', () => {
     expect(configFired).toBe(false);
   }, 15_000);
 
-  it('stopping closes the watch; no events after', async () => {
+  it('retiring closes the watch for good: a later watch call arms nothing', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
     watchPortsConfig('tC', worktree);
-    stopPortsConfigWatch('tC');
+    retirePortsConfigWatch('tC');
+    watchPortsConfig('tC', worktree);
 
     const wait = waitForConfigEvent('tC', 2600);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     expect(await wait).toBe(false);
 
-    // Stopping is idempotent.
-    stopPortsConfigWatch('tC');
-    stopPortsConfigWatch('tC');
+    // Retiring is idempotent.
+    retirePortsConfigWatch('tC');
+    retirePortsConfigWatch('tC');
   }, 15_000);
 });
