@@ -36,6 +36,10 @@ export function parsePs(stdout: string): ProcRow[] {
  * RUSAGE_INFO_V0 (0), `ri_phys_footprint` at byte 72 (a 16-byte uuid, then seven
  * uint64s). ~5 ms for a few dozen pids; an unreadable pid prints nothing.
  */
+/** macOS's own Perl, by path: a Homebrew Perl ahead of it on PATH may be built
+ *  without `syscall` ("The syscall function is unimplemented"). */
+export const SYSTEM_PERL = '/usr/bin/perl';
+
 export const FOOTPRINT_PERL = [
   'for (@ARGV) {',
   '  my $b = "\\0" x 96;',

@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import {
   FOOTPRINT_PERL,
+  SYSTEM_PERL,
   footprintOrRss,
   parseFootprints,
   parsePs,
@@ -76,7 +77,7 @@ describe('parseFootprints', () => {
 
 describe('FOOTPRINT_PERL', () => {
   it.runIf(process.platform === 'darwin')('reads this process and skips a pid that is gone', () => {
-    const out = execFileSync('perl', ['-e', FOOTPRINT_PERL, String(process.pid), '999999']);
+    const out = execFileSync(SYSTEM_PERL, ['-e', FOOTPRINT_PERL, String(process.pid), '999999']);
     const got = parseFootprints(String(out));
     expect([...got.keys()]).toEqual([process.pid]);
     // A live Node process holds at least a few MB and nowhere near its virtual size.

@@ -27,6 +27,7 @@ import { supervisorService } from '@main/services/session';
 import { TelemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
+  SYSTEM_PERL,
   footprintOrRss,
   parseFootprints,
   parsePs,
@@ -107,7 +108,7 @@ let footprintFailed = false;
 async function readFootprints(pids: Iterable<number>): Promise<Map<number, number> | null> {
   try {
     const { stdout } = await execFileAsync(
-      'perl',
+      SYSTEM_PERL,
       ['-e', FOOTPRINT_PERL, ...[...pids].map(String)],
       {
         timeout: EXEC_TIMEOUT_MS,
