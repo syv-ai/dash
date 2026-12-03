@@ -41,7 +41,6 @@ import {
 } from '@shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import type { Caller } from '@main/utils/callers';
-import { defaultBaseRef } from './projects';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
@@ -65,7 +64,7 @@ export interface TaskCapabilityDeps {
   /** Subscribe to task list changes (created, archived, restored, deleted); returns the unsubscribe. */
   onTasksChange(listener: () => void): () => void;
   taskDefaults(projectPath: string): WorkspaceTaskDefaults | undefined;
-  /** Git's default base when nothing names one (the remote's HEAD branch). */
+  /** The project's default branch's ref, when nothing names a base (`projectDefaultBranch`). */
   resolveBaseRef(projectPath: string): Promise<string>;
   /** The branch checked out in the folder now; null on a detached HEAD. */
   currentBranch(projectPath: string): Promise<string | null>;
@@ -630,10 +629,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
             );
           }
           if (kind === 'new-branch') {
-            const baseRef =
-              input.baseRef ??
-              defaultBaseRef(project, defaults) ??
-              (await deps.resolveBaseRef(project.path));
+            const baseRef = input.baseRef ?? (await deps.resolveBaseRef(project.path));
             createInput = {
               ...base,
               kind: 'worktree-new-branch',

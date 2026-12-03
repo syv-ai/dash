@@ -62,17 +62,15 @@ function ProjectSettingsForm({
   const close = useModalClose();
   // Until the files are read there is nothing to edit.
   const [value, setValue] = useState<ConfigureValues | null>(() =>
-    loaded
-      ? configToValues(loaded.shared, {
-          name: project.name,
-          baseRef: project.baseRef ?? 'origin/main',
-        })
-      : null,
+    loaded ? configToValues(loaded.shared, project.name) : null,
   );
   const [local, setLocal] = useState<LocalValues | null>(() =>
     loaded ? localToValues(loaded.local) : null,
   );
   const ignored = loaded?.shared?.ignoredLocalOnlyKeys ?? [];
+  // The detected default includes a configured base ref, which a cleared field drops.
+  const known = useResource(knownBranches, project.isGitRepo ? project.path : null).data;
+  const detected = loaded?.shared?.taskDefaults?.baseRef ? undefined : known?.defaultBranch?.ref;
   const [saving, setSaving] = useState(false);
 
   async function save(next: ConfigureValues, own: LocalValues) {
@@ -115,7 +113,7 @@ function ProjectSettingsForm({
     <>
       <DialogHeader title="Project settings" description={project.path} />
       <DialogBody>
-        {value && <ConfigureForm value={value} onChange={setValue} />}
+        {value && <ConfigureForm value={value} onChange={setValue} baseRefPlaceholder={detected} />}
         {local && <LocalDefaultsForm value={local} onChange={setLocal} ignored={ignored} />}
         {isAdoRemote(project.gitRemote) && (
           <FormSection title="Azure DevOps">

@@ -20,6 +20,8 @@ export interface ProjectCapabilityDeps {
   getProjects(): Project[];
   /** The project's `.dash` task defaults (shared + local overlay), if any. */
   taskDefaults(projectPath: string): WorkspaceTaskDefaults | undefined;
+  /** The ref a new-branch task starts from when the caller names none (`projectDefaultBranch`). */
+  defaultBaseRef(projectPath: string): Promise<string | null>;
   /** The project's session config (`.dash/config.json` session), if any. */
   sessionConfig(projectPath: string): WorkspaceSessionConfig | undefined;
   /** Change what is given, as Project settings does: the appended system
@@ -34,24 +36,14 @@ export interface ProjectCapabilityDeps {
   ): Project;
 }
 
-/** The base ref a new-branch task starts from when the caller names none: the
- *  project's `taskDefaults.baseRef` (what the task dialog preselects), then its
- *  base ref; null leaves it to the project's default branch (`projectDefaultBranch`). */
-export function defaultBaseRef(
-  project: Project,
-  defaults: WorkspaceTaskDefaults | undefined,
-): string | null {
-  return defaults?.baseRef || project.baseRef || null;
-}
-
 /** A project as `projects list` and `projects add` give it. */
-function projectEntry(p: Project, deps: ProjectCapabilityDeps) {
+async function projectEntry(p: Project, deps: ProjectCapabilityDeps) {
   const defaults = deps.taskDefaults(p.path);
   return {
     id: p.id,
     name: p.name,
     path: p.path,
-    defaultBaseRef: defaultBaseRef(p, defaults),
+    defaultBaseRef: p.isGitRepo ? await deps.defaultBaseRef(p.path) : null,
     dashAccessDefault: defaults?.dashAccess ?? false,
     appendSystemPrompt: deps.sessionConfig(p.path)?.appendSystemPrompt ?? null,
     extraArgsDefault: defaults?.extraArgs ?? null,
@@ -77,10 +69,12 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
       callers: ['orchestrator'],
       readOnly: true,
       handler: async (ctx) =>
-        deps
-          .getProjects()
-          .filter((p) => ctx.scope.visibleProjectIds.has(p.id))
-          .map((p) => projectEntry(p, deps)),
+        Promise.all(
+          deps
+            .getProjects()
+            .filter((p) => ctx.scope.visibleProjectIds.has(p.id))
+            .map((p) => projectEntry(p, deps)),
+        ),
     }),
   );
 
@@ -111,7 +105,7 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
           const name = JSON.stringify(owner.name);
           const archived = owner.archivedAt != null;
           if (root === folder) {
-            if (!archived) return { project: projectEntry(owner, deps), added: false };
+            if (!archived) return { project: await projectEntry(owner, deps), added: false };
             throw new ControlError(
               409,
               `${folder} is the archived project ${name}; restore it in Dash`,
@@ -131,7 +125,7 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
           gitRemote: git.remote,
           gitBranch: git.branch,
         });
-        return { project: projectEntry(project, deps), added: true };
+        return { project: await projectEntry(project, deps), added: true };
       },
     }),
   );
