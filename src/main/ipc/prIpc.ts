@@ -10,24 +10,24 @@ import {
   writeCiReport,
 } from '@main/services/review';
 import { GitService } from '@main/services/git';
+import { projectDefaultBranch } from '@main/services/projects';
+import { knownProject } from './known';
 
 /** A project's PRs on GitHub or Azure DevOps: listing them, and starting or fixing a task on one. */
 export function registerPrIpc(): void {
   /** The PRs from the branch checked out at `cwd` (see `prsForCheckout`). */
-  handle(
-    'pr:forCheckout',
-    [z.looseObject({ ...projectCheckoutShape, defaultBranch: z.string() })],
-    async (_e, args) => {
-      try {
-        const forge = () => prContextFor(args.projectId, args.cwd);
-        return { success: true, data: await prsForCheckout(args.cwd, args.defaultBranch, forge) };
-      } catch (err) {
-        // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
-        if (err instanceof UnsupportedForgeError) return { success: true, data: [] };
-        throw err;
-      }
-    },
-  );
+  handle('pr:forCheckout', [z.looseObject(projectCheckoutShape)], async (_e, args) => {
+    try {
+      const project = knownProject({ id: args.projectId });
+      const defaultBranch = (await projectDefaultBranch(project.path))?.name ?? null;
+      const forge = () => prContextFor(args.projectId, args.cwd);
+      return { success: true, data: await prsForCheckout(args.cwd, defaultBranch, forge) };
+    } catch (err) {
+      // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
+      if (err instanceof UnsupportedForgeError) return { success: true, data: [] };
+      throw err;
+    }
+  });
 
   /** The repo's open PRs, to start a task on. */
   handle('pr:listOpen', [z.looseObject(projectCheckoutShape)], async (_e, args) => {

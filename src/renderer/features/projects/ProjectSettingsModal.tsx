@@ -17,6 +17,7 @@ import {
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
 import { ipc, problemOf, toast, unwrap, useResource, type Problem } from '@renderer/platform';
+import { knownBranches } from '@renderer/state/projects';
 import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
 interface ProjectSettingsModalProps {
@@ -90,6 +91,8 @@ function ProjectSettingsForm({
         toast.failure('Couldn’t save the project settings', error);
         return;
       }
+      // Its base ref is the project's default branch, which New task preselects.
+      if (project.isGitRepo) void knownBranches.refresh(project.path);
       try {
         unwrap(
           await ipc().writeLocalTaskDefaults({

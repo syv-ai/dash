@@ -76,11 +76,7 @@ const connectionNeeded = (reply: IpcResponse<unknown>): ConnectionNeeded | null 
   reply.success ? null : connectionNeededFor(reply.code);
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
-  const reply = await ipc().prForCheckout({
-    projectId: target.projectId,
-    cwd: target.cwd,
-    defaultBranch: target.defaultBranch,
-  });
+  const reply = await ipc().prForCheckout({ projectId: target.projectId, cwd: target.cwd });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
   const all = unwrap(reply);

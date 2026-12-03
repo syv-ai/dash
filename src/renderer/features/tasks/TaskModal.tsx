@@ -72,6 +72,8 @@ interface TaskModalProps {
   ghAvailable: boolean;
   adoConfigured: boolean;
   initialBranches?: BranchInfo[];
+  /** The project's default branch (main's `projectDefaultBranch`), preselected. */
+  defaultRef?: string;
   taskDefaults?: TaskModalDefaults | null;
   onClose: () => void;
   onCreate: (options: CreateTaskOptions) => Promise<boolean>;
@@ -122,6 +124,7 @@ function TaskModalBody({
   ghAvailable,
   adoConfigured,
   initialBranches,
+  defaultRef,
   taskDefaults,
   onCreate,
   onGitInit,
@@ -203,8 +206,7 @@ function TaskModalBody({
   const [shownDefaultRef, setShownDefaultRef] = useState<string | null>(null);
   const pickedBranch = readPick(chosenBranch, listedBranches, prBranches);
   if (chosenBranch && !pickedBranch) dispatch({ type: 'pickBranch', branch: null });
-  const selectedBranch =
-    pickedBranch ?? shownDefault(listedBranches, shownDefaultRef, taskDefaults?.baseRef);
+  const selectedBranch = pickedBranch ?? shownDefault(listedBranches, shownDefaultRef, defaultRef);
   if (shownDefaultRef === null && !pickedBranch && selectedBranch) {
     setShownDefaultRef(selectedBranch.ref);
   }

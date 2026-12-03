@@ -36,7 +36,7 @@ export interface ProjectCapabilityDeps {
 
 /** The base ref a new-branch task starts from when the caller names none: the
  *  project's `taskDefaults.baseRef` (what the task dialog preselects), then its
- *  base ref; null leaves it to git (the remote's HEAD branch). */
+ *  base ref; null leaves it to the project's default branch (`projectDefaultBranch`). */
 export function defaultBaseRef(
   project: Project,
   defaults: WorkspaceTaskDefaults | undefined,

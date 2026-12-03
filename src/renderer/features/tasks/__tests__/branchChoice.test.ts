@@ -57,6 +57,10 @@ describe('shownDefault', () => {
     expect(shownDefault([dev], 'main')).toBe(dev);
   });
 
+  it("starts on the project's default branch, not the newest listed", () => {
+    expect(shownDefault([pushed, main], null, 'main')).toBe(main);
+  });
+
   it('is the first listed with no default shown yet and no base', () => {
     expect(shownDefault([pushed, main], null)).toBe(pushed);
   });

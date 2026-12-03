@@ -78,16 +78,12 @@ afterEach(() => resetWindow());
 describe('branchPrs', () => {
   it("looks a task's PRs up at its checkout, split into the current ones and all", async () => {
     api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7), pr(3, { current: false })])));
-    const { branchPrs } = await fresh([proj('p1', { baseRef: 'develop' })], [task('t1', 'p1')]);
+    const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     expect(await branchPrs.refresh('t1')).toEqual({
       current: [pr(7)],
       all: [pr(7), pr(3, { current: false })],
     });
-    expect(api.prForCheckout).toHaveBeenCalledWith({
-      projectId: 'p1',
-      cwd: '/wt/t1',
-      defaultBranch: 'develop',
-    });
+    expect(api.prForCheckout).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1' });
   });
 
   // #132: the old sidebar poll asked the path it closed over.

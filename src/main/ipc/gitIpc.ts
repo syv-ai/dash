@@ -12,7 +12,7 @@ import {
 } from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
-import { loadWorkspaceConfig } from '@main/services/projects';
+import { projectDefaultBranch } from '@main/services/projects';
 import type { HookEvent } from '@shared/git';
 
 const activeCommits = new Map<string, { cancel: () => void }>();
@@ -158,8 +158,9 @@ export function registerGitIpc(): void {
   });
 
   handle('git:listKnownBranches', [z.string()], async (_event, cwd) => {
-    const baseRef = loadWorkspaceConfig(cwd)?.taskDefaults?.baseRef;
-    return { success: true, data: await GitService.listKnownBranches(cwd, baseRef) };
+    const defaultBranch = await projectDefaultBranch(cwd);
+    const branches = await GitService.listKnownBranches(cwd, defaultBranch?.ref);
+    return { success: true, data: { branches, defaultBranch } };
   });
 
   handle(

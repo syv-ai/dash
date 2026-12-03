@@ -195,7 +195,7 @@ describe('projectsModule', () => {
 
   it('prefetches the active project’s ADO config and local branches, never fetching', async () => {
     const { useProjects, adoConfigured, knownBranches } = await boot();
-    const known = [{ name: 'main', ref: 'main' }];
+    const known = { branches: [{ name: 'main', ref: 'main' }], defaultBranch: null };
     api.adoCheckConfigured.mockResolvedValue({ success: true, data: true });
     api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
@@ -208,7 +208,7 @@ describe('projectsModule', () => {
 
   it('reads them again on a switch back, keeping what it knew meanwhile', async () => {
     const { useProjects, knownBranches } = await boot();
-    const known = [{ name: 'main', ref: 'main' }];
+    const known = { branches: [{ name: 'main', ref: 'main' }], defaultBranch: null };
     api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
     await vi.waitFor(() => expect(knownBranches.get('/p/p2').data).toEqual(known));
