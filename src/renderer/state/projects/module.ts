@@ -84,10 +84,10 @@ function reportToMemoryLog(): () => void {
 function deselectVanishedTask(): () => void {
   return onSelect(
     useProjects,
-    (s) => [s.tasksByProject, s.activeTaskId, s.projects.length] as const,
-    ([tasksByProject, activeTaskId, projectCount]) => {
+    (s) => [s.tasksByProject, s.activeTaskId, s.projects] as const,
+    ([tasksByProject, activeTaskId, projects]) => {
       const find = (id: string) => selectTaskById({ tasksByProject }, id);
-      if (shouldDeselectActiveTask(activeTaskId, projectCount, tasksByProject, find)) {
+      if (shouldDeselectActiveTask(activeTaskId, projects, tasksByProject, find)) {
         useProjects.getState().setActiveTask(null);
       }
     },

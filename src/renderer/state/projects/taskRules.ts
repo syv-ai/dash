@@ -30,9 +30,13 @@ export function prunedRotationOrder(
   return null;
 }
 
-/** Every listed project has had its tasks loaded (counted, not matched). */
-export function allTasksLoaded(projectCount: number, tasksByProject: TasksByProject): boolean {
-  return Object.keys(tasksByProject).length >= projectCount;
+/** Every listed project has had its tasks loaded. Matched by id, as a late
+ *  load for a project that left the list can leave its entry behind. */
+export function allTasksLoaded(
+  projects: readonly { id: string }[],
+  tasksByProject: TasksByProject,
+): boolean {
+  return projects.every((p) => p.id in tasksByProject);
 }
 
 /**
@@ -42,12 +46,12 @@ export function allTasksLoaded(projectCount: number, tasksByProject: TasksByProj
  */
 export function shouldDeselectActiveTask(
   activeTaskId: string | null,
-  projectCount: number,
+  projects: readonly { id: string }[],
   tasksByProject: TasksByProject,
   find: (id: string) => Task | undefined,
 ): boolean {
-  if (!activeTaskId || projectCount === 0) return false;
-  if (!allTasksLoaded(projectCount, tasksByProject)) return false;
+  if (!activeTaskId || projects.length === 0) return false;
+  if (!allTasksLoaded(projects, tasksByProject)) return false;
   const current = find(activeTaskId);
   return !(current && !current.archivedAt);
 }
