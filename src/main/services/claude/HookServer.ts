@@ -77,15 +77,10 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
-/**
- * The folder a statusLine's session started in, from its `X-Dash-Session-Dir`
- * header (hookSettings SESSION_DIR_HEADER_HEREDOC); undefined when it sent none.
- * Node reads header bytes as latin1, so a path's UTF-8 is decoded back here.
- */
-export function sessionDirFromHeaders(headers: http.IncomingHttpHeaders): string | undefined {
+/** The `X-Dash-Session-Dir` folder. Node reads header bytes as latin1, so decode the path's UTF-8. */
+function sessionDirFromHeaders(headers: http.IncomingHttpHeaders): string | undefined {
   const raw = headers['x-dash-session-dir'];
-  const dir = typeof raw === 'string' ? Buffer.from(raw.trim(), 'latin1').toString('utf8') : '';
-  return path.isAbsolute(dir) ? dir : undefined;
+  return typeof raw === 'string' ? Buffer.from(raw, 'latin1').toString('utf8') : undefined;
 }
 
 const MAX_HOOK_BODY_BYTES = 65_536;

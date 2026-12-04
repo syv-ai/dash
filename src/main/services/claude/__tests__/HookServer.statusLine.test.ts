@@ -55,11 +55,15 @@ const postContext = (ptyId: string, body: unknown, headers: Record<string, strin
     body: JSON.stringify(body),
   });
 
-/** Run the statusLine command Dash writes, under sh, as Claude Code would. */
-async function runStatusLine(env: Record<string, string>, body: unknown): Promise<void> {
+/** Run the statusLine command `taskId`'s settings file holds, under sh, as Claude Code would. */
+async function runStatusLine(
+  taskId: string,
+  env: Record<string, string>,
+  body: unknown,
+): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-statusline-'));
   try {
-    expect(writeHookSettings(dir, 'unused')).toMatchObject({ ok: true });
+    expect(writeHookSettings(dir, taskId)).toMatchObject({ ok: true });
     const settings = JSON.parse(
       fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8'),
     );
@@ -129,9 +133,11 @@ describe('HookServer statusLine routing', () => {
   it.skipIf(process.platform === 'win32')(
     "routes the real statusLine command by the session's start folder, non-ASCII and all",
     async () => {
-      // Started in æble, now in the root's folder: the payload names the root.
+      // The root's statusLine, in a session started in æble that is now in the
+      // root's folder, with no DASH_TASK_ID: only the start folder names dk.
       await runStatusLine(
-        { CLAUDE_PROJECT_DIR: '/p/.claude/worktrees/æble', DASH_TASK_ID: 'dk' },
+        'root',
+        { CLAUDE_PROJECT_DIR: '/p/.claude/worktrees/æble' },
         report('/p'),
       );
       expect(update.mock.calls.map((c) => c[0])).toEqual(['dk']);
