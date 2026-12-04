@@ -5,13 +5,13 @@ import type { Project, Task } from '@shared/types';
 export interface PrDetectionTarget {
   taskId: string;
   cwd: string;
-  defaultBranch: string;
   projectId: string;
 }
 
 /** The lookup for a task of `project`; main reads the checkout's live branch, not the
- *  recorded `task.branch`, so a session that switched branches is covered and the default
- *  branch yields none. Null for a task or project that is gone, or a plain folder's. */
+ *  recorded `task.branch`, so a session that switched branches is covered, and the
+ *  project's default branch, which yields none. Null for a task or project that is gone,
+ *  or a plain folder's. */
 export function prTargetOf(
   project: Project | undefined,
   task: Task | undefined,
@@ -20,7 +20,6 @@ export function prTargetOf(
   return {
     taskId: task.id,
     cwd: task.path || project.path,
-    defaultBranch: project.baseRef || project.gitBranch || 'main',
     projectId: project.id,
   };
 }

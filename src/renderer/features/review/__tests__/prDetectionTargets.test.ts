@@ -41,29 +41,12 @@ function task(p: Partial<Task> = {}): Task {
 }
 
 describe('prTargetOf', () => {
-  it('names the task with its project, for main to pick the forge, and the default branch to compare', () => {
+  it('names the task with its project, for main to pick the forge and the default branch', () => {
     expect(prTargetOf(project(), task({ id: 'a', branch: 'feature/a' }))).toEqual({
       taskId: 'a',
       cwd: '/repo/../worktrees/task',
-      defaultBranch: 'main',
       projectId: 'proj1',
     });
-  });
-
-  it("looks a task up whatever branch was recorded: main reads the checkout's live branch", () => {
-    const develop = project({ baseRef: 'develop' });
-    for (const branch of ['develop', 'feature/b', '']) {
-      expect(prTargetOf(develop, task({ branch }))?.defaultBranch).toBe('develop');
-    }
-  });
-
-  it('falls back to gitBranch then "main" for the default branch', () => {
-    expect(prTargetOf(project({ baseRef: null, gitBranch: 'trunk' }), task())?.defaultBranch).toBe(
-      'trunk',
-    );
-    expect(prTargetOf(project({ baseRef: null, gitBranch: null }), task())?.defaultBranch).toBe(
-      'main',
-    );
   });
 
   it("looks up none of a plain folder's tasks, nor a task or project that is gone", () => {

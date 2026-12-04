@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderOpen, GitBranch, GitGraph, Globe, Plus, Settings, Trash2 } from 'lucide-react';
+import { FolderOpen, GitGraph, Globe, Plus, Settings, Trash2 } from 'lucide-react';
 import type { ActivityInfo } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
@@ -117,12 +117,6 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
                   <span className="max-w-50 truncate">
                     <RemoteLink remote={project.gitRemote} />
                   </span>
-                </span>
-              )}
-              {project.baseRef && (
-                <span className="flex items-center gap-1">
-                  <GitBranch size={14} strokeWidth={1.8} />
-                  {project.baseRef}
                 </span>
               )}
             </div>

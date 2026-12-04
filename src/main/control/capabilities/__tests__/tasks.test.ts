@@ -26,7 +26,7 @@ const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
 
 let projects = [
-  makeProject({ id: 'pA', baseRef: 'origin/main' }),
+  makeProject({ id: 'pA' }),
   makeProject({ id: 'pB' }),
   makeProject({ id: 'pArch', archivedAt: '2026-01-02T00:00:00.000Z' }),
 ];
@@ -59,11 +59,7 @@ function emitActivity(next: Record<string, ActivityInfo>): void {
 beforeEach(() => {
   mirror = { write: vi.fn(), toPlainText: vi.fn(async () => ''), dispose: vi.fn() };
   projects = [
-    makeProject({
-      id: 'pA',
-      baseRef: 'origin/main',
-      gitRemote: 'git@github.com:acme/app.git',
-    }),
+    makeProject({ id: 'pA', gitRemote: 'git@github.com:acme/app.git' }),
     makeProject({ id: 'pB' }),
     makeProject({ id: 'pNoGit', isGitRepo: false }),
     makeProject({ id: 'pArch', archivedAt: '2026-01-02T00:00:00.000Z' }),
@@ -107,7 +103,10 @@ beforeEach(() => {
       };
     }),
     taskDefaults: vi.fn(() => undefined),
-    resolveBaseRef: vi.fn(async () => 'main'),
+    resolveBaseRef: vi.fn(async () => 'origin/main'),
+    defaultBaseRef: vi.fn(async (path: string) =>
+      path === '/repos/pB' ? 'origin/dev' : 'origin/main',
+    ),
     currentBranch: vi.fn(async (): Promise<string | null> => 'live-head'),
     branchExists: vi.fn(async () => true),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
@@ -336,7 +335,7 @@ describe('toTaskView', () => {
 describe('projects.list', () => {
   it('lists visible projects with their task defaults', async () => {
     deps.taskDefaults.mockImplementation((path: string) =>
-      path === '/repos/pB' ? { baseRef: 'origin/dev', dashAccess: true } : undefined,
+      path === '/repos/pB' ? { dashAccess: true } : undefined,
     );
     const result = (await registry.call(orch, 'projects.list', {})) as Array<{
       id: string;
@@ -575,7 +574,7 @@ describe('tasks.create', () => {
     await registry.call(orch, 'tasks.create', { projectId: 'pB', name: 'x' });
     expect(deps.createTask.mock.calls[0]![0]).toMatchObject({
       parentTaskId: null,
-      baseRef: 'main', // no defaults anywhere → git's choice
+      baseRef: 'origin/main', // none named: the project's default branch
     });
   });
 

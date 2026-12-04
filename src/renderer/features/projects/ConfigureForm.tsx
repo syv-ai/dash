@@ -14,11 +14,18 @@ interface ConfigureFormProps {
   onChange: (next: ConfigureValues) => void;
   /** Hide the path-derived name field when the caller renders its own (rare). */
   showName?: boolean;
+  /** What an empty base branch falls back to: the project's detected default. */
+  baseRefPlaceholder?: string;
 }
 
 /** A project's `.dash/config.json`: its name and the new-task defaults, as
  *  sections for Project settings' `DialogBody`. */
-export function ConfigureForm({ value, onChange, showName = true }: ConfigureFormProps) {
+export function ConfigureForm({
+  value,
+  onChange,
+  showName = true,
+  baseRefPlaceholder = 'origin/HEAD',
+}: ConfigureFormProps) {
   const set = <K extends keyof ConfigureValues>(key: K, v: ConfigureValues[K]) =>
     onChange({ ...value, [key]: v });
   const controlSupported = useControlInfo()?.supported ?? false;
@@ -54,7 +61,7 @@ export function ConfigureForm({ value, onChange, showName = true }: ConfigureFor
               className="w-56"
               value={value.baseRef}
               onChange={(e) => set('baseRef', e.target.value)}
-              placeholder="origin/main"
+              placeholder={baseRefPlaceholder}
             />
           }
         />

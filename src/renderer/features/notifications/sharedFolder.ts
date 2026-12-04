@@ -13,7 +13,7 @@ export function warnSharedFolders(): Unsubscribe {
   const check = () => {
     if (fired) return;
     const { projects, tasksByProject } = useProjects.getState();
-    if (!allTasksLoaded(projects.length, tasksByProject)) return;
+    if (!allTasksLoaded(projects, tasksByProject)) return;
     // Tasks with no branch share a folder by design (folderSharing).
     const offenders = sharedFolderOffenders(tasksByProject, projects);
     if (offenders.length === 0) return;

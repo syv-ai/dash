@@ -5,6 +5,7 @@ import type {
   CommitLinks,
   GitIndexRequest,
   GitStatus,
+  KnownBranches,
   UpstreamCommits,
 } from '../../git';
 import type { IpcResponse } from '../../ipcResponse';
@@ -52,8 +53,12 @@ export interface GitInvoke {
   'git:currentBranch': Invoke<'gitCurrentBranch', [cwd: string], IpcResponse<string | null>>;
   /** Fetches origin first: what New task's branch picker shows. */
   'git:listBranches': Invoke<'gitListBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
-  /** The branches the repo already knows, no fetch; ahead/behind on the first only, so a project switch spawns no fetch. */
-  'git:listKnownBranches': Invoke<'gitListKnownBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
+  /** The branches the repo already knows, no fetch, and the project's default; ahead/behind on the default only, so a project switch spawns no fetch. */
+  'git:listKnownBranches': Invoke<
+    'gitListKnownBranches',
+    [cwd: string],
+    IpcResponse<KnownBranches>
+  >;
   'git:getCommitGraph': Invoke<
     'gitGetCommitGraph',
     [args: { cwd: string; limit?: number; skip?: number }],

@@ -4,6 +4,7 @@ import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
+import { projectDefaultBranch } from '@main/services/projects';
 import {
   GIT_LOCAL_TIMEOUT_MS,
   GIT_PUSH_TIMEOUT_MS,
@@ -32,8 +33,6 @@ export interface RemoveWorktreeOptions {
 
 /** A checkout of the whole tree (`worktree add`) or its removal. */
 const CHECKOUT_MS = 5 * 60_000;
-/** `remote show` asks the remote, so a slow network only delays a create. */
-const REMOTE_QUERY_MS = 5_000;
 
 const PRESERVE_PATTERNS = [
   '.env',
@@ -212,18 +211,10 @@ class WorktreeService {
     if (remoteBranch) deleteOwnPushedBranch(projectPath, remoteBranch).catch(() => {});
   }
 
-  /** Resolve the base ref for worktree creation. */
+  /** The ref a new task branch starts from: `override`, else the project's default branch. */
   async resolveBaseRef(projectPath: string, override?: string): Promise<string> {
     if (override) return override;
-
-    try {
-      const out = await runGit(projectPath, ['remote', 'show', 'origin'], REMOTE_QUERY_MS);
-      const match = out.match(/HEAD branch:\s*(\S+)/);
-      if (match) return match[1]!;
-    } catch {
-      // No origin, or it didn't answer in time: the checked-out branch.
-    }
-    return (await GitService.getBranch(projectPath)) ?? 'main';
+    return (await projectDefaultBranch(projectPath))?.ref ?? 'main';
   }
 
   /** Copy preserved files (.env, etc) from source to target. */
