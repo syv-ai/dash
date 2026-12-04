@@ -12,7 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Ports:** the port-setup task takes your project's task defaults, and a failed setup leaves no worktree behind.
-- **Tasks:** On Windows, deleting a task no longer fails when its ports panel is open. Nothing to do.
-- **New task:** preselects the branch tasks start from, and creating a task no longer waits on the remote. Nothing to do.
