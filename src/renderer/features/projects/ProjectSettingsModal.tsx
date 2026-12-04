@@ -17,6 +17,7 @@ import {
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
 import { ipc, problemOf, toast, unwrap, useResource, type Problem } from '@renderer/platform';
+import { knownBranches } from '@renderer/state/projects';
 import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
 interface ProjectSettingsModalProps {
@@ -61,17 +62,15 @@ function ProjectSettingsForm({
   const close = useModalClose();
   // Until the files are read there is nothing to edit.
   const [value, setValue] = useState<ConfigureValues | null>(() =>
-    loaded
-      ? configToValues(loaded.shared, {
-          name: project.name,
-          baseRef: project.baseRef ?? 'origin/main',
-        })
-      : null,
+    loaded ? configToValues(loaded.shared, project.name) : null,
   );
   const [local, setLocal] = useState<LocalValues | null>(() =>
     loaded ? localToValues(loaded.local) : null,
   );
   const ignored = loaded?.shared?.ignoredLocalOnlyKeys ?? [];
+  // The detected default includes a configured base ref, which a cleared field drops.
+  const known = useResource(knownBranches, project.isGitRepo ? project.path : null).data;
+  const detected = loaded?.shared?.taskDefaults?.baseRef ? undefined : known?.defaultBranch?.ref;
   const [saving, setSaving] = useState(false);
 
   async function save(next: ConfigureValues, own: LocalValues) {
@@ -90,6 +89,8 @@ function ProjectSettingsForm({
         toast.failure('Couldn’t save the project settings', error);
         return;
       }
+      // Its base ref is the project's default branch, which New task preselects.
+      if (project.isGitRepo) void knownBranches.refresh(project.path);
       try {
         unwrap(
           await ipc().writeLocalTaskDefaults({
@@ -112,7 +113,7 @@ function ProjectSettingsForm({
     <>
       <DialogHeader title="Project settings" description={project.path} />
       <DialogBody>
-        {value && <ConfigureForm value={value} onChange={setValue} />}
+        {value && <ConfigureForm value={value} onChange={setValue} baseRefPlaceholder={detected} />}
         {local && <LocalDefaultsForm value={local} onChange={setLocal} ignored={ignored} />}
         {isAdoRemote(project.gitRemote) && (
           <FormSection title="Azure DevOps">

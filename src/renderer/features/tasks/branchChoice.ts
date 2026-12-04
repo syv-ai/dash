@@ -26,10 +26,10 @@ export function readPick(
 export function shownDefault(
   listed: readonly BranchInfo[],
   shownDefaultRef: string | null,
-  baseRef?: string,
+  defaultRef?: string,
 ): BranchInfo | null {
   const shown = shownDefaultRef ? listed.find((b) => b.ref === shownDefaultRef) : undefined;
-  return shown ?? defaultBranch(listed, baseRef);
+  return shown ?? defaultBranch(listed, defaultRef);
 }
 
 /** The picker's list: PR heads fetched in the dialog first, unless the list has them already. */

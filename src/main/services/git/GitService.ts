@@ -348,12 +348,12 @@ export class GitService {
    * remote-tracking refs, or the local branches without an origin. Never
    * fetches or packs refs: every project switch lists through here, and New
    * task's own list does the fetch. Ahead/behind only for New task's default
-   * (the project's `baseRef` when listed), so its notices are there before the
-   * dialog's own fetch lands.
+   * (the project's default branch when listed), so its notices are there
+   * before the dialog's own fetch lands.
    */
-  static async listKnownBranches(cwd: string, baseRef?: string): Promise<BranchInfo[]> {
+  static async listKnownBranches(cwd: string, defaultRef?: string): Promise<BranchInfo[]> {
     const branches = await this.listBranchRefs(cwd, await hasOrigin(cwd));
-    const shown = defaultBranch(branches, baseRef);
+    const shown = defaultBranch(branches, defaultRef);
     await this.enrichBranchesWithAheadBehind(cwd, shown ? [shown] : []);
     return branches;
   }

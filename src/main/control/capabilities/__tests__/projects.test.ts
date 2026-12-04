@@ -43,6 +43,7 @@ beforeEach(() => {
   deps = {
     getProjects: () => projects,
     taskDefaults: () => undefined,
+    defaultBaseRef: async () => null,
     sessionConfig: () => undefined,
     configure: vi.fn(async () => {}),
     detectGit: vi.fn(async () => ({

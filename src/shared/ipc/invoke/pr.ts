@@ -4,10 +4,10 @@ import type { Invoke } from '../contract';
 
 /** A project's PRs on its forge (GitHub or Azure DevOps): listing them, and starting or fixing a task on one. */
 export interface PrInvoke {
-  /** The PRs from the branch checked out at `cwd`, newest first, current ones flagged. */
+  /** The PRs from the branch checked out at `cwd`, newest first, current ones flagged; none on the project's default branch. */
   'pr:forCheckout': Invoke<
     'prForCheckout',
-    [args: { projectId: string; cwd: string; defaultBranch: string }],
+    [args: { projectId: string; cwd: string }],
     IpcResponse<PullRequestInfo[]>
   >;
   /** The repo's open PRs, newest first, to start a task on. */

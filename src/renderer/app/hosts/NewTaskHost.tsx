@@ -24,7 +24,7 @@ function NewTask({ projectId }: { projectId: string | null }) {
   // size on first paint, instead of popping in mid-mount.
   const ghAvailable = useResource(ghLogin, 'app').data ?? false;
   const adoReady = useResource(adoConfigured, projectId).data ?? false;
-  const branches = useResource(knownBranches, project?.isGitRepo ? project.path : null).data;
+  const known = useResource(knownBranches, project?.isGitRepo ? project.path : null).data;
   const fromPr = useUi((s) => s.taskModalFromPr);
   const defaults = useUi((s) => s.taskModalDefaults);
   const setOpen = useUi((s) => s.setShowTaskModal);
@@ -54,7 +54,8 @@ function NewTask({ projectId }: { projectId: string | null }) {
       }
       ghAvailable={ghAvailable}
       adoConfigured={adoReady}
-      initialBranches={branches}
+      initialBranches={known?.branches}
+      defaultRef={known?.defaultBranch?.ref}
       taskDefaults={defaults}
       onClose={() => setOpen(false)}
       onCreate={create}

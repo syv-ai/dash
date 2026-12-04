@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Ports:** the port-setup task takes your project's task defaults, and a failed setup leaves no worktree behind.
 - **Tasks:** On Windows, deleting a task no longer fails when its ports panel is open. Nothing to do.
+- **New task:** preselects the branch tasks start from, and creating a task no longer waits on the remote. Nothing to do.

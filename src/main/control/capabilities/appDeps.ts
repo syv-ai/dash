@@ -40,6 +40,7 @@ import {
   saveLocalTaskDefaults,
   writeWorkspaceConfig,
   broadcastProjectChanged,
+  projectDefaultBranch,
 } from '@main/services/projects';
 import { GitService, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
@@ -148,6 +149,7 @@ export function projectDeps(): ProjectCapabilityDeps {
   return {
     getProjects: () => DatabaseService.getProjects(),
     taskDefaults,
+    defaultBaseRef: async (projectPath) => (await projectDefaultBranch(projectPath))?.ref ?? null,
     sessionConfig: (projectPath) => {
       try {
         return loadWorkspaceConfig(projectPath)?.session;

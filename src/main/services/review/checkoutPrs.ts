@@ -22,7 +22,8 @@ export type CheckoutForge = () => { adapter: Pick<ForgeProvider, 'prsFrom'>; ctx
  * The PRs from the branch checked out at `cwd`, newest first, with the
  * current ones flagged (see relevantPrs) and CI status on open ones. Reads
  * the live branch, so a session that switched branches gets the new
- * branch's PRs; none on the default branch or a detached HEAD, which never
+ * branch's PRs; none on the default branch (null when the project has none)
+ * or a detached HEAD, which never
  * resolve `forge` (an Azure DevOps project without settings throws there).
  * A fork PR's task branch (`pr/<n>/<head>`, see `prTaskBranch`) has PR n,
  * which the forge lists under its head's own name; a branch only named like
@@ -30,7 +31,7 @@ export type CheckoutForge = () => { adapter: Pick<ForgeProvider, 'prsFrom'>; ctx
  */
 export async function prsForCheckout(
   cwd: string,
-  defaultBranch: string,
+  defaultBranch: string | null,
   forge: CheckoutForge,
   git: CheckoutGit = appGit,
 ): Promise<PullRequestInfo[]> {

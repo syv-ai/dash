@@ -16,15 +16,13 @@ export interface ConfigureValues {
   appendSystemPrompt: string;
 }
 
-/** Build form values from a loaded config + fallbacks (project name, detected base ref). */
-export function configToValues(
-  config: WorkspaceConfig | null,
-  fallbacks: { name: string; baseRef: string },
-): ConfigureValues {
+/** Build form values from a loaded config and the project's name. An unset base
+ *  ref stays empty, so a save leaves it to the detected default branch. */
+export function configToValues(config: WorkspaceConfig | null, name: string): ConfigureValues {
   const td = config?.taskDefaults;
   return {
-    name: fallbacks.name,
-    baseRef: td?.baseRef ?? fallbacks.baseRef,
+    name,
+    baseRef: td?.baseRef ?? '',
     permissionMode: td?.permissionMode ?? 'auto',
     useWorktree: td?.useWorktree ?? true,
     contextPrompt: td?.contextPrompt ?? '',
