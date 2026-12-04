@@ -100,13 +100,18 @@ vi.mock('@main/services/projects/workspaceConfig', () => ({
 vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
   WorkspacePortsRuntime: { setupTask: vi.fn() },
 }));
-const portsWatch = vi.hoisted(() => ({ stopPortsConfigWatch: vi.fn() }));
-vi.mock('@main/services/ports/portsConfigWatcher', () => ({
-  portsConfigEvents: {},
-  startPortsConfigWatches: vi.fn(),
-  stopPortsConfigWatch: portsWatch.stopPortsConfigWatch,
-  stopPortsConfigWatches: vi.fn(),
-  watchPortsConfig: vi.fn(),
+// The real ports.json watcher, over a registry of the folder watches it holds open.
+const folderWatches = vi.hoisted(() => ({ open: [] as string[] }));
+vi.mock('@main/utils/watchFolder', () => ({
+  watchFolder: (dir: string) => {
+    folderWatches.open.push(dir);
+    let closed = false;
+    return () => {
+      if (closed) return;
+      closed = true;
+      folderWatches.open.splice(folderWatches.open.indexOf(dir), 1);
+    };
+  },
 }));
 const captured: Array<[string, unknown]> = [];
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
@@ -149,6 +154,7 @@ import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
+import { watchPortsConfig } from '@main/services/ports';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
 setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
@@ -573,25 +579,21 @@ describe('TaskService.delete', () => {
     expect(seen).toEqual(['p1']);
   });
 
-  it("closes the task's ports.json watch before removing the worktree", async () => {
-    seedTask();
-    let closedFirst = false;
+  it('holds no ports.json watch on the worktree while removing it, even one a ports hold arms mid-delete', async () => {
+    seedTask({ id: 'held', path: '/wt/held' });
+    const onWorktree = () => folderWatches.open.filter((dir) => dir.startsWith('/wt/held/'));
+    watchPortsConfig('held', '/wt/held');
+    expect(onWorktree()).toHaveLength(1);
+    let openAtRemoval: string[] = [];
     worktree.removeWorktree.mockImplementationOnce(async () => {
-      closedFirst = portsWatch.stopPortsConfigWatch.mock.calls.some(([id]) => id === 'del');
+      // A page holding the ports view arms the watch while the row is still there.
+      watchPortsConfig('held', '/wt/held');
+      openAtRemoval = onWorktree();
     });
-    await TaskService.delete('del', { deleteWorktreeDir: true });
-    expect(closedFirst).toBe(true);
-  });
-
-  it("closes the task's ports.json watch again once the row is gone, as a hold during the delete re-arms it", async () => {
-    seedTask();
-    const rowAtClose: boolean[] = [];
-    portsWatch.stopPortsConfigWatch.mockImplementation(() =>
-      rowAtClose.push(db.tasks.some((t) => t.id === 'del')),
-    );
-    await TaskService.delete('del', { deleteWorktreeDir: true });
-    portsWatch.stopPortsConfigWatch.mockReset();
-    expect(rowAtClose).toEqual([true, false]);
+    await TaskService.delete('held', { deleteWorktreeDir: true });
+    expect(worktree.removeWorktree).toHaveBeenCalledOnce();
+    expect(openAtRemoval).toEqual([]);
+    expect(onWorktree()).toEqual([]);
   });
 
   it("kills the task's shell and service terminals before removing the worktree", async () => {

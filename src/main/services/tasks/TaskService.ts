@@ -377,7 +377,8 @@ export class TaskService {
 async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Promise<boolean> {
   const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
   // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
-  // its debounced re-read must not run in a folder being deleted.
+  // its debounced re-read must not run in a folder being deleted; forgetting
+  // it first also refuses a page's ports hold during the awaits below.
   forgetPortsTask(task.id);
   // Shell and service terminals run in the worktree (and hold its ports);
   // end them before it goes.
@@ -401,8 +402,8 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
     }
   }
   DatabaseService.deleteTask(task.id);
-  // Again: a page's ports hold during the awaits above re-arms them, and with
-  // the row gone none can again.
+  // Again for the liveness probes: a page's ports hold during the awaits above
+  // restarts them, and with the row gone none can again.
   forgetPortsTask(task.id);
   forgetSessionTask(task.id);
   forgetTaskNotices(task.id);
