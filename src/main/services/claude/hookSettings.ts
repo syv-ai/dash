@@ -28,9 +28,8 @@ const writtenSettingsPaths = new Set<string>();
  * The session's inbox socket and token as headers (HookServer.inboxFromHeaders),
  * for curl to read on fd 3 (`-H @/dev/fd/3`) from this heredoc, as dashctl
  * sends its token: not in curl's argv, which any process can read with `ps`.
- * The delimiter is unquoted so `sh` expands the variables; an unset one sends
- * an empty header, which HookServer ignores. The command goes on after it on
- * a new line.
+ * The delimiter is unquoted so `sh` expands the variables; curl drops a header
+ * whose variable is unset or empty. The command goes on after it on a new line.
  */
 export const INBOX_HEADERS_HEREDOC =
   ' 3<<DASH_INBOX\n' +
