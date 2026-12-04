@@ -1,7 +1,7 @@
 import { killAllScaffolds } from './scaffoldPty';
 
 export { broadcastProjectChanged } from './projectEvents';
-export { projectDefaultBranch } from './projectDefaultBranch';
+export { declaredDefaultBranch, projectDefaultBranch } from './projectDefaultBranch';
 export { startProjectGitWatches } from './projectGit';
 export {
   expandUserPath,

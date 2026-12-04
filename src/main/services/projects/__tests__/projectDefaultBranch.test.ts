@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { projectDefaultBranch } from '../projectDefaultBranch';
+import { declaredDefaultBranch, projectDefaultBranch } from '../projectDefaultBranch';
 
 let root: string;
 let clone: string;
@@ -66,5 +66,18 @@ describe('projectDefaultBranch', () => {
     run(clone, 'remote', 'set-head', 'origin', '-d');
     run(clone, 'checkout', '-q', '--detach');
     expect(await projectDefaultBranch(clone)).toBeNull();
+  });
+});
+
+describe('declaredDefaultBranch', () => {
+  it("is the configured base ref, else origin's HEAD branch", async () => {
+    expect(await declaredDefaultBranch(clone)).toEqual({ name: 'trunk', ref: 'origin/trunk' });
+    configure({ baseRef: 'develop' });
+    expect(await declaredDefaultBranch(clone)).toEqual({ name: 'develop', ref: 'develop' });
+  });
+
+  it('is none when the project names none, so the checked-out branch keeps its PRs', async () => {
+    run(clone, 'remote', 'set-head', 'origin', '-d');
+    expect(await declaredDefaultBranch(clone)).toBeNull();
   });
 });

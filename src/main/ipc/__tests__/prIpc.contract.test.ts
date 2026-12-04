@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({ prsForCheckout: vi.fn() }));
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git', () => ({ GitService: {} }));
 vi.mock('@main/services/projects', () => ({
-  projectDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
+  declaredDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
 }));
 vi.mock('../known', () => ({ knownProject: () => ({ id: 'p1', path: '/r' }) }));
 vi.mock('@main/services/review', () => ({

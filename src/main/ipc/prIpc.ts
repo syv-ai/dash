@@ -10,7 +10,7 @@ import {
   writeCiReport,
 } from '@main/services/review';
 import { GitService } from '@main/services/git';
-import { projectDefaultBranch } from '@main/services/projects';
+import { declaredDefaultBranch } from '@main/services/projects';
 import { knownProject } from './known';
 
 /** A project's PRs on GitHub or Azure DevOps: listing them, and starting or fixing a task on one. */
@@ -19,7 +19,7 @@ export function registerPrIpc(): void {
   handle('pr:forCheckout', [z.looseObject(projectCheckoutShape)], async (_e, args) => {
     try {
       const project = knownProject({ id: args.projectId });
-      const defaultBranch = (await projectDefaultBranch(project.path))?.name ?? null;
+      const defaultBranch = (await declaredDefaultBranch(project.path))?.name ?? null;
       const forge = () => prContextFor(args.projectId, args.cwd);
       return { success: true, data: await prsForCheckout(args.cwd, defaultBranch, forge) };
     } catch (err) {
