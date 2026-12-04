@@ -28,15 +28,25 @@ const writtenSettingsPaths = new Set<string>();
  * The session's inbox socket and token as headers (HookServer.inboxFromHeaders),
  * for curl to read on fd 3 (`-H @/dev/fd/3`) from this heredoc, as dashctl
  * sends its token: not in curl's argv, which any process can read with `ps`.
- * The delimiter is unquoted so `sh` expands the variables; an unset one sends
- * an empty header, which HookServer ignores. The command goes on after it on
- * a new line.
+ * The delimiter is unquoted so `sh` expands the variables; curl drops a header
+ * whose variable is unset or empty. The command goes on after it on a new line.
  */
 export const INBOX_HEADERS_HEREDOC =
   ' 3<<DASH_INBOX\n' +
   'X-Dash-Messaging-Socket: $CLAUDE_CODE_MESSAGING_SOCKET\n' +
   'X-Dash-Messaging-Token: $CLAUDE_CODE_MESSAGING_TOKEN\n' +
   'DASH_INBOX\n';
+
+/**
+ * The folder the session started in, as a header for the statusLine
+ * (HookServer.sessionDirFromHeaders), sent on fd 3 like the inbox headers.
+ * Claude Code sets `CLAUDE_PROJECT_DIR` for the statusLine command, and it
+ * stays on the start folder when the session enters another worktree, where
+ * the payload's `workspace.project_dir` follows it (verified live, 2.1.336).
+ * Unset or empty, curl sends no header at all, which reports as drift.
+ */
+const SESSION_DIR_HEADER_HEREDOC =
+  ' 3<<DASH_SESSION_DIR\n' + 'X-Dash-Session-Dir: $CLAUDE_PROJECT_DIR\n' + 'DASH_SESSION_DIR\n';
 
 const DASH_DEFAULT_ATTRIBUTION =
   '\n\nCo-Authored-By: Claude <noreply@anthropic.com> via Dash <dash@syv.ai>';
@@ -116,12 +126,12 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
   // POSIX like the rest; on Windows the hooks stay unguarded.
   const guard = process.platform === 'win32' ? '' : ownSessionGuard([cwd, realPathOr(cwd)]);
-  const postCommand = (endpoint: DashHookEndpoint, inbox = false): string => {
+  const postCommand = (endpoint: DashHookEndpoint, headers?: string): string => {
     const url = `http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskIdExpansion(ptyId)}`;
     return (
       `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
-      `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${inbox ? ' -H @/dev/fd/3' : ''} -d @- "${url}" >/dev/null 2>&1` +
-      (inbox ? INBOX_HEADERS_HEREDOC : '; ') +
+      `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${headers ? ' -H @/dev/fd/3' : ''} -d @- "${url}" >/dev/null 2>&1` +
+      (headers ?? '; ') +
       'exit 0'
     );
   };
@@ -132,7 +142,7 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     inbox?: boolean,
   ): CommandHook => ({
     type: 'command' as const,
-    command: guard + postCommand(endpoint, inbox),
+    command: guard + postCommand(endpoint, inbox ? INBOX_HEADERS_HEREDOC : undefined),
     ...(async ? { async: true } : {}),
   });
 
@@ -263,11 +273,11 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     // context endpoint and discards output (so the bar stays blank). Same
     // port-file guard as the hooks, so it too no-ops outside Dash. No session
     // guard: it is one slot, the root task's wins in a worktree under it; it
-    // posts the session's own task id (taskIdExpansion), and HookServer also
-    // credits a report to the task at the payload's folder.
+    // posts the session's own task id (taskIdExpansion) and the folder the
+    // session started in, and HookServer credits the report to the task there.
     merged.statusLine = {
       type: 'command',
-      command: postCommand('context'),
+      command: postCommand('context', SESSION_DIR_HEADER_HEREDOC),
     };
 
     const effectiveAttribution =

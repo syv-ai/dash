@@ -31,7 +31,7 @@ import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
-import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
+import { checkStatusLineSessionDir, statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { getDb, tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
 
@@ -77,6 +77,12 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
+/** The `X-Dash-Session-Dir` folder. Node reads header bytes as latin1, so decode the path's UTF-8. */
+function sessionDirFromHeaders(headers: http.IncomingHttpHeaders): string | undefined {
+  const raw = headers['x-dash-session-dir'];
+  return typeof raw === 'string' ? Buffer.from(raw, 'latin1').toString('utf8') : undefined;
+}
+
 const MAX_HOOK_BODY_BYTES = 65_536;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
@@ -112,7 +118,11 @@ export function getHookPortFilePath(): string {
  * any drift (claudeContract/). After the response path, on the next turn of
  * the event loop, and never throwing: it only watches.
  */
-function observeContract(url: string | undefined, payload: Record<string, unknown>): void {
+function observeContract(
+  url: string | undefined,
+  headers: http.IncomingHttpHeaders,
+  payload: Record<string, unknown>,
+): void {
   setImmediate(() => {
     try {
       const { pathname, searchParams } = new URL(url ?? '', 'http://127.0.0.1');
@@ -120,7 +130,10 @@ function observeContract(url: string | undefined, payload: Record<string, unknow
       if (pathname === '/hook/context') {
         reportFindings(
           'statusline',
-          checkShape(statusLineSchema, payload),
+          [
+            ...checkShape(statusLineSchema, payload),
+            ...checkStatusLineSessionDir(sessionDirFromHeaders(headers)),
+          ],
           claudeVersionFor(ptyId),
         );
         return;
@@ -283,7 +296,7 @@ class HookServerImpl {
         res.end('expected JSON object');
         return;
       }
-      observeContract(req.url, parsed);
+      observeContract(req.url, req.headers, parsed);
       notePermissionMode(req.url, parsed);
       try {
         callback(parsed);
@@ -434,7 +447,12 @@ class HookServerImpl {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (data) => {
               // The statusLine is one slot, and the root task's wins inside a
               // worktree under it: route by the session's own folder too.
-              const owner = statusLineTaskId(ptyId, data, (dir) => this.getTaskIdsAtPath(dir));
+              const owner = statusLineTaskId(
+                ptyId,
+                data,
+                (dir) => this.getTaskIdsAtPath(dir),
+                sessionDirFromHeaders(req.headers),
+              );
               if (owner === ptyId || this._hasPty(owner)) {
                 contextUsageService.updateFromStatusLine(owner, data);
                 noteScratchpad(owner, data);

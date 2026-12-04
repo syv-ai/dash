@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EFFORT_LEVELS } from './hookSchemas';
+import type { DriftFinding } from './types';
 
 /**
  * The statusLine's JSON (code.claude.com/docs/en/statusline, "Full JSON
@@ -98,3 +99,14 @@ export const statusLineSchema = z.strictObject({
     }),
   ),
 });
+
+/**
+ * Drift in the start folder Dash's statusLine command sends from
+ * `CLAUDE_PROJECT_DIR` (hookSettings): curl sends no header when the variable
+ * is unset or empty, so none means Claude Code stopped setting it there.
+ */
+export function checkStatusLineSessionDir(sessionDir: string | undefined): DriftFinding[] {
+  return sessionDir === undefined
+    ? [{ kind: 'missing-field', path: 'env.CLAUDE_PROJECT_DIR' }]
+    : [];
+}
