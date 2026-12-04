@@ -14,6 +14,12 @@ vi.mock('electron', () => ({
   },
 }));
 
+const drift = vi.hoisted(() => ({ reportFindings: vi.fn() }));
+vi.mock('@main/claudeContract/driftReporter', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/claudeContract/driftReporter')>()),
+  reportFindings: drift.reportFindings,
+}));
+
 const TASKS = [
   { id: 'root', path: '/p' },
   { id: 'wt', path: '/p/.claude/worktrees/wt' },
@@ -143,6 +149,26 @@ describe('HookServer statusLine routing', () => {
       expect(update.mock.calls.map((c) => c[0])).toEqual(['dk']);
     },
   );
+
+  it('reports drift when the statusLine arrives without its start folder, and still routes', async () => {
+    const startFolderDrift = () =>
+      drift.reportFindings.mock.calls
+        .filter(([source]) => source === 'statusline')
+        .flatMap(([, findings]) => findings)
+        .filter((f: { path: string }) => f.path === 'env.CLAUDE_PROJECT_DIR');
+    // observeContract reports on the turn after the response.
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    drift.reportFindings.mockClear();
+    await postContext('wt', report('/p'), { 'X-Dash-Session-Dir': '/p/.claude/worktrees/wt' });
+    await settle();
+    expect(startFolderDrift()).toEqual([]);
+
+    await postContext('root', report('/p/.claude/worktrees/wt'));
+    await settle();
+    expect(startFolderDrift()).toEqual([{ kind: 'missing-field', path: 'env.CLAUDE_PROJECT_DIR' }]);
+    expect(update.mock.calls.map((c) => c[0])).toEqual(['wt', 'wt']);
+  });
 
   it('drops a report for a worktree task without a live pty, rather than credit the root', async () => {
     live = (id) => id === 'root';

@@ -41,10 +41,12 @@ export const INBOX_HEADERS_HEREDOC =
 /**
  * The folder the session started in, as a header for the statusLine
  * (HookServer.sessionDirFromHeaders), sent on fd 3 like the inbox headers.
- * `CLAUDE_PROJECT_DIR` stays there when the session enters another worktree,
- * where the payload's `workspace.project_dir` follows it.
+ * Claude Code sets `CLAUDE_PROJECT_DIR` for the statusLine command, and it
+ * stays on the start folder when the session enters another worktree, where
+ * the payload's `workspace.project_dir` follows it (verified live, 2.1.336).
+ * Unset or empty, curl sends no header at all, which reports as drift.
  */
-export const SESSION_DIR_HEADER_HEREDOC =
+const SESSION_DIR_HEADER_HEREDOC =
   ' 3<<DASH_SESSION_DIR\n' + 'X-Dash-Session-Dir: $CLAUDE_PROJECT_DIR\n' + 'DASH_SESSION_DIR\n';
 
 const DASH_DEFAULT_ATTRIBUTION =
@@ -125,7 +127,6 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
   // POSIX like the rest; on Windows the hooks stay unguarded.
   const guard = process.platform === 'win32' ? '' : ownSessionGuard([cwd, realPathOr(cwd)]);
-  /** POST the payload to `endpoint`, with `headers` (a heredoc above) on fd 3. */
   const postCommand = (endpoint: DashHookEndpoint, headers?: string): string => {
     const url = `http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskIdExpansion(ptyId)}`;
     return (

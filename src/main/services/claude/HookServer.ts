@@ -31,7 +31,7 @@ import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
-import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
+import { checkStatusLineSessionDir, statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { getDb, tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
 
@@ -118,7 +118,11 @@ export function getHookPortFilePath(): string {
  * any drift (claudeContract/). After the response path, on the next turn of
  * the event loop, and never throwing: it only watches.
  */
-function observeContract(url: string | undefined, payload: Record<string, unknown>): void {
+function observeContract(
+  url: string | undefined,
+  headers: http.IncomingHttpHeaders,
+  payload: Record<string, unknown>,
+): void {
   setImmediate(() => {
     try {
       const { pathname, searchParams } = new URL(url ?? '', 'http://127.0.0.1');
@@ -126,7 +130,10 @@ function observeContract(url: string | undefined, payload: Record<string, unknow
       if (pathname === '/hook/context') {
         reportFindings(
           'statusline',
-          checkShape(statusLineSchema, payload),
+          [
+            ...checkShape(statusLineSchema, payload),
+            ...checkStatusLineSessionDir(sessionDirFromHeaders(headers)),
+          ],
           claudeVersionFor(ptyId),
         );
         return;
@@ -289,7 +296,7 @@ class HookServerImpl {
         res.end('expected JSON object');
         return;
       }
-      observeContract(req.url, parsed);
+      observeContract(req.url, req.headers, parsed);
       notePermissionMode(req.url, parsed);
       try {
         callback(parsed);

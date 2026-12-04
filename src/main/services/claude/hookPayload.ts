@@ -136,7 +136,9 @@ export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
  * the URL's id does. That folder is `sessionDir`, where the session started
  * (CLAUDE_PROJECT_DIR); a Claude Code that sends none falls back to the
  * payload's `workspace.project_dir`, else `cwd`, which follow a session into a
- * worktree it enters.
+ * worktree it enters. A start folder no task matches (a symlinked path stored
+ * unresolved in `tasks.path`, say) defers to the URL's id on purpose: the
+ * payload's folder, after a move, names the other task.
  */
 export function statusLineTaskId(
   urlPtyId: string,
@@ -145,13 +147,13 @@ export function statusLineTaskId(
   sessionDir?: string,
 ): string {
   const workspace = payload.workspace as Record<string, unknown> | undefined;
-  const dir = sessionDir
-    ? sessionDir
-    : typeof workspace?.project_dir === 'string'
+  const dir =
+    sessionDir ||
+    (typeof workspace?.project_dir === 'string'
       ? workspace.project_dir
       : typeof payload.cwd === 'string'
         ? payload.cwd
-        : undefined;
+        : undefined);
   const ids = dir ? taskIdsAtPath(dir) : [];
   return ids.length === 1 ? ids[0]! : urlPtyId;
 }
