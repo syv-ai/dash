@@ -7,25 +7,36 @@ import {
   valuesToLocal,
 } from '../configureValues';
 
-const fallbacks = { name: 'p', baseRef: 'origin/main' };
-
 describe('configure form dashAccess', () => {
   it('reads the project default, off when unset', () => {
-    expect(configToValues(null, fallbacks).dashAccess).toBe(false);
-    expect(configToValues({ taskDefaults: { dashAccess: true } }, fallbacks).dashAccess).toBe(true);
+    expect(configToValues(null, 'p').dashAccess).toBe(false);
+    expect(configToValues({ taskDefaults: { dashAccess: true } }, 'p').dashAccess).toBe(true);
   });
 
   it('writes only an opt-in', () => {
-    const on = { ...configToValues(null, fallbacks), dashAccess: true };
+    const on = { ...configToValues(null, 'p'), dashAccess: true };
     expect(valuesToConfig(on).taskDefaults?.dashAccess).toBe(true);
-    const off = configToValues(null, fallbacks);
+    const off = configToValues(null, 'p');
     expect(valuesToConfig(off).taskDefaults).not.toHaveProperty('dashAccess', false);
+  });
+});
+
+describe('configure form baseRef', () => {
+  it('stays empty when unset and writes none, so saving never pins a guess', () => {
+    const unset = configToValues(null, 'p');
+    expect(unset.baseRef).toBe('');
+    expect(valuesToConfig(unset).taskDefaults?.baseRef).toBeUndefined();
+  });
+
+  it('keeps a configured one', () => {
+    const set = configToValues({ taskDefaults: { baseRef: 'origin/main' } }, 'p');
+    expect(valuesToConfig(set).taskDefaults?.baseRef).toBe('origin/main');
   });
 });
 
 describe('configure form permissionMode', () => {
   it('reads auto when unset, and writes a mode only when it is not auto', () => {
-    const unset = configToValues(null, fallbacks);
+    const unset = configToValues(null, 'p');
     expect(unset.permissionMode).toBe('auto');
     expect(valuesToConfig(unset).taskDefaults?.permissionMode).toBeUndefined();
     const edits = { ...unset, permissionMode: 'acceptEdits' as const };
@@ -35,7 +46,7 @@ describe('configure form permissionMode', () => {
 
 describe('appended system prompt', () => {
   it('round-trips it, and writes no session block when blank', () => {
-    const v = configToValues({ session: { appendSystemPrompt: 'Use pnpm.' } }, fallbacks);
+    const v = configToValues({ session: { appendSystemPrompt: 'Use pnpm.' } }, 'p');
     expect(v.appendSystemPrompt).toBe('Use pnpm.');
     expect(valuesToConfig({ ...v, appendSystemPrompt: ' Be brief. ' }).session).toEqual({
       appendSystemPrompt: 'Be brief.',

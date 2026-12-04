@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
     init: vi.fn(),
   },
   commitLinks: vi.fn(),
-  loadWorkspaceConfig: vi.fn(() => ({ taskDefaults: { baseRef: 'origin/main' } })),
+  projectDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
   watchGitStatus: vi.fn(),
   unwatchGitStatus: vi.fn(),
   isGitStatusWatched: vi.fn(() => true),
@@ -32,8 +32,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: mocks.git }));
 vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
-vi.mock('@main/services/projects/workspaceConfig', () => ({
-  loadWorkspaceConfig: mocks.loadWorkspaceConfig,
+vi.mock('@main/services/projects/projectDefaultBranch', () => ({
+  projectDefaultBranch: mocks.projectDefaultBranch,
 }));
 vi.mock('@main/services/git/gitStatusWatch', () => ({
   watchGitStatus: mocks.watchGitStatus,
@@ -300,10 +300,13 @@ describe('delegation', () => {
       channel: 'git:listKnownBranches',
       method: 'listKnownBranches',
       raw: '/r',
-      // The project's default base, from its workspace config.
+      // The project's default branch, measured and handed back with the list.
       callArgs: ['/r', 'origin/main'],
       result: ['main'],
-      response: { success: true, data: ['main'] },
+      response: {
+        success: true,
+        data: { branches: ['main'], defaultBranch: { name: 'main', ref: 'origin/main' } },
+      },
     },
     {
       channel: 'git:getCommitGraph',

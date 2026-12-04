@@ -12,11 +12,10 @@ import {
   buildPortsSetupPrompt,
   WorkspacePortsRuntime,
   portsConfigEvents,
-  watchPortsConfig,
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
-import { setInitialPrompt } from '@main/services/session';
+import { TaskService } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
 
 const FEATURE_ID = 'ports';
@@ -102,39 +101,22 @@ async function handleMigrate(args: {
   const project = DatabaseService.getProjects().find((p) => p.id === args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
 
-  const worktreeInfo = await worktreeService.createWorktree(project.path, 'port-setup', {
-    projectId: args.currentProjectId,
-  });
-
-  const task = DatabaseService.saveTask({
-    id: worktreeInfo.id,
-    projectId: args.currentProjectId,
-    name: 'port-setup',
-    branch: worktreeInfo.branch,
-    path: worktreeInfo.path,
-    useWorktree: true,
-    branchCreatedByDash: true,
-  });
-
-  try {
-    WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
-    watchPortsConfig(task.id, task.path);
-  } catch (err) {
-    console.error('[ports] migrate bootstrap failed', err);
-  }
-
-  // The full setup prompt as the agent's initial argument: Claude Code submits it
-  // once the trust gate is accepted, and the worktree gets no slash-command file.
-  try {
-    const setupPrompt = buildPortsSetupPrompt({
-      signals: args.signals,
-      guesses: args.guesses,
-    });
-    setInitialPrompt(task.id, setupPrompt);
-  } catch (err) {
-    // The setup flow still times out on ports.json, and setup can be re-run.
-    console.error('[ports] migrate initial-prompt build failed', err);
-  }
+  const { task } = await TaskService.create(
+    {
+      kind: 'worktree-new-branch',
+      projectId: project.id,
+      name: 'port-setup',
+      baseRef: await worktreeService.resolveBaseRef(project.path),
+      pushRemote: false,
+      permissionMode: 'default',
+      model: 'default',
+      // The full setup prompt as the agent's first message: Claude Code submits
+      // it once the trust gate is accepted, and the worktree gets no slash-command file.
+      initialPrompt: setupPromptOrNone(args),
+    },
+    // The renderer switches to the task on wizard:migrated, and its pane starts the session.
+    { startSession: false, source: 'ui' },
+  );
 
   // Started synchronously so the host's pending set holds the new task before
   // the renderer hears of it (wizard:requestStart checks the host's isActive);
@@ -167,5 +149,15 @@ async function handleMigrate(args: {
       description: err instanceof Error ? err.message : String(err),
     });
     throw err;
+  }
+}
+
+function setupPromptOrNone(args: { signals: string[]; guesses: string[] }): string | undefined {
+  try {
+    return buildPortsSetupPrompt({ signals: args.signals, guesses: args.guesses });
+  } catch (err) {
+    // The setup flow still times out on ports.json, and setup can be re-run.
+    console.error('[ports] migrate initial-prompt build failed', err);
+    return undefined;
   }
 }

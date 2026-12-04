@@ -23,16 +23,20 @@ const DASH_DIR = '.dash';
 const PORTS_FILE = 'ports.json';
 
 const watches = new Map<string, () => void>();
+// A delete's awaits leave its row readable, so a page's ports hold can ask to
+// watch a folder being removed (Windows then refuses to delete .dash/). Task
+// ids are never reused, so a retired one stays refused.
+const retired = new Set<string>();
 
 /**
  * Watch the task's `.dash/ports.json`: on a change, debounced, re-run
  * setupTask and broadcast `ports:configChanged`. Idempotent; a watch lives for
- * its task (forgotten on deletion, all closed at quit), so agent edits keep
+ * its task (retired on deletion, all closed at quit), so agent edits keep
  * SQLite fresh with no drawer open. A `.dash/` that doesn't exist yet is
  * waited for.
  */
 export function watchPortsConfig(taskId: string, worktreePath: string): void {
-  if (watches.has(taskId)) return;
+  if (watches.has(taskId) || retired.has(taskId)) return;
   const close = watchFolder(path.join(worktreePath, DASH_DIR), {
     debounceMs: DEBOUNCE_MS,
     ignore: (rel) => rel !== PORTS_FILE,
@@ -55,8 +59,9 @@ export function startPortsConfigWatches(): void {
   }
 }
 
-/** Close the task's watch (task deletion). */
-export function stopPortsConfigWatch(taskId: string): void {
+/** Close the task's watch for good (task deletion): a later watchPortsConfig for it does nothing. */
+export function retirePortsConfigWatch(taskId: string): void {
+  retired.add(taskId);
   watches.get(taskId)?.();
   watches.delete(taskId);
 }

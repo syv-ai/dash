@@ -151,3 +151,20 @@ export interface CommitClose {
 
 /** What a streamed commit reports: each pre-commit hook as it runs, then the close. */
 export type CommitStreamEvent = HookEvent | ({ type: 'close' } & CommitClose);
+
+/**
+ * The branch a project's work starts from and merges back into: its configured
+ * `baseRef`, else origin's HEAD branch, else the checked-out one (main's
+ * `projectDefaultBranch`). `ref` is what git starts a branch from
+ * (`origin/main`), `name` the bare branch (`main`).
+ */
+export interface ProjectDefaultBranch {
+  name: string;
+  ref: string;
+}
+
+/** The branches a checkout already knows, and the project's default among them. */
+export interface KnownBranches {
+  branches: BranchInfo[];
+  defaultBranch: ProjectDefaultBranch | null;
+}
