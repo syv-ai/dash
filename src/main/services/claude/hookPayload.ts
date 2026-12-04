@@ -132,17 +132,22 @@ export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
 /**
  * The task a statusLine report belongs to. A session runs only one statusLine
  * of the settings files above it, so in a worktree under a task's project it
- * is the root task's: the only task at the payload's folder
- * (`workspace.project_dir`, else `cwd`) owns it, else the URL's id does.
+ * is the root task's: the only task at the session's folder owns it, else
+ * the URL's id does. That folder is `sessionDir`, where the session started
+ * (CLAUDE_PROJECT_DIR); a Claude Code that sends none falls back to the
+ * payload's `workspace.project_dir`, else `cwd`, which follow a session into a
+ * worktree it enters.
  */
 export function statusLineTaskId(
   urlPtyId: string,
   payload: Record<string, unknown>,
   taskIdsAtPath: (dir: string) => string[],
+  sessionDir?: string,
 ): string {
   const workspace = payload.workspace as Record<string, unknown> | undefined;
-  const dir =
-    typeof workspace?.project_dir === 'string'
+  const dir = sessionDir
+    ? sessionDir
+    : typeof workspace?.project_dir === 'string'
       ? workspace.project_dir
       : typeof payload.cwd === 'string'
         ? payload.cwd

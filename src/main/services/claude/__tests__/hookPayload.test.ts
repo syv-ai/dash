@@ -137,6 +137,14 @@ describe('statusLineTaskId', () => {
     expect(statusLineTaskId('root', payload, lookup)).toBe('wt');
   });
 
+  it("prefers the folder the session started in over the payload's, which follows a move", () => {
+    const moved = { workspace: { project_dir: '/repo' }, cwd: '/repo' };
+    expect(statusLineTaskId('wt', moved, lookup, '/repo/.claude/worktrees/wt')).toBe('wt');
+    // A session started in the root, now in wt, stays the root's.
+    const intoWt = { workspace: { project_dir: '/repo/.claude/worktrees/wt' } };
+    expect(statusLineTaskId('root', intoWt, lookup, '/repo')).toBe('root');
+  });
+
   it('falls back to cwd, then to the URL id', () => {
     expect(statusLineTaskId('root', { cwd: '/repo/.claude/worktrees/wt' }, lookup)).toBe('wt');
     expect(statusLineTaskId('root', { cwd: '/elsewhere' }, lookup)).toBe('root');

@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { execFile } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 // Real HTTP path through HookServer: the request a session's statusLine makes.
 // Only electron and the DB are faked. (Harness adapted from #191.)
@@ -13,6 +17,7 @@ vi.mock('electron', () => ({
 const TASKS = [
   { id: 'root', path: '/p' },
   { id: 'wt', path: '/p/.claude/worktrees/wt' },
+  { id: 'dk', path: '/p/.claude/worktrees/æble' },
   // Three tasks with no branch in one plain folder.
   { id: 'plain-a', path: '/plain' },
   { id: 'plain-b', path: '/plain' },
@@ -40,14 +45,37 @@ vi.mock('@main/db/client', () => ({
 import { hookServer } from '../HookServer';
 import { noopHookPorts } from '../hookPorts';
 import { contextUsageService } from '../ContextUsageService';
+import { writeHookSettings } from '../hookSettings';
 
 let port = 0;
-const postContext = (ptyId: string, body: unknown) =>
+const postContext = (ptyId: string, body: unknown, headers: Record<string, string> = {}) =>
   fetch(`http://127.0.0.1:${port}/hook/context?ptyId=${ptyId}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
+
+/** Run the statusLine command Dash writes, under sh, as Claude Code would. */
+async function runStatusLine(env: Record<string, string>, body: unknown): Promise<void> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-statusline-'));
+  try {
+    expect(writeHookSettings(dir, 'unused')).toMatchObject({ ok: true });
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8'),
+    );
+    await new Promise<void>((resolve, reject) => {
+      const child = execFile(
+        'sh',
+        ['-c', settings.statusLine.command],
+        { env: { PATH: process.env.PATH, ...env } },
+        (err) => (err ? reject(err) : resolve()),
+      );
+      child.stdin!.end(JSON.stringify(body));
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 const report = (dir: string) => ({
   workspace: { project_dir: dir },
@@ -91,6 +119,24 @@ describe('HookServer statusLine routing', () => {
     for (const id of ['plain-a', 'plain-b', 'plain-c']) await postContext(id, report('/plain'));
     expect(update.mock.calls.map((c) => c[0])).toEqual(['plain-a', 'plain-b', 'plain-c']);
   });
+
+  it("keeps a session that entered another task's folder on the task it started in", async () => {
+    // workspace.project_dir follows the session; CLAUDE_PROJECT_DIR (the header) stays.
+    await postContext('wt', report('/p'), { 'X-Dash-Session-Dir': '/p/.claude/worktrees/wt' });
+    expect(update.mock.calls.map((c) => c[0])).toEqual(['wt']);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    "routes the real statusLine command by the session's start folder, non-ASCII and all",
+    async () => {
+      // Started in æble, now in the root's folder: the payload names the root.
+      await runStatusLine(
+        { CLAUDE_PROJECT_DIR: '/p/.claude/worktrees/æble', DASH_TASK_ID: 'dk' },
+        report('/p'),
+      );
+      expect(update.mock.calls.map((c) => c[0])).toEqual(['dk']);
+    },
+  );
 
   it('drops a report for a worktree task without a live pty, rather than credit the root', async () => {
     live = (id) => id === 'root';

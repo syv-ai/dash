@@ -77,6 +77,17 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
+/**
+ * The folder a statusLine's session started in, from its `X-Dash-Session-Dir`
+ * header (hookSettings SESSION_DIR_HEADER_HEREDOC); undefined when it sent none.
+ * Node reads header bytes as latin1, so a path's UTF-8 is decoded back here.
+ */
+export function sessionDirFromHeaders(headers: http.IncomingHttpHeaders): string | undefined {
+  const raw = headers['x-dash-session-dir'];
+  const dir = typeof raw === 'string' ? Buffer.from(raw.trim(), 'latin1').toString('utf8') : '';
+  return path.isAbsolute(dir) ? dir : undefined;
+}
+
 const MAX_HOOK_BODY_BYTES = 65_536;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
@@ -434,7 +445,12 @@ class HookServerImpl {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (data) => {
               // The statusLine is one slot, and the root task's wins inside a
               // worktree under it: route by the session's own folder too.
-              const owner = statusLineTaskId(ptyId, data, (dir) => this.getTaskIdsAtPath(dir));
+              const owner = statusLineTaskId(
+                ptyId,
+                data,
+                (dir) => this.getTaskIdsAtPath(dir),
+                sessionDirFromHeaders(req.headers),
+              );
               if (owner === ptyId || this._hasPty(owner)) {
                 contextUsageService.updateFromStatusLine(owner, data);
                 noteScratchpad(owner, data);
