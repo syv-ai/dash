@@ -39,6 +39,8 @@ const tasks = new Map<string, Task>();
 /** Tasks whose rows were marked stopped (markTaskSessionStopped). */
 const stoppedRows = vi.hoisted(() => [] as string[]);
 const sessions: Array<[string, unknown]> = [];
+/** The settings generation recorded for each task's job. */
+const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
@@ -52,6 +54,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: (t: Task) => Boolean(t.archivedAt),
     getTasksWithSessions: () => [],
     sharesTranscriptDir: () => folder.shared,
+    setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
   },
 }));
@@ -60,14 +63,13 @@ const folder = vi.hoisted(() => ({ shared: false }));
 /** The sessions recorded as t1's own, the last of them the one that changed last. */
 const own = vi.hoisted(() => ({ sessions: [] as string[] }));
 const claude = vi.hoisted(() => ({
-  writeLegacyFolderHooks: vi.fn((_cwd: string) => ({ ok: true })),
+  removeLegacyFolderHooks: vi.fn((_cwd: string) => {}),
   requireSupportedClaude: vi.fn(async () => {}),
 }));
-vi.mock('@main/services/claude/hookSettings', () => ({
-  writeLegacyFolderHooks: claude.writeLegacyFolderHooks,
+vi.mock('@main/services/claude/legacyFolderHooks', () => ({
+  removeLegacyFolderHooks: claude.removeLegacyFolderHooks,
 }));
 vi.mock('@main/services/claude/taskHooks', () => ({
-  TASK_HOOKS_ENV: 'DASH_HOOKS',
   taskContextHook: () => ({ type: 'command', command: 'true' }),
   buildTaskHooks: (id: string) => ({
     hooks: {},
@@ -75,6 +77,7 @@ vi.mock('@main/services/claude/taskHooks', () => ({
   }),
 }));
 vi.mock('../taskSettings', () => ({
+  TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
 /** Where the mocked registry says a session's transcript is; a missing file by default. */
@@ -176,7 +179,7 @@ beforeEach(() => {
   sessions.length = 0;
   for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove, sup.respawn]) fn.mockClear();
   stoppedRows.length = 0;
-  claude.writeLegacyFolderHooks.mockClear();
+  claude.removeLegacyFolderHooks.mockClear();
   spawned.length = 0;
   ptySpawn.mockReset();
   ptySpawn.mockImplementation(() => {
@@ -481,7 +484,7 @@ describe('a session lifecycle op during a session start', () => {
     await late;
     check.resolve();
     await flush();
-    expect(claude.writeLegacyFolderHooks).not.toHaveBeenCalled();
+    expect(claude.removeLegacyFolderHooks).not.toHaveBeenCalled();
     expect(activityMonitor.has('t1')).toBe(false);
     expect(sup.find).not.toHaveBeenCalled();
     expect(sup.dispatch).not.toHaveBeenCalled();

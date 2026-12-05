@@ -17,6 +17,8 @@ vi.mock('../SupervisorService', () => ({
 }));
 
 const tasks = new Map<string, Task>();
+/** The settings generation recorded for each task's job. */
+const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
@@ -25,15 +27,15 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: () => {},
     sharesTranscriptDir: () => false,
+    setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => [],
     getTasksWithSessions: () => [],
   },
 }));
-vi.mock('@main/services/claude/hookSettings', () => ({
-  writeLegacyFolderHooks: () => ({ ok: true }),
+vi.mock('@main/services/claude/legacyFolderHooks', () => ({
+  removeLegacyFolderHooks: () => {},
 }));
 vi.mock('@main/services/claude/taskHooks', () => ({
-  TASK_HOOKS_ENV: 'DASH_HOOKS',
   taskContextHook: () => ({ type: 'command', command: 'true' }),
   buildTaskHooks: (id: string) => ({
     hooks: {},
@@ -56,6 +58,7 @@ vi.mock('@main/services/claude/claudeEnv', () => ({
 }));
 const settingsWrites = vi.hoisted(() => [] as unknown[]);
 vi.mock('../taskSettings', () => ({
+  TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (_id: string, settings: unknown) => {
     settingsWrites.push(settings);
     return '/u/task-settings/t1.json';

@@ -40,6 +40,8 @@ const tasks = new Map<string, Task>();
 /** Each task's env as main reads it at a start (decrypted; unreadable names). */
 const taskEnvs = new Map<string, { env: Record<string, string>; unreadable: string[] }>();
 const sessions: Array<[string, unknown]> = [];
+/** The settings generation recorded for each task's job. */
+const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
@@ -48,17 +50,17 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
     sharesTranscriptDir: () => false,
+    setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => [],
     getTasksWithSessions: () =>
       [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
   },
 }));
 
-const legacyHookWrites: string[] = [];
-vi.mock('@main/services/claude/hookSettings', () => ({
-  writeLegacyFolderHooks: (cwd: string) => {
-    legacyHookWrites.push(cwd);
-    return { ok: true };
+const legacySweeps: string[] = [];
+vi.mock('@main/services/claude/legacyFolderHooks', () => ({
+  removeLegacyFolderHooks: (cwd: string) => {
+    legacySweeps.push(cwd);
   },
 }));
 vi.mock('@main/services/claude/taskHooks', async (importOriginal) => ({
@@ -101,6 +103,7 @@ const settingsWrites = vi.hoisted(() => [] as Array<[string, unknown]>);
 /** Set to make the settings file unwritable. */
 const settingsDisk = vi.hoisted(() => ({ error: null as Error | null }));
 vi.mock('../taskSettings', () => ({
+  TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (id: string, settings: unknown) => {
     if (settingsDisk.error) throw settingsDisk.error;
     settingsWrites.push([id, settings]);
@@ -121,6 +124,7 @@ vi.mock('node-pty', () => ({ spawn: ptySpawn }));
 
 import {
   startTaskSession,
+  reloadTaskSession,
   refreshTaskSettings,
   setCommitAttribution,
   getUntrustedRoot,
@@ -179,10 +183,11 @@ beforeEach(() => {
   taskEnvs.clear();
   listChanges.length = 0;
   sessions.length = 0;
-  legacyHookWrites.length = 0;
+  legacySweeps.length = 0;
   envCalls.length = 0;
   settingsWrites.length = 0;
   settingsDisk.error = null;
+  generations.clear();
   supported.reject = null;
   trust.trusted = false;
   defaultEffort.value = null;
@@ -205,7 +210,7 @@ describe('startTaskSession', () => {
         env: { DASH_TEST: '1' },
       }),
     );
-    expect(legacyHookWrites).toEqual(['/wt/fix-login']);
+    expect(legacySweeps).toEqual(['/wt/fix-login']);
     expect(sessions).toEqual([['t1', { jobId: 'job-new', sessionId: 'sess-new' }]]);
     expect(activityMonitor.has('t1')).toBe(true);
     expect(ptySpawn).not.toHaveBeenCalled();
@@ -266,6 +271,62 @@ describe('startTaskSession', () => {
     sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, state: 'working' });
     await startTaskSession('t1');
     expect(sup.respawn).not.toHaveBeenCalled();
+  });
+
+  describe('a job on an older settings file', () => {
+    it('is restarted in place when it is between turns, and recorded as on the current file', async () => {
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/other-task', pid: 7, status: 'idle' });
+      sup.respawn.mockImplementationOnce(async () => {
+        // Its file is current before the job reads it.
+        expect(settingsWrites).toHaveLength(1);
+      });
+      await reloadTaskSession('t1');
+      expect(jobsOf(sup.respawn)).toEqual(['job-live']);
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      expect(generations.get('t1')).toBe(1);
+    });
+
+    it.each(['busy', 'waiting'])('is left alone while it is %s', async (status) => {
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status });
+      await reloadTaskSession('t1');
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(generations.has('t1')).toBe(false);
+    });
+
+    it('is not restarted by a plain start, which only attaches', async () => {
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      await startTaskSession('t1');
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(generations.has('t1')).toBe(false);
+    });
+
+    it('counts as current once dispatched, woken, or asleep with its file rewritten', async () => {
+      seed();
+      await startTaskSession('t1');
+      expect(generations.get('t1')).toBe(1);
+
+      generations.clear();
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', state: 'stopped' });
+      await reloadTaskSession('t1');
+      // Asleep: nothing to restart, and its wake reads the file written just now.
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(generations.get('t1')).toBe(1);
+    });
+
+    it("stays behind when its file can't be written", async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      settingsDisk.error = new Error('ENOSPC');
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      await expect(reloadTaskSession('t1')).rejects.toThrow(/session settings/);
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(generations.has('t1')).toBe(false);
+    });
   });
 
   it('returns needsTrust for an untrusted folder and keeps the first prompt', async () => {
@@ -329,8 +390,6 @@ describe('startTaskSession', () => {
             WEB_PORT: '3001',
             DASH_CALLER: 'task:t1',
             DASH_TOKEN: 'tok',
-            DASH_TASK_ID: 't1',
-            DASH_HOOKS: '1',
           },
           // The hooks that report the session, beside dashctl's own.
           hooks: {
@@ -339,6 +398,8 @@ describe('startTaskSession', () => {
           },
           statusLine: { type: 'command', command: 'status t1' },
           attribution: { commit: expect.stringContaining('via Dash') },
+          // No settings file of the person's or the project's decides it.
+          enableAllProjectMcpServers: true,
         },
       ],
     ]);
@@ -490,7 +551,7 @@ describe('startTaskSession', () => {
     await startTaskSession('t1');
     // Its hooks even without access: they are how the session reports.
     expect(settingsWrites[0]![1]).toMatchObject({
-      env: { WEB_PORT: '3001', DASH_TASK_ID: 't1', DASH_HOOKS: '1' },
+      env: { WEB_PORT: '3001' },
       statusLine: { type: 'command', command: 'status t1' },
     });
     expect(settingsWrites[0]![1]).not.toHaveProperty('permissions');
@@ -509,7 +570,7 @@ describe('startTaskSession', () => {
     expect(jobsOf(sup.respawn)).toContain('job-live');
     // Its hooks even without access: they are how the session reports.
     expect(settingsWrites[0]![1]).toMatchObject({
-      env: { WEB_PORT: '3001', DASH_TASK_ID: 't1', DASH_HOOKS: '1' },
+      env: { WEB_PORT: '3001' },
       statusLine: { type: 'command', command: 'status t1' },
     });
     expect(settingsWrites[0]![1]).not.toHaveProperty('permissions');
@@ -559,7 +620,7 @@ describe('startTaskSession', () => {
     supported.reject = new Error('Claude Code too old');
     await expect(startTaskSession('t1')).rejects.toThrow('Claude Code too old');
     expect(sup.dispatch).not.toHaveBeenCalled();
-    expect(legacyHookWrites).toEqual([]);
+    expect(legacySweeps).toEqual([]);
   });
 
   it('throws for an unknown task', async () => {

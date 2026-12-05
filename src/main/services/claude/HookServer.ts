@@ -55,7 +55,7 @@ const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened
 
 /**
  * The session's inbox from a hook's `X-Dash-Messaging-*` headers
- * (hookSettings INBOX_HEADERS_HEREDOC), with the transcript the payload names;
+ * (taskHooks INBOX_HEADERS_HEREDOC), with the transcript the payload names;
  * null when the session sent none. The token is never logged.
  */
 export function inboxFromHeaders(

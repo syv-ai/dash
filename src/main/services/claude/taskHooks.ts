@@ -1,10 +1,4 @@
 import { getHookPortFilePath } from './HookServer';
-import {
-  type CommandHook,
-  type DashHookEndpoint,
-  type DashHookEvent,
-  type HookEntry,
-} from './hookSettingsMerge';
 import { WAIT_NOTIFICATIONS } from './hookPayload';
 
 /**
@@ -28,15 +22,52 @@ export const INBOX_HEADERS_HEREDOC =
   'X-Dash-Messaging-Token: $CLAUDE_CODE_MESSAGING_TOKEN\n' +
   'DASH_INBOX\n';
 
-/** Set in a session whose own settings file carries these hooks. */
-export const TASK_HOOKS_ENV = 'DASH_HOOKS';
+export type CommandHook = { type: 'command'; command: string; async?: boolean };
+type HookEntry = { matcher: string; hooks: CommandHook[] };
+
+/** The hook events Dash registers: a hook under any other key fails the build. */
+type DashHookEvent =
+  | 'Stop'
+  | 'UserPromptSubmit'
+  | 'Notification'
+  | 'PreToolUse'
+  | 'PostToolUse'
+  | 'StopFailure'
+  | 'PreCompact'
+  | 'PostCompact'
+  | 'SessionStart'
+  | 'SessionEnd'
+  | 'PermissionRequest'
+  | 'SubagentStart'
+  | 'SubagentStop'
+  | 'Elicitation'
+  | 'ElicitationResult';
+
+/** The HookServer endpoints a hook may post to (`/hook/<endpoint>`). */
+type DashHookEndpoint =
+  | 'stop'
+  | 'busy'
+  | 'session-start'
+  | 'session-end'
+  | 'inbox'
+  | 'notification'
+  | 'context'
+  | 'tool-start'
+  | 'tool-end'
+  | 'stop-failure'
+  | 'compact-start'
+  | 'compact-end'
+  | 'permission-request'
+  | 'subagent-start'
+  | 'subagent-stop'
+  | 'elicitation'
+  | 'elicitation-result';
 
 /** A hook's command for an endpoint; `inbox` adds the session's inbox headers. */
-export type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;
+type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;
 
 /**
- * A command that posts its stdin to `/hook/<endpoint>` as `taskId`, a shell
- * word: a literal id, or an expansion `sh` resolves.
+ * A command that posts its stdin to `/hook/<endpoint>` as `taskId`.
  *
  * A guarded curl, not a `type: "http"` URL, because the port is read at run
  * time from a file Dash writes while it runs (getHookPortFilePath):
@@ -51,7 +82,7 @@ export type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => strin
  * POSIX sh: Claude Code runs command hooks via `sh -c` on macOS/Linux and
  * through Git Bash on Windows.
  */
-export function postCommand(taskId: string): HookCommand {
+function postCommand(taskId: string): HookCommand {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
   return (endpoint, inbox = false) =>
     `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
@@ -68,12 +99,13 @@ export interface TaskHooks {
 }
 
 /**
- * Every event Dash registers, each running `command` for its endpoint. Typed
- * against DashHookEvent so a typo'd event key fails the build. An event newer
+ * The task's hooks and statusLine, each posting as `taskId`. An event newer
  * than MIN_CLAUDE_VERSION must be gated with isClaudeVersionAtLeast: an
- * unknown key makes Claude Code drop the whole settings file.
+ * unknown key makes Claude Code drop the whole settings file. A change here
+ * that a running session must take bumps TASK_SETTINGS_GENERATION.
  */
-export function taskHooksWith(command: HookCommand): TaskHooks {
+export function buildTaskHooks(taskId: string): TaskHooks {
+  const command = postCommand(encodeURIComponent(taskId));
   const hook = (endpoint: DashHookEndpoint, async?: boolean, inbox?: boolean): CommandHook => ({
     type: 'command',
     command: command(endpoint, inbox),
@@ -125,11 +157,6 @@ export function taskHooksWith(command: HookCommand): TaskHooks {
     },
     statusLine: { type: 'command', command: command('context') },
   };
-}
-
-/** The task's hooks and statusLine, each posting as `taskId`. */
-export function buildTaskHooks(taskId: string): TaskHooks {
-  return taskHooksWith(postCommand(encodeURIComponent(taskId)));
 }
 
 /**

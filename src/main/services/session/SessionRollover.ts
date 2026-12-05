@@ -1,0 +1,66 @@
+import type { SupervisorSession } from '@shared/supervisor';
+import { DatabaseService } from '@main/db';
+import { reloadTaskSession, refreshTaskSettings } from './ptyManager';
+import { supervisorService } from './SupervisorService';
+import { activityFromSupervisor } from './supervisorSession';
+import { TASK_SETTINGS_GENERATION } from './taskSettings';
+
+/**
+ * Brings a job that started on an older settings file onto the current one.
+ * Claude Code reads a task's settings file only as its job starts, so a job
+ * from before the file changed (an upgrade of Dash) lacks what was added: its
+ * hooks, for one from before they moved there, which leaves Dash with the
+ * supervisor's listing alone for it. Such a job is restarted in place the
+ * first time a listing shows it between turns, never during one: a respawn
+ * drops the turn in flight.
+ */
+class SessionRolloverImpl {
+  /** Tasks whose reload is queued or failed this run: each is tried once. */
+  private tried = new Set<string>();
+  /** One reload at a time: a batch after an upgrade must not start a dozen CLI calls at once. */
+  private queue: Promise<void> = Promise.resolve();
+
+  start(): void {
+    supervisorService.on('sessions', this.onSessions);
+    this.onSessions(supervisorService.getSessions());
+  }
+
+  stop(): void {
+    supervisorService.removeListener('sessions', this.onSessions);
+    this.tried.clear();
+  }
+
+  private onSessions = (rows: SupervisorSession[]): void => {
+    let tasks;
+    try {
+      tasks = DatabaseService.getTasksWithSessions();
+    } catch (err) {
+      console.warn('[SessionRollover] task lookup failed:', err);
+      return;
+    }
+    const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
+    for (const task of tasks) {
+      if (task.shelved || task.settingsGeneration >= TASK_SETTINGS_GENERATION) continue;
+      const row = byId.get(task.jobId!);
+      // Not listed: its next start dispatches a new job, on the current file.
+      if (!row) continue;
+      const { state } = activityFromSupervisor(row);
+      if (state === 'stopped') {
+        // Asleep: it reads the file as it wakes, so the file only has to be current.
+        if (refreshTaskSettings(task.id)) {
+          DatabaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
+        }
+        continue;
+      }
+      if (state !== 'idle' || this.tried.has(task.id)) continue;
+      this.tried.add(task.id);
+      this.queue = this.queue
+        .then(() => reloadTaskSession(task.id))
+        // Not reloaded after all (a turn began meanwhile): a later listing tries again.
+        .then(() => void this.tried.delete(task.id))
+        .catch((err) => console.warn(`[SessionRollover] reloading task ${task.id} failed:`, err));
+    }
+  };
+}
+
+export const sessionRollover = new SessionRolloverImpl();

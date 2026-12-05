@@ -539,6 +539,11 @@ export class DatabaseService {
       .all();
   }
 
+  /** Record that the task's job started on generation `generation` of its settings file. */
+  static setTaskSettingsGeneration(id: string, generation: number): void {
+    getDb().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
+  }
+
   static markTaskSessionStopped(id: string): void {
     const db = getDb();
     db.update(tasks)
@@ -548,8 +553,10 @@ export class DatabaseService {
   }
 
   /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
-   *  project is; its session sleeps and Dash neither tracks nor rewrites hooks for it. */
-  static getTasksWithSessions(): Array<StoredTask & { shelved: boolean }> {
+   *  project is; its session sleeps and Dash doesn't track it. */
+  static getTasksWithSessions(): Array<
+    StoredTask & { shelved: boolean; settingsGeneration: number }
+  > {
     const db = getDb();
     return db
       .select({ task: tasks, projectArchivedAt: projects.archivedAt })
@@ -560,6 +567,7 @@ export class DatabaseService {
       .map((row) => ({
         ...this.mapTask(row.task),
         shelved: !!(row.task.archivedAt || row.projectArchivedAt),
+        settingsGeneration: row.task.settingsGeneration,
       }));
   }
 

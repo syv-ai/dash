@@ -64,6 +64,10 @@ export const tasks = sqliteTable(
     jobId: text('job_id'),
     sessionId: text('session_id'),
     sessionStoppedAt: text('session_stopped_at'),
+    // The generation of the task's settings file its job last started on
+    // (TASK_SETTINGS_GENERATION): a job on an older one hasn't read what the
+    // file holds now, its hooks among it.
+    settingsGeneration: integer('settings_generation').notNull().default(0),
     archivedAt: text('archived_at'),
     // Control API: whether the task's session can reach Dash with dashctl, and the
     // task that created this one through the API (null if a person did).

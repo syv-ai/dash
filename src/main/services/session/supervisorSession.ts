@@ -63,6 +63,7 @@ export interface SessionSettings {
   hooks?: Record<string, SessionHookEntry[]>;
   statusLine?: { type: 'command'; command: string };
   attribution?: { commit: string };
+  enableAllProjectMcpServers?: true;
 }
 
 /**
@@ -86,6 +87,8 @@ export function buildSessionSettings(opts: {
   /** The hooks and statusLine that report the session to Dash (buildTaskHooks). */
   taskHooks?: TaskHooks;
   attribution?: { commit: string };
+  /** Approve the project's `.mcp.json` servers up front (preGrantsProjectMcp). Only `true` is written. */
+  preGrantProjectMcp?: boolean;
 }): SessionSettings {
   const settings: SessionSettings = {};
   const permissions: NonNullable<SessionSettings['permissions']> = {};
@@ -106,6 +109,7 @@ export function buildSessionSettings(opts: {
   if (Object.keys(hooks).length > 0) settings.hooks = hooks;
   if (opts.taskHooks) settings.statusLine = opts.taskHooks.statusLine;
   if (opts.attribution) settings.attribution = opts.attribution;
+  if (opts.preGrantProjectMcp) settings.enableAllProjectMcpServers = true;
   return settings;
 }
 

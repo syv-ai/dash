@@ -24,6 +24,7 @@ import {
   noteHookSession,
   persistAllMirrors,
   sessionCounts,
+  sessionRollover,
   setSessionAccess,
   setTaskInbox,
   setTaskListChanged,
@@ -197,6 +198,9 @@ const booted = app.whenReady().then(async () => {
   // Supervisor reconcile loop: `claude agents --json` is the truth for task
   // sessions Dash was not around to see (restart, idle stop, sleep).
   supervisorService.startPolling();
+
+  // Jobs that started on an older settings file than this build writes.
+  sessionRollover.start();
 
   // Live sessions on an older Claude Code than the installed one.
   claudeUpdateService.start();

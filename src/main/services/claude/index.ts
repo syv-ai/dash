@@ -1,6 +1,5 @@
 import { contextUsageService } from './ContextUsageService';
 import { hookServer } from './HookServer';
-import { cleanupLegacyFolderHooks } from './hookSettings';
 import { stopScratchpadWatches } from './scratchpadWatch';
 
 export { readBypassAvailability } from './claudeBypassPolicy';
@@ -39,9 +38,9 @@ export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
-export { TASK_ID_ENV } from './hookSessionGuard';
-export { writeLegacyFolderHooks } from './hookSettings';
-export { buildTaskHooks, taskContextHook, TASK_HOOKS_ENV } from './taskHooks';
+export { removeLegacyFolderHooks } from './legacyFolderHooks';
+export { preGrantsProjectMcp } from './projectMcpGrant';
+export { buildTaskHooks, taskContextHook } from './taskHooks';
 export type { TaskHooks } from './taskHooks';
 export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher } from './jobsWatcher';
@@ -54,9 +53,8 @@ export {
 export { listAgents, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';
 
-/** Take Dash's hooks out of the settings files, then stop the hook server and the watches (quit). */
+/** Stop the hook server and the watches (quit). */
 export function disposeClaude(): void {
-  cleanupLegacyFolderHooks();
   hookServer.stop();
   contextUsageService.stop();
   stopScratchpadWatches();

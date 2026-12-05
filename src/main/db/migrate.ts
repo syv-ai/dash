@@ -317,6 +317,9 @@ export function runMigrations(
   for (const col of ['job_id', 'session_id', 'session_stopped_at']) {
     addColumn('tasks', col, 'TEXT');
   }
+  // 0 for every job from before the column: none has read a settings file
+  // that carries its hooks (schema.ts).
+  addColumn('tasks', 'settings_generation', 'INTEGER NOT NULL DEFAULT 0');
 
   // Archived projects: set while the project is out of the project list.
   addColumn('projects', 'archived_at', 'TEXT');

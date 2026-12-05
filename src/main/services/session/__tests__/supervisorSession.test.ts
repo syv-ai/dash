@@ -25,6 +25,7 @@ describe('buildSessionSettings', () => {
       sessionStart: [cmd('dashctl')],
       onReset: [cmd('context')],
       attribution: { commit: 'by Dash' },
+      preGrantProjectMcp: true,
     });
     expect(settings).toEqual({
       hooks: {
@@ -38,7 +39,9 @@ describe('buildSessionSettings', () => {
       },
       statusLine: cmd('status'),
       attribution: { commit: 'by Dash' },
+      enableAllProjectMcpServers: true,
     });
+    expect(buildSessionSettings({ preGrantProjectMcp: false })).toEqual({});
   });
 
   it('holds the allow list, the env and SessionStart in one object', () => {

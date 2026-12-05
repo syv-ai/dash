@@ -13,13 +13,12 @@ import {
   buildSessionEnv,
   getDefaultEffort,
   isWorkspaceTrusted,
-  writeLegacyFolderHooks,
+  removeLegacyFolderHooks,
+  preGrantsProjectMcp,
   setCommitAttributionValue,
   sessionAttribution,
   buildTaskHooks,
   taskContextHook,
-  TASK_ID_ENV,
-  TASK_HOOKS_ENV,
   CLI_PROBE_TIMEOUT_MS,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
@@ -37,13 +36,13 @@ import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
 import { supervisorService, DispatchError } from './SupervisorService';
 import { createSessionOps, createStartIntents, SupersededStartError } from './sessionOps';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
-import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
+import { activityFromSupervisor, buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { DatabaseService } from '@main/db';
-import { writeTaskSettings } from './taskSettings';
+import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { dropTaskInbox } from './taskInbox';
 import type { PermissionMode, TaskModel } from '@shared/types';
@@ -268,15 +267,13 @@ export function setStopSessionsOnQuit(enabled: boolean): void {
 
 export function setCommitAttribution(value: string | undefined): void {
   setCommitAttributionValue(value);
-  let tasks: { id: string; path: string }[] = [];
+  let tasks: { id: string }[] = [];
   try {
     tasks = DatabaseService.getTasksWithSessions().filter((task) => !task.shelved);
   } catch (err) {
     console.error('[ptyManager] task lookup failed:', err);
   }
   for (const task of tasks) refreshTaskSettings(task.id);
-  // A job that hasn't respawned since Dash moved its hooks reads the folder's.
-  for (const cwd of new Set(tasks.map((task) => task.path))) writeLegacyFolderHooks(cwd);
 }
 
 /** Live PTYs by kind (the dev memory log). */
@@ -352,14 +349,10 @@ function writeSettingsFor(task: TaskSettingsSource): string {
     buildSessionSettings({
       allowTools: dash?.allow,
       // Dash's own last: a task's env never replaces its dashctl access.
-      env: {
-        ...buildSessionEnv(task.cwd, task.taskEnv),
-        ...dash?.env,
-        [TASK_ID_ENV]: task.id,
-        [TASK_HOOKS_ENV]: '1',
-      },
+      env: { ...buildSessionEnv(task.cwd, task.taskEnv), ...dash?.env },
       taskHooks: buildTaskHooks(task.id),
       attribution: sessionAttribution(),
+      preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
       sessionStart: dash?.sessionStart,
       onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
       denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
@@ -371,17 +364,20 @@ function writeSettingsFor(task: TaskSettingsSource): string {
  * Rewrite the settings file of a task that has a job, after a change to what
  * it holds (a linked item's context, commit attribution). Claude Code reads it
  * at the job's next respawn, not while the session runs. Skipped while an env
- * value can't be decrypted: the file the job has still holds it.
+ * value can't be decrypted: the file the job has still holds it. Returns
+ * whether it was written.
  */
-export function refreshTaskSettings(taskId: string): void {
+export function refreshTaskSettings(taskId: string): boolean {
   try {
     const task = DatabaseService.getTask(taskId);
-    if (!task?.jobId) return;
+    if (!task?.jobId) return false;
     const taskEnv = DatabaseService.readTaskEnv(taskId);
-    if (taskEnv.unreadable.length > 0) return;
+    if (taskEnv.unreadable.length > 0) return false;
     writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
+    return true;
   } catch (err) {
     console.error(`[ptyManager] settings file for task ${taskId} failed:`, err);
+    return false;
   }
 }
 
@@ -392,6 +388,7 @@ export function refreshTaskSettings(taskId: string): void {
  * the recorded session, else the last of the task's own.
  * `wakeStopped`: wake a listed job whose process is gone with `claude respawn`,
  * which keeps its dispatch options (a pane start needs none: attach wakes it).
+ * `reload`: respawn a running one too, if it is idle.
  */
 async function ensureTaskSession(opts: {
   id: string;
@@ -422,6 +419,8 @@ async function ensureTaskSession(opts: {
   /** The dispatch process's env (buildClaudeEnv). */
   env: Record<string, string>;
   wakeStopped?: boolean;
+  /** Restart a running job in place when it is between turns, so it reads its settings file again. */
+  reload?: boolean;
   /** The start's deadline (sessionOps): aborts the CLI call in flight. */
   signal: AbortSignal;
 }): Promise<string> {
@@ -442,6 +441,8 @@ async function ensureTaskSession(opts: {
   const refuseUnreadableEnv = () => {
     if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
   };
+  const startedOnCurrentSettings = () =>
+    DatabaseService.setTaskSettingsGeneration(opts.id, TASK_SETTINGS_GENERATION);
   // A session started without its file would run unseen by Dash: no hooks, no
   // env, no dashctl. A live job is left alone: it runs on the file it read.
   const refuseUnwrittenSettings = () => {
@@ -478,17 +479,25 @@ async function ensureTaskSession(opts: {
     // it enters (verified live, 2.1.337), and that job is still the task's.
     const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
     if (row && !leftBehind) {
-      if (opts.wakeStopped && (row.pid === undefined || row.state === 'stopped')) {
+      const asleep = row.pid === undefined || row.state === 'stopped';
+      // A reload only between turns: a respawn drops the turn in flight
+      // (verified live, 2.1.337).
+      const respawn = asleep
+        ? opts.wakeStopped
+        : opts.reload && activityFromSupervisor(row).state === 'idle';
+      if (respawn) {
         refuseUnwrittenSettings();
         await supervisorService.respawn(opts.jobId, { signal: opts.signal });
-        if (unwanted(opts.signal)) {
+        if (asleep && unwanted(opts.signal)) {
           // Nothing will attach to it: back to sleep, as it was.
           await supervisorService.stop(opts.jobId).catch(() => {});
           throw unwantedError(opts.id, opts.signal);
         }
-        TelemetryService.capture('session_woken');
-        devMemoryLog.event('session.woke', { taskId: opts.id });
+        TelemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
+        devMemoryLog.event(asleep ? 'session.woke' : 'session.reloaded', { taskId: opts.id });
       }
+      // A sleeping job reads the file as it wakes, whoever wakes it.
+      if ((respawn || asleep) && settings && 'path' in settings) startedOnCurrentSettings();
       return opts.jobId;
     }
     refuseUnwrittenSettings();
@@ -589,6 +598,7 @@ async function ensureTaskSession(opts: {
   untrustedRoots.delete(opts.id);
   freshStarts.delete(opts.id);
   DatabaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+  startedOnCurrentSettings();
   // The first prompt starts a turn, but no hook has spoken yet: without this
   // the entry reads idle until the first one lands (tasks.wait would return at
   // once). A lost hook is corrected by the supervisor reconcile and the
@@ -780,7 +790,7 @@ function ensureTaskSessionFor(
 
 async function startTaskSessionNow(
   taskId: string,
-  opts: { isDark?: boolean; wakeStopped?: boolean },
+  opts: { isDark?: boolean; wakeStopped?: boolean; reload?: boolean },
   signal: AbortSignal,
 ): Promise<TaskSessionStart> {
   // Hard floor: never start a task session on a missing or too-old CLI.
@@ -807,7 +817,7 @@ async function startTaskSessionNow(
   if (opts.isDark !== undefined) lastIsDark = opts.isDark;
   const env = buildClaudeEnv(opts.isDark ?? lastIsDark, task.path);
 
-  writeLegacyFolderHooks(task.path);
+  removeLegacyFolderHooks(task.path);
   const hadActivity = activityMonitor.has(taskId);
   activityMonitor.ensure(taskId);
   const wasShelved = DatabaseService.isTaskShelved(task);
@@ -834,6 +844,7 @@ async function startTaskSessionNow(
       denyInsteadOfPrompting: task.denyInsteadOfPrompting,
       env,
       wakeStopped: opts.wakeStopped,
+      reload: opts.reload,
       signal,
     });
     if (!wasShelved) await reapIfClosed(taskId, jobId);
@@ -1200,6 +1211,23 @@ export async function restartAndStartTaskSession(
     if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
     throw err;
   }
+}
+
+/**
+ * Restart the task's job in place (`claude respawn`) so it reads its settings
+ * file again: same job, conversation and folder (verified live, 2.1.337). Only
+ * a job between turns; one that is working or asking is left as it is. An
+ * open pane re-attaches.
+ */
+export async function reloadTaskSession(taskId: string): Promise<void> {
+  await sessionOps.queueStart(
+    taskId,
+    async (signal) => {
+      await killPtyInternal(taskId, { notifyOwner: true, reattach: true });
+      return startTaskSessionNow(taskId, { reload: true }, signal);
+    },
+    { deadlineMs: RESTART_START_DEADLINE_MS },
+  );
 }
 
 type PtyExit = { exitCode: number; signal?: number };
