@@ -12,6 +12,38 @@ import {
 } from '../supervisorSession';
 
 describe('buildSessionSettings', () => {
+  it("merges the task's hooks with dashctl's and the context hook under SessionStart", () => {
+    const cmd = (command: string) => ({ type: 'command' as const, command });
+    const settings = buildSessionSettings({
+      taskHooks: {
+        hooks: {
+          Stop: [{ matcher: '', hooks: [cmd('stop')] }],
+          SessionStart: [{ matcher: 'clear', hooks: [cmd('idle')] }],
+        },
+        statusLine: cmd('status'),
+      },
+      sessionStart: [cmd('dashctl')],
+      onReset: [cmd('context')],
+      attribution: { commit: 'by Dash' },
+      preGrantProjectMcp: true,
+    });
+    expect(settings).toEqual({
+      hooks: {
+        Stop: [{ matcher: '', hooks: [cmd('stop')] }],
+        SessionStart: [
+          { matcher: 'clear', hooks: [cmd('idle')] },
+          { matcher: '', hooks: [cmd('dashctl')] },
+          { matcher: 'clear', hooks: [cmd('context')] },
+          { matcher: 'compact', hooks: [cmd('context')] },
+        ],
+      },
+      statusLine: cmd('status'),
+      attribution: { commit: 'by Dash' },
+      enableAllProjectMcpServers: true,
+    });
+    expect(buildSessionSettings({ preGrantProjectMcp: false })).toEqual({});
+  });
+
   it('holds the allow list, the env and SessionStart in one object', () => {
     expect(
       buildSessionSettings({

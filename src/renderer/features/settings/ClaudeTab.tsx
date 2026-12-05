@@ -116,7 +116,7 @@ function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
         hint={
           isDefault
             ? `Added to commits Claude makes for you. Default uses Claude Code’s own: ${(claudeDefault ?? DASH_DEFAULT_ATTRIBUTION).trim()}`
-            : 'Added to commits Claude makes for you. Clear it for none.'
+            : 'Added to commits Claude makes for you. Clear it for none. A running session uses a change from its next restart.'
         }
         control={
           <Segmented

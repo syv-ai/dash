@@ -1,16 +1,20 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const noted = vi.hoisted(() => [] as Array<[string, string]>);
+const noted = vi.hoisted(() => [] as Array<[string, string, string?]>);
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
-    noteTaskSession: (taskId: string, sessionId: string) => {
+    noteTaskSession: (taskId: string, sessionId: string, transcriptPath?: string) => {
       if (taskId === 'gone') throw new Error('FOREIGN KEY constraint failed');
-      noted.push([taskId, sessionId]);
+      noted.push(transcriptPath ? [taskId, sessionId, transcriptPath] : [taskId, sessionId]);
     },
   },
 }));
 
-import { noteHookSession } from '../taskSessions';
+import { noteHookSession, noteTaskSession } from '../taskSessions';
+
+beforeEach(() => {
+  noted.length = 0;
+});
 
 describe('noteHookSession', () => {
   it("records each task's sessions from its hooks once, by session id", () => {
@@ -24,6 +28,22 @@ describe('noteHookSession', () => {
       ['a', 's1'],
       ['b', 's1'],
       ['a', 's2'],
+    ]);
+  });
+
+  it("records a session's transcript, again when it moves, and costs no write while it stays", () => {
+    const here = { session_id: 'm1', transcript_path: '/c/projects/-wt-a/m1.jsonl' };
+    const there = { session_id: 'm1', transcript_path: '/c/projects/-wt-b/m1.jsonl' };
+    noteHookSession('m', here);
+    noteHookSession('m', here);
+    // The session entered another worktree: its transcript went with it.
+    noteHookSession('m', there);
+    noteHookSession('m', there);
+    // A caller that names no path (the supervisor listing) changes nothing.
+    noteTaskSession('m', 'm1');
+    expect(noted).toEqual([
+      ['m', 'm1', here.transcript_path],
+      ['m', 'm1', there.transcript_path],
     ]);
   });
 

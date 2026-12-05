@@ -5,6 +5,7 @@ import type { PermissionMode, TaskModel } from '@shared/types';
 import type { SupervisorSession } from '@shared/supervisor';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
+import type { TaskHooks } from '@main/services/claude';
 import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '@main/claudeContract/supervisorOutput';
 
 /**
@@ -51,10 +52,18 @@ export class ExtraArgsError extends IpcError {
 }
 
 /** What a task's `--settings` file holds. */
+type SessionHookEntry = {
+  matcher: string;
+  hooks: { type: 'command' | 'http'; command?: string; url?: string; async?: boolean }[];
+};
+
 export interface SessionSettings {
   permissions?: { allow?: string[]; denyInsteadOfPrompting?: true };
   env?: Record<string, string>;
-  hooks?: { SessionStart: { matcher: string; hooks: { type: 'command'; command: string }[] }[] };
+  hooks?: Record<string, SessionHookEntry[]>;
+  statusLine?: { type: 'command'; command: string };
+  attribution?: { commit: string };
+  enableAllProjectMcpServers?: true;
 }
 
 /**
@@ -75,6 +84,11 @@ export function buildSessionSettings(opts: {
    * honoured only from user settings or `--settings`). Only `true` is written.
    */
   denyInsteadOfPrompting?: boolean;
+  /** The hooks and statusLine that report the session to Dash (buildTaskHooks). */
+  taskHooks?: TaskHooks;
+  attribution?: { commit: string };
+  /** Approve the project's `.mcp.json` servers up front (preGrantsProjectMcp). Only `true` is written. */
+  preGrantProjectMcp?: boolean;
 }): SessionSettings {
   const settings: SessionSettings = {};
   const permissions: NonNullable<SessionSettings['permissions']> = {};
@@ -82,12 +96,20 @@ export function buildSessionSettings(opts: {
   if (opts.denyInsteadOfPrompting) permissions.denyInsteadOfPrompting = true;
   if (Object.keys(permissions).length > 0) settings.permissions = permissions;
   if (opts.env && Object.keys(opts.env).length > 0) settings.env = opts.env;
-  const sessionStart: NonNullable<SessionSettings['hooks']>['SessionStart'] = [];
+  const hooks: Record<string, SessionHookEntry[]> = {};
+  for (const [event, entries] of Object.entries(opts.taskHooks?.hooks ?? {})) {
+    if (entries?.length) hooks[event] = [...entries];
+  }
+  const sessionStart = (hooks.SessionStart ??= []);
   if (opts.sessionStart?.length) sessionStart.push({ matcher: '', hooks: opts.sessionStart });
   if (opts.onReset?.length) {
     for (const matcher of ['clear', 'compact']) sessionStart.push({ matcher, hooks: opts.onReset });
   }
-  if (sessionStart.length > 0) settings.hooks = { SessionStart: sessionStart };
+  if (sessionStart.length === 0) delete hooks.SessionStart;
+  if (Object.keys(hooks).length > 0) settings.hooks = hooks;
+  if (opts.taskHooks) settings.statusLine = opts.taskHooks.statusLine;
+  if (opts.attribution) settings.attribution = opts.attribution;
+  if (opts.preGrantProjectMcp) settings.enableAllProjectMcpServers = true;
   return settings;
 }
 

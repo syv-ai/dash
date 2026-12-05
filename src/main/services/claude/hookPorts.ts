@@ -53,7 +53,7 @@ export interface HookPorts {
     taskId: string,
     inbox: { socket: string; token: string; transcriptPath: string | null },
   ): void;
-  /** The session id a hook names (taskSessions.noteHookSession). */
+  /** The session a hook or statusLine names, and its transcript (taskSessions.noteHookSession). */
   noteHookSession(taskId: string, payload: Record<string, unknown>): void;
   usage: HookUsage;
 }

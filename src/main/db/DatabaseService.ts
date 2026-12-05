@@ -62,6 +62,9 @@ function normalizeModel(value: string | null | undefined): TaskModel {
     : 'default';
 }
 
+/** One of a task's sessions, and where its hooks last said its transcript is. */
+export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
+
 export class DatabaseService {
   private static initialized = false;
   private static watches: ProjectWatchPort = UNWIRED_PROJECT_WATCHES;
@@ -507,19 +510,38 @@ export class DatabaseService {
     if (session?.sessionId) this.noteTaskSession(id, session.sessionId);
   }
 
-  /** Record that `sessionId` is one of the task's sessions (schema.taskSessions). */
-  static noteTaskSession(taskId: string, sessionId: string): void {
-    getDb().insert(taskSessions).values({ taskId, sessionId }).onConflictDoNothing().run();
+  /**
+   * Record that `sessionId` is one of the task's sessions (schema.taskSessions),
+   * and where its transcript is when the caller knows; a path already
+   * recorded stays when it doesn't.
+   */
+  static noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
+    const insert = getDb()
+      .insert(taskSessions)
+      .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null });
+    if (transcriptPath === undefined) insert.onConflictDoNothing().run();
+    else {
+      insert
+        .onConflictDoUpdate({
+          target: [taskSessions.taskId, taskSessions.sessionId],
+          set: { transcriptPath },
+        })
+        .run();
+    }
   }
 
   /** Every session the task ran, as far as Dash saw them. */
-  static getTaskSessionIds(taskId: string): string[] {
+  static getTaskSessions(taskId: string): TaskSession[] {
     return getDb()
-      .select({ sessionId: taskSessions.sessionId })
+      .select({ sessionId: taskSessions.sessionId, transcriptPath: taskSessions.transcriptPath })
       .from(taskSessions)
       .where(eq(taskSessions.taskId, taskId))
-      .all()
-      .map((row) => row.sessionId);
+      .all();
+  }
+
+  /** Record that the task's job started on generation `generation` of its settings file. */
+  static setTaskSettingsGeneration(id: string, generation: number): void {
+    getDb().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
   }
 
   static markTaskSessionStopped(id: string): void {
@@ -531,8 +553,10 @@ export class DatabaseService {
   }
 
   /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
-   *  project is; its session sleeps and Dash neither tracks nor rewrites hooks for it. */
-  static getTasksWithSessions(): Array<StoredTask & { shelved: boolean }> {
+   *  project is; its session sleeps and Dash doesn't track it. */
+  static getTasksWithSessions(): Array<
+    StoredTask & { shelved: boolean; settingsGeneration: number }
+  > {
     const db = getDb();
     return db
       .select({ task: tasks, projectArchivedAt: projects.archivedAt })
@@ -543,6 +567,7 @@ export class DatabaseService {
       .map((row) => ({
         ...this.mapTask(row.task),
         shelved: !!(row.task.archivedAt || row.projectArchivedAt),
+        settingsGeneration: row.task.settingsGeneration,
       }));
   }
 

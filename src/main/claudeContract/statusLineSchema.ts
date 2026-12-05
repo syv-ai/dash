@@ -4,7 +4,7 @@ import { EFFORT_LEVELS } from './hookSchemas';
 /**
  * The statusLine's JSON (code.claude.com/docs/en/statusline, "Full JSON
  * schema", fetched 2026-11-26 for 2.1.332). Dash owns a task's statusLine
- * (hookSettings) and reads the context window, cost, rate limits and model
+ * (taskHooks) and reads the context window, cost, rate limits and model
  * from it. Every documented field is modelled, required unless the docs list it
  * as possibly absent ("Fields that may be absent"); `prompt_cache` is a stats bag
  * Dash doesn't read, so it isn't walked.

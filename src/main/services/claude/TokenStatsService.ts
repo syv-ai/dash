@@ -1,6 +1,7 @@
 import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
-import { aggregateTokenStatsForTaskPath } from './taskTokenAggregator';
+import { aggregateTokenStats } from './taskTokenAggregator';
+import { taskTranscriptDirs } from './taskTranscripts';
 import type { TokenStatsRollup } from '@shared/tokenStats';
 
 class TokenStatsServiceImpl {
@@ -48,11 +49,11 @@ class TokenStatsServiceImpl {
     try {
       const task = DatabaseService.getTask(taskId);
       if (!task) return;
-      // In a folder other tasks share, only this task's own sessions count.
-      const sessions = DatabaseService.sharesTranscriptDir(task)
-        ? new Set(DatabaseService.getTaskSessionIds(taskId))
-        : undefined;
-      const stats = await aggregateTokenStatsForTaskPath([task.path, task.previousPath], sessions);
+      const sessions = DatabaseService.getTaskSessions(taskId);
+      const stats = await aggregateTokenStats(
+        taskTranscriptDirs(task, sessions),
+        new Set(sessions.map((s) => s.sessionId)),
+      );
       DatabaseService.updateTaskTokenStats(taskId, stats);
       broadcast('tokenStats:totals', { taskId, ...stats });
     } catch (err) {

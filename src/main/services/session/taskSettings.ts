@@ -4,6 +4,14 @@ import { app } from 'electron';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import type { SessionSettings } from './supervisorSession';
 
+/**
+ * Bump when what Dash writes to a task's settings file changes in a way a
+ * running session must take, such as a new hook: Claude Code reads the file
+ * only as a job starts, so a job on an older generation is restarted in place
+ * at its next idle moment (sessionRollover.ts).
+ */
+export const TASK_SETTINGS_GENERATION = 1;
+
 /** `<userData>/task-settings/<taskId>.json`: each task's `--settings` file. */
 function settingsPath(taskId: string): string {
   return path.join(app.getPath('userData'), 'task-settings', `${taskId}.json`);

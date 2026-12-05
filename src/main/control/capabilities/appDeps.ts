@@ -14,6 +14,7 @@ import {
   supervisorService,
   getUntrustedRoot,
   recheckWorkspaceTrust,
+  refreshTaskSettings,
   restartAndStartTaskSession,
   startTaskSession,
   TerminalMirror,
@@ -30,7 +31,6 @@ import {
   readLiveSessions,
   sessionTranscriptPath,
   listAgents,
-  writeHookSettings,
 } from '@main/services/claude';
 import { worktreeService } from '@main/services/worktree';
 import {
@@ -247,9 +247,9 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     linkItems: async (taskId, items) => {
       const task = TaskService.linkItems(taskId, items);
-      // The context is baked into the SessionStart hooks: rewrite them now, so the
-      // running session's next /clear or /compact re-injects it.
-      writeHookSettings(task.path, task.id);
+      // The new context is re-injected on a reset once the session has read
+      // the file again, at its next respawn.
+      refreshTaskSettings(taskId);
       return task;
     },
     getInbox: getTaskInbox,

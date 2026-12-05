@@ -33,8 +33,9 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 }));
 /** The task rows the reconcile reads, as getTasksWithSessions returns them. */
 const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
+const db = vi.hoisted(() => ({ setTaskSession: vi.fn(), noteTaskSession: vi.fn() }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getTasksWithSessions: () => taskRows, setTaskSession: vi.fn() },
+  DatabaseService: { getTasksWithSessions: () => taskRows, ...db },
 }));
 const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn() }));
 vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));
@@ -176,6 +177,17 @@ describe('SupervisorService.refresh', () => {
     } finally {
       supervisorService.removeListener('sessions', onSessions);
     }
+  });
+});
+
+describe('a listing', () => {
+  it("records a job's session as its task's, for one whose hooks Dash missed", async () => {
+    taskRows.push({ id: 't9', jobId: 'j9', shelved: false });
+    responses = [
+      listing([{ id: 'j9', sessionId: 'j9-while-closed', cwd: '/wt', kind: 'background', pid: 1 }]),
+    ];
+    await supervisorService.refresh('timer');
+    expect(db.noteTaskSession).toHaveBeenCalledWith('t9', 'j9-while-closed', undefined);
   });
 });
 

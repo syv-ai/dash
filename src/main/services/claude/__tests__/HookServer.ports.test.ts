@@ -66,19 +66,25 @@ describe('HookServer ports', () => {
     expect(vi.mocked(usage.noteRateLimited).mock.calls[0]?.[0]).toBe('t1');
   });
 
-  it('a Stop ends the turn and notes the session', async () => {
+  it('a Stop ends the turn', async () => {
     const activity = {
       ...noopHookPorts().activity,
       endTurn: vi.fn((_ptyId: string, _running?: readonly string[]) => false),
     };
-    const noteHookSession = vi.fn();
-    hookServer.connect({ ...noopHookPorts(), activity, noteHookSession });
+    hookServer.connect({ ...noopHookPorts(), activity });
     await post('stop', { hook_event_name: 'Stop', session_id: 's' });
     await settle();
     expect(activity.endTurn.mock.calls[0]?.[0]).toBe('t1');
-    expect(noteHookSession).toHaveBeenCalledWith(
-      't1',
-      expect.objectContaining({ session_id: 's' }),
+  });
+
+  it("notes the session every hook and the statusLine name, as the task's", async () => {
+    const noteHookSession = vi.fn();
+    hookServer.connect({ ...noopHookPorts(), noteHookSession });
+    const payload = { session_id: 's', transcript_path: '/c/projects/-wt/s.jsonl' };
+    for (const endpoint of ['busy', 'tool-start', 'context', 'stop']) await post(endpoint, payload);
+    await settle();
+    expect(noteHookSession.mock.calls).toEqual(
+      Array.from({ length: 4 }, () => ['t1', expect.objectContaining(payload)]),
     );
   });
 });

@@ -167,7 +167,25 @@ describe('DatabaseService tasks: sessions', () => {
     DatabaseService.noteTaskSession(a.id, 's2');
     DatabaseService.noteTaskSession(a.id, 's2');
     DatabaseService.setTaskSession(a.id, { jobId: null, sessionId: null });
-    expect(DatabaseService.getTaskSessionIds(a.id).sort()).toEqual(['s1', 's2']);
+    expect(
+      DatabaseService.getTaskSessions(a.id)
+        .map((s) => s.sessionId)
+        .sort(),
+    ).toEqual(['s1', 's2']);
+  });
+
+  it("records where a session's transcript is, follows it when it moves, and keeps it when unnamed", () => {
+    const a = DatabaseService.saveTask({ ...inPlace, name: 'a' });
+    DatabaseService.noteTaskSession(a.id, 's1');
+    expect(DatabaseService.getTaskSessions(a.id)).toEqual([
+      { sessionId: 's1', transcriptPath: null },
+    ]);
+    DatabaseService.noteTaskSession(a.id, 's1', '/c/projects/-repo/s1.jsonl');
+    DatabaseService.noteTaskSession(a.id, 's1', '/c/projects/-repo-wt/s1.jsonl');
+    DatabaseService.noteTaskSession(a.id, 's1');
+    expect(DatabaseService.getTaskSessions(a.id)).toEqual([
+      { sessionId: 's1', transcriptPath: '/c/projects/-repo-wt/s1.jsonl' },
+    ]);
   });
 
   it('tells a folder other tasks share, archived ones included, from a task of its own', () => {

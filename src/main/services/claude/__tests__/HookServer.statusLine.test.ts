@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { execFile } from 'child_process';
 
 // Real HTTP path through HookServer: the request a session's statusLine makes.
 // Only electron and the DB are faked. (Harness adapted from #191.)
@@ -40,6 +41,7 @@ vi.mock('@main/db/client', () => ({
 import { hookServer } from '../HookServer';
 import { noopHookPorts } from '../hookPorts';
 import { contextUsageService } from '../ContextUsageService';
+import { buildTaskHooks } from '../taskHooks';
 
 let port = 0;
 const postContext = (ptyId: string, body: unknown) =>
@@ -48,6 +50,19 @@ const postContext = (ptyId: string, body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+/** Run the task's statusLine command under sh, as Claude Code would. */
+function runStatusLine(taskId: string, env: Record<string, string>, body: unknown): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = execFile(
+      'sh',
+      ['-c', buildTaskHooks(taskId).statusLine.command],
+      { env: { PATH: process.env.PATH, ...env } },
+      (err) => (err ? reject(err) : resolve()),
+    );
+    child.stdin!.end(JSON.stringify(body));
+  });
+}
 
 const report = (dir: string) => ({
   workspace: { project_dir: dir },
@@ -70,21 +85,12 @@ describe('HookServer statusLine routing', () => {
     live = (id) => TASKS.some((t) => t.id === id);
   });
 
-  it("credits the root's status line, run in a worktree session, to the worktree task", async () => {
-    const res = await postContext('root', report('/p/.claude/worktrees/wt'));
+  it("keeps a session that entered another task's folder on the task it started in", async () => {
+    // workspace.project_dir and cwd follow the session; the id its own settings post doesn't.
+    const res = await postContext('wt', report('/p'));
     expect(res.status).toBe(200);
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(update.mock.calls[0]![0]).toBe('wt');
-  });
-
-  it("keeps the root session's own report on the root task", async () => {
-    await postContext('root', report('/p'));
-    expect(update.mock.calls[0]![0]).toBe('root');
-  });
-
-  it('uses the URL id for a folder no task has (e.g. a non-task worktree)', async () => {
-    await postContext('root', report('/p/.claude/worktrees/subagent'));
-    expect(update.mock.calls[0]![0]).toBe('root');
+    await postContext('root', report('/p/.claude/worktrees/wt'));
+    expect(update.mock.calls.map((c) => c[0])).toEqual(['wt', 'root']);
   });
 
   it('credits each report in a shared folder to the task its URL names', async () => {
@@ -92,10 +98,18 @@ describe('HookServer statusLine routing', () => {
     expect(update.mock.calls.map((c) => c[0])).toEqual(['plain-a', 'plain-b', 'plain-c']);
   });
 
-  it('drops a report for a worktree task without a live pty, rather than credit the root', async () => {
+  it.skipIf(process.platform === 'win32')(
+    "posts the task's real statusLine command as that task, from any folder and any inherited env",
+    async () => {
+      await runStatusLine('wt', { DASH_TASK_ID: 'root', CLAUDE_PROJECT_DIR: '/p' }, report('/p'));
+      expect(update.mock.calls.map((c) => c[0])).toEqual(['wt']);
+    },
+  );
+
+  it('answers 404 for a task that has no session, and records nothing', async () => {
     live = (id) => id === 'root';
-    const res = await postContext('root', report('/p/.claude/worktrees/wt'));
-    expect(res.status).toBe(200);
+    const res = await postContext('wt', report('/p/.claude/worktrees/wt'));
+    expect(res.status).toBe(404);
     expect(update).not.toHaveBeenCalled();
   });
 });

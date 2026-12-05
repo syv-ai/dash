@@ -1,4 +1,5 @@
 import { discardInitialPrompt, killAll } from './ptyManager';
+import { sessionRollover } from './SessionRollover';
 import { supervisorService } from './SupervisorService';
 import { removeShellHistory } from './ptyShellConfig';
 import { forgetInbox } from './taskInbox';
@@ -22,6 +23,7 @@ export {
   resizePty,
   restartAndStartTaskSession,
   restartTaskSession,
+  refreshTaskSettings,
   runTrustPrompt,
   sendRemoteControl,
   setAppIsDark,
@@ -40,6 +42,7 @@ export {
 export type { SessionAccess, SessionAccessPort } from './ptyManager';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
 export { remoteControlService } from './RemoteControlService';
+export { sessionRollover } from './SessionRollover';
 export { supervisorService } from './SupervisorService';
 export {
   InboxWriteError,
@@ -79,6 +82,7 @@ export function forgetSessionTask(taskId: string): void {
  * running under the supervisor; only the attach clients and shells exit.
  */
 export async function disposeSession(): Promise<void> {
+  sessionRollover.stop();
   supervisorService.stopPolling();
   await killAll();
 }

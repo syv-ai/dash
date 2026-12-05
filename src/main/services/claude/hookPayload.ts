@@ -128,25 +128,3 @@ export function subagentId(payload: Record<string, unknown>): string | undefined
 export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
   return typeof payload.prompt === 'string' && payload.prompt.startsWith('<task-notification>');
 }
-
-/**
- * The task a statusLine report belongs to. A session runs only one statusLine
- * of the settings files above it, so in a worktree under a task's project it
- * is the root task's: the only task at the payload's folder
- * (`workspace.project_dir`, else `cwd`) owns it, else the URL's id does.
- */
-export function statusLineTaskId(
-  urlPtyId: string,
-  payload: Record<string, unknown>,
-  taskIdsAtPath: (dir: string) => string[],
-): string {
-  const workspace = payload.workspace as Record<string, unknown> | undefined;
-  const dir =
-    typeof workspace?.project_dir === 'string'
-      ? workspace.project_dir
-      : typeof payload.cwd === 'string'
-        ? payload.cwd
-        : undefined;
-  const ids = dir ? taskIdsAtPath(dir) : [];
-  return ids.length === 1 ? ids[0]! : urlPtyId;
-}

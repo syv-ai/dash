@@ -16,7 +16,6 @@ import {
   NOTIFICATION_WAIT_KINDS,
   runningSubagentIds,
   sessionPermissionMode,
-  statusLineTaskId,
   stopFailureError,
   stopFailureText,
   subagentId,
@@ -56,7 +55,7 @@ const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened
 
 /**
  * The session's inbox from a hook's `X-Dash-Messaging-*` headers
- * (hookSettings INBOX_HEADERS_HEREDOC), with the transcript the payload names;
+ * (taskHooks INBOX_HEADERS_HEREDOC), with the transcript the payload names;
  * null when the session sent none. The token is never logged.
  */
 export function inboxFromHeaders(
@@ -193,21 +192,6 @@ class HookServerImpl {
     }
   }
 
-  private getTaskIdsAtPath(dir: string): string[] {
-    try {
-      const db = getDb();
-      return db
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(eq(tasks.path, dir))
-        .all()
-        .map((row) => row.id);
-    } catch (err) {
-      console.warn('[HookServer] DB lookup for task path failed:', err);
-      return [];
-    }
-  }
-
   private getTaskName(ptyId: string): string {
     try {
       const db = getDb();
@@ -240,13 +224,18 @@ class HookServerImpl {
     });
   }
 
-  /** Read and parse a JSON POST body, enforcing a size limit. */
+  /**
+   * Read and parse a hook's JSON body, within the size limit, and record the
+   * session it names as `ptyId`'s: every hook and statusLine passes here, so
+   * no endpoint can miss one.
+   */
   private readJsonBody(
     req: http.IncomingMessage,
     res: http.ServerResponse,
-    maxBytes: number,
+    ptyId: string,
     callback: (data: Record<string, unknown>) => void,
   ): void {
+    const maxBytes = MAX_HOOK_BODY_BYTES;
     let body = '';
     let overflow = false;
     req.on('data', (chunk: Buffer) => {
@@ -285,6 +274,7 @@ class HookServerImpl {
       }
       observeContract(req.url, parsed);
       notePermissionMode(req.url, parsed);
+      ports.noteHookSession(ptyId, parsed);
       try {
         callback(parsed);
       } catch (err) {
@@ -328,7 +318,7 @@ class HookServerImpl {
           // injected into Claude's conversation context.
 
           if (pathname === '/hook/stop') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               // Background subagents still running keep the task working;
               // "finished" waits for the last of them.
               const over = ports.activity.endTurn(ptyId, runningSubagentIds(payload));
@@ -336,7 +326,6 @@ class HookServerImpl {
               ports.usage.noteLimitOver();
               if (over) this.showDesktopNotification(ptyId);
               // A turn just ended, so the transcript has new usage to total.
-              ports.noteHookSession(ptyId, payload);
               void tokenStatsService.recomputeForTask(ptyId);
               res.writeHead(200);
               res.end();
@@ -345,7 +334,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/busy') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const inbox = inboxFromHeaders(req.headers, payload);
               if (inbox) ports.setTaskInbox(ptyId, inbox);
               ports.activity.setBusy(ptyId, { selfStarted: isSelfStartedPrompt(payload) });
@@ -356,7 +345,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/notification') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const notificationType =
                 typeof payload.notification_type === 'string' ? payload.notification_type : '';
               const message = typeof payload.message === 'string' ? payload.message : undefined;
@@ -399,7 +388,7 @@ class HookServerImpl {
           // the permission_prompt notification: Claude Code sends it only
           // once the user seems away.
           if (pathname === '/hook/permission-request') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               noteWait(ptyId, 'permission');
               // The call it asks about, so the control API can name it.
               ports.activity.setWaitingForPermission(ptyId, toolOf(payload));
@@ -411,7 +400,7 @@ class HookServerImpl {
 
           // An MCP server asks the user for input.
           if (pathname === '/hook/elicitation') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
+            this.readJsonBody(req, res, ptyId, () => {
               noteWait(ptyId, 'elicitation');
               ports.activity.setWaitingForPermission(ptyId);
               res.writeHead(200);
@@ -421,7 +410,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/elicitation-result') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
+            this.readJsonBody(req, res, ptyId, () => {
               ports.activity.resumeFromWait(ptyId);
               res.writeHead(200);
               res.end();
@@ -431,16 +420,11 @@ class HookServerImpl {
 
           // The statusLine (context usage): a command hook, as http isn't supported there.
           if (pathname === '/hook/context') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (data) => {
-              // The statusLine is one slot, and the root task's wins inside a
-              // worktree under it: route by the session's own folder too.
-              const owner = statusLineTaskId(ptyId, data, (dir) => this.getTaskIdsAtPath(dir));
-              if (owner === ptyId || this._hasPty(owner)) {
-                contextUsageService.updateFromStatusLine(owner, data);
-                noteScratchpad(owner, data);
-                // The one payload that names the session's Claude Code version.
-                if (typeof data.version === 'string') noteTaskClaudeVersion(owner, data.version);
-              }
+            this.readJsonBody(req, res, ptyId, (data) => {
+              contextUsageService.updateFromStatusLine(ptyId, data);
+              noteScratchpad(ptyId, data);
+              // The one payload that names the session's Claude Code version.
+              if (typeof data.version === 'string') noteTaskClaudeVersion(ptyId, data.version);
               res.writeHead(200);
               res.end();
             });
@@ -448,7 +432,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/tool-start') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const { toolName, toolInput } = toolOf(payload);
               hookEvents.emit('tool-called', { ptyId });
               // AskUserQuestion is "user attention required", not "Claude is
@@ -470,7 +454,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/tool-end') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
               if (toolName === 'AskUserQuestion') {
                 ports.activity.setBusy(ptyId);
@@ -486,7 +470,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/stop-failure') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               this.logLimitEvent(ptyId, payload);
               const error = stopFailureError(payload);
               console.error(`[HookServer] StopFailure for ptyId=${ptyId} type=${error.type}`);
@@ -505,7 +489,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/subagent-start') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const agentId = subagentId(payload);
               hookEvents.emit('subagent-started', { ptyId });
               if (agentId) ports.activity.subagentStart(ptyId, agentId);
@@ -516,7 +500,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/subagent-stop') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const agentId = subagentId(payload);
               if (agentId) {
                 ports.activity.subagentStop(ptyId, agentId, runningSubagentIds(payload));
@@ -528,7 +512,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/compact-start') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               if (!isSubagentHook(payload)) ports.activity.setCompacting(ptyId, true);
               res.writeHead(200);
               res.end();
@@ -537,7 +521,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/compact-end') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               if (!isSubagentHook(payload)) ports.activity.setCompacting(ptyId, false);
               res.writeHead(200);
               res.end();
@@ -546,7 +530,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/session-end') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
+            this.readJsonBody(req, res, ptyId, () => {
               ports.activity.setIdle(ptyId);
               void tokenStatsService.recomputeForTask(ptyId);
               res.writeHead(200);
@@ -558,13 +542,12 @@ class HookServerImpl {
           // SessionStart, every source: only reports the session's inbox
           // (taskInbox.ts); activity is left alone.
           if (pathname === '/hook/inbox') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
+            this.readJsonBody(req, res, ptyId, (payload) => {
               const inbox = inboxFromHeaders(req.headers, payload);
               if (inbox) ports.setTaskInbox(ptyId, inbox);
               // The first payload of a session to name its scratchpad, and
               // its id (each SessionStart, a /clear's new session too).
               noteScratchpad(ptyId, payload);
-              ports.noteHookSession(ptyId, payload);
               res.writeHead(200);
               res.end();
             });
@@ -572,7 +555,7 @@ class HookServerImpl {
           }
 
           if (pathname === '/hook/session-start') {
-            this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
+            this.readJsonBody(req, res, ptyId, () => {
               // Only `clear` and `compact` register this: the session reset, so
               // the main turn ends. Background subagents survive both.
               ports.activity.endTurn(ptyId);
