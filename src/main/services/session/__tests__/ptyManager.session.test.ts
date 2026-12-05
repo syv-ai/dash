@@ -57,12 +57,19 @@ vi.mock('@main/db/DatabaseService', () => ({
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
 const claude = vi.hoisted(() => ({
-  writeHookSettings: vi.fn((_cwd: string, _taskId: string) => ({ ok: true })),
+  writeLegacyFolderHooks: vi.fn((_cwd: string) => ({ ok: true })),
   requireSupportedClaude: vi.fn(async () => {}),
 }));
 vi.mock('@main/services/claude/hookSettings', () => ({
-  writeHookSettings: claude.writeHookSettings,
-  setCommitAttributionValue: () => {},
+  writeLegacyFolderHooks: claude.writeLegacyFolderHooks,
+}));
+vi.mock('@main/services/claude/taskHooks', () => ({
+  TASK_HOOKS_ENV: 'DASH_HOOKS',
+  taskContextHook: () => ({ type: 'command', command: 'true' }),
+  buildTaskHooks: (id: string) => ({
+    hooks: {},
+    statusLine: { type: 'command', command: `status ${id}` },
+  }),
 }));
 vi.mock('../taskSettings', () => ({
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
@@ -165,7 +172,7 @@ beforeEach(() => {
   sessions.length = 0;
   for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove, sup.respawn]) fn.mockClear();
   stoppedRows.length = 0;
-  claude.writeHookSettings.mockClear();
+  claude.writeLegacyFolderHooks.mockClear();
   spawned.length = 0;
   ptySpawn.mockReset();
   ptySpawn.mockImplementation(() => {
@@ -458,7 +465,7 @@ describe('a session lifecycle op during a session start', () => {
     await late;
     check.resolve();
     await flush();
-    expect(claude.writeHookSettings).not.toHaveBeenCalled();
+    expect(claude.writeLegacyFolderHooks).not.toHaveBeenCalled();
     expect(activityMonitor.has('t1')).toBe(false);
     expect(sup.find).not.toHaveBeenCalled();
     expect(sup.dispatch).not.toHaveBeenCalled();

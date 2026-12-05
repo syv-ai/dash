@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Context:** A session that enters another worktree keeps showing its context on the task it started in.
+- **Sessions:** A `claude` you start yourself in a task's folder no longer changes that task's status or context.

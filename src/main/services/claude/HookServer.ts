@@ -16,7 +16,6 @@ import {
   NOTIFICATION_WAIT_KINDS,
   runningSubagentIds,
   sessionPermissionMode,
-  statusLineTaskId,
   stopFailureError,
   stopFailureText,
   subagentId,
@@ -31,7 +30,7 @@ import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
-import { checkStatusLineSessionDir, statusLineSchema } from '@main/claudeContract/statusLineSchema';
+import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { getDb, tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
 
@@ -77,12 +76,6 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
-/** The `X-Dash-Session-Dir` folder. Node reads header bytes as latin1, so decode the path's UTF-8. */
-function sessionDirFromHeaders(headers: http.IncomingHttpHeaders): string | undefined {
-  const raw = headers['x-dash-session-dir'];
-  return typeof raw === 'string' ? Buffer.from(raw, 'latin1').toString('utf8') : undefined;
-}
-
 const MAX_HOOK_BODY_BYTES = 65_536;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
@@ -118,11 +111,7 @@ export function getHookPortFilePath(): string {
  * any drift (claudeContract/). After the response path, on the next turn of
  * the event loop, and never throwing: it only watches.
  */
-function observeContract(
-  url: string | undefined,
-  headers: http.IncomingHttpHeaders,
-  payload: Record<string, unknown>,
-): void {
+function observeContract(url: string | undefined, payload: Record<string, unknown>): void {
   setImmediate(() => {
     try {
       const { pathname, searchParams } = new URL(url ?? '', 'http://127.0.0.1');
@@ -130,10 +119,7 @@ function observeContract(
       if (pathname === '/hook/context') {
         reportFindings(
           'statusline',
-          [
-            ...checkShape(statusLineSchema, payload),
-            ...checkStatusLineSessionDir(sessionDirFromHeaders(headers)),
-          ],
+          checkShape(statusLineSchema, payload),
           claudeVersionFor(ptyId),
         );
         return;
@@ -203,21 +189,6 @@ class HookServerImpl {
     } catch (err) {
       console.warn('[HookServer] DB lookup for task project failed:', err);
       return undefined;
-    }
-  }
-
-  private getTaskIdsAtPath(dir: string): string[] {
-    try {
-      const db = getDb();
-      return db
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(eq(tasks.path, dir))
-        .all()
-        .map((row) => row.id);
-    } catch (err) {
-      console.warn('[HookServer] DB lookup for task path failed:', err);
-      return [];
     }
   }
 
@@ -296,7 +267,7 @@ class HookServerImpl {
         res.end('expected JSON object');
         return;
       }
-      observeContract(req.url, req.headers, parsed);
+      observeContract(req.url, parsed);
       notePermissionMode(req.url, parsed);
       try {
         callback(parsed);
@@ -445,20 +416,10 @@ class HookServerImpl {
           // The statusLine (context usage): a command hook, as http isn't supported there.
           if (pathname === '/hook/context') {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (data) => {
-              // The statusLine is one slot, and the root task's wins inside a
-              // worktree under it: route by the session's own folder too.
-              const owner = statusLineTaskId(
-                ptyId,
-                data,
-                (dir) => this.getTaskIdsAtPath(dir),
-                sessionDirFromHeaders(req.headers),
-              );
-              if (owner === ptyId || this._hasPty(owner)) {
-                contextUsageService.updateFromStatusLine(owner, data);
-                noteScratchpad(owner, data);
-                // The one payload that names the session's Claude Code version.
-                if (typeof data.version === 'string') noteTaskClaudeVersion(owner, data.version);
-              }
+              contextUsageService.updateFromStatusLine(ptyId, data);
+              noteScratchpad(ptyId, data);
+              // The one payload that names the session's Claude Code version.
+              if (typeof data.version === 'string') noteTaskClaudeVersion(ptyId, data.version);
               res.writeHead(200);
               res.end();
             });

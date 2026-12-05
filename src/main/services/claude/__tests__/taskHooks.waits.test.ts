@@ -12,7 +12,7 @@ vi.mock('../HookServer', () => ({
   getHookPortFilePath: () => '/tmp/dash-hook-port',
 }));
 
-import { writeHookSettings } from '../hookSettings';
+import { buildTaskHooks } from '../taskHooks';
 import { WAIT_NOTIFICATIONS } from '../hookPayload';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-hooks-waits-'));
@@ -21,11 +21,8 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 type Hook = { type: string; command: string; async?: boolean };
 type Entry = { matcher: string; hooks: Hook[] };
 
-function written(): Record<string, Entry[]> {
-  expect(writeHookSettings(dir, 'task-1')).toEqual({ ok: true });
-  return JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8'))
-    .hooks;
-}
+const taskHooks = (): Record<string, Entry[]> =>
+  buildTaskHooks('task-1').hooks as Record<string, Entry[]>;
 
 /** Run a hook's command under sh against a local server: what it posted, printed, exited with. */
 async function run(command: string, stdin: string) {
@@ -60,13 +57,13 @@ async function run(command: string, stdin: string) {
 }
 
 describe('hooks for a wait on the user', () => {
-  const hooks = written();
+  const hooks = taskHooks();
 
   it('registers every notification type Dash acts on, all to /hook/notification', () => {
     const matchers = hooks.Notification!.map((e) => e.matcher);
     expect(new Set(matchers)).toEqual(new Set(Object.keys(WAIT_NOTIFICATIONS)));
     for (const e of hooks.Notification!) {
-      expect(e.hooks[0]!.command).toContain('/hook/notification?ptyId=${DASH_TASK_ID:-task-1}');
+      expect(e.hooks[0]!.command).toContain('/hook/notification?ptyId=task-1');
     }
   });
 
@@ -77,7 +74,7 @@ describe('hooks for a wait on the user', () => {
     ] as const) {
       expect(hooks[event], event).toHaveLength(1);
       const [hook] = hooks[event]![0]!.hooks;
-      expect(hook!.command).toContain(`/hook/${endpoint}?ptyId=\${DASH_TASK_ID:-task-1}`);
+      expect(hook!.command).toContain(`/hook/${endpoint}?ptyId=task-1`);
       // async: Claude Code ignores any answer, so the hook can never accept,
       // decline or rewrite the user's response.
       expect(hook!.async).toBe(true);
@@ -87,7 +84,7 @@ describe('hooks for a wait on the user', () => {
   it('observes permission requests the moment they open, asynchronously', () => {
     expect(hooks.PermissionRequest).toHaveLength(1);
     const [hook] = hooks.PermissionRequest![0]!.hooks;
-    expect(hook!.command).toContain('/hook/permission-request?ptyId=${DASH_TASK_ID:-task-1}');
+    expect(hook!.command).toContain('/hook/permission-request?ptyId=task-1');
     // async: Claude Code reads no decision from it, so the user's prompt
     // always appears and decides.
     expect(hook!.async).toBe(true);

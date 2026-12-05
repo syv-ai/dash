@@ -12,10 +12,13 @@ import {
   buildSessionEnv,
   getDefaultEffort,
   isWorkspaceTrusted,
-  writeHookSettings,
+  writeLegacyFolderHooks,
   setCommitAttributionValue,
+  sessionAttribution,
+  buildTaskHooks,
   taskContextHook,
   TASK_ID_ENV,
+  TASK_HOOKS_ENV,
   CLI_PROBE_TIMEOUT_MS,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
@@ -257,9 +260,10 @@ export function setCommitAttribution(value: string | undefined): void {
 }
 
 /**
- * Rewrite settings.local.json for every task with a live session. Claude Code
- * re-reads settings per tool call, so this flips hooks live — also for a
- * session nobody is attached to right now. A failed write toasts on its own.
+ * Rewrite the folder's settings.local.json for every task with a live
+ * session, which Claude Code re-reads as it runs. A session with its own
+ * hooks takes a changed setting from its settings file at its next respawn.
+ * A failed write toasts on its own.
  */
 function refreshActivePtyHooks(): void {
   const targets = new Map<string, string>();
@@ -280,7 +284,7 @@ function refreshActivePtyHooks(): void {
   } catch (err) {
     console.error('[refreshActivePtyHooks] task lookup failed:', err);
   }
-  for (const [taskId, cwd] of targets) writeHookSettings(cwd, taskId);
+  for (const cwd of new Set(targets.values())) writeLegacyFolderHooks(cwd);
 }
 
 /** Live PTYs by kind (the dev memory log). */
@@ -375,7 +379,7 @@ async function ensureTaskSession(opts: {
 }): Promise<string> {
   opts.signal.throwIfAborted();
   // Before any respawn or dispatch: the job reads it on each. Without it the
-  // session still runs, just without its env, allow rules and dashctl.
+  // session still runs, just without its env, allow rules, dashctl and hooks.
   let settingsPath: string | undefined;
   const dash =
     sessionAccessPort?.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess }) ?? null;
@@ -389,13 +393,15 @@ async function ensureTaskSession(opts: {
         opts.id,
         buildSessionSettings({
           allowTools: dash?.allow,
-          // Dash's own last: a task's env never replaces its dashctl access,
-          // nor the id its hooks post as (several tasks can share a folder).
+          // Dash's own last: a task's env never replaces its dashctl access.
           env: {
             ...buildSessionEnv(opts.cwd, opts.taskEnv),
             ...dash?.env,
             [TASK_ID_ENV]: opts.id,
+            [TASK_HOOKS_ENV]: '1',
           },
+          taskHooks: buildTaskHooks(opts.id),
+          attribution: sessionAttribution(),
           sessionStart: dash?.sessionStart,
           onReset: opts.contextPrompt ? [taskContextHook(opts.contextPrompt)] : undefined,
           denyInsteadOfPrompting: opts.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
@@ -758,8 +764,7 @@ async function startTaskSessionNow(
   if (opts.isDark !== undefined) lastIsDark = opts.isDark;
   const env = buildClaudeEnv(opts.isDark ?? lastIsDark, task.path);
 
-  // Before dispatch, so the session's first turn already reports.
-  writeHookSettings(task.path, taskId);
+  writeLegacyFolderHooks(task.path);
   const hadActivity = activityMonitor.has(taskId);
   activityMonitor.ensure(taskId);
   const wasShelved = DatabaseService.isTaskShelved(task);

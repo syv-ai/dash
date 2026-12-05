@@ -1,0 +1,154 @@
+import { getHookPortFilePath } from './HookServer';
+import {
+  type CommandHook,
+  type DashHookEndpoint,
+  type DashHookEvent,
+  type HookEntry,
+} from './hookSettingsMerge';
+import { WAIT_NOTIFICATIONS } from './hookPayload';
+
+/**
+ * The hooks and statusLine that report a task's session to Dash's HookServer.
+ * They go in the task's own settings file (`--settings`), so only the session
+ * Dash started for the task runs them: not a `claude` the person or the agent
+ * runs in the same folder (verified live, 2.1.337), and still the task's own
+ * after the session enters another worktree.
+ */
+
+/**
+ * The session's inbox socket and token as headers (HookServer.inboxFromHeaders),
+ * for curl to read on fd 3 (`-H @/dev/fd/3`) from this heredoc, as dashctl
+ * sends its token: not in curl's argv, which any process can read with `ps`.
+ * The delimiter is unquoted so `sh` expands the variables; curl drops a header
+ * whose variable is unset or empty. The command goes on after it on a new line.
+ */
+export const INBOX_HEADERS_HEREDOC =
+  ' 3<<DASH_INBOX\n' +
+  'X-Dash-Messaging-Socket: $CLAUDE_CODE_MESSAGING_SOCKET\n' +
+  'X-Dash-Messaging-Token: $CLAUDE_CODE_MESSAGING_TOKEN\n' +
+  'DASH_INBOX\n';
+
+/** Set in a session whose own settings file carries these hooks. */
+export const TASK_HOOKS_ENV = 'DASH_HOOKS';
+
+/** A hook's command for an endpoint; `inbox` adds the session's inbox headers. */
+export type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;
+
+/**
+ * A command that posts its stdin to `/hook/<endpoint>` as `taskId`, a shell
+ * word: a literal id, or an expansion `sh` resolves.
+ *
+ * A guarded curl, not a `type: "http"` URL, because the port is read at run
+ * time from a file Dash writes while it runs (getHookPortFilePath):
+ *   1. The HookServer binds a fresh port each launch, while the session lives
+ *      on under Claude Code's supervisor, which keeps its settings as they
+ *      were at its last respawn: a port written there would go stale on the
+ *      first Dash restart.
+ *   2. A session running while Dash is closed finds no file, and the
+ *      `|| exit 0` guards make every hook a silent no-op, not an ECONNREFUSED.
+ *   3. The file lives under userData, so a second Dash with its own data
+ *      directory never receives another instance's hooks.
+ * POSIX sh: Claude Code runs command hooks via `sh -c` on macOS/Linux and
+ * through Git Bash on Windows.
+ */
+export function postCommand(taskId: string): HookCommand {
+  const portFile = getHookPortFilePath().replace(/"/g, '\\"');
+  return (endpoint, inbox = false) =>
+    `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
+    `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${inbox ? ' -H @/dev/fd/3' : ''} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}" >/dev/null 2>&1` +
+    (inbox ? INBOX_HEADERS_HEREDOC : '; ') +
+    'exit 0';
+}
+
+/** What a session's settings need to report to Dash. */
+export interface TaskHooks {
+  hooks: Partial<Record<DashHookEvent, HookEntry[]>>;
+  /** Doubles as the context-usage reporter: it posts and prints nothing, so the bar stays blank. */
+  statusLine: { type: 'command'; command: string };
+}
+
+/**
+ * Every event Dash registers, each running `command` for its endpoint. Typed
+ * against DashHookEvent so a typo'd event key fails the build. An event newer
+ * than MIN_CLAUDE_VERSION must be gated with isClaudeVersionAtLeast: an
+ * unknown key makes Claude Code drop the whole settings file.
+ */
+export function taskHooksWith(command: HookCommand): TaskHooks {
+  const hook = (endpoint: DashHookEndpoint, async?: boolean, inbox?: boolean): CommandHook => ({
+    type: 'command',
+    command: command(endpoint, inbox),
+    ...(async ? { async: true } : {}),
+  });
+  /** Also reports the session's inbox (taskInbox.ts). Claude Code exports
+   *  both variables to hooks before SessionStart. */
+  const inboxHook = (endpoint: DashHookEndpoint, async?: boolean) => hook(endpoint, async, true);
+
+  return {
+    hooks: {
+      Stop: [{ matcher: '', hooks: [hook('stop')] }],
+      UserPromptSubmit: [{ matcher: '', hooks: [inboxHook('busy')] }],
+      // One entry per type Dash acts on; the rest never reach Dash.
+      Notification: Object.keys(WAIT_NOTIFICATIONS).map((matcher) => ({
+        matcher,
+        hooks: [hook('notification')],
+      })),
+      PreToolUse: [{ matcher: '*', hooks: [hook('tool-start', true)] }],
+      PostToolUse: [{ matcher: '*', hooks: [hook('tool-end', true)] }],
+      PreCompact: [{ matcher: '*', hooks: [hook('compact-start', true)] }],
+      PostCompact: [{ matcher: '*', hooks: [hook('compact-end', true)] }],
+      StopFailure: [{ matcher: '*', hooks: [hook('stop-failure')] }],
+      SessionEnd: [{ matcher: '*', hooks: [hook('session-end', true)] }],
+      // Background subagents keep the task working after its own turn ends.
+      // Synchronous, so each lands before the turn its report starts.
+      SubagentStart: [{ matcher: '', hooks: [hook('subagent-start')] }],
+      SubagentStop: [{ matcher: '', hooks: [hook('subagent-stop')] }],
+      // An MCP elicitation turns the task to needs at once (the
+      // elicitation_dialog notification waits ~6 s) and back when answered.
+      // Async, so Claude Code ignores whatever the hook prints: it can
+      // never answer, decline or rewrite the elicitation for the user.
+      Elicitation: [{ matcher: '', hooks: [hook('elicitation', true)] }],
+      // A permission prompt turns the task to needs the moment it opens; the
+      // permission_prompt notification only comes ~6 s later. Async, so
+      // Claude Code reads no decision from it and the user's prompt decides.
+      // It doesn't fire for calls a rule or mode allows (verified live).
+      PermissionRequest: [{ matcher: '', hooks: [hook('permission-request', true)] }],
+      ElicitationResult: [{ matcher: '', hooks: [hook('elicitation-result', true)] }],
+      // clear and compact reset the session, so a busy state from before is
+      // stale. Resume isn't wired: the next UserPromptSubmit or PreToolUse
+      // says busy again. The no-matcher entry fires for every source and only
+      // reports the inbox, not activity.
+      SessionStart: [
+        { matcher: 'clear', hooks: [hook('session-start', true)] },
+        { matcher: 'compact', hooks: [hook('session-start', true)] },
+        { matcher: '', hooks: [inboxHook('inbox', true)] },
+      ],
+    },
+    statusLine: { type: 'command', command: command('context') },
+  };
+}
+
+/** The task's hooks and statusLine, each posting as `taskId`. */
+export function buildTaskHooks(taskId: string): TaskHooks {
+  return taskHooksWith(postCommand(encodeURIComponent(taskId)));
+}
+
+/**
+ * The SessionStart hook that re-injects a task's context on compact and clear,
+ * which drop it. Not on startup (the initial prompt already submits it) or
+ * resume.
+ */
+export function taskContextHook(contextPrompt: string): CommandHook {
+  const hookPayload = JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: contextPrompt },
+  });
+  // Base64 embeds user-controlled content in a shell command safely; quote
+  // escaping is fragile with content from GitHub issues and ADO work items.
+  const b64 = Buffer.from(hookPayload).toString('base64');
+  // macOS decodes with `base64 -D`, Linux `base64 -d`; Windows has no base64,
+  // so PowerShell does it.
+  const command =
+    process.platform === 'win32'
+      ? `powershell.exe -NoProfile -Command "[Console]::Out.Write([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}')))"`
+      : `echo '${b64}' | base64 ${process.platform === 'darwin' ? '-D' : '-d'}`;
+  return { type: 'command', command };
+}

@@ -52,14 +52,19 @@ vi.mock('@main/db/DatabaseService', () => ({
   },
 }));
 
-const hookWrites: Array<[string, string]> = [];
-vi.mock('@main/services/claude/hookSettings', async (importOriginal) => ({
-  taskContextHook: (await importOriginal<typeof import('@main/services/claude')>()).taskContextHook,
-  writeHookSettings: (cwd: string, id: string) => {
-    hookWrites.push([cwd, id]);
+const legacyHookWrites: string[] = [];
+vi.mock('@main/services/claude/hookSettings', () => ({
+  writeLegacyFolderHooks: (cwd: string) => {
+    legacyHookWrites.push(cwd);
     return { ok: true };
   },
-  setCommitAttributionValue: () => {},
+}));
+vi.mock('@main/services/claude/taskHooks', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  buildTaskHooks: (id: string) => ({
+    hooks: { Stop: [{ matcher: '', hooks: [{ type: 'command', command: `stop ${id}` }] }] },
+    statusLine: { type: 'command', command: `status ${id}` },
+  }),
 }));
 
 const supported = vi.hoisted(() => ({ reject: null as Error | null, denyVersion: true }));
@@ -167,7 +172,7 @@ beforeEach(() => {
   taskEnvs.clear();
   listChanges.length = 0;
   sessions.length = 0;
-  hookWrites.length = 0;
+  legacyHookWrites.length = 0;
   envCalls.length = 0;
   settingsWrites.length = 0;
   supported.reject = null;
@@ -192,7 +197,7 @@ describe('startTaskSession', () => {
         env: { DASH_TEST: '1' },
       }),
     );
-    expect(hookWrites).toEqual([['/wt/fix-login', 't1']]);
+    expect(legacyHookWrites).toEqual(['/wt/fix-login']);
     expect(sessions).toEqual([['t1', { jobId: 'job-new', sessionId: 'sess-new' }]]);
     expect(activityMonitor.has('t1')).toBe(true);
     expect(ptySpawn).not.toHaveBeenCalled();
@@ -297,8 +302,15 @@ describe('startTaskSession', () => {
             DASH_CALLER: 'task:t1',
             DASH_TOKEN: 'tok',
             DASH_TASK_ID: 't1',
+            DASH_HOOKS: '1',
           },
-          hooks: { SessionStart: [{ matcher: '', hooks: [hook] }] },
+          // The hooks that report the session, beside dashctl's own.
+          hooks: {
+            Stop: [{ matcher: '', hooks: [{ type: 'command', command: 'stop t1' }] }],
+            SessionStart: [{ matcher: '', hooks: [hook] }],
+          },
+          statusLine: { type: 'command', command: 'status t1' },
+          attribution: { commit: expect.stringContaining('via Dash') },
         },
       ],
     ]);
@@ -396,8 +408,12 @@ describe('startTaskSession', () => {
   it('reads Dash access from the row at each start, so a restart after a toggle sees it', async () => {
     seed({ dashAccess: false });
     await startTaskSession('t1');
-    // The task id even without access: its hooks post as it (folderSharing).
-    expect(settingsWrites[0]![1]).toEqual({ env: { WEB_PORT: '3001', DASH_TASK_ID: 't1' } });
+    // Its hooks even without access: they are how the session reports.
+    expect(settingsWrites[0]![1]).toMatchObject({
+      env: { WEB_PORT: '3001', DASH_TASK_ID: 't1', DASH_HOOKS: '1' },
+      statusLine: { type: 'command', command: 'status t1' },
+    });
+    expect(settingsWrites[0]![1]).not.toHaveProperty('permissions');
     tasks.set('t1', { ...tasks.get('t1')!, dashAccess: true, jobId: null });
     await startTaskSession('t1');
     expect(settingsWrites[1]![1]).toMatchObject({ env: { DASH_CALLER: 'task:t1' } });
@@ -411,8 +427,12 @@ describe('startTaskSession', () => {
     });
     await startTaskSession('t1');
     expect(jobsOf(sup.respawn)).toContain('job-live');
-    // The task id even without access: its hooks post as it (folderSharing).
-    expect(settingsWrites[0]![1]).toEqual({ env: { WEB_PORT: '3001', DASH_TASK_ID: 't1' } });
+    // Its hooks even without access: they are how the session reports.
+    expect(settingsWrites[0]![1]).toMatchObject({
+      env: { WEB_PORT: '3001', DASH_TASK_ID: 't1', DASH_HOOKS: '1' },
+      statusLine: { type: 'command', command: 'status t1' },
+    });
+    expect(settingsWrites[0]![1]).not.toHaveProperty('permissions');
   });
 
   it('uses the last isDark a pane passed when the caller gives none', async () => {
@@ -459,7 +479,7 @@ describe('startTaskSession', () => {
     supported.reject = new Error('Claude Code too old');
     await expect(startTaskSession('t1')).rejects.toThrow('Claude Code too old');
     expect(sup.dispatch).not.toHaveBeenCalled();
-    expect(hookWrites).toEqual([]);
+    expect(legacyHookWrites).toEqual([]);
   });
 
   it('throws for an unknown task', async () => {

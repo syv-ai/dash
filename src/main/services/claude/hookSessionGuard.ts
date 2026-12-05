@@ -15,15 +15,8 @@ export function ownSessionGuard(dirs: string[]): string {
 }
 
 /**
- * The env var naming a session's task: set in the task's own settings file
- * (taskSettings, `--settings`), which Claude Code applies to the session and
- * the hooks and statusLine it runs (verified live, 2.1.332). Several tasks
- * can share one folder, and so one `settings.local.json`, whose hooks carry
- * the id of whichever task wrote it last; the variable tells them apart.
+ * The env var naming a session's task, set in the task's own settings file
+ * (`--settings`), which Claude Code applies to the session and the hooks and
+ * statusLine it runs (verified live, 2.1.332). The folder's hooks post as it.
  */
 export const TASK_ID_ENV = 'DASH_TASK_ID';
-
-/** The `ptyId` a hook posts, expanded by `sh`: TASK_ID_ENV, else the task that wrote the file. */
-export function taskIdExpansion(fallback: string): string {
-  return `\${${TASK_ID_ENV}:-${fallback}}`;
-}

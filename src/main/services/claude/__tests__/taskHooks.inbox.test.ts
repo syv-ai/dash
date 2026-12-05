@@ -13,7 +13,7 @@ vi.mock('../HookServer', () => ({
   getHookPortFilePath: () => '/tmp/dash-hook-port',
 }));
 
-import { writeHookSettings, INBOX_HEADERS_HEREDOC, taskContextHook } from '../hookSettings';
+import { buildTaskHooks, INBOX_HEADERS_HEREDOC, taskContextHook } from '../taskHooks';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-hooks-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -21,19 +21,16 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 type Hook = { type: string; command: string; async?: boolean };
 type Entry = { matcher: string; hooks: Hook[] };
 
-function written(): Record<string, Entry[]> {
-  expect(writeHookSettings(dir, 'task-1')).toEqual({ ok: true });
-  return JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8'))
-    .hooks;
-}
+const taskHooks = (): Record<string, Entry[]> =>
+  buildTaskHooks('task-1').hooks as Record<string, Entry[]>;
 
 describe('the inbox hooks', () => {
-  const hooks = written();
+  const hooks = taskHooks();
 
   it('SessionStart reports the inbox for every source, beside the clear/compact idle hooks', () => {
     expect(hooks.SessionStart!.map((e) => e.matcher)).toEqual(['clear', 'compact', '']);
     const [inbox] = hooks.SessionStart![2]!.hooks;
-    expect(inbox!.command).toContain('/hook/inbox?ptyId=${DASH_TASK_ID:-task-1}');
+    expect(inbox!.command).toContain('/hook/inbox?ptyId=task-1');
     expect(inbox!.command).toContain(INBOX_HEADERS_HEREDOC);
     expect(inbox!.async).toBe(true);
     // The clear/compact entries post to session-start, which sets idle; no inbox there.
@@ -42,7 +39,7 @@ describe('the inbox hooks', () => {
 
   it('UserPromptSubmit sends the inbox headers with the busy report', () => {
     const [busy] = hooks.UserPromptSubmit![0]!.hooks;
-    expect(busy!.command).toContain('/hook/busy?ptyId=${DASH_TASK_ID:-task-1}');
+    expect(busy!.command).toContain('/hook/busy?ptyId=task-1');
     // The headers come on fd 3 from a heredoc: never in curl's argv.
     const [curlLine] = busy!.command.split(' 3<<');
     expect(curlLine).toContain('-H @/dev/fd/3');
@@ -72,8 +69,7 @@ describe('the inbox hooks', () => {
       expect(known.has(event), event).toBe(true);
       for (const e of entries) {
         for (const h of e.hooks) {
-          for (const key of Object.keys(h))
-            expect(['type', 'command', 'async', '__dash']).toContain(key);
+          for (const key of Object.keys(h)) expect(['type', 'command', 'async']).toContain(key);
         }
       }
     }
@@ -126,10 +122,18 @@ describe('the inbox hooks', () => {
     expect(got[0]!.headers['x-dash-messaging-token']).toBe('tok');
   });
 
-  it("posts as the session's own task when its settings name one (tasks sharing a folder)", async () => {
-    const { command } = hooks.Stop![0]!.hooks[0]!;
-    const { got } = await run(command, { DASH_TASK_ID: 'task-2' });
-    expect(got.map((g) => g.url)).toEqual(['/hook/stop?ptyId=task-2']);
+  it('posts every hook and the statusLine as its own task, whatever the session inherited', async () => {
+    const { hooks: all, statusLine } = buildTaskHooks('task-1');
+    const commands = [
+      ...Object.values(all).flatMap((entries) => entries.flatMap((e) => e.hooks)),
+      statusLine,
+    ].map((h) => (h as Hook).command);
+    for (const command of new Set(commands)) {
+      const { got } = await run(command, { DASH_TASK_ID: 'task-2', CLAUDE_PROJECT_DIR: '/other' });
+      expect(got.map((g) => new URL(g.url, 'http://x').searchParams.get('ptyId'))).toEqual([
+        'task-1',
+      ]);
+    }
   });
 
   it('still posts, with no inbox headers worth keeping, when both variables are unset', async () => {
@@ -154,10 +158,4 @@ describe('taskContextHook', () => {
       });
     },
   );
-
-  it('leaves the shared settings.local.json without any task context', () => {
-    writeHookSettings(dir, 'task-1');
-    const raw = fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8');
-    expect(raw).not.toContain('base64');
-  });
 });

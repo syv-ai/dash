@@ -128,32 +128,3 @@ export function subagentId(payload: Record<string, unknown>): string | undefined
 export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
   return typeof payload.prompt === 'string' && payload.prompt.startsWith('<task-notification>');
 }
-
-/**
- * The task a statusLine report belongs to. A session runs only one statusLine
- * of the settings files above it, so in a worktree under a task's project it
- * is the root task's: the only task at the session's folder owns it, else
- * the URL's id does. That folder is `sessionDir`, where the session started
- * (CLAUDE_PROJECT_DIR); a Claude Code that sends none falls back to the
- * payload's `workspace.project_dir`, else `cwd`, which follow a session into a
- * worktree it enters. A start folder no task matches (a symlinked path stored
- * unresolved in `tasks.path`, say) defers to the URL's id on purpose: the
- * payload's folder, after a move, names the other task.
- */
-export function statusLineTaskId(
-  urlPtyId: string,
-  payload: Record<string, unknown>,
-  taskIdsAtPath: (dir: string) => string[],
-  sessionDir?: string,
-): string {
-  const workspace = payload.workspace as Record<string, unknown> | undefined;
-  const dir =
-    sessionDir ||
-    (typeof workspace?.project_dir === 'string'
-      ? workspace.project_dir
-      : typeof payload.cwd === 'string'
-        ? payload.cwd
-        : undefined);
-  const ids = dir ? taskIdsAtPath(dir) : [];
-  return ids.length === 1 ? ids[0]! : urlPtyId;
-}

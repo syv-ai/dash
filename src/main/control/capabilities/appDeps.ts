@@ -30,7 +30,6 @@ import {
   readLiveSessions,
   sessionTranscriptPath,
   listAgents,
-  writeHookSettings,
 } from '@main/services/claude';
 import { worktreeService } from '@main/services/worktree';
 import {
@@ -246,11 +245,9 @@ export function taskDeps(): TaskCapabilityDeps {
       return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
-      const task = TaskService.linkItems(taskId, items);
-      // The context is baked into the SessionStart hooks: rewrite them now, so the
-      // running session's next /clear or /compact re-injects it.
-      writeHookSettings(task.path, task.id);
-      return task;
+      // The context hook is in the task's settings file, which its session
+      // reads again at its next respawn, not while it runs.
+      return TaskService.linkItems(taskId, items);
     },
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,

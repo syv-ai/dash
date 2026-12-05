@@ -29,9 +29,15 @@ vi.mock('@main/db/DatabaseService', () => ({
   },
 }));
 vi.mock('@main/services/claude/hookSettings', () => ({
+  writeLegacyFolderHooks: () => ({ ok: true }),
+}));
+vi.mock('@main/services/claude/taskHooks', () => ({
+  TASK_HOOKS_ENV: 'DASH_HOOKS',
   taskContextHook: () => ({ type: 'command', command: 'true' }),
-  writeHookSettings: () => ({ ok: true }),
-  setCommitAttributionValue: () => {},
+  buildTaskHooks: (id: string) => ({
+    hooks: {},
+    statusLine: { type: 'command', command: `status ${id}` },
+  }),
 }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
