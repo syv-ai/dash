@@ -7,6 +7,8 @@ description: Cuts a Dash release on local main: turns release-notes/unreleased.m
 
 One push to main is one release: CI tags `v<package.json version>` and refuses a version already tagged, and the What's-new dialog shows `release-notes/<version>.md` the first time the new build launches. So the notes, the emptied `unreleased.md` and the bump land in **one commit**, and the user pushes it. You never push.
 
+A release that reaches main as a pull request is cut on its branch, as its last commit: the pull request's `version-check` fails without the notes file, and the merge is the push.
+
 ## 1. Pick the version
 
 Read `package.json`'s `version` and the lines in `release-notes/unreleased.md` (below its header). Propose the next version: minor (`0.25.0` → `0.26.0`) by default, patch only for a release of fixes alone. The user confirms it.

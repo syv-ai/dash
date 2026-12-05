@@ -44,6 +44,16 @@ jobs:
           fi
           echo "Version bumped: $MAIN_VERSION -> $PR_VERSION"
 
+      # The release job on main needs this file and fails after the merge
+      # without it, so the pull request fails first.
+      - name: Check the release notes are cut
+        run: |
+          NOTES="release-notes/$(node -p 'require("./package.json").version').md"
+          if [ ! -f "$NOTES" ]; then
+            echo "::error::$NOTES is missing. Run the cut-release skill before merging."
+            exit 1
+          fi
+
   # `pnpm verify`, the gate the pre-commit hook leaves to you (it checks only
   # the staged files' prettier and eslint, plus type-check and boundaries):
   # type-check, lint (boundaries, baselines, knip) and the tests with their
