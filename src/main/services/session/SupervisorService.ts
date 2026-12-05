@@ -24,6 +24,7 @@ import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/sup
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from './cliExec';
+import { noteTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
@@ -426,8 +427,12 @@ class SupervisorServiceImpl extends EventEmitter {
         continue;
       }
       const row = byId.get(task.jobId!);
-      if (row?.sessionId && !task.sessionId) {
-        DatabaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
+      if (row?.sessionId) {
+        if (!task.sessionId) {
+          DatabaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
+        }
+        // A session whose hooks Dash missed (it ran while Dash was closed).
+        noteTaskSession(task.id, row.sessionId);
       }
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
     }

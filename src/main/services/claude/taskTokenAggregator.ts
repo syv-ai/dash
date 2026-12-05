@@ -1,7 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseJsonlLine } from './jsonlParser';
-import { claudeProjectDir } from './claudePaths';
 import { computeCostUsd } from './claudePricing';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -41,7 +40,7 @@ interface Tally {
 }
 
 const PROBE_BYTES = 64;
-/** How many transcript folders keep their tallies (each task has one or two). */
+/** How many transcript dirs keep their tallies (each task has one or two). */
 const FOLDER_CAP = 32;
 
 /**
@@ -50,7 +49,7 @@ const FOLDER_CAP = 32;
  * is read again whole. The totals equal a full read's to the bit (see `sum`).
  */
 export class TokenStatsAggregator {
-  /** Per transcript folder, its files' tallies. Least recently used first. */
+  /** Per transcript dir, its files' tallies. Least recently used first. */
   private folders = new Map<string, Map<string, Tally>>();
   /** (version, model) pairs whose usage shape was checked for drift. */
   private checked = new Set<string>();
@@ -58,31 +57,21 @@ export class TokenStatsAggregator {
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * `taskPath` may add Task.previousPath: Claude keys transcript dirs by a
-   * session's starting cwd, so a moved task's history spans two. `sessions`
-   * limits the count to those sessions (a shared folder holds every task's).
+   * The totals over `sessions`' transcripts in `dirs` (taskTranscriptDirs):
+   * a dir holds other tasks' sessions and the person's own, which don't count.
    */
-  aggregate(
-    taskPath: string | Array<string | null | undefined>,
-    sessions?: ReadonlySet<string>,
-  ): Promise<TaskTokenStats> {
-    const run = this.queue.then(() => this.run(taskPath, sessions));
+  aggregate(dirs: readonly string[], sessions: ReadonlySet<string>): Promise<TaskTokenStats> {
+    const run = this.queue.then(() => this.run(dirs, sessions));
     this.queue = run.catch(() => {});
     return run;
   }
 
   private async run(
-    taskPath: string | Array<string | null | undefined>,
-    sessions: ReadonlySet<string> | undefined,
+    dirs: readonly string[],
+    sessions: ReadonlySet<string>,
   ): Promise<TaskTokenStats> {
-    const paths = (Array.isArray(taskPath) ? taskPath : [taskPath]).filter(
-      (p): p is string => typeof p === 'string' && p.length > 0,
-    );
-
     const tallies: Tally[] = [];
-    for (const p of new Set(paths)) {
-      const projectDir = claudeProjectDir(p);
-
+    for (const projectDir of new Set(dirs)) {
       // Recursive: subagent and workflow transcripts are written to
       // <sessionId>/subagents/**/agent-*.jsonl, not next to the session file.
       let entries: string[];
@@ -97,8 +86,8 @@ export class TokenStatsAggregator {
       for (const entry of entries) {
         if (!entry.endsWith('.jsonl')) continue;
         const full = path.join(projectDir, entry);
-        if (sessions && !sessions.has(transcriptSession(entry))) {
-          // Another task's: not counted, but its tally is kept for that task.
+        if (!sessions.has(transcriptSession(entry))) {
+          // Not this task's: not counted, but its tally is kept for its own.
           const other = known.get(full);
           if (other) seen.set(full, other);
           continue;
@@ -256,10 +245,10 @@ export function sum(tallies: Tally[]): TaskTokenStats {
 
 const aggregator = new TokenStatsAggregator();
 
-/** Tokens and cost over every transcript Claude wrote for a task (see TokenStatsAggregator). */
-export function aggregateTokenStatsForTaskPath(
-  taskPath: string | Array<string | null | undefined>,
-  sessions?: ReadonlySet<string>,
+/** Tokens and cost over a task's sessions' transcripts (see TokenStatsAggregator). */
+export function aggregateTokenStats(
+  dirs: readonly string[],
+  sessions: ReadonlySet<string>,
 ): Promise<TaskTokenStats> {
-  return aggregator.aggregate(taskPath, sessions);
+  return aggregator.aggregate(dirs, sessions);
 }

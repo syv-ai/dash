@@ -48,6 +48,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
     sharesTranscriptDir: () => false,
+    getTaskSessions: () => [],
     getTasksWithSessions: () =>
       [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
   },

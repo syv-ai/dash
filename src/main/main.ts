@@ -11,6 +11,7 @@ import { ConnectionConfigService } from '@main/services/forge';
 import {
   detectClaudeCli,
   disposeClaude,
+  folderTranscripts,
   hookEvents,
   hookServer,
   tokenStatsService,
@@ -93,6 +94,7 @@ const booted = app.whenReady().then(async () => {
   // database after this build has run, so a schema change waits for consent.
   DatabaseService.initialize({
     hasGit,
+    transcriptsIn: folderTranscripts,
     watches: {
       syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
       syncGitPresenceWatches,

@@ -170,10 +170,12 @@ export const featureDismissals = sqliteTable(
   }),
 );
 
-// Every Claude Code session a task ran (its transcript is
-// `<session id>.jsonl` in the folder's transcript dir): the current one and
-// those before a /clear or a fresh restart. Tasks with no branch share a
-// folder, and so its transcripts; their token totals count only their own.
+// Every Claude Code session a task ran, and where its transcript is: the
+// current one and those before a /clear or a fresh restart. A task's token
+// totals, its transcript and the session it resumes are read from here, never
+// from what its folder holds: a folder can hold other tasks' sessions and the
+// person's own, and a session that enters another worktree takes its
+// transcript there.
 export const taskSessions = sqliteTable(
   'task_sessions',
   {
@@ -181,6 +183,8 @@ export const taskSessions = sqliteTable(
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
     sessionId: text('session_id').notNull(),
+    /** As the session's hooks last named it; null until one has. */
+    transcriptPath: text('transcript_path'),
   },
   (table) => ({ pk: primaryKey({ columns: [table.taskId, table.sessionId] }) }),
 );

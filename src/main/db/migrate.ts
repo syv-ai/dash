@@ -1,3 +1,4 @@
+import * as path from 'path';
 import type Database from 'better-sqlite3';
 import { getRawDb } from './client';
 
@@ -5,6 +6,11 @@ import { getRawDb } from './client';
 export interface MigrationPorts {
   /** Whether a folder holds `.git` (gitPresence.hasGit): is_git_repo follows the disk on every start. */
   hasGit: (dir: string) => boolean;
+  /**
+   * The session transcripts Claude Code keeps for a folder (their paths), for
+   * the one-time seed of task_sessions. Left out, nothing is seeded.
+   */
+  transcriptsIn?: (folder: string) => string[];
 }
 
 /** The highest `user_version` a migration here sets: a database above it is newer than this build. */
@@ -23,7 +29,10 @@ export const USER_VERSION = 1;
  * databases together, so every database has one shape. An older build re-adds
  * what it still uses with its own step.
  */
-export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Database): void {
+export function runMigrations(
+  { hasGit, transcriptsIn }: MigrationPorts,
+  target?: Database.Database,
+): void {
   const rawDb = target ?? getRawDb();
   if (!rawDb) throw new Error('Raw database not available');
   const hasColumn = (table: string, column: string) =>
@@ -379,6 +388,33 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
     INSERT OR IGNORE INTO task_sessions (task_id, session_id)
       SELECT id, session_id FROM tasks WHERE session_id IS NOT NULL;
   `);
+
+  // Until this column, a task alone in its folder counted every transcript
+  // there as its own. Those become its recorded sessions once, so its totals
+  // and its resume stay as they were; from here on only its sessions' hooks
+  // add to them.
+  if (addColumn('task_sessions', 'transcript_path', 'TEXT') && transcriptsIn) {
+    const alone = rawDb
+      .prepare(
+        `SELECT id, path, previous_path AS previousPath FROM tasks
+         WHERE path IN (SELECT path FROM tasks GROUP BY path HAVING COUNT(*) = 1)`,
+      )
+      .all() as { id: string; path: string; previousPath: string | null }[];
+    const record = rawDb.prepare(
+      `INSERT INTO task_sessions (task_id, session_id, transcript_path) VALUES (?, ?, ?)
+       ON CONFLICT (task_id, session_id) DO UPDATE SET transcript_path = excluded.transcript_path`,
+    );
+    rawDb.transaction(() => {
+      for (const task of alone) {
+        for (const folder of [task.previousPath, task.path]) {
+          if (!folder) continue;
+          for (const file of transcriptsIn(folder)) {
+            record.run(task.id, path.basename(file, '.jsonl'), file);
+          }
+        }
+      }
+    })();
+  }
 
   // A PR line draft records the PR head its lines are in, so one written before
   // the author pushed isn't posted on other code. Older drafts don't know it.

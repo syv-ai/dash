@@ -52,10 +52,13 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: (t: Task) => Boolean(t.archivedAt),
     getTasksWithSessions: () => [],
     sharesTranscriptDir: () => folder.shared,
+    getTaskSessions: () => own.sessions.map((sessionId) => ({ sessionId, transcriptPath: null })),
   },
 }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
+/** The sessions recorded as t1's own, the last of them the one that changed last. */
+const own = vi.hoisted(() => ({ sessions: [] as string[] }));
 const claude = vi.hoisted(() => ({
   writeLegacyFolderHooks: vi.fn((_cwd: string) => ({ ok: true })),
   requireSupportedClaude: vi.fn(async () => {}),
@@ -76,9 +79,10 @@ vi.mock('../taskSettings', () => ({
 }));
 /** Where the mocked registry says a session's transcript is; a missing file by default. */
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
-vi.mock('@main/services/claude/claudeSessionRegistry', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@main/services/claude')>()),
+vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionTranscriptPath: () => transcript.path,
+  latestTaskSession: (_task: unknown, sessions: { sessionId: string }[]) =>
+    sessions.at(-1)?.sessionId ?? null,
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeCli', () => ({
@@ -318,6 +322,18 @@ describe('stopping or restarting the session under an open pane', () => {
       expect.objectContaining({ resumeSessionId: null }),
     );
     folder.shared = false;
+    latestSession.value = null;
+  });
+
+  it("resumes the last of the task's own sessions, not the folder's newest conversation", async () => {
+    latestSession.value = 'someone-elses';
+    own.sessions = ['s-before-clear', 's-after-clear'];
+    Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
+    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ resumeSessionId: 's-after-clear' }),
+    );
+    own.sessions = [];
     latestSession.value = null;
   });
 

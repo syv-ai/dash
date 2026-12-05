@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Context:** A session that enters another worktree keeps showing its context on the task it started in.
 - **Sessions:** A `claude` you start yourself in a task's folder no longer changes that task's status or context.
 - **Sessions:** An item linked to a running task joins its context at the session's next restart.
+- **Tokens:** A task's totals count its own sessions only, and follow one into another worktree.

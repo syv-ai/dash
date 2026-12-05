@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { aggregateTokenStatsForTaskPath, TokenStatsAggregator } from '../taskTokenAggregator';
+import { aggregateTokenStats, TokenStatsAggregator } from '../taskTokenAggregator';
 import { claudeProjectDir } from '../claudePaths';
 import { parseJsonlLine } from '../jsonlParser';
 import { computeCostUsd } from '../claudePricing';
@@ -31,6 +31,25 @@ function writeSession(taskPath: string, sessionId: string, lines: object[]) {
   fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
 }
 
+/** Every session with a transcript in the folders' dirs: what a task that ran them all has recorded. */
+function sessionsIn(taskPaths: string[]): Set<string> {
+  const ids = new Set<string>();
+  for (const p of taskPaths) {
+    try {
+      for (const name of fs.readdirSync(claudeProjectDir(p))) ids.add(name.replace(/\.jsonl$/, ''));
+    } catch {
+      // No transcript dir yet.
+    }
+  }
+  return ids;
+}
+
+/** The totals of a task that ran every session in its folders. */
+const readAll = (agg: TokenStatsAggregator, taskPaths: string[]) =>
+  agg.aggregate(taskPaths.map(claudeProjectDir), sessionsIn(taskPaths));
+const aggregateAll = (taskPath: string) =>
+  aggregateTokenStats([claudeProjectDir(taskPath)], sessionsIn([taskPath]));
+
 function asstLine(opts: {
   uuid: string;
   requestId?: string;
@@ -57,9 +76,9 @@ function asstLine(opts: {
   };
 }
 
-describe('aggregateTokenStatsForTaskPath', () => {
+describe('aggregateTokenStats', () => {
   it('returns zeros when project dir does not exist', async () => {
-    const result = await aggregateTokenStatsForTaskPath('/nonexistent/path');
+    const result = await aggregateAll('/nonexistent/path');
     expect(result).toEqual({ totalTokens: 0, totalCostUsd: 0 });
   });
 
@@ -70,7 +89,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
       asstLine({ uuid: 'b', requestId: 'r2', input: 2000, output: 1000 }),
     ]);
 
-    const result = await aggregateTokenStatsForTaskPath(taskPath);
+    const result = await aggregateAll(taskPath);
 
     expect(result.totalTokens).toBe(4500);
     expect(result.totalCostUsd).toBeCloseTo(0.0315, 6);
@@ -88,7 +107,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
       JSON.stringify(asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 })) + '\n',
     );
 
-    const result = await aggregateTokenStatsForTaskPath('/tmp/repo/.claude/worktrees/fix-1a2b');
+    const result = await aggregateAll('/tmp/repo/.claude/worktrees/fix-1a2b');
 
     expect(result.totalTokens).toBe(1500);
   });
@@ -103,7 +122,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
       asstLine({ uuid: 'b', requestId: 'r2', input: 2000, output: 1000 }),
     ]);
 
-    const result = await aggregateTokenStatsForTaskPath(taskPath);
+    const result = await aggregateAll(taskPath);
 
     expect(result.totalTokens).toBe(4500);
   });
@@ -127,7 +146,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
       }),
     ]);
 
-    const result = await aggregateTokenStatsForTaskPath(taskPath);
+    const result = await aggregateAll(taskPath);
 
     expect(result.totalCostUsd).toBeCloseTo(15 + 3, 6);
   });
@@ -148,7 +167,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
       { type: 'started', key: 'v2:x', agentId: 'def' },
     ]);
 
-    const result = await aggregateTokenStatsForTaskPath(taskPath);
+    const result = await aggregateAll(taskPath);
 
     expect(result.totalTokens).toBe(10500);
   });
@@ -169,12 +188,40 @@ describe('aggregateTokenStatsForTaskPath', () => {
     ]);
     const agg = new TokenStatsAggregator();
 
-    expect((await agg.aggregate(plain, new Set(['sess-a']))).totalTokens).toBe(110);
-    expect((await agg.aggregate(plain, new Set(['sess-b']))).totalTokens).toBe(2000);
-    expect((await agg.aggregate(plain, new Set(['sess-c', 'gone']))).totalTokens).toBe(30000);
-    expect(await agg.aggregate(plain, new Set())).toEqual({ totalTokens: 0, totalCostUsd: 0 });
-    // The whole folder without a filter, after the filtered reads kept every tally.
-    expect((await agg.aggregate(plain)).totalTokens).toBe(32110);
+    expect((await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-a']))).totalTokens).toBe(
+      110,
+    );
+    expect((await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-b']))).totalTokens).toBe(
+      2000,
+    );
+    expect(
+      (await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-c', 'gone']))).totalTokens,
+    ).toBe(30000);
+    expect(await agg.aggregate([claudeProjectDir(plain)], new Set())).toEqual({
+      totalTokens: 0,
+      totalCostUsd: 0,
+    });
+    // Every session, after the narrower reads kept every tally.
+    expect((await readAll(agg, [plain])).totalTokens).toBe(32110);
+  });
+
+  it("counts a session whose transcript moved to another task's folder, and nothing else there", async () => {
+    writeSession('/tmp/test-task-own', 'sess-early', [
+      asstLine({ uuid: 'a', requestId: 'ra', input: 100, output: 0 }),
+    ]);
+    // The task's session entered another task's worktree: Claude Code keeps
+    // its transcript in that folder's dir from then on, beside that task's.
+    writeSession('/tmp/test-task-other', 'sess-moved', [
+      asstLine({ uuid: 'b', requestId: 'rb', input: 2000, output: 0 }),
+    ]);
+    writeSession('/tmp/test-task-other', 'sess-theirs', [
+      asstLine({ uuid: 'c', requestId: 'rc', input: 30000, output: 0 }),
+    ]);
+    const dirs = ['/tmp/test-task-own', '/tmp/test-task-other'].map(claudeProjectDir);
+
+    const own = await aggregateTokenStats(dirs, new Set(['sess-early', 'sess-moved']));
+
+    expect(own.totalTokens).toBe(2100);
   });
 
   it('skips non-jsonl files in the project dir', async () => {
@@ -185,7 +232,7 @@ describe('aggregateTokenStatsForTaskPath', () => {
     const dir = claudeProjectDir(taskPath);
     fs.writeFileSync(path.join(dir, 'notes.txt'), 'should be ignored');
 
-    const result = await aggregateTokenStatsForTaskPath(taskPath);
+    const result = await aggregateAll(taskPath);
     expect(result.totalTokens).toBe(1500);
   });
 });
@@ -275,7 +322,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
       const next = Math.min(bytes.length, at + ((step * 977) % 3001) + 1);
       fs.appendFileSync(file, bytes.subarray(at, next));
       at = next;
-      expect(await agg.aggregate(paths)).toEqual(await fullRead(paths));
+      expect(await readAll(agg, paths)).toEqual(await fullRead(paths));
     }
   }
 
@@ -293,11 +340,11 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
     );
     await growAndCheck(agg, paths, path.join(now, 's1.jsonl'), transcript('c', 90));
 
-    const totals = await agg.aggregate(paths);
+    const totals = await readAll(agg, paths);
     expect(totals.totalTokens).toBeGreaterThan(0);
     // Bit for bit, not close to: the cost is summed in the full read's order.
     expect(totals.totalCostUsd).toBe((await fullRead(paths)).totalCostUsd);
-    expect(await new TokenStatsAggregator().aggregate(paths)).toEqual(totals);
+    expect(await readAll(new TokenStatsAggregator(), paths)).toEqual(totals);
   });
 
   it('reads a file again whole when it shrinks, is rewritten or replaced', async () => {
@@ -307,17 +354,17 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
     await growAndCheck(agg, paths, file, transcript('a', 50));
 
     fs.writeFileSync(file, transcript('b', 10));
-    expect(await agg.aggregate(paths)).toEqual(await fullRead(paths));
+    expect(await readAll(agg, paths)).toEqual(await fullRead(paths));
 
     // Rewritten in place to more bytes than were read: the tokens differ
     // from the first line on, so reading on from the old offset would be wrong.
     fs.writeFileSync(file, transcript('b', 40, 3));
-    expect(await agg.aggregate(paths)).toEqual(await fullRead(paths));
+    expect(await readAll(agg, paths)).toEqual(await fullRead(paths));
 
     // Replaced by another file (a rename over it), larger than before.
     fs.writeFileSync(`${file}.tmp`, transcript('d', 70));
     fs.renameSync(`${file}.tmp`, file);
-    expect(await agg.aggregate(paths)).toEqual(await fullRead(paths));
+    expect(await readAll(agg, paths)).toEqual(await fullRead(paths));
   });
 
   it('counts a last line without its newline, and once it gets one', async () => {
@@ -332,9 +379,9 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
       file,
       `${line('a', 'r1', 10)}\n${line('b', 'r2', 20)}\n${line('c', 'r1', 40)}`,
     );
-    expect(await agg.aggregate(paths)).toEqual({ ...(await fullRead(paths)), totalTokens: 62 });
+    expect(await readAll(agg, paths)).toEqual({ ...(await fullRead(paths)), totalTokens: 62 });
     fs.appendFileSync(file, `\n${line('d', 'r3', 80)}`);
-    expect(await agg.aggregate(paths)).toEqual({ ...(await fullRead(paths)), totalTokens: 143 });
+    expect(await readAll(agg, paths)).toEqual({ ...(await fullRead(paths)), totalTokens: 143 });
   });
 
   it('drops a deleted transcript from the totals', async () => {
@@ -344,7 +391,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
     await growAndCheck(agg, paths, path.join(dir, 's1.jsonl'), transcript('a', 40));
     await growAndCheck(agg, paths, path.join(dir, 's2.jsonl'), transcript('b', 40));
     fs.rmSync(path.join(dir, 's1.jsonl'));
-    expect(await agg.aggregate(paths)).toEqual(await fullRead(paths));
+    expect(await readAll(agg, paths)).toEqual(await fullRead(paths));
   });
 
   it('keeps concurrent recomputes of one task from counting an append twice', async () => {
@@ -353,7 +400,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
     const agg = new TokenStatsAggregator();
     await growAndCheck(agg, paths, file, transcript('a', 30));
     fs.appendFileSync(file, transcript('b', 30));
-    const [x, y] = await Promise.all([agg.aggregate(paths), agg.aggregate(paths)]);
+    const [x, y] = await Promise.all([readAll(agg, paths), readAll(agg, paths)]);
     const full = await fullRead(paths);
     expect(x).toEqual(full);
     expect(y).toEqual(full);

@@ -35,6 +35,8 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
+}));
+vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionLastActiveMs: mocks.sessionLastActiveMs,
 }));
 

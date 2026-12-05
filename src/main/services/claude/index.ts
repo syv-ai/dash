@@ -21,13 +21,13 @@ export {
   setSyncShellEnv,
 } from './claudeEnv';
 export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
+export { messageAddress, messageAddresses, readLiveSessions } from './claudeSessionRegistry';
 export {
-  messageAddress,
-  messageAddresses,
-  readLiveSessions,
+  folderTranscripts,
+  latestTaskSession,
   sessionLastActiveMs,
   sessionTranscriptPath,
-} from './claudeSessionRegistry';
+} from './taskTranscripts';
 export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export {

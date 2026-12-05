@@ -25,6 +25,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: () => {},
     sharesTranscriptDir: () => false,
+    getTaskSessions: () => [],
     getTasksWithSessions: () => [],
   },
 }));

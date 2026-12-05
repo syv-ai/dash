@@ -10,11 +10,11 @@ vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
 vi.mock('@main/db', () => ({
   DatabaseService: {
     getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
-    sharesTranscriptDir: () => false,
+    getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     updateTaskTokenStats: m.update,
   },
 }));
-vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStatsForTaskPath: m.aggregate }));
+vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
 
 import { tokenStatsService } from '../TokenStatsService';
 

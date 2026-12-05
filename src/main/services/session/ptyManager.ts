@@ -6,6 +6,7 @@ import {
   stripHostTerminalEnv,
   findClaudePath,
   findLatestSessionId,
+  latestTaskSession,
   isClaudeVersionAtLeast,
   requireSupportedClaude,
   buildClaudeEnv,
@@ -387,8 +388,8 @@ export function refreshTaskSettings(taskId: string): void {
 /**
  * Make sure the task has a live job under the supervisor and return its id:
  * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
- * or it is still in the folder Dash moved the task out of. A dispatch resumes the recorded session,
- * else the newest transcript under the task's current and previous paths.
+ * or it is still in the folder Dash moved the task out of. A dispatch resumes
+ * the recorded session, else the last of the task's own.
  * `wakeStopped`: wake a listed job whose process is gone with `claude respawn`,
  * which keeps its dispatch options (a pane start needs none: attach wakes it).
  */
@@ -501,16 +502,17 @@ async function ensureTaskSession(opts: {
     }
   }
   refuseUnwrittenSettings();
-  // After a restart that found no transcript to resume, start fresh: the
-  // newest transcript in the folder is another conversation (another task's,
-  // or the person's own in the main checkout). A folder other tasks share
-  // never guesses: its newest transcript may be theirs.
-  if (
-    !resumeSessionId &&
-    !freshStarts.has(opts.id) &&
-    !DatabaseService.sharesTranscriptDir({ id: opts.id, path: opts.cwd })
-  ) {
-    resumeSessionId = findLatestSessionId(opts.cwd, opts.previousPath);
+  // After a restart that found no transcript to resume, start fresh. If not,
+  // the task goes on in the last of its own sessions. Only a task with none
+  // recorded takes the folder's newest transcript, and never in a folder
+  // other tasks share: that one may be theirs.
+  if (!resumeSessionId && !freshStarts.has(opts.id)) {
+    const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
+    const own = DatabaseService.getTaskSessions(opts.id);
+    if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
+    else if (!DatabaseService.sharesTranscriptDir(task)) {
+      resumeSessionId = findLatestSessionId(opts.cwd, opts.previousPath);
+    }
   }
   const prompt = consumeInitialPrompt(opts.id);
   const effort = opts.effort ?? getDefaultEffort();
