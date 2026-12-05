@@ -340,7 +340,7 @@ function samePath(a: string, b: string): boolean {
 /**
  * Make sure the task has a live job under the supervisor and return its id:
  * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
- * or it is bound to another directory. A dispatch resumes the recorded session,
+ * or it is still in the folder Dash moved the task out of. A dispatch resumes the recorded session,
  * else the newest transcript under the task's current and previous paths.
  * `wakeStopped`: wake a listed job whose process is gone with `claude respawn`,
  * which keeps its dispatch options (a pane start needs none: attach wakes it).
@@ -435,7 +435,11 @@ async function ensureTaskSession(opts: {
       );
       return opts.jobId;
     }
-    if (row && samePath(row.cwd, opts.cwd)) {
+    // Only a job still in the folder Dash moved the task out of is replaced.
+    // Its cwd alone doesn't say that: it follows the session into a worktree
+    // it enters (verified live, 2.1.337), and that job is still the task's.
+    const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
+    if (row && !leftBehind) {
       if (opts.wakeStopped && (row.pid === undefined || row.state === 'stopped')) {
         refuseUnreadableEnv();
         await supervisorService.respawn(opts.jobId, { signal: opts.signal });
@@ -451,8 +455,8 @@ async function ensureTaskSession(opts: {
     }
     refuseUnreadableEnv();
     if (row) {
-      // Job still bound to the old cwd — the supervisor would refuse a resume
-      // ("working directory no longer exists") and queue the prompt. Drop it.
+      // The supervisor would refuse a resume there ("working directory no
+      // longer exists") and queue the prompt. Drop it.
       resumeSessionId = row.sessionId ?? resumeSessionId;
       await supervisorService.stop(opts.jobId, { signal: opts.signal }).catch(() => {});
       await supervisorService.remove(opts.jobId, { signal: opts.signal }).catch(() => {});

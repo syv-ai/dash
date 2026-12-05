@@ -224,6 +224,26 @@ describe('startTaskSession', () => {
     expect(sup.respawn).not.toHaveBeenCalled();
   });
 
+  it('keeps the job of a session that entered another worktree', async () => {
+    seed({ jobId: 'job-live' });
+    // The listing's cwd follows the session; the job is still the task's.
+    sup.find.mockResolvedValueOnce({ cwd: '/wt/other-task', sessionId: 'sess-old', pid: 7 });
+    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+    expect(sup.stop).not.toHaveBeenCalled();
+    expect(sup.remove).not.toHaveBeenCalled();
+    expect(sup.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('replaces a job left in the folder Dash moved the task out of, resuming its session', async () => {
+    seed({ jobId: 'job-old', previousPath: '/old/fix-login' });
+    sup.find.mockResolvedValueOnce({ cwd: '/old/fix-login', sessionId: 'sess-there', pid: 7 });
+    await startTaskSession('t1');
+    expect(jobsOf(sup.remove)).toContain('job-old');
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ cwd: '/wt/fix-login', resumeSessionId: 'sess-there' }),
+    );
+  });
+
   it('wakes a stopped job in place (respawn keeps its options), and leaves a running one', async () => {
     seed({ jobId: 'job-live' });
     sup.find.mockResolvedValueOnce({
