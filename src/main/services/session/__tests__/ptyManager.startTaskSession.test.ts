@@ -48,7 +48,8 @@ vi.mock('@main/db/DatabaseService', () => ({
     isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
     sharesTranscriptDir: () => false,
-    getTasksWithSessions: () => [],
+    getTasksWithSessions: () =>
+      [...tasks.values()].filter((t) => t.jobId).map((t) => ({ ...t, shelved: false })),
   },
 }));
 
@@ -96,8 +97,11 @@ vi.mock('@main/services/claude/claudeEnv', () => ({
 
 /** Writes of the task's `--settings` file, in order with the supervisor calls. */
 const settingsWrites = vi.hoisted(() => [] as Array<[string, unknown]>);
+/** Set to make the settings file unwritable. */
+const settingsDisk = vi.hoisted(() => ({ error: null as Error | null }));
 vi.mock('../taskSettings', () => ({
   writeTaskSettings: (id: string, settings: unknown) => {
+    if (settingsDisk.error) throw settingsDisk.error;
     settingsWrites.push([id, settings]);
     return `/u/task-settings/${id}.json`;
   },
@@ -116,6 +120,8 @@ vi.mock('node-pty', () => ({ spawn: ptySpawn }));
 
 import {
   startTaskSession,
+  refreshTaskSettings,
+  setCommitAttribution,
   getUntrustedRoot,
   setInitialPrompt,
   recheckWorkspaceTrust,
@@ -175,6 +181,7 @@ beforeEach(() => {
   legacyHookWrites.length = 0;
   envCalls.length = 0;
   settingsWrites.length = 0;
+  settingsDisk.error = null;
   supported.reject = null;
   trust.trusted = false;
   defaultEffort.value = null;
@@ -423,6 +430,58 @@ describe('startTaskSession', () => {
     expect(Buffer.from(starts[0]!.hooks[0]!.command.split("'")[1]!, 'base64').toString()).toContain(
       'Issue #7: fix login',
     );
+  });
+
+  describe('when the settings file cannot be written', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      settingsDisk.error = new Error('ENOSPC: no space left on device');
+    });
+
+    it('refuses a dispatch, and keeps the first prompt for the start that works', async () => {
+      seed();
+      setInitialPrompt('t1', 'fix the login');
+      await expect(startTaskSession('t1')).rejects.toThrow(/session settings.*ENOSPC/);
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      settingsDisk.error = null;
+      await startTaskSession('t1');
+      expect(sup.dispatch.mock.lastCall?.[0]).toMatchObject({ prompt: 'fix the login' });
+    });
+
+    it('refuses to wake a stopped job, and leaves a running one attached', async () => {
+      seed({ jobId: 'job-live' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
+      await expect(startTaskSession('t1')).rejects.toThrow(/session settings/);
+      expect(sup.respawn).not.toHaveBeenCalled();
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+    });
+  });
+
+  it("rewrites a task's settings file with its context as it is now, for its next respawn", () => {
+    seed({ jobId: 'job-live', contextPrompt: 'Issue #7: fix login' });
+    refreshTaskSettings('t1');
+    expect(JSON.stringify(settingsWrites)).toContain(
+      Buffer.from('Issue #7: fix login').toString('base64').slice(0, 16),
+    );
+    expect(sup.respawn).not.toHaveBeenCalled();
+  });
+
+  it('writes no settings file for a task without a job: its first start does', () => {
+    seed({ contextPrompt: 'Issue #7: fix login' });
+    refreshTaskSettings('t1');
+    expect(settingsWrites).toEqual([]);
+  });
+
+  it("rewrites every task with a job's settings file when commit attribution changes", () => {
+    seed({ jobId: 'job-live' });
+    seed({ id: 't2', jobId: null });
+    setCommitAttribution('Co-Authored-By: Someone <s@example.com>');
+    expect(settingsWrites.map(([id]) => id)).toEqual(['t1']);
+    expect(settingsWrites[0]![1]).toMatchObject({
+      attribution: { commit: expect.stringContaining('Someone') },
+    });
+    setCommitAttribution(undefined);
   });
 
   it('reads Dash access from the row at each start, so a restart after a toggle sees it', async () => {

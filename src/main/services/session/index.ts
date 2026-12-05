@@ -22,6 +22,7 @@ export {
   resizePty,
   restartAndStartTaskSession,
   restartTaskSession,
+  refreshTaskSettings,
   runTrustPrompt,
   sendRemoteControl,
   setAppIsDark,

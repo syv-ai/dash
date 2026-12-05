@@ -14,6 +14,7 @@ import {
   supervisorService,
   getUntrustedRoot,
   recheckWorkspaceTrust,
+  refreshTaskSettings,
   restartAndStartTaskSession,
   startTaskSession,
   TerminalMirror,
@@ -245,9 +246,11 @@ export function taskDeps(): TaskCapabilityDeps {
       return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
-      // The context hook is in the task's settings file, which its session
-      // reads again at its next respawn, not while it runs.
-      return TaskService.linkItems(taskId, items);
+      const task = TaskService.linkItems(taskId, items);
+      // The new context is re-injected on a reset once the session has read
+      // the file again, at its next respawn.
+      refreshTaskSettings(taskId);
+      return task;
     },
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,

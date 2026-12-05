@@ -190,6 +190,17 @@ export class UnreadableTaskEnvError extends IpcError {
   }
 }
 
+/** The task's settings file couldn't be written: no dispatch or respawn without it. */
+export class TaskSettingsError extends IpcError {
+  constructor(cause: unknown) {
+    super(
+      `Dash couldn't write this task's session settings (${cause instanceof Error ? cause.message : String(cause)}), so its session wasn't started.`,
+      'UNAVAILABLE',
+    );
+    this.name = 'TaskSettingsError';
+  }
+}
+
 /** Tells the task list a task's view changed (taskEvents, a higher package). */
 let taskListChanged: (projectId: string) => void = () => {};
 
@@ -256,35 +267,15 @@ export function setStopSessionsOnQuit(enabled: boolean): void {
 
 export function setCommitAttribution(value: string | undefined): void {
   setCommitAttributionValue(value);
-  refreshActivePtyHooks();
-}
-
-/**
- * Rewrite the folder's settings.local.json for every task with a live
- * session, which Claude Code re-reads as it runs. A session with its own
- * hooks takes a changed setting from its settings file at its next respawn.
- * A failed write toasts on its own.
- */
-function refreshActivePtyHooks(): void {
-  const targets = new Map<string, string>();
-  for (const rec of ptys.values()) {
-    // Shell PTYs (terminal drawer) share cwd with the task PTY but don't run
-    // Claude Code and aren't tracked by ActivityMonitor. Writing hook settings
-    // for them clobbers the task's settings.local.json with `ptyId=shell:…`,
-    // so every subsequent hook event lands in ActivityMonitor's no-op branch
-    // and the task's activity dot freezes on whatever it was last showing.
-    // Foreign-session attach clients (taskId null) own no settings file either.
-    if (!rec.isDirectSpawn || !rec.taskId) continue;
-    targets.set(rec.taskId, rec.cwd);
-  }
+  let tasks: { id: string; path: string }[] = [];
   try {
-    for (const task of DatabaseService.getTasksWithSessions()) {
-      if (!task.shelved && !targets.has(task.id)) targets.set(task.id, task.path);
-    }
+    tasks = DatabaseService.getTasksWithSessions().filter((task) => !task.shelved);
   } catch (err) {
-    console.error('[refreshActivePtyHooks] task lookup failed:', err);
+    console.error('[ptyManager] task lookup failed:', err);
   }
-  for (const cwd of new Set(targets.values())) writeLegacyFolderHooks(cwd);
+  for (const task of tasks) refreshTaskSettings(task.id);
+  // A job that hasn't respawned since Dash moved its hooks reads the folder's.
+  for (const cwd of new Set(tasks.map((task) => task.path))) writeLegacyFolderHooks(cwd);
 }
 
 /** Live PTYs by kind (the dev memory log). */
@@ -337,6 +328,62 @@ function samePath(a: string, b: string): boolean {
   }
 }
 
+/** What a task's settings file is built from: its row, and its env once decrypted. */
+interface TaskSettingsSource {
+  id: string;
+  cwd: string;
+  dashAccess: boolean;
+  taskEnv: Record<string, string>;
+  contextPrompt: string | null;
+  denyInsteadOfPrompting: boolean;
+}
+
+/**
+ * Write the task's settings file and return its path: everything its session
+ * needs from Dash (env, dashctl access, the hooks and statusLine that report
+ * it, its context on a reset, commit attribution). Throws when it can't.
+ */
+function writeSettingsFor(task: TaskSettingsSource): string {
+  const dash =
+    sessionAccessPort?.sessionAccess({ id: task.id, dashAccess: task.dashAccess }) ?? null;
+  return writeTaskSettings(
+    task.id,
+    buildSessionSettings({
+      allowTools: dash?.allow,
+      // Dash's own last: a task's env never replaces its dashctl access.
+      env: {
+        ...buildSessionEnv(task.cwd, task.taskEnv),
+        ...dash?.env,
+        [TASK_ID_ENV]: task.id,
+        [TASK_HOOKS_ENV]: '1',
+      },
+      taskHooks: buildTaskHooks(task.id),
+      attribution: sessionAttribution(),
+      sessionStart: dash?.sessionStart,
+      onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
+      denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
+    }),
+  );
+}
+
+/**
+ * Rewrite the settings file of a task that has a job, after a change to what
+ * it holds (a linked item's context, commit attribution). Claude Code reads it
+ * at the job's next respawn, not while the session runs. Skipped while an env
+ * value can't be decrypted: the file the job has still holds it.
+ */
+export function refreshTaskSettings(taskId: string): void {
+  try {
+    const task = DatabaseService.getTask(taskId);
+    if (!task?.jobId) return;
+    const taskEnv = DatabaseService.readTaskEnv(taskId);
+    if (taskEnv.unreadable.length > 0) return;
+    writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
+  } catch (err) {
+    console.error(`[ptyManager] settings file for task ${taskId} failed:`, err);
+  }
+}
+
 /**
  * Make sure the task has a live job under the supervisor and return its id:
  * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
@@ -378,38 +425,28 @@ async function ensureTaskSession(opts: {
   signal: AbortSignal;
 }): Promise<string> {
   opts.signal.throwIfAborted();
-  // Before any respawn or dispatch: the job reads it on each. Without it the
-  // session still runs, just without its env, allow rules, dashctl and hooks.
-  let settingsPath: string | undefined;
   const dash =
     sessionAccessPort?.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess }) ?? null;
+  // Before any respawn or dispatch: the job reads it on each. Not without
+  // every env value: a live job keeps the file it has, which holds them.
+  let settings: { path: string } | { error: unknown } | null = null;
+  if (opts.unreadableEnv.length === 0) {
+    try {
+      settings = { path: writeSettingsFor(opts) };
+    } catch (error) {
+      console.error(`[ptyManager] settings file for task ${opts.id} failed:`, error);
+      settings = { error };
+    }
+  }
   const refuseUnreadableEnv = () => {
     if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
   };
-  // Not without every env value: a live job keeps the file it has, which holds them.
-  try {
-    if (opts.unreadableEnv.length === 0)
-      settingsPath = writeTaskSettings(
-        opts.id,
-        buildSessionSettings({
-          allowTools: dash?.allow,
-          // Dash's own last: a task's env never replaces its dashctl access.
-          env: {
-            ...buildSessionEnv(opts.cwd, opts.taskEnv),
-            ...dash?.env,
-            [TASK_ID_ENV]: opts.id,
-            [TASK_HOOKS_ENV]: '1',
-          },
-          taskHooks: buildTaskHooks(opts.id),
-          attribution: sessionAttribution(),
-          sessionStart: dash?.sessionStart,
-          onReset: opts.contextPrompt ? [taskContextHook(opts.contextPrompt)] : undefined,
-          denyInsteadOfPrompting: opts.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
-        }),
-      );
-  } catch (err) {
-    console.error(`[ptyManager] settings file for task ${opts.id} failed:`, err);
-  }
+  // A session started without its file would run unseen by Dash: no hooks, no
+  // env, no dashctl. A live job is left alone: it runs on the file it read.
+  const refuseUnwrittenSettings = () => {
+    refuseUnreadableEnv();
+    if (settings && 'error' in settings) throw new TaskSettingsError(settings.error);
+  };
   // The skills Dash writes into the checkout: dashctl's while access is on
   // (never without the control API), and how to send the Dash team feedback.
   try {
@@ -441,7 +478,7 @@ async function ensureTaskSession(opts: {
     const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
     if (row && !leftBehind) {
       if (opts.wakeStopped && (row.pid === undefined || row.state === 'stopped')) {
-        refuseUnreadableEnv();
+        refuseUnwrittenSettings();
         await supervisorService.respawn(opts.jobId, { signal: opts.signal });
         if (unwanted(opts.signal)) {
           // Nothing will attach to it: back to sleep, as it was.
@@ -453,7 +490,7 @@ async function ensureTaskSession(opts: {
       }
       return opts.jobId;
     }
-    refuseUnreadableEnv();
+    refuseUnwrittenSettings();
     if (row) {
       // The supervisor would refuse a resume there ("working directory no
       // longer exists") and queue the prompt. Drop it.
@@ -463,7 +500,7 @@ async function ensureTaskSession(opts: {
       opts.signal.throwIfAborted();
     }
   }
-  refuseUnreadableEnv();
+  refuseUnwrittenSettings();
   // After a restart that found no transcript to resume, start fresh: the
   // newest transcript in the folder is another conversation (another task's,
   // or the person's own in the main checkout). A folder other tasks share
@@ -487,7 +524,7 @@ async function ensureTaskSession(opts: {
         model: opts.model,
         prompt,
         resumeSessionId,
-        settingsPath,
+        settingsPath: settings && 'path' in settings ? settings.path : undefined,
         extraArgs: opts.extraArgs,
         addDirs: opts.addDirs,
         effort,
