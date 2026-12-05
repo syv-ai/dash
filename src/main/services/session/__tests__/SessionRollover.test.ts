@@ -88,6 +88,17 @@ describe('sessionRollover', () => {
     expect(db.tasks[0]!.settingsGeneration).toBe(1);
   });
 
+  it('waits for a job that is starting: it may have read the file as it was', async () => {
+    db.tasks = [task('starting')];
+    listed([{ id: 'job-starting', status: 'idle' }]);
+    await settle();
+    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
+    expect(db.tasks[0]!.settingsGeneration).toBe(0);
+    listed([{ id: 'job-starting', pid: 9, status: 'idle' }]);
+    await settle();
+    expect(pty.reloadTaskSession.mock.calls).toEqual([['starting']]);
+  });
+
   it('keeps a sleeping job behind while its file cannot be written', async () => {
     pty.refreshTaskSettings.mockReturnValue(false);
     db.tasks = [task('asleep')];

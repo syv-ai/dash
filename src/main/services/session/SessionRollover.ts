@@ -44,15 +44,15 @@ class SessionRolloverImpl {
       const row = byId.get(task.jobId!);
       // Not listed: its next start dispatches a new job, on the current file.
       if (!row) continue;
-      const { state } = activityFromSupervisor(row);
-      if (state === 'stopped') {
+      if (row.state === 'stopped') {
         // Asleep: it reads the file as it wakes, so the file only has to be current.
         if (refreshTaskSettings(task.id)) {
           DatabaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
         }
         continue;
       }
-      if (state !== 'idle' || this.tried.has(task.id)) continue;
+      // Idle with a process: one without may be starting, on the file as it was.
+      if (activityFromSupervisor(row).state !== 'idle' || this.tried.has(task.id)) continue;
       this.tried.add(task.id);
       this.queue = this.queue
         .then(() => reloadTaskSession(task.id))

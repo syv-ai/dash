@@ -496,8 +496,11 @@ async function ensureTaskSession(opts: {
         TelemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
         devMemoryLog.event(asleep ? 'session.woke' : 'session.reloaded', { taskId: opts.id });
       }
-      // A sleeping job reads the file as it wakes, whoever wakes it.
-      if ((respawn || asleep) && settings && 'path' in settings) startedOnCurrentSettings();
+      // A stopped job reads the file as it wakes, whoever wakes it. One only
+      // missing its process may be starting on the file as it was.
+      if ((respawn || row.state === 'stopped') && settings && 'path' in settings) {
+        startedOnCurrentSettings();
+      }
       return opts.jobId;
     }
     refuseUnwrittenSettings();
