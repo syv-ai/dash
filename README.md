@@ -223,7 +223,7 @@ All keybindings can be changed in Settings → Keybindings.
 - **Database**: `app.db` in the data folder
 - **Terminal snapshots**: `terminal-snapshots/` in the data folder
 - **Worktrees**: `{project}/.claude/worktrees/{task-slug}-{hash}/` (ignored via `.git/info/exclude`; tasks from before 0.16 keep theirs at `{project}/../worktrees/`)
-- **Hook port**: `hook-port` in the data folder while Dash runs. The per-worktree `.claude/settings.local.json` hooks read the hook server's port from it, so a session that keeps running after Dash quits does nothing instead of erroring
+- **Hook port**: `hook-port` in the data folder while Dash runs. The hooks in each task's settings file read the hook server's port from it, so a session that keeps running after Dash quits does nothing instead of erroring
 - **Control API**: `control/` in the data folder: the token secret, the API's port file, the orchestrator token, and `bin/dashctl`
 - **Sessions**: owned by Claude Code under `~/.claude/jobs/` (never read by Dash; `claude agents --json` is the interface)
 

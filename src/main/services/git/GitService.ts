@@ -625,7 +625,7 @@ export class GitService {
    * while the status (it names each path's blobs) and the changed files stand still.
    */
   private static async getFileChanges(cwd: string, raw: string): Promise<FileChange[]> {
-    // Hide only .claude/settings.local.json: Dash's per-task hooks, machine state.
+    // Hide only .claude/settings.local.json: machine state, by its name.
     // The rest of .claude/ is the person's content.
     const files = parsePorcelainV2Z(raw).filter((f) => f.path !== '.claude/settings.local.json');
 

@@ -27,8 +27,8 @@ function commitOf(settings: unknown): string | undefined {
  * Claude Code's own commit trailer (its `attribution.commit` setting) for a
  * project: the project's `.claude/settings.json`, else the user's settings.
  * Null when neither names one, so Claude Code's built-in default applies.
- * `settings.local.json` isn't read: it can hold the attribution Dash writes
- * there for its own sessions (hookSettings.ts), not Claude Code's.
+ * `settings.local.json` isn't read: it can still hold the attribution an
+ * earlier Dash wrote there for its own sessions, not Claude Code's.
  */
 export async function readCommitAttribution(projectPath?: string): Promise<string | null> {
   const files = [
