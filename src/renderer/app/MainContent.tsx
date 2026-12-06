@@ -25,7 +25,8 @@ import {
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
-import { layout } from './layout/layoutStore';
+import { layout, useLayout } from './layout/layoutStore';
+import { useListFold } from '@renderer/features/editor';
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
@@ -39,7 +40,11 @@ export function MainContent() {
   const tasks = useProjects(useShallow(selectActiveProjectTasks));
   const archivedTasks = useProjects(useShallow((s) => selectArchivedTasks(s, s.activeProjectId)));
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  const inspectorCollapsed = useSettings((s) => s.taskSidebarCollapsed);
+  // On its rail: collapsed, or beside an open editor its column folded.
+  const inspectorRailed = useSettings((s) => s.taskSidebarCollapsed);
+  const columnFolded = useListFold((s) => s.listFolded);
+  const expanded = useLayout((s) => s.expanded);
+  const inspectorCollapsed = inspectorRailed || (expanded && columnFolded);
   // The terminal palette's background: the sheet takes it so the Claude
   // terminal sits flush (the default palette's is the well).
   const terminalTheme = useResolvedTerminalTheme();

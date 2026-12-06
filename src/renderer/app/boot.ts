@@ -8,7 +8,7 @@
  * one imports, changes. A reload is always safe: main keys what it holds for
  * the page by sender and releases it on navigation.
  */
-import { editorModule } from '@renderer/features/editor';
+import { editorModule, editorWidthPx } from '@renderer/features/editor';
 import { editorWorkspaceModule } from '@renderer/features/editor/browser';
 import { loadEditorGroups } from '@renderer/features/editor/views';
 import { sidebarModule, workspaceHostModule } from '@renderer/features/inspector/browser';
@@ -72,6 +72,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
     focusDrawer: (id) => sessionRegistry.focusActive(id, 'drawer'),
     expandShellDrawer,
     loadEditor: loadEditorGroups,
+    editorWidthPx,
   }),
   sidebarModule({ showNarrow: layout.actions.showNarrowIfRailed }),
   tasksModule,

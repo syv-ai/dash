@@ -1,4 +1,5 @@
 import type { editor as monacoEditor } from 'monaco-editor';
+import { EDITOR_FONT_PX } from './editorWidth';
 import { SCROLL_RAIL_WIDTH_PX } from '@renderer/ui/components';
 
 export interface DiffLook {
@@ -30,7 +31,7 @@ export function diffOptions({
     compactMode: !sideBySide,
     renderGutterMenu: false,
     contextmenu: false,
-    fontSize: 12,
+    fontSize: EDITOR_FONT_PX,
     lineNumbers: 'on',
     // Nothing draws in the glyph margin (blame and comments live elsewhere).
     glyphMargin: false,

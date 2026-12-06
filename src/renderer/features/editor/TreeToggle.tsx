@@ -1,15 +1,20 @@
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { IconButton } from '@renderer/ui/components';
+import { useSettings } from '@renderer/state/settings';
 import { useListFold } from './listFoldStore';
 
-/** Shows or hides the list column at the editor's right (the fold is remembered, `useListFold`). */
+/** Shows or hides the task sidebar's column at the editor's right (the fold
+ *  is remembered, `useListFold`): the same act, name and shortcut as the task
+ *  header's toggle and the rail, which beside an editor fold this column. */
 export function TreeToggle() {
   const folded = useListFold((s) => s.listFolded);
+  const shortcut = useSettings((s) => s.keybindings.toggleInspector);
   const Icon = folded ? PanelRightOpen : PanelRightClose;
   return (
     <IconButton
       size="sm"
-      title={folded ? 'Show files' : 'Hide files'}
+      title={folded ? 'Show task sidebar' : 'Hide task sidebar'}
+      shortcut={shortcut}
       aria-pressed={!folded}
       onClick={() => useListFold.getState().setListFolded(!folded)}
     >

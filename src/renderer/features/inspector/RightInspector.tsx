@@ -203,9 +203,8 @@ export function RightInspector({
     prLive: checkout.live,
   });
   const { view: editorView, selectView } = ws;
-  // Expanded, Details takes the whole body; the editor stays mounted out of
-  // sight, so leaving Details finds it as it was.
-  const split = expanded && sidebarView !== 'details';
+  // Details is the column's, like any view: the editor stays beside it.
+  const split = expanded;
   // Mounted split with no motion (a task switch lands its layout at once, as
   // easing on every switch is too much movement): the editor fades in, this
   // once; the user's own moves fade it themselves.
@@ -473,7 +472,6 @@ export function RightInspector({
           ? prsView
           : filesView);
 
-  // Narrow (and Details, expanded): the details, or the tree column alone.
   const list = sidebarView === 'details' ? details : tree;
 
   // The view tabs' sheet: the list under them, as an open file under its
@@ -482,7 +480,8 @@ export function RightInspector({
     <div className={cn('flex h-full flex-col', folderSheet)}>
       <ViewPanel
         value={sidebarView}
-        order={viewTabs.map((t) => t.value)}
+        // Details last: it comes and goes as a view past the tabs' end.
+        order={[...viewTabs.map((t) => t.value), 'details']}
         onChange={(v) => pickTab(v)}
         className="flex min-h-0 flex-1 flex-col"
       >
@@ -582,6 +581,7 @@ export function RightInspector({
                         onNavigateToComment={review.navigate}
                         terminalTheme={terminalTheme}
                         isDark={isDark}
+                        onEmpty={onCloseDiff}
                         actions={
                           <IconButton
                             size="sm"

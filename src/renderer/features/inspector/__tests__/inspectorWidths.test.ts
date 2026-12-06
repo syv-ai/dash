@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
+  defaultExpandedPct,
   handOffWidth,
   listWidthFrom,
   loadListWidth,
@@ -9,6 +10,7 @@ import {
   planExpand,
   SIDEBAR_GUTTER_PX,
   saveInspectorWidth,
+  storedExpandedWidth,
   widthOnExpandedToggle,
   widthOnShow,
 } from '../inspectorWidths';
@@ -98,14 +100,16 @@ describe('widthOnShow', () => {
 describe('stored widths', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps the expanded width under its stored name, `wide`', () => {
+  it("keeps the expanded width, and leaves an earlier build's `wide` unread", () => {
     const store = new Map<string, string>([
       ['dash:inspector-widths', JSON.stringify({ narrow: 30, wide: 55 })],
     ]);
     stubStorage(store);
-    expect(loadInspectorWidths()).toEqual({ narrow: 30, expanded: 55 });
+    expect(storedExpandedWidth()).toBeNull();
+    expect(loadInspectorWidths()).toEqual({ narrow: 30, expanded: 50 });
     saveInspectorWidth('expanded', 60);
-    expect(JSON.parse(store.get('dash:inspector-widths')!)).toEqual({ narrow: 30, wide: 60 });
+    expect(storedExpandedWidth()).toBe(60);
+    expect(loadInspectorWidths()).toEqual({ narrow: 30, expanded: 60 });
   });
 });
 
@@ -131,14 +135,14 @@ describe('list column widths', () => {
 
   it('stores beside the sidebar widths without dropping them', () => {
     const store = new Map<string, string>([
-      ['dash:inspector-widths', JSON.stringify({ narrow: 30, wide: 55 })],
+      ['dash:inspector-widths', JSON.stringify({ narrow: 30, expanded: 55 })],
     ]);
     stubStorage(store);
     saveListWidth('review', panelAt(50));
     saveInspectorWidth('narrow', 27);
     expect(JSON.parse(store.get('dash:inspector-widths')!)).toEqual({
       narrow: 27,
-      wide: 55,
+      expanded: 55,
       reviewList: 50,
     });
     expect(loadListWidth('review')).toBe(50);
@@ -200,5 +204,11 @@ describe('narrowFromList', () => {
     expect(narrowFromList({ groupPx: 1400, listPx: 350, min: 14, max: 40 })).toBe(25);
     expect(narrowFromList({ groupPx: 1400, listPx: 100, min: 14, max: 40 })).toBe(14);
     expect(narrowFromList({ groupPx: 1400, listPx: 700, min: 14, max: 40 })).toBe(40);
+  });
+});
+
+describe('defaultExpandedPct', () => {
+  it('is the list, the gutter and the editor, as a share of the window', () => {
+    expect(defaultExpandedPct({ groupPx: 2000, listPx: 332, editorPx: 660 })).toBe(50);
   });
 });

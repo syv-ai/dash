@@ -4,6 +4,7 @@ export { useEditors } from './editorsStore';
 export type { EditorTarget } from './editorsStore';
 export { useEditorTabs } from './editorTabsStore';
 export { useListFold } from './listFoldStore';
+export { EDITOR_DEFAULT_COLUMNS, editorWidthPx } from './editor/editorWidth';
 export { useTreePanel } from './treePanel';
 export { editorModule } from './module';
 export { onBuffer } from './buffers';

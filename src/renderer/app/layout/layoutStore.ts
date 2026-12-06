@@ -4,6 +4,7 @@ import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
+  defaultExpandedPct,
   handOffWidth,
   loadInspectorWidths,
   narrowFromList,
@@ -12,17 +13,20 @@ import {
   setShellDrawerAnimating,
   SIDEBAR_GUTTER_PX,
   type SidebarMotion,
+  storedExpandedWidth,
   viewRowMinPx,
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
 import { leftSidebarMinPx, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import {
+  EDITOR_DEFAULT_COLUMNS,
   mayCloseEditor,
   pendingShow,
   putShownOnScreen,
   useEditors,
   useEditorTabs,
+  useListFold,
 } from '@renderer/features/editor';
 import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
@@ -69,6 +73,8 @@ export interface LayoutDeps {
   expandShellDrawer(drawer: PanelImperativeHandle): void;
   /** Load the editor's chunk (once). */
   loadEditor(): Promise<unknown>;
+  /** The width (px) an editor needs for `columns` of text, in its own font. */
+  editorWidthPx(columns: number): number;
 }
 
 const NO_DEPS: LayoutDeps = {
@@ -76,6 +82,7 @@ const NO_DEPS: LayoutDeps = {
   focusDrawer: () => {},
   expandShellDrawer: () => {},
   loadEditor: () => Promise.resolve(),
+  editorWidthPx: () => 0,
 };
 
 export interface LayoutState {
@@ -319,7 +326,14 @@ export function createLayout() {
       const plan = planExpand({
         groupPx,
         listPx,
-        expandedPct: widths.expanded,
+        // The user's width, else room for the editor's default columns.
+        expandedPct:
+          storedExpandedWidth() ??
+          defaultExpandedPct({
+            groupPx,
+            listPx,
+            editorPx: deps.editorWidthPx(EDITOR_DEFAULT_COLUMNS),
+          }),
         freedPx: (freedPct / 100) * groupPx,
         maxPx: Math.min(
           (INSPECTOR_MAX_PCT / 100) * groupPx,
@@ -464,13 +478,20 @@ export function createLayout() {
       });
     },
 
-    /** ⌘⌥B and the Hide/Show control. Collapsing keeps the editor mounted out of
-     *  sight and hands the keyboard back to the task's Claude Code TUI. */
+    /** ⌘⌥B and the Hide/Show controls: the sidebar's column to its rail and
+     *  back. Beside an open editor only the column folds (`useListFold`), the
+     *  editor staying; narrow, the panel collapses and hands the keyboard
+     *  back to the task's Claude Code TUI. */
     toggleInspector() {
       const panel = inspector;
       if (!panel) return;
       if (panel.isCollapsed()) {
         showInspector(false);
+        return;
+      }
+      if (get().expanded) {
+        const fold = useListFold.getState();
+        fold.setListFolded(!fold.listFolded);
         return;
       }
       shownPct = panel.getSize().asPercentage;

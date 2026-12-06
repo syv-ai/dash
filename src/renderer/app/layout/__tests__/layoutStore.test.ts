@@ -105,6 +105,13 @@ function mount(opts: { inspectorCollapsed?: boolean; inspectorMounted?: boolean 
   if (opts.inspectorMounted !== false) layout.refs.inspectorPanel(inspector.handle);
 }
 
+/** The task sidebar dragged shut by its handle: the one way it goes behind its
+ *  rail while expanded (the toggle there folds only its column). */
+const dragShut = () => {
+  inspector.collapse();
+  layout.actions.inspectorCollapsed();
+};
+
 /** Every timer and frame of a planned motion, to its end. */
 const settle = () => vi.advanceTimersByTimeAsync(2000);
 /** The editor's chunk load, as the layout asks for it: loaded at once by default. */
@@ -157,6 +164,8 @@ beforeEach(() => {
       focusDrawer,
       expandShellDrawer: (d) => d.expand(),
       loadEditor: () => loadEditor(),
+      // With the 26% list and its gutter, an expanded default of half the window.
+      editorWidthPx: () => GROUP_PX * 0.24 - 8,
     }).init,
   );
 });
@@ -252,7 +261,7 @@ describe('narrow ⇄ expanded', () => {
     expect(left.collapsed).toBe(false);
     expect(inspector.pct).toBeCloseTo(26, 5);
     // The expanded width is kept without the room the left sidebar lent it.
-    expect(stored().wide).toBeCloseTo(expandedPct - (pctOf(240) - pctOf(RAIL_PX)), 5);
+    expect(stored().expanded).toBeCloseTo(expandedPct - (pctOf(240) - pctOf(RAIL_PX)), 5);
   });
 
   it('a double-click again expands from where it went narrow, at the kept expanded width', async () => {
@@ -284,7 +293,7 @@ describe('narrow ⇄ expanded', () => {
   });
 
   it('the expanded width is planned from storage: what an earlier run kept', async () => {
-    storage.set('dash:inspector-widths', JSON.stringify({ narrow: 26, wide: 40 }));
+    storage.set('dash:inspector-widths', JSON.stringify({ narrow: 26, expanded: 40 }));
     mount();
     openFile();
     await settle();
@@ -458,7 +467,7 @@ describe('a task switch', () => {
     mount();
     openFile();
     await settle();
-    layout.actions.toggleInspector();
+    dragShut();
     await settle();
     useProjects.setState({ activeTaskId: 't2' });
     landed();
@@ -468,6 +477,19 @@ describe('a task switch', () => {
 });
 
 describe('collapsed', () => {
+  it('beside an open editor the toggle folds only the column, the editor staying', async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.toggleInspector();
+    await settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(state().expanded).toBe(true);
+    expect(useListFold.getState().listFolded).toBe(true);
+    layout.actions.toggleInspector();
+    expect(useListFold.getState().listFolded).toBe(false);
+  });
+
   it('hiding holds the content at its width, then collapses to the rail; showing comes back at that width', async () => {
     mount();
     layout.actions.toggleInspector();
@@ -505,7 +527,7 @@ describe('collapsed', () => {
     mount();
     openFile();
     await settle();
-    layout.actions.toggleInspector();
+    dragShut();
     await settle();
     layout.actions.narrowEditor();
     // The left sidebar comes back on its own, through a motion with no hold.
@@ -526,7 +548,7 @@ describe('collapsed', () => {
     mount();
     openFile();
     await settle();
-    layout.actions.toggleInspector();
+    dragShut();
     await settle();
     layout.actions.showInspectorNarrow({ terminal: false });
     expect(state().expanded).toBe(false);

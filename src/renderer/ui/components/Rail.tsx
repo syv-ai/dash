@@ -13,8 +13,9 @@ export const RAIL_PX = 56;
  * A collapsed sidebar's rail: its items stacked from the top, centred, its
  * `footer` at the foot, and its own space one button under them (`label`,
  * its tooltip `tooltip`), so a click between or below the items still does
- * the rail's job (shows the sidebar). The space tints on hover; an item
- * hovered tints alone.
+ * the rail's job (shows the sidebar). The space says so in its tooltip and
+ * stays as it is on hover: a whole rail tinting reads as the sidebar itself
+ * changing. An item hovered tints alone.
  */
 export function Rail({
   label,
@@ -40,7 +41,7 @@ export function Rail({
           variant="bare"
           aria-label={label}
           onClick={onClick}
-          className="absolute inset-0 rounded-lg transition-colors hover:bg-hover"
+          className="absolute inset-0 rounded-lg"
         />
       </Tooltip>
       {/* Over the space, letting its clicks through but for the items'. */}

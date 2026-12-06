@@ -12,11 +12,12 @@ export interface InspectorWidths {
 
 const DEFAULTS: InspectorWidths = { narrow: 26, expanded: 50 };
 
-/** As stored: the expanded width keeps its first name, `wide`; `list` and
- *  `reviewList` are the expanded list column's, per mode. */
+/** As stored: `list` and `reviewList` are the expanded list column's, per
+ *  mode. An earlier build's `wide` (the expanded width when the editor sat at
+ *  the list's right) is left unread: the first expand takes the default. */
 interface Stored {
   narrow?: unknown;
-  wide?: unknown;
+  expanded?: unknown;
   list?: unknown;
   reviewList?: unknown;
 }
@@ -48,14 +49,21 @@ export function loadInspectorWidths(): InspectorWidths {
   const saved = readStored();
   return {
     narrow: valid(saved.narrow) ? saved.narrow : DEFAULTS.narrow,
-    expanded: valid(saved.wide) ? saved.wide : DEFAULTS.expanded,
+    expanded: storedExpandedWidth() ?? DEFAULTS.expanded,
   };
+}
+
+/** The expanded width (%) the user left it at, or null before the first:
+ *  expanding then takes `defaultExpandedPct`. */
+export function storedExpandedWidth(): number | null {
+  const { expanded } = readStored();
+  return valid(expanded) ? expanded : null;
 }
 
 /** Remember one of the widths, keeping the other. */
 export function saveInspectorWidth(which: keyof InspectorWidths, pct: number): void {
   if (!valid(pct)) return;
-  writeStored(which === 'narrow' ? { narrow: pct } : { wide: pct });
+  writeStored(which === 'narrow' ? { narrow: pct } : { expanded: pct });
 }
 
 /*
@@ -205,6 +213,20 @@ export function planExpand({
   const panelPx = Math.round(Math.min(maxPx, Math.max(want, floor)));
   const listPct = Math.min(listMaxPct, (listPx / (panelPx - SIDEBAR_GUTTER_PX)) * 100);
   return { panelPx, panelPct: (panelPx / groupPx) * 100, listPct };
+}
+
+/** The expanded width (%) before the user has set one: the list (`listPx`,
+ *  the split's list panel) beside an editor `editorPx` wide. */
+export function defaultExpandedPct({
+  groupPx,
+  listPx,
+  editorPx,
+}: {
+  groupPx: number;
+  listPx: number;
+  editorPx: number;
+}): number {
+  return ((listPx + editorPx + SIDEBAR_GUTTER_PX) / groupPx) * 100;
 }
 
 /** Where going narrow eases to (%): as wide as the split's list panel

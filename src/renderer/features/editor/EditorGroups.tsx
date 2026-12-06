@@ -32,6 +32,9 @@ interface Props {
   /** The host's editor-wide actions (closing the editor), at the editor's
    *  top-right corner. */
   actions?: ReactNode;
+  /** Its last tab was closed: an editor with nothing open has nothing to
+   *  show, so the host closes it. */
+  onEmpty?: () => void;
   /** What is drawn on the files besides their code: notes and comments, a
    *  PR's threads (see `paneLayers`). The same object for the editor's life. */
   layers?: EditorLayers;
@@ -51,6 +54,7 @@ export function EditorGroups({
   terminalTheme,
   isDark,
   actions,
+  onEmpty,
   layers = NO_LAYERS,
   onOpenCommit,
   onNavigateToComment,
@@ -87,6 +91,10 @@ export function EditorGroups({
       if (!discard) return;
     }
     ws.closeTabs(group, paths);
+    const left = layout.groups.flatMap((g, i) =>
+      i === group ? g.tabs.filter((p) => !paths.includes(p)) : g.tabs,
+    );
+    if (left.length === 0) onEmpty?.();
   };
   const closeTab = (group: GroupIndex, path: string) => closeTabs(group, [path]);
 
