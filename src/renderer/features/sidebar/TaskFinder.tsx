@@ -36,10 +36,9 @@ function matchKeywords(_value: string, search: string, keywords?: string[]): num
 
 function TaskFinderList({ onSelectTask }: Pick<TaskFinderProps, 'onSelectTask'>) {
   const close = useModalClose();
-  const { active, idle } = useTaskStateList();
+  const rows = useTaskStateList();
   const projects = useProjects((s) => s.projects);
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? '';
-  const rows = [...active, ...idle];
 
   return (
     <Command loop filter={matchKeywords}>

@@ -1,9 +1,10 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 import * as path from 'path';
 import { killByOwner, releasePageClients } from '@main/services/session';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
+import { launchBounds, minWindowSize } from '@main/utils/launchBounds';
 import { mayNavigate } from '@main/utils/navigation';
 import { realData } from '@main/utils/realData';
 import { onPageEnd } from '@main/utils/senderWatches';
@@ -15,11 +16,13 @@ const isDev = process.argv.includes('--dev');
  * the Dock (macOS) gets the same as the first.
  */
 export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWindow {
+  // The display the person is on, which a second monitor makes other than the primary.
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const min = minWindowSize(workArea);
   const mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    minWidth: 1200,
-    minHeight: 800,
+    ...launchBounds(workArea),
+    minWidth: min.width,
+    minHeight: min.height,
     title: 'Dash',
     webPreferences: {
       nodeIntegration: false,

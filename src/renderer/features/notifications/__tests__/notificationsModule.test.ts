@@ -15,6 +15,7 @@ import type { Project, Task } from '@shared/types';
 const s = vi.hoisted(() => ({
   toast: {
     offer: vi.fn(),
+    info: vi.fn(),
     success: vi.fn(),
     error: vi.fn(),
     warning: vi.fn(),
@@ -94,7 +95,8 @@ async function boot(seed: Record<string, string> = {}) {
   const { notificationsModule } = await import('../module');
   useProjects.setState({
     projects: [proj('p1')],
-    tasksByProject: { p1: [task('t1'), task('t2')] },
+    // t1 in its own worktree, t2 in the project's checkout.
+    tasksByProject: { p1: [task('t1', { useWorktree: true }), task('t2')] },
   });
   stop = platform.runInit(notificationsModule.init);
   return { bus: platform.bus, useProjects, useSettings, useTokenStats, useGit };
@@ -133,6 +135,18 @@ describe('merged PRs', () => {
     expect(s.toast.offer).toHaveBeenCalledWith(
       'PR #7 merged',
       expect.objectContaining({ key: 'pr-merged:t1' }),
+    );
+  });
+
+  it("a merge from the project's own checkout is told, with no offer to archive", async () => {
+    await boot();
+    found({ t2: [pr(8, 'open')] });
+    found({ t2: [pr(8, 'merged')] });
+    expect(s.toast.offer).not.toHaveBeenCalled();
+    expect(s.toast.info).toHaveBeenCalledTimes(1);
+    expect(s.toast.info).toHaveBeenCalledWith(
+      'PR #8 merged',
+      expect.objectContaining({ key: 'pr-merged:t2' }),
     );
   });
 

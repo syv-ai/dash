@@ -28,7 +28,7 @@ const isMac = os === 'darwin';
 
 /**
  * The app sidebar: Projects | Tasks view tabs over the project tree or the
- * state-ordered task list, settings at the foot. Collapsed, it is a rail of
+ * task list, settings at the foot. Collapsed, it is a rail of
  * the tasks with a live session (`SessionRail`).
  */
 export function LeftSidebar(props: LeftSidebarProps) {

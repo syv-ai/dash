@@ -31,6 +31,10 @@ vi.mock('electron', async () => {
   }
   return {
     BrowserWindow: FakeWindow,
+    screen: {
+      getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+      getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
+    },
     shell: { openExternal: async (url: string) => void m.opened.push(url) },
     app: { isPackaged: true, getApplicationNameForProtocol: () => '' },
   };

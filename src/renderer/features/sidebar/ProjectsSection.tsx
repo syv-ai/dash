@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Plus, Trash2, ArchiveRestore, MoreHorizontal, FolderPlus } from 'lucide-react';
 import {
-  Badge,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -17,7 +16,13 @@ import {
   Tooltip,
 } from '@renderer/ui/primitives';
 import { type Reveal, useDragReorder } from '@renderer/ui/hooks';
-import { IconButton, HoverSwapSlot, LIST_ROW_PX, StatusDot } from '@renderer/ui/components';
+import {
+  IconButton,
+  HoverSwapSlot,
+  LIST_ROW_PX,
+  RowMarkButton,
+  StatusDot,
+} from '@renderer/ui/components';
 import { BranchChevron, Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
@@ -198,12 +203,20 @@ export function ProjectsSection() {
                 <BranchChevron open={open} />
               </IconButton>
             }
+            badges={
+              (newMemoryCounts[project.id] ?? 0) > 0 && (
+                <RowMarkButton
+                  tip={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
+                  label={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
+                  tone="neutral"
+                  onClick={() => showProjectMemory(project.id)}
+                >
+                  {newMemoryCounts[project.id]}
+                </RowMarkButton>
+              )
+            }
             trailing={
               <>
-                <NewMemoryCount
-                  count={newMemoryCounts[project.id] ?? 0}
-                  onOpen={() => showProjectMemory(project.id)}
-                />
                 {/* The dot at rest; on hover (or while its menu is open)
                   "New task" and a "…" menu slide in over it. */}
                 <HoverSwapSlot
@@ -437,28 +450,5 @@ function ArchivedRow({
     >
       {name}
     </TreeRow>
-  );
-}
-
-/**
- * A count after the project name while Claude has written memories since the
- * project's memory was last opened. Clicking it opens the memory, which clears it.
- */
-function NewMemoryCount({ count, onOpen }: { count: number; onOpen: () => void }) {
-  if (count <= 0) return null;
-  return (
-    <Tooltip content={newMemoriesLabel(count)} delay={300}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={newMemoriesLabel(count)}
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen();
-        }}
-      >
-        <Badge size="sm">{count}</Badge>
-      </Button>
-    </Tooltip>
   );
 }

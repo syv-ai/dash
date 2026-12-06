@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
-import { liveRows, newTaskProjectId, orderTasksByState, taskGroups } from '../taskStates';
+import { liveRows, listTaskRows, newTaskProjectId, taskGroups } from '../taskStates';
 
 const project = (id: string) => ({ id, name: `Project ${id}` }) as Project;
 const task = (id: string, updatedAt: string, extra: Partial<Task> = {}) =>
@@ -9,7 +9,10 @@ const task = (id: string, updatedAt: string, extra: Partial<Task> = {}) =>
 
 const ids = (rows: { task: Task }[]) => rows.map((r) => r.task.id);
 
-describe('orderTasksByState', () => {
+/** The tasks of one project `p`, in the order given. */
+const inP = (tasks: Task[]) => ({ p: tasks });
+
+describe('listTaskRows', () => {
   const activity: Record<string, ActivityInfo> = {
     busy: { state: 'busy' },
     wait: { state: 'waiting', detail: 'Approve Bash' },
@@ -28,78 +31,75 @@ describe('orderTasksByState', () => {
     task('asleep', '2026-01-05'),
   ];
 
-  it('orders needs you, failed, working, done, and keeps idle apart', () => {
-    const list = orderTasksByState(tasks, activity, new Set(['done', 'asleep']), []);
-    expect(ids(list.active)).toEqual(['wait', 'err', 'busy', 'done']);
-    expect(ids(list.idle)).toEqual(['none', 'seen', 'asleep']);
-  });
-
-  it('gives needs-you and failed rows a reason, and no one else', () => {
-    const list = orderTasksByState(tasks, activity, new Set(['done']), []);
-    expect(list.active.map((r) => r.reason)).toEqual([
-      'Approve Bash',
-      'Billing error',
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it('says the task needs you when no detail came with it', () => {
-    const list = orderTasksByState([task('w', 'x')], { w: { state: 'waiting' } }, new Set(), []);
-    expect(list.active[0]!.reason).toBe('Needs you');
-  });
-
-  it('orders a state most recently updated first, ties by id', () => {
-    const busy = (id: string, at: string) => task(id, at);
-    const list = orderTasksByState(
-      [busy('b', '2026-01-01'), busy('c', '2026-01-02'), busy('a', '2026-01-01')],
-      { a: { state: 'busy' }, b: { state: 'busy' }, c: { state: 'busy' } },
-      new Set(),
-      [],
+  it("keeps each task's place whatever its state or last update", () => {
+    const order = ['seen', 'busy', 'done', 'err', 'none', 'wait', 'asleep'];
+    expect(ids(listTaskRows(inP(tasks), activity, new Set(['done']), [project('p')]))).toEqual(
+      order,
     );
-    expect(ids(list.active)).toEqual(['c', 'a', 'b']);
+    expect(ids(listTaskRows(inP(tasks), {}, new Set(), [project('p')]))).toEqual(order);
   });
 
-  it('leaves archived tasks out', () => {
-    const list = orderTasksByState(
-      [task('gone', '2026-01-01', { archivedAt: '2026-01-02' }), task('here', '2026-01-01')],
-      {},
-      new Set(),
-      [],
-    );
-    expect(ids([...list.active, ...list.idle])).toEqual(['here']);
-  });
-
-  it("names each row's project", () => {
-    const list = orderTasksByState(
-      [
-        task('1', '2', { name: 'fix', projectId: 'a' }),
-        task('2', '1', { name: 'fix', projectId: 'b' }),
-        task('3', '0', { name: 'orphan', projectId: 'gone' }),
-      ],
+  it('lists the projects in their order, then the tasks of one not listed', () => {
+    const rows = listTaskRows(
+      {
+        gone: [task('3', '9', { projectId: 'gone' })],
+        b: [task('2', '8', { projectId: 'b' })],
+        a: [task('1', '0', { projectId: 'a' }), task('0', '5', { projectId: 'a' })],
+      },
       {},
       new Set(),
       [project('a'), project('b')],
     );
-    expect(list.idle.map((r) => r.projectName)).toEqual(['Project a', 'Project b', undefined]);
+    expect(ids(rows)).toEqual(['1', '0', '2', '3']);
+    expect(rows.map((r) => r.projectName)).toEqual([
+      'Project a',
+      'Project a',
+      'Project b',
+      undefined,
+    ]);
+  });
+
+  it('gives needs-you and failed rows a reason, and no one else', () => {
+    const rows = listTaskRows(inP(tasks), activity, new Set(['done']), []);
+    expect(
+      Object.fromEntries(rows.filter((r) => r.reason).map((r) => [r.task.id, r.reason])),
+    ).toEqual({
+      wait: 'Approve Bash',
+      err: 'Billing error',
+    });
+  });
+
+  it('says the task needs you when no detail came with it', () => {
+    const rows = listTaskRows(inP([task('w', 'x')]), { w: { state: 'waiting' } }, new Set(), []);
+    expect(rows[0]!.reason).toBe('Needs you');
+  });
+
+  it('leaves archived tasks out', () => {
+    const rows = listTaskRows(
+      inP([task('gone', '2026-01-01', { archivedAt: '2026-01-02' }), task('here', '2026-01-01')]),
+      {},
+      new Set(),
+      [],
+    );
+    expect(ids(rows)).toEqual(['here']);
   });
 });
 
 describe('liveRows', () => {
   it('keeps every task with a live session, the one at rest included, in list order', () => {
-    const list = orderTasksByState(
-      [task('seen', '3'), task('busy', '1'), task('asleep', '4'), task('none', '5')],
+    const rows = listTaskRows(
+      inP([task('seen', '3'), task('busy', '1'), task('asleep', '4'), task('none', '5')]),
       { busy: { state: 'busy' }, seen: { state: 'idle' }, asleep: { state: 'stopped' } },
       new Set(),
       [],
     );
-    expect(ids(liveRows(list))).toEqual(['busy', 'seen']);
+    expect(ids(liveRows(rows))).toEqual(['seen', 'busy']);
   });
 });
 
 describe('taskGroups', () => {
-  const list = orderTasksByState(
-    [
+  const list = listTaskRows(
+    inP([
       task('busy', '1', { jobId: 'j1' }),
       task('favBusy', '2', { jobId: 'j2', favorite: true }),
       task('seen', '3', { jobId: 'j3' }),
@@ -109,7 +109,7 @@ describe('taskGroups', () => {
       task('asleepNew', '8', { jobId: 'j7' }),
       task('fresh', '6', { jobId: null, createdAt: '2026-11-26T10:00:00.000Z' }),
       task('waiting', '0', { jobId: 'j8' }),
-    ],
+    ]),
     {
       busy: { state: 'busy' },
       favBusy: { state: 'busy' },
@@ -126,17 +126,16 @@ describe('taskGroups', () => {
   const launchedAt = '2026-11-26T09:00:00.000Z';
   const groups = taskGroups(list, launchedAt);
 
-  it('puts favourites first, whatever their state, live ones ahead of sleeping (never in Sleeping tasks)', () => {
-    expect(ids(groups.favorites)).toEqual(['favBusy', 'favSeen', 'favAsleep']);
+  it('puts favourites first in list order, asleep or not (never in Sleeping tasks)', () => {
+    expect(ids(groups.favorites)).toEqual(['favBusy', 'favAsleep', 'favSeen']);
   });
 
-  it('keeps the live rest in state order, without repeating a favourite', () => {
-    expect(ids(groups.news)).toEqual(['waiting', 'busy']);
-    expect(ids(groups.resting)).toEqual(['seen', 'fresh']);
+  it('keeps the live rest in list order whatever each is doing; a task made this run stays up', () => {
+    expect(ids(groups.live)).toEqual(['busy', 'seen', 'fresh', 'waiting']);
   });
 
-  it('lists the sleeping sessions apart, most recent first; a task made this run stays up', () => {
-    expect(ids(groups.sleeping)).toEqual(['asleepNew', 'asleepOld']);
+  it('lists the sleeping sessions apart, in list order', () => {
+    expect(ids(groups.sleeping)).toEqual(['asleepOld', 'asleepNew']);
   });
 
   // The FNF "main" task on the real data: a main-checkout task made months
@@ -152,14 +151,14 @@ describe('taskGroups', () => {
       favorite: false,
       createdAt: '2026-08-26T20:51:50.050Z',
     });
-    const fnf = taskGroups(orderTasksByState([fnfMain], {}, new Set(), []), launchedAt);
-    expect(fnf.resting).toEqual([]);
+    const fnf = taskGroups(listTaskRows(inP([fnfMain]), {}, new Set(), []), launchedAt);
+    expect(fnf.live).toEqual([]);
     expect(ids(fnf.sleeping)).toEqual(['fnfMain']);
   });
 
   it('places every task exactly once', () => {
-    const all = [...groups.favorites, ...groups.news, ...groups.resting, ...groups.sleeping];
-    expect(ids(all).sort()).toEqual(ids([...list.active, ...list.idle]).sort());
+    const all = [...groups.favorites, ...groups.live, ...groups.sleeping];
+    expect(ids(all).sort()).toEqual(ids(list).sort());
   });
 });
 

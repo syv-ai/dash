@@ -10,8 +10,7 @@ const row = (id: string, state: AgentState): TaskStateRow => ({
 });
 const groups = (over: Partial<TaskGroups> = {}): TaskGroups => ({
   favorites: [],
-  news: [],
-  resting: [],
+  live: [],
   sleeping: [],
   ...over,
 });
@@ -20,13 +19,12 @@ const keys = (g: TaskGroups, open = false) => taskTreeRows(g, open).map((r) => r
 describe('taskTreeRows', () => {
   const all = groups({
     favorites: [row('f', 'asleep')],
-    news: [row('w', 'work')],
-    resting: [row('i', 'idle')],
+    live: [row('w', 'work'), row('i', 'idle')],
     sleeping: [row('s1', 'asleep'), row('s2', 'asleep')],
   });
 
-  it('puts the favourites first, unheaded and ungapped, gaps the other groups, and folds the sleeping ones under a count', () => {
-    expect(keys(all)).toEqual(['f', 'w', 'g:resting', 'i', 'g:sleeping', 'sleeping']);
+  it('runs the favourites into the live tasks, unheaded and ungapped, and folds the sleeping ones under a count', () => {
+    expect(keys(all)).toEqual(['f', 'w', 'i', 'g:sleeping', 'sleeping']);
     expect(taskTreeRows(all, false).at(-1)).toMatchObject({
       kind: 'sleeping',
       count: 2,
@@ -45,17 +43,13 @@ describe('taskTreeRows', () => {
 
   it('leaves out empty groups and never starts with a gap', () => {
     expect(keys(groups({ sleeping: [row('s', 'asleep')] }))).toEqual(['sleeping']);
-    expect(keys(groups({ resting: [row('i', 'idle')] }))).toEqual(['i']);
+    expect(keys(groups({ live: [row('i', 'idle')] }))).toEqual(['i']);
     expect(keys(groups())).toEqual([]);
   });
 
   it('keeps the gap before the sleeping group after favourites alone', () => {
     const favs = groups({ favorites: [row('f', 'idle')], sleeping: [row('s', 'asleep')] });
     expect(keys(favs)).toEqual(['f', 'g:sleeping', 'sleeping']);
-    expect(keys(groups({ favorites: [row('f', 'idle')], resting: [row('i', 'idle')] }))).toEqual([
-      'f',
-      'i',
-    ]);
   });
 
   it('lets the keys land on tasks and the sleeping group only', () => {

@@ -1,6 +1,6 @@
 import { LetterM, Users } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { Tooltip, Badge } from '@renderer/ui/primitives';
+import { RowMark } from '@renderer/ui/components';
 import { useTaskBranch } from '@renderer/features/git';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { folderSharers } from '@shared/folderSharing';
@@ -31,18 +31,18 @@ export function MainRepoBadge({ task }: MainRepoBadgeProps) {
   return (
     <>
       {hasGit && (
-        <Tooltip content={`Runs in the project's own checkout${where}, not a worktree`}>
-          <Badge tone="changed" size="icon-sm" aria-label="Runs in the project's own checkout">
-            <LetterM size={11} strokeWidth={1.8} />
-          </Badge>
-        </Tooltip>
+        <RowMark
+          tip={`Runs in the project's own checkout${where}, not a worktree`}
+          label="Runs in the project's own checkout"
+          tone="changed"
+        >
+          <LetterM size={11} strokeWidth={1.8} />
+        </RowMark>
       )}
       {shared && (
-        <Tooltip content={shared}>
-          <Badge tone="bare" size="icon-sm" aria-label={shared}>
-            <Users size={11} strokeWidth={1.8} />
-          </Badge>
-        </Tooltip>
+        <RowMark tip={shared} label={shared}>
+          <Users size={11} strokeWidth={1.8} />
+        </RowMark>
       )}
     </>
   );

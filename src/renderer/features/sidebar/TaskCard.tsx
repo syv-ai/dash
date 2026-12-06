@@ -7,6 +7,7 @@ import {
   closeTask,
   openTaskSettings,
   selectTask,
+  STATE_LABELS,
 } from '@renderer/features/tasks';
 import {
   SleepTaskButton,
@@ -16,15 +17,19 @@ import {
   TaskStateDot,
 } from '@renderer/features/tasks/views';
 import { TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
-import { type AgentState, HoverSwapSlot } from '@renderer/ui/components';
+import { type AgentState, HoverSwapSlot, RowMark } from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { useBranchPrs } from '@renderer/features/review';
+import { useTaskBranch } from '@renderer/features/git';
+import { levelCells } from '@renderer/features/usage';
+import { useSettings } from '@renderer/state/settings';
 import { openInIde } from '@renderer/features/ide';
-import { isAtRest } from './taskStates';
+import { isAtRest, stateReason } from './taskStates';
+import { taskTooltip } from './taskTooltip';
 import { ContextLevel } from './ContextLevel';
 import { cn } from '@renderer/lib';
 
@@ -57,9 +62,9 @@ export const TASK_INDENT_PX = 10;
 
 /**
  * A task row, the same in the Tasks and Projects views: the state dot, the
- * name with its marks (a favourite's star, the main-checkout M: labels, not
- * controls), the second line if any; at the end the status badges, then
- * the last column: the context percent at rest, the sleep button in its
+ * name with its marks (the main-checkout M, a favourite's star, its PR,
+ * remote control: `RowMark`s, after the name), the second line if any; at
+ * the end one column: the context percent at rest, the sleep button in its
  * place on hover or keyboard focus, its room kept on every row. Dot and end centre
  * on the row. The task menu is right-click only.
  */
@@ -78,12 +83,25 @@ export function TaskCard({
   const hasRemoteControl = useRuntime((s) => !!s.remoteControlStates[task.id]);
   // Reading them holds the lookup: a row that shows is kept up to date (`prSync`).
   const branchPrs = useBranchPrs(task.id);
+  const projectName = useProjects((s) => s.projects.find((p) => p.id === task.projectId)?.name);
+  const branch = useTaskBranch(task);
+  const showSession = useSettings((s) => s.showUsageInline);
+  const [context] = levelCells({ contextUsage: usage, showSession, showLimits: false, now: 0 });
 
-  const badges = (task.favorite || !task.useWorktree) && (
+  // What the task is, then what it has: the marks keep this order on every row.
+  const badges = (!task.useWorktree || task.favorite || branchPrs || hasRemoteControl) && (
     <>
-      {task.favorite && <FavoriteStar />}
       {/* Runs in the project's own checkout, not a worktree */}
       {!task.useWorktree && <MainRepoBadge task={task} />}
+      {task.favorite && <FavoriteStar />}
+      {branchPrs && (
+        <PrBadge prs={branchPrs.current} allPrs={branchPrs.all} variant="icon" taskId={task.id} />
+      )}
+      {hasRemoteControl && (
+        <RowMark tip="Remote control on" label="Remote control on">
+          <Globe size={11} strokeWidth={1.8} />
+        </RowMark>
+      )}
     </>
   );
 
@@ -124,21 +142,6 @@ export function TaskCard({
         description={description}
         trailing={
           <>
-            {hasRemoteControl && (
-              <Tooltip content="Remote control on">
-                <span className="flex">
-                  <Globe size={12} strokeWidth={1.8} />
-                </span>
-              </Tooltip>
-            )}
-            {branchPrs && (
-              <PrBadge
-                prs={branchPrs.current}
-                allPrs={branchPrs.all}
-                variant="icon"
-                taskId={task.id}
-              />
-            )}
             {/* One column at the row's end: the
                 percent at rest, the sleep button in its place on hover or
                 keyboard focus. It is as wide as the wider of the two, so the
@@ -163,7 +166,19 @@ export function TaskCard({
           </>
         }
       >
-        {task.name}
+        {/* The row cuts a long name short: its tip has all of it. */}
+        <Tooltip
+          content={taskTooltip({
+            name: task.name,
+            reason: stateReason(state, activityInfo),
+            projectName,
+            branch,
+            stateLabel: STATE_LABELS[state],
+            contextPct: context?.pct,
+          })}
+        >
+          <span>{task.name}</span>
+        </Tooltip>
       </TreeRow>
     </TaskContextMenu>
   );

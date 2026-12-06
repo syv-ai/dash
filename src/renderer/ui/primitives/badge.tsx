@@ -34,8 +34,6 @@ export const badgeVariants = cva(
         sm: 'h-4.5 px-1.5 text-xs',
         md: 'h-5.5 px-2 text-xs',
         icon: 'size-4.5 justify-center',
-        // A bare mark beside a name (MainRepoBadge): the box hugs an 11px glyph.
-        'icon-sm': 'size-2.75 justify-center',
       },
       // `normal` for a label that reads as a value, not a mark: the token
       // count and the task header's model.

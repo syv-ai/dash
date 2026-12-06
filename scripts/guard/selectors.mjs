@@ -39,6 +39,7 @@ export const CONTROL_COMPONENTS = [
   'Button',
   'IconButton',
   'BadgeButton',
+  'RowMarkButton',
   'CopyButton',
   'DisclosureButton',
   'TextLink',

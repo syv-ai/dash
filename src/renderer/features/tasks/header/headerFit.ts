@@ -9,9 +9,9 @@ export type HeaderLabel = (typeof HEADER_LABELS)[number];
 /** The flex gap between the header's items (`gap-2.5`). */
 export const HEADER_GAP_PX = 10;
 
-/** The task name keeps this much (or its whole width, if less) before any
- *  label hides; past that it truncates. */
-export const NAME_MIN_PX = 128;
+/** The breadcrumb (project, then task name) keeps this much (or its whole
+ *  width, if less) before any label hides; past that it truncates. */
+export const NAME_MIN_PX = 192;
 
 /** Room left over beyond the shown labels, so they never butt into each
  *  other across the spacer between the left and right groups. */
@@ -19,7 +19,7 @@ export const HEADER_COMFORT_PX = 16;
 
 /**
  * How many labels to hide, in `HEADER_LABELS` order, so the rest fit beside
- * the task name at `min(name, NAME_MIN_PX)`. A 0 width is a label that isn't
+ * the breadcrumb at `min(name, NAME_MIN_PX)`. A 0 width is a label that isn't
  * there (it costs no gap).
  */
 export function hiddenLabelCount(

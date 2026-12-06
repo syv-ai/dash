@@ -11,8 +11,9 @@ import {
   Tooltip,
   Badge,
   badgeVariants,
+  type RichTooltip,
 } from '@renderer/ui/primitives';
-import { IconButton, ListRow } from '@renderer/ui/components';
+import { IconButton, ListRow, RowMarkButton } from '@renderer/ui/components';
 import { openLink } from '@renderer/platform';
 import { ciPulse, ciText, prStatusText, prTone } from './prStatus';
 import { PrStateIcon } from './PrStateIcon';
@@ -29,7 +30,7 @@ interface PrBadgeProps {
   allPrs?: PullRequestInfo[];
   size?: 'sm' | 'md';
   /** `pill` (default) shows "PR #n"; `icon` is just the state icon, for dense
-   *  rows like the sidebar task list; `button` is the icon on an icon button's
+   *  mark after a row's name (the sidebar's task rows); `button` is the icon on an icon button's
    *  30px square, for a header row of icon buttons. */
   variant?: 'pill' | 'icon' | 'button';
   /** The task these PRs belong to; enables "Fix CI" on a PR whose checks fail. */
@@ -45,8 +46,18 @@ function stateText(pr: PullRequestInfo): string {
   return pr.state === 'open' && pr.ci ? `open, ${ciLabel(pr.ci)}` : pr.state;
 }
 
-function describe(pr: PullRequestInfo): string {
-  return `PR #${pr.number}: ${pr.title} (${stateText(pr)})`;
+/** A PR's tooltip: its number and title, then its state and checks; with
+ *  more than one PR from the branch, that a click lists them. */
+function prTip(pr: PullRequestInfo, isCurrent: boolean, count: number): RichTooltip {
+  return {
+    title: `${isCurrent ? 'PR' : 'Past PR'} #${pr.number}`,
+    body: pr.title,
+    rows: [
+      { label: 'State', value: pr.state },
+      ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci) }] : []),
+      ...(count > 1 ? [{ label: 'From this branch', value: `${count} PRs, click to list` }] : []),
+    ],
+  };
 }
 
 /** The icon's colour: an open PR's red while its checks fail, amber while they
@@ -213,40 +224,38 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
   // No fill: the state colour is carried by the icon (and the number) alone,
   // on the content, so a button's own hover never recolours it.
   const tint = isCurrent ? iconColor(pr) : MUTED;
-  const tooltip =
-    (isCurrent ? describe(pr) : `Past PR #${pr.number}: ${pr.title} (${pr.state})`) +
-    (list.length > 1 ? `; click for all ${list.length}` : '');
+  const tooltip = prTip(pr, isCurrent, list.length);
 
-  if (variant === 'icon' || variant === 'button') {
-    const isButton = variant === 'button';
+  if (variant === 'icon') {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <RowMarkButton tip={tooltip} label={`PR #${pr.number}`}>
+            <span className={cn('flex', tint)}>
+              <StateIcon pr={pr} size={11} still={!isCurrent} />
+            </span>
+          </RowMarkButton>
+        </DropdownMenuTrigger>
+        <PrList prs={list} taskId={taskId} />
+      </DropdownMenu>
+    );
+  }
+  if (variant === 'button') {
     return (
       <DropdownMenu>
         <Tooltip content={tooltip}>
           <DropdownMenuTrigger asChild>
-            {isButton ? (
-              <Button
-                ref={ref}
-                variant="ghost"
-                size="icon"
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`PR #${pr.number}`}
-              >
-                <span className={cn('flex', tint)}>
-                  <StateIcon pr={pr} size={14} still={!isCurrent} />
-                </span>
-              </Button>
-            ) : (
-              <BadgeButton
-                tone="bare"
-                size="icon"
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`PR #${pr.number}`}
-              >
-                <span className={cn('flex', tint)}>
-                  <StateIcon pr={pr} size={11} still={!isCurrent} />
-                </span>
-              </BadgeButton>
-            )}
+            <Button
+              ref={ref}
+              variant="ghost"
+              size="icon"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`PR #${pr.number}`}
+            >
+              <span className={cn('flex', tint)}>
+                <StateIcon pr={pr} size={14} still={!isCurrent} />
+              </span>
+            </Button>
           </DropdownMenuTrigger>
         </Tooltip>
         <PrList prs={list} taskId={taskId} />

@@ -21,6 +21,7 @@ export { Overlay } from './Overlay';
 export { ProblemText } from './ProblemText';
 export { ProgressRing } from './ProgressRing';
 export { RAIL_PX, Rail, RailItem } from './Rail';
+export { RowMark, RowMarkButton } from './RowMark';
 export { SCROLL_RAIL_WIDTH_PX, scrollRailBar } from './scrollRailBar';
 export { ScrollRail } from './ScrollRail';
 export type { RailSpanTone, RailTick } from './ScrollRail';

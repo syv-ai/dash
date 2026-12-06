@@ -6,12 +6,7 @@ import type { AgentState } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { openAddProject } from '@renderer/features/projects';
-import {
-  LAUNCHED_AT,
-  taskGroups,
-  type TaskStateList as Rows,
-  type TaskStateRow,
-} from './taskStates';
+import { LAUNCHED_AT, taskGroups, type TaskStateRow } from './taskStates';
 import { taskTreeRows, type TaskTreeRow } from './taskTree';
 import { TaskCard } from './TaskCard';
 
@@ -19,7 +14,7 @@ import { TaskCard } from './TaskCard';
  * The left sidebar's default view: the tasks across projects in `taskGroups`,
  * each a `TaskCard` with its project (and why) on a second line.
  */
-export function TaskStateList({ rows: list }: { rows: Rows }) {
+export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
   const hasProjects = useProjects((s) => s.projects.length > 0);
   const activeTaskId = useProjects((s) => s.activeTaskId);
   const sleepingOpen = useSettings((s) => s.sleepingTasksOpen);
@@ -42,7 +37,7 @@ export function TaskStateList({ rows: list }: { rows: Rows }) {
       />
     );
   }
-  if (list.active.length === 0 && list.idle.length === 0) {
+  if (list.length === 0) {
     return <EmptyState title="No tasks yet" />;
   }
 

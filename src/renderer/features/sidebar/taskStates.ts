@@ -1,7 +1,7 @@
 import type { ActivityInfo, ActivityState } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
-import { agentState, failureReason, STATE_LABELS, STATE_ORDER } from '@renderer/features/tasks';
+import { agentState, failureReason, STATE_LABELS } from '@renderer/features/tasks';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {
@@ -27,7 +27,7 @@ export function listedActivity(
   return out;
 }
 
-/** One row of the state-ordered task list. */
+/** One row of the task list. */
 export interface TaskStateRow {
   task: Task;
   state: AgentState;
@@ -37,74 +37,60 @@ export interface TaskStateRow {
   projectName?: string;
 }
 
-export interface TaskStateList {
-  /** Needs you, failed, working, done — in that order. */
-  active: TaskStateRow[];
-  /** Idle and sleeping tasks (at rest), most recently updated first. */
-  idle: TaskStateRow[];
-}
-
 /** Idle or asleep: nothing to tell the user, so the row is dimmed. */
 export function isAtRest(state: AgentState): boolean {
   return state === 'idle' || state === 'asleep';
 }
 
-const ACTIVE_ORDER = STATE_ORDER.filter((s) => !isAtRest(s));
-
-function reasonFor(state: AgentState, info: ActivityInfo | undefined): string | undefined {
+/** Why a needs-you or failed task stopped. */
+export function stateReason(state: AgentState, info: ActivityInfo | undefined): string | undefined {
   if (state === 'needs') return info?.detail?.trim() || STATE_LABELS.needs;
   if (state === 'fail') return failureReason(info?.error);
   return undefined;
 }
 
-/** Most recently updated first; id breaks ties so the order never flickers. */
-function byRecency(a: Task, b: Task): number {
-  if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
-/** Every non-archived task across projects, in `STATE_ORDER`, most recently
- *  updated first within a state. */
-export function orderTasksByState(
-  tasks: Task[],
+/**
+ * Every non-archived task across projects, in the Projects view's order: the
+ * projects as listed, each one's tasks as it orders them, then the tasks of a
+ * project that isn't listed. A task's place never follows what its agent is
+ * doing: a row found once is found there again, and its dot says the rest.
+ */
+export function listTaskRows(
+  tasksByProject: Record<string, Task[]>,
   activity: Record<string, ActivityInfo>,
   unseen: ReadonlySet<string>,
   projects: Project[],
-): TaskStateList {
-  const live = tasks.filter((t) => !t.archivedAt).sort(byRecency);
+): TaskStateRow[] {
+  const listed = new Set(projects.map((p) => p.id));
+  const unlisted = Object.keys(tasksByProject).filter((id) => !listed.has(id));
   const projectNames = new Map(projects.map((p) => [p.id, p.name]));
-
-  const rows = live.map((task): TaskStateRow => {
-    const info = activity[task.id];
-    const state = agentState(info, unseen.has(task.id));
-    const row: TaskStateRow = { task, state };
-    const reason = reasonFor(state, info);
-    if (reason) row.reason = reason;
-    const projectName = projectNames.get(task.projectId);
-    if (projectName) row.projectName = projectName;
-    return row;
-  });
-
-  return {
-    active: ACTIVE_ORDER.flatMap((s) => rows.filter((r) => r.state === s)),
-    idle: rows.filter((r) => isAtRest(r.state)),
-  };
+  return [...projects.map((p) => p.id), ...unlisted]
+    .flatMap((id) => tasksByProject[id] ?? [])
+    .filter((t) => !t.archivedAt)
+    .map((task): TaskStateRow => {
+      const info = activity[task.id];
+      const state = agentState(info, unseen.has(task.id));
+      const row: TaskStateRow = { task, state };
+      const reason = stateReason(state, info);
+      if (reason) row.reason = reason;
+      const projectName = projectNames.get(task.projectId);
+      if (projectName) row.projectName = projectName;
+      return row;
+    });
 }
 
 /** Every task with a live session, in list order (the collapsed rail's rows). */
-export function liveRows(list: TaskStateList): TaskStateRow[] {
-  return [...list.active, ...list.idle.filter((r) => r.state !== 'asleep')];
+export function liveRows(rows: TaskStateRow[]): TaskStateRow[] {
+  return rows.filter((r) => r.state !== 'asleep');
 }
 
-/** The Tasks view's groups, each row in one. */
+/** The Tasks view's groups, each row in one, each in list order. */
 export interface TaskGroups {
-  /** Favourite tasks in any state, live first: state order, then recency. */
+  /** Favourite tasks, asleep or not. */
   favorites: TaskStateRow[];
-  /** Live and asking for a look: needs you, failed, working, done. */
-  news: TaskStateRow[];
-  /** Live at rest, then tasks made this run that haven't started yet. */
-  resting: TaskStateRow[];
-  /** Sleeping sessions and older tasks that never ran, most recently updated first. */
+  /** Tasks with a live session, and those made this run that haven't started yet. */
+  live: TaskStateRow[];
+  /** Sleeping sessions and older tasks that never ran. */
   sleeping: TaskStateRow[];
 }
 
@@ -115,28 +101,28 @@ const neverRan = (row: TaskStateRow) => row.state === 'asleep' && row.task.jobId
 export const LAUNCHED_AT = new Date().toISOString();
 
 /**
- * Splits the state-ordered list into the Tasks view's groups: favourites
- * first, whatever their state; the live rest by what it asks of the user;
- * the sleeping ones last (the "Sleeping tasks" group). A task that never
- * ran stays up with the live ones only if it was made since `launchedAt`, so
- * a task just made never hides; an old one never started from Dash has no
- * session to show and folds away with the sleeping ones.
+ * Splits the list into the Tasks view's groups: favourites first, then the
+ * tasks with a session, the sleeping ones last (the "Sleeping tasks" fold).
+ * Only sleeping and waking move a row, never what a live agent is doing. A
+ * task that never ran stays up with the live ones only if it was made since
+ * `launchedAt`, so a task just made never hides; an old one never started
+ * from Dash has no session to show and folds away with the sleeping ones.
  */
-export function taskGroups(list: TaskStateList, launchedAt: string): TaskGroups {
-  const isFavorite = (r: TaskStateRow) => r.task.favorite;
-  const rest = list.idle.filter((r) => !isFavorite(r));
-  const live = (r: TaskStateRow) => r.state !== 'asleep';
-  const justMade = (r: TaskStateRow) => neverRan(r) && r.task.createdAt >= launchedAt;
+export function taskGroups(rows: TaskStateRow[], launchedAt: string): TaskGroups {
+  const rest = rows.filter((r) => !r.task.favorite);
+  const up = (r: TaskStateRow) =>
+    r.state !== 'asleep' || (neverRan(r) && r.task.createdAt >= launchedAt);
   return {
-    favorites: [
-      ...list.active.filter(isFavorite),
-      ...list.idle.filter((r) => isFavorite(r) && live(r)),
-      ...list.idle.filter((r) => isFavorite(r) && !live(r)),
-    ],
-    news: list.active.filter((r) => !isFavorite(r)),
-    resting: [...rest.filter(live), ...rest.filter(justMade)],
-    sleeping: rest.filter((r) => !live(r) && !justMade(r)),
+    favorites: rows.filter((r) => r.task.favorite),
+    live: rest.filter(up),
+    sleeping: rest.filter((r) => !up(r)),
   };
+}
+
+/** Most recently updated first; id breaks ties so the order never flickers. */
+function byRecency(a: Task, b: Task): number {
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 /**

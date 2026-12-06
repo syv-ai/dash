@@ -1,4 +1,4 @@
-import { ChevronRight, GitGraph, Globe, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react';
+import { ChevronRight, GitBranch, GitGraph, Globe, MoreHorizontal, PanelRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Task } from '@shared/types';
 import { upstreamBranchUrl } from '@shared/urls';
@@ -27,6 +27,7 @@ import { TaskMenuItems, useTaskMenuFocus } from '../TaskMenuItems';
 import { useTaskModelName } from '../modelName';
 import { cn, formatBinding } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
+import { SidebarToggle } from '../SidebarToggle';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
 
 interface TaskHeaderProps {
@@ -45,7 +46,8 @@ interface TaskHeaderProps {
 }
 
 /**
- * The task sheet's title row: the name and its labels, fitted by measurement
+ * The task sheet's title row: the sidebar's toggle, the breadcrumb (project,
+ * then task) and its labels, fitted by measurement
  * (`headerFit`), then the task's controls. The row drags the window; its
  * controls don't.
  */
@@ -78,36 +80,36 @@ export function TaskHeader({
     needs,
   } = useFittedDensity<number>(fitTaskHeader, 0, null);
 
-  // A plain folder's task has no branch (nor a chevron before it).
+  // A plain folder's task has no branch.
   const branch = useTaskBranch(task);
   const branchHref = branch ? upstreamBranchUrl(gitStatus, project.gitRemote) : null;
   // Each label once, rendered in the row and as its invisible measuring copy.
   const labels: Record<HeaderLabel, ReactNode> = {
-    // The chevron rides with the branch, so it gives way with it.
+    // A label like the model's, its icon saying which.
     branch: branch && (
-      <span className="inline-flex items-center gap-1.5">
-        <ChevronRight size={12} strokeWidth={1.8} className="-ml-1 shrink-0 text-icon" />
-        <Tooltip
-          content={
-            branchHref
-              ? `${branch} · open the branch on the remote`
-              : gitStatus?.hasUpstream === false
-                ? `${branch} (no upstream)`
-                : branch
-          }
-        >
+      <Tooltip
+        content={
+          branchHref
+            ? `${branch} · open the branch on the remote`
+            : gitStatus?.hasUpstream === false
+              ? `${branch} (no upstream)`
+              : branch
+        }
+      >
+        <Badge size="md" weight="normal">
+          <GitBranch size={12} strokeWidth={1.8} className="text-icon" />
           {/* Capped so a long branch doesn't crowd the row; the tooltip names it. */}
-          {branchHref ? (
-            <span className="max-w-64 truncate">
+          <span className="max-w-64 truncate">
+            {branchHref ? (
               <TextLink href={branchHref} inkAt="task-branch">
                 {branch}
               </TextLink>
-            </span>
-          ) : (
-            <span className="max-w-64 truncate">{branch}</span>
-          )}
-        </Tooltip>
-      </span>
+            ) : (
+              branch
+            )}
+          </span>
+        </Badge>
+      </Tooltip>
     ),
     linked: task.linkedItems && task.linkedItems.length > 0 && (
       <LinkedItemLinks items={task.linkedItems} gitRemote={project.gitRemote ?? null} />
@@ -131,29 +133,33 @@ export function TaskHeader({
     needs[HEADER_LABELS.indexOf(name) + 1] !== 0 && (
       <div className="titlebar-no-drag flex shrink-0 items-center">{labels[name]}</div>
     );
-  const nameClass = cn('type-heading min-w-0 truncate', !sidebarCollapsed && 'pl-2');
+  // The breadcrumb: the project, then the task. The project gives way three
+  // times as fast as the name, which is what the row is about.
+  const crumb = (
+    <>
+      <span className="min-w-0 max-w-40 shrink-3 truncate">{project.name}</span>
+      <ChevronRight size={12} strokeWidth={1.8} className="-mx-1 shrink-0 text-icon" />
+    </>
+  );
+  const crumbClass = 'flex min-w-0 items-center gap-2.5';
+  const nameClass = 'type-heading min-w-0 truncate';
 
   return (
-    <div className="titlebar-drag flex h-11 shrink-0 items-center gap-2.5 pl-3 pr-2">
-      {sidebarCollapsed && (
-        <div className="titlebar-no-drag -mr-1">
-          <IconButton
-            title="Show sidebar"
-            shortcut={keybindings.toggleSidebar}
-            onClick={onToggleSidebar}
-          >
-            <PanelLeft size={14} strokeWidth={1.8} />
-          </IconButton>
-        </div>
-      )}
-      {/* The name and the labels, fitted by measurement (`headerFit`): the
-          name truncates down to NAME_MIN_PX, then the labels give way one at
+    <div className="titlebar-drag flex h-11 shrink-0 items-center gap-2.5 pl-2 pr-2">
+      <div className="titlebar-no-drag">
+        <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} />
+      </div>
+      {/* The breadcrumb and the labels, fitted by measurement (`headerFit`):
+          the breadcrumb truncates down to NAME_MIN_PX, then the labels give way one at
           a time, the token count first, the pull request last. */}
       <div
         ref={rootRef}
         className="relative flex min-w-0 flex-1 items-center gap-2.5 text-sm text-ink-3"
       >
-        <h1 className={nameClass}>{task.name}</h1>
+        <div className={crumbClass}>
+          {crumb}
+          <h1 className={nameClass}>{task.name}</h1>
+        </div>
         {label('branch')}
         {label('linked')}
         <div className="flex-1" />
@@ -165,7 +171,10 @@ export function TaskHeader({
           aria-hidden
           className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
         >
-          <div className={cn(nameClass, 'w-max')}>{task.name}</div>
+          <div className={cn(crumbClass, 'w-max')}>
+            {crumb}
+            <div className={nameClass}>{task.name}</div>
+          </div>
           {HEADER_LABELS.map((name) => (
             <div key={name} className="flex w-max">
               {labels[name]}

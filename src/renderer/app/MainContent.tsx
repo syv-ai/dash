@@ -1,9 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { FolderOpen, PanelLeft } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
-import { TaskHeader } from '@renderer/features/tasks/views';
-import { IconButton } from '@renderer/ui/components';
+import { SidebarToggle, TaskHeader } from '@renderer/features/tasks/views';
 import { EmptyState } from '@renderer/ui/primitives';
 import { useShallow } from 'zustand/react/shallow';
 import { useResource } from '@renderer/platform';
@@ -46,23 +45,14 @@ export function MainContent() {
   const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
-  const toggleSidebarBinding = useSettings((s) => s.keybindings.toggleSidebar);
 
-  // Without a task header the strip still drags the window and, with the
-  // sidebar collapsed, offers to bring it back.
+  // Without a task header the strip still drags the window and holds the
+  // sidebar's toggle, where the header has it.
   const bareStrip = (
     <div className="titlebar-drag flex h-11 shrink-0 items-center px-2">
-      {sidebarCollapsed && (
-        <div className="titlebar-no-drag">
-          <IconButton
-            title="Show sidebar"
-            shortcut={toggleSidebarBinding}
-            onClick={layout.actions.toggleSidebar}
-          >
-            <PanelLeft size={14} strokeWidth={1.8} />
-          </IconButton>
-        </div>
-      )}
+      <div className="titlebar-no-drag">
+        <SidebarToggle collapsed={sidebarCollapsed} onToggle={layout.actions.toggleSidebar} />
+      </div>
     </div>
   );
 

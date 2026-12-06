@@ -5,6 +5,7 @@ import { ProgressRing, RailItem, StatusDot } from '@renderer/ui/components';
 import { railInitials } from './railInitials';
 import { STATE_LABELS } from '@renderer/features/tasks';
 import type { TaskStateRow } from './taskStates';
+import { taskTooltip } from './taskTooltip';
 
 /** A session's ring (px): an 8px clearing between it and its dot, the
  *  rail's width around it. */
@@ -56,15 +57,13 @@ export function SessionRail({
             aria-label={`${task.name}: ${label}`}
             pressed={task.id === activeTaskId}
             onClick={() => onSelectTask(task.projectId, task.id)}
-            tooltip={{
-              title: task.name,
-              ...(reason ? { body: reason } : {}),
-              rows: [
-                ...(projectName ? [{ label: 'Project', value: projectName }] : []),
-                { label: 'State', value: label },
-                ...(pct !== null ? [{ label: 'Context', value: `${pct}%` }] : []),
-              ],
-            }}
+            tooltip={taskTooltip({
+              name: task.name,
+              reason,
+              projectName,
+              stateLabel: label,
+              contextPct: pct,
+            })}
           >
             <ProgressRing
               value={pct}
