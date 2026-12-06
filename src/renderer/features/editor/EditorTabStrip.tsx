@@ -29,8 +29,6 @@ interface Props {
   onClose(paths: string[]): void;
   /** Keep the preview tab open (double-click, or "Keep open"). */
   onPin(path: string): void;
-  /** Before the tabs (the file tree's toggle). */
-  leading?: ReactNode;
   /** At the strip's end, right-aligned: the editor's actions. */
   trailing?: ReactNode;
 }
@@ -54,7 +52,6 @@ export function EditorTabStrip({
   onSelect,
   onClose,
   onPin,
-  leading,
   trailing,
 }: Props) {
   useSyncExternalStore(subscribeDirty, dirtyVersion);
@@ -65,10 +62,9 @@ export function EditorTabStrip({
 
   return (
     <div className="@container/strip relative z-10 -mb-px flex h-9 shrink-0 items-center gap-0.5 pr-1">
-      {leading && <div className={folderStripSlot}>{leading}</div>}
       {/* Margins, not padding, keep tabs off the sheet's 12px corners so a
-          tab only ever meets its flat edge, scrolled or not: ml-3 (ml-1 after
-          the leading toggle, which clears it already); mr-2 plus the pr-1. */}
+          tab only ever meets its flat edge, scrolled or not: ml-3; mr-2 plus
+          the pr-1. */}
       <Tabs
         ref={trackRef}
         value={active}
@@ -76,8 +72,7 @@ export function EditorTabStrip({
         aria-label="Open files"
         className={cn(
           // Positioned: the open folder's shape scrolls with the tabs.
-          'scrollbar-none relative mr-2 flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto',
-          leading ? 'ml-1' : 'ml-3',
+          'scrollbar-none relative mr-2 ml-3 flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto',
         )}
       >
         <FolderTabIndicator active={active} />

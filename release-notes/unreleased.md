@@ -20,3 +20,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Task header:** The project's name leads the header, and the branch is a label.
 - **Window:** Dash opens at the full height of your screen.
 - **PRs:** A merged PR from a task in the project's own checkout no longer offers to archive it.
+- **Editor:** The editor opens between Claude's terminal and the task sidebar, which stays at the window's edge.

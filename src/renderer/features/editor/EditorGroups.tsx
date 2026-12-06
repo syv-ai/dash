@@ -124,11 +124,13 @@ export function EditorGroups({
     openPreview,
   });
   // Editor-wide, so once: the editor's top-right corner however it splits.
-  // Language servers show here only when unwell.
+  // Language servers show here only when unwell. The list's toggle is last,
+  // against the list column it folds.
   const editorActions = (
     <>
       {ws.git && <LspStatusIndicator worktree={cwd} />}
       {actions}
+      <TreeToggle />
     </>
   );
 
@@ -176,7 +178,6 @@ export function EditorGroups({
                     onSelect={(path) => ws.activateTab(index, path)}
                     onClose={(paths) => void closeTabs(index, paths)}
                     onPin={(path) => ws.pinTab(index, path)}
-                    leading={i === 0 ? <TreeToggle /> : undefined}
                     trailing={isLast ? editorActions : null}
                   />
                   <div className={cn('flex min-h-0 flex-1 flex-col', folderSheet)}>
