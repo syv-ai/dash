@@ -315,10 +315,11 @@ describe('narrow ⇄ expanded', () => {
     inspector.phase = 'live';
     expect(state().motion).toBeNull();
     await Promise.resolve();
-    // At once, no ease: the expanded width, the left sidebar's room taken.
+    // At once, no ease: the expanded width; the left sidebar is the app's,
+    // and stays as it was.
     expect(state()).toMatchObject({ motion: null, motionPhase: null, taskSidebarAnimating: false });
     expect(inspector.pct).toBeGreaterThan(26);
-    expect(left.collapsed).toBe(true);
+    expect(left.collapsed).toBe(false);
   });
 
   it('a panel unmounted before its deferred plan runs is not planned', async () => {
@@ -381,8 +382,26 @@ describe('a task switch', () => {
     expect(state().expanded).toBe(false);
     landed();
     expect(inspector.pct).toBe(26);
-    // The left sidebar expanding lent comes back.
+    // The left sidebar is the app's: still lent, whichever task is open.
+    expect(left.collapsed).toBe(true);
+  });
+
+  it("never moves the left sidebar; the user's own narrowing gives back what expanding lent", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    openFile();
+    await settle();
+    const expandedPct = inspector.pct;
+    useProjects.setState({ activeTaskId: 't2' });
+    useProjects.setState({ activeTaskId: 't1' });
+    landed();
+    expect(left.collapsed).toBe(true);
+    // The lent room still counts: the same expanded width as before the switch.
+    expect(inspector.pct).toBeCloseTo(expandedPct, 5);
+    layout.actions.narrowEditor();
+    await settle();
     expect(left.collapsed).toBe(false);
+    expect(left.pct).toBeCloseTo(pctOf(240), 5);
   });
 
   it('to an expanded task lands at the expanded width at once, without waiting for the editor', () => {
@@ -393,7 +412,7 @@ describe('a task switch', () => {
     useProjects.setState({ activeTaskId: 't1' });
     landed();
     expect(inspector.pct).toBeGreaterThan(26);
-    expect(left.collapsed).toBe(true);
+    expect(left.collapsed).toBe(false);
   });
 
   it("mid-ease of the user's own expand lands the new task and leaves no flag to ease the next move", async () => {
@@ -405,7 +424,8 @@ describe('a task switch', () => {
     useProjects.setState({ activeTaskId: 't2' });
     landed();
     expect(inspector.pct).toBe(26);
-    expect(left.collapsed).toBe(false);
+    // The user's expand landed, its lending with it.
+    expect(left.collapsed).toBe(true);
     await settle();
     landed();
   });
@@ -462,7 +482,7 @@ describe('a task switch', () => {
     landed();
   });
 
-  it('to an expanded task behind the rail gives back the left sidebar at once', async () => {
+  it('to a task behind the rail leaves the left sidebar as it was', async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount();
     openFile();
@@ -472,7 +492,7 @@ describe('a task switch', () => {
     useProjects.setState({ activeTaskId: 't2' });
     landed();
     expect(inspector.collapsed).toBe(true);
-    expect(left.collapsed).toBe(false);
+    expect(left.collapsed).toBe(true);
   });
 });
 

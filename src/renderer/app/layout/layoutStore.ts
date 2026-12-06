@@ -289,7 +289,10 @@ export function createLayout() {
   // at once: switching is frequent, and an ease per switch is a lot of
   // movement and a relayout of the terminal and editor on every frame. No
   // hold, and going narrow measures no list (it would be the outgoing
-  // task's). The user's own moves keep the motion.
+  // task's). The user's own moves keep the motion. A landing never moves the
+  // left sidebar: it is the app's, not the task's, so it looks the same
+  // whichever task is open; only the user's own expand lends it and their
+  // own narrowing gives it back.
   const planExpanded = (expanded: boolean, lands = false) => {
     cancelExpandPlan();
     cancelExpandPlan = () => {};
@@ -306,17 +309,22 @@ export function createLayout() {
     const widths = loadInspectorWidths();
     // Expanding collapses the left sidebar; going narrow restores it if
     // expanding did.
-    const collapseLeft = expanded && !left.isCollapsed();
-    const restoreLeft = !expanded && leftFreedByExpand !== null && left.isCollapsed();
-    const freedPct = collapseLeft ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100 : 0;
+    // The room (%) the left sidebar lent an earlier expand and still lends:
+    // a switch keeps it lent, so every task's expanded layout counts it.
+    const lentPct = leftFreedByExpand !== null && left.isCollapsed() ? leftFreedByExpand : 0;
+    const collapseLeft = !lands && expanded && !left.isCollapsed();
+    const restoreLeft = !lands && !expanded && lentPct > 0;
+    const freedPct = collapseLeft
+      ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100
+      : lentPct;
     if (!collapsed) {
       // The expanded width is kept without the room the left sidebar lent it.
       saveInspectorWidth(
         expanded ? 'narrow' : 'expanded',
-        panel.getSize().asPercentage - (restoreLeft ? (leftFreedByExpand ?? 0) : 0),
+        panel.getSize().asPercentage - (expanded ? 0 : lentPct),
       );
     }
-    if (!expanded) leftFreedByExpand = null;
+    if (!lands && !expanded) leftFreedByExpand = null;
     if (!expanded && !collapsed && useListFold.getState().listFolded) {
       // The column rests on its rail beside the editor: closing the editor
       // leaves the sidebar on its rail, not opened narrow. The split holds
