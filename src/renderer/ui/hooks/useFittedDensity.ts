@@ -20,8 +20,8 @@ export function firstFitting<D>(
  * copies of the row, one per measured density, widest first; `rootRef` is the
  * room it has. `pick` turns the room and the copies' widths into a density.
  * Re-measures as either resizes. `needs`: the copies' natural widths, rounded
- * up (empty until measured); `onNeeds` hears them as they change, from the
- * measurement itself, so a host that keeps room for the row needs no effect.
+ * up (empty until measured); `onNeeds` hears them, 1px over, as they change,
+ * from the measurement itself, so a host that keeps room for the row needs no effect.
  */
 export function useFittedDensity<D>(
   pick: (available: number, needs: readonly number[]) => D,
@@ -65,9 +65,17 @@ export function useFittedDensity<D>(
       const same = (was: readonly number[]) =>
         was.length === rounded.length && was.every((w, i) => w === rounded[i]);
       setNeeds((was) => (same(was) ? was : rounded));
-      if (!same(reported)) {
-        reported = rounded;
-        onNeedsRef.current?.(rounded);
+      // A copy's subpixel width shifts by a hair as the row moves (its left
+      // edge lands on another fraction), and its ceiling ticks by 1px. Hosts
+      // turn the report into a panel's min size, and react-resizable-panels
+      // drops a drag in progress whenever a constraint changes: the report
+      // carries 1px of headroom and changes only when a width leaves it.
+      const roomy = (was: readonly number[]) =>
+        was.length === rounded.length &&
+        was.every((w, i) => w - 1 <= rounded[i]! && rounded[i]! <= w);
+      if (!roomy(reported)) {
+        reported = rounded.map((w) => w + 1);
+        onNeedsRef.current?.(reported);
       }
       setDensity(pickRef.current(root.clientWidth, widths));
     };

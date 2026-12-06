@@ -45,7 +45,7 @@ export async function wheelChecks({ inPage, check, send }) {
     const label = ${JSON.stringify(view)};
     const files = tabs(label).find((t) => t.innerText.trim().startsWith('Files'));
     if (selected(label) !== 'Files') { files?.click(); await wait(800); }
-    const item = await until(() => document.querySelector('[role=tree] [role=treeitem]'));
+    const item = await until(() => document.querySelector('#changes [role=tree] [role=treeitem]'));
     if (!item) return { item: false };
     const panel = item.closest('[data-wheel-tabs]');
     await swipe(item, 60);

@@ -544,7 +544,11 @@ export async function editorTabChecks({ inPage, check, send }) {
       press(t.querySelector('[aria-label^="Close"]'));
       await wait(300);
     }
-    await until(() => !group(label) || tabs(label).length === 0);
+    // The last tab's close closes the editor, and the list moves back to the
+    // narrow column: its rows are gone for a moment on the way.
+    await until(() => !group(label));
+    await until(() => rowOf(paths[0]));
+    if (!rowOf(paths[0])) return { paths, lost: [...document.querySelectorAll('[role=treeitem]')].map((row) => row.dataset.key) };
     rowOf(paths[0]).click();
     await until(() => editorTab(names[0]));
     const previewed = editorTab(names[0])?.title ?? null;
