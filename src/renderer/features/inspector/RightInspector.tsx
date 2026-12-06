@@ -568,8 +568,7 @@ export function RightInspector({
               {editorMounted && (
                 <div
                   className={cn(
-                    // pr-2: the gutter between the editor and the list.
-                    split ? 'h-full pr-2' : 'hidden',
+                    split ? 'h-full' : 'hidden',
                     editorMotionClass(motion),
                     landedSplit && 'motion-safe:animate-fade-in',
                   )}
@@ -629,10 +628,13 @@ export function RightInspector({
                       mounted out of sight, held at its width against the
                       window's edge and faded as it folds and unfolds. */}
                   <HeldFrame held={treeHeld} railed={treeRailed} anchor="end">
-                    {treeRailed && rail(unfoldFromRail)}
+                    {/* pl-2: the gutter between the editor and the column, inside
+                        the list's panel, so the column is as wide as the
+                        narrow sidebar's (`SIDEBAR_GUTTER_PX`). */}
+                    {treeRailed && <div className="h-full pl-2">{rail(unfoldFromRail)}</div>}
                     <div
                       ref={listColumn.columnRef}
-                      className={cn('h-full min-h-0', treeRailed && 'hidden')}
+                      className={cn('h-full min-h-0 pl-2', treeRailed && 'hidden')}
                     >
                       <MovableSlot host={column.host} />
                     </div>

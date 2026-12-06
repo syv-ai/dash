@@ -74,7 +74,7 @@ const RAILS = [
   {
     name: 'list column',
     id: 'list',
-    out: 1,
+    out: -1,
     shut: `clickOn('[aria-label="Hide files"]')`,
     open: `clickOn('#list [aria-label="Show task sidebar"]')`,
     by: 'a click on the rail',
