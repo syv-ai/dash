@@ -18,6 +18,10 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** Hover a task's name for its full name, project, branch, state and context.
 - **Sidebar:** The show/hide sidebar button stays at the start of the main pane's top row.
 - **Task header:** The project's name leads the header, and the branch is a label.
-- **Window:** Dash opens at the full height of your screen.
+- **Window:** Dash opens at the full height of your screen, and wider where the screen has room.
 - **PRs:** A merged PR from a task in the project's own checkout no longer offers to archive it.
 - **Editor:** The editor opens between Claude's terminal and the task sidebar, which stays at the window's edge.
+- **Editor:** The editor opens wide enough for 95 columns where the window has room; your own width is kept after.
+- **Editor:** Closing the last tab closes the editor.
+- **Task sidebar:** ⌘⌥B and "Hide task sidebar" keep an open editor and fold only the sidebar.
+- **Task sidebar:** Details shows at the sidebar's width, beside an open editor.

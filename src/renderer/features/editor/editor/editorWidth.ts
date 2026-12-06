@@ -5,9 +5,10 @@ export const EDITOR_FONT_PX = 12;
  *  to spare, so a line a little over the limit still reads whole. */
 export const EDITOR_DEFAULT_COLUMNS = 95;
 
-/** What an editor draws beside its text (px): the line numbers, the room for
- *  the diff's signs or the comment icons, the scroll rail and its sheet's sides. */
-const EDITOR_CHROME_PX = 120;
+/** What an editor draws beside its text (px), at its widest: three digits of
+ *  line numbers (22) and the comment icons' room (30), the scrollbar (12) and
+ *  its sheet's sides (10), measured in a running Dash. */
+const EDITOR_CHROME_PX = 76;
 
 /** Monaco's own default family per platform, which Dash doesn't override. */
 const FONT_STACK = 'Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace';

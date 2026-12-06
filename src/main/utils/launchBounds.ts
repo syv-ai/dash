@@ -5,8 +5,10 @@ export interface Rect {
   height: number;
 }
 
-/** The window's width at launch, where the display has it. */
-const LAUNCH_WIDTH = 1400;
+/** The window's width at launch, where the display has it: the least at
+ *  which an editor opened beside Claude's terminal and the task sidebar, both
+ *  at their defaults, shows its default 95 columns. */
+const LAUNCH_WIDTH = 1520;
 
 /** Dash's layout below these has no room for its three columns. */
 export const MIN_WINDOW = { width: 1200, height: 800 };
