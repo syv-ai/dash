@@ -149,9 +149,12 @@ export function App() {
                   xterm re-lay out once shown. */}
               {/* Held at its width while it eases (`sidebarMotion`), clipped
                   here (the panel itself would scroll); its content doesn't
-                  fade, its rail fades in as it comes. */}
+                  fade, its rail fades in as it comes. Against the right: the
+                  panel's left edge is the one that moves, so the list stays
+                  where it is and the editor comes out from under the edge. */}
               <HeldFrame
                 held={sidebarMotion && { width: sidebarMotion.width }}
+                anchor="end"
                 railed={taskRailed}
                 bodyRef={refs.inspectorBody}
               >

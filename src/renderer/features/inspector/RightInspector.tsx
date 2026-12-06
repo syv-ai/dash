@@ -133,9 +133,10 @@ interface RightInspectorProps {
 const REVIEW_LIST_MIN_PX = 320;
 
 /**
- * The task sidebar: its usage, the view switch, and the list (and, expanded,
- * the editor) over the task's terminals, which stay mounted throughout so the
- * shell is never re-attached.
+ * The task sidebar: its usage, the view switch and the list over the task's
+ * terminals, which stay mounted throughout so the shell is never re-attached;
+ * expanded, the editor at its left, beside Claude's terminal, so the column
+ * keeps its place at the window's edge.
  */
 export function RightInspector({
   task,
@@ -237,7 +238,7 @@ export function RightInspector({
     onShow({ terminal });
   };
   // The folded list column's rail: the pick, unfolding the column beside
-  // the editor; the terminal opens its drawer under the editor.
+  // the editor; the terminal opens its drawer in it.
   const unfoldFromRail = ({ view: on, terminal }: RailShow) => {
     nav.unfoldFromRail(on);
     if (!terminal) return;
@@ -502,20 +503,35 @@ export function RightInspector({
     </PortsDrawerWrapper>
   );
 
-  // The column's top (usage, banner, view row) and its sheet move between
-  // the one column (narrow) and the split's list column (expanded) without
-  // remounting: a remount re-measured them in the list panel before
-  // it had a width (headers wrapping, usage dropping its rings), painting a
-  // jump before the motion, and reset the tree's open folders and scroll.
-  // Split, `list` is the tree.
-  const top = useMovable(
-    <>
+  // The sidebar's column (usage, banner, view row, the sheet over the task's
+  // terminals) moves between the one panel (narrow) and the split's list
+  // panel (expanded) without remounting: a remount would re-attach the
+  // shells, re-measure the column in a panel that has no width yet (headers
+  // wrapping, usage dropping its rings), painting a jump before the motion,
+  // and reset the tree's open folders and scroll. Split, `list` is the tree.
+  const column = useMovable(
+    <div className="flex h-full min-h-0 flex-col">
       {usage}
       {banner}
       {header}
-    </>,
+      <div className="min-h-0 flex-1">
+        <ShellDrawerWrapper
+          taskId={task.id}
+          cwd={task.path}
+          collapsed={shellDrawerCollapsed}
+          label={task.useWorktree ? 'Worktree' : 'Terminal'}
+          terminalBg={terminalTheme.background}
+          panelRef={shellDrawerRef}
+          animating={shellDrawerAnimating}
+          onAnimate={() => setShellDrawerAnimating(true)}
+          onCollapse={() => settleShellDrawer(true)}
+          onExpand={() => settleShellDrawer(false)}
+        >
+          {withPorts(onSheet(list))}
+        </ShellDrawerWrapper>
+      </div>
+    </div>,
   );
-  const sheet = useMovable(withPorts(onSheet(list)));
 
   // The rail: the collapsed sidebar's, and the expanded one's list column
   // folded; `onShow` shows what it was clicked for.
@@ -533,20 +549,69 @@ export function RightInspector({
         className={cn('flex h-full min-w-0 flex-col bg-ground pt-2 pr-2 pb-2', railed && 'hidden')}
         style={{ '--sheet-bg': terminalTheme.background } as CSSProperties}
       >
-        {top.portal}
-        {sheet.portal}
+        {column.portal}
         <div className="min-h-0 flex-1">
           <ResizablePanelGroup
             orientation="horizontal"
             defaultLayout={
-              split ? { list: listColumn.width, main: 100 - listColumn.width } : undefined
+              split ? { main: 100 - listColumn.width, list: listColumn.width } : undefined
             }
             onLayoutChanged={listColumn.onLayoutChanged}
           >
-            {/* Mounted only while split, ahead of "main", which keeps its place
-              in the tree either way: the terminals below never remount. */}
+            {/* The editor's panel, at the sidebar's left: beside Claude's
+                terminal, so the list keeps its place at the window's edge as
+                the editor opens and closes. Always mounted (narrow, it holds
+                the column instead), so an open editor is never remounted. */}
+            <ResizablePanel id="main" minSize="40%">
+              {/* Mounted while open, out of sight while narrow: its tabs,
+                  scroll and unsaved edits wait for the next file to open. */}
+              {editorMounted && (
+                <div
+                  className={cn(
+                    // pr-2: the gutter between the editor and the list.
+                    split ? 'h-full pr-2' : 'hidden',
+                    editorMotionClass(motion),
+                    landedSplit && 'motion-safe:animate-fade-in',
+                  )}
+                >
+                  <EditorSheet closeBinding={keybindings.closeDiff} onClose={onCloseDiff}>
+                    <Suspense fallback={null}>
+                      <EditorGroups
+                        ws={ws}
+                        layers={paneLayers}
+                        onOpenCommit={openCommitInGraph}
+                        onNavigateToComment={review.navigate}
+                        terminalTheme={terminalTheme}
+                        isDark={isDark}
+                        actions={
+                          <IconButton
+                            size="sm"
+                            title="Close editor"
+                            shortcut={keybindings.closeDiff}
+                            onClick={onCloseDiff}
+                          >
+                            <X size={14} strokeWidth={1.8} />
+                          </IconButton>
+                        }
+                      />
+                    </Suspense>
+                  </EditorSheet>
+                </div>
+              )}
+              {!split && <MovableSlot host={column.host} />}
+            </ResizablePanel>
+            {/* Mounted only while split, after "main", which keeps its place
+                in the tree either way. */}
             {split && (
               <>
+                {/* A press (a drag, the double click that resets) or a key on
+                    it makes the width that follows the user's. */}
+                <ResizableHandle
+                  onPointerDown={listColumn.gesture}
+                  onKeyDown={listColumn.gesture}
+                  // Back to the mode's default, kept as the user's choice.
+                  onDoubleClick={listColumn.reset}
+                />
                 <ResizablePanel
                   id="list"
                   // Where it splits (`listColumn.width`); the divider's double click
@@ -560,90 +625,21 @@ export function RightInspector({
                   maxSize={reviewing ? '60%' : '50%'}
                   {...treePanel}
                 >
-                  {/* Folded, the rail; the column stays mounted out of
-                      sight (its tree's open folders and scroll), held at its
-                      width and faded as it folds and unfolds. */}
-                  <HeldFrame held={treeHeld} railed={treeRailed}>
-                    {treeRailed && <div className="h-full pr-2">{rail(unfoldFromRail)}</div>}
+                  {/* Folded, the rail; the column (its terminals too) stays
+                      mounted out of sight, held at its width against the
+                      window's edge and faded as it folds and unfolds. */}
+                  <HeldFrame held={treeHeld} railed={treeRailed} anchor="end">
+                    {treeRailed && rail(unfoldFromRail)}
                     <div
                       ref={listColumn.columnRef}
-                      className={cn('flex h-full min-h-0 flex-col pr-2', treeRailed && 'hidden')}
+                      className={cn('h-full min-h-0', treeRailed && 'hidden')}
                     >
-                      <MovableSlot host={top.host} />
-                      <div className="min-h-0 flex-1">
-                        <MovableSlot host={sheet.host} />
-                      </div>
+                      <MovableSlot host={column.host} />
                     </div>
                   </HeldFrame>
                 </ResizablePanel>
-                {/* A press (a drag, the double click that resets) or a key on
-                  it makes the width that follows the user's. */}
-                <ResizableHandle
-                  onPointerDown={listColumn.gesture}
-                  onKeyDown={listColumn.gesture}
-                  // Back to the mode's default, kept as the user's choice.
-                  onDoubleClick={listColumn.reset}
-                />
               </>
             )}
-            <ResizablePanel id="main" minSize="40%">
-              {/* The usage and view row lead the one column; split, they lead
-                the list's, and the editor runs the full height. They sit
-                ahead of the terminals, which keep their place either way. */}
-              <div className="flex h-full min-h-0 flex-col">
-                {!split && <MovableSlot host={top.host} />}
-                <div className="min-h-0 flex-1">
-                  <ShellDrawerWrapper
-                    taskId={task.id}
-                    cwd={task.path}
-                    collapsed={shellDrawerCollapsed}
-                    label={task.useWorktree ? 'Worktree' : 'Terminal'}
-                    terminalBg={terminalTheme.background}
-                    panelRef={shellDrawerRef}
-                    animating={shellDrawerAnimating}
-                    onAnimate={() => setShellDrawerAnimating(true)}
-                    onCollapse={() => settleShellDrawer(true)}
-                    onExpand={() => settleShellDrawer(false)}
-                  >
-                    {/* Mounted while open, out of sight while narrow: its tabs,
-                    scroll and unsaved edits wait for the next file to open. */}
-                    {editorMounted && (
-                      <div
-                        className={cn(
-                          split ? 'h-full' : 'hidden',
-                          editorMotionClass(motion),
-                          landedSplit && 'motion-safe:animate-fade-in',
-                        )}
-                      >
-                        <EditorSheet closeBinding={keybindings.closeDiff} onClose={onCloseDiff}>
-                          <Suspense fallback={null}>
-                            <EditorGroups
-                              ws={ws}
-                              layers={paneLayers}
-                              onOpenCommit={openCommitInGraph}
-                              onNavigateToComment={review.navigate}
-                              terminalTheme={terminalTheme}
-                              isDark={isDark}
-                              actions={
-                                <IconButton
-                                  size="sm"
-                                  title="Close editor"
-                                  shortcut={keybindings.closeDiff}
-                                  onClick={onCloseDiff}
-                                >
-                                  <X size={14} strokeWidth={1.8} />
-                                </IconButton>
-                              }
-                            />
-                          </Suspense>
-                        </EditorSheet>
-                      </div>
-                    )}
-                    {!split && <MovableSlot host={sheet.host} />}
-                  </ShellDrawerWrapper>
-                </div>
-              </div>
-            </ResizablePanel>
           </ResizablePanelGroup>
         </div>
       </div>
