@@ -15,11 +15,11 @@ interface MarkProps {
   children: React.ReactNode;
 }
 
-/** One box for every mark, so a row's marks sit evenly whatever they are; a
- *  pressable one's is its target. Pulled in 3px a side: the 11px glyphs then
- *  sit 3px apart, close enough to read as one run after the name. A count's
- *  box grows with its digits. */
-const BOX = '-mx-0.75 h-4 min-w-4 justify-center text-xs';
+/** Every mark has one box (the badge's `mark` size), so a row's marks sit
+ *  evenly whatever they are; a pressable one's is its target. Pulled in 3px a
+ *  side: the 11px glyphs then sit 3px apart, close enough to read as one run
+ *  after the name. */
+const PULL = '-mx-0.75';
 
 /**
  * A mark after a row's name (`ListRow`'s `badges`): what the task or project
@@ -30,7 +30,7 @@ const BOX = '-mx-0.75 h-4 min-w-4 justify-center text-xs';
 export function RowMark({ tip, label, tone = 'bare', children }: MarkProps) {
   return (
     <Tooltip content={tip}>
-      <Badge role="img" aria-label={label} tone={tone} className={BOX}>
+      <Badge role="img" aria-label={label} tone={tone} size="mark" className={PULL}>
         {children}
       </Badge>
     </Tooltip>
@@ -58,8 +58,9 @@ export function RowMarkButton({
     <Tooltip content={tip}>
       <BadgeButton
         tone={tone}
+        size="mark"
         aria-label={label}
-        className={cn(BOX, className)}
+        className={cn(PULL, className)}
         onClick={(e) => {
           e.stopPropagation();
           onClick?.(e);

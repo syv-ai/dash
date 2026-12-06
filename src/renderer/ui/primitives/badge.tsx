@@ -34,6 +34,9 @@ export const badgeVariants = cva(
         sm: 'h-4.5 px-1.5 text-xs',
         md: 'h-5.5 px-2 text-xs',
         icon: 'size-4.5 justify-center',
+        // A mark after a row's name (`RowMark`): an 11px glyph's box, which
+        // a count widens with its digits.
+        mark: 'h-4 min-w-4 justify-center px-0.5 text-xs',
       },
       // `normal` for a label that reads as a value, not a mark: the token
       // count and the task header's model.
