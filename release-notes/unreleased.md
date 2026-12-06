@@ -23,6 +23,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Editor:** The editor opens between Claude's terminal and the task sidebar, which stays at the window's edge.
 - **Editor:** The editor opens wide enough for 95 columns where the window has room; your own width is kept after.
 - **Editor:** Closing the last tab closes the editor.
-- **Task sidebar:** ⌘⌥B and "Hide task sidebar" keep an open editor and fold only the sidebar.
+- **Task sidebar:** ⌘⌥B folds only the sidebar beside the editor, and it stays hidden as the editor closes.
 - **Task sidebar:** Details shows at the sidebar's width, beside an open editor.
 - **Layout:** Dragging a sidebar's edge no longer stops partway through.

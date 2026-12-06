@@ -490,6 +490,23 @@ describe('collapsed', () => {
     expect(useListFold.getState().listFolded).toBe(false);
   });
 
+  it('closing the editor beside a folded column leaves the sidebar on its rail; showing opens it narrow', async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.toggleInspector();
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(inspector.collapsed).toBe(true);
+    expect(state().expanded).toBe(false);
+    expect(useListFold.getState().listFolded).toBe(false);
+    expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
+    expect(left.collapsed).toBe(false);
+    layout.actions.toggleInspector();
+    await settle();
+    expect(inspector.pct).toBeCloseTo(26, 5);
+  });
+
   it('hiding holds the content at its width, then collapses to the rail; showing comes back at that width', async () => {
     mount();
     layout.actions.toggleInspector();

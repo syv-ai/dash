@@ -317,6 +317,33 @@ export function createLayout() {
       );
     }
     if (!expanded) leftFreedByExpand = null;
+    if (!expanded && !collapsed && useListFold.getState().listFolded) {
+      // The column rests on its rail beside the editor: closing the editor
+      // leaves the sidebar on its rail, not opened narrow. The split holds
+      // through the ease (the column stays folded at the edge), and the next
+      // show opens at the narrow width.
+      shownPct = widths.narrow;
+      const rail = () => {
+        if (inspector !== panel) return;
+        panel.collapse();
+        if (restoreLeft) left.expand();
+      };
+      const done = () => {
+        useListFold.getState().setListFolded(false);
+        settleClose();
+      };
+      if (lands) {
+        motion.land({ move: rail, done });
+        return;
+      }
+      cancelExpandPlan = runMotion({
+        hold: { width: Math.round(panel.getSize().inPixels), to: 'narrow' },
+        movesLeft: restoreLeft,
+        move: rail,
+        done,
+      });
+      return;
+    }
     let width = widthOnExpandedToggle({ expanded, collapsed, widths });
     let listPct: number | undefined;
     if (width !== null && expanded) {
