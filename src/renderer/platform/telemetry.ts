@@ -29,9 +29,19 @@ export function reportError(source: ErrorSource, error: unknown): void {
   }
 }
 
+/**
+ * Chromium raises this when a ResizeObserver callback resizes what it
+ * observes; the spec defers those notifications to the next frame, so
+ * nothing is lost, and it carries no stack to act on.
+ */
+const RESIZE_OBSERVER_LOOP = /^ResizeObserver loop/;
+
 /** Report the renderer's uncaught errors and unhandled rejections, until the returned stop. */
 export function installErrorReporting(): () => void {
-  const onError = (e: ErrorEvent) => reportError('window', e.error ?? e.message);
+  const onError = (e: ErrorEvent) => {
+    if (!e.error && RESIZE_OBSERVER_LOOP.test(e.message)) return;
+    reportError('window', e.error ?? e.message);
+  };
   const onRejection = (e: PromiseRejectionEvent) => reportError('unhandledrejection', e.reason);
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
