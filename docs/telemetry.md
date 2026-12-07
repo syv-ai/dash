@@ -48,7 +48,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 | `app_update_failed`     | a check, download or install fails, once per stage and code per run      | `stage` (`check`, `download`, `install`), `error_code`, `from_version`, `to_version` (when known) |
 | `claude_cli_missing`    | the `claude --version` probe finds no Claude Code CLI, once per run      |                                                                                                   |
 
-`error_code` is electron-updater's or Node's code (`ERR_UPDATER_…`, `ENOTFOUND`) when identifier-shaped, else `unknown`; never the message. `app_update_installed` counts any version change, a manual install included. Claude Code authentication failures are `turn_failed` with `error_type = authentication_failed` (StopFailure is the only place Dash sees them), so there is no separate event; `platform` is on every event.
+`error_code` is electron-updater's or Node's code (`ERR_UPDATER_…`, `ENOTFOUND`) when identifier-shaped, else Chromium's network error named in the message (`net::ERR_INTERNET_DISCONNECTED`), else `unknown`; never the message itself. `app_update_installed` counts any version change, a manual install included. Claude Code authentication failures are `turn_failed` with `error_type = authentication_failed` (StopFailure is the only place Dash sees them), so there is no separate event; `platform` is on every event.
 
 ### Projects and tasks
 

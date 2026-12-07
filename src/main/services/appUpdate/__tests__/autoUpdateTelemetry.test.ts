@@ -50,4 +50,14 @@ describe('updateErrorCode', () => {
     expect(updateErrorCode({ code: 42 })).toBe('unknown');
     expect(updateErrorCode('boom')).toBe('unknown');
   });
+
+  it("names Chromium's network error from the message, and nothing else of it", () => {
+    expect(updateErrorCode(new Error('net::ERR_INTERNET_DISCONNECTED'))).toBe(
+      'net::ERR_INTERNET_DISCONNECTED',
+    );
+    expect(updateErrorCode(new Error('at /Users/me/x: net::ERR_NAME_NOT_RESOLVED'))).toBe(
+      'net::ERR_NAME_NOT_RESOLVED',
+    );
+    expect(updateErrorCode(new Error('Cannot parse releases feed'))).toBe('unknown');
+  });
 });

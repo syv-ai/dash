@@ -4,10 +4,16 @@ import type { TelemetryEvent } from '@main/services/telemetry';
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
 
-/** An error's `code` when it is identifier-shaped, else `unknown`. */
+/** Chromium's network errors (offline, DNS) reach the updater as a bare
+ *  message, `net::ERR_INTERNET_DISCONNECTED`, with no `code`. */
+const NET_ERROR = /\bnet::(ERR_[A-Z0-9_]{1,40})\b/;
+
+/** An error's `code` when it is identifier-shaped, else its Chromium network error, else `unknown`. */
 export function updateErrorCode(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && ERROR_CODE.test(code) ? code : 'unknown';
+  const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
+  if (typeof code === 'string' && ERROR_CODE.test(code)) return code;
+  const net = typeof message === 'string' ? NET_ERROR.exec(message) : null;
+  return net ? `net::${net[1]}` : 'unknown';
 }
 
 /** Where in the update a failure happened, from the status it failed in. */
