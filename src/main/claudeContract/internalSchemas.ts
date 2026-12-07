@@ -73,8 +73,8 @@ const usageSchema = z.looseObject({
   cache_read_input_tokens: opt(z.number()),
 });
 
-/** The model families claudePricing prices; any other model id is priced as Sonnet. */
-const PRICED_MODEL = /opus|sonnet|haiku/i;
+/** The model families claudePricing prices; any other model id is priced as Sonnet 4. */
+const PRICED_MODEL = /opus|sonnet|haiku|fable|mythos/i;
 
 /**
  * Drift in one transcript message Dash totals: usage of the wrong shape, or a

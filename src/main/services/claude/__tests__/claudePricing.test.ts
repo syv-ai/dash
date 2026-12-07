@@ -1,43 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { computeCostUsd, resolveModelFamily } from '../claudePricing';
+import { computeCostUsd } from '../claudePricing';
 
-describe('resolveModelFamily', () => {
-  it('maps opus 4.x ids to opus', () => {
-    expect(resolveModelFamily('claude-opus-4-8')).toBe('opus');
-    expect(resolveModelFamily('claude-opus-4-7')).toBe('opus');
-    expect(resolveModelFamily('claude-opus-4')).toBe('opus');
-  });
-
-  it('maps sonnet 4.x ids to sonnet', () => {
-    expect(resolveModelFamily('claude-sonnet-4-6')).toBe('sonnet');
-    expect(resolveModelFamily('claude-sonnet-4-5-20250929')).toBe('sonnet');
-  });
-
-  it('maps haiku 4.x ids to haiku', () => {
-    expect(resolveModelFamily('claude-haiku-4-5-20251001')).toBe('haiku');
-  });
-
-  it('falls back to sonnet for unknown ids', () => {
-    expect(resolveModelFamily('claude-future-9-0')).toBe('sonnet');
-    expect(resolveModelFamily(undefined)).toBe('sonnet');
-  });
-});
+const MTOK = {
+  input_tokens: 1_000_000,
+  output_tokens: 1_000_000,
+  cache_read_input_tokens: 1_000_000,
+};
 
 describe('computeCostUsd', () => {
-  it('computes opus 4.x cost: 15/MTok input, 75/MTok output, 1.5/MTok cache-read', () => {
-    const cost = computeCostUsd(
-      { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 },
-      'claude-opus-4-7',
-    );
-    expect(cost).toBeCloseTo(15 + 75 + 1.5, 6);
+  it.each([
+    ['claude-fable-5-2', 8 + 40 + 0.2],
+    ['claude-mythos-5-1', 10 + 50 + 1],
+    ['claude-opus-5-5', 4 + 20 + 0.2],
+    ['claude-opus-4-7', 5 + 25 + 0.5],
+    ['claude-opus-4-5-20251101', 5 + 25 + 0.5],
+    ['claude-opus-4-1', 15 + 75 + 1.5],
+    ['claude-sonnet-5-5', 2 + 10 + 0.1],
+    ['claude-sonnet-4-6', 3 + 15 + 0.3],
+    ['claude-haiku-5-5', 0.1 + 0.5 + 0.01],
+    ['claude-haiku-4-5-20251001', 1 + 5 + 0.1],
+    ['claude-future-9-0', 3 + 15 + 0.3],
+  ])('prices %s at its list rate', (model, expected) => {
+    expect(computeCostUsd(MTOK, model)).toBeCloseTo(expected, 6);
   });
 
-  it('computes sonnet 4.x cost: 3/MTok input, 15/MTok output, 0.3/MTok cache-read', () => {
-    const cost = computeCostUsd(
-      { input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 },
-      'claude-sonnet-4-6',
-    );
-    expect(cost).toBeCloseTo(3 + 15 + 0.3, 6);
+  it('prices an unnamed model as Sonnet 4', () => {
+    expect(computeCostUsd(MTOK, undefined)).toBeCloseTo(3 + 15 + 0.3, 6);
   });
 
   it('handles missing usage fields as 0', () => {

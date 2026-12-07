@@ -12,3 +12,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Usage:** Task cost estimates use each model's own price, Fable and Mythos included; Opus 4.5+ no longer reads 3× high.

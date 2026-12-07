@@ -1,31 +1,47 @@
 import type { TokenUsage } from '@shared/sessionTypes';
 
-type ModelFamily = 'opus' | 'sonnet' | 'haiku';
-
 interface Rates {
   inputPerMTok: number;
   outputPerMTok: number;
   cacheReadPerMTok: number;
-  cacheWriteMultiplier: number;
 }
 
-const RATES: Record<ModelFamily, Rates> = {
-  opus: { inputPerMTok: 15, outputPerMTok: 75, cacheReadPerMTok: 1.5, cacheWriteMultiplier: 1.25 },
-  sonnet: { inputPerMTok: 3, outputPerMTok: 15, cacheReadPerMTok: 0.3, cacheWriteMultiplier: 1.25 },
-  haiku: { inputPerMTok: 1, outputPerMTok: 5, cacheReadPerMTok: 0.1, cacheWriteMultiplier: 1.25 },
-};
+/** A five-minute cache write costs 1.25× the input rate on every model. */
+const CACHE_WRITE_MULTIPLIER = 1.25;
 
-export function resolveModelFamily(modelId: string | undefined): ModelFamily {
-  if (!modelId) return 'sonnet';
-  const id = modelId.toLowerCase();
-  if (id.includes('opus')) return 'opus';
-  if (id.includes('haiku')) return 'haiku';
-  return 'sonnet';
+const rates = (input: number, output: number, cacheRead = input / 10): Rates => ({
+  inputPerMTok: input,
+  outputPerMTok: output,
+  cacheReadPerMTok: cacheRead,
+});
+
+/**
+ * List prices by model id, most specific first: prices change within a family
+ * (Opus 4.1 costs three times Opus 4.5), so a family name alone misprices.
+ */
+const PRICES: readonly (readonly [RegExp, Rates])[] = [
+  [/(fable|mythos)-5-2/, rates(8, 40, 0.2)],
+  [/fable|mythos/, rates(10, 50)],
+  [/opus-5-5/, rates(4, 20, 0.2)],
+  [/opus-(5|4-[5-9])/, rates(5, 25)],
+  [/opus/, rates(15, 75)],
+  [/sonnet-5-5/, rates(2, 10, 0.1)],
+  [/sonnet-5/, rates(2, 10)],
+  [/haiku-5-5/, rates(0.1, 0.5)],
+  [/haiku/, rates(1, 5)],
+];
+
+/** Sonnet 4's price, for older Sonnets and any id the table doesn't know. */
+const FALLBACK = rates(3, 15);
+
+export function ratesFor(modelId: string | undefined): Rates {
+  const id = modelId?.toLowerCase() ?? '';
+  return PRICES.find(([pattern]) => pattern.test(id))?.[1] ?? FALLBACK;
 }
 
 export function computeCostUsd(usage: TokenUsage | undefined, modelId: string | undefined): number {
   if (!usage) return 0;
-  const r = RATES[resolveModelFamily(modelId)];
+  const r = ratesFor(modelId);
   const input = usage.input_tokens ?? 0;
   const output = usage.output_tokens ?? 0;
   const cacheRead = usage.cache_read_input_tokens ?? 0;
@@ -34,6 +50,6 @@ export function computeCostUsd(usage: TokenUsage | undefined, modelId: string | 
     (input * r.inputPerMTok) / 1_000_000 +
     (output * r.outputPerMTok) / 1_000_000 +
     (cacheRead * r.cacheReadPerMTok) / 1_000_000 +
-    (cacheWrite * r.inputPerMTok * r.cacheWriteMultiplier) / 1_000_000
+    (cacheWrite * r.inputPerMTok * CACHE_WRITE_MULTIPLIER) / 1_000_000
   );
 }

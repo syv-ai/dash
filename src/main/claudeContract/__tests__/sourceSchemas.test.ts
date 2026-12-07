@@ -133,8 +133,9 @@ describe('internal files (loose)', () => {
     const usage = { input_tokens: 1, output_tokens: 1, service_tier: 'standard' };
     expect(checkTranscriptUsage(usage, 'claude-opus-5-5')).toEqual([]);
     expect(checkTranscriptUsage(usage, '<synthetic>')).toEqual([]);
-    expect(checkTranscriptUsage(usage, 'claude-fable-5-2')).toEqual([
-      { kind: 'unknown-enum-value', path: 'message.model', value: 'claude-fable-5-2' },
+    expect(checkTranscriptUsage(usage, 'claude-fable-5-2')).toEqual([]);
+    expect(checkTranscriptUsage(usage, 'claude-nova-1')).toEqual([
+      { kind: 'unknown-enum-value', path: 'message.model', value: 'claude-nova-1' },
     ]);
     expect(checkTranscriptUsage({ input_tokens: '1', output_tokens: 1 }, undefined)).toEqual([
       { kind: 'wrong-type', path: 'message.usage.input_tokens' },
