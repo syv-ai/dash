@@ -34,7 +34,7 @@ const PRICES: readonly (readonly [RegExp, Rates])[] = [
 /** Sonnet 4's price, for older Sonnets and any id the table doesn't know. */
 const FALLBACK = rates(3, 15);
 
-export function ratesFor(modelId: string | undefined): Rates {
+function ratesFor(modelId: string | undefined): Rates {
   const id = modelId?.toLowerCase() ?? '';
   return PRICES.find(([pattern]) => pattern.test(id))?.[1] ?? FALLBACK;
 }

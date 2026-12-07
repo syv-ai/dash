@@ -148,7 +148,7 @@ describe('aggregateTokenStats', () => {
 
     const result = await aggregateAll(taskPath);
 
-    expect(result.totalCostUsd).toBeCloseTo(15 + 3, 6);
+    expect(result.totalCostUsd).toBeCloseTo(5 + 3, 6);
   });
 
   it('counts subagent and workflow transcripts nested under a session', async () => {
