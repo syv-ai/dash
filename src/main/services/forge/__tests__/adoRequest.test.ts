@@ -45,6 +45,19 @@ describe('adoRequest', () => {
     expect(err).toBeInstanceOf(AdoRequestError);
     expect((err as AdoRequestError).status).toBe(401);
   });
+
+  it('throws an AdoRequestError when the body fails mid-read, as a timeout does', async () => {
+    const body = new ReadableStream({
+      start: (c) => c.error(new DOMException('This operation was aborted', 'AbortError')),
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    const err = await adoRequest(config, 'x').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AdoRequestError);
+    expect((err as Error).message).toMatch(/didn't respond in time/);
+  });
 });
 
 describe('AzureDevOpsService.getMyId', () => {

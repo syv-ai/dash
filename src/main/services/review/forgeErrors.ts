@@ -63,9 +63,15 @@ export class GithubCliMissingError extends IpcError {
 }
 
 /** gh's first line of stderr when `err` is gh exiting non-zero (an exec
- *  error, whose `code` is the exit status), else null. */
+ *  error, whose `code` is the exit status), what a gh killed at its timeout
+ *  means, else null. */
 function ghExitLine(err: unknown): string | null {
-  const { code, stderr } = (err ?? {}) as { code?: unknown; stderr?: unknown };
+  const { code, stderr, killed } = (err ?? {}) as {
+    code?: unknown;
+    stderr?: unknown;
+    killed?: unknown;
+  };
+  if (killed === true) return "GitHub didn't respond in time. Try again in a moment.";
   if (typeof code !== 'number') return null;
   const line = typeof stderr === 'string' ? stderr.trim().split('\n')[0] : '';
   return line || `gh exited with status ${code}`;
@@ -73,7 +79,7 @@ function ghExitLine(err: unknown): string | null {
 
 /** `err` as why gh couldn't read, when its login check (asked only now that
  *  a read failed) says it has no login or isn't there. Else gh's own refusal
- *  (offline, no such repository) as `REMOTE`, answered rather than reported:
+ *  (offline, no such repository) or its timeout as `REMOTE`, answered rather than reported:
  *  it is GitHub's answer, not a bug; anything else as it is. The check's exit
  *  status decides, never the read's error: a read in a deleted checkout is
  *  ENOENT too, with gh installed. */

@@ -152,8 +152,14 @@ export async function adoRequest(
       );
     }
 
-    // A write like DELETE …/likes answers 204 with no body.
-    const text = await resp.text();
+    // A write like DELETE …/likes answers 204 with no body. The timeout
+    // still runs while the body streams, so a slow body fails as fetch does.
+    let text: string;
+    try {
+      text = await resp.text();
+    } catch (error) {
+      throw new AdoRequestError(describeAdoFailure({ error }, context), undefined, null, auth);
+    }
     if (options?.responseType === 'text') return text;
     return text ? (JSON.parse(text) as unknown) : null;
   } finally {

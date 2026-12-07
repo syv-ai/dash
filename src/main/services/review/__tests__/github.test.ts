@@ -597,6 +597,20 @@ describe('the GitHub listings, when gh fails', () => {
     }
   });
 
+  it('answers gh killed at its timeout as REMOTE, not as an exception', async () => {
+    const slow = Object.assign(new Error('Command failed: gh pr list'), {
+      killed: true,
+      code: null,
+      signal: 'SIGTERM',
+    });
+    for (const read of failingListings('signed-in', slow).reads()) {
+      await expect(read).rejects.toMatchObject({
+        code: 'REMOTE',
+        message: /didn't respond in time/,
+      });
+    }
+  });
+
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
     const { cliStatus, reads } = failingListings('signed-out');
     const at = (remote: string) => ({ ...ctx, remote });
