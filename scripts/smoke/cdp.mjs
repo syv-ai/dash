@@ -39,7 +39,7 @@
 // suggestions.mjs; the PR badge's menu in menus.mjs; the forge offers
 // (connect Azure DevOps, sign gh in) in connectForge.mjs; a swipe at each
 // wheel surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
-// a tree's focus and reveal in treeFocus.mjs; a row's hover actions by
+// a tree's focus and reveal in treeFocus.mjs; Dash's chords in keyboard.mjs; a row's hover actions by
 // keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
@@ -67,6 +67,7 @@ import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from 
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
+import { keyboardChecks } from './keyboard.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -338,6 +339,7 @@ async function run() {
   if (content) {
     await wheelChecks(ctx);
     await treeFocusChecks(ctx);
+    await keyboardChecks(ctx);
     await swapActionChecks(ctx);
     await railChecks(ctx);
   }

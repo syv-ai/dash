@@ -14,6 +14,7 @@ import {
 import { cn, plural } from '@renderer/lib';
 import { useResource, useWatch } from '@renderer/platform';
 import { usePane } from '@renderer/state/keyboard';
+import { drawerPane } from './panes';
 import { WIZARDS } from '@shared/wizards';
 import type { Tab } from '@shared/drawerTabs';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
@@ -250,11 +251,14 @@ export function TerminalTabs({
   useWheelTabSwitch(stripRef, order, activeTabId, handleSelectTab);
   useWheelTabSwitch(paneRef, order, activeTabId, handleSelectTab);
 
-  const pane = usePane({
-    id: 'drawer',
-    kind: 'shellDrawer',
-    owns: (e) => activeTabId !== null && sessionRegistry.get(activeTabId)?.ownsKey(e) === true,
-  });
+  const pane = usePane(
+    drawerPane({
+      tabs,
+      shown: collapsed ? null : activeTabId,
+      ownsKey: (e) => activeTabId !== null && sessionRegistry.get(activeTabId)?.ownsKey(e) === true,
+      close: handleCloseTab,
+    }),
+  );
 
   return (
     <div {...pane} className="h-full flex flex-col">

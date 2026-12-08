@@ -9,22 +9,22 @@ import {
 } from '@renderer/ui/primitives';
 import { folderSheet } from '@renderer/ui/blocks';
 import { useWheelTabSwitch, type ScrollProbe } from '@renderer/ui/hooks';
-import { chord, type Chord } from '@shared/keyChord';
-import { cn, matchesChord, os, type Os } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
-import { TAB_CLOSE, chordsOf, usePane } from '@renderer/state/keyboard';
+import { usePane, type PaneOptions } from '@renderer/state/keyboard';
 import { EditorPane } from './EditorPane';
 import { EditorTabStrip } from './EditorTabStrip';
 import type { EditorWorkspace } from './useEditorWorkspace';
 import type { GroupIndex } from './tabs/editorLayout';
-import { isDirty, workingUri } from './models';
+import { closeEditorTabs } from './closeTabs';
+import { editorGroupPane } from './groupPane';
 import { TreeToggle } from './TreeToggle';
-import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
+import { isOutsideWorktree } from '@renderer/features/files';
 import { WORKING_VIEW } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { NO_LAYERS, type EditorLayers } from './paneLayers';
-import { confirm, storage } from '@renderer/platform';
+import { storage } from '@renderer/platform';
 
 interface Props {
   ws: EditorWorkspace;
@@ -72,42 +72,6 @@ export function EditorGroups({
     [wsCloseTab],
   );
 
-  // Closing a file's last tab drops its unsaved edits: ask first, once for
-  // every such file among `paths`.
-  const closeTabs = async (group: GroupIndex, paths: string[]) => {
-    const other = layout.groups.find((_, i) => i !== group);
-    const losing = paths.filter(
-      (p) => !other?.tabs.includes(p) && isDirty(workingUri(absolutePath(cwd, p))),
-    );
-    if (losing.length > 0) {
-      const discard = await confirm({
-        message:
-          losing.length === 1
-            ? `Discard unsaved changes to ${losing[0]}?`
-            : `Discard unsaved changes to ${losing.length} files?`,
-        confirmLabel: 'Discard',
-        destructive: true,
-      });
-      if (!discard) return;
-    }
-    ws.closeTabs(group, paths);
-    const left = layout.groups.flatMap((g, i) =>
-      i === group ? g.tabs.filter((p) => !paths.includes(p)) : g.tabs,
-    );
-    if (left.length === 0) onEmpty?.();
-  };
-  const closeTab = (group: GroupIndex, path: string) => closeTabs(group, [path]);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.defaultPrevented || !chordsOf(TAB_CLOSE).some((c) => matchesChord(e.nativeEvent, c)))
-      return;
-    const active = layout.groups[layout.focused]?.active;
-    if (!active) return;
-    e.preventDefault();
-    e.stopPropagation();
-    void closeTab(layout.focused, active);
-  };
-
   const reveal = useEditorTabs((s) => (s.reveal?.key === tabsKey ? s.reveal : null));
   const shown = useEditorTabs((s) => s.shown[tabsKey] ?? null);
   const clearReveal = useCallback((n: number) => useEditorTabs.getState().clearReveal(n), []);
@@ -147,7 +111,6 @@ export function EditorGroups({
     <div
       className="h-full min-h-0"
       style={{ '--sheet-bg': terminalTheme.background } as CSSProperties}
-      onKeyDown={onKeyDown}
     >
       <ResizablePanelGroup
         orientation="horizontal"
@@ -171,7 +134,11 @@ export function EditorGroups({
             <Fragment key={i}>
               {i > 0 && <ResizableHandle />}
               <ResizablePanel id={`group-${i}`} minSize="20%">
-                <GroupColumn index={index} onFocusGroup={() => ws.focusGroup(index)}>
+                <GroupColumn
+                  index={index}
+                  pane={editorGroupPane(ws, index, onEmpty)}
+                  onFocusGroup={() => ws.focusGroup(index)}
+                >
                   <EditorTabStrip
                     cwd={cwd}
                     tabs={group.tabs}
@@ -179,7 +146,7 @@ export function EditorGroups({
                     preview={group.preview}
                     focused={!split || layout.focused === index}
                     onSelect={(path) => ws.activateTab(index, path)}
-                    onClose={(paths) => void closeTabs(index, paths)}
+                    onClose={(paths) => void closeEditorTabs(ws, index, paths, onEmpty)}
                     onPin={(path) => ws.pinTab(index, path)}
                     trailing={isLast ? editorActions : null}
                   />
@@ -232,33 +199,20 @@ export function EditorGroups({
   );
 }
 
-/**
- * Monaco's own chords that are also Dash's defaults: the editor keeps them.
- * Delete line over Next task; on macOS previous match over Commit graph; on
- * Linux block comment over Stage all.
- */
-const EDITOR_KEEPS: Readonly<Record<Os, readonly Chord[]>> = {
-  darwin: [chord('Meta+Shift+k'), chord('Meta+Shift+g')],
-  linux: [chord('Ctrl+Shift+k'), chord('Ctrl+Shift+a')],
-  win32: [chord('Ctrl+Shift+k')],
-};
-const editorKeeps = (e: KeyboardEvent): boolean =>
-  e.target instanceof Element &&
-  e.target.closest('.monaco-editor') !== null &&
-  EDITOR_KEEPS[os].some((c) => matchesChord(e, c));
-
 /** One group's tab strip and sheet: an editor pane. */
 function GroupColumn({
   index,
+  pane: options,
   onFocusGroup,
   children,
 }: {
   index: GroupIndex;
+  pane: PaneOptions;
   /** Clicking or tabbing into a group makes it the one "open" targets. */
   onFocusGroup: () => void;
   children: ReactNode;
 }) {
-  const pane = usePane({ id: `editor:${index}`, kind: 'editor', owns: editorKeeps });
+  const pane = usePane(options);
   return (
     <div
       {...pane}
