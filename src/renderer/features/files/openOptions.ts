@@ -8,4 +8,6 @@ export interface OpenOptions {
   background?: boolean;
   /** Open in passing: take the group's preview tab instead of a new one. */
   preview?: boolean;
+  /** The keyboard goes into the editor with it (a row's Enter); Escape there comes back. */
+  focus?: boolean;
 }

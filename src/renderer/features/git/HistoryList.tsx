@@ -129,7 +129,14 @@ export function HistoryList({
                       <LineStats add={f.additions} del={f.deletions} />
                     </span>
                   }
-                  onClick={(e) => onOpenFile(f.path, { toSide: e.altKey, preview: true })}
+                  // A key's press (Enter) pins the file and takes the
+                  // keyboard into it; a click previews it, ⌥ to the side.
+                  onClick={(e) =>
+                    onOpenFile(
+                      f.path,
+                      e.detail === 0 ? { focus: true } : { toSide: e.altKey, preview: true },
+                    )
+                  }
                   onDoubleClick={() => onOpenFile(f.path)}
                 >
                   {f.path.slice(f.path.lastIndexOf('/') + 1)}

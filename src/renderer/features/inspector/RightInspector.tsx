@@ -45,7 +45,7 @@ import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
-import { chordKeys, cn, matchesChord } from '@renderer/lib';
+import { chordKeys, cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
@@ -72,7 +72,7 @@ import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { chordsOf, useChord, usePane } from '@renderer/state/keyboard';
+import { useChord, usePane } from '@renderer/state/keyboard';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -581,7 +581,9 @@ export function RightInspector({
                     landedSplit && 'motion-safe:animate-fade-in',
                   )}
                 >
-                  <EditorSheet onClose={onCloseDiff}>
+                  {/* The editor's place on the chrome; its groups draw their
+                      own sheets, each joined to its active tab. */}
+                  <div className="h-full overflow-hidden">
                     <Suspense fallback={null}>
                       <EditorGroups
                         ws={ws}
@@ -603,7 +605,7 @@ export function RightInspector({
                         }
                       />
                     </Suspense>
-                  </EditorSheet>
+                  </div>
                 </div>
               )}
               {!split && <MovableSlot host={column.host} />}
@@ -655,26 +657,5 @@ export function RightInspector({
         </div>
       </div>
     </>
-  );
-}
-
-/** The editor's place on the chrome, closed by Escape from inside it. Its
- *  groups draw their own sheets, each joined to its active tab. */
-function EditorSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  return (
-    <div
-      className="h-full overflow-hidden"
-      onKeyDown={(e) => {
-        // Monaco claims the keys it uses (closing its find widget) by
-        // preventing their default.
-        if (e.defaultPrevented) return;
-        if (!chordsOf('app.back').some((c) => matchesChord(e.nativeEvent, c))) return;
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      {children}
-    </div>
   );
 }

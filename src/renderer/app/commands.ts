@@ -1,5 +1,5 @@
 import { ipc, onSelect, type StoreModule } from '@renderer/platform';
-import { commands, type Command } from '@renderer/state/keyboard';
+import { commands, focus, type Command } from '@renderer/state/keyboard';
 import { rotationTasksOf, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
@@ -10,7 +10,7 @@ import type { LayoutActions } from './layout/layoutStore';
 
 /*
  * The shell's commands: its panels (the layout's, which hold their handles),
- * the terminal, Escape's ladder over the app's overlays, and Ctrl+Tab's walk
+ * the terminal, Escape's way back and its ladder over the app's overlays, and Ctrl+Tab's walk
  * over the most recent tasks.
  */
 
@@ -145,13 +145,17 @@ function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Comman
       keys: { darwin: ['Meta+Alt+b'], other: ['Ctrl+Alt+b'] },
       run: () => layout.toggleInspector(),
     },
+    // Back before close: out of what Enter opened, to where it was opened
+    // from; only with nowhere to go back to does it close the top-most thing.
     {
       id: 'app.back',
-      label: 'Close overlay',
+      label: 'Back or close',
       category: 'Navigation',
       keys: { darwin: ['Escape'], other: ['Escape'] },
-      enabled: () => backStep(layout) !== null,
-      run: () => backStep(layout)?.(),
+      enabled: () => focus.canGoBack() || backStep(layout) !== null,
+      run: () => {
+        if (!focus.back()) backStep(layout)?.();
+      },
     },
     {
       id: 'pane.terminal',

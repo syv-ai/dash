@@ -74,6 +74,10 @@ export interface TreeItemProps {
   onOpenComment?: (path: string, commentId: string) => void;
 }
 
+/** A file row's Enter pins the file and takes the keyboard into it; a click (or Space) previews it, ⌥ to the side. */
+const fileOpen = (e: React.MouseEvent | React.KeyboardEvent): OpenOptions =>
+  'key' in e && e.key === 'Enter' ? { focus: true } : { toSide: e.altKey, preview: true };
+
 /** A file tree's row (a `TreeRow`): its name, line and status columns,
  *  badges, hover actions and right-click menu. Everything a file tree varies
  *  comes in as `actions` (and `badges`). */
@@ -104,7 +108,7 @@ export function TreeItem({
       changed={isChanged(row)}
       title={folder ? undefined : path}
       className="group/swap relative cursor-pointer"
-      onActivate={(e) => onActivate(folder ? undefined : { toSide: e.altKey, preview: true })}
+      onActivate={(e) => onActivate(folder ? undefined : fileOpen(e))}
       onSpace={onSpace}
       onDoubleClick={folder ? undefined : () => onActivate()}
       trailing={

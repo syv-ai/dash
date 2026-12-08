@@ -2,10 +2,11 @@ import type { FileChange, UpstreamCommits } from '@shared/git';
 import type { Task } from '@shared/types';
 import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
-import { activePath, useListFold, type EditorView } from '@renderer/features/editor';
+import { activePath, editorPaneId, useListFold, type EditorView } from '@renderer/features/editor';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { OpenOptions } from '@renderer/features/files';
 import { firstOpenThread } from '@renderer/features/review';
+import { focus } from '@renderer/state/keyboard';
 import type { RailShow } from './rail';
 import {
   firstListedChange,
@@ -58,9 +59,15 @@ export function useSidebarNavigation({
   const openEditor = () => {
     if (!expanded) onOpenEditor();
   };
+  // A row's Enter opens in the focused group (it never opens to the side),
+  // which may mount only once the sidebar has expanded: `enter` waits for it.
+  const enterEditor = (opts?: OpenOptions) => {
+    if (opts?.focus) focus.enter(editorPaneId(ws.layout.focused));
+  };
   const openFile = (path: string, opts?: OpenOptions) => {
     ws.openFile(path, opts);
     openEditor();
+    enterEditor(opts);
   };
 
   const review = useReviewMode(task, ws, { openFile, openEditor });
@@ -86,6 +93,7 @@ export function useSidebarNavigation({
   const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
     if (!expanded) {
       viewDiff(path, staged);
+      enterEditor(opts);
       return;
     }
     const next = viewOfSection(staged ? 'staged' : 'unstaged');

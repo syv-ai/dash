@@ -2,6 +2,8 @@
 // one window listener), which the Node tests cannot send: the close chord
 // closes the focused editor group's active tab and never the window; in the
 // agent terminal it closes nothing (on Linux, Ctrl+W goes on to the shell).
+// Enter on a file goes into the editor and Escape comes back to its row, the
+// next Escape closing the editor.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -37,10 +39,11 @@ export async function keyboardChecks({ inPage, check, send }) {
     const agentInput = () => document.querySelector('[data-pane=agent] .xterm-helper-textarea');
     ${body}
   }`);
-  const close = async () => {
-    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...CLOSE });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...CLOSE });
+  const press = async (k) => {
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
   };
+  const close = () => press(CLOSE);
 
   // Two tabs: the first kept open, the second a preview.
   const open = await run(`
@@ -116,5 +119,59 @@ export async function keyboardChecks({ inPage, check, send }) {
   check(
     none.last && !none.editor,
     `keyboard: the close chord on the last tab closes the editor (${JSON.stringify(none)})`,
+  );
+
+  await enterAndBack({ run, check, press });
+}
+
+const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+
+/** Enter on a file row pins it and moves focus into the editor; Escape goes back to the row, then closes the editor. */
+async function enterAndBack({ run, check, press }) {
+  const row = await run(`
+    allFiles(true);
+    await until(() => fileRows().length >= 1);
+    const row = fileRows()[0];
+    row?.focus();
+    return { key: row?.dataset.key ?? null, focused: !!row && document.activeElement === row };
+  `);
+  if (!check(row.focused, `keyboard: a file row takes focus (${JSON.stringify(row)})`)) return;
+
+  await press(ENTER);
+  const entered = await run(`
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"]');
+    await until(() => inEditor() && tabs().length === 1);
+    return { inEditor: inEditor(), tabs: tabs() };
+  `);
+  check(
+    entered.inEditor && entered.tabs.length === 1 && !entered.tabs[0].endsWith('(preview)'),
+    `keyboard: Enter on a file opens it kept, with focus in the editor (${JSON.stringify(entered)})`,
+  );
+
+  await press(ESCAPE);
+  const back = await run(`
+    const onRow = () => document.activeElement?.dataset.key === ${JSON.stringify(row.key)};
+    await until(onRow);
+    await wait(300);
+    return { onRow: onRow(), at: document.activeElement?.dataset.key ?? null, editor: !!strip() };
+  `);
+  check(
+    back.onRow && back.editor,
+    `keyboard: Escape in the editor returns to the file's row, the editor still open (${JSON.stringify(back)})`,
+  );
+
+  await press(ESCAPE);
+  const closed = await run(`
+    await until(() => !strip());
+    await wait(400);
+    const editor = !!strip();
+    const body = document.activeElement === document.body;
+    allFiles(false);
+    return { editor, body };
+  `);
+  check(
+    !closed.editor && !closed.body,
+    `keyboard: a second Escape, from the row, closes the editor (${JSON.stringify(closed)})`,
   );
 }

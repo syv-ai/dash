@@ -6,6 +6,7 @@ export { useEditorTabs } from './editorTabsStore';
 export { useListFold } from './listFoldStore';
 export { EDITOR_DEFAULT_COLUMNS, editorWidthPx } from './editor/editorWidth';
 export { useTreePanel } from './treePanel';
+export { editorPaneId } from './paneIds';
 export { editorModule } from './module';
 export { onBuffer } from './buffers';
 export { openFileAt } from './openFileAt';

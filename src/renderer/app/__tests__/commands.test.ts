@@ -5,7 +5,7 @@ import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { commands, keyboardModule } from '@renderer/state/keyboard';
+import { commands, focus, keyboardModule } from '@renderer/state/keyboard';
 import { gitCommands, useGit } from '@renderer/features/git';
 import { sidebarCommands } from '@renderer/features/sidebar';
 import { projectCommands } from '@renderer/features/projects';
@@ -284,6 +284,68 @@ describe('commands: Escape closes only the top-most open thing', () => {
   });
 
   it('with nothing open Escape is left alone', () => {
+    expect(esc().preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe('commands: Escape goes back before it closes', () => {
+  const esc = () => press({ key: 'Escape', code: 'Escape' });
+  const page = () => document as { activeElement: unknown };
+  const panes: Teardown[] = [];
+  beforeEach(() => vi.useFakeTimers());
+  // Before the timers go real: a pane leaving with focus hands it on, on a timer.
+  afterEach(() => {
+    for (const drop of panes.splice(0)) drop();
+    vi.useRealTimers();
+  });
+
+  /** A registered pane on the fake page, with one focusable row: focusing it is a focus event, as on the page. */
+  function paneRow(id: string, kind: 'sidebarList' | 'editor') {
+    const root = {
+      dataset: { pane: id },
+      contains: (el: unknown) => el === row || el === root,
+      querySelector: () => row,
+      setAttribute: () => {},
+      removeAttribute: () => {},
+    };
+    const row = {
+      isConnected: true,
+      closest: () => root,
+      focus() {
+        page().activeElement = row;
+        focus.note(row as unknown as Element);
+      },
+    };
+    panes.push(focus.register({ id, kind, el: root as unknown as HTMLElement }));
+    return row;
+  }
+
+  it('Escape with an opener goes back and closes nothing; from there, the next closes the editor', () => {
+    spies.editorShown.mockImplementation(() => true);
+    const row = paneRow('list', 'sidebarList');
+    const editor = paneRow('editor:0', 'editor');
+    row.focus();
+    focus.enter('editor:0');
+    expect(page().activeElement).toBe(editor);
+
+    const back = esc();
+    expect(page().activeElement).toBe(row);
+    expect(spies.closeEditor).not.toHaveBeenCalled();
+    expect(back.preventDefault).toHaveBeenCalledOnce();
+
+    esc();
+    expect(spies.closeEditor).toHaveBeenCalledWith('/w/a');
+  });
+
+  it('Escape with no opener closes the top-most open thing', () => {
+    spies.editorShown.mockImplementation(() => true);
+    paneRow('editor:0', 'editor').focus();
+    esc();
+    expect(spies.closeEditor).toHaveBeenCalledWith('/w/a');
+  });
+
+  it('Escape with nothing to go back to or close is not taken', () => {
+    paneRow('editor:0', 'editor').focus();
     expect(esc().preventDefault).not.toHaveBeenCalled();
   });
 });
