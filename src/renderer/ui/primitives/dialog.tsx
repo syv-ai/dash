@@ -109,6 +109,8 @@ export function useDialogClose({
   }, [latest, finish, opened]);
   const leave = React.useCallback(
     (then: () => void) => {
+      // A second pick on the fading card (a double click) must not run twice.
+      if (phase.current !== 'open') return;
       requestClose();
       if (phase.current === 'open') return;
       // A task later, once the close's render has released the focus trap.

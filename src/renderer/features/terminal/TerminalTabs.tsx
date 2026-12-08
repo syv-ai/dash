@@ -11,7 +11,7 @@ import {
   NO_DRAWER_TABS,
   selectDrawerTab,
 } from './drawerTabs';
-import { cn, plural } from '@renderer/lib';
+import { cn, os, plural } from '@renderer/lib';
 import { useResource, useWatch } from '@renderer/platform';
 import { TAB_CLOSE, useChordKeys, usePane } from '@renderer/state/keyboard';
 import { drawerPane } from './panes';
@@ -121,7 +121,9 @@ export function TerminalTabs({
   const [, setWidthsVersion] = useState(0);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
+  // Off macOS the close chord is bare Ctrl, which a terminal pane keeps for the shell.
   const closeKeys = useChordKeys(TAB_CLOSE);
+  const closeShortcut = os === 'darwin' ? closeKeys : undefined;
   const collapseKeys = useChordKeys('terminal.toggleShell');
 
   // Main spawned a service tab's PTY (never self-spawn a shell) and its output
@@ -216,7 +218,7 @@ export function TerminalTabs({
         tone={toneOf(tab.kind)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}
-        closeShortcut={closeKeys}
+        closeShortcut={closeShortcut}
         indicator={
           showDot && (
             <span
