@@ -51,9 +51,15 @@ class El {
   removeAttribute(name: string): void {
     this.attrs.delete(name);
   }
+  /** `[name]` or `[name="value"]`, or a list of them. */
   closest(selector: string): El | null {
-    const attr = /^\[([\w-]+)\]$/.exec(selector)?.[1];
-    if (attr && this.attrs.has(attr)) return this;
+    const matches = selector.split(/,\s*/).some((one) => {
+      const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(one) ?? [];
+      return (
+        !!name && this.attrs.has(name) && (value === undefined || this.attrs.get(name) === value)
+      );
+    });
+    if (matches) return this;
     return this.parent?.closest(selector) ?? null;
   }
   contains(other: El | null): boolean {
@@ -98,7 +104,7 @@ afterEach(() => {
 });
 
 /** A pane's root with `rows` inside, on the page and registered. */
-function pane(id: string, kind: PaneKind, rows = 2, opts: { focus?: () => void } = {}) {
+function pane(id: string, kind: PaneKind, rows = 2, opts: { focus?: () => boolean | void } = {}) {
   const root = new El({ 'data-pane': id });
   const items = Array.from({ length: rows }, (_, i) => new El({ tabindex: i === 0 ? '0' : '-1' }));
   root.add(...items);
@@ -169,6 +175,12 @@ describe('focus.to', () => {
     expect(page.activeElement).toBe(items[0]);
   });
 
+  it('takes the default at once when the pane’s own focus has nothing to focus yet', () => {
+    const { items } = pane('editor:0', 'editor', 2, { focus: () => false });
+    expect(focus.to('editor:0')).toBe(true);
+    expect(page.activeElement).toBe(items[0]);
+  });
+
   it('is false for a pane not registered, or one that can’t take focus', () => {
     expect(focus.to('details')).toBe(false);
     const { items } = pane('details', 'details', 1);
@@ -221,6 +233,27 @@ describe('focus.enter and back', () => {
     pane('editor:1', 'editor');
     vi.advanceTimersByTime(100);
     expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('a landing waits for the pane’s own focus to have its target, not its tab stop, until the wait ends', () => {
+    const list = pane('list', 'sidebarList');
+    let mounted = false;
+    const editor = pane('editor:0', 'editor', 2, {
+      focus: () => mounted && (editor.items[1]!.focus(), true),
+    });
+    list.items[0]!.focus();
+    focus.enter('editor:0');
+    vi.advanceTimersByTime(100);
+    expect(page.activeElement).toBe(list.items[0]);
+    mounted = true;
+    vi.advanceTimersByTime(20);
+    expect(page.activeElement).toBe(editor.items[1]);
+
+    mounted = false;
+    list.items[0]!.focus();
+    focus.enter('editor:0');
+    vi.advanceTimersByTime(1600);
+    expect(focus.pane()?.id).toBe('editor:0');
   });
 
   it('an opener goes once focus leaves its pane other than by back', () => {
@@ -559,11 +592,32 @@ describe('moving between panes', () => {
     agent.items[0]!.focus();
     expect(focus.move('right')).toBe(true);
     expect(at()).toBe('editor:0');
-    expect(focus.towards('up')).toBeNull();
     expect(focus.move('up')).toBe(false);
     expect(focus.move('left')).toBe(true);
     expect(focus.move('left')).toBe(true);
     expect(at()).toBe('appSidebar');
+  });
+
+  it('a move with no pane that way is still the move’s in a terminal, and does nothing there', () => {
+    const { drawer, list } = layout();
+    list.items[0]!.focus();
+    expect(focus.canMove('right')).toBe(false);
+    drawer.items[0]!.focus();
+    expect(focus.canMove('right')).toBe(true);
+    expect(focus.move('right')).toBe(false);
+    expect(page.activeElement).toBe(drawer.items[0]);
+  });
+
+  it('a move from inside a dialog goes nowhere, even to a pane behind it', () => {
+    layout();
+    const dialog = new El({ role: 'dialog' });
+    const term = new El({ 'data-pane': 'attach' }).add(new El({ tabindex: '0' }));
+    term.rect = { left: 150, top: 0, right: 250, bottom: 100 };
+    page.body!.add(dialog.add(term));
+    teardowns.push(focus.register({ id: 'attach', kind: 'agentTerminal', el: asHtml(term) }));
+    term.children[0]!.focus();
+    expect(focus.move('left')).toBe(false);
+    expect(page.activeElement).toBe(term.children[0]);
   });
 
   it('move passes over a pane that can’t take focus', () => {
@@ -608,5 +662,41 @@ describe('moving between panes', () => {
     list.items[0]!.focus();
     focus.toggleTerminal();
     expect(at()).toBe('drawer');
+  });
+
+  it('the terminal chord goes back to the pane before the terminal, however focus got there', () => {
+    const { list, editor } = layout();
+    list.items[1]!.focus();
+    focus.move('left');
+    focus.move('left');
+    expect(at()).toBe('agent');
+    focus.toggleTerminal();
+    expect(page.activeElement).toBe(editor.items[0]);
+
+    list.items[1]!.focus();
+    focus.walk(1);
+    focus.walk(1);
+    expect(at()).toBe('agent');
+    focus.toggleTerminal();
+    expect(page.activeElement).toBe(list.items[1]);
+  });
+
+  it('the terminal chord goes back to the task’s first editor group, else the list, when that pane has gone', () => {
+    const { agent } = layout();
+    const second = new El({ 'data-pane': 'editor:1' }).add(new El({ tabindex: '0' }));
+    second.rect = { left: 250, top: 0, right: 300, bottom: 100 };
+    page.body!.add(second);
+    const drop = focus.register({ id: 'editor:1', kind: 'editor', el: asHtml(second) });
+    second.children[0]!.focus();
+    agent.items[0]!.focus();
+    second.remove();
+    drop();
+    focus.toggleTerminal();
+    expect(at()).toBe('editor:0');
+
+    agent.items[0]!.focus();
+    focus.get('editor:0')!.el.remove();
+    focus.toggleTerminal();
+    expect(at()).toBe('list');
   });
 });

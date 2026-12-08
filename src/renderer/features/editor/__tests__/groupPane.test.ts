@@ -23,6 +23,8 @@ vi.mock('@renderer/platform', async (actual) => ({
 const { commands, focus, paneCommands, TAB_CLOSE, TAB_NEXT, TAB_PREV } =
   await import('@renderer/state/keyboard');
 const { editorGroupPane } = await import('../groupPane');
+const { focusTargetExtension } = await import('../binding/extensions/focusTarget');
+const { groupHolder } = await import('../paneIds');
 
 const teardowns: Teardown[] = [];
 beforeEach(() => {
@@ -111,5 +113,22 @@ describe('an editor group pane', () => {
   it('with one tab leaves the steps inert', () => {
     mount(editorGroupPane(workspace(['a.ts']), 0));
     expect(commands.handler(TAB_NEXT, 'editor:0')).toBeNull();
+  });
+
+  it('focuses its file’s editor, and has nothing to focus while that editor isn’t mounted', () => {
+    const ws = workspace(['a.ts']);
+    const own = editorGroupPane(ws, 0).focus!;
+    expect(own()).toBe(false);
+    const modified = { focus: vi.fn() };
+    const mounted = focusTargetExtension().attach({ modified } as never, {
+      holder: groupHolder('t1', 0),
+    });
+    expect(own()).toBe(true);
+    expect(modified.focus).toHaveBeenCalledOnce();
+    mounted.dispose?.();
+  });
+
+  it('with no file open leaves focus to the pane’s default', () => {
+    expect(editorGroupPane(workspace([]), 0).focus!()).toBeUndefined();
   });
 });

@@ -42,7 +42,8 @@ export function editorGroupPane(
     id: editorPaneId(index),
     kind: 'editor',
     owns: editorKeeps,
-    focus: () => focusEditor(groupHolder(ws.tabsKey, index)),
+    // With no file there is no editor to wait for: the pane's default takes focus.
+    focus: () => (active ? focusEditor(groupHolder(ws.tabsKey, index)) : undefined),
     handlers: {
       [TAB_CLOSE]: active ? () => void closeEditorTabs(ws, index, [active], onEmpty) : undefined,
       [TAB_NEXT]: step(1),

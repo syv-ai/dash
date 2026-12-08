@@ -30,8 +30,12 @@ export interface Pane {
   id: PaneId;
   kind: PaneKind;
   el: HTMLElement;
-  /** Put DOM focus on its cursor; absent, or when focus doesn't land: the default. */
-  focus?: () => void;
+  /**
+   * Put DOM focus on its cursor; absent, or when focus doesn't land: the
+   * default. False: what it focuses isn't there yet (an editor mounting), so a
+   * landing waits for it rather than taking the default.
+   */
+  focus?: () => boolean | void;
   /** The widget keeps this key (the terminal's own shortcuts). */
   owns?: (e: KeyboardEvent) => boolean;
   handlers?: () => Handlers;
@@ -68,6 +72,8 @@ const cursors = new Map<PaneId, HTMLElement>();
 const offers = new WeakMap<Element, CursorHandlers>();
 /** Each task's last focused pane. */
 const lastPanes = new Map<string, PaneId>();
+/** Each task's last focused pane outside its terminals: where the terminal chord goes back to. */
+const lastWork = new Map<string, PaneId>();
 const openers = new Map<string, Opener[]>();
 /** The pane that took focus last, so its going can hand focus on. */
 let holder: Pane | null = null;
@@ -100,9 +106,13 @@ function cursorOf(pane: Pane): HTMLElement | null {
   return last?.isConnected && pane.el.contains(last) ? last : null;
 }
 
-/** Its own focus, else the element last focused there, else its tab stop (a roving list's is its cursor). */
-function focusCursor(pane: Pane): void {
-  pane.focus?.();
+/**
+ * Its own focus, else the element last focused there, else its tab stop (a
+ * roving list's is its cursor). `waiting`: a pane whose own focus has nothing
+ * to focus yet is left alone, so the landing tries again once it has.
+ */
+function focusCursor(pane: Pane, waiting: boolean): void {
+  if (pane.focus?.() === false && waiting) return;
   if (holds(pane)) return;
   const last = cursors.get(pane.id);
   if (last?.isConnected && pane.el.contains(last)) {
@@ -130,18 +140,26 @@ function forget(task: string | null, into: PaneId): void {
 function land(id: PaneId, orElse?: PaneId): void {
   landing?.cancel();
   landing = null;
-  if (focus.to(id)) return;
+  if (reach(id, true)) return;
   const until = clock.now() + LAND_WAIT_MS;
   const retry = () => {
     landing = null;
-    if (focus.to(id)) return;
+    if (reach(id, true)) return;
     if (clock.now() >= until) {
-      if (orElse !== undefined) focus.to(orElse);
+      if (!focus.to(id) && orElse !== undefined) focus.to(orElse);
       return;
     }
     landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
   };
   landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
+}
+
+/** DOM focus on the pane's cursor (where it already is, if inside); false if it can't take it now. */
+function reach(id: PaneId, waiting: boolean): boolean {
+  const pane = focus.get(id);
+  if (!pane) return false;
+  if (!holds(pane)) focusCursor(pane, waiting);
+  return holds(pane);
 }
 
 /** The newest opener in the active task leads from `from` into `into`: focus is going where it was sent. */
@@ -254,10 +272,7 @@ export const focus = {
 
   /** DOM focus on the pane's cursor (where it already is, if inside); false if it can't take it now. */
   to(id: PaneId): boolean {
-    const pane = focus.get(id);
-    if (!pane) return false;
-    if (!holds(pane)) focusCursor(pane);
-    return holds(pane);
+    return reach(id, false);
   },
 
   /** Into `id`, remembering where focus was so Escape there comes back; waits for `id` to mount. */
@@ -294,16 +309,21 @@ export const focus = {
     return focus.to(opener!.fromPane);
   },
 
-  /** The shown pane towards `dir` from the focused one; null with none, or focus in no pane. */
-  towards(dir: Direction): PaneId | null {
+  /**
+   * Whether a move towards `dir` is the move's to take: a shown pane that
+   * way, or focus in a terminal, where xterm would send the chord to the
+   * shell as an escape sequence it echoes.
+   */
+  canMove(dir: Direction): boolean {
     const here = focus.pane();
-    return here ? paneInDirection(shownBoxes(), here.id, dir) : null;
+    if (!here || inDialog()) return false;
+    return TERMINALS.has(here.kind) || paneInDirection(shownBoxes(), here.id, dir) !== null;
   },
 
   /** To the shown pane towards `dir`, or past it to the next that way if it can't take focus. False with none. */
   move(dir: Direction): boolean {
     const here = focus.pane();
-    if (!here) return false;
+    if (!here || inDialog()) return false;
     let boxes = shownBoxes();
     for (let to = paneInDirection(boxes, here.id, dir); to !== null; ) {
       if (focus.to(to)) return true;
@@ -326,15 +346,22 @@ export const focus = {
   },
 
   /**
-   * Into the agent terminal (the drawer's while the agent's isn't shown),
-   * remembering where focus was; pressed in a terminal it came to, back there.
+   * Into the agent terminal (the drawer's while the agent's isn't shown);
+   * pressed in a terminal, back to the task's pane focused before it, else,
+   * that pane gone, the first of the task's others on screen.
    */
   toggleTerminal(): void {
     const here = focus.pane();
-    if (here && TERMINALS.has(here.kind) && focus.back()) return;
-    if (here?.id === HOME) return;
+    if (here && TERMINALS.has(here.kind)) {
+      const task = activeTask();
+      const before = task === null ? undefined : lastWork.get(task);
+      if (before !== undefined && focus.to(before)) return;
+      const others = walkOrder(shownBoxes()).filter((id) => !TERMINALS.has(focus.get(id)!.kind));
+      others.some((id) => focus.to(id));
+      return;
+    }
     const shown = new Set(shownBoxes().map((b) => b.id));
-    focus.enter(shown.has(HOME) || !shown.has(SHELL) ? HOME : SHELL);
+    land(shown.has(HOME) || !shown.has(SHELL) ? HOME : SHELL);
   },
 
   /** A task coming on screen: its last focused pane, else the agent terminal, as each mounts. */
@@ -416,6 +443,8 @@ export const focus = {
     if (!pane) return;
     if (isFocusable(target)) cursors.set(pane.id, target);
     const task = activeTask();
-    if (task !== null && SCOPE[pane.kind] === 'task') lastPanes.set(task, pane.id);
+    if (task === null || SCOPE[pane.kind] !== 'task') return;
+    lastPanes.set(task, pane.id);
+    if (!TERMINALS.has(pane.kind)) lastWork.set(task, pane.id);
   },
 };

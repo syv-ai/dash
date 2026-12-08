@@ -15,13 +15,13 @@ const ARROWS: Readonly<Record<Direction, string>> = {
   down: 'ArrowDown',
 };
 
-/** A move with no pane that way is inert, so the key still reaches the focused element. */
+/** A move with no pane that way is inert, so the key still reaches the focused element, but in a terminal. */
 const towards = (dir: Direction): Command => ({
   id: `pane.${dir}`,
   label: `Focus pane ${dir === 'up' ? 'above' : dir === 'down' ? 'below' : `to the ${dir}`}`,
   category: 'Navigation',
   keys: { darwin: [`Meta+Alt+${ARROWS[dir]}`], other: [`Ctrl+Alt+${ARROWS[dir]}`] },
-  enabled: () => focus.towards(dir) !== null,
+  enabled: () => focus.canMove(dir),
   run: () => focus.move(dir),
 });
 

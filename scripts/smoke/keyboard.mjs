@@ -189,13 +189,13 @@ async function enterAndBack({ run, check, press }) {
 
   await press(ENTER);
   const entered = await run(`
-    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"]');
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"] .monaco-editor');
     await until(() => inEditor() && tabs().length === 1);
     return { inEditor: inEditor(), tabs: tabs() };
   `);
   check(
     entered.inEditor && entered.tabs.length === 1 && !entered.tabs[0].endsWith('(preview)'),
-    `keyboard: Enter on a file opens it kept, with focus in the editor (${JSON.stringify(entered)})`,
+    `keyboard: Enter on a file opens it kept, with focus in its Monaco editor, not the tab strip (${JSON.stringify(entered)})`,
   );
 
   await press(ESCAPE);
@@ -305,7 +305,7 @@ async function historyKeys({ run, check, press }) {
   const onFile = await run(`await wait(200); return document.activeElement?.dataset.key ?? null;`);
   await press(ENTER);
   const entered = await run(`
-    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"]');
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"] .monaco-editor');
     await until(() => inEditor() && tabs().length > 0);
     return { inEditor: inEditor(), tabs: tabs() };
   `);

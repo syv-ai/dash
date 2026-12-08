@@ -4,9 +4,11 @@ import type { EditorExtension } from '../EditorController';
 /** Each mounted editor's way to take the keyboard, by its pane's holder id. */
 const targets = new Map<string, () => void>();
 
-/** Focus the editor pane `holder` shows, if one is mounted. */
-export function focusEditor(holder: string): void {
-  targets.get(holder)?.();
+/** Focus the editor pane `holder` shows; false with none mounted. */
+export function focusEditor(holder: string): boolean {
+  const target = targets.get(holder);
+  target?.();
+  return target !== undefined;
 }
 
 function offer(holder: string, focus: () => void): Teardown {
