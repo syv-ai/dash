@@ -6,7 +6,8 @@
 // next Escape closing the editor. Space on a change shows it without
 // leaving the list, and again hides it. History takes the same keys (↓ → ↓
 // Enter reaches a commit's file in the editor), and typing in the app
-// sidebar jumps to a task by its name. The focused pane shows its edge
+// sidebar jumps to a task by its name. Focus on an element leaving the page
+// heals back into its pane. The focused pane shows its edge
 // line when focus came by key, and not when it came by a press.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
@@ -129,11 +130,39 @@ export async function keyboardChecks(ctx) {
     `keyboard: the close chord on the last tab closes the editor (${JSON.stringify(none)})`,
   );
 
+  await goneUnderFocus({ run, check });
   const pinned = await enterAndBack({ run, check, press });
   await spaceShows({ run, check, press }, pinned);
   await historyKeys({ run, check, press });
   await typeAhead(ctx, run);
   await paneLine({ run, check, press, send });
+}
+
+/**
+ * An element leaving the page with focus on it (a PR's row as review mode
+ * replaces the list) hands focus on rather than leaving it on <body>: here,
+ * back to the list's tab stop. A stand-in element, so no forge is needed.
+ */
+async function goneUnderFocus({ run, check }) {
+  const healed = await run(`
+    const list = document.querySelector('[data-pane=list]');
+    const gone = document.createElement('div');
+    gone.tabIndex = -1;
+    list?.append(gone);
+    gone.focus();
+    const held = document.activeElement === gone;
+    gone.remove();
+    await until(() => document.activeElement !== document.body);
+    return {
+      held,
+      pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
+      key: document.activeElement?.dataset.key ?? null,
+    };
+  `);
+  check(
+    healed.held && healed.pane === 'list' && healed.key,
+    `keyboard: focus on an element leaving the page goes to its list's tab stop, not <body> (${JSON.stringify(healed)})`,
+  );
 }
 
 const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };

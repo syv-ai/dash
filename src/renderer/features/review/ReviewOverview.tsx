@@ -14,7 +14,7 @@ import type { PrReviewer } from '@shared/prVerdict';
 import { githubProfileUrl } from '@shared/urls';
 import { DetailSection, LineStats } from '@renderer/ui/blocks';
 import { ListRow, Markdown } from '@renderer/ui/components';
-import { TextLink, Tooltip } from '@renderer/ui/primitives';
+import { focusRing, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import {
   CHECK_LABELS,
@@ -133,7 +133,9 @@ export function ReviewOverview({
   const about = useSectionOpen('overview.about', true);
   const description = useSectionOpen('overview.description', true);
   return (
-    <div className="pt-2 pb-2">
+    // A page to read, not a list: its one tab stop is where the keyboard lands
+    // in review mode (the arrows scroll it), the sections' controls a Tab on.
+    <div tabIndex={0} role="region" aria-label="Overview" className={cn('pt-2 pb-2', focusRing)}>
       <DetailSection title="About" collapsible {...about}>
         <PrAbout
           review={review}

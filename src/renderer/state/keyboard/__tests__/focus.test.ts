@@ -427,6 +427,27 @@ describe('task memory', () => {
     expect(page.activeElement).toBe(list.items[0]);
   });
 
+  it('heal waits for the task’s pane while it is on screen with nothing to take focus yet', () => {
+    const list = pane('list', 'sidebarList', 1);
+    const agent = pane('agent', 'agentTerminal');
+    const row = list.items[0]!;
+    row.focus();
+    row.remove();
+    page.activeElement = page.body;
+    focus.heal();
+    expect(page.activeElement).toBe(page.body);
+    const loaded = new El({ tabindex: '0' });
+    list.root.add(loaded);
+    vi.advanceTimersByTime(16);
+    expect(page.activeElement).toBe(loaded);
+
+    loaded.remove();
+    page.activeElement = page.body;
+    focus.heal();
+    vi.advanceTimersByTime(1520);
+    expect(page.activeElement).toBe(agent.items[0]);
+  });
+
   it('a pane leaving with focus in it hands focus on', () => {
     pane('agent', 'agentTerminal');
     const root = new El({ 'data-pane': 'details' }).add(new El({ tabindex: '0' }));
@@ -438,6 +459,51 @@ describe('task memory', () => {
     drop();
     vi.advanceTimersByTime(0);
     expect(focus.pane()?.id).toBe('agent');
+  });
+
+  it('an element leaving the page with focus in it hands focus on, once the page has settled', () => {
+    const list = pane('list', 'sidebarList', 3);
+    pane('agent', 'agentTerminal');
+    const row = list.items[2]!;
+    row.focus();
+    row.remove();
+    page.activeElement = page.body;
+    focus.lost(row as unknown as Element);
+    expect(page.activeElement).toBe(page.body);
+    vi.advanceTimersByTime(0);
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('a roving list’s row going while its list stays is the list’s to resolve (a row scrolled out of its window)', () => {
+    const list = pane('list', 'sidebarList', 1);
+    pane('agent', 'agentTerminal');
+    const rows = new El({ 'data-roving-list': '' });
+    const row = new El({ tabindex: '-1' });
+    list.root.add(rows.add(row));
+    row.focus();
+    focus.lost(row as unknown as Element);
+    row.remove();
+    page.activeElement = page.body;
+    vi.advanceTimersByTime(1520);
+    expect(page.activeElement).toBe(page.body);
+
+    const again = new El({ tabindex: '-1' });
+    rows.add(again);
+    again.focus();
+    focus.lost(again as unknown as Element);
+    rows.remove();
+    page.activeElement = page.body;
+    vi.advanceTimersByTime(0);
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('focus leaving for nowhere with its element still there (the window blurred) stays put', () => {
+    const list = pane('list', 'sidebarList');
+    list.items[1]!.focus();
+    page.activeElement = page.body;
+    focus.lost(list.items[1] as unknown as Element);
+    vi.advanceTimersByTime(0);
+    expect(page.activeElement).toBe(page.body);
   });
 });
 

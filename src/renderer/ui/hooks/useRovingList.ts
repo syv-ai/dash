@@ -114,6 +114,8 @@ export function useRovingList({
       return ref;
     };
     const listRef = (el: HTMLElement | null) => {
+      // The focus tracker leaves a loss inside a list that stays to the list.
+      el?.setAttribute('data-roving-list', '');
       listEl.current = el;
     };
     return { focusRow, scrollTo, rowRef, listRef, refs, keys: new RowKeys() };

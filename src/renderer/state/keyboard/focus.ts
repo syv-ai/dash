@@ -127,15 +127,22 @@ function forget(task: string | null, into: PaneId): void {
     );
 }
 
-/** Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`; a newer landing replaces it. */
-function land(id: PaneId): void {
+/**
+ * Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`, else
+ * `orElse`; a newer landing replaces it.
+ */
+function land(id: PaneId, orElse?: PaneId): void {
   landing?.cancel();
   landing = null;
   if (focus.to(id)) return;
   const until = clock.now() + LAND_WAIT_MS;
   const retry = () => {
     landing = null;
-    if (focus.to(id) || clock.now() >= until) return;
+    if (focus.to(id)) return;
+    if (clock.now() >= until) {
+      if (orElse !== undefined) focus.to(orElse);
+      return;
+    }
     landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
   };
   landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
@@ -268,13 +275,35 @@ export const focus = {
     kept = taskId;
   },
 
-  /** Focus resting on <body> goes to the task's last pane, else the agent terminal. */
+  /**
+   * Focus resting on <body> goes to the task's last pane, else the agent
+   * terminal. A last pane still on screen is waited for, as a landing is: what
+   * took focus away may be bringing its next view in (a PR's review loading
+   * where its row was).
+   */
   heal(): void {
     const active = document.activeElement;
     if (active && active !== document.body) return;
     const task = activeTask();
     const last = task === null ? null : focus.lastPane(task);
-    if (last === null || !focus.to(last)) focus.to(HOME);
+    if (last !== null && focus.get(last)) land(last, HOME);
+    else focus.to(HOME);
+  },
+
+  /**
+   * Focus left `target` for nowhere (the window's `focusout` with no
+   * `relatedTarget`). A row unmounting under focus does that while its pane
+   * stays, so no teardown heals it; it is still on the page as the event
+   * fires, so whether it went is read once the page has settled. A roving
+   * list (`data-roving-list`) that stays owns its rows' focus: it hands a
+   * removed row's to a neighbour, and leaves a row's that only scrolled out
+   * of its window on the page, where a heal would scroll the list back.
+   */
+  lost(target: Element): void {
+    const list = target.closest('[data-roving-list]');
+    clock.after(0, () => {
+      if (!target.isConnected && !list?.isConnected) focus.heal();
+    });
   },
 
   lastPane(taskId: string): PaneId | null {

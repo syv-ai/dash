@@ -99,7 +99,7 @@ function resumeOnSwitch(): Teardown {
  * takes before any widget, in the bubble phase for the keys a widget has
  * first (Escape). Chords are read at the key, so a rebinding needs no reload.
  * Beside it, what the focus tracker hears: where focus goes, whether a key or
- * a press came last, and each task switch.
+ * a press came last, a focused element leaving the page, and each task switch.
  */
 export const keyboardModule: StoreModule = {
   name: 'keyboard',
@@ -116,6 +116,12 @@ export const keyboardModule: StoreModule = {
     window.addEventListener('keydown', bubble);
     add(() => window.removeEventListener('keydown', bubble));
     add(listen('focusin', (e) => e.target instanceof Element && focus.note(e.target)));
+    add(
+      listen(
+        'focusout',
+        (e) => e.relatedTarget === null && e.target instanceof Element && focus.lost(e.target),
+      ),
+    );
     add(resumeOnSwitch());
     add(() => focus.cancelLanding());
   },
