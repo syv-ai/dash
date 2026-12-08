@@ -20,12 +20,12 @@ export interface AgentPaneHost {
   setShowSearch: (show: boolean) => void;
 }
 
-/** Hosts agent session `id` in `containerRef` while mounted with it. */
+/** Hosts agent session `id` in `containerRef` while mounted with it; its attach takes the keyboard unless `autoFocus` is false. */
 export function useAgentPaneHost(
   containerRef: RefObject<HTMLDivElement | null>,
-  target: { id: string; cwd: string },
+  target: { id: string; cwd: string; autoFocus?: boolean },
 ): AgentPaneHost {
-  const { id, cwd } = target;
+  const { id, cwd, autoFocus = true } = target;
   const [restarting, setRestarting] = useState(false);
   const [detached, setDetached] = useState<DetachedInfo | null>(null);
   const [searchAddon, setSearchAddon] = useState<SearchAddon | null>(null);
@@ -45,8 +45,9 @@ export function useAgentPaneHost(
         findKey: () => setShowSearch(true),
       },
       () => sessionRegistry.detach(id),
+      { autoFocus },
     );
-  }, [containerRef, id, cwd]);
+  }, [containerRef, id, cwd, autoFocus]);
 
   return { restarting, detached, searchAddon, showSearch, setShowSearch };
 }

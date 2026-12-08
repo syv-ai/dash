@@ -33,16 +33,18 @@ interface TerminalPaneProps {
   /** The xterm theme in use: the overlays take its background, the find bar
    *  its marks. Left out, the session's own palette as it is now. */
   terminalTheme?: ITheme;
+  /** Its attach takes the keyboard. Default true; false where the focus tracker decides (a task's own agent). */
+  autoFocus?: boolean;
 }
 
-export function TerminalPane({ id, cwd, terminalTheme }: TerminalPaneProps) {
+export function TerminalPane({ id, cwd, terminalTheme, autoFocus = true }: TerminalPaneProps) {
   const theme = terminalTheme ?? sessionRegistry.get(id)?.palette;
   const terminalBg = terminalTheme?.background || undefined;
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const { restarting, detached, searchAddon, showSearch, setShowSearch } = useAgentPaneHost(
     containerRef,
-    { id, cwd },
+    { id, cwd, autoFocus },
   );
 
   // Re-attach after a detach, and the fresh start after a cancelled one: the same attach.
@@ -51,7 +53,7 @@ export function TerminalPane({ id, cwd, terminalTheme }: TerminalPaneProps) {
   }, [id]);
   const cancelled = detached?.reason === 'cancelled';
   const card = cancelled ? CANCELLED_CARD : DETACHED_CARD;
-  const pane = usePane(agentPane((e) => sessionRegistry.get(id)?.ownsKey(e) === true));
+  const pane = usePane(agentPane(() => sessionRegistry.get(id)));
 
   return (
     <div

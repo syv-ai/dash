@@ -1,4 +1,5 @@
-import type { Teardown } from '@renderer/platform';
+import { clock, type Teardown } from '@renderer/platform';
+import { useProjects } from '@renderer/state/projects';
 
 /** The kinds of region that hold focus; a command's `panes` names them. */
 export type PaneKind =
@@ -19,19 +20,106 @@ export interface Pane {
   id: PaneId;
   kind: PaneKind;
   el: HTMLElement;
-  /** Put DOM focus on its cursor; absent: the default. */
+  /** Put DOM focus on its cursor; absent, or when focus doesn't land: the default. */
   focus?: () => void;
   /** The widget keeps this key (the terminal's own shortcuts). */
   owns?: (e: KeyboardEvent) => boolean;
   handlers?: () => Handlers;
 }
 
+/** Where a task lands that has never been focused, and where focus heals to. */
+const HOME: PaneId = 'agent';
+/** A pane asked for may mount later (the editor opening, a task's views): how long it is waited for. */
+const LAND_WAIT_MS = 1500;
+/** How often a landing tries again while it waits. */
+const LAND_RETRY_MS = 16;
+/** Openers kept per task: enough to come back from a chain of opens, no more. */
+const OPENERS_KEPT = 8;
+
+/** Who opened the pane focus went into: Escape there goes back to `from`. */
+interface Opener {
+  from: HTMLElement;
+  fromPane: PaneId;
+  into: PaneId;
+}
+
 // Each id's registrations, latest last: a pane mounted twice (StrictMode, or
 // a terminal shown again in a modal) is the latest one, and the earlier comes
 // back when the latest unmounts.
 const panes = new Map<PaneId, Pane[]>();
+/** The element last focused in each pane: its cursor when focus comes back. */
+const cursors = new Map<PaneId, HTMLElement>();
+/** Each task's last focused pane. */
+const lastPanes = new Map<string, PaneId>();
+const openers = new Map<string, Opener[]>();
+/** The pane that took focus last, so its going can hand focus on. */
+let holder: Pane | null = null;
+/** The last input was a key: focus that follows it shows its pane's line. */
+let byKey = false;
+/** The pane showing its line (`data-pane-focus`). */
+let marked: HTMLElement | null = null;
+let landing: Teardown | null = null;
 
-/** The panes on screen, and which one holds DOM focus. */
+const activeTask = (): string | null => useProjects.getState().activeTaskId;
+
+const isFocusable = (el: Element | null): el is HTMLElement =>
+  !!el && typeof (el as HTMLElement).focus === 'function';
+
+/** The registered pane `el` is in, if any. */
+function paneAt(el: Element | null | undefined): Pane | null {
+  const host = el?.closest<HTMLElement>('[data-pane]');
+  const id = host?.dataset.pane;
+  const pane = id === undefined ? undefined : focus.get(id);
+  return pane && pane.el === host ? pane : null;
+}
+
+const holds = (pane: Pane): boolean => pane.el.contains(document.activeElement);
+
+/** Its own focus, else the element last focused there, else its tab stop (a roving list's is its cursor). */
+function focusCursor(pane: Pane): void {
+  pane.focus?.();
+  if (holds(pane)) return;
+  const last = cursors.get(pane.id);
+  if (last?.isConnected && pane.el.contains(last)) {
+    last.focus();
+    if (holds(pane)) return;
+  }
+  const stop = pane.el.querySelector('[tabindex="0"]');
+  if (isFocusable(stop)) stop.focus();
+}
+
+/** Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`; a newer landing replaces it. */
+function land(id: PaneId): void {
+  landing?.();
+  landing = null;
+  if (focus.to(id)) return;
+  const until = clock.now() + LAND_WAIT_MS;
+  const retry = () => {
+    landing = null;
+    if (focus.to(id) || clock.now() >= until) return;
+    landing = clock.after(LAND_RETRY_MS, retry);
+  };
+  landing = clock.after(LAND_RETRY_MS, retry);
+}
+
+/** The newest opener of the pane focus is in, in the active task. */
+function openerHere(): { stack: Opener[]; at: number } | null {
+  const here = focus.pane();
+  const task = activeTask();
+  const stack = task === null ? undefined : openers.get(task);
+  if (!here || !stack) return null;
+  for (let at = stack.length - 1; at >= 0; at--)
+    if (stack[at]!.into === here.id) return { stack, at };
+  return null;
+}
+
+function mark(el: HTMLElement | null): void {
+  if (marked && marked !== el) marked.removeAttribute('data-pane-focus');
+  marked = el;
+  el?.setAttribute('data-pane-focus', 'keyboard');
+}
+
+/** The panes on screen, which one holds DOM focus, and where focus goes next. */
 export const focus = {
   /** A second registration of an id replaces the first until its teardown. */
   register(pane: Pane): Teardown {
@@ -40,18 +128,96 @@ export const focus = {
       const left = (panes.get(pane.id) ?? []).filter((p) => p !== pane);
       if (left.length > 0) panes.set(pane.id, left);
       else panes.delete(pane.id);
+      // Its element leaves with focus in it: once the page has settled,
+      // focus goes on rather than resting on <body>.
+      if (holder === pane) {
+        holder = null;
+        clock.after(0, focus.heal);
+      }
     };
   },
 
   /** The pane holding DOM focus, read from the page at the call so it is never stale. */
   pane(): Pane | null {
-    const host = document.activeElement?.closest<HTMLElement>('[data-pane]');
-    const id = host?.dataset.pane;
-    const pane = id === undefined ? undefined : focus.get(id);
-    return pane && pane.el === host ? pane : null;
+    return paneAt(document.activeElement);
   },
 
   get(id: PaneId): Pane | undefined {
     return panes.get(id)?.at(-1);
+  },
+
+  /** DOM focus on the pane's cursor (where it already is, if inside); false if it can't take it now. */
+  to(id: PaneId): boolean {
+    const pane = focus.get(id);
+    if (!pane) return false;
+    if (!holds(pane)) focusCursor(pane);
+    return holds(pane);
+  },
+
+  /** Into `id`, remembering where focus was so Escape there comes back; waits for `id` to mount. */
+  enter(id: PaneId): void {
+    const from = document.activeElement;
+    const here = focus.pane();
+    const task = activeTask();
+    if (task !== null && here && isFocusable(from)) {
+      const stack = [...(openers.get(task) ?? []), { from, fromPane: here.id, into: id }];
+      openers.set(task, stack.slice(-OPENERS_KEPT));
+    }
+    land(id);
+  },
+
+  /** Focus is in a pane something opened: `back` has somewhere to go. */
+  canGoBack(): boolean {
+    return openerHere() !== null;
+  },
+
+  /** To what opened the pane focus is in: its element, or its pane's cursor if that is gone. False with none. */
+  back(): boolean {
+    const found = openerHere();
+    if (!found) return false;
+    const [opener] = found.stack.splice(found.at, 1);
+    if (opener!.from.isConnected) {
+      opener!.from.focus();
+      if (document.activeElement === opener!.from) return true;
+    }
+    return focus.to(opener!.fromPane);
+  },
+
+  /** A task coming on screen: its last focused pane, else the agent terminal, as each mounts. */
+  resume(taskId: string): void {
+    land(focus.lastPane(taskId) ?? HOME);
+  },
+
+  /** Focus resting on <body> goes to the task's last pane, else the agent terminal. */
+  heal(): void {
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const task = activeTask();
+    const last = task === null ? null : focus.lastPane(task);
+    if (last === null || !focus.to(last)) focus.to(HOME);
+  },
+
+  lastPane(taskId: string): PaneId | null {
+    return lastPanes.get(taskId) ?? null;
+  },
+
+  /** The page's last input, from the window's capture listeners. A press shows no pane line. */
+  input(by: 'key' | 'pointer'): void {
+    byKey = by === 'key';
+    if (byKey) return;
+    landing?.();
+    landing = null;
+    mark(null);
+  },
+
+  /** Focus moved to `target` (the window's `focusin`): its pane's cursor and the task's pane. */
+  note(target: Element): void {
+    const pane = paneAt(target);
+    holder = pane;
+    mark(pane && byKey ? pane.el : null);
+    if (!pane) return;
+    if (isFocusable(target)) cursors.set(pane.id, target);
+    const task = activeTask();
+    if (task !== null) lastPanes.set(task, pane.id);
   },
 };

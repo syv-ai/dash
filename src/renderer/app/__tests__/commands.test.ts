@@ -103,6 +103,9 @@ beforeEach(() => {
   m.os = 'darwin';
   listeners = new Map();
   vi.stubGlobal('document', { activeElement: null });
+  // The focus tracker's frames (a switch settling, the heal after a command): none come here.
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
   vi.stubGlobal('window', {
     electronAPI: makeElectronApiMock(),
     addEventListener: (type: string, l: Listener) => {

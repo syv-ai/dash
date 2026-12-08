@@ -19,6 +19,7 @@ import type { EditorWorkspace } from './useEditorWorkspace';
 import type { GroupIndex } from './tabs/editorLayout';
 import { closeEditorTabs } from './closeTabs';
 import { editorGroupPane } from './groupPane';
+import { groupHolder } from './paneIds';
 import { TreeToggle } from './TreeToggle';
 import { isOutsideWorktree } from '@renderer/features/files';
 import { WORKING_VIEW } from './types';
@@ -158,7 +159,7 @@ export function EditorGroups({
                     >
                       {filePath ? (
                         <EditorPane
-                          paneId={`pane:${tabsKey}:${i}`}
+                          paneId={groupHolder(tabsKey, index)}
                           group={index}
                           layers={layers}
                           groupLayers={groupLayers}

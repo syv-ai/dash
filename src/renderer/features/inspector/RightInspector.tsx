@@ -72,7 +72,7 @@ import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { chordsOf, useChord } from '@renderer/state/keyboard';
+import { chordsOf, useChord, usePane } from '@renderer/state/keyboard';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -475,10 +475,18 @@ export function RightInspector({
 
   const list = sidebarView === 'details' ? details : tree;
 
+  // The sheet is one pane, the list's or Details': the view decides which.
+  // Collapsed to its rail, the sidebar has no pane to focus.
+  const detailsShown = sidebarView === 'details';
+  const sheetPane = usePane({
+    id: detailsShown ? 'details' : 'list',
+    kind: detailsShown ? 'details' : 'sidebarList',
+    shown: !railed,
+  });
   // The view tabs' sheet: the list under them, as an open file under its
   // tab, over Files' commit actions.
   const onSheet = (content: ReactNode) => (
-    <div className={cn('flex h-full flex-col', folderSheet)}>
+    <div {...sheetPane} className={cn('flex h-full flex-col', folderSheet)}>
       <ViewPanel
         value={sidebarView}
         // Details last: it comes and goes as a view past the tabs' end.

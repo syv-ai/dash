@@ -13,5 +13,4 @@ export type { Candidate } from './resolve';
 export type { PaneKind } from './focus';
 /** @internal Test seam: the default chords test reads every default. */
 export { paneCommands } from './paneCommands';
-/** @internal Test seam: a feature's pane tests register its pane options as `usePane` would. */
 export { focus } from './focus';

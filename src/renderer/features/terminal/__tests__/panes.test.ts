@@ -41,13 +41,13 @@ const tab = (id: string, kind: Tab['kind']): Tab => ({
 const TABS = [tab('shell-1', 'shell'), tab('shell-2', 'shell'), tab('svc', 'service')];
 const drawer = (shown: string | null, tabs: readonly Tab[] = TABS) => {
   const close = vi.fn();
-  mount(drawerPane({ tabs, shown, ownsKey: () => false, close }));
+  mount(drawerPane({ tabs, shown, session: () => undefined, close }));
   return close;
 };
 
 describe('terminal panes', () => {
   it('the agent terminal has no Close tab', () => {
-    mount(agentPane(() => false));
+    mount(agentPane(() => undefined));
     expect(commands.handler(TAB_CLOSE, 'agent')).toBeNull();
   });
 

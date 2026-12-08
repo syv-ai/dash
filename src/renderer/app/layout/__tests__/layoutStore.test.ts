@@ -160,7 +160,8 @@ beforeEach(() => {
   focusDrawer = vi.fn();
   stop = runInit(
     layout.module({
-      focusTask: vi.fn(),
+      focusPane: vi.fn(),
+      healFocus: vi.fn(),
       focusDrawer,
       expandShellDrawer: (d) => d.expand(),
       loadEditor: () => loadEditor(),

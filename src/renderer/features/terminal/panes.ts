@@ -1,11 +1,20 @@
 import type { Tab } from '@shared/drawerTabs';
 import { TAB_CLOSE, type PaneOptions } from '@renderer/state/keyboard';
 
-type OwnsKey = (e: KeyboardEvent) => boolean;
+/** What a terminal pane asks of its session: the keys it keeps, and the keyboard. */
+interface PaneSession {
+  ownsKey(e: KeyboardEvent): boolean;
+  focus(): void;
+}
 
 /** The agent's terminal as a pane: it answers no tab command, so Close tab never ends a session. */
-export function agentPane(ownsKey: OwnsKey): PaneOptions {
-  return { id: 'agent', kind: 'agentTerminal', owns: ownsKey };
+export function agentPane(session: () => PaneSession | undefined): PaneOptions {
+  return {
+    id: 'agent',
+    kind: 'agentTerminal',
+    owns: (e) => session()?.ownsKey(e) === true,
+    focus: () => session()?.focus(),
+  };
 }
 
 /**
@@ -16,21 +25,23 @@ export function agentPane(ownsKey: OwnsKey): PaneOptions {
 export function drawerPane({
   tabs,
   shown,
-  ownsKey,
+  session,
   close,
 }: {
   tabs: readonly Tab[];
   /** The tab on screen: null while the drawer is collapsed. */
   shown: string | null;
-  ownsKey: OwnsKey;
+  session: (tabId: string) => PaneSession | undefined;
   close: (tabId: string) => void;
 }): PaneOptions {
   const tab = tabs.find((t) => t.id === shown);
   const closeable = tab?.kind === 'shell' && tabs.length > 1;
+  const onScreen = () => (shown === null ? undefined : session(shown));
   return {
     id: 'drawer',
     kind: 'shellDrawer',
-    owns: ownsKey,
+    owns: (e) => onScreen()?.ownsKey(e) === true,
+    focus: () => onScreen()?.focus(),
     handlers: { [TAB_CLOSE]: closeable ? () => close(tab.id) : undefined },
   };
 }

@@ -65,8 +65,10 @@ const SHOW_LAYOUT_WAIT_MS = 250;
 
 /** What the layout needs from the browser-only parts of the app. */
 export interface LayoutDeps {
-  /** Hand the keyboard to the task's Claude Code TUI. */
-  focusTask(taskId: string): void;
+  /** Hand the keyboard to a pane (the focus tracker's `to`). */
+  focusPane(id: string): void;
+  /** Hand the keyboard on if it rests on nothing (the focus tracker's `heal`). */
+  healFocus(): void;
   /** Hand the keyboard to the tab the task's terminal drawer shows. */
   focusDrawer(taskId: string): void;
   /** Open the terminal drawer to the size it had (`expandShellDrawer`). */
@@ -78,7 +80,8 @@ export interface LayoutDeps {
 }
 
 const NO_DEPS: LayoutDeps = {
-  focusTask: () => {},
+  focusPane: () => {},
+  healFocus: () => {},
   focusDrawer: () => {},
   expandShellDrawer: () => {},
   loadEditor: () => Promise.resolve(),
@@ -199,10 +202,6 @@ export function createLayout() {
   });
   const runMotion = (plan: MotionPlan) => motion.run(plan);
   const inspectorGroupPx = () => groupWidthOf(inspectorBody.current) ?? window.innerWidth;
-  const focusActiveTask = () => {
-    const id = useProjects.getState().activeTaskId;
-    if (id) requestAnimationFrame(() => deps.focusTask(id));
-  };
   // Cancelled on teardown, so a clear can't land on the next init's store.
   const pendingClears = new Set<() => void>();
   const clearAnimating = (flag: 'sidebarAnimating' | 'taskSidebarAnimating', ms: number) => {
@@ -536,7 +535,8 @@ export function createLayout() {
         hold: { width: Math.round(panel.getSize().inPixels), to: 'hidden' },
         move: () => void (inspector === panel && panel.collapse()),
       });
-      if (hadFocus) focusActiveTask();
+      // The sidebar's panes leave with it: the keyboard goes to the agent.
+      if (hadFocus) requestAnimationFrame(() => deps.focusPane('agent'));
     },
 
     /**
@@ -582,10 +582,10 @@ export function createLayout() {
     },
 
     /**
-     * Close `cwd`'s editor (asking about unsaved edits) and hand the keyboard
-     * back to the TUI; RAF defers past React's commit so the editor is gone
-     * before xterm grabs focus. A shown editor goes narrow first and
-     * closes once it has eased (`pendingClose`).
+     * Close `cwd`'s editor (asking about unsaved edits); if the keyboard was
+     * in it, it goes on (the task's last pane, else the TUI). RAF defers past
+     * React's commit, so the editor is gone before focus is placed. A shown
+     * editor goes narrow first and closes once it has eased (`pendingClose`).
      */
     closeEditor(cwd: string) {
       void mayCloseEditor(cwd).then((ok) => {
@@ -599,7 +599,7 @@ export function createLayout() {
           pendingClose = cwd;
           editors.hide(cwd);
         } else editors.close(cwd);
-        focusActiveTask();
+        requestAnimationFrame(deps.healFocus);
       });
     },
 

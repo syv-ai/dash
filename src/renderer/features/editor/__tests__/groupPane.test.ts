@@ -44,7 +44,9 @@ const workspace = (...groups: string[][]) => {
     groups: groups.map((tabs) => ({ tabs, active: tabs.at(-1) ?? null, preview: null })),
     focused: 0,
   } as unknown as EditorLayout;
-  return { layout, cwd: '/wt', closeTabs: vi.fn() } satisfies TabCloser;
+  return { layout, cwd: '/wt', tabsKey: 't1', closeTabs: vi.fn() } satisfies TabCloser & {
+    tabsKey: string;
+  };
 };
 
 describe('an editor group pane', () => {

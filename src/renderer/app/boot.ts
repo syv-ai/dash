@@ -43,7 +43,7 @@ import {
   type StoreModule,
   type Teardown,
 } from '@renderer/platform';
-import { keyboardModule } from '@renderer/state/keyboard';
+import { focus, keyboardModule } from '@renderer/state/keyboard';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
@@ -72,7 +72,8 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   editorWorkspaceModule,
   workspaceHostModule,
   layoutModule({
-    focusTask: (id) => sessionRegistry.get(id)?.focus(),
+    focusPane: (id) => void focus.to(id),
+    healFocus: focus.heal,
     focusDrawer: (id) => sessionRegistry.focusActive(id, 'drawer'),
     expandShellDrawer,
     loadEditor: loadEditorGroups,

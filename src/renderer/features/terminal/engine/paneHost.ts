@@ -17,7 +17,8 @@ export type HostedSession = Pick<
 
 /**
  * Hosts `session` in an agent pane's `container`: the pane's callbacks first,
- * so the attach's own restart detection reaches them, then the attach.
+ * so the attach's own restart detection reaches them, then the attach, which
+ * takes the keyboard unless `autoFocus` is false.
  * Returns the teardown: it unregisters every callback, cancels the overlay's
  * pending hide and ends with `detach` (the registry's).
  */
@@ -26,6 +27,7 @@ export function hostPane(
   container: HTMLElement,
   sink: PaneSink,
   detach: () => void,
+  { autoFocus = true }: { autoFocus?: boolean } = {},
 ): () => void {
   const overlay = new RestartOverlay((shown) => sink.overlay(shown));
   session.onRestarting(() => overlay.restarting());
@@ -33,7 +35,7 @@ export function hostPane(
   session.onDetached((info) => sink.detached(info));
   // xterm takes the keys while focused, so find is intercepted in the session.
   session.setOnFindKey(() => sink.findKey());
-  void session.attach(container);
+  void session.attach(container, { autoFocus });
   return () => {
     session.onRestarting(null);
     session.onReady(null);

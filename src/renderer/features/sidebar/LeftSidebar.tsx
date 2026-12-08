@@ -14,7 +14,7 @@ import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { useChord } from '@renderer/state/keyboard';
+import { useChord, usePane } from '@renderer/state/keyboard';
 import { useUi } from '@renderer/state/ui';
 
 interface LeftSidebarProps {
@@ -42,6 +42,8 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const settingsChord = useChord('app.settings');
   const findChord = useChord('palette.tasks');
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
+  // Collapsed or not, one pane: its rail's tasks are the same tasks.
+  const pane = usePane({ id: 'appSidebar', kind: 'appSidebar' });
 
   const settingsButton = (
     <IconButton
@@ -55,7 +57,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
 
   if (collapsed) {
     return (
-      <div className="flex h-full flex-col items-center bg-ground pb-3">
+      <div {...pane} className="flex h-full flex-col items-center bg-ground pb-3">
         <div className={isMac ? 'titlebar-drag h-11 w-full shrink-0' : 'h-2 w-full shrink-0'} />
         <SessionRail rows={liveRows(rows)} activeTaskId={activeTaskId} onSelectTask={selectTask} />
         <ClaudeUpdateButton />
@@ -83,7 +85,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
   ];
 
   return (
-    <div className="flex h-full min-w-0 flex-col bg-ground">
+    <div {...pane} className="flex h-full min-w-0 flex-col bg-ground">
       {/* On macOS the traffic lights sit in this strip; it drags the window. */}
       <div className={isMac ? 'titlebar-drag h-11 shrink-0' : 'h-2 shrink-0'} />
       {/* The view tabs, then create and find at the row's end. */}

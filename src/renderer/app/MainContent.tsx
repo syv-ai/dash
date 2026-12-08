@@ -110,6 +110,9 @@ export function MainContent() {
               id={activeTask.id}
               cwd={activeTask.path}
               terminalTheme={terminalTheme}
+              // A task comes back in the pane it was left in (the focus
+              // tracker): the attach mustn't take the keyboard first.
+              autoFocus={false}
             />
           )}
         </div>

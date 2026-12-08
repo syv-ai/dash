@@ -1,5 +1,6 @@
-import { os } from '@renderer/lib';
-import type { StoreModule, Teardown } from '@renderer/platform';
+import { os, whenFramesSettle } from '@renderer/lib';
+import { onSelect, type StoreModule, type Teardown } from '@renderer/platform';
+import { useProjects } from '@renderer/state/projects';
 import { chordsOf } from './bindings';
 import { commands } from './commands';
 import { focus } from './focus';
@@ -7,6 +8,9 @@ import { paneCommands } from './paneCommands';
 import { resolveKey, type Candidate } from './resolve';
 
 let suspensions = 0;
+
+/** How long a task switch waits for its frames to settle before its panes are asked for focus. */
+const SWITCH_SETTLE_CAP_MS = 250;
 
 /** The one window key listener's switch. */
 export const dispatcher = {
@@ -21,6 +25,15 @@ export const dispatcher = {
     };
   },
 };
+
+/** A window listener in the capture phase, so no widget can hide the event from it. */
+function listen<K extends keyof WindowEventMap>(
+  type: K,
+  handler: (e: WindowEventMap[K]) => void,
+): Teardown {
+  window.addEventListener(type, handler, true);
+  return () => window.removeEventListener(type, handler, true);
+}
 
 /** A plain text field: Monaco and xterm also take text, but their keys are their panes'. */
 function isTyping(target: EventTarget | null): boolean {
@@ -55,7 +68,29 @@ function onKey(phase: 'capture' | 'bubble') {
     if (!verdict.take) return;
     e.preventDefault();
     e.stopPropagation();
-    verdict.run?.();
+    if (!verdict.run) return;
+    verdict.run();
+    // A command may take away what held focus (a closed tab, a hidden
+    // panel): once it has rendered, focus goes on rather than resting on <body>.
+    requestAnimationFrame(focus.heal);
+  };
+}
+
+/** Each task comes back in the pane it was left in; the old task's panes are still mounted until the switch has rendered. */
+function resumeOnSwitch(): Teardown {
+  let cancel: Teardown | null = null;
+  const off = onSelect(
+    useProjects,
+    (s) => s.activeTaskId,
+    (id) => {
+      cancel?.();
+      cancel = id === null ? null : whenFramesSettle(() => focus.resume(id), SWITCH_SETTLE_CAP_MS);
+    },
+    { immediate: true },
+  );
+  return () => {
+    off();
+    cancel?.();
   };
 }
 
@@ -63,17 +98,24 @@ function onKey(phase: 'capture' | 'bubble') {
  * The window's key listener, twice: in the capture phase for the chords Dash
  * takes before any widget, in the bubble phase for the keys a widget has
  * first (Escape). Chords are read at the key, so a rebinding needs no reload.
+ * Beside it, what the focus tracker hears: where focus goes, whether a key or
+ * a press came last, and each task switch.
  */
 export const keyboardModule: StoreModule = {
   name: 'keyboard',
-  after: ['settings'],
+  after: ['settings', 'projects'],
   init({ add }) {
     add(commands.register(paneCommands));
+    // Ahead of the dispatcher's: a command that moves focus moves it by key.
+    add(listen('keydown', () => focus.input('key')));
+    add(listen('pointerdown', () => focus.input('pointer')));
     const capture = onKey('capture');
     const bubble = onKey('bubble');
     window.addEventListener('keydown', capture, true);
     add(() => window.removeEventListener('keydown', capture, true));
     window.addEventListener('keydown', bubble);
     add(() => window.removeEventListener('keydown', bubble));
+    add(listen('focusin', (e) => e.target instanceof Element && focus.note(e.target)));
+    add(resumeOnSwitch());
   },
 };

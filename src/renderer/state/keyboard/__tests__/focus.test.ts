@@ -1,58 +1,291 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
-import { focus } from '../focus';
+import { useProjects } from '@renderer/state/projects';
+import { focus, type PaneKind } from '../focus';
 
 /*
- * Fake elements: a pane's root carries data-pane, and a focused element
- * finds it with closest, as on the page.
+ * A page of fake elements: enough of the DOM for the tracker (closest,
+ * contains, focus, a tab stop's query, attributes), with `document` stubbed
+ * over it. Focusing an element is a focus event too, as on the page.
  */
 
-const root = (pane: string) => ({ dataset: { pane } }) as unknown as HTMLElement;
-const inside = (host: HTMLElement | null) => ({ closest: () => host });
+const page = { activeElement: null as El | null, body: null as El | null };
+
+class El {
+  children: El[] = [];
+  parent: El | null = null;
+  attrs = new Map<string, string>();
+  dataset: Record<string, string> = {};
+  /** False: focusing it does nothing (hidden, or not yet able to). */
+  takesFocus = true;
+
+  constructor(attrs: Record<string, string> = {}) {
+    for (const [k, v] of Object.entries(attrs)) this.setAttribute(k, v);
+  }
+  add(...kids: El[]): this {
+    for (const kid of kids) {
+      kid.parent = this;
+      this.children.push(kid);
+    }
+    return this;
+  }
+  remove(): void {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+    this.parent = null;
+  }
+  get isConnected(): boolean {
+    return this === page.body || (this.parent?.isConnected ?? false);
+  }
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+    if (name.startsWith('data-')) this.dataset[name.slice(5)] = value;
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null;
+  }
+  removeAttribute(name: string): void {
+    this.attrs.delete(name);
+  }
+  closest(selector: string): El | null {
+    const attr = /^\[([\w-]+)\]$/.exec(selector)?.[1];
+    if (attr && this.attrs.has(attr)) return this;
+    return this.parent?.closest(selector) ?? null;
+  }
+  contains(other: El | null): boolean {
+    for (let at = other; at; at = at.parent) if (at === this) return true;
+    return false;
+  }
+  querySelector(selector: string): El | null {
+    if (selector !== '[tabindex="0"]') throw new Error(`unexpected selector ${selector}`);
+    for (const kid of this.children) {
+      if (kid.getAttribute('tabindex') === '0') return kid;
+      const deeper = kid.querySelector(selector);
+      if (deeper) return deeper;
+    }
+    return null;
+  }
+  focus(): void {
+    if (!this.takesFocus || !this.isConnected) return;
+    page.activeElement = this;
+    focus.note(this as unknown as Element);
+  }
+}
+
+const asHtml = (el: El) => el as unknown as HTMLElement;
 
 const teardowns: Teardown[] = [];
+beforeEach(() => {
+  vi.useFakeTimers();
+  page.body = new El();
+  page.activeElement = page.body;
+  vi.stubGlobal('document', page);
+  useProjects.setState({ activeTaskId: 't1' });
+});
 afterEach(() => {
   for (const teardown of teardowns.splice(0)) teardown();
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const activate = (active: unknown) => vi.stubGlobal('document', { activeElement: active });
+
+/** A pane's root with `rows` inside, on the page and registered. */
+function pane(id: string, kind: PaneKind, rows = 2, opts: { focus?: () => void } = {}) {
+  const root = new El({ 'data-pane': id });
+  const items = Array.from({ length: rows }, (_, i) => new El({ tabindex: i === 0 ? '0' : '-1' }));
+  root.add(...items);
+  page.body!.add(root);
+  teardowns.push(focus.register({ id, kind, el: asHtml(root), ...opts }));
+  return { root, items };
+}
 
 describe('focus', () => {
   it('finds the registered pane holding the active element', () => {
-    const el = root('editor:0');
-    teardowns.push(focus.register({ id: 'editor:0', kind: 'editor', el }));
-    activate(inside(el));
+    const { items } = pane('editor:0', 'editor');
+    items[1]!.focus();
     expect(focus.pane()?.id).toBe('editor:0');
   });
 
   it('is null on <body>, outside any pane, and in a pane not registered', () => {
-    activate({ closest: () => null });
     expect(focus.pane()).toBeNull();
-    activate(null);
+    const loose = new El({ tabindex: '0' });
+    const stray = new El({ 'data-pane': 'list' }).add(new El({ tabindex: '0' }));
+    page.body!.add(loose, stray);
+    loose.focus();
     expect(focus.pane()).toBeNull();
-    activate(inside(root('list')));
+    stray.children[0]!.focus();
     expect(focus.pane()).toBeNull();
   });
 
   it('a second registration of an id replaces the first, and the first’s teardown leaves the second in place', () => {
-    const first = root('agent');
-    const second = root('agent');
-    const dropFirst = focus.register({ id: 'agent', kind: 'agentTerminal', el: first });
-    teardowns.push(focus.register({ id: 'agent', kind: 'agentTerminal', el: second }));
+    const first = new El({ 'data-pane': 'agent' }).add(new El({ tabindex: '0' }));
+    const second = new El({ 'data-pane': 'agent' }).add(new El({ tabindex: '0' }));
+    page.body!.add(first, second);
+    const dropFirst = focus.register({ id: 'agent', kind: 'agentTerminal', el: asHtml(first) });
+    teardowns.push(focus.register({ id: 'agent', kind: 'agentTerminal', el: asHtml(second) }));
     dropFirst();
     expect(focus.get('agent')?.el).toBe(second);
-    activate(inside(second));
+    second.children[0]!.focus();
     expect(focus.pane()?.el).toBe(second);
-    activate(inside(first));
+    first.children[0]!.focus();
     expect(focus.pane()).toBeNull();
   });
 
   it('the second’s teardown brings back the first', () => {
-    const first = root('agent');
-    teardowns.push(focus.register({ id: 'agent', kind: 'agentTerminal', el: first }));
-    const dropSecond = focus.register({ id: 'agent', kind: 'agentTerminal', el: root('agent') });
-    dropSecond();
-    activate(inside(first));
+    const first = new El({ 'data-pane': 'agent' }).add(new El({ tabindex: '0' }));
+    page.body!.add(first);
+    teardowns.push(focus.register({ id: 'agent', kind: 'agentTerminal', el: asHtml(first) }));
+    focus.register({ id: 'agent', kind: 'agentTerminal', el: asHtml(new El()) })();
+    first.children[0]!.focus();
     expect(focus.pane()?.el).toBe(first);
+  });
+});
+
+describe('focus.to', () => {
+  it('focuses the element last focused in the pane, else its tab stop', () => {
+    const list = pane('list', 'sidebarList', 3);
+    pane('agent', 'agentTerminal');
+    expect(focus.to('list')).toBe(true);
+    expect(page.activeElement).toBe(list.items[0]);
+    list.items[2]!.focus();
+    focus.to('agent');
+    expect(focus.to('list')).toBe(true);
+    expect(page.activeElement).toBe(list.items[2]);
+  });
+
+  it('uses the pane’s own focus first, and the default when that doesn’t land', () => {
+    const own = vi.fn();
+    const { items } = pane('agent', 'agentTerminal', 2, { focus: own });
+    expect(focus.to('agent')).toBe(true);
+    expect(own).toHaveBeenCalled();
+    expect(page.activeElement).toBe(items[0]);
+  });
+
+  it('is false for a pane not registered, or one that can’t take focus', () => {
+    expect(focus.to('details')).toBe(false);
+    const { items } = pane('details', 'details', 1);
+    items[0]!.takesFocus = false;
+    expect(focus.to('details')).toBe(false);
+  });
+});
+
+describe('focus.enter and back', () => {
+  it('back returns to the exact element enter left', () => {
+    const list = pane('list', 'sidebarList', 3);
+    const editor = pane('editor:0', 'editor');
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    expect(page.activeElement).toBe(editor.items[0]);
+    expect(focus.canGoBack()).toBe(true);
+    expect(focus.back()).toBe(true);
+    expect(page.activeElement).toBe(list.items[2]);
+  });
+
+  it('back with the element gone lands on its pane’s cursor', () => {
+    const list = pane('list', 'sidebarList', 3);
+    pane('editor:0', 'editor');
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    list.items[2]!.remove();
+    expect(focus.back()).toBe(true);
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('back with no opener is false', () => {
+    const { items } = pane('editor:0', 'editor');
+    items[0]!.focus();
+    expect(focus.canGoBack()).toBe(false);
+    expect(focus.back()).toBe(false);
+  });
+
+  it('enter waits for a pane that registers later, up to 1500 ms', () => {
+    const list = pane('list', 'sidebarList');
+    list.items[0]!.focus();
+    focus.enter('editor:0');
+    vi.advanceTimersByTime(200);
+    const editor = pane('editor:0', 'editor');
+    vi.advanceTimersByTime(20);
+    expect(page.activeElement).toBe(editor.items[0]);
+
+    list.items[0]!.focus();
+    focus.enter('editor:1');
+    vi.advanceTimersByTime(1600);
+    pane('editor:1', 'editor');
+    vi.advanceTimersByTime(100);
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+});
+
+describe('task memory', () => {
+  it('lastPane is per task, and a task never visited has none', () => {
+    const list = pane('list', 'sidebarList');
+    const agent = pane('agent', 'agentTerminal');
+    list.items[0]!.focus();
+    useProjects.setState({ activeTaskId: 't2' });
+    agent.items[0]!.focus();
+    expect(focus.lastPane('t1')).toBe('list');
+    expect(focus.lastPane('t2')).toBe('agent');
+    expect(focus.lastPane('t3')).toBeNull();
+  });
+
+  it('resume lands on the task’s last pane, else the agent terminal', () => {
+    const list = pane('list', 'sidebarList');
+    const agent = pane('agent', 'agentTerminal');
+    list.items[0]!.focus();
+    agent.items[0]!.focus();
+    list.items[0]!.focus();
+    useProjects.setState({ activeTaskId: 't9' });
+    focus.resume('t1');
+    expect(page.activeElement).toBe(list.items[0]);
+    focus.resume('t9');
+    expect(page.activeElement).toBe(agent.items[0]);
+  });
+
+  it('heal moves focus off <body>, and does nothing otherwise', () => {
+    const list = pane('list', 'sidebarList');
+    const agent = pane('agent', 'agentTerminal');
+    list.items[1]!.focus();
+    page.activeElement = page.body;
+    focus.heal();
+    expect(page.activeElement).toBe(list.items[1]);
+
+    useProjects.setState({ activeTaskId: 't5' });
+    page.activeElement = page.body;
+    focus.heal();
+    expect(page.activeElement).toBe(agent.items[0]);
+
+    list.items[0]!.focus();
+    focus.heal();
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('a pane leaving with focus in it hands focus on', () => {
+    pane('agent', 'agentTerminal');
+    const root = new El({ 'data-pane': 'details' }).add(new El({ tabindex: '0' }));
+    page.body!.add(root);
+    const drop = focus.register({ id: 'details', kind: 'details', el: asHtml(root) });
+    root.children[0]!.focus();
+    root.remove();
+    page.activeElement = page.body;
+    drop();
+    vi.advanceTimersByTime(0);
+    expect(focus.pane()?.id).toBe('agent');
+  });
+});
+
+describe('the pane line', () => {
+  it('shows on the pane focus reached by key, not by a press, and leaves the pane focus left', () => {
+    const list = pane('list', 'sidebarList');
+    const agent = pane('agent', 'agentTerminal');
+    focus.input('key');
+    list.items[0]!.focus();
+    expect(list.root.getAttribute('data-pane-focus')).toBe('keyboard');
+    agent.items[0]!.focus();
+    expect(list.root.getAttribute('data-pane-focus')).toBeNull();
+    expect(agent.root.getAttribute('data-pane-focus')).toBe('keyboard');
+
+    focus.input('pointer');
+    expect(agent.root.getAttribute('data-pane-focus')).toBeNull();
+    list.items[1]!.focus();
+    expect(list.root.getAttribute('data-pane-focus')).toBeNull();
   });
 });

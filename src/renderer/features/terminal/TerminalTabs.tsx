@@ -255,7 +255,7 @@ export function TerminalTabs({
     drawerPane({
       tabs,
       shown: collapsed ? null : activeTabId,
-      ownsKey: (e) => activeTabId !== null && sessionRegistry.get(activeTabId)?.ownsKey(e) === true,
+      session: (tabId) => sessionRegistry.get(tabId),
       close: handleCloseTab,
     }),
   );
