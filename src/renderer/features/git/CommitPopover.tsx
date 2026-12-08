@@ -17,7 +17,7 @@ import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
-import { getBindingKeys, isSubmitChord, plural, submitChord } from '@renderer/lib';
+import { chordKeys, isSubmitChord, plural, submitChord } from '@renderer/lib';
 
 /**
  * A key in the commit message: the submit chord commits, and every key but Esc
@@ -164,7 +164,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           />
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex items-center gap-1 text-xs text-ink-3">
-              {getBindingKeys(submitChord()).map((key) => (
+              {chordKeys(submitChord()).map((key) => (
                 <Kbd key={key}>{key}</Kbd>
               ))}
               <span className="ml-0.5">to commit</span>

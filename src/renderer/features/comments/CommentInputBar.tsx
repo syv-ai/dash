@@ -4,7 +4,7 @@ import type { DiffCommentKind } from '@shared/diffComments';
 import { Button, Kbd, Avatar, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
-import { formatBinding, getBindingKeys, isSubmitChord, submitChord } from '@renderer/lib';
+import { chordKeys, chordText, isSubmitChord, submitChord } from '@renderer/lib';
 import { MENTION } from './mentions';
 
 /** The other kind: what ⌘⇧N flips the composer to.
@@ -166,9 +166,9 @@ export function CommentInputBar({
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <span
           className="flex min-w-0 flex-1 items-center gap-0.5"
-          title={`${formatBinding(submitChord())} to ${submitLabel.toLowerCase()}`}
+          title={`${chordText(submitChord())} to ${submitLabel.toLowerCase()}`}
         >
-          {getBindingKeys(submitChord()).map((key) => (
+          {chordKeys(submitChord()).map((key) => (
             <Kbd key={key}>{key}</Kbd>
           ))}
         </span>
@@ -177,7 +177,7 @@ export function CommentInputBar({
             size="sm"
             variant="secondary"
             disabled={!trimmed}
-            title={`Save and send to the agent (${formatBinding(submitChord(true))})`}
+            title={`Save and send to the agent (${chordText(submitChord(true))})`}
             onClick={() => sendNow(trimmed)}
           >
             <Send size={14} strokeWidth={1.8} />
