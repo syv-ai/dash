@@ -11,7 +11,7 @@ let storage: Storage;
 
 beforeEach(() => {
   storage = installWindow(makeElectronApiMock());
-  useEditorTabs.setState({ layouts: {}, reveal: null });
+  useEditorTabs.setState({ layouts: {}, reveal: null, closed: {} });
 });
 
 afterEach(() => resetWindow());
@@ -71,5 +71,53 @@ describe('editorTabsStore', () => {
     expect(useEditorTabs.getState().reveal).not.toBeNull();
     useEditorTabs.getState().clearReveal(reveal.nonce);
     expect(useEditorTabs.getState().reveal).toBeNull();
+  });
+});
+
+describe('reopening closed tabs', () => {
+  it('reopens the last closed first, each in its group', () => {
+    const s = useEditorTabs.getState();
+    s.load('t', false);
+    s.open('t', 'x.ts');
+    s.open('t', 'a.ts');
+    s.open('t', 'b.ts', { toSide: true });
+    s.open('t', 'c.ts');
+    s.close('t', 0, 'a.ts');
+    s.close('t', 1, 'b.ts');
+    expect(layoutOf('t').groups.map((g) => g.tabs)).toEqual([['x.ts'], ['c.ts']]);
+    s.reopen('t');
+    expect(layoutOf('t').groups[1]).toMatchObject({ tabs: ['c.ts', 'b.ts'], active: 'b.ts' });
+    s.reopen('t');
+    expect(layoutOf('t').groups[0]).toMatchObject({ tabs: ['x.ts', 'a.ts'], active: 'a.ts' });
+    expect(layoutOf('t').focused).toBe(0);
+  });
+
+  it('a group gone since is split off again', () => {
+    const s = useEditorTabs.getState();
+    s.load('t', false);
+    s.open('t', 'a.ts');
+    s.open('t', 'b.ts', { toSide: true });
+    s.close('t', 1, 'b.ts');
+    expect(layoutOf('t').groups).toHaveLength(1);
+    s.reopen('t');
+    expect(layoutOf('t').groups.map((g) => g.tabs)).toEqual([['a.ts'], ['b.ts']]);
+  });
+
+  it('with nothing closed changes nothing', () => {
+    const s = useEditorTabs.getState();
+    s.load('t', false);
+    s.open('t', 'a.ts');
+    const before = layoutOf('t');
+    s.reopen('t');
+    expect(layoutOf('t')).toBe(before);
+  });
+
+  it('keeps the last twenty', () => {
+    const s = useEditorTabs.getState();
+    s.load('t', false);
+    const paths = Array.from({ length: 25 }, (_, i) => `f${i}.ts`);
+    for (const p of paths) s.open('t', p);
+    s.closeMany('t', 0, paths);
+    expect(useEditorTabs.getState().closed.t?.map((c) => c.path)).toEqual(paths.slice(5));
   });
 });

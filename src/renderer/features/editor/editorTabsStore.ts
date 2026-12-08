@@ -10,6 +10,7 @@ import {
   openTab,
   parseLayout,
   pinTab,
+  reopenTab,
   retainTabs,
   serializeLayout,
   type EditorLayout,
@@ -49,6 +50,15 @@ export interface Shown {
   onScreen: boolean;
 }
 
+/** A tab closed by the person, to reopen where it was. */
+export interface ClosedTab {
+  group: GroupIndex;
+  path: string;
+}
+
+/** Closed tabs kept per workspace, for reopening: the last few, in memory only. */
+const CLOSED_KEPT = 20;
+
 interface EditorTabsState {
   /** Per workspace (a task's id, or the modal's folder): its tabs and groups. */
   layouts: Record<string, EditorLayout>;
@@ -60,6 +70,10 @@ interface EditorTabsState {
   activate(key: string, group: GroupIndex, path: string): void;
   close(key: string, group: GroupIndex, path: string): void;
   closeMany(key: string, group: GroupIndex, paths: string[]): void;
+  /** Per workspace: the tabs closed (by `close` and `closeMany`), newest last. */
+  closed: Record<string, readonly ClosedTab[]>;
+  /** Open the tab closed last again, in its group. */
+  reopen(key: string): void;
   pin(key: string, group: GroupIndex, path: string): void;
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
   focusGroup(key: string, group: GroupIndex): void;
@@ -112,6 +126,15 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     }));
     writeStored(key, next);
   };
+  // The tabs of `paths` open in `group`, on the closed stack.
+  const remember = (key: string, group: GroupIndex, paths: string[]) => {
+    const open = get().layouts[key]?.groups[group]?.tabs ?? [];
+    const gone = paths.filter((p) => open.includes(p)).map((path) => ({ group, path }));
+    if (gone.length === 0) return;
+    set((s) => ({
+      closed: { ...s.closed, [key]: [...(s.closed[key] ?? []), ...gone].slice(-CLOSED_KEPT) },
+    }));
+  };
   return {
     layouts: {},
     reveal: null,
@@ -142,8 +165,22 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       set((s) => ({ shown: { ...s.shown, [key]: { ...p, onScreen: true } } }));
     },
     activate: (key, group, path) => update(key, (l) => activateTab(l, group, path)),
-    close: (key, group, path) => update(key, (l) => closeTab(l, group, path)),
-    closeMany: (key, group, paths) => update(key, (l) => closeTabs(l, group, paths)),
+    close: (key, group, path) => {
+      remember(key, group, [path]);
+      update(key, (l) => closeTab(l, group, path));
+    },
+    closeMany: (key, group, paths) => {
+      remember(key, group, paths);
+      update(key, (l) => closeTabs(l, group, paths));
+    },
+    closed: {},
+    reopen: (key) => {
+      const stack = get().closed[key] ?? [];
+      const last = stack.at(-1);
+      if (!last) return;
+      set((s) => ({ closed: { ...s.closed, [key]: stack.slice(0, -1) } }));
+      update(key, (l) => reopenTab(l, last.group, last.path));
+    },
     pin: (key, group, path) => update(key, (l) => pinTab(l, group, path)),
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),

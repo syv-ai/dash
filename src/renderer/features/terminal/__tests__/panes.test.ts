@@ -6,6 +6,8 @@ import {
   focus,
   paneCommands,
   TAB_CLOSE,
+  TAB_NEXT,
+  TAB_PREV,
   type PaneOptions,
 } from '@renderer/state/keyboard';
 import { agentPane, drawerPane } from '../panes';
@@ -39,9 +41,10 @@ const tab = (id: string, kind: Tab['kind']): Tab => ({
   createdAt: 0,
 });
 const TABS = [tab('shell-1', 'shell'), tab('shell-2', 'shell'), tab('svc', 'service')];
+const select = vi.fn();
 const drawer = (shown: string | null, tabs: readonly Tab[] = TABS) => {
   const close = vi.fn();
-  mount(drawerPane({ tabs, shown, session: () => undefined, close }));
+  mount(drawerPane({ tabs, shown, session: () => undefined, close, select }));
   return close;
 };
 
@@ -49,6 +52,20 @@ describe('terminal panes', () => {
   it('the agent terminal has no Close tab', () => {
     mount(agentPane(() => undefined));
     expect(commands.handler(TAB_CLOSE, 'agent')).toBeNull();
+    expect(commands.handler(TAB_NEXT, 'agent')).toBeNull();
+  });
+
+  it('the drawer steps along its tabs, wrapping', () => {
+    select.mockClear();
+    drawer('svc');
+    commands.run(TAB_NEXT, 'drawer');
+    commands.run(TAB_PREV, 'drawer');
+    expect(select.mock.calls).toEqual([['shell-1'], ['shell-2']]);
+  });
+
+  it('a collapsed drawer has no tab to step from', () => {
+    drawer(null);
+    expect(commands.handler(TAB_NEXT, 'drawer')).toBeNull();
   });
 
   it("the drawer's Close tab closes the shown shell", () => {

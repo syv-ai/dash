@@ -3,6 +3,8 @@ import { focus } from './focus';
 import type { Direction } from './paneNav';
 
 export const TAB_CLOSE = 'tab.close';
+export const TAB_NEXT = 'tab.next';
+export const TAB_PREV = 'tab.prev';
 /** A list's action on the row under its cursor: stage or unstage a file, or in review mark it viewed. */
 export const LIST_ACT = 'list.act';
 
@@ -30,6 +32,21 @@ export const paneCommands: readonly Command[] = [
     label: 'Close tab',
     category: 'Editor',
     keys: { darwin: ['Meta+w'], other: ['Ctrl+w'] },
+    panes: ['editor', 'shellDrawer'],
+  },
+  // Shift turns [ into {, so these match the physical key.
+  {
+    id: TAB_NEXT,
+    label: 'Next tab',
+    category: 'Editor',
+    keys: { darwin: ['Meta+Shift+code:BracketRight'], other: ['Ctrl+PageDown'] },
+    panes: ['editor', 'shellDrawer'],
+  },
+  {
+    id: TAB_PREV,
+    label: 'Previous tab',
+    category: 'Editor',
+    keys: { darwin: ['Meta+Shift+code:BracketLeft'], other: ['Ctrl+PageUp'] },
     panes: ['editor', 'shellDrawer'],
   },
   {

@@ -36,3 +36,5 @@ export type { Page, ZoneTarget } from './binding/trackedZones';
 export { EditorController } from './binding/EditorController';
 /** @internal Test seam: with it, the layer context those tests type their controller with. */
 export type { LayerContext } from './paneLayers';
+/** @internal Test seam: the default chords test reads every default. */
+export { editorCommands } from './commands';

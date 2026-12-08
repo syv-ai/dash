@@ -12,7 +12,8 @@
 // chord goes to the agent and back to the row it left; the walk visits every
 // shown pane and the direction chords land in a pane or leave focus be.
 // The view chords show History and Files from the terminal with focus on the
-// list's row, and from there Space, Enter and Escape go as on any row.
+// list's row, and from there Space, Enter and Escape go as on any row. The
+// next-tab chord steps the editor's tabs, and a closed tab reopens.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -142,6 +143,7 @@ export async function keyboardChecks(ctx) {
   await paneLine({ run, check, press, send });
   await paneTravel({ run, check, press });
   await viewChords({ run, check, press }, pinned);
+  await tabKeys({ run, check, press });
 }
 
 /**
@@ -582,4 +584,71 @@ async function viewChords({ run, check, press }, pinned) {
   );
   await press(ESCAPE);
   await run(`await until(() => !strip()); await wait(300);`);
+}
+
+const NEXT_TAB = mac
+  ? { key: '}', code: 'BracketRight', windowsVirtualKeyCode: 221, modifiers: META | SHIFT }
+  : { key: 'PageDown', code: 'PageDown', windowsVirtualKeyCode: 34, modifiers: CTRL };
+const REOPEN = {
+  key: 'T',
+  code: 'KeyT',
+  windowsVirtualKeyCode: 84,
+  modifiers: (mac ? META : CTRL) | SHIFT,
+};
+
+/** With two files open, the next-tab chord changes the active tab; a closed tab reopens. */
+async function tabKeys({ run, check, press }) {
+  const activeTab = `strip()?.querySelector('[role=tab][aria-selected=true]')?.title ?? null`;
+  const open = await run(`
+    allFiles(true);
+    await until(() => fileRows().length >= 2);
+    const [a, b] = fileRows();
+    // Enter keeps each open, as a press only previews.
+    for (const row of [a, b]) {
+      row.focus();
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await until(() => tabs().some((t) => t === row.dataset.key.split(':f:')[1]));
+    }
+    await until(() => editorInput());
+    await wait(400);
+    editorInput()?.focus();
+    return { tabs: tabs(), active: ${activeTab} };
+  `);
+  if (
+    !check(
+      open.tabs.length >= 2 && open.active,
+      `keyboard: two files kept open in the editor (${JSON.stringify(open)})`,
+    )
+  )
+    return;
+  await press(NEXT_TAB);
+  const stepped = await run(`
+    await until(() => ${activeTab} !== ${JSON.stringify(open.active)});
+    return { active: ${activeTab} };
+  `);
+  check(
+    stepped.active && stepped.active !== open.active,
+    `keyboard: the next-tab chord changes the active tab (${JSON.stringify({ open, stepped })})`,
+  );
+  await run(`editorInput()?.focus();`);
+  await press(CLOSE);
+  const closed = await run(`
+    await until(() => !tabs().includes(${JSON.stringify(stepped.active)}));
+    return { tabs: tabs() };
+  `);
+  await press(REOPEN);
+  const reopened = await run(`
+    await until(() => tabs().includes(${JSON.stringify(stepped.active)}));
+    return { tabs: tabs(), active: ${activeTab} };
+  `);
+  check(
+    !closed.tabs.includes(stepped.active) &&
+      reopened.tabs.includes(stepped.active) &&
+      reopened.active === stepped.active,
+    `keyboard: a closed tab comes back on the reopen chord (${JSON.stringify({ closed, reopened })})`,
+  );
+  // As found: the editor closed, Changes shown.
+  await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
 }

@@ -257,6 +257,7 @@ export function TerminalTabs({
       shown: collapsed ? null : activeTabId,
       session: (tabId) => sessionRegistry.get(tabId),
       close: handleCloseTab,
+      select: handleSelectTab,
     }),
   );
 

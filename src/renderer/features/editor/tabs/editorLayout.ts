@@ -159,6 +159,12 @@ export function retainTabs(
   return next;
 }
 
+/** Open `path` again in `group`, which it was closed from; in a split again if that group has gone. */
+export function reopenTab(layout: EditorLayout, group: GroupIndex, path: string): EditorLayout {
+  if (!layout.groups[group]) return openTab(layout, path, { toSide: true });
+  return openTab(focusGroup(layout, group), path);
+}
+
 export function focusGroup(layout: EditorLayout, group: GroupIndex): EditorLayout {
   if (!layout.groups[group] || layout.focused === group) return layout;
   return { ...layout, focused: group };

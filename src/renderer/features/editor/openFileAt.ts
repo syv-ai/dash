@@ -6,6 +6,7 @@ import { useEditors } from './editorsStore';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
 import { isAbsolutePath, pathIn } from '@shared/paths';
+import type { Task } from '@shared/types';
 
 /**
  * Open a file in the active task's editor (opening the editor if it is
@@ -35,10 +36,15 @@ export function openFileAt(
   if (range) tabs.openAt(task.id, rel, range, opts);
   else tabs.open(task.id, rel, opts);
 
-  const editors = useEditors.getState();
-  const open = editors.byCwd[task.path];
-  if (!open || open.hidden) editors.open({ cwd: task.path, filePath: '' });
+  showEditor(task);
   // The group may mount only once the editor has opened: `enter` waits for it.
   if (opts.focus) focus.enter(editorPaneId(useEditorTabs.getState().layouts[task.id]!.focused));
   return true;
+}
+
+/** Open `task`'s editor on its tabs if it is closed; the sidebar expands to show it. */
+export function showEditor(task: Pick<Task, 'path'>): void {
+  const editors = useEditors.getState();
+  const open = editors.byCwd[task.path];
+  if (!open || open.hidden) editors.open({ cwd: task.path, filePath: '' });
 }

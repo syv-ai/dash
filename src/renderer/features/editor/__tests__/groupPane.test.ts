@@ -20,7 +20,8 @@ vi.mock('@renderer/platform', async (actual) => ({
   confirm: h.confirm,
 }));
 
-const { commands, focus, paneCommands, TAB_CLOSE } = await import('@renderer/state/keyboard');
+const { commands, focus, paneCommands, TAB_CLOSE, TAB_NEXT, TAB_PREV } =
+  await import('@renderer/state/keyboard');
 const { editorGroupPane } = await import('../groupPane');
 
 const teardowns: Teardown[] = [];
@@ -44,9 +45,13 @@ const workspace = (...groups: string[][]) => {
     groups: groups.map((tabs) => ({ tabs, active: tabs.at(-1) ?? null, preview: null })),
     focused: 0,
   } as unknown as EditorLayout;
-  return { layout, cwd: '/wt', tabsKey: 't1', closeTabs: vi.fn() } satisfies TabCloser & {
-    tabsKey: string;
-  };
+  return {
+    layout,
+    cwd: '/wt',
+    tabsKey: 't1',
+    closeTabs: vi.fn(),
+    activateTab: vi.fn(),
+  } satisfies TabCloser & { tabsKey: string; activateTab: unknown };
 };
 
 describe('an editor group pane', () => {
@@ -90,5 +95,21 @@ describe('an editor group pane', () => {
   it('with no tab open leaves Close tab inert', () => {
     mount(editorGroupPane(workspace([]), 0));
     expect(commands.handler(TAB_CLOSE, 'editor:0')).toBeNull();
+  });
+
+  it('steps along its tabs, wrapping both ways', () => {
+    const ws = workspace(['a.ts', 'b.ts', 'c.ts']);
+    mount(editorGroupPane(ws, 0));
+    commands.run(TAB_NEXT, 'editor:0');
+    commands.run(TAB_PREV, 'editor:0');
+    expect(ws.activateTab.mock.calls).toEqual([
+      [0, 'a.ts'],
+      [0, 'b.ts'],
+    ]);
+  });
+
+  it('with one tab leaves the steps inert', () => {
+    mount(editorGroupPane(workspace(['a.ts']), 0));
+    expect(commands.handler(TAB_NEXT, 'editor:0')).toBeNull();
   });
 });
