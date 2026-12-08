@@ -232,6 +232,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'notifications',
       'wizardToasts',
       'shellCommands',
+      'menu',
     ]);
   });
 

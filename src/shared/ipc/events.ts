@@ -34,6 +34,8 @@ export interface MainEvents {
   /** That ask timed out before the person answered. */
   'app:orchestratorAccessRequestEnded': { id: string };
   'app:toast': ToastPayload;
+  /** A click on an app menu item: the renderer runs that command where focus is. */
+  'app:runCommand': { id: string };
   /** A link a page tried to open in a new window, for that window's link flow to ask main about. */
   'links:incoming': { url: string };
   'autoUpdate:status': AutoUpdateStatus;

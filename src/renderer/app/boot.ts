@@ -31,6 +31,7 @@ import { portsModule, wizardToastsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { expandShellDrawer } from '@renderer/features/terminal/views';
 import { shellCommandsModule } from './commands';
+import { menuModule } from './menuModel';
 import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
@@ -93,6 +94,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   notificationsModule,
   wizardToastsModule(WizardScreen),
   shellCommandsModule(layout.actions),
+  menuModule,
 ];
 
 /** The primitives gallery's order (`?gallery`, no main process): only what a primitive can depend on. */

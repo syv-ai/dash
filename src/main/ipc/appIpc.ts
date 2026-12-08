@@ -1,15 +1,31 @@
 import { handle, on } from './handle';
 import { dialog, shell, BrowserWindow, clipboard } from 'electron';
 import { z } from 'zod';
-import type { ControlPort } from './ports';
+import type { ControlPort, MenuPort } from './ports';
 import { displayVersion } from '@main/services/appUpdate';
 import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 import { isAbsolute, resolve } from 'path';
 
-export function registerAppIpc(
-  control: Pick<ControlPort, 'controlInfo' | 'answerOrchestratorAccess'>,
-): void {
+const chordSchema = z.object({
+  meta: z.boolean(),
+  ctrl: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  key: z.string().min(1),
+  physical: z.boolean().optional(),
+});
+const menuSchema = z.object({
+  file: z.array(z.object({ id: z.string(), label: z.string(), chord: chordSchema.nullable() })),
+});
+
+export function registerAppIpc({
+  control,
+  menu,
+}: {
+  control: Pick<ControlPort, 'controlInfo' | 'answerOrchestratorAccess'>;
+  menu: MenuPort;
+}): void {
   handle('app:getVersion', async () => ({ success: true, data: await displayVersion() }));
 
   handle('app:secretStorage', () => ({
@@ -24,6 +40,8 @@ export function registerAppIpc(
   on('app:showItemInFolder', [z.string().refine((p) => isAbsolute(p))], (_event, path) =>
     shell.showItemInFolder(path),
   );
+  on('app:setMenu', [menuSchema], (_event, model) => menu.setAppMenu(model));
+  on('app:closeWindow', [], (event) => BrowserWindow.fromWebContents(event.sender)?.close());
   handle('app:clipboardReadText', () => ({ success: true, data: clipboard.readText() }));
   handle('app:clipboardHasImage', () => ({
     success: true,

@@ -12,6 +12,7 @@ const m = vi.hoisted(() => {
     editor: { availableIdes: vi.fn(), openInEditor: vi.fn(), openInIde: vi.fn() },
     controlInfo: vi.fn(),
     answerOrchestratorAccess: vi.fn(async () => {}),
+    setAppMenu: vi.fn(),
   };
 });
 
@@ -52,10 +53,13 @@ function send(channel: string, ...args: unknown[]): void {
 }
 
 beforeAll(() => {
-  // The control API's port, as main.ts passes it.
+  // The control API's and the menu's ports, as main.ts passes them.
   registerAppIpc({
-    controlInfo: async () => m.controlInfo(),
-    answerOrchestratorAccess: m.answerOrchestratorAccess,
+    control: {
+      controlInfo: async () => m.controlInfo(),
+      answerOrchestratorAccess: m.answerOrchestratorAccess,
+    },
+    menu: { setAppMenu: m.setAppMenu },
   });
   handleCalls = [...vi.mocked(ipcMain.handle).mock.calls];
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
@@ -189,5 +193,17 @@ describe('app IPC on channels', () => {
   it('app:orchestratorAccessAnswer hands the answer to the control API', () => {
     send('app:orchestratorAccessAnswer', { id: 'a', allowed: true });
     expect(m.answerOrchestratorAccess).toHaveBeenCalledWith({ id: 'a', allowed: true });
+  });
+
+  it('app:setMenu rejects a malformed menu', () => {
+    send('app:setMenu', { file: [{ id: 'tab.close', label: 'Close Tab', chord: 'Meta+w' }] });
+    expect(m.setAppMenu).not.toHaveBeenCalled();
+  });
+
+  it('app:setMenu hands the menu to main', () => {
+    const chord = { meta: true, ctrl: false, alt: false, shift: false, key: 'w' };
+    const menu = { file: [{ id: 'tab.close', label: 'Close Tab', chord }] };
+    send('app:setMenu', menu);
+    expect(m.setAppMenu).toHaveBeenCalledWith(menu);
   });
 });

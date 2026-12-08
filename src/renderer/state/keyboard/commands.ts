@@ -40,6 +40,11 @@ export const commands = {
     return () => useRegistry.setState((s) => ({ list: s.list.filter((c) => !list.includes(c)) }));
   },
 
+  /** Calls `listener` whenever a list registers or is torn down. */
+  subscribe(listener: () => void): Teardown {
+    return useRegistry.subscribe(listener);
+  },
+
   all(): readonly Command[] {
     return useRegistry.getState().list;
   },

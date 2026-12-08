@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, app, type MenuItemConstructorOptions } from 'electron';
+import { BrowserWindow, app } from 'electron';
 import * as path from 'path';
 import { nextZoomLevel, readZoomLevel, writeZoomLevel, type ZoomCommand } from './zoomLevel';
 
@@ -23,45 +23,9 @@ export function applyZoom(window: BrowserWindow): void {
   window.webContents.on('did-finish-load', set);
 }
 
-function zoom(command: ZoomCommand): void {
+/** Step every window's zoom and keep the level (the View menu's zoom items). */
+export function zoom(command: ZoomCommand): void {
   level = nextZoomLevel(currentLevel(), command);
   writeZoomLevel(zoomFile(), level);
   for (const w of BrowserWindow.getAllWindows()) w.webContents.setZoomLevel(level);
-}
-
-/**
- * The app menu: Electron's default (app, File, Edit, View, Window) with View's
- * zoom items Dash's own, so Actual Size means the default above and every
- * change persists. Cmd+= (a US keyboard's "+") zooms in too, unlisted.
- */
-export function installAppMenu(): void {
-  const view: MenuItemConstructorOptions = {
-    label: 'View',
-    submenu: [
-      { role: 'reload' },
-      { role: 'forceReload' },
-      { role: 'toggleDevTools' },
-      { type: 'separator' },
-      { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => zoom('reset') },
-      { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => zoom('in') },
-      {
-        label: 'Zoom In',
-        accelerator: 'CmdOrCtrl+=',
-        visible: false,
-        acceleratorWorksWhenHidden: true,
-        click: () => zoom('in'),
-      },
-      { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => zoom('out') },
-      { type: 'separator' },
-      { role: 'togglefullscreen' },
-    ],
-  };
-  const template: MenuItemConstructorOptions[] = [
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
-    { role: 'fileMenu' },
-    { role: 'editMenu' },
-    view,
-    { role: 'windowMenu' },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

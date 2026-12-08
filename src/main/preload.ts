@@ -231,6 +231,8 @@ const invoke = {
 const send = {
   clipboardWriteText: post('app:clipboardWriteText'),
   showItemInFolder: post('app:showItemInFolder'),
+  setMenu: post('app:setMenu'),
+  closeWindow: post('app:closeWindow'),
   ptyInput: post('pty:input'),
   ptyResize: post('pty:resize'),
   wizardMessage: post('wizard:message'),
@@ -256,6 +258,7 @@ const STATIC_EVENTS = [
   'app:openPr',
   'app:orchestratorAccessRequest',
   'app:orchestratorAccessRequestEnded',
+  'app:runCommand',
   'app:showFile',
   'app:toast',
   'autoUpdate:status',

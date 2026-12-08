@@ -11,6 +11,8 @@ export const CHANNELS = {
   'app:openPr': 1,
   'app:orchestratorAccessRequest': 1,
   'app:orchestratorAccessRequestEnded': 1,
+  // The menu's clicks, run as commands.
+  'app:runCommand': 1,
   'app:showFile': 1,
   'app:toast': 1,
   // The runtime store's feeds.

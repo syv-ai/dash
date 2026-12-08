@@ -1,4 +1,4 @@
-import { onSelect, type StoreModule } from '@renderer/platform';
+import { ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
 import { rotationTasksOf, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
@@ -167,6 +167,13 @@ function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Comman
       category: 'Navigation',
       keys: { darwin: ['Meta+j'], other: ['Ctrl+Alt+j', 'Ctrl+j'] },
       run: () => layout.toggleShellDrawer(),
+    },
+    {
+      id: 'window.close',
+      label: 'Close window',
+      category: 'Window',
+      keys: { darwin: ['Meta+Shift+w'], other: ['Ctrl+Shift+w'] },
+      run: () => ipc().closeWindow(),
     },
     // Taken on auto-repeat too, and run once: one step per physical press,
     // like the OS's own app switcher.

@@ -78,3 +78,27 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
   Monaco and xterm; in those two the pane decides.
 - In the editor Dash's chords beat Monaco's own on the same keys: ⌘K (find a
   task) takes Monaco's ⌘K chord prefix.
+
+## The menu
+
+- The app menu's command items (File: Close Tab, Close Window) are the
+  renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
+  and whenever a command registers or a key is rebound, and main
+  (`src/main/menu.ts`) sends a click back as `app:runCommand`, which runs the
+  command where focus is, as its chord would. Main never knows a command id.
+- Until the first push, File holds Electron's own Close Window on ⌘⇧W
+  (Ctrl+Shift+W), so ⌘W never closes the window, even while the page loads.
+- Off macOS a command item shows its key but doesn't hold it
+  (`registerAccelerator: false`): the window listener decides, so a bare Ctrl
+  chord still reaches the terminal. Windows has no menu at all (`window.ts`),
+  and main ignores the push there, since setting the app menu would give the
+  window one.
+- On macOS the menu holds the key. The page sees a ⌘ chord first and the menu
+  only one the page left alone (not `preventDefault`ed): the terminal's ⌘A
+  already relies on that to keep Edit → Select All from also running. So a
+  chord the dispatcher runs never reaches the menu, and one it leaves alone
+  reaches a menu item that runs the same command under the same pane rule,
+  where it is inert too. Not yet checked by hand on the real menu (CDP's keys
+  never pass through it): ⌘W once in the editor and in the agent terminal.
+- Force Reload has no key (⌘⇧R is a Dash chord); DevTools is ⌥⌘I on macOS and
+  F12 elsewhere (Ctrl+Shift+I is a Dash chord there).

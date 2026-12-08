@@ -1,6 +1,7 @@
 import type { PortsViewToMain } from '../portsWizardProtocol';
 import type { MainSettingsPatch } from '../mainSettings';
 import type { DevMemoryEvent, RendererMemoryReport } from '../devMemory';
+import type { AppMenuModel } from '../appMenu';
 
 /**
  * Every channel the renderer sends main without awaiting an answer: the bridge
@@ -15,6 +16,10 @@ export interface SendMap {
     method: 'answerOrchestratorAccess';
     args: [answer: { id: string; allowed: boolean }];
   };
+  /** The app menu's command items, whenever a command or its key changes. */
+  'app:setMenu': { method: 'setMenu'; args: [menu: AppMenuModel] };
+  /** Close the sender's window (the Close window command). */
+  'app:closeWindow': { method: 'closeWindow'; args: [] };
   /** One setting main acts on, as the renderer changes it (`MainSettings`). */
   'settings:push': { method: 'pushSettings'; args: [patch: MainSettingsPatch] };
   /** Full-text sync; `version` strictly increasing. Fire-and-forget. */

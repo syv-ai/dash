@@ -43,7 +43,7 @@ import { registerPortsWizard, wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
 import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow } from './window';
-import { installAppMenu } from './zoom';
+import { installAppMenu, setAppMenu } from './menu';
 import { startDevMemoryLog } from './devMemory';
 
 // The single-instance lock is taken in entry.ts, before this loads. Every
@@ -159,6 +159,7 @@ const booted = app.whenReady().then(async () => {
         (await import('@main/control').catch(() => null))?.answerOrchestratorAccess(answer),
     },
     links: await links,
+    menu: { setAppMenu },
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
@@ -168,7 +169,7 @@ const booted = app.whenReady().then(async () => {
   // Keep each live worktree task's ports in step with its .dash/ports.json.
   startPortsConfigWatches();
 
-  // The app menu, with Dash's zoom items.
+  // The app menu, until the renderer pushes its command items.
   installAppMenu();
 
   await openWindow();

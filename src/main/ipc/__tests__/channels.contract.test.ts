@@ -145,6 +145,7 @@ async function registerMain() {
       openWeb: async () => {},
       setSettings: () => {},
     },
+    menu: { setAppMenu: () => {} },
   });
 }
 
@@ -493,7 +494,9 @@ describe('IPC channel set', () => {
         ],
         "send": [
           "app:clipboardWriteText",
+          "app:closeWindow",
           "app:orchestratorAccessAnswer",
+          "app:setMenu",
           "app:showItemInFolder",
           "devMemory:event",
           "devMemory:report",
