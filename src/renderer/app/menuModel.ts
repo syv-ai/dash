@@ -4,11 +4,60 @@ import { bus, ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { chordsOf, commands, TAB_CLOSE, type Command } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
 
-// The menu's own labels: a macOS menu item is in title case.
-const FILE: readonly { id: string; label: string }[] = [
-  { id: TAB_CLOSE, label: 'Close Tab' },
-  { id: 'window.close', label: 'Close Window' },
+/** A menu's items in groups, each by its command and the menu's own label. */
+type Groups = readonly (readonly { id: string; label: string }[])[];
+
+// The menu's own labels: a macOS menu item is in title case, and one that
+// asks for more before it acts ends in an ellipsis.
+const FILE: Groups = [
+  [
+    { id: TAB_CLOSE, label: 'Close Tab' },
+    { id: 'window.close', label: 'Close Window' },
+  ],
+  [{ id: 'task.new', label: 'New Task…' }],
 ];
+
+const GO: Groups = [
+  [
+    { id: 'pane.terminal', label: 'Terminal' },
+    { id: 'pane.next', label: 'Next Pane' },
+    { id: 'pane.prev', label: 'Previous Pane' },
+    { id: 'pane.left', label: 'Pane to the Left' },
+    { id: 'pane.right', label: 'Pane to the Right' },
+    { id: 'pane.up', label: 'Pane Above' },
+    { id: 'pane.down', label: 'Pane Below' },
+  ],
+  [
+    { id: 'view.files', label: 'Files' },
+    { id: 'view.history', label: 'History' },
+    { id: 'view.agent', label: 'Agent' },
+    { id: 'view.prs', label: 'Pull Requests' },
+  ],
+  [
+    { id: 'task.next', label: 'Next Task' },
+    { id: 'task.prev', label: 'Previous Task' },
+    { id: 'palette.tasks', label: 'Find Task…' },
+    { id: 'palette.files', label: 'Open File…' },
+  ],
+];
+
+const SEPARATOR: MenuEntry = { separator: true };
+
+/** The registered commands of `groups`, a separator between the groups that have any. */
+function entries(
+  groups: Groups,
+  registered: ReadonlySet<string>,
+  chordOf: (id: string) => Chord | null,
+): MenuEntry[] {
+  return groups
+    .map((group) =>
+      group
+        .filter(({ id }) => registered.has(id))
+        .map(({ id, label }): MenuEntry => ({ id, label, chord: chordOf(id) })),
+    )
+    .filter((group) => group.length > 0)
+    .flatMap((group, i) => (i === 0 ? group : [SEPARATOR, ...group]));
+}
 
 /** The app menu's command items: those registered, each with its first chord now. */
 export function menuModel(
@@ -16,10 +65,7 @@ export function menuModel(
   chordOf: (id: string) => Chord | null,
 ): AppMenuModel {
   const registered = new Set(list.map((c) => c.id));
-  const file = FILE.filter(({ id }) => registered.has(id)).map(
-    ({ id, label }): MenuEntry => ({ id, label, chord: chordOf(id) }),
-  );
-  return { file };
+  return { file: entries(FILE, registered, chordOf), go: entries(GO, registered, chordOf) };
 }
 
 /**

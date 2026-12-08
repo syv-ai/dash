@@ -1,4 +1,4 @@
-import { chordKeys, errorText } from '@renderer/lib';
+import { errorText } from '@renderer/lib';
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
@@ -41,7 +41,7 @@ import {
   type StageAction,
 } from './changeSections';
 import { runStage, stageAct } from './stageAct';
-import { LIST_ACT, useChord } from '@renderer/state/keyboard';
+import { LIST_ACT, useChordKeys } from '@renderer/state/keyboard';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange } from '@shared/git';
@@ -71,6 +71,8 @@ interface WorkingFilesProps {
   cwd: string;
   scope: FilesScope;
   onScope: (scope: FilesScope) => void;
+  /** Keycaps of the chord that flips `scope`, for the switch's tooltip. */
+  scopeShortcut?: readonly string[];
   /** The commit in flight (or just finished): shown in place of the changes. */
   run: CommitRun;
   /** Open a change's diff: staged against HEAD, or the working tree's. */
@@ -98,6 +100,7 @@ export function WorkingFiles({
   cwd,
   scope,
   onScope,
+  scopeShortcut,
   run,
   onOpenChange,
   onOpenFile,
@@ -168,6 +171,7 @@ export function WorkingFiles({
           !showingRun && (
             <AllFilesSwitch
               checked={!changedOnly}
+              shortcut={scopeShortcut}
               onChange={(all) => onScope(all ? 'all' : 'changed')}
             />
           )
@@ -363,11 +367,11 @@ function StageButton({
   cwd: string;
 }) {
   const Icon = action.stage ? Plus : Minus;
-  const chord = useChord(LIST_ACT);
+  const shortcut = useChordKeys(LIST_ACT);
   return (
     <IconButton
       title={`${action.stage ? 'Stage' : 'Unstage'}${folder ? ' folder' : ''}`}
-      shortcut={chord && chordKeys(chord)}
+      shortcut={shortcut}
       size="sm"
       onClick={(e) => {
         e.stopPropagation();

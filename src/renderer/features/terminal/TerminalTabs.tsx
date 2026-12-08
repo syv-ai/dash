@@ -13,7 +13,7 @@ import {
 } from './drawerTabs';
 import { cn, plural } from '@renderer/lib';
 import { useResource, useWatch } from '@renderer/platform';
-import { usePane } from '@renderer/state/keyboard';
+import { TAB_CLOSE, useChordKeys, usePane } from '@renderer/state/keyboard';
 import { drawerPane } from './panes';
 import { WIZARDS } from '@shared/wizards';
 import type { Tab } from '@shared/drawerTabs';
@@ -121,6 +121,8 @@ export function TerminalTabs({
   const [, setWidthsVersion] = useState(0);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
+  const closeKeys = useChordKeys(TAB_CLOSE);
+  const collapseKeys = useChordKeys('terminal.toggleShell');
 
   // Main spawned a service tab's PTY (never self-spawn a shell) and its output
   // won't redraw on reattach, so it replays.
@@ -214,6 +216,7 @@ export function TerminalTabs({
         tone={toneOf(tab.kind)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}
+        closeShortcut={closeKeys}
         indicator={
           showDot && (
             <span
@@ -357,7 +360,13 @@ export function TerminalTabs({
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <IconButton title="Collapse" size="sm" onClick={onCollapse} className="mr-1">
+          <IconButton
+            title="Collapse"
+            shortcut={collapseKeys}
+            size="sm"
+            onClick={onCollapse}
+            className="mr-1"
+          >
             <ChevronDown size={14} strokeWidth={1.8} />
           </IconButton>
         </div>

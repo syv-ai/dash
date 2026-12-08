@@ -196,13 +196,19 @@ describe('app IPC on channels', () => {
   });
 
   it('app:setMenu rejects a malformed menu', () => {
-    send('app:setMenu', { file: [{ id: 'tab.close', label: 'Close Tab', chord: 'Meta+w' }] });
+    send('app:setMenu', {
+      file: [{ id: 'tab.close', label: 'Close Tab', chord: 'Meta+w' }],
+      go: [],
+    });
     expect(m.setAppMenu).not.toHaveBeenCalled();
   });
 
   it('app:setMenu hands the menu to main', () => {
     const chord = { meta: true, ctrl: false, alt: false, shift: false, key: 'w' };
-    const menu = { file: [{ id: 'tab.close', label: 'Close Tab', chord }] };
+    const menu = {
+      file: [{ id: 'tab.close', label: 'Close Tab', chord }, { separator: true }],
+      go: [{ id: 'view.files', label: 'Files', chord: null }],
+    };
     send('app:setMenu', menu);
     expect(m.setAppMenu).toHaveBeenCalledWith(menu);
   });

@@ -33,8 +33,10 @@ type Dismiss =
       /** The ✕'s tooltip and accessible name. */
       dismissLabel: string;
       onDismiss: () => void;
+      /** Keycaps of the chord that does what ✕ does, in its tooltip. */
+      dismissShortcut?: readonly string[];
     }
-  | { dismissLabel?: undefined; onDismiss?: undefined };
+  | { dismissLabel?: undefined; onDismiss?: undefined; dismissShortcut?: undefined };
 
 /** The plain text a node renders, for measuring a label that changes. */
 export function nodeText(node: React.ReactNode): string {
@@ -57,6 +59,7 @@ export function Banner({
   children,
   dismissLabel,
   onDismiss,
+  dismissShortcut,
   actions,
   tone,
   className,
@@ -70,7 +73,9 @@ export function Banner({
   }) {
   const [labelRef, cut] = useTruncated<HTMLSpanElement>(nodeText(children));
   const dismiss =
-    onDismiss && dismissLabel !== undefined ? { label: dismissLabel, onDismiss } : undefined;
+    onDismiss && dismissLabel !== undefined
+      ? { label: dismissLabel, onDismiss, shortcut: dismissShortcut }
+      : undefined;
   return (
     <div
       role="status"
@@ -102,7 +107,7 @@ export function BannerControls({
   dismiss,
 }: {
   actions?: readonly BannerAction[];
-  dismiss?: { label: string; onDismiss: () => void };
+  dismiss?: { label: string; onDismiss: () => void; shortcut?: readonly string[] };
 }) {
   if (!actions?.length && !dismiss) return null;
   return (
@@ -113,7 +118,12 @@ export function BannerControls({
         </Button>
       ))}
       {dismiss && (
-        <IconButton size="sm" title={dismiss.label} onClick={dismiss.onDismiss}>
+        <IconButton
+          size="sm"
+          title={dismiss.label}
+          shortcut={dismiss.shortcut}
+          onClick={dismiss.onDismiss}
+        >
           <X size={14} strokeWidth={1.8} />
         </IconButton>
       )}

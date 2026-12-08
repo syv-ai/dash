@@ -1,5 +1,7 @@
 import type { PrRef, PrState } from '@shared/pr';
+import { useChordKeys } from '@renderer/state/keyboard';
 import { Banner } from '@renderer/ui/blocks';
+import { REVIEW_EXIT } from './commands';
 import { prStateIcon, prTone } from './prStatus';
 
 /**
@@ -18,10 +20,12 @@ export function ReviewBanner({
   onExit: () => void;
 }) {
   const Icon = prStateIcon(state ?? 'open');
+  const exitKeys = useChordKeys(REVIEW_EXIT);
   return (
     <Banner
       icon={<Icon size={14} strokeWidth={1.8} />}
       dismissLabel="Exit review"
+      dismissShortcut={exitKeys}
       onDismiss={onExit}
       tone={state ? prTone(state) : null}
     >

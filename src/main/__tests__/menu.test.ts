@@ -15,6 +15,13 @@ const modelOn = (platform: NodeJS.Platform): AppMenuModel => {
     file: [
       { id: 'tab.close', label: 'Close Tab', chord: chord(`${mod}+w`) },
       { id: 'window.close', label: 'Close Window', chord: chord(`${mod}+Shift+w`) },
+      { separator: true },
+      { id: 'task.new', label: 'New Task…', chord: chord(`${mod}+n`) },
+    ],
+    go: [
+      { id: 'view.files', label: 'Files', chord: chord(`${mod}+Shift+e`) },
+      { separator: true },
+      { id: 'palette.files', label: 'Open File…', chord: null },
     ],
   };
 };
@@ -74,7 +81,7 @@ describe.each(PLATFORMS)('menuTemplate on %s', (platform) => {
 
   it('a command item holds its key on macOS only', () => {
     const template = menuTemplate(modelOn(platform), platform, actions());
-    for (const label of ['Close Tab', 'Close Window'])
+    for (const label of ['Close Tab', 'Close Window', 'New Task…', 'Files'])
       expect(byLabel(template, label)?.registerAccelerator).toBe(
         platform === 'darwin' ? undefined : false,
       );
@@ -85,6 +92,25 @@ describe.each(PLATFORMS)('menuTemplate on %s', (platform) => {
     const item = byLabel(menuTemplate(modelOn(platform), platform, on), 'Close Tab');
     (item?.click as () => void)();
     expect(on.command).toHaveBeenCalledWith('tab.close');
+  });
+
+  it('draws Go after View, separators kept, and none with nothing in it', () => {
+    const template = menuTemplate(modelOn(platform), platform, actions());
+    const labels = template.map((m) => m.label ?? m.role);
+    expect(labels.indexOf('Go')).toBe(labels.indexOf('View') + 1);
+    const go = template.find((m) => m.label === 'Go')?.submenu as MenuItemConstructorOptions[];
+    expect(go.map((i) => i.label ?? i.type)).toEqual(['Files', 'separator', 'Open File…']);
+    expect(go[0]?.accelerator).toBe(platform === 'darwin' ? 'Command+Shift+E' : 'Ctrl+Shift+E');
+    expect(go[2]?.accelerator).toBeUndefined();
+    const empty = menuTemplate({ ...modelOn(platform), go: [] }, platform, actions());
+    expect(empty.map((m) => m.label)).not.toContain('Go');
+    expect(menuTemplate(null, platform, actions()).map((m) => m.label)).not.toContain('Go');
+  });
+
+  it("a click on a Go item runs the renderer's command", () => {
+    const on = actions();
+    (byLabel(menuTemplate(modelOn(platform), platform, on), 'Files')?.click as () => void)();
+    expect(on.command).toHaveBeenCalledWith('view.files');
   });
 
   it('DevTools has its own key', () => {

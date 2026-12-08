@@ -29,21 +29,29 @@ export function fitDensity(available: number, needs: readonly number[]): Segment
 /**
  * A segment's tooltip: its `title`; with a count, a card naming what the
  * count counts (`countLabel`) whether or not the badge shows, or, without a
- * `countLabel`, the count added once the badge is gone.
+ * `countLabel`, the count added once the badge is gone. A `shortcut` makes it
+ * a card too, its keycaps beside the label.
  */
 export function segmentTip(
-  opt: { label: string; count?: number; countLabel?: string; title?: string },
+  opt: {
+    label: string;
+    count?: number;
+    countLabel?: string;
+    title?: string;
+    shortcut?: readonly string[];
+  },
   countShown: boolean,
 ): TooltipContent {
-  if (opt.count == null) return opt.title;
-  if (opt.countLabel) {
+  const counted = opt.count != null && opt.countLabel !== undefined;
+  if (counted || opt.shortcut?.length) {
     return {
       title: opt.label,
+      shortcut: opt.shortcut,
       body: opt.title,
-      rows: [{ label: opt.countLabel, value: opt.count }],
+      rows: counted ? [{ label: opt.countLabel, value: opt.count }] : undefined,
     };
   }
-  if (countShown) return opt.title;
+  if (opt.count == null || countShown) return opt.title;
   return opt.title ? `${opt.title} (${opt.count})` : `${opt.label}: ${opt.count}`;
 }
 
@@ -56,6 +64,8 @@ export type SegmentOption<T> = {
   count?: number;
   /** What `count` counts ("Unresolved"): the tooltip names it. */
   countLabel?: string;
+  /** Keycaps of the chord that picks it (`useChordKeys`), in the tooltip. */
+  shortcut?: readonly string[];
   /** Greyed out and inert; `title` says why (its tooltip still shows). */
   disabled?: boolean;
   title?: string;

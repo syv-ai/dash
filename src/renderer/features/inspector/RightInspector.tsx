@@ -45,7 +45,7 @@ import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
-import { chordKeys, cn } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
@@ -54,7 +54,8 @@ import { activePath, useListFold, useTreePanel } from '@renderer/features/editor
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
-import { viewHandlers } from './commands';
+import { VIEW_FILES_SCOPE, viewHandlers } from './commands';
+import { useViewKeys } from './useViewKeys';
 import {
   PrStateIcon,
   PrsView,
@@ -73,7 +74,7 @@ import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { focus, useChord, useCommandHandlers, usePane } from '@renderer/state/keyboard';
+import { focus, useChordKeys, useCommandHandlers, usePane } from '@renderer/state/keyboard';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -157,7 +158,9 @@ export function RightInspector({
   railed,
   onShow,
 }: RightInspectorProps) {
-  const backChord = useChord('app.back');
+  const backKeys = useChordKeys('app.back');
+  const viewChords = useViewKeys();
+  const scopeKeys = useChordKeys(VIEW_FILES_SCOPE);
   const shellDrawerCollapsed = useSettings((s) => s.shellDrawerCollapsed);
   const setShellDrawerCollapsed = useSettings((s) => s.setShellDrawerCollapsed);
   const portsDrawerCollapsed = useSettings((s) => s.portsDrawerCollapsed);
@@ -299,10 +302,17 @@ export function RightInspector({
       label: 'Files',
       count: files.length || undefined,
       countLabel: 'Changed files',
+      shortcut: viewChords.files,
     },
-    history: { value: 'history', label: 'History' },
-    agent: { value: 'agent', label: 'Agent' },
-    prs: { value: 'prs', label: 'PRs', count: prCount, countLabel: 'Pull requests' },
+    history: { value: 'history', label: 'History', shortcut: viewChords.history },
+    agent: { value: 'agent', label: 'Agent', shortcut: viewChords.agent },
+    prs: {
+      value: 'prs',
+      label: 'PRs',
+      count: prCount,
+      countLabel: 'Pull requests',
+      shortcut: viewChords.prs,
+    },
   };
 
   // The views' tabs, in order (Details is the row's end button, not a tab).
@@ -315,6 +325,7 @@ export function RightInspector({
           label: 'Files',
           count: review.review?.files.length || undefined,
           countLabel: 'Changed files',
+          shortcut: viewChords.files,
         },
         {
           value: 'threads',
@@ -322,7 +333,7 @@ export function RightInspector({
           count: tally?.threads || undefined,
           countLabel: 'Unresolved',
         },
-        { value: 'history', label: 'History' },
+        { value: 'history', label: 'History', shortcut: viewChords.history },
       ]
     : normalViews(available).map((value) => normalTabs[value]);
 
@@ -365,6 +376,7 @@ export function RightInspector({
           <IconButton
             size="sm"
             title={sidebarView === 'details' ? 'Hide details' : 'Details'}
+            shortcut={viewChords.details}
             pressed={sidebarView === 'details'}
             onClick={nav.toggleDetails}
           >
@@ -429,6 +441,7 @@ export function RightInspector({
       cwd={task.path}
       scope={scope}
       onScope={pickScope}
+      scopeShortcut={scopeKeys}
       run={run}
       onOpenChange={nav.openChange}
       onOpenFile={openFile}
@@ -619,7 +632,7 @@ export function RightInspector({
                           <IconButton
                             size="sm"
                             title="Close editor"
-                            shortcut={backChord && chordKeys(backChord)}
+                            shortcut={backKeys}
                             onClick={onCloseDiff}
                           >
                             <X size={14} strokeWidth={1.8} />

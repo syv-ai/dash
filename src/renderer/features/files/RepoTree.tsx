@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useMemo } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { IconButton } from '@renderer/ui/components';
+import { LIST_ACT, useChordKeys } from '@renderer/state/keyboard';
 import { LineStats } from '@renderer/ui/blocks';
 import type { OpenOptions } from './openOptions';
 import type { FileChange } from '@shared/git';
@@ -191,9 +192,11 @@ export function TreeTally({ tally, viewed }: { tally: FolderTally; viewed?: numb
 function ViewedAction({ path, viewed }: { path: string; viewed: ViewedColumn }) {
   const on = viewed.paths.has(path);
   const Icon = on ? EyeOff : Eye;
+  const shortcut = useChordKeys(LIST_ACT);
   return (
     <IconButton
       title={on ? 'Mark unviewed' : 'Mark viewed'}
+      shortcut={shortcut}
       size="sm"
       onClick={(e) => {
         e.stopPropagation();

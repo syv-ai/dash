@@ -9,7 +9,7 @@ import {
   ContextMenuTrigger,
   Tabs,
 } from '@renderer/ui/primitives';
-import { chordText, cn } from '@renderer/lib';
+import { chordKeys, chordText, cn } from '@renderer/lib';
 import { TAB_CLOSE, useChord } from '@renderer/state/keyboard';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';
 import { absolutePath } from '@renderer/features/files';
@@ -86,6 +86,7 @@ export function EditorTabStrip({
                   onDoubleClick={() => onPin(path)}
                   onClose={() => onClose([path])}
                   closeLabel={`Close ${title}`}
+                  closeShortcut={closeChord && chordKeys(closeChord)}
                   indicator={
                     <span
                       aria-label={dirty ? 'Unsaved changes' : undefined}

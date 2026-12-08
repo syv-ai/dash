@@ -4,7 +4,7 @@ import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
 import { openAddProject } from '@renderer/features/projects';
 import { selectTask } from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
-import { chordKeys, cn, os } from '@renderer/lib';
+import { cn, os } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
 import { ProjectsSection } from './ProjectsSection';
@@ -14,7 +14,7 @@ import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { useChord, usePane } from '@renderer/state/keyboard';
+import { useChordKeys, usePane } from '@renderer/state/keyboard';
 import { useUi } from '@renderer/state/ui';
 
 interface LeftSidebarProps {
@@ -39,18 +39,17 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const rows = useTaskStateList();
   const view = useSettings((s) => s.sidebarView);
   const setView = useSettings((s) => s.setSidebarView);
-  const settingsChord = useChord('app.settings');
-  const findChord = useChord('palette.tasks');
+  const settingsKeys = useChordKeys('app.settings');
+  const findKeys = useChordKeys('palette.tasks');
+  const openFolderKeys = useChordKeys('project.openFolder');
+  const projectsKeys = useChordKeys('sidebar.showProjects');
+  const tasksKeys = useChordKeys('sidebar.showTasks');
   const openPalette = useUi((s) => s.openPalette);
   // Collapsed or not, one pane: its rail's tasks are the same tasks.
   const pane = usePane({ id: 'appSidebar', kind: 'appSidebar' });
 
   const settingsButton = (
-    <IconButton
-      title="Settings"
-      shortcut={settingsChord && chordKeys(settingsChord)}
-      onClick={openSettings}
-    >
+    <IconButton title="Settings" shortcut={settingsKeys} onClick={openSettings}>
       <Settings size={14} strokeWidth={1.8} />
     </IconButton>
   );
@@ -78,12 +77,14 @@ export function LeftSidebar(props: LeftSidebarProps) {
       label: 'Projects',
       count: projectCount,
       countLabel: 'Projects',
+      shortcut: projectsKeys,
     },
     {
       value: 'tasks' as const,
       label: 'Tasks',
       count: liveRows(rows).length,
       countLabel: 'Live sessions',
+      shortcut: tasksKeys,
     },
   ];
 
@@ -106,7 +107,12 @@ export function LeftSidebar(props: LeftSidebarProps) {
             project); the Tasks view keeps the slot empty, so the row is the
             same in both views. */}
         {projectsView ? (
-          <IconButton size="sm" title="Create project" onClick={openAddProject}>
+          <IconButton
+            size="sm"
+            title="Create project"
+            shortcut={openFolderKeys}
+            onClick={openAddProject}
+          >
             <Plus size={14} strokeWidth={1.8} />
           </IconButton>
         ) : (
@@ -115,7 +121,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
         <IconButton
           size="sm"
           title="Find a task"
-          shortcut={findChord && chordKeys(findChord)}
+          shortcut={findKeys}
           onClick={() => openPalette('tasks')}
         >
           <Search size={14} strokeWidth={1.8} />

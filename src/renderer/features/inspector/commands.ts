@@ -1,12 +1,12 @@
 import type { Command, Handlers } from '@renderer/state/keyboard';
 import type { SidebarView, TabView } from './sidebarState';
 
-const VIEW_FILES = 'view.files';
-const VIEW_HISTORY = 'view.history';
-const VIEW_AGENT = 'view.agent';
-const VIEW_PRS = 'view.prs';
-const VIEW_FILES_SCOPE = 'view.filesScope';
-const VIEW_DETAILS = 'view.details';
+export const VIEW_FILES = 'view.files';
+export const VIEW_HISTORY = 'view.history';
+export const VIEW_AGENT = 'view.agent';
+export const VIEW_PRS = 'view.prs';
+export const VIEW_FILES_SCOPE = 'view.filesScope';
+export const VIEW_DETAILS = 'view.details';
 
 /** A view's chord: ⌘⇧ with its letter, Ctrl+Shift off macOS, so it works from the terminal. */
 const view = (id: string, label: string, key: string): Command => ({

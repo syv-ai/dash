@@ -124,6 +124,14 @@ describe('segmentTip', () => {
     expect(segmentTip(opt, false)).toEqual(card);
     expect(segmentTip({ ...opt, count: undefined }, true)).toBeUndefined();
   });
+
+  it('shows the chord that picks it beside its label', () => {
+    const shortcut = ['⌘', '⇧', 'E'];
+    expect(segmentTip({ label: 'Files', shortcut }, true)).toEqual({ title: 'Files', shortcut });
+    expect(
+      segmentTip({ label: 'Files', count: 3, countLabel: 'Changed files', shortcut }, false),
+    ).toEqual({ title: 'Files', shortcut, rows: [{ label: 'Changed files', value: 3 }] });
+  });
 });
 
 describe('firstFitting', () => {

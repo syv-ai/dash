@@ -8,14 +8,18 @@ import { Label, Switch, Tooltip } from '@renderer/ui/primitives';
  *  ink-2), so the row says the tree is showing everything. */
 export function AllFilesSwitch({
   checked,
+  shortcut,
   onChange,
 }: {
   checked: boolean;
+  /** Keycaps of the chord that flips it, where one does. */
+  shortcut?: readonly string[];
   onChange: (allFiles: boolean) => void;
 }) {
   const id = useId();
+  const title = 'List every file, not just the changed ones';
   return (
-    <Tooltip content="List every file, not just the changed ones">
+    <Tooltip content={shortcut ? { title, shortcut } : title}>
       <Label
         htmlFor={id}
         className={cn('flex cursor-pointer items-center gap-1.5', checked && 'type-subheading')}

@@ -50,7 +50,10 @@ function ViewTab({ variant, className, ...props }: TabProps & { variant: ViewTab
 }
 
 /** One view of a `ViewTabs`. */
-export type ViewTabsOption<T> = Pick<SegmentOption<T>, 'value' | 'label' | 'count' | 'countLabel'>;
+export type ViewTabsOption<T> = Pick<
+  SegmentOption<T>,
+  'value' | 'label' | 'count' | 'countLabel' | 'shortcut'
+>;
 
 /** The label, with its count for screen readers while the badge is dropped. */
 function Label<T>({ opt, counted }: { opt: ViewTabsOption<T>; counted: boolean }) {

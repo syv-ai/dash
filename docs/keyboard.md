@@ -21,9 +21,12 @@ command id, and only the ones they changed.
   is how one chord means "close the editor tab" in the editor and nothing in
   the agent terminal.
 - `panes` lists the pane kinds it applies in; absent, it applies anywhere.
-- Components read a command's chord with `useChord(id)` (tooltips, menus);
-  code reads them at the key with `chordsOf(id)`. Never write a chord by hand
-  in a view.
+- Components read a command's chord with `useChord(id)`, or its keycaps for a
+  tooltip with `useChordKeys(id)`; code reads them at the key with
+  `chordsOf(id)`. Every control that does what a command does shows its chord
+  in its tooltip. Never write a chord by hand in a view
+  (`state/keyboard/__tests__/chordSources.test.ts` checks titles and
+  shortcuts under `features/`).
 - `app/__tests__/defaultChords.test.ts` checks every default on every
   platform.
 
@@ -184,8 +187,8 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
 
 ## The menu
 
-- The app menu's command items (File: Close Tab, Close Window) are the
-  renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
+- The app menu's command items (File: Close Tab, Close Window, New Task; Go:
+  the panes, the task sidebar's views, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
   and whenever a command registers or a key is rebound, and main
   (`src/main/menu.ts`) sends a click back as `app:runCommand`, which runs the
   command where focus is, as its chord would. Main never knows a command id.

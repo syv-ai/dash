@@ -15,9 +15,11 @@ const chordSchema = z.object({
   key: z.string().min(1),
   physical: z.boolean().optional(),
 });
-const menuSchema = z.object({
-  file: z.array(z.object({ id: z.string(), label: z.string(), chord: chordSchema.nullable() })),
-});
+const menuEntrySchema = z.union([
+  z.object({ id: z.string(), label: z.string(), chord: chordSchema.nullable() }),
+  z.object({ separator: z.literal(true) }),
+]);
+const menuSchema = z.object({ file: z.array(menuEntrySchema), go: z.array(menuEntrySchema) });
 
 export function registerAppIpc({
   control,

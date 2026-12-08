@@ -6,6 +6,7 @@ import {
   focusRing,
   pillVariants,
   TabsTrigger,
+  Tooltip,
   useTabSelected,
 } from '@renderer/ui/primitives';
 
@@ -18,6 +19,9 @@ export type TabProps = React.ComponentProps<'div'> & {
   /** The ×'s name, e.g. "Close terminal 2" (the × is the pointer's; the
    *  keyboard closes with Delete). */
   closeLabel?: string;
+  /** Keycaps of the chord that closes the shown tab: the ×'s tooltip names
+   *  it, beside `closeLabel`. */
+  closeShortcut?: readonly string[];
   /** A mark beside the label (a live or dirty dot); the × covers it on hover. */
   indicator?: React.ReactNode;
   /** A copy laid out only to be measured (out of sight): not a tab, never
@@ -56,6 +60,7 @@ export function Tab({
   measuring = false,
   onClose,
   closeLabel,
+  closeShortcut,
   indicator,
   children,
   onAuxClick,
@@ -114,21 +119,28 @@ export function Tab({
       {onClose && (
         // The pointer's: no Tab stop, and hidden from assistive tech, which
         // closes the tab with Delete (`aria-keyshortcuts`).
-        <Button
-          variant="bare"
-          tabIndex={-1}
-          aria-hidden
-          aria-label={closeLabel ?? 'Close'}
-          className="absolute top-1/2 right-1 hidden size-3.5 -translate-y-1/2 items-center justify-center rounded-sm text-icon transition-colors group-hover/tab:flex hover:bg-hover hover:text-ink"
-          // The tab selects on mousedown: closing it doesn't select it first.
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}
+        <Tooltip
+          content={closeShortcut && { title: closeLabel ?? 'Close', shortcut: closeShortcut }}
         >
-          <X size={10} strokeWidth={2} />
-        </Button>
+          <Button
+            variant="bare"
+            tabIndex={-1}
+            aria-hidden
+            aria-label={closeLabel ?? 'Close'}
+            // An empty title keeps the tab's own native title (its path) from
+            // showing over the ×'s tooltip.
+            title={closeShortcut ? '' : undefined}
+            className="absolute top-1/2 right-1 hidden size-3.5 -translate-y-1/2 items-center justify-center rounded-sm text-icon transition-colors group-hover/tab:flex hover:bg-hover hover:text-ink"
+            // The tab selects on mousedown: closing it doesn't select it first.
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+          >
+            <X size={10} strokeWidth={2} />
+          </Button>
+        </Tooltip>
       )}
     </div>
   );

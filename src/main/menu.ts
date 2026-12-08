@@ -54,11 +54,12 @@ export function acceleratorOf(c: Chord): string {
   return [...mods, acceleratorKey(c)].join('+');
 }
 
-function commandItem(
+function entryItem(
   entry: MenuEntry,
   platform: NodeJS.Platform,
   on: MenuActions,
 ): MenuItemConstructorOptions {
+  if ('separator' in entry) return { type: 'separator' };
   return {
     label: entry.label,
     ...(entry.chord && { accelerator: acceleratorOf(entry.chord) }),
@@ -82,7 +83,7 @@ export function menuTemplate(
     label: 'File',
     submenu: [
       ...(model
-        ? model.file.map((entry) => commandItem(entry, platform, on))
+        ? model.file.map((entry) => entryItem(entry, platform, on))
         : [{ role: 'close' as const, accelerator: 'CmdOrCtrl+Shift+W' }]),
       ...(mac ? [] : [{ type: 'separator' as const }, { role: 'quit' as const }]),
     ],
@@ -113,11 +114,21 @@ export function menuTemplate(
       { role: 'togglefullscreen' },
     ],
   };
+  const go: MenuItemConstructorOptions[] = model?.go.length
+    ? [{ label: 'Go', submenu: model.go.map((entry) => entryItem(entry, platform, on)) }]
+    : [];
   // Electron's Window menu off macOS holds Close on Ctrl+W, the shell's delete-word.
   const window: MenuItemConstructorOptions = mac
     ? { role: 'windowMenu' }
     : { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] };
-  return [...(mac ? [{ role: 'appMenu' as const }] : []), file, { role: 'editMenu' }, view, window];
+  return [
+    ...(mac ? [{ role: 'appMenu' as const }] : []),
+    file,
+    { role: 'editMenu' },
+    view,
+    ...go,
+    window,
+  ];
 }
 
 const ACTIONS: MenuActions = {

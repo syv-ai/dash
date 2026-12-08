@@ -9,7 +9,7 @@ import {
   selectProjectTokenRollup,
   useProjects,
 } from '@renderer/state/projects';
-import { useChord } from '@renderer/state/keyboard';
+import { useChordKeys } from '@renderer/state/keyboard';
 import { useProjectPrList, useReviewModes } from '@renderer/features/review';
 import {
   agentState,
@@ -31,7 +31,7 @@ import {
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { chordKeys, plural } from '@renderer/lib';
+import { plural } from '@renderer/lib';
 import { askDeleteProject, openProjectSettings } from './dialogFlows';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ArchivedTaskCard, ProjectTaskCard } from './ProjectTaskCard';
@@ -74,7 +74,9 @@ function stateCounts(
 /** A project's page: its header (path, remote, base branch, actions, counts)
  *  over its tasks as cards, or its pull requests. */
 export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOverviewProps) {
-  const newTaskChord = useChord('task.new');
+  const newTaskKeys = useChordKeys('task.new');
+  const graphKeys = useChordKeys('git.commitGraph');
+  const settingsKeys = useChordKeys('project.settings');
   const projectTokens = useProjects(useShallow((s) => selectProjectTokenRollup(s, project.id)));
   // A plain folder has no PRs: its page is its tasks, with no switch
   // (as its tasks' sidebars have no git views, `normalViews`).
@@ -124,11 +126,19 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
 
           <div className="ml-4 flex shrink-0 items-center gap-1">
             {project.isGitRepo && (
-              <IconButton onClick={() => showCommitGraph(project.id)} title="Commit graph">
+              <IconButton
+                onClick={() => showCommitGraph(project.id)}
+                title="Commit graph"
+                shortcut={graphKeys}
+              >
                 <GitGraph size={14} strokeWidth={1.8} />
               </IconButton>
             )}
-            <IconButton onClick={() => openProjectSettings(project.id)} title="Project settings">
+            <IconButton
+              onClick={() => openProjectSettings(project.id)}
+              title="Project settings"
+              shortcut={settingsKeys}
+            >
               <Settings size={14} strokeWidth={1.8} />
             </IconButton>
             <IconButton
@@ -195,7 +205,7 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
                 <div className="py-14">
                   <EmptyState
                     title="No tasks yet — create one to start a Claude session."
-                    action={newTaskChord && <Keys keys={chordKeys(newTaskChord)} />}
+                    action={newTaskKeys && <Keys keys={newTaskKeys} />}
                   />
                 </div>
               ) : (

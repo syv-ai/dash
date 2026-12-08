@@ -3,14 +3,15 @@ import type { GitStatus } from '@shared/git';
 import { useMinuteClock } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
-import { useChord } from '@renderer/state/keyboard';
+import { useChordKeys } from '@renderer/state/keyboard';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
 import { levelCells } from '@renderer/features/usage';
 import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
-import { chordKeys, plural } from '@renderer/lib';
+import { plural } from '@renderer/lib';
+import { useViewKeys } from './useViewKeys';
 
 /** The PRs from and into the branch, as the rail counts them, and the
  *  branch's own PR with its unresolved threads (0: no badge). */
@@ -39,7 +40,8 @@ export function TaskRail({
 }) {
   const showSession = useSettings((s) => s.showUsageInline);
   const showLimits = useSettings((s) => s.showRateLimits);
-  const toggleChord = useChord('task.toggleSidebar');
+  const toggleKeys = useChordKeys('task.toggleSidebar');
+  const viewKeys = useViewKeys();
   const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
   const rateLimits = useRuntime((s) => s.shownLimits);
   const now = useMinuteClock();
@@ -52,12 +54,12 @@ export function TaskRail({
       label="Show task sidebar"
       tooltip={{
         title: 'Show task sidebar',
-        shortcut: toggleChord && chordKeys(toggleChord),
+        shortcut: toggleKeys,
       }}
       onClick={show('space')}
       footer={
         <>
-          <IconButton title="Details" onClick={show('details')}>
+          <IconButton title="Details" shortcut={viewKeys.details} onClick={show('details')}>
             <Info size={14} strokeWidth={1.8} />
           </IconButton>
           <IconButton title="Terminal" onClick={show('terminal')}>
@@ -77,6 +79,7 @@ export function TaskRail({
           aria-label={`${syncSentence(parts.sync.ahead, parts.sync.behind)}: show History`}
           tooltip={{
             title: syncSentence(parts.sync.ahead, parts.sync.behind),
+            shortcut: viewKeys.history,
             body: 'Click to show History.',
           }}
           onClick={show('sync')}
@@ -91,6 +94,7 @@ export function TaskRail({
           aria-label={`${parts.changes} changed: show Files`}
           tooltip={{
             title: plural(parts.changes, 'changed file'),
+            shortcut: viewKeys.files,
             body: 'Click to show Files.',
           }}
           onClick={show('changes')}
@@ -105,6 +109,7 @@ export function TaskRail({
           tooltip={{
             icon: GitPullRequestArrow,
             title: `${plural(prs.count, 'pull request')} from or into this branch`,
+            shortcut: viewKeys.prs,
             rows:
               prs.own && prs.own.threads > 0
                 ? [{ label: `Unresolved on #${prs.own.number}`, value: prs.own.threads }]

@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chord } from '@shared/keyChord';
+import type { AppMenuModel, MenuCommand, MenuEntry } from '@shared/appMenu';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { bus, runInit, type Teardown } from '@renderer/platform';
 import { chordsOf, commands, paneCommands } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
+import { sidebarCommands } from '@renderer/features/sidebar';
+import { inspectorCommands } from '@renderer/features/inspector';
+import { paletteCommands } from '@renderer/features/palette';
 import { menuModel, menuModule } from '../menuModel';
+import { shellCommandsModule } from '../commands';
+import { createLayout } from '../layout/layoutStore';
 
 /*
  * The menu's command items as the registry and the user's keys make them (the
@@ -27,14 +33,71 @@ afterEach(() => {
 });
 
 const model = () => menuModel(commands.all(), (id) => chordsOf(id, 'darwin')[0] ?? null);
-const closeTab = () => model().file.find((e) => e.id === 'tab.close');
+const isCommand = (e: MenuEntry): e is MenuCommand => 'id' in e;
+const item = (menu: readonly MenuEntry[], id: string) =>
+  menu.filter(isCommand).find((e) => e.id === id);
+const closeTab = () => item(model().file, 'tab.close');
 const pushed = () => api.setMenu.mock.calls.map(([m]) => m.file.map((e: { id: string }) => e.id));
+/** A menu's lines: a command by its id, a separator as '-'. */
+const lines = (menu: AppMenuModel['go']) => menu.map((e) => (isCommand(e) ? e.id : '-'));
 
 describe('menuModel', () => {
   it('lists only registered commands', () => {
-    expect(model().file).toEqual([]);
+    expect(model()).toEqual({ file: [], go: [] });
     teardowns.push(commands.register(paneCommands));
-    expect(model().file.map((e) => e.label)).toEqual(['Close Tab']);
+    expect(lines(model().file)).toEqual(['tab.close']);
+  });
+
+  describe('with every command the app registers', () => {
+    beforeEach(() => {
+      vi.stubGlobal('window', {
+        electronAPI: api,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      });
+      teardowns.push(
+        commands.register([
+          ...paneCommands,
+          ...sidebarCommands,
+          ...inspectorCommands,
+          ...paletteCommands,
+        ]),
+        runInit(shellCommandsModule(createLayout().actions).init),
+      );
+    });
+
+    it('File is Close Tab, Close Window, then New Task', () => {
+      expect(lines(model().file)).toEqual(['tab.close', 'window.close', '-', 'task.new']);
+    });
+
+    it('Go is the panes, the views, then the tasks', () => {
+      expect(lines(model().go)).toEqual([
+        'pane.terminal',
+        'pane.next',
+        'pane.prev',
+        'pane.left',
+        'pane.right',
+        'pane.up',
+        'pane.down',
+        '-',
+        'view.files',
+        'view.history',
+        'view.agent',
+        'view.prs',
+        '-',
+        'task.next',
+        'task.prev',
+        'palette.tasks',
+        'palette.files',
+      ]);
+    });
+
+    it("each item shows its command's first chord now", () => {
+      useSettings.setState({ keybindings: { 'view.files': ['Meta+Alt+e'] } });
+      for (const entry of [...model().file, ...model().go].filter(isCommand))
+        expect(entry.chord).toEqual(chordsOf(entry.id, 'darwin')[0] ?? null);
+      expect(item(model().go, 'view.files')?.chord).toEqual(chord('Meta+Alt+e'));
+    });
   });
 
   it('a rebound Close tab moves its key, an unbound one has none', () => {

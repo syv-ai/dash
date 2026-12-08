@@ -1,5 +1,5 @@
 import { chord, type Chord } from '@shared/keyChord';
-import { os, type Os } from '@renderer/lib';
+import { chordKeys, os, type Os } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
 import { commands, useCommands, type Command } from './commands';
 
@@ -31,4 +31,10 @@ export function useChord(id: string): Chord | undefined {
   useSettings((s) => s.keybindings[id]);
   useCommands();
   return chordsOf(id)[0];
+}
+
+/** A command's first chord as keycaps, for a control's tooltip; undefined while it has none. */
+export function useChordKeys(id: string): readonly string[] | undefined {
+  const first = useChord(id);
+  return first && chordKeys(first);
 }

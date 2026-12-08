@@ -6,8 +6,7 @@ import { reviewKey, useReviewSession } from '../reviewSession';
 import { Checkbox, Label } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
-import { chordKeys } from '@renderer/lib';
-import { useChord, useCommandHandlers } from '@renderer/state/keyboard';
+import { useChordKeys, useCommandHandlers } from '@renderer/state/keyboard';
 import { REVIEW_NEXT_THREAD, REVIEW_PREV_THREAD } from '../commands';
 import type { ReviewNav } from './useReviewNavigation';
 
@@ -50,8 +49,8 @@ export function PrFileActions({
   );
   const row = rows.find((r) => r.file.path === filePath);
   const next = row?.viewed ? nextUnviewed(rows, filePath) : null;
-  const prevChord = useChord(REVIEW_PREV_THREAD);
-  const nextChord = useChord(REVIEW_NEXT_THREAD);
+  const prevKeys = useChordKeys(REVIEW_PREV_THREAD);
+  const nextKeys = useChordKeys(REVIEW_NEXT_THREAD);
   const threadKeys = useCommandHandlers({
     [REVIEW_PREV_THREAD]: nav.canStep ? () => nav.step(-1) : undefined,
     [REVIEW_NEXT_THREAD]: nav.canStep ? () => nav.step(1) : undefined,
@@ -62,7 +61,7 @@ export function PrFileActions({
       <IconButton
         size="sm"
         title="Previous thread or draft"
-        shortcut={prevChord && chordKeys(prevChord)}
+        shortcut={prevKeys}
         disabled={!nav.canStep}
         onClick={() => nav.step(-1)}
       >
@@ -71,7 +70,7 @@ export function PrFileActions({
       <IconButton
         size="sm"
         title="Next thread or draft"
-        shortcut={nextChord && chordKeys(nextChord)}
+        shortcut={nextKeys}
         disabled={!nav.canStep}
         onClick={() => nav.step(1)}
       >
