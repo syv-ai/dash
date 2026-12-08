@@ -38,3 +38,37 @@ export function useChordKeys(id: string): readonly string[] | undefined {
   const first = useChord(id);
   return first && chordKeys(first);
 }
+
+/** Whether two commands can be active in one pane; no `panes` is every pane. */
+const sharePane = (a: Command, b: Command): boolean =>
+  !a.panes || !b.panes || a.panes.some((kind) => b.panes!.includes(kind));
+
+/**
+ * The commands a key would reach more than one of: each id with the ids it
+ * shares a chord with under an overlapping pane condition, in `list`'s order.
+ * Where both apply, the first registered takes the key.
+ */
+export function conflicts(
+  list: readonly Command[],
+  chordOf: (id: string) => readonly Chord[],
+): ReadonlyMap<string, readonly string[]> {
+  const byChord = new Map<string, Command[]>();
+  for (const command of list) {
+    // By its keycaps: a digit written by its physical key and one written by
+    // its character are the same press on the layouts chords are shown for.
+    for (const keys of new Set(chordOf(command.id).map((c) => chordKeys(c).join('+')))) {
+      byChord.set(keys, [...(byChord.get(keys) ?? []), command]);
+    }
+  }
+  const found = new Map<string, string[]>();
+  for (const same of byChord.values()) {
+    for (const a of same) {
+      for (const b of same) {
+        if (a === b || !sharePane(a, b)) continue;
+        const ids = found.get(a.id) ?? [];
+        if (!ids.includes(b.id)) found.set(a.id, [...ids, b.id]);
+      }
+    }
+  }
+  return found;
+}

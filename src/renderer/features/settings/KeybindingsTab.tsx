@@ -4,13 +4,14 @@ import { chord, chordSpec, type Chord } from '@shared/keyChord';
 import { useSettings, type KeyOverrides } from '@renderer/state/settings';
 import {
   chordsOf,
+  conflicts,
   defaultKeys,
   dispatcher,
   useCommands,
   type Command,
 } from '@renderer/state/keyboard';
 import { Badge, Button, Keys } from '@renderer/ui/primitives';
-import { FormSection, SettingRow } from '@renderer/ui/blocks';
+import { FormSection, NoteLine, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
 import { chordFromEvent, chordKeys, os } from '@renderer/lib';
@@ -38,6 +39,22 @@ function byCategory(list: readonly Command[]): { category: string; items: Comman
   return [...groups].map(([category, items]) => ({ category, items }));
 }
 
+/** 'A', 'A and B', 'A, B and C'. */
+const andList = (words: readonly string[]): string =>
+  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+/** A row's note when its chord also reaches other commands where it applies. */
+function clashNote(
+  clashes: ReadonlyMap<string, readonly string[]>,
+  all: readonly Command[],
+  id: string,
+) {
+  const others = clashes.get(id);
+  if (!others) return undefined;
+  const labels = others.map((other) => all.find((c) => c.id === other)?.label ?? other);
+  return <NoteLine tone="warn">Also bound to {andList(labels)}</NoteLine>;
+}
+
 /** The overrides with `command` bound to `recorded`; none kept when it is the default. */
 function rebound(overrides: KeyOverrides, command: Command, recorded: Chord): KeyOverrides {
   const rest = withoutOverride(overrides, command.id);
@@ -63,11 +80,13 @@ export function ResetAllKeybindings() {
 }
 
 export function KeybindingsTab() {
-  const listed = useCommands().filter((c) => c.listed !== false);
+  const all = useCommands();
+  const listed = all.filter((c) => c.listed !== false);
   // Subscribed so a rebinding redraws; chordsOf reads the overrides itself.
   const overrides = useSettings((s) => s.keybindings);
   const setKeybindings = useSettings((s) => s.setKeybindings);
   const fixed = listed.filter((c) => c.rebindable === false);
+  const clashes = conflicts(all, (id) => chordsOf(id));
 
   return (
     <>
@@ -78,6 +97,7 @@ export function KeybindingsTab() {
             return (
               <SettingRow
                 key={command.id}
+                note={clashNote(clashes, all, command.id)}
                 label={
                   <span className="flex items-center gap-2">
                     {command.label}
@@ -112,6 +132,7 @@ export function KeybindingsTab() {
           <SettingRow
             key={command.id}
             label={command.label}
+            note={clashNote(clashes, all, command.id)}
             control={<ChordKeys chords={chordsOf(command.id)} />}
           />
         ))}

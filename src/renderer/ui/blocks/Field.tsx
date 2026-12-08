@@ -1,7 +1,13 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { InfoTip } from '@renderer/ui/components';
-import { FormControl, Label, type TooltipContent, ErrorText } from '@renderer/ui/primitives';
+import {
+  CautionText,
+  FormControl,
+  Label,
+  type TooltipContent,
+  ErrorText,
+} from '@renderer/ui/primitives';
 
 /**
  * Form rows for dialogs (see `Dialog`). `FormSection` titles a group;
@@ -59,7 +65,7 @@ function Note({ id, children }: { id?: string; children: React.ReactNode }) {
 
 /** `fail`: an error that stops the form (a blocked flag), said in the note's
  *  ink after its `FailMark`; `warn`: a caution that lets it through (a
- *  risky flag), in the `warn` ink. Neutral notes need no line. */
+ *  risky flag), in the `warn` ink after its `WarnMark`. Neutral notes need no line. */
 export type NoteTone = 'fail' | 'warn';
 
 /**
@@ -68,7 +74,7 @@ export type NoteTone = 'fail' | 'warn';
  * its caption size.
  */
 export function NoteLine({ tone, children }: { tone: NoteTone; children: React.ReactNode }) {
-  if (tone === 'warn') return <div className="text-warn">{children}</div>;
+  if (tone === 'warn') return <CautionText>{children}</CautionText>;
   return <ErrorText>{children}</ErrorText>;
 }
 

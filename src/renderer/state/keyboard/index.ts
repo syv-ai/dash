@@ -3,7 +3,7 @@ export type { Command } from './commands';
 export type { CursorHandlers, Handlers } from './focus';
 export { useCommandHandlers, useCursorHandlers, usePane } from './usePane';
 export type { PaneOptions } from './usePane';
-export { chordsOf, defaultKeys, useChord, useChordKeys } from './bindings';
+export { chordsOf, conflicts, defaultKeys, useChord, useChordKeys } from './bindings';
 export { LIST_ACT, TAB_CLOSE, TAB_NEXT, TAB_PREV } from './paneCommands';
 export { dispatcher, keyboardModule } from './module';
 /** @internal Test seam: the default chords test resolves every default in every pane kind. */

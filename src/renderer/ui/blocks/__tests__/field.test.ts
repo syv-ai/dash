@@ -110,4 +110,12 @@ describe('NoteLine', () => {
     expect(red[0]?.name).toBe('svg');
     expect(red[0]?.attrs.class).toContain('lucide-circle-alert');
   });
+
+  it('says a caution in the warn ink after its TriangleAlert', () => {
+    const all = tags(createElement(NoteLine, { tone: 'warn', children: 'Also bound to Find' }));
+    const mark = all.find((t) => t.name === 'svg');
+    expect(mark?.attrs.class).toContain('lucide-triangle-alert');
+    expect(mark?.classes.has('text-warn')).toBe(true);
+    expect(all.some((t) => t.classes.has('text-state-fail'))).toBe(false);
+  });
 });

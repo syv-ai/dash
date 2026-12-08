@@ -6,6 +6,7 @@ import type { Os } from '@renderer/lib';
 import {
   chordsOf,
   commands,
+  conflicts,
   paneCommands,
   resolveKey,
   type Candidate,
@@ -128,6 +129,10 @@ describe('the default chords', () => {
       }
     }
     expect(missed).toEqual([]);
+  });
+
+  it.each(OSES)('have no conflict on %s', (on) => {
+    expect(conflicts(commands.all(), (id) => chordsOf(id, on))).toEqual(new Map());
   });
 
   it('none is one the terminal owns, but git.stageAll off macOS', () => {

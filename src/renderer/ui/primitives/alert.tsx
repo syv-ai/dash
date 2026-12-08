@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, TriangleAlert } from 'lucide-react';
 import { cn } from '@renderer/lib';
 
 /** An error's one colour: a `state-fail` CircleAlert at 14px/1.8, set before
@@ -12,6 +12,37 @@ export function FailMark({ className }: { /** Layout only. */ className?: string
       aria-hidden
       className={cn('shrink-0 text-state-fail', className)}
     />
+  );
+}
+
+/** A caution's mark: a `warn` TriangleAlert at 14px/1.8, set before the
+ *  words of something the person may still go on with (docs/styling.md). */
+function WarnMark({ className }: { /** Layout only. */ className?: string }) {
+  return (
+    <TriangleAlert
+      size={14}
+      strokeWidth={1.8}
+      aria-hidden
+      className={cn('shrink-0 text-warn', className)}
+    />
+  );
+}
+
+/** Words after their mark, the mark held to the first line's height. */
+function MarkedText({
+  mark,
+  children,
+  className,
+}: {
+  mark: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={cn('flex min-w-0 items-start gap-1.5', className)}>
+      <span className="flex h-lh shrink-0 items-center">{mark}</span>
+      <span className="min-w-0 break-words">{children}</span>
+    </span>
   );
 }
 
@@ -28,12 +59,25 @@ export function ErrorText({
   className?: string;
 }) {
   return (
-    <span className={cn('flex min-w-0 items-start gap-1.5', className)}>
-      <span className="flex h-lh shrink-0 items-center">
-        <FailMark />
-      </span>
-      <span className="min-w-0 break-words">{children}</span>
-    </span>
+    <MarkedText mark={<FailMark />} className={className}>
+      {children}
+    </MarkedText>
+  );
+}
+
+/** A caution said in the `warn` ink after its `WarnMark`. */
+export function CautionText({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  /** Layout only. */
+  className?: string;
+}) {
+  return (
+    <MarkedText mark={<WarnMark />} className={cn('text-warn', className)}>
+      {children}
+    </MarkedText>
   );
 }
 
