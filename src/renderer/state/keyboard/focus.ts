@@ -80,6 +80,8 @@ let byKey = false;
 /** The pane showing its line (`data-pane-focus`). */
 let marked: HTMLElement | null = null;
 let landing: { id: PaneId; cancel: Teardown } | null = null;
+/** The task whose coming switch leaves focus where it is. */
+let kept: string | null = null;
 
 const activeTask = (): string | null => useProjects.getState().activeTaskId;
 
@@ -256,7 +258,14 @@ export const focus = {
 
   /** A task coming on screen: its last focused pane, else the agent terminal, as each mounts. */
   resume(taskId: string): void {
-    land(focus.lastPane(taskId) ?? HOME);
+    const keep = kept === taskId;
+    kept = null;
+    if (!keep) land(focus.lastPane(taskId) ?? HOME);
+  },
+
+  /** The next switch, if it is to `taskId`, leaves focus where it is (a task shown from the app sidebar's list). */
+  keepOnSwitch(taskId: string): void {
+    kept = taskId;
   },
 
   /** Focus resting on <body> goes to the task's last pane, else the agent terminal. */

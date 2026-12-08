@@ -60,13 +60,24 @@ export function CommitGraphView({
     selectedHash && graphData
       ? graphData.commits.findIndex((gc) => gc.commit.hash === selectedHash)
       : -1;
-  // The rows' keys: one Tab stop, the arrows move it (`useRovingList`).
+  // The rows' keys, every list's (`useRovingList`): Space and Enter pick a
+  // commit as a click does, typing finds one by its subject.
   const nodes = useMemo(
     () =>
-      (graphData?.commits ?? []).map((gc) => ({ key: gc.commit.hash, depth: 0, focusable: true })),
+      (graphData?.commits ?? []).map((gc) => ({
+        key: gc.commit.hash,
+        depth: 0,
+        focusable: true,
+        label: gc.commit.subject,
+      })),
     [graphData],
   );
-  const roving = useRovingList({ nodes, selectedIndex: selectedRow });
+  const roving = useRovingList({
+    nodes,
+    selectedIndex: selectedRow,
+    onShow: (row) => handleSelectCommit(row),
+    onOpen: (row) => handleSelectCommit(row),
+  });
 
   // Keyed by the selection, never another commit's (`keepPrevious` off): a
   // slower reply for the row clicked before lands under its own key.
@@ -141,9 +152,7 @@ export function CommitGraphView({
     return (
       <EmptyState
         className="h-full"
-        icon={
-          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
-        }
+        icon={<Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />}
         title="Loading commit history..."
       />
     );

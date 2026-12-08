@@ -20,6 +20,7 @@ const taskRow = (row: TaskStateRow, depth = 0): TaskTreeRow => ({
   key: row.task.id,
   depth,
   focusable: true,
+  label: row.task.name,
   row,
 });
 

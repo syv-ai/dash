@@ -183,6 +183,37 @@ export async function galleryStretchedChecks({ send, inPage, check }) {
     `PR card: a press on its tooltipped state icon is no press (${said(onMark)})`,
   );
 
+  // The card as a list's row: Space shows its description and reviews
+  // nothing (the title is a button, which the browser clicks on Space's
+  // release unless the list's keydown kept it), Enter reviews it once.
+  const keyOn = async (k) => {
+    await inPage(() =>
+      document.querySelector('[data-gallery="pr-card"] [data-stretched]')?.focus(),
+    );
+    const before = await pressed('pr-card');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    await sleep(200);
+    const shown = await inPage(
+      () => document.querySelector('[data-gallery="pr-card"]')?.dataset.described === 'true',
+    );
+    return { reviews: (await pressed('pr-card')) - before, shown };
+  };
+  const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' };
+  const spaced = await keyOn(SPACE);
+  const spacedAgain = await keyOn(SPACE);
+  const entered = await keyOn({
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13,
+    text: '\r',
+  });
+  check(
+    spaced.reviews === 0 && spaced.shown && spacedAgain.reviews === 0 && !spacedAgain.shown,
+    `PR card: Space shows its description and hides it again, reviewing nothing (${said([spaced, spacedAgain])})`,
+  );
+  check(entered.reviews === 1, `PR card: Enter reviews it once (${said(entered)})`);
+
   const onSecond = await press('note-row', '.type-caption');
   check(onSecond === 1, `note row: a press on its second line is its label's (${said(onSecond)})`);
   const onIcon = await press('note-row', 'svg');

@@ -386,6 +386,29 @@ describe('task memory', () => {
     expect(page.activeElement).toBe(agent.items[0]);
   });
 
+  it('a switch kept from the app sidebar leaves focus there, once', () => {
+    const sidebar = pane('appSidebar', 'appSidebar');
+    const agent = pane('agent', 'agentTerminal');
+    sidebar.items[1]!.focus();
+    focus.keepOnSwitch('t2');
+    focus.resume('t2');
+    expect(page.activeElement).toBe(sidebar.items[1]);
+    focus.resume('t2');
+    expect(page.activeElement).toBe(agent.items[0]);
+  });
+
+  it('a kept switch that never came keeps no later one', () => {
+    const sidebar = pane('appSidebar', 'appSidebar');
+    const agent = pane('agent', 'agentTerminal');
+    sidebar.items[0]!.focus();
+    focus.keepOnSwitch('t1');
+    focus.resume('t3');
+    expect(page.activeElement).toBe(agent.items[0]);
+    sidebar.items[0]!.focus();
+    focus.resume('t1');
+    expect(page.activeElement).toBe(agent.items[0]);
+  });
+
   it('heal moves focus off <body>, and does nothing otherwise', () => {
     const list = pane('list', 'sidebarList');
     const agent = pane('agent', 'agentTerminal');

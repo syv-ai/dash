@@ -7,6 +7,8 @@ import { PrStateIcon } from './PrStateIcon';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';
 import { PrMergeLine } from './ReviewHeader';
+import { Markdown } from '@renderer/ui/components';
+import type { RovingRow } from '@renderer/ui/hooks';
 
 /** One PR in the task's PRs view: its card, its details read from the forge
  *  alone (no git), as the project page's are. */
@@ -14,16 +16,31 @@ export function ListedPr({
   pr,
   projectId,
   remote,
+  row,
+  described,
   onReview,
 }: {
   pr: RelevantPr;
   projectId: string;
   /** The project's remote: where branch and people links point. */
   remote: string | null;
+  row: RovingRow;
+  /** Its description shown in the card (Space on it). */
+  described: boolean;
   onReview: () => void;
 }) {
   const { details, error } = usePrDetails(projectId, pr);
-  return <PrCard pr={pr} details={details} error={error} remote={remote} onReview={onReview} />;
+  return (
+    <PrCard
+      pr={pr}
+      details={details}
+      error={error}
+      remote={remote}
+      row={row}
+      description={described ? (details?.body ?? null) : undefined}
+      onReview={onReview}
+    />
+  );
 }
 
 /** The review's standing, as its label says it. */
@@ -45,6 +62,8 @@ export function PrCard({
   error,
   remote,
   actions,
+  row,
+  description,
   onReview,
 }: {
   pr: RelevantPr;
@@ -54,6 +73,11 @@ export function PrCard({
   error: string | null;
   remote: string | null;
   actions?: ReactNode;
+  /** A row of a roving list (the PRs view): its title is the row. */
+  row?: RovingRow;
+  /** Its description, shown under the card's lines; null while it loads;
+   *  undefined: not shown. */
+  description?: string | null;
   onReview: () => void;
 }) {
   const head = prHead(pr, details, remote);
@@ -68,7 +92,14 @@ export function PrCard({
               </span>
             </Tooltip>
             <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
-              <Button variant="bare" stretched className="text-left" onClick={onReview}>
+              <Button
+                variant="bare"
+                stretched
+                className="text-left"
+                aria-expanded={row ? description !== undefined : undefined}
+                onClick={onReview}
+                {...row}
+              >
                 <span className="sr-only">Review </span>
                 {head.title}
               </Button>
@@ -95,6 +126,17 @@ export function PrCard({
             <Skeleton className="inline-block h-4 w-44 align-middle" />
           )}
         </div>
+        {description !== undefined && (
+          <div className="type-body animate-fade-in border-t border-line pt-2.5">
+            {description === null ? (
+              <span className="type-caption">Loading…</span>
+            ) : description.trim() ? (
+              <Markdown text={description} />
+            ) : (
+              <span className="type-caption">No description.</span>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );

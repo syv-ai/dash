@@ -49,7 +49,16 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
     const archived = selectArchivedTasks(input, project.id);
     const open = input.openProjects.has(project.id);
     const id = project.id;
-    rows.push({ kind: 'project', key: `p:${id}`, depth: 0, open, focusable: true, project, tasks });
+    rows.push({
+      kind: 'project',
+      key: `p:${id}`,
+      depth: 0,
+      open,
+      focusable: true,
+      label: project.name,
+      project,
+      tasks,
+    });
     if (!open) continue;
     for (const task of tasks) {
       rows.push({
@@ -57,6 +66,7 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
         key: `t:${task.id}`,
         depth: 1,
         focusable: true,
+        label: task.name,
         task,
         project,
         siblings: tasks,
@@ -86,6 +96,7 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
             key: `at:${task.id}`,
             depth: 2,
             focusable: true,
+            label: task.name,
             task,
           });
         }
@@ -110,6 +121,7 @@ export function projectTreeRows(input: ProjectTreeInput): ProjectTreeRow[] {
           key: `ap:${project.id}`,
           depth: 1,
           focusable: true,
+          label: project.name,
           project,
         });
       }

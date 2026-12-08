@@ -107,7 +107,7 @@ import {
   type AgentState,
   useMovable,
 } from '@renderer/ui/components';
-import { useDomEvent } from '@renderer/ui/hooks';
+import { useDomEvent, useRovingList } from '@renderer/ui/hooks';
 import { prTone } from '@renderer/features/review';
 import { cn, errorText } from '@renderer/lib';
 import { ToastHost } from '../hosts/ToastHost';
@@ -1639,23 +1639,42 @@ const CARD_PR: RelevantPr = {
   commits: 3,
 };
 
+const CARD_NODES = [{ key: 'pr', depth: 0, focusable: true }];
+
 /** A PR card, which acts through its stretched title, and a row that acts
  *  through its label button beside its own (a review note's), each counting
- *  its presses (data-pressed). The smoke run's checks
- *  (scripts/smoke/controls.mjs) drive them. */
+ *  its presses (data-pressed). The card is a list of one, as in the PRs
+ *  view: Space shows its description (data-described), Enter reviews it.
+ *  The smoke run's checks (scripts/smoke/controls.mjs) drive them. */
 function StretchedControls() {
   const [reviews, setReviews] = React.useState(0);
   const [opens, setOpens] = React.useState(0);
+  const [described, setDescribed] = React.useState(false);
+  const review = () => setReviews((n) => n + 1);
+  const list = useRovingList({
+    nodes: CARD_NODES,
+    selectedIndex: -1,
+    onShow: () => setDescribed((d) => !d),
+    onOpen: review,
+  });
   return (
     <Section title="Stretched controls">
       <div className="grid w-96 gap-3">
-        <div data-gallery="pr-card" data-pressed={reviews}>
+        <div
+          ref={list.listRef}
+          onKeyDown={list.onKeyDown}
+          data-gallery="pr-card"
+          data-pressed={reviews}
+          data-described={described}
+        >
           <PrCard
             pr={CARD_PR}
             details={null}
             error={null}
             remote={null}
-            onReview={() => setReviews((n) => n + 1)}
+            row={list.rowProps('pr')}
+            description={described ? 'What the PR does.' : undefined}
+            onReview={review}
           />
         </div>
         <div data-gallery="note-row" data-pressed={opens}>

@@ -21,9 +21,10 @@ const PENDING_FRAMES = 3;
  * - `focusRow(index)` scrolls a windowed list to a row (`scrollToIndex`) and
  *   focuses it, as it renders if it isn't yet; `scrollTo(index)` only scrolls.
  * - A row takes `rowRef(key)`, `data-key={key}`, tabIndex 0 when it is
- *   `tabStop` (else -1), and calls `focused(key)` as it takes the focus; the
- *   list takes `onKeyDown` and `listRef`.
- * - When the focused row leaves the list (Space stages a file, a discard, a
+ *   `tabStop` (else -1), and calls `focused(key)` as it takes the focus, or
+ *   spreads `rowProps(key)`, which are all four; the list takes `onKeyDown`
+ *   and `listRef`.
+ * - When the focused row leaves the list (a file staged, a discard, a
  *   task deleted), the focus would fall to the page, where the arrows reach
  *   nothing: it goes to the row `anchor` names (`RowFocus`).
  */
@@ -127,5 +128,29 @@ export function useRovingList({
     keys.handle(e, nodes, { focus: focusRow, toggle: onToggle, show: onShow, open: onOpen });
   };
 
-  return { tabStop, focusRow, scrollTo, rowRef, listRef, focused: setFocusKey, onKeyDown };
+  const rowProps = (key: string): RovingRow => ({
+    ref: rowRef(key),
+    'data-key': key,
+    tabIndex: key === tabStop ? 0 : -1,
+    onFocus: (e) => e.target === e.currentTarget && setFocusKey(key),
+  });
+
+  return {
+    tabStop,
+    focusRow,
+    scrollTo,
+    rowRef,
+    rowProps,
+    listRef,
+    focused: setFocusKey,
+    onKeyDown,
+  };
+}
+
+/** What a roving list's row element spreads: its ref, key, place in the Tab order, and its focus. */
+export interface RovingRow {
+  ref: React.RefCallback<HTMLElement>;
+  'data-key': string;
+  tabIndex: 0 | -1;
+  onFocus: (e: React.FocusEvent<HTMLElement>) => void;
 }

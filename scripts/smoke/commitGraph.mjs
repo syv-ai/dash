@@ -10,6 +10,7 @@ import { sleep } from '../instance/process.mjs';
 
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
   ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 },
@@ -131,6 +132,21 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     await key('Enter');
     const closed = await until(() => !document.querySelector('[aria-label="Close details"]'));
     check(closed, 'commit graph: Enter on the selected row closes its detail, as a click does');
+
+    // Space is the list's too: on a row that is a button, the browser would
+    // click it again on the key's release; the list's keydown keeps it once.
+    await key('Space');
+    const spaced = await until(() =>
+      Boolean(document.querySelector('[aria-label="Close details"]')),
+    );
+    await sleep(300);
+    const once = await state();
+    check(
+      spaced && once.detail && once.selected === 1,
+      `commit graph: Space opens the row's detail once, not again on its release (${said(once)})`,
+    );
+    await key('Space');
+    await until(() => !document.querySelector('[aria-label="Close details"]'));
 
     // A press anywhere on a row but its badge and links is its subject's
     // (the subject is `stretched`): its date's, by hit test.

@@ -27,6 +27,35 @@ command id, and only the ones they changed.
 - `app/__tests__/defaultChords.test.ts` checks every default on every
   platform.
 
+## Lists
+
+Every list takes the same keys: the file trees, Changes, History, the PRs,
+Threads, the commit graph and the app sidebar's projects and tasks. The
+grammar has one owner, `lib/treeNav.ts` (`treeKey`), applied by
+`useRovingList` (`ui/hooks`), which `Tree` (`ui/blocks`) is built on. A new
+list uses `Tree` or `useRovingList` and says what its rows show and open;
+it never handles a key of its own.
+
+| Key             | Does                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ↑ ↓             | move the cursor                                                                                                                                         |
+| Home / End      | first / last row                                                                                                                                        |
+| → / ←           | open / close a branch, or step into / out of it (where something opens)                                                                                 |
+| Space           | show the row without leaving the list: a file's preview, a commit's diff; on a branch, open or close it; on the file the preview already shows, hide it |
+| Enter           | open the row and move focus into what opened (a file pinned in the editor, a PR in review mode); on a branch, open or close it                          |
+| Escape          | back to the row that opened it (`app.back`)                                                                                                             |
+| Typing          | jump to the next row whose name starts with what was typed (a pause of 700 ms starts again)                                                             |
+| ⌘↵ / Ctrl+Enter | the row's action (`list.act`): stage or unstage a file in Files; in review mode, mark it viewed                                                         |
+
+- A row's own controls (a Stage button, a link inside it) keep their keys: a
+  key counts as the list's only on the row itself.
+- A list with nothing to show opens on Space.
+- ⌘↵ is a pane command: the sidebar's list pane answers it through the list
+  whose row holds the cursor (`useCursorHandlers`), so it is inert where no
+  row has an action, and in a text field it stays the field's (Commit).
+- The PRs list has no overview outside review mode, which checks the PR
+  out; Space on a PR shows its description inside its card instead.
+
 ## Writing a chord
 
 `'Meta+Shift+e'`, `'Ctrl+Alt+ArrowLeft'`, `'Meta+code:Backquote'`

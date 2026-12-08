@@ -4,11 +4,15 @@
 // agent terminal it closes nothing (on Linux, Ctrl+W goes on to the shell).
 // Enter on a file goes into the editor and Escape comes back to its row, the
 // next Escape closing the editor. Space on a change shows it without
-// leaving the list, and again hides it. The focused pane shows its edge
+// leaving the list, and again hides it. History takes the same keys (↓ → ↓
+// Enter reaches a commit's file in the editor), and typing in the app
+// sidebar jumps to a task by its name. The focused pane shows its edge
 // line when focus came by key, and not when it came by a press.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
+
+import { appShown, listedTasks } from './nav.mjs';
 
 const META = 4;
 const CTRL = 2;
@@ -22,7 +26,8 @@ const CLOSE = {
   modifiers: process.platform === 'darwin' ? META : CTRL,
 };
 
-export async function keyboardChecks({ inPage, check, send }) {
+export async function keyboardChecks(ctx) {
+  const { inPage, check, send } = ctx;
   const run = (body) =>
     inPage(`async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -124,8 +129,10 @@ export async function keyboardChecks({ inPage, check, send }) {
     `keyboard: the close chord on the last tab closes the editor (${JSON.stringify(none)})`,
   );
 
-  await enterAndBack({ run, check, press });
-  await spaceShows({ run, check, press });
+  const pinned = await enterAndBack({ run, check, press });
+  await spaceShows({ run, check, press }, pinned);
+  await historyKeys({ run, check, press });
+  await typeAhead(ctx, run);
   await paneLine({ run, check, press, send });
 }
 
@@ -141,7 +148,7 @@ async function enterAndBack({ run, check, press }) {
     row?.focus();
     return { key: row?.dataset.key ?? null, focused: !!row && document.activeElement === row };
   `);
-  if (!check(row.focused, `keyboard: a file row takes focus (${JSON.stringify(row)})`)) return;
+  if (!check(row.focused, `keyboard: a file row takes focus (${JSON.stringify(row)})`)) return null;
 
   await press(ENTER);
   const entered = await run(`
@@ -179,42 +186,155 @@ async function enterAndBack({ run, check, press }) {
     !closed.editor && !closed.body,
     `keyboard: a second Escape, from the row, closes the editor (${JSON.stringify(closed)})`,
   );
+  return row.key.split(':f:')[1];
 }
 
 const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' };
 
-/** Space on a change previews it with focus kept on its row; Space again hides the preview. */
-async function spaceShows({ run, check, press }) {
+/**
+ * Space on a change previews it with focus kept on its row; Space again hides the preview.
+ * The change is one other than `pinned`: the editor reopens with its kept tab, which Space only shows.
+ */
+async function spaceShows({ run, check, press }, pinned) {
   const row = await run(`
     allFiles(false);
-    await until(() => fileRows().length >= 1);
-    const row = fileRows()[0];
+    await until(() => fileRows().length >= 2);
+    const row = fileRows().find((r) => !r.dataset.key.endsWith(':f:' + ${JSON.stringify(pinned)}));
     row?.focus();
     return { key: row?.dataset.key ?? null, focused: !!row && document.activeElement === row };
   `);
   if (!check(row.focused, `keyboard: a change's row takes focus (${JSON.stringify(row)})`)) return;
   const onRow = `document.activeElement?.dataset.key === ${JSON.stringify(row.key)}`;
+  const preview = `tabs().includes(${JSON.stringify(`${row.key.split(':f:')[1]} (preview)`)})`;
 
   await press(SPACE);
   const shown = await run(`
-    await until(() => tabs().length === 1);
+    await until(() => ${preview});
     await wait(400);
-    return { tabs: tabs(), onRow: ${onRow} };
+    return { tabs: tabs(), preview: ${preview}, onRow: ${onRow} };
   `);
   check(
-    shown.tabs.length === 1 && shown.tabs[0].endsWith('(preview)') && shown.onRow,
+    shown.preview && shown.onRow,
     `keyboard: Space on a change shows it as a preview, focus kept on its row (${JSON.stringify(shown)})`,
   );
 
   await press(SPACE);
   const hidden = await run(`
-    await until(() => !strip());
+    await until(() => !${preview});
     await wait(400);
-    return { editor: !!strip(), onRow: ${onRow} };
+    return { tabs: tabs(), preview: ${preview}, onRow: ${onRow} };
   `);
   check(
-    !hidden.editor && hidden.onRow,
+    !hidden.preview && hidden.onRow,
     `keyboard: Space again on the change its preview shows hides it, focus kept (${JSON.stringify(hidden)})`,
+  );
+}
+
+const DOWN = { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 };
+const RIGHT = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 };
+
+/** History: ↓ → ↓ Enter from the first commit opens the second commit's first file, focus in the editor. */
+async function historyKeys({ run, check, press }) {
+  // A tab's text holds its label twice (one sizes it) and maybe a count; Radix Tabs select on mousedown.
+  const view = (name) => `{
+    const tab = [...document.querySelectorAll('[role=tab]')].find((t) => t.innerText.trim().startsWith('${name}'));
+    const o = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerType: 'mouse', isPrimary: true };
+    tab?.dispatchEvent(new PointerEvent('pointerdown', o));
+    tab?.dispatchEvent(new MouseEvent('mousedown', o));
+    tab?.dispatchEvent(new MouseEvent('click', o));
+  }`;
+  const historyRows = `[...document.querySelectorAll('[role=tree][aria-label=History] [role=treeitem]')]`;
+  const start = await run(`
+    ${view('History')}
+    await until(() => ${historyRows}.length >= 2);
+    const first = ${historyRows}[0];
+    first?.focus();
+    return { rows: ${historyRows}.map((r) => r.dataset.key), focused: !!first && document.activeElement === first };
+  `);
+  if (
+    !check(
+      start.focused,
+      `keyboard: History lists commits, the first focused (${JSON.stringify(start)})`,
+    )
+  )
+    return;
+  await press(DOWN);
+  await press(RIGHT);
+  const unfolded = await run(`
+    await until(() => document.activeElement?.getAttribute('aria-expanded') === 'true' && ${historyRows}.some((r) => r.dataset.key.startsWith('f:')));
+    return { at: document.activeElement?.dataset.key ?? null };
+  `);
+  await press(DOWN);
+  const onFile = await run(`await wait(200); return document.activeElement?.dataset.key ?? null;`);
+  await press(ENTER);
+  const entered = await run(`
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"]');
+    await until(() => inEditor() && tabs().length > 0);
+    return { inEditor: inEditor(), tabs: tabs() };
+  `);
+  const file = onFile?.split(':').slice(2).join(':');
+  check(
+    unfolded.at === start.rows[1] &&
+      onFile?.startsWith(`f:${start.rows[1].slice(2)}:`) &&
+      entered.inEditor &&
+      entered.tabs.some((t) => t.startsWith(file)),
+    `keyboard: in History ↓ → ↓ Enter opens the second commit's first file, focus in the editor (${JSON.stringify({ unfolded, onFile, entered })})`,
+  );
+  // Back to the row, then the editor closed and Files shown, as it was found.
+  await press(ESCAPE);
+  await press(ESCAPE);
+  await run(`
+    await until(() => !strip());
+    ${view('Files')}
+    await wait(400);
+  `);
+}
+
+/**
+ * A letter typed on the app sidebar's task moves to the next row whose name
+ * starts with it: the fixture's names share their first word, so one letter
+ * (which cycles) is the search that tells its rows apart without a space.
+ */
+async function typeAhead(ctx, run) {
+  const { check, send } = ctx;
+  await appShown(ctx);
+  const keys = await listedTasks(ctx, 2);
+  const target =
+    keys &&
+    (await run(`
+    const { projects, tasksByProject } = window.__dashSmoke.useProjects.getState();
+    const names = new Map([
+      ...projects.map((p) => ['p:' + p.id, p.name]),
+      ...Object.values(tasksByProject).flat().map((t) => ['t:' + t.id, t.name]),
+    ]);
+    const rows = [...document.querySelectorAll('[role=tree][aria-label=Projects] [role=treeitem]')]
+      .map((r) => r.dataset.key)
+      .filter((key) => names.has(key));
+    const from = ${JSON.stringify(keys[0])};
+    const letter = names.get(from)[0];
+    const at = rows.indexOf(from);
+    const after = [...rows.slice(at + 1), ...rows.slice(0, at)];
+    const key = after.find((k) => names.get(k).toLowerCase().startsWith(letter.toLowerCase())) ?? null;
+    document.querySelector('[role=treeitem][data-key="' + from + '"]')?.focus();
+    return { letter, key, from: document.activeElement?.dataset.key ?? null };
+  `));
+  if (
+    !check(
+      target?.from === keys?.[0] && target.key,
+      `keyboard: the app sidebar lists two tasks, the first focused (${JSON.stringify(target)})`,
+    )
+  )
+    return;
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: target.letter,
+    text: target.letter,
+  });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: target.letter });
+  const landed = await run(`await wait(300); return document.activeElement?.dataset.key ?? null;`);
+  check(
+    landed === target.key,
+    `keyboard: a letter typed on a task in the app sidebar moves to the next row it starts (${JSON.stringify({ ...target, landed })})`,
   );
 }
 

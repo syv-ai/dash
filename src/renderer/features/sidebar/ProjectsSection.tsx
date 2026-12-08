@@ -28,6 +28,7 @@ import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import type { Project, Task } from '@shared/types';
 import { formatCost, formatTokens, plural } from '@renderer/lib';
+import { openTask, showTask } from './taskKeys';
 import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
@@ -38,7 +39,6 @@ import {
   askDeleteTask,
   openNewTask,
   restoreTask,
-  selectTask,
   STATE_LABELS,
 } from '@renderer/features/tasks';
 import { askDeleteProject, openAddProject } from '@renderer/features/projects';
@@ -394,7 +394,8 @@ export function ProjectsSection() {
           else if (row.kind === 'archived') toggleArchived(row.project.id);
           else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
         }}
-        onOpenRow={(row) => row.kind === 'task' && selectTask(row.task.projectId, row.task.id)}
+        onShowRow={(row) => row.kind === 'task' && showTask(row.task)}
+        onOpenRow={(row) => row.kind === 'task' && openTask(row.task)}
         estimateSize={estimate}
         renderRow={renderRow}
       />

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
+import type { RovingRow } from '@renderer/ui/hooks';
 import { Button } from './button';
 import { linkBase, linkClass } from './styles';
 
@@ -31,6 +32,7 @@ export function TextLink({
   inkAt,
   tabIndex,
   truncate = false,
+  row,
   children,
 }: {
   /** A URL, opened through main's link opener, which decides whether and how. */
@@ -47,6 +49,10 @@ export function TextLink({
    *  ellipsizes inside itself, as wide as the line allows. A link with an
    *  `href` is inline and needs none. */
   truncate?: boolean;
+  /** A roving list's row (`useRovingList`'s `rowProps`): the action is the
+   *  row its keys move between, and they replace its own Enter and Space.
+   *  For an action only (no `href`). */
+  row?: RovingRow;
   children: React.ReactNode;
 }) {
   const look = inkAt ? linkBase : linkClass;
@@ -84,6 +90,7 @@ export function TextLink({
         truncate && 'overflow-clip text-ellipsis whitespace-nowrap',
       )}
       onClick={() => onClick?.()}
+      {...row}
     >
       {children}
     </Button>

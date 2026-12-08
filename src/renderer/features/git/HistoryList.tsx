@@ -7,8 +7,10 @@ import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
 import { useMinuteClock } from '@renderer/platform';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
-import { ListRow, Markdown } from '@renderer/ui/components';
-import { LineStats, lineStatsWidth } from '@renderer/ui/blocks';
+import { LIST_ROW_PX, Markdown } from '@renderer/ui/components';
+import { LineStats, lineStatsWidth, Tree, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
+import type { Reveal } from '@renderer/ui/hooks';
+import { historyNode, historyRows, pickCommit, type HistoryRow } from './historyRows';
 import { CommitHoverCard } from './CommitHoverCard';
 import { cn } from '@renderer/lib';
 
@@ -75,85 +77,100 @@ export function HistoryList({
   const activeHash = view.kind === 'commit' ? view.hash : null;
   // One clock for the list, not a timer per row.
   const now = useMinuteClock();
-  // The selected commit unfolds its files; clicking it again folds them away
+  // The selected commit unfolds its files; picking it again folds them away
   // (the view stays on the commit). Picking another commit unfolds that one.
   const [foldedHash, setFoldedHash] = useState<string | null>(null);
   const selectCommit = (hash: string) => {
-    if (hash === activeHash) {
-      setFoldedHash((f) => (f === hash ? null : hash));
-      return;
-    }
-    setFoldedHash(null);
-    onSelectView({ kind: 'commit', hash });
+    const pick = pickCommit(hash, activeHash, foldedHash);
+    setFoldedHash(pick.foldedHash);
+    if (pick.select) onSelectView({ kind: 'commit', hash });
   };
+
+  const rows = useMemo(
+    () => historyRows({ pr, commits, activeHash, foldedHash, files: commitFiles }),
+    [pr, commits, activeHash, foldedHash, commitFiles],
+  );
+  // The selected commit is kept in sight when the view changes elsewhere.
+  const reveal = useMemo<Reveal<HistoryRow> | null>(
+    () => (activeHash ? { at: (r) => r.kind === 'commit' && r.commit.hash === activeHash } : null),
+    [activeHash],
+  );
 
   // The +/− cell fits the list's widest pair, the PR's included.
   const statsWidth = useMemo(() => lineStatsWidth(pr ? [pr, ...commits] : commits), [pr, commits]);
 
   return (
-    <div className="scrollbar-thin-hover @container flex h-full min-h-0 flex-col gap-px overflow-y-auto pb-2">
-      {pr && <PrRow pr={pr} statsWidth={statsWidth} />}
+    <div className="@container flex h-full min-h-0 flex-col">
+      {rows.length > 0 && (
+        <Tree
+          aria-label="History"
+          rows={rows}
+          nodeOf={historyNode}
+          reveal={reveal}
+          className={cn('min-h-0', commits.length > 0 && 'flex-1')}
+          isSelected={(row) =>
+            row.kind === 'commit'
+              ? row.selected
+              : row.kind === 'file' && row.file.path === activePath
+          }
+          onToggle={(row) => row.kind === 'commit' && selectCommit(row.commit.hash)}
+          // A file: Space previews it (and hides it again), Enter pins it and goes in.
+          onShowRow={(row) =>
+            row.kind === 'file' && onOpenFile(row.file.path, { preview: true, toggle: true })
+          }
+          onOpenRow={(row) => {
+            if (row.kind === 'file') onOpenFile(row.file.path, { focus: true });
+            else if (row.kind === 'pr') pr?.onOpen();
+          }}
+          estimateSize={() => LIST_ROW_PX.sm}
+          renderRow={(row, ctx) => {
+            if (row.kind === 'pr') return pr && <PrRow pr={pr} ctx={ctx} statsWidth={statsWidth} />;
+            if (row.kind === 'commit') {
+              const c = row.commit;
+              return (
+                <CommitRow
+                  commit={c}
+                  ctx={ctx}
+                  cwd={cwd}
+                  statsWidth={statsWidth}
+                  unfolded={row.unfolded}
+                  commentCount={
+                    commentCountByScope.get(commentScope({ kind: 'commit', hash: c.hash })) ?? 0
+                  }
+                  unpushed={unpushed?.has(c.hash) ?? false}
+                  onSelect={() => selectCommit(c.hash)}
+                  now={now}
+                />
+              );
+            }
+            const f = row.file;
+            return (
+              <TreeRow
+                ctx={ctx}
+                size="sm"
+                dimmed
+                title={f.path}
+                trailing={
+                  <span className="text-xs">
+                    <LineStats add={f.additions} del={f.deletions} />
+                  </span>
+                }
+                // A click previews it, ⌥ to the side; a double-click keeps it.
+                onActivate={(e) => onOpenFile(f.path, { toSide: e.altKey, preview: true })}
+                onDoubleClick={() => onOpenFile(f.path)}
+              >
+                {f.path.slice(f.path.lastIndexOf('/') + 1)}
+              </TreeRow>
+            );
+          }}
+        />
+      )}
       {loading && commits.length === 0 && <EmptyState title="Loading…" />}
       {!loading && commits.length === 0 && (
         <EmptyState icon={<History size={14} strokeWidth={1.8} />} title="No commits yet" />
       )}
-      {commits.map((c) => {
-        const selected = c.hash === activeHash;
-        const unfolded = selected && foldedHash !== c.hash;
-        return (
-          <div key={c.hash} className="flex flex-col gap-px">
-            <CommitRow
-              commit={c}
-              cwd={cwd}
-              statsWidth={statsWidth}
-              selected={selected}
-              unfolded={unfolded}
-              commentCount={
-                commentCountByScope.get(commentScope({ kind: 'commit', hash: c.hash })) ?? 0
-              }
-              unpushed={unpushed?.has(c.hash) ?? false}
-              onSelect={() => selectCommit(c.hash)}
-              now={now}
-            />
-            {unfolded &&
-              commitFiles.map((f) => (
-                <ListRow
-                  key={f.path}
-                  size="sm"
-                  indent={1}
-                  dimmed
-                  selected={f.path === activePath}
-                  title={f.path}
-                  trailing={
-                    <span className="text-xs">
-                      <LineStats add={f.additions} del={f.deletions} />
-                    </span>
-                  }
-                  // A key's press (Enter) pins the file and takes the
-                  // keyboard into it; a click previews it, ⌥ to the side.
-                  onClick={(e) =>
-                    onOpenFile(
-                      f.path,
-                      e.detail === 0 ? { focus: true } : { toSide: e.altKey, preview: true },
-                    )
-                  }
-                  onDoubleClick={() => onOpenFile(f.path)}
-                >
-                  {f.path.slice(f.path.lastIndexOf('/') + 1)}
-                </ListRow>
-              ))}
-          </div>
-        );
-      })}
     </div>
   );
-}
-
-/** The selected commit's ref: kept in sight when the view changes elsewhere.
- *  A row gets it as it is selected (React attaches a ref that appears), so
- *  this runs once per change of commit, as the row mounts or turns selected. */
-function scrollIntoSight(el: HTMLElement | null): void {
-  el?.scrollIntoView({ block: 'nearest' });
 }
 
 /** A commit row's fixed columns, so they line up from row to row; the
@@ -173,9 +190,9 @@ const COL = {
  */
 function CommitRow({
   commit,
+  ctx,
   cwd,
   statsWidth,
-  selected,
   unfolded,
   commentCount,
   unpushed,
@@ -183,9 +200,10 @@ function CommitRow({
   now,
 }: {
   commit: CommitSummary;
+  /** From `Tree`: the row's node, selection and focus wiring. */
+  ctx: TreeRowContext;
   cwd: string;
   statsWidth: number;
-  selected: boolean;
   /** Its files are listed under it. */
   unfolded: boolean;
   commentCount: number;
@@ -198,43 +216,45 @@ function CommitRow({
 }) {
   const Chevron = unfolded ? ChevronDown : ChevronRight;
   const when = age(commit.authorDate * 1000, now);
+  const { selected } = ctx;
   return (
+    // The card's anchor wraps the row, which keeps its ref for the tree's focus.
     <CommitHoverCard commit={commit} cwd={cwd}>
-      <ListRow
-        ref={selected ? scrollIntoSight : undefined}
-        size="sm"
-        selected={selected}
-        aria-expanded={selected ? unfolded : undefined}
-        leading={
-          <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
-            <span className={COL.sha}>{commit.shortHash}</span>
-            <span className={COL.when}>{when}</span>
-            <span className={COL.author}>{commit.authorName}</span>
-            <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
-          </span>
-        }
-        trailing={
-          (commentCount > 0 || unpushed || selected) && (
-            <>
-              {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
-              {unpushed && (
-                <ArrowUp
-                  size={14}
-                  strokeWidth={1.8}
-                  className="text-icon"
-                  aria-label="Not pushed"
-                />
-              )}
-              {selected && (
-                <Chevron size={14} strokeWidth={1.8} className="text-icon" aria-hidden />
-              )}
-            </>
-          )
-        }
-        onClick={onSelect}
-      >
-        {commit.subject || '(no subject)'}
-      </ListRow>
+      <div>
+        <TreeRow
+          ctx={ctx}
+          size="sm"
+          leading={
+            <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
+              <span className={COL.sha}>{commit.shortHash}</span>
+              <span className={COL.when}>{when}</span>
+              <span className={COL.author}>{commit.authorName}</span>
+              <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
+            </span>
+          }
+          trailing={
+            (commentCount > 0 || unpushed || selected) && (
+              <>
+                {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
+                {unpushed && (
+                  <ArrowUp
+                    size={14}
+                    strokeWidth={1.8}
+                    className="text-icon"
+                    aria-label="Not pushed"
+                  />
+                )}
+                {selected && (
+                  <Chevron size={14} strokeWidth={1.8} className="text-icon" aria-hidden />
+                )}
+              </>
+            )
+          }
+          onActivate={onSelect}
+        >
+          {commit.subject || '(no subject)'}
+        </TreeRow>
+      </div>
     </CommitHoverCard>
   );
 }
@@ -242,7 +262,7 @@ function CommitRow({
 /** The task's PR: review it (review mode), with a hover card holding its
  *  description. Its icon and number sit in the sha column, its lines in the
  *  commits' line cell. */
-function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
+function PrRow({ pr, ctx, statsWidth }: { pr: PrEntry; ctx: TreeRowContext; statsWidth: number }) {
   return (
     <HoverCard
       onOpen={pr.onPeek}
@@ -263,24 +283,27 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
         </>
       }
     >
-      <ListRow
-        size="sm"
-        leading={
-          <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
-            <span className={cn(COL.sha, 'flex items-center gap-1')}>
-              {pr.icon}
-              <span>#{pr.number}</span>
+      <div>
+        <TreeRow
+          ctx={ctx}
+          size="sm"
+          leading={
+            <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
+              <span className={cn(COL.sha, 'flex items-center gap-1')}>
+                {pr.icon}
+                <span>#{pr.number}</span>
+              </span>
+              <span className={COL.when} />
+              <span className={COL.author} />
+              <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
             </span>
-            <span className={COL.when} />
-            <span className={COL.author} />
-            <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
-          </span>
-        }
-        trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
-        onClick={pr.onOpen}
-      >
-        {pr.title}
-      </ListRow>
+          }
+          trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
+          onActivate={pr.onOpen}
+        >
+          {pr.title}
+        </TreeRow>
+      </div>
     </HoverCard>
   );
 }

@@ -19,6 +19,7 @@ import { DisclosureButton, IconButton } from '@renderer/ui/components';
 import { CommentInputBar } from '@renderer/features/comments/views';
 import { DraftComment, PostedComment } from './PrComment';
 import type { PrThreadContext } from './usePrThreadContext';
+import type { RovingRow } from '@renderer/ui/hooks';
 
 const EMPTY: DiffComment[] = [];
 
@@ -37,6 +38,8 @@ export function PrThreadCard({
   elevated = false,
   showLocation = false,
   onOpenLocation,
+  row,
+  fold,
 }: {
   thread: PrReviewThread;
   context: PrThreadContext;
@@ -48,9 +51,15 @@ export function PrThreadCard({
   showLocation?: boolean;
   /** Opens its file at its line, from the named place (a thread on a line). */
   onOpenLocation?: () => void;
+  /** A row of a roving list (Threads): the fold is the row. */
+  row?: RovingRow;
+  /** The fold held by its list, whose keys turn it too; absent, the card's own. */
+  fold?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const { draftScope, replyBlocked, postReply, mentions } = context;
-  const [open, setOpen] = useState(defaultOpen);
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const open = fold ? fold.open : ownOpen;
+  const setOpen = fold ? fold.onOpenChange : setOwnOpen;
   const [replying, setReplying] = useState(false);
   const drafts = useCommentsStore(
     useShallow((s) =>
@@ -90,7 +99,7 @@ export function PrThreadCard({
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <Card elevated={elevated} padding="none" aria-label={`Thread by ${author}`}>
         <header className="flex min-w-0 items-start gap-1.5 p-1.5">
-          <DisclosureButton>
+          <DisclosureButton {...row}>
             {open ? (
               <span className="flex h-7 items-center">
                 <ThreadStatus resolved={thread.resolved} />

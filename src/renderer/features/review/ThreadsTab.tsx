@@ -1,10 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { focus } from '@renderer/state/keyboard';
+import { useRovingList, type RovingRow } from '@renderer/ui/hooks';
+import { threadKey, threadNodes } from './threadList';
 import { Pencil, Reply } from 'lucide-react';
 import type { DiffComment } from '@shared/diffComments';
 import type { PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import { isPendingComment, useReviewSession } from './reviewSession';
 import { CommentInputBar, DraftBadge } from '@renderer/features/comments/views';
-import { openFileAt } from '@renderer/features/editor';
+import { editorPaneId, openFileAt, useEditorTabs } from '@renderer/features/editor';
 import { CommentFrame, DraftComment, PostedComment } from './diff/PrComment';
 import { PrThreadCard } from './diff/PrThreadCard';
 import { isInlineThread } from './diff/prViewPolicy';
@@ -53,13 +56,63 @@ export function ThreadsTab({
   const unresolved = useSectionOpen('threads.unresolved', true);
   const resolved = useSectionOpen('threads.resolved', false);
   const context = usePrThreadContext({ review, projectId, cwd, taskId, draftScope });
+  // The threads on show, one list across both sections.
+  const listed = useMemo(
+    () => [
+      ...(unresolved.open ? groups.unresolved : []),
+      ...(resolved.open ? groups.resolved : []),
+    ],
+    [groups, unresolved.open, resolved.open],
+  );
+  const nodes = useMemo(() => threadNodes(listed), [listed]);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+  const unfold = (key: string, open: boolean) =>
+    setUnfolded((was) => {
+      const next = new Set(was);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  // Space shows a thread where it sits (in the editor, its card under its
+  // line), Enter goes there too; one with no line unfolds in place.
+  const show = (item: ThreadItem, into: boolean) => {
+    if (item.kind === 'draft') {
+      onNavigate(item.draft.viewScope, item.draft.filePath, item.draft.id);
+    } else {
+      const { thread } = item;
+      const line = isInlineThread(thread) ? thread.line : null;
+      if (line === null) {
+        const key = threadKey(item);
+        unfold(key, !unfolded.has(key));
+        return;
+      }
+      openFileAt(thread.path, threadRange({ ...thread, line }));
+    }
+    if (into) {
+      const group = useEditorTabs.getState().layouts[taskId]?.focused ?? 0;
+      focus.enter(editorPaneId(group));
+    }
+  };
+  const roving = useRovingList({
+    nodes,
+    selectedIndex: -1,
+    onShow: (i) => show(listed[i]!, false),
+    onOpen: (i) => show(listed[i]!, true),
+  });
+  const row = (item: ThreadItem): ThreadRow => {
+    const key = threadKey(item);
+    return {
+      row: roving.rowProps(key),
+      fold: { open: unfolded.has(key), onOpenChange: (open) => unfold(key, open) },
+    };
+  };
   if (!context) return null;
   const generalCount = review.conversation.length + (summary ? 1 : 0);
   if (generalCount + groups.unresolved.length + groups.resolved.length === 0) {
     return <p className="type-caption px-2.5 pt-2">No threads yet.</p>;
   }
   return (
-    <div>
+    <div ref={roving.listRef} onKeyDown={roving.onKeyDown}>
       {generalCount > 0 && (
         <DetailSection title="General" summary={String(generalCount)} collapsible {...general}>
           <Cards>
@@ -77,7 +130,12 @@ export function ThreadsTab({
           collapsible
           {...unresolved}
         >
-          <ThreadItems items={groups.unresolved} context={context} onNavigate={onNavigate} />
+          <ThreadItems
+            items={groups.unresolved}
+            context={context}
+            onNavigate={onNavigate}
+            row={row}
+          />
         </DetailSection>
       )}
       {groups.resolved.length > 0 && (
@@ -87,7 +145,12 @@ export function ThreadsTab({
           collapsible
           {...resolved}
         >
-          <ThreadItems items={groups.resolved} context={context} onNavigate={onNavigate} />
+          <ThreadItems
+            items={groups.resolved}
+            context={context}
+            onNavigate={onNavigate}
+            row={row}
+          />
         </DetailSection>
       )}
     </div>
@@ -101,15 +164,24 @@ function Cards({ children }: { children: ReactNode }) {
 
 /** A list of the tab's threads (posted ones with their draft replies, draft
  *  threads) as its cards; Finish review lists what posts with it too. */
+/** A thread card as a row of the Threads list, and its fold, which the list's keys turn too. */
+interface ThreadRow {
+  row: RovingRow;
+  fold: { open: boolean; onOpenChange: (open: boolean) => void };
+}
+
 export function ThreadItems({
   items,
   context,
   onNavigate,
   onOpened,
+  row,
 }: {
   items: ThreadItem[];
   context: PrThreadContext;
   onNavigate: Navigate;
+  /** Each card's row in the Threads list; absent: the cards stand alone (Finish review). */
+  row?: (item: ThreadItem) => ThreadRow;
   /** After a posted thread's place opened in the editor (Finish review
    *  closes then, as it does on `onNavigate`). */
   onOpened?: () => void;
@@ -123,10 +195,12 @@ export function ThreadItems({
             thread={i.thread}
             context={context}
             onOpened={onOpened}
+            row={row?.(i)}
           />
         ) : (
           <DraftThreadCard
             key={i.draft.id}
+            row={row?.(i)}
             comment={i.draft}
             mentions={context.mentions}
             prHead={context.review.head}
@@ -145,10 +219,12 @@ function PostedThreadCard({
   thread,
   context,
   onOpened,
+  row,
 }: {
   thread: PrReviewThread;
   context: PrThreadContext;
   onOpened?: () => void;
+  row?: ThreadRow;
 }) {
   const line = isInlineThread(thread) ? thread.line : null;
   return (
@@ -156,6 +232,8 @@ function PostedThreadCard({
       thread={thread}
       context={context}
       defaultOpen={false}
+      row={row?.row}
+      fold={row?.fold}
       showLocation
       onOpenLocation={
         line === null
@@ -177,12 +255,15 @@ function DraftThreadCard({
   mentions,
   prHead,
   onNavigate,
+  row,
 }: {
   comment: DiffComment;
   mentions: readonly string[];
   /** The PR's head as loaded: a draft written on an older one shows as moved. */
   prHead: string;
   onNavigate: Navigate;
+  /** Its row in the Threads list: the place is the row. */
+  row?: ThreadRow;
 }) {
   const place = draftPlace(c);
   return (
@@ -196,6 +277,7 @@ function DraftThreadCard({
             <TextLink
               truncate
               title={c.filePath}
+              row={row?.row}
               onClick={() => onNavigate(c.viewScope, c.filePath, c.id)}
             >
               {place.name}

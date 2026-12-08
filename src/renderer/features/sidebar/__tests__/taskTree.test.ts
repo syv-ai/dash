@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
 import type { TaskGroups, TaskStateRow } from '../taskStates';
+import { treeKey } from '@renderer/lib';
 import { taskTreeRows } from '../taskTree';
 
 const row = (id: string, state: AgentState): TaskStateRow => ({
@@ -57,5 +58,21 @@ describe('taskTreeRows', () => {
       .filter((r) => r.focusable)
       .map((r) => r.key);
     expect(focusable).toEqual(['f', 'w', 'i', 'sleeping', 's1', 's2']);
+  });
+});
+
+describe('the task list under the list grammar', () => {
+  const list = taskTreeRows(
+    groups({ live: [row('fix tree', 'work'), row('add history', 'idle')] }),
+    false,
+  );
+
+  it('typing finds a task by its name', () => {
+    expect(treeKey(list, 0, 'a', 'a')).toEqual({ focus: 1 });
+  });
+
+  it('Space shows a task, Enter opens it', () => {
+    expect(treeKey(list, 1, ' ')).toEqual({ show: 1 });
+    expect(treeKey(list, 1, 'Enter')).toEqual({ open: 1 });
   });
 });
