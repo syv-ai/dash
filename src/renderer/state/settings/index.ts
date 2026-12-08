@@ -1,6 +1,6 @@
 export { settingsModule, useSettings } from './settingsStore';
 export { DEFAULT_KEYBINDINGS, groupByCategory } from './keybindings';
-export type { KeyBindingMap } from './keybindings';
+export type { KeyBindingMap, KeyOverrides } from './keybindings';
 export { SYSTEM_DARK_QUERY, resolveIsDark } from './theme';
 export {
   AUTO_SLEEP_CHOICES,
