@@ -486,7 +486,7 @@ export function RightInspector({
   // The view tabs' sheet: the list under them, as an open file under its
   // tab, over Files' commit actions.
   const onSheet = (content: ReactNode) => (
-    <div {...sheetPane} className={cn('flex h-full flex-col', folderSheet)}>
+    <div {...sheetPane} className={cn(sheetPane.className, 'flex h-full flex-col', folderSheet)}>
       <ViewPanel
         value={sidebarView}
         // Details last: it comes and goes as a view past the tabs' end.

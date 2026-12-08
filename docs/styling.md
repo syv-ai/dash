@@ -16,7 +16,7 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 
 ## Colour
 
-Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-done` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/done. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
+Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-done` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/done. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`. The focused pane's edge line (`pane-edge`, shown when focus came by key) is the `focus` role too, faded: it says where the keyboard is, nothing about the agent.
 
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 

@@ -7,10 +7,12 @@ export type PaneOptions = Omit<Pane, 'el' | 'handlers'> & {
   shown?: boolean;
 };
 
-/** What a pane's root element spreads. */
+/** What a pane's root element spreads; a root with classes of its own joins `className` into them. */
 export interface PaneProps {
   ref: (el: HTMLElement | null) => (() => void) | undefined;
   'data-pane': PaneId;
+  /** Its edge line, shown while focus came to it by key. */
+  className: string;
 }
 
 /** Registers the element it is spread on as a pane while it is mounted and shown. */
@@ -40,5 +42,5 @@ export function usePane({ id, kind, shown = true, ...live }: PaneOptions): PaneP
     },
     [id, kind, shown],
   );
-  return { ref, 'data-pane': id };
+  return { ref, 'data-pane': id, className: 'pane-edge' };
 }

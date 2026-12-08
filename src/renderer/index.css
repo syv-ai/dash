@@ -245,6 +245,29 @@
   }
 }
 
+/* A pane's edge (`usePane`): a quiet `focus` line along its top while focus
+   came to it by key (`data-pane-focus`, the focus tracker's), never on a
+   press. Drawn over the pane's content (a terminal's canvas, an editor's
+   tabs), taking no pointer; the top edge is clear of every pane's scrollbar. */
+@utility pane-edge {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 20;
+    height: 1px;
+    background: hsl(var(--focus) / 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-calm) var(--ease-settle);
+  }
+  &[data-pane-focus='keyboard']::after {
+    opacity: 1;
+  }
+}
+
 /* A view zone's overlay before its zone places it (a comment's,
    CommentOverlay; a PR thread's, PrThreadOverlay): off-screen, so it can't
    flash in the wrong place on first mount. The zone then sets its top. */

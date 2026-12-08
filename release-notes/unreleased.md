@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Keyboard:** ⌘W (Ctrl+W on Windows/Linux) closes an editor or shell tab, never the window; Close Window is ⌘⇧W.
 - **Keyboard:** On Windows/Linux, plain Ctrl shortcuts act only outside the terminal, so they always reach Claude Code.
+- **Keyboard:** Enter on a file moves into the editor and Esc returns to its row; each task reopens in the pane you left.

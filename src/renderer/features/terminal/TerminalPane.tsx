@@ -59,6 +59,7 @@ export function TerminalPane({ id, cwd, terminalTheme, autoFocus = true }: Termi
     <div
       {...pane}
       className={cn(
+        pane.className,
         'relative h-full w-full transition-shadow',
         isDragOver && 'ring-2 ring-inset ring-btn/30',
       )}

@@ -3,7 +3,8 @@
 // closes the focused editor group's active tab and never the window; in the
 // agent terminal it closes nothing (on Linux, Ctrl+W goes on to the shell).
 // Enter on a file goes into the editor and Escape comes back to its row, the
-// next Escape closing the editor.
+// next Escape closing the editor. The focused pane shows its edge line when
+// focus came by key, and not when it came by a press.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -122,6 +123,7 @@ export async function keyboardChecks({ inPage, check, send }) {
   );
 
   await enterAndBack({ run, check, press });
+  await paneLine({ run, check, press, send });
 }
 
 const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
@@ -174,4 +176,54 @@ async function enterAndBack({ run, check, press }) {
     !closed.editor && !closed.body,
     `keyboard: a second Escape, from the row, closes the editor (${JSON.stringify(closed)})`,
   );
+}
+
+/** ⌘` (Ctrl+Shift+` elsewhere): the agent terminal, by key. */
+const TERMINAL = {
+  key: '`',
+  code: 'Backquote',
+  windowsVirtualKeyCode: 192,
+  modifiers: process.platform === 'darwin' ? META : CTRL | 8,
+};
+
+/** The edge line follows how focus came: a press on a list row shows none, ⌘` to the terminal shows it there only. */
+async function paneLine({ run, check, press, send }) {
+  const lines = `
+    const lines = () => [...document.querySelectorAll('[data-pane-focus]')].map((el) => el.dataset.pane);
+  `;
+  const folder = await run(`
+    const row = document.querySelector('[data-testid=changes] [role=treeitem][data-key*=":d:"]');
+    const r = row?.getBoundingClientRect();
+    return r ? { key: row.dataset.key, x: r.left + 24, y: r.top + r.height / 2 } : null;
+  `);
+  if (!check(folder, 'keyboard: Changes lists a folder to press')) return;
+  const tap = async () => {
+    const at = { x: folder.x, y: folder.y, button: 'left', clickCount: 1 };
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons: 1, ...at });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...at });
+  };
+
+  await tap();
+  const pressed = await run(`${lines}
+    await wait(300);
+    return { at: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null, lines: lines() };
+  `);
+  check(
+    pressed.at === 'list' && pressed.lines.length === 0,
+    `keyboard: a press in the list shows no pane line (${JSON.stringify(pressed)})`,
+  );
+
+  await press(TERMINAL);
+  const keyed = await run(`${lines}
+    await until(() => lines().includes('agent'));
+    return { lines: lines(), at: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null };
+  `);
+  check(
+    keyed.at === 'agent' && keyed.lines.join() === 'agent',
+    `keyboard: ⌘\` to the terminal shows its pane line, and only its (${JSON.stringify(keyed)})`,
+  );
+
+  // The folder pressed back as it was.
+  await tap();
+  await run(`await wait(300);`);
 }

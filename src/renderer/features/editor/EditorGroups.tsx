@@ -218,7 +218,7 @@ function GroupColumn({
     <div
       {...pane}
       // The second stack keeps the sheets' 8px gutter from the first.
-      className={cn('flex h-full min-w-0 flex-col', index > 0 && 'pl-2')}
+      className={cn(pane.className, 'flex h-full min-w-0 flex-col', index > 0 && 'pl-2')}
       onPointerDownCapture={onFocusGroup}
       onFocusCapture={onFocusGroup}
     >

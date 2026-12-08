@@ -261,7 +261,7 @@ export function TerminalTabs({
   );
 
   return (
-    <div {...pane} className="h-full flex flex-col">
+    <div {...pane} className={cn(pane.className, 'h-full flex flex-col')}>
       {collapsed ? (
         <DrawerBar
           icon={<Terminal size={14} strokeWidth={1.8} />}
