@@ -1,14 +1,10 @@
 import { clock, type Teardown } from '@renderer/platform';
+import { cycleStep } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
+import { paneInDirection, walkOrder, type Direction, type PaneBox } from './paneNav';
+import type { PaneId, PaneKind } from './paneKinds';
 
-/** The kinds of region that hold focus; a command's `panes` names them. */
-export type PaneKind =
-  | 'appSidebar'
-  | 'agentTerminal'
-  | 'shellDrawer'
-  | 'editor'
-  | 'sidebarList'
-  | 'details';
+export type { PaneId, PaneKind } from './paneKinds';
 
 /**
  * A task's panes are where it was left, so it comes back to them; an app
@@ -23,9 +19,6 @@ const SCOPE: Readonly<Record<PaneKind, 'task' | 'app'>> = {
   sidebarList: 'task',
   details: 'task',
 };
-
-/** One pane on screen: 'appSidebar', 'agent', 'drawer', 'editor:0', 'list', 'details'. */
-export type PaneId = string;
 
 /** Command id → what the pane does for it; absent: the pane has nothing to do for it. */
 export type Handlers = Readonly<Record<string, (() => void) | undefined>>;
@@ -46,6 +39,9 @@ export interface Pane {
 
 /** Where a task lands that has never been focused, and where focus heals to. */
 const HOME: PaneId = 'agent';
+/** The terminal the terminal chord goes to when the agent's isn't shown. */
+const SHELL: PaneId = 'drawer';
+const TERMINALS: ReadonlySet<PaneKind> = new Set(['agentTerminal', 'shellDrawer']);
 /** A pane asked for may mount later (the editor opening, a task's views): how long it is waited for. */
 const LAND_WAIT_MS = 1500;
 /** How often a landing tries again while it waits. */
@@ -166,6 +162,36 @@ function openerHere(): { stack: Opener[]; at: number } | null {
   return null;
 }
 
+/** The registered panes with a box on the page: one hidden (`display: none`, a folded column) has none. */
+function shownBoxes(): PaneBox[] {
+  return [...panes.keys()].flatMap((id) => {
+    const pane = focus.get(id)!;
+    const { left, top, right, bottom, width, height } = pane.el.getBoundingClientRect();
+    return width > 0 && height > 0
+      ? [{ id, kind: pane.kind, rect: { left, top, right, bottom } }]
+      : [];
+  });
+}
+
+/** Focus sits in a dialog: its focus trap owns where focus goes. */
+const inDialog = (): boolean =>
+  !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
+
+/**
+ * Focus the first of `order`, stepping from `from`, that takes it; a pane
+ * shown with nothing to focus yet (a collapsed drawer's bar) is passed over.
+ */
+function firstTaking(order: readonly PaneId[], from: PaneId | null, step: 1 | -1): boolean {
+  let at = from;
+  for (let tries = 0; tries < order.length; tries++) {
+    const next = cycleStep(order, at, step)!;
+    if (next === from) return false;
+    if (focus.to(next)) return true;
+    at = next;
+  }
+  return false;
+}
+
 function mark(el: HTMLElement | null): void {
   if (marked && marked !== el) marked.removeAttribute('data-pane-focus');
   marked = el;
@@ -261,6 +287,49 @@ export const focus = {
       if (document.activeElement === opener!.from) return true;
     }
     return focus.to(opener!.fromPane);
+  },
+
+  /** The shown pane towards `dir` from the focused one; null with none, or focus in no pane. */
+  towards(dir: Direction): PaneId | null {
+    const here = focus.pane();
+    return here ? paneInDirection(shownBoxes(), here.id, dir) : null;
+  },
+
+  /** To the shown pane towards `dir`, or past it to the next that way if it can't take focus. False with none. */
+  move(dir: Direction): boolean {
+    const here = focus.pane();
+    if (!here) return false;
+    let boxes = shownBoxes();
+    for (let to = paneInDirection(boxes, here.id, dir); to !== null; ) {
+      if (focus.to(to)) return true;
+      const tried = to;
+      boxes = boxes.filter((b) => b.id !== tried);
+      to = paneInDirection(boxes, here.id, dir);
+    }
+    return false;
+  },
+
+  /** Whether the walk can go anywhere: a shown pane to walk to, and focus not in a dialog. */
+  canWalk(): boolean {
+    return !inDialog() && walkOrder(shownBoxes()).some((id) => id !== focus.pane()?.id);
+  },
+
+  /** To the next (1) or previous (-1) of the task's shown panes, wrapping; from outside them, the first or last. */
+  walk(step: 1 | -1): boolean {
+    if (inDialog()) return false;
+    return firstTaking(walkOrder(shownBoxes()), focus.pane()?.id ?? null, step);
+  },
+
+  /**
+   * Into the agent terminal (the drawer's while the agent's isn't shown),
+   * remembering where focus was; pressed in a terminal it came to, back there.
+   */
+  toggleTerminal(): void {
+    const here = focus.pane();
+    if (here && TERMINALS.has(here.kind) && focus.back()) return;
+    if (here?.id === HOME) return;
+    const shown = new Set(shownBoxes().map((b) => b.id));
+    focus.enter(shown.has(HOME) || !shown.has(SHELL) ? HOME : SHELL);
   },
 
   /** A task coming on screen: its last focused pane, else the agent terminal, as each mounts. */

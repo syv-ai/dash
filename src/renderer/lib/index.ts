@@ -3,6 +3,7 @@
 // React, no store, no IPC.
 
 export { cn } from './cn';
+export { cycleStep } from './cycle';
 export { isFixPage } from '@shared/fixPages';
 export type { FixPage } from '@shared/fixPages';
 export { rankMatches, replaceToken } from './completion';

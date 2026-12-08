@@ -26,7 +26,6 @@ const m = vi.hoisted(() => ({
   stageAll: vi.fn(async () => {}),
   unstageAll: vi.fn(async () => {}),
   openNewTask: vi.fn(async () => {}),
-  focusActive: vi.fn((_taskId: string, where: 'agent' | 'drawer') => where === 'agent'),
   os: 'darwin' as Os,
 }));
 vi.mock('@renderer/lib/os', () => ({
@@ -37,9 +36,6 @@ vi.mock('@renderer/lib/os', () => ({
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
 vi.mock('@renderer/features/tasks/newTask', () => ({ openNewTask: m.openNewTask }));
-vi.mock('@renderer/features/terminal/browser', () => ({
-  sessionRegistry: { focusActive: m.focusActive },
-}));
 vi.mock('@renderer/features/git/actions', async (actual) => ({
   ...(await actual<object>()),
   stageAll: m.stageAll,
@@ -143,6 +139,7 @@ beforeEach(() => {
     closeEditor: spy('closeEditor'),
     editorShown: spy('editorShown', false),
   } as never;
+  vi.spyOn(focus, 'toggleTerminal').mockImplementation(() => {});
   stops = [
     runInit(keyboardModule.init),
     commands.register([
@@ -157,6 +154,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const stop of stops.reverse()) stop();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('commands: what each does', () => {
@@ -172,22 +170,13 @@ describe('commands: what each does', () => {
     ['git.commitGraph', () => expect(useGit.getState().showCommitGraph).toBe(true)],
     ['app.settings', () => expect(useUi.getState().showSettings).toBe(true)],
     ['project.openFolder', () => expect(useUi.getState().showAddProjectModal).toBe(true)],
-    ['pane.terminal', () => expect(m.focusActive.mock.calls).toEqual([['a', 'agent']])],
+    ['pane.terminal', () => expect(focus.toggleTerminal).toHaveBeenCalledOnce()],
     ['terminal.toggleShell', () => expect(spies.toggleShellDrawer).toHaveBeenCalledOnce()],
   ];
 
   it.each(effects)('%s does what it says', (id, did) => {
     expect(run(id)).toBe(true);
     did();
-  });
-
-  it("pane.terminal focuses the drawer when the agent's pane isn't shown", () => {
-    m.focusActive.mockReturnValueOnce(false);
-    run('pane.terminal');
-    expect(m.focusActive.mock.calls).toEqual([
-      ['a', 'agent'],
-      ['a', 'drawer'],
-    ]);
   });
 
   it('the stage keys act only in a task whose folder has git', () => {

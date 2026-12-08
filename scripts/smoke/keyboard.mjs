@@ -8,7 +8,9 @@
 // Enter reaches a commit's file in the editor), and typing in the app
 // sidebar jumps to a task by its name. Focus on an element leaving the page
 // heals back into its pane. The focused pane shows its edge
-// line when focus came by key, and not when it came by a press.
+// line when focus came by key, and not when it came by a press. The terminal
+// chord goes to the agent and back to the row it left; the walk visits every
+// shown pane and the direction chords land in a pane or leave focus be.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -136,6 +138,7 @@ export async function keyboardChecks(ctx) {
   await historyKeys({ run, check, press });
   await typeAhead(ctx, run);
   await paneLine({ run, check, press, send });
+  await paneTravel({ run, check, press });
 }
 
 /**
@@ -415,4 +418,87 @@ async function paneLine({ run, check, press, send }) {
   // The folder pressed back as it was.
   await tap();
   await run(`await wait(300);`);
+}
+
+const ALT = 1;
+const mac = process.platform === 'darwin';
+const ARROWS = {
+  left: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
+  right: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  up: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 },
+  down: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+};
+const F6 = { key: 'F6', code: 'F6', windowsVirtualKeyCode: 117 };
+
+/**
+ * The terminal chord from a row goes to the agent and, again, back to that
+ * row; F6 walks every shown pane (focus never on <body>); each direction
+ * chord from each pane lands in a pane or changes nothing.
+ */
+async function paneTravel({ run, check, press }) {
+  const where = `({
+    pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
+    key: document.activeElement?.dataset.key ?? null,
+    body: document.activeElement === document.body,
+  })`;
+  const row = await run(`
+    const row = document.querySelector('[data-pane=list] [role=treeitem]');
+    row?.focus();
+    return ${where};
+  `);
+  if (
+    !check(
+      row.pane === 'list' && row.key,
+      `keyboard: a list row takes focus (${JSON.stringify(row)})`,
+    )
+  )
+    return;
+  await press(TERMINAL);
+  const there = await run(`await until(() => ${where}.pane === 'agent'); return ${where};`);
+  await press(TERMINAL);
+  const back = await run(
+    `await until(() => ${where}.pane === 'list'); await wait(200); return ${where};`,
+  );
+  check(
+    there.pane === 'agent' && back.pane === 'list' && back.key === row.key,
+    `keyboard: the terminal chord goes to the agent, and again back to the row (${JSON.stringify({ row, there, back })})`,
+  );
+
+  const shown = await run(`
+    return [...document.querySelectorAll('[data-pane]')]
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+      .map((el) => el.dataset.pane)
+      .filter((id) => id !== 'appSidebar');
+  `);
+  const walked = [];
+  for (let i = 0; i < shown.length; i++) {
+    await press(F6);
+    walked.push(await run(`await wait(250); return ${where};`));
+  }
+  const reached = new Set(walked.map((w) => w.pane));
+  check(
+    shown.every((id) => reached.has(id)) && walked.every((w) => !w.body && w.pane),
+    `keyboard: F6 walks every shown pane, focus never on <body> (${JSON.stringify({ shown, walked })})`,
+  );
+
+  const strays = [];
+  for (const from of [...shown, 'appSidebar']) {
+    for (const [dir, arrow] of Object.entries(ARROWS)) {
+      const start = await run(`
+        const pane = document.querySelector('[data-pane="${from}"]');
+        const el = pane?.querySelector('.xterm-helper-textarea, .monaco-editor textarea, [tabindex="0"]');
+        el?.focus();
+        return ${where};
+      `);
+      if (start.pane !== from) continue;
+      await press({ ...arrow, modifiers: mac ? META | ALT : CTRL | ALT });
+      const after = await run(`await wait(200); return ${where};`);
+      if (after.body || !after.pane) strays.push({ from, dir, after });
+    }
+  }
+  check(
+    strays.length === 0,
+    `keyboard: each direction chord from each pane lands in a pane or changes nothing (${JSON.stringify(strays)})`,
+  );
+  await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
 }

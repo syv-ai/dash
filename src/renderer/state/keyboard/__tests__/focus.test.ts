@@ -18,6 +18,8 @@ class El {
   dataset: Record<string, string> = {};
   /** False: focusing it does nothing (hidden, or not yet able to). */
   takesFocus = true;
+  /** Its box on the page; all zero: not shown. */
+  rect = { left: 0, top: 0, right: 0, bottom: 0 };
 
   constructor(attrs: Record<string, string> = {}) {
     for (const [k, v] of Object.entries(attrs)) this.setAttribute(k, v);
@@ -66,6 +68,10 @@ class El {
       if (deeper) return deeper;
     }
     return null;
+  }
+  getBoundingClientRect() {
+    const { left, top, right, bottom } = this.rect;
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
   focus(): void {
     if (!this.takesFocus || !this.isConnected) return;
@@ -522,5 +528,85 @@ describe('the pane line', () => {
     expect(agent.root.getAttribute('data-pane-focus')).toBeNull();
     list.items[1]!.focus();
     expect(list.root.getAttribute('data-pane-focus')).toBeNull();
+  });
+});
+
+describe('moving between panes', () => {
+  /** The agent | an editor group | the list over the drawer, each shown at its box. */
+  function layout() {
+    const at = <P extends { root: El }>(
+      p: P,
+      left: number,
+      top: number,
+      right: number,
+      bottom: number,
+    ) => {
+      p.root.rect = { left, top, right, bottom };
+      return p;
+    };
+    return {
+      sidebar: at(pane('appSidebar', 'appSidebar'), 0, 0, 100, 100),
+      agent: at(pane('agent', 'agentTerminal'), 100, 0, 200, 100),
+      editor: at(pane('editor:0', 'editor'), 200, 0, 300, 100),
+      list: at(pane('list', 'sidebarList'), 300, 0, 400, 60),
+      drawer: at(pane('drawer', 'shellDrawer'), 300, 60, 400, 100),
+    };
+  }
+  const at = () => focus.pane()?.id ?? null;
+
+  it('move goes to the shown pane that way, and is inert with none', () => {
+    const { agent } = layout();
+    agent.items[0]!.focus();
+    expect(focus.move('right')).toBe(true);
+    expect(at()).toBe('editor:0');
+    expect(focus.towards('up')).toBeNull();
+    expect(focus.move('up')).toBe(false);
+    expect(focus.move('left')).toBe(true);
+    expect(focus.move('left')).toBe(true);
+    expect(at()).toBe('appSidebar');
+  });
+
+  it('move passes over a pane that can’t take focus', () => {
+    const { agent, editor } = layout();
+    for (const item of editor.items) item.takesFocus = false;
+    agent.items[0]!.focus();
+    expect(focus.move('right')).toBe(true);
+    expect(at()).toBe('list');
+  });
+
+  it('the walk visits the shown panes in order, wrapping both ways, never the app sidebar', () => {
+    const { agent } = layout();
+    agent.items[0]!.focus();
+    const visited = Array.from({ length: 4 }, () => (focus.walk(1), at()));
+    expect(visited).toEqual(['editor:0', 'list', 'drawer', 'agent']);
+    focus.walk(-1);
+    expect(at()).toBe('drawer');
+  });
+
+  it('the walk skips a pane not shown, and starts at the first from outside the walk', () => {
+    const { sidebar, editor } = layout();
+    editor.root.rect = { left: 0, top: 0, right: 0, bottom: 0 };
+    sidebar.items[0]!.focus();
+    focus.walk(1);
+    expect(at()).toBe('agent');
+    focus.walk(1);
+    expect(at()).toBe('list');
+  });
+
+  it('the terminal chord goes to the agent and, pressed there, back to the same row', () => {
+    const { list } = layout();
+    list.items[1]!.focus();
+    focus.toggleTerminal();
+    expect(at()).toBe('agent');
+    focus.toggleTerminal();
+    expect(page.activeElement).toBe(list.items[1]);
+  });
+
+  it('the terminal chord goes to the drawer while the agent isn’t shown', () => {
+    const { list, agent } = layout();
+    agent.root.rect = { left: 0, top: 0, right: 0, bottom: 0 };
+    list.items[0]!.focus();
+    focus.toggleTerminal();
+    expect(at()).toBe('drawer');
   });
 });

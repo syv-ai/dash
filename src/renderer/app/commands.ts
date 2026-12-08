@@ -5,7 +5,6 @@ import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
-import { sessionRegistry } from '@renderer/features/terminal/browser';
 import type { LayoutActions } from './layout/layoutStore';
 
 /*
@@ -123,12 +122,6 @@ function backStep(layout: LayoutActions): (() => void) | null {
   return null;
 }
 
-/** The agent's pane, or the drawer when the agent's isn't shown. */
-function focusTerminal(): void {
-  const id = useProjects.getState().activeTaskId;
-  if (id && !sessionRegistry.focusActive(id, 'agent')) sessionRegistry.focusActive(id, 'drawer');
-}
-
 function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Command[] {
   return [
     {
@@ -157,13 +150,15 @@ function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Comman
         if (!focus.back()) backStep(layout)?.();
       },
     },
+    // Pressed in the terminal it went to, back where it came from, as Escape
+    // is anywhere else (the terminal keeps Escape).
     {
       id: 'pane.terminal',
-      label: 'Focus terminal',
+      label: 'Focus terminal, and back',
       category: 'Navigation',
       // By code with Shift: it turns ` into ~.
       keys: { darwin: ['Meta+`'], other: ['Ctrl+Shift+code:Backquote', 'Ctrl+`'] },
-      run: focusTerminal,
+      run: () => focus.toggleTerminal(),
     },
     {
       id: 'terminal.toggleShell',

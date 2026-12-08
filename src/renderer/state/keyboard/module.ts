@@ -1,4 +1,4 @@
-import { os, whenFramesSettle } from '@renderer/lib';
+import { matchesChord, os, whenFramesSettle } from '@renderer/lib';
 import { onSelect, type StoreModule, type Teardown } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { chordsOf } from './bindings';
@@ -46,13 +46,13 @@ function isTyping(target: EventTarget | null): boolean {
 function onKey(phase: 'capture' | 'bubble') {
   return (e: KeyboardEvent) => {
     const pane = focus.pane();
-    const candidates = commands.all().map(
-      (command): Candidate => ({
-        command,
-        chords: chordsOf(command.id),
-        handler: commands.handler(command.id, pane?.id ?? null),
-      }),
-    );
+    // Only the commands on this key are asked for their handler: asking reads
+    // state, and the panes' geometry for a move, on every key typed.
+    const candidates = commands.all().flatMap((command): Candidate[] => {
+      const chords = chordsOf(command.id);
+      if (!chords.some((c) => matchesChord(e, c))) return [];
+      return [{ command, chords, handler: commands.handler(command.id, pane?.id ?? null) }];
+    });
     const verdict = resolveKey(
       e,
       phase,

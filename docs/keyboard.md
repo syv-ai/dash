@@ -63,6 +63,23 @@ it never handles a key of its own.
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.
 
+## Moving between panes
+
+| Key                           | Does                                                          |
+| ----------------------------- | ------------------------------------------------------------- |
+| ⌘⌥ + arrow (Ctrl+Alt + arrow) | the shown pane that way, the app sidebar included             |
+| ⌘⌥\` / ⌘⌥⇧\`, F6 / ⇧F6        | the next / previous of the task's shown panes                 |
+| ⌘\` (Ctrl+Shift+\`)           | the agent terminal; pressed in it, back to where it came from |
+
+- Direction is read from where the panes are on screen
+  (`state/keyboard/paneNav.ts`), so it holds in every layout of the task
+  sidebar. A chord with no pane that way leaves the key alone.
+- The walk goes agent terminal, editor groups left to right, the sidebar's
+  list (or Details), the shell drawer; only panes on screen, and never the
+  app sidebar, which tasks reach by Ctrl+Tab and ⌘K.
+- On some Linux desktops Ctrl+Alt + arrow switches workspaces: the desktop
+  gets it first. F6 still walks, and the chord can be rebound.
+
 ## Writing a chord
 
 `'Meta+Shift+e'`, `'Ctrl+Alt+ArrowLeft'`, `'Meta+code:Backquote'`
