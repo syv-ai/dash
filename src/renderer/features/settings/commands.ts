@@ -1,0 +1,16 @@
+import type { Command } from '@renderer/state/keyboard';
+import { useUi } from '@renderer/state/ui';
+
+export const settingsCommands: readonly Command[] = [
+  {
+    id: 'app.settings',
+    label: 'Open settings',
+    category: 'Navigation',
+    keys: { darwin: ['Meta+,'], other: ['Ctrl+,'] },
+    run: () => {
+      const ui = useUi.getState();
+      if (ui.showSettings) ui.closeSettings();
+      else ui.openSettings();
+    },
+  },
+];

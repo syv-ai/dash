@@ -23,7 +23,7 @@ import { PERMISSION_MODES, TASK_MODELS, type PermissionMode, type TaskModel } fr
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
 import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
-import { parseKeybindings, type KeyBindingMap } from './keybindings';
+import { decodeKeyOverrides, type KeyOverrides } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 
 /** Every setting settingsStore holds. */
@@ -75,7 +75,7 @@ export interface SettingsState {
   /** Where a file path clicked in a terminal opens: the task's own editor, or
    *  the external one (`openFileLink`, features/editor). */
   openFilesIn: 'dash' | 'ide';
-  keybindings: KeyBindingMap;
+  keybindings: KeyOverrides;
   sidebarCollapsed: boolean;
   taskSidebarCollapsed: boolean;
   shellDrawerCollapsed: boolean;
@@ -109,10 +109,10 @@ function isCustomIDE(v: unknown): boolean {
   return !!o && typeof o.path === 'string' && Array.isArray(o.args);
 }
 
-/** Keybindings codec: decode merges stored over defaults (via parseKeybindings). */
-function keybindingsCodec(): Codec<KeyBindingMap> {
+/** Keybindings codec: the user's overrides, an older stored map converted to them. */
+function keybindingsCodec(): Codec<KeyOverrides> {
   return {
-    decode: (raw) => parseKeybindings(raw),
+    decode: (raw) => decodeKeyOverrides(raw, os),
     encode: (v) => JSON.stringify(v),
   };
 }

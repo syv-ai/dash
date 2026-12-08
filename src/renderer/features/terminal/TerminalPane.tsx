@@ -8,6 +8,7 @@ import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { cn, os } from '@renderer/lib';
 import { ipc } from '@renderer/platform';
+import { usePane } from '@renderer/state/keyboard';
 import { Button, Kbd } from '@renderer/ui/primitives';
 import resumingMark from '@renderer/assets/marks/resuming.svg';
 import { Overlay } from '@renderer/ui/components';
@@ -49,9 +50,15 @@ export function TerminalPane({ id, cwd, terminalTheme }: TerminalPaneProps) {
   }, [id]);
   const cancelled = detached?.reason === 'cancelled';
   const card = cancelled ? CANCELLED_CARD : DETACHED_CARD;
+  const pane = usePane({
+    id: 'agent',
+    kind: 'agentTerminal',
+    owns: (e) => sessionRegistry.get(id)?.ownsKey(e) === true,
+  });
 
   return (
     <div
+      {...pane}
       className={cn(
         'relative h-full w-full transition-shadow',
         isDragOver && 'ring-2 ring-inset ring-btn/30',

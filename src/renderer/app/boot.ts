@@ -23,13 +23,14 @@ import { appUpdateModule } from '@renderer/features/appUpdate';
 import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
 import { limitsExpectedModule, tokenStatsModule } from '@renderer/features/usage';
 import { sessionsModule } from '@renderer/features/sidebar';
+import { projectCommandsModule } from '@renderer/features/projects';
 import { controlModule } from '@renderer/features/control';
 import { filesModule } from '@renderer/features/files';
 import { memoryModule } from '@renderer/features/memory';
 import { portsModule, wizardToastsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { expandShellDrawer } from '@renderer/features/terminal/views';
-import { keymapModule } from './keymap';
+import { shellCommandsModule } from './commands';
 import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
@@ -41,6 +42,7 @@ import {
   type StoreModule,
   type Teardown,
 } from '@renderer/platform';
+import { keyboardModule } from '@renderer/state/keyboard';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
@@ -53,6 +55,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   platformModule,
   settingsModule,
   projectsModule,
+  keyboardModule,
   runtimeModule,
   settingsSyncModule,
   ideModule,
@@ -77,6 +80,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   sidebarModule({ showNarrow: layout.actions.showNarrowIfRailed }),
   tasksModule,
   sessionsModule,
+  projectCommandsModule,
   systemHealthModule,
   portsModule,
   memoryModule,
@@ -88,7 +92,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   controlModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
-  keymapModule(layout.actions),
+  shellCommandsModule(layout.actions),
 ];
 
 /** The primitives gallery's order (`?gallery`, no main process): only what a primitive can depend on. */

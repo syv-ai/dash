@@ -1,5 +1,7 @@
 import { onSelect, shallowEqual, type Release, type StoreModule } from '@renderer/platform';
+import { commands } from '@renderer/state/keyboard';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
+import { gitCommands } from './commands';
 import { listenToCommitEvents } from './commitRun';
 import { gitStatus, headMoved, statusWatch } from './gitStore';
 import { lastCommit, upstreamCommits } from './resources';
@@ -7,12 +9,13 @@ import { lastCommit, upstreamCommits } from './resources';
 /**
  * The active task's status watch, moved when the task changes or its folder
  * gains or loses git (none for a plain folder's task); main's commit events;
- * and what HEAD moving reads again.
+ * what HEAD moving reads again; and the git commands.
  */
 export const gitModule: StoreModule = {
   name: 'git',
-  after: ['projects', 'files'],
+  after: ['projects', 'files', 'keyboard'],
   init({ add }) {
+    add(commands.register(gitCommands));
     let release: Release | null = null;
     add(
       onSelect(

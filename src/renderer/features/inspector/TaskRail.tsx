@@ -3,13 +3,14 @@ import type { GitStatus } from '@shared/git';
 import { useMinuteClock } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
+import { useChord } from '@renderer/state/keyboard';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
 import { levelCells } from '@renderer/features/usage';
 import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
-import { getBindingKeys, plural } from '@renderer/lib';
+import { chordKeys, plural } from '@renderer/lib';
 
 /** The PRs from and into the branch, as the rail counts them, and the
  *  branch's own PR with its unresolved threads (0: no badge). */
@@ -38,7 +39,7 @@ export function TaskRail({
 }) {
   const showSession = useSettings((s) => s.showUsageInline);
   const showLimits = useSettings((s) => s.showRateLimits);
-  const toggleBinding = useSettings((s) => s.keybindings.toggleInspector);
+  const toggleChord = useChord('task.toggleSidebar');
   const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
   const rateLimits = useRuntime((s) => s.shownLimits);
   const now = useMinuteClock();
@@ -51,7 +52,7 @@ export function TaskRail({
       label="Show task sidebar"
       tooltip={{
         title: 'Show task sidebar',
-        shortcut: toggleBinding && getBindingKeys(toggleBinding),
+        shortcut: toggleChord && chordKeys(toggleChord),
       }}
       onClick={show('space')}
       footer={

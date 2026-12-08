@@ -46,4 +46,13 @@ describe('focus', () => {
     activate(inside(first));
     expect(focus.pane()).toBeNull();
   });
+
+  it('the second’s teardown brings back the first', () => {
+    const first = root('agent');
+    teardowns.push(focus.register({ id: 'agent', kind: 'agentTerminal', el: first }));
+    const dropSecond = focus.register({ id: 'agent', kind: 'agentTerminal', el: root('agent') });
+    dropSecond();
+    activate(inside(first));
+    expect(focus.pane()?.el).toBe(first);
+  });
 });

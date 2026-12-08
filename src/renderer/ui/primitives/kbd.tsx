@@ -14,7 +14,7 @@ export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
   );
 }
 
-/** A shortcut as its keycaps in a row, in order: `['⌘', 'W']` (`getBindingKeys` gives them). */
+/** A shortcut as its keycaps in a row, in order: `['⌘', 'W']` (`chordKeys` gives them). */
 export function Keys({ keys, className }: { keys: readonly string[]; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-0.5', className)}>

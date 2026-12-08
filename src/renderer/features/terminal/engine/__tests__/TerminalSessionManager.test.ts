@@ -547,10 +547,12 @@ describe('TerminalSessionManager: input and keys', () => {
     expect(api.ptyInput.mock.calls.map((c) => c[0].data)).toEqual(['\x01', '\x05', '\x15']);
   });
 
-  it('Ctrl+Tab bubbles to the window (task rotation) instead of reaching the PTY', () => {
-    agent();
-    expect(term().keyHandler!(keydown({ key: 'Tab', ctrlKey: true }))).toBe(false);
-    expect(api.ptyInput).not.toHaveBeenCalled();
+  it('owns the keys it takes from xterm, and only those', () => {
+    const s = agent();
+    expect(s.ownsKey(keydown({ code: 'KeyA', ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(s.ownsKey(keydown({ code: 'KeyV', ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(s.ownsKey(keydown({ key: 'Tab', ctrlKey: true }))).toBe(false);
+    expect(s.ownsKey(keydown({ key: 'k', code: 'KeyK', ctrlKey: true }))).toBe(false);
   });
 
   it('off macOS, Ctrl+Shift+C copies the selection and Ctrl+C copies only with one', () => {

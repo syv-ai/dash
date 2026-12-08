@@ -3,7 +3,9 @@ import type { SupervisorSession } from '@shared/supervisor';
 import type { Task } from '@shared/types';
 import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
+import { commands } from '@renderer/state/keyboard';
 import { useProjects } from '@renderer/state/projects';
+import { sidebarCommands } from './commands';
 
 interface SessionsStore {
   /** Every session under Claude Code's supervisor (`claude agents --json --all`),
@@ -48,10 +50,13 @@ export const useSessions = create<SessionsStore>(() => ({
   },
 }));
 
-/** The supervisor's sessions: main's listing now, then each one its reconcile loop pushes. */
+/** The supervisor's sessions: main's listing now, then each one its reconcile
+ *  loop pushes; and the sidebar's commands. */
 export const sessionsModule: StoreModule = {
   name: 'sessions',
+  after: ['keyboard'],
   init({ add }) {
+    add(commands.register(sidebarCommands));
     const receive = (rows: SupervisorSession[]) =>
       useSessions.setState((s) => ({ sessions: replaceEqualDeep(s.sessions, rows) }));
     add(bus.on('session:list', receive));

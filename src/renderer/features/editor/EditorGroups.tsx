@@ -9,10 +9,11 @@ import {
 } from '@renderer/ui/primitives';
 import { folderSheet } from '@renderer/ui/blocks';
 import { useWheelTabSwitch, type ScrollProbe } from '@renderer/ui/hooks';
-import { cn, matchesBinding } from '@renderer/lib';
+import { chord, type Chord } from '@shared/keyChord';
+import { cn, matchesChord, os, type Os } from '@renderer/lib';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
-import { useSettings } from '@renderer/state/settings';
+import { TAB_CLOSE, chordsOf, usePane } from '@renderer/state/keyboard';
 import { EditorPane } from './EditorPane';
 import { EditorTabStrip } from './EditorTabStrip';
 import type { EditorWorkspace } from './useEditorWorkspace';
@@ -60,7 +61,6 @@ export function EditorGroups({
   onNavigateToComment,
 }: Props) {
   const { layout, tabsKey, cwd } = ws;
-  const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
   // A tab naming a folder (from before it was one): close it and show the
   // folder in the tree instead.
   const { closeTab: wsCloseTab } = ws;
@@ -99,7 +99,8 @@ export function EditorGroups({
   const closeTab = (group: GroupIndex, path: string) => closeTabs(group, [path]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!closeBinding || e.defaultPrevented || !matchesBinding(e.nativeEvent, closeBinding)) return;
+    if (e.defaultPrevented || !chordsOf(TAB_CLOSE).some((c) => matchesChord(e.nativeEvent, c)))
+      return;
     const active = layout.groups[layout.focused]?.active;
     if (!active) return;
     e.preventDefault();
@@ -170,13 +171,7 @@ export function EditorGroups({
             <Fragment key={i}>
               {i > 0 && <ResizableHandle />}
               <ResizablePanel id={`group-${i}`} minSize="20%">
-                <div
-                  // The second stack keeps the sheets' 8px gutter from the first.
-                  className={cn('flex h-full min-w-0 flex-col', i > 0 && 'pl-2')}
-                  // Clicking or tabbing into a group makes it the one "open" targets.
-                  onPointerDownCapture={() => ws.focusGroup(index)}
-                  onFocusCapture={() => ws.focusGroup(index)}
-                >
+                <GroupColumn index={index} onFocusGroup={() => ws.focusGroup(index)}>
                   <EditorTabStrip
                     cwd={cwd}
                     tabs={group.tabs}
@@ -227,12 +222,52 @@ export function EditorGroups({
                       )}
                     </GroupPane>
                   </div>
-                </div>
+                </GroupColumn>
               </ResizablePanel>
             </Fragment>
           );
         })}
       </ResizablePanelGroup>
+    </div>
+  );
+}
+
+/**
+ * Monaco's own chords that are also Dash's defaults: the editor keeps them.
+ * Delete line over Next task; on macOS previous match over Commit graph; on
+ * Linux block comment over Stage all.
+ */
+const EDITOR_KEEPS: Readonly<Record<Os, readonly Chord[]>> = {
+  darwin: [chord('Meta+Shift+k'), chord('Meta+Shift+g')],
+  linux: [chord('Ctrl+Shift+k'), chord('Ctrl+Shift+a')],
+  win32: [chord('Ctrl+Shift+k')],
+};
+const editorKeeps = (e: KeyboardEvent): boolean =>
+  e.target instanceof Element &&
+  e.target.closest('.monaco-editor') !== null &&
+  EDITOR_KEEPS[os].some((c) => matchesChord(e, c));
+
+/** One group's tab strip and sheet: an editor pane. */
+function GroupColumn({
+  index,
+  onFocusGroup,
+  children,
+}: {
+  index: GroupIndex;
+  /** Clicking or tabbing into a group makes it the one "open" targets. */
+  onFocusGroup: () => void;
+  children: ReactNode;
+}) {
+  const pane = usePane({ id: `editor:${index}`, kind: 'editor', owns: editorKeeps });
+  return (
+    <div
+      {...pane}
+      // The second stack keeps the sheets' 8px gutter from the first.
+      className={cn('flex h-full min-w-0 flex-col', index > 0 && 'pl-2')}
+      onPointerDownCapture={onFocusGroup}
+      onFocusCapture={onFocusGroup}
+    >
+      {children}
     </div>
   );
 }

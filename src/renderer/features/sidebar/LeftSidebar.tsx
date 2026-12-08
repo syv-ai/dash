@@ -4,7 +4,7 @@ import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
 import { openAddProject } from '@renderer/features/projects';
 import { selectTask } from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
-import { os } from '@renderer/lib';
+import { chordKeys, os } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
 import { ProjectsSection } from './ProjectsSection';
@@ -14,6 +14,7 @@ import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { useChord } from '@renderer/state/keyboard';
 import { useUi } from '@renderer/state/ui';
 
 interface LeftSidebarProps {
@@ -38,11 +39,16 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const rows = useTaskStateList();
   const view = useSettings((s) => s.sidebarView);
   const setView = useSettings((s) => s.setSidebarView);
-  const keybindings = useSettings((s) => s.keybindings);
+  const settingsChord = useChord('app.settings');
+  const findChord = useChord('palette.tasks');
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
 
   const settingsButton = (
-    <IconButton title="Settings" shortcut={keybindings.openSettings} onClick={openSettings}>
+    <IconButton
+      title="Settings"
+      shortcut={settingsChord && chordKeys(settingsChord)}
+      onClick={openSettings}
+    >
       <Settings size={14} strokeWidth={1.8} />
     </IconButton>
   );
@@ -104,7 +110,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
         <IconButton
           size="sm"
           title="Find a task"
-          shortcut={keybindings.findTask}
+          shortcut={findChord && chordKeys(findChord)}
           onClick={() => setTaskFinderOpen(true)}
         >
           <Search size={14} strokeWidth={1.8} />

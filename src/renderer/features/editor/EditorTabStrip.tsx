@@ -9,8 +9,8 @@ import {
   ContextMenuTrigger,
   Tabs,
 } from '@renderer/ui/primitives';
-import { cn, formatBinding } from '@renderer/lib';
-import { useSettings } from '@renderer/state/settings';
+import { chordText, cn } from '@renderer/lib';
+import { TAB_CLOSE, useChord } from '@renderer/state/keyboard';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';
 import { absolutePath } from '@renderer/features/files';
 import { tabsInScope } from './tabs/editorLayout';
@@ -55,7 +55,7 @@ export function EditorTabStrip({
   trailing,
 }: Props) {
   useSyncExternalStore(subscribeDirty, dirtyVersion);
-  const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
+  const closeChord = useChord(TAB_CLOSE);
   const trackRef = useRef<HTMLDivElement>(null);
 
   useWheelTabSwitch(trackRef, tabs, active, onSelect);
@@ -116,7 +116,7 @@ export function EditorTabStrip({
                     {
                       label: 'Close',
                       icon: X,
-                      shortcut: closeBinding ? formatBinding(closeBinding) : undefined,
+                      shortcut: closeChord && chordText(closeChord),
                       onSelect: () => onClose([path]),
                     },
                     {

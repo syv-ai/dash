@@ -9,4 +9,6 @@ export { commitGraph, upstreamCommits } from './resources';
 export { defaultFilesScope, loadFilesScope, saveFilesScope } from './filesScope';
 export type { FilesScope } from './filesScope';
 export { gitModule } from './module';
-export { initGitRepo, stageAll, unstageAll } from './actions';
+/** @internal Test seam: the default chords test reads every default. */
+export { gitCommands } from './commands';
+export { initGitRepo } from './actions';

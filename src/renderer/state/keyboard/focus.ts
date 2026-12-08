@@ -26,15 +26,20 @@ export interface Pane {
   handlers?: () => Handlers;
 }
 
-const panes = new Map<PaneId, Pane>();
+// Each id's registrations, latest last: a pane mounted twice (StrictMode, or
+// a terminal shown again in a modal) is the latest one, and the earlier comes
+// back when the latest unmounts.
+const panes = new Map<PaneId, Pane[]>();
 
 /** The panes on screen, and which one holds DOM focus. */
 export const focus = {
-  /** A second registration of an id replaces the first; the first's teardown then leaves it. */
+  /** A second registration of an id replaces the first until its teardown. */
   register(pane: Pane): Teardown {
-    panes.set(pane.id, pane);
+    panes.set(pane.id, [...(panes.get(pane.id) ?? []), pane]);
     return () => {
-      if (panes.get(pane.id) === pane) panes.delete(pane.id);
+      const left = (panes.get(pane.id) ?? []).filter((p) => p !== pane);
+      if (left.length > 0) panes.set(pane.id, left);
+      else panes.delete(pane.id);
     };
   },
 
@@ -42,11 +47,11 @@ export const focus = {
   pane(): Pane | null {
     const host = document.activeElement?.closest<HTMLElement>('[data-pane]');
     const id = host?.dataset.pane;
-    const pane = id === undefined ? undefined : panes.get(id);
+    const pane = id === undefined ? undefined : focus.get(id);
     return pane && pane.el === host ? pane : null;
   },
 
   get(id: PaneId): Pane | undefined {
-    return panes.get(id);
+    return panes.get(id)?.at(-1);
   },
 };

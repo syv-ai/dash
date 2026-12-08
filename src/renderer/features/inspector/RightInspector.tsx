@@ -45,7 +45,7 @@ import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
-import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
+import { chordKeys, cn, matchesChord } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
@@ -72,6 +72,7 @@ import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
+import { chordsOf, useChord } from '@renderer/state/keyboard';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -155,7 +156,7 @@ export function RightInspector({
   railed,
   onShow,
 }: RightInspectorProps) {
-  const keybindings = useSettings((s) => s.keybindings);
+  const backChord = useChord('app.back');
   const shellDrawerCollapsed = useSettings((s) => s.shellDrawerCollapsed);
   const setShellDrawerCollapsed = useSettings((s) => s.setShellDrawerCollapsed);
   const portsDrawerCollapsed = useSettings((s) => s.portsDrawerCollapsed);
@@ -572,7 +573,7 @@ export function RightInspector({
                     landedSplit && 'motion-safe:animate-fade-in',
                   )}
                 >
-                  <EditorSheet closeBinding={keybindings.closeDiff} onClose={onCloseDiff}>
+                  <EditorSheet onClose={onCloseDiff}>
                     <Suspense fallback={null}>
                       <EditorGroups
                         ws={ws}
@@ -586,7 +587,7 @@ export function RightInspector({
                           <IconButton
                             size="sm"
                             title="Close editor"
-                            shortcut={keybindings.closeDiff}
+                            shortcut={backChord && chordKeys(backChord)}
                             onClick={onCloseDiff}
                           >
                             <X size={14} strokeWidth={1.8} />
@@ -649,26 +650,17 @@ export function RightInspector({
   );
 }
 
-/** The editor's place on the chrome, closed by Escape from inside it
- *  (Monaco's textarea skips the global shortcuts). Its groups draw their own
- *  sheets, each joined to its active tab. */
-function EditorSheet({
-  closeBinding,
-  onClose,
-  children,
-}: {
-  closeBinding: KeyBinding | undefined;
-  onClose: () => void;
-  children: ReactNode;
-}) {
+/** The editor's place on the chrome, closed by Escape from inside it. Its
+ *  groups draw their own sheets, each joined to its active tab. */
+function EditorSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
     <div
       className="h-full overflow-hidden"
       onKeyDown={(e) => {
         // Monaco claims the keys it uses (closing its find widget) by
         // preventing their default.
-        if (!closeBinding || e.defaultPrevented) return;
-        if (!matchesBinding(e.nativeEvent, closeBinding)) return;
+        if (e.defaultPrevented) return;
+        if (!chordsOf('app.back').some((c) => matchesChord(e.nativeEvent, c))) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();

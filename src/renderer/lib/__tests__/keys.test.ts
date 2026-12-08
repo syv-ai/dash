@@ -9,47 +9,7 @@ vi.mock('../os', () => ({
   },
 }));
 
-const {
-  chordFromEvent,
-  chordKeys,
-  chordText,
-  formatBinding,
-  getBindingKeys,
-  matchesChord,
-  submitChord,
-} = await import('../keys');
-
-const legacy = (key: string, mods: { mod?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
-  mod: false,
-  shift: false,
-  alt: false,
-  key,
-  ...mods,
-});
-
-describe('getBindingKeys', () => {
-  it('names a key by its keycap, any other key upper-cased', () => {
-    m.os = 'darwin';
-    expect(getBindingKeys(legacy('Escape'))).toEqual(['Esc']);
-    expect(getBindingKeys(legacy(' '))).toEqual(['Space']);
-    expect(getBindingKeys(legacy('ArrowUp'))).toEqual(['↑']);
-    expect(getBindingKeys(legacy('Enter'))).toEqual(['↵']);
-    expect(getBindingKeys(legacy('b'))).toEqual(['B']);
-    expect(getBindingKeys(legacy(','))).toEqual([',']);
-  });
-
-  it("puts the platform's modifiers first, in ⌘ ⌥ ⇧ order", () => {
-    m.os = 'darwin';
-    expect(getBindingKeys(legacy('k', { mod: true, shift: true, alt: true }))).toEqual([
-      '⌘',
-      '⌥',
-      '⇧',
-      'K',
-    ]);
-    m.os = 'linux';
-    expect(formatBinding(legacy('k', { mod: true, shift: true }))).toBe('Ctrl+Shift+K');
-  });
-});
+const { chordFromEvent, chordKeys, chordText, matchesChord, submitChord } = await import('../keys');
 
 const event = (over: Partial<KeyboardEvent>) => ({
   metaKey: false,
@@ -94,6 +54,15 @@ describe('matchesChord', () => {
 });
 
 describe('chordKeys', () => {
+  it('names a key by its keycap, any other key upper-cased', () => {
+    const keycap = (spec: string) => chordKeys(chord(spec), 'darwin');
+    expect(keycap('Escape')).toEqual(['Esc']);
+    expect(keycap('ArrowUp')).toEqual(['↑']);
+    expect(keycap('Enter')).toEqual(['↵']);
+    expect(keycap('b')).toEqual(['B']);
+    expect(keycap(',')).toEqual([',']);
+  });
+
   it('draws the chord with the modifiers of the OS it is on', () => {
     expect(chordKeys(chord('Meta+Alt+code:Backquote'), 'darwin')).toEqual(['⌘', '⌥', '`']);
     expect(chordKeys(chord('Ctrl+Shift+e'), 'linux')).toEqual(['Ctrl', 'Shift', 'E']);

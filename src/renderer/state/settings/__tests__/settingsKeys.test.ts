@@ -101,11 +101,10 @@ describe('settings registry', () => {
     expect(e.codec.decode('vscode')).toBe('vscode');
   });
 
-  it('registers keybindings with a merging codec defaulting to DEFAULT_KEYBINDINGS', async () => {
-    const { DEFAULT_KEYBINDINGS } = await import('../keybindings');
+  it('registers keybindings as the overrides, none by default', () => {
     const e = SETTINGS_REGISTRY.find((r) => r.field === 'keybindings')!;
     expect(e.key).toBe('keybindings');
-    expect(e.codec.decode(null)).toEqual(DEFAULT_KEYBINDINGS);
+    expect(e.codec.decode(null)).toEqual({});
   });
 
   it('registers the phase-1i panel-collapse settings', () => {

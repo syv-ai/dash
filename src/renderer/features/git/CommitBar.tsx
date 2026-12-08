@@ -3,30 +3,32 @@ import { Minus, Plus } from 'lucide-react';
 import { Button, Tooltip } from '@renderer/ui/primitives';
 import { useGitStatus } from './gitStore';
 import { stageAll, unstageAll } from './actions';
-import { useSettings } from '@renderer/state/settings';
+import type { Chord } from '@shared/keyChord';
+import { useChord } from '@renderer/state/keyboard';
 import { CommitPopover } from './CommitPopover';
 import type { CommitRun } from './commitRun';
-import { getBindingKeys, type KeyBinding } from '@renderer/lib';
+import { chordKeys } from '@renderer/lib';
 
 /** Files' footer: Stage all, Unstage all and Commit, all acting in `cwd`, the
  *  checkout whose status it counts. */
 export function CommitBar({ cwd, run }: { cwd: string; run: CommitRun }) {
   const files = useGitStatus(cwd).data?.files;
-  const keybindings = useSettings((s) => s.keybindings);
+  const stageChord = useChord('git.stageAll');
+  const unstageChord = useChord('git.unstageAll');
   const staged = files?.filter((f) => f.staged).length ?? 0;
   const unstaged = (files?.length ?? 0) - staged;
   return (
     <div className="@container/commitbar flex h-10 shrink-0 items-center gap-1 border-t border-line px-2">
       <BulkButton
         label="Stage all"
-        binding={keybindings.stageAll}
+        chord={stageChord}
         icon={<Plus size={14} strokeWidth={1.8} />}
         disabled={unstaged === 0}
         onClick={() => void stageAll(cwd)}
       />
       <BulkButton
         label="Unstage all"
-        binding={keybindings.unstageAll}
+        chord={unstageChord}
         icon={<Minus size={14} strokeWidth={1.8} />}
         disabled={staged === 0}
         onClick={() => void unstageAll(cwd)}
@@ -40,19 +42,19 @@ export function CommitBar({ cwd, run }: { cwd: string; run: CommitRun }) {
 
 function BulkButton({
   label,
-  binding,
+  chord,
   icon,
   disabled,
   onClick,
 }: {
   label: string;
-  binding: KeyBinding | undefined;
+  chord: Chord | undefined;
   icon: ReactNode;
   disabled: boolean;
   onClick: () => void;
 }) {
   return (
-    <Tooltip content={{ title: label, shortcut: binding && getBindingKeys(binding) }}>
+    <Tooltip content={{ title: label, shortcut: chord && chordKeys(chord) }}>
       <Button variant="ghost" size="sm" aria-label={label} disabled={disabled} onClick={onClick}>
         {icon}
         <span className="@max-2xs/commitbar:hidden">{label}</span>

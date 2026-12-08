@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { cn, getBindingKeys, type KeyBinding } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 import { Button, pressedTint, Tooltip } from '@renderer/ui/primitives';
 
 interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> {
   /** Tooltip text, also the accessible name (not a native title, which would double up). */
   title: string;
-  /** Its keyboard shortcut: keycaps beside the title in the tooltip. */
-  shortcut?: KeyBinding;
+  /** Its keyboard shortcut's keycaps (`chordKeys`), beside the title in the tooltip. */
+  shortcut?: readonly string[];
   /** A line under the title in the tooltip (a path, what it acts on). */
   description?: React.ReactNode;
   /** `ink`: ink at rest too, for an action that shows only on its row's hover
@@ -71,13 +71,7 @@ export function IconButton({
   ...rest
 }: IconButtonProps) {
   return (
-    <Tooltip
-      content={
-        shortcut || description
-          ? { title, shortcut: shortcut && getBindingKeys(shortcut), body: description }
-          : title
-      }
-    >
+    <Tooltip content={shortcut || description ? { title, shortcut, body: description } : title}>
       {/* Its own pressed tint, not Button's `pressed`: the tint must land
           after the variant's ink to win over it. */}
       <Button

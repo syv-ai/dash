@@ -23,7 +23,7 @@ export interface TooltipRow {
 export interface RichTooltip {
   title: React.ReactNode;
   icon?: LucideIcon;
-  /** Keycaps, in order: `['⌘', 'W']` (`getBindingKeys` gives them). */
+  /** Keycaps, in order: `['⌘', 'W']` (`chordKeys` gives them). */
   shortcut?: readonly string[];
   body?: React.ReactNode;
   rows?: readonly TooltipRow[];

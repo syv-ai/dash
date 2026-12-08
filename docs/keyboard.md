@@ -1,0 +1,80 @@
+# Keyboard
+
+Every shortcut in Dash is a **command**: an id (`git.stageAll`), a label, a
+category, a default chord per platform and where it applies. One registry
+holds them (`src/renderer/state/keyboard/`), and one listener on the window
+decides who gets each key (`resolveKey` in `state/keyboard/resolve.ts`).
+Settings → Keybindings lists the registry; the user's changes are stored by
+command id, and only the ones they changed.
+
+## Adding a command
+
+- The feature that owns the action declares it in its `commands.ts` and
+  registers the list in its own store module's `init`
+  (`add(commands.register(list))`, with `'keyboard'` in its `after`). The
+  shell's own commands (panels, Escape, Ctrl+Tab) are `app/commands.ts`'.
+- `run` does the action; `enabled` says when there is nothing to act on (no
+  git, no such task). An inert command leaves the key alone, so it still
+  reaches the focused element.
+- A command without `run` is answered by the focused **pane**: a region that
+  holds focus registers with `usePane` and offers handlers by command id. That
+  is how one chord means "close the editor tab" in the editor and nothing in
+  the agent terminal.
+- `panes` lists the pane kinds it applies in; absent, it applies anywhere.
+- Components read a command's chord with `useChord(id)` (tooltips, menus);
+  code reads them at the key with `chordsOf(id)`. Never write a chord by hand
+  in a view.
+- `app/__tests__/defaultChords.test.ts` checks every default on every
+  platform.
+
+## Writing a chord
+
+`'Meta+Shift+e'`, `'Ctrl+Alt+ArrowLeft'`, `'Meta+code:Backquote'`
+(`src/shared/keyChord.ts`). Modifiers match exactly. A letter or a named key
+matches `KeyboardEvent.key`; `code:` matches the physical key instead.
+
+- Use `code:` where Shift or the layout changes the character: Shift with a
+  digit or punctuation (`Meta+Shift+code:Digit1`, `Ctrl+Shift+code:Backquote`).
+- Don't use `code:` for Ctrl+Alt with a digit: on Windows AltGr reports
+  Ctrl+Alt, and matching the key (`Ctrl+Alt+2`) keeps a character typed with
+  AltGr from running the command.
+- A letter chord with ⌥ also matches its physical key, since on macOS ⌥ turns
+  the letter into another character (⌥B types ∫).
+
+## The platform rule
+
+- macOS: Dash's chords use ⌘. ⌘ never reaches the terminal, so they work from
+  anywhere.
+- Windows and Linux: Dash's chords use Ctrl+Shift or Ctrl+Alt (or an F-key,
+  PageUp, PageDown, Tab). A bare Ctrl chord (Ctrl and a key, nothing else) is
+  the terminal's control code and a text field's editing key, so Dash only
+  takes it outside the terminal and outside plain text fields. A command
+  reachable from the terminal has a Ctrl+Shift or Ctrl+Alt chord first, and
+  may have a bare Ctrl one after it (`task.new`: Ctrl+Shift+N, Ctrl+N).
+
+## Who gets a key
+
+- **Strong chords** (⌘, Ctrl or Alt held, or an F-key) are Dash's first: they
+  are resolved in the capture phase, before Monaco, xterm or any widget sees
+  them. A chord Dash runs is prevented and stopped, so the terminal never also
+  sends it to the shell.
+- **Weak keys** (no modifier, or Shift alone: Escape) are the widget's first:
+  they are resolved in the bubble phase, and left alone when a widget already
+  handled the key (a menu closing, Monaco's find widget), in a plain text field
+  or in a terminal (Escape is Claude Code's).
+- Dash leaves a strong chord alone when:
+  - the focused pane keeps it: the terminal's own copy, paste, select all and
+    find (`terminalKeyAction`), and Monaco's own chords that are also Dash
+    defaults: delete line (⌘⇧K, Ctrl+Shift+K) over Next task, previous match
+    (⌘⇧G on macOS) over Commit graph, block comment (Ctrl+Shift+A on Linux)
+    over Stage all (`EditorGroups`);
+  - it is a bare Ctrl chord in the terminal or a plain text field (Windows and
+    Linux);
+  - it is Ctrl+Alt with a character in a text field on Windows (AltGr);
+  - the Settings recorder is listening.
+- An auto-repeated key is taken but runs nothing: one step per press.
+- Two commands on one chord in the same pane: the first registered wins.
+- A "plain text field" is an input, a textarea or contenteditable outside
+  Monaco and xterm; in those two the pane decides.
+- In the editor Dash's chords beat Monaco's own on the same keys: ⌘K (find a
+  task) takes Monaco's ⌘K chord prefix.

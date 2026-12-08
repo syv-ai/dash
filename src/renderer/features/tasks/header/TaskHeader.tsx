@@ -5,6 +5,7 @@ import { upstreamBranchUrl } from '@shared/urls';
 import { useGitStatus, useTaskBranch } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
+import { useChord } from '@renderer/state/keyboard';
 import { usePreferredIde } from '@renderer/features/ide';
 import {
   Badge,
@@ -25,7 +26,7 @@ import { BranchPrLabel } from '@renderer/features/review/views';
 import { TaskTokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, useTaskMenuFocus } from '../TaskMenuItems';
 import { useTaskModelName } from '../modelName';
-import { cn, formatBinding } from '@renderer/lib';
+import { chordKeys, chordText, cn } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { SidebarToggle } from '../SidebarToggle';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
@@ -69,7 +70,8 @@ export function TaskHeader({
   const modelName = useTaskModelName(task);
   const branchPrs = useBranchPrs(task.id);
   const remoteControlOn = useRuntime((s) => !!s.remoteControlStates[task.id]);
-  const keybindings = useSettings((s) => s.keybindings);
+  const commitGraphChord = useChord('git.commitGraph');
+  const taskSidebarChord = useChord('task.toggleSidebar');
   const showTokens = useSettings((s) => s.showTaskTokens);
   const { ideId, openLabel } = usePreferredIde();
   const menuFocus = useTaskMenuFocus();
@@ -207,10 +209,8 @@ export function TaskHeader({
               <DropdownMenuItem onSelect={onShowCommitGraph}>
                 <GitGraph size={13} strokeWidth={1.8} />
                 Commit graph
-                {keybindings.commitGraph && (
-                  <DropdownMenuShortcut>
-                    {formatBinding(keybindings.commitGraph)}
-                  </DropdownMenuShortcut>
+                {commitGraphChord && (
+                  <DropdownMenuShortcut>{chordText(commitGraphChord)}</DropdownMenuShortcut>
                 )}
               </DropdownMenuItem>
             )}
@@ -227,7 +227,7 @@ export function TaskHeader({
         </DropdownMenu>
         <IconButton
           title={inspectorCollapsed ? 'Show task sidebar' : 'Hide task sidebar'}
-          shortcut={keybindings.toggleInspector}
+          shortcut={taskSidebarChord && chordKeys(taskSidebarChord)}
           onClick={onToggleInspector}
         >
           <PanelRight size={14} strokeWidth={1.8} />

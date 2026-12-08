@@ -16,14 +16,13 @@ export interface TerminalKeyContext {
 }
 
 /**
- * What a key in the terminal does. `pass`: xterm handles it. `bubble`: xterm
- * ignores it and it reaches the window. The rest are taken: `input` writes
+ * What a key in the terminal does. `pass`: xterm handles it. The rest are
+ * taken: `input` writes
  * `data` to the PTY; `copy` copies the selection, or with `explicit` the last
  * one when xterm dropped it, and passes when there is none.
  */
 export type TerminalKeyAction =
   | { kind: 'pass' }
-  | { kind: 'bubble' }
   | { kind: 'input'; data: string }
   | { kind: 'copy'; explicit: boolean }
   | { kind: 'paste' }
@@ -89,9 +88,6 @@ export function terminalKeyAction(
   ) {
     return { kind: 'find' };
   }
-
-  // Ctrl+Tab cycles tasks, on the window's listener.
-  if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') return { kind: 'bubble' };
 
   // Shift+Enter is Ctrl+J: a newline in Claude Code's prompt.
   if (e.key === 'Enter' && e.shiftKey) return input('\x0A');

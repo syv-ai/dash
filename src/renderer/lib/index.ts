@@ -25,18 +25,14 @@ export {
   plural,
 } from './format';
 export {
-  bindingFromEvent,
   chordFromEvent,
   chordKeys,
   chordText,
-  formatBinding,
-  getBindingKeys,
   isSubmitChord,
-  matchesBinding,
   matchesChord,
   submitChord,
 } from './keys';
-export type { KeyBinding, KeyLike } from './keys';
+export type { KeyLike } from './keys';
 export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey } from './treeNav';
 export type { TreeNode } from './treeNav';
 export type { TextRange } from './textRange';

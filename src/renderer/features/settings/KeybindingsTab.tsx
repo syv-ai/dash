@@ -1,43 +1,61 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { DEFAULT_KEYBINDINGS, groupByCategory, useSettings } from '@renderer/state/settings';
+import { chord, chordSpec, type Chord } from '@shared/keyChord';
+import { useSettings, type KeyOverrides } from '@renderer/state/settings';
+import {
+  chordsOf,
+  defaultKeys,
+  dispatcher,
+  useCommands,
+  type Command,
+} from '@renderer/state/keyboard';
 import { Badge, Button, Keys } from '@renderer/ui/primitives';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
-import { type KeyBinding, bindingFromEvent, getBindingKeys } from '@renderer/lib';
+import { chordFromEvent, chordKeys, os } from '@renderer/lib';
 
-function isModified(binding: KeyBinding): boolean {
-  const def = DEFAULT_KEYBINDINGS[binding.id];
-  if (!def) return false;
-  return (
-    binding.mod !== def.mod ||
-    binding.shift !== def.shift ||
-    binding.alt !== def.alt ||
-    binding.key !== def.key
-  );
-}
+/** A range of commands Settings shows as one row: its first chord, the digit read as 1–9. */
+const RANGES = [
+  { label: 'Jump to task', first: 'task.jump.1' },
+  { label: 'Jump to project', first: 'project.jump.1' },
+];
 
-/** Ctrl+Tab rotation: fixed, listed so it can be found. */
-const FIXED = [
-  { label: 'Next active task', keys: ['Ctrl', '⇥'] },
-  { label: 'Previous active task', keys: ['Ctrl', '⇧', '⇥'] },
+/** Keys a widget keeps for itself (the terminal's find, Monaco's save): listed so they can be found. */
+const IN_WIDGET = [
+  { label: 'Find in terminal', darwin: 'Meta+f', other: 'Ctrl+f' },
+  { label: 'Save file', darwin: 'Meta+s', other: 'Ctrl+s' },
 ];
 
 export const KEYBINDINGS_HINT = 'Click a shortcut, then press the new keys. Esc cancels.';
 
+/** Every listed command by category, in registration order. */
+function byCategory(list: readonly Command[]): { category: string; items: Command[] }[] {
+  const groups = new Map<string, Command[]>();
+  for (const command of list) {
+    groups.set(command.category, [...(groups.get(command.category) ?? []), command]);
+  }
+  return [...groups].map(([category, items]) => ({ category, items }));
+}
+
+/** The overrides with `command` bound to `recorded`; none kept when it is the default. */
+function rebound(overrides: KeyOverrides, command: Command, recorded: Chord): KeyOverrides {
+  const rest = withoutOverride(overrides, command.id);
+  const spec = chordSpec(recorded);
+  const defaults = defaultKeys(command);
+  return defaults.length === 1 && defaults[0] === spec ? rest : { ...rest, [command.id]: [spec] };
+}
+
+function withoutOverride(overrides: KeyOverrides, id: string): KeyOverrides {
+  return Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== id));
+}
+
 /** Puts every shortcut back; in the section's header. */
 export function ResetAllKeybindings() {
-  const keybindings = useSettings((s) => s.keybindings);
+  const modified = useSettings((s) => Object.keys(s.keybindings).length > 0);
   const setKeybindings = useSettings((s) => s.setKeybindings);
-  const modified = Object.values(keybindings).some(isModified);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={!modified}
-      onClick={() => setKeybindings({ ...DEFAULT_KEYBINDINGS })}
-    >
+    <Button variant="ghost" size="sm" disabled={!modified} onClick={() => setKeybindings({})}>
       <RotateCcw size={14} strokeWidth={1.8} />
       Reset all
     </Button>
@@ -45,39 +63,39 @@ export function ResetAllKeybindings() {
 }
 
 export function KeybindingsTab() {
-  const keybindings = useSettings((s) => s.keybindings);
+  const listed = useCommands().filter((c) => c.listed !== false);
+  // Subscribed so a rebinding redraws; chordsOf reads the overrides itself.
+  const overrides = useSettings((s) => s.keybindings);
   const setKeybindings = useSettings((s) => s.setKeybindings);
-
-  const change = (id: string, updated: KeyBinding) =>
-    setKeybindings({ ...keybindings, [id]: updated });
-  const reset = (id: string) => {
-    const def = DEFAULT_KEYBINDINGS[id];
-    if (def) setKeybindings({ ...keybindings, [id]: { ...def } });
-  };
+  const fixed = listed.filter((c) => c.rebindable === false);
 
   return (
     <>
-      {groupByCategory(keybindings).map((group) => (
+      {byCategory(listed.filter((c) => c.rebindable !== false)).map((group) => (
         <FormSection key={group.category} title={group.category}>
-          {group.items.map((binding) => {
-            const modified = isModified(binding);
+          {group.items.map((command) => {
+            const modified = command.id in overrides;
             return (
               <SettingRow
-                key={binding.id}
+                key={command.id}
                 label={
                   <span className="flex items-center gap-2">
-                    {binding.label}
+                    {command.label}
                     {modified && <Badge size="sm">Changed</Badge>}
                   </span>
                 }
                 control={
                   <span className="flex items-center gap-1">
-                    <KeyRecorder binding={binding} onChange={(b) => change(binding.id, b)} />
+                    <KeyRecorder
+                      label={command.label}
+                      chords={chordsOf(command.id)}
+                      onChange={(c) => setKeybindings(rebound(overrides, command, c))}
+                    />
                     <IconButton
                       size="sm"
                       title={modified ? 'Reset to default' : 'Default'}
                       disabled={!modified}
-                      onClick={() => reset(binding.id)}
+                      onClick={() => setKeybindings(withoutOverride(overrides, command.id))}
                     >
                       <RotateCcw size={14} strokeWidth={1.8} />
                     </IconButton>
@@ -89,22 +107,59 @@ export function KeybindingsTab() {
         </FormSection>
       ))}
 
-      <FormSection title="Active tasks" hint="Fixed; not rebindable.">
-        {FIXED.map(({ label, keys }) => (
-          <SettingRow key={label} label={label} control={<Keys keys={keys} />} />
+      <FormSection title="Fixed" hint="Not rebindable.">
+        {fixed.map((command) => (
+          <SettingRow
+            key={command.id}
+            label={command.label}
+            control={<ChordKeys chords={chordsOf(command.id)} />}
+          />
+        ))}
+        {RANGES.map(({ label, first }) => {
+          const keys = chordsOf(first)[0];
+          return (
+            <SettingRow
+              key={first}
+              label={`${label} 1–9`}
+              control={keys && <Keys keys={[...chordKeys(keys).slice(0, -1), '1–9']} />}
+            />
+          );
+        })}
+        {IN_WIDGET.map(({ label, darwin, other }) => (
+          <SettingRow
+            key={label}
+            label={label}
+            control={<ChordKeys chords={[chord(os === 'darwin' ? darwin : other)]} />}
+          />
         ))}
       </FormSection>
     </>
   );
 }
 
+/** Each chord as its keycaps, side by side. */
+function ChordKeys({ chords }: { chords: readonly Chord[] }) {
+  if (chords.length === 0) return <span className="type-caption">None</span>;
+  return (
+    <span className="flex items-center gap-2">
+      {chords.map((c) => (
+        <Keys key={chordSpec(c)} keys={chordKeys(c)} />
+      ))}
+    </span>
+  );
+}
+
+const suspendKeys = () => dispatcher.suspend();
+
 /** The shortcut as keys; click to record a new one. */
 function KeyRecorder({
-  binding,
+  label,
+  chords,
   onChange,
 }: {
-  binding: KeyBinding;
-  onChange: (b: KeyBinding) => void;
+  label: string;
+  chords: readonly Chord[];
+  onChange: (c: Chord) => void;
 }) {
   const [recording, setRecording] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -114,10 +169,10 @@ function KeyRecorder({
     ref.current?.blur();
   };
 
-  // While recording, every key is the recorder's: it listens on window in the
-  // capture phase, the first stop of any keydown, and stops it there, so Esc
-  // cancels the recording and never reaches the Settings dialog's Esc
-  // (Radix listens on document) nor the keymap.
+  // Every key is the recorder's: it listens on window in the capture phase,
+  // the first stop of any keydown, and stops it there, so Esc cancels the
+  // recording and never reaches the Settings dialog's Esc (Radix listens on
+  // document).
   useDomEvent(
     recording ? window : null,
     'keydown',
@@ -128,9 +183,9 @@ function KeyRecorder({
         stop();
         return;
       }
-      const result = bindingFromEvent(e);
-      if (!result) return;
-      onChange({ ...binding, ...result });
+      const recorded = chordFromEvent(e);
+      if (!recorded) return;
+      onChange(recorded);
       stop();
     },
     { capture: true },
@@ -141,13 +196,17 @@ function KeyRecorder({
       ref={ref}
       variant={recording ? 'secondary' : 'ghost'}
       size="sm"
-      aria-label={`${binding.label}: change shortcut`}
+      aria-label={`${label}: change shortcut`}
       onClick={() => setRecording(true)}
     >
       {recording ? (
-        <span className="motion-safe:animate-pulse">Press keys…</span>
+        // Mounted only while recording: the app's own keys stand aside until it
+        // unmounts, so the chord pressed is recorded rather than run.
+        <span ref={suspendKeys} className="motion-safe:animate-pulse">
+          Press keys…
+        </span>
       ) : (
-        <Keys keys={getBindingKeys(binding)} />
+        <ChordKeys chords={chords} />
       )}
     </Button>
   );

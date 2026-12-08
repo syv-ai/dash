@@ -1,10 +1,14 @@
 export { commands, useCommands } from './commands';
 export type { Command } from './commands';
-export { focus } from './focus';
-export type { Handlers, Pane, PaneId, PaneKind } from './focus';
 export { usePane } from './usePane';
-export type { PaneOptions, PaneProps } from './usePane';
-export { chordsOf } from './bindings';
+export { chordsOf, defaultKeys, useChord } from './bindings';
+export { TAB_CLOSE } from './paneCommands';
+export { dispatcher, keyboardModule } from './module';
+/** @internal Test seam: the default chords test resolves every default in every pane kind. */
 export { resolveKey } from './resolve';
-export type { Candidate, KeyContext, KeyVerdict } from './resolve';
-export { TAB_CLOSE, paneCommands } from './paneCommands';
+/** @internal Test seam: the default chords test resolves every default in every pane kind. */
+export type { Candidate } from './resolve';
+/** @internal Test seam: the default chords test resolves every default in every pane kind. */
+export type { PaneKind } from './focus';
+/** @internal Test seam: the default chords test reads every default. */
+export { paneCommands } from './paneCommands';

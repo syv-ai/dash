@@ -478,6 +478,9 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     `
     const label = 'Task sidebar view';
     const width = () => Math.round(document.querySelector('[data-testid=changes]').getBoundingClientRect().width);
+    // The DOM click that opened the file left the focus in the agent terminal,
+    // which keeps Escape for Claude Code; a person's click takes it to the row.
+    document.activeElement?.blur();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     for (let i = 0; i < 40 && document.querySelector('.monaco-editor'); i++) await wait(100);
     await wait(1500);

@@ -200,6 +200,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'platform',
       'settings',
       'projects',
+      'keyboard',
       'runtime',
       'settingsSync',
       'ide',
@@ -218,6 +219,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'taskSidebar',
       'tasks',
       'sessions',
+      'projectCommands',
       'systemHealth',
       'ports',
       'memory',
@@ -229,7 +231,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'control',
       'notifications',
       'wizardToasts',
-      'keymap',
+      'shellCommands',
     ]);
   });
 
@@ -318,11 +320,12 @@ describe('boot', { timeout: 30_000 }, () => {
     const first = outside.live().sort();
     expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length); // one handler per channel
-    // error, unhandledrejection, the OS appearance, the keymap's keydown, keyup and blur,
+    // error, unhandledrejection, the OS appearance, the keyboard's two keydowns (capture
+    // and bubble), Ctrl+Tab's keyup and blur,
     // the clock's focus, blur and visibility (review's PR poll ticks from boot), the
     // PR poll's own focus (the review reloads on it), and system health's focus (a
     // memory warning waits for it)
-    expect(outside.windowListeners()).toBe(11);
+    expect(outside.windowListeners()).toBe(12);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -332,6 +335,6 @@ describe('boot', { timeout: 30_000 }, () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(11);
+    expect(outside.windowListeners()).toBe(12);
   });
 });

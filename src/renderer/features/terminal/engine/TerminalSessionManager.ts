@@ -234,18 +234,22 @@ export class TerminalSessionManager {
       return false;
     });
 
-    this.terminal.attachCustomKeyEventHandler((e) =>
-      this.runKey(
-        e,
-        terminalKeyAction(e, os, {
-          shellOnly: this.shellOnly,
-          hasSelection: this.terminal.hasSelection(),
-          canFind: this.onFindKey !== null,
-        }),
-      ),
-    );
+    this.terminal.attachCustomKeyEventHandler((e) => this.runKey(e, this.keyAction(e)));
 
     this.terminal.onData((data) => this.writeInput(data));
+  }
+
+  /** Whether the terminal takes this key for itself (copy, paste, find…) rather than leave it to xterm or the app. */
+  ownsKey(e: KeyboardEvent): boolean {
+    return this.keyAction(e).kind !== 'pass';
+  }
+
+  private keyAction(e: KeyboardEvent): TerminalKeyAction {
+    return terminalKeyAction(e, os, {
+      shellOnly: this.shellOnly,
+      hasSelection: this.terminal.hasSelection(),
+      canFind: this.onFindKey !== null,
+    });
   }
 
   /** Does what `terminalKeyAction` decided; false when the key is taken from xterm. */
@@ -253,8 +257,6 @@ export class TerminalSessionManager {
     switch (action.kind) {
       case 'pass':
         return true;
-      case 'bubble':
-        return false;
       case 'copy': {
         const sel = this.terminal.getSelection() || (action.explicit ? this.lastSelection : '');
         if (!sel) return true;

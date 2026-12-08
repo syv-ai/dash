@@ -9,7 +9,7 @@ import {
   selectProjectTokenRollup,
   useProjects,
 } from '@renderer/state/projects';
-import { useSettings } from '@renderer/state/settings';
+import { useChord } from '@renderer/state/keyboard';
 import { useProjectPrList, useReviewModes } from '@renderer/features/review';
 import {
   agentState,
@@ -31,7 +31,7 @@ import {
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { getBindingKeys, plural } from '@renderer/lib';
+import { chordKeys, plural } from '@renderer/lib';
 import { askDeleteProject, openProjectSettings } from './dialogFlows';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ArchivedTaskCard, ProjectTaskCard } from './ProjectTaskCard';
@@ -74,7 +74,7 @@ function stateCounts(
 /** A project's page: its header (path, remote, base branch, actions, counts)
  *  over its tasks as cards, or its pull requests. */
 export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOverviewProps) {
-  const newTaskBinding = useSettings((s) => s.keybindings.newTask);
+  const newTaskChord = useChord('task.new');
   const projectTokens = useProjects(useShallow((s) => selectProjectTokenRollup(s, project.id)));
   // A plain folder has no PRs: its page is its tasks, with no switch
   // (as its tasks' sidebars have no git views, `normalViews`).
@@ -195,7 +195,7 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
                 <div className="py-14">
                   <EmptyState
                     title="No tasks yet — create one to start a Claude session."
-                    action={newTaskBinding && <Keys keys={getBindingKeys(newTaskBinding)} />}
+                    action={newTaskChord && <Keys keys={chordKeys(newTaskChord)} />}
                   />
                 </div>
               ) : (
