@@ -88,6 +88,12 @@ export function openTab(layout: EditorLayout, path: string, opts: OpenOptions = 
   };
 }
 
+/** The focused group shows `path`, as its preview. */
+export function showsPreview(layout: EditorLayout, path: string): boolean {
+  const g = layout.groups[layout.focused];
+  return g?.preview === path && g.active === path;
+}
+
 /** Keep `path`'s tab in `group` open: it stops being the preview. */
 export function pinTab(layout: EditorLayout, group: GroupIndex, path: string): EditorLayout {
   const g = layout.groups[group];

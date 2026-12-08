@@ -226,6 +226,7 @@ export function RightInspector({
     onOpenEditor,
     onNarrow,
     onViewDiff,
+    onCloseEditor: onCloseDiff,
   });
   const { review, openFile, pickTab, syncLinks } = nav;
   const { mode } = review;

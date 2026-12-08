@@ -1,4 +1,4 @@
-import { errorText } from '@renderer/lib';
+import { chordKeys, errorText } from '@renderer/lib';
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
@@ -40,12 +40,14 @@ import {
   withStaged,
   type StageAction,
 } from './changeSections';
+import { runStage, stageAct } from './stageAct';
+import { LIST_ACT, useChord } from '@renderer/state/keyboard';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange } from '@shared/git';
 import type { RepoListing } from '@shared/editor';
 import { useGitStatus } from './gitStore';
-import { addToGitignore, discardFiles, stageFiles, unstageFiles } from './actions';
+import { addToGitignore, discardFiles } from './actions';
 import { toast } from '@renderer/platform';
 
 /** The repo at the editor's view, for all files. */
@@ -284,7 +286,7 @@ function ChangedFiles({
         badges={badges}
         onOpenComment={onOpenComment}
         actions={(row) => changeActions(row, files, cwd, fresh)}
-        spaceAction={(row) => stageToggle(row, files, cwd)}
+        rowAct={stageAct(cwd, files)}
         gapAbove={!tally}
       />
     </>
@@ -344,21 +346,12 @@ function AllFiles({
         badgeCounts={badges}
         onOpenComment={repo.openComment}
         actions={working ? (row) => changeActions(row, files, cwd, fresh) : undefined}
-        spaceAction={working ? (row) => stageToggle(row, files, cwd) : undefined}
+        rowAct={working ? stageAct(cwd, files) : undefined}
         tally={tally}
       />
     </div>
   );
 }
-
-const runStage = (cwd: string, { stage, paths }: StageAction) =>
-  void (stage ? stageFiles(cwd, paths) : unstageFiles(cwd, paths));
-
-/** Space on a changed row: stage or unstage it, in the checkout it was read from. */
-const stageToggle = (row: ItemRow, files: readonly FileChange[], cwd: string) => {
-  const action = stageAction(row, files);
-  return action && (() => runStage(cwd, action));
-};
 
 function StageButton({
   action,
@@ -370,9 +363,11 @@ function StageButton({
   cwd: string;
 }) {
   const Icon = action.stage ? Plus : Minus;
+  const chord = useChord(LIST_ACT);
   return (
     <IconButton
       title={`${action.stage ? 'Stage' : 'Unstage'}${folder ? ' folder' : ''}`}
+      shortcut={chord && chordKeys(chord)}
       size="sm"
       onClick={(e) => {
         e.stopPropagation();

@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority';
 import * as React from 'react';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn, type TreeNode } from '@renderer/lib';
 import {
@@ -61,6 +61,9 @@ export interface TreeProps<R> {
    *  object asks again, one at mount included; null cancels a waiting one.
    *  Pass one only when its row can be in this tree. */
   reveal?: Reveal<R> | null;
+  /** The tree's own element, for a caller that answers for the focused row
+   *  from it (a pane command); may return its teardown. */
+  rootRef?: (el: HTMLElement) => (() => void) | undefined;
   /** Layout only: size the scroller (`min-h-0 flex-1`). */
   className?: string;
   /** `panel` (a sidebar panel's tree: Files, the editor modal) or `sidebar`
@@ -90,6 +93,7 @@ export function Tree<R>({
   renderRow,
   estimateSize,
   reveal = null,
+  rootRef,
   className,
   variant = 'panel',
   gapAbove,
@@ -112,13 +116,25 @@ export function Tree<R>({
     anchor: 'neighbour',
   });
   useReveal({ rows, reveal, list: roving });
+  const { listRef: rovingRef } = roving;
+  const ref = useCallback(
+    (el: HTMLElement | null) => {
+      rovingRef(el);
+      const off = el && rootRef?.(el);
+      return () => {
+        rovingRef(null);
+        off?.();
+      };
+    },
+    [rovingRef, rootRef],
+  );
 
   return (
     <VirtualList
       role="tree"
       aria-label={ariaLabel}
       handleRef={listRef}
-      ref={roving.listRef}
+      ref={ref}
       onKeyDown={roving.onKeyDown}
       className={cn(treePadding({ variant }), className)}
       gapAbove={gapAbove}

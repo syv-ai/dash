@@ -21,6 +21,8 @@ import {
 } from './model';
 import { FILE_ROW, TreeItem, TreeNote } from './TreeItem';
 import { createDirListings, openFolderReads } from './dirListings';
+import { rowActHandlers, type RowAct } from './rowAct';
+import { useCursorHandlers } from '@renderer/state/keyboard';
 
 export type FileRow = Extract<TreeRow, { kind: 'file' }>;
 
@@ -47,9 +49,9 @@ export interface FileTreeProps {
   quiet?: ReadonlySet<string>;
   /** A row's hover actions; null or absent: copy its relative path. */
   actions?: (row: ItemRow) => React.ReactNode;
-  /** A row's Space action (Files: stage or unstage); null or absent: Space
-   *  opens it, like Enter. */
-  spaceAction?: (row: ItemRow) => (() => void) | null;
+  /** A row's ⌘↵ (`list.act`: Files' stage or unstage, review's viewed
+   *  mark); null or absent: the command does nothing there. */
+  rowAct?: RowAct;
   /** 8px above the first row, when nothing heads the tree. */
   gapAbove?: boolean;
   /** Unfold the tree down to `path` (a folder) and bring its row into view,
@@ -76,7 +78,7 @@ export function FileTree({
   onOpenComment,
   quiet,
   actions,
-  spaceAction,
+  rowAct,
   gapAbove,
   expand = null,
 }: FileTreeProps) {
@@ -93,6 +95,7 @@ export function FileTree({
     [sections, open, listings, selected],
   );
   const cols = useMemo(() => treeColumns(rows, badges), [rows, badges]);
+  const actRef = useCursorHandlers(rowActHandlers(rows, rowAct));
 
   const toggle = useCallback((row: Extract<TreeRow, { kind: 'folder' }>) => {
     setOpen((m) => new Map(m).set(openKey(row.section, row.folder.path), !row.open));
@@ -142,13 +145,10 @@ export function FileTree({
       gapAbove={gapAbove}
       isSelected={(row) => isSelected(row, selected)}
       onToggle={(row) => row.kind === 'folder' && toggle(row)}
-      onShowRow={(row) => {
-        if (row.kind !== 'file') return;
-        const space = spaceAction?.(row);
-        if (space) space();
-        else onOpenFile(row, { preview: true });
-      }}
+      // Space previews a file (and hides it again); Enter pins it and goes in.
+      onShowRow={(row) => row.kind === 'file' && onOpenFile(row, { preview: true, toggle: true })}
       onOpenRow={(row) => row.kind === 'file' && onOpenFile(row, { focus: true })}
+      rootRef={actRef}
       estimateSize={estimate}
       renderRow={(row, ctx) => {
         if (row.kind === 'section') return <TreeHeading>{row.label}</TreeHeading>;

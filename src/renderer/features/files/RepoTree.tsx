@@ -9,6 +9,7 @@ import type { RepoListing } from '@shared/editor';
 import { FilesTopRow } from './FilesTopRow';
 import { FileTree } from './FileTree';
 import { useTreeVersion } from './store';
+import { viewedAct, type RowAct, type ViewedColumn } from './rowAct';
 import {
   buildTree,
   withViewed,
@@ -17,14 +18,6 @@ import {
   type ItemRow,
   type TreeSection,
 } from './model';
-
-/** A PR's viewed marks: a changed file read through is quiet, with a check
- *  beside its counts; hovering (or Space) marks it viewed or not; the header
- *  tallies them. */
-export interface ViewedColumn {
-  paths: ReadonlySet<string>;
-  onToggle: (path: string, viewed: boolean) => void;
-}
 
 interface RepoTreeProps {
   /** Repo root — needed to lazily list gitignored files under "show all files". */
@@ -57,12 +50,13 @@ interface RepoTreeProps {
   badgeCounts: ReadonlyMap<string, FileBadges>;
   /** Open one of a file's notes (`FileTree`'s). */
   onOpenComment?: (path: string, commentId: string) => void;
-  /** Review mode's viewed marks: they take the rows' hover action and Space. */
+  /** Review mode's viewed marks (a changed file read through is quiet, with
+   *  a check beside its counts): they take the rows' hover action and ⌘↵. */
   viewed?: ViewedColumn;
   /** A row's hover actions (Files' stage and discard); absent: copy its path. */
   actions?: (row: ItemRow) => React.ReactNode;
-  /** A row's Space action (Files' stage); see `FileTree`. */
-  spaceAction?: (row: ItemRow) => (() => void) | null;
+  /** A row's ⌘↵ (Files' stage); see `FileTree`. */
+  rowAct?: RowAct;
   /** A control at the header's end (review Files' "All files"): the header
    *  is then the pane's top row. */
   headerAction?: React.ReactNode;
@@ -92,7 +86,7 @@ export function RepoTree({
   onOpenComment,
   viewed,
   actions,
-  spaceAction,
+  rowAct,
   headerAction,
   tally = true,
 }: RepoTreeProps) {
@@ -122,7 +116,7 @@ export function RepoTree({
     () => (viewed ? withViewed(badgeCounts, changedFiles, viewed.paths) : badgeCounts),
     [viewed, badgeCounts, changedFiles],
   );
-  // Review: a changed file's hover action and Space mark it viewed or not.
+  // Review: a changed file's hover action and ⌘↵ mark it viewed or not.
   const viewedOf = (row: ItemRow) =>
     viewed && row.kind === 'file' && row.file.change ? row.file.path : null;
 
@@ -153,16 +147,7 @@ export function RepoTree({
                 }
               : actions
           }
-          spaceAction={
-            viewed
-              ? (row) => {
-                  const path = viewedOf(row);
-                  return path === null
-                    ? null
-                    : () => viewed.onToggle(path, !viewed.paths.has(path));
-                }
-              : spaceAction
-          }
+          rowAct={viewed ? viewedAct(viewed) : rowAct}
           gapAbove={(changed === 0 || !tally) && !headerAction}
         />
       )}

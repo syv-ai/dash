@@ -1,5 +1,11 @@
 import { useCallback, useInsertionEffect, useRef } from 'react';
-import { focus as panes, type Handlers, type Pane, type PaneId } from './focus';
+import {
+  focus as panes,
+  type CursorHandlers,
+  type Handlers,
+  type Pane,
+  type PaneId,
+} from './focus';
 
 export type PaneOptions = Omit<Pane, 'el' | 'handlers'> & {
   handlers?: Handlers;
@@ -43,4 +49,23 @@ export function usePane({ id, kind, shown = true, ...live }: PaneOptions): PaneP
     [id, kind, shown],
   );
   return { ref, 'data-pane': id, className: 'pane-edge' };
+}
+
+/**
+ * Offers `handlers` for the pane's cursor from the element the returned ref
+ * is set on, while the cursor is inside it: a list answers a pane command
+ * (`list.act`) for the row it knows by `data-key`.
+ */
+export function useCursorHandlers(
+  handlers: CursorHandlers,
+): (el: HTMLElement | null) => (() => void) | undefined {
+  const latest = useRef(handlers);
+  useInsertionEffect(() => {
+    latest.current = handlers;
+  });
+  return useCallback(
+    (el: HTMLElement | null) =>
+      el ? panes.offer(el, (cursor) => latest.current(cursor)) : undefined,
+    [],
+  );
 }

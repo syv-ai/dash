@@ -12,7 +12,7 @@ export { onBuffer } from './buffers';
 export { openFileAt } from './openFileAt';
 export { openFileLink } from './openFileLink';
 export { pendingShow, putShownOnScreen } from './showFile';
-export { activePath } from './tabs/editorLayout';
+export { activePath, showsPreview } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
 export { WORKING_VIEW } from './types';

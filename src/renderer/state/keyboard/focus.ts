@@ -30,6 +30,9 @@ export type PaneId = string;
 /** Command id → what the pane does for it; absent: the pane has nothing to do for it. */
 export type Handlers = Readonly<Record<string, (() => void) | undefined>>;
 
+/** What an element inside a pane does for its cursor (a list, for the row the cursor is on). */
+export type CursorHandlers = (cursor: HTMLElement) => Handlers;
+
 export interface Pane {
   id: PaneId;
   kind: PaneKind;
@@ -65,6 +68,8 @@ const panes = new Map<PaneId, Pane[]>();
 const shownFor = new WeakMap<Pane, string | null>();
 /** The element last focused in each pane: its cursor when focus comes back. */
 const cursors = new Map<PaneId, HTMLElement>();
+/** Elements inside a pane answering for its cursor while they hold it. */
+const offers = new WeakMap<Element, CursorHandlers>();
 /** Each task's last focused pane. */
 const lastPanes = new Map<string, PaneId>();
 const openers = new Map<string, Opener[]>();
@@ -90,6 +95,12 @@ function paneAt(el: Element | null | undefined): Pane | null {
 }
 
 const holds = (pane: Pane): boolean => pane.el.contains(document.activeElement);
+
+/** The element last focused in the pane, while it is still there. */
+function cursorOf(pane: Pane): HTMLElement | null {
+  const last = cursors.get(pane.id);
+  return last?.isConnected && pane.el.contains(last) ? last : null;
+}
 
 /** Its own focus, else the element last focused there, else its tab stop (a roving list's is its cursor). */
 function focusCursor(pane: Pane): void {
@@ -185,6 +196,25 @@ export const focus = {
 
   get(id: PaneId): Pane | undefined {
     return panes.get(id)?.at(-1);
+  },
+
+  /** `el`, inside a pane, answers for the pane's cursor while it holds it, until the teardown. */
+  offer(el: HTMLElement, handlers: CursorHandlers): Teardown {
+    offers.set(el, handlers);
+    return () => {
+      if (offers.get(el) === handlers) offers.delete(el);
+    };
+  },
+
+  /** What `pane` does for command `id` now: what holds its cursor offers (innermost first), else its own. */
+  handlerIn(pane: Pane, id: string): (() => void) | undefined {
+    const cursor = cursorOf(pane);
+    for (let at: HTMLElement | null = cursor; at; at = at.parentElement) {
+      const offered = offers.get(at)?.(cursor!)[id];
+      if (offered) return offered;
+      if (at === pane.el) break;
+    }
+    return pane.handlers?.()[id];
   },
 
   /** DOM focus on the pane's cursor (where it already is, if inside); false if it can't take it now. */

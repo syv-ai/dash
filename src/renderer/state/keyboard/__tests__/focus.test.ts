@@ -33,6 +33,9 @@ class El {
     if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
     this.parent = null;
   }
+  get parentElement(): El | null {
+    return this.parent;
+  }
   get isConnected(): boolean {
     return this === page.body || (this.parent?.isConnected ?? false);
   }
@@ -301,6 +304,52 @@ describe('focus.enter and back', () => {
     pane('editor:1', 'editor');
     vi.advanceTimersByTime(100);
     expect(page.activeElement).toBe(list.items[1]);
+  });
+});
+
+describe('what a pane answers', () => {
+  it('a list inside a pane answers for the row its cursor is on, the pane for the rest', () => {
+    const own = vi.fn();
+    const root = new El({ 'data-pane': 'list' });
+    const tree = new El();
+    const rows = [new El({ 'data-key': 'a' }), new El({ 'data-key': 'b' })];
+    const field = new El();
+    root.add(tree.add(...rows), field);
+    page.body!.add(root);
+    teardowns.push(
+      focus.register({
+        id: 'list',
+        kind: 'sidebarList',
+        el: asHtml(root),
+        handlers: () => ({ act: own, close: own }),
+      }),
+    );
+    const acted: string[] = [];
+    teardowns.push(
+      focus.offer(asHtml(tree), (cursor) => ({ act: () => acted.push(cursor.dataset.key!) })),
+    );
+    const list = focus.get('list')!;
+    rows[1]!.focus();
+    focus.handlerIn(list, 'act')?.();
+    expect(acted).toEqual(['b']);
+    expect(focus.handlerIn(list, 'close')).toBe(own);
+    // The cursor stays the row while focus is elsewhere (a palette, a menu).
+    page.activeElement = page.body;
+    focus.handlerIn(list, 'act')?.();
+    expect(acted).toEqual(['b', 'b']);
+    field.focus();
+    expect(focus.handlerIn(list, 'act')).toBe(own);
+  });
+
+  it('an offer ends with its teardown', () => {
+    const root = new El({ 'data-pane': 'list' });
+    const row = new El({ 'data-key': 'a' });
+    root.add(row);
+    page.body!.add(root);
+    teardowns.push(focus.register({ id: 'list', kind: 'sidebarList', el: asHtml(root) }));
+    focus.offer(asHtml(root), () => ({ act: () => {} }))();
+    row.focus();
+    expect(focus.handlerIn(focus.get('list')!, 'act')).toBeUndefined();
   });
 });
 

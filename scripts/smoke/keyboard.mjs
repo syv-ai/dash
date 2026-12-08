@@ -3,8 +3,9 @@
 // closes the focused editor group's active tab and never the window; in the
 // agent terminal it closes nothing (on Linux, Ctrl+W goes on to the shell).
 // Enter on a file goes into the editor and Escape comes back to its row, the
-// next Escape closing the editor. The focused pane shows its edge line when
-// focus came by key, and not when it came by a press.
+// next Escape closing the editor. Space on a change shows it without
+// leaving the list, and again hides it. The focused pane shows its edge
+// line when focus came by key, and not when it came by a press.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -41,7 +42,8 @@ export async function keyboardChecks({ inPage, check, send }) {
     ${body}
   }`);
   const press = async (k) => {
-    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...k });
+    // A key that types sends its text with the press, as a keyboard does.
+    await send('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...k });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
   };
   const close = () => press(CLOSE);
@@ -123,6 +125,7 @@ export async function keyboardChecks({ inPage, check, send }) {
   );
 
   await enterAndBack({ run, check, press });
+  await spaceShows({ run, check, press });
   await paneLine({ run, check, press, send });
 }
 
@@ -175,6 +178,43 @@ async function enterAndBack({ run, check, press }) {
   check(
     !closed.editor && !closed.body,
     `keyboard: a second Escape, from the row, closes the editor (${JSON.stringify(closed)})`,
+  );
+}
+
+const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' };
+
+/** Space on a change previews it with focus kept on its row; Space again hides the preview. */
+async function spaceShows({ run, check, press }) {
+  const row = await run(`
+    allFiles(false);
+    await until(() => fileRows().length >= 1);
+    const row = fileRows()[0];
+    row?.focus();
+    return { key: row?.dataset.key ?? null, focused: !!row && document.activeElement === row };
+  `);
+  if (!check(row.focused, `keyboard: a change's row takes focus (${JSON.stringify(row)})`)) return;
+  const onRow = `document.activeElement?.dataset.key === ${JSON.stringify(row.key)}`;
+
+  await press(SPACE);
+  const shown = await run(`
+    await until(() => tabs().length === 1);
+    await wait(400);
+    return { tabs: tabs(), onRow: ${onRow} };
+  `);
+  check(
+    shown.tabs.length === 1 && shown.tabs[0].endsWith('(preview)') && shown.onRow,
+    `keyboard: Space on a change shows it as a preview, focus kept on its row (${JSON.stringify(shown)})`,
+  );
+
+  await press(SPACE);
+  const hidden = await run(`
+    await until(() => !strip());
+    await wait(400);
+    return { editor: !!strip(), onRow: ${onRow} };
+  `);
+  check(
+    !hidden.editor && hidden.onRow,
+    `keyboard: Space again on the change its preview shows hides it, focus kept (${JSON.stringify(hidden)})`,
   );
 }
 

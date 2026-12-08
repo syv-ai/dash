@@ -12,6 +12,7 @@ import {
   pinTab,
   retainTabs,
   serializeLayout,
+  showsPreview,
   tabsInScope,
   type EditorLayout,
 } from '../editorLayout';
@@ -97,6 +98,14 @@ describe('two panes: open in new pane, plain open to the last focused', () => {
     const l = openTab(activateTab(split(), 0, 'a'), 'c');
     expect(l.groups[0]!.tabs).toEqual(['a', 'c']);
     expect(l.groups[1]!.tabs).toEqual(['b']);
+  });
+
+  it('showsPreview: the focused group has the file on screen as its preview', () => {
+    const shown = openTab(open('a'), 'b', { preview: true });
+    expect(showsPreview(shown, 'b')).toBe(true);
+    expect(showsPreview(activateTab(shown, 0, 'a'), 'b')).toBe(false);
+    expect(showsPreview(open('a', 'b'), 'b')).toBe(false);
+    expect(showsPreview(EMPTY_LAYOUT, 'b')).toBe(false);
   });
 
   it('a file open in the other pane opens again in the focused one', () => {

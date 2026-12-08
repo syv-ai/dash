@@ -2,8 +2,14 @@ import type { FileChange, UpstreamCommits } from '@shared/git';
 import type { Task } from '@shared/types';
 import { upstreamCommits, useGit, viewOfSection, type FilesScope } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
-import { activePath, editorPaneId, useListFold, type EditorView } from '@renderer/features/editor';
-import type { EditorWorkspace } from '@renderer/features/editor/browser';
+import {
+  activePath,
+  editorPaneId,
+  showsPreview,
+  useListFold,
+  type EditorView,
+} from '@renderer/features/editor';
+import { closeEditorTabs, type EditorWorkspace } from '@renderer/features/editor/browser';
 import type { OpenOptions } from '@renderer/features/files';
 import { firstOpenThread } from '@renderer/features/review';
 import { focus } from '@renderer/state/keyboard';
@@ -36,6 +42,7 @@ export function useSidebarNavigation({
   onOpenEditor,
   onNarrow,
   onViewDiff,
+  onCloseEditor,
 }: {
   task: Task;
   ws: EditorWorkspace;
@@ -49,6 +56,8 @@ export function useSidebarNavigation({
   /** Go narrow, keeping the editor out of sight. */
   onNarrow: () => void;
   onViewDiff: (filePath: string, staged: boolean) => void;
+  /** The editor's last tab closed: close the editor. */
+  onCloseEditor: () => void;
 }) {
   // The view shown, the open task's (`taskSidebar`): a task in review mode
   // opens on Overview, and review mode moves it between renders.
@@ -65,6 +74,11 @@ export function useSidebarNavigation({
     if (opts?.focus) focus.enter(editorPaneId(ws.layout.focused));
   };
   const openFile = (path: string, opts?: OpenOptions) => {
+    // A row's Space on the file its preview already shows hides it again.
+    if (opts?.toggle && expanded && showsPreview(ws.layout, path)) {
+      void closeEditorTabs(ws, ws.layout.focused, [path], onCloseEditor);
+      return;
+    }
     ws.openFile(path, opts);
     openEditor();
     enterEditor(opts);
@@ -91,14 +105,21 @@ export function useSidebarNavigation({
   // expands); expanded, in the view of its section, as a preview like any
   // file's.
   const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
-    if (!expanded) {
+    // A row's Space shows a preview, as expanded: the target opens a kept tab.
+    if (!expanded && !opts?.toggle) {
       viewDiff(path, staged);
       enterEditor(opts);
       return;
     }
     const next = viewOfSection(staged ? 'staged' : 'unstaged');
-    if (editorView.kind !== 'working' || editorView.ref !== next.ref) selectView(next);
-    openFile(path, opts);
+    if (editorView.kind === 'working' && editorView.ref === next.ref) {
+      openFile(path, opts);
+      return;
+    }
+    // The other section's diff of the same file is not the one shown: Space
+    // shows it rather than hiding it.
+    selectView(next);
+    openFile(path, { ...opts, toggle: false });
   };
   // Expanding on History opens the editor on the commit it picks. A row's
   // own click only picks it (unfolding its files): a file opens the editor.

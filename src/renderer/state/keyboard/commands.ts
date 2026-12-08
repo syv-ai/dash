@@ -59,7 +59,7 @@ export const commands = {
     if (!command || command.enabled?.() === false) return null;
     const at = paneOf(pane);
     if (command.panes && !(at && command.panes.includes(at.kind))) return null;
-    return at?.handlers?.()[id] ?? command.run ?? null;
+    return (at && focus.handlerIn(at, id)) ?? command.run ?? null;
   },
 
   /** Run it if active; false when inert. */

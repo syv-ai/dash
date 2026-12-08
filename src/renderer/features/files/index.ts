@@ -13,3 +13,6 @@ export { treeOrder } from './treeOrder';
 export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { OpenOptions } from './openOptions';
+/** @internal Test seam: git's stage act is checked through the tree's answer to ⌘↵. */
+export { rowActHandlers } from './rowAct';
+export type { ViewedColumn } from './rowAct';

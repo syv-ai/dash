@@ -56,7 +56,13 @@ export async function treeFocusChecks({ inPage, check, send }) {
     right: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
     left: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
     end: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
-    space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+    // The stage chord: ⌘↵ on macOS, Ctrl+Enter elsewhere.
+    stage: {
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      modifiers: process.platform === 'darwin' ? 4 : 2,
+    },
     tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   };
 
@@ -142,16 +148,16 @@ export async function treeFocusChecks({ inPage, check, send }) {
     `);
   }
 
-  // Space stages or unstages the focused file, and the focus walks down the
-  // list: it goes to the row that was below the file (else above it), not to
-  // the row now at its index. Staging src/app.ts puts Staged above, with
-  // app.ts in it, where the index would land and a second Space undo it. Its
-  // Stage button does the same. The run leaves the files as the fixture made
-  // them.
+  // The stage chord (⌘↵, Ctrl+Enter) stages or unstages the focused file,
+  // and the focus walks down the list: it goes to the row that was below the
+  // file (else above it), not to the row now at its index. Staging
+  // src/app.ts puts Staged above, with app.ts in it, where the index would
+  // land and a second chord undo it. Its Stage button does the same. The run
+  // leaves the files as the fixture made them.
   const fileRow = (section, file) =>
     `rows().find((r) => r.dataset.key === '${section}:f:src/${file}')`;
   const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
-  /** Focus `section`'s `file` (or Tab on to its Stage button), press Space (Enter), and wait for it to land in `to`. */
+  /** Focus `section`'s `file` (or Tab on to its Stage button), press the stage chord (Enter), and wait for it to land in `to`. */
   const act = async (section, file, to, button = false) => {
     const listed = await run(`
       allFiles(false);
@@ -167,7 +173,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
       const a = document.activeElement;
       return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
     `);
-    await press(button ? ENTER : KEY.space);
+    await press(button ? ENTER : KEY.stage);
     const after = await run(`
       await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
       await wait(400);
@@ -192,13 +198,13 @@ export async function treeFocusChecks({ inPage, check, send }) {
   const stageApp = await act('unstaged', 'app.ts', 'staged');
   check(
     stageApp.after?.focused === 'unstaged:f:src/util.ts',
-    `tree: Space staging the focused file walks down to the file below it, past Staged put in above (${said(stageApp)})`,
+    `tree: the stage chord staging the focused file walks down to the file below it, past Staged put in above (${said(stageApp)})`,
   );
   const stageUtil = await act('unstaged', 'util.ts', 'staged');
   const unstageApp = await act('staged', 'app.ts', 'unstaged');
   check(
     unstageApp.after?.focused === 'staged:f:src/util.ts',
-    `tree: Space unstaging the focused file walks down to the file below it (${said(unstageApp)})`,
+    `tree: the stage chord unstaging the focused file walks down to the file below it (${said(unstageApp)})`,
   );
   const unstageUtil = await act('staged', 'util.ts', 'unstaged');
   const button = await act('unstaged', 'app.ts', 'staged', true);
@@ -210,7 +216,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
   const rest = [stageUtil, unstageUtil, restore];
   check(
     rest.every((s) => s.after?.focused && s.after.focused === neighbour(s)),
-    `tree: with no file below, Space lands on the nearest row left of those around it (${said(rest)})`,
+    `tree: with no file below, the stage chord lands on the nearest row left of those around it (${said(rest)})`,
   );
   await run(`
     allFiles(true);
