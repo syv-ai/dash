@@ -41,7 +41,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const setView = useSettings((s) => s.setSidebarView);
   const settingsChord = useChord('app.settings');
   const findChord = useChord('palette.tasks');
-  const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
+  const openPalette = useUi((s) => s.openPalette);
   // Collapsed or not, one pane: its rail's tasks are the same tasks.
   const pane = usePane({ id: 'appSidebar', kind: 'appSidebar' });
 
@@ -116,7 +116,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
           size="sm"
           title="Find a task"
           shortcut={findChord && chordKeys(findChord)}
-          onClick={() => setTaskFinderOpen(true)}
+          onClick={() => openPalette('tasks')}
         >
           <Search size={14} strokeWidth={1.8} />
         </IconButton>

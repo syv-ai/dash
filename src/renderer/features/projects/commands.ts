@@ -1,6 +1,9 @@
 import type { StoreModule } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
-import { openAddProject } from './dialogFlows';
+import { useProjects } from '@renderer/state/projects';
+import { openAddProject, openProjectSettings } from './dialogFlows';
+
+const projects = () => useProjects.getState();
 
 export const projectCommands: readonly Command[] = [
   {
@@ -9,6 +12,20 @@ export const projectCommands: readonly Command[] = [
     category: 'Navigation',
     keys: { darwin: ['Meta+o'], other: ['Ctrl+o'] },
     run: openAddProject,
+  },
+  {
+    id: 'project.settings',
+    label: 'Project settings',
+    category: 'Navigation',
+    enabled: () => projects().activeProjectId !== null,
+    run: () => openProjectSettings(projects().activeProjectId!),
+  },
+  {
+    id: 'project.show',
+    label: 'Show project overview',
+    category: 'Navigation',
+    enabled: () => projects().activeProjectId !== null && projects().activeTaskId !== null,
+    run: () => projects().setActiveTask(null),
   },
 ];
 

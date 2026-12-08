@@ -5,7 +5,7 @@ import {
   selectLiveTasks,
   useProjects,
 } from '@renderer/state/projects';
-import { useUi } from '@renderer/state/ui';
+import { useSettings } from '@renderer/state/settings';
 import { openNewTask } from '@renderer/features/tasks';
 import { newTaskProjectId } from './taskStates';
 import { taskSwitcher } from './taskSwitcher';
@@ -58,11 +58,18 @@ export const sidebarCommands: readonly Command[] = [
     run: () => cycleTask(-1),
   },
   {
-    id: 'palette.tasks',
-    label: 'Find task',
-    category: 'Tasks',
-    keys: { darwin: ['Meta+k'], other: ['Ctrl+k'] },
-    run: () => useUi.getState().setTaskFinderOpen((v) => !v),
+    id: 'sidebar.showProjects',
+    label: 'Show projects in the sidebar',
+    category: 'Navigation',
+    enabled: () => useSettings.getState().sidebarView !== 'projects',
+    run: () => useSettings.getState().setSidebarView('projects'),
+  },
+  {
+    id: 'sidebar.showTasks',
+    label: 'Show live tasks in the sidebar',
+    category: 'Navigation',
+    enabled: () => useSettings.getState().sidebarView !== 'tasks',
+    run: () => useSettings.getState().setSidebarView('tasks'),
   },
   // Taken on auto-repeat too, and run once: one step per physical press,
   // like the OS's own app switcher.

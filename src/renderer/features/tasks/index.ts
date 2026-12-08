@@ -15,3 +15,5 @@ export { openNewTask } from './newTask';
 /** @internal Test seam: the new-task flow's test sets and reads the pick. */
 export { usePrPick } from './prPick';
 export { tasksModule } from './module';
+/** @internal Test seam: the default chords test reads every default. */
+export { taskCommands } from './commands';

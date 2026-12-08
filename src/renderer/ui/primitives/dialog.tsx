@@ -7,16 +7,29 @@ import { escapeAbove, handOver, LAYER_ATTR, openerOf, openLayer } from './layer'
 // Lets nested close buttons (Settings's sidebar X, Skills's header X) run the
 // exit instead of calling the parent's onClose directly, which would unmount
 // the modal mid-animation.
-const ModalCloseContext = React.createContext<(() => void) | undefined>(undefined);
+const ModalCloseContext = React.createContext<
+  { close: () => void; leave: (then: () => void) => void } | undefined
+>(undefined);
 
-/** Use inside a <Modal>. Returns the animated close fn — asks `canClose`, then
- *  backs out via fade-out and scale-out before `onClose`. Throws outside one. */
-export function useModalClose(): () => void {
+function useModalContext() {
   const ctx = React.useContext(ModalCloseContext);
   if (!ctx) {
     throw new Error('useModalClose must be called from inside <Modal>');
   }
   return ctx;
+}
+
+/** Use inside a <Modal>. Returns the animated close fn — asks `canClose`, then
+ *  backs out via fade-out and scale-out before `onClose`. Throws outside one. */
+export function useModalClose(): () => void {
+  return useModalContext().close;
+}
+
+/** Use inside a <Modal>. Closes it as `useModalClose` does, but hands focus
+ *  back to its opener at once, not after the exit, then runs `then` (a
+ *  palette's command, which acts where focus was and may move it on). */
+export function useModalLeave(): (then: () => void) => void {
+  return useModalContext().leave;
 }
 
 /** The heading that names the enclosing dialog (DialogHeader's title, Settings' nav title). */
@@ -70,7 +83,13 @@ export function useDialogClose({
   // Read while rendering, before an autofocus field inside takes the focus.
   const [opened] = React.useState(() => document.activeElement);
   const content = React.useRef<HTMLDivElement | null>(null);
+  // A leave gave focus back already: the unmount's own would undo `then`'s move.
+  const handedBack = React.useRef(false);
   React.useEffect(() => () => window.clearTimeout(exitTimer.current), []);
+  const focusOpener = React.useCallback(() => {
+    const opener = openerOf(opened);
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+  }, [opened]);
   const finish = React.useCallback(() => {
     if (phase.current === 'closed') return;
     phase.current = 'closed';
@@ -88,6 +107,21 @@ export function useDialogClose({
     setOpen(false);
     exitTimer.current = window.setTimeout(finish, EXIT_FALLBACK_MS);
   }, [latest, finish, opened]);
+  const leave = React.useCallback(
+    (then: () => void) => {
+      requestClose();
+      if (phase.current === 'open') return;
+      // A task later, once the close's render has released the focus trap.
+      // Queued now, before a card that skips its exit (reduced motion)
+      // unmounts, so Radix's own hand-back, a task after that, comes later.
+      window.setTimeout(() => {
+        handedBack.current = true;
+        focusOpener();
+        then();
+      }, 0);
+    },
+    [requestClose, focusOpener],
+  );
   // Radix composes this with a ref of its own made each render, so React
   // detaches and reattaches it on every render: only a card gone from the
   // page once the commit is done has unmounted. The first attach opens the
@@ -109,6 +143,7 @@ export function useDialogClose({
   return {
     open,
     requestClose,
+    leave,
     root: {
       open,
       onOpenChange: (next: boolean) => {
@@ -135,9 +170,7 @@ export function useDialogClose({
       },
       onCloseAutoFocus: (e: Event) => {
         e.preventDefault();
-        const opener = openerOf(opened);
-        if (opener instanceof HTMLElement && opener.isConnected)
-          opener.focus({ preventScroll: true });
+        if (!handedBack.current) focusOpener();
       },
     },
   };
@@ -223,7 +256,7 @@ export function Modal({
               if (e.detail.originalEvent.target !== overlay.current) e.preventDefault();
             }}
           >
-            <ModalCloseContext.Provider value={close.requestClose}>
+            <ModalCloseContext.Provider value={{ close: close.requestClose, leave: close.leave }}>
               {children}
             </ModalCloseContext.Provider>
           </DialogPrimitive.Content>

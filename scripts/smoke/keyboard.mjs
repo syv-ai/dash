@@ -145,6 +145,7 @@ export async function keyboardChecks(ctx) {
   await paneTravel({ run, check, press });
   await viewChords({ run, check, press }, pinned);
   await tabKeys({ run, check, press });
+  await paletteChecks({ run, check, press, send });
 }
 
 /**
@@ -778,4 +779,64 @@ async function switcherScrolls({ inPage, check, send, tab }) {
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
   }
+}
+
+const PALETTE = { key: 'k', code: 'KeyK', windowsVirtualKeyCode: 75, modifiers: mac ? META : CTRL };
+const FILES = mac
+  ? { key: 'p', code: 'KeyP', windowsVirtualKeyCode: 80, modifiers: META }
+  : { key: 'O', code: 'KeyO', windowsVirtualKeyCode: 79, modifiers: CTRL | SHIFT };
+
+/**
+ * The palette from the list: `>` lists the commands active there, each with
+ * its chord where it has one; the file chord, a name and Enter open that file
+ * with focus in the editor. Leaves the editor closed, as found.
+ */
+async function paletteChecks({ run, check, press, send }) {
+  const box = `document.querySelector('[role=dialog][aria-label="Command palette"]')`;
+  const expected = await run(`
+    document.querySelector('[data-pane=list] [role=treeitem]')?.focus();
+    return window.__dashSmoke.paletteRows();
+  `);
+  await press(PALETTE);
+  await run(`await until(() => ${box}?.querySelector('input') === document.activeElement);`);
+  await send('Input.insertText', { text: '>' });
+  const listed = await run(`
+    await wait(300);
+    return [...${box}.querySelectorAll('[cmdk-item]')].map((el) => ({
+      id: el.dataset.value,
+      keys: el.querySelectorAll('kbd').length > 0,
+    }));
+  `);
+  const want = expected.map((r) => ({ id: r.id, keys: r.keys !== null }));
+  const byId = (list) => JSON.stringify([...list].sort((a, b) => a.id.localeCompare(b.id)));
+  check(
+    listed.length > 0 && byId(listed) === byId(want),
+    `keyboard: > lists every listed command active in the pane it opened from, each with its chord where it has one (${listed.length} rows, ${want.length} commands${byId(listed) === byId(want) ? '' : `: ${byId(listed)} vs ${byId(want)}`})`,
+  );
+  await press(ESCAPE);
+  await run(`await until(() => !${box});`);
+
+  await press(FILES);
+  await run(`await until(() => ${box}?.querySelector('input') === document.activeElement);`);
+  await send('Input.insertText', { text: 'util.ts' });
+  const row = await run(`
+    await until(() => ${box}?.querySelector('[cmdk-item][data-selected=true]'));
+    return ${box}?.querySelector('[cmdk-item][data-selected=true]')?.dataset.value ?? null;
+  `);
+  await press(ENTER);
+  const opened = await run(`
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"] .monaco-editor');
+    await until(() => !${box} && inEditor());
+    // Past the box's exit, when a dialog would hand focus back.
+    await wait(500);
+    const active = strip()?.querySelector('[role=tab][aria-selected=true]')?.title ?? null;
+    return { box: !!${box}, editor: inEditor(), active };
+  `);
+  check(
+    row === 'src/util.ts' && !opened.box && opened.editor && opened.active === row,
+    `keyboard: the file chord, a name and Enter open that file with focus in the editor (${JSON.stringify({ row, ...opened })})`,
+  );
+  await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); await wait(300);`);
 }

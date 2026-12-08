@@ -1,5 +1,6 @@
 import type { Command } from '@renderer/state/keyboard';
 import { useUi } from '@renderer/state/ui';
+import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
 export const settingsCommands: readonly Command[] = [
   {
@@ -13,4 +14,12 @@ export const settingsCommands: readonly Command[] = [
       else ui.openSettings();
     },
   },
+  ...(Object.keys(SETTINGS_TABS) as SettingsTab[]).map(
+    (tab): Command => ({
+      id: `settings.${tab}`,
+      label: `Settings: ${SETTINGS_TABS[tab]}`,
+      category: 'Settings',
+      run: () => useUi.getState().openSettings(tab),
+    }),
+  ),
 ];

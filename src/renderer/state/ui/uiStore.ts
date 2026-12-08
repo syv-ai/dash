@@ -14,6 +14,9 @@ export interface AdoSetup {
 
 type Updater<T> = T | ((prev: T) => T);
 
+/** What the ⌘K palette finds: tasks, commands (after `>`), or the active task's files. */
+export type PaletteMode = 'tasks' | 'commands' | 'files';
+
 const apply = <T>(v: Updater<T>, prev: T): T =>
   typeof v === 'function' ? (v as (p: T) => T)(prev) : v;
 
@@ -32,8 +35,8 @@ export interface UiState {
   taskSettingsTarget: Task | null;
   adoSetup: AdoSetup | null;
   showSettings: boolean;
-  /** The ⌘K task finder. */
-  taskFinderOpen: boolean;
+  /** The ⌘K palette's mode while it is open. */
+  palette: PaletteMode | null;
   /** A task whose sidebar should show Agent's Memory pane; its sidebar takes it once it shows. */
   memoryRequestTaskId: string | null;
   /** A task to show in review mode for a PR (`dashctl review open`); its
@@ -55,7 +58,9 @@ export interface UiActions {
   setProjectSettingsTarget: (v: Updater<Project | null>) => void;
   setTaskSettingsTarget: (v: Updater<Task | null>) => void;
   setAdoSetup: (v: AdoSetup | null) => void;
-  setTaskFinderOpen: (v: Updater<boolean>) => void;
+  /** Opens the palette in `mode`, or turns an open one to it. */
+  openPalette: (mode: PaletteMode) => void;
+  closePalette: () => void;
   /** Ask `taskId`'s sidebar for Agent's Memory pane (null: the ask was taken). */
   setMemoryRequestTaskId: (v: string | null) => void;
   setPrRequest: (v: { taskId: string; pr: PrRef } | null) => void;
@@ -83,7 +88,7 @@ const initialState: UiState = {
   taskSettingsTarget: null,
   adoSetup: null,
   showSettings: false,
-  taskFinderOpen: false,
+  palette: null,
   memoryRequestTaskId: null,
   prRequest: null,
   settingsPage: undefined,
@@ -103,12 +108,12 @@ export const useUi = create<UiStore>((set) => ({
   setTaskSettingsTarget: (v) =>
     set((s) => ({ taskSettingsTarget: apply(v, s.taskSettingsTarget) })),
   setAdoSetup: (v) => set({ adoSetup: v }),
-  setTaskFinderOpen: (v) =>
+  openPalette: (mode) =>
     set((s) => {
-      const open = apply(v, s.taskFinderOpen);
-      if (open && !s.taskFinderOpen) track('task_finder_opened');
-      return { taskFinderOpen: open };
+      if (mode === 'tasks' && s.palette === null) track('task_finder_opened');
+      return { palette: mode };
     }),
+  closePalette: () => set({ palette: null }),
   setMemoryRequestTaskId: (v) => set({ memoryRequestTaskId: v }),
   setPrRequest: (v) => set({ prRequest: v }),
   openSettings: (page) => set({ showSettings: true, settingsPage: page }),

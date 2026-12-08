@@ -10,6 +10,8 @@ import {
   useWhatsNew,
 } from '@renderer/features/notifications';
 import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
+import { commandRows } from '@renderer/features/palette';
+import { commands, focus } from '@renderer/state/keyboard';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { confirm, ipc, openLink, setLinkHandler, toast, unwrap } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
@@ -39,6 +41,8 @@ export const dashSmoke = {
   openNewTask,
   openTaskSettings,
   openWhatsNew,
+  /** What `>` lists, opened from the pane focused now. */
+  paletteRows: () => commandRows(commands.all(), focus.pane()?.id ?? null),
   RAIL_PX,
   selectActiveTask,
   sessionRegistry,

@@ -221,6 +221,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'sessions',
       'taskSwitcher',
       'projectCommands',
+      'palette',
       'systemHealth',
       'ports',
       'memory',

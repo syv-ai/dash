@@ -54,6 +54,8 @@ const FEATURE_TIERS = [
   ['tasks'],
   ['projects'],
   ['inspector', 'sidebar', 'notifications', 'settings'],
+  // ⌘K: finds the sidebar's tasks, every feature's commands and the editor's files.
+  ['palette'],
 ];
 
 const R = 'src/renderer/';

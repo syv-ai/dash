@@ -29,37 +29,25 @@ import { LinksTab } from './LinksTab';
 import { NotificationsTab } from './NotificationsTab';
 import { PerformanceTab } from './PerformanceTab';
 import { TelemetryTab } from './TelemetryTab';
-
-type SettingsTab =
-  | 'appearance'
-  | 'notifications'
-  | 'ide'
-  | 'links'
-  | 'claude-code'
-  | 'keybindings'
-  | 'usage'
-  | 'performance'
-  | 'updates'
-  | 'telemetry'
-  | 'about';
+import { SETTINGS_TABS, type SettingsTab } from './tabs';
 
 const icon = (Icon: React.ComponentType<{ size: number; strokeWidth: number }>) => (
   <Icon size={14} strokeWidth={1.8} />
 );
 
-/** Each section's nav label and icon. */
-const SECTIONS: Record<SettingsTab, { label: string; icon: React.ReactNode }> = {
-  appearance: { label: 'Appearance', icon: icon(Palette) },
-  notifications: { label: 'Notifications', icon: icon(Bell) },
-  ide: { label: 'Editor', icon: icon(Code2) },
-  links: { label: 'Links', icon: icon(Link2) },
-  'claude-code': { label: 'Claude', icon: icon(Sparkles) },
-  keybindings: { label: 'Keybindings', icon: icon(Keyboard) },
-  usage: { label: 'Usage', icon: icon(Activity) },
-  performance: { label: 'Performance', icon: icon(HeartPulse) },
-  updates: { label: 'Updates', icon: icon(Download) },
-  telemetry: { label: 'Telemetry', icon: icon(ChartLine) },
-  about: { label: 'About', icon: icon(Info) },
+/** Each section's nav icon; its label is `SETTINGS_TABS`'. */
+const ICONS: Record<SettingsTab, React.ReactNode> = {
+  appearance: icon(Palette),
+  notifications: icon(Bell),
+  ide: icon(Code2),
+  links: icon(Link2),
+  'claude-code': icon(Sparkles),
+  keybindings: icon(Keyboard),
+  usage: icon(Activity),
+  performance: icon(HeartPulse),
+  updates: icon(Download),
+  telemetry: icon(ChartLine),
+  about: icon(Info),
 };
 
 const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
@@ -68,7 +56,7 @@ const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
   { label: 'System', ids: ['performance', 'updates', 'telemetry', 'about'] },
 ];
 
-const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SECTIONS;
+const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SETTINGS_TABS;
 
 export function SettingsModal({
   onShowWhatsNew,
@@ -93,8 +81,8 @@ export function SettingsModal({
     items: g.ids.map(
       (id): NavDialogItem<SettingsTab> => ({
         id,
-        label: SECTIONS[id].label,
-        icon: SECTIONS[id].icon,
+        label: SETTINGS_TABS[id],
+        icon: ICONS[id],
         badge:
           id === 'updates' && updateAvailable ? <Dot tone="neutral" label="Update ready" /> : null,
       }),
@@ -108,7 +96,7 @@ export function SettingsModal({
         groups={groups}
         value={tab}
         onChange={showTab}
-        heading={SECTIONS[tab].label}
+        heading={SETTINGS_TABS[tab]}
         hint={tab === 'keybindings' ? KEYBINDINGS_HINT : undefined}
         actions={tab === 'keybindings' ? <ResetAllKeybindings /> : undefined}
         navFooter={appVersion ? `Dash ${appVersion}` : null}

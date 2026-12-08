@@ -12,7 +12,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
-import { LeftSidebar, TaskFinderHost, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
+import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
+import { PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
 import {
   AdoSetupHost,
@@ -173,7 +174,7 @@ export function App() {
       <OrchestratorAccessPrompt />
       <TaskSettingsHost />
       <ProjectSettingsHost />
-      <TaskFinderHost />
+      <PaletteHost />
       <TaskSwitcherOverlay />
       <SettingsHost />
       <DeleteTaskHost />

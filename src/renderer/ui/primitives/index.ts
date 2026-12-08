@@ -38,7 +38,7 @@ export {
   ContextMenuTrigger,
 } from './context-menu';
 export type { ContextMenuEntry } from './context-menu';
-export { DialogDescription, DialogTitle, Modal, useModalClose } from './dialog';
+export { DialogDescription, DialogTitle, Modal, useModalClose, useModalLeave } from './dialog';
 export {
   DropdownMenu,
   DropdownMenuContent,

@@ -1,0 +1,45 @@
+import type { StoreModule } from '@renderer/platform';
+import { commands, type Command } from '@renderer/state/keyboard';
+import { type PaletteMode, useUi } from '@renderer/state/ui';
+
+/** Open the box in `mode`, turn an open one to it, or close it when it already shows it. */
+function toggle(mode: PaletteMode): void {
+  const ui = useUi.getState();
+  if (ui.palette === mode) ui.closePalette();
+  else ui.openPalette(mode);
+}
+
+// Off macOS the Ctrl+Shift chord comes first: a bare Ctrl chord is the
+// terminal's, so only that one works from there.
+export const paletteCommands: readonly Command[] = [
+  {
+    id: 'palette.tasks',
+    label: 'Find task',
+    category: 'Tasks',
+    keys: { darwin: ['Meta+k'], other: ['Ctrl+k'] },
+    run: () => toggle('tasks'),
+  },
+  {
+    id: 'palette.commands',
+    label: 'Run command',
+    category: 'Navigation',
+    keys: { darwin: ['Meta+Shift+p'], other: ['Ctrl+Shift+p'] },
+    run: () => toggle('commands'),
+  },
+  {
+    id: 'palette.files',
+    label: 'Open file by name',
+    category: 'Navigation',
+    keys: { darwin: ['Meta+p'], other: ['Ctrl+Shift+o', 'Ctrl+p'] },
+    run: () => toggle('files'),
+  },
+];
+
+/** The palette's commands' registration: the box's state is the ui store's. */
+export const paletteModule: StoreModule = {
+  name: 'palette',
+  after: ['keyboard'],
+  init({ add }) {
+    add(commands.register(paletteCommands));
+  },
+};

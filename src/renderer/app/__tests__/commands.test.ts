@@ -9,6 +9,7 @@ import { gitCommands, useGit } from '@renderer/features/git';
 import { sidebarCommands } from '@renderer/features/sidebar';
 import { projectCommands } from '@renderer/features/projects';
 import { settingsCommands } from '@renderer/features/settings';
+import { paletteCommands } from '@renderer/features/palette';
 import type { Os } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
 import { shellCommandsModule } from '../commands';
@@ -107,7 +108,7 @@ beforeEach(() => {
     remoteControlModalPtyId: null,
     showTaskModal: false,
     showAddProjectModal: false,
-    taskFinderOpen: false,
+    palette: null,
   });
   useGit.setState({ showCommitGraph: false });
   useProjects.setState({
@@ -135,6 +136,7 @@ beforeEach(() => {
       ...sidebarCommands,
       ...projectCommands,
       ...settingsCommands,
+      ...paletteCommands,
     ]),
     runInit(shellCommandsModule(layout.actions).init),
   ];
@@ -149,7 +151,7 @@ describe('commands: what each does', () => {
   const effects: Array<[string, () => void]> = [
     ['app.toggleSidebar', () => expect(spies.toggleSidebar).toHaveBeenCalledOnce()],
     ['task.toggleSidebar', () => expect(spies.toggleInspector).toHaveBeenCalledOnce()],
-    ['palette.tasks', () => expect(useUi.getState().taskFinderOpen).toBe(true)],
+    ['palette.tasks', () => expect(useUi.getState().palette).toBe('tasks')],
     ['task.new', () => expect(m.openNewTask).toHaveBeenCalledWith('p1')],
     ['task.next', () => expect(active()).toBe('b')],
     ['task.prev', () => expect(active()).toBe('c')],

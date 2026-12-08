@@ -114,6 +114,22 @@ it never handles a key of its own.
   row.
 - `features/sidebar/taskSwitcher.ts` owns the walk and its recency order.
 
+## The palette
+
+| Key                       | Does                                                    |
+| ------------------------- | ------------------------------------------------------- |
+| ⌘K (Ctrl+K)               | find a task by name or project                          |
+| ⌘⇧P (Ctrl+Shift+P)        | the same box with `>`: run any command, its chord shown |
+| ⌘P (Ctrl+Shift+O, Ctrl+P) | open a file of the active task by name                  |
+
+- One box (`features/palette`): a leading `>` lists the commands, deleting it
+  goes back to tasks. `>` lists every `listed` command active in the pane
+  focused as the box opened, read once then; the box's own three are left out.
+- A chosen command or file runs once the box has given focus back
+  (`useModalLeave`), so a pane command acts on the pane it was opened from and
+  a file opened into the editor keeps focus there.
+- From a terminal on Windows and Linux only the Ctrl+Shift chords reach Dash.
+
 ## Writing a chord
 
 `'Meta+Shift+e'`, `'Ctrl+Alt+ArrowLeft'`, `'Meta+code:Backquote'`
