@@ -45,8 +45,14 @@ export interface TreeProps<R> {
   nodeOf: (row: R) => TreeNode;
   /** The row that reads as current (select tint, the default tab stop). */
   isSelected: (row: R, index: number) => boolean;
-  /** Open or close a branch (Right, Left). The caller owns which are open. */
+  /** Open or close a branch (Right, Left; Space and Enter on it). The
+   *  caller owns which are open. */
   onToggle: (row: R, index: number) => void;
+  /** Space on a leaf: show it without leaving the tree (a file's preview);
+   *  absent, Space opens it. */
+  onShowRow?: (row: R, index: number) => void;
+  /** Enter on a leaf: open it and move focus into what opened. */
+  onOpenRow?: (row: R, index: number) => void;
   /** Renders a row; an item spreads `ctx` into a `TreeRow`. */
   renderRow: (row: R, ctx: TreeRowContext, index: number) => React.ReactNode;
   /** A row's height before it is measured. */
@@ -69,15 +75,18 @@ export interface TreeProps<R> {
  * The app's one tree: the file trees and the left sidebar's projects and
  * tasks. Rows come in flat (the caller flattens its own model) and windowed,
  * so a repo-sized tree stays light, and move calmly as they change
- * (`VirtualList`). The tree owns focus (one tab stop, moved by the arrow
- * keys; `useRovingList`) and the selection's tint; the caller owns the rows,
- * which branches are open, and every row's look (`TreeRow`).
+ * (`VirtualList`). The tree owns focus and the keys (one tab stop and the
+ * list grammar; `useRovingList`) and the selection's tint; the caller owns
+ * the rows, which branches are open, what a row shows and opens, and every
+ * row's look (`TreeRow`).
  */
 export function Tree<R>({
   rows,
   nodeOf,
   isSelected,
   onToggle,
+  onShowRow,
+  onOpenRow,
   renderRow,
   estimateSize,
   reveal = null,
@@ -96,6 +105,8 @@ export function Tree<R>({
     selectedIndex,
     scrollToIndex: (index) => listRef.current?.scrollToIndex(index),
     onToggle: (index) => onToggle(rows[index]!, index),
+    onShow: onShowRow && ((index) => onShowRow(rows[index]!, index)),
+    onOpen: onOpenRow && ((index) => onOpenRow(rows[index]!, index)),
     // Rows come in above as one goes (a staged file and its Staged heading;
     // a task gone active, in the sidebar): the row beside it is the place.
     anchor: 'neighbour',
@@ -140,25 +151,20 @@ export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
     'children' | 'ref' | 'onClick' | 'onMouseDown' | 'onPointerDown'
   > & {
     ctx: TreeRowContext;
-    /** A click, or Enter / Space on the row itself (a control inside handles
-     *  its own keys): open a file, toggle a folder, select a task. Absent on a
-     *  row only its own controls act on. */
-    onActivate?: (e: React.MouseEvent | React.KeyboardEvent) => void;
-    /** Space's own action (Files: stage); absent, Space activates like Enter. */
-    onSpace?: () => void;
+    /** A click: open a file, toggle a folder, select a task. Absent on a row
+     *  only its own controls act on. Its keys are the tree's (`onShowRow`,
+     *  `onOpenRow`, `onToggle`). */
+    onActivate?: (e: React.MouseEvent) => void;
   };
 
 /**
  * A tree's row: `ListRow`'s look (`listRowParts`) on the tree's own
  * element, which holds the tree's semantics (treeitem, level, expanded, the
- * roving tab stop and its focus ring), the press, and Enter / Space; its
- * depth's indent and a branch's chevron (unless `leading` takes the slot).
+ * roving tab stop and its focus ring) and the press; its depth's indent and a branch's chevron (unless `leading` takes the slot).
  */
 export function TreeRow({
   ctx,
   onActivate,
-  onSpace,
-  onKeyDown,
   size,
   description,
   dimmed,
@@ -210,14 +216,6 @@ export function TreeRow({
       ref={ctx.rowRef}
       onFocus={(e) => e.target === e.currentTarget && ctx.onFocusRow()}
       onClick={onActivate}
-      onKeyDown={(e) => {
-        onKeyDown?.(e);
-        if (e.defaultPrevented) return;
-        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        if (e.key === ' ' && onSpace) onSpace();
-        else onActivate?.(e);
-      }}
     />
   );
 }

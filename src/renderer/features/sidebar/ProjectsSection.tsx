@@ -38,6 +38,7 @@ import {
   askDeleteTask,
   openNewTask,
   restoreTask,
+  selectTask,
   STATE_LABELS,
 } from '@renderer/features/tasks';
 import { askDeleteProject, openAddProject } from '@renderer/features/projects';
@@ -184,10 +185,10 @@ export function ProjectsSection() {
             dragging={projectDrag.draggingId === project.id}
             dimmed={!isActive && !open && !rollup}
             strong={isActive}
-            // A click selects and opens; Enter or Space selects and toggles.
-            onActivate={(e) => {
+            // A click selects and opens; the keys toggle it (the tree's).
+            onActivate={() => {
               selectProject(project.id);
-              if (e.type !== 'click' || !open) toggleFold(project.id);
+              if (!open) toggleFold(project.id);
             }}
             leading={
               <IconButton
@@ -393,6 +394,7 @@ export function ProjectsSection() {
           else if (row.kind === 'archived') toggleArchived(row.project.id);
           else if (row.kind === 'archivedProjects') setArchivedProjectsOpen((v) => !v);
         }}
+        onOpenRow={(row) => row.kind === 'task' && selectTask(row.task.projectId, row.task.id)}
         estimateSize={estimate}
         renderRow={renderRow}
       />

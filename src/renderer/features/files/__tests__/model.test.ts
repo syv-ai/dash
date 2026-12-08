@@ -573,8 +573,8 @@ describe('withViewed', () => {
 // (lib's treeKey) over treeNode's view of these rows, as FileTree hands them
 // over (headers and notes skipped; Right opens a folder, Left closes it or
 // steps out to its folder).
-const keyOn = (rows: readonly TreeRow[], index: number, key: string) =>
-  treeKey(rows.map(treeNode), index, key);
+const keyOn = (rows: readonly TreeRow[], index: number, key: string, typed?: string) =>
+  treeKey(rows.map(treeNode), index, key, typed);
 
 describe("treeNode under the Tree block's key handling", () => {
   const sections: TreeSection[] = [
@@ -604,7 +604,18 @@ describe("treeNode under the Tree block's key handling", () => {
     expect(keyOn(rows, 2, 'ArrowRight')).toBeNull();
   });
 
+  it('shows a file on Space, opens it on Enter, toggles a folder on either', () => {
+    expect(keyOn(rows, 2, ' ')).toEqual({ show: 2 });
+    expect(keyOn(rows, 2, 'Enter')).toEqual({ open: 2 });
+    expect(keyOn(rows, 1, ' ')).toEqual({ toggle: 1 });
+  });
+
+  it('finds a row by the name it shows', () => {
+    expect(keyOn(rows, 1, 'b', 'b')).toEqual({ focus: 3 });
+    expect(keyOn(rows, 3, 'x', 'x')).toEqual({ focus: 2 });
+  });
+
   it('leaves other keys to the row', () => {
-    expect(keyOn(rows, 2, 'Enter')).toBeNull();
+    expect(keyOn(rows, 2, 'Tab')).toBeNull();
   });
 });

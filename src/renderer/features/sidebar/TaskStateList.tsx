@@ -6,6 +6,7 @@ import type { AgentState } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { openAddProject } from '@renderer/features/projects';
+import { selectTask } from '@renderer/features/tasks';
 import { LAUNCHED_AT, taskGroups, type TaskStateRow } from './taskStates';
 import { taskTreeRows, type TaskTreeRow } from './taskTree';
 import { TaskCard } from './TaskCard';
@@ -50,6 +51,7 @@ export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
       className="min-h-0 flex-1"
       isSelected={(r) => r.kind === 'task' && r.row.task.id === activeTaskId}
       onToggle={() => setSleepingOpen(!sleepingOpen)}
+      onOpenRow={(r) => r.kind === 'task' && selectTask(r.row.task.projectId, r.row.task.id)}
       estimateSize={estimate}
       renderRow={(r, ctx) => {
         if (r.kind === 'gap') return <div className="h-4" />;

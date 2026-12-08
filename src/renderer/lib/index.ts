@@ -33,8 +33,8 @@ export {
   submitChord,
 } from './keys';
 export type { KeyLike } from './keys';
-export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey } from './treeNav';
-export type { TreeNode } from './treeNav';
+export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey, typeAhead } from './treeNav';
+export type { TreeKeyAction, TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';
 export { heldAcrossRail } from './railCrossing';

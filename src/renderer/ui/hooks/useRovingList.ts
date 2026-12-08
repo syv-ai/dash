@@ -1,7 +1,8 @@
 import type * as React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
+import { tabStopKey, type TreeNode } from '@renderer/lib';
 import { RowFocus, type RowAnchor } from './rowFocus';
+import { RowKeys } from './rowKeys';
 
 /** A focus trap around the list. */
 const DIALOG = '[role=dialog], [role=alertdialog]';
@@ -10,10 +11,12 @@ const DIALOG = '[role=dialog], [role=alertdialog]';
 const PENDING_FRAMES = 3;
 
 /**
- * A list's roving focus, `lib/treeNav`'s model (`Tree`, the commit graph):
- * one Tab stop (the row last focused while it is shown, else the selected
- * one, else the first); the arrow keys and Home/End move the focus, Right and
- * Left open and close a branch (`onToggle`).
+ * A list's roving focus and its keys, `lib/treeNav`'s grammar, the same in
+ * every list (`Tree`, the commit graph, PRs, Threads): one Tab stop (the row
+ * last focused while it is shown, else the selected one, else the first);
+ * the arrow keys and Home/End move the focus, Right and Left open and close
+ * a branch (`onToggle`), Space shows a row (`onShow`), Enter opens it
+ * (`onOpen`), and typing jumps to the row whose label starts with it.
  *
  * - `focusRow(index)` scrolls a windowed list to a row (`scrollToIndex`) and
  *   focuses it, as it renders if it isn't yet; `scrollTo(index)` only scrolls.
@@ -29,6 +32,8 @@ export function useRovingList({
   selectedIndex,
   scrollToIndex,
   onToggle,
+  onShow,
+  onOpen,
   anchor = 'index',
 }: {
   /** Every row as the keys see it, in order. */
@@ -37,8 +42,12 @@ export function useRovingList({
   selectedIndex: number;
   /** A windowed list's scroll to a row, so it renders. */
   scrollToIndex?: (index: number) => void;
-  /** Open or close a branch (Right, Left). */
+  /** Open or close a branch (Right, Left; Space and Enter on it). */
   onToggle?: (index: number) => void;
+  /** Space on a leaf: show it without leaving the list; absent, Space opens. */
+  onShow?: (index: number) => void;
+  /** Enter on a leaf: open it and go into what opened. */
+  onOpen?: (index: number) => void;
   /** Where a gone row's focus goes; read once, as the list mounts. */
   anchor?: RowAnchor;
 }) {
@@ -106,22 +115,16 @@ export function useRovingList({
     const listRef = (el: HTMLElement | null) => {
       listEl.current = el;
     };
-    return { focusRow, scrollTo, rowRef, listRef, refs };
+    return { focusRow, scrollTo, rowRef, listRef, refs, keys: new RowKeys() };
   });
-  const { focusRow, scrollTo, rowRef, listRef, refs } = list;
+  const { focusRow, scrollTo, rowRef, listRef, refs, keys } = list;
   useEffect(() => {
     const keys = new Set(nodes.map((n) => n.key));
     for (const key of refs.keys()) if (!keys.has(key)) refs.delete(key);
   }, [nodes, refs]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return;
-    const index = nodes.findIndex((n) => n.key === (e.target as HTMLElement).dataset.key);
-    const action = index < 0 ? null : treeKey(nodes, index, e.key);
-    if (!action) return;
-    e.preventDefault();
-    if ('focus' in action) focusRow(action.focus);
-    else onToggle?.(action.toggle);
+    keys.handle(e, nodes, { focus: focusRow, toggle: onToggle, show: onShow, open: onOpen });
   };
 
   return { tabStop, focusRow, scrollTo, rowRef, listRef, focused: setFocusKey, onKeyDown };

@@ -64,19 +64,14 @@ export interface TreeItemProps {
   badges: FileBadges | undefined;
   /** Hover actions; null: the default (copy the relative path). */
   actions: React.ReactNode;
-  /** Space: the row's own toggle (Files' stage); absent, Space opens it. */
-  onSpace?: () => void;
   canOpenToSide: boolean;
-  /** A file: open it (a click previews, ⌥ to the side). A folder: toggle. */
+  /** A file: open it (a click previews, ⌥ to the side). A folder: toggle.
+   *  Its keys are the tree's (`FileTree`). */
   onActivate: (opts?: OpenOptions) => void;
   /** Open one of a file's notes in the editor (its badge opens the first);
    *  absent: the badge only counts. */
   onOpenComment?: (path: string, commentId: string) => void;
 }
-
-/** A file row's Enter pins the file and takes the keyboard into it; a click (or Space) previews it, ⌥ to the side. */
-const fileOpen = (e: React.MouseEvent | React.KeyboardEvent): OpenOptions =>
-  'key' in e && e.key === 'Enter' ? { focus: true } : { toSide: e.altKey, preview: true };
 
 /** A file tree's row (a `TreeRow`): its name, line and status columns,
  *  badges, hover actions and right-click menu. Everything a file tree varies
@@ -89,7 +84,6 @@ export function TreeItem({
   quiet,
   badges,
   actions,
-  onSpace,
   canOpenToSide,
   onActivate,
   onOpenComment,
@@ -108,8 +102,7 @@ export function TreeItem({
       changed={isChanged(row)}
       title={folder ? undefined : path}
       className="group/swap relative cursor-pointer"
-      onActivate={(e) => onActivate(folder ? undefined : fileOpen(e))}
-      onSpace={onSpace}
+      onActivate={(e) => onActivate(folder ? undefined : { toSide: e.altKey, preview: true })}
       onDoubleClick={folder ? undefined : () => onActivate()}
       trailing={
         <>
@@ -351,11 +344,6 @@ function CommentBadge({
           onClick={(e) => {
             e.stopPropagation();
             onOpen();
-          }}
-          // The row's own keys (Enter opens it, Space its toggle) stay off
-          // the button's.
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
           }}
           onDoubleClick={(e) => e.stopPropagation()}
         >

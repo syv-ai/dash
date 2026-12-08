@@ -1,7 +1,8 @@
 /*
- * A tree's keyboard model, pure: what a key does on a row of any tree drawn
- * as one flat list of rows (`ui/Tree`): the file trees, the left sidebar's
- * projects and tasks. A tree maps its own rows onto `TreeNode`s.
+ * Every list's keyboard model, pure: what a key does on a row of any list
+ * drawn as one flat list of rows (`ui/Tree`, `useRovingList`): the file
+ * trees, History, the PRs, Threads, the left sidebar's projects and tasks.
+ * A list maps its own rows onto `TreeNode`s.
  */
 
 /** A row as the keyboard sees it. */
@@ -14,18 +15,61 @@ export interface TreeNode {
   open?: boolean;
   /** The arrow keys land on it: items do; headings, notes and gaps don't. */
   focusable: boolean;
+  /** What type-ahead matches; absent: typing never lands on it. */
+  label?: string;
 }
 
 /** What a key does on the focused row (an index into the rows): focus
- *  another, or open or close a branch. Null: not the tree's key. */
-export type TreeKeyAction = { focus: number } | { toggle: number } | null;
+ *  another, open or close a branch, show a row without leaving the list
+ *  (Space), or open it and go into it (Enter). Null: not the list's key. */
+export type TreeKeyAction =
+  | { focus: number }
+  | { toggle: number }
+  | { show: number }
+  | { open: number }
+  | null;
+
+/** A pause longer than this starts a new type-ahead search. */
+const TYPE_AHEAD_MS = 700;
+
+/** The type-ahead search after `char` typed at `now`: added to the last, or new after a pause. */
+export function typeAhead(
+  prev: { text: string; at: number },
+  char: string,
+  now: number,
+): { text: string; at: number } {
+  const text = now - prev.at > TYPE_AHEAD_MS ? char : prev.text + char;
+  return { text, at: now };
+}
+
+/** The next focusable row whose label starts with `typed`, wrapping: from the
+ *  row itself while a search grows ("re" stays on "README"), past it for one
+ *  letter, which a letter pressed again cycles ("rr" is "r" twice). */
+function typedRow(rows: readonly TreeNode[], index: number, typed: string): number | null {
+  const cycling = [...typed].every((c) => c === typed[0]);
+  const text = (cycling ? typed[0]! : typed).toLowerCase();
+  const from = cycling ? 1 : 0;
+  for (let n = from; n < rows.length + from; n++) {
+    const i = (index + n) % rows.length;
+    const row = rows[i]!;
+    if (row.focusable && row.label?.toLowerCase().startsWith(text)) return i;
+  }
+  return null;
+}
 
 const isBranch = (row: TreeNode | undefined) => row?.open !== undefined;
 
 /** Arrow keys walk the focusable rows, Home and End jump to the ends; Right
  *  opens a branch (then steps in), Left closes it (or steps out to the
- *  branch holding the row). */
-export function treeKey(rows: readonly TreeNode[], index: number, key: string): TreeKeyAction {
+ *  branch holding the row). Space and Enter toggle a branch; on a leaf Space
+ *  shows it and Enter opens it. A printable key, with the search it makes
+ *  (`typed`, from `typeAhead`), jumps to the row it names. */
+export function treeKey(
+  rows: readonly TreeNode[],
+  index: number,
+  key: string,
+  typed?: string,
+): TreeKeyAction {
   const step = (from: number, dir: 1 | -1) => {
     for (let i = from + dir; i >= 0 && i < rows.length; i += dir) if (rows[i]!.focusable) return i;
     return null;
@@ -55,8 +99,13 @@ export function treeKey(rows: readonly TreeNode[], index: number, key: string): 
       }
       return null;
     }
+    case ' ':
+    case 'Enter':
+      if (!row?.focusable) return null;
+      if (isBranch(row)) return { toggle: index };
+      return key === ' ' ? { show: index } : { open: index };
     default:
-      return null;
+      return typed && key.length === 1 && rows.length > 0 ? to(typedRow(rows, index, typed)) : null;
   }
 }
 

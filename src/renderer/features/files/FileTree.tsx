@@ -142,6 +142,13 @@ export function FileTree({
       gapAbove={gapAbove}
       isSelected={(row) => isSelected(row, selected)}
       onToggle={(row) => row.kind === 'folder' && toggle(row)}
+      onShowRow={(row) => {
+        if (row.kind !== 'file') return;
+        const space = spaceAction?.(row);
+        if (space) space();
+        else onOpenFile(row, { preview: true });
+      }}
+      onOpenRow={(row) => row.kind === 'file' && onOpenFile(row, { focus: true })}
       estimateSize={estimate}
       renderRow={(row, ctx) => {
         if (row.kind === 'section') return <TreeHeading>{row.label}</TreeHeading>;
@@ -156,7 +163,6 @@ export function FileTree({
             quiet={row.kind === 'file' && !!quiet?.has(path)}
             badges={row.kind === 'file' ? badges?.get(path) : undefined}
             actions={actions?.(row) ?? null}
-            onSpace={spaceAction?.(row) ?? undefined}
             canOpenToSide={canOpenToSide}
             onActivate={(opts) => (row.kind === 'file' ? onOpenFile(row, opts) : toggle(row))}
             onOpenComment={onOpenComment}

@@ -532,8 +532,9 @@ export function rowColumns(cols: TreeColumns, filled: FilledColumns): TreeColumn
 
 // ── Keys ─────────────────────────────────────────────────────
 
-/** A row as the shared tree's keyboard sees it (`ui/treeNav`): a section's
- *  header sits outside the levels, a note is passed over, a folder is a branch. */
+/** A row as the shared tree's keyboard sees it (`lib/treeNav`): a section's
+ *  header sits outside the levels, a note is passed over, a folder is a
+ *  branch; typing finds a row by the name it shows. */
 export function treeNode(row: TreeRow): TreeNode {
   switch (row.kind) {
     case 'section':
@@ -541,8 +542,8 @@ export function treeNode(row: TreeRow): TreeNode {
     case 'note':
       return { key: row.key, depth: row.depth, focusable: false };
     case 'folder':
-      return { key: row.key, depth: row.depth, open: row.open, focusable: true };
+      return { key: row.key, depth: row.depth, open: row.open, focusable: true, label: row.name };
     case 'file':
-      return { key: row.key, depth: row.depth, focusable: true };
+      return { key: row.key, depth: row.depth, focusable: true, label: row.file.name };
   }
 }

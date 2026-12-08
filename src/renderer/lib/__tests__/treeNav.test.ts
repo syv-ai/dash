@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { nearestFocusable, nearestSurvivor, tabStopKey, treeKey, type TreeNode } from '../treeNav';
+import {
+  nearestFocusable,
+  nearestSurvivor,
+  tabStopKey,
+  treeKey,
+  typeAhead,
+  type TreeNode,
+} from '../treeNav';
 
 const branch = (key: string, depth: number, open: boolean): TreeNode => ({
   key,
@@ -52,8 +59,66 @@ describe('treeKey', () => {
   });
 
   it('leaves other keys, and rows the keys never land on, to the row', () => {
-    expect(treeKey(rows, 2, 'Enter')).toBeNull();
+    expect(treeKey(rows, 2, 'Tab')).toBeNull();
     expect(treeKey(rows, 0, 'ArrowLeft')).toBeNull();
+    expect(treeKey(rows, 0, 'Enter')).toBeNull();
+  });
+
+  it('toggles a branch on Space and Enter; shows a leaf on Space, opens it on Enter', () => {
+    expect(treeKey(rows, 5, ' ')).toEqual({ toggle: 5 });
+    expect(treeKey(rows, 1, 'Enter')).toEqual({ toggle: 1 });
+    expect(treeKey(rows, 2, ' ')).toEqual({ show: 2 });
+    expect(treeKey(rows, 2, 'Enter')).toEqual({ open: 2 });
+  });
+
+  it('is null on an empty list, whatever the key', () => {
+    for (const key of ['ArrowDown', 'Home', ' ', 'Enter', 'r'])
+      expect(treeKey([], 0, key, 'r')).toBeNull();
+  });
+});
+
+describe('type-ahead', () => {
+  const named = (key: string, label: string, focusable = true): TreeNode => ({
+    key,
+    depth: 0,
+    focusable,
+    label,
+  });
+  const files = [
+    named('a', 'app.ts'),
+    named('r1', 'routes.ts'),
+    named('hidden', 'Reports', false),
+    named('readme', 'README.md'),
+    named('u', 'util.ts'),
+  ];
+
+  it('lands on the next row starting with what was typed, case aside', () => {
+    expect(treeKey(files, 0, 'r', 'r')).toEqual({ focus: 1 });
+    // The second letter keeps searching from the row the first landed on.
+    expect(treeKey(files, 1, 'e', 're')).toEqual({ focus: 3 });
+  });
+
+  it('a single letter moves past the row it is on, wrapping, skipping rows the keys never land on', () => {
+    expect(treeKey(files, 1, 'r', 'r')).toEqual({ focus: 3 });
+    expect(treeKey(files, 3, 'r', 'r')).toEqual({ focus: 1 });
+    expect(treeKey(files, 4, 'a', 'a')).toEqual({ focus: 0 });
+  });
+
+  it('a letter pressed again cycles its rows', () => {
+    expect(treeKey(files, 1, 'r', 'rr')).toEqual({ focus: 3 });
+  });
+
+  it('is null with no row to match, or no label to match on', () => {
+    expect(treeKey(files, 0, 'z', 'z')).toBeNull();
+    expect(treeKey(rows, 1, 't', 't')).toBeNull();
+    expect(treeKey(files, 0, 'r')).toBeNull();
+  });
+
+  it('typing builds one search, which starts again after a pause', () => {
+    const r = typeAhead({ text: '', at: 0 }, 'r', 1000);
+    const re = typeAhead(r, 'e', 1500);
+    expect(re).toEqual({ text: 're', at: 1500 });
+    expect(typeAhead(re, 'r', 2300)).toEqual({ text: 'r', at: 2300 });
   });
 });
 
