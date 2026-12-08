@@ -13,7 +13,8 @@
 // shown pane and the direction chords land in a pane or leave focus be.
 // The view chords show History and Files from the terminal with focus on the
 // list's row, and from there Space, Enter and Escape go as on any row. The
-// next-tab chord steps the editor's tabs, and a closed tab reopens.
+// next-tab chord steps the editor's tabs, and a closed tab reopens. Ctrl+Tab
+// held lists the tasks and switches only on Ctrl's release (switcherChecks).
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -651,4 +652,84 @@ async function tabKeys({ run, check, press }) {
   await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
   await press(ESCAPE);
   await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
+}
+
+const CONTROL = { key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 };
+const CTRL_TAB = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: CTRL };
+
+/**
+ * Ctrl+Tab held: the overlay lists the walk with the landing task selected
+ * and nothing switches; Ctrl's release switches to that task, in a pane of
+ * its own. cdp.mjs calls this once both fixture tasks have run.
+ */
+export async function switcherChecks({ inPage, check, send }) {
+  // The fixture's Claude Code stub reports no activity, so no session reads
+  // as live: two stand in for the walk, and go as the check ends.
+  const seeded = await inPage(() => {
+    const { useProjects, useRuntime } = window.__dashSmoke;
+    const ids = Object.values(useProjects.getState().tasksByProject)
+      .flat()
+      .map((t) => t.id)
+      .slice(0, 2);
+    const was = useRuntime.getState().taskActivity;
+    useRuntime.setState({
+      taskActivity: { ...was, ...Object.fromEntries(ids.map((id) => [id, { state: 'idle' }])) },
+    });
+    return ids.filter((id) => !(id in was));
+  });
+  const unseed = () =>
+    inPage((ids) => {
+      const { useRuntime } = window.__dashSmoke;
+      const rest = { ...useRuntime.getState().taskActivity };
+      for (const id of ids) delete rest[id];
+      useRuntime.setState({ taskActivity: rest });
+    }, seeded);
+  const read = () =>
+    inPage(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      const overlay = document.querySelector('[aria-label="Switch task"]');
+      return {
+        active: window.__dashSmoke.useProjects.getState().activeTaskId,
+        rows: overlay ? overlay.querySelectorAll('[data-key]').length : 0,
+        landing: overlay?.querySelector('[data-selected=true]')?.dataset.key ?? null,
+        pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
+      };
+    });
+  const tab = async () => {
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...CTRL_TAB });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...CTRL_TAB });
+  };
+  const before = await read();
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...CONTROL, modifiers: CTRL });
+  await tab();
+  const first = await read();
+  await tab();
+  const held = await read();
+  check(
+    first.rows >= 2 &&
+      first.landing &&
+      first.landing !== before.active &&
+      held.rows === first.rows &&
+      held.landing &&
+      held.active === before.active,
+    `keyboard: Ctrl+Tab held lists the tasks, the landing one selected, and switches nothing (${JSON.stringify({ before, first, held })})`,
+  );
+  await tab();
+  const landing = (await read()).landing;
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...CONTROL });
+  const after = await inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 30 && !document.activeElement?.closest('[data-pane]'); i++) await wait(100);
+    await wait(400);
+    return {
+      active: window.__dashSmoke.useProjects.getState().activeTaskId,
+      overlay: !!document.querySelector('[aria-label="Switch task"]'),
+      pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
+    };
+  });
+  check(
+    landing && after.active === landing && !after.overlay && after.pane,
+    `keyboard: Ctrl's release lands on the highlighted task, focus in its pane (${JSON.stringify({ landing, after })})`,
+  );
+  await unseed();
 }

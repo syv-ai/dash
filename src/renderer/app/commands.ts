@@ -1,103 +1,14 @@
-import { ipc, onSelect, type StoreModule } from '@renderer/platform';
+import { ipc, type StoreModule } from '@renderer/platform';
 import { commands, focus, type Command } from '@renderer/state/keyboard';
-import { rotationTasksOf, selectActiveTask, useProjects } from '@renderer/state/projects';
-import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
-import { useSettings } from '@renderer/state/settings';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
 import type { LayoutActions } from './layout/layoutStore';
 
 /*
  * The shell's commands: its panels (the layout's, which hold their handles),
- * the terminal, Escape's way back and its ladder over the app's overlays, and Ctrl+Tab's walk
- * over the most recent tasks.
+ * the terminal, and Escape's way back and its ladder over the app's overlays.
  */
-
-/**
- * MRU cycling for Ctrl+Tab. A single tap toggles the two most recent tasks;
- * holding Ctrl and tapping Tab walks a frozen snapshot, and releasing Ctrl
- * commits the landing task to the front.
- */
-class TaskCycle {
-  private mru: string[] = [];
-  private walk: { snapshot: string[]; pointer: number } | null = null;
-
-  /** An ordinary task switch: to the front of the MRU, except while a walk
-   *  previews, so the snapshot it steps through stays stable. */
-  viewed(taskId: string): void {
-    if (this.walk) return;
-    this.mru = [taskId, ...this.mru.filter((id) => id !== taskId)];
-  }
-
-  /**
-   * One Tab of a walk over `eligible` (the rotation's task ids): starts a walk
-   * ordered by recency on the first, then steps. The id to land on, or
-   * undefined when fewer than two are eligible.
-   */
-  step(eligible: readonly string[], activeTaskId: string | null, direction: 1 | -1) {
-    if (!this.walk) {
-      if (eligible.length < 2) return undefined;
-      const pos = new Map(this.mru.map((id, i) => [id, i]));
-      const snapshot = [...eligible].sort(
-        (a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity),
-      );
-      // Begin at the active task (MRU[0]); if it isn't eligible, start at -1
-      // so the first forward step still lands on snapshot[0].
-      this.walk = { snapshot, pointer: snapshot.indexOf(activeTaskId ?? '') };
-    }
-    const walk = this.walk;
-    const n = walk.snapshot.length;
-    walk.pointer = (walk.pointer + direction + n) % n;
-    return walk.snapshot[walk.pointer];
-  }
-
-  /** Ctrl released (or the window blurred mid-walk): the landed task goes
-   *  to the front of the MRU and the walk ends. */
-  commit(): void {
-    const walk = this.walk;
-    if (!walk) return;
-    const landed = walk.snapshot[walk.pointer]!;
-    this.mru = [landed, ...this.mru.filter((id) => id !== landed)];
-    this.walk = null;
-  }
-}
-
-/** Commits a walk when Ctrl is released or the window loses focus. */
-function bindCycleCommit(
-  target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
-  commit: () => void,
-): () => void {
-  const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === 'Control') commit();
-  };
-  target.addEventListener('keyup', onKeyUp);
-  target.addEventListener('blur', commit);
-  return () => {
-    target.removeEventListener('keyup', onKeyUp);
-    target.removeEventListener('blur', commit);
-  };
-}
-
-/** One step of the walk, switching to the task it lands on as it goes. */
-function cycleRotation(cycle: TaskCycle, direction: 1 | -1): void {
-  const { tasksByProject, activeTaskId, setActiveProject, setActiveTask } = useProjects.getState();
-  const settings = useSettings.getState();
-  const rotation = rotationTasksOf(
-    tasksByProject,
-    liveSessionIds(useRuntime.getState().taskActivity),
-    settings.rotationExclusions,
-    settings.rotationOrder,
-  );
-  const landing = cycle.step(
-    rotation.map((t) => t.id),
-    activeTaskId,
-    direction,
-  );
-  const next = rotation.find((t) => t.id === landing);
-  if (!next) return;
-  setActiveProject(next.projectId);
-  setActiveTask(next.id);
-}
 
 /** What Escape closes now: the top-most thing open, or null with nothing to close. */
 function backStep(layout: LayoutActions): (() => void) | null {
@@ -122,7 +33,7 @@ function backStep(layout: LayoutActions): (() => void) | null {
   return null;
 }
 
-function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Command[] {
+function shellCommands(layout: LayoutActions): readonly Command[] {
   return [
     {
       id: 'app.toggleSidebar',
@@ -174,44 +85,14 @@ function shellCommands(layout: LayoutActions, cycle: TaskCycle): readonly Comman
       keys: { darwin: ['Meta+Shift+w'], other: ['Ctrl+Shift+w'] },
       run: () => ipc().closeWindow(),
     },
-    // Taken on auto-repeat too, and run once: one step per physical press,
-    // like the OS's own app switcher.
-    {
-      id: 'task.switchNext',
-      label: 'Next active task',
-      category: 'Tasks',
-      keys: { darwin: ['Ctrl+Tab'], other: ['Ctrl+Tab'] },
-      rebindable: false,
-      run: () => cycleRotation(cycle, 1),
-    },
-    {
-      id: 'task.switchPrev',
-      label: 'Previous active task',
-      category: 'Tasks',
-      keys: { darwin: ['Ctrl+Shift+Tab'], other: ['Ctrl+Shift+Tab'] },
-      rebindable: false,
-      run: () => cycleRotation(cycle, -1),
-    },
   ];
 }
 
-/** The shell's commands and Ctrl+Tab's MRU, kept from every task switch and committed on Ctrl's release. */
+/** The shell's commands. */
 export const shellCommandsModule = (layout: LayoutActions): StoreModule => ({
   name: 'shellCommands',
-  after: ['keyboard', 'settings', 'runtime', 'projects', 'git'],
+  after: ['keyboard', 'projects', 'git'],
   init({ add }) {
-    const cycle = new TaskCycle();
-    add(
-      onSelect(
-        useProjects,
-        (s) => s.activeTaskId,
-        (id) => {
-          if (id) cycle.viewed(id);
-        },
-        { immediate: true },
-      ),
-    );
-    add(commands.register(shellCommands(layout, cycle)));
-    add(bindCycleCommit(window, () => cycle.commit()));
+    add(commands.register(shellCommands(layout)));
   },
 });

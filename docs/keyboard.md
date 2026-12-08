@@ -12,7 +12,7 @@ command id, and only the ones they changed.
 - The feature that owns the action declares it in its `commands.ts` and
   registers the list in its own store module's `init`
   (`add(commands.register(list))`, with `'keyboard'` in its `after`). The
-  shell's own commands (panels, Escape, Ctrl+Tab) are `app/commands.ts`'.
+  shell's own commands (panels, Escape, the terminal) are `app/commands.ts`'.
 - `run` does the action; `enabled` says when there is nothing to act on (no
   git, no such task). An inert command leaves the key alone, so it still
   reaches the focused element.
@@ -100,6 +100,19 @@ it never handles a key of its own.
 - The tab steps never act in the agent terminal. Review mode's file steps
   and Leave review mode have no default chord (⌥ with F7 and F8 is
   Monaco's); Settings binds them.
+
+## Switching tasks
+
+- Ctrl+Tab (Ctrl+Shift+Tab back) walks the tasks with a live session, most
+  recent first, from a snapshot taken at the first Tab. A step moves the
+  highlight only; the task switches when Ctrl is released, and opens in the
+  pane it was left in. A tap toggles the two most recent.
+- Held past `duration-quick`, an overlay lists the walk (name, project,
+  agent state), the landing task selected. It takes no focus and no pointer.
+- The window losing focus cancels the walk; nothing switches. There is no
+  cancel key (Ctrl+Esc is the Start menu on Windows): step back to the first
+  row.
+- `features/sidebar/taskSwitcher.ts` owns the walk and its recency order.
 
 ## Writing a chord
 

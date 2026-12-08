@@ -4,7 +4,6 @@ import { runInit, type Teardown } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
-import { useRuntime } from '@renderer/state/runtime';
 import { commands, focus, keyboardModule } from '@renderer/state/keyboard';
 import { gitCommands, useGit } from '@renderer/features/git';
 import { sidebarCommands } from '@renderer/features/sidebar';
@@ -18,8 +17,7 @@ import { createLayout } from '../layout/layoutStore';
 /*
  * The app's commands, as the person meets them: each run through the
  * registry, the real stores, and the layout's actions spied on. What each
- * does, what Escape closes, the digit jumps, and Ctrl+Tab's walk over the
- * most recent tasks. Who gets a key first is resolve.test.ts's.
+ * does, what Escape closes and the digit jumps. Who gets a key first is resolve.test.ts's.
  */
 
 const m = vi.hoisted(() => ({
@@ -78,21 +76,12 @@ function press({ tag = 'DIV', ...init }: Partial<KeyboardEvent> & { tag?: string
   fire('keydown', e);
   return e;
 }
-const ctrlTab = (shiftKey = false) => run(shiftKey ? 'task.switchPrev' : 'task.switchNext');
-const releaseCtrl = () => fire('keyup', { key: 'Control' });
 
 const task = (id: string, projectId = 'p1'): Task =>
   ({ id, projectId, name: id, path: `/w/${id}` }) as Task;
 const project = (id: string): Project =>
   ({ id, name: id, path: `/${id}`, isGitRepo: true }) as Project;
 const active = () => useProjects.getState().activeTaskId;
-/** Show `ids` one after another, as picking them in the sidebar does. */
-const view = (...ids: string[]) => ids.forEach((id) => useProjects.setState({ activeTaskId: id }));
-/** The tasks with a live session: the ones Ctrl+Tab walks. */
-const live = (...ids: string[]) =>
-  useRuntime.setState({
-    taskActivity: Object.fromEntries(ids.map((id) => [id, { state: 'idle' }])) as never,
-  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -128,7 +117,6 @@ beforeEach(() => {
     activeTaskId: 'a',
     isCreatingTask: false,
   });
-  live('a', 'b', 'c');
   layout = createLayout();
   const spy = (name: Spied, value?: unknown) =>
     vi.spyOn(layout.actions, name).mockImplementation((() => value) as never);
@@ -365,85 +353,6 @@ describe('commands: digit jumps', () => {
     press({ ctrlKey: true, shiftKey: true, key: '!', code: 'Digit2' });
     expect(active()).toBe('a');
     expect(useProjects.getState().activeProjectId).toBe('p1');
-  });
-});
-
-describe('commands: Ctrl+Tab walks the most recent tasks', () => {
-  it('a single tap lands on the last-viewed task, a second tap toggles back', () => {
-    view('b', 'c');
-    ctrlTab();
-    expect(active()).toBe('b');
-    releaseCtrl();
-    ctrlTab();
-    expect(active()).toBe('c');
-  });
-
-  it('a held walk goes deeper and wraps, Shift steps back; only the landing task moves to the front', () => {
-    view('b', 'c');
-    ctrlTab();
-    ctrlTab();
-    expect(active()).toBe('a');
-    ctrlTab();
-    expect(active()).toBe('c');
-    ctrlTab(true);
-    expect(active()).toBe('a');
-    releaseCtrl();
-    // The order is now a, c, b: a tap goes to c, a held second Tab on to b.
-    ctrlTab();
-    expect(active()).toBe('c');
-    ctrlTab();
-    expect(active()).toBe('b');
-  });
-
-  it('a blur ends the walk too; another key up does not', () => {
-    view('b', 'c');
-    ctrlTab();
-    fire('keyup', { key: 'Shift' });
-    ctrlTab();
-    expect(active()).toBe('a');
-    fire('blur');
-    // a landed and leads now: a tap goes back to c.
-    ctrlTab();
-    expect(active()).toBe('c');
-  });
-
-  it('ignores auto-repeat but still takes the key', () => {
-    const e = press({ ctrlKey: true, key: 'Tab', repeat: true });
-    expect(active()).toBe('a');
-    expect(e.preventDefault).toHaveBeenCalled();
-  });
-
-  it('works from a text field and even when a component already handled the key', () => {
-    press({ ctrlKey: true, key: 'Tab', tag: 'TEXTAREA', defaultPrevented: true });
-    expect(active()).toBe('b');
-  });
-
-  it('is not a walk with ⌘ or ⌥ held', () => {
-    press({ ctrlKey: true, metaKey: true, key: 'Tab' });
-    press({ ctrlKey: true, altKey: true, key: 'Tab' });
-    expect(active()).toBe('a');
-  });
-
-  it('with fewer than two tasks live there is no walk', () => {
-    live('a');
-    ctrlTab();
-    expect(active()).toBe('a');
-  });
-
-  it('from a task outside the rotation, the first step lands on the most recent', () => {
-    view('b', 'd');
-    ctrlTab();
-    expect(active()).toBe('b');
-  });
-
-  it('tasks never viewed sort after viewed ones, in rotation order', () => {
-    view('b');
-    live('b', 'c', 'd');
-    useSettings.setState({ rotationOrder: ['d', 'c', 'b'] });
-    ctrlTab();
-    expect(active()).toBe('d');
-    ctrlTab();
-    expect(active()).toBe('c');
   });
 });
 

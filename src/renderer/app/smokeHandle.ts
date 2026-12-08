@@ -13,6 +13,7 @@ import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { confirm, ipc, openLink, setLinkHandler, toast, unwrap } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { RAIL_PX } from '@renderer/ui/components';
@@ -50,6 +51,7 @@ export const dashSmoke = {
   useLayout,
   useListFold,
   useProjects,
+  useRuntime,
   useSettings,
   useUi,
   useWhatsNew,

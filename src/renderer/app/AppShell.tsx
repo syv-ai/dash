@@ -12,7 +12,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
-import { LeftSidebar, TaskFinderHost } from '@renderer/features/sidebar/views';
+import { LeftSidebar, TaskFinderHost, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
 import {
   AdoSetupHost,
@@ -174,6 +174,7 @@ export function App() {
       <TaskSettingsHost />
       <ProjectSettingsHost />
       <TaskFinderHost />
+      <TaskSwitcherOverlay />
       <SettingsHost />
       <DeleteTaskHost />
       <DeleteProjectHost />

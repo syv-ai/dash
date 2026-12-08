@@ -67,7 +67,7 @@ import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from 
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
-import { keyboardChecks } from './keyboard.mjs';
+import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -369,6 +369,7 @@ async function run() {
     await sleep(400);
   }
   await checkBus(`after switching tasks ${TASK_SWITCHES} times`);
+  await switcherChecks(ctx);
 
   await navigate(null);
   check(await appShown(ctx), 'the app is back after a reload');

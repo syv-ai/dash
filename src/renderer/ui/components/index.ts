@@ -7,6 +7,7 @@ export { Dot } from './Dot';
 export type { DotTone } from './Dot';
 export { DrawerBar } from './DrawerBar';
 export { Expandable } from './Expandable';
+export { Glance } from './Glance';
 export { HeldFrame } from './HeldFrame';
 export { HoverSwapSlot } from './HoverSwapSlot';
 export { IconButton } from './IconButton';

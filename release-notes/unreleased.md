@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Every list takes the same keys: Space previews, Enter opens, typing jumps to a row; ⌘↵ stages a file.
 - **Keyboard:** ⌘⌥ + arrow (Ctrl+Alt on Windows/Linux) moves between panes, F6 walks them, and ⌘\` goes to the terminal and back.
 - **Keyboard:** ⌘⇧E, H, I and R show Files, History, Agent and PRs; ⌘⇧[ and ] step tabs, ⌘⇧T reopens one, ⌘\ splits.
+- **Keyboard:** Holding Ctrl+Tab lists your tasks and switches when you release Ctrl, to the one highlighted.

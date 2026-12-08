@@ -8,6 +8,7 @@ import {
 import { useUi } from '@renderer/state/ui';
 import { openNewTask } from '@renderer/features/tasks';
 import { newTaskProjectId } from './taskStates';
+import { taskSwitcher } from './taskSwitcher';
 
 const projects = () => useProjects.getState();
 const activeTasks = () => selectActiveProjectTasks(projects());
@@ -62,6 +63,24 @@ export const sidebarCommands: readonly Command[] = [
     category: 'Tasks',
     keys: { darwin: ['Meta+k'], other: ['Ctrl+k'] },
     run: () => useUi.getState().setTaskFinderOpen((v) => !v),
+  },
+  // Taken on auto-repeat too, and run once: one step per physical press,
+  // like the OS's own app switcher.
+  {
+    id: 'task.switchNext',
+    label: 'Next active task',
+    category: 'Tasks',
+    keys: { darwin: ['Ctrl+Tab'], other: ['Ctrl+Tab'] },
+    rebindable: false,
+    run: () => taskSwitcher.step(1),
+  },
+  {
+    id: 'task.switchPrev',
+    label: 'Previous active task',
+    category: 'Tasks',
+    keys: { darwin: ['Ctrl+Shift+Tab'], other: ['Ctrl+Shift+Tab'] },
+    rebindable: false,
+    run: () => taskSwitcher.step(-1),
   },
   // Ctrl+Alt off macOS: Alt+digit is the shell's digit argument. By key, not
   // by code: AltGr reports Ctrl+Alt, and the character it types is no digit.

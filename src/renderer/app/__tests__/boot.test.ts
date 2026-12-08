@@ -219,6 +219,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'taskSidebar',
       'tasks',
       'sessions',
+      'taskSwitcher',
       'projectCommands',
       'systemHealth',
       'ports',
