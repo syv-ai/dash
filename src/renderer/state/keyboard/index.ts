@@ -1,7 +1,7 @@
 export { commands, useCommands } from './commands';
 export type { Command } from './commands';
-export type { CursorHandlers } from './focus';
-export { useCursorHandlers, usePane } from './usePane';
+export type { CursorHandlers, Handlers } from './focus';
+export { useCommandHandlers, useCursorHandlers, usePane } from './usePane';
 export type { PaneOptions } from './usePane';
 export { chordsOf, defaultKeys, useChord } from './bindings';
 export { LIST_ACT, TAB_CLOSE } from './paneCommands';

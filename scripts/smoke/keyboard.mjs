@@ -11,6 +11,8 @@
 // line when focus came by key, and not when it came by a press. The terminal
 // chord goes to the agent and back to the row it left; the walk visits every
 // shown pane and the direction chords land in a pane or leave focus be.
+// The view chords show History and Files from the terminal with focus on the
+// list's row, and from there Space, Enter and Escape go as on any row.
 // CDP's keys reach the page only, never the native menu, so this checks the
 // dispatcher's path; the menu's is checked by hand. cdp.mjs calls this
 // narrow on Files, on the fixture's first task, with no editor open.
@@ -139,6 +141,7 @@ export async function keyboardChecks(ctx) {
   await typeAhead(ctx, run);
   await paneLine({ run, check, press, send });
   await paneTravel({ run, check, press });
+  await viewChords({ run, check, press }, pinned);
 }
 
 /**
@@ -501,4 +504,82 @@ async function paneTravel({ run, check, press }) {
     `keyboard: each direction chord from each pane lands in a pane or changes nothing (${JSON.stringify(strays)})`,
   );
   await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
+}
+
+const SHIFT = 8;
+/** A view's chord: ⌘⇧ and its letter, Ctrl+Shift elsewhere. */
+const viewChord = (letter) => ({
+  key: letter.toUpperCase(),
+  code: `Key${letter.toUpperCase()}`,
+  windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
+  modifiers: (mac ? META : CTRL) | SHIFT,
+});
+
+/**
+ * From the agent terminal, the History chord shows History with focus on its
+ * row, and the Files chord Files; from a change's row Space previews, Enter
+ * goes into the editor and Escape comes back to it, the spec's chain end to end.
+ * `pinned`: the change Enter kept open earlier.
+ */
+async function viewChords({ run, check, press }, pinned) {
+  const focused = `({
+    pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
+    role: document.activeElement?.getAttribute('role') ?? null,
+    tree: document.activeElement?.closest('[role=tree]')?.getAttribute('aria-label') ?? null,
+    key: document.activeElement?.dataset.key ?? null,
+  })`;
+  await run(`agentInput()?.focus();`);
+  await press(viewChord('h'));
+  const history = await run(`
+    await until(() => ${focused}.tree === 'History');
+    return ${focused};
+  `);
+  check(
+    history.pane === 'list' && history.role === 'treeitem' && history.tree === 'History',
+    `keyboard: the History chord from the terminal shows History, focus on its row (${JSON.stringify(history)})`,
+  );
+  await press(viewChord('e'));
+  const files = await run(`
+    await until(() => ${focused}.role === 'treeitem' && ${focused}.tree !== 'History');
+    await wait(200);
+    return ${focused};
+  `);
+  if (
+    !check(
+      files.pane === 'list' && files.role === 'treeitem' && files.tree !== 'History',
+      `keyboard: the Files chord shows Files, focus on a row of its list (${JSON.stringify(files)})`,
+    )
+  )
+    return;
+  const row = await run(`
+    // Space only shows a file open as a kept tab: a change other than the one Enter pinned.
+    const free = (key) => key?.includes(':f:') && !key.endsWith(':f:' + ${JSON.stringify(pinned)});
+    if (!free(document.activeElement?.dataset.key)) fileRows().find((r) => free(r.dataset.key))?.focus();
+    return ${focused};
+  `);
+  const file = row.key?.split(':f:')[1];
+  await press(SPACE);
+  const shown = await run(`
+    await until(() => tabs().includes(${JSON.stringify(`${file} (preview)`)}));
+    return { tabs: tabs(), at: ${focused}.key };
+  `);
+  await press(ENTER);
+  const entered = await run(`
+    await until(() => ${focused}.pane?.startsWith('editor:'));
+    return ${focused};
+  `);
+  await press(ESCAPE);
+  const back = await run(`
+    await until(() => ${focused}.key === ${JSON.stringify(row.key)});
+    return ${focused};
+  `);
+  check(
+    shown.at === row.key &&
+      shown.tabs.includes(`${file} (preview)`) &&
+      entered.pane?.startsWith('editor:') &&
+      back.key === row.key,
+    `keyboard: from the Files chord's row, Space previews, Enter goes into the editor, Escape comes back (${JSON.stringify({ row, shown, entered, back })})`,
+  );
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); await wait(300);`);
 }

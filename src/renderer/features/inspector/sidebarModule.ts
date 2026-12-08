@@ -7,11 +7,13 @@ import {
   useReviewModes,
 } from '@renderer/features/review';
 import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
+import { commands } from '@renderer/state/keyboard';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { sidebarViewAvailable } from './sidebarState';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { reviewSurface } from './reviewSurface';
+import { inspectorCommands } from './commands';
 
 export interface SidebarShell {
   /** Show the task sidebar narrow if it rests on its rail. */
@@ -22,14 +24,16 @@ const activeTask = () => selectActiveTask(useProjects.getState()) ?? null;
 
 /**
  * The task sidebar's boot module: the open task's views and review mode's surface for it,
- * the asks to show its memory or a PR, and a view whose reason went giving way to Files.
+ * the asks to show its memory or a PR, a view whose reason went giving way to Files, and
+ * the view chords (the sidebar on screen answers them).
  * Browser-only (the workspace reaches Monaco's models): it boots from `browser.ts`, after
  * the workspace opens the task.
  */
 export const sidebarModule = (shell: SidebarShell): StoreModule => ({
   name: 'taskSidebar',
-  after: ['projects', 'review', 'editorWorkspace', 'workspaceHost'],
+  after: ['projects', 'review', 'editorWorkspace', 'workspaceHost', 'keyboard'],
   init({ add }) {
+    add(commands.register(inspectorCommands));
     // ── The open task's views, and review mode's surface for it ──
     let detach: (() => void) | null = null;
     add(

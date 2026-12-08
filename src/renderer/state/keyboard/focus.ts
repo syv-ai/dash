@@ -272,6 +272,11 @@ export const focus = {
     land(id);
   },
 
+  /** DOM focus on `id` now, or as soon as it can take it (mounting, easing in), with no way back recorded. */
+  land(id: PaneId): void {
+    land(id);
+  },
+
   /** Focus is in a pane something opened: `back` has somewhere to go. */
   canGoBack(): boolean {
     return openerHere() !== null;

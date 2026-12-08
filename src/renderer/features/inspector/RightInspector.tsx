@@ -50,10 +50,11 @@ import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath, useTreePanel } from '@renderer/features/editor';
+import { activePath, useListFold, useTreePanel } from '@renderer/features/editor';
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
+import { viewHandlers } from './commands';
 import {
   PrStateIcon,
   PrsView,
@@ -72,7 +73,7 @@ import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { EditorTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { useChord, usePane } from '@renderer/state/keyboard';
+import { focus, useChord, useCommandHandlers, usePane } from '@renderer/state/keyboard';
 import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
@@ -325,6 +326,23 @@ export function RightInspector({
       ]
     : normalViews(available).map((value) => normalTabs[value]);
 
+  // The view chords, from wherever focus is: a view shows and focus goes to
+  // its sheet once it has rendered (the view picked replaces the one shown).
+  const viewKeys = useCommandHandlers(
+    viewHandlers({
+      layout: railed ? 'collapsed' : expanded ? 'expanded' : 'narrow',
+      tabs: viewTabs.map((t) => t.value),
+      view: sidebarView,
+      scoped: hasGit && !reviewing,
+      select: nav.selectTab,
+      flipScope: () => pickScope(scope === 'all' ? 'changed' : 'all'),
+      toggleDetails: nav.toggleDetails,
+      showNarrow: () => onShow({ terminal: false }),
+      unfoldList: () => useListFold.getState().setListFolded(false),
+      focusSheet: (details) => clock.after(0, () => focus.land(details ? 'details' : 'list')),
+    }),
+  );
+
   // The commit actions are Files' footer (`CommitBar`), not the row's.
   const header = (
     <ViewRow
@@ -555,6 +573,7 @@ export function RightInspector({
           bottom edge as the main sheet. The sheets (list, editor, terminals)
           share the terminal palette's ground. */}
       <div
+        ref={viewKeys}
         className={cn('flex h-full min-w-0 flex-col bg-ground pt-2 pr-2 pb-2', railed && 'hidden')}
         style={{ '--sheet-bg': terminalTheme.background } as CSSProperties}
       >

@@ -47,6 +47,29 @@ describe('commands', () => {
     expect(commands.handler('x', null)).toBe(run);
   });
 
+  it("handler prefers the pane's, then a view's on screen (the latest), then run", () => {
+    const own = vi.fn();
+    const older = vi.fn();
+    const view = vi.fn();
+    const run = vi.fn();
+    register(command('x', { run }));
+    pane('editor:0', 'editor', { x: own });
+    pane('list', 'sidebarList');
+    teardowns.push(commands.offer(() => ({ x: older })));
+    const offered = commands.offer(() => ({ x: view }));
+    expect(commands.handler('x', 'editor:0')).toBe(own);
+    expect(commands.handler('x', 'list')).toBe(view);
+    expect(commands.handler('x', null)).toBe(view);
+    offered();
+    expect(commands.handler('x', null)).toBe(older);
+  });
+
+  it('a view leaving a handler undefined leaves the command to run, or inert', () => {
+    register(command('v'));
+    teardowns.push(commands.offer(() => ({ v: undefined })));
+    expect(commands.run('v', null)).toBe(false);
+  });
+
   it('a command without run is inert where no pane answers it', () => {
     register(command('tab.close', { panes: ['editor', 'shellDrawer'] }));
     pane('drawer', 'shellDrawer');

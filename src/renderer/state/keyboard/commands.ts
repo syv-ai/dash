@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Teardown } from '@renderer/platform';
-import { focus, type Pane, type PaneId, type PaneKind } from './focus';
+import { focus, type Handlers, type Pane, type PaneId, type PaneKind } from './focus';
 
 /** A named action: what a chord, a menu item and the palette run. */
 export interface Command {
@@ -14,7 +14,7 @@ export interface Command {
   panes?: readonly PaneKind[];
   /** Read at the key: false makes it inert (no git, nothing open). */
   enabled?: () => boolean;
-  /** Absent: the focused pane supplies the handler. */
+  /** Absent: the focused pane, or a view on screen, supplies the handler. */
   run?: () => void;
   /** false: listed in Settings as fixed. Default true. */
   rebindable?: boolean;
@@ -23,6 +23,9 @@ export interface Command {
 }
 
 const useRegistry = create<{ list: readonly Command[] }>(() => ({ list: [] }));
+
+/** What the views on screen answer wherever focus is, latest mounted first. */
+const viewOffers: Array<() => Handlers> = [];
 
 const paneOf = (pane: PaneId | null | undefined): Pane | null =>
   pane === undefined ? focus.pane() : pane === null ? null : (focus.get(pane) ?? null);
@@ -53,13 +56,25 @@ export const commands = {
     return useRegistry.getState().list.find((c) => c.id === id);
   },
 
-  /** Its handler now, in `pane` (default: the focused one; null: none): the pane's, else `run`. Null when inert. */
+  /** A view on screen answers commands from anywhere until the teardown (the task sidebar's views). */
+  offer(handlers: () => Handlers): Teardown {
+    viewOffers.push(handlers);
+    return () => {
+      const at = viewOffers.indexOf(handlers);
+      if (at >= 0) viewOffers.splice(at, 1);
+    };
+  },
+
+  /**
+   * Its handler now, in `pane` (default: the focused one; null: none): the
+   * pane's, else a view's on screen, else `run`. Null when inert.
+   */
   handler(id: string, pane?: PaneId | null): (() => void) | null {
     const command = commands.get(id);
     if (!command || command.enabled?.() === false) return null;
     const at = paneOf(pane);
     if (command.panes && !(at && command.panes.includes(at.kind))) return null;
-    return (at && focus.handlerIn(at, id)) ?? command.run ?? null;
+    return (at && focus.handlerIn(at, id)) ?? viewHandler(id) ?? command.run ?? null;
   },
 
   /** Run it if active; false when inert. */
@@ -69,6 +84,14 @@ export const commands = {
     return handler !== null;
   },
 };
+
+function viewHandler(id: string): (() => void) | undefined {
+  for (let at = viewOffers.length - 1; at >= 0; at--) {
+    const handler = viewOffers[at]!()[id];
+    if (handler) return handler;
+  }
+  return undefined;
+}
 
 /** Every command, re-rendering as commands register. */
 export function useCommands(): readonly Command[] {

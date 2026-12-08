@@ -1,4 +1,5 @@
 import { useCallback, useInsertionEffect, useRef } from 'react';
+import { commands } from './commands';
 import {
   focus as panes,
   type CursorHandlers,
@@ -66,6 +67,25 @@ export function useCursorHandlers(
   return useCallback(
     (el: HTMLElement | null) =>
       el ? panes.offer(el, (cursor) => latest.current(cursor)) : undefined,
+    [],
+  );
+}
+
+/**
+ * A view's answers to commands from anywhere, while the element the returned
+ * ref is set on is mounted: the task sidebar answers its views' chords
+ * whichever pane holds focus. A handler left undefined leaves its command
+ * inert.
+ */
+export function useCommandHandlers(
+  handlers: Handlers,
+): (el: HTMLElement | null) => (() => void) | undefined {
+  const latest = useRef(handlers);
+  useInsertionEffect(() => {
+    latest.current = handlers;
+  });
+  return useCallback(
+    (el: HTMLElement | null) => (el ? commands.offer(() => latest.current) : undefined),
     [],
   );
 }
