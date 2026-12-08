@@ -54,7 +54,14 @@ it never handles a key of its own.
   whose row holds the cursor (`useCursorHandlers`), so it is inert where no
   row has an action, and in a text field it stays the field's (Commit).
 - The PRs list has no overview outside review mode, which checks the PR
-  out; Space on a PR shows its description inside its card instead.
+  out; Space on a PR shows its description inside its card instead, and on
+  History's PR row in its hover card.
+- A thread on a line is somewhere to go and a card that folds: Space shows
+  its place, Enter keeps its file open there and goes in, → and ← fold its
+  card. A thread with no line only folds.
+- Focus never rests on <body>: when what held it leaves the page (a PR's row
+  as review mode takes the list), it goes to the task's last pane once that
+  can take it, else the agent terminal.
 
 ## Writing a chord
 

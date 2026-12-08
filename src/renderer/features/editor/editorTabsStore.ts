@@ -63,8 +63,8 @@ interface EditorTabsState {
   pin(key: string, group: GroupIndex, path: string): void;
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
   focusGroup(key: string, group: GroupIndex): void;
-  /** Open `path` in the focused group, as its preview, and reveal `range` there. */
-  openAt(key: string, path: string, range: TextRange): void;
+  /** Open `path` in the focused group (as its preview unless `opts` say how), and reveal `range` there. */
+  openAt(key: string, path: string, range: TextRange, opts?: OpenOptions): void;
   clearReveal(nonce: number): void;
   expandFolder: ExpandFolderRequest | null;
   requestExpandFolder(path: string): void;
@@ -147,8 +147,8 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     pin: (key, group, path) => update(key, (l) => pinTab(l, group, path)),
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),
-    openAt: (key, path, range) => {
-      update(key, (l) => openTab(l, path, { preview: true }));
+    openAt: (key, path, range, opts = { preview: true }) => {
+      update(key, (l) => openTab(l, path, opts));
       track('file_opened');
       const group = (get().layouts[key] ?? EMPTY_LAYOUT).focused;
       set({ reveal: { key, group, path, range, nonce: ++nonce } });

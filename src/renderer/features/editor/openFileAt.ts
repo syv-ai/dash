@@ -1,4 +1,7 @@
+import type { OpenOptions } from '@renderer/features/files';
+import { focus } from '@renderer/state/keyboard';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
+import { editorPaneId } from './paneIds';
 import { useEditors } from './editorsStore';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
@@ -10,10 +13,18 @@ import { isAbsolutePath, pathIn } from '@shared/paths';
  * reveal and select it there once it shows. The entry point for
  * go-to-definition and links into code.
  *
+ * It opens as the focused group's preview, unless `opts` say how: a list's
+ * Enter (`{ focus: true }`) keeps the tab and goes into the editor, as it does
+ * for a file.
+ *
  * `path` is absolute or relative to the task's worktree. Returns false, doing
  * nothing, when there is no active task or the file is outside its worktree.
  */
-export function openFileAt(path: string, range?: TextRange): boolean {
+export function openFileAt(
+  path: string,
+  range?: TextRange,
+  opts: OpenOptions = { preview: true },
+): boolean {
   const task = selectActiveTask(useProjects.getState());
   if (!task) return false;
   const rel = isAbsolutePath(path) ? pathIn(task.path, path) : path;
@@ -21,11 +32,13 @@ export function openFileAt(path: string, range?: TextRange): boolean {
 
   const tabs = useEditorTabs.getState();
   tabs.load(task.id, true);
-  if (range) tabs.openAt(task.id, rel, range);
-  else tabs.open(task.id, rel, { preview: true });
+  if (range) tabs.openAt(task.id, rel, range, opts);
+  else tabs.open(task.id, rel, opts);
 
   const editors = useEditors.getState();
   const open = editors.byCwd[task.path];
   if (!open || open.hidden) editors.open({ cwd: task.path, filePath: '' });
+  // The group may mount only once the editor has opened: `enter` waits for it.
+  if (opts.focus) focus.enter(editorPaneId(useEditorTabs.getState().layouts[task.id]!.focused));
   return true;
 }

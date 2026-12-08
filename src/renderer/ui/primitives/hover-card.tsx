@@ -12,19 +12,24 @@ const CLOSE_DELAY_MS = 80;
  * A card beside its anchor that opens on hover (or keyboard focus) after a
  * short rest and stays open while the pointer is on it. It never takes focus
  * from the list it hovers over. `children` must take a ref and spread props;
- * `onOpen` runs each time it opens (fetch what it shows). A `footer` stays put
- * under a rule while a long body scrolls.
+ * `onOpen` runs each time it opens by hover or focus (fetch what it shows). A
+ * `footer` stays put under a rule while a long body scrolls. `open` with
+ * `onOpenChange` hands its state to the caller (a list's Space showing it).
  */
 export function HoverCard({
   children,
   content,
   onOpen,
+  open,
+  onOpenChange,
   side = 'right',
   footer,
 }: {
   children: React.ReactElement;
   content: React.ReactNode;
   onOpen?: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   side?: 'right' | 'left' | 'top' | 'bottom';
   footer?: React.ReactNode;
 }) {
@@ -32,7 +37,11 @@ export function HoverCard({
     <HoverCardPrimitive.Root
       openDelay={OPEN_DELAY_MS}
       closeDelay={CLOSE_DELAY_MS}
-      onOpenChange={(open) => open && onOpen?.()}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen?.();
+        onOpenChange?.(next);
+      }}
     >
       {/* Radix's touchstart preventDefault is a no-op: React listens to touchstart passively, so taps still click. */}
       <HoverCardPrimitive.Trigger asChild>{children}</HoverCardPrimitive.Trigger>

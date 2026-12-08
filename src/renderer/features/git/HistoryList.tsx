@@ -80,6 +80,13 @@ export function HistoryList({
   // The selected commit unfolds its files; picking it again folds them away
   // (the view stays on the commit). Picking another commit unfolds that one.
   const [foldedHash, setFoldedHash] = useState<string | null>(null);
+  // The PR's description is its hover card's: Space shows it and hides it
+  // again, as Space on a PR does in the PRs view.
+  const [prShown, setPrShown] = useState(false);
+  const showPr = (open: boolean) => {
+    if (open) pr?.onPeek();
+    setPrShown(open);
+  };
   const selectCommit = (hash: string) => {
     const pick = pickCommit(hash, activeHash, foldedHash);
     setFoldedHash(pick.foldedHash);
@@ -115,16 +122,28 @@ export function HistoryList({
           }
           onToggle={(row) => row.kind === 'commit' && selectCommit(row.commit.hash)}
           // A file: Space previews it (and hides it again), Enter pins it and goes in.
-          onShowRow={(row) =>
-            row.kind === 'file' && onOpenFile(row.file.path, { preview: true, toggle: true })
-          }
+          onShowRow={(row) => {
+            if (row.kind === 'file') onOpenFile(row.file.path, { preview: true, toggle: true });
+            else if (row.kind === 'pr') showPr(!prShown);
+          }}
           onOpenRow={(row) => {
             if (row.kind === 'file') onOpenFile(row.file.path, { focus: true });
             else if (row.kind === 'pr') pr?.onOpen();
           }}
           estimateSize={() => LIST_ROW_PX.sm}
           renderRow={(row, ctx) => {
-            if (row.kind === 'pr') return pr && <PrRow pr={pr} ctx={ctx} statsWidth={statsWidth} />;
+            if (row.kind === 'pr')
+              return (
+                pr && (
+                  <PrRow
+                    pr={pr}
+                    ctx={ctx}
+                    statsWidth={statsWidth}
+                    shown={prShown}
+                    onShownChange={setPrShown}
+                  />
+                )
+              );
             if (row.kind === 'commit') {
               const c = row.commit;
               return (
@@ -262,10 +281,25 @@ function CommitRow({
 /** The task's PR: review it (review mode), with a hover card holding its
  *  description. Its icon and number sit in the sha column, its lines in the
  *  commits' line cell. */
-function PrRow({ pr, ctx, statsWidth }: { pr: PrEntry; ctx: TreeRowContext; statsWidth: number }) {
+function PrRow({
+  pr,
+  ctx,
+  statsWidth,
+  shown,
+  onShownChange,
+}: {
+  pr: PrEntry;
+  ctx: TreeRowContext;
+  statsWidth: number;
+  /** Its hover card, the description, is open. */
+  shown: boolean;
+  onShownChange: (shown: boolean) => void;
+}) {
   return (
     <HoverCard
       onOpen={pr.onPeek}
+      open={shown}
+      onOpenChange={onShownChange}
       content={
         <>
           <div className="type-heading wrap-break-word">

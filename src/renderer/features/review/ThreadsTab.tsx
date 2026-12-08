@@ -64,7 +64,6 @@ export function ThreadsTab({
     ],
     [groups, unresolved.open, resolved.open],
   );
-  const nodes = useMemo(() => threadNodes(listed), [listed]);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const unfold = (key: string, open: boolean) =>
     setUnfolded((was) => {
@@ -73,29 +72,34 @@ export function ThreadsTab({
       else next.delete(key);
       return next;
     });
+  const nodes = useMemo(() => threadNodes(listed, unfolded), [listed, unfolded]);
   // Space shows a thread where it sits (in the editor, its card under its
-  // line), Enter goes there too; one with no line unfolds in place.
+  // line), Enter goes there too, kept as Enter keeps a file; a thread with
+  // no line only folds, which the list's keys do for it.
   const show = (item: ThreadItem, into: boolean) => {
     if (item.kind === 'draft') {
       onNavigate(item.draft.viewScope, item.draft.filePath, item.draft.id);
-    } else {
-      const { thread } = item;
-      const line = isInlineThread(thread) ? thread.line : null;
-      if (line === null) {
-        const key = threadKey(item);
-        unfold(key, !unfolded.has(key));
-        return;
+      if (into) {
+        const group = useEditorTabs.getState().layouts[taskId]?.focused ?? 0;
+        focus.enter(editorPaneId(group));
       }
-      openFileAt(thread.path, threadRange({ ...thread, line }));
+      return;
     }
-    if (into) {
-      const group = useEditorTabs.getState().layouts[taskId]?.focused ?? 0;
-      focus.enter(editorPaneId(group));
-    }
+    const { thread } = item;
+    if (!isInlineThread(thread) || thread.line === null) return;
+    openFileAt(
+      thread.path,
+      threadRange({ ...thread, line: thread.line }),
+      into ? { focus: true } : undefined,
+    );
   };
   const roving = useRovingList({
     nodes,
     selectedIndex: -1,
+    onToggle: (i) => {
+      const key = nodes[i]!.key;
+      unfold(key, !unfolded.has(key));
+    },
     onShow: (i) => show(listed[i]!, false),
     onOpen: (i) => show(listed[i]!, true),
   });

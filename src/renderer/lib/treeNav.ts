@@ -13,6 +13,9 @@ export interface TreeNode {
   depth: number;
   /** A branch's state, open or closed; undefined for a leaf. */
   open?: boolean;
+  /** A branch that is also somewhere to go (a thread on a line): Space shows
+   *  it and Enter opens it, as on a leaf, and only Right and Left fold it. */
+  showable?: boolean;
   /** The arrow keys land on it: items do; headings, notes and gaps don't. */
   focusable: boolean;
   /** What type-ahead matches; absent: typing never lands on it. */
@@ -61,8 +64,8 @@ const isBranch = (row: TreeNode | undefined) => row?.open !== undefined;
 
 /** Arrow keys walk the focusable rows, Home and End jump to the ends; Right
  *  opens a branch (then steps in), Left closes it (or steps out to the
- *  branch holding the row). Space and Enter toggle a branch; on a leaf Space
- *  shows it and Enter opens it. A printable key, with the search it makes
+ *  branch holding the row). Space and Enter toggle a branch; on a leaf (or a
+ *  `showable` branch) Space shows it and Enter opens it. A printable key, with the search it makes
  *  (`typed`, from `typeAhead`), jumps to the row it names. */
 export function treeKey(
   rows: readonly TreeNode[],
@@ -102,7 +105,7 @@ export function treeKey(
     case ' ':
     case 'Enter':
       if (!row?.focusable) return null;
-      if (isBranch(row)) return { toggle: index };
+      if (isBranch(row) && !row.showable) return { toggle: index };
       return key === ' ' ? { show: index } : { open: index };
     default:
       return typed && key.length === 1 && rows.length > 0 ? to(typedRow(rows, index, typed)) : null;

@@ -27,12 +27,13 @@ async function load() {
   const { useEditors } = await import('../editorsStore');
   const { useEditorTabs } = await import('../editorTabsStore');
   const { openFileAt } = await import('../openFileAt');
+  const { focus } = await import('@renderer/state/keyboard');
   useProjects.setState({
     tasksByProject: { p1: [task] },
     activeProjectId: 'p1',
     activeTaskId: 't1',
   });
-  return { useEditors, useEditorTabs, openFileAt };
+  return { useEditors, useEditorTabs, openFileAt, focus };
 }
 
 beforeEach(() => installWindow(makeElectronApiMock()));
@@ -64,6 +65,19 @@ describe('openFileAt', () => {
     expect(useEditorTabs.getState().layouts.t1!.groups[0]!.active).toBe('b.ts');
     expect(useEditorTabs.getState().reveal).toBeNull();
     expect(useEditors.getState().byCwd['/wt/t1']).toBe(open);
+  });
+
+  it('a list’s Enter keeps the tab and goes into the editor, as it does for a file', async () => {
+    const { useEditorTabs, openFileAt, focus } = await load();
+    const enter = vi.spyOn(focus, 'enter').mockImplementation(() => {});
+    expect(openFileAt('/wt/t1/src/a.ts', range, { focus: true })).toBe(true);
+    expect(useEditorTabs.getState().layouts.t1!.groups[0]).toEqual({
+      tabs: ['src/a.ts'],
+      active: 'src/a.ts',
+      preview: null,
+    });
+    expect(useEditorTabs.getState().reveal).toMatchObject({ path: 'src/a.ts', range });
+    expect(enter).toHaveBeenCalledWith('editor:0');
   });
 
   it('refuses a file outside the worktree', async () => {
