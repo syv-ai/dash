@@ -10,6 +10,20 @@ export type PaneKind =
   | 'sidebarList'
   | 'details';
 
+/**
+ * A task's panes are where it was left, so it comes back to them; an app
+ * pane is the same in every task, and a press there (a task's row) lands
+ * before the switch it starts.
+ */
+const SCOPE: Readonly<Record<PaneKind, 'task' | 'app'>> = {
+  appSidebar: 'app',
+  agentTerminal: 'task',
+  shellDrawer: 'task',
+  editor: 'task',
+  sidebarList: 'task',
+  details: 'task',
+};
+
 /** One pane on screen: 'appSidebar', 'agent', 'drawer', 'editor:0', 'list', 'details'. */
 export type PaneId = string;
 
@@ -47,6 +61,8 @@ interface Opener {
 // a terminal shown again in a modal) is the latest one, and the earlier comes
 // back when the latest unmounts.
 const panes = new Map<PaneId, Pane[]>();
+/** The task active when each registration came: one going under another task went with it, not closed. */
+const shownFor = new WeakMap<Pane, string | null>();
 /** The element last focused in each pane: its cursor when focus comes back. */
 const cursors = new Map<PaneId, HTMLElement>();
 /** Each task's last focused pane. */
@@ -58,7 +74,7 @@ let holder: Pane | null = null;
 let byKey = false;
 /** The pane showing its line (`data-pane-focus`). */
 let marked: HTMLElement | null = null;
-let landing: Teardown | null = null;
+let landing: { id: PaneId; cancel: Teardown } | null = null;
 
 const activeTask = (): string | null => useProjects.getState().activeTaskId;
 
@@ -88,18 +104,35 @@ function focusCursor(pane: Pane): void {
   if (isFocusable(stop)) stop.focus();
 }
 
+/** Openers into `into` in `task`: what opened it no longer leads there. */
+function forget(task: string | null, into: PaneId): void {
+  const stack = task === null ? undefined : openers.get(task);
+  if (stack)
+    openers.set(
+      task!,
+      stack.filter((o) => o.into !== into),
+    );
+}
+
 /** Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`; a newer landing replaces it. */
 function land(id: PaneId): void {
-  landing?.();
+  landing?.cancel();
   landing = null;
   if (focus.to(id)) return;
   const until = clock.now() + LAND_WAIT_MS;
   const retry = () => {
     landing = null;
     if (focus.to(id) || clock.now() >= until) return;
-    landing = clock.after(LAND_RETRY_MS, retry);
+    landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
   };
-  landing = clock.after(LAND_RETRY_MS, retry);
+  landing = { id, cancel: clock.after(LAND_RETRY_MS, retry) };
+}
+
+/** The newest opener in the active task leads from `from` into `into`: focus is going where it was sent. */
+function opening(from: PaneId, into: PaneId | undefined): boolean {
+  const task = activeTask();
+  const newest = task === null ? undefined : openers.get(task)?.at(-1);
+  return newest?.fromPane === from && newest.into === into;
 }
 
 /** The newest opener of the pane focus is in, in the active task. */
@@ -124,10 +157,18 @@ export const focus = {
   /** A second registration of an id replaces the first until its teardown. */
   register(pane: Pane): Teardown {
     panes.set(pane.id, [...(panes.get(pane.id) ?? []), pane]);
+    shownFor.set(pane, activeTask());
     return () => {
       const left = (panes.get(pane.id) ?? []).filter((p) => p !== pane);
       if (left.length > 0) panes.set(pane.id, left);
       else panes.delete(pane.id);
+      // A pane that came back in the same commit (StrictMode runs each ref
+      // twice, a remount) was never closed: only one gone once the page has
+      // settled, with its task still on screen, takes its openers.
+      const task = shownFor.get(pane) ?? null;
+      clock.after(0, () => {
+        if (!panes.has(pane.id) && task === activeTask()) forget(task, pane.id);
+      });
       // Its element leaves with focus in it: once the page has settled,
       // focus goes on rather than resting on <body>.
       if (holder === pane) {
@@ -201,23 +242,38 @@ export const focus = {
     return lastPanes.get(taskId) ?? null;
   },
 
-  /** The page's last input, from the window's capture listeners. A press shows no pane line. */
+  /**
+   * The page's last input, from the window's capture listeners. A press shows
+   * no pane line. Either one is the user's, so a landing still waiting would
+   * pull focus back from where they took it; a key's own command lands after
+   * this. Focus the app moves meanwhile (a list re-rendering as the editor
+   * opens) is no reason to give up.
+   */
   input(by: 'key' | 'pointer'): void {
     byKey = by === 'key';
-    if (byKey) return;
-    landing?.();
+    focus.cancelLanding();
+    if (!byKey) mark(null);
+  },
+
+  /** A pending landing stops, and the opener that sent it no longer leads anywhere. */
+  cancelLanding(): void {
+    if (!landing) return;
+    landing.cancel();
+    forget(activeTask(), landing.id);
     landing = null;
-    mark(null);
   },
 
   /** Focus moved to `target` (the window's `focusin`): its pane's cursor and the task's pane. */
   note(target: Element): void {
     const pane = paneAt(target);
+    const left = holder;
     holder = pane;
+    // Escape goes back only from the pane it was opened into, while focus has stayed there.
+    if (left && left.id !== pane?.id && !opening(left.id, pane?.id)) forget(activeTask(), left.id);
     mark(pane && byKey ? pane.el : null);
     if (!pane) return;
     if (isFocusable(target)) cursors.set(pane.id, target);
     const task = activeTask();
-    if (task !== null) lastPanes.set(task, pane.id);
+    if (task !== null && SCOPE[pane.kind] === 'task') lastPanes.set(task, pane.id);
   },
 };

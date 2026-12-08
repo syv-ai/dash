@@ -117,5 +117,6 @@ export const keyboardModule: StoreModule = {
     add(() => window.removeEventListener('keydown', bubble));
     add(listen('focusin', (e) => e.target instanceof Element && focus.note(e.target)));
     add(resumeOnSwitch());
+    add(() => focus.cancelLanding());
   },
 };

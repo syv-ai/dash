@@ -213,6 +213,95 @@ describe('focus.enter and back', () => {
     vi.advanceTimersByTime(100);
     expect(page.activeElement).toBe(list.items[0]);
   });
+
+  it('an opener goes once focus leaves its pane other than by back', () => {
+    const list = pane('list', 'sidebarList', 3);
+    const editor = pane('editor:0', 'editor');
+    list.items[0]!.focus();
+    focus.enter('editor:0');
+    list.items[1]!.focus();
+    editor.items[0]!.focus();
+    expect(focus.canGoBack()).toBe(false);
+    expect(focus.back()).toBe(false);
+    expect(page.activeElement).toBe(editor.items[0]);
+  });
+
+  it('an opener goes with its pane, but not with its task going off screen', () => {
+    const list = pane('list', 'sidebarList', 3);
+    const root = () => new El({ 'data-pane': 'editor:0' }).add(new El({ tabindex: '0' }));
+    let editor = root();
+    page.body!.add(editor);
+    let drop = focus.register({ id: 'editor:0', kind: 'editor', el: asHtml(editor) });
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    useProjects.setState({ activeTaskId: 't2' });
+    editor.remove();
+    drop();
+    useProjects.setState({ activeTaskId: 't1' });
+    editor = root();
+    page.body!.add(editor);
+    drop = focus.register({ id: 'editor:0', kind: 'editor', el: asHtml(editor) });
+    focus.to('editor:0');
+    expect(focus.canGoBack()).toBe(true);
+
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    editor.remove();
+    drop();
+    vi.advanceTimersByTime(0);
+    editor = root();
+    page.body!.add(editor);
+    teardowns.push(focus.register({ id: 'editor:0', kind: 'editor', el: asHtml(editor) }));
+    focus.to('editor:0');
+    expect(focus.canGoBack()).toBe(false);
+  });
+
+  it('an opener outlasts its pane registering again at once (a remount)', () => {
+    const list = pane('list', 'sidebarList', 3);
+    const editor = new El({ 'data-pane': 'editor:0' }).add(new El({ tabindex: '0' }));
+    page.body!.add(editor);
+    const props = { id: 'editor:0', kind: 'editor' as const, el: asHtml(editor) };
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    focus.register(props)();
+    teardowns.push(focus.register(props));
+    vi.advanceTimersByTime(20);
+    expect(focus.pane()?.id).toBe('editor:0');
+    expect(focus.back()).toBe(true);
+    expect(page.activeElement).toBe(list.items[2]);
+  });
+
+  it('a chain of opens comes back one pane at a time', () => {
+    const list = pane('list', 'sidebarList', 3);
+    const editor = pane('editor:0', 'editor');
+    const details = pane('details', 'details');
+    list.items[2]!.focus();
+    focus.enter('editor:0');
+    focus.enter('details');
+    expect(page.activeElement).toBe(details.items[0]);
+    expect(focus.back()).toBe(true);
+    expect(page.activeElement).toBe(editor.items[0]);
+    expect(focus.back()).toBe(true);
+    expect(page.activeElement).toBe(list.items[2]);
+  });
+
+  it('a pending landing gives way to the user’s next key, and to cancelLanding', () => {
+    const list = pane('list', 'sidebarList', 3);
+    list.items[0]!.focus();
+    focus.enter('editor:0');
+    vi.advanceTimersByTime(100);
+    focus.input('key');
+    list.items[1]!.focus();
+    pane('editor:0', 'editor');
+    vi.advanceTimersByTime(100);
+    expect(page.activeElement).toBe(list.items[1]);
+
+    focus.enter('editor:1');
+    focus.cancelLanding();
+    pane('editor:1', 'editor');
+    vi.advanceTimersByTime(100);
+    expect(page.activeElement).toBe(list.items[1]);
+  });
 });
 
 describe('task memory', () => {
@@ -225,6 +314,14 @@ describe('task memory', () => {
     expect(focus.lastPane('t1')).toBe('list');
     expect(focus.lastPane('t2')).toBe('agent');
     expect(focus.lastPane('t3')).toBeNull();
+  });
+
+  it('focus in an app-wide pane is no task’s last pane', () => {
+    const agent = pane('agent', 'agentTerminal');
+    const sidebar = pane('appSidebar', 'appSidebar');
+    agent.items[0]!.focus();
+    sidebar.items[0]!.focus();
+    expect(focus.lastPane('t1')).toBe('agent');
   });
 
   it('resume lands on the task’s last pane, else the agent terminal', () => {
