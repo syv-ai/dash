@@ -159,6 +159,16 @@ describe.each(OSES)('resolveKey on %s', (os) => {
     });
   });
 
+  it('an inert first command on a chord leaves the key alone, not to the next', () => {
+    const second = vi.fn();
+    const k = key({ meta: true, shift: true, key: 'A' });
+    const cs = [
+      candidate('task.next', ['Meta+Shift+a'], undefined, null),
+      candidate('git.stageAll', ['Meta+Shift+a'], undefined, second),
+    ];
+    expect(resolveKey(k, 'capture', ctx(os, 'sidebarList'), cs)).toEqual({ take: false });
+  });
+
   it('suspended: nothing is taken', () => {
     const { event, candidate: c } = closeTab(os);
     expect(resolveKey(event, 'capture', ctx(os, 'editor', { suspended: true }), [c])).toEqual({
@@ -185,6 +195,13 @@ describe('resolveKey off macOS', () => {
     expect(resolveKey(k, 'capture', ctx('win32', 'details', { typing: true }), [c]).take).toBe(
       false,
     );
+  });
+
+  it('AltGr+B typing "{" on win32 runs no Ctrl+Alt+B command, in a terminal or the editor', () => {
+    const c = candidate('task.toggleSidebar', ['Ctrl+Alt+b']);
+    const k = key({ ctrl: true, alt: true, key: '{', code: 'KeyB' });
+    expect(resolveKey(k, 'capture', ctx('win32', 'agentTerminal'), [c]).take).toBe(false);
+    expect(resolveKey(k, 'capture', ctx('win32', 'editor'), [c]).take).toBe(false);
   });
 
   it('Ctrl+Alt+2 in a list pane on win32 is taken, and in a text field on linux', () => {

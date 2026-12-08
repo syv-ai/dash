@@ -32,11 +32,21 @@ describe('matchesChord', () => {
     expect(matchesChord(event({ ctrlKey: true, shiftKey: true, key: 'E' }), c)).toBe(false);
   });
 
+  it("off macOS a Ctrl+Alt letter matches only its character: AltGr+B types '{'", () => {
+    const c = chord('Ctrl+Alt+b');
+    expect(
+      matchesChord(event({ ctrlKey: true, altKey: true, key: '{', code: 'KeyB' }), c, 'win32'),
+    ).toBe(false);
+    expect(
+      matchesChord(event({ ctrlKey: true, altKey: true, key: 'b', code: 'KeyB' }), c, 'win32'),
+    ).toBe(true);
+  });
+
   it('matches an ⌥ letter on the physical key when ⌥ changed the character', () => {
     const c = chord('Meta+Alt+b');
-    expect(matchesChord(event({ metaKey: true, altKey: true, key: '∫', code: 'KeyB' }), c)).toBe(
-      true,
-    );
+    expect(
+      matchesChord(event({ metaKey: true, altKey: true, key: '∫', code: 'KeyB' }), c, 'darwin'),
+    ).toBe(true);
     expect(matchesChord(event({ metaKey: true, altKey: true, key: '¬', code: 'KeyL' }), c)).toBe(
       false,
     );

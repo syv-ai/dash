@@ -37,8 +37,8 @@ const CTRL_SAFE_KEYS = /^(F\d{1,2}|PageUp|PageDown|Tab)$/;
  * Whether Dash takes a key, and what it runs. A strong chord (a modifier or
  * an F-key) is Dash's before any widget, so it is resolved in the capture
  * phase; a weak one (Escape) is the widget's first, resolved in bubble. The
- * first candidate, in registration order, that matches, applies in the
- * focused pane and has a handler wins.
+ * first candidate, in registration order, that matches and applies in the
+ * focused pane decides; an inert one leaves the key alone.
  */
 export function resolveKey(
   e: KeyEventLike,
@@ -53,13 +53,15 @@ export function resolveKey(
   if (strong ? leftToWidget(e, ctx, inTerminal) : e.defaultPrevented || ctx.typing || inTerminal) {
     return LEAVE;
   }
+  // The first command bound here for this pane decides, active or not: a
+  // chord falling through to another command whenever the first is inert would
+  // mean different things in the same pane depending on state.
   const hit = candidates.find(
     (c) =>
-      c.handler !== null &&
       (!c.command.panes || (ctx.pane !== null && c.command.panes.includes(ctx.pane.kind))) &&
-      c.chords.some((chord) => matchesChord(e, chord)),
+      c.chords.some((chord) => matchesChord(e, chord, ctx.os)),
   );
-  if (!hit) return LEAVE;
+  if (!hit?.handler) return LEAVE;
   return { take: true, run: e.repeat ? null : hit.handler };
 }
 

@@ -27,7 +27,7 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** Whether the event is the chord: its modifiers exactly, and its key, or with `physical` its code. */
-export function matchesChord(e: KeyLike, chord: Chord): boolean {
+export function matchesChord(e: KeyLike, chord: Chord, on: Os = os): boolean {
   if (
     e.metaKey !== chord.meta ||
     e.ctrlKey !== chord.ctrl ||
@@ -38,8 +38,15 @@ export function matchesChord(e: KeyLike, chord: Chord): boolean {
   }
   if (chord.physical) return e.code === chord.key;
   if (e.key.toLowerCase() === chord.key.toLowerCase()) return true;
-  // On macOS ⌥ turns a letter into another character (⌥B types "∫").
-  return chord.alt && /^[a-z]$/.test(chord.key) && e.code === `Key${chord.key.toUpperCase()}`;
+  // On macOS ⌥ turns a letter into another character (⌥B types "∫"). Not
+  // elsewhere: Windows reports AltGr as Ctrl+Alt, so AltGr+B typing "{" would
+  // match Ctrl+Alt+B by its code and never be typed.
+  return (
+    on === 'darwin' &&
+    chord.alt &&
+    /^[a-z]$/.test(chord.key) &&
+    e.code === `Key${chord.key.toUpperCase()}`
+  );
 }
 
 const MODIFIER_LABELS: Readonly<

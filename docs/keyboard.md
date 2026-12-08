@@ -73,7 +73,7 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
   - it is Ctrl+Alt with a character in a text field on Windows (AltGr);
   - the Settings recorder is listening.
 - An auto-repeated key is taken but runs nothing: one step per press.
-- Two commands on one chord in the same pane: the first registered wins.
+- Two commands on one chord in the same pane: the first registered decides, even while it has nothing to act on (the key is then left alone, not passed to the second).
 - A "plain text field" is an input, a textarea or contenteditable outside
   Monaco and xterm; in those two the pane decides.
 - In the editor Dash's chords beat Monaco's own on the same keys: ⌘K (find a
