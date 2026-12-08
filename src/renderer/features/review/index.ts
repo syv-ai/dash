@@ -29,3 +29,6 @@ export { unresolvedThreads } from './threads';
 export { buildReviewPrompt } from './reviewPrompt';
 export type { ReviewLanding } from './landing';
 export { prStatusText, prTone } from './prStatus';
+export { REVIEW_EXIT, REVIEW_NEXT_FILE, REVIEW_PREV_FILE } from './commands';
+/** @internal Test seam: the default chords test reads every default. */
+export { reviewCommands } from './commands';

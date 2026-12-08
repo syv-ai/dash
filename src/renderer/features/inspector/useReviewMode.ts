@@ -13,6 +13,9 @@ import {
   type BranchPr,
   firstOpenThread,
   threadRange,
+  REVIEW_EXIT,
+  REVIEW_NEXT_FILE,
+  REVIEW_PREV_FILE,
   useTaskPrs,
   shownPrState,
   type TaskPrsView,
@@ -20,8 +23,10 @@ import {
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
 import type { CommitSummary } from '@renderer/features/editor';
-import type { OpenOptions } from '@renderer/features/files';
-import { openFileAt, useRangeCommits, WORKING_VIEW } from '@renderer/features/editor';
+import { treeOrder, type OpenOptions } from '@renderer/features/files';
+import { activePath, openFileAt, useRangeCommits, WORKING_VIEW } from '@renderer/features/editor';
+import { cycleStep } from '@renderer/lib';
+import type { Handlers } from '@renderer/state/keyboard';
 import { firstChangedTreeFile, editorViewOnPick, type TabView } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
 import { viewOfScope } from '@renderer/features/comments';
@@ -66,6 +71,8 @@ export interface ReviewMode {
   /** Show a draft or note where it was written: a PR's in review mode for
    *  that PR (entering it), any other outside review mode (leaving it). */
   navigate: (scope: string, path: string, commentId: string) => void;
+  /** Review mode's file steps and leaving, as the sidebar answers them; none in normal mode. */
+  handlers: Handlers;
 }
 
 /** What review mode reads of the PR cache and the checkout, each render. */
@@ -102,7 +109,7 @@ export const reviewKeys = {
  */
 export function useReviewMode(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,
-  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment'>,
+  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment' | 'layout'>,
   sidebar: ReviewModeSidebar,
 ): ReviewMode {
   const taskPrs = useTaskPrs(task);
@@ -122,7 +129,7 @@ export function useReviewMode(
 export function reviewMode(
   { taskPrs, review, ownPr, ownReview, prCommits }: ReviewModeReads,
   task: Pick<Task, 'id' | 'path' | 'projectId'>,
-  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment'>,
+  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment' | 'layout'>,
   sidebar: ReviewModeSidebar,
 ): ReviewMode {
   const mode = taskPrs.mode ?? null;
@@ -143,6 +150,13 @@ export function reviewMode(
     showModePr();
     sidebar.openFile(path, opts ?? { preview: true });
   };
+
+  // The PR's files in the outline's order; a step from the file the editor shows.
+  const changed = (review?.files ?? []).map((f) => f.path).sort(treeOrder);
+  const stepFile = (by: 1 | -1) =>
+    reviewing && changed.length > 0
+      ? () => openFile(cycleStep(changed, activePath(ws.layout), by)!)
+      : undefined;
 
   const historyPr: HistoryPr | null =
     !reviewing && ownPr
@@ -192,6 +206,11 @@ export function reviewMode(
       const next = editorViewOnPick({ reviewing, to, viewKind: currentView().kind });
       if (next === 'working') selectView(WORKING_VIEW);
       else if (next === 'pr') showModePr();
+    },
+    handlers: {
+      [REVIEW_NEXT_FILE]: stepFile(1),
+      [REVIEW_PREV_FILE]: stepFile(-1),
+      [REVIEW_EXIT]: reviewing ? exit : undefined,
     },
     navigate: (scope, path, commentId) => {
       // A PR's note shows in review mode for that PR, and review mode shows

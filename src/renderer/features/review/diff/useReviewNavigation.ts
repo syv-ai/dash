@@ -11,8 +11,8 @@ export type NavDirection = 1 | -1;
 
 type Monaco = typeof import('monaco-editor');
 
-/** Lend group `group`'s editor to the navigation while it shows a PR view:
- *  binds ⌥F9 / ⇧⌥F9 on it. Returns the release. */
+/** Lend group `group`'s editor to the navigation while it shows a PR view,
+ *  so a step reads its cursor and moves it. Returns the release. */
 export type AttachReviewNav = (
   group: GroupIndex,
   editor: monacoEditor.IStandaloneCodeEditor,
@@ -33,8 +33,8 @@ export interface ReviewNav {
  * Next/previous thread or draft in a PR view: on in the open file from the
  * cursor, then across files in the Review outline's order. The editor
  * groups own it: the stops are worked out once here, each pane lends its
- * editor through `attach` (which binds VS Code's comment-thread keys, ⌥F9 /
- * ⇧⌥F9, on it), and the tab strip's buttons `step` the focused one.
+ * editor through `attach`, and the toolbar's buttons and the thread
+ * commands (`review.nextThread`, ⌥F9) `step` the focused one.
  */
 export function useReviewNavigation({
   view,
@@ -71,8 +71,8 @@ export function useReviewNavigation({
     return navStops(review.threads, drafts);
   }, [review, byFile]);
 
-  // The lent editors, and what stepping reads, as of the last render: the
-  // keybindings run outside React.
+  // The lent editors, and what stepping reads, as of the last render: a
+  // command runs outside React.
   const panes = useRef(
     new Map<GroupIndex, { editor: monacoEditor.IStandaloneCodeEditor; monaco: Monaco }>(),
   );
@@ -102,32 +102,13 @@ export function useReviewNavigation({
     pane.editor.focus();
   }, []);
 
-  // Actions, not commands: a command binds for every editor on the page.
-  const attach = useCallback<AttachReviewNav>(
-    (group, editor, monaco) => {
-      const pane = { editor, monaco };
-      panes.current.set(group, pane);
-      const { KeyMod, KeyCode } = monaco;
-      const next = editor.addAction({
-        id: 'dash.review.nextThread',
-        label: 'Go to next thread or draft',
-        keybindings: [KeyMod.Alt | KeyCode.F9],
-        run: () => go(group, 1),
-      });
-      const prev = editor.addAction({
-        id: 'dash.review.previousThread',
-        label: 'Go to previous thread or draft',
-        keybindings: [KeyMod.Shift | KeyMod.Alt | KeyCode.F9],
-        run: () => go(group, -1),
-      });
-      return () => {
-        next.dispose();
-        prev.dispose();
-        if (panes.current.get(group) === pane) panes.current.delete(group);
-      };
-    },
-    [go],
-  );
+  const attach = useCallback<AttachReviewNav>((group, editor, monaco) => {
+    const pane = { editor, monaco };
+    panes.current.set(group, pane);
+    return () => {
+      if (panes.current.get(group) === pane) panes.current.delete(group);
+    };
+  }, []);
 
   const step = useCallback((dir: NavDirection) => go(latest.current.layout.focused, dir), [go]);
   const open = useCallback((path: string) => latest.current.onOpen(path), []);

@@ -17,3 +17,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** On Windows/Linux, plain Ctrl shortcuts act only outside the terminal, so they always reach Claude Code.
 - **Keyboard:** Enter on a file moves into the editor and Esc returns to its row; each task reopens in the pane you left.
 - **Keyboard:** Every list takes the same keys: Space previews, Enter opens, typing jumps to a row; ⌘↵ stages a file.
+- **Keyboard:** ⌘⌥ + arrow (Ctrl+Alt on Windows/Linux) moves between panes, F6 walks them, and ⌘\` goes to the terminal and back.
+- **Keyboard:** ⌘⇧E, H, I and R show Files, History, Agent and PRs; ⌘⇧[ and ] step tabs, ⌘⇧T reopens one, ⌘\ splits.

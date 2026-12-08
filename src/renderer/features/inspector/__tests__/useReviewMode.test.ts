@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrRef, PrReview, PrReviewThread, RelevantPrs } from '@shared/pr';
+import type { Handlers } from '@renderer/state/keyboard';
 
 /*
  * Review mode as the task sidebar shows it: useReviewMode's `reviewMode` on
@@ -39,7 +40,8 @@ vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileA
 const { reviewKeys, reviewMode } = await import('../useReviewMode');
 const { reviewSurface } = await import('../reviewSurface');
 const { initialView } = await import('../taskSidebar');
-const { useReviewModes, modeOf } = await import('@renderer/features/review');
+const { useReviewModes, modeOf, reviewCommands } = await import('@renderer/features/review');
+const { commands } = await import('@renderer/state/keyboard');
 const { commitsOf, openFileAt, prCommits } = h;
 
 /** A sidebar view (sidebarState's TabView). */
@@ -110,6 +112,10 @@ function setup(initial: { sidebarView?: TabView | 'details'; view?: View } = {})
       return true;
     }),
     revealComment: vi.fn(),
+    layout: {
+      groups: [{ tabs: [] as string[], active: null as string | null, preview: null }],
+      focused: 0,
+    },
   };
   const sidebar = {
     currentView: () => state.sidebarView,
@@ -528,6 +534,58 @@ describe('reviewMode: expandOn and openFile', () => {
     expect(sidebar.openFile).toHaveBeenCalledWith('x.ts', { preview: true });
     hook.result.exit();
     expect(ws.showPr.mock.calls[0]![1]?.aborted).toBe(true);
+  });
+});
+
+describe('reviewMode: its commands', () => {
+  const FILES = [{ path: 'src/z.ts' }, { path: 'a.ts' }, { path: 'src/b.ts' }];
+  let stops: (() => void)[] = [];
+  /** The commands registered, the sidebar on screen offering `hook`'s answers as RightInspector does. */
+  const onScreen = (hook: { result: { handlers: Handlers } }) => {
+    stops = [commands.register(reviewCommands), commands.offer(() => hook.result.handlers)];
+  };
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop();
+  });
+
+  it('each is inert outside review mode', () => {
+    setMode(null);
+    const { hook } = setup();
+    onScreen(hook);
+    expect(reviewCommands.filter((c) => commands.run(c.id, null))).toEqual([]);
+  });
+
+  it('review.nextFile opens the next changed file after the active one, in tree order, and wraps', () => {
+    setMode(PR);
+    h.prState.byPr['github:7'] = review({ files: FILES as never });
+    const { hook, ws, sidebar } = setup({ sidebarView: 'files' });
+    onScreen(hook);
+    ws.layout.groups[0]!.active = 'src/b.ts';
+    expect(commands.run('review.nextFile', null)).toBe(true);
+    ws.layout.groups[0]!.active = 'src/z.ts';
+    commands.run('review.nextFile', null);
+    commands.run('review.prevFile', null);
+    expect(sidebar.openFile.mock.calls.map(([path]) => path)).toEqual([
+      'src/z.ts',
+      'a.ts',
+      'src/b.ts',
+    ]);
+  });
+
+  it('the file steps are inert with no changed files', () => {
+    setMode(PR);
+    h.prState.byPr['github:7'] = review();
+    const { hook } = setup({ sidebarView: 'files' });
+    onScreen(hook);
+    expect(commands.run('review.nextFile', null)).toBe(false);
+  });
+
+  it('review.exit ends the mode', () => {
+    setMode(PR);
+    const { hook } = setup({ sidebarView: 'files' });
+    onScreen(hook);
+    expect(commands.run('review.exit', null)).toBe(true);
+    expect(modeOf(task.id)).toBeNull();
   });
 });
 

@@ -326,10 +326,12 @@ export function RightInspector({
       ]
     : normalViews(available).map((value) => normalTabs[value]);
 
-  // The view chords, from wherever focus is: a view shows and focus goes to
-  // its sheet once it has rendered (the view picked replaces the one shown).
-  const viewKeys = useCommandHandlers(
-    viewHandlers({
+  // The view chords and review mode's, from wherever focus is: a view shows
+  // and focus goes to its sheet once it has rendered (the view picked
+  // replaces the one shown).
+  const viewKeys = useCommandHandlers({
+    ...review.handlers,
+    ...viewHandlers({
       layout: railed ? 'collapsed' : expanded ? 'expanded' : 'narrow',
       tabs: viewTabs.map((t) => t.value),
       view: sidebarView,
@@ -341,7 +343,7 @@ export function RightInspector({
       unfoldList: () => useListFold.getState().setListFolded(false),
       focusSheet: (details) => clock.after(0, () => focus.land(details ? 'details' : 'list')),
     }),
-  );
+  });
 
   // The commit actions are Files' footer (`CommitBar`), not the row's.
   const header = (

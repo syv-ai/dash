@@ -17,6 +17,7 @@ import { projectCommands } from '@renderer/features/projects';
 import { settingsCommands } from '@renderer/features/settings';
 import { inspectorCommands } from '@renderer/features/inspector';
 import { editorCommands } from '@renderer/features/editor';
+import { reviewCommands } from '@renderer/features/review';
 import { terminalKeyAction } from '@renderer/features/terminal';
 import { shellCommandsModule } from '../commands';
 import { createLayout } from '../layout/layoutStore';
@@ -56,6 +57,7 @@ beforeAll(() => {
       ...settingsCommands,
       ...inspectorCommands,
       ...editorCommands,
+      ...reviewCommands,
     ]),
     runInit(shellCommandsModule(createLayout().actions).init),
   ];

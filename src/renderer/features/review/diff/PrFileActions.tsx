@@ -6,13 +6,17 @@ import { reviewKey, useReviewSession } from '../reviewSession';
 import { Checkbox, Label } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
+import { chordKeys } from '@renderer/lib';
+import { useChord, useCommandHandlers } from '@renderer/state/keyboard';
+import { REVIEW_NEXT_THREAD, REVIEW_PREV_THREAD } from '../commands';
 import type { ReviewNav } from './useReviewNavigation';
 
 const NO_MARKS: Record<string, string> = {};
 
 /**
  * A PR view's reading controls in its file's toolbar: previous and
- * next thread or draft (⇧⌥F9 / ⌥F9), and the Viewed tick for the file (a
+ * next thread or draft, which also answer their chords from any pane while
+ * a file of the PR is open, and the Viewed tick for the file (a
  * file the PR doesn't change has none); once it is ticked, Next unviewed file
  * opens the first file after it still to read (the tree's ticks are the same
  * marks; `prSync` loads them as the task enters review mode).
@@ -46,12 +50,19 @@ export function PrFileActions({
   );
   const row = rows.find((r) => r.file.path === filePath);
   const next = row?.viewed ? nextUnviewed(rows, filePath) : null;
+  const prevChord = useChord(REVIEW_PREV_THREAD);
+  const nextChord = useChord(REVIEW_NEXT_THREAD);
+  const threadKeys = useCommandHandlers({
+    [REVIEW_PREV_THREAD]: nav.canStep ? () => nav.step(-1) : undefined,
+    [REVIEW_NEXT_THREAD]: nav.canStep ? () => nav.step(1) : undefined,
+  });
 
   return (
-    <>
+    <span ref={threadKeys} className="contents">
       <IconButton
         size="sm"
-        title="Previous thread or draft (⇧⌥F9)"
+        title="Previous thread or draft"
+        shortcut={prevChord && chordKeys(prevChord)}
         disabled={!nav.canStep}
         onClick={() => nav.step(-1)}
       >
@@ -59,7 +70,8 @@ export function PrFileActions({
       </IconButton>
       <IconButton
         size="sm"
-        title="Next thread or draft (⌥F9)"
+        title="Next thread or draft"
+        shortcut={nextChord && chordKeys(nextChord)}
         disabled={!nav.canStep}
         onClick={() => nav.step(1)}
       >
@@ -90,6 +102,6 @@ export function PrFileActions({
           <ChevronsRight size={14} strokeWidth={1.8} />
         </IconButton>
       )}
-    </>
+    </span>
   );
 }

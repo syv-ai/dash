@@ -11,7 +11,7 @@ import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
 
 /*
  * What review binds to a pane's Monaco widget, on a recording one: the PR's
- * threads under their lines (`threadZones`) and the thread keys (`reviewKeys`).
+ * threads under their lines (`threadZones`) and the editor lent to the thread steps (`lendToNav`).
  */
 
 // The PR cache: one review, changed when a test says.
@@ -37,7 +37,7 @@ vi.mock('../../prStore', () => ({ prReviews: cache.prReviews }));
 vi.mock('@renderer/features/comments/browser', () => ({ createCommentsBinding: vi.fn() }));
 vi.mock('@renderer/features/editor/browser', () => ({ browserPage: {} }));
 
-import { reviewKeys, type GroupLayers } from '../paneBinding';
+import { lendToNav, type GroupLayers } from '../paneBinding';
 import { createThreadZones } from '../threadZones';
 
 const PR = { kind: 'pr', number: 12 } as EditorView;
@@ -188,10 +188,10 @@ describe('a PR’s threads under a pane’s lines', () => {
   });
 });
 
-describe('the thread keys', () => {
+describe('lending the editor to the thread steps', () => {
   function keys(first: { groups: GroupLayers; pane: Partial<PaneSurface> }) {
     const widget = new FakeDiffEditor();
-    const controller = new EditorController<LayerContext<GroupLayers>>([reviewKeys]);
+    const controller = new EditorController<LayerContext<GroupLayers>>([lendToNav]);
     const ctx = (c: typeof first) => ({ groups: c.groups, pane: c.pane as PaneSurface });
     controller.bind(widget.asMonaco, fakeMonaco);
     controller.update(ctx(first));

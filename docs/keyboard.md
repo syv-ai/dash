@@ -80,6 +80,27 @@ it never handles a key of its own.
 - On some Linux desktops Ctrl+Alt + arrow switches workspaces: the desktop
   gets it first. F6 still walks, and the chord can be rebound.
 
+## Views, tabs and review
+
+| Key                                | Does                                                            |
+| ---------------------------------- | --------------------------------------------------------------- |
+| ⌘⇧E / H / I / R (Ctrl+Shift)       | show Files, History, Agent, PRs, with focus in the list         |
+| ⌘⇧. (Ctrl+Shift+.)                 | Files: all files ⇄ changes                                      |
+| ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
+| ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
+| ⌘\ (Ctrl+\)                        | open the active file to the side                                |
+| ⌥F9 / ⌥⇧F9                         | in review mode, next / previous thread or draft                 |
+
+- A view's chord shows a collapsed task sidebar narrow, as a click on its
+  rail does; none ever expands it. A view with no tab (PRs with no PR, Agent
+  in review mode) leaves the key alone.
+- A command a view on screen answers from any pane (the task sidebar's
+  views, review mode's) is offered with `useCommandHandlers`, on an element
+  the view keeps mounted; a pane's own answer wins over a view's.
+- The tab steps never act in the agent terminal. Review mode's file steps
+  and Leave review mode have no default chord (⌥ with F7 and F8 is
+  Monaco's); Settings binds them.
+
 ## Writing a chord
 
 `'Meta+Shift+e'`, `'Ctrl+Alt+ArrowLeft'`, `'Meta+code:Backquote'`

@@ -17,10 +17,10 @@ export interface ReviewPaneBound extends PaneBound<GroupLayers> {
 
 /**
  * The PR view's next/previous thread or draft, on a pane's widget: the pane
- * lends it to the groups' navigation (which binds ⌥F9 / ⇧⌥F9 on it) while
+ * lends it to the groups' navigation (which steps its cursor) while
  * it shows a file of the PR. A file outside the worktree is in no PR.
  */
-export const reviewKeys: LayerExtension<GroupLayers> = {
+export const lendToNav: LayerExtension<GroupLayers> = {
   attach(editor, first) {
     const lend = ({ pane, groups }: typeof first) =>
       groups && pane.inWorktree
@@ -53,7 +53,7 @@ export function bindReviewPane(): ReviewPaneBound {
     extensions: [
       onPart(comments.extension, (ctx) => ctx.pane),
       onPart(threads.extension, (ctx) => ctx.pane),
-      reviewKeys,
+      lendToNav,
     ],
   };
 }

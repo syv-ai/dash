@@ -1,17 +1,20 @@
 import { bus, type StoreModule } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
+import { commands } from '@renderer/state/keyboard';
+import { reviewCommands } from './commands';
 import { installPrOutcomeTelemetry } from './prOutcomeTelemetry';
 import { installPrSync } from './prSync';
 import { installSummarySync } from './reviewSession';
 
 /** The review boot module: PR outcome telemetry, the one PR poller with its
- *  refetch rules (`prSync`), the agent's summaries arriving, and main's
- *  requests to show a task in review mode. */
+ *  refetch rules (`prSync`), the agent's summaries arriving, main's
+ *  requests to show a task in review mode, and review mode's commands. */
 export const reviewModule: StoreModule = {
   name: 'review',
-  after: ['projects', 'git'],
+  after: ['projects', 'git', 'keyboard'],
   init({ add }) {
+    add(commands.register(reviewCommands));
     add(installPrOutcomeTelemetry());
     add(installPrSync());
     add(installSummarySync());

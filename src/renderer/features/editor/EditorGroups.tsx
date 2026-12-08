@@ -86,7 +86,7 @@ export function EditorGroups({
     [tabsKey],
   );
   // What the layers keep for all the panes: a PR view's next/previous thread
-  // or draft, which each pane's toolbar buttons and ⌥F9 drive.
+  // or draft, which each pane's toolbar buttons and the thread commands drive.
   const { useGroups } = layers;
   const groupLayers = useGroups({
     view: ws.view,

@@ -18,8 +18,8 @@ import { threadMarks } from './threadMarks';
 import { usePrView } from './usePrView';
 import { useReviewNavigation } from './useReviewNavigation';
 
-/** The groups' share: each pane's toolbar buttons drive the focused group's
- *  pane (the one clicked into), ⌥F9 each pane's own. */
+/** The groups' share: each pane's toolbar buttons and the thread commands
+ *  drive the focused group's pane (the one clicked into). */
 function useGroupLayers({
   view,
   activeTaskId,
