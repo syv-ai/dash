@@ -1,4 +1,5 @@
 import { Glance, ListRow, StatusDot } from '@renderer/ui/components';
+import { scrollIntoSight } from '@renderer/ui/hooks';
 import { useTaskStateList } from './useTaskStateList';
 import { useTaskSwitcher } from './taskSwitcher';
 
@@ -24,6 +25,7 @@ function WalkRows() {
       <ListRow
         key={id}
         as="div"
+        ref={i === index ? scrollIntoSight : undefined}
         data-key={id}
         size="dense"
         selected={i === index}

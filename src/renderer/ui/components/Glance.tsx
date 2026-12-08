@@ -1,13 +1,15 @@
 import * as React from 'react';
 import { cn, MOTION_MS } from '@renderer/lib';
-import { Card } from '@renderer/ui/primitives';
+import { Card, dialogCap } from '@renderer/ui/primitives';
 import { usePresence } from '@renderer/ui/hooks';
 
 /**
  * A card over the middle of the window, shown while a key is held (Ctrl+Tab's
  * task switcher). It takes no focus and no pointer and is no layer: focus,
  * Esc and the keys stay with what had them, as the hold is the keyboard's
- * own. It fades in, and out as it closes, then unmounts itself.
+ * own. It fades in, and out as it closes, then unmounts itself. Its height
+ * stops at a dialog's, its rows scrolling inside; a row given
+ * `scrollIntoSight` as its ref stays in view.
  */
 export function Glance({
   open,
@@ -27,8 +29,14 @@ export function Glance({
         !open && 'opacity-0',
       )}
     >
-      <Card elevated padding="none" aria-label={ariaLabel} className="w-96 p-1.5">
-        {children}
+      <Card
+        elevated
+        padding="none"
+        aria-label={ariaLabel}
+        className={cn('flex w-96 flex-col p-1.5', dialogCap)}
+      >
+        {/* No scrollbar: the card takes no pointer, so one could never be used. */}
+        <div className="scrollbar-none min-h-0 overflow-y-auto">{children}</div>
       </Card>
     </div>
   );

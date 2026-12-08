@@ -731,5 +731,51 @@ export async function switcherChecks({ inPage, check, send }) {
     landing && after.active === landing && !after.overlay && after.pane,
     `keyboard: Ctrl's release lands on the highlighted task, focus in its pane (${JSON.stringify({ landing, after })})`,
   );
+  await switcherScrolls({ inPage, check, send, tab });
   await unseed();
+}
+
+/**
+ * A window too short for the walk's rows: the card stops at the window's
+ * height and scrolls, the highlighted row in view at each step. Two steps
+ * wrap back to the active task, so the release switches nothing.
+ */
+async function switcherScrolls({ inPage, check, send, tab }) {
+  const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
+  const width = await inPage(() => window.innerWidth);
+  // Two 32px rows and the card's padding overflow a dialog's 86% of this.
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: Math.round(width * zoom),
+    height: Math.round(72 * zoom),
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  const sight = () =>
+    inPage(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      const scroller = document.querySelector('[aria-label="Switch task"] > div');
+      const row = scroller?.querySelector('[data-selected=true]');
+      if (!row) return null;
+      const box = scroller.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      return {
+        overflows: scroller.scrollHeight > scroller.clientHeight,
+        inView: at.top >= box.top - 0.5 && at.bottom <= box.bottom + 0.5,
+        index: [...scroller.querySelectorAll('[data-key]')].indexOf(row),
+      };
+    });
+  try {
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...CONTROL, modifiers: CTRL });
+    await tab();
+    const first = await sight();
+    await tab();
+    const second = await sight();
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...CONTROL });
+    check(
+      first?.overflows && first.inView && second?.inView && first.index !== second.index,
+      `keyboard: a walk taller than the window scrolls, the highlighted row in view at each step (${JSON.stringify({ first, second })})`,
+    );
+  } finally {
+    await send('Emulation.clearDeviceMetricsOverride');
+  }
 }

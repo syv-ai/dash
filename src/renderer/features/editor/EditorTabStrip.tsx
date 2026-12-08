@@ -1,7 +1,7 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Pin, X } from 'lucide-react';
 import { FolderTab, FolderTabIndicator, folderStripSlot } from '@renderer/ui/blocks';
-import { useWheelTabSwitch } from '@renderer/ui/hooks';
+import { scrollIntoSight, useWheelTabSwitch } from '@renderer/ui/hooks';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -31,13 +31,6 @@ interface Props {
   onPin(path: string): void;
   /** At the strip's end, right-aligned: the editor's actions. */
   trailing?: ReactNode;
-}
-
-/** The active tab's ref: kept in sight in a strip that scrolls. A tab gets it
- *  as it becomes active (React attaches a ref that appears), so this runs
- *  once per change of tab, as it mounts or turns active. */
-function scrollIntoSight(el: HTMLElement | null): void {
-  el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** A group's open files as folder tabs over its sheet. The strip overlaps the
