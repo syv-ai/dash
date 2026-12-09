@@ -2,7 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
 import { inspectorCommands, viewHandlers, type ViewShell } from '@renderer/features/inspector';
-import { goToClosed, goToClosing, goToRows, pickedBy, toggleGoTo, useGoTo } from '../goToPlaces';
+import { notesOnScreen, useCommentsStore } from '@renderer/features/comments';
+import type { DiffComment } from '@shared/diffComments';
+import { paletteCommands } from '../commands';
+import {
+  goToClosed,
+  goToClosing,
+  goToRows,
+  pickedBy,
+  showGoToNotes,
+  toggleGoTo,
+  useGoTo,
+} from '../goToPlaces';
 
 /*
  * What Go to… lists for the task on screen: every place, available while the
@@ -27,7 +38,8 @@ const panes: Command[] = [
 
 beforeEach(() => {
   editorOpen = true;
-  teardowns.push(commands.register([...panes, ...inspectorCommands]));
+  teardowns.push(commands.register([...panes, ...inspectorCommands, ...paletteCommands]));
+  useCommentsStore.setState({ taskId: 't1', disabled: false, byFile: {} });
 });
 afterEach(() => {
   for (const teardown of teardowns.splice(0).reverse()) teardown();
@@ -59,6 +71,7 @@ const labels = () =>
 const ALL = [
   'Terminal',
   'Editor',
+  'Notes',
   'Files',
   'Changes',
   'History',
@@ -73,6 +86,41 @@ describe('Go to…', () => {
     expect(goToRows(null).map((r) => r.label)).toEqual(ALL);
     sidebar({ tabs: ['files', 'agent'], scope: null });
     expect(goToRows(null).map((r) => r.label)).toEqual(ALL);
+  });
+});
+
+describe('Go to…’s Notes', () => {
+  const note = (id: string, viewScope: string) =>
+    ({ id, filePath: 'a.ts', startLine: 1, endLine: 1, viewScope, replyTo: null }) as DiffComment;
+  /** The task sidebar shows t1's working tree. */
+  const onScreen = () =>
+    teardowns.push(notesOnScreen.offer(() => ({ taskId: 't1', scope: 'live', show: () => {} })));
+  const notes = () => goToRows(null).find((r) => r.label === 'Notes');
+
+  it('is available while the view on screen has notes', () => {
+    onScreen();
+    useCommentsStore.setState({ byFile: { 'a.ts': [note('n1', 'live')] } });
+    expect(notes()).toMatchObject({ letter: 'n', available: true });
+  });
+
+  it('is greyed with none in the view, though another view has some', () => {
+    onScreen();
+    useCommentsStore.setState({ byFile: { 'a.ts': [note('n1', 'commit:abc')] } });
+    expect(notes()?.available).toBe(false);
+  });
+
+  it('is greyed with no task on screen', () => {
+    useCommentsStore.setState({ byFile: { 'a.ts': [note('n1', 'live')] } });
+    expect(notes()?.available).toBe(false);
+  });
+
+  it('opens the box on its notes, or turns an open box to them', () => {
+    useGoTo.setState({ open: false, closing: false, box: 0, step: 'places' });
+    showGoToNotes();
+    expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 1, step: 'notes' });
+    useGoTo.setState({ step: 'places' });
+    showGoToNotes();
+    expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 1, step: 'notes' });
   });
 });
 
@@ -154,10 +202,10 @@ describe('a letter', () => {
 });
 
 describe('the box', () => {
-  it('opens on the chord, and the chord again closes it', () => {
-    useGoTo.setState({ open: false, closing: false, box: 0 });
+  it('opens on the chord at its places, and the chord again closes it', () => {
+    useGoTo.setState({ open: false, closing: false, box: 0, step: 'notes' });
     toggleGoTo();
-    expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 1 });
+    expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 1, step: 'places' });
     toggleGoTo();
     expect(useGoTo.getState().open).toBe(false);
   });
@@ -168,7 +216,7 @@ describe('the box', () => {
     goToClosing(1);
     toggleGoTo();
     goToClosed(1);
-    expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 2 });
+    expect(useGoTo.getState()).toMatchObject({ open: true, closing: false, box: 2 });
     goToClosing(2);
     goToClosed(2);
     expect(useGoTo.getState().open).toBe(false);

@@ -154,14 +154,16 @@ export function CommandGroup({
  *  With a `description` the row takes a second, caption line under its label.
  *  An `entry` row lays out several lines of its own (an issue in the picker):
  *  taller, roomier, top-aligned. `destructive`: a row that deletes, as a
- *  menu's (`menuItemDestructive`, its highlight cmdk's). `nudge`: each new
- *  value shakes the row once, sideways (a disabled row's key pressed); 0
- *  never does. */
+ *  menu's (`menuItemDestructive`, its highlight cmdk's). `dimmed`: a row
+ *  whose work is done (a sent note), in full ink only while active. `nudge`:
+ *  each new value shakes the row once, sideways (a disabled row's key
+ *  pressed); 0 never does. */
 export function CommandItem({
   className,
   description,
   entry = false,
   variant = 'default',
+  dimmed = false,
   nudge = 0,
   ref,
   children,
@@ -170,6 +172,7 @@ export function CommandItem({
   description?: React.ReactNode;
   entry?: boolean;
   variant?: 'default' | 'destructive';
+  dimmed?: boolean;
   nudge?: number;
 }) {
   const row = React.useRef<HTMLDivElement | null>(null);
@@ -200,6 +203,7 @@ export function CommandItem({
         'data-[selected=true]:bg-select data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-nudge:animate-nudge',
         variant === 'destructive' &&
           'text-state-fail [&_svg]:text-state-fail data-[selected=true]:bg-state-fail/10',
+        dimmed && 'text-ink-3 data-[selected=true]:text-ink',
         description && 'h-auto flex-col items-stretch gap-0 py-1.5',
         entry && 'h-auto items-start gap-2.5 py-2',
         className,

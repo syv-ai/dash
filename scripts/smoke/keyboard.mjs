@@ -1120,6 +1120,8 @@ async function noteChecks({ run, check, press, send }) {
     `keyboard: Escape in the composer cancels and gives the keys back where they were (${JSON.stringify({ spot, ...cancelled })})`,
   );
 
+  await goToNotes({ run, check, press }, helpers, at.path);
+
   // As found: no notes, the editor closed.
   await run(`${helpers}
     for (const n of notes()) window.__dashSmoke.useCommentsStore.getState().remove(n.id);
@@ -1127,6 +1129,90 @@ async function noteChecks({ run, check, press, send }) {
   `);
   await press(ESCAPE);
   await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
+}
+
+/**
+ * Go to…'s N lists the view's notes, a sent one dimmed; Escape steps back to
+ * the places, on Notes, and again closes the box, focus back in the terminal.
+ * Enter on a note in another file opens it, its line selected and its menu
+ * open, and Escape closes the menu back to the code. `firstPath`: the file of
+ * the sent note noteChecks left.
+ */
+async function goToNotes({ run, check, press }, helpers, firstPath) {
+  const box = `document.querySelector('[role=dialog][aria-label="Go to"]')`;
+  const rows = `[...(${box}?.querySelectorAll('[cmdk-item]') ?? [])]`;
+  const listing = `({
+    heading: ${box}?.querySelector('[cmdk-group-heading]')?.textContent ?? null,
+    rows: ${rows}.map((r) => ({ text: r.textContent, dimmed: r.classList.contains('text-ink-3'), active: r.getAttribute('data-selected') === 'true' })),
+  })`;
+  const other = await run(`${helpers}
+    // A file of the fixture's with a second line, the sent note's or not.
+    const path = ${JSON.stringify(firstPath)} === 'src/app.ts' ? 'README.md' : 'src/app.ts';
+    window.__dashSmoke.useCommentsStore.getState().addComment({ filePath: path, startLine: 2, endLine: 2, text: 'smoke other\\nsecond line', viewScope: 'live', kind: 'note' });
+    agentInput()?.focus();
+    return path;
+  `);
+  const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
+  await press(letter('n'));
+  const listed = await run(`
+    await until(() => ${listing}.heading === 'Notes');
+    await wait(100);
+    return ${listing};
+  `);
+  const edited = listed.rows.find((r) => r.text === `smoke edited${base(firstPath)}:1`);
+  const fresh = listed.rows.find((r) => r.text === `smoke other${base(other)}:2`);
+  check(
+    listed.rows.length === 2 && edited?.dimmed && fresh && !fresh.dimmed,
+    `keyboard: Go to… and N list the view's notes by text and place, the sent one dimmed (${JSON.stringify(listed)})`,
+  );
+  await press(ESCAPE);
+  const back = await run(`
+    await until(() => ${listing}.heading === 'Go to');
+    await wait(100);
+    return { open: !!${box}, active: ${listing}.rows.find((r) => r.active)?.text ?? null };
+  `);
+  await press(ESCAPE);
+  const closed = await run(`
+    await until(() => !${box});
+    await wait(200);
+    return { open: !!${box}, agent: document.activeElement === agentInput() };
+  `);
+  check(
+    back.open && back.active === 'NotesN' && !closed.open && closed.agent,
+    `keyboard: Escape in Go to…'s notes goes back to its places on Notes, and again closes it, focus back in the terminal (${JSON.stringify({ back, closed })})`,
+  );
+
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
+  await press(letter('n'));
+  await run(`await until(() => ${listing}.heading === 'Notes');`);
+  // The other file's note: ↓ until it is the active row.
+  for (let i = 0; i < 2; i++) {
+    const active = await run(`return ${listing}.rows.find((r) => r.active)?.text ?? null;`);
+    if (active?.startsWith('smoke other')) break;
+    await press(DOWN);
+  }
+  await press(ENTER);
+  const landed = await run(`${helpers}
+    await until(() => !${box} && menu()?.contains(document.activeElement));
+    await wait(200);
+    return {
+      box: !!${box},
+      menu: [...(menu()?.querySelectorAll('[cmdk-item]') ?? [])].map((r) => r.textContent),
+      tab: tabs().some((t) => t.startsWith(${JSON.stringify(other)})),
+    };
+  `);
+  await press(ESCAPE);
+  const inCode = await run(`${helpers}
+    await until(() => !menu() && code());
+    return { menu: !!menu(), line: code()?.getPosition()?.lineNumber ?? null };
+  `);
+  check(
+    !landed.box && landed.menu.includes('Edit') && landed.tab && !inCode.menu && inCode.line === 2,
+    `keyboard: Enter on a note in Go to… opens its file on its line with its menu, and Escape gives the keys to the code there (${JSON.stringify({ other, landed, inCode })})`,
+  );
 }
 
 const CONTROL = { key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 };

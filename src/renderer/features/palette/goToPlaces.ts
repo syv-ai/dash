@@ -13,10 +13,14 @@ export interface GoToRow extends GoToTarget {
   available: boolean;
 }
 
+/** Go to…'s second step: the view's notes, Notes picked or the command run from the palette. */
+export const GO_TO_NOTES = 'notes.goTo';
+
 /** Every place, in the box's order. */
 const TARGETS: readonly GoToTarget[] = [
   { label: 'Terminal', letter: 't', command: 'pane.agent' },
   { label: 'Editor', letter: 'e', command: 'editor.focus' },
+  { label: 'Notes', letter: 'n', command: GO_TO_NOTES },
   { label: 'Files', letter: 'f', command: 'view.files' },
   { label: 'Changes', letter: 'c', command: 'view.changes' },
   { label: 'History', letter: 'h', command: 'view.history' },
@@ -40,20 +44,35 @@ export function pickedBy(
   return rows.find((r) => r.letter === e.key.toLowerCase());
 }
 
-/** The Go to… box: `box` counts the boxes opened, so one opened while the last fades is a new one. */
-export const useGoTo = create<{ open: boolean; closing: boolean; box: number }>(() => ({
-  open: false,
-  closing: false,
-  box: 0,
-}));
+/** What the box lists: the places, or the view's notes. */
+export type GoToStep = 'places' | 'notes';
 
-/** Close the open box, as ⌘K closes the palette; open one otherwise, a fading one replaced by a new one. */
+/** The Go to… box: `box` counts the boxes opened, so one opened while the last fades is a new one. */
+export const useGoTo = create<{ open: boolean; closing: boolean; box: number; step: GoToStep }>(
+  () => ({ open: false, closing: false, box: 0, step: 'places' }),
+);
+
+const shown = (s: { open: boolean; closing: boolean }) => s.open && !s.closing;
+
+/** Close the open box, as ⌘K closes the palette; open one at its places otherwise, a fading one replaced by a new one. */
 export function toggleGoTo(): void {
   useGoTo.setState((s) =>
-    s.open && !s.closing
+    shown(s)
       ? { open: false, closing: false }
-      : { open: true, closing: false, box: s.box + 1 },
+      : { open: true, closing: false, box: s.box + 1, step: 'places' },
   );
+}
+
+/** Turn the open box to its notes, or open one on them. */
+export function showGoToNotes(): void {
+  useGoTo.setState((s) =>
+    shown(s) ? { step: 'notes' } : { open: true, closing: false, box: s.box + 1, step: 'notes' },
+  );
+}
+
+/** Back from the notes to the places. */
+export function showGoToPlaces(): void {
+  useGoTo.setState({ step: 'places' });
 }
 
 /** The box `box` began its exit. */

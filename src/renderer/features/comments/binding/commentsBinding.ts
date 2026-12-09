@@ -8,12 +8,13 @@ import {
   type PaneSurface,
   type Signal,
 } from '@renderer/features/editor';
-import { nextStop, placeOrder, type NavStop } from '@renderer/features/files';
+import { nextStop } from '@renderer/features/files';
 import { os, pressKind } from '@renderer/lib';
 import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { anchorGroups, createViewzones } from '../overlay/viewzones';
 import { noteHere } from '../noteHere';
+import { scopeNotes, takeMenuAsk } from '../notesOnScreen';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
@@ -125,7 +126,8 @@ export function createCommentsBinding(page: Page) {
         );
 
       /** The comment asked for from outside (the comments menu, across
-       *  files): shown once it lives on this file, then the ask is cleared. */
+       *  files): shown once it lives on this file, then the ask is cleared;
+       *  one Go to… picked opens its menu too. */
       const reveal = () => {
         const target = live.get().find((c) => c.id === pane.revealCommentId);
         if (!target || !modified.getModel()) return;
@@ -133,6 +135,7 @@ export function createCommentsBinding(page: Page) {
         modified.revealRangeInCenter(at, monaco.editor.ScrollType.Smooth);
         modified.setSelection(at);
         modified.focus();
+        if (takeMenuAsk(target.id)) menu.set(target.id);
         pane.onClearReveal();
       };
 
@@ -282,11 +285,11 @@ export function createCommentsBinding(page: Page) {
           const scope = commentScope(pane.view);
           // This file's at their live lines; the others' as stored.
           const here = new Map(live.get().map((c) => [c.id, c.startLine]));
-          const stops: NavStop[] = Object.values(useCommentsStore.getState().byFile)
-            .flat()
-            .filter((c) => c.viewScope === scope && c.replyTo == null)
-            .map((c) => ({ path: c.filePath, line: here.get(c.id) ?? c.startLine, id: c.id }))
-            .sort(placeOrder);
+          const stops = scopeNotes(
+            useCommentsStore.getState().byFile,
+            scope,
+            (c) => here.get(c.id) ?? c.startLine,
+          );
           if (stops.length === 0) return undefined;
           return () => {
             const line = modified.getPosition()?.lineNumber ?? 0;

@@ -47,7 +47,7 @@ import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import { cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
-import { commentScope } from '@renderer/features/comments';
+import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
 import { activePath, useListFold, useTreePanel } from '@renderer/features/editor';
@@ -358,6 +358,12 @@ export function RightInspector({
     }),
   });
 
+  const notesOffer = useNotesOnScreen({
+    taskId: task.id,
+    scope: commentScope(editorView),
+    show: review.navigate,
+  });
+
   // The commit actions are Files' footer (`CommitBar`), not the row's.
   const header = (
     <ViewRow
@@ -595,7 +601,7 @@ export function RightInspector({
         style={{ '--sheet-bg': terminalTheme.background } as CSSProperties}
       >
         {column.portal}
-        <div className="min-h-0 flex-1">
+        <div ref={notesOffer} className="min-h-0 flex-1">
           <ResizablePanelGroup
             orientation="horizontal"
             defaultLayout={

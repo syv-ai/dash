@@ -17,6 +17,7 @@ import {
 import { useCommentsStore } from '../../commentsStore';
 import { createCommentsBinding } from '../commentsBinding';
 import { afterDiscard, trackRanges, workingRanges } from '../rangeTracker';
+import { notesOnScreen } from '../../notesOnScreen';
 
 /*
  * A pane's comments on a recording Monaco widget: what the binding draws on
@@ -439,6 +440,20 @@ describe('a pane’s comments on its widget', () => {
       'focus',
     ]);
     expect(onClearReveal).toHaveBeenCalledTimes(1);
+    expect(pane.binding.menu.get()).toBeNull();
+  });
+
+  it('opens the menu of a comment Go to… showed, once it is revealed', () => {
+    const show = vi.fn();
+    const stop = notesOnScreen.offer(() => ({ taskId: 't1', scope: 'live', show }));
+    onTestFinished(stop);
+    store({ 'a.ts': [comment('c1', 3)] });
+    notesOnScreen.open(notesOnScreen.list()[0]!.note);
+    const pane = mount({ revealCommentId: 'c1' });
+    expect(pane.binding.menu.get()).toBe('c1');
+    pane.binding.menu.set(null);
+    pane.update({ revealCommentId: 'c1' });
+    expect(pane.binding.menu.get()).toBeNull();
   });
 });
 

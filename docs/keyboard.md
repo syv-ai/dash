@@ -80,18 +80,26 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ---------------------------------------------- | --------------------------------- |
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
-- It always lists Terminal, Editor, Files, Changes, History, Agent, PRs,
-  Details and Shell, each with the plain letter that picks it (↑↓ and Enter
-  too). A place with nothing to act on now is greyed (Changes without Files'
-  switch: no git, or review mode; Agent in review mode; PRs while the branch
-  has none; Editor with no file open): ↑↓ pass it, and its letter shakes the
-  row (under reduced motion it only stays greyed) and leaves the box open.
+- It always lists Terminal, Editor, Notes, Files, Changes, History, Agent,
+  PRs, Details and Shell, each with the plain letter that picks it (↑↓ and
+  Enter too). A place with nothing to act on now is greyed (Notes with none
+  in the view on screen; Changes without Files' switch: no git, or review
+  mode; Agent in review mode; PRs while the branch has none; Editor with no
+  file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
+  it only stays greyed) and leaves the box open.
+- N turns the box to the notes of the view on screen, the ones ⌥F9 steps
+  through and in its order (`scopeNotes`, `features/comments/notesOnScreen.ts`):
+  each its text's first line over its file and line, a comment's icon apart
+  from a note's, a sent one dimmed. ↑↓ move (no filter: the box stays one
+  shape); Enter opens the note's file on its lines, keys in the code, with
+  its ⌘. menu open. Escape there goes back to the places, on Notes. The
+  palette's Go to note… opens the box on its notes (`notes.goTo`).
 - Each place is a command that shows and focuses it (`pane.agent`,
   `editor.focus`, the `view.*` commands, `pane.shell`): a place is available
   while its command is active from the pane the box opened from (`goToRows`,
   `features/palette/goToPlaces.ts`), and a pick runs one as the palette does,
   once focus is back. A view shows a collapsed sidebar narrow, never expanded.
-- Escape or the chord again closes it, and focus goes back where it was. With
+- Escape (from the places) or the chord again closes it, and focus goes back where it was. With
   nowhere to go (no task on screen) the chord leaves the key alone.
 
 ## Notes
@@ -111,6 +119,7 @@ chord is still in the palette (`>`), and Settings can bind one.
 - A note there: a menu under its lines with Edit, Send to agent, Make it a
   comment / note (where it can be one) and Delete. Escape closes it, back to
   the code.
+- ⌥F9 is the extra key: Go to…'s N lists the same notes to pick from.
 - The code answers ⌘. and, outside a PR view, the steps (`paneKeys` in
   `features/review/diff/paneBinding.ts`, over the comments binding's
   `noteHere` and `noteStep`); a PR file's toolbar answers the steps there.

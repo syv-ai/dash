@@ -1,7 +1,8 @@
 import type { StoreModule } from '@renderer/platform';
 import { commands, focus, type Command } from '@renderer/state/keyboard';
 import { type PaletteMode, useUi } from '@renderer/state/ui';
-import { goToRows, toggleGoTo } from './goToPlaces';
+import { notesOnScreen } from '@renderer/features/comments';
+import { GO_TO_NOTES, goToRows, showGoToNotes, toggleGoTo } from './goToPlaces';
 
 /** Open the box in `mode`, turn an open one to it, or close it when it already shows it. */
 function toggle(mode: PaletteMode): void {
@@ -42,6 +43,13 @@ export const paletteCommands: readonly Command[] = [
     // Nowhere to go (no task on screen): the key stays the focused element's.
     enabled: () => goToRows(focus.pane()?.id ?? null).some((r) => r.available),
     run: toggleGoTo,
+  },
+  {
+    id: GO_TO_NOTES,
+    label: 'Go to note…',
+    category: 'Notes',
+    enabled: () => notesOnScreen.list().length > 0,
+    run: showGoToNotes,
   },
 ];
 

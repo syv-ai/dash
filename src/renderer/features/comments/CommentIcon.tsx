@@ -1,7 +1,7 @@
-import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/diffComments';
 import { cn } from '@renderer/lib';
 import { Button, Tooltip } from '@renderer/ui/primitives';
+import { KIND_ICON } from './kindIcon';
 import type { Shade } from './types';
 
 interface Props {
@@ -43,6 +43,7 @@ export function CommentIcon({
   const expanded = state === 'expanded';
   const showCount = typeof count === 'number' && count >= 2;
   const ink = expanded ? SHADE_INK[shade ?? 0] : undefined;
+  const Icon = KIND_ICON[kind];
   return (
     <Tooltip content={title}>
       <Button
@@ -56,11 +57,7 @@ export function CommentIcon({
         onMouseLeave={onMouseLeave}
         className="h-4 min-w-5"
       >
-        {kind === 'note' ? (
-          <Bot size={12} strokeWidth={2} className={ink} />
-        ) : (
-          <MessageSquare size={12} strokeWidth={2} className={ink} />
-        )}
+        <Icon size={12} strokeWidth={2} className={ink} />
         {showCount && (
           <span className={cn('font-sans text-xs font-bold leading-none tabular-nums', ink)}>
             {count}
