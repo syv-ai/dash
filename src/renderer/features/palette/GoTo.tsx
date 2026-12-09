@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
@@ -60,7 +59,6 @@ function GoToList() {
       }}
     >
       <CommandList palette>
-        <CommandEmpty>Nothing to go to</CommandEmpty>
         <CommandGroup heading="Go to">
           {origin.rows.map((row) => (
             <CommandItem key={row.command} value={row.command} onSelect={() => pick(row)}>
