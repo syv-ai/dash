@@ -62,8 +62,11 @@ export async function keyboardChecks(ctx) {
   };
   const close = () => press(CLOSE);
 
-  // Two tabs: the first kept open, the second a preview.
+  // Two tabs: the first kept open, the second a preview. From a sidebar at
+  // rest: a file opened while the last editor's close still eases is closed
+  // with it as the ease ends.
   const open = await run(`
+    await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
     allFiles(true);
     await until(() => fileRows().length >= 2);
     const [a, b] = fileRows();
