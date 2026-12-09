@@ -37,7 +37,6 @@ export const editorCommands: readonly Command[] = [
     id: 'editor.split',
     label: 'Split editor',
     category: 'Editor',
-    keys: { darwin: ['Meta+\\'], other: ['Ctrl+\\'] },
     enabled: () => {
       const task = openEditor();
       const layout = task && selectLayout(task.id)(useEditorTabs.getState());

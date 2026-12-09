@@ -118,7 +118,7 @@ export function terminalKeyAction(
   // Shift+Enter is Ctrl+J: a newline in Claude Code's prompt.
   if (e.key === 'Enter' && e.shiftKey) return input('\x0A');
 
-  // ⌘⌥ with an arrow is Dash's, moving between panes.
+  // ⌘⌥ with an arrow stays free for Dash: the pane moves' usual rebinding.
   if (e.metaKey && !e.altKey && e.key === 'ArrowLeft') return input('\x01'); // beginning-of-line
   if (e.metaKey && !e.altKey && e.key === 'ArrowRight') return input('\x05'); // end-of-line
   if (e.metaKey && e.key === 'Backspace') return input('\x15'); // kill line

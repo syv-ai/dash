@@ -44,6 +44,8 @@ export const dashSmoke = {
   /** What `>` lists, opened from the pane focused now. */
   paletteRows: () => commandRows(commands.all(), focus.pane()?.id ?? null),
   RAIL_PX,
+  /** A command run where focus is, as its chord or the palette would: for those with no default chord. */
+  runCommand: (id: string) => commands.run(id),
   selectActiveTask,
   sessionRegistry,
   setLinkHandler,

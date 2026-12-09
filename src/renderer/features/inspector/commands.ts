@@ -8,27 +8,13 @@ export const VIEW_PRS = 'view.prs';
 export const VIEW_FILES_SCOPE = 'view.filesScope';
 export const VIEW_DETAILS = 'view.details';
 
-/** A view's chord: ⌘⇧ with its letter, Ctrl+Shift off macOS, so it works from the terminal. */
-const view = (id: string, label: string, key: string): Command => ({
-  id,
-  label,
-  category: 'Task sidebar',
-  keys: { darwin: [`Meta+Shift+${key}`], other: [`Ctrl+Shift+${key}`] },
-});
-
-/** The task sidebar's views by key: the mounted sidebar answers each (`viewHandlers`). */
+/** The task sidebar's views, palette-only: the mounted sidebar answers each (`viewHandlers`). */
 export const inspectorCommands: readonly Command[] = [
-  view(VIEW_FILES, 'Show Files', 'e'),
-  view(VIEW_HISTORY, 'Show History', 'h'),
-  view(VIEW_AGENT, 'Show Agent', 'i'),
-  view(VIEW_PRS, 'Show PRs', 'r'),
-  // Shift turns . into >, so it matches the physical key.
-  {
-    id: VIEW_FILES_SCOPE,
-    label: 'Files: all files or changes',
-    category: 'Task sidebar',
-    keys: { darwin: ['Meta+Shift+code:Period'], other: ['Ctrl+Shift+code:Period'] },
-  },
+  { id: VIEW_FILES, label: 'Show Files', category: 'Task sidebar' },
+  { id: VIEW_HISTORY, label: 'Show History', category: 'Task sidebar' },
+  { id: VIEW_AGENT, label: 'Show Agent', category: 'Task sidebar' },
+  { id: VIEW_PRS, label: 'Show PRs', category: 'Task sidebar' },
+  { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
   { id: VIEW_DETAILS, label: 'Show or hide details', category: 'Task sidebar' },
 ];
 

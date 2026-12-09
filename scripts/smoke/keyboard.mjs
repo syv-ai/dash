@@ -11,8 +11,8 @@
 // heals back into its pane. The focused pane shows its edge
 // line when focus came by key, and not when it came by a press. The terminal
 // chord goes to the agent and back to the row it left; the walk visits every
-// shown pane and the direction chords land in a pane or leave focus be.
-// The view chords show History and Files from the terminal with focus on the
+// shown pane and the direction commands land in a pane or leave focus be.
+// The view commands show History and Files from the terminal with focus on the
 // list's row, and from there Space, Enter and Escape go as on any row. The
 // next-tab chord steps the editor's tabs, and a closed tab reopens. Ctrl+Tab
 // held lists the tasks and switches only on Ctrl's release (switcherChecks).
@@ -511,20 +511,13 @@ async function paneLine({ run, check, press, send }) {
   await run(`await wait(300);`);
 }
 
-const ALT = 1;
 const mac = process.platform === 'darwin';
-const ARROWS = {
-  left: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
-  right: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
-  up: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 },
-  down: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
-};
 const F6 = { key: 'F6', code: 'F6', windowsVirtualKeyCode: 117 };
 
 /**
  * The terminal chord from a row goes to the agent and, again, back to that
  * row; F6 walks every shown pane (focus never on <body>); each direction
- * chord from each pane lands in a pane or changes nothing.
+ * command (palette-only) from each pane lands in a pane or changes nothing.
  */
 async function paneTravel({ run, check, press }) {
   const where = `({
@@ -574,7 +567,7 @@ async function paneTravel({ run, check, press }) {
 
   const strays = [];
   for (const from of [...shown, 'appSidebar']) {
-    for (const [dir, arrow] of Object.entries(ARROWS)) {
+    for (const dir of ['left', 'right', 'up', 'down']) {
       const start = await run(`
         const pane = document.querySelector('[data-pane="${from}"]');
         const el = pane?.querySelector('.xterm-helper-textarea, .monaco-editor textarea, [tabindex="0"]');
@@ -582,30 +575,24 @@ async function paneTravel({ run, check, press }) {
         return ${where};
       `);
       if (start.pane !== from) continue;
-      await press({ ...arrow, modifiers: mac ? META | ALT : CTRL | ALT });
-      const after = await run(`await wait(200); return ${where};`);
+      const after = await run(
+        `__dashSmoke.runCommand('pane.${dir}'); await wait(200); return ${where};`,
+      );
       if (after.body || !after.pane) strays.push({ from, dir, after });
     }
   }
   check(
     strays.length === 0,
-    `keyboard: each direction chord from each pane lands in a pane or changes nothing (${JSON.stringify(strays)})`,
+    `keyboard: each direction command from each pane lands in a pane or changes nothing (${JSON.stringify(strays)})`,
   );
   await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
 }
 
 const SHIFT = 8;
-/** A view's chord: ⌘⇧ and its letter, Ctrl+Shift elsewhere. */
-const viewChord = (letter) => ({
-  key: letter.toUpperCase(),
-  code: `Key${letter.toUpperCase()}`,
-  windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
-  modifiers: (mac ? META : CTRL) | SHIFT,
-});
 
 /**
- * From the agent terminal, the History chord shows History with focus on its
- * row, and the Files chord Files; from a change's row Space previews, Enter
+ * From the agent terminal, the History command shows History with focus on its
+ * row, and the Files command Files; from a change's row Space previews, Enter
  * goes into the editor and Escape comes back to it, the spec's chain end to end.
  * `pinned`: the change Enter kept open earlier.
  */
@@ -617,16 +604,16 @@ async function viewChords({ run, check, press }, pinned) {
     key: document.activeElement?.dataset.key ?? null,
   })`;
   await run(`agentInput()?.focus();`);
-  await press(viewChord('h'));
+  await run(`__dashSmoke.runCommand('view.history');`);
   const history = await run(`
     await until(() => ${focused}.tree === 'History');
     return ${focused};
   `);
   check(
     history.pane === 'list' && history.role === 'treeitem' && history.tree === 'History',
-    `keyboard: the History chord from the terminal shows History, focus on its row (${JSON.stringify(history)})`,
+    `keyboard: the History command from the terminal shows History, focus on its row (${JSON.stringify(history)})`,
   );
-  await press(viewChord('e'));
+  await run(`__dashSmoke.runCommand('view.files');`);
   const files = await run(`
     await until(() => ${focused}.role === 'treeitem' && ${focused}.tree !== 'History');
     await wait(200);
@@ -635,7 +622,7 @@ async function viewChords({ run, check, press }, pinned) {
   if (
     !check(
       files.pane === 'list' && files.role === 'treeitem' && files.tree !== 'History',
-      `keyboard: the Files chord shows Files, focus on a row of its list (${JSON.stringify(files)})`,
+      `keyboard: the Files command shows Files, focus on a row of its list (${JSON.stringify(files)})`,
     )
   )
     return;
@@ -666,7 +653,7 @@ async function viewChords({ run, check, press }, pinned) {
       shown.tabs.includes(`${file} (preview)`) &&
       entered.pane?.startsWith('editor:') &&
       back.key === row.key,
-    `keyboard: from the Files chord's row, Space previews, Enter goes into the editor, Escape comes back (${JSON.stringify({ row, shown, entered, back })})`,
+    `keyboard: from the Files command's row, Space previews, Enter goes into the editor, Escape comes back (${JSON.stringify({ row, shown, entered, back })})`,
   );
   await press(ESCAPE);
   await run(`await until(() => !strip()); await wait(300);`);

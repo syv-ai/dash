@@ -18,8 +18,8 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Enter on a file moves into the editor and Esc returns to its row; each task reopens in the pane you left.
 - **Keyboard:** Esc closes what's open first (a hover, suggestions, find, a menu), and only then goes back.
 - **Keyboard:** Every list takes the same keys: Space previews, Enter opens, typing jumps to a row; ⌘↵ stages a file.
-- **Keyboard:** ⌘⌥ + arrow (Ctrl+Alt on Windows/Linux) moves between panes, F6 walks them, and ⌘\` goes to the terminal and back.
-- **Keyboard:** ⌘⇧E, H, I and R show Files, History, Agent and PRs; ⌘⇧[ and ] step tabs, ⌘⇧T reopens one, ⌘\ splits.
+- **Keyboard:** F6 walks the panes, and ⌘\` goes to the terminal and back.
+- **Keyboard:** ⌘⇧[ and ] step the editor's tabs, and ⌘⇧T reopens the tab closed last.
 - **Keyboard:** Holding Ctrl+Tab lists your tasks and switches when you release Ctrl, to the one highlighted.
 - **Keyboard:** ⌘K finds tasks, > in it runs any command, and ⌘P opens a file by name (Ctrl+Shift+P and Ctrl+Shift+O in a terminal).
 - **Keyboard:** Shortcuts show in tooltips and the new Go menu, and Settings lists every command and flags clashes.

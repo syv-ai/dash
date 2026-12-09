@@ -67,43 +67,46 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.
 
+## Few chords, popovers of actions
+
+Dash keeps a few simple ⌘ chords that open a box of actions (the palette, Go
+to…) rather than one chord per action, and uses no ⌘⌥ chord by default.
+Monaco's own commands don't constrain Dash's chords. Every command without a
+chord is still in the palette (`>`), and Settings can bind one.
+
 ## Moving between panes
 
-| Key                           | Does                                                          |
-| ----------------------------- | ------------------------------------------------------------- |
-| ⌘⌥ + arrow (Ctrl+Alt + arrow) | the shown pane that way, the app sidebar included             |
-| ⌘⌥\` / ⌘⌥⇧\`, F6 / ⇧F6        | the next / previous of the task's shown panes                 |
-| ⌘\` (Ctrl+Shift+\`)           | the agent terminal; pressed in it, back to where it came from |
+| Key                 | Does                                                          |
+| ------------------- | ------------------------------------------------------------- |
+| ⌘\` (Ctrl+Shift+\`) | the agent terminal; pressed in it, back to where it came from |
+| F6 / ⇧F6            | the next / previous of the task's shown panes                 |
 
-- Direction is read from where the panes are on screen
+- The pane by direction (Focus pane to the left, …) is in the palette, with
+  no default chord. Direction is read from where the panes are on screen
   (`state/keyboard/paneNav.ts`), so it holds in every layout of the task
-  sidebar. A chord with no pane that way leaves the key alone.
+  sidebar. One with no pane that way leaves the key alone.
 - The walk goes agent terminal, editor groups left to right, the sidebar's
   list (or Details), the shell drawer; only panes on screen, and never the
   app sidebar, which tasks reach by Ctrl+Tab and ⌘K.
-- On some Linux desktops Ctrl+Alt + arrow switches workspaces: the desktop
-  gets it first. F6 still walks, and the chord can be rebound.
 
 ## Views, tabs and review
 
 | Key                                | Does                                                            |
 | ---------------------------------- | --------------------------------------------------------------- |
-| ⌘⇧E / H / I / R (Ctrl+Shift)       | show Files, History, Agent, PRs, with focus in the list         |
-| ⌘⇧. (Ctrl+Shift+.)                 | Files: all files ⇄ changes                                      |
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
-| ⌘\ (Ctrl+\)                        | open the active file to the side                                |
 | ⌥F9 / ⌥⇧F9                         | in review mode, next / previous thread or draft                 |
 
-- A view's chord shows a collapsed task sidebar narrow, as a click on its
+- Show Files, History, Agent and PRs, Files' scope switch and Split editor
+  are in the palette, with no default chord.
+- A view's command shows a collapsed task sidebar narrow, as a click on its
   rail does; none ever expands it. A view with no tab (PRs with no PR, Agent
   in review mode) leaves the key alone.
 - A command a view on screen answers from any pane (the task sidebar's
   views, review mode's) is offered with `useCommandHandlers`, on an element
   the view keeps mounted; a pane's own answer wins over a view's.
 - The tab steps never act in the agent terminal. Review mode's file steps
-  and Leave review mode have no default chord (⌥ with F7 and F8 is
-  Monaco's); Settings binds them.
+  and Leave review mode have no default chord; Settings binds them.
 
 ## Switching tasks
 
