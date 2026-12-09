@@ -21,6 +21,8 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** F6 walks the panes, and ⌘\` goes to the terminal and back.
 - **Keyboard:** ⌘⇧[ and ] step the editor's tabs, and ⌘⇧T reopens the tab closed last.
 - **Keyboard:** ⌘E (Ctrl+Shift+E) opens Go to…: a letter picks the terminal, editor, a sidebar view or the shell.
+- **Keyboard:** `⌘.` (`Ctrl+.`) in the editor writes a note on those lines, or opens the menu of the note already there.
+- **Keyboard:** In a note's box Shift+Tab switches note and comment; ⌥F9 steps through notes in every view.
 - **Keyboard:** Holding Ctrl+Tab lists your tasks and switches when you release Ctrl, to the one highlighted.
 - **Keyboard:** ⌘K finds tasks, > in it runs any command, and ⌘P opens a file by name (Ctrl+Shift+P and Ctrl+Shift+O in a terminal).
 - **Keyboard:** Shortcuts show in tooltips and the new Go menu, and Settings lists every command and flags clashes.

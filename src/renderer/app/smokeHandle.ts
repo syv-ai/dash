@@ -10,6 +10,7 @@ import {
   useWhatsNew,
 } from '@renderer/features/notifications';
 import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
+import { useCommentsStore } from '@renderer/features/comments';
 import { commandRows } from '@renderer/features/palette';
 import { commands, focus } from '@renderer/state/keyboard';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
@@ -51,6 +52,7 @@ export const dashSmoke = {
   setLinkHandler,
   toast,
   unwrap,
+  useCommentsStore,
   useEditors,
   useEditorTabs,
   useGit,

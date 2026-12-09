@@ -2,15 +2,18 @@ import type { IDisposable } from 'monaco-editor';
 import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
 import {
   createSignal,
+  selectionLines,
   type EditorExtension,
   type Page,
   type PaneSurface,
   type Signal,
 } from '@renderer/features/editor';
+import { nextStop, placeOrder, type NavStop } from '@renderer/features/files';
 import { os, pressKind } from '@renderer/lib';
 import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { anchorGroups, createViewzones } from '../overlay/viewzones';
+import { noteHere } from '../noteHere';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
@@ -57,6 +60,8 @@ export function createCommentsBinding(page: Page) {
   const composer = createSignal(CLOSED);
   /** The comment whose rows or bubble the pointer is on. */
   const hovered = createSignal<string | null>(null);
+  /** The comment whose menu ⌘. opened at its lines. */
+  const menu = createSignal<string | null>(null);
   const zones = createViewzones(page);
 
   /** What the bound widget offers; null while none is. */
@@ -64,6 +69,9 @@ export function createCommentsBinding(page: Page) {
     add(range: LineRange, text: string, as: NewComment): string | null;
     rangeOf(comment: DiffComment): LineRange | null;
     promptContext(language: string): PromptContext;
+    here(): (() => void) | undefined;
+    step(dir: 1 | -1): (() => void) | undefined;
+    focus(): void;
   } | null = null;
 
   const extension: EditorExtension<PaneSurface> = {
@@ -250,6 +258,41 @@ export function createCommentsBinding(page: Page) {
           const at = live.get().find((c) => c.id === comment.id);
           return at && modified.getModel() ? { start: at.startLine, end: at.endLine } : null;
         },
+        here() {
+          if (!enabled() || !modified.getModel()) return undefined;
+          return () => {
+            const sel = modified.getSelection();
+            if (!sel) return;
+            const what = noteHere(live.get(), selectionLines(sel));
+            if (what.act === 'menu') menu.set(what.comment.id);
+            else composer.set({ ...CLOSED, range: what.lines });
+          };
+        },
+        step(dir) {
+          if (!enabled() || !modified.getModel()) return undefined;
+          const scope = commentScope(pane.view);
+          // This file's at their live lines; the others' as stored.
+          const here = new Map(live.get().map((c) => [c.id, c.startLine]));
+          const stops: NavStop[] = Object.values(useCommentsStore.getState().byFile)
+            .flat()
+            .filter((c) => c.viewScope === scope && c.replyTo == null)
+            .map((c) => ({ path: c.filePath, line: here.get(c.id) ?? c.startLine, id: c.id }))
+            .sort(placeOrder);
+          if (stops.length === 0) return undefined;
+          return () => {
+            const line = modified.getPosition()?.lineNumber ?? 0;
+            const stop = nextStop(stops, { path: pane.filePath, line }, dir)!;
+            if (stop.path !== pane.filePath) {
+              pane.onNavigateToComment(scope, stop.path, stop.id);
+              return;
+            }
+            const at = new monaco.Range(stop.line, 1, stop.line, 1);
+            modified.revealRangeInCenter(at, monaco.editor.ScrollType.Smooth);
+            modified.setSelection(at);
+            modified.focus();
+          };
+        },
+        focus: () => modified.focus(),
         promptContext(language) {
           const model = modified.getModel();
           return {
@@ -289,6 +332,7 @@ export function createCommentsBinding(page: Page) {
         live.set(NO_LIVE);
         shades.set(NO_SHADES);
         hovered.set(null);
+        menu.set(null);
       };
 
       // Another widget: the composer of the one before goes.
@@ -321,6 +365,7 @@ export function createCommentsBinding(page: Page) {
             !!c.range &&
             c.range.end > lineCount;
           if (elsewhere || cutOff) composer.set(CLOSED);
+          if (elsewhere) menu.set(null);
           track();
           reveal();
           showZones();
@@ -336,7 +381,23 @@ export function createCommentsBinding(page: Page) {
     shades,
     composer,
     hovered,
+    menu,
     zones,
+
+    /** ⌘. at the cursor: the composer on its lines, or the menu of the note there; absent while comments are off. */
+    noteHere(): (() => void) | undefined {
+      return bound?.here();
+    },
+
+    /** The next (1) or previous (-1) note or comment of the view, from the cursor, across files; absent with none. */
+    noteStep(dir: 1 | -1): (() => void) | undefined {
+      return bound?.step(dir);
+    },
+
+    /** Keys back in the code, at its cursor as it was. */
+    focusEditor(): void {
+      bound?.focus();
+    },
 
     /** Open the composer on `lines` (the context menu's Add comment / note). */
     compose(lines: LineRange): void {
@@ -358,11 +419,14 @@ export function createCommentsBinding(page: Page) {
       if (c.editing) useCommentsStore.getState().updateText(c.editing.id, text, c.editing);
       else if (c.range && !c.dragging) added = bound?.add(c.range, text, as) ?? null;
       composer.set(CLOSED);
+      // The composer had the keys: they go back where it was opened.
+      bound?.focus();
       return added;
     },
 
     cancel(): void {
       composer.set(CLOSED);
+      bound?.focus();
     },
 
     /** Where one comment's prompt reads the open file from: its live lines

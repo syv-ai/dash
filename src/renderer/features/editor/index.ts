@@ -11,6 +11,7 @@ export { editorKeptKeys } from './keptKeys';
 export { editorModule } from './module';
 export { onBuffer } from './buffers';
 export { openFileAt } from './openFileAt';
+export { selectionLines } from './selectionLines';
 export { repoListing, repoListingKey } from './data/viewResources';
 export { openFileLink } from './openFileLink';
 export { pendingShow, putShownOnScreen } from './showFile';

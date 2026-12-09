@@ -4,3 +4,6 @@ export { commentsModule } from './module';
 export { mentionCandidates } from './mentions';
 export { buildAgentPrompt } from './agentPrompt';
 export type { PromptItem } from './agentPrompt';
+export { NOTE_HERE, NOTES_SEND } from './commands';
+/** @internal Test seam: the default chords test reads every default. */
+export { commentCommands } from './commands';

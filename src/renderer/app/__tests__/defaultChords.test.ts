@@ -21,6 +21,7 @@ import { editorCommands } from '@renderer/features/editor';
 import { reviewCommands } from '@renderer/features/review';
 import { paletteCommands } from '@renderer/features/palette';
 import { taskCommands } from '@renderer/features/tasks';
+import { commentCommands } from '@renderer/features/comments';
 import { terminalKeyAction } from '@renderer/features/terminal';
 import { shellCommandsModule } from '../commands';
 import { createLayout } from '../layout/layoutStore';
@@ -63,6 +64,7 @@ beforeAll(() => {
       ...reviewCommands,
       ...paletteCommands,
       ...taskCommands,
+      ...commentCommands,
     ]),
     runInit(shellCommandsModule(createLayout().actions).init),
   ];

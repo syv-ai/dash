@@ -5,7 +5,8 @@ import { useCommentsStore } from '@renderer/features/comments';
 import { usePrReview } from '../prHooks';
 import type { EditorLayout, GroupIndex, EditorView } from '@renderer/features/editor';
 import type { TextRange } from '@renderer/lib';
-import { navStops, nextStop } from '../outline';
+import { nextStop } from '@renderer/features/files';
+import { navStops } from '../outline';
 
 export type NavDirection = 1 | -1;
 

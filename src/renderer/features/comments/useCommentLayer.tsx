@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
+import { noteActions, type NoteAction } from './noteHere';
 import {
   useSignal,
   type Compose,
@@ -102,6 +103,18 @@ export function useCommentLayer(
   const marks = useMemo(() => commentMarks(liveComments), [liveComments]);
   const store = useCommentsStore.getState;
   const submit = (text: string) => binding.submit(text, { kind: newKind, commit });
+  /** One note or comment to the agent, with its live range and code. */
+  const send = (id: string) => {
+    const prompt = activeTaskId && commentsPrompt([id], binding.promptContext(language));
+    if (activeTaskId && prompt) void sendPrompt(activeTaskId, prompt, [id]);
+  };
+  const onNoteAction = (action: NoteAction, c: DiffComment) => {
+    if (action === 'edit') binding.beginEdit(c);
+    else if (action === 'send') send(c.id);
+    else if (action === 'promote') store().setKind(c.id, 'comment');
+    else if (action === 'demote') store().setKind(c.id, 'note');
+    else store().remove(c.id);
+  };
 
   return {
     enabled,
@@ -125,13 +138,17 @@ export function useCommentLayer(
         onSendNowDraft={
           activeTaskId
             ? (text) => {
-                // One comment to the agent, with its live range and code.
-                const id = submit(text);
-                const prompt = id && commentsPrompt([id], binding.promptContext(language));
-                if (id && prompt) void sendPrompt(activeTaskId, prompt, [id]);
+                // An edit's comment is the one edited; a fresh one's, the one added.
+                const edited = binding.composer.get().editing?.id ?? null;
+                const id = submit(text) ?? edited;
+                if (id) send(id);
               }
             : undefined
         }
+        noteActions={(c) =>
+          noteActions(c, { canSend: activeTaskId !== null, canPromote: policy.canPromote })
+        }
+        onNoteAction={onNoteAction}
         prHead={commit}
         onAnchorComment={(id) => commit && store().setCommit(id, commit)}
         onSubmitDraft={submit}

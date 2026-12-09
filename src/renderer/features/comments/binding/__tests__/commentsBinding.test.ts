@@ -612,6 +612,73 @@ describe('the composer', () => {
   });
 });
 
+describe('⌘. and the note steps', () => {
+  /** The cursor on `start`..`end`, as Monaco's selection holds it. */
+  const select = (pane: ReturnType<typeof mount>, start: number, end = start, endColumn = 4) => {
+    pane.widget.modified.selection = {
+      startLineNumber: start,
+      endLineNumber: end,
+      endColumn,
+    };
+    pane.widget.modified.position = { lineNumber: end, column: endColumn };
+  };
+
+  it('opens the composer on the cursor’s lines where no note covers them', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const pane = mount();
+    select(pane, 5, 7);
+    pane.binding.noteHere()!();
+    expect(pane.binding.composer.get()).toMatchObject({
+      range: { start: 5, end: 7 },
+      editing: null,
+    });
+    expect(pane.binding.menu.get()).toBeNull();
+  });
+
+  it('opens the menu of the note on those lines instead', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const pane = mount();
+    select(pane, 2, 4, 1);
+    pane.binding.noteHere()!();
+    expect(pane.binding.menu.get()).toBe('c1');
+    expect(pane.binding.composer.get().range).toBeNull();
+  });
+
+  it('is inert where comments are off', () => {
+    expect(mount({ activeTaskId: null }).binding.noteHere()).toBeUndefined();
+  });
+
+  it('a cancel or a save gives the keys back to the code', () => {
+    const pane = mount();
+    pane.binding.compose({ start: 4, end: 4 });
+    pane.binding.cancel();
+    expect(pane.widget.modified.calls).toContainEqual(['focus']);
+  });
+
+  it('steps to the next note in the file, then to the next file’s, wrapping round', () => {
+    const onNavigateToComment = vi.fn();
+    store({
+      'a.ts': [comment('c1', 3), comment('c2', 9)],
+      'b.ts': [comment('c3', 2, { filePath: 'b.ts' })],
+    });
+    const pane = mount({ onNavigateToComment });
+    select(pane, 4);
+    pane.binding.noteStep(1)!();
+    expect(pane.widget.modified.selection).toMatchObject({ startLineNumber: 9 });
+    select(pane, 9);
+    pane.binding.noteStep(1)!();
+    expect(onNavigateToComment).toHaveBeenCalledExactlyOnceWith('live', 'b.ts', 'c3');
+    select(pane, 4);
+    pane.binding.noteStep(-1)!();
+    expect(pane.widget.modified.selection).toMatchObject({ startLineNumber: 3 });
+  });
+
+  it('has no step with no notes in the view', () => {
+    store({ 'a.ts': [comment('c1', 3, { viewScope: PR_SCOPE })] });
+    expect(mount().binding.noteStep(1)).toBeUndefined();
+  });
+});
+
 describe('two panes on one file', () => {
   const both = () => {
     const model = new FakeLineModel(40);

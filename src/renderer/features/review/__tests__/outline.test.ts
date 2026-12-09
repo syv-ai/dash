@@ -1,3 +1,4 @@
+import { nextStop } from '@renderer/features/files';
 import { describe, expect, it } from 'vitest';
 import type { DiffComment } from '@shared/diffComments';
 import type { PrFile, PrReviewThread } from '@shared/pr';
@@ -11,7 +12,6 @@ import {
   fileRows,
   groupByPath,
   navStops,
-  nextStop,
   nextUnviewed,
   prFileChanges,
   reviewComments,

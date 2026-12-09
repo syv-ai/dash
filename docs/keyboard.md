@@ -89,7 +89,29 @@ chord is still in the palette (`>`), and Settings can bind one.
   active from the pane it opened from (`goToRows`,
   `features/palette/goToPlaces.ts`), and a pick runs one as the palette does,
   once focus is back. A view shows a collapsed sidebar narrow, never expanded.
-- Escape closes it, and focus goes back where it was.
+- Escape closes it, and focus goes back where it was. With nowhere to go (no
+  task on screen) the chord leaves the key alone.
+
+## Notes
+
+| Key                      | Does                                                       |
+| ------------------------ | ---------------------------------------------------------- |
+| ⌘. (Ctrl+.), in the code | a note on the cursor's lines, or the menu of the one there |
+| ⌥F9 / ⌥⇧F9               | next / previous note (in a PR view, thread or draft)       |
+
+- No note on the lines: the composer opens there with focus in it. Shift+Tab
+  switches note ⇄ comment where comments can be written; ⌘↵ saves, ⌘⇧↵ saves
+  and types the note into the agent's prompt (focus goes there, for its
+  Enter); Escape cancels. A save or a cancel gives the keys back to the code,
+  where the cursor was.
+- A note there: a menu under its lines with Edit, Send to agent, Make it a
+  comment / note (where it can be one) and Delete. Escape closes it, back to
+  the code.
+- The code answers ⌘. and, outside a PR view, the steps (`paneKeys` in
+  `features/review/diff/paneBinding.ts`, over the comments binding's
+  `noteHere` and `noteStep`); a PR file's toolbar answers the steps there.
+- Send notes (palette only) opens the "n to send" tray with Send all focused;
+  Enter on a note goes to it.
 
 ## Moving between panes
 
@@ -112,7 +134,6 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ---------------------------------- | --------------------------------------------------------------- |
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
-| ⌥F9 / ⌥⇧F9                         | in review mode, next / previous thread or draft                 |
 
 - Show Files, History, Agent and PRs, Files' scope switch and Split editor
   are in the palette, with no default chord.

@@ -14,6 +14,7 @@ import {
 import { absolutePath, fileRef, isOutsideWorktree } from '@renderer/features/files';
 import { copyText as copy } from '@renderer/platform';
 import type { LineRange } from '@shared/lineRange';
+import { selectionLines } from '../selectionLines';
 
 interface Props {
   cwd: string;
@@ -35,17 +36,13 @@ interface Target {
 }
 
 /** The lines a right-click refers to: the selection when the click landed in it,
- *  else the clicked line. A selection ending at column 1 stops on the line above. */
+ *  else the clicked line. */
 function targetLines(ed: monacoEditor.ICodeEditor, clickedLine: number | null): LineRange | null {
   const sel = ed.getSelection();
   if (sel && !sel.isEmpty()) {
-    const end =
-      sel.endColumn === 1 && sel.endLineNumber > sel.startLineNumber
-        ? sel.endLineNumber - 1
-        : sel.endLineNumber;
-    const inside =
-      clickedLine === null || (clickedLine >= sel.startLineNumber && clickedLine <= end);
-    if (inside) return { start: sel.startLineNumber, end };
+    const lines = selectionLines(sel);
+    const inside = clickedLine === null || (clickedLine >= lines.start && clickedLine <= lines.end);
+    if (inside) return lines;
   }
   return clickedLine === null ? null : { start: clickedLine, end: clickedLine };
 }

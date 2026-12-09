@@ -15,7 +15,7 @@ interface Props {
   /** Editing a persisted card: its header, kept as it was read, so only the
    *  text turns editable and the footer grows below it. */
   editing?: ComponentProps<typeof BubbleHeader>;
-  /** Save a fresh note and send it to the agent at once. */
+  /** Save the note and send it to the agent at once. */
   onSendNow?(text: string): void;
   onSubmit(text: string): void;
   onCancel(): void;

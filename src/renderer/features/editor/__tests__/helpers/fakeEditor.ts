@@ -271,6 +271,7 @@ export class FakeCodeEditor {
   getModel = () => this.model;
   getValue = () => this.model?.getValue() ?? '';
   getSelection = () => this.selection;
+  getPosition = () => this.position;
   /** The line under the pointer, for `getTargetAtClientPoint`. */
   pointerLine: number | null = null;
   getTargetAtClientPoint = () =>

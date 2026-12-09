@@ -6,7 +6,7 @@ import type { TextRange } from '@renderer/lib';
 import type { FileBadges } from '@renderer/features/files';
 import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
-import { treeOrder } from '@renderer/features/files';
+import { placeOrder, treeOrder, type NavStop } from '@renderer/features/files';
 import { plural } from '@renderer/lib';
 import { lineSpan } from '@shared/lineRange';
 
@@ -287,15 +287,6 @@ export function reviewTally(
 // ── Navigation (⌥F9 / ⇧⌥F9) ──
 
 /** A place next/previous thread lands on. */
-export interface NavStop {
-  path: string;
-  line: number;
-  id: string;
-}
-
-const comparePlace = (a: Omit<NavStop, 'id'>, b: Omit<NavStop, 'id'>) =>
-  treeOrder(a.path, b.path) || a.line - b.line;
-
 /**
  * Every thread drawn on a line and every draft on lines (notes and comments;
  * a reply sits with its thread), in outline order: files in tree order, then line.
@@ -309,22 +300,7 @@ export function navStops(
     ...drafts
       .filter((c) => c.replyTo == null)
       .map((c) => ({ path: c.filePath, line: c.startLine, id: c.id })),
-  ].sort(comparePlace);
-}
-
-/**
- * The stop after (`dir` 1) or before (-1) the cursor at `at`: on in the same
- * file, then across files in outline order, wrapping round. Null when there
- * are none.
- */
-export function nextStop(
-  stops: readonly NavStop[],
-  at: Omit<NavStop, 'id'>,
-  dir: 1 | -1,
-): NavStop | null {
-  if (stops.length === 0) return null;
-  if (dir === 1) return stops.find((s) => comparePlace(s, at) > 0) ?? stops[0]!;
-  return [...stops].reverse().find((s) => comparePlace(s, at) < 0) ?? stops[stops.length - 1]!;
+  ].sort(placeOrder);
 }
 
 // ── Header ──

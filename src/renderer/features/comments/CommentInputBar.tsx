@@ -7,10 +7,30 @@ import { useSuggestionField } from '@renderer/ui/hooks';
 import { chordKeys, chordText, isSubmitChord, submitChord } from '@renderer/lib';
 import { MENTION } from './mentions';
 
-/** The other kind: what ⌘⇧N flips the composer to.
+/** The other kind: what Shift+Tab flips the composer to.
  *  @internal Test seam: CommentInputBar.test.ts checks the flip alone. */
 export const otherKind = (k: DiffCommentKind): DiffCommentKind =>
   k === 'note' ? 'comment' : 'note';
+
+/** What a key does in the composer's field. */
+export type ComposerKey = 'switchKind' | 'submit' | 'sendNow' | 'cancel' | null;
+
+/**
+ * Shift+Tab flips the kind where both can be written (`canSwitch`), and
+ * elsewhere leaves the field as anywhere; the submit chord saves, with ⇧ also
+ * sends; Escape cancels.
+ * @internal Test seam: CommentInputBar.test.ts reads the keys without a DOM.
+ */
+export function composerKey(
+  e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
+  canSwitch: boolean,
+): ComposerKey {
+  if (e.key === 'Tab' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    return canSwitch ? 'switchKind' : null;
+  }
+  if (isSubmitChord(e)) return e.shiftKey ? 'sendNow' : 'submit';
+  return e.key === 'Escape' ? 'cancel' : null;
+}
 
 /** A fresh draft's kind and the switch that picks it. */
 export interface ComposerKind {
@@ -50,7 +70,8 @@ const PLACEHOLDERS: Record<DiffCommentKind | 'none', string> = {
 };
 
 /** The composer: a growing textarea, the submit chord (⌘↵) to submit; with `kind`, the
- *  note/comment switch (⌘⇧N flips it); with `onSendNow`, Send now for a note. */
+ *  note/comment switch (Shift+Tab flips it where comments can be written); with
+ *  `onSendNow`, Send now for a note. */
 export function CommentInputBar({
   lineRange,
   initialText,
@@ -140,22 +161,15 @@ export function CommentInputBar({
             e.stopPropagation();
             // An open @mention list takes ↑↓ ↵ ⇥ Esc first.
             if (mention.onKeyDown(e)) return;
-            const mod = e.metaKey || e.ctrlKey;
-            if (mod && e.shiftKey && e.code === 'KeyN') {
-              e.preventDefault();
+            const act = composerKey(e, !!kind && !!pickKind);
+            if (!act) return;
+            e.preventDefault();
+            if (act === 'switchKind') {
               if (kind && pickKind) pickKind(otherKind(kind.value));
-              return;
-            }
-            if (isSubmitChord(e)) {
-              e.preventDefault();
-              if (!e.shiftKey) submit();
-              else if (sendNow && trimmed) sendNow(trimmed);
-              return;
-            }
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              onCancel();
-            }
+            } else if (act === 'submit') submit();
+            else if (act === 'sendNow') {
+              if (sendNow && trimmed) sendNow(trimmed);
+            } else onCancel();
           }}
           placeholder={placeholder ?? PLACEHOLDERS[kind?.value ?? 'none']}
           variant="bare"

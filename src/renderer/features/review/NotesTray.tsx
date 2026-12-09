@@ -18,9 +18,12 @@ import { lineLabel } from '@renderer/lib';
  */
 export function NotesTray({
   taskId,
+  focusSend = false,
   onNavigate,
 }: {
   taskId: string;
+  /** Send all takes focus as the tray shows (Send notes from the palette). */
+  focusSend?: boolean;
   /** Show a note where it was written (its view and file). */
   onNavigate: (scope: string, path: string, commentId: string) => void;
 }) {
@@ -43,7 +46,12 @@ export function NotesTray({
           collapsible
           {...toSend}
           action={
-            <Button size="sm" variant="secondary" onClick={() => send(unsent.map((c) => c.id))}>
+            <Button
+              size="sm"
+              variant="secondary"
+              autoFocus={focusSend}
+              onClick={() => send(unsent.map((c) => c.id))}
+            >
               <Send size={14} strokeWidth={1.8} />
               Send all
             </Button>

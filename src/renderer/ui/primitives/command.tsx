@@ -149,22 +149,27 @@ export function CommandGroup({
 /** cmdk marks the active row with data-selected (Radix menus use data-highlighted).
  *  With a `description` the row takes a second, caption line under its label.
  *  An `entry` row lays out several lines of its own (an issue in the picker):
- *  taller, roomier, top-aligned. */
+ *  taller, roomier, top-aligned. `destructive`: a row that deletes, as a
+ *  menu's (`menuItemDestructive`, its highlight cmdk's). */
 export function CommandItem({
   className,
   description,
   entry = false,
+  variant = 'default',
   children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item> & {
   description?: React.ReactNode;
   entry?: boolean;
+  variant?: 'default' | 'destructive';
 }) {
   return (
     <CommandPrimitive.Item
       className={cn(
         menuItem,
         'data-[selected=true]:bg-select data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40',
+        variant === 'destructive' &&
+          'text-state-fail [&_svg]:text-state-fail data-[selected=true]:bg-state-fail/10',
         description && 'h-auto flex-col items-stretch gap-0 py-1.5',
         entry && 'h-auto items-start gap-2.5 py-2',
         className,

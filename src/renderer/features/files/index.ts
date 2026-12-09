@@ -9,7 +9,7 @@ export type {
   TreeSection,
   TreeSelection,
 } from './model';
-export { treeOrder } from './treeOrder';
+export { nextStop, placeOrder, treeOrder, type NavStop } from './treeOrder';
 export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { OpenOptions } from './openOptions';

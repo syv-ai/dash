@@ -2,12 +2,15 @@ import type { CSSProperties } from 'react';
 import { cn } from '@renderer/lib';
 import type { BoundEditor } from '@renderer/features/editor';
 import { useSignal } from '@renderer/features/editor';
+import type { DiffComment } from '@shared/diffComments';
 import type { CommentsBinding } from '../binding/commentsBinding';
 import type { Shade } from '../types';
 import { BubbleStack, bubbleMeta } from '../BubbleStack';
 import { CommentIcon } from '../CommentIcon';
 import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
+import { NoteMenu } from '../NoteMenu';
+import type { NoteAction } from '../noteHere';
 import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX } from './viewzones';
 
 /**
@@ -51,8 +54,11 @@ interface Props {
   /** The draft's submit button ('Add note', 'Add comment'). */
   draftSubmitLabel?: string;
   draftKind?: ComposerKind;
-  /** Save a fresh note and send it to the agent at once. */
+  /** Save a note (fresh or edited) and send it to the agent at once. */
   onSendNowDraft?(text: string): void;
+  /** What ⌘.'s menu on a note offers, and doing it. */
+  noteActions(c: DiffComment): NoteAction[];
+  onNoteAction(action: NoteAction, c: DiffComment): void;
 }
 
 const DEFAULT_BUBBLE_FRACTION = 0.4;
@@ -84,6 +90,8 @@ function Bubbles({
   draftSubmitLabel,
   draftKind,
   onSendNowDraft,
+  noteActions,
+  onNoteAction,
 }: Omit<Props, 'editor'> & { editor: BoundEditor }) {
   const { modified: modifiedEditor, monaco } = editor;
   const vz = binding.zones;
@@ -94,6 +102,7 @@ function Bubbles({
   const shadeById = useSignal(binding.shades);
   const hoveredId = useSignal(binding.hovered);
   const composer = useSignal(binding.composer);
+  const menuId = useSignal(binding.menu);
   const collapsed = useSignal(vz.collapsed);
   // Drawn from the editor's geometry: read again as it scrolls and lays out.
   useSignal(vz.layout);
@@ -159,8 +168,23 @@ function Bubbles({
     '--bubble-width': `${bubbleWidth}px`,
   } as CSSProperties;
 
+  const menuOn = liveComments.find((c) => c.id === menuId) ?? null;
+  // Under its last line, where the code starts.
+  const menuTop = menuOn
+    ? modifiedEditor.getTopForLineNumber(menuOn.endLine) - scrollTop + lineHeight
+    : 0;
+
   return (
     <div className="contents" style={box}>
+      <NoteMenu
+        comment={menuOn}
+        top={menuTop}
+        left={editorX + contentLeft}
+        actions={noteActions}
+        onAction={onNoteAction}
+        onClose={() => binding.menu.set(null)}
+        onRefocus={binding.focusEditor}
+      />
       {/* Gutter icons — absolute overlay in editorAreaEl. These track
           scroll via the viewzone-driven re-render; they can't be portaled
           into the viewzone because they belong on the anchor row itself,
@@ -257,6 +281,7 @@ function Bubbles({
                     byAgent: editingComment.author === 'agent',
                     sent: editingComment.sent,
                   }}
+                  onSendNow={editingComment.kind === 'note' ? onSendNowDraft : undefined}
                   onSubmit={onSubmitDraft}
                   onCancel={onCancelDraft}
                 />

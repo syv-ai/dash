@@ -1,5 +1,8 @@
 import { createCommentsBinding, type CommentsBinding } from '@renderer/features/comments/browser';
+import { NOTE_HERE } from '@renderer/features/comments';
 import { onPart, type LayerExtension, type PaneBound } from '@renderer/features/editor';
+import { focus } from '@renderer/state/keyboard';
+import { REVIEW_NEXT_THREAD, REVIEW_PREV_THREAD } from '../commands';
 import { browserPage } from '@renderer/features/editor/browser';
 import { createThreadZones, type ThreadZones } from './threadZones';
 import type { ReviewNav } from './useReviewNavigation';
@@ -43,6 +46,34 @@ export const lendToNav: LayerExtension<GroupLayers> = {
   },
 };
 
+/**
+ * What the pane's code answers by key: ⌘. a note on the cursor's lines, and,
+ * outside a PR view (whose toolbar steps threads and drafts together), ⌥F9
+ * the next note. Offered on the code's own element, so the composer and the
+ * toolbar keep theirs.
+ */
+function paneKeys(comments: CommentsBinding): LayerExtension<GroupLayers> {
+  return {
+    attach(editor, first) {
+      let ctx = first;
+      const stop = focus.offer(editor.modified.getContainerDomNode(), () => {
+        const steps = ctx.pane.view.kind !== 'pr';
+        return {
+          [NOTE_HERE]: comments.noteHere(),
+          [REVIEW_NEXT_THREAD]: steps ? comments.noteStep(1) : undefined,
+          [REVIEW_PREV_THREAD]: steps ? comments.noteStep(-1) : undefined,
+        };
+      });
+      return {
+        update(next) {
+          ctx = next;
+        },
+        dispose: stop,
+      };
+    },
+  };
+}
+
 /** Once per pane: the editor's layers in a task, bound to its widget. */
 export function bindReviewPane(): ReviewPaneBound {
   const comments = createCommentsBinding(browserPage);
@@ -54,6 +85,7 @@ export function bindReviewPane(): ReviewPaneBound {
       onPart(comments.extension, (ctx) => ctx.pane),
       onPart(threads.extension, (ctx) => ctx.pane),
       lendToNav,
+      paneKeys(comments),
     ],
   };
 }

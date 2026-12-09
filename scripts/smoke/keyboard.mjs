@@ -148,6 +148,7 @@ export async function keyboardChecks(ctx) {
   await paneTravel({ run, check, press });
   await goTo({ run, check, press }, pinned);
   await tabKeys({ run, check, press });
+  await noteChecks({ run, check, press, send });
   await paletteChecks({ run, check, press, send });
 }
 
@@ -780,6 +781,144 @@ async function tabKeys({ run, check, press }) {
   );
   // As found: the editor closed, Changes shown.
   await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
+}
+
+/** ⌘. (Ctrl+. elsewhere): a note on the cursor's lines. */
+const NOTE = {
+  key: '.',
+  code: 'Period',
+  windowsVirtualKeyCode: 190,
+  modifiers: mac ? META : CTRL,
+};
+const SUBMIT = {
+  key: 'Enter',
+  code: 'Enter',
+  windowsVirtualKeyCode: 13,
+  modifiers: mac ? META : CTRL,
+};
+
+/**
+ * In the editor ⌘. opens the composer on the cursor's line, ⌘↵ saves the
+ * note and gives the keys back to the code; ⌘. on it opens its menu, Edit
+ * turns it into the composer, ⌘⇧↵ saves it and types it into the agent's
+ * prompt, where focus goes for its Enter. Escape in a composer cancels back
+ * to the line.
+ */
+async function noteChecks({ run, check, press, send }) {
+  const helpers = `
+    const code = () => window.__dashSmoke.monaco.editor.getEditors().find((e) => e.hasTextFocus());
+    const field = () => document.querySelector('[data-diff-comment-input]');
+    const menu = () => document.querySelector('[role=dialog][aria-label="Note"]');
+    const notes = () => Object.values(window.__dashSmoke.useCommentsStore.getState().byFile).flat();
+  `;
+  const at = await run(`${helpers}
+    allFiles(true);
+    await until(() => fileRows().length >= 1);
+    const row = fileRows()[0];
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await until(() => code());
+    await wait(400);
+    const ed = code();
+    ed?.setPosition({ lineNumber: 1, column: 1 });
+    return { path: row.dataset.key.split(':f:')[1], focused: !!ed };
+  `);
+  if (!check(at.focused, `keyboard: a file open with the keys in its code (${JSON.stringify(at)})`))
+    return;
+
+  await press(NOTE);
+  const composing = await run(`${helpers}
+    await until(() => field() === document.activeElement);
+    return { field: field() === document.activeElement };
+  `);
+  await send('Input.insertText', { text: 'smoke note' });
+  await press(SUBMIT);
+  const saved = await run(`${helpers}
+    await until(() => !field() && notes().some((n) => n.text === 'smoke note'));
+    await wait(200);
+    const note = notes().find((n) => n.text === 'smoke note');
+    return { line: note?.startLine ?? null, back: !!code(), at: code()?.getPosition()?.lineNumber ?? null };
+  `);
+  check(
+    composing.field && saved.line === 1 && saved.back && saved.at === 1,
+    `keyboard: ⌘. opens the composer on the line, ⌘↵ saves the note and gives the keys back there (${JSON.stringify({ composing, saved })})`,
+  );
+
+  await press(NOTE);
+  const menuShown = await run(`${helpers}
+    await until(() => menu()?.contains(document.activeElement));
+    return [...(menu()?.querySelectorAll('[cmdk-item]') ?? [])].map((r) => r.textContent);
+  `);
+  check(
+    ['Edit', 'Send to agent', 'Delete'].every((a) => menuShown.includes(a)),
+    `keyboard: ⌘. on a note opens its menu (${JSON.stringify(menuShown)})`,
+  );
+  await press(ESCAPE);
+  const menuGone = await run(`${helpers}
+    await until(() => !menu() && code());
+    return { menu: !!menu(), line: code()?.getPosition()?.lineNumber ?? null };
+  `);
+  check(
+    !menuGone.menu && menuGone.line === 1,
+    `keyboard: Escape closes the note's menu and gives the keys back to the line (${JSON.stringify(menuGone)})`,
+  );
+  await press(NOTE);
+  await run(`${helpers} await until(() => menu()?.contains(document.activeElement));`);
+  await press(ENTER);
+  await run(`${helpers}
+    await until(() => field() === document.activeElement);
+    field().select();
+  `);
+  await send('Input.insertText', { text: 'smoke edited' });
+  await press({ ...SUBMIT, modifiers: SUBMIT.modifiers | SHIFT });
+  const sent = await run(`${helpers}
+    await until(() => !field() && notes().some((n) => n.text === 'smoke edited' && n.sent));
+    const note = notes().find((n) => n.text === 'smoke edited');
+    await until(() => document.activeElement === agentInput());
+    return { text: note?.text ?? null, sent: note?.sent ?? null, agent: document.activeElement === agentInput() };
+  `);
+  check(
+    sent.text === 'smoke edited' && sent.sent === true && sent.agent,
+    `keyboard: Edit from the menu, then ⌘⇧↵ saves the note and types it into the agent's prompt, focus there (${JSON.stringify(sent)})`,
+  );
+
+  // Back to the code as a person would: Go to… and E.
+  await press(GO_TO);
+  await run(
+    `await until(() => document.querySelector('[role=dialog][aria-label="Go to"] [cmdk-item]'));`,
+  );
+  await press(letter('e'));
+  // Its last line's end, off the note's line.
+  const spot = await run(`${helpers}
+    await until(() => code());
+    await wait(300);
+    const m = code()?.getModel();
+    const p = m && { lineNumber: m.getLineCount(), column: m.getLineMaxColumn(m.getLineCount()) };
+    if (p) code().setPosition(p);
+    return p;
+  `);
+  await press(NOTE);
+  await run(`${helpers} await until(() => field() === document.activeElement);`);
+  await press(ESCAPE);
+  const cancelled = await run(`${helpers}
+    await until(() => !field() && code());
+    return { field: !!field(), at: code()?.getPosition() ?? null };
+  `);
+  check(
+    !!spot &&
+      spot.lineNumber > 1 &&
+      !cancelled.field &&
+      JSON.stringify(cancelled.at) === JSON.stringify(spot),
+    `keyboard: Escape in the composer cancels and gives the keys back where they were (${JSON.stringify({ spot, ...cancelled })})`,
+  );
+
+  // As found: no notes, the editor closed.
+  await run(`${helpers}
+    for (const n of notes()) window.__dashSmoke.useCommentsStore.getState().remove(n.id);
+    document.querySelector('[data-pane=list] [role=treeitem]')?.focus();
+  `);
   await press(ESCAPE);
   await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
 }
