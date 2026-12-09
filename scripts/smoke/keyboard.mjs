@@ -148,6 +148,7 @@ export async function keyboardChecks(ctx) {
   await paneLine({ run, check, press, send });
   await paneTravel({ run, check, press });
   await goTo({ run, check, press }, pinned);
+  await goToKeepsKeys({ run, check, press, send });
   await tabKeys({ run, check, press });
   await noteChecks({ run, check, press, send });
   await paletteChecks({ run, check, press, send });
@@ -788,6 +789,73 @@ async function goTo({ run, check, press }, pinned) {
     `keyboard: Go to… and S land in the shell drawer (${JSON.stringify(shell)})`,
   );
   if (!drawerOpen) await run(`__dashSmoke.runCommand('terminal.toggleShell'); await wait(600);`);
+  await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
+}
+
+const TAB = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 };
+
+/**
+ * Go to…'s letters reach its list however a person got there: a box opened
+ * again while the last one still fades (whose late hand-back must leave the
+ * new box its focus), after a Tab (the trap keeps it in the box), and after a
+ * press inside the box and a key, where nothing in it shows the browser's
+ * focus ring. Each ends with C picking Files.
+ */
+async function goToKeepsKeys({ run, check, press, send }) {
+  const box = `document.querySelector('[role=dialog][aria-label="Go to"]')`;
+  const rows = `(${box}?.querySelectorAll('[cmdk-item]').length ?? 0)`;
+  const inBox = `({
+    inBox: !!${box}?.contains(document.activeElement),
+    ring: !!${box}?.contains(document.activeElement) && document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle !== 'none',
+  })`;
+  const picksChanges = async (label, before) => {
+    await press(letter('c'));
+    const after = await run(`
+      const files = () => !!document.activeElement?.closest('[data-testid=changes] [role=treeitem]');
+      await until(() => !${box} && files());
+      return { box: !!${box}, files: files() };
+    `);
+    check(
+      before.inBox && !before.ring && !after.box && after.files,
+      `keyboard: ${label}, focus stays in Go to… without a ring and C shows Files on a row (${JSON.stringify({ before, after })})`,
+    );
+  };
+  const open = async () => {
+    // A failed pick leaves its box up: closed first, so each case starts alike.
+    if (await run(`return !!${box};`)) await press(ESCAPE);
+    await run(`await until(() => !${box}); await wait(400); agentInput()?.focus();`);
+    await press(GO_TO);
+    await run(`await until(() => ${rows} > 0);`);
+  };
+
+  await open();
+  await press(ESCAPE);
+  await run(`await wait(80);`);
+  await press(GO_TO);
+  // Past the faded box's unmount, when it hands focus back.
+  await picksChanges(
+    'opened again while the last box fades',
+    await run(`await until(() => ${rows} > 0); await wait(600); return ${inBox};`),
+  );
+
+  await open();
+  await press(TAB);
+  await picksChanges('after a Tab', await run(`await wait(200); return ${inBox};`));
+
+  await open();
+  const at = await run(`
+    const r = ${box}.querySelector('[cmdk-group-heading]').getBoundingClientRect();
+    return { x: r.right - 8, y: r.top + r.height / 2, button: 'left', clickCount: 1 };
+  `);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons: 1, ...at });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...at });
+  await press(TAB);
+  await picksChanges(
+    'after a press inside the box and a key',
+    await run(`await wait(200); return ${inBox};`),
+  );
+  if (await run(`return !!${box};`)) await press(ESCAPE);
+  await run(`await until(() => !${box}); await wait(400);`);
   await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
 }
 

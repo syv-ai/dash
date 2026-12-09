@@ -2,14 +2,15 @@ import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Loader2, Search } from 'lucide-react';
 import { cn } from '@renderer/lib';
+import { useInModal } from './dialog';
 import { fieldSurfaceWithin, menuItem } from './styles';
 
 /**
  * shadcn Command over `cmdk`: the searchable, groupable list behind comboboxes
  * (inside `PopoverContent`) and the ⌘K palette. Transparent itself; the
  * surrounding surface supplies the raised background. `autoFocus`: a list
- * with no input takes focus as it mounts, so its keys steer it (inside a
- * dialog, before the dialog would focus its card).
+ * with no input takes focus as it opens, so its keys steer it; inside a
+ * `Modal` the modal gives it, elsewhere (a popover) it takes it as it mounts.
  */
 export function Command({
   className,
@@ -17,17 +18,19 @@ export function Command({
   ref,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive> & { autoFocus?: boolean }) {
+  const inModal = useInModal();
   const setRef = React.useCallback(
     (node: HTMLDivElement | null) => {
-      if (autoFocus) node?.focus({ preventScroll: true });
+      if (autoFocus && !inModal) node?.focus({ preventScroll: true });
       if (typeof ref === 'function') ref(node);
       else if (ref) ref.current = node;
     },
-    [autoFocus, ref],
+    [autoFocus, inModal, ref],
   );
   return (
     <CommandPrimitive
       ref={setRef}
+      data-autofocus={autoFocus && inModal ? '' : undefined}
       // The root takes focus only to steer the list's keys (tabIndex -1): no ring.
       className={cn('flex h-full w-full flex-col overflow-hidden text-ink outline-none', className)}
       {...props}
@@ -117,8 +120,9 @@ export function CommandList({
 }) {
   return (
     <CommandPrimitive.List
+      // cmdk makes the list focusable (tabIndex -1), so a press inside takes it: no ring.
       className={cn(
-        'scrollbar-thin-hover overflow-y-auto overflow-x-hidden p-1.5',
+        'scrollbar-thin-hover overflow-y-auto overflow-x-hidden p-1.5 outline-none',
         palette ? 'max-h-[calc(70vh-(--spacing(10)))]' : 'max-h-65',
         className,
       )}

@@ -19,6 +19,12 @@ function useModalContext() {
   return ctx;
 }
 
+/** Whether this renders inside a <Modal>, whose opening focuses an
+ *  `[data-autofocus]` element in it through Radix's focus trap. */
+export function useInModal(): boolean {
+  return React.useContext(ModalCloseContext) !== undefined;
+}
+
 /** Use inside a <Modal>. Returns the animated close fn — asks `canClose`, then
  *  backs out via fade-out and scale-out before `onClose`. Throws outside one. */
 export function useModalClose(): () => void {
@@ -172,7 +178,10 @@ export function useDialogClose({
       },
       onCloseAutoFocus: (e: Event) => {
         e.preventDefault();
-        if (!handedBack.current) focusOpener();
+        // Radix asks a task after the unmount: a layer opened while this one
+        // faded (a box opened again) may hold the focus by then, and keeps it.
+        const inLayer = document.activeElement?.closest('[data-layer]');
+        if (!handedBack.current && !inLayer) focusOpener();
       },
     },
   };
@@ -220,8 +229,9 @@ interface ModalProps {
  * (Radix's layers), a confirm over it next, then the dialog. An outside press
  * closes it only when it began on the scrim, so a drag from a panel handle
  * inside that ends outside leaves it open. On open, focus moves to an
- * autofocus field inside, else to the card itself (not its first control,
- * whose tooltip would open and take the first Esc).
+ * autofocus field inside, else to its `[data-autofocus]` element (a list
+ * without an input), else to the card itself (not its first control, whose
+ * tooltip would open and take the first Esc).
  */
 export function Modal({
   onClose,
@@ -255,7 +265,11 @@ export function Modal({
             {...close.content}
             onOpenAutoFocus={(e) => {
               e.preventDefault();
-              (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+              // Focus moved here, inside Radix's trap, is what the trap pulls a
+              // Tab or a stray focus back to; focus taken before it mounted isn't.
+              const card = e.currentTarget as HTMLElement;
+              const target = card.querySelector<HTMLElement>('[data-autofocus]') ?? card;
+              target.focus({ preventScroll: true });
             }}
             onPointerDownOutside={(e) => {
               if (e.detail.originalEvent.target !== overlay.current) e.preventDefault();
