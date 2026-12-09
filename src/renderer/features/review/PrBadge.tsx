@@ -52,10 +52,10 @@ function prTip(pr: PullRequestInfo, isCurrent: boolean, count: number): RichTool
   return {
     title: `${isCurrent ? 'PR' : 'Past PR'} #${pr.number}`,
     body: pr.title,
-    rows: [
+    lines: [
       { label: 'State', value: pr.state },
       ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci) }] : []),
-      ...(count > 1 ? [{ label: 'From this branch', value: `${count} PRs, click to list` }] : []),
+      ...(count > 1 ? [{ label: 'This branch', value: `${count} PRs; click to list them` }] : []),
     ],
   };
 }

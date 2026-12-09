@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Undo2 } from 'lucide-react';
 import { Button } from '@renderer/ui/primitives';
+import { TruncatedText } from '@renderer/ui/components';
 import { plural } from '@renderer/lib';
 
 interface DiscardFolderConfirmProps {
@@ -53,9 +54,11 @@ export function DiscardFolderConfirm({
       </div>
       <div className="scrollbar-thin-hover flex max-h-40 flex-col overflow-y-auto rounded-md bg-well p-1.5">
         {items.map((item) => (
-          <div key={item.rel} className="type-body truncate px-1.5 py-0.5" title={item.rel}>
-            {item.dir && <span className="text-ink-3">{item.dir}</span>}
-            {item.base}
+          <div key={item.rel} className="type-body px-1.5 py-0.5">
+            <TruncatedText text={item.rel}>
+              {item.dir && <span className="text-ink-3">{item.dir}</span>}
+              {item.base}
+            </TruncatedText>
           </div>
         ))}
       </div>

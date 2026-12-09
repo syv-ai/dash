@@ -7,12 +7,15 @@ import {
   pillVariants,
   TabsTrigger,
   Tooltip,
+  type TooltipContent,
   useTabSelected,
 } from '@renderer/ui/primitives';
 
-export type TabProps = React.ComponentProps<'div'> & {
+export type TabProps = Omit<React.ComponentProps<'div'>, 'title'> & {
   /** Its value in the strip's `Tabs`. */
   value: string;
+  /** What it is in full (a file's path), on hover. */
+  tooltip?: TooltipContent;
   /** Closeable: a × on hover, a middle-click, and Delete (or Backspace, the
    *  Mac's delete key) while it has focus. */
   onClose?: () => void;
@@ -58,6 +61,7 @@ function closeFromKeyboard(tab: HTMLElement, onClose: () => void) {
 export function Tab({
   value,
   measuring = false,
+  tooltip,
   onClose,
   closeLabel,
   closeShortcut,
@@ -73,6 +77,9 @@ export function Tab({
   const tab = (
     <div
       aria-keyshortcuts={onClose ? 'Delete' : undefined}
+      // A tooltip is no description until it opens: a text one says it
+      // to assistive tech as well.
+      aria-description={typeof tooltip === 'string' ? tooltip : undefined}
       {...props}
       className={cn(
         focusRing,
@@ -127,9 +134,6 @@ export function Tab({
             tabIndex={-1}
             aria-hidden
             aria-label={closeLabel ?? 'Close'}
-            // An empty title keeps the tab's own native title (its path) from
-            // showing over the ×'s tooltip.
-            title={closeShortcut ? '' : undefined}
             className="absolute top-1/2 right-1 hidden size-3.5 -translate-y-1/2 items-center justify-center rounded-sm text-icon transition-colors group-hover/tab:flex hover:bg-hover hover:text-ink"
             // The tab selects on mousedown: closing it doesn't select it first.
             onMouseDown={(e) => e.stopPropagation()}
@@ -144,5 +148,10 @@ export function Tab({
       )}
     </div>
   );
-  return measuring ? tab : <TabsTrigger value={value}>{tab}</TabsTrigger>;
+  if (measuring) return tab;
+  return (
+    <Tooltip content={tooltip}>
+      <TabsTrigger value={value}>{tab}</TabsTrigger>
+    </Tooltip>
+  );
 }

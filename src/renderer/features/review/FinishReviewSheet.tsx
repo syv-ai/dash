@@ -157,8 +157,8 @@ function Sheet({
             the threads pane's. */}
         <div className="scrollbar-thin-hover flex w-90 shrink-0 flex-col gap-5 overflow-y-auto px-5 pt-1">
           <DetailList>
-            <DetailItem label="Pull request" title={review.title}>
-              <TextLink href={review.url} title={`Open on ${forge}`}>
+            <DetailItem label="Pull request">
+              <TextLink href={review.url} title={{ title: review.title, body: `Open on ${forge}` }}>
                 <span className="tabular-nums">#{review.number}</span> {review.title}
               </TextLink>
             </DetailItem>
@@ -178,7 +178,7 @@ function Sheet({
                 review.author
               )}
             </DetailItem>
-            <DetailItem label="Branches" title={`${review.headRef} into ${review.baseRef}`}>
+            <DetailItem label="Branches">
               <Branch remote={remote} name={review.baseRef} /> ←{' '}
               <Branch remote={remote} name={review.headRef} />
             </DetailItem>

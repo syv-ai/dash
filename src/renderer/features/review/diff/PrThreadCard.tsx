@@ -14,6 +14,7 @@ import {
   Collapsible,
   CollapsibleContent,
   TextLink,
+  Tooltip,
 } from '@renderer/ui/primitives';
 import { DisclosureButton, IconButton } from '@renderer/ui/components';
 import { CommentInputBar } from '@renderer/features/comments/views';
@@ -122,18 +123,18 @@ export function PrThreadCard({
             )}
           </DisclosureButton>
           {open && place && (
-            <span
-              className="type-caption flex h-8 min-w-0 items-center truncate"
-              title={thread.path}
-            >
-              {onOpenLocation ? (
-                <TextLink truncate title={`Open ${thread.path} there`} onClick={onOpenLocation}>
-                  {place}
-                </TextLink>
-              ) : (
-                place
-              )}
-            </span>
+            // A link names the path in its own tooltip.
+            <Tooltip content={onOpenLocation ? null : thread.path}>
+              <span className="type-caption flex h-8 min-w-0 items-center truncate">
+                {onOpenLocation ? (
+                  <TextLink truncate title={`Open ${thread.path} there`} onClick={onOpenLocation}>
+                    {place}
+                  </TextLink>
+                ) : (
+                  place
+                )}
+              </span>
+            </Tooltip>
           )}
           {!open && (
             <IconButton

@@ -32,7 +32,9 @@ export function LspStatusIndicator({ worktree }: { worktree: string }) {
 
   if (servers.length === 0) return null;
   return (
-    <Tooltip content={servers.map(describe).join('\n')}>
+    <Tooltip
+      content={{ title: 'Language servers not running', body: servers.map(describe).join('\n') }}
+    >
       <span
         tabIndex={0}
         aria-label="Language servers not running"

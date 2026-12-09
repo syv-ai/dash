@@ -284,22 +284,22 @@ export function Checks({
         {checks.map((c, i) => {
           const url = c.url;
           return (
-            <ListRow
-              key={`${c.name}:${i}`}
-              size="sm"
-              leading={<CheckStateIcon state={c.state} />}
-              trailing={
-                <>
-                  <span className="type-caption">{CHECK_LABELS[c.state]}</span>
-                  {url && <ExternalLink size={14} strokeWidth={1.8} className="text-icon" />}
-                </>
-              }
-              as={url ? 'button' : 'div'}
-              title={url ? `Open ${c.name}` : c.name}
-              onClick={url ? () => void openLink(url) : undefined}
-            >
-              {c.name}
-            </ListRow>
+            <Tooltip key={`${c.name}:${i}`} content={url ? `Open ${c.name}` : c.name}>
+              <ListRow
+                size="sm"
+                leading={<CheckStateIcon state={c.state} />}
+                trailing={
+                  <>
+                    <span className="type-caption">{CHECK_LABELS[c.state]}</span>
+                    {url && <ExternalLink size={14} strokeWidth={1.8} className="text-icon" />}
+                  </>
+                }
+                as={url ? 'button' : 'div'}
+                onClick={url ? () => void openLink(url) : undefined}
+              >
+                {c.name}
+              </ListRow>
+            </Tooltip>
           );
         })}
       </div>

@@ -28,7 +28,7 @@ const picker = (selected: Issue[] = []) =>
   });
 
 const svgIcon = (t: Tag, name: string) => t.name === 'svg' && t.classes.has(`lucide-${name}`);
-const isChip = (t: Tag) => t.name === 'button' && t.attrs.title === 'Remove';
+const isChip = (t: Tag) => t.name === 'button' && t.attrs['aria-label']?.startsWith('Remove ');
 const chips = (el: ReturnType<typeof picker>) => tags(el).filter(isChip);
 
 describe('Combobox', () => {

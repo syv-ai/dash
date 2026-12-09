@@ -85,4 +85,4 @@ export { TextLink } from './text-link';
 export { Textarea } from './textarea';
 export { ToggleGroup, ToggleGroupItem } from './toggle-group';
 export { Tooltip } from './tooltip';
-export type { RichTooltip, TooltipContent } from './tooltip';
+export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';

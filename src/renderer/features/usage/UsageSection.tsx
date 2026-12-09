@@ -21,7 +21,7 @@ import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize, ProgressRing } from '@renderer/ui/components';
-import { Skeleton, Tooltip } from '@renderer/ui/primitives';
+import { Skeleton, Tooltip, type TooltipLine } from '@renderer/ui/primitives';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
 import { useLimitsPending } from './useLimitsPending';
@@ -156,22 +156,22 @@ function lookBack(key: LimitKey): string {
 
 /** The span a limit's average pace covers. */
 const AVERAGE_LABELS: Record<LimitKey, string> = {
-  fiveHour: 'Average this window',
-  sevenDay: 'Average this week',
+  fiveHour: 'average this window',
+  sevenDay: 'average this week',
 };
 
-/** A limit's pace as a tooltip row: the barometer, then (on a second line)
- *  the window's average pace and where it leads. */
-function paceRow(limit: LimitKey, pace: Pace | undefined) {
+/** A limit's pace as two tooltip lines: the barometer, then the window's
+ *  average pace and where it leads. */
+function paceLines(limit: LimitKey, pace: Pace | undefined): TooltipLine[] {
   const now =
     pace && pace.perHour !== null
       ? `${formatRate(pace.perHour)} (${lookBack(limit)})`
       : 'not rising, or too few readings yet';
   const average = pace?.projection ? formatProjection(pace.projection) : 'not enough data yet';
-  return {
-    label: LIMIT_LABELS[limit],
-    value: `Now: ${now}\n${AVERAGE_LABELS[limit]}: ${average}`,
-  };
+  return [
+    { label: `${LIMIT_LABELS[limit]} now`, value: now },
+    { label: `${LIMIT_LABELS[limit]} ${AVERAGE_LABELS[limit]}`, value: average },
+  ];
 }
 
 /** The most pressing limit's barometer, "+6%/h" over its look-back, its
@@ -194,7 +194,7 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
     tooltip: {
       title: 'Pace',
       body: ttr ? `${legend} ${TTR_MEANING}` : legend,
-      rows: keys.map((k) => paceRow(k, paces[k])),
+      lines: keys.flatMap((k) => paceLines(k, paces[k])),
     },
   };
 }

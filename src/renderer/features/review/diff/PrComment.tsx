@@ -101,9 +101,9 @@ export function PostedComment({
       }
       subtitle={
         at > 0 && (
-          <span className="whitespace-nowrap" title={new Date(at).toLocaleString()}>
-            {ago(at, Date.now(), 'long')}
-          </span>
+          <Tooltip content={new Date(at).toLocaleString()}>
+            <span className="whitespace-nowrap">{ago(at, Date.now(), 'long')}</span>
+          </Tooltip>
         )
       }
       actions={

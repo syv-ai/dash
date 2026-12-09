@@ -27,7 +27,7 @@ export function TokenBadge({
       content={{
         title: `${totalTokens.toLocaleString()} tokens`,
         body: "From the session transcripts. Claude Code's session summaries are billed separately and not counted.",
-        rows: [{ label: 'Cost', value: formatCost(totalCostUsd) }],
+        lines: [{ label: 'Cost', value: formatCost(totalCostUsd) }],
       }}
     >
       <Badge size={size} weight="normal">

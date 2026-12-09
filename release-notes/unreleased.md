@@ -27,3 +27,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** ⌘K finds tasks, > in it runs any command, and ⌘P opens a file by name (Ctrl+Shift+P and Ctrl+Shift+O in a terminal).
 - **Keyboard:** Shortcuts show in tooltips and the new Go menu, and Settings lists every command and flags clashes.
 - **Keyboard:** Settings also lists the keys every list takes and the ones the terminal and editor keep for themselves.
+- **Tooltips:** Every hover tip is one card in Dash's look, its facts as lines; a cut-off line shows in full only when cut.

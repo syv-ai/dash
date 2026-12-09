@@ -48,7 +48,7 @@ export function segmentTip(
       title: opt.label,
       shortcut: opt.shortcut,
       body: opt.title,
-      rows: counted ? [{ label: opt.countLabel, value: opt.count }] : undefined,
+      lines: counted ? [{ label: opt.countLabel, value: opt.count }] : undefined,
     };
   }
   if (opt.count == null || countShown) return opt.title;

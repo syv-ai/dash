@@ -68,7 +68,9 @@ Icons: lucide-react, 14px, stroke-width 1.8, colour `icon` token.
 
 Use the ui primitives and components (the layer indexes `@renderer/ui/primitives`, `/components`, `/blocks`, `/hooks`). Join classes with `cn()` (`lib/cn.ts`).
 
-Inside a `stretch-host` (a card, a commit row), a press anywhere but on a control is the `stretched` Button's, and a key on that button rings the whole surface. A mark with a `Tooltip` there (a branch badge, a PR's state icon, an activity dot) keeps the pointer so its tip can show: a press on it does nothing, a small dead spot taken over a tip that never shows. A `title` there gets no pointer and shows nothing, so a mark in a host explains itself through `Tooltip`.
+Every tooltip is `Tooltip`'s one card: plain text is its title alone; a rich one adds an icon, the shortcut's keycaps, running text, and lines of facts, each its label muted and its value in full ink ("Resets Thu 09:00"). Never the browser's `title` on an element (`guard/native-title`; an `iframe`'s, its accessible name, stays), and `Button`, `Badge`, `ListRow`, `TreeRow` and `Tab` take none. A line that may be cut off shows in full only while it is (`TruncatedText`, `useTruncated`). A tooltip inside another's trigger (a row's copy button) keeps the outer one shut while it shows.
+
+Inside a `stretch-host` (a card, a commit row), a press anywhere but on a control is the `stretched` Button's, and a key on that button rings the whole surface. A mark with a `Tooltip` there (a branch badge, a PR's state icon, an activity dot) keeps the pointer so its tip can show: a press on it does nothing, a small dead spot taken over a tip that never shows.
 
 ## Motion
 

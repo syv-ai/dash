@@ -3,6 +3,7 @@ import { cn } from '@renderer/lib';
 import type { RovingRow } from '@renderer/ui/hooks';
 import { Button } from './button';
 import { linkBase, linkClass } from './styles';
+import { Tooltip, type TooltipContent } from './tooltip';
 
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
@@ -38,7 +39,8 @@ export function TextLink({
   /** A URL, opened through main's link opener, which decides whether and how. */
   href?: string;
   onClick?: () => void;
-  title?: string;
+  /** Its tooltip: where it goes, or what it does. */
+  title?: TooltipContent;
   /** One of the listed places that keeps its text's ink. */
   inkAt?: InkLinkSite;
   /** -1 takes it out of the Tab order: a link inside a roving container,
@@ -59,40 +61,42 @@ export function TextLink({
   if (href) {
     const leaves = hasScheme(href);
     return (
-      <a
-        href={href}
-        target={leaves ? '_blank' : undefined}
-        rel={leaves ? 'noreferrer' : undefined}
-        title={title}
-        tabIndex={tabIndex}
-        className={look}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onClick?.();
-          if (leaves) window.open(href, '_blank', 'noopener');
-        }}
-      >
-        {children}
-      </a>
+      <Tooltip content={title}>
+        <a
+          href={href}
+          target={leaves ? '_blank' : undefined}
+          rel={leaves ? 'noreferrer' : undefined}
+          tabIndex={tabIndex}
+          className={look}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick?.();
+            if (leaves) window.open(href, '_blank', 'noopener');
+          }}
+        >
+          {children}
+        </a>
+      </Tooltip>
     );
   }
   return (
-    <Button
-      variant="link"
-      title={title}
-      tabIndex={tabIndex}
-      className={cn(
-        // An ink site's action keeps its text's ink, as its link does.
-        inkAt && 'text-inherit',
-        // `overflow: clip`, not `hidden`: a scroll container's baseline is
-        // its bottom edge, which lifts it off the line.
-        truncate && 'overflow-clip text-ellipsis whitespace-nowrap',
-      )}
-      onClick={() => onClick?.()}
-      {...row}
-    >
-      {children}
-    </Button>
+    <Tooltip content={title} hoverOnly={row !== undefined}>
+      <Button
+        variant="link"
+        tabIndex={tabIndex}
+        className={cn(
+          // An ink site's action keeps its text's ink, as its link does.
+          inkAt && 'text-inherit',
+          // `overflow: clip`, not `hidden`: a scroll container's baseline is
+          // its bottom edge, which lifts it off the line.
+          truncate && 'overflow-clip text-ellipsis whitespace-nowrap',
+        )}
+        onClick={() => onClick?.()}
+        {...row}
+      >
+        {children}
+      </Button>
+    </Tooltip>
   );
 }

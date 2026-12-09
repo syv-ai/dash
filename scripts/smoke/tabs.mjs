@@ -554,10 +554,10 @@ export async function editorTabChecks({ inPage, check, send }) {
     if (!rowOf(paths[0])) return { paths, lost: [...document.querySelectorAll('[role=treeitem]')].map((row) => row.dataset.key) };
     rowOf(paths[0]).click();
     await until(() => editorTab(names[0]));
-    const previewed = editorTab(names[0])?.title ?? null;
+    const previewed = editorTab(names[0])?.getAttribute('aria-description') ?? null;
     doubleClick(editorTab(names[0]));
     await wait(200);
-    const kept = editorTab(names[0])?.title ?? null;
+    const kept = editorTab(names[0])?.getAttribute('aria-description') ?? null;
     rowOf(paths[1]).click();
     await until(() => selected(label, names) === names[1]);
     const both = tabs(label).map((t) => nameOf(t, names));

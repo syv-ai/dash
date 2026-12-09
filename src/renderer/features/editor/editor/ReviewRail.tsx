@@ -35,7 +35,7 @@ function markTip(m: RailMark): RichTooltip {
   const isThread = m.kind === 'thread' || m.kind === 'resolved';
   return {
     ...KIND[m.kind],
-    rows: [{ label: 'Line', value: m.line }, ...(isThread ? [{ label: 'By', value: m.who }] : [])],
+    lines: [{ label: 'Line', value: m.line }, ...(isThread ? [{ label: 'By', value: m.who }] : [])],
     body: m.text || '(no text)',
   };
 }

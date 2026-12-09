@@ -420,6 +420,15 @@ function Buttons({ pinned }: { pinned: boolean }) {
         <Button size="icon" variant="secondary" aria-label="Search">
           <Search size={14} strokeWidth={1.8} />
         </Button>
+        <Tooltip
+          content={{ title: 'Close editor', shortcut: ['⌘', 'W'] }}
+          side="top"
+          open={pinned || undefined}
+        >
+          <Button size="sm" variant="ghost">
+            Shortcut
+          </Button>
+        </Tooltip>
         <Tooltip content="Open in editor" side="right" open={pinned || undefined}>
           <Button size="sm" variant="ghost">
             Tooltip
@@ -430,7 +439,7 @@ function Buttons({ pinned }: { pinned: boolean }) {
             title: '5-hour limit',
             shortcut: ['⌘', 'U'],
             body: 'Resets with the window; the next message after starts one.',
-            rows: [
+            lines: [
               { label: 'Used', value: '42%' },
               { label: 'Resets', value: 'Thu 26/11/2026, 09:00 (in 3h 12m)' },
             ],

@@ -51,7 +51,6 @@ interface MeterProps {
   detail?: React.ReactNode;
   /** `progressbar` for work underway (a download); `meter` for a level. */
   role?: 'meter' | 'progressbar';
-  title?: string;
   'aria-label'?: string;
   /** Layout only (width, margins). */
   className?: string;
@@ -66,7 +65,6 @@ export function Meter({
   label,
   detail,
   role = 'meter',
-  title,
   'aria-label': ariaLabel,
   className,
 }: MeterProps) {
@@ -79,7 +77,6 @@ export function Meter({
       value={Math.round(pct)}
       max={100}
       aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
-      title={title}
       className={cn('overflow-hidden rounded-full bg-hover', size === 'sm' ? 'h-0.5' : 'h-1')}
     >
       <ProgressPrimitive.Indicator

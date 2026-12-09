@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Loader2, MessageSquare, Send } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/diffComments';
-import { Button, Kbd, Avatar, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
+import { Button, Kbd, Avatar, SuggestionMenu, Textarea, Tooltip } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
-import { chordKeys, chordText, isSubmitChord, submitChord } from '@renderer/lib';
+import { chordKeys, isSubmitChord, submitChord } from '@renderer/lib';
 import { MENTION } from './mentions';
 
 /** The other kind: what Shift+Tab flips the composer to.
@@ -178,25 +178,30 @@ export function CommentInputBar({
       {/* One line: the keys alone hint at the shortcut (their tooltip says
           what for), so the buttons never push it onto two lines. */}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-        <span
-          className="flex min-w-0 flex-1 items-center gap-0.5"
-          title={`${chordText(submitChord())} to ${submitLabel.toLowerCase()}`}
-        >
-          {chordKeys(submitChord()).map((key) => (
-            <Kbd key={key}>{key}</Kbd>
-          ))}
-        </span>
+        <Tooltip content={{ title: submitLabel, shortcut: chordKeys(submitChord()) }}>
+          <span className="flex min-w-0 flex-1 items-center gap-0.5">
+            {chordKeys(submitChord()).map((key) => (
+              <Kbd key={key}>{key}</Kbd>
+            ))}
+          </span>
+        </Tooltip>
         {sendNow && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!trimmed}
-            title={`Save and send to the agent (${chordText(submitChord(true))})`}
-            onClick={() => sendNow(trimmed)}
+          <Tooltip
+            content={{
+              title: 'Save and send to the agent',
+              shortcut: chordKeys(submitChord(true)),
+            }}
           >
-            <Send size={14} strokeWidth={1.8} />
-            Send now
-          </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!trimmed}
+              onClick={() => sendNow(trimmed)}
+            >
+              <Send size={14} strokeWidth={1.8} />
+              Send now
+            </Button>
+          </Tooltip>
         )}
         {cancelButton && (
           <Button size="sm" variant="ghost" onClick={onCancel}>

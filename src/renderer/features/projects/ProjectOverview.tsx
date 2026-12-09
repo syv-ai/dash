@@ -49,7 +49,12 @@ const VIEWS: readonly ProjectView[] = ['tasks', 'prs'];
 
 function RemoteLink({ remote }: { remote: string }) {
   const { href, label } = remoteLink(remote);
-  if (!href) return <span title={remote}>{label}</span>;
+  if (!href)
+    return (
+      <Tooltip content={remote}>
+        <span>{label}</span>
+      </Tooltip>
+    );
   return (
     <TextLink href={href} title={remote}>
       {label}

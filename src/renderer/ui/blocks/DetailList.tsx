@@ -4,7 +4,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   DisclosureChevron,
+  Tooltip,
 } from '@renderer/ui/primitives';
+import { useTruncated } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 import { CopyButton } from './CopyButton';
 
@@ -122,7 +124,9 @@ export function DetailItem({
   children,
 }: {
   label: React.ReactNode;
-  /** Hover text for the value. */
+  /** More about the value than it shows (the exact count behind a rounded
+   *  one), on hover. Without it, a text value cut off shows in full; a link
+   *  names its target in its own tooltip. */
   title?: string;
   /** Text to put on the clipboard from a copy button beside the value
    *  (`CopyButton`). */
@@ -133,13 +137,17 @@ export function DetailItem({
   trailing?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const text = typeof children === 'string' ? children : '';
+  const [valueRef, cut] = useTruncated<HTMLSpanElement>(text);
   return (
     <>
       <dt className="type-label flex min-h-6 items-center truncate">{label}</dt>
       <dd className="group/detail flex min-h-6 min-w-0 items-center gap-1 text-ink group-data-[numeric]/details:justify-end">
-        <span className={cn('min-w-0 truncate', mono && 'font-mono')} title={title}>
-          {children}
-        </span>
+        <Tooltip content={title ?? (cut ? text : null)}>
+          <span ref={valueRef} className={cn('min-w-0 truncate', mono && 'font-mono')}>
+            {children}
+          </span>
+        </Tooltip>
         {trailing}
         {copy && <RevealedCopy text={copy} />}
       </dd>

@@ -81,7 +81,7 @@ export function EditorTabStrip({
                 <FolderTab
                   ref={isActive ? scrollIntoSight : undefined}
                   value={path}
-                  title={isPreview ? `${title} (preview)` : title}
+                  tooltip={isPreview ? `${title} (preview)` : title}
                   muted={!focused}
                   onDoubleClick={() => onPin(path)}
                   onClose={() => onClose([path])}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { Button, Meter, FailMark } from '@renderer/ui/primitives';
-import { IconButton } from '@renderer/ui/components';
+import { IconButton, TruncatedText } from '@renderer/ui/components';
 import { useAppUpdate } from './store';
 import { updateName } from './updateStatus';
 
@@ -83,8 +83,8 @@ export function UpdateBanner() {
             <p className="type-body">
               {updateName(status.availableVersion, 'An update')} could not be downloaded.
             </p>
-            <p className="type-caption mt-0.5 truncate" title={strandedError}>
-              {strandedError}
+            <p className="type-caption mt-0.5">
+              <TruncatedText text={strandedError} />
             </p>
           </div>
         </div>

@@ -16,7 +16,9 @@ afterEach(() => vi.unstubAllGlobals());
 function click(href: string): unknown[][] {
   const opened: unknown[][] = [];
   vi.stubGlobal('window', { open: (...args: unknown[]) => void opened.push(args) });
-  const link = TextLink({ href, children: 'Go' }) as ReactElement<{
+  // The link is the child of its tooltip.
+  const tip = TextLink({ href, children: 'Go' }) as ReactElement<{ children: ReactElement }>;
+  const link = tip.props.children as ReactElement<{
     onClick(e: { preventDefault(): void; stopPropagation(): void }): void;
   }>;
   link.props.onClick({ preventDefault() {}, stopPropagation() {} });

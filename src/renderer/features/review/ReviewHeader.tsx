@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
 import type { Problem } from '@renderer/platform';
 import { ProblemText } from '@renderer/ui/components';
-import { TextLink } from '@renderer/ui/primitives';
+import { TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { mergeVerb, providerName } from './labels';
 import type { PrHead } from './prList';
@@ -81,9 +81,11 @@ function PrTitle({
   return (
     <div className="flex items-start gap-1.5">
       {lead}
-      <span className="flex h-5 shrink-0 items-center" title={`${review.state} pull request`}>
-        <PrStateIcon state={review.state} />
-      </span>
+      <Tooltip content={`${review.state} pull request`}>
+        <span className="flex h-5 shrink-0 items-center">
+          <PrStateIcon state={review.state} />
+        </span>
+      </Tooltip>
       <h2 className="type-heading min-w-0 flex-1 wrap-break-word">
         <TextLink
           href={review.url}

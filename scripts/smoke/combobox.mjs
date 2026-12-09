@@ -51,7 +51,7 @@ function pickerState(placeholder) {
       .map(text),
     active: rows.filter((r) => r.getAttribute('data-selected') === 'true').map(text),
     line: list && rows.length === 0 ? text(list) : null,
-    chips: [...picker.querySelectorAll('button[title=Remove]')].map(text),
+    chips: [...picker.querySelectorAll('button[aria-label^=Remove]')].map(text),
     spinning: !!field.parentElement.querySelector('svg.lucide-loader-circle'),
     focused: document.activeElement === field,
     // What the field tells assistive tech: cmdk's own says "expanded" always.
@@ -276,7 +276,7 @@ export async function comboboxChecks({ send, inPage, until, check, navigate }) {
   });
 
   await test("a chip's × removes it", async () => {
-    await clickOn(`button[title=Remove]`, '#412');
+    await clickOn(`button[aria-label^=Remove]`, '#412');
     const s = await stateWhen(ISSUES, (s) => s.chips.length === 1);
     return [JSON.stringify(s.chips) === JSON.stringify(['#377']), s];
   });

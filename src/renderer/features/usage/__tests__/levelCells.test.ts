@@ -79,7 +79,7 @@ describe("a limit's cell", () => {
   it('reads a window that is not running as 0%, with no reset time', () => {
     const cell = limitCell('sevenDay', { fiveHour: { usedPercentage: 10, resetsAt: 3600 } });
     expect([cell.pct, cell.caption]).toEqual([0, undefined]);
-    expect(cell.tooltip.rows).toEqual([{ label: 'Used', value: '0%' }]);
+    expect(cell.tooltip.lines).toEqual([{ label: 'Used', value: '0%' }]);
   });
 
   it('reads a reached limit full, its caption the clock time it resets at', () => {

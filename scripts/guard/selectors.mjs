@@ -217,6 +217,19 @@ export const KEY_TARGET_RULE = {
     '[keys] A focusable non-control with its own keys is a hand-made control: use the primitive for the widget (Button, Tabs, Tree…).',
 };
 
+/**
+ * A `title` on an intrinsic element: the browser's own tooltip, in its own
+ * look, slow, and never on keyboard focus. A component's `title` prop is its
+ * own. An `iframe`'s is its accessible name (the frame shows no tip), so it
+ * stays.
+ */
+export const NATIVE_TITLE_RULE = {
+  selector:
+    "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(?!iframe$)[a-z]/] > JSXAttribute[name.name='title']",
+  message:
+    "[native-title] A title attribute is the browser's tooltip: wrap the element in Tooltip from ui/primitives.",
+};
+
 /** bus.emit is for tests; production code receives events, it does not fake them. */
 export const BUS_EMIT_RULE = {
   selector: "CallExpression[callee.object.name='bus'][callee.property.name='emit']",
@@ -371,4 +384,5 @@ export const RENDERER_RULES = {
   ),
   'click-target': { rule: CLICK_TARGET_RULE, ignores: TESTS },
   'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
+  'native-title': { rule: NATIVE_TITLE_RULE, ignores: TESTS },
 };

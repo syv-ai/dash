@@ -1,4 +1,4 @@
-import { Badge } from '@renderer/ui/primitives';
+import { Badge, Tooltip } from '@renderer/ui/primitives';
 
 /** "Draft": what marks a comment that is only here. */
 export function DraftBadge() {
@@ -9,12 +9,15 @@ export function DraftBadge() {
  *  its lines may be other code now; posting the review holds it back. */
 export function MovedBadge({ from }: { from: string }) {
   return (
-    <Badge
-      size="sm"
-      tone="warn"
-      title={`Written on ${from.slice(0, 7)}; the PR has changed since, so these lines may be other code now. Posting the review holds it back until you keep it here, edit its lines, or delete it.`}
+    <Tooltip
+      content={{
+        title: `Written on ${from.slice(0, 7)}`,
+        body: 'The PR has changed since, so these lines may be other code now. Posting the review holds it back until you keep it here, edit its lines, or delete it.',
+      }}
     >
-      PR moved
-    </Badge>
+      <Badge size="sm" tone="warn">
+        PR moved
+      </Badge>
+    </Tooltip>
   );
 }

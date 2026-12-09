@@ -5,7 +5,7 @@ import type { DiffComment } from '@shared/diffComments';
 import { useCommentsStore, scopeLabel } from '@renderer/features/comments';
 import { Button } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';
-import { IconButton, ListRow } from '@renderer/ui/components';
+import { IconButton, ListRow, TruncatedText } from '@renderer/ui/components';
 import { groupByPath, trayNotes } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
 import { sendComments } from '@renderer/features/comments/browser';
@@ -90,8 +90,8 @@ function NoteGroups({
 }) {
   return groupByPath(notes).map(([path, list]) => (
     <div key={path} className="grid gap-px">
-      <h4 className="type-subheading truncate px-2.5 pt-1" title={path}>
-        {path}
+      <h4 className="type-subheading px-2.5 pt-1">
+        <TruncatedText text={path} />
       </h4>
       {list.map((c) => (
         <NoteRow key={c.id} note={c} onSend={onSend} onNavigate={onNavigate} />

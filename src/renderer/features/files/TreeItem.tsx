@@ -100,7 +100,7 @@ export function TreeItem({
       dimmed={quiet}
       faint={folder ? row.folder.ignored : row.file.ignored}
       changed={isChanged(row)}
-      title={folder ? undefined : path}
+      tooltip={folder ? undefined : path}
       className="group/swap relative cursor-pointer"
       onActivate={(e) => onActivate(folder ? undefined : { toSide: e.altKey, preview: true })}
       onDoubleClick={folder ? undefined : () => onActivate()}
@@ -155,17 +155,18 @@ export function TreeItem({
  *  under the folder's name. */
 export function TreeNote({ row }: { row: Extract<FileTreeRow, { kind: 'note' }> }) {
   return (
-    <ListRow
-      as="div"
-      size={FILE_ROW}
-      role="presentation"
-      dimmed
-      indent={row.depth}
-      title={row.failed ? row.text : undefined}
-      className="cursor-default"
-    >
-      {row.text}
-    </ListRow>
+    <Tooltip content={row.failed ? row.text : null}>
+      <ListRow
+        as="div"
+        size={FILE_ROW}
+        role="presentation"
+        dimmed
+        indent={row.depth}
+        className="cursor-default"
+      >
+        {row.text}
+      </ListRow>
+    </Tooltip>
   );
 }
 

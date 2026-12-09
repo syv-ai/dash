@@ -90,13 +90,14 @@ export function TaskHeader({
     // A label like the model's, its icon saying which.
     branch: branch && (
       <Tooltip
-        content={
-          branchHref
-            ? `${branch} · open the branch on the remote`
+        content={{
+          title: branch,
+          body: branchHref
+            ? 'Open the branch on the remote'
             : gitStatus?.hasUpstream === false
-              ? `${branch} (no upstream)`
-              : branch
-        }
+              ? 'No upstream'
+              : undefined,
+        }}
       >
         <Badge size="md" weight="normal">
           <GitBranch size={12} strokeWidth={1.8} className="text-icon" />

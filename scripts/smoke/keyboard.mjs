@@ -50,7 +50,7 @@ export async function keyboardChecks(ctx) {
     };
     const fileRows = () => [...document.querySelectorAll('[data-testid=changes] [role=treeitem][data-key*=":f:"]')];
     const strip = () => document.querySelector('[role=tablist][aria-label="Open files"]');
-    const tabs = () => [...(strip()?.querySelectorAll('[role=tab]') ?? [])].map((t) => t.title);
+    const tabs = () => [...(strip()?.querySelectorAll('[role=tab]') ?? [])].map((t) => t.getAttribute('aria-description'));
     const editorInput = () => document.querySelector('[data-pane^="editor:"] .monaco-editor textarea');
     const agentInput = () => document.querySelector('[data-pane=agent] .xterm-helper-textarea');
     ${body}
@@ -730,7 +730,7 @@ const REOPEN = {
 
 /** With two files open, the next-tab chord changes the active tab; a closed tab reopens. */
 async function tabKeys({ run, check, press }) {
-  const activeTab = `strip()?.querySelector('[role=tab][aria-selected=true]')?.title ?? null`;
+  const activeTab = `strip()?.querySelector('[role=tab][aria-selected=true]')?.getAttribute('aria-description') ?? null`;
   const open = await run(`
     allFiles(true);
     await until(() => fileRows().length >= 2);
@@ -1097,7 +1097,7 @@ async function paletteChecks({ run, check, press, send }) {
     await until(() => !${box} && inEditor());
     // Past the box's exit, when a dialog would hand focus back.
     await wait(500);
-    const active = strip()?.querySelector('[role=tab][aria-selected=true]')?.title ?? null;
+    const active = strip()?.querySelector('[role=tab][aria-selected=true]')?.getAttribute('aria-description') ?? null;
     return { box: !!${box}, editor: inEditor(), active };
   `);
   check(

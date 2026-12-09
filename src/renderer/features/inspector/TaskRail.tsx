@@ -110,7 +110,7 @@ export function TaskRail({
             icon: GitPullRequestArrow,
             title: `${plural(prs.count, 'pull request')} from or into this branch`,
             shortcut: viewKeys.prs,
-            rows:
+            lines:
               prs.own && prs.own.threads > 0
                 ? [{ label: `Unresolved on #${prs.own.number}`, value: prs.own.threads }]
                 : undefined,

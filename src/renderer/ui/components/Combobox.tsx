@@ -12,6 +12,7 @@ import {
   PopoverAnchor,
   PopoverContent,
   ErrorText,
+  Tooltip,
 } from '@renderer/ui/primitives';
 
 interface ComboboxProps<T> {
@@ -130,16 +131,17 @@ export function Combobox<T>({
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {value.map((item) => (
-            <BadgeButton
-              key={getKey(item)}
-              size="sm"
-              title="Remove"
-              onClick={() => toggle(item)}
-              className="text-ink-2"
-            >
-              {getLabel(item)}
-              <X size={14} strokeWidth={1.8} />
-            </BadgeButton>
+            <Tooltip key={getKey(item)} content="Remove">
+              <BadgeButton
+                size="sm"
+                aria-label={`Remove ${getLabel(item)}`}
+                onClick={() => toggle(item)}
+                className="text-ink-2"
+              >
+                {getLabel(item)}
+                <X size={14} strokeWidth={1.8} />
+              </BadgeButton>
+            </Tooltip>
           ))}
         </div>
       )}

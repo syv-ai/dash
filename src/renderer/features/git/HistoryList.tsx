@@ -168,7 +168,7 @@ export function HistoryList({
                 ctx={ctx}
                 size="sm"
                 dimmed
-                title={f.path}
+                tooltip={f.path}
                 trailing={
                   <span className="text-xs">
                     <LineStats add={f.additions} del={f.deletions} />

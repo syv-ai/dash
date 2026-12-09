@@ -16,7 +16,7 @@ import { useSettings } from '@renderer/state/settings';
 import { ipc, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
-import { Markdown } from '@renderer/ui/components';
+import { Markdown, TruncatedText } from '@renderer/ui/components';
 import { useBranchPrs } from '@renderer/features/review';
 import { useTaskModelName } from '@renderer/features/tasks';
 import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
@@ -63,16 +63,12 @@ function Rows({ rows }: { rows: DetailRow[] }) {
         <DetailItem
           key={r.label}
           label={r.label}
-          title={r.title ?? r.value}
+          title={r.title}
           copy={r.copy}
           mono={r.mono}
           trailing={
             r.caution && (
-              <Tooltip
-                content={r.caution.split('\n').map((line) => (
-                  <div key={line}>{line}</div>
-                ))}
-              >
+              <Tooltip content={{ title: 'Risky', body: r.caution }}>
                 <Badge tone="warn" size="sm" tabIndex={0}>
                   Risky
                 </Badge>
@@ -167,7 +163,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
         <DetailSection title="Git">
           <DetailList>
             {branch && (
-              <DetailItem label="Branch" copy={branch} title={branch}>
+              <DetailItem label="Branch" copy={branch}>
                 <BranchLink
                   branch={branch}
                   status={gitStatus}
@@ -221,9 +217,14 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
                 <DetailItem
                   key={`${item.provider}-${item.id}`}
                   label={<span className="tabular-nums">#{item.id}</span>}
-                  title={item.title}
                 >
-                  {url ? <TextLink href={url}>{item.title}</TextLink> : item.title}
+                  {url ? (
+                    <TextLink href={url} title={item.title}>
+                      {item.title}
+                    </TextLink>
+                  ) : (
+                    item.title
+                  )}
                 </DetailItem>
               );
             })}
@@ -262,7 +263,7 @@ function BranchLink({
   remote: string | null;
 }) {
   const href = upstreamBranchUrl(status, remote);
-  if (!href) return <>{branch}</>;
+  if (!href) return <TruncatedText text={branch} />;
   return (
     <TextLink href={href} title={`Open ${branch} on the forge`}>
       {branch}
@@ -289,7 +290,7 @@ function UpstreamRows({
   const href = upstreamBranchUrl(status, remote);
   return (
     <>
-      <DetailItem label="Upstream" title={name} copy={name}>
+      <DetailItem label="Upstream" copy={name}>
         {href ? (
           <TextLink href={href} title={`Open ${name} on the forge`}>
             {name}

@@ -14,6 +14,7 @@ import {
   EmptyState,
   Input,
   Notice,
+  Tooltip,
 } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';
 import { ListRow } from '@renderer/ui/components';
@@ -146,31 +147,37 @@ export function MemoryPane({
                 const flags = (listed?.issues ?? []).filter((i) => i !== 'untyped');
                 return (
                   <ContextMenu key={entry.file}>
-                    <ContextMenuTrigger asChild>
-                      <ListRow
-                        size="sm"
-                        selected={activePath === pathOf(entry.file)}
-                        description={entry.description || undefined}
-                        title={[
-                          `${entry.file} · edited ${age(entry.mtimeMs, now)}`,
+                    <Tooltip
+                      content={{
+                        title: entry.file,
+                        body: [
+                          `Edited ${age(entry.mtimeMs, now)}`,
                           ...(listed ? memoryIssueTexts(listed) : []),
-                        ].join('\n')}
-                        // Each flag a caution badge, as the task header's
-                        // labels are drawn (`md`, `normal`), in the warn role.
-                        trailing={
-                          flags.length > 0
-                            ? flags.map((i) => (
-                                <Badge key={i} tone="warn" size="md" weight="normal">
-                                  {MEMORY_ISSUE_LABELS[i]}
-                                </Badge>
-                              ))
-                            : undefined
-                        }
-                        onClick={() => onOpenFile(pathOf(entry.file))}
-                      >
-                        {entry.name}
-                      </ListRow>
-                    </ContextMenuTrigger>
+                        ].join('\n'),
+                      }}
+                    >
+                      <ContextMenuTrigger asChild>
+                        <ListRow
+                          size="sm"
+                          selected={activePath === pathOf(entry.file)}
+                          description={entry.description || undefined}
+                          // Each flag a caution badge, as the task header's
+                          // labels are drawn (`md`, `normal`), in the warn role.
+                          trailing={
+                            flags.length > 0
+                              ? flags.map((i) => (
+                                  <Badge key={i} tone="warn" size="md" weight="normal">
+                                    {MEMORY_ISSUE_LABELS[i]}
+                                  </Badge>
+                                ))
+                              : undefined
+                          }
+                          onClick={() => onOpenFile(pathOf(entry.file))}
+                        >
+                          {entry.name}
+                        </ListRow>
+                      </ContextMenuTrigger>
+                    </Tooltip>
                     <ContextMenuContent>
                       <ContextMenuItems
                         items={[

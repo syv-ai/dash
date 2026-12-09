@@ -46,7 +46,9 @@ export const badgeVariants = cva(
   },
 );
 
-export type BadgeProps = React.ComponentProps<'span'> & VariantProps<typeof badgeVariants>;
+/** No `title`: a tooltip is `Tooltip`'s, never the browser's. */
+export type BadgeProps = Omit<React.ComponentProps<'span'>, 'title'> &
+  VariantProps<typeof badgeVariants>;
 
 export function Badge({ className, tone, size, weight, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ tone, size, weight }), className)} {...props} />;
@@ -69,7 +71,8 @@ const PRESSABLE: Record<NonNullable<BadgeProps['tone']>, string> = {
   tint: 'hover:bg-(--badge-tint)/30',
 };
 
-export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typeof badgeVariants>;
+export type BadgeButtonProps = Omit<React.ComponentProps<'button'>, 'title'> &
+  VariantProps<typeof badgeVariants>;
 
 /** A badge that is pressed (a popover's trigger, a `Combobox` chip). A colour
  *  of its own (a PR's state) goes on its content, not on the button. */

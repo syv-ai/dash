@@ -119,7 +119,7 @@ describe('segmentTip', () => {
 
   it('names what the count counts, badge shown or not, once told', () => {
     const opt = { label: 'Comments', count: 3, countLabel: 'Unresolved' };
-    const card = { title: 'Comments', body: undefined, rows: [{ label: 'Unresolved', value: 3 }] };
+    const card = { title: 'Comments', body: undefined, lines: [{ label: 'Unresolved', value: 3 }] };
     expect(segmentTip(opt, true)).toEqual(card);
     expect(segmentTip(opt, false)).toEqual(card);
     expect(segmentTip({ ...opt, count: undefined }, true)).toBeUndefined();
@@ -130,7 +130,7 @@ describe('segmentTip', () => {
     expect(segmentTip({ label: 'Files', shortcut }, true)).toEqual({ title: 'Files', shortcut });
     expect(
       segmentTip({ label: 'Files', count: 3, countLabel: 'Changed files', shortcut }, false),
-    ).toEqual({ title: 'Files', shortcut, rows: [{ label: 'Changed files', value: 3 }] });
+    ).toEqual({ title: 'Files', shortcut, lines: [{ label: 'Changed files', value: 3 }] });
   });
 });
 

@@ -1,7 +1,7 @@
 import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/diffComments';
 import { cn } from '@renderer/lib';
-import { Button } from '@renderer/ui/primitives';
+import { Button, Tooltip } from '@renderer/ui/primitives';
 import type { Shade } from './types';
 
 interface Props {
@@ -17,6 +17,7 @@ interface Props {
   onClick(): void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  /** Its tooltip. */
   title?: string;
 }
 
@@ -43,28 +44,29 @@ export function CommentIcon({
   const showCount = typeof count === 'number' && count >= 2;
   const ink = expanded ? SHADE_INK[shade ?? 0] : undefined;
   return (
-    <Button
-      variant="ghost"
-      size="xs"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      title={title}
-      className="h-4 min-w-5"
-    >
-      {kind === 'note' ? (
-        <Bot size={12} strokeWidth={2} className={ink} />
-      ) : (
-        <MessageSquare size={12} strokeWidth={2} className={ink} />
-      )}
-      {showCount && (
-        <span className={cn('font-sans text-xs font-bold leading-none tabular-nums', ink)}>
-          {count}
-        </span>
-      )}
-    </Button>
+    <Tooltip content={title}>
+      <Button
+        variant="ghost"
+        size="xs"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        className="h-4 min-w-5"
+      >
+        {kind === 'note' ? (
+          <Bot size={12} strokeWidth={2} className={ink} />
+        ) : (
+          <MessageSquare size={12} strokeWidth={2} className={ink} />
+        )}
+        {showCount && (
+          <span className={cn('font-sans text-xs font-bold leading-none tabular-nums', ink)}>
+            {count}
+          </span>
+        )}
+      </Button>
+    </Tooltip>
   );
 }

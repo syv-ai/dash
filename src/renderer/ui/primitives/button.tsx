@@ -58,7 +58,8 @@ const buttonVariants = cva(focusRing, {
 /** Variants that own their size: `size` doesn't apply to them. */
 const UNSIZED = new Set<ButtonProps['variant']>(['pill', 'chip', 'link', 'bare']);
 
-export type ButtonProps = React.ComponentProps<'button'> &
+/** No `title`: a tooltip is `Tooltip`'s, never the browser's. */
+export type ButtonProps = Omit<React.ComponentProps<'button'>, 'title'> &
   VariantProps<typeof buttonVariants> & {
     /** Render the child element (a link, a Radix trigger) with the button's styling. */
     asChild?: boolean;

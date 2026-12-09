@@ -91,7 +91,7 @@ export type ListRowLookProps = Pick<VariantProps<typeof listRowVariants>, 'size'
  *  its context menu, and its `tooltip`, which keyboard focus shows too (a
  *  port row). `leading` and the second line are part of it, so a press on
  *  either is a press on the label. */
-type LabelButtonProps = Omit<React.ComponentProps<'button'>, 'children' | 'type'> & {
+type LabelButtonProps = Omit<React.ComponentProps<'button'>, 'children' | 'type' | 'title'> & {
   tooltip?: TooltipContent;
 };
 
@@ -101,14 +101,14 @@ type LabelButtonProps = Omit<React.ComponentProps<'button'>, 'children' | 'type'
 type Press = 'onClick' | 'onMouseDown' | 'onPointerDown';
 
 /** The row is the button. */
-type ButtonRowProps = Omit<React.ComponentProps<'button'>, 'children'> & {
+type ButtonRowProps = Omit<React.ComponentProps<'button'>, 'children' | 'title'> & {
   as?: 'button';
   labelButton?: undefined;
 };
 
 /** The row is a `div`, as `trailing` holds buttons (buttons can't nest):
  *  one that acts through `labelButton`, or a row of no action. */
-type ListRowDivProps = Omit<React.ComponentProps<'div'>, 'children' | Press> &
+type ListRowDivProps = Omit<React.ComponentProps<'div'>, 'children' | 'title' | Press> &
   (
     | { as: 'div'; labelButton?: LabelButtonProps }
     | { as?: undefined; labelButton: LabelButtonProps }

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   TextLink,
   ErrorText,
+  Tooltip,
 } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
@@ -306,8 +307,8 @@ export function BranchPrPicker({
  *  state; picking it is allowed, the task then shares that checkout). */
 function InUseBadge() {
   return (
-    <Badge size="sm" title="Checked out in another worktree">
-      In use
-    </Badge>
+    <Tooltip content="Checked out in another worktree">
+      <Badge size="sm">In use</Badge>
+    </Tooltip>
   );
 }

@@ -43,13 +43,13 @@ function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number
     ? {
         title: `${long} limit reached`,
         body: 'Tasks pause until it resets.',
-        rows: [used, ...(resetsAt ? [{ label: 'Resets', value: formatResetAt(resetsAt) }] : [])],
+        lines: [used, ...(resetsAt ? [{ label: 'Resets', value: formatResetAt(resetsAt) }] : [])],
       }
     : info
       ? {
           title: `${long} limit`,
           ...(ttr ? { body: TTR_MEANING } : {}),
-          rows: [
+          lines: [
             used,
             ...(ttr ? [{ label: 'Resets', value: `${formatResetAt(resetsAt)} (${ttr})` }] : []),
           ],
@@ -57,7 +57,7 @@ function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number
       : {
           title: `${long} limit`,
           body: 'No window running; the next message starts one.',
-          rows: [used],
+          lines: [used],
         };
   return {
     key: limit,
@@ -81,7 +81,7 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
       ? {
           title: 'Session context',
           body: "Context used by this task's Claude session.",
-          rows: [
+          lines: [
             { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
             { label: 'Tokens', value: `${formatTokens(ctx.used)} of ${formatTokens(ctx.total)}` },
           ],

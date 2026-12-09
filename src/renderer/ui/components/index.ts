@@ -35,6 +35,7 @@ export type { TabProps } from './Tab';
 export { TabIndicator } from './TabIndicator';
 export { useSlideIn } from './tabMotion';
 export { TimelineChart } from './TimelineChart';
+export { TruncatedText } from './TruncatedText';
 export type { TimelinePoint } from './TimelineChart';
 export { VirtualList } from './VirtualList';
 export type { VirtualListHandle } from './VirtualList';

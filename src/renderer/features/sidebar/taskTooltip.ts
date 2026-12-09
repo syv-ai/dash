@@ -18,7 +18,7 @@ export function taskTooltip(t: TaskTooltipInput): RichTooltip {
   return {
     title: t.name,
     ...(t.reason ? { body: t.reason } : {}),
-    rows: [
+    lines: [
       ...(t.projectName ? [{ label: 'Project', value: t.projectName }] : []),
       ...(t.branch ? [{ label: 'Branch', value: t.branch }] : []),
       { label: 'State', value: t.stateLabel },

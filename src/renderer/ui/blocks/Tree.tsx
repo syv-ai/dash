@@ -9,7 +9,7 @@ import {
   VirtualList,
   type VirtualListHandle,
 } from '@renderer/ui/components';
-import { focusRing } from '@renderer/ui/primitives';
+import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { useReveal, useRovingList, type Reveal } from '@renderer/ui/hooks';
 
 const VARIANTS = {
@@ -164,9 +164,11 @@ export function Tree<R>({
 export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
   Omit<
     React.ComponentProps<'div'>,
-    'children' | 'ref' | 'onClick' | 'onMouseDown' | 'onPointerDown'
+    'children' | 'ref' | 'title' | 'onClick' | 'onMouseDown' | 'onPointerDown'
   > & {
     ctx: TreeRowContext;
+    /** On hover only: the arrows move focus row by row. */
+    tooltip?: TooltipContent;
     /** A click: open a file, toggle a folder, select a task. Absent on a row
      *  only its own controls act on. Its keys are the tree's (`onShowRow`,
      *  `onOpenRow`, `onToggle`). */
@@ -181,6 +183,7 @@ export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
 export function TreeRow({
   ctx,
   onActivate,
+  tooltip,
   size,
   description,
   dimmed,
@@ -220,19 +223,21 @@ export function TreeRow({
     className: cn(focusRing, className),
   });
   return (
-    <div
-      role="treeitem"
-      aria-level={node.depth + 1}
-      aria-expanded={node.open}
-      aria-selected={branch ? undefined : ctx.selected}
-      tabIndex={ctx.tabStop ? 0 : -1}
-      data-key={node.key}
-      {...props}
-      {...parts}
-      ref={ctx.rowRef}
-      onFocus={(e) => e.target === e.currentTarget && ctx.onFocusRow()}
-      onClick={onActivate}
-    />
+    <Tooltip content={tooltip} hoverOnly>
+      <div
+        role="treeitem"
+        aria-level={node.depth + 1}
+        aria-expanded={node.open}
+        aria-selected={branch ? undefined : ctx.selected}
+        tabIndex={ctx.tabStop ? 0 : -1}
+        data-key={node.key}
+        {...props}
+        {...parts}
+        ref={ctx.rowRef}
+        onFocus={(e) => e.target === e.currentTarget && ctx.onFocusRow()}
+        onClick={onActivate}
+      />
+    </Tooltip>
   );
 }
 

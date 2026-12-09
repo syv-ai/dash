@@ -116,7 +116,7 @@ export function EditorHeader({
               icon: viewMeta.Icon,
               title: 'Commit',
               body: viewMeta.hash,
-              rows: commentCount > 0 ? [{ label: 'Comments', value: commentCount }] : undefined,
+              lines: commentCount > 0 ? [{ label: 'Comments', value: commentCount }] : undefined,
             }}
           >
             <span className="type-body inline-flex items-center gap-1.5 h-6 min-w-0">
@@ -133,9 +133,9 @@ export function EditorHeader({
           </Tooltip>
         )}
         {folder && (
-          <span className="type-caption truncate" title={filePath}>
-            {folder}
-          </span>
+          <Tooltip content={filePath}>
+            <span className="type-caption truncate">{folder}</span>
+          </Tooltip>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
