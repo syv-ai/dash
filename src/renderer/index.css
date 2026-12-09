@@ -264,9 +264,10 @@
    the `focus` role over the row's own fill, where a ring around each row of
    a list reads as heavy. A layer between the fill and the content, so it
    adds to hover and select rather than replacing them: a selected row still
-   reads as focused, and as selected. On the row's own focus by key, or its
-   action's inside it (a `stretched` Button, `ListRow`'s label button); never
-   on a press. Forced colours drop our fills, so there the system's
+   reads as focused, and as selected. On the row's own focus, or its
+   action's inside it (a `stretched` Button, `ListRow`'s label button), by
+   key or by press alike: it marks where the keys are, and a click puts them
+   there. Forced colours drop our fills, so there the system's
    highlight draws an outline instead. */
 @utility row-focus {
   position: relative;
@@ -282,11 +283,11 @@
     pointer-events: none;
     transition: opacity var(--motion-quick) var(--ease-settle);
   }
-  &:is(:focus-visible, :has(:is([data-stretched], [data-row-label]):focus-visible))::before {
+  &:is(:focus, :has(:is([data-stretched], [data-row-label]):focus))::before {
     opacity: 1;
   }
   @media (forced-colors: active) {
-    &:is(:focus-visible, :has(:is([data-stretched], [data-row-label]):focus-visible)) {
+    &:is(:focus, :has(:is([data-stretched], [data-row-label]):focus)) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

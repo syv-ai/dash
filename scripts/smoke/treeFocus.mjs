@@ -72,8 +72,8 @@ export async function treeFocusChecks({ inPage, check, send }) {
     return { focused: document.activeElement === folder(), open: open(), ...(${washOf})(folder()) };
   `);
   check(
-    pressed.focused && pressed.open === 'false' && pressed.wash === '0' && pressed.ring === 'none',
-    `tree: a row pressed with the mouse shows no focus wash (${JSON.stringify(pressed)})`,
+    pressed.focused && pressed.open === 'false' && pressed.wash === '1' && pressed.ring === 'none',
+    `tree: a row pressed with the mouse shows the focus wash too, no ring (${JSON.stringify(pressed)})`,
   );
 
   const press = async (k) => {
