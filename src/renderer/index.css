@@ -262,11 +262,13 @@
 
 /* A surface the arrows stop on between code lines (a note's bubble, a PR
    thread; `zoneStopKeys`): the control marked `data-zone-stop` takes the
-   key, and the surface draws the `focus` ring while it holds it by key. */
+   key, and the surface draws the `focus` ring while it holds it by key, a
+   clear gap out from the bubble's own left rule (its kind) so the two never
+   read as one doubled edge. */
 @utility zone-stop-host {
   &:has([data-zone-stop]:focus-visible) {
     outline: 2px solid var(--color-focus);
-    outline-offset: 1px;
+    outline-offset: 3px;
   }
 }
 
