@@ -3,7 +3,8 @@
 // closes the focused editor group's active tab and never the window; in the
 // agent terminal it closes nothing (on Linux, Ctrl+W goes on to the shell).
 // Enter on a file goes into the editor and Escape comes back to its row, the
-// next Escape closing the editor. Space on a change shows it without
+// next Escape closing the editor; with suggest, find or a hover open in the
+// editor, Escape closes that first and focus stays. Space on a change shows it without
 // leaving the list, and again hides it. History takes the same keys (↓ → ↓
 // Enter reaches a commit's file in the editor), and typing in the app
 // sidebar jumps to a task by its name. Focus on an element leaving the page
@@ -138,6 +139,7 @@ export async function keyboardChecks(ctx) {
 
   await goneUnderFocus({ run, check });
   const pinned = await enterAndBack({ run, check, press });
+  await escapeClosesFirst({ run, check, press });
   await spaceShows({ run, check, press }, pinned);
   await historyKeys({ run, check, press });
   await typeAhead(ctx, run);
@@ -229,6 +231,88 @@ async function enterAndBack({ run, check, press }) {
 }
 
 const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' };
+
+/** What the editor opens over its text, each as a person opens it, and its mark on the page. */
+const EDITOR_WIDGETS = [
+  {
+    name: 'suggest',
+    open: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, modifiers: CTRL },
+    shown: `!!document.querySelector('[data-pane^="editor:"] .suggest-widget.visible')`,
+  },
+  {
+    name: 'find',
+    open: {
+      key: 'f',
+      code: 'KeyF',
+      windowsVirtualKeyCode: 70,
+      modifiers: process.platform === 'darwin' ? META : CTRL,
+    },
+    shown: `!!document.querySelector('[data-pane^="editor:"] .find-widget.visible')`,
+  },
+  {
+    // Monaco's own hover chord starts with Dash's palette chord: shown by its action.
+    name: 'hover',
+    action: 'editor.action.showHover',
+    shown: `!!document.querySelector('.monaco-hover:not(.hidden)')`,
+  },
+];
+
+/**
+ * Escape with something open in the editor (suggest, find, a hover) closes
+ * that and leaves focus in the editor; only the next Escape goes back to the
+ * file's row. The hover is the one Monaco closes without stopping the key.
+ */
+async function escapeClosesFirst({ run, check, press }) {
+  const row = await run(`
+    allFiles(true);
+    await until(() => fileRows().length >= 1);
+    const row = fileRows().find((r) => r.dataset.key.endsWith('.ts'));
+    row?.focus();
+    return { key: row?.dataset.key ?? null, focused: !!row && document.activeElement === row };
+  `);
+  if (!check(row.focused, `keyboard: a TypeScript file's row takes focus (${JSON.stringify(row)})`))
+    return;
+  const inEditor = `!!document.activeElement?.closest('[data-pane^="editor:"] .monaco-editor')`;
+  const onRow = `document.activeElement?.dataset.key === ${JSON.stringify(row.key)}`;
+
+  for (const widget of EDITOR_WIDGETS) {
+    await press(ENTER);
+    const entered = await run(
+      `await until(() => ${inEditor}); await wait(300); return ${inEditor};`,
+    );
+    if (!check(entered, `keyboard: Enter on a file puts focus in its editor (${widget.name})`))
+      break;
+    if (widget.open) await press(widget.open);
+    else
+      await run(`
+        const ed = window.__dashSmoke.monaco.editor.getEditors().find((e) => e.hasTextFocus());
+        // A name before a paren: one the TypeScript worker has a hover for.
+        const [name] = ed?.getModel()?.findMatches('[A-Za-z_]+(?=[(])', false, true, false, null, false, 1) ?? [];
+        if (name) ed.setPosition(name.range.getStartPosition());
+        ed?.trigger('smoke', ${JSON.stringify(widget.action)}, {});
+      `);
+    const opened = await run(`await until(() => ${widget.shown}); return ${widget.shown};`);
+    if (!check(opened, `keyboard: the editor's ${widget.name} opens`)) break;
+
+    await press(ESCAPE);
+    const closed = await run(`
+      await until(() => !(${widget.shown}));
+      await wait(300);
+      return { shown: ${widget.shown}, inEditor: ${inEditor}, at: document.activeElement?.dataset.key ?? null };
+    `);
+    check(
+      !closed.shown && closed.inEditor,
+      `keyboard: Escape with the editor's ${widget.name} open closes it, focus kept in the editor (${JSON.stringify(closed)})`,
+    );
+
+    await press(ESCAPE);
+    const back = await run(`await until(() => ${onRow}); return ${onRow};`);
+    check(back, `keyboard: the next Escape, ${widget.name} closed, goes back to the file's row`);
+  }
+
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); allFiles(false); await wait(400);`);
+}
 
 /**
  * Space on a change previews it with focus kept on its row; Space again hides the preview.

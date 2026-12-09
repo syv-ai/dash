@@ -36,7 +36,7 @@ export interface Pane {
    * landing waits for it rather than taking the default.
    */
   focus?: () => boolean | void;
-  /** The widget keeps this key (the terminal's own shortcuts). */
+  /** The widget keeps this key (the terminal's own shortcuts; Escape while the editor has a hover or suggest open). */
   owns?: (e: KeyboardEvent) => boolean;
   handlers?: () => Handlers;
 }

@@ -115,6 +115,13 @@ describe.each(OSES)('resolveKey on %s', (os) => {
     expect(resolveKey(k, 'capture', ctx(os, 'sidebarList'), [c]).take).toBe(true);
   });
 
+  it('Escape is left to the focused pane that owns it (something open there closes first)', () => {
+    const c = candidate('app.back', ['Escape']);
+    const esc = key({ key: 'Escape' });
+    expect(resolveKey(esc, 'bubble', ctx(os, 'editor', { paneOwns: true }), [c]).take).toBe(false);
+    expect(resolveKey(esc, 'bubble', ctx(os, 'editor'), [c]).take).toBe(true);
+  });
+
   it('an auto-repeat is taken and runs nothing', () => {
     const { candidate: c } = closeTab(os);
     const held = key({

@@ -47,7 +47,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 | → / ←           | open / close a branch, or step into / out of it (where something opens)                                                                                 |
 | Space           | show the row without leaving the list: a file's preview, a commit's diff; on a branch, open or close it; on the file the preview already shows, hide it |
 | Enter           | open the row and move focus into what opened (a file pinned in the editor, a PR in review mode); on a branch, open or close it                          |
-| Escape          | back to the row that opened it (`app.back`)                                                                                                             |
+| Escape          | close what is open (a hover, suggest, find); with nothing open, back to the row that opened it (`app.back`)                                             |
 | Typing          | jump to the next row whose name starts with what was typed (a pause of 700 ms starts again)                                                             |
 | ⌘↵ / Ctrl+Enter | the row's action (`list.act`): stage or unstage a file in Files; in review mode, mark it viewed                                                         |
 
@@ -169,6 +169,15 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
   they are resolved in the bubble phase, and left alone when a widget already
   handled the key (a menu closing, Monaco's find widget), in a plain text field
   or in a terminal (Escape is Claude Code's).
+- **Escape closes the innermost open thing first**: a menu, popover or dialog
+  (Radix prevents the key), a field's suggestion list or a composer (a text
+  field keeps Escape), or what Monaco has open over the text: suggest, find,
+  parameter hints, rename, a hover (`showsWidget` in
+  `features/editor/binding/openWidgets.ts`, read from Monaco's context keys).
+  Only with nothing open does it step back (`app.back`). The focused pane's
+  `owns` is asked in the capture phase, before any widget acts on the key:
+  Monaco's hover hides on any keydown without stopping it, so by the bubble
+  phase it would be gone.
 - Dash leaves a strong chord alone when:
   - the focused pane keeps it: the terminal's own copy, paste, select all and
     find (`terminalKeyAction`), and Monaco's own chords that are also Dash

@@ -3,7 +3,7 @@ import { onSelect, type StoreModule, type Teardown } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { chordsOf } from './bindings';
 import { commands } from './commands';
-import { focus } from './focus';
+import { focus, type Pane } from './focus';
 import { paneCommands } from './paneCommands';
 import { resolveKey, type Candidate } from './resolve';
 
@@ -43,6 +43,21 @@ function isTyping(target: EventTarget | null): boolean {
   return field && !el.closest('.monaco-editor, .xterm');
 }
 
+/**
+ * Whether the pane owned each key, asked in the capture phase: a widget may
+ * act on the key on its way to the bubble phase (Monaco's hover hides on any
+ * keydown, unprevented), and by then what it would have kept is gone.
+ */
+const ownedAtKey = new WeakMap<KeyboardEvent, boolean>();
+
+function paneOwns(e: KeyboardEvent, phase: 'capture' | 'bubble', pane: Pane | null): boolean {
+  const known = phase === 'bubble' ? ownedAtKey.get(e) : undefined;
+  if (known !== undefined) return known;
+  const owns = pane?.owns?.(e) ?? false;
+  ownedAtKey.set(e, owns);
+  return owns;
+}
+
 function onKey(phase: 'capture' | 'bubble') {
   return (e: KeyboardEvent) => {
     const pane = focus.pane();
@@ -59,7 +74,7 @@ function onKey(phase: 'capture' | 'bubble') {
       {
         os,
         pane,
-        paneOwns: pane?.owns?.(e) ?? false,
+        paneOwns: paneOwns(e, phase, pane),
         typing: isTyping(e.target),
         suspended: suspensions > 0,
       },

@@ -7,7 +7,7 @@ import type { Pane, PaneKind } from './focus';
 export interface KeyContext {
   os: Os;
   pane: Pick<Pane, 'kind'> | null;
-  /** The focused pane's widget keeps this key. */
+  /** The focused pane's widget keeps this key, read as the key went down: before any widget acted on it. */
   paneOwns: boolean;
   /** Focus is in a plain text field: an input, a textarea or contenteditable outside Monaco and xterm. */
   typing: boolean;
@@ -38,7 +38,9 @@ const CTRL_SAFE_KEYS = /^(F\d{1,2}|PageUp|PageDown|Tab)$/;
  * an F-key) is Dash's before any widget, so it is resolved in the capture
  * phase; a weak one (Escape) is the widget's first, resolved in bubble. The
  * first candidate, in registration order, that matches and applies in the
- * focused pane decides; an inert one leaves the key alone.
+ * focused pane decides; an inert one leaves the key alone. A key the focused
+ * pane's widget owns is its own either way: for Escape, something open there
+ * (a hover, a popup) closes first, and only the next Escape steps back.
  */
 export function resolveKey(
   e: KeyEventLike,
@@ -50,7 +52,10 @@ export function resolveKey(
   const strong = e.metaKey || e.ctrlKey || e.altKey || F_KEY.test(e.key);
   if (phase !== (strong ? 'capture' : 'bubble')) return LEAVE;
   const inTerminal = ctx.pane !== null && TERMINALS.includes(ctx.pane.kind);
-  if (strong ? leftToWidget(e, ctx, inTerminal) : e.defaultPrevented || ctx.typing || inTerminal) {
+  const leave = strong
+    ? leftToWidget(e, ctx, inTerminal)
+    : ctx.paneOwns || e.defaultPrevented || ctx.typing || inTerminal;
+  if (leave) {
     return LEAVE;
   }
   // The first command bound here for this pane decides, active or not: a
