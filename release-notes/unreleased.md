@@ -31,3 +31,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Settings also lists the keys every list takes and the ones the terminal and editor keep for themselves.
 - **Tooltips:** Every hover tip is one card in Dash's look, its facts as lines; a cut-off line shows in full only when cut.
 - **Editor:** A file opened from the sidebar just after closing the last tab now stays open, rather than the editor closing.
+- **Notes:** Note and comment cards are wider (most of the editor, down to a readable minimum), a note's box offers only what it can be, and its send button says "Send to agent".

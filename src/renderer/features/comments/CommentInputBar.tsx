@@ -5,6 +5,7 @@ import { Button, Kbd, Avatar, SuggestionMenu, Textarea, Tooltip } from '@rendere
 import { Segmented } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
 import { chordKeys, isSubmitChord, submitChord } from '@renderer/lib';
+import { KindLabel } from './KindLabel';
 import { MENTION } from './mentions';
 
 /** The other kind: what Shift+Tab flips the composer to.
@@ -48,7 +49,8 @@ interface Props {
   /** Defaults by kind: "Note to the agent…" / "Comment for the author…". */
   placeholder?: string;
   submitLabel?: string;
-  /** Show the Note to agent | Comment for author switch (fresh drafts only). */
+  /** The note/comment switch (fresh drafts only); with no `onChange` (no PR to
+   *  comment on) just the kind's name, since a choice of one isn't a choice. */
   kind?: ComposerKind;
   /** The top line in place of the range and switch: an edited card's own
    *  header, so editing keeps its layout. */
@@ -72,7 +74,7 @@ const PLACEHOLDERS: Record<DiffCommentKind | 'none', string> = {
 
 /** The composer: a growing textarea, the submit chord (⌘↵) to submit; with `kind`, the
  *  note/comment switch (Shift+Tab flips it where comments can be written); with
- *  `onSendNow`, Send now for a note. */
+ *  `onSendNow`, Send to agent for a note. */
 export function CommentInputBar({
   lineRange,
   initialText,
@@ -106,7 +108,8 @@ export function CommentInputBar({
       {header ??
         ((rangeLabel || kind) && (
           <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {kind && (
+            {kind && !pickKind && <KindLabel kind={kind.value} />}
+            {kind && pickKind && (
               <Segmented
                 size="sm"
                 fullWidth={false}
@@ -123,13 +126,11 @@ export function CommentInputBar({
                     value: 'comment',
                     label: 'Comment for author',
                     icon: <MessageSquare size={14} strokeWidth={1.8} />,
-                    disabled: !pickKind,
-                    title: pickKind ? undefined : 'Comments need a pull request',
                   },
                 ]}
               />
             )}
-            <span className="type-caption ml-auto truncate tabular-nums">{rangeLabel}</span>
+            <span className="type-caption truncate tabular-nums">{rangeLabel}</span>
           </div>
         ))}
       <SuggestionMenu
@@ -200,7 +201,7 @@ export function CommentInputBar({
               onClick={() => sendNow(trimmed)}
             >
               <Send size={14} strokeWidth={1.8} />
-              Send now
+              Send to agent
             </Button>
           </Tooltip>
         )}

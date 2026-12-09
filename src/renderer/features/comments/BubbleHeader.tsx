@@ -1,22 +1,8 @@
 import type { ReactNode } from 'react';
-import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/diffComments';
 import { Badge } from '@renderer/ui/primitives';
 import { DraftBadge, MovedBadge } from './DraftBadges';
-
-/** The kind's icon and name, the same in every list. */
-function KindLabel({ kind }: { kind: DiffCommentKind }) {
-  return (
-    <span className="type-caption inline-flex items-center gap-1">
-      {kind === 'note' ? (
-        <Bot size={14} strokeWidth={1.8} className="text-icon" />
-      ) : (
-        <MessageSquare size={14} strokeWidth={1.8} className="text-icon" />
-      )}
-      {kind === 'note' ? 'Note to agent' : 'Comment'}
-    </span>
-  );
-}
+import { KindLabel } from './KindLabel';
 
 /** A card's top line, read or edited alike: kind, lines and tags, `actions` right-aligned.
  *  It keeps an icon button's height either way, so the card doesn't move as it turns editable. */

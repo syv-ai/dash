@@ -10,6 +10,7 @@ import { CommentIcon } from '../CommentIcon';
 import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
 import { NoteMenu } from '../NoteMenu';
+import { cardWidth } from '../cardWidth';
 import type { NoteAction } from '../noteHere';
 import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX, zoneAfter } from './viewzones';
 
@@ -42,7 +43,6 @@ interface Props {
   /** Origin tag for every bubble (e.g. 'Commit abc1234') when the open view
    *  isn't the plain working tree; undefined otherwise. */
   scopeLabel?: string;
-  bubbleWidthFraction?: number;
   /** In a PR view: a note offers this to make it a comment. */
   onPromoteComment?(id: string): void;
   /** A line comment offers this to make it a note. */
@@ -61,8 +61,6 @@ interface Props {
   onNoteAction(action: NoteAction, c: DiffComment): void;
 }
 
-const DEFAULT_BUBBLE_FRACTION = 0.4;
-const MIN_BUBBLE_PX = 320;
 const ICON_HEIGHT_PX = 16;
 /** A bubble's box in its zone, from the overlay's `--bubble-*`. */
 const BUBBLE_BOX = 'absolute top-(--bubble-top) left-(--bubble-left) w-(--bubble-width)';
@@ -82,7 +80,6 @@ function Bubbles({
   onReopenComment,
   onSubmitDraft,
   scopeLabel,
-  bubbleWidthFraction = DEFAULT_BUBBLE_FRACTION,
   onPromoteComment,
   onDemoteComment,
   prHead,
@@ -146,12 +143,7 @@ function Bubbles({
   const contentLeft = layout.contentLeft;
   // lineNumbersLeft is 0 without a glyphMargin, which is our case.
   const bubbleLeft = editorX + layout.lineNumbersLeft;
-  // Side by side halves contentWidth, so the fraction alone gets cramped: keep
-  // a readable floor, never wider than the editor column itself.
-  const bubbleWidth = Math.min(
-    Math.max(Math.round(layout.contentWidth * bubbleWidthFraction), MIN_BUBBLE_PX),
-    layout.width - layout.lineNumbersLeft - 16,
-  );
+  const bubbleWidth = cardWidth(layout.contentWidth, layout.width - layout.lineNumbersLeft - 16);
   // The tail tip lands at the anchor line's first non-whitespace character, from the text
   // (leadingIndentPx): Monaco's getOffsetForColumn renders the editor mid-render, and its
   // size events then set ReviewRail's state during this render.

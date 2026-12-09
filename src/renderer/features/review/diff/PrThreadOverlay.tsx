@@ -1,11 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useSignal, type BoundEditor } from '@renderer/features/editor';
+import { cardWidth } from '@renderer/features/comments';
 import { PrThreadCard } from './PrThreadCard';
 import { threadAfter, type ThreadZones } from './threadZones';
 import type { PrThreadContext } from './usePrThreadContext';
-
-const MIN_CARD_PX = 320;
-const MAX_CARD_PX = 640;
 
 interface Props {
   /** The pane's thread zones on its Monaco widget: the threads drawn are the
@@ -36,11 +34,7 @@ function Cards({ zones, context, area, editor }: Omit<Props, 'editor'> & { edito
   const editorX =
     (modified.getDomNode()?.getBoundingClientRect().left ?? 0) - area.getBoundingClientRect().left;
   const left = editorX + layout.contentLeft;
-  const width = Math.min(
-    Math.max(Math.round(layout.contentWidth * 0.7), MIN_CARD_PX),
-    MAX_CARD_PX,
-    layout.width - layout.contentLeft - 16,
-  );
+  const width = cardWidth(layout.contentWidth, layout.width - layout.contentLeft - 16);
 
   return (
     <div
