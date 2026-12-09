@@ -10,7 +10,7 @@ export { editorPaneId } from './paneIds';
 export { editorKeptKeys } from './keptKeys';
 export { editorModule } from './module';
 export { onBuffer } from './buffers';
-export { openFileAt } from './openFileAt';
+export { openFileAt, showEditor } from './openFileAt';
 export { selectionLines } from './selectionLines';
 export { repoListing, repoListingKey } from './data/viewResources';
 export { openFileLink } from './openFileLink';

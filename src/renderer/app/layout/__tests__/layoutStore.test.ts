@@ -265,6 +265,19 @@ describe('narrow ⇄ expanded', () => {
     expect(stored().expanded).toBeCloseTo(expandedPct - (pctOf(240) - pctOf(RAIL_PX)), 5);
   });
 
+  it('a file opened while closing the last editor eases keeps the editor, expanded', async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(state().motion).toMatchObject({ to: 'narrow', phase: 'easing' });
+    openFile();
+    await settle();
+    expect(state().expanded).toBe(true);
+    expect(useEditors.getState().byCwd[task.path]).toMatchObject({ hidden: false });
+  });
+
   it('a double-click again expands from where it went narrow, at the kept expanded width', async () => {
     mount();
     openFile();

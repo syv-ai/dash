@@ -62,11 +62,8 @@ export async function keyboardChecks(ctx) {
   };
   const close = () => press(CLOSE);
 
-  // Two tabs: the first kept open, the second a preview. From a sidebar at
-  // rest: a file opened while the last editor's close still eases is closed
-  // with it as the ease ends.
+  // Two tabs: the first kept open, the second a preview.
   const open = await run(`
-    await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
     allFiles(true);
     await until(() => fileRows().length >= 2);
     const [a, b] = fileRows();
@@ -141,6 +138,7 @@ export async function keyboardChecks(ctx) {
     `keyboard: the close chord on the last tab closes the editor (${JSON.stringify(none)})`,
   );
 
+  await openWhileClosing({ run, check, press });
   await goneUnderFocus({ run, check });
   const pinned = await enterAndBack({ run, check, press });
   await escapeClosesFirst({ run, check, press });
@@ -184,6 +182,66 @@ async function goneUnderFocus({ run, check }) {
 
 const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
 const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+
+/**
+ * A file opened while the last tab's close still eases the sidebar narrow
+ * keeps the editor, on that file: the split holds expanded through the ease,
+ * so the open must not read it as already shown.
+ */
+async function openWhileClosing({ run, check, press }) {
+  const ready = await run(`
+    allFiles(true);
+    await until(() => fileRows().length >= 2);
+    fileRows()[0].click();
+    await until(() => tabs().length === 1 && editorInput());
+    await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
+    const next = fileRows()[1];
+    // Timed in the page, where the keys land: the gap between them and
+    // whether the close was easing when Enter came.
+    window.__dashSmokeRace = {};
+    const onKey = (e) => {
+      const race = window.__dashSmokeRace;
+      if (e.key === 'w') race.closeAt = performance.now();
+      if (e.key !== 'Enter') return;
+      race.within = Math.round(performance.now() - race.closeAt);
+      race.easing = window.__dashSmoke.useLayout.getState().motionPhase;
+      window.removeEventListener('keydown', onKey, true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    editorInput()?.focus();
+    return { focused: document.activeElement === editorInput(), next: next?.dataset.key ?? null };
+  `);
+  if (
+    !check(
+      ready.focused && ready.next,
+      `keyboard: an editor open on one file (${JSON.stringify(ready)})`,
+    )
+  )
+    return;
+  await press(CLOSE);
+  await run(`fileRows().find((r) => r.dataset.key === ${JSON.stringify(ready.next)})?.focus();`);
+  await press(ENTER);
+  const kept = await run(`
+    await wait(1500);
+    const { within, easing } = window.__dashSmokeRace;
+    delete window.__dashSmokeRace;
+    return { within, easing, tabs: tabs(), motion: window.__dashSmoke.useLayout.getState().motionPhase };
+  `);
+  check(
+    kept.easing != null &&
+      kept.within < 100 &&
+      kept.tabs.length === 1 &&
+      ready.next.endsWith(`:f:${kept.tabs[0]}`),
+    `keyboard: Enter on a file within 100 ms of the last tab's close keeps the editor, on that file (${JSON.stringify(kept)})`,
+  );
+  // As the next checks expect it: no editor, the sidebar at rest.
+  await run(`editorInput()?.focus();`);
+  await press(CLOSE);
+  await run(`
+    await until(() => !strip() && window.__dashSmoke.useLayout.getState().motionPhase === null);
+    allFiles(false);
+  `);
+}
 
 /** Enter on a file row pins it and moves focus into the editor; Escape goes back to the row, then closes the editor. */
 async function enterAndBack({ run, check, press }) {

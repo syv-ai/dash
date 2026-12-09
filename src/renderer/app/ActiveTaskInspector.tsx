@@ -1,5 +1,5 @@
 import { RightInspector } from '@renderer/features/inspector/views';
-import { useEditors } from '@renderer/features/editor';
+import { showEditor, useEditors } from '@renderer/features/editor';
 import { openTaskSettings } from '@renderer/features/tasks';
 import { useIsDark, useResolvedTerminalTheme } from '@renderer/features/settings';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
@@ -36,9 +36,7 @@ export function ActiveTaskInspector({ railed }: { railed: boolean }) {
           initialView: { kind: 'working', ref: staged ? 'index' : 'HEAD' },
         });
       }}
-      onOpenEditor={() => {
-        useEditors.getState().open({ cwd: task.path, filePath: '' });
-      }}
+      onOpenEditor={() => showEditor(task)}
       onNarrow={actions.narrowEditor}
       onCloseDiff={() => actions.closeEditor(task.path)}
       shellDrawerRef={refs.shellDrawerPanel}

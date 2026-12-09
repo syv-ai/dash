@@ -29,3 +29,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Shortcuts show in tooltips and the new Go menu, and Settings lists every command and flags clashes.
 - **Keyboard:** Settings also lists the keys every list takes and the ones the terminal and editor keep for themselves.
 - **Tooltips:** Every hover tip is one card in Dash's look, its facts as lines; a cut-off line shows in full only when cut.
+- **Editor:** A file opened from the sidebar just after closing the last tab now stays open, rather than the editor closing.

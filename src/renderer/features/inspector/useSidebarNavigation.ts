@@ -51,7 +51,7 @@ export function useSidebarNavigation({
   scope: FilesScope;
   /** The working tree's changes, as Files lists them. */
   files: readonly FileChange[];
-  /** Open the editor on its open tabs, expanding the sidebar. */
+  /** Open the editor on its open tabs, expanding the sidebar, unless it shows. */
   onOpenEditor: () => void;
   /** Go narrow, keeping the editor out of sight. */
   onNarrow: () => void;
@@ -65,9 +65,10 @@ export function useSidebarNavigation({
   const lastTab = useTaskSidebar((s) => s.lastTab);
   const { view: editorView, selectView } = ws;
 
-  const openEditor = () => {
-    if (!expanded) onOpenEditor();
-  };
+  // The editor store decides, not `expanded`: going narrow, the split holds
+  // expanded until the ease ends while the editor is already hidden, and a
+  // hidden editor closes as the ease lands.
+  const openEditor = onOpenEditor;
   // A row's Enter opens in the focused group (it never opens to the side),
   // which may mount only once the sidebar has expanded: `enter` waits for it.
   const enterEditor = (opts?: OpenOptions) => {
