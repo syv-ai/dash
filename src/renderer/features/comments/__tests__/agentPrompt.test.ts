@@ -36,7 +36,7 @@ describe('buildCommentPrompt', () => {
       currentFilePath: 'a.ts',
       currentScope: 'live',
     });
-    expect(out).toBe('Comments:\n\na.ts:3:\nfix this');
+    expect(out).toBe('a.ts:3:\nfix this');
   });
 
   it('uses a range header and orders the current file first', () => {
@@ -49,7 +49,7 @@ describe('buildCommentPrompt', () => {
       currentFilePath: 'a.ts',
       currentScope: 'live',
     });
-    expect(out).toBe('Comments:\n\na.ts:5-7:\ncurrent\n\nz.ts:1-2:\nother');
+    expect(out).toBe('a.ts:5-7:\ncurrent\n\nz.ts:1-2:\nother');
   });
 
   it('embeds a fenced code excerpt + language for the current file when provided', () => {
@@ -60,7 +60,7 @@ describe('buildCommentPrompt', () => {
       currentScope: 'live',
       currentFile: { language: 'typescript', codeForId: () => 'const a = 1;' },
     });
-    expect(out).toBe('Comments:\n\na.ts:2:\n```typescript\nconst a = 1;\n```\nsee code');
+    expect(out).toBe('a.ts:2:\n```typescript\nconst a = 1;\n```\nsee code');
   });
 
   it("labels a PR's note and review comment with the PR", () => {
@@ -82,9 +82,7 @@ describe('buildCommentPrompt', () => {
       currentFilePath: 'b.ts',
       currentScope: 'pr:ado:7',
     });
-    expect(out).toBe(
-      'Comments:\n\na.ts:2: (PR #7)\nwatch\n\na.ts:3: (PR #7 review comment)\nrename',
-    );
+    expect(out).toBe('a.ts:2: (PR #7)\nwatch\n\na.ts:3: (PR #7 review comment)\nrename');
   });
 
   it('labels a commit-scoped comment and skips code enrichment when scope differs', () => {
@@ -105,6 +103,6 @@ describe('buildCommentPrompt', () => {
         },
       },
     });
-    expect(out).toBe('Comments:\n\na.ts:4: (commit abcdef1)\nold');
+    expect(out).toBe('a.ts:4: (commit abcdef1)\nold');
   });
 });

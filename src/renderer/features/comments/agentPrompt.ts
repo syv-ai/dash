@@ -23,8 +23,8 @@ function itemText({ location, code, body }: PromptItem): string {
 }
 
 /**
- * The head, then each item, blank-line separated, as many as fit in
- * `maxChars`; `omitted(n)` says what was left out (empty for 0).
+ * The head (none when empty), then each item, blank-line separated, as many
+ * as fit in `maxChars`; `omitted(n)` says what was left out (empty for 0).
  */
 export function buildAgentPrompt(
   head: string,
@@ -37,7 +37,7 @@ export function buildAgentPrompt(
   let text = head;
   let included = 0;
   for (const item of items) {
-    const next = `${text}\n\n${itemText(item)}`;
+    const next = text ? `${text}\n\n${itemText(item)}` : itemText(item);
     if (next.length + omitted(items.length - included - 1).length > maxChars) break;
     text = next;
     included++;
@@ -115,7 +115,9 @@ export function buildCommentPrompt(args: BuildPromptArgs): string | null {
       };
     }),
   );
-  return buildAgentPrompt('Comments:', items);
+  // The file and line on each item say what they are; a heading would only
+  // read as part of the person's prompt.
+  return buildAgentPrompt('', items);
 }
 
 // ── PR review threads ──
