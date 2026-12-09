@@ -5,7 +5,12 @@
 //
 //   pnpm smoke --fresh                                  a fresh fixture and instance of its own (start here)
 //   node scripts/smoke/cdp.mjs [--fresh | --port <cdp port>]   (or DASH_CDP_PORT; default 9222)
-//                              [--shots <dir> [--gallery]]
+//                              [--shots <dir> [--gallery]] [--only <group,…>]
+//
+// --only runs the named check groups and the setup they need (boot, a task
+// selected, a file open), skipping the rest: `--only keyboard,tree` is the
+// cheap run while working on those; the full walk is for before a merge. A
+// wrong name exits 2 with the list.
 //
 // macOS/Linux (the fixture's Claude Code stub is bash). --fresh builds a
 // fixture (fixture.mjs: two git projects, a task in each, a Claude Code stub)
@@ -107,16 +112,55 @@ const LOAD_MS = 60_000;
 /** Dash exits about 0.1s after Browser.close; --fresh fails a slower quit. */
 const QUIT_BUDGET_MS = 1_500;
 
-/** The command line: `{ fresh, port, shotsDir, galleryShots }`; exits 2 on a wrong one. */
+/** The check groups `--only` names, in the order the walk runs them. */
+const GROUPS = [
+  'taskSidebarTabs',
+  'editorTabs',
+  'terminalTabs',
+  'wheel',
+  'tree',
+  'keyboard',
+  'swapAction',
+  'rail',
+  'viewRows',
+  'commitGraph',
+  'handMade',
+  'taskCards',
+  'settings',
+  'switching',
+  'switcher',
+  'reload',
+  'gallery',
+  'dialogs',
+  'combobox',
+  'optionPicker',
+  'taskEnv',
+  'whatsNew',
+  'suggestion',
+  'links',
+  'azureCli',
+  'github',
+];
+
+/** The command line: `{ fresh, port, shotsDir, galleryShots, only }`; exits 2 on a wrong one. */
 function commandLine() {
   try {
-    const args = cliArgs(['--fresh', '--port', '--shots', '--gallery'], process.argv.slice(2));
+    const args = cliArgs(
+      ['--fresh', '--port', '--shots', '--gallery', '--only'],
+      process.argv.slice(2),
+    );
+    const onlyList = args.value('--only', null);
     const line = {
       fresh: args.has('--fresh'),
       port: args.value('--port', null),
       shotsDir: args.value('--shots', null),
       galleryShots: args.has('--gallery'),
+      only: onlyList === null ? null : new Set(onlyList.split(',').map((g) => g.trim())),
     };
+    const unknown = [...(line.only ?? [])].filter((g) => !GROUPS.includes(g));
+    if (unknown.length > 0) {
+      throw new Error(`--only: no group ${unknown.join(', ')}; the groups: ${GROUPS.join(', ')}`);
+    }
     if (line.fresh && line.port) throw new Error('--fresh starts its own instance; drop --port');
     if (line.galleryShots && !line.shotsDir) throw new Error('--gallery needs --shots <dir>');
     return line;
@@ -125,7 +169,9 @@ function commandLine() {
     process.exit(2);
   }
 }
-const { fresh, port: portFlag, shotsDir, galleryShots } = commandLine();
+const { fresh, port: portFlag, shotsDir, galleryShots, only } = commandLine();
+/** Whether `--only` (or its absence) runs this group. */
+const wants = (group) => only === null || only.has(group);
 
 // ── CDP ─────────────────────────────────────────────────────────────────────
 
@@ -283,6 +329,34 @@ const ctx = { send: cdp.send, inPage, until, within, check, navigate };
 
 const shots = shotsDir && createShots(ctx, shotsDir);
 
+/** The settings dialog opens, its selects take keys, and it closes. */
+async function settingsChecks() {
+  await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
+  const opened = await until(() =>
+    document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
+  );
+  if (opened) await dialogSelectChecks(ctx);
+  await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
+  const closed = await until(() => !document.querySelector('[role=dialog]'));
+  check(opened && closed, 'the settings dialog opens and closes');
+}
+
+/** Switching tasks back and forth leaves no bus handler behind. */
+async function switchingChecks(tasks) {
+  await appShown(ctx);
+  for (let i = 1; i <= TASK_SWITCHES; i++) {
+    const key = tasks[i % 2];
+    await select(ctx, key);
+    await until(
+      (k) =>
+        document.querySelector(`[role=treeitem][data-key="${k}"]`)?.dataset.selected === 'true',
+      key,
+    );
+    await sleep(400);
+  }
+  await checkBus(`after switching tasks ${TASK_SWITCHES} times`);
+}
+
 async function run() {
   check(await appShown(ctx), 'the project list rendered');
   await checkBoot('on first load');
@@ -332,104 +406,104 @@ async function run() {
     ));
   check(content, 'opening a file shows a Monaco editor with content');
   if (content) {
-    await taskSidebarTabChecks(ctx);
-    await editorTabChecks(ctx);
+    if (wants('taskSidebarTabs')) await taskSidebarTabChecks(ctx);
+    if (wants('editorTabs')) await editorTabChecks(ctx);
   }
-  await terminalTabChecks(ctx);
+  if (wants('terminalTabs')) await terminalTabChecks(ctx);
   if (content) {
-    await wheelChecks(ctx);
-    await treeFocusChecks(ctx);
-    await keyboardChecks(ctx);
-    await swapActionChecks(ctx);
-    await railChecks(ctx);
+    if (wants('wheel')) await wheelChecks(ctx);
+    if (wants('tree')) await treeFocusChecks(ctx);
+    if (wants('keyboard')) await keyboardChecks(ctx);
+    if (wants('swapAction')) await swapActionChecks(ctx);
+    if (wants('rail')) await railChecks(ctx);
   }
-  await viewRowChecks(ctx);
-  await commitGraphChecks(ctx);
-  await noHandMadeControlChecks(ctx, 'a task open');
-  await taskCardChecks(ctx);
+  if (wants('viewRows')) await viewRowChecks(ctx);
+  if (wants('commitGraph')) await commitGraphChecks(ctx);
+  if (wants('handMade')) await noHandMadeControlChecks(ctx, 'a task open');
+  if (wants('taskCards')) await taskCardChecks(ctx);
 
-  await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
-  const opened = await until(() =>
-    document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
-  );
-  if (opened) await dialogSelectChecks(ctx);
-  await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
-  const closed = await until(() => !document.querySelector('[role=dialog]'));
-  check(opened && closed, 'the settings dialog opens and closes');
+  if (wants('settings')) await settingsChecks();
 
-  await appShown(ctx);
-  for (let i = 1; i <= TASK_SWITCHES; i++) {
-    const key = tasks[i % 2];
-    await select(ctx, key);
-    await until(
-      (k) =>
-        document.querySelector(`[role=treeitem][data-key="${k}"]`)?.dataset.selected === 'true',
-      key,
+  if (wants('switching')) await switchingChecks(tasks);
+  if (wants('switcher')) await switcherChecks(ctx);
+
+  if (wants('reload')) {
+    await navigate(null);
+    check(await appShown(ctx), 'the app is back after a reload');
+    await checkBoot('after the reload');
+    await checkBus('after the reload');
+  }
+
+  if (wants('gallery')) {
+    await navigate('/?gallery');
+    await checkBoot('in the gallery');
+    const gallery = await until(
+      () =>
+        document.querySelector('#root')?.children.length &&
+        !document.querySelector('[data-testid=sidebar]'),
     );
-    await sleep(400);
-  }
-  await checkBus(`after switching tasks ${TASK_SWITCHES} times`);
-  await switcherChecks(ctx);
+    check(gallery, 'the gallery loads');
+    // The gallery boots platform too, which answers the dev memory log's report request in a dev build.
+    await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
+    await galleryFoldChecks(ctx);
+    if (gallery) {
+      await gallerySelectChecks(ctx);
+      await galleryOptionPickerChecks(ctx);
+      await gallerySegmentedChecks(ctx);
+      await galleryTabChecks(ctx);
+      await galleryIconButtonChecks(ctx);
+      await galleryPrMenuChecks(ctx);
+      await galleryConnectForgeChecks(ctx);
+      await galleryStretchedChecks(ctx);
+      await galleryConfirmCheckboxChecks(ctx);
+      await noHandMadeControlChecks(ctx, 'the gallery');
+    }
 
-  await navigate(null);
-  check(await appShown(ctx), 'the app is back after a reload');
-  await checkBoot('after the reload');
-  await checkBus('after the reload');
-
-  await navigate('/?gallery');
-  await checkBoot('in the gallery');
-  const gallery = await until(
-    () =>
-      document.querySelector('#root')?.children.length &&
-      !document.querySelector('[data-testid=sidebar]'),
-  );
-  check(gallery, 'the gallery loads');
-  // The gallery boots platform too, which answers the dev memory log's report request in a dev build.
-  await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
-  await galleryFoldChecks(ctx);
-  if (gallery) {
-    await gallerySelectChecks(ctx);
-    await galleryOptionPickerChecks(ctx);
-    await gallerySegmentedChecks(ctx);
-    await galleryTabChecks(ctx);
-    await galleryIconButtonChecks(ctx);
-    await galleryPrMenuChecks(ctx);
-    await galleryConnectForgeChecks(ctx);
-    await galleryStretchedChecks(ctx);
-    await galleryConfirmCheckboxChecks(ctx);
-    await noHandMadeControlChecks(ctx, 'the gallery');
+    await navigate('/');
+    check(await appShown(ctx), 'the app is back after the gallery');
+    await checkBus('after the gallery');
   }
 
-  await navigate('/');
-  check(await appShown(ctx), 'the app is back after the gallery');
-  await checkBus('after the gallery');
+  if (wants('dialogs')) {
+    await dialogChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the dialog checks');
+  }
 
-  await dialogChecks(ctx);
-  check(await appShown(ctx), 'the app is back after the dialog checks');
+  if (wants('combobox')) {
+    await comboboxChecks(ctx);
+    await navigate('/');
+    check(await appShown(ctx), 'the app is back after the combobox checks');
+  }
 
-  await comboboxChecks(ctx);
-  await navigate('/');
-  check(await appShown(ctx), 'the app is back after the combobox checks');
-
-  await appOptionPickerChecks(ctx);
-  check(await appShown(ctx), 'the app is back after the option picker checks');
-  await taskEnvChecks(ctx);
-  check(await appShown(ctx), 'the app is back after the task env checks');
-  await whatsNewChecks(ctx);
-  check(await appShown(ctx), "the app is back after the what's new checks");
-  await suggestionChecks(ctx);
-  check(await appShown(ctx), 'the app is back after the suggestion checks');
-  const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
-  if (linkTask) await select(ctx, linkTask);
-  await appLinkChecks(ctx);
-  check(await appShown(ctx), 'the app is back after the link checks');
+  if (wants('optionPicker')) {
+    await appOptionPickerChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the option picker checks');
+  }
+  if (wants('taskEnv')) {
+    await taskEnvChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the task env checks');
+  }
+  if (wants('whatsNew')) {
+    await whatsNewChecks(ctx);
+    check(await appShown(ctx), "the app is back after the what's new checks");
+  }
+  if (wants('suggestion')) {
+    await suggestionChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the suggestion checks');
+  }
+  if (wants('links')) {
+    const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
+    if (linkTask) await select(ctx, linkTask);
+    await appLinkChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the link checks');
+  }
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
-  await appAzureCliChecks({ ...ctx, signIn: signInAz });
+  if (wants('azureCli')) await appAzureCliChecks({ ...ctx, signIn: signInAz });
   // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
-  await appSignedOutGithubChecks({ ...ctx, signIn });
+  if (wants('github')) await appSignedOutGithubChecks({ ...ctx, signIn });
 }
 
 /** Quit a --fresh `instance`, check it took at most QUIT_BUDGET_MS, and stop it. */
