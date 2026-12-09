@@ -70,7 +70,7 @@ export type ButtonProps = Omit<React.ComponentProps<'button'>, 'title'> &
     pressed?: boolean;
     /** The action of the `stretch-host` around it (a card's title, a commit
      *  row's subject): a cover beneath the host's content takes a press
-     *  anywhere on it, and the host draws its focus ring. */
+     *  anywhere on it, and the host draws its focus (`row-focus`). */
     stretched?: boolean;
   };
 

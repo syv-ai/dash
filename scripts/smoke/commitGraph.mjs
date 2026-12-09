@@ -2,7 +2,7 @@
 // buttons share one Tab stop (`lib/treeNav`'s roving model, as `Tree`). Tab
 // reaches a subject, the arrow keys and Home/End move along them, Enter does
 // what a click does (selects the commit and opens its detail; again on it,
-// closes it), keyboard focus shows the focus ring, and Tab from a subject
+// closes it), keyboard focus shows the row's focus wash, and Tab from a subject
 // reaches its own row's badge and links only. Keys go through CDP's Input domain as trusted events,
 // so `:focus-visible` is the browser's own. Run on the fixture's first project.
 
@@ -26,16 +26,23 @@ function focusState() {
   const subjects = rows.map((r) => r.querySelector('button[data-key]'));
   const focus = document.activeElement;
   const row = subjects.indexOf(focus);
-  // The subject is the row's stretched button: the row draws its ring.
-  const ringed = focus?.closest('.stretch-host');
-  const style = ringed && getComputedStyle(ringed);
+  // The subject is the row's stretched button: the row draws its focus, a
+  // wash (its ::before, faded in) and no ring.
+  const host = focus?.closest('.stretch-host');
+  const style = host && getComputedStyle(host);
+  const wash = host && getComputedStyle(host, '::before');
   return {
     rows: rows.length,
     row,
     inList: Boolean(list?.contains(focus)),
     // A badge or link with the focus, and whose row.
     innerOf: row === -1 ? rows.findIndex((r) => r.contains(focus)) : -1,
-    ring: row >= 0 && focus.matches(':focus-visible') && style?.outlineStyle === 'solid',
+    washed:
+      row >= 0 &&
+      focus.matches(':focus-visible') &&
+      wash?.opacity === '1' &&
+      style?.outlineStyle === 'none' &&
+      getComputedStyle(focus).outlineStyle === 'none',
     selected: subjects.findIndex((b) => b?.getAttribute('aria-expanded') === 'true'),
     tabStops: subjects.filter((b) => b?.tabIndex === 0).length,
     detail: Boolean(document.querySelector('[aria-label="Close details"]')),
@@ -99,7 +106,13 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
       reached.row === 0 && reached.tabStops === 1,
       `commit graph: Tab reaches the first row's subject, the list's one Tab stop (${said(reached)})`,
     );
-    check(reached.ring, `commit graph: the focused row shows the focus ring (${said(reached)})`);
+    // Past the wash's fade (duration-quick).
+    await sleep(400);
+    const washed = await state();
+    check(
+      washed.washed,
+      `commit graph: the focused row shows the focus wash, no ring (${said(washed)})`,
+    );
 
     await key('ArrowDown');
     await key('ArrowDown');

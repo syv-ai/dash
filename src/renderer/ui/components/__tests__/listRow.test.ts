@@ -1,35 +1,41 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { focusRing } from '@renderer/ui/primitives';
+import { rowFocus } from '@renderer/ui/primitives';
 import { find, root } from '@renderer/ui/__tests__/helpers/markup';
 import { ListRow, type ListRowProps } from '../ListRow';
 
-// The row's element: a <button>, its focus ring Button's, or a <div> when
-// it holds buttons, which takes no focus (a tree renders its own, TreeRow).
+// The row's element: a <button>, or a <div> when it holds buttons, which
+// takes no focus (a tree renders its own, TreeRow). Its keyboard focus is
+// the row's wash, never Button's ring.
 const row = (props: Partial<ListRowProps>) =>
   createElement(ListRow, { ...props, children: 'src/app.ts' } as ListRowProps);
-const hasFocusRing = (classes: Set<string>) => focusRing.split(' ').every((c) => classes.has(c));
+const hasRowFocus = (classes: Set<string>) => rowFocus.split(' ').every((c) => classes.has(c));
+const hasRing = (classes: Set<string>) => classes.has('focus-visible:outline-solid');
 
 describe('ListRow', () => {
-  it('as="div" is a div with no button attributes and no focus ring', () => {
+  it('as="div" is a div with no button attributes and no focus', () => {
     const div = root(row({ as: 'div' }));
     expect(div.name).toBe('div');
-    for (const attr of ['type', 'disabled', 'aria-pressed'])
+    for (const attr of ['type', 'disabled', 'aria-pressed', 'tabindex'])
       expect(div.attrs).not.toHaveProperty(attr);
-    expect(hasFocusRing(div.classes)).toBe(false);
   });
 
-  it('by default is a button of type button, with the focus ring', () => {
+  it("by default is a button of type button, with the row's focus wash and no ring", () => {
     const button = root(row({}));
     expect(button).toMatchObject({ name: 'button', attrs: { type: 'button' } });
-    expect(hasFocusRing(button.classes)).toBe(true);
+    expect(hasRowFocus(button.classes)).toBe(true);
+    expect(hasRing(button.classes)).toBe(false);
   });
 
-  it('with a labelButton is a div holding its label button', () => {
+  it('with a labelButton is a div holding its label button, whose focus the row draws', () => {
     const element = row({ labelButton: { tooltip: 'Open port 3000' } });
-    expect(root(element).name).toBe('div');
-    expect(find(element, (t) => t.name === 'button').attrs.type).toBe('button');
+    const div = root(element);
+    expect(div.name).toBe('div');
+    expect(hasRowFocus(div.classes)).toBe(true);
+    const label = find(element, (t) => t.name === 'button');
+    expect(label.attrs).toMatchObject({ type: 'button', 'data-row-label': '' });
+    expect(hasRing(label.classes)).toBe(false);
   });
 
   it("with a second line, the label button holds it: a press on it is the label's", () => {

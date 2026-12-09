@@ -10,6 +10,13 @@ import { cn } from '@renderer/lib';
 export const focusRing =
   'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus';
 
+/** A row's keyboard focus, in place of `focusRing`: a wash of the focus
+ *  role over its fill (`row-focus` in index.css). Every row a list's arrows
+ *  move through takes it (`TreeRow`, `ListRow`, `DisclosureButton`; a
+ *  `stretch-host` has it built in). Joined with `cn` after a `focusRing`
+ *  (a `Button`'s), it drops the ring. */
+export const rowFocus = 'row-focus outline-none focus-visible:outline-none';
+
 /** A link's look without its colour: `TextLink`'s ink sites (`InkLinkSite`). */
 export const linkBase = cn(
   'cursor-pointer rounded-sm underline-offset-2 transition-colors hover:underline',

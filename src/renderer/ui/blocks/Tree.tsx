@@ -9,7 +9,7 @@ import {
   VirtualList,
   type VirtualListHandle,
 } from '@renderer/ui/components';
-import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { useReveal, useRovingList, type Reveal } from '@renderer/ui/hooks';
 
 const VARIANTS = {
@@ -178,7 +178,7 @@ export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
 /**
  * A tree's row: `ListRow`'s look (`listRowParts`) on the tree's own
  * element, which holds the tree's semantics (treeitem, level, expanded, the
- * roving tab stop and its focus ring) and the press; its depth's indent and a branch's chevron (unless `leading` takes the slot).
+ * roving tab stop and its focus wash) and the press; its depth's indent and a branch's chevron (unless `leading` takes the slot).
  */
 export function TreeRow({
   ctx,
@@ -220,7 +220,7 @@ export function TreeRow({
     selected: ctx.selected,
     indent: node.depth,
     leading: leading ?? (branch ? <FlushChevron open={!!node.open} /> : undefined),
-    className: cn(focusRing, className),
+    className,
   });
   return (
     <Tooltip content={tooltip} hoverOnly>

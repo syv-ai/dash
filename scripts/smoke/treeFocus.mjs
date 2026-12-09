@@ -48,6 +48,34 @@ export async function treeFocusChecks({ inPage, check, send }) {
     `tree: ArrowDown moves focus to the next row (${start.focused} → ${moved})`,
   );
 
+  // The keyboard's row shows the focus wash (its ::before, past its fade)
+  // and no ring; a row pressed with the mouse shows neither. Two presses on
+  // the closed folder, so it ends closed as the checks below need.
+  const washOf = `(el) => ({ wash: getComputedStyle(el, '::before').opacity, ring: getComputedStyle(el).outlineStyle })`;
+  const keyed = await run(`await wait(400); return (${washOf})(document.activeElement);`);
+  check(
+    keyed.wash === '1' && keyed.ring === 'none',
+    `tree: the row focused by key shows the focus wash, no ring (${JSON.stringify(keyed)})`,
+  );
+  const at = await run(`
+    const r = folder().getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  `);
+  for (let i = 0; i < 2; i++) {
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+    await run(`await wait(300);`);
+  }
+  const pressed = await run(`
+    await until(() => open() === 'false');
+    await wait(400);
+    return { focused: document.activeElement === folder(), open: open(), ...(${washOf})(folder()) };
+  `);
+  check(
+    pressed.focused && pressed.open === 'false' && pressed.wash === '0' && pressed.ring === 'none',
+    `tree: a row pressed with the mouse shows no focus wash (${JSON.stringify(pressed)})`,
+  );
+
   const press = async (k) => {
     await send('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...k });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });

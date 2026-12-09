@@ -78,6 +78,10 @@
   --color-warn: hsl(var(--warn));
   /* The keyboard focus ring (ui/styles.ts focusRing): chrome, not state. */
   --color-focus: hsl(var(--focus));
+  /* A row's keyboard focus (`row-focus`): a wash of `focus`, its strength
+     per theme. Hue, not lightness, parts it from hover and select, which
+     are neutral, so it reads on a selected row too. */
+  --color-focus-wash: hsl(var(--focus) / var(--focus-wash));
   /* Lines added / deleted (diffstats, diff gutters, history): one pair app-wide. */
   --color-loc-add: hsl(var(--loc-add));
   --color-loc-del: hsl(var(--loc-del));
@@ -246,17 +250,46 @@
    a press anywhere on it but its own controls is that button's. Its content
    lets the pointer through to the button's cover beneath; its controls and
    tooltip triggers (`data-tip`) keep it, unless they let it through
-   themselves. A key on the button rings the surface, not the button. */
+   themselves. A key on the button lays `row-focus`'s wash on the surface,
+   which also gives the cover its containing block. */
 @utility stretch-host {
-  position: relative;
-  isolation: isolate;
   pointer-events: none;
   & :is(a, button, input, textarea, select, [tabindex], [data-tip]):not(.pointer-events-none) {
     pointer-events: auto;
   }
-  &:has([data-stretched]:focus-visible) {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 1px;
+  @apply row-focus;
+}
+
+/* A row's keyboard focus (`rowFocus`, and every `stretch-host`): a wash of
+   the `focus` role over the row's own fill, where a ring around each row of
+   a list reads as heavy. A layer between the fill and the content, so it
+   adds to hover and select rather than replacing them: a selected row still
+   reads as focused, and as selected. On the row's own focus by key, or its
+   action's inside it (a `stretched` Button, `ListRow`'s label button); never
+   on a press. Forced colours drop our fills, so there the system's
+   highlight draws an outline instead. */
+@utility row-focus {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--color-focus-wash);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-quick) var(--ease-settle);
+  }
+  &:is(:focus-visible, :has(:is([data-stretched], [data-row-label]):focus-visible))::before {
+    opacity: 1;
+  }
+  @media (forced-colors: active) {
+    &:is(:focus-visible, :has(:is([data-stretched], [data-row-label]):focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 }
 
@@ -421,6 +454,7 @@
        its own role so the two can part. */
     --warn: 34 78% 41%;
     --focus: 212 58% 50%;
+    --focus-wash: 0.12;
     --scrim: 225 20% 30% / 0.16;
     --edge: 225 20% 20% / 0.8;
     --shade: 225 20% 20% / 0.3;
@@ -517,6 +551,7 @@
     --state-idle: 150 40% 55%;
     --warn: 40 75% 62%;
     --focus: 214 65% 68%;
+    --focus-wash: 0.2;
     --scrim: 0 0% 0% / 0.55;
     --edge: 0 0% 100%;
     --shade: 0 0% 0%;

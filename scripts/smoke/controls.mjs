@@ -97,15 +97,24 @@ export async function taskCardChecks({ send, inPage, until, check }) {
     const title = host?.querySelector('[data-stretched]');
     return {
       title: document.activeElement === title,
-      // The key's ring is the card's, not the title's alone.
+    };
+  }, CARD);
+  check(reached?.title, 'task card: Tab reaches its title, a button');
+  // Past the wash's fade (duration-quick): the key's focus is the card's
+  // wash, not a ring on the title or the card.
+  await sleep(400);
+  const washed = await inPage((card) => {
+    const host = document.querySelector(card);
+    const title = host?.querySelector('[data-stretched]');
+    return {
+      wash: getComputedStyle(host, '::before').opacity,
       cardRing: getComputedStyle(host).outlineStyle,
       titleRing: title && getComputedStyle(title).outlineStyle,
     };
   }, CARD);
-  check(reached?.title, 'task card: Tab reaches its title, a button');
   check(
-    reached?.cardRing === 'solid' && reached?.titleRing === 'none',
-    `task card: the focused title rings the whole card (${JSON.stringify(reached)})`,
+    washed?.wash === '1' && washed?.cardRing === 'none' && washed?.titleRing === 'none',
+    `task card: the focused title washes the whole card, no ring (${JSON.stringify(washed)})`,
   );
 
   for (const name of ['Enter', 'Space']) {

@@ -73,6 +73,7 @@ export {
   dialogCap,
   dialogSm,
   focusRing,
+  rowFocus,
   pillVariants,
   pressedTint,
   quietAtRest,

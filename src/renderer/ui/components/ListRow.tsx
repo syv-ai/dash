@@ -1,17 +1,21 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, rowFocus, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`
  *  classes below. */
 export const LIST_ROW_PX = { xs: 26, sm: 32, dense: 32, md: 36 } as const;
 
-// The focus ring is the element's: `Button`'s for a button row, the
-// widget's for one it renders (`TreeRow`); a `div` row takes no focus.
+// Keyboard focus is the row's wash (`rowFocus`, which drops `Button`'s ring),
+// on whichever element takes it: the button row, the label button of a `div`
+// row, the widget's own element (`TreeRow`).
 const listRowVariants = cva(
-  'group/row flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ink transition-colors hover:bg-hover data-[selected=true]:bg-select [&_svg]:shrink-0',
+  cn(
+    rowFocus,
+    'group/row flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ink transition-colors hover:bg-hover data-[selected=true]:bg-select [&_svg]:shrink-0',
+  ),
   {
     variants: {
       // `dense`: `sm`'s 32px with `md`'s 13px label, the left sidebar's
@@ -288,8 +292,13 @@ function LabelButton({
     <Tooltip content={tooltip}>
       <Button
         variant="bare"
+        // The row draws its focus (`row-focus` looks for the mark).
+        data-row-label=""
         // The row's gap between the leading icon and the label.
-        className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left', className)}
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none',
+          className,
+        )}
         {...props}
       >
         {children}

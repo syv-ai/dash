@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { focusRing } from '@renderer/ui/primitives';
+import { rowFocus } from '@renderer/ui/primitives';
 import { root } from '@renderer/ui/__tests__/helpers/markup';
 import { TreeRow, type TreeRowContext, type TreeRowProps } from '../Tree';
 
@@ -16,7 +16,7 @@ const ctx = (tabStop: boolean): TreeRowContext => ({
 });
 
 describe('TreeRow', () => {
-  it('is its own treeitem, the roving tab stop with the focus ring', () => {
+  it('is its own treeitem, the roving tab stop with the row focus wash', () => {
     const row = root(
       createElement(TreeRow, { ctx: ctx(true), onActivate: () => {}, children: 'a' }),
     );
@@ -24,7 +24,7 @@ describe('TreeRow', () => {
       name: 'div',
       attrs: { role: 'treeitem', tabindex: '0', 'aria-level': '2', 'aria-expanded': 'false' },
     });
-    expect(focusRing.split(' ').every((c) => row.classes.has(c))).toBe(true);
+    expect(rowFocus.split(' ').every((c) => row.classes.has(c))).toBe(true);
   });
 
   it('takes its press through onActivate, and leaves Space and Enter to the tree', () => {
