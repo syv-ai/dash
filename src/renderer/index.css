@@ -159,6 +159,21 @@
      holds still. Endless only because a skeleton unmounts once its content
      arrives or its wait gives up. */
   --animate-skeleton: skeleton calc(var(--motion-slow) * 4) var(--ease-calm) infinite;
+  /* `animate-nudge`: a row shaken once, a few px each way, for a key that has
+     nothing to act on (Go to…'s greyed place); on `calm`, so reduced motion
+     leaves it still. */
+  --animate-nudge: nudge var(--motion-calm) var(--ease-calm);
+  @keyframes nudge {
+    25% {
+      translate: -3px 0;
+    }
+    50% {
+      translate: 3px 0;
+    }
+    75% {
+      translate: -2px 0;
+    }
+  }
   @keyframes skeleton {
     50% {
       opacity: 0.5;

@@ -40,7 +40,7 @@ export const paletteCommands: readonly Command[] = [
     category: 'Navigation',
     keys: { darwin: ['Meta+e'], other: ['Ctrl+Shift+e', 'Ctrl+e'] },
     // Nowhere to go (no task on screen): the key stays the focused element's.
-    enabled: () => goToRows(focus.pane()?.id ?? null).length > 0,
+    enabled: () => goToRows(focus.pane()?.id ?? null).some((r) => r.available),
     run: toggleGoTo,
   },
 ];

@@ -5,9 +5,9 @@ import { inspectorCommands, viewHandlers, type ViewShell } from '@renderer/featu
 import { goToClosed, goToClosing, goToRows, pickedBy, toggleGoTo, useGoTo } from '../goToPlaces';
 
 /*
- * What Go to… lists for the task on screen, each place answered by the
- * command its owner registers (the sidebar's views through the views it
- * offers), and the letter that picks one.
+ * What Go to… lists for the task on screen: every place, available while the
+ * command its owner registers answers it (the sidebar's views through the
+ * views it offers), and the letter that picks one.
  */
 
 const teardowns: Teardown[] = [];
@@ -52,9 +52,31 @@ function sidebar(over: Partial<ViewShell>) {
   teardowns.push(commands.offer(() => viewHandlers(shell)));
 }
 
-const labels = () => goToRows(null).map((r) => r.label);
+const labels = () =>
+  goToRows(null)
+    .filter((r) => r.available)
+    .map((r) => r.label);
+const ALL = [
+  'Terminal',
+  'Editor',
+  'Files',
+  'Changes',
+  'History',
+  'Agent',
+  'PRs',
+  'Details',
+  'Shell',
+];
 
-describe('Go to… lists', () => {
+describe('Go to…', () => {
+  it('lists every place, whatever there is to act on', () => {
+    expect(goToRows(null).map((r) => r.label)).toEqual(ALL);
+    sidebar({ tabs: ['files', 'agent'], scope: null });
+    expect(goToRows(null).map((r) => r.label)).toEqual(ALL);
+  });
+});
+
+describe('Go to… has available', () => {
   it('every place of a task with git, PRs and a file open', () => {
     sidebar({ tabs: ['files', 'history', 'agent', 'prs'] });
     expect(labels()).toEqual([
@@ -115,11 +137,19 @@ describe('a letter', () => {
     expect(pickedBy(rows, key('C'))?.command).toBe('view.changes');
   });
 
-  it('picks nothing with a modifier held, or for a place not listed', () => {
+  it('picks nothing with a modifier held, or for a key that is no place', () => {
     sidebar({ tabs: ['files', 'history', 'agent'] });
     const rows = goToRows(null);
     expect(pickedBy(rows, key('h', { metaKey: true }))).toBeUndefined();
-    expect(pickedBy(rows, key('p'))).toBeUndefined();
+    expect(pickedBy(rows, key('x'))).toBeUndefined();
+  });
+
+  it('picks a place with nothing to act on as unavailable', () => {
+    sidebar({ tabs: ['files', 'history', 'agent'] });
+    expect(pickedBy(goToRows(null), key('p'))).toMatchObject({
+      command: 'view.prs',
+      available: false,
+    });
   });
 });
 

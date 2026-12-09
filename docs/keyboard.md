@@ -80,13 +80,15 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ---------------------------------------------- | --------------------------------- |
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
-- It lists Terminal, Editor, Files, Changes, History, Agent, PRs, Details and
-  Shell, each with the plain letter that picks it (↑↓ and Enter too), and only
-  those there are now: Changes only where Files has its switch (git, normal
-  mode), PRs while the branch has some, Editor while it has a file open.
+- It always lists Terminal, Editor, Files, Changes, History, Agent, PRs,
+  Details and Shell, each with the plain letter that picks it (↑↓ and Enter
+  too). A place with nothing to act on now is greyed (Changes without Files'
+  switch: no git, or review mode; Agent in review mode; PRs while the branch
+  has none; Editor with no file open): ↑↓ pass it, and its letter shakes the
+  row (under reduced motion it only stays greyed) and leaves the box open.
 - Each place is a command that shows and focuses it (`pane.agent`,
-  `editor.focus`, the `view.*` commands, `pane.shell`): the box lists those
-  active from the pane it opened from (`goToRows`,
+  `editor.focus`, the `view.*` commands, `pane.shell`): a place is available
+  while its command is active from the pane the box opened from (`goToRows`,
   `features/palette/goToPlaces.ts`), and a pick runs one as the palette does,
   once focus is back. A view shows a collapsed sidebar narrow, never expanded.
 - Escape or the chord again closes it, and focus goes back where it was. With

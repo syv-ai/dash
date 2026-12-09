@@ -8,7 +8,12 @@ export interface GoToTarget {
   command: string;
 }
 
-/** Every place, in the box's order; each is listed only while its command has something to act on. */
+/** A place as the box lists it: `available` while its command has something to act on now. */
+export interface GoToRow extends GoToTarget {
+  available: boolean;
+}
+
+/** Every place, in the box's order. */
 const TARGETS: readonly GoToTarget[] = [
   { label: 'Terminal', letter: 't', command: 'pane.agent' },
   { label: 'Editor', letter: 'e', command: 'editor.focus' },
@@ -21,16 +26,16 @@ const TARGETS: readonly GoToTarget[] = [
   { label: 'Shell', letter: 's', command: 'pane.shell' },
 ];
 
-/** The places there are for the active task, from the pane focused as the box opens (null: none). */
-export function goToRows(from: string | null): GoToTarget[] {
-  return TARGETS.filter((t) => commands.handler(t.command, from) !== null);
+/** Every place, each available or not for the active task, from the pane focused as the box opens (null: none). */
+export function goToRows(from: string | null): GoToRow[] {
+  return TARGETS.map((t) => ({ ...t, available: commands.handler(t.command, from) !== null }));
 }
 
-/** The row a key picks: its letter, pressed with no modifier but Shift. */
+/** The row a key picks, available or not: its letter, pressed with no modifier but Shift. */
 export function pickedBy(
-  rows: readonly GoToTarget[],
+  rows: readonly GoToRow[],
   e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>,
-): GoToTarget | undefined {
+): GoToRow | undefined {
   if (e.metaKey || e.ctrlKey || e.altKey) return undefined;
   return rows.find((r) => r.letter === e.key.toLowerCase());
 }

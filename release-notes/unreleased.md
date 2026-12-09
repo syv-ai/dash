@@ -20,7 +20,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Every list takes the same keys: Space previews, Enter opens, typing jumps to a row; ⌘↵ stages a file.
 - **Keyboard:** F6 walks the panes, and ⌘\` goes to the terminal and back.
 - **Keyboard:** ⌘⇧[ and ] step the editor's tabs, and ⌘⇧T reopens the tab closed last.
-- **Keyboard:** ⌘E (Ctrl+Shift+E) opens Go to…: a letter picks the terminal, editor, a sidebar view or the shell.
+- **Keyboard:** ⌘E (Ctrl+Shift+E) opens Go to…: a letter picks the terminal, editor, a view or the shell; one not there now is greyed.
 - **Keyboard:** `⌘.` (`Ctrl+.`) in the editor writes a note on those lines, or opens the menu of the note already there.
 - **Keyboard:** In a note's box Shift+Tab switches note and comment; ⌥F9 steps through notes in every view.
 - **Keyboard:** Send notes in the palette opens your notes to the agent with Send all ready for Enter.

@@ -694,6 +694,22 @@ async function goTo({ run, check, press }, pinned) {
     ),
     `keyboard: Go to… lists the task's places, each with its letter (${JSON.stringify(listed)})`,
   );
+  // The fixture's branch has no PR: PRs is listed greyed, and its letter acts on nothing.
+  const prs = `[...(${box}?.querySelectorAll('[cmdk-item]') ?? [])].find((r) => r.textContent === 'PRsP')`;
+  await press(letter('p'));
+  const refused = await run(`
+    await wait(100);
+    return {
+      greyed: ${prs}?.getAttribute('data-disabled') === 'true',
+      nudged: !!${prs}?.hasAttribute('data-nudge'),
+      open: !!${box},
+      inBox: !!${box}?.contains(document.activeElement),
+    };
+  `);
+  check(
+    refused.greyed && refused.nudged && refused.open && refused.inBox,
+    `keyboard: Go to…'s greyed PRs shakes on P, and the box stays open with the focus (${JSON.stringify(refused)})`,
+  );
   await press(ESCAPE);
   const kept = await run(`
     await until(() => !${box});

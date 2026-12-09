@@ -9,14 +9,7 @@ import {
   useModalLeave,
 } from '@renderer/ui/primitives';
 import { focus } from '@renderer/state/keyboard';
-import {
-  goToClosed,
-  goToClosing,
-  goToRows,
-  pickedBy,
-  useGoTo,
-  type GoToTarget,
-} from './goToPlaces';
+import { goToClosed, goToClosing, goToRows, pickedBy, useGoTo, type GoToRow } from './goToPlaces';
 import { runChosen } from './paletteRows';
 
 /** ⌘E while it is open: the places of the active task, each a letter away. */
@@ -45,7 +38,9 @@ function GoToList() {
     return { from, rows: goToRows(from) };
   });
   const leave = useModalLeave();
-  const pick = (row: GoToTarget) => runChosen(row.command, origin.from, leave);
+  // A greyed place's letter shakes its row: which one, and how many times.
+  const [refused, setRefused] = useState({ command: '', times: 0 });
+  const pick = (row: GoToRow) => runChosen(row.command, origin.from, leave);
   return (
     <Command
       autoFocus
@@ -55,13 +50,20 @@ function GoToList() {
         const row = pickedBy(origin.rows, e);
         if (!row) return;
         e.preventDefault();
-        pick(row);
+        if (row.available) pick(row);
+        else setRefused((r) => ({ command: row.command, times: r.times + 1 }));
       }}
     >
       <CommandList palette>
         <CommandGroup heading="Go to">
           {origin.rows.map((row) => (
-            <CommandItem key={row.command} value={row.command} onSelect={() => pick(row)}>
+            <CommandItem
+              key={row.command}
+              value={row.command}
+              disabled={!row.available}
+              nudge={refused.command === row.command ? refused.times : 0}
+              onSelect={() => pick(row)}
+            >
               <span className="min-w-0 flex-1 truncate">{row.label}</span>
               <Keys keys={[row.letter.toUpperCase()]} />
             </CommandItem>

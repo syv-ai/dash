@@ -154,24 +154,50 @@ export function CommandGroup({
  *  With a `description` the row takes a second, caption line under its label.
  *  An `entry` row lays out several lines of its own (an issue in the picker):
  *  taller, roomier, top-aligned. `destructive`: a row that deletes, as a
- *  menu's (`menuItemDestructive`, its highlight cmdk's). */
+ *  menu's (`menuItemDestructive`, its highlight cmdk's). `nudge`: each new
+ *  value shakes the row once, sideways (a disabled row's key pressed); 0
+ *  never does. */
 export function CommandItem({
   className,
   description,
   entry = false,
   variant = 'default',
+  nudge = 0,
+  ref,
   children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item> & {
   description?: React.ReactNode;
   entry?: boolean;
   variant?: 'default' | 'destructive';
+  nudge?: number;
 }) {
+  const row = React.useRef<HTMLDivElement | null>(null);
+  const setRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      row.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  React.useEffect(() => {
+    const el = row.current;
+    if (!el || nudge === 0) return;
+    // A press while it plays starts it over: off, a reflow, on again.
+    el.removeAttribute('data-nudge');
+    void el.offsetWidth;
+    el.setAttribute('data-nudge', '');
+  }, [nudge]);
   return (
     <CommandPrimitive.Item
+      ref={setRef}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.removeAttribute('data-nudge');
+      }}
       className={cn(
         menuItem,
-        'data-[selected=true]:bg-select data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40',
+        'data-[selected=true]:bg-select data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-nudge:animate-nudge',
         variant === 'destructive' &&
           'text-state-fail [&_svg]:text-state-fail data-[selected=true]:bg-state-fail/10',
         description && 'h-auto flex-col items-stretch gap-0 py-1.5',
