@@ -1,3 +1,4 @@
+import { chord, type Chord } from '@shared/keyChord';
 import type { Os } from '@renderer/lib';
 import { macShellKeySequence, type ShellKeyEvent } from './shellKeys';
 
@@ -31,6 +32,31 @@ export type TerminalKeyAction =
 
 const PASS: TerminalKeyAction = { kind: 'pass' };
 const input = (data: string): TerminalKeyAction => ({ kind: 'input', data });
+
+/** A key the terminal keeps for itself, for Settings to list; `terminalKeyAction` decides it. */
+interface TerminalKeptKey {
+  does: string;
+  chord: Chord;
+}
+
+const MAC_KEEPS: readonly TerminalKeptKey[] = [
+  { does: 'Copy', chord: chord('Meta+c') },
+  { does: 'Paste', chord: chord('Meta+v') },
+  { does: 'Select all', chord: chord('Meta+a') },
+  { does: 'Find in terminal', chord: chord('Meta+f') },
+  { does: 'New line in the prompt', chord: chord('Shift+Enter') },
+];
+const OTHER_KEEPS: readonly TerminalKeptKey[] = [
+  { does: 'Copy', chord: chord('Ctrl+Shift+c') },
+  { does: 'Paste', chord: chord('Ctrl+Shift+v') },
+  { does: 'Select all', chord: chord('Ctrl+Shift+a') },
+  { does: 'Find in terminal', chord: chord('Ctrl+f') },
+  { does: 'New line in the prompt', chord: chord('Shift+Enter') },
+];
+
+/** The keys the terminal keeps on `on`. */
+export const terminalKeptKeys = (on: Os): readonly TerminalKeptKey[] =>
+  on === 'darwin' ? MAC_KEEPS : OTHER_KEEPS;
 
 /** The terminal's own shortcuts: macOS's on Cmd, Linux's and Windows' on Ctrl+Shift. */
 export function terminalKeyAction(

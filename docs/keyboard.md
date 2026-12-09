@@ -37,7 +37,8 @@ Threads, the commit graph and the app sidebar's projects and tasks. The
 grammar has one owner, `lib/treeNav.ts` (`treeKey`), applied by
 `useRovingList` (`ui/hooks`), which `Tree` (`ui/blocks`) is built on. A new
 list uses `Tree` or `useRovingList` and says what its rows show and open;
-it never handles a key of its own.
+it never handles a key of its own. Settings → Keybindings lists the grammar
+from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 
 | Key             | Does                                                                                                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -173,7 +174,10 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
     find (`terminalKeyAction`), and Monaco's own chords that are also Dash
     defaults: delete line (⌘⇧K, Ctrl+Shift+K) over Next task, previous match
     (⌘⇧G on macOS) over Commit graph, block comment (Ctrl+Shift+A on Linux)
-    over Stage all (`EditorGroups`);
+    over Stage all (`editorKeptKeys` in `features/editor/groupPane.ts`). Both
+    lists are what Settings → Keybindings shows under "In the terminal"
+    (`terminalKeptKeys`, tested against `terminalKeyAction`) and "In the
+    editor": a key a widget starts keeping goes in its list;
   - it is a bare Ctrl chord in the terminal or a plain text field (Windows and
     Linux);
   - it is Ctrl+Alt with a character in a text field on Windows (AltGr);

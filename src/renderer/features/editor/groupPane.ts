@@ -1,26 +1,16 @@
-import { chord, type Chord } from '@shared/keyChord';
-import { cycleStep, matchesChord, os, type Os } from '@renderer/lib';
+import { cycleStep, matchesChord } from '@renderer/lib';
 import { TAB_CLOSE, TAB_NEXT, TAB_PREV, type PaneOptions } from '@renderer/state/keyboard';
 import { focusEditor } from './binding/extensions/focusTarget';
+import { editorKeptKeys } from './keptKeys';
 import { closeEditorTabs, type TabCloser } from './closeTabs';
 import { editorPaneId, groupHolder } from './paneIds';
 import type { GroupIndex } from './tabs/editorLayout';
 import type { EditorWorkspace } from './useEditorWorkspace';
 
-/**
- * Monaco's own chords that are also Dash's defaults: the editor keeps them.
- * Delete line over Next task; on macOS previous match over Commit graph; on
- * Linux block comment over Stage all.
- */
-const EDITOR_KEEPS: Readonly<Record<Os, readonly Chord[]>> = {
-  darwin: [chord('Meta+Shift+k'), chord('Meta+Shift+g')],
-  linux: [chord('Ctrl+Shift+k'), chord('Ctrl+Shift+a')],
-  win32: [chord('Ctrl+Shift+k')],
-};
 const editorKeeps = (e: KeyboardEvent): boolean =>
   e.target instanceof Element &&
   e.target.closest('.monaco-editor') !== null &&
-  EDITOR_KEEPS[os].some((c) => matchesChord(e, c));
+  editorKeptKeys().some((k) => matchesChord(e, k.chord));
 
 /**
  * An editor group as a pane: Close tab closes its active tab, as its ✕ does,

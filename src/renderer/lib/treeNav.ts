@@ -32,6 +32,18 @@ export type TreeKeyAction =
   | { open: number }
   | null;
 
+/** The keys every list takes, as `treeKey` reads them, for the people learning them. */
+export const LIST_KEYS: readonly { keys: readonly string[]; does: string }[] = [
+  { keys: ['ArrowUp', 'ArrowDown'], does: 'Move between rows' },
+  { keys: ['Home', 'End'], does: 'First or last row' },
+  { keys: ['ArrowRight', 'ArrowLeft'], does: 'Open or close a folder, a commit or a thread' },
+  { keys: [' '], does: 'Show it without leaving the list' },
+  { keys: ['Enter'], does: 'Open it and go into it' },
+];
+
+/** Type-ahead, listed beside `LIST_KEYS`: any letter. */
+export const TYPE_AHEAD_KEYS = 'A–Z';
+
 /** A pause longer than this starts a new type-ahead search. */
 const TYPE_AHEAD_MS = 700;
 

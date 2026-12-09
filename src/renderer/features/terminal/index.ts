@@ -4,3 +4,4 @@ export { TERMINAL_FONTS, getTerminalFont, resolveTerminalFontValue } from './eng
 export { TERMINAL_THEMES, resolveTheme } from './engine/terminalThemes';
 /** @internal Test seam: the default chords test checks no default is a key the terminal keeps. */
 export { terminalKeyAction } from './engine/terminalKeys';
+export { terminalKeptKeys } from './engine/terminalKeys';

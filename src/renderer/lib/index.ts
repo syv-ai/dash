@@ -34,7 +34,15 @@ export {
   submitChord,
 } from './keys';
 export type { KeyLike } from './keys';
-export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey, typeAhead } from './treeNav';
+export {
+  LIST_KEYS,
+  nearestFocusable,
+  nearestSurvivor,
+  tabStopKey,
+  treeKey,
+  TYPE_AHEAD_KEYS,
+  typeAhead,
+} from './treeNav';
 export type { TreeKeyAction, TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';

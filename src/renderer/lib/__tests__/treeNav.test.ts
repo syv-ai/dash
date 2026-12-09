@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  LIST_KEYS,
   nearestFocusable,
   nearestSurvivor,
   tabStopKey,
@@ -166,5 +167,22 @@ describe('nearestSurvivor', () => {
   it('passes over a row that is there but not focusable', () => {
     const after = [heading('U'), leaf('u:z', 0), { key: 'u:util', depth: 0, focusable: false }];
     expect(nearestSurvivor(before, 1, after)).toBe(1);
+  });
+});
+
+describe('LIST_KEYS', () => {
+  it('lists only keys treeKey acts on', () => {
+    // A closed folder above an open one with a file in it: every listed key has work here.
+    const rows = [
+      { key: 'a', depth: 0, open: false, focusable: true },
+      { key: 'b', depth: 0, open: true, focusable: true },
+      { key: 'b/c', depth: 1, focusable: true },
+    ];
+    for (const { keys } of LIST_KEYS) {
+      for (const k of keys) {
+        const acts = [0, 1, 2].some((i) => treeKey(rows, i, k) !== null);
+        expect([k, acts]).toEqual([k, true]);
+      }
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { terminalKeyAction, type TerminalKeyEvent } from '../terminalKeys';
+import { terminalKeyAction, terminalKeptKeys, type TerminalKeyEvent } from '../terminalKeys';
 
 const key = (over: Partial<TerminalKeyEvent>): TerminalKeyEvent => ({
   type: 'keydown',
@@ -66,4 +66,25 @@ describe('terminalKeyAction', () => {
     const up = key({ type: 'keyup', key: 'Enter', shiftKey: true });
     expect(terminalKeyAction(up, 'darwin', pane).kind).toBe('pass');
   });
+});
+
+describe('terminalKeptKeys', () => {
+  it.each(['darwin', 'linux', 'win32'] as const)(
+    'lists on %s only keys the terminal takes',
+    (os) => {
+      for (const { does, chord: c } of terminalKeptKeys(os)) {
+        const letter = /^[a-z]$/.test(c.key) ? `Key${c.key.toUpperCase()}` : c.key;
+        const e = key({
+          key: c.key,
+          code: letter,
+          metaKey: c.meta,
+          ctrlKey: c.ctrl,
+          shiftKey: c.shift,
+          altKey: c.alt,
+        });
+        const action = terminalKeyAction(e, os, { ...pane, hasSelection: true });
+        expect([does, action.kind]).not.toEqual([does, 'pass']);
+      }
+    },
+  );
 });

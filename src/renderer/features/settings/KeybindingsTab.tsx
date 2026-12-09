@@ -14,7 +14,9 @@ import { Badge, Button, Keys } from '@renderer/ui/primitives';
 import { FormSection, NoteLine, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
-import { chordFromEvent, chordKeys, os } from '@renderer/lib';
+import { chordFromEvent, chordKeys, LIST_KEYS, os, TYPE_AHEAD_KEYS } from '@renderer/lib';
+import { editorKeptKeys } from '@renderer/features/editor';
+import { terminalKeptKeys } from '@renderer/features/terminal';
 
 /** A range of commands Settings shows as one row: its first chord, the digit read as 1–9. */
 const RANGES = [
@@ -22,11 +24,12 @@ const RANGES = [
   { label: 'Jump to project', first: 'project.jump.1' },
 ];
 
-/** Keys a widget keeps for itself (the terminal's find, Monaco's save): listed so they can be found. */
-const IN_WIDGET = [
-  { label: 'Find in terminal', darwin: 'Meta+f', other: 'Ctrl+f' },
-  { label: 'Save file', darwin: 'Meta+s', other: 'Ctrl+s' },
-];
+/** Monaco saves the file itself; listed so the key can be found. */
+const SAVE_FILE = { darwin: 'Meta+s', other: 'Ctrl+s' };
+
+/** A bare key as its keycap. */
+const keyCap = (key: string) =>
+  chordKeys({ meta: false, ctrl: false, alt: false, shift: false, key })[0]!;
 
 export const KEYBINDINGS_HINT = 'Click a shortcut, then press the new keys. Esc cancels.';
 
@@ -146,12 +149,52 @@ export function KeybindingsTab() {
             />
           );
         })}
-        {IN_WIDGET.map(({ label, darwin, other }) => (
+      </FormSection>
+
+      <FormSection
+        title="Lists"
+        hint="The same in every list: files, history, PRs, threads, tasks."
+      >
+        {LIST_KEYS.map(({ keys, does }) => (
           <SettingRow
-            key={label}
-            label={label}
-            control={<ChordKeys chords={[chord(os === 'darwin' ? darwin : other)]} />}
+            key={does}
+            label={does}
+            control={
+              <span className="flex items-center gap-2">
+                {keys.map((key) => (
+                  <Keys key={key} keys={[keyCap(key)]} />
+                ))}
+              </span>
+            }
           />
+        ))}
+        <SettingRow
+          label="Jump to the row starting with what you type"
+          control={<Keys keys={[TYPE_AHEAD_KEYS]} />}
+        />
+      </FormSection>
+
+      <FormSection
+        title="In the terminal"
+        hint="Kept by the terminal, over any shortcut on the same keys."
+      >
+        {terminalKeptKeys(os).map(({ does, chord: c }) => (
+          <SettingRow key={does} label={does} control={<ChordKeys chords={[c]} />} />
+        ))}
+      </FormSection>
+
+      <FormSection
+        title="In the editor"
+        hint="Kept by the open file, over any shortcut on the same keys."
+      >
+        <SettingRow
+          label="Save file"
+          control={
+            <ChordKeys chords={[chord(os === 'darwin' ? SAVE_FILE.darwin : SAVE_FILE.other)]} />
+          }
+        />
+        {editorKeptKeys(os).map(({ does, chord: c }) => (
+          <SettingRow key={does} label={does} control={<ChordKeys chords={[c]} />} />
         ))}
       </FormSection>
     </>
