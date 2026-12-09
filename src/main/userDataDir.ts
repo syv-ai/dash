@@ -86,7 +86,6 @@ export function lockHeldMessage(
   return (
     `Another dev Dash is running on ${userData}. To run a second one beside it, give it ` +
     'its own data folder and Vite server: DASH_USER_DATA_DIR=<another folder> ' +
-    'DASH_DEV_URL=http://localhost:<its Vite port> pnpm dev (Vite takes the next free ' +
-    'port, 3001 beside a single run, and prints it).'
+    'DASH_DEV_URL=http://localhost:<a free port> pnpm dev (its Vite serves that port).'
   );
 }

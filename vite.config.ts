@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
+/** Electron loads `DASH_DEV_URL` (else port 3000), so Vite serves exactly
+ *  that port: on any other, a server left over on it would be loaded instead. */
+const DEV_PORT = Number(new URL(process.env.DASH_DEV_URL ?? 'http://localhost:3000').port);
+
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? './' : '/',
   plugins: [react()],
@@ -28,6 +32,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   server: {
-    port: 3000,
+    port: DEV_PORT,
+    strictPort: true,
   },
 }));

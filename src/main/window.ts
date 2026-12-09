@@ -80,8 +80,8 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
   });
 
   if (isDev) {
-    // DASH_DEV_URL lets a second dev instance point at a Vite server on another
-    // port (Vite picks the next free one when 3000 is taken).
+    // DASH_DEV_URL lets a second dev instance use a Vite server on another
+    // port; vite.config.ts serves the same one.
     void mainWindow.loadURL(process.env.DASH_DEV_URL || 'http://localhost:3000');
     // DevTools is opened on demand (Cmd+Opt+I) rather than auto-opened — an
     // auto-opened DevTools frontend spams the terminal with Chromium's
