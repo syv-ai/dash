@@ -18,17 +18,18 @@ export type ComposerKey = 'switchKind' | 'submit' | 'sendNow' | 'cancel' | null;
 /**
  * Shift+Tab flips the kind where both can be written (`canSwitch`), and
  * elsewhere leaves the field as anywhere; the submit chord saves, with ⇧ also
- * sends; Escape cancels.
+ * sends where there is a send (`canSend`: a note), else saves all the same;
+ * Escape cancels.
  * @internal Test seam: CommentInputBar.test.ts reads the keys without a DOM.
  */
 export function composerKey(
   e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
-  canSwitch: boolean,
+  can: { canSwitch: boolean; canSend: boolean },
 ): ComposerKey {
   if (e.key === 'Tab' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-    return canSwitch ? 'switchKind' : null;
+    return can.canSwitch ? 'switchKind' : null;
   }
-  if (isSubmitChord(e)) return e.shiftKey ? 'sendNow' : 'submit';
+  if (isSubmitChord(e)) return e.shiftKey && can.canSend ? 'sendNow' : 'submit';
   return e.key === 'Escape' ? 'cancel' : null;
 }
 
@@ -161,7 +162,7 @@ export function CommentInputBar({
             e.stopPropagation();
             // An open @mention list takes ↑↓ ↵ ⇥ Esc first.
             if (mention.onKeyDown(e)) return;
-            const act = composerKey(e, !!kind && !!pickKind);
+            const act = composerKey(e, { canSwitch: !!kind && !!pickKind, canSend: !!sendNow });
             if (!act) return;
             e.preventDefault();
             if (act === 'switchKind') {

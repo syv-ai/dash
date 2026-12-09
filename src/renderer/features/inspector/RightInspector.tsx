@@ -68,6 +68,7 @@ import {
   prsTabShown,
   taskPrList,
   useReviewTally,
+  showReviewNotes,
 } from '@renderer/features/review';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { setShellDrawerAnimating, useShellDrawer } from './shellDrawer';
@@ -353,6 +354,7 @@ export function RightInspector({
       showNarrow: () => onShow({ terminal: false }),
       unfoldList: () => useListFold.getState().setListFolded(false),
       focusSheet: (details) => clock.after(0, () => focus.land(details ? 'details' : 'list')),
+      showNotes: showReviewNotes,
     }),
   });
 

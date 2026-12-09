@@ -1,5 +1,6 @@
 import type { FilesScope } from '@renderer/features/git';
 import type { Command, Handlers } from '@renderer/state/keyboard';
+import { NOTES_SEND } from '@renderer/features/comments';
 import type { SidebarView, TabView } from './sidebarState';
 
 export const VIEW_FILES = 'view.files';
@@ -41,6 +42,8 @@ export interface ViewShell {
   unfoldList(): void;
   /** Focus the sheet once the view picked shows: Details' pane, or the list's. */
   focusSheet(details: boolean): void;
+  /** Threads on its notes tray, Send all to take focus as it shows (review mode). */
+  showNotes(): void;
 }
 
 /**
@@ -51,9 +54,12 @@ export interface ViewShell {
  * are the one view on either side of its switch.
  */
 export function viewHandlers(shell: ViewShell): Handlers {
-  const reveal = (details: boolean) => {
+  const unfold = () => {
     if (shell.layout === 'collapsed') shell.showNarrow();
     else if (shell.layout === 'expanded') shell.unfoldList();
+  };
+  const reveal = (details: boolean) => {
+    unfold();
     shell.focusSheet(details);
   };
   const show = (to: TabView, scope?: FilesScope) =>
@@ -82,5 +88,14 @@ export function viewHandlers(shell: ViewShell): Handlers {
       if (shell.view !== 'details') shell.toggleDetails();
       reveal(true);
     },
+    // Review mode's notes tray is Threads'; outside it the editor's "n to
+    // send" holds the tray. The tray takes focus itself, on its Send all.
+    [NOTES_SEND]: shell.tabs.includes('threads')
+      ? () => {
+          shell.select('threads');
+          unfold();
+          shell.showNotes();
+        }
+      : undefined,
   };
 }

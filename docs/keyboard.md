@@ -89,8 +89,8 @@ chord is still in the palette (`>`), and Settings can bind one.
   active from the pane it opened from (`goToRows`,
   `features/palette/goToPlaces.ts`), and a pick runs one as the palette does,
   once focus is back. A view shows a collapsed sidebar narrow, never expanded.
-- Escape closes it, and focus goes back where it was. With nowhere to go (no
-  task on screen) the chord leaves the key alone.
+- Escape or the chord again closes it, and focus goes back where it was. With
+  nowhere to go (no task on screen) the chord leaves the key alone.
 
 ## Notes
 
@@ -102,16 +102,20 @@ chord is still in the palette (`>`), and Settings can bind one.
 - No note on the lines: the composer opens there with focus in it. Shift+Tab
   switches note ⇄ comment where comments can be written; ⌘↵ saves, ⌘⇧↵ saves
   and types the note into the agent's prompt (focus goes there, for its
-  Enter); Escape cancels. A save or a cancel gives the keys back to the code,
-  where the cursor was.
+  Enter; on a comment it saves); Escape cancels. A save or a cancel gives the
+  keys back to the code, where the cursor was. ⌘. anywhere while a composer
+  is open (a fresh one or an edit) goes back to it and opens nothing new, so
+  nothing typed is lost.
 - A note there: a menu under its lines with Edit, Send to agent, Make it a
   comment / note (where it can be one) and Delete. Escape closes it, back to
   the code.
 - The code answers ⌘. and, outside a PR view, the steps (`paneKeys` in
   `features/review/diff/paneBinding.ts`, over the comments binding's
   `noteHere` and `noteStep`); a PR file's toolbar answers the steps there.
-- Send notes (palette only) opens the "n to send" tray with Send all focused;
-  Enter on a note goes to it.
+- Send notes (palette only) shows the notes tray with Send all focused: in
+  review mode Threads' Notes (the sidebar's `viewHandlers`), elsewhere the
+  editor's "n to send", whose Escape gives focus back where it was. Enter on
+  a note goes to it.
 
 ## Moving between panes
 
@@ -199,6 +203,9 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
   takes it outside the terminal and outside plain text fields. A command
   reachable from the terminal has a Ctrl+Shift or Ctrl+Alt chord first, and
   may have a bare Ctrl one after it (`task.new`: Ctrl+Shift+N, Ctrl+N).
+- Linux: IBus may claim Ctrl+. and Ctrl+Shift+E for its emoji picker, so Note
+  on these lines and Go to… never reach Dash there (not verified on a Linux
+  desktop). Both are rebindable in Settings → Keybindings.
 
 ## Who gets a key
 

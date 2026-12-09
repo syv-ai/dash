@@ -42,10 +42,12 @@ export const useGoTo = create<{ open: boolean; closing: boolean; box: number }>(
   box: 0,
 }));
 
-/** Open the box; one already open stays, and one fading is replaced by a new one. */
-export function openGoTo(): void {
+/** Close the open box, as ⌘K closes the palette; open one otherwise, a fading one replaced by a new one. */
+export function toggleGoTo(): void {
   useGoTo.setState((s) =>
-    s.open && !s.closing ? s : { open: true, closing: false, box: s.box + 1 },
+    s.open && !s.closing
+      ? { open: false, closing: false }
+      : { open: true, closing: false, box: s.box + 1 },
   );
 }
 

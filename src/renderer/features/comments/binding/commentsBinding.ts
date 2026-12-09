@@ -63,6 +63,8 @@ export function createCommentsBinding(page: Page) {
   /** The comment whose menu ⌘. opened at its lines. */
   const menu = createSignal<string | null>(null);
   const zones = createViewzones(page);
+  /** Puts the keys in the open draft's field; the overlay drawing it gives it. */
+  let focusDraft: (() => void) | null = null;
 
   /** What the bound widget offers; null while none is. */
   let bound: {
@@ -261,6 +263,13 @@ export function createCommentsBinding(page: Page) {
         here() {
           if (!enabled() || !modified.getModel()) return undefined;
           return () => {
+            const open = composer.get();
+            // A draft open elsewhere keeps what is typed in it: the keys go back there.
+            if (open.range && !open.dragging) {
+              modified.revealLineInCenter(open.range.start, monaco.editor.ScrollType.Smooth);
+              focusDraft?.();
+              return;
+            }
             const sel = modified.getSelection();
             if (!sel) return;
             const what = noteHere(live.get(), selectionLines(sel));
@@ -392,6 +401,14 @@ export function createCommentsBinding(page: Page) {
     /** The next (1) or previous (-1) note or comment of the view, from the cursor, across files; absent with none. */
     noteStep(dir: 1 | -1): (() => void) | undefined {
       return bound?.step(dir);
+    },
+
+    /** How to put the keys in the open draft's field, from what draws it; returns its release. */
+    focusDraftWith(focus: () => void): () => void {
+      focusDraft = focus;
+      return () => {
+        if (focusDraft === focus) focusDraft = null;
+      };
     },
 
     /** Keys back in the code, at its cursor as it was. */

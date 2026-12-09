@@ -648,6 +648,23 @@ describe('⌘. and the note steps', () => {
     expect(mount({ activeTaskId: null }).binding.noteHere()).toBeUndefined();
   });
 
+  it('with a draft open, fresh or an edit, goes back to it and opens nothing new', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const pane = mount();
+    const focusDraft = vi.fn();
+    pane.binding.focusDraftWith(focusDraft);
+    pane.binding.compose({ start: 10, end: 10 });
+    select(pane, 3);
+    pane.binding.noteHere()!();
+    expect(pane.binding.composer.get().range).toEqual({ start: 10, end: 10 });
+    expect(pane.binding.menu.get()).toBeNull();
+    pane.binding.beginEdit(pane.binding.live.get()[0]!);
+    select(pane, 20);
+    pane.binding.noteHere()!();
+    expect(pane.binding.composer.get().editing?.id).toBe('c1');
+    expect(focusDraft).toHaveBeenCalledTimes(2);
+  });
+
   it('a cancel or a save gives the keys back to the code', () => {
     const pane = mount();
     pane.binding.compose({ start: 4, end: 4 });

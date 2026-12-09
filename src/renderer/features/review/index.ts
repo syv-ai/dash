@@ -18,6 +18,7 @@ export {
 /** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds. */
 export { taskRelevant } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
+export { showReviewNotes } from './sendAllAsk';
 export type { ReviewSurface } from './reviewMode';
 export { useReviewCheckout } from './liveCheckout';
 export { reviewModule } from './module';

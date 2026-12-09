@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
+import { commentCommands, NOTES_SEND } from '@renderer/features/comments';
 import { inspectorCommands, viewHandlers, type ViewShell } from '../commands';
 
 /*
@@ -11,7 +12,7 @@ import { inspectorCommands, viewHandlers, type ViewShell } from '../commands';
 
 const teardowns: Teardown[] = [];
 beforeEach(() => {
-  teardowns.push(commands.register(inspectorCommands));
+  teardowns.push(commands.register([...inspectorCommands, ...commentCommands]));
 });
 afterEach(() => {
   for (const teardown of teardowns.splice(0).reverse()) teardown();
@@ -33,6 +34,7 @@ function sidebar(over: Partial<ViewShell> = {}) {
     showNarrow: vi.fn(),
     unfoldList: vi.fn(),
     focusSheet: vi.fn(),
+    showNotes: vi.fn(),
     ...over,
   };
   teardowns.push(commands.offer(() => viewHandlers(shell)));
@@ -115,5 +117,22 @@ describe('the view commands', () => {
 
   it('every view command is inert with no task sidebar on screen', () => {
     expect(inspectorCommands.filter((c) => commands.run(c.id, null))).toEqual([]);
+  });
+});
+
+describe('Send notes', () => {
+  it('in review mode shows Threads on its notes, a collapsed sidebar narrow, with no landing in the list', () => {
+    const shell = sidebar({ tabs: REVIEW, view: 'overview', scope: null, layout: 'collapsed' });
+    expect(commands.run(NOTES_SEND, null)).toBe(true);
+    expect(shell.select).toHaveBeenCalledWith('threads');
+    expect(shell.showNarrow).toHaveBeenCalledOnce();
+    expect(shell.showNotes).toHaveBeenCalledOnce();
+    expect(shell.focusSheet).not.toHaveBeenCalled();
+  });
+
+  it('outside review mode the sidebar leaves it to the editor’s tray', () => {
+    const shell = sidebar();
+    expect(commands.run(NOTES_SEND, null)).toBe(false);
+    expect(shell.showNotes).not.toHaveBeenCalled();
   });
 });

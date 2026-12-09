@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Bot, MessageSquare, Send, Trash2, Undo2 } from 'lucide-react';
 import { canPromote } from '@shared/diffComments';
 import type { DiffComment } from '@shared/diffComments';
@@ -10,6 +10,7 @@ import { groupByPath, trayNotes } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
 import { sendComments } from '@renderer/features/comments/browser';
 import { lineLabel } from '@renderer/lib';
+import { useSendAllAsk } from './sendAllAsk';
 
 /**
  * The task's notes to the agent from every view, by file: To send (typed into the task's
@@ -18,12 +19,9 @@ import { lineLabel } from '@renderer/lib';
  */
 export function NotesTray({
   taskId,
-  focusSend = false,
   onNavigate,
 }: {
   taskId: string;
-  /** Send all takes focus as the tray shows (Send notes from the palette). */
-  focusSend?: boolean;
   /** Show a note where it was written (its view and file). */
   onNavigate: (scope: string, path: string, commentId: string) => void;
 }) {
@@ -32,6 +30,17 @@ export function NotesTray({
   const toSend = useSectionOpen('notes.unsent', true);
   const sentOpen = useSectionOpen('notes.sent', false);
   const { unsent, sent } = useMemo(() => trayNotes(byFile), [byFile]);
+  // Send notes (the palette's): Send all takes focus as the tray shows, or
+  // at once in the one showing, the ref attached again as the ask changes.
+  const asked = useSendAllAsk((s) => s.asked);
+  const sendAll = useCallback(
+    (el: HTMLButtonElement | null) => {
+      if (!el || !asked) return;
+      el.focus();
+      useSendAllAsk.setState({ asked: false });
+    },
+    [asked],
+  );
   if (!ownTask || unsent.length + sent.length === 0) {
     return <p className="type-caption px-2.5 pt-2">No notes yet.</p>;
   }
@@ -47,9 +56,9 @@ export function NotesTray({
           {...toSend}
           action={
             <Button
+              ref={sendAll}
               size="sm"
               variant="secondary"
-              autoFocus={focusSend}
               onClick={() => send(unsent.map((c) => c.id))}
             >
               <Send size={14} strokeWidth={1.8} />

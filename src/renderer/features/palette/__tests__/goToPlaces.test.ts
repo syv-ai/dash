@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
 import { inspectorCommands, viewHandlers, type ViewShell } from '@renderer/features/inspector';
-import { goToClosed, goToClosing, goToRows, openGoTo, pickedBy, useGoTo } from '../goToPlaces';
+import { goToClosed, goToClosing, goToRows, pickedBy, toggleGoTo, useGoTo } from '../goToPlaces';
 
 /*
  * What Go to… lists for the task on screen, each place answered by the
@@ -46,6 +46,7 @@ function sidebar(over: Partial<ViewShell>) {
     showNarrow: vi.fn(),
     unfoldList: vi.fn(),
     focusSheet: vi.fn(),
+    showNotes: vi.fn(),
     ...over,
   };
   teardowns.push(commands.offer(() => viewHandlers(shell)));
@@ -123,18 +124,19 @@ describe('a letter', () => {
 });
 
 describe('the box', () => {
-  it('opens once: the chord again leaves the open box be', () => {
+  it('opens on the chord, and the chord again closes it', () => {
     useGoTo.setState({ open: false, closing: false, box: 0 });
-    openGoTo();
-    openGoTo();
+    toggleGoTo();
     expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 1 });
+    toggleGoTo();
+    expect(useGoTo.getState().open).toBe(false);
   });
 
   it('opened while the last fades is a new box, which the old one’s end leaves open', () => {
     useGoTo.setState({ open: false, closing: false, box: 0 });
-    openGoTo();
+    toggleGoTo();
     goToClosing(1);
-    openGoTo();
+    toggleGoTo();
     goToClosed(1);
     expect(useGoTo.getState()).toEqual({ open: true, closing: false, box: 2 });
     goToClosing(2);

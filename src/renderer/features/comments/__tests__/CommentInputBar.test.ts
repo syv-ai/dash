@@ -21,16 +21,27 @@ describe('otherKind', () => {
 
 describe('the composer’s keys', () => {
   it('Shift+Tab switches note ⇄ comment where both can be written, and leaves the field elsewhere', () => {
-    expect(composerKey(key('Tab', { shiftKey: true }), true)).toBe('switchKind');
-    expect(composerKey(key('Tab', { shiftKey: true }), false)).toBeNull();
-    expect(composerKey(key('Tab', { shiftKey: true, metaKey: true }), true)).toBeNull();
-    expect(composerKey(key('Tab'), true)).toBeNull();
+    const both = { canSwitch: true, canSend: true };
+    expect(composerKey(key('Tab', { shiftKey: true }), both)).toBe('switchKind');
+    expect(composerKey(key('Tab', { shiftKey: true }), { ...both, canSwitch: false })).toBeNull();
+    expect(composerKey(key('Tab', { shiftKey: true, metaKey: true }), both)).toBeNull();
+    expect(composerKey(key('Tab'), both)).toBeNull();
   });
 
   it('⌘↵ saves, ⌘⇧↵ saves and sends, Escape cancels', () => {
-    expect(composerKey(key('Enter', { metaKey: true }), true)).toBe('submit');
-    expect(composerKey(key('Enter', { metaKey: true, shiftKey: true }), true)).toBe('sendNow');
-    expect(composerKey(key('Escape'), true)).toBe('cancel');
-    expect(composerKey(key('N', { metaKey: true, shiftKey: true }), true)).toBeNull();
+    const both = { canSwitch: true, canSend: true };
+    expect(composerKey(key('Enter', { metaKey: true }), both)).toBe('submit');
+    expect(composerKey(key('Enter', { metaKey: true, shiftKey: true }), both)).toBe('sendNow');
+    expect(composerKey(key('Escape'), both)).toBe('cancel');
+    expect(composerKey(key('N', { metaKey: true, shiftKey: true }), both)).toBeNull();
+  });
+
+  it('⌘⇧↵ saves where nothing can be sent (a comment)', () => {
+    expect(
+      composerKey(key('Enter', { metaKey: true, shiftKey: true }), {
+        canSwitch: true,
+        canSend: false,
+      }),
+    ).toBe('submit');
   });
 });

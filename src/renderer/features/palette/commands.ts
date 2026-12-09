@@ -1,7 +1,7 @@
 import type { StoreModule } from '@renderer/platform';
 import { commands, focus, type Command } from '@renderer/state/keyboard';
 import { type PaletteMode, useUi } from '@renderer/state/ui';
-import { goToRows, openGoTo } from './goToPlaces';
+import { goToRows, toggleGoTo } from './goToPlaces';
 
 /** Open the box in `mode`, turn an open one to it, or close it when it already shows it. */
 function toggle(mode: PaletteMode): void {
@@ -41,7 +41,7 @@ export const paletteCommands: readonly Command[] = [
     keys: { darwin: ['Meta+e'], other: ['Ctrl+Shift+e', 'Ctrl+e'] },
     // Nowhere to go (no task on screen): the key stays the focused element's.
     enabled: () => goToRows(focus.pane()?.id ?? null).length > 0,
-    run: openGoTo,
+    run: toggleGoTo,
   },
 ];
 

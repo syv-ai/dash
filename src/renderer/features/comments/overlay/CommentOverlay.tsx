@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useCallback, type CSSProperties } from 'react';
 import { cn } from '@renderer/lib';
 import type { BoundEditor } from '@renderer/features/editor';
 import { useSignal } from '@renderer/features/editor';
@@ -110,6 +110,16 @@ function Bubbles({
   const onEditComment = binding.beginEdit;
   const onCancelDraft = binding.cancel;
   const toggleGroup = vz.toggle;
+  // ⌘. elsewhere with a draft open puts the keys back in its field.
+  const holdDraft = useCallback(
+    (el: HTMLDivElement | null) =>
+      el
+        ? binding.focusDraftWith(() =>
+            el.querySelector<HTMLElement>('[data-diff-comment-input]')?.focus(),
+          )
+        : undefined,
+    [binding],
+  );
 
   const groups = anchorGroups(liveComments);
   // The box waits for the gutter drag to end, so it doesn't take the focus.
@@ -175,7 +185,7 @@ function Bubbles({
     : 0;
 
   return (
-    <div className="contents" style={box}>
+    <div ref={holdDraft} className="contents" style={box}>
       <NoteMenu
         comment={menuOn}
         top={menuTop}

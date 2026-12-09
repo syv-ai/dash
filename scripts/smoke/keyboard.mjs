@@ -14,7 +14,7 @@
 // shown pane and the direction commands land in a pane or leave focus be.
 // Go to… (⌘E) and a letter show History and Files from the terminal with
 // focus on the list's row, and from there Space, Enter and Escape go as on
-// any row; Escape in the box gives focus back. The
+// any row; Escape in the box, or its chord again, gives focus back. The
 // next-tab chord steps the editor's tabs, and a closed tab reopens. Ctrl+Tab
 // held lists the tasks and switches only on Ctrl's release (switcherChecks).
 // CDP's keys reach the page only, never the native menu, so this checks the
@@ -647,6 +647,18 @@ async function goTo({ run, check, press }, pinned) {
   );
   await press(GO_TO);
   await run(`await until(() => ${rows}.length > 0);`);
+  await press(GO_TO);
+  const toggled = await run(`
+    await until(() => !${box});
+    await wait(200);
+    return { open: !!${box}, agent: document.activeElement === agentInput() };
+  `);
+  check(
+    !toggled.open && toggled.agent,
+    `keyboard: Go to…'s chord again closes it, focus back in the terminal (${JSON.stringify(toggled)})`,
+  );
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
   await press(letter('h'));
   const history = await run(`
     await until(() => ${focused}.tree === 'History');
@@ -807,7 +819,9 @@ const SUBMIT = {
  * note and gives the keys back to the code; ⌘. on it opens its menu, Edit
  * turns it into the composer, ⌘⇧↵ saves it and types it into the agent's
  * prompt, where focus goes for its Enter. Escape in a composer cancels back
- * to the line.
+ * to the line. Send notes focuses the editor tray's Send all, and Escape
+ * there gives the keys back to the code; ⌘. on another line with a draft
+ * open goes back to the draft.
  */
 async function noteChecks({ run, check, press, send }) {
   const helpers = `
@@ -847,6 +861,53 @@ async function noteChecks({ run, check, press, send }) {
   check(
     composing.field && saved.line === 1 && saved.back && saved.at === 1,
     `keyboard: ⌘. opens the composer on the line, ⌘↵ saves the note and gives the keys back there (${JSON.stringify({ composing, saved })})`,
+  );
+
+  // Send notes opens the editor's tray on Send all; Escape gives the keys back to the code.
+  await run(`window.__dashSmoke.runCommand('notes.send');`);
+  const tray = await run(`
+    const sendAll = () => [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === 'Send all');
+    await until(() => sendAll() && document.activeElement === sendAll());
+    return { sendAll: !!sendAll() && document.activeElement === sendAll() };
+  `);
+  await press(ESCAPE);
+  const trayGone = await run(`${helpers}
+    await until(() => code());
+    return { code: !!code(), at: code()?.getPosition()?.lineNumber ?? null };
+  `);
+  check(
+    tray.sendAll && trayGone.code && trayGone.at === 1,
+    `keyboard: Send notes focuses the tray's Send all, and Escape gives the keys back to the code (${JSON.stringify({ tray, trayGone })})`,
+  );
+
+  // ⌘. elsewhere with a draft open goes back to the draft, its text kept.
+  await run(`${helpers}
+    window.__dashSmokeCode = code();
+    code()?.setPosition({ lineNumber: 2, column: 1 });
+  `);
+  await press(NOTE);
+  await run(`${helpers} await until(() => field() === document.activeElement);`);
+  await send('Input.insertText', { text: 'half typed' });
+  await run(`${helpers}
+    const ed = window.__dashSmokeCode;
+    delete window.__dashSmokeCode;
+    ed?.focus();
+    ed?.setPosition({ lineNumber: 1, column: 1 });
+    await until(() => code());
+  `);
+  await press(NOTE);
+  const draft = await run(`${helpers}
+    await until(() => field() === document.activeElement);
+    await wait(200);
+    return { field: field() === document.activeElement, text: field()?.value ?? null, menu: !!menu() };
+  `);
+  check(
+    draft.field && draft.text === 'half typed' && !draft.menu,
+    `keyboard: ⌘. on another line with a draft open goes back to the draft, its text kept (${JSON.stringify(draft)})`,
+  );
+  await press(ESCAPE);
+  await run(
+    `${helpers} await until(() => !field() && code()); code()?.setPosition({ lineNumber: 1, column: 1 });`,
   );
 
   await press(NOTE);
