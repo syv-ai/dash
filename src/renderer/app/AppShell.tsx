@@ -13,7 +13,7 @@ import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
-import { PaletteHost } from '@renderer/features/palette/views';
+import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
 import {
   AdoSetupHost,
@@ -175,6 +175,7 @@ export function App() {
       <TaskSettingsHost />
       <ProjectSettingsHost />
       <PaletteHost />
+      <GoToHost />
       <TaskSwitcherOverlay />
       <SettingsHost />
       <DeleteTaskHost />

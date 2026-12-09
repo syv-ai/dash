@@ -79,6 +79,17 @@ function shellCommands(layout: LayoutActions): readonly Command[] {
       run: () => layout.toggleShellDrawer(),
     },
     {
+      id: 'pane.shell',
+      label: 'Focus shell',
+      category: 'Navigation',
+      enabled: () => useProjects.getState().activeTaskId !== null,
+      run: () => {
+        layout.showShellDrawer();
+        // The drawer may still be opening: the landing waits for it.
+        focus.land('drawer');
+      },
+    },
+    {
       id: 'window.close',
       label: 'Close window',
       category: 'Window',

@@ -70,8 +70,9 @@ describe('menuModel', () => {
       expect(lines(model().file)).toEqual(['tab.close', 'window.close', '-', 'task.new']);
     });
 
-    it('Go is the panes, the views, then the tasks', () => {
+    it('Go is Go to…, the panes, the views, then the tasks', () => {
       expect(lines(model().go)).toEqual([
+        'pane.goTo',
         'pane.terminal',
         'pane.next',
         'pane.prev',
@@ -81,6 +82,7 @@ describe('menuModel', () => {
         'pane.down',
         '-',
         'view.files',
+        'view.changes',
         'view.history',
         'view.agent',
         'view.prs',

@@ -19,6 +19,7 @@ const FILE: Groups = [
 
 const GO: Groups = [
   [
+    { id: 'pane.goTo', label: 'Go To…' },
     { id: 'pane.terminal', label: 'Terminal' },
     { id: 'pane.next', label: 'Next Pane' },
     { id: 'pane.prev', label: 'Previous Pane' },
@@ -29,6 +30,7 @@ const GO: Groups = [
   ],
   [
     { id: 'view.files', label: 'Files' },
+    { id: 'view.changes', label: 'Changes' },
     { id: 'view.history', label: 'History' },
     { id: 'view.agent', label: 'Agent' },
     { id: 'view.prs', label: 'Pull Requests' },

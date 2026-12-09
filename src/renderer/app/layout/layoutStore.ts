@@ -575,6 +575,16 @@ export function createLayout() {
       else panel.collapse();
     },
 
+    /** The task's terminal drawer open: a railed sidebar shows narrow with it, as the rail's Terminal does. */
+    showShellDrawer() {
+      if (inspector?.isCollapsed()) {
+        actions.showInspectorNarrow({ terminal: true });
+        return;
+      }
+      const drawer = shellDrawerPanel.current;
+      if (drawer?.isCollapsed()) deps.expandShellDrawer(drawer);
+    },
+
     /** The active task's editor goes narrow, kept out of sight. */
     narrowEditor() {
       const task = selectActiveTask(useProjects.getState());

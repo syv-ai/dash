@@ -7,11 +7,27 @@ import { fieldSurfaceWithin, menuItem } from './styles';
 /**
  * shadcn Command over `cmdk`: the searchable, groupable list behind comboboxes
  * (inside `PopoverContent`) and the ⌘K palette. Transparent itself; the
- * surrounding surface supplies the raised background.
+ * surrounding surface supplies the raised background. `autoFocus`: a list
+ * with no input takes focus as it mounts, so its keys steer it (inside a
+ * dialog, before the dialog would focus its card).
  */
-export function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
+export function Command({
+  className,
+  autoFocus = false,
+  ref,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive> & { autoFocus?: boolean }) {
+  const setRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (autoFocus) node?.focus({ preventScroll: true });
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [autoFocus, ref],
+  );
   return (
     <CommandPrimitive
+      ref={setRef}
       // The root takes focus only to steer the list's keys (tabIndex -1): no ring.
       className={cn('flex h-full w-full flex-col overflow-hidden text-ink outline-none', className)}
       {...props}

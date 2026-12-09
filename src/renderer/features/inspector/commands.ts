@@ -1,3 +1,4 @@
+import type { FilesScope } from '@renderer/features/git';
 import type { Command, Handlers } from '@renderer/state/keyboard';
 import type { SidebarView, TabView } from './sidebarState';
 
@@ -5,17 +6,19 @@ export const VIEW_FILES = 'view.files';
 export const VIEW_HISTORY = 'view.history';
 export const VIEW_AGENT = 'view.agent';
 export const VIEW_PRS = 'view.prs';
+export const VIEW_CHANGES = 'view.changes';
 export const VIEW_FILES_SCOPE = 'view.filesScope';
 export const VIEW_DETAILS = 'view.details';
 
 /** The task sidebar's views, palette-only: the mounted sidebar answers each (`viewHandlers`). */
 export const inspectorCommands: readonly Command[] = [
   { id: VIEW_FILES, label: 'Show Files', category: 'Task sidebar' },
+  { id: VIEW_CHANGES, label: 'Show changes', category: 'Task sidebar' },
   { id: VIEW_HISTORY, label: 'Show History', category: 'Task sidebar' },
   { id: VIEW_AGENT, label: 'Show Agent', category: 'Task sidebar' },
   { id: VIEW_PRS, label: 'Show PRs', category: 'Task sidebar' },
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
-  { id: VIEW_DETAILS, label: 'Show or hide details', category: 'Task sidebar' },
+  { id: VIEW_DETAILS, label: 'Show details', category: 'Task sidebar' },
 ];
 
 /** The task sidebar's state: on its rail, one column, or the editor beside the list. */
@@ -27,10 +30,10 @@ export interface ViewShell {
   /** The views its tabs offer now: normal mode's or review mode's. */
   tabs: readonly SidebarView[];
   view: SidebarView;
-  /** Files lists all files or the changes (normal mode, with git). */
-  scoped: boolean;
+  /** What Files lists, where it has the switch (normal mode, with git); null: no switch. */
+  scope: FilesScope | null;
   select(view: TabView): void;
-  flipScope(): void;
+  pickScope(scope: FilesScope): void;
   toggleDetails(): void;
   /** Show the collapsed sidebar narrow, as a click on its rail does. */
   showNarrow(): void;
@@ -41,10 +44,11 @@ export interface ViewShell {
 }
 
 /**
- * The view commands' answers. A view's chord shows it and puts focus in its
- * list; a collapsed sidebar shows narrow, as its rail's click does, and none
- * ever expands the sidebar on its own. A view with no tab now (PRs with no PR,
- * Agent in review mode) leaves the key alone.
+ * The view commands' answers. A view's command shows it and puts focus in
+ * its list; a collapsed sidebar shows narrow, as its rail's click does, and
+ * none ever expands the sidebar on its own. A view with no tab now (PRs with
+ * no PR, Agent in review mode) leaves the command inert. Files and changes
+ * are the one view on either side of its switch.
  */
 export function viewHandlers(shell: ViewShell): Handlers {
   const reveal = (details: boolean) => {
@@ -52,29 +56,31 @@ export function viewHandlers(shell: ViewShell): Handlers {
     else if (shell.layout === 'expanded') shell.unfoldList();
     shell.focusSheet(details);
   };
-  const show = (to: TabView) =>
+  const show = (to: TabView, scope?: FilesScope) =>
     shell.tabs.includes(to)
       ? () => {
           shell.select(to);
+          if (scope && shell.scope !== null) shell.pickScope(scope);
           reveal(false);
         }
       : undefined;
+  const { scope } = shell;
   return {
-    [VIEW_FILES]: show('files'),
+    [VIEW_FILES]: show('files', 'all'),
+    [VIEW_CHANGES]: scope === null ? undefined : show('files', 'changed'),
     [VIEW_HISTORY]: show('history'),
     [VIEW_AGENT]: show('agent'),
     [VIEW_PRS]: show('prs'),
     [VIEW_FILES_SCOPE]:
-      shell.scoped && shell.view === 'files'
+      scope !== null && shell.view === 'files'
         ? () => {
-            shell.flipScope();
+            shell.pickScope(scope === 'all' ? 'changed' : 'all');
             reveal(false);
           }
         : undefined,
     [VIEW_DETAILS]: () => {
-      const toDetails = shell.view !== 'details';
-      shell.toggleDetails();
-      reveal(toDetails);
+      if (shell.view !== 'details') shell.toggleDetails();
+      reveal(true);
     },
   };
 }

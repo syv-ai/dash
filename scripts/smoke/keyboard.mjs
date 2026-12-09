@@ -12,8 +12,9 @@
 // line when focus came by key, and not when it came by a press. The terminal
 // chord goes to the agent and back to the row it left; the walk visits every
 // shown pane and the direction commands land in a pane or leave focus be.
-// The view commands show History and Files from the terminal with focus on the
-// list's row, and from there Space, Enter and Escape go as on any row. The
+// Go to… (⌘E) and a letter show History and Files from the terminal with
+// focus on the list's row, and from there Space, Enter and Escape go as on
+// any row; Escape in the box gives focus back. The
 // next-tab chord steps the editor's tabs, and a closed tab reopens. Ctrl+Tab
 // held lists the tasks and switches only on Ctrl's release (switcherChecks).
 // CDP's keys reach the page only, never the native menu, so this checks the
@@ -145,7 +146,7 @@ export async function keyboardChecks(ctx) {
   await typeAhead(ctx, run);
   await paneLine({ run, check, press, send });
   await paneTravel({ run, check, press });
-  await viewChords({ run, check, press }, pinned);
+  await goTo({ run, check, press }, pinned);
   await tabKeys({ run, check, press });
   await paletteChecks({ run, check, press, send });
 }
@@ -589,14 +590,32 @@ async function paneTravel({ run, check, press }) {
 }
 
 const SHIFT = 8;
+/** Go to…: ⌘E on macOS, Ctrl+Shift+E elsewhere (the one that works from the terminal). */
+const GO_TO = {
+  key: mac ? 'e' : 'E',
+  code: 'KeyE',
+  windowsVirtualKeyCode: 69,
+  modifiers: mac ? META : CTRL | SHIFT,
+};
+/** A plain letter, as typed. */
+const letter = (c) => ({
+  key: c,
+  text: c,
+  code: `Key${c.toUpperCase()}`,
+  windowsVirtualKeyCode: c.toUpperCase().charCodeAt(0),
+});
 
 /**
- * From the agent terminal, the History command shows History with focus on its
- * row, and the Files command Files; from a change's row Space previews, Enter
- * goes into the editor and Escape comes back to it, the spec's chain end to end.
- * `pinned`: the change Enter kept open earlier.
+ * Go to… from the agent terminal lists the task's places; H picks History
+ * with focus on its row, and Escape in the box gives focus back where it was.
+ * C from the terminal shows Files on the changes; from a change's row Space
+ * previews, Enter goes into the editor and Escape comes back to it, the
+ * spec's chain end to end. S lands in the shell drawer. `pinned`: the
+ * change Enter kept open earlier.
  */
-async function viewChords({ run, check, press }, pinned) {
+async function goTo({ run, check, press }, pinned) {
+  const box = `document.querySelector('[role=dialog][aria-label="Go to"]')`;
+  const rows = `[...(${box}?.querySelectorAll('[cmdk-item]') ?? [])].map((r) => r.textContent)`;
   const focused = `({
     pane: document.activeElement?.closest('[data-pane]')?.dataset.pane ?? null,
     role: document.activeElement?.getAttribute('role') ?? null,
@@ -604,16 +623,39 @@ async function viewChords({ run, check, press }, pinned) {
     key: document.activeElement?.dataset.key ?? null,
   })`;
   await run(`agentInput()?.focus();`);
-  await run(`__dashSmoke.runCommand('view.history');`);
+  await press(GO_TO);
+  const listed = await run(`await until(() => ${rows}.length > 0); return ${rows};`);
+  check(
+    ['TerminalT', 'FilesF', 'ChangesC', 'HistoryH', 'DetailsD', 'ShellS'].every((r) =>
+      listed.includes(r),
+    ),
+    `keyboard: Go to… lists the task's places, each with its letter (${JSON.stringify(listed)})`,
+  );
+  await press(ESCAPE);
+  const kept = await run(`
+    await until(() => !${box});
+    await wait(200);
+    return { open: !!${box}, agent: document.activeElement === agentInput() };
+  `);
+  check(
+    !kept.open && kept.agent,
+    `keyboard: Escape closes Go to… and gives focus back to the terminal (${JSON.stringify(kept)})`,
+  );
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
+  await press(letter('h'));
   const history = await run(`
     await until(() => ${focused}.tree === 'History');
     return ${focused};
   `);
   check(
     history.pane === 'list' && history.role === 'treeitem' && history.tree === 'History',
-    `keyboard: the History command from the terminal shows History, focus on its row (${JSON.stringify(history)})`,
+    `keyboard: Go to… and H from the terminal show History, focus on its row (${JSON.stringify(history)})`,
   );
-  await run(`__dashSmoke.runCommand('view.files');`);
+  await run(`agentInput()?.focus();`);
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
+  await press(letter('c'));
   const files = await run(`
     await until(() => ${focused}.role === 'treeitem' && ${focused}.tree !== 'History');
     await wait(200);
@@ -622,7 +664,7 @@ async function viewChords({ run, check, press }, pinned) {
   if (
     !check(
       files.pane === 'list' && files.role === 'treeitem' && files.tree !== 'History',
-      `keyboard: the Files command shows Files, focus on a row of its list (${JSON.stringify(files)})`,
+      `keyboard: Go to… and C show Files on the changes, focus on a row of its list (${JSON.stringify(files)})`,
     )
   )
     return;
@@ -653,10 +695,26 @@ async function viewChords({ run, check, press }, pinned) {
       shown.tabs.includes(`${file} (preview)`) &&
       entered.pane?.startsWith('editor:') &&
       back.key === row.key,
-    `keyboard: from the Files command's row, Space previews, Enter goes into the editor, Escape comes back (${JSON.stringify({ row, shown, entered, back })})`,
+    `keyboard: from that row, Space previews, Enter goes into the editor, Escape comes back (${JSON.stringify({ row, shown, entered, back })})`,
   );
   await press(ESCAPE);
   await run(`await until(() => !strip()); await wait(300);`);
+
+  // S opens the shell drawer if it is closed and lands in it; closed again after.
+  const drawerOpen = await run(`return !!document.querySelector('[data-pane=drawer] .xterm');`);
+  await press(GO_TO);
+  await run(`await until(() => ${rows}.length > 0);`);
+  await press(letter('s'));
+  const shell = await run(`
+    await until(() => ${focused}.pane === 'drawer');
+    return ${focused};
+  `);
+  check(
+    shell.pane === 'drawer',
+    `keyboard: Go to… and S land in the shell drawer (${JSON.stringify(shell)})`,
+  );
+  if (!drawerOpen) await run(`__dashSmoke.runCommand('terminal.toggleShell'); await wait(600);`);
+  await run(`document.querySelector('[data-pane=list] [role=treeitem]')?.focus();`);
 }
 
 const NEXT_TAB = mac

@@ -337,7 +337,7 @@ export function RightInspector({
       ]
     : normalViews(available).map((value) => normalTabs[value]);
 
-  // The view chords and review mode's, from wherever focus is: a view shows
+  // The view commands and review mode's, from wherever focus is: a view shows
   // and focus goes to its sheet once it has rendered (the view picked
   // replaces the one shown).
   const viewKeys = useCommandHandlers({
@@ -346,9 +346,9 @@ export function RightInspector({
       layout: railed ? 'collapsed' : expanded ? 'expanded' : 'narrow',
       tabs: viewTabs.map((t) => t.value),
       view: sidebarView,
-      scoped: hasGit && !reviewing,
+      scope: hasGit && !reviewing ? scope : null,
       select: nav.selectTab,
-      flipScope: () => pickScope(scope === 'all' ? 'changed' : 'all'),
+      pickScope,
       toggleDetails: nav.toggleDetails,
       showNarrow: () => onShow({ terminal: false }),
       unfoldList: () => useListFold.getState().setListFolded(false),
@@ -376,7 +376,7 @@ export function RightInspector({
           <IconButton
             size="sm"
             title={sidebarView === 'details' ? 'Hide details' : 'Details'}
-            shortcut={viewChords.details}
+            shortcut={sidebarView === 'details' ? undefined : viewChords.details}
             pressed={sidebarView === 'details'}
             onClick={nav.toggleDetails}
           >

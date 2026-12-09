@@ -1,6 +1,7 @@
 import type { StoreModule } from '@renderer/platform';
 import { commands, type Command } from '@renderer/state/keyboard';
 import { type PaletteMode, useUi } from '@renderer/state/ui';
+import { openGoTo } from './goToPlaces';
 
 /** Open the box in `mode`, turn an open one to it, or close it when it already shows it. */
 function toggle(mode: PaletteMode): void {
@@ -32,6 +33,13 @@ export const paletteCommands: readonly Command[] = [
     category: 'Navigation',
     keys: { darwin: ['Meta+p'], other: ['Ctrl+Shift+o', 'Ctrl+p'] },
     run: () => toggle('files'),
+  },
+  {
+    id: 'pane.goTo',
+    label: 'Go to…',
+    category: 'Navigation',
+    keys: { darwin: ['Meta+e'], other: ['Ctrl+Shift+e', 'Ctrl+e'] },
+    run: openGoTo,
   },
 ];
 

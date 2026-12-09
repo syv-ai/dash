@@ -74,6 +74,23 @@ to…) rather than one chord per action, and uses no ⌘⌥ chord by default.
 Monaco's own commands don't constrain Dash's chords. Every command without a
 chord is still in the palette (`>`), and Settings can bind one.
 
+## Go to…
+
+| Key                                            | Does                              |
+| ---------------------------------------------- | --------------------------------- |
+| ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
+
+- It lists Terminal, Editor, Files, Changes, History, Agent, PRs, Details and
+  Shell, each with the plain letter that picks it (↑↓ and Enter too), and only
+  those there are now: Changes only where Files has its switch (git, normal
+  mode), PRs while the branch has some, Editor while it has a file open.
+- Each place is a command that shows and focuses it (`pane.agent`,
+  `editor.focus`, the `view.*` commands, `pane.shell`): the box lists those
+  active from the pane it opened from (`goToRows`,
+  `features/palette/goToPlaces.ts`), and a pick runs one as the palette does,
+  once focus is back. A view shows a collapsed sidebar narrow, never expanded.
+- Escape closes it, and focus goes back where it was.
+
 ## Moving between panes
 
 | Key                 | Does                                                          |

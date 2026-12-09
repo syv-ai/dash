@@ -7,6 +7,7 @@ export const TAB_NEXT = 'tab.next';
 export const TAB_PREV = 'tab.prev';
 /** A list's action on the row under its cursor: stage or unstage a file, or in review mark it viewed. */
 export const LIST_ACT = 'list.act';
+const AGENT = 'agent';
 
 /** A move with no pane that way is inert, so the key still reaches the focused element, but in a terminal. */
 const towards = (dir: Direction): Command => ({
@@ -47,6 +48,13 @@ export const paneCommands: readonly Command[] = [
     category: 'Git',
     keys: { darwin: ['Meta+Enter'], other: ['Ctrl+Enter'] },
     panes: ['sidebarList'],
+  },
+  {
+    id: 'pane.agent',
+    label: 'Focus agent terminal',
+    category: 'Navigation',
+    enabled: () => focus.get(AGENT) !== undefined,
+    run: () => focus.land(AGENT),
   },
   towards('left'),
   towards('right'),

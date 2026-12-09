@@ -4,7 +4,7 @@ import { commands } from '@renderer/state/keyboard';
 import { inspectorCommands, viewHandlers, type ViewShell } from '../commands';
 
 /*
- * The task sidebar's view chords, through the registry as a key runs them,
+ * The task sidebar's view commands, through the registry as a key runs them,
  * answered by the sidebar on screen: a view shows and focus goes to its
  * list; a collapsed sidebar shows narrow and none ever expands.
  */
@@ -26,9 +26,9 @@ function sidebar(over: Partial<ViewShell> = {}) {
     layout: 'narrow',
     tabs: NORMAL,
     view: 'files',
-    scoped: true,
+    scope: 'changed',
     select: vi.fn(),
-    flipScope: vi.fn(),
+    pickScope: vi.fn(),
     toggleDetails: vi.fn(),
     showNarrow: vi.fn(),
     unfoldList: vi.fn(),
@@ -39,7 +39,7 @@ function sidebar(over: Partial<ViewShell> = {}) {
   return shell;
 }
 
-describe('the view chords', () => {
+describe('the view commands', () => {
   it('view.history from collapsed shows History narrow, not expanded, and focuses its list', () => {
     const shell = sidebar({ layout: 'collapsed' });
     expect(commands.run('view.history', null)).toBe(true);
@@ -71,26 +71,49 @@ describe('the view chords', () => {
     expect(shell.select).toHaveBeenCalledWith('files');
   });
 
+  it('view.files shows Files on all files, view.changes on the changes', () => {
+    const shell = sidebar({ view: 'history' });
+    commands.run('view.files', null);
+    expect(shell.select).toHaveBeenLastCalledWith('files');
+    expect(shell.pickScope).toHaveBeenLastCalledWith('all');
+    commands.run('view.changes', null);
+    expect(shell.select).toHaveBeenLastCalledWith('files');
+    expect(shell.pickScope).toHaveBeenLastCalledWith('changed');
+  });
+
+  it('with no switch (no git, review mode) view.files shows Files as it is, and view.changes is inert', () => {
+    const shell = sidebar({ scope: null });
+    expect(commands.run('view.changes', null)).toBe(false);
+    commands.run('view.files', null);
+    expect(shell.select).toHaveBeenCalledWith('files');
+    expect(shell.pickScope).not.toHaveBeenCalled();
+  });
+
   it('view.filesScope flips Files between all files and changes, only on Files with git', () => {
     const shell = sidebar();
     expect(commands.run('view.filesScope', null)).toBe(true);
-    expect(shell.flipScope).toHaveBeenCalledOnce();
+    expect(shell.pickScope).toHaveBeenCalledWith('all');
     teardowns.splice(1).forEach((t) => t());
     sidebar({ view: 'history' });
     expect(commands.run('view.filesScope', null)).toBe(false);
     teardowns.splice(1).forEach((t) => t());
-    sidebar({ scoped: false });
+    sidebar({ scope: null });
     expect(commands.run('view.filesScope', null)).toBe(false);
   });
 
-  it('view.details toggles Details and focuses the pane it shows', () => {
+  it('view.details shows Details and focuses its pane, and never hides it', () => {
     const shell = sidebar();
     commands.run('view.details', null);
     expect(shell.toggleDetails).toHaveBeenCalledOnce();
     expect(shell.focusSheet).toHaveBeenCalledWith(true);
+    teardowns.splice(1).forEach((t) => t());
+    const shown = sidebar({ view: 'details' });
+    commands.run('view.details', null);
+    expect(shown.toggleDetails).not.toHaveBeenCalled();
+    expect(shown.focusSheet).toHaveBeenCalledWith(true);
   });
 
-  it('every view chord is inert with no task sidebar on screen', () => {
+  it('every view command is inert with no task sidebar on screen', () => {
     expect(inspectorCommands.filter((c) => commands.run(c.id, null))).toEqual([]);
   });
 });

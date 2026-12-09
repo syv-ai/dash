@@ -20,6 +20,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Every list takes the same keys: Space previews, Enter opens, typing jumps to a row; ⌘↵ stages a file.
 - **Keyboard:** F6 walks the panes, and ⌘\` goes to the terminal and back.
 - **Keyboard:** ⌘⇧[ and ] step the editor's tabs, and ⌘⇧T reopens the tab closed last.
+- **Keyboard:** ⌘E (Ctrl+Shift+E) opens Go to…: a letter picks the terminal, editor, a sidebar view or the shell.
 - **Keyboard:** Holding Ctrl+Tab lists your tasks and switches when you release Ctrl, to the one highlighted.
 - **Keyboard:** ⌘K finds tasks, > in it runs any command, and ⌘P opens a file by name (Ctrl+Shift+P and Ctrl+Shift+O in a terminal).
 - **Keyboard:** Shortcuts show in tooltips and the new Go menu, and Settings lists every command and flags clashes.

@@ -196,6 +196,8 @@ export const CARD_CLASS =
 
 interface ModalProps {
   onClose: () => void;
+  /** As its exit starts: from then on, what opens it again opens a new one. */
+  onClosing?: () => void;
   /** Asked before any close starts (Escape, backdrop, a close button); false
    *  keeps the modal open, e.g. while a review posts. */
   canClose?: () => boolean;
@@ -223,6 +225,7 @@ interface ModalProps {
  */
 export function Modal({
   onClose,
+  onClosing,
   canClose,
   size,
   overflow = 'hidden',
@@ -230,7 +233,7 @@ export function Modal({
   'aria-label': ariaLabel,
   children,
 }: ModalProps) {
-  const close = useDialogClose({ onClose, canClose });
+  const close = useDialogClose({ onClose, canClose, onClosing });
   const overlay = React.useRef<HTMLDivElement>(null);
   return (
     <DialogPrimitive.Root {...close.root}>

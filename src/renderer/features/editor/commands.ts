@@ -15,8 +15,27 @@ function openEditor() {
   return task && open && !open.hidden ? task : null;
 }
 
+/** The active task with a file open in its editor's tabs, shown or not. */
+function withTabs() {
+  const task = activeTask();
+  return task && activePath(selectLayout(task.id)(useEditorTabs.getState())) !== null ? task : null;
+}
+
 /** The editor's commands that act on the active task's tabs from anywhere. */
 export const editorCommands: readonly Command[] = [
+  {
+    id: 'editor.focus',
+    label: 'Focus editor',
+    category: 'Editor',
+    enabled: () => withTabs() !== null,
+    run: () => {
+      const task = withTabs();
+      if (!task) return;
+      showEditor(task);
+      // A hidden editor mounts on the next render: the landing waits for it.
+      focus.land(editorPaneId(selectLayout(task.id)(useEditorTabs.getState()).focused));
+    },
+  },
   {
     id: 'tab.reopen',
     label: 'Reopen closed tab',
