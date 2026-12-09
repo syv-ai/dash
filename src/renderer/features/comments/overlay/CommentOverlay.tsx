@@ -11,7 +11,7 @@ import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
 import { NoteMenu } from '../NoteMenu';
 import type { NoteAction } from '../noteHere';
-import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX } from './viewzones';
+import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX, zoneAfter } from './viewzones';
 
 /**
  * How far a line's text starts past its left edge, from its leading whitespace (monospace
@@ -110,6 +110,7 @@ function Bubbles({
   const onEditComment = binding.beginEdit;
   const onCancelDraft = binding.cancel;
   const toggleGroup = vz.toggle;
+  const openMenu = (c: DiffComment) => binding.menu.set(c.id);
   // ⌘. elsewhere with a draft open puts the keys back in its field.
   const holdDraft = useCallback(
     (el: HTMLDivElement | null) =>
@@ -272,6 +273,8 @@ function Bubbles({
                 onDemote={onDemoteComment}
                 prHead={prHead}
                 onAnchor={onAnchorComment}
+                stopAfter={isCollapsed ? null : zoneAfter(anchorLine)}
+                onOpenMenu={openMenu}
               />
             </div>
             {editingComment && pendingRange && (

@@ -20,6 +20,9 @@ const NO_THREADS: PrReviewThread[] = [];
 /** The one part of a thread's overlay: its card. */
 const CARD = 'card';
 
+/** The line a thread's zone sits after: its last (0: above the file's first, for one on none). */
+export const threadAfter = (t: Pick<PrReviewThread, 'line'>): number => t.line ?? 0;
+
 const prOf = ({ view, projectId, cwd }: PaneSurface): PrTarget | null =>
   view.kind === 'pr' && projectId ? { projectId, cwd, number: view.number } : null;
 
@@ -51,7 +54,7 @@ export function createThreadZones(page: Pick<Page, 'observe' | 'spacer'>) {
     zones.set(
       threads
         .get()
-        .map((t) => ({ key: t.id, afterLineNumber: t.line ?? 0, height: zoneHeight(t) })),
+        .map((t) => ({ key: t.id, afterLineNumber: threadAfter(t), height: zoneHeight(t) })),
     );
 
   const extension: EditorExtension<PaneSurface> = {

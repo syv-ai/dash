@@ -260,6 +260,16 @@
   }
 }
 
+/* A surface the arrows stop on between code lines (a note's bubble, a PR
+   thread; `zoneStopKeys`): the control marked `data-zone-stop` takes the
+   key, and the surface draws the `focus` ring while it holds it by key. */
+@utility zone-stop-host {
+  &:has([data-zone-stop]:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+
 /* A pane's edge (`usePane`): a quiet `focus` line along its top while focus
    came to it by key (`data-pane-focus`, the focus tracker's), never on a
    press. Drawn over the pane's content (a terminal's canvas, an editor's

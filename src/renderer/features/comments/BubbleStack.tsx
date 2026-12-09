@@ -32,6 +32,10 @@ interface Props {
   prHead?: string | null;
   /** Anchor a moved draft to the PR's head, as it sits now. */
   onAnchor?(id: string): void;
+  /** The line its zone sits after, where the arrows stop on its bubbles; null: none (folded). */
+  stopAfter: number | null;
+  /** A bubble's Enter: its note's menu. */
+  onOpenMenu(comment: DiffComment): void;
 }
 
 const metaLabel = (c: DiffComment) => lineLabel({ start: c.startLine, end: c.endLine });
@@ -58,6 +62,8 @@ export function BubbleStack({
   onDemote,
   prHead,
   onAnchor,
+  stopAfter,
+  onOpenMenu,
 }: Props) {
   return (
     <div className="flex flex-col gap-1 pointer-events-auto">
@@ -88,6 +94,11 @@ export function BubbleStack({
             // Only comments are submitted, so only they are held back.
             movedFrom={isPrComment(c) && isMoved(c, prHead) ? c.commit : null}
             onAnchor={onAnchor ? () => onAnchor(c.id) : undefined}
+            stop={
+              stopAfter !== null && c.id !== editingId
+                ? { afterLine: stopAfter, onOpen: () => onOpenMenu(c) }
+                : undefined
+            }
           />
         );
       })}

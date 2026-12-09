@@ -22,6 +22,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** ⌘⇧[ and ] step the editor's tabs, and ⌘⇧T reopens the tab closed last.
 - **Keyboard:** ⌘E (Ctrl+Shift+E) opens Go to…: a letter picks a pane, a view or a note to open with its menu; one not there is greyed.
 - **Keyboard:** `⌘.` (`Ctrl+.`) in the editor writes a note on those lines, or opens the menu of the note already there.
+- **Keyboard:** ↓ or ↑ from the line beside a note or PR thread stops on it; Enter opens its menu, Esc goes back to the code.
 - **Keyboard:** In a note's box Shift+Tab switches note and comment; ⌥F9 steps through notes in every view.
 - **Keyboard:** Send notes in the palette opens your notes to the agent with Send all ready for Enter.
 - **Keyboard:** Holding Ctrl+Tab lists your tasks and switches when you release Ctrl, to the one highlighted.

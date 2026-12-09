@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useSignal, type BoundEditor } from '@renderer/features/editor';
 import { PrThreadCard } from './PrThreadCard';
-import type { ThreadZones } from './threadZones';
+import { threadAfter, type ThreadZones } from './threadZones';
 import type { PrThreadContext } from './usePrThreadContext';
 
 const MIN_CARD_PX = 320;
@@ -51,10 +51,17 @@ function Cards({ zones, context, area, editor }: Omit<Props, 'editor'> & { edito
         <div
           key={t.id}
           ref={zones.wrapperRef(t.id)}
-          // Off-screen (`zone-unplaced`) until its zone places it.
-          className="zone-unplaced pointer-events-auto absolute left-(--card-left) w-(--card-width)"
+          // Off-screen (`zone-unplaced`) until its zone places it; rings
+          // the card, its corners, when the arrows stop on it.
+          className="zone-unplaced zone-stop-host pointer-events-auto absolute left-(--card-left) w-(--card-width) rounded-xl"
         >
-          <PrThreadCard thread={t} context={context} elevated defaultOpen={!t.resolved} />
+          <PrThreadCard
+            thread={t}
+            context={context}
+            elevated
+            defaultOpen={!t.resolved}
+            stop={threadAfter(t)}
+          />
         </div>
       ))}
     </div>

@@ -5,6 +5,8 @@ import type { Shade } from './types';
 import { cn } from '@renderer/lib';
 import { BubbleShell } from './BubbleShell';
 import { Markdown, IconButton } from '@renderer/ui/components';
+import { Button } from '@renderer/ui/primitives';
+import { zoneStop } from '@renderer/features/editor';
 import { BubbleHeader } from './BubbleHeader';
 
 interface Props {
@@ -46,6 +48,9 @@ interface Props {
   movedFrom?: string | null;
   /** Anchor a moved draft to the PR's head, where it sits now. */
   onAnchor?(): void;
+  /** Where the arrows stop on it (the line its zone sits after), and what
+   *  its Enter opens: its note's menu. Absent: no stop (folded, or being edited). */
+  stop?: { afterLine: number; onOpen(): void };
 }
 
 /** One persisted speech-bubble card: its header (actions on hover), then its text. Editing
@@ -71,6 +76,7 @@ export function CommentBubble({
   onDemote,
   movedFrom,
   onAnchor,
+  stop,
 }: Props) {
   // A sent comment fades back so it reads as "already pushed" without
   // disappearing (it stays editable/removable). A bubble mid-edit takes
@@ -103,6 +109,15 @@ export function CommentBubble({
         onMouseLeave={onMouseLeave}
         rule={kind === 'note' ? 'dashed' : 'solid'}
       >
+        {stop && (
+          <Button
+            variant="bare"
+            className="sr-only"
+            aria-label={`${kind === 'note' ? 'Note' : 'Comment'} ${meta}: actions`}
+            onClick={stop.onOpen}
+            {...zoneStop(stop.afterLine)}
+          />
+        )}
         <div className="flex flex-col gap-2">
           <BubbleHeader
             kind={kind}

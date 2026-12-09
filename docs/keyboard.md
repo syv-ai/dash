@@ -123,6 +123,23 @@ chord is still in the palette (`>`), and Settings can bind one.
 - The code answers ⌘. and, outside a PR view, the steps (`paneKeys` in
   `features/review/diff/paneBinding.ts`, over the comments binding's
   `noteHere` and `noteStep`); a PR file's toolbar answers the steps there.
+- The arrows stop on a bubble between code lines (a note, a comment, a PR
+  thread): ↓ on the line right above one, or ↑ on the line right below,
+  puts focus on it instead of the next line, the editor still the focused
+  pane. Only a plain arrow does, from a cursor with nothing selected and
+  nothing of Monaco's open over the text (`showsWidget`): ⇧↓ selects
+  through, suggest keeps its own ↓ ↑, and a wrapped line moves within itself
+  first. A bubble folded to its gutter icon, under a folded region or being
+  edited is passed; one above the first line is reached by ↑ from it.
+- On a bubble: ↓ ↑ go to the next bubble of its stack, else back to the
+  code, the cursor at the column it moved on (Monaco's own step); Enter or
+  ⌘. opens a note's menu, and on a PR thread folds or opens its card (its
+  header's own key; Tab goes on to Reply and Resolve); Escape goes back to
+  the code where the cursor was, and Escape in the menu back to the bubble.
+  Letters type nothing. One owner holds the rule, `zoneStopKeys`
+  (`features/editor/binding/extensions/`), over the controls a bubble marks
+  with `zoneStop`; the stop's ring is the `focus` role on its bubble
+  (`zone-stop-host`).
 - Send notes (palette only) shows the notes tray with Send all focused: in
   review mode Threads' Notes (the sidebar's `viewHandlers`), elsewhere the
   editor's "n to send", whose Escape gives focus back where it was. Enter on

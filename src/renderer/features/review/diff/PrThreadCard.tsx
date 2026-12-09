@@ -18,6 +18,7 @@ import {
 } from '@renderer/ui/primitives';
 import { DisclosureButton, IconButton } from '@renderer/ui/components';
 import { CommentInputBar } from '@renderer/features/comments/views';
+import { zoneStop } from '@renderer/features/editor';
 import { DraftComment, PostedComment } from './PrComment';
 import type { PrThreadContext } from './usePrThreadContext';
 import type { RovingRow } from '@renderer/ui/hooks';
@@ -41,6 +42,7 @@ export function PrThreadCard({
   onOpenLocation,
   row,
   fold,
+  stop,
 }: {
   thread: PrReviewThread;
   context: PrThreadContext;
@@ -56,6 +58,8 @@ export function PrThreadCard({
   row?: RovingRow;
   /** The fold held by its list, whose keys turn it too; absent, the card's own. */
   fold?: { open: boolean; onOpenChange: (open: boolean) => void };
+  /** Under its line in the editor: the line its zone sits after, where the arrows stop on its fold. */
+  stop?: number;
 }) {
   const { draftScope, replyBlocked, postReply, mentions } = context;
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
@@ -100,7 +104,7 @@ export function PrThreadCard({
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <Card elevated={elevated} padding="none" aria-label={`Thread by ${author}`}>
         <header className="flex min-w-0 items-start gap-1.5 p-1.5">
-          <DisclosureButton {...row}>
+          <DisclosureButton {...row} {...(stop !== undefined && zoneStop(stop))}>
             {open ? (
               <span className="flex h-7 items-center">
                 <ThreadStatus resolved={thread.resolved} />

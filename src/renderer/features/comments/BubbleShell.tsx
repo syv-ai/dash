@@ -37,7 +37,7 @@ export function BubbleShell({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        'relative rounded-xl px-4 py-6 text-base leading-relaxed text-ink shadow-bubble transition-colors duration-quick ease-settle',
+        'zone-stop-host relative rounded-xl px-4 py-6 text-base leading-relaxed text-ink shadow-bubble transition-colors duration-quick ease-settle',
         FILL[shade][tone],
         rule && 'border-l-2 border-ink-3',
         rule === 'dashed' && 'border-dashed',

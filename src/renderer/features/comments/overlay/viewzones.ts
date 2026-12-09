@@ -57,6 +57,9 @@ export function anchorGroups(live: readonly DiffComment[]): ViewzoneGroup[] {
     .sort((a, b) => a.anchorLine - b.anchorLine);
 }
 
+/** The line a bubble's zone sits after: the one above its first line (0: above the file's first). */
+export const zoneAfter = (firstLine: number): number => Math.max(0, firstLine - 1);
+
 /** A fresh draft's zone key: a zone of its own. (An edit's draft rides on
  *  its comment's group's zone, so the two crossfade in place.) */
 export function draftKey(range: LineRange | null): string | null {
@@ -173,7 +176,7 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
       const draft = isEditing ? (zones.measured(DRAFT, group.key) ?? INITIAL_DRAFT_HEIGHT_PX) : 0;
       targets.set(group.key, {
         key: group.key,
-        afterLineNumber: Math.max(0, group.anchorLine - 1),
+        afterLineNumber: zoneAfter(group.anchorLine),
         height: collapsed.get().has(group.key) ? 0 : Math.max(bubble, draft) + PAD_PX,
         isDraft: false,
       });
@@ -183,7 +186,7 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
     if (pendingRange && fresh && !editingId) {
       targets.set(fresh, {
         key: fresh,
-        afterLineNumber: Math.max(0, pendingRange.start - 1),
+        afterLineNumber: zoneAfter(pendingRange.start),
         height: (zones.measured(INNER, fresh) ?? INITIAL_DRAFT_HEIGHT_PX) + PAD_PX,
         isDraft: true,
       });

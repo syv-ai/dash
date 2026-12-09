@@ -151,6 +151,7 @@ export async function keyboardChecks(ctx) {
   await goToKeepsKeys({ run, check, press, send });
   await tabKeys({ run, check, press });
   await noteChecks({ run, check, press, send });
+  await noteArrows({ run, check, press });
   await paletteChecks({ run, check, press, send });
 }
 
@@ -1213,6 +1214,151 @@ async function goToNotes({ run, check, press }, helpers, firstPath) {
     !landed.box && landed.menu.includes('Edit') && landed.tab && !inCode.menu && inCode.line === 2,
     `keyboard: Enter on a note in Go to… opens its file on its line with its menu, and Escape gives the keys to the code there (${JSON.stringify({ other, landed, inCode })})`,
   );
+}
+
+const UP = { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 };
+
+/**
+ * The arrows stop on a note's bubble between code lines: ↓ from the line
+ * above it puts focus on the bubble (the editor still the focused pane),
+ * Enter opens its menu and Escape closes it back to the bubble, Escape there
+ * goes back to the line; ⌘. there opens the menu as Enter does; ↓ again
+ * from the bubble goes on to the line below at the column it left, and ↑ from that line comes back to it. ⇧↓ selects
+ * through it, and ↓ with suggest open stays in suggest.
+ */
+async function noteArrows({ run, check, press }) {
+  const helpers = `
+    const code = () => window.__dashSmoke.monaco.editor.getEditors().find((e) => e.hasTextFocus());
+    const menu = () => document.querySelector('[role=dialog][aria-label="Note"]');
+    const notes = () => Object.values(window.__dashSmoke.useCommentsStore.getState().byFile).flat();
+    const stop = () => document.querySelector('[data-zone-stop]');
+    const where = () => {
+      const at = document.activeElement;
+      const ed = code();
+      return {
+        stop: !!at?.matches('[data-zone-stop]'),
+        pane: at?.closest('[data-pane]')?.getAttribute('data-pane') ?? null,
+        code: !!ed,
+        at: ed?.getPosition() ?? null,
+      };
+    };
+  `;
+  const opened = await run(`${helpers}
+    allFiles(true);
+    const row = () => fileRows().find((r) => r.dataset.key.endsWith(':f:src/app.ts'));
+    await until(() => row());
+    row()?.focus();
+    row()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await until(() => code());
+    window.__dashSmoke.useCommentsStore.getState().addComment({ filePath: 'src/app.ts', startLine: 2, endLine: 2, text: 'smoke arrows', viewScope: 'live', kind: 'note' });
+    await until(() => stop());
+    await wait(600);
+    code()?.setPosition({ lineNumber: 1, column: 5 });
+    return { shown: !!stop(), ...where() };
+  `);
+  if (
+    !check(
+      opened.shown && opened.code,
+      `keyboard: a note's bubble shows under app.ts's first line (${JSON.stringify(opened)})`,
+    )
+  )
+    return;
+
+  await press(DOWN);
+  const onBubble = await run(`${helpers} await until(() => where().stop); return where();`);
+  check(
+    onBubble.stop && onBubble.pane?.startsWith('editor:'),
+    `keyboard: ↓ from the line above a note puts focus on its bubble, the editor still the pane (${JSON.stringify(onBubble)})`,
+  );
+  // With its text, as a keyboard sends it: a button acts on that, not on the bare keydown.
+  await press({ ...ENTER, text: '\r' });
+  const menuOpen = await run(`${helpers}
+    await until(() => menu()?.contains(document.activeElement));
+    return [...(menu()?.querySelectorAll('[cmdk-item]') ?? [])].map((r) => r.textContent);
+  `);
+  await press(ESCAPE);
+  const menuShut = await run(
+    `${helpers} await until(() => !menu() && where().stop); return { menu: !!menu(), ...where() };`,
+  );
+  check(
+    menuOpen.includes('Edit') && !menuShut.menu && menuShut.stop,
+    `keyboard: Enter on a bubble opens its note's menu, and Escape closes it back to the bubble (${JSON.stringify({ menuOpen, menuShut })})`,
+  );
+  await press(ESCAPE);
+  const back = await run(`${helpers} await until(() => where().code); return where();`);
+  check(
+    back.code && back.at?.lineNumber === 1 && back.at?.column === 5,
+    `keyboard: Escape on a bubble gives the keys back to the line it came from (${JSON.stringify(back)})`,
+  );
+
+  await press(DOWN);
+  await run(`${helpers} await until(() => where().stop);`);
+  await press(NOTE);
+  const byChord = await run(`${helpers}
+    await until(() => menu()?.contains(document.activeElement));
+    return !!menu();
+  `);
+  await press(ESCAPE);
+  const chordShut = await run(
+    `${helpers} await until(() => !menu() && where().stop); return where();`,
+  );
+  check(
+    byChord && chordShut.stop,
+    `keyboard: ⌘. on a bubble opens its note's menu too, and Escape closes it back to the bubble (${JSON.stringify({ byChord, chordShut })})`,
+  );
+  await press(DOWN);
+  const below = await run(`${helpers} await until(() => where().code); return where();`);
+  check(
+    below.code && below.at?.lineNumber === 2 && below.at?.column === 5,
+    `keyboard: ↓ on a bubble goes on to the line below it, at the column it left (${JSON.stringify(below)})`,
+  );
+  await press(UP);
+  const upOnto = await run(`${helpers} await until(() => where().stop); return where();`);
+  await press(UP);
+  const above = await run(`${helpers} await until(() => where().code); return where();`);
+  check(
+    upOnto.stop && above.at?.lineNumber === 1,
+    `keyboard: ↑ from the line below a bubble stops on it, and again goes to the line above (${JSON.stringify({ upOnto, above })})`,
+  );
+
+  await press({ ...DOWN, modifiers: SHIFT });
+  const selected = await run(`${helpers}
+    await wait(200);
+    const sel = code()?.getSelection();
+    return { ...where(), sel: sel && { from: sel.startLineNumber, to: sel.endLineNumber } };
+  `);
+  check(
+    selected.code && selected.sel?.from === 1 && selected.sel?.to === 2,
+    `keyboard: ⇧↓ selects through a bubble without stopping on it (${JSON.stringify(selected)})`,
+  );
+
+  const suggesting = await run(`${helpers}
+    code()?.setPosition({ lineNumber: 1, column: 1 });
+    code()?.trigger('smoke', 'editor.action.triggerSuggest', {});
+    const shown = () => !!document.querySelector('.monaco-editor .suggest-widget.visible');
+    await until(shown);
+    await wait(300);
+    return shown();
+  `);
+  await press(DOWN);
+  const inSuggest = await run(`${helpers}
+    await wait(300);
+    return { ...where(), suggest: !!document.querySelector('.monaco-editor .suggest-widget.visible') };
+  `);
+  check(
+    suggesting && inSuggest.code && inSuggest.suggest && inSuggest.at?.lineNumber === 1,
+    `keyboard: ↓ with suggest open stays in suggest (${JSON.stringify({ suggesting, inSuggest })})`,
+  );
+  await press(ESCAPE);
+
+  // As found: no notes, the editor closed.
+  await run(`${helpers}
+    await until(() => !document.querySelector('.monaco-editor .suggest-widget.visible'));
+    for (const n of notes()) window.__dashSmoke.useCommentsStore.getState().remove(n.id);
+    document.querySelector('[data-pane=list] [role=treeitem]')?.focus();
+  `);
+  await press(ESCAPE);
+  await run(`await until(() => !strip()); allFiles(false); await wait(300);`);
 }
 
 const CONTROL = { key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 };

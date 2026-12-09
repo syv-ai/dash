@@ -34,6 +34,8 @@ export type { BoundEditor, EditorExtension } from './binding/EditorController';
 export { createSignal, useSignal } from './binding/signal';
 export type { Signal } from './binding/signal';
 export { createTrackedZones } from './binding/trackedZones';
+export { isZoneStop, zoneStop } from './binding/zoneStops';
+export { zoneStopKeys } from './binding/extensions/zoneStopKeys';
 export type { Page, ZoneTarget } from './binding/trackedZones';
 /** @internal Test seam: other features' binding tests run their extensions on a real controller. */
 export { EditorController } from './binding/EditorController';
