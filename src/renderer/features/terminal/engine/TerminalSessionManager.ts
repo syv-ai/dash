@@ -111,7 +111,8 @@ export class TerminalSessionManager {
   // always use xterm's DOM renderer (see createGpu).
   private readonly gpu: WebglLifecycle<WebglAddon> | null;
   private stopCanvasRepaint: () => void = () => {};
-  // The DOM renderer (shell-only sessions) lays glyphs at the font's real
+  // The DOM renderer (shell-only sessions, every terminal on Linux, and any
+  // terminal whose WebGL isn't loaded) lays glyphs at the font's real
   // advance, slightly wider than xterm's reported `css.cell.width`; over a row
   // that drift pushes the last glyph past the gutter, so the grid is sized by
   // the measured advance. Unset until a row renders; always unset under WebGL.
@@ -807,7 +808,7 @@ export class TerminalSessionManager {
     if (!Number.isFinite(availW) || !Number.isFinite(availH) || availW <= 0 || availH <= 0) {
       return undefined;
     }
-    const colWidth = this.shellOnly && this.domCellWidth ? this.domCellWidth : cell.width;
+    const colWidth = this.usesDomRenderer() && this.domCellWidth ? this.domCellWidth : cell.width;
     return {
       cols: Math.max(2, Math.floor(availW / colWidth)),
       rows: Math.max(1, Math.floor(availH / cell.height)),
@@ -821,7 +822,7 @@ export class TerminalSessionManager {
    * advance. Re-fits once when the answer changes, so it converges.
    */
   private measureDomCellWidth(): void {
-    if (!this.shellOnly) return;
+    if (!this.usesDomRenderer()) return;
     const el = this.terminal.element;
     requestAnimationFrame(() => {
       const rows = el?.querySelector('.xterm-rows');
@@ -838,6 +839,11 @@ export class TerminalSessionManager {
       this.domCellWidth = next;
       this.fit();
     });
+  }
+
+  /** True unless the WebGL addon is loaded: then xterm draws with its DOM renderer. */
+  private usesDomRenderer(): boolean {
+    return !this.gpu?.loaded;
   }
 
   /** The cell width xterm reports (CSS px), or undefined before it has laid out. */
