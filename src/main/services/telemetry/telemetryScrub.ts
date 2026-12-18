@@ -2,10 +2,18 @@
  * Strip user data from free text before it reaches PostHog (exception
  * messages and stacks). Paths become `<path>`, except frames inside Dash's
  * own bundle, which keep their module path after `app:/`; tokens and email
- * addresses become `<redacted>`. Pure.
+ * addresses become `<redacted>`. A failed command keeps only its program, and
+ * the branch and task names Dash quotes become `<name>`. Pure.
  */
 export function scrubText(text: string, opts: { home: string }): string {
-  let out = text;
+  // execFile's message is the whole command line, then its stderr: branch and
+  // repo names can sit anywhere in either, so both go, up to the stack.
+  let out = text.replace(
+    /Command failed: (\S*)[\s\S]*?(?=\n\s+at |$)/g,
+    (_, program: string) => `Command failed: ${/^[\w.-]+$/.test(program) ? program : '<command>'}`,
+  );
+  // Greedy to the line's last such quote: a name can hold a quote itself.
+  out = out.replace(/\b(branch(?: name:)?|task) (['"]).*\2/gi, '$1 $2<name>$2');
   // Dash's own code: keep the module path, drop where the app is installed.
   out = out.replace(/(?:file:\/\/)?[^\s'"()]*app\.asar(?:\.unpacked)?[\\/]/g, 'app:/');
   out = out.replace(/file:\/\/\/[^\s'"()]+/g, '<path>');
