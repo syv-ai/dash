@@ -21,3 +21,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Remote control:** a green globe in the task header shows the session is reachable, also after a `/rc` you type.
 - **Sessions:** A task whose context usage never showed (its session started by an older or other Dash) now shows it.
 - **Sessions:** A task whose context usage never showed (its session started by an older Dash) now shows it.
+- **Notes:** comment on a whole file from the editor's header or right-click menu; it sends and posts like a line note.

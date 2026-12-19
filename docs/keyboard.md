@@ -131,6 +131,7 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ------------------------ | ---------------------------------------------------------- |
 | ⌘. (Ctrl+.), in the code | a note on the cursor's lines, or the menu of the one there |
 | ⌥F9 / ⌥⇧F9               | next / previous note (in a PR view, thread or draft)       |
+| no default chord         | Note on this file (`note.file`): a note on the whole file  |
 
 - No note on the lines: the composer opens there with focus in it. Shift+Tab
   switches note ⇄ comment where comments can be written; ⌘↵ saves, ⌘⇧↵ saves
@@ -139,6 +140,12 @@ chord is still in the palette (`>`), and Settings can bind one.
   keys back to the code, where the cursor was. ⌘. anywhere while a composer
   is open (a fresh one or an edit) goes back to it and opens nothing new, so
   nothing typed is lost.
+- Note on this file (the editor header's button, the right-click menu's Add
+  note / comment on file, or the command) opens the composer above line 1,
+  named File; it saves, cancels and sends as on lines. Its bubble has no
+  tail or gutter icon; ↑ from line 1 stops on it (after a bubble on line 1),
+  and Enter or ⌘. there opens its menu. ⌥F9 stops on it ahead of the file's
+  lines, the cursor on line 1.
 - A note there: a menu under its lines with Edit, Send to agent, Make it a
   comment / note (where it can be one) and Delete. Escape closes it, back to
   the code.
