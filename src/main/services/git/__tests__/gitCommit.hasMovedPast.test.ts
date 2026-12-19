@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { hasMovedPast } from '../gitCommit';
 
 /** Real git: a branch whose PR head is `prHead`, then a new commit on top. */
 let repo: string;
@@ -29,23 +29,23 @@ afterAll(() => {
   fs.rmSync(repo, { recursive: true, force: true });
 });
 
-describe('GitService.hasMovedPast', () => {
+describe('hasMovedPast', () => {
   it('is false while HEAD is the PR head', async () => {
-    expect(await GitService.hasMovedPast(repo, prHead)).toBe(false);
+    expect(await hasMovedPast(repo, prHead)).toBe(false);
   });
 
   it('is false when HEAD is behind the PR head', async () => {
     git('checkout', '-q', '--detach', first);
-    expect(await GitService.hasMovedPast(repo, prHead)).toBe(false);
+    expect(await hasMovedPast(repo, prHead)).toBe(false);
     git('checkout', '-q', 'feature');
   });
 
   it('is false for a commit the repo does not have', async () => {
-    expect(await GitService.hasMovedPast(repo, 'f'.repeat(40))).toBe(false);
+    expect(await hasMovedPast(repo, 'f'.repeat(40))).toBe(false);
   });
 
   it('is true once the branch has a commit on top of the PR head', async () => {
     git('commit', '-q', '--allow-empty', '-m', 'three');
-    expect(await GitService.hasMovedPast(repo, prHead)).toBe(true);
+    expect(await hasMovedPast(repo, prHead)).toBe(true);
   });
 });

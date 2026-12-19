@@ -68,7 +68,7 @@ export interface TaskCapabilityDeps {
   resolveBaseRef(projectPath: string): Promise<string>;
   /** The branch checked out in the folder now; null on a detached HEAD. */
   currentBranch(projectPath: string): Promise<string | null>;
-  /** A valid branch name that exists locally or on origin (GitService.branchExists). */
+  /** A valid branch name that exists locally or on origin (`branchExists`). */
   branchExists(projectPath: string, branch: string): Promise<boolean>;
   /** Re-read Claude Code's trust for the task's folder, clearing a stale
    *  needs-trust mark; true when the task is not (or no longer) untrusted. */

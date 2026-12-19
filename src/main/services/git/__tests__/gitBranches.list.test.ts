@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { fetchAndListBranches, listKnownBranches } from '../gitBranches';
 
 let root: string;
 const git = (cwd: string, ...args: string[]) =>
@@ -39,15 +39,15 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('GitService.fetchAndListBranches', () => {
+describe('fetchAndListBranches', () => {
   it("does not list origin/HEAD, which git shortens to a bare 'origin'", async () => {
     const { clone } = cloned('head');
-    const names = (await GitService.fetchAndListBranches(clone)).map((b) => b.name);
+    const names = (await fetchAndListBranches(clone)).map((b) => b.name);
     expect(names).toEqual(['main']);
   });
 });
 
-describe('GitService.listKnownBranches', () => {
+describe('listKnownBranches', () => {
   it('lists the remote-tracking refs as they are: no fetch, no ref packing', async () => {
     const { origin, clone } = cloned('known');
     git(origin, 'branch', 'pushed-since');
@@ -55,7 +55,7 @@ describe('GitService.listKnownBranches', () => {
     const looseRef = path.join(clone, '.git', 'refs', 'heads', 'loose');
     expect(fs.existsSync(looseRef)).toBe(true);
 
-    const names = (await GitService.listKnownBranches(clone)).map((b) => b.name);
+    const names = (await listKnownBranches(clone)).map((b) => b.name);
 
     expect(names).toEqual(['main']);
     // `pack-refs --all --prune` would have moved it into packed-refs.
@@ -66,7 +66,7 @@ describe('GitService.listKnownBranches', () => {
     const { clone } = cloned('ahead');
     commit(clone);
 
-    const [first] = await GitService.listKnownBranches(clone);
+    const [first] = await listKnownBranches(clone);
 
     expect(first?.upstream).toEqual({ ahead: 1, behind: 0 });
   });
@@ -78,7 +78,7 @@ describe('GitService.listKnownBranches', () => {
     commit(origin, '@4102444800 +0000');
     git(clone, 'fetch', '-q');
 
-    const branches = await GitService.listKnownBranches(clone, 'origin/main');
+    const branches = await listKnownBranches(clone, 'origin/main');
 
     expect(branches.map((b) => b.name)).toEqual(['feature', 'main']);
     expect(branches[1]?.upstream).toEqual({ ahead: 1, behind: 0 });

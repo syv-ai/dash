@@ -3,7 +3,27 @@ import { IpcError } from './validate';
 import { gitContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { randomBytes } from 'crypto';
-import { GitService, gitStatusWatcher } from '@main/services/git';
+import {
+  addToGitignore,
+  commitStreamed,
+  detectRepo,
+  discardFiles,
+  fetchAndListBranches,
+  getCommitDetail,
+  getCommitGraph,
+  getCurrentBranch,
+  getGitStatus,
+  getUpstreamCommits,
+  gitStatusWatcher,
+  initGitRepo,
+  listKnownBranches,
+  pushBranch,
+  remoteBranchExists,
+  stageAll,
+  stageFiles,
+  unstageAll,
+  unstageFiles,
+} from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import { projectDefaultBranch } from '@main/services/projects';
@@ -25,23 +45,23 @@ export const gitWatch: WatchTopicDef<'git'> = {
 
 export function registerGitIpc(): void {
   implement(gitContract, {
-    'git:detect': (_event, folderPath) => GitService.detectRepo(folderPath),
-    'git:init': (_event, folderPath) => GitService.init(folderPath),
-    'git:getStatus': (_event, cwd) => GitService.getStatus(cwd),
-    'git:getUpstreamCommits': (_event, cwd) => GitService.getUpstreamCommits(cwd),
+    'git:detect': (_event, folderPath) => detectRepo(folderPath),
+    'git:init': (_event, folderPath) => initGitRepo(folderPath),
+    'git:getStatus': (_event, cwd) => getGitStatus(cwd),
+    'git:getUpstreamCommits': (_event, cwd) => getUpstreamCommits(cwd),
     'git:index': async (_event, { cwd, op, paths }) => {
       if (op === 'stage') {
-        await (paths === 'all' ? GitService.stageAll(cwd) : GitService.stageFiles(cwd, paths));
+        await (paths === 'all' ? stageAll(cwd) : stageFiles(cwd, paths));
       } else {
-        await (paths === 'all' ? GitService.unstageAll(cwd) : GitService.unstageFiles(cwd, paths));
+        await (paths === 'all' ? unstageAll(cwd) : unstageFiles(cwd, paths));
       }
     },
-    'git:discardFiles': (_event, args) => GitService.discardFiles(args.cwd, args.filePaths),
-    'git:gitignoreAdd': (_event, args) => GitService.addToGitignore(args.cwd, args.filePath),
+    'git:discardFiles': (_event, args) => discardFiles(args.cwd, args.filePaths),
+    'git:gitignoreAdd': (_event, args) => addToGitignore(args.cwd, args.filePath),
     'git:commitStart': (event, args) => {
       const requestId = randomBytes(8).toString('hex');
       const wc = event.sender;
-      const commit = GitService.commitStreamed(
+      const commit = commitStreamed(
         args.cwd,
         args.message,
         { allowEmpty: args.allowEmpty },
@@ -64,13 +84,12 @@ export function registerGitIpc(): void {
       if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
       commit.cancel();
     },
-    'git:push': (_event, cwd) => GitService.push(cwd),
-    'git:remoteBranchExists': (_event, args) =>
-      GitService.remoteBranchExists(args.cwd, args.branch),
-    'git:currentBranch': (_event, cwd) => GitService.getBranch(cwd),
+    'git:push': (_event, cwd) => pushBranch(cwd),
+    'git:remoteBranchExists': (_event, args) => remoteBranchExists(args.cwd, args.branch),
+    'git:currentBranch': (_event, cwd) => getCurrentBranch(cwd),
     'git:listBranches': async (_event, cwd) => {
       try {
-        return await GitService.fetchAndListBranches(cwd);
+        return await fetchAndListBranches(cwd);
       } catch (error) {
         // git's own first line says more than the wrapped exec error.
         const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
@@ -79,12 +98,11 @@ export function registerGitIpc(): void {
     },
     'git:listKnownBranches': async (_event, cwd) => {
       const defaultBranch = await projectDefaultBranch(cwd);
-      const branches = await GitService.listKnownBranches(cwd, defaultBranch?.ref);
+      const branches = await listKnownBranches(cwd, defaultBranch?.ref);
       return { branches, defaultBranch };
     },
-    'git:getCommitGraph': (_event, args) =>
-      GitService.getCommitGraph(args.cwd, args.limit, args.skip),
-    'git:getCommitDetail': (_event, args) => GitService.getCommitDetail(args.cwd, args.hash),
+    'git:getCommitGraph': (_event, args) => getCommitGraph(args.cwd, args.limit, args.skip),
+    'git:getCommitDetail': (_event, args) => getCommitDetail(args.cwd, args.hash),
     'git:commitLinks': (_event, args) => commitLinks(args.cwd, args.hash),
   });
 }

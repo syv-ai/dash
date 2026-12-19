@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { branchExists, checkoutBranch, getCurrentBranch } from '../gitBranches';
 
 /** Real git: an origin with `main` + `feat`, cloned so `feat` is remote-only. */
 let root: string;
@@ -40,36 +40,36 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('GitService.branchExists', () => {
+describe('branchExists', () => {
   it('knows local and origin-only branches', async () => {
-    expect(await GitService.branchExists(repo, 'main')).toBe(true);
-    expect(await GitService.branchExists(repo, 'feat')).toBe(true);
-    expect(await GitService.branchExists(repo, 'nope')).toBe(false);
+    expect(await branchExists(repo, 'main')).toBe(true);
+    expect(await branchExists(repo, 'feat')).toBe(true);
+    expect(await branchExists(repo, 'nope')).toBe(false);
   });
 
   it('refuses names that are not branch names', async () => {
     for (const name of ['.', '..', '-f', 'a..b', 'HEAD~1', '@{-1}', 'f.txt']) {
-      expect(await GitService.branchExists(repo, name)).toBe(false);
+      expect(await branchExists(repo, name)).toBe(false);
     }
   });
 });
 
-describe('GitService.checkoutBranch', () => {
+describe('checkoutBranch', () => {
   it('never reads the name as a path: "." keeps unstaged changes', async () => {
     fs.writeFileSync(path.join(repo, 'f.txt'), 'unstaged\n');
-    await expect(GitService.checkoutBranch(repo, '.')).rejects.toThrow(/not found/);
-    await expect(GitService.checkoutBranch(repo, 'f.txt')).rejects.toThrow(/not found/);
+    await expect(checkoutBranch(repo, '.')).rejects.toThrow(/not found/);
+    await expect(checkoutBranch(repo, 'f.txt')).rejects.toThrow(/not found/);
     expect(fs.readFileSync(path.join(repo, 'f.txt'), 'utf8')).toBe('unstaged\n');
     git(repo, 'checkout', '--', 'f.txt');
   });
 
   it('refuses an option-like name', async () => {
-    await expect(GitService.checkoutBranch(repo, '-f')).rejects.toThrow(/Invalid branch/);
+    await expect(checkoutBranch(repo, '-f')).rejects.toThrow(/Invalid branch/);
   });
 
   it('still checks out a remote-only branch as a tracking branch', async () => {
-    await GitService.checkoutBranch(repo, 'feat');
-    expect(await GitService.getBranch(repo)).toBe('feat');
-    await GitService.checkoutBranch(repo, 'main');
+    await checkoutBranch(repo, 'feat');
+    expect(await getCurrentBranch(repo)).toBe('feat');
+    await checkoutBranch(repo, 'main');
   });
 });

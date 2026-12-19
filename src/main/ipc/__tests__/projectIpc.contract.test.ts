@@ -22,7 +22,10 @@ vi.mock('child_process', () => ({ execFile: mocks.execFile }));
 vi.mock('@main/services/git/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
 }));
-vi.mock('@main/services/git/GitService', () => ({ GitService: { init: mocks.gitInit } }));
+vi.mock('@main/services/git/gitRepo', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  initGitRepo: mocks.gitInit,
+}));
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
 }));
@@ -152,7 +155,7 @@ describe('projectIpc contract', () => {
     expect(fs.existsSync(path.join(tmp, 'x'))).toBe(false);
   });
 
-  it('project:createEmpty delegates to expandUserPath and GitService.init', async () => {
+  it('project:createEmpty delegates to expandUserPath and initGitRepo', async () => {
     expect(
       await invoke('project:createEmpty', { parentDir: tmp, name: ' app ', initGit: true }),
     ).toEqual({ success: true, data: { path: path.join(tmp, 'app'), name: 'app' } });

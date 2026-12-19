@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   git: {
-    getStatus: vi.fn(),
+    getGitStatus: vi.fn(),
     getUpstreamCommits: vi.fn(),
     stageFiles: vi.fn(),
     stageAll: vi.fn(),
@@ -12,15 +12,15 @@ const mocks = vi.hoisted(() => ({
     discardFiles: vi.fn(),
     commitStreamed: vi.fn(),
     addToGitignore: vi.fn(),
-    push: vi.fn(),
+    pushBranch: vi.fn(),
     remoteBranchExists: vi.fn(),
-    getBranch: vi.fn(),
+    getCurrentBranch: vi.fn(),
     fetchAndListBranches: vi.fn(),
     listKnownBranches: vi.fn(),
     getCommitGraph: vi.fn(),
     getCommitDetail: vi.fn(),
     detectRepo: vi.fn(),
-    init: vi.fn(),
+    initGitRepo: vi.fn(),
   },
   commitLinks: vi.fn(),
   projectDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
@@ -32,7 +32,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/services/git/GitService', () => ({ GitService: mocks.git }));
+vi.mock('@main/services/git', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...mocks.git,
+}));
 vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
 vi.mock('@main/services/projects/projectDefaultBranch', () => ({
   projectDefaultBranch: mocks.projectDefaultBranch,
@@ -202,7 +205,7 @@ describe('delegation', () => {
   }> = [
     {
       channel: 'git:getStatus',
-      method: 'getStatus',
+      method: 'getGitStatus',
       raw: '/r',
       callArgs: ['/r'],
       result: { files: [] },
@@ -266,7 +269,7 @@ describe('delegation', () => {
     },
     {
       channel: 'git:push',
-      method: 'push',
+      method: 'pushBranch',
       raw: '/r',
       callArgs: ['/r'],
       result: undefined,
@@ -282,7 +285,7 @@ describe('delegation', () => {
     },
     {
       channel: 'git:currentBranch',
-      method: 'getBranch',
+      method: 'getCurrentBranch',
       raw: '/r',
       callArgs: ['/r'],
       result: 'main',
@@ -326,7 +329,7 @@ describe('delegation', () => {
     },
     {
       channel: 'git:init',
-      method: 'init',
+      method: 'initGitRepo',
       raw: '/repos/a',
       callArgs: ['/repos/a'],
       result: undefined,
@@ -343,14 +346,14 @@ describe('delegation', () => {
   ];
 
   for (const { channel, method, raw, callArgs, result, response } of cases) {
-    it(`${channel} delegates to GitService.${method}`, async () => {
+    it(`${channel} delegates to ${method}`, async () => {
       mocks.git[method].mockResolvedValue(result);
       expect(await invoke(channel, raw)).toEqual(response);
       expect(mocks.git[method]).toHaveBeenCalledWith(...callArgs);
     });
   }
 
-  it('git:commitStart delegates to GitService.commitStreamed', async () => {
+  it('git:commitStart delegates to commitStreamed', async () => {
     mocks.git.commitStreamed.mockReturnValue({ cancel: vi.fn() });
     const res = await invoke('git:commitStart', { cwd: '/r', message: 'msg', allowEmpty: false });
     expect(res).toEqual({
@@ -380,7 +383,7 @@ describe('delegation', () => {
     });
   });
 
-  it('git:commitCancel delegates to GitService.commitStreamed handle.cancel', async () => {
+  it('git:commitCancel delegates to commitStreamed handle.cancel', async () => {
     const cancel = vi.fn();
     mocks.git.commitStreamed.mockReturnValue({ cancel });
     const start = await invoke('git:commitStart', { cwd: '/r', message: 'msg' });

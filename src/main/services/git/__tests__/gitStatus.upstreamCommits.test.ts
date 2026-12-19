@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { getUpstreamCommits } from '../gitStatus';
 
 /** Real git: a clone two commits ahead of its upstream and one behind it. */
 let root: string;
@@ -34,16 +34,16 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('GitService.getUpstreamCommits', () => {
+describe('getUpstreamCommits', () => {
   it("lists HEAD's unpushed commits, newest first, and the upstream's tip", async () => {
-    expect(await GitService.getUpstreamCommits(clone)).toEqual({
+    expect(await getUpstreamCommits(clone)).toEqual({
       unpushed: [git(clone, 'rev-parse', 'HEAD'), git(clone, 'rev-parse', 'HEAD~1')],
       upstreamHead: git(remote, 'rev-parse', 'HEAD'),
     });
   });
 
   it('is empty without an upstream', async () => {
-    expect(await GitService.getUpstreamCommits(remote)).toEqual({
+    expect(await getUpstreamCommits(remote)).toEqual({
       unpushed: [],
       upstreamHead: null,
     });

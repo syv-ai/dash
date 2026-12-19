@@ -6,9 +6,11 @@ import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
+  branchLocation,
+  ensureExcluded,
+  getUpstream,
   GIT_LOCAL_TIMEOUT_MS,
   GIT_PUSH_TIMEOUT_MS,
-  GitService,
   gitStderr,
   remoteFailure,
   runGit,
@@ -57,7 +59,7 @@ export async function ownPushedBranch(
   branch: string,
 ): Promise<{ ref: string; sha: string } | null> {
   if (PROTECTED_BRANCHES.includes(branch)) return null;
-  const upstream = await GitService.getUpstream(cwd, branch);
+  const upstream = await getUpstream(cwd, branch);
   if (upstream?.remote !== 'origin' || upstream.branch !== branch) return null;
   try {
     const sha = await runGit(
@@ -102,7 +104,7 @@ class WorktreeService {
     const worktreePath = path.join(worktreesDir, `${slug}-${hash}`);
 
     // Refused up front, so a failed add below never deletes a branch or folder it didn't make.
-    if ((await GitService.branchLocation(projectPath, branchName)) === 'local') {
+    if ((await branchLocation(projectPath, branchName)) === 'local') {
       throw new Error(`Branch '${branchName}' already exists`);
     }
     if (fs.existsSync(worktreePath)) throw new Error(`'${worktreePath}' already exists`);
@@ -328,7 +330,7 @@ class WorktreeService {
     // `git worktree add <path> <branch>` needs a local branch; a remote-only one
     // takes `-b <branch> --track origin/<branch>`. Origin is the only remote
     // looked at, as in the branch list New task offers.
-    const location = await GitService.branchLocation(projectPath, branch);
+    const location = await branchLocation(projectPath, branch);
     if (!location) throw new Error(`Branch '${branch}' not found`);
 
     const worktreesDir = await this.ensureWorktreesDir(projectPath);
@@ -418,7 +420,7 @@ class WorktreeService {
    */
   async ensureWorktreesExcluded(projectPath: string): Promise<void> {
     try {
-      await GitService.ensureExcluded(projectPath, WORKTREES_EXCLUDE_ENTRY);
+      await ensureExcluded(projectPath, WORKTREES_EXCLUDE_ENTRY);
     } catch (err) {
       console.warn(
         `[WorktreeService] Could not update .git/info/exclude for ${projectPath}: ${err instanceof Error ? err.message : String(err)}`,

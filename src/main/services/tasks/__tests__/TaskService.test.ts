@@ -130,7 +130,10 @@ const git = vi.hoisted(() => ({
   checkoutBranch: vi.fn(async () => {}),
   updateBranchToRemote: vi.fn(async () => {}),
 }));
-vi.mock('@main/services/git/GitService', () => ({ GitService: git }));
+vi.mock('@main/services/git/gitBranches', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...git,
+}));
 const liveness = vi.hoisted(() => ({ forgetTask: vi.fn() }));
 vi.mock('@main/services/ports/PortLivenessService', () => ({ portLivenessService: liveness }));
 const githubComments: Array<[number, string, boolean]> = [];

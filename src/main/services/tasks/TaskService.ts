@@ -14,7 +14,12 @@ import type { RemoveWorktreeOptions } from '@main/services/worktree';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { DatabaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
-import { GitService, gitDirs } from '@main/services/git';
+import {
+  checkoutBranch,
+  getCurrentBranch,
+  gitDirs,
+  updateBranchToRemote,
+} from '@main/services/git';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
@@ -108,7 +113,7 @@ export class TaskService {
       case 'worktree-existing': {
         // Before creation, so a diverged branch aborts without a half-built worktree.
         if (input.updateFromRemote) {
-          await GitService.updateBranchToRemote(project.path, input.branch);
+          await updateBranchToRemote(project.path, input.branch);
         }
         worktreeInfo = await worktreeService.createWorktreeFromExistingBranch(
           project.path,
@@ -123,9 +128,9 @@ export class TaskService {
         // Fast-forward to remote before switching, when requested, so a diverged
         // branch aborts before we touch the working tree.
         if (input.updateFromRemote) {
-          await GitService.updateBranchToRemote(project.path, input.branch);
+          await updateBranchToRemote(project.path, input.branch);
         }
-        await GitService.checkoutBranch(project.path, input.branch);
+        await checkoutBranch(project.path, input.branch);
         break;
       }
       case 'in-place-no-git':
@@ -351,7 +356,7 @@ export class TaskService {
     }
     // A plain folder, or git that can't tell: in place, with no branch label.
     const dirs = gitDirs(row.cwd);
-    const branch = dirs ? ((await GitService.getBranch(row.cwd)) ?? '') : '';
+    const branch = dirs ? ((await getCurrentBranch(row.cwd)) ?? '') : '';
     await ptyRegistry.kill(sessionPtyId(jobId));
     const task = DatabaseService.saveTask({
       projectId,

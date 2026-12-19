@@ -38,7 +38,7 @@ import {
   broadcastProjectChanged,
   projectDefaultBranch,
 } from '@main/services/projects';
-import { GitService, mainCheckout } from '@main/services/git';
+import { branchExists, detectRepo, getCurrentBranch, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
@@ -171,7 +171,7 @@ export function projectDeps(): ProjectCapabilityDeps {
         });
       }
     },
-    detectGit: (folderPath) => GitService.detectRepo(folderPath),
+    detectGit: (folderPath) => detectRepo(folderPath),
     mainCheckout,
     addProject: (input) => {
       // As project:save saves a new one; the renderer reloads on the broadcast.
@@ -207,8 +207,8 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     taskDefaults,
     resolveBaseRef: (projectPath) => worktreeService.resolveBaseRef(projectPath),
-    currentBranch: (projectPath) => GitService.getBranch(projectPath),
-    branchExists: (projectPath, branch) => GitService.branchExists(projectPath, branch),
+    currentBranch: (projectPath) => getCurrentBranch(projectPath),
+    branchExists: (projectPath, branch) => branchExists(projectPath, branch),
     recheckTrust: (taskId) => taskSessionService.recheckTrust(taskId),
     createTask: (input, opts) => TaskService.create(input, opts),
     archiveTask: (id) => TaskService.archive(id),

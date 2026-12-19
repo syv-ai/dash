@@ -1,6 +1,6 @@
 import type { PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
-import { GitService } from '@main/services/git';
+import { getCurrentBranch, hasMovedPast } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
 
@@ -11,8 +11,8 @@ export interface CheckoutGit {
 }
 
 const appGit: CheckoutGit = {
-  getBranch: (cwd) => GitService.getBranch(cwd),
-  hasMovedPast: (cwd, sha) => GitService.hasMovedPast(cwd, sha),
+  getBranch: (cwd) => getCurrentBranch(cwd),
+  hasMovedPast: (cwd, sha) => hasMovedPast(cwd, sha),
 };
 
 /** The forge to ask about a checkout, resolved only once there is a branch to ask about. */

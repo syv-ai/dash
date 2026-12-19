@@ -3,7 +3,15 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import {
+  branchLocation,
+  getBranchAheadBehind,
+  getCheckedOutBranches,
+  remoteBranchExists,
+  updateBranchToRemote,
+} from '../gitBranches';
+import { isOnRemote, pushBranch } from '../gitCommit';
+import { detectRepo, ensureExcluded, getOriginUrl, initGitRepo } from '../gitRepo';
 
 /**
  * Real git: a bare origin with `main`, cloned as `repo` (the one under test)
@@ -62,14 +70,14 @@ afterEach(() => {
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-describe('GitService.detectRepo and init', () => {
+describe('detectRepo and initGitRepo', () => {
   it("reads a clone's origin and branch, and a plain folder as no repository", async () => {
-    expect(await GitService.detectRepo(repo)).toEqual({
+    expect(await detectRepo(repo)).toEqual({
       isGitRepo: true,
       remote: origin,
       branch: 'main',
     });
-    expect(await GitService.detectRepo(plain)).toEqual({
+    expect(await detectRepo(plain)).toEqual({
       isGitRepo: false,
       remote: null,
       branch: null,
@@ -79,50 +87,50 @@ describe('GitService.detectRepo and init', () => {
   it('makes a plain folder a repository with no remote', async () => {
     const fresh = path.join(root, 'fresh');
     fs.mkdirSync(fresh);
-    await GitService.init(fresh);
-    expect(await GitService.detectRepo(fresh)).toMatchObject({ isGitRepo: true, remote: null });
+    await initGitRepo(fresh);
+    expect(await detectRepo(fresh)).toMatchObject({ isGitRepo: true, remote: null });
   });
 });
 
-describe('GitService remote reads', () => {
+describe('origin reads', () => {
   it("reads origin's URL, null without a remote or a repository", async () => {
-    expect(await GitService.getOriginUrl(repo)).toBe(origin);
-    expect(await GitService.getOriginUrl(origin)).toBeNull();
-    expect(await GitService.getOriginUrl(plain)).toBeNull();
+    expect(await getOriginUrl(repo)).toBe(origin);
+    expect(await getOriginUrl(origin)).toBeNull();
+    expect(await getOriginUrl(plain)).toBeNull();
   });
 
   it('knows whether a remote-tracking branch holds a commit', async () => {
-    expect(await GitService.isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(true);
+    expect(await isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(true);
     commit(repo, 'local');
-    expect(await GitService.isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(false);
+    expect(await isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(false);
   });
 
   it('asks origin whether it has a branch', async () => {
-    expect(await GitService.remoteBranchExists(repo, 'main')).toBe(true);
-    expect(await GitService.remoteBranchExists(repo, 'nope')).toBe(false);
-    expect(await GitService.remoteBranchExists(plain, 'main')).toBe(false);
+    expect(await remoteBranchExists(repo, 'main')).toBe(true);
+    expect(await remoteBranchExists(repo, 'nope')).toBe(false);
+    expect(await remoteBranchExists(plain, 'main')).toBe(false);
   });
 
   it('places a branch locally first, then on origin, null for neither or a bad name', async () => {
     pushElsewhere('remote only', 'remote-only');
     git(repo, 'fetch', '-q');
-    expect(await GitService.branchLocation(repo, 'main')).toBe('local');
-    expect(await GitService.branchLocation(repo, 'remote-only')).toBe('origin');
-    expect(await GitService.branchLocation(repo, 'nope')).toBeNull();
-    expect(await GitService.branchLocation(repo, 'bad..name')).toBeNull();
+    expect(await branchLocation(repo, 'main')).toBe('local');
+    expect(await branchLocation(repo, 'remote-only')).toBe('origin');
+    expect(await branchLocation(repo, 'nope')).toBeNull();
+    expect(await branchLocation(repo, 'bad..name')).toBeNull();
   });
 });
 
-describe('GitService.getBranchAheadBehind', () => {
+describe('getBranchAheadBehind', () => {
   it('counts against the upstream, and reads no upstream as none', async () => {
     commit(repo, 'ahead');
-    expect(await GitService.getBranchAheadBehind(repo, 'main')).toEqual({
+    expect(await getBranchAheadBehind(repo, 'main')).toEqual({
       hasUpstream: true,
       ahead: 1,
       behind: 0,
     });
     git(repo, 'branch', '-f', 'lonely');
-    expect(await GitService.getBranchAheadBehind(repo, 'lonely')).toEqual({
+    expect(await getBranchAheadBehind(repo, 'lonely')).toEqual({
       hasUpstream: false,
       ahead: 0,
       behind: 0,
@@ -130,64 +138,83 @@ describe('GitService.getBranchAheadBehind', () => {
   });
 });
 
-describe('GitService.push', () => {
+describe('pushBranch', () => {
   it('pushes the branch to its upstream', async () => {
     commit(repo, 'pushed');
-    await GitService.push(repo);
+    await pushBranch(repo);
     expect(git(origin, 'rev-parse', 'main')).toBe(git(repo, 'rev-parse', 'HEAD'));
   });
 
   it('throws a RemoteError naming the push when the remote refuses', async () => {
     pushElsewhere('elsewhere');
     commit(repo, 'diverged');
-    await expect(GitService.push(repo)).rejects.toMatchObject({
+    await expect(pushBranch(repo)).rejects.toMatchObject({
       name: 'RemoteError',
       message: expect.stringMatching(/^Could not push/),
     });
   });
 });
 
-describe('GitService.updateBranchToRemote', () => {
+describe('updateBranchToRemote', () => {
   it("fast-forwards a branch that isn't checked out", async () => {
     git(repo, 'branch', '-f', 'follow', 'origin/main');
     pushElsewhere('new on follow', 'follow');
-    await GitService.updateBranchToRemote(repo, 'follow');
+    await updateBranchToRemote(repo, 'follow');
     expect(git(repo, 'rev-parse', 'follow')).toBe(git(origin, 'rev-parse', 'follow'));
   });
 
   it('fast-forwards the checked-out branch in place', async () => {
     pushElsewhere('new on main');
-    await GitService.updateBranchToRemote(repo, 'main');
+    await updateBranchToRemote(repo, 'main');
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(git(origin, 'rev-parse', 'main'));
   });
 
   it('refuses a diverged branch', async () => {
     commit(repo, 'mine');
     pushElsewhere('theirs');
-    await expect(GitService.updateBranchToRemote(repo, 'main')).rejects.toThrow(
+    await expect(updateBranchToRemote(repo, 'main')).rejects.toThrow(
       "Cannot update 'main' from remote — it has diverged from origin/main.",
     );
   });
 
   it('throws a RemoteError for a branch origin lacks', async () => {
-    await expect(GitService.updateBranchToRemote(repo, 'nope')).rejects.toMatchObject({
+    await expect(updateBranchToRemote(repo, 'nope')).rejects.toMatchObject({
       name: 'RemoteError',
       message: expect.stringMatching(/^Could not fetch nope from origin/),
     });
   });
 });
 
-describe('GitService.getCheckedOutBranches', () => {
+describe('getCheckedOutBranches', () => {
   it('maps each checked-out branch to its worktree, and reads no repository as none', async () => {
     const wt = path.join(root, 'wt');
     git(repo, 'worktree', 'add', '-q', '-b', 'side', wt);
     try {
-      const out = await GitService.getCheckedOutBranches(repo);
+      const out = await getCheckedOutBranches(repo);
       expect(out.get('main')).toBe(fs.realpathSync(repo));
       expect(out.get('side')).toBe(fs.realpathSync(wt));
     } finally {
       git(repo, 'worktree', 'remove', '--force', wt);
     }
-    expect(await GitService.getCheckedOutBranches(plain)).toEqual(new Map());
+    expect(await getCheckedOutBranches(plain)).toEqual(new Map());
+  });
+});
+
+describe('ensureExcluded', () => {
+  it("adds an entry to the repo's info/exclude once, from a linked worktree too", async () => {
+    const wt = path.join(root, 'wt-excluded');
+    git(repo, 'worktree', 'add', '-q', '-b', 'excluded', wt);
+    const exclude = path.join(repo, '.git', 'info', 'exclude');
+    try {
+      await ensureExcluded(wt, '.dash-scratch/');
+      await ensureExcluded(repo, '.dash-scratch/');
+      expect(fs.readFileSync(exclude, 'utf8').match(/^\.dash-scratch\/$/gm)).toHaveLength(1);
+    } finally {
+      git(repo, 'worktree', 'remove', '--force', wt);
+    }
+  });
+
+  it('throws outside a repository', async () => {
+    await expect(ensureExcluded(plain, 'x')).rejects.toThrow();
   });
 });

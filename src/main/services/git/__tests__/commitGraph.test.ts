@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { getCommitDetail, getCommitGraph } from '../commitGraph';
 
 /** Real git: base → a on main, base → b on `side`, merged into main; tagged. */
 let root: string;
@@ -39,9 +39,9 @@ beforeAll(() => {
 
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-describe('GitService.getCommitGraph', () => {
+describe('getCommitGraph', () => {
   it('lays every commit out in topological order, the merge on two lanes', async () => {
-    const graph = await GitService.getCommitGraph(repo);
+    const graph = await getCommitGraph(repo);
     expect(graph.totalCount).toBe(4);
     expect(graph.maxLanes).toBe(2);
     expect(graph.commits.map((c) => [c.commit.subject, c.lane]).slice(0, 3)).toEqual([
@@ -65,13 +65,13 @@ describe('GitService.getCommitGraph', () => {
   });
 
   it('pages with limit and skip, counting every commit when the page is full', async () => {
-    const page = await GitService.getCommitGraph(repo, 2, 1);
+    const page = await getCommitGraph(repo, 2, 1);
     expect(page.commits.map((c) => c.commit.subject)).toEqual(['b', 'a']);
     expect(page.totalCount).toBe(4);
   });
 
   it('is empty outside a repository', async () => {
-    expect(await GitService.getCommitGraph(root)).toEqual({
+    expect(await getCommitGraph(root)).toEqual({
       commits: [],
       totalCount: 0,
       maxLanes: 0,
@@ -79,16 +79,16 @@ describe('GitService.getCommitGraph', () => {
   });
 });
 
-describe('GitService.getCommitDetail', () => {
+describe('getCommitDetail', () => {
   it("reads a commit's body and its diff stat against its first parent", async () => {
-    const detail = await GitService.getCommitDetail(repo, sha('main^1'));
+    const detail = await getCommitDetail(repo, sha('main^1'));
     expect(detail.commit.subject).toBe('a');
     expect(detail.body).toBe('the body');
     expect(detail.stats).toEqual({ additions: 2, deletions: 0, filesChanged: 1 });
   });
 
   it('has no stat for the root commit', async () => {
-    const detail = await GitService.getCommitDetail(repo, sha('main^1^1'));
+    const detail = await getCommitDetail(repo, sha('main^1^1'));
     expect(detail.commit.subject).toBe('base');
     expect(detail.stats).toEqual({ additions: 0, deletions: 0, filesChanged: 0 });
   });

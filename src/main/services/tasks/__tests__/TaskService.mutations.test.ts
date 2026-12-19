@@ -25,7 +25,7 @@ vi.mock('@main/services/session', () => ({
   ptyRegistry: { kill: m.killPtyAwait },
 }));
 vi.mock('@main/services/git', () => ({
-  GitService: { getBranch: m.getBranch },
+  getCurrentBranch: m.getBranch,
   gitDirs: m.gitDirs,
 }));
 vi.mock('@main/services/telemetry', () => ({ TelemetryService: { capture: m.capture } }));

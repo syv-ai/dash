@@ -24,7 +24,7 @@ vi.mock('child_process', async (actual) => ({
   },
 }));
 
-import { GitService } from '../GitService';
+import { commitStreamed } from '../gitCommit';
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 const onPlatform = (name: NodeJS.Platform) =>
@@ -35,9 +35,9 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', platform);
 });
 
-type Closed = Parameters<Parameters<typeof GitService.commitStreamed>[4]>[0];
+type Closed = Parameters<Parameters<typeof commitStreamed>[4]>[0];
 const commit = (onClose: (r: Closed) => void = () => {}) =>
-  GitService.commitStreamed('/repo', 'msg', {}, () => {}, onClose);
+  commitStreamed('/repo', 'msg', {}, () => {}, onClose);
 
 describe('commitStreamed cancel', () => {
   it('on Windows ends git and the hooks under it with taskkill', () => {

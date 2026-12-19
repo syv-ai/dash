@@ -4,7 +4,7 @@ import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { projectContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { buildSourceCommand, GitService, RemoteError } from '@main/services/git';
+import { buildSourceCommand, initGitRepo, RemoteError } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { TaskService } from '@main/services/tasks';
@@ -57,7 +57,7 @@ export function registerProjectIpc(): void {
       const name = uniqueFolderName(parentDir, args.name.trim() || 'project');
       const dest = join(parentDir, name);
       mkdirSync(dest, { recursive: true });
-      if (args.initGit) await GitService.init(dest);
+      if (args.initGit) await initGitRepo(dest);
       return { path: dest, name };
     },
   });
