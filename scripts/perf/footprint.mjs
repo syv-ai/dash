@@ -9,14 +9,14 @@
 // and the GPU keeps what it took for a while after the session ends, so a
 // reading without one depends on which command ran before. A window that
 // starts to render takes the GPU about two seconds to settle, through a spike
-// of a few hundred MB; the median of SAMPLES passes after that leaves out the
-// second-long spikes it has on its own.
+// of a few hundred MB; of SAMPLES passes after that, the one with the median
+// total leaves out the second-long spikes it has on its own.
 
 import { execFileSync } from 'node:child_process';
 import { sleep } from '../instance/process.mjs';
 import { connectRenderer } from './cdpClient.mjs';
 import { printLoad, readState } from './cli.mjs';
-import { footprintMb, median, processKind } from './summary.mjs';
+import { footprintMb, processKind } from './summary.mjs';
 
 const onMac = process.platform === 'darwin';
 /** From the session's start to the first pass: the GPU's settling as the window starts to render. */
@@ -77,30 +77,25 @@ export default {
     } finally {
       session.close();
     }
-    const { kinds: last, all } = passes.at(-1);
+    // The pass with the median total, whole: its rows add up to its total.
+    const totalOf = (pass) => [...pass.kinds.values()].reduce((sum, k) => sum + k.mb, 0);
+    const { kinds, all } = [...passes].sort((x, y) => totalOf(x) - totalOf(y))[
+      Math.floor(passes.length / 2)
+    ];
     const attached = all.filter((p) => p.command.includes(`${state.plan.claudeBin} attach`)).length;
 
     const measure = onMac
       ? 'phys_footprint'
       : 'RSS (no footprint off macOS; overstates shared pages)';
     console.log(
-      `${state.mode} renderer, the window rendering as if in front; ${measure} MB, the median of ${SAMPLES} passes`,
+      `${state.mode} renderer, the window rendering as if in front; ${measure} MB, the pass with the median total of ${SAMPLES}`,
     );
-    const rows = [...last.keys()]
-      .map((kind) => [
-        kind,
-        median(passes.map((p) => p.kinds.get(kind)?.mb ?? 0)),
-        last.get(kind).count,
-      ])
-      .sort((a, b) => b[1] - a[1]);
-    for (const [kind, mb, count] of rows) {
+    const rows = [...kinds].sort((x, y) => y[1].mb - x[1].mb);
+    for (const [kind, { mb, count }] of rows) {
       const many = count > 1 ? ` (${count} processes)` : '';
       console.log(`${kind.padEnd(44)}${mb.toFixed(0).padStart(7)}${many}`);
     }
-    const total = median(
-      passes.map((p) => [...p.kinds.values()].reduce((sum, k) => sum + k.mb, 0)),
-    );
-    console.log(`${'total'.padEnd(44)}${total.toFixed(0).padStart(7)}`);
+    console.log(`${'total'.padEnd(44)}${totalOf({ kinds }).toFixed(0).padStart(7)}`);
     console.log(`agent terminals attached (stub clients): ${attached}`);
     printLoad();
   },
