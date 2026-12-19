@@ -20,9 +20,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Remote control:** a green globe in the task header shows the session is reachable, also after a `/rc` you type.
 - **Sessions:** A task whose context usage never showed (its session started by an older Dash) now shows it.
 - **Notes:** comment on a whole file from the editor's header or right-click menu; it sends and posts like a line note.
-- **Task sidebar:** Files has a search box (⌘F) that finds files by name.
-- **Task sidebar:** Files has a search box (⌘F) that finds files by name and by the text in them.
-- **Task sidebar:** Files and History have a search box (⌘F) that finds files by name and text, commits by message.
-- **Task sidebar:** Files and History have a search box (⌘F) that finds files by name and text, commits by message or diff.
-- **Task sidebar:** Files, History and Agent have a search box (⌘F) that finds names and content.
 - **Task sidebar:** Files, History, Agent and PRs have a search box (⌘F) that finds names and content.
