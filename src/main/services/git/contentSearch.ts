@@ -18,10 +18,11 @@ import { listPlainFolder } from './plainFolder';
 const GREP_MAX_BUFFER = 4 * 1024 * 1024;
 const SEARCH_TIMEOUT_MS = 10_000;
 /**
- * Past this many paths, git searches everything and main keeps the asked
- * ones: Windows caps a command line near 32 K characters.
+ * The most characters of pathspecs git is given; past it, git searches
+ * everything and main keeps the asked paths. Windows caps a command line near
+ * 32 K characters, the rest of git's arguments and the query included.
  */
-const PATHSPEC_MAX = 300;
+const PATHSPEC_MAX_CHARS = 24_000;
 /** A plain folder's file past this size is not read. */
 const PLAIN_FILE_MAX_BYTES = 1024 * 1024;
 /** A NUL in this much of a file's start makes it binary, as git judges. */
@@ -108,6 +109,21 @@ export function parseGrepZ(
 }
 
 /**
+ * What git searches for `paths` (all when absent): the paths themselves while
+ * they fit `PATHSPEC_MAX_CHARS`, else everything, with `keep` for the asked ones.
+ */
+export function grepScope(paths: readonly string[] | undefined): {
+  pathspecs: readonly string[];
+  keep: ((file: string) => boolean) | undefined;
+} {
+  if (!paths) return { pathspecs: ['.'], keep: undefined };
+  const chars = paths.reduce((n, p) => n + p.length + 1, 0);
+  if (chars <= PATHSPEC_MAX_CHARS) return { pathspecs: paths, keep: undefined };
+  const asked = new Set(paths);
+  return { pathspecs: ['.'], keep: (file) => asked.has(file) };
+}
+
+/**
  * The lines of the working tree's files holding `query` (a fixed string, case
  * ignored): tracked and untracked, gitignored and binary ones left out; only
  * `paths` when given. One search per `cwd` at a time: a newer one kills it.
@@ -120,8 +136,7 @@ export async function searchWorkingTree(
   maxBuffer = GREP_MAX_BUFFER,
 ): Promise<FileContentSearch> {
   if (paths?.length === 0) return { files: [], truncated: false };
-  const scoped = paths !== undefined && paths.length <= PATHSPEC_MAX;
-  const asked = paths && !scoped ? new Set(paths) : null;
+  const { pathspecs, keep } = grepScope(paths);
   const args = [
     '--literal-pathspecs',
     'grep',
@@ -137,9 +152,8 @@ export async function searchWorkingTree(
     '-e',
     query,
     '--',
-    ...(scoped ? paths : ['.']),
+    ...pathspecs,
   ];
-  const keep = asked ? (file: string) => asked.has(file) : undefined;
   try {
     const { stdout } = await gitHost.exec(args, {
       cwd,

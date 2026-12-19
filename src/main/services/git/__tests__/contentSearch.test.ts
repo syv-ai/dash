@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { CONTENT_MAX_PER_FILE } from '@shared/search';
 import {
+  grepScope,
   parseGrepZ,
   searchFolderContents,
   searchPlainFolder,
@@ -80,7 +81,33 @@ describe('parseGrepZ', () => {
   });
 });
 
+describe('grepScope', () => {
+  it('names the asked paths to git while they fit a command line', () => {
+    const scope = grepScope(['a.ts', 'b c.md']);
+    expect(scope.pathspecs).toEqual(['a.ts', 'b c.md']);
+    expect(scope.keep).toBeUndefined();
+  });
+
+  it('past the budget in characters, searches everything and keeps the asked paths', () => {
+    // Few paths, but long: a count alone would pass them all on the command line.
+    const long = Array.from({ length: 150 }, (_, i) => `${'deep/'.repeat(40)}file${i}.ts`);
+    const scope = grepScope(long);
+    expect(scope.pathspecs).toEqual(['.']);
+    expect(scope.keep?.(long[3]!)).toBe(true);
+    expect(scope.keep?.('other.ts')).toBe(false);
+  });
+
+  it('searches everything with no paths asked', () => {
+    expect(grepScope(undefined)).toEqual({ pathspecs: ['.'], keep: undefined });
+  });
+});
+
 describe('searchWorkingTree', () => {
+  it('finds only the asked files when they outgrow the command line', async () => {
+    const asked = ['new.ts', ...Array.from({ length: 150 }, (_, i) => `${'x/'.repeat(100)}${i}`)];
+    expect(paths(await searchWorkingTree(repo, 'needle', asked))).toEqual(['new.ts']);
+  });
+
   it('finds tracked and untracked files, case ignored, and skips ignored and binary ones', async () => {
     const found = await searchWorkingTree(repo, 'needle');
     expect(paths(found)).toEqual(['a b:c.md', 'docs/ünï.md', 'many.txt', 'new.ts', 'src/app.ts']);
