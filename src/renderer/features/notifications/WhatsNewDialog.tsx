@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { cn, plural } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 import {
   Button,
   DialogDescription,
@@ -18,7 +18,7 @@ export function WhatsNewHost() {
   const shown = useWhatsNew((s) => s.shown);
   if (!shown) return null;
   return (
-    <Dialog size="lg" onClose={closeWhatsNew}>
+    <Dialog size="showcase" onClose={closeWhatsNew}>
       <WhatsNewContent version={normalizeVersion(shown.version)} notes={shown.notes} />
     </Dialog>
   );
@@ -50,14 +50,16 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
   }
   return (
     <>
-      <div className="scrollbar-thin-hover @container min-h-0 flex-1 overflow-y-auto pb-5">
+      <div className="scrollbar-thin-hover @container min-h-0 flex-1 overflow-y-auto pb-8">
         <div className="relative border-b border-line bg-dialog-well">
-          <WhatsNewScene scene={latest.scene} version={latest.version} />
+          <div className="px-8 py-8">
+            <WhatsNewScene scene={latest.scene} version={latest.version} />
+          </div>
           <div className="absolute top-3 right-3">
             <DialogClose />
           </div>
         </div>
-        <div className="grid gap-1 px-5 pt-4">
+        <div className="grid gap-1.5 px-8 pt-7">
           <p
             className="type-caption animate-reveal tabular-nums"
             style={{ '--i': place(0) } as CSSProperties}
@@ -71,7 +73,7 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
           </DialogTitle>
           <DialogDescription asChild>
             <div
-              className="type-body animate-reveal mt-0.5"
+              className="type-body animate-reveal mt-1"
               style={{ '--i': place(2) } as CSSProperties}
             >
               <Markdown text={latest.summary} />
@@ -79,16 +81,13 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
           </DialogDescription>
         </div>
         {latest.steps.length > 0 && (
-          <section className="grid gap-2.5 px-5 pt-5">
-            <div
-              className="flex items-baseline gap-2 animate-reveal"
+          <section className="grid gap-3.5 px-8 pt-8">
+            <h3
+              className="type-heading animate-reveal"
               style={{ '--i': place(3) } as CSSProperties}
             >
-              <h3 className="type-heading">What you do now</h3>
-              <span className="type-caption ml-auto tabular-nums">
-                {plural(latest.steps.length, 'step')}, each only if you use it
-              </span>
-            </div>
+              What you do now
+            </h3>
             <Steps steps={latest.steps} from={4} />
           </section>
         )}
@@ -111,7 +110,7 @@ function EarlierRelease({ note }: { note: ReleaseNote }) {
   return (
     <section
       aria-label={`Dash ${note.version}`}
-      className="mx-5 mt-5 grid gap-2.5 border-t border-line pt-4"
+      className="mx-8 mt-8 grid gap-3.5 border-t border-line pt-6"
     >
       <div className="flex items-baseline gap-2">
         <h3 className="type-heading">
@@ -136,7 +135,7 @@ function Steps({ steps, from }: { steps: ReleaseStep[]; from?: number }) {
   const at = (i: number) => place((from ?? 0) + i);
   if (steps.length === 0) return null;
   return (
-    <ul className="grid gap-2.5">
+    <ul className="grid gap-3.5">
       {steps.map((step, i) => (
         <li
           key={i}

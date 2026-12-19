@@ -33,6 +33,9 @@ const SIZES = {
   /** 960 × 760, capped to the window as every size is: a nav column plus
    *  content (`NavDialog`), a fixed height so switching pages never resizes it. */
   nav: 'w-240 h-190',
+  /** 760 × 680: a showcase with a drawing over its text (What's new), tall
+   *  enough that a short note doesn't shrink it. */
+  showcase: 'w-190 h-170',
 } as const;
 
 export type DialogSize = keyof typeof SIZES;
