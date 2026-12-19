@@ -1,16 +1,20 @@
 import { agentContract } from './agent';
+import { appContract } from './app';
 import { autoUpdateContract } from './autoUpdate';
 import { claudeContract } from './claude';
 import { claudeUpdateContract } from './claudeUpdate';
 import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
+import { drawerTabsContract } from './drawerTabs';
 import { eventsContract } from './events';
 import { githubContract } from './github';
 import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
 import { portsContract } from './ports';
+import { scaffoldContract } from './scaffold';
 import { serviceContract } from './service';
+import { sessionContract } from './session';
 import { settingsContract } from './settings';
 import { systemHealthContract } from './systemHealth';
 import { telemetryContract } from './telemetry';
@@ -25,17 +29,21 @@ import { workspaceConfigContract } from './workspaceConfig';
 /** Every channel the renderer invokes or sends, one domain's object each. */
 export const contract = {
   ...agentContract,
+  ...appContract,
   ...autoUpdateContract,
   ...claudeContract,
   ...claudeUpdateContract,
   ...devMemoryContract,
+  ...drawerTabsContract,
   ...eventsContract,
   ...githubContract,
   ...linksContract,
   ...lspContract,
   ...memoryContract,
   ...portsContract,
+  ...scaffoldContract,
   ...serviceContract,
+  ...sessionContract,
   ...settingsContract,
   ...systemHealthContract,
   ...telemetryContract,
@@ -57,17 +65,21 @@ export type SendChannel = {
 
 export {
   agentContract,
+  appContract,
   autoUpdateContract,
   claudeContract,
   claudeUpdateContract,
   devMemoryContract,
+  drawerTabsContract,
   eventsContract,
   githubContract,
   linksContract,
   lspContract,
   memoryContract,
   portsContract,
+  scaffoldContract,
   serviceContract,
+  sessionContract,
   settingsContract,
   systemHealthContract,
   telemetryContract,
