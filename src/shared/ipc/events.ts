@@ -88,7 +88,6 @@ export interface MainEvents {
   'wizard:migrated': { fromTaskId: string; toTaskId: string; projectId: string };
   'wizard:show': { featureId: string; taskId: string; msg: PortsMainToView };
   'wizard:dismiss': { featureId: string; taskId: string };
-  'scaffold:data': { sessionId: string; data: string };
   'scaffold:exit': { sessionId: string; exitCode: number; resultPath: string | null };
 
   // Git, editor and review

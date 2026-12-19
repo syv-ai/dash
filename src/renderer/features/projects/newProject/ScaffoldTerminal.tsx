@@ -2,6 +2,7 @@ import React, { useCallback, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { bus, ipc } from '@renderer/platform';
+import { scaffoldPtyId } from '@shared/ptyIds';
 import { getTerminalFont } from '@renderer/features/terminal';
 
 interface ScaffoldTerminalProps {
@@ -13,12 +14,13 @@ interface ScaffoldTerminalProps {
 }
 
 /**
- * Run a template's scaffold in an xterm on `host`: main's output in, the
- * keys typed out, sized to the host. Returns what kills the session and
+ * Run a template's scaffold in an xterm on `host`: its PTY's output in, the
+ * keys typed out, sized to the host. Returns what kills the generator and
  * frees the terminal.
  */
 function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
   const { sessionId } = s;
+  const id = scaffoldPtyId(sessionId);
   const term = new Terminal({
     fontSize: 12,
     fontFamily: getTerminalFont(),
@@ -30,16 +32,14 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
   term.open(host);
   fit.fit();
 
-  const offData = bus.on('scaffold:data', (p) => {
-    if (p.sessionId === sessionId) term.write(p.data);
-  });
+  const offData = bus.on(`pty:data:${id}`, (data) => term.write(data));
   const offExit = bus.on('scaffold:exit', (p) => {
     if (p.sessionId === sessionId) s.onExit(p.exitCode, p.resultPath);
   });
-  const input = term.onData((data) => ipc().scaffoldInput({ sessionId, data }));
+  const input = term.onData((data) => ipc().ptyInput({ id, data }));
   const onResize = () => {
     fit.fit();
-    ipc().scaffoldResize({ sessionId, cols: term.cols, rows: term.rows });
+    ipc().ptyResize({ id, cols: term.cols, rows: term.rows });
   };
   window.addEventListener('resize', onResize);
 
@@ -57,7 +57,7 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
     input.dispose();
     offData();
     offExit();
-    ipc().scaffoldKill({ sessionId });
+    void ipc().ptyKill(id);
     term.dispose();
   };
 }

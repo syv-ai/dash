@@ -122,7 +122,7 @@ class SessionRegistryImpl {
   focusActive(taskId: string, where: 'agent' | 'drawer'): boolean {
     for (const [id, session] of this.sessions) {
       const pty = parsePtyId(id);
-      if (!session.isShown || pty.kind === 'session' || pty.taskId !== taskId) continue;
+      if (!session.isShown || !('taskId' in pty) || pty.taskId !== taskId) continue;
       if ((pty.kind === 'agent') !== (where === 'agent')) continue;
       session.focus();
       return true;

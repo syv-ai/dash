@@ -32,7 +32,7 @@ import {
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
-import { disposeProjects, startProjectGitWatches } from '@main/services/projects';
+import { startProjectGitWatches } from '@main/services/projects';
 import { disposePorts, startPortsConfigWatches } from '@main/services/ports';
 import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
 import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
@@ -275,7 +275,6 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   ['session', disposeSession],
   // A shutdown handshake, SIGKILL after each server's budget.
   ['lsp', () => languageServers.shutdownAll()],
-  ['projects', disposeProjects],
   ['git', disposeGit],
   ['ports', disposePorts],
   ['memory', disposeMemory],

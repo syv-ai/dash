@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { parsePtyId, ptyTaskId, servicePtyId, sessionPtyId, shellPtyId } from '../ptyIds';
+import {
+  parsePtyId,
+  ptyTaskId,
+  scaffoldPtyId,
+  servicePtyId,
+  sessionPtyId,
+  shellPtyId,
+} from '../ptyIds';
 
 describe('PTY ids', () => {
   it.each([
@@ -8,6 +15,7 @@ describe('PTY ids', () => {
     [servicePtyId('t1', 'web'), { kind: 'service', taskId: 't1', slug: 'web', logs: false }],
     [servicePtyId('t1', 'web', true), { kind: 'service', taskId: 't1', slug: 'web', logs: true }],
     [sessionPtyId('5ebbd6cc'), { kind: 'session', jobId: '5ebbd6cc' }],
+    [scaffoldPtyId('s-1'), { kind: 'scaffold', sessionId: 's-1' }],
     ['t1', { kind: 'agent', taskId: 't1' }],
   ])('reads %s back as what built it', (id, parts) => {
     expect(parsePtyId(id)).toEqual(parts);
@@ -19,13 +27,14 @@ describe('PTY ids', () => {
     expect(sessionPtyId('j1')).toBe('session:j1');
   });
 
-  it('names the task of every kind but a foreign session', () => {
+  it('names the task of every kind but a foreign session and a generator', () => {
     expect(['t1', shellPtyId('t1', 'a'), servicePtyId('t1', 'web')].map(ptyTaskId)).toEqual([
       't1',
       't1',
       't1',
     ]);
     expect(ptyTaskId(sessionPtyId('j1'))).toBeNull();
+    expect(ptyTaskId(scaffoldPtyId('s-1'))).toBeNull();
   });
 
   it('reads a kind only from a prefix with its colon', () => {

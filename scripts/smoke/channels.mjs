@@ -75,6 +75,5 @@ export const PER_ID = [/^pty:(data|exit):/];
  */
 export const NOT_IDLE = [
   // The new-project wizard's scaffold terminal, while it is shown (ScaffoldTerminal).
-  'scaffold:data',
   'scaffold:exit',
 ];

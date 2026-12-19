@@ -42,12 +42,6 @@ export interface SendMap {
       },
     ];
   };
-  'scaffold:input': { method: 'scaffoldInput'; args: [args: { sessionId: string; data: string }] };
-  'scaffold:resize': {
-    method: 'scaffoldResize';
-    args: [args: { sessionId: string; cols: number; rows: number }];
-  };
-  'scaffold:kill': { method: 'scaffoldKill'; args: [args: { sessionId: string }] };
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */

@@ -6,12 +6,10 @@ import * as path from 'path';
 const mocks = vi.hoisted(() => ({
   buildSourceCommand: vi.fn(),
   getCloneMethod: vi.fn(),
-  broadcast: vi.fn(),
+  sendTo: vi.fn(),
   expandUserPath: vi.fn(),
   startScaffold: vi.fn(),
-  writeScaffold: vi.fn(),
-  resizeScaffold: vi.fn(),
-  killScaffold: vi.fn(),
+  startCommandPty: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -21,25 +19,22 @@ vi.mock('@main/services/git/cloneMethods', () => ({
 vi.mock('@shared/cloneMethods', () => ({
   getCloneMethod: mocks.getCloneMethod,
 }));
-vi.mock('@main/utils/broadcast', () => ({ broadcast: mocks.broadcast }));
+vi.mock('@main/utils/broadcast', () => ({ sendTo: mocks.sendTo }));
 vi.mock('@main/services/projects/projectSourcePaths', async (actual) => ({
   ...(await actual<object>()),
   expandUserPath: mocks.expandUserPath,
 }));
-vi.mock('@main/services/projects/scaffoldPty', () => ({
-  startScaffold: mocks.startScaffold,
-  writeScaffold: mocks.writeScaffold,
-  resizeScaffold: mocks.resizeScaffold,
-  killScaffold: mocks.killScaffold,
-}));
+vi.mock('@main/services/projects/scaffoldRun', () => ({ startScaffold: mocks.startScaffold }));
+vi.mock('@main/services/session', () => ({ startCommandPty: mocks.startCommandPty }));
 
 import { ipcMain } from 'electron';
 import { registerScaffoldIpc } from '../scaffoldIpc';
 
+const sender = { id: 1 };
 const send = (channel: string, raw: unknown): void => {
   const call = vi.mocked(ipcMain.on).mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
-  call[1]({} as Electron.IpcMainEvent, raw);
+  call[1]({ sender } as unknown as Electron.IpcMainEvent, raw);
 };
 
 describe('scaffoldIpc contract', () => {
@@ -65,7 +60,7 @@ describe('scaffoldIpc contract', () => {
     send('scaffold:start', { methodId: 'cookiecutter' });
     expect(mocks.getCloneMethod).not.toHaveBeenCalled();
     expect(mocks.startScaffold).not.toHaveBeenCalled();
-    expect(mocks.broadcast).not.toHaveBeenCalled();
+    expect(mocks.sendTo).not.toHaveBeenCalled();
   });
 
   it('scaffold:start drops a method Dash does not know', () => {
@@ -80,7 +75,7 @@ describe('scaffoldIpc contract', () => {
     });
     expect(mocks.getCloneMethod).toHaveBeenCalledWith('nope');
     expect(mocks.startScaffold).not.toHaveBeenCalled();
-    expect(mocks.broadcast).not.toHaveBeenCalled();
+    expect(mocks.sendTo).not.toHaveBeenCalled();
   });
 
   it('scaffold:start delegates to startScaffold', () => {
@@ -102,47 +97,26 @@ describe('scaffoldIpc contract', () => {
       parentDir: tmp,
       name: 'tpl',
     });
-    expect(mocks.startScaffold).toHaveBeenCalledWith({
-      sessionId: 's1',
-      command: built.command,
-      cwd: built.cwd,
-      detect: built.detect,
-      dest: built.dest,
-      cols: 80,
-      rows: 24,
+    expect(mocks.startScaffold).toHaveBeenCalledWith(
+      {
+        sessionId: 's1',
+        command: built.command,
+        cwd: built.cwd,
+        detect: built.detect,
+        dest: built.dest,
+        cols: 80,
+        rows: 24,
+      },
+      sender,
+      { startPty: expect.any(Function) },
+    );
+    // The generator runs as a PTY of its own kind, owned by the window.
+    const [, , deps] = mocks.startScaffold.mock.calls[0]!;
+    void deps.startPty({ id: 'scaffold:s1', owner: sender });
+    expect(mocks.startCommandPty).toHaveBeenCalledWith({
+      id: 'scaffold:s1',
+      owner: sender,
+      kind: 'scaffold',
     });
-  });
-
-  it('scaffold:input rejects a malformed argument', () => {
-    send('scaffold:input', { sessionId: 's1', data: 5 });
-    expect(mocks.writeScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:input'));
-  });
-
-  it('scaffold:input delegates to writeScaffold', () => {
-    send('scaffold:input', { sessionId: 's1', data: 'y\n' });
-    expect(mocks.writeScaffold).toHaveBeenCalledWith('s1', 'y\n');
-  });
-
-  it('scaffold:resize rejects a malformed argument', () => {
-    send('scaffold:resize', { sessionId: 's1', cols: '80', rows: 24 });
-    expect(mocks.resizeScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:resize'));
-  });
-
-  it('scaffold:resize delegates to resizeScaffold', () => {
-    send('scaffold:resize', { sessionId: 's1', cols: 100, rows: 30 });
-    expect(mocks.resizeScaffold).toHaveBeenCalledWith('s1', 100, 30);
-  });
-
-  it('scaffold:kill rejects a malformed argument', () => {
-    send('scaffold:kill', {});
-    expect(mocks.killScaffold).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('dropping scaffold:kill'));
-  });
-
-  it('scaffold:kill delegates to killScaffold', () => {
-    send('scaffold:kill', { sessionId: 's1' });
-    expect(mocks.killScaffold).toHaveBeenCalledWith('s1');
   });
 });

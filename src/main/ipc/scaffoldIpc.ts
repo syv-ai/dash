@@ -3,18 +3,20 @@ import { z } from 'zod';
 import { existsSync, mkdirSync } from 'fs';
 import { buildSourceCommand } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
-import { broadcast } from '@main/utils/broadcast';
+import { sendTo } from '@main/utils/broadcast';
 import {
   expandUserPath,
   repoNameFromUrl,
   uniqueFolderName,
   startScaffold,
-  writeScaffold,
-  resizeScaffold,
-  killScaffold,
 } from '@main/services/projects';
+import { startCommandPty } from '@main/services/session';
 
-/** An interactive project generator (cookiecutter/copier) over its own pty channel. */
+/**
+ * An interactive project generator (cookiecutter/copier) in a PTY the window
+ * owns: its I/O is the PTY stream's (`pty:data:<id>`, `pty:input`,
+ * `pty:resize`, `pty:kill`), its end `scaffold:exit`.
+ */
 export function registerScaffoldIpc(): void {
   on(
     'scaffold:start',
@@ -28,42 +30,36 @@ export function registerScaffoldIpc(): void {
         rows: z.number(),
       }),
     ],
-    (_event, args) => {
+    (event, args) => {
       const method = getCloneMethod(args.methodId);
       if (!method || !method.interactive) return;
       let parentDir: string;
       try {
         parentDir = expandUserPath(args.parentDir);
       } catch {
-        broadcast('scaffold:exit', { sessionId: args.sessionId, exitCode: 1, resultPath: null });
+        sendTo(event.sender, 'scaffold:exit', {
+          sessionId: args.sessionId,
+          exitCode: 1,
+          resultPath: null,
+        });
         return;
       }
       if (!existsSync(parentDir)) mkdirSync(parentDir, { recursive: true });
       const name = uniqueFolderName(parentDir, repoNameFromUrl(args.url));
       const built = buildSourceCommand(args.methodId, { url: args.url, parentDir, name });
-      void startScaffold({
-        sessionId: args.sessionId,
-        command: built.command,
-        cwd: built.cwd,
-        detect: built.detect,
-        dest: built.dest,
-        cols: args.cols,
-        rows: args.rows,
-      });
+      void startScaffold(
+        {
+          sessionId: args.sessionId,
+          command: built.command,
+          cwd: built.cwd,
+          detect: built.detect,
+          dest: built.dest,
+          cols: args.cols,
+          rows: args.rows,
+        },
+        event.sender,
+        { startPty: (options) => startCommandPty({ ...options, kind: 'scaffold' }) },
+      );
     },
-  );
-
-  on(
-    'scaffold:input',
-    [z.looseObject({ sessionId: z.string(), data: z.string() })],
-    (_event, { sessionId, data }) => writeScaffold(sessionId, data),
-  );
-  on(
-    'scaffold:resize',
-    [z.looseObject({ sessionId: z.string(), cols: z.number(), rows: z.number() })],
-    (_event, { sessionId, cols, rows }) => resizeScaffold(sessionId, cols, rows),
-  );
-  on('scaffold:kill', [z.looseObject({ sessionId: z.string() })], (_event, { sessionId }) =>
-    killScaffold(sessionId),
   );
 }

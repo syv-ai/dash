@@ -37,7 +37,7 @@ vi.mock('../PtyRegistry', async (importOriginal) => {
 });
 
 import { ptyRegistry } from '../PtyRegistry';
-import { startPty } from '../shellPty';
+import { startCommandPty, startPty } from '../shellPty';
 
 function fakeOwner() {
   return { send: vi.fn(), isDestroyed: () => false };
@@ -91,5 +91,30 @@ describe('a shell', () => {
     await batched();
     expect(sent(after, 'pty:data:shell:t1')).toEqual(['late\r\n']);
     expect(sent(before, 'pty:data:shell:t1')).toEqual(['early\r\n']);
+  });
+});
+
+describe('a project generator', () => {
+  it("runs with no host terminal's identity, and ends with its page", async () => {
+    vi.stubEnv('WARP_SESSION_ID', 'w1');
+    vi.stubEnv('ELECTRON_RUN_AS_NODE', '1');
+    const page = fakeOwner();
+    await startCommandPty({
+      id: 'scaffold:s1',
+      kind: 'scaffold',
+      command: 'cookiecutter',
+      args: ['gh:o/tpl'],
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      owner: page as never,
+    });
+    const { env } = spawned[0]!.options;
+    expect(env.WARP_SESSION_ID).toBeUndefined();
+    expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(ptyRegistry.listForTask('s1')).toEqual([]);
+    ptyRegistry.releasePage(page as never);
+    expect(ptyRegistry.has('scaffold:s1')).toBe(false);
+    vi.unstubAllEnvs();
   });
 });

@@ -2,14 +2,16 @@
  * PTY ids, the one place either process builds or reads one. A task's agent
  * PTY is the task id itself; every other kind leads with its name:
  * `shell:<taskId>[:<tab>]`, `service:<taskId>:<slug>[:logs]`
- * and `session:<jobId>` (an attach client for a
- * session that belongs to no task). Task ids, slugs and tabs hold no colon.
+ * `session:<jobId>` (an attach client for a session that belongs to no task)
+ * and `scaffold:<sessionId>` (a New Project generator). Task ids, slugs and
+ * tabs hold no colon.
  */
 export type PtyId =
   | { kind: 'agent'; taskId: string }
   | { kind: 'shell'; taskId: string; tab?: string }
   | { kind: 'service'; taskId: string; slug: string; logs: boolean }
-  | { kind: 'session'; jobId: string };
+  | { kind: 'session'; jobId: string }
+  | { kind: 'scaffold'; sessionId: string };
 
 /** A task's drawer shell: the first is `shell:<taskId>`, a tab added beside it `shell:<taskId>:<tab>`. */
 export const shellPtyId = (taskId: string, tab?: string): string =>
@@ -21,6 +23,9 @@ export const servicePtyId = (taskId: string, slug: string, logs = false): string
 
 /** The attach client for a supervisor session that belongs to no task. */
 export const sessionPtyId = (jobId: string): string => `session:${jobId}`;
+
+/** A New Project generator's terminal, for the wizard session that runs it. */
+export const scaffoldPtyId = (sessionId: string): string => `scaffold:${sessionId}`;
 
 /** What a PTY id names; an id with no kind in front is a task's agent. */
 export function parsePtyId(id: string): PtyId {
@@ -34,13 +39,15 @@ export function parsePtyId(id: string): PtyId {
       return { kind: 'service', taskId: a, slug: b, logs: c === 'logs' };
     case 'session':
       return { kind: 'session', jobId: id.slice(colon + 1) };
+    case 'scaffold':
+      return { kind: 'scaffold', sessionId: id.slice(colon + 1) };
     default:
       return { kind: 'agent', taskId: id };
   }
 }
 
-/** The task a PTY belongs to; null for a session that belongs to no task. */
+/** The task a PTY belongs to; null for a session or a generator, which belong to none. */
 export function ptyTaskId(id: string): string | null {
   const parsed = parsePtyId(id);
-  return parsed.kind === 'session' ? null : parsed.taskId;
+  return parsed.kind === 'session' || parsed.kind === 'scaffold' ? null : parsed.taskId;
 }
