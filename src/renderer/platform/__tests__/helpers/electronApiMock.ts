@@ -50,7 +50,7 @@ export function withChannels<T extends object>(table: T): T & Channels {
   return Object.assign(table, { invoke: dispatch, send: dispatch });
 }
 
-/** A vi.fn-backed stand-in for window.electronAPI, keyed by channel (or by a method not yet in the contract); add/override entries per test. */
+/** A vi.fn-backed stand-in for window.electronAPI, keyed by channel; add/override entries per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: tests mockResolvedValue arbitrary IpcResponse shapes without fighting narrow inferred return types
   const ok = (data?: unknown): Promise<any> => Promise.resolve({ success: true, data });
@@ -131,7 +131,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     'diffComments:move': vi.fn(() => ok([])),
     'diffComments:pruneForTask': vi.fn(() => ok({ deleted: 0 })),
     ...overrides,
-    // Channels and bridge methods only: a key neither has any more fails type-check.
+    // Channels and the bridge's own functions only: any other key fails type-check.
   } satisfies Partial<Record<keyof ElectronAPI | InvokeChannel | SendChannel, unknown>>);
 }
 
