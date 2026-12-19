@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { app, powerMonitor } from 'electron';
-import { gitPresenceWatchCount, gitStatusWatcher, workingTreeWatcher } from '@main/services/git';
+import { gitPresenceWatcher, gitStatusWatcher, workingTreeWatcher } from '@main/services/git';
 import { systemHealthService } from '@main/services/health';
 import { memoryWatchCount } from '@main/services/memory';
 import { ptyRegistry } from '@main/services/session';
@@ -26,7 +26,7 @@ export function startDevMemoryLog(): void {
     watches: {
       git: gitStatusWatcher.watchCount(),
       workingTree: workingTreeWatcher.watchCount(),
-      gitPresence: gitPresenceWatchCount(),
+      gitPresence: gitPresenceWatcher.watchCount(),
       memory: memoryWatchCount(),
       pageHeld: heldWatchCount(),
     },

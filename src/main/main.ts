@@ -6,7 +6,7 @@ import { disposeTelemetry, TelemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { DatabaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, startMemoryBadges, syncMemoryWatches } from '@main/services/memory';
-import { disposeGit, hasGit, syncGitPresenceWatches } from '@main/services/git';
+import { disposeGit, gitPresenceWatcher, hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   disposeClaude,
@@ -98,7 +98,7 @@ const booted = app.whenReady().then(async () => {
     transcriptsIn: folderTranscripts,
     watches: {
       syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
-      syncGitPresenceWatches,
+      syncGitPresenceWatches: (projects) => gitPresenceWatcher.sync(projects),
     },
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });

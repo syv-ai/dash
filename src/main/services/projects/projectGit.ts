@@ -1,4 +1,4 @@
-import { hasGit, GitService, startGitPresenceWatches } from '@main/services/git';
+import { hasGit, GitService, gitPresenceWatcher } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { broadcastProjectChanged } from './projectEvents';
 
@@ -23,9 +23,9 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   broadcastProjectChanged(projectId);
 }
 
-/** At startup: follow every project's git presence live (`gitPresenceWatch`). */
+/** At startup: follow every project's git presence live (`gitPresenceWatcher`). */
 export function startProjectGitWatches(): void {
-  startGitPresenceWatches(DatabaseService.getProjects(), (id) => {
+  gitPresenceWatcher.start(DatabaseService.getProjects(), (id) => {
     redetectProjectGit(id).catch((err) => console.error('[projectGit] redetect failed', err));
   });
 }

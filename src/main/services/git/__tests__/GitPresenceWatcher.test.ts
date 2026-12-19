@@ -2,15 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  gitPresenceWatchCount,
-  startGitPresenceWatches,
-  stopGitPresenceWatches,
-  syncGitPresenceWatches,
-} from '../gitPresenceWatch';
+import { GitPresenceWatcher } from '../GitPresenceWatcher';
 
 let root: string;
 let heard: string[];
+let watcher: GitPresenceWatcher;
 
 const project = (id: string, archivedAt: string | null = null) => {
   const dir = path.join(root, id);
@@ -19,7 +15,7 @@ const project = (id: string, archivedAt: string | null = null) => {
 };
 
 const start = (projects: ReturnType<typeof project>[]) =>
-  startGitPresenceWatches(projects, (id) => heard.push(id));
+  watcher.start(projects, (id) => heard.push(id));
 
 /** Longer than the debounce: a change that was going to be told has been. */
 const quiet = () => new Promise((r) => setTimeout(r, 900));
@@ -39,22 +35,23 @@ async function toggleGitUntilHeard(id: string, dir: string): Promise<void> {
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-presence-watch-')));
   heard = [];
+  watcher = new GitPresenceWatcher();
 });
 
 afterEach(() => {
-  stopGitPresenceWatches();
+  watcher.dispose();
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 describe('the git presence watches', { timeout: 20_000 }, () => {
   it('watches nothing until started', () => {
-    syncGitPresenceWatches([project('early')]);
-    expect(gitPresenceWatchCount()).toBe(0);
+    watcher.sync([project('early')]);
+    expect(watcher.watchCount()).toBe(0);
   });
 
   it('watches every unarchived project, and none archived', () => {
     start([project('a'), project('b'), project('old', 'then')]);
-    expect(gitPresenceWatchCount()).toBe(2);
+    expect(watcher.watchCount()).toBe(2);
   });
 
   it('tells the handler when a project folder gains or loses .git', async () => {
@@ -77,8 +74,8 @@ describe('the git presence watches', { timeout: 20_000 }, () => {
     const a = project('a');
     const b = project('b');
     start([a, b]);
-    syncGitPresenceWatches([{ ...b, archivedAt: 'now' }]);
-    expect(gitPresenceWatchCount()).toBe(0);
+    watcher.sync([{ ...b, archivedAt: 'now' }]);
+    expect(watcher.watchCount()).toBe(0);
     fs.mkdirSync(path.join(a.path, '.git'));
     await quiet();
     expect(heard).toEqual([]);
@@ -89,8 +86,8 @@ describe('the git presence watches', { timeout: 20_000 }, () => {
     start([a]);
     const moved = { ...a, path: path.join(root, 'moved') };
     fs.mkdirSync(moved.path);
-    syncGitPresenceWatches([moved]);
-    expect(gitPresenceWatchCount()).toBe(1);
+    watcher.sync([moved]);
+    expect(watcher.watchCount()).toBe(1);
     fs.mkdirSync(path.join(a.path, '.git'));
     await quiet();
     expect(heard).toEqual([]);
@@ -100,19 +97,19 @@ describe('the git presence watches', { timeout: 20_000 }, () => {
   it('skips a missing folder, and watches it from a later sync once it exists', () => {
     const gone = { id: 'gone', path: path.join(root, 'gone'), archivedAt: null };
     start([gone]);
-    expect(gitPresenceWatchCount()).toBe(0);
+    expect(watcher.watchCount()).toBe(0);
     fs.mkdirSync(gone.path);
-    syncGitPresenceWatches([gone]);
-    expect(gitPresenceWatchCount()).toBe(1);
+    watcher.sync([gone]);
+    expect(watcher.watchCount()).toBe(1);
   });
 
   it('closes every watch at stop, and a later sync opens none', async () => {
     const a = project('a');
     start([a]);
-    stopGitPresenceWatches();
-    expect(gitPresenceWatchCount()).toBe(0);
-    syncGitPresenceWatches([a]);
-    expect(gitPresenceWatchCount()).toBe(0);
+    watcher.dispose();
+    expect(watcher.watchCount()).toBe(0);
+    watcher.sync([a]);
+    expect(watcher.watchCount()).toBe(0);
     fs.mkdirSync(path.join(a.path, '.git'));
     await quiet();
     expect(heard).toEqual([]);
