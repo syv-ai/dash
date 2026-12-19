@@ -21,6 +21,7 @@ Colour means agent state only: `state-work` amber, `state-needs` purple = waitin
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 
 - A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-idle` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
+- A live remote-control link (`features/tasks/header/RemoteControlMark`): the task header's Globe in `state-idle` green while the session can be reached from claude.ai, a live connection at rest as a running service's dot is. Only the header's: the task row's Globe mark stays neutral, as green beside a task's name in a list reads as its state.
 - A commit hook's result (`features/git/CommitRunView`) shows Passed in `state-idle` and Failed in `state-fail`, with their counts; Skipped stays neutral.
 - A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped stays neutral.
 - A failure's mark (Errors, below).
