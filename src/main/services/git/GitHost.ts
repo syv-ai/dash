@@ -1,6 +1,6 @@
 import { app, utilityProcess } from 'electron';
 import * as path from 'path';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
 /** execFile's own default. */
@@ -59,7 +59,7 @@ export class GitHost {
     private readonly fork: () => GitHostChild = forkGitHostProcess,
     private readonly hostable: () => boolean = canHost,
     /** Called once, as git gives up on its host for the run. */
-    private readonly onFallback: () => void = () => TelemetryService.capture('git_host_abandoned'),
+    private readonly onFallback: () => void = () => telemetryService.capture('git_host_abandoned'),
   ) {}
 
   /** Run git like `execFile`: its output, or the error execFile rejects with. */

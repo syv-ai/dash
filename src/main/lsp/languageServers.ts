@@ -1,7 +1,7 @@
 import { webContents } from 'electron';
 import { broadcast, sendTo } from '@main/utils/broadcast';
 import { LanguageServerManager } from './LanguageServerManager';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 
 /**
  * The app's one LanguageServerManager: diagnostics go to the renderer that
@@ -14,7 +14,7 @@ export const languageServers = new LanguageServerManager({
     if (target) sendTo(target, 'lsp:diagnostics', event);
   },
   onStatus: (worktree, servers) => broadcast('lsp:statusChanged', { worktree, servers }),
-  onFailed: (serverId) => TelemetryService.capture('lsp_failed', { language_id: serverId }),
+  onFailed: (serverId) => telemetryService.capture('lsp_failed', { language_id: serverId }),
 });
 
 // Quit normally awaits `shutdownAll()`; this catches a forced exit so no server outlives Dash.

@@ -24,7 +24,7 @@ import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
 import { remoteControlService } from './RemoteControlService';
@@ -476,7 +476,7 @@ export class TaskSessionService {
             await supervisorService.stop(opts.jobId).catch(() => {});
             throw unwantedError(opts.id, opts.signal);
           }
-          TelemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
+          telemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
           devMemoryLog.event(asleep ? 'session.woke' : 'session.reloaded', { taskId: opts.id });
         }
         // A stopped job reads the file as it wakes, whoever wakes it. One only
@@ -572,7 +572,7 @@ export class TaskSessionService {
     }
     const extra = validateExtraArgs(opts.extraArgs);
     devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
-    TelemetryService.capture('session_started', {
+    telemetryService.capture('session_started', {
       resumed: Boolean(resumeSessionId),
       model: opts.model ?? 'default',
       permission_mode: opts.permissionMode ?? 'default',
@@ -957,7 +957,7 @@ export class TaskSessionService {
     if (!task?.jobId) return;
     await supervisorService.stop(task.jobId);
     DatabaseService.markTaskSessionStopped(taskId);
-    TelemetryService.capture('session_slept', { reason });
+    telemetryService.capture('session_slept', { reason });
     devMemoryLog.event('session.slept', { taskId, reason });
   }
 
@@ -1057,7 +1057,7 @@ export class TaskSessionService {
     await supervisorService.remove(task.jobId, call).catch(() => {});
     opts.signal?.throwIfAborted();
     DatabaseService.setTaskSession(taskId, { jobId: null, sessionId });
-    TelemetryService.capture('session_restarted');
+    telemetryService.capture('session_restarted');
   }
 
   /**
@@ -1144,7 +1144,7 @@ export class TaskSessionService {
               supervisorService.stop(task.jobId).then(
                 () => {
                   DatabaseService.markTaskSessionStopped(task.id);
-                  TelemetryService.capture('session_slept', { reason: 'quit' });
+                  telemetryService.capture('session_slept', { reason: 'quit' });
                 },
                 (err) => console.warn(`[taskSessions] stop on quit failed for ${task.name}:`, err),
               ),

@@ -1,5 +1,5 @@
 import { app, ipcMain } from 'electron';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc } from './appIpc';
 import type { ControlPort, LinksPort, MenuPort } from './ports';
@@ -42,8 +42,8 @@ export function registerAllIpc(ports: {
 }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
   instrumentIpcHandlers(ipcMain, {
-    failure: (channel, code) => TelemetryService.captureIpcFailure(channel, code),
-    exception: (err, channel) => TelemetryService.captureException(err, { source: 'ipc', channel }),
+    failure: (channel, code) => telemetryService.captureIpcFailure(channel, code),
+    exception: (err, channel) => telemetryService.captureException(err, { source: 'ipc', channel }),
   });
   registerAppIpc(ports);
   registerSettingsIpc(ports);

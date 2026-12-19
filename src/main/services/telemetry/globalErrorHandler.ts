@@ -1,4 +1,4 @@
-import { TelemetryService } from './TelemetryService';
+import { telemetryService } from './TelemetryService';
 
 /**
  * Process-wide last-resort handlers for the main process. Without these, an
@@ -28,7 +28,7 @@ export function reportMainProcessError(kind: ErrorKind, error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));
   // Always log (stderr is EPIPE-guarded in boot.ts).
   console.error(`[globalError] ${kind}:`, err);
-  TelemetryService.captureException(err, { source: kind, severity: 'error' });
+  telemetryService.captureException(err, { source: kind, severity: 'error' });
 }
 
 /** Install the process-wide handlers. Idempotent. */

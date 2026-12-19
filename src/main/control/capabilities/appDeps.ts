@@ -44,7 +44,7 @@ import {
   projectDefaultBranch,
 } from '@main/services/projects';
 import { branchExists, detectRepo, getCurrentBranch, mainCheckout } from '@main/services/git';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
@@ -127,7 +127,7 @@ export function registryDeps(): {
     hooks: {
       // Which commands get used, by whom: once per command and caller kind a day.
       onCall: (name, callerKind) =>
-        TelemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
+        telemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
           command: name,
           source: callerKind,
         }),
@@ -181,7 +181,7 @@ export function projectDeps(): ProjectCapabilityDeps {
     addProject: (input) => {
       // As project:save saves a new one; the renderer reloads on the broadcast.
       const project = DatabaseService.saveProject(input);
-      TelemetryService.capture('project_added', { source: 'api' });
+      telemetryService.capture('project_added', { source: 'api' });
       broadcastProjectChanged(project.id);
       return project;
     },

@@ -2,7 +2,7 @@ import { app } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
-import { disposeTelemetry, TelemetryService } from '@main/services/telemetry';
+import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { DatabaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
@@ -77,7 +77,7 @@ function openWindow(): Promise<void> {
 }
 
 const booted = app.whenReady().then(async () => {
-  TelemetryService.initialize();
+  telemetryService.initialize();
 
   // The auto-updater (the packaged app only, so never a run on its data under
   // --real-data; disabled on Windows custom builds) starts before anything that
@@ -90,7 +90,7 @@ const booted = app.whenReady().then(async () => {
   // the first hook or listing arrives.
   installDriftReporter({
     dir: app.getPath('userData'),
-    send: (report) => TelemetryService.captureDrift(report),
+    send: (report) => telemetryService.captureDrift(report),
   });
 
   // Initialize database, with the project watches, so no project change
@@ -188,10 +188,10 @@ const booted = app.whenReady().then(async () => {
   // once for the daily usage snapshot (docs/telemetry.md).
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
-    (event, props) => TelemetryService.capture(event, props),
+    (event, props) => telemetryService.capture(event, props),
   );
-  activityEvents.on('change', (all) => TelemetryService.noteSessions(sessionCounts(all)));
-  TelemetryService.setUsageSource({
+  activityEvents.on('change', (all) => telemetryService.noteSessions(sessionCounts(all)));
+  telemetryService.setUsageSource({
     counts: () => {
       const open = DatabaseService.getProjects().filter((p) => !p.archivedAt);
       const openTasks = open.reduce(
@@ -260,7 +260,7 @@ app.on('activate', () => {
   })().catch((err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
     console.error('[main] reopening the window failed:', err);
-    TelemetryService.captureException(err, { source: 'activate', severity: 'error' });
+    telemetryService.captureException(err, { source: 'activate', severity: 'error' });
   });
 });
 

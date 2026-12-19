@@ -9,7 +9,7 @@ import {
   terminalSnapshotService,
   remoteControlService,
 } from '@main/services/session';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 
 export function registerPtyIpc(): void {
   implement(ptyContract, {
@@ -26,7 +26,7 @@ export function registerPtyIpc(): void {
           isDark: args.isDark,
           sender: event.sender,
         });
-        TelemetryService.capture('terminal_started');
+        telemetryService.capture('terminal_started');
         return result;
       } catch (error) {
         if (!(error instanceof UntrustedWorkspaceError)) throw error;

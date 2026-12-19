@@ -58,7 +58,7 @@ vi.mock('@main/services/session/RemoteControlService', () => ({
   remoteControlService: { getAllStates: svc.remoteGetAllStates },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
-  TelemetryService: { capture: svc.capture },
+  telemetryService: { capture: svc.capture },
 }));
 
 import { ipcMain } from 'electron';

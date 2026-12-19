@@ -6,7 +6,7 @@ import { projectContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { buildSourceCommand, initGitRepo, RemoteError } from '@main/services/git';
 import { DatabaseService } from '@main/db';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { archiveProject, deleteProject, restoreProject } from '@main/services/tasks';
 import {
   expandUserPath,
@@ -24,7 +24,7 @@ export function registerProjectIpc(): void {
     'project:save': (_event, project) => {
       const isNew = !project.id;
       const saved = DatabaseService.saveProject(project);
-      if (isNew) TelemetryService.capture('project_added', { source: 'ui' });
+      if (isNew) telemetryService.capture('project_added', { source: 'ui' });
       return saved;
     },
 

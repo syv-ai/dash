@@ -26,7 +26,7 @@ vi.mock('child_process', () => ({
   },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
-  TelemetryService: { capture: fake.capture },
+  telemetryService: { capture: fake.capture },
 }));
 vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings: fake.reportFindings }));
 

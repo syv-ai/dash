@@ -186,23 +186,43 @@ export interface UsageSource {
   isForeground(): boolean;
 }
 
-export class TelemetryService {
-  private static client: PostHog | null = null;
-  private static config: TelemetryConfig | null = null;
-  private static startTime: number = 0;
-  private static dailyTimer: ReturnType<typeof setInterval> | null = null;
-  private static activeTimer: ReturnType<typeof setInterval> | null = null;
-  private static usage = new UsageLedger();
-  private static usageSource: UsageSource | null = null;
-  private static liveSessions = 0;
-  /** `app_started` waits for the first window (`captureStarted`). */
-  private static startPending = false;
-  /** `captureDaily` keys sent, by day. */
-  private static dailySent = new Set<string>();
-  /** One report per error per minute, 30 an hour in all. */
-  private static readonly errors = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
+/** What of posthog-node the service drives. */
+type TelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'shutdown'>;
 
-  static initialize(): void {
+/** What the service needs outside itself. */
+export interface TelemetryServiceDeps {
+  /** Builds the PostHog client, once telemetry is on. */
+  createClient?: () => TelemetryClient;
+}
+
+/**
+ * PostHog for main: the client, the opt-out, the allowlists, the daily
+ * usage reports and their timers (docs/telemetry.md).
+ *
+ * @internal exported for its tests; the app uses `telemetryService`.
+ */
+export class TelemetryService {
+  private readonly createClient: () => TelemetryClient;
+  private client: TelemetryClient | null = null;
+  private config: TelemetryConfig | null = null;
+  private startTime: number = 0;
+  private dailyTimer: ReturnType<typeof setInterval> | null = null;
+  private activeTimer: ReturnType<typeof setInterval> | null = null;
+  private usage = new UsageLedger();
+  private usageSource: UsageSource | null = null;
+  private liveSessions = 0;
+  /** `app_started` waits for the first window (`captureStarted`). */
+  private startPending = false;
+  /** `captureDaily` keys sent, by day. */
+  private readonly dailySent = new Set<string>();
+  /** One report per error per minute, 30 an hour in all. */
+  private readonly errors = new ErrorThrottle({ windowMs: 60_000, maxPerHour: 30 });
+
+  constructor(deps: TelemetryServiceDeps = {}) {
+    this.createClient = deps.createClient ?? createPostHogClient;
+  }
+
+  initialize(): void {
     try {
       this.startTime = Date.now();
       this.config = this.readConfig();
@@ -217,7 +237,7 @@ export class TelemetryService {
 
       if (!this.isEnabled()) return;
 
-      this.client = createClient();
+      this.client = this.createClient();
 
       this.startPending = true;
       const installed = installedUpdate(lastVersion, app.getVersion());
@@ -236,7 +256,7 @@ export class TelemetryService {
   }
 
   /** Queue an event; true when it was queued (telemetry on, event allowed). */
-  static capture(event: string, properties?: Record<string, unknown>): boolean {
+  capture(event: string, properties?: Record<string, unknown>): boolean {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
       if (!ALLOWED_EVENTS.has(event)) return false;
@@ -258,7 +278,7 @@ export class TelemetryService {
 
   /** An error as PostHog's `$exception`, throttled (`errors`); every string,
    *  stack frames included, is scrubbed by the client's `before_send`. */
-  static captureException(error: unknown, properties: Record<string, unknown> = {}): boolean {
+  captureException(error: unknown, properties: Record<string, unknown> = {}): boolean {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
       const err = error instanceof Error ? error : new Error(String(error));
@@ -276,14 +296,14 @@ export class TelemetryService {
 
   /** `app_started`, once a run, as the first window is ready to show `bootMs`
    *  after the process started; a window reopened from the Dock isn't a launch. */
-  static captureStarted(bootMs: number): void {
+  captureStarted(bootMs: number): void {
     if (!this.startPending) return;
     this.startPending = false;
     this.capture('app_started', { boot_duration_bucket: bootBucket(bootMs) });
   }
 
   /** At most once a day per `key` (in memory: a restart may send it again). */
-  static captureDaily(key: string, event: string, properties?: Record<string, unknown>): boolean {
+  captureDaily(key: string, event: string, properties?: Record<string, unknown>): boolean {
     const dayKey = `${today()}:${key}`;
     if (this.dailySent.has(dayKey)) return false;
     const sent = this.capture(event, properties);
@@ -292,14 +312,14 @@ export class TelemetryService {
   }
 
   /** An IPC handler that answered with a failure: its channel and error code, no message. */
-  static captureIpcFailure(channel: string, errorCode: string): boolean {
+  captureIpcFailure(channel: string, errorCode: string): boolean {
     if (!this.errors.allow(`ipc:${channel}:${errorCode}`, Date.now())) return false;
     return this.capture('ipc_failed', { channel, error_code: errorCode });
   }
 
   /** One Claude Code contract drift, shape only, under its Claude Code
    *  version; sent once per key ever (driftReporter). */
-  static captureDrift(report: DriftReport): boolean {
+  captureDrift(report: DriftReport): boolean {
     return this.capture('claude_contract_drift', {
       claude_version: report.claudeVersion,
       source: report.source,
@@ -311,14 +331,14 @@ export class TelemetryService {
 
   /** Main's view of the app for the daily usage reports; the first snapshot
    *  waits until the sessions are known. */
-  static setUsageSource(source: UsageSource): void {
+  setUsageSource(source: UsageSource): void {
     this.usageSource = source;
     if (!this.client) return;
     setTimeout(() => this.checkUsageSnapshot(), SNAPSHOT_DELAY_MS).unref?.();
   }
 
   /** ActivityMonitor's latest counts: live sessions, and the busy ones for the day's peak. */
-  static noteSessions(counts: { live: number; busy: number }): void {
+  noteSessions(counts: { live: number; busy: number }): void {
     try {
       if (!this.client || !this.config) return;
       this.liveSessions = counts.live;
@@ -328,7 +348,7 @@ export class TelemetryService {
     }
   }
 
-  static async shutdown(): Promise<void> {
+  async shutdown(): Promise<void> {
     try {
       if (!this.client || !this.config) return;
 
@@ -353,20 +373,20 @@ export class TelemetryService {
    *  from the installed one carries `enabled: true`, so a dev or test run sends
    *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always
    *  wins, and so does `--real-data`: that run holds the installed app's instanceId. */
-  static isEnabled(): boolean {
+  isEnabled(): boolean {
     if (process.env.TELEMETRY_ENABLED === 'false' || realData() !== 'off') return false;
     if (!app.isPackaged && process.env.TELEMETRY_ENABLED !== 'true') return false;
     return this.config?.enabled !== false;
   }
 
-  static setEnabled(enabled: boolean): void {
+  setEnabled(enabled: boolean): void {
     try {
       if (!this.config) this.config = this.readConfig();
       this.config.enabled = enabled;
       this.writeConfig(this.config);
 
       if (enabled && !this.client && this.isEnabled()) {
-        this.client = createClient();
+        this.client = this.createClient();
       } else if (!enabled && this.client) {
         this.client.shutdown().catch(() => {});
         this.client = null;
@@ -376,7 +396,7 @@ export class TelemetryService {
     }
   }
 
-  static getStatus(): { enabled: boolean; envDisabled: boolean; realData: boolean } {
+  getStatus(): { enabled: boolean; envDisabled: boolean; realData: boolean } {
     return {
       enabled: this.config?.enabled !== false,
       envDisabled: process.env.TELEMETRY_ENABLED === 'false',
@@ -384,11 +404,11 @@ export class TelemetryService {
     };
   }
 
-  private static getConfigPath(): string {
+  private getConfigPath(): string {
     return path.join(app.getPath('userData'), CONFIG_FILE);
   }
 
-  private static readConfig(): TelemetryConfig {
+  private readConfig(): TelemetryConfig {
     try {
       const configPath = this.getConfigPath();
       if (fs.existsSync(configPath)) {
@@ -409,7 +429,7 @@ export class TelemetryService {
   }
 
   /** Atomic: the usage ledger rewrites it every active minute, and a torn file would mint a new instanceId. */
-  private static writeConfig(config: TelemetryConfig): void {
+  private writeConfig(config: TelemetryConfig): void {
     // A dev run on the installed app's data leaves its ledger and lastVersion alone.
     if (realData() !== 'off') return;
     try {
@@ -419,7 +439,7 @@ export class TelemetryService {
     }
   }
 
-  private static getBaseProperties(): Record<string, unknown> {
+  private getBaseProperties(): Record<string, unknown> {
     return {
       app_version: app.getVersion(),
       platform: process.platform,
@@ -430,7 +450,7 @@ export class TelemetryService {
     };
   }
 
-  private static sanitizeProperties(props?: Record<string, unknown>): Record<string, unknown> {
+  private sanitizeProperties(props?: Record<string, unknown>): Record<string, unknown> {
     if (!props) return {};
 
     const result: Record<string, unknown> = {};
@@ -451,7 +471,7 @@ export class TelemetryService {
 
   /** The first check of a day. `active_minutes_bucket` is the last closed
    *  day's, read from the saved ledger, so a day that ended in a crash counts. */
-  private static checkDailyActiveUser(): void {
+  private checkDailyActiveUser(): void {
     if (!this.config) return;
     const date = today();
     if (this.config.lastActiveDate === date) return;
@@ -469,7 +489,7 @@ export class TelemetryService {
   }
 
   /** At most once a day: what Dash holds now and the last closed day's peak of busy sessions. */
-  private static checkUsageSnapshot(): void {
+  private checkUsageSnapshot(): void {
     try {
       if (!this.config || !this.usageSource) return;
       const date = today();
@@ -491,7 +511,7 @@ export class TelemetryService {
     }
   }
 
-  private static tickActive(): void {
+  private tickActive(): void {
     try {
       if (!this.config || !this.usageSource?.isForeground()) return;
       this.usage.addActiveMinute(today());
@@ -501,7 +521,7 @@ export class TelemetryService {
     }
   }
 
-  private static saveUsage(): void {
+  private saveUsage(): void {
     if (!this.config) return;
     this.config.usage = this.usage.toJSON();
     this.writeConfig(this.config);
@@ -513,7 +533,7 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function createClient(): PostHog {
+function createPostHogClient(): PostHog {
   return new PostHog(POSTHOG_KEY, {
     host: POSTHOG_HOST,
     flushAt: 10,
@@ -538,3 +558,5 @@ function scrubDeep(value: unknown, depth: number): unknown {
     Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scrubDeep(v, depth + 1)]),
   );
 }
+
+export const telemetryService = new TelemetryService();

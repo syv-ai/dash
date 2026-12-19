@@ -25,7 +25,7 @@ import {
   postAdoBranchComment,
   postGithubBranchComment,
 } from '@main/services/forge';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { scratchpadWatcher } from '@main/services/claude';
@@ -110,7 +110,7 @@ export async function createTask(
         baseRef: input.baseRef,
         projectId: project.id,
       });
-      TelemetryService.capture('worktree_created');
+      telemetryService.capture('worktree_created');
       break;
     }
     case 'worktree-existing': {
@@ -124,7 +124,7 @@ export async function createTask(
         input.branch,
         { projectId: project.id },
       );
-      TelemetryService.capture('worktree_created_existing_branch');
+      telemetryService.capture('worktree_created_existing_branch');
       break;
     }
     case 'in-place-checkout': {
@@ -210,7 +210,7 @@ export async function createTask(
   if (input.kind === 'worktree-new-branch' && input.pushRemote && worktreeInfo) {
     worktreeService.publishBranch(worktreeInfo.path, worktreeInfo.branch, ghIssueNumbers);
   }
-  TelemetryService.capture('task_created', { kind: input.kind, source: opts.source });
+  telemetryService.capture('task_created', { kind: input.kind, source: opts.source });
   taskEvents.emitCreated(task.id);
   postBranchComments(project, task, ghIssueNumbers, adoItems);
 
@@ -290,13 +290,13 @@ export async function archiveTask(id: string): Promise<void> {
   DatabaseService.archiveTask(id);
   // As at boot: an archived task's ports.json isn't followed.
   portsConfigWatcher.unwatch(id);
-  TelemetryService.capture('task_archived');
+  telemetryService.capture('task_archived');
   if (task) taskEvents.emitChanged(task.projectId);
 }
 
 export async function restoreTask(id: string): Promise<void> {
   DatabaseService.restoreTask(id);
-  TelemetryService.capture('task_restored');
+  telemetryService.capture('task_restored');
   const task = DatabaseService.getTask(id);
   if (!task) return;
   portsConfigWatcher.followTask(task);
@@ -313,8 +313,8 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
     deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
     deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
   });
-  if (removed) TelemetryService.capture('worktree_removed');
-  TelemetryService.capture('task_deleted');
+  if (removed) telemetryService.capture('worktree_removed');
+  telemetryService.capture('task_deleted');
   taskEvents.emitChanged(task.projectId);
 }
 
@@ -337,13 +337,13 @@ export async function archiveProject(projectId: string): Promise<void> {
   DatabaseService.setProjectArchived(projectId, true);
   // As at boot: an archived project's tasks' ports.json aren't followed.
   for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
-  TelemetryService.capture('project_archived');
+  telemetryService.capture('project_archived');
 }
 
 export function restoreProject(projectId: string): void {
   DatabaseService.setProjectArchived(projectId, false);
   for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.followTask(t);
-  TelemetryService.capture('project_restored');
+  telemetryService.capture('project_restored');
 }
 
 /**
@@ -370,7 +370,7 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
   });
   DatabaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
   portsConfigWatcher.followTask(task);
-  TelemetryService.capture('session_adopted');
+  telemetryService.capture('session_adopted');
   taskEvents.emitChanged(projectId);
   return DatabaseService.getTask(task.id) ?? task;
 }
@@ -382,7 +382,7 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
   }
   DatabaseService.deleteProject(projectId);
   connectionConfigService.removeAdoConfig(projectId);
-  TelemetryService.capture('project_deleted');
+  telemetryService.capture('project_deleted');
 }
 
 /**
