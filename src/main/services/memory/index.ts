@@ -1,10 +1,9 @@
-import { stopAllMemoryWatches } from './memoryWatches';
+import { memoryWatcher } from './memoryBadge';
 
-export { markMemorySeen, newMemoryCounts, startMemoryBadges } from './memoryBadge';
+export { markMemorySeen, memoryWatcher, newMemoryCounts, startMemoryBadges } from './memoryBadge';
 export { deleteMemory, readProjectMemory, resolveMemoryDir } from './projectMemory';
-export { memoryWatchCount, syncMemoryWatches } from './memoryWatches';
 
 /** Close every memory watch (quit). */
 export function disposeMemory(): void {
-  stopAllMemoryWatches();
+  memoryWatcher.dispose();
 }

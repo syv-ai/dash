@@ -2,18 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  memoryWatchCount,
-  startMemoryWatches,
-  stopAllMemoryWatches,
-  syncMemoryWatches,
-  watchedMemoryDir,
-  type WatchedProject,
-} from '../memoryWatches';
+import { MemoryWatcher, type WatchedProject } from '../MemoryWatcher';
 import { newMemoryCount, resolveMemoryDir } from '../projectMemory';
 
 let tmp: string;
 let seen: string[];
+let watcher: MemoryWatcher;
 const originalConfigDir = process.env.CLAUDE_CONFIG_DIR;
 
 async function waitFor(check: () => boolean, ms = 15_000): Promise<void> {
@@ -43,7 +37,7 @@ const writeUntilSeen = (file: string) =>
   untilSeen(() => fs.writeFileSync(file, String(Date.now())));
 
 /** Start watching, recording each project that hears a change in `seen`. */
-const watch = (projects: WatchedProject[]) => startMemoryWatches(projects, (id) => seen.push(id));
+const watch = (projects: WatchedProject[]) => watcher.start(projects);
 
 const quiet = () => new Promise((r) => setTimeout(r, 600));
 
@@ -59,17 +53,18 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
   fs.mkdirSync(path.join(tmp, 'claude'), { recursive: true });
   seen = [];
+  watcher = new MemoryWatcher((id) => seen.push(id));
 });
 
 afterEach(() => {
-  stopAllMemoryWatches();
+  watcher.dispose();
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
 // FSEvents can lag by seconds while the full suite loads the machine.
-describe('memoryWatches', { timeout: 20_000 }, () => {
+describe('MemoryWatcher', { timeout: 20_000 }, () => {
   it('notifies the project whose memory was written, of all the watched ones', async () => {
     const a = await project('a');
     const b = await project('b');
@@ -134,45 +129,45 @@ describe('memoryWatches', { timeout: 20_000 }, () => {
     const b = await project('b');
     fs.mkdirSync(a.dir, { recursive: true });
     await watch([a, b]);
-    await syncMemoryWatches([b]);
-    expect(watchedMemoryDir('a')).toBeUndefined();
-    expect(watchedMemoryDir('b')).toBe(b.dir);
+    await watcher.sync([b]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+    expect(watcher.watchedDir('b')).toBe(b.dir);
     fs.writeFileSync(path.join(a.dir, 'gone.md'), 'x');
     await quiet();
     expect(seen).toEqual([]);
   });
   it('watches nothing until started, so a project saved early opens no watch', async () => {
     const a = await project('a');
-    await syncMemoryWatches([a]);
-    expect(watchedMemoryDir('a')).toBeUndefined();
+    await watcher.sync([a]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
   });
 
   it('counts the projects watched', async () => {
     const a = await project('a');
     const b = await project('b');
     await watch([a, b]);
-    expect(memoryWatchCount()).toBe(2);
-    await syncMemoryWatches([b]);
-    expect(memoryWatchCount()).toBe(1);
+    expect(watcher.watchCount()).toBe(2);
+    await watcher.sync([b]);
+    expect(watcher.watchCount()).toBe(1);
   });
 
   it('opens no watch when stopped while a memory folder resolves', async () => {
     const a = await project('a');
     const started = watch([a]);
-    stopAllMemoryWatches();
+    watcher.dispose();
     await started;
-    expect(memoryWatchCount()).toBe(0);
-    expect(watchedMemoryDir('a')).toBeUndefined();
+    expect(watcher.watchCount()).toBe(0);
+    expect(watcher.watchedDir('a')).toBeUndefined();
   });
 
   it('closes every watch at stop, and a later sync opens none', async () => {
     const a = await project('a');
     fs.mkdirSync(a.dir, { recursive: true });
     await watch([a]);
-    stopAllMemoryWatches();
-    expect(memoryWatchCount()).toBe(0);
-    await syncMemoryWatches([a]);
-    expect(memoryWatchCount()).toBe(0);
+    watcher.dispose();
+    expect(watcher.watchCount()).toBe(0);
+    await watcher.sync([a]);
+    expect(watcher.watchCount()).toBe(0);
     fs.writeFileSync(path.join(a.dir, 'after-stop.md'), 'x');
     await quiet();
     expect(seen).toEqual([]);

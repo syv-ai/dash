@@ -1,22 +1,25 @@
 import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
 import { newMemoryCount, resolveMemoryDir } from './projectMemory';
-import { startMemoryWatches, watchedMemoryDir } from './memoryWatches';
+import { MemoryWatcher } from './MemoryWatcher';
 
-/** The project row's "N new memories" badge, kept live by memoryWatches; each change also goes out as `memory:changed`. */
+/** The project row's "N new memories" badge, kept live by memoryWatcher; each change also goes out as `memory:changed`. */
 
 function broadcastNewCount(projectId: string, count: number): void {
   broadcast('memory:newCount', { projectId, count });
 }
 
+/** Every project's memory folder, watched; each change goes out with the project's new count. */
+export const memoryWatcher = new MemoryWatcher((projectId, memoryDir) => {
+  broadcast('memory:changed', { projectId, dir: memoryDir });
+  void newMemoryCount(memoryDir, () => DatabaseService.getMemorySeenAt(projectId)).then((count) =>
+    broadcastNewCount(projectId, count),
+  );
+});
+
 /** At startup: watch every project's memory, and push its count to the renderer on each change. */
 export function startMemoryBadges(): Promise<void> {
-  return startMemoryWatches(DatabaseService.getProjects(), (projectId, memoryDir) => {
-    broadcast('memory:changed', { projectId, dir: memoryDir });
-    void newMemoryCount(memoryDir, () => DatabaseService.getMemorySeenAt(projectId)).then((count) =>
-      broadcastNewCount(projectId, count),
-    );
-  });
+  return memoryWatcher.start(DatabaseService.getProjects());
 }
 
 /** Every project's new-memory count, by project id. */
@@ -24,7 +27,7 @@ export async function newMemoryCounts(): Promise<Record<string, number>> {
   const projects = DatabaseService.getProjects();
   const counts = await Promise.all(
     projects.map(async (p) => {
-      const dir = watchedMemoryDir(p.id) ?? (await resolveMemoryDir(p.path));
+      const dir = memoryWatcher.watchedDir(p.id) ?? (await resolveMemoryDir(p.path));
       return [
         p.id,
         await newMemoryCount(dir, () => DatabaseService.getMemorySeenAt(p.id)),
