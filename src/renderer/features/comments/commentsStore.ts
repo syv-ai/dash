@@ -1,12 +1,20 @@
 import { create } from 'zustand';
 import type {
   DiffComment,
-  DiffCommentInput,
+  DiffCommentAnchor,
   DiffCommentKind,
   DiffCommentLines,
   DiffCommentMove,
+  LineComment,
 } from '@shared/diffComments';
-import { clearedBySent, linesOf, MAX_DIFF_COMMENT_MOVES, sameLines } from '@shared/diffComments';
+import {
+  anchorOf,
+  clearedBySent,
+  isOnLines,
+  linesOf,
+  MAX_DIFF_COMMENT_MOVES,
+  sameLines,
+} from '@shared/diffComments';
 import {
   ipc,
   keyedQueue,
@@ -16,10 +24,11 @@ import {
   type InvokeResponse,
 } from '@renderer/platform';
 
-interface AddInput {
+/** A new comment, on lines of its file or on the file as a whole. */
+type AddInput = AddFields & DiffCommentAnchor;
+
+interface AddFields {
   filePath: string;
-  startLine: number;
-  endLine: number;
   text: string;
   viewScope: string;
   /** A PR draft reply: the remote thread it answers. */
@@ -29,7 +38,7 @@ interface AddInput {
   /** A PR line draft: the PR head its lines are in. */
   commit?: string | null;
   /** The buffer it is written on, when that has unsaved edits: its lines
-   *  are the buffer's, not yet the file's. */
+   *  are the buffer's, not yet the file's. Not for one on a whole file. */
   unsavedIn?: string;
 }
 /** Where a comment is now, as typing in its file moved it. */
@@ -130,7 +139,9 @@ const NO_COMMENTS: ByFile = {};
 function groupByFile(comments: readonly DiffComment[]): ByFile {
   const byFile: ByFile = {};
   for (const c of comments) (byFile[c.filePath] ??= []).push(c);
-  for (const list of Object.values(byFile)) list.sort((a, b) => a.startLine - b.startLine);
+  // A comment on the whole file leads its file's.
+  for (const list of Object.values(byFile))
+    list.sort((a, b) => (a.startLine ?? 0) - (b.startLine ?? 0));
   return byFile;
 }
 /** `next`, with each file's list that holds the same rows as before kept as
@@ -206,7 +217,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    */
   const persist = (
     row: DiffComment,
-    patch: Partial<DiffCommentInput> = {},
+    patch: Partial<Pick<DiffComment, 'text' | 'sent' | 'kind' | 'commit'>> = {},
     guard: Guard = 'current',
   ): Promise<UpsertResponse | undefined> => {
     const { since: from, after }: { since?: number; after?: number } =
@@ -221,8 +232,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
           id: row.id,
           taskId: row.taskId,
           filePath: row.filePath,
-          startLine: row.startLine,
-          endLine: row.endLine,
+          ...anchorOf(row),
           text: row.text,
           sent: row.sent,
           viewScope: row.viewScope,
@@ -304,7 +314,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   };
 
   /**
-   * What a buffer's unsaved edits did to a comment: kept here,
+   * What a buffer's unsaved edits did to a comment on lines (one on a whole
+   * file is on no lines to move): kept here,
    * beside the buffer and whichever tasks the store holds, until main has the
    * comment where the file on disk does. Only the editor moves a working
    * file's comments (agents and dashctl write PR drafts), so main's lines
@@ -314,7 +325,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     buffer: string;
     /** The row at the lines main has it at: what its move is written from.
      *  While it is not shown, the row itself: what a change of it acts on. */
-    saved: DiffComment;
+    saved: LineComment;
     /** Its lines in the file on disk: null once a save deleted them,
      *  undefined for one written on the unsaved buffer (no save has placed
      *  it yet). Main is told whenever this is not where it has the row. */
@@ -379,7 +390,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     groupByFile(
       rows.flatMap((row) => {
         const mine = unsaved.get(row.id);
-        if (!mine) return [row];
+        if (!mine || !isOnLines(row)) return [row];
         if (!shown(mine)) return [];
         return [sameLines(row, mine.to) ? row : { ...row, ...mine.to }];
       }),
@@ -416,7 +427,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (u.saved.taskId === taskId && !ids.has(id)) unsaved.delete(id);
     for (const row of rows) {
       const mine = unsaved.get(row.id);
-      if (mine) mine.saved = row;
+      if (mine && isOnLines(row)) mine.saved = row;
     }
     return project(rows);
   };
@@ -542,7 +553,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       for (const { id, to } of moves) {
         const row = now.get(id);
         const mine = unsaved.get(id);
-        if (row && to && sameLines(row, to)) {
+        if (row && to && isOnLines(row) && sameLines(row, to)) {
           if (mine) mine.saved = { ...mine.saved, ...to };
           continue;
         }
@@ -640,8 +651,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         id: crypto.randomUUID(),
         taskId,
         filePath: input.filePath,
-        startLine: input.startLine,
-        endLine: input.endLine,
+        ...anchorOf(input),
         text: input.text,
         sent: false,
         viewScope: input.viewScope,
@@ -654,7 +664,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         createdAt: now,
         updatedAt: now,
       };
-      if (input.unsavedIn) {
+      if (input.unsavedIn && isOnLines(comment)) {
         unsaved.set(comment.id, {
           buffer: input.unsavedIn,
           saved: comment,
@@ -755,7 +765,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
             return known;
           }
           const row = findById(get().byTask, id);
-          if (!row) return undefined;
+          if (!row || !isOnLines(row)) return undefined;
           const fresh: Unsaved = {
             buffer,
             saved: row,
