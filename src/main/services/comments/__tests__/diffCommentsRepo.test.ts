@@ -47,17 +47,18 @@ describe('diffCommentsRepo', () => {
     repo = createDiffCommentsRepo(db);
   });
 
-  const input = (over: Partial<DiffCommentInput> = {}): DiffCommentInput => ({
-    id: 'c1',
-    taskId: 't1',
-    filePath: 'src/a.ts',
-    startLine: 3,
-    endLine: 5,
-    text: 'hm',
-    sent: false,
-    viewScope: 'pr:github:4',
-    ...over,
-  });
+  const input = (over: Partial<DiffCommentInput> = {}) =>
+    ({
+      id: 'c1',
+      taskId: 't1',
+      filePath: 'src/a.ts',
+      startLine: 3,
+      endLine: 5,
+      text: 'hm',
+      sent: false,
+      viewScope: 'pr:github:4',
+      ...over,
+    }) as DiffCommentInput;
 
   it('round-trips side, replyTo and author', () => {
     expect(repo.upsertFromUser(input({ replyTo: 'T9' }))).toMatchObject({
@@ -149,8 +150,8 @@ describe('diffCommentsRepo', () => {
   it('counts a revision: 1 for a new row, one more with every write, whoever writes and however fast', () => {
     const revisions = [1, 2, 3].map((n) => repo.upsertFromUser(input({ text: `v${n}` })).revision);
     expect(revisions).toEqual([1, 2, 3]);
-    const { taskId, filePath, startLine, endLine, viewScope } = input();
-    const draft = { id: 'c1', taskId, filePath, startLine, endLine, viewScope };
+    const { taskId, filePath, viewScope } = input();
+    const draft = { id: 'c1', taskId, filePath, startLine: 3, endLine: 5, viewScope };
     expect(
       repo.upsertFromAgent({ ...draft, text: 'theirs', replyTo: null, commit: null, kind: 'note' })
         .revision,
@@ -219,6 +220,41 @@ describe('diffCommentsRepo', () => {
       input({ viewScope: 'live', startLine: 9, endLine: 11, text: 'reworded' }),
     );
     expect(saved).toMatchObject({ startLine: 3, endLine: 5, text: 'reworded' });
+  });
+
+  describe('a comment on the file as a whole', () => {
+    const onFile = { startLine: null, endLine: null } as const;
+
+    it('reads back with no lines, whoever writes it', () => {
+      expect(repo.upsertFromUser(input({ id: 'f', ...onFile }))).toMatchObject(onFile);
+      const agent = repo.upsertFromAgent({
+        id: 'g',
+        taskId: 't1',
+        filePath: 'src/a.ts',
+        text: 'x',
+        viewScope: 'pr:github:4',
+        replyTo: null,
+        commit: null,
+        kind: 'comment',
+        ...onFile,
+      });
+      expect(agent).toMatchObject(onFile);
+    });
+
+    it("lists ahead of its file's line comments", () => {
+      repo.upsertFromUser(input({ id: 'line', startLine: 1, endLine: 1 }));
+      repo.upsertFromUser(input({ id: 'file', ...onFile }));
+      expect(repo.listByTask('t1').map((c) => c.id)).toEqual(['file', 'line']);
+    });
+
+    it('stays on its file when a save moves lines, and is submitted with the line comments', () => {
+      repo.upsertFromUser(input({ id: 'f', viewScope: 'live', ...onFile }));
+      repo.moveWithFile('t1', [{ id: 'f', from: { startLine: 1, endLine: 1 }, to: null }]);
+      expect(repo.get('f')).toMatchObject(onFile);
+
+      repo.upsertFromUser(input({ id: 'pr', kind: 'comment', ...onFile }));
+      expect(repo.listPrDrafts('t1', 'github', 4).comments.map((c) => c.id)).toEqual(['pr']);
+    });
   });
 
   describe('the moves a saved file made', () => {
