@@ -2,119 +2,69 @@ import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { isRemoteControlCommand, NO_TYPING, type Typing, typedLines } from './typedLine';
 
-const MAX_BUFFER = 8 * 1024;
-const WATCH_TIMEOUT = 15_000;
+const ENABLE_TIMEOUT = 15_000;
 
-const URL_REGEX = /https:\/\/claude\.ai\/code\/[a-zA-Z0-9_-]+/;
-
-// Strip ANSI escape sequences so they don't break URL matching.
-// Control characters (ESC, BEL) are intentional here — they ARE the escape codes.
-// eslint-disable-next-line no-control-regex
-const ANSI_RE = /\x1b\[[0-9;]*[a-zA-Z]|\x1b\].*?(?:\x07|\x1b\\)/g;
-
-interface Watcher {
-  buffer: string;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-/** @internal exported for its tests; the app uses `remoteControlService`. */
+/**
+ * Which tasks' sessions are reachable through remote control, keyed by task.
+ * Claude Code records the bridge in the job's `state.json` however it was
+ * turned on (Dash's `/rc`, a command typed or picked from the slash menu, the
+ * phone), so SupervisorService reads it from there on every listing.
+ * @internal exported for its tests; the app uses `remoteControlService`.
+ */
 export class RemoteControlService {
   private states = new Map<string, RemoteControlState>();
-  private watchers = new Map<string, Watcher>();
-  // Each agent PTY's prompt being typed (`typedLines`).
-  private typing = new Map<string, Typing>();
+  private enabling = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Watch a PTY's output for the link: after Dash's own enable, whose dialog
-   *  waits on it, or (`byHand`) a command the person typed, which may have
-   *  been refused, cancelled or mistyped, so its timeout says nothing. */
-  startWatching(ptyId: string, { byHand = false }: { byHand?: boolean } = {}): void {
-    // Clear any existing watcher
-    this.stopWatching(ptyId);
+  /**
+   * Dash typed `/rc` into the task's session: its link should follow. None in
+   * time means Claude Code refused (no plan, signed out) or no longer records
+   * it where Dash reads it, which only a drift report can tell apart.
+   */
+  expectLink(taskId: string): void {
+    clearTimeout(this.enabling.get(taskId));
+    this.enabling.set(
+      taskId,
+      setTimeout(() => {
+        this.enabling.delete(taskId);
+        if (this.states.has(taskId)) return;
+        reportFindings(
+          'remote-control',
+          [{ kind: 'missing-field', path: 'bridgeSessionId' }],
+          claudeVersionFor(taskId),
+        );
+      }, ENABLE_TIMEOUT),
+    );
+  }
 
-    const timer = setTimeout(() => {
-      if (byHand) {
-        this.stopWatching(ptyId);
-        return;
+  /**
+   * Every task's link from one listing: `links` holds those whose running job
+   * names a bridge; a task in `unsettled` (one the listing can't speak for)
+   * keeps what it had; any other is off.
+   */
+  update(links: ReadonlyMap<string, string>, unsettled: ReadonlySet<string>): void {
+    for (const taskId of this.states.keys()) {
+      if (!links.has(taskId) && !unsettled.has(taskId)) {
+        this.states.delete(taskId);
+        this.emit(taskId, null);
       }
-      // `/remote-control` printed no claude.ai/code URL Dash recognises.
-      reportFindings(
-        'remote-control',
-        [{ kind: 'unparseable-output', path: 'url' }],
-        claudeVersionFor(ptyId),
-      );
-      this.stopWatching(ptyId);
-      // Emit null state so the modal can show a timeout/error
-      this.states.delete(ptyId);
-      this.emit(ptyId, null);
-    }, WATCH_TIMEOUT);
-
-    this.watchers.set(ptyId, { buffer: '', timer });
-  }
-
-  /** Every write into an agent PTY: a `/remote-control` submitted by hand is
-   *  watched for its link. Dash's own enable writes its `/rc` here too, already
-   *  watched; a session that has its link is left as it is. */
-  onPtyInput(ptyId: string, data: string): void {
-    const { typing, submitted } = typedLines(this.typing.get(ptyId) ?? NO_TYPING, data);
-    this.typing.set(ptyId, typing);
-    if (!submitted.some(isRemoteControlCommand)) return;
-    if (this.watchers.has(ptyId) || this.states.get(ptyId)?.active) return;
-    this.startWatching(ptyId, { byHand: true });
-  }
-
-  onPtyData(ptyId: string, data: string): void {
-    const watcher = this.watchers.get(ptyId);
-    if (!watcher) return;
-
-    watcher.buffer += data;
-    // Trim buffer if it gets too large
-    if (watcher.buffer.length > MAX_BUFFER) {
-      watcher.buffer = watcher.buffer.slice(-MAX_BUFFER);
     }
-
-    const clean = watcher.buffer.replace(ANSI_RE, '');
-    const match = clean.match(URL_REGEX);
-    if (match) {
-      const url = match[0];
-      const state: RemoteControlState = { url, active: true };
-      this.states.set(ptyId, state);
-      this.stopWatching(ptyId);
-      this.emit(ptyId, state);
+    for (const [taskId, url] of links) {
+      if (this.states.get(taskId)?.url === url) continue;
+      const state: RemoteControlState = { url };
+      this.states.set(taskId, state);
+      this.emit(taskId, state);
+      clearTimeout(this.enabling.get(taskId));
+      this.enabling.delete(taskId);
     }
-  }
-
-  unregister(ptyId: string): void {
-    this.stopWatching(ptyId);
-    this.typing.delete(ptyId);
-    if (this.states.delete(ptyId)) {
-      this.emit(ptyId, null);
-    }
-  }
-
-  getState(ptyId: string): RemoteControlState | null {
-    return this.states.get(ptyId) ?? null;
   }
 
   getAllStates(): Record<string, RemoteControlState> {
-    const result: Record<string, RemoteControlState> = {};
-    for (const [id, state] of this.states) {
-      result[id] = state;
-    }
-    return result;
+    return Object.fromEntries(this.states);
   }
 
-  private stopWatching(ptyId: string): void {
-    const watcher = this.watchers.get(ptyId);
-    if (watcher) {
-      clearTimeout(watcher.timer);
-      this.watchers.delete(ptyId);
-    }
-  }
-
-  private emit(ptyId: string, state: RemoteControlState | null): void {
-    broadcast('pty:remoteControlChanged', { ptyId, state });
+  private emit(taskId: string, state: RemoteControlState | null): void {
+    broadcast('pty:remoteControlChanged', { ptyId: taskId, state });
   }
 }
 

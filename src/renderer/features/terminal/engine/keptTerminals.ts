@@ -16,7 +16,7 @@ export function markViewed(order: readonly string[], id: string): string[] {
 
 /**
  * The terminals to dispose: every one past the `keep` most recent, except
- * those `held` (on screen, mid-restart, remote control on). A held one stays
+ * those `held` (on screen, mid-restart). A held one stays
  * until a later pass finds it free.
  */
 export function pickEvictions(

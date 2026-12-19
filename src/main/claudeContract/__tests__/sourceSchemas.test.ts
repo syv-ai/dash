@@ -151,6 +151,16 @@ describe('internal files (loose)', () => {
     ]);
   });
 
+  it("checks a job state's bridgeSessionId, which says remote control is on", () => {
+    expect(checkJobState({ bridgeSessionId: 'cse_01Fg7zvdNgCrkbQxVGoxqVyk' })).toEqual([]);
+    expect(checkJobState({ bridgeSessionId: 7 })).toEqual([
+      { kind: 'wrong-type', path: 'bridgeSessionId' },
+    ]);
+    expect(checkJobState({ bridgeSessionId: 'bridge-01Fg' })).toEqual([
+      { kind: 'unparseable-output', path: 'bridgeSessionId' },
+    ]);
+  });
+
   it('checks only the registry fields Dash reads', () => {
     expect(
       checkSessionEntry({ pid: 1, sessionId: 's', version: '2.1.332', peerFeatures: [] }),

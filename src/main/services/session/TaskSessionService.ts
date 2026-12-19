@@ -271,7 +271,6 @@ export class TaskSessionService {
         activityMonitor.unregister(id);
         contextUsageService.unregister(id);
       }
-      remoteControlService.unregister(id);
     });
   }
 
@@ -699,27 +698,19 @@ export class TaskSessionService {
       hooks: {
         // The Claude logo in the banner becomes Dash's "7" art.
         filter: createBannerFilter,
-        // The activity clock and the remote-control watcher hear every chunk as
-        // it lands; only the IPC send is batched.
-        onData: (data) => {
-          if (taskId) activityMonitor.noteData(taskId);
-          remoteControlService.onPtyData(id, data);
-        },
+        // The activity clock hears every chunk as it lands; only the IPC send is batched.
+        onData: taskId ? () => activityMonitor.noteData(taskId) : undefined,
         // A bare Escape (one byte — arrow keys and the like arrive as CSI
         // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Claude
         // Code fires no hook for it, so this keystroke is the only instant
         // signal that the turn is over. See ActivityMonitor.setInterrupted().
-        // The remote-control watcher hears a `/remote-control` typed by hand.
-        onInput: (data) => {
-          remoteControlService.onPtyInput(id, data);
-          if (taskId && (data === '\x1b' || data === '\x03')) {
-            activityMonitor.setInterrupted(taskId, data === '\x03' ? 'ctrl-c' : 'escape');
-          }
-        },
-        // The client exited (Esc out of agent view, Ctrl+Z, or the session
-        // process went away). The session and its activity entry live on; only
-        // the client-side registrations go.
-        onExit: () => remoteControlService.unregister(id),
+        onInput: taskId
+          ? (data) => {
+              if (data === '\x1b' || data === '\x03') {
+                activityMonitor.setInterrupted(taskId, data === '\x03' ? 'ctrl-c' : 'escape');
+              }
+            }
+          : undefined,
       },
     });
     devMemoryLog.event('attach.spawned', { id });
@@ -1189,10 +1180,11 @@ export class TaskSessionService {
     });
   }
 
-  /** Enable remote control for a PTY: send `/rc` and watch for the URL. */
-  enableRemoteControl(id: string): void {
-    remoteControlService.startWatching(id);
-    if (this.ptys.has(id)) void this.typeAndSubmit(id, '/rc');
+  /** Turn on remote control in the task's session: its link arrives through the job's state. */
+  enableRemoteControl(taskId: string): void {
+    if (!this.ptys.has(taskId)) return;
+    remoteControlService.expectLink(taskId);
+    void this.typeAndSubmit(taskId, '/rc');
   }
 
   /**

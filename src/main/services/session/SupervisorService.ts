@@ -21,8 +21,11 @@ import {
   parseAgentsJson,
   jobLaunchFrom,
   type JobLaunch,
+  isJobRunning,
+  remoteControlUrlFrom,
   sameSessions,
 } from './supervisorSession';
+import { remoteControlService } from './RemoteControlService';
 import {
   checkAgentsJson,
   checkDispatchOutput,
@@ -291,6 +294,12 @@ class SupervisorServiceImpl extends EventEmitter {
    * can't say. The listing doesn't carry it.
    */
   async launchOf(jobId: string): Promise<JobLaunch | undefined> {
+    const raw = await this.jobState(jobId);
+    return raw === undefined ? undefined : jobLaunchFrom(raw);
+  }
+
+  /** A job's `state.json`; undefined when it is gone or unreadable. */
+  private async jobState(jobId: string): Promise<unknown> {
     let raw: unknown;
     try {
       const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
@@ -300,7 +309,26 @@ class SupervisorServiceImpl extends EventEmitter {
       return undefined;
     }
     reportFindings('job-state', checkJobState(raw), claudeVersionFor());
-    return jobLaunchFrom(raw);
+    return raw;
+  }
+
+  /**
+   * Each running job's remote-control link, from its `state.json` (the listing
+   * doesn't carry it). A stopped job keeps the bridge it had in its state, so
+   * only a running one is read.
+   */
+  private async syncRemoteControl(
+    running: ReadonlyMap<string, string>,
+    unsettled: ReadonlySet<string>,
+  ): Promise<void> {
+    const links = new Map<string, string>();
+    await Promise.all(
+      [...running].map(async ([taskId, jobId]) => {
+        const url = remoteControlUrlFrom(await this.jobState(jobId));
+        if (url) links.set(taskId, url);
+      }),
+    );
+    remoteControlService.update(links, unsettled);
   }
 
   // ── Reconcile loop ────────────────────────────────────────
@@ -405,11 +433,13 @@ class SupervisorServiceImpl extends EventEmitter {
         const changed = !this.listed || !sameSessions(this.lastRows, rows);
         this.listed = true;
         this.lastRows = rows;
-        stale = this.reconcile(rows, since);
+        const reconciled = this.reconcile(rows, since);
+        stale = reconciled.unsettled.size > 0;
         if (changed) {
           this.emit('sessions', rows);
           broadcast('session:list', rows);
         }
+        await this.syncRemoteControl(reconciled.running, reconciled.unsettled);
         return rows;
       } catch (err) {
         console.warn(`[Supervisor] refresh (${reason}) failed:`, err);
@@ -428,18 +458,22 @@ class SupervisorServiceImpl extends EventEmitter {
 
   /**
    * Map every task's job onto ActivityMonitor (design doc §6.6), from a
-   * listing begun at change `since`. Returns whether it skipped a job Dash
-   * changed after that.
+   * listing begun at change `since`. Returns the tasks whose job is running,
+   * and those it skipped as Dash changed their job after that.
    */
-  private reconcile(rows: SupervisorSession[], since: number): boolean {
+  private reconcile(
+    rows: SupervisorSession[],
+    since: number,
+  ): { running: Map<string, string>; unsettled: Set<string> } {
+    const running = new Map<string, string>();
+    const unsettled = new Set<string>();
     let tasks;
     try {
       tasks = databaseService.getTasksWithSessions();
     } catch (err) {
       console.warn('[Supervisor] task lookup failed:', err);
-      return false;
+      return { running, unsettled };
     }
-    let stale = false;
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
     // How long a hook outranks the listing: the on-screen cadences, even while hidden.
     const pollMs = this.focused ? POLL_FOCUSED_MS : POLL_BLURRED_MS;
@@ -449,7 +483,7 @@ class SupervisorServiceImpl extends EventEmitter {
         continue;
       }
       if ((this.changedAt.get(task.jobId!) ?? 0) > since) {
-        stale = true;
+        unsettled.add(task.id);
         continue;
       }
       const row = byId.get(task.jobId!);
@@ -461,8 +495,9 @@ class SupervisorServiceImpl extends EventEmitter {
         noteTaskSession(task.id, row.sessionId);
       }
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
+      if (isJobRunning(row)) running.set(task.id, task.jobId!);
     }
-    return stale;
+    return { running, unsettled };
   }
 }
 

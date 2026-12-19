@@ -12,16 +12,25 @@ import { driftValue, type DriftFinding } from './types';
 
 const opt = <T extends z.ZodType>(t: T) => t.optional();
 
+/** A remote-control bridge's id in `state.json`; its claude.ai link names the
+ *  captured part after `session_` (2.1.353). */
+export const BRIDGE_ID = /^cse_([A-Za-z0-9]+)$/;
+
 /**
  * The `state.json` fields Dash reads: `cliVersion`, a session's version where
  * its executable doesn't name one (absent before the first turn, which doesn't
- * report), and `respawnFlags`, which name the settings file the job starts on.
+ * report), `respawnFlags`, which name the settings file the job starts on, and
+ * `bridgeSessionId`, present while remote control is on.
  */
 export function checkJobState(raw: unknown): DriftFinding[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return [{ kind: 'wrong-type', path: '$' }];
   }
-  const { cliVersion: v, respawnFlags } = raw as { cliVersion?: unknown; respawnFlags?: unknown };
+  const {
+    cliVersion: v,
+    respawnFlags,
+    bridgeSessionId: bridge,
+  } = raw as { cliVersion?: unknown; respawnFlags?: unknown; bridgeSessionId?: unknown };
   const findings: DriftFinding[] = [];
   if (v !== undefined) {
     if (typeof v !== 'string') findings.push({ kind: 'wrong-type', path: 'cliVersion' });
@@ -33,6 +42,12 @@ export function checkJobState(raw: unknown): DriftFinding[] {
     !(Array.isArray(respawnFlags) && respawnFlags.every((f) => typeof f === 'string'))
   ) {
     findings.push({ kind: 'wrong-type', path: 'respawnFlags' });
+  }
+  if (bridge !== undefined) {
+    if (typeof bridge !== 'string') findings.push({ kind: 'wrong-type', path: 'bridgeSessionId' });
+    else if (!BRIDGE_ID.test(bridge)) {
+      findings.push({ kind: 'unparseable-output', path: 'bridgeSessionId' });
+    }
   }
   return findings;
 }

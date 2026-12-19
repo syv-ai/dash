@@ -22,7 +22,6 @@ class SessionRegistryImpl {
   /** Task panes, most recently viewed first (see keptTerminals). */
   private recent: string[] = [];
   private keptReady = KEPT_READY_DEFAULT;
-  private remoteControl: (id: string) => boolean = () => false;
   /** whenLive callers waiting for a session to connect, by id. */
   private liveWaiters = new Map<string, Set<(session: TerminalSessionManager | null) => void>>();
 
@@ -130,14 +129,10 @@ class SessionRegistryImpl {
     return false;
   }
 
-  /**
-   * How many task terminals stay ready (the "Terminals kept ready" setting),
-   * and which have remote control on (main drops that state with the attach
-   * client, so those are kept). Disposes any now past the count.
-   */
-  setKeptReady(count: number, remoteControl: (id: string) => boolean): void {
+  /** How many task terminals stay ready (the "Terminals kept ready" setting).
+   *  Disposes any now past the count. */
+  setKeptReady(count: number): void {
     this.keptReady = clampKeptReady(count);
-    this.remoteControl = remoteControl;
     this.evictOverflow();
   }
 
@@ -153,7 +148,7 @@ class SessionRegistryImpl {
   private evictOverflow(): void {
     const held = (id: string) => {
       const s = this.sessions.get(id);
-      return !!s && (s.isShown || s.isBusy || this.remoteControl(id));
+      return !!s && (s.isShown || s.isBusy);
     };
     for (const id of pickEvictions(this.recent, this.keptReady, held)) this.dispose(id);
   }

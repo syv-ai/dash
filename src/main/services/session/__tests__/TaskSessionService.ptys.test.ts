@@ -128,7 +128,6 @@ import { TaskSessionService } from '../TaskSessionService';
 import { PtyRegistry } from '../PtyRegistry';
 
 import { activityMonitor } from '../ActivityMonitor';
-import { remoteControlService } from '../RemoteControlService';
 import { contextUsageService } from '@main/services/claude';
 
 const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
@@ -274,15 +273,13 @@ describe('an attach client', () => {
     expect(sent(owner, 'pty:exit:t1')).toEqual([]);
   });
 
-  it('exiting by itself sends its exit, after its output, and unregisters remote control', async () => {
+  it('exiting by itself sends its exit, after its output', async () => {
     const owner = fakeOwner();
-    const unregister = vi.spyOn(remoteControlService, 'unregister');
     await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     spawned[0]!.emit(shield);
     spawned[0]!.exit(3);
     expect(owner.send.mock.calls.map(([c]) => c)).toEqual(['pty:data:t1', 'pty:exit:t1']);
     expect(sent(owner, 'pty:exit:t1')).toEqual([{ exitCode: 3 }]);
-    expect(unregister).toHaveBeenCalledWith('t1');
     expect(ptys.has('t1')).toBe(false);
   });
 });
@@ -326,15 +323,13 @@ describe('removing a PTY', () => {
     expect(ptys.has('shell:t2')).toBe(true);
   });
 
-  it("a shell or service's activity, context usage and remote control go by its id; an agent's session keeps them", async () => {
+  it("a shell or service's activity and context usage go by its id; an agent's session keeps them", async () => {
     await spawnEveryKind(null);
     const activity = vi.spyOn(activityMonitor, 'unregister');
     const context = vi.spyOn(contextUsageService, 'unregister');
-    const remote = vi.spyOn(remoteControlService, 'unregister');
     for (const id of ['t1', 'shell:t1', 'service:t1:web']) void ptys.kill(id);
     expect(activity.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
     expect(context.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
-    expect(remote.mock.calls).toEqual([['t1'], ['shell:t1'], ['service:t1:web']]);
   });
 });
 

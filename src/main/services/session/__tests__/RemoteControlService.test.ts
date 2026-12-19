@@ -9,11 +9,8 @@ vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings }));
 import { RemoteControlService } from '../RemoteControlService';
 
 const URL = 'https://claude.ai/code/session_abc';
+const NONE = new Set<string>();
 let service: RemoteControlService;
-
-const typeRc = (ptyId: string) => {
-  for (const key of ['/', 'r', 'c', '\r']) service.onPtyInput(ptyId, key);
-};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,37 +19,56 @@ beforeEach(() => {
   service = new RemoteControlService();
 });
 
-describe('a remote-control command typed by hand', () => {
-  it('watches for its link as Dash’s own enable does', () => {
-    typeRc('p1');
-    service.onPtyData('p1', `Remote control: ${URL}\r\n`);
-    expect(service.getState('p1')).toEqual({ url: URL, active: true });
-    expect(broadcast).toHaveBeenCalledWith('pty:remoteControlChanged', {
-      ptyId: 'p1',
-      state: { url: URL, active: true },
+describe('a listing’s links', () => {
+  it('turn a task on, once', () => {
+    service.update(new Map([['t1', URL]]), NONE);
+    service.update(new Map([['t1', URL]]), NONE);
+    expect(service.getAllStates()).toEqual({ t1: { url: URL } });
+    expect(broadcast).toHaveBeenCalledExactlyOnceWith('pty:remoteControlChanged', {
+      ptyId: 't1',
+      state: { url: URL },
     });
   });
 
-  it('is not watched for in a line that is not the command', () => {
-    service.onPtyInput('p1', 'explain https://claude.ai/code links\r');
-    service.onPtyData('p1', URL);
-    expect(service.getState('p1')).toBeNull();
+  it('turn a task off when its link is gone', () => {
+    service.update(new Map([['t1', URL]]), NONE);
+    service.update(new Map(), NONE);
+    expect(service.getAllStates()).toEqual({});
+    expect(broadcast).toHaveBeenLastCalledWith('pty:remoteControlChanged', {
+      ptyId: 't1',
+      state: null,
+    });
   });
 
-  it('times out quietly: no drift report and no state change', () => {
-    typeRc('p1');
+  it('leave a task the listing can’t speak for as it was', () => {
+    service.update(new Map([['t1', URL]]), NONE);
+    service.update(new Map(), new Set(['t1']));
+    expect(service.getAllStates()).toEqual({ t1: { url: URL } });
+  });
+
+  it('carry a new link when remote control comes on again', () => {
+    const next = 'https://claude.ai/code/session_def';
+    service.update(new Map([['t1', URL]]), NONE);
+    service.update(new Map([['t1', next]]), NONE);
+    expect(service.getAllStates()).toEqual({ t1: { url: next } });
+  });
+});
+
+describe('Dash’s own enable', () => {
+  it('reports drift when no link follows in time', () => {
+    service.expectLink('t1');
+    vi.advanceTimersByTime(15_000);
+    expect(reportFindings).toHaveBeenCalledWith(
+      'remote-control',
+      [{ kind: 'missing-field', path: 'bridgeSessionId' }],
+      null,
+    );
+  });
+
+  it('reports nothing once the link arrives', () => {
+    service.expectLink('t1');
+    service.update(new Map([['t1', URL]]), NONE);
     vi.advanceTimersByTime(60_000);
     expect(reportFindings).not.toHaveBeenCalled();
-    expect(broadcast).not.toHaveBeenCalled();
-  });
-
-  it('starts no watch while the session already has its link', () => {
-    typeRc('p1');
-    service.onPtyData('p1', URL);
-    broadcast.mockClear();
-    typeRc('p1');
-    service.onPtyData('p1', 'https://claude.ai/code/session_other');
-    expect(service.getState('p1')).toEqual({ url: URL, active: true });
-    expect(broadcast).not.toHaveBeenCalled();
   });
 });

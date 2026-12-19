@@ -1,30 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/*
- * The "Terminals kept ready" wiring, as the terminal module starts it:
- * 'lowering kept-ready evicts at once', 'a remote-control change re-applies'.
- */
+/* The "Terminals kept ready" wiring, as the terminal module starts it. */
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
   return {
     setKeptReady: vi.fn(),
-    useSettings: createStore(() => ({ terminalsKeptReady: 5 })),
-    useRuntime: createStore(() => ({
-      remoteControlStates: {} as Record<string, unknown>,
-      taskActivity: {} as Record<string, unknown>,
-    })),
+    useSettings: createStore(() => ({ terminalsKeptReady: 5, showTaskTokens: true })),
   };
 });
 
 vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
-vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 vi.mock('../SessionRegistry', () => ({ sessionRegistry: { setKeptReady: s.setKeptReady } }));
 
 const { syncKeptTerminals } = await import('../keptTerminalsSync');
 
 const stops: Array<() => void> = [];
-const unmountAll = () => stops.splice(0).forEach((stop) => stop());
 function boot() {
   const stop = syncKeptTerminals();
   stops.push(stop);
@@ -33,44 +24,31 @@ function boot() {
 
 beforeEach(() => {
   s.setKeptReady.mockClear();
-  s.useSettings.setState({ terminalsKeptReady: 5 });
-  s.useRuntime.setState({ remoteControlStates: {}, taskActivity: {} });
+  s.useSettings.setState({ terminalsKeptReady: 5, showTaskTokens: true });
 });
-afterEach(() => unmountAll());
-
-const lastRemote = () => s.setKeptReady.mock.calls.at(-1)![1] as (id: string) => boolean;
+afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
 describe('syncKeptTerminals', () => {
   it('applies the setting at boot', () => {
     boot();
-    expect(s.setKeptReady).toHaveBeenCalledTimes(1);
-    expect(s.setKeptReady.mock.calls[0]![0]).toBe(5);
+    expect(s.setKeptReady).toHaveBeenCalledExactlyOnceWith(5);
   });
 
   it('lowering kept-ready applies the new count at once', () => {
     boot();
     s.useSettings.setState({ terminalsKeptReady: 2 });
-    expect(s.setKeptReady).toHaveBeenLastCalledWith(2, expect.any(Function));
+    expect(s.setKeptReady).toHaveBeenLastCalledWith(2);
   });
 
-  it('a remote-control change re-applies, and the check reads the live states', () => {
+  it('other settings do not re-apply', () => {
     boot();
-    s.useRuntime.setState({ remoteControlStates: { t1: { on: true } } });
-    expect(s.setKeptReady).toHaveBeenCalledTimes(2);
-    expect(lastRemote()('t1')).toBe(true);
-    expect(lastRemote()('t2')).toBe(false);
-  });
-
-  it('other runtime changes do not re-apply', () => {
-    boot();
-    s.useRuntime.setState({ taskActivity: { t1: {} } });
+    s.useSettings.setState({ showTaskTokens: false });
     expect(s.setKeptReady).toHaveBeenCalledTimes(1);
   });
 
-  it('teardown stops following remote control', () => {
-    const h = boot();
-    h.unmount();
-    s.useRuntime.setState({ remoteControlStates: { t1: {} } });
+  it('teardown stops following the setting', () => {
+    boot().unmount();
+    s.useSettings.setState({ terminalsKeptReady: 2 });
     expect(s.setKeptReady).toHaveBeenCalledTimes(1);
   });
 });

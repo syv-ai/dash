@@ -44,7 +44,7 @@ async function remoteControlChecks(ctx) {
       const id = selectActiveTask(useProjects.getState()).id;
       useRuntime.setState((s) => {
         const next = { ...s.remoteControlStates };
-        if (link) next[id] = { url: link, active: true };
+        if (link) next[id] = { url: link };
         else delete next[id];
         return { remoteControlStates: next };
       });

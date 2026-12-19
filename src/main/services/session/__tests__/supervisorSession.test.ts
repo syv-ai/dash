@@ -7,6 +7,7 @@ import {
   parseAgentsJson,
   activityFromSupervisor,
   jobLaunchFrom,
+  remoteControlUrlFrom,
   sameSessions,
   SESSION_REMOVED_DETAIL,
   SESSION_SLEEPING_DETAIL,
@@ -389,5 +390,19 @@ describe('activityFromSupervisor', () => {
       state: 'stopped',
       detail: SESSION_REMOVED_DETAIL,
     });
+  });
+});
+
+describe('remoteControlUrlFrom', () => {
+  it("links a bridge to its claude.ai session, which names the bridge's id (2.1.353)", () => {
+    expect(remoteControlUrlFrom({ bridgeSessionId: 'cse_01Fg7zvdNgCrkbQxVGoxqVyk' })).toBe(
+      'https://claude.ai/code/session_01Fg7zvdNgCrkbQxVGoxqVyk',
+    );
+  });
+
+  it('is null with no bridge, or one Dash cannot link to', () => {
+    expect(remoteControlUrlFrom({ state: 'working' })).toBeNull();
+    expect(remoteControlUrlFrom({ bridgeSessionId: 'session_01Fg' })).toBeNull();
+    expect(remoteControlUrlFrom(null)).toBeNull();
   });
 });

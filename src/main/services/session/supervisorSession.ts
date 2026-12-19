@@ -7,6 +7,7 @@ import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
 import type { TaskHooks } from '@main/services/claude';
 import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '@main/claudeContract/supervisorOutput';
+import { BRIDGE_ID } from '@main/claudeContract/internalSchemas';
 
 /**
  * Pure helpers behind SupervisorService: the `claude --bg` argv, parsing
@@ -218,6 +219,18 @@ export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
   return launch;
 }
 
+/**
+ * The claude.ai link of a job's remote control, from its `state.json`:
+ * `bridgeSessionId` is written when remote control comes on and removed when
+ * it is disconnected, but outlives the process, so it says "on" only for a job
+ * that is running. Null when the state names no bridge Dash can link to.
+ */
+export function remoteControlUrlFrom(state: unknown): string | null {
+  const id = (state as { bridgeSessionId?: unknown } | null)?.bridgeSessionId;
+  const match = typeof id === 'string' ? BRIDGE_ID.exec(id) : null;
+  return match ? `https://claude.ai/code/session_${match[1]}` : null;
+}
+
 // ── `claude agents --json` ──────────────────────────────────
 
 const rowSchema = z.looseObject({
@@ -313,6 +326,12 @@ export interface SupervisorActivity {
 export const SESSION_REMOVED_DETAIL = 'Session removed — opening the task starts a new one';
 export const SESSION_SLEEPING_DETAIL = 'Sleeping — opening the task resumes it';
 
+/** Whether a listing row's job has a process: a stopped one, or one the `--all`
+ *  listing shows with no pid, is asleep. */
+export function isJobRunning(row: SupervisorSession | undefined): boolean {
+  return row?.pid !== undefined && row.state !== 'stopped';
+}
+
 /**
  * Dash activity for a task's job. `undefined` = the job is missing from the
  * `--all` listing (removed by `claude rm`, or the supervisor forgot it).
@@ -322,7 +341,7 @@ export function activityFromSupervisor(row: SupervisorSession | undefined): Supe
   if (row.state === 'failed') {
     return { state: 'error', error: { type: 'supervisor', message: row.detail } };
   }
-  if (row.state === 'stopped' || row.pid === undefined) {
+  if (!isJobRunning(row)) {
     return { state: 'stopped', detail: SESSION_SLEEPING_DETAIL };
   }
   if (row.status === 'busy') return { state: 'busy' };

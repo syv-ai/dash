@@ -28,6 +28,7 @@ vi.mock('@main/utils/cliExec', () => {
 const drift = vi.hoisted(() => ({ reportFindings: vi.fn() }));
 vi.mock('@main/claudeContract/driftReporter', () => drift);
 vi.mock('electron', () => ({ app: { on: vi.fn(), removeListener: vi.fn() }, powerMonitor: {} }));
+vi.mock('@main/utils/broadcast', () => ({ broadcast: vi.fn() }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
 }));
@@ -40,7 +41,11 @@ vi.mock('@main/db/DatabaseService', () => ({
 const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn() }));
 vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));
 
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { supervisorService, DispatchError } from '../SupervisorService';
+import { remoteControlService } from '../RemoteControlService';
 import { RESOLVE_SESSION_BUDGET_MS } from '../cliTimeouts';
 
 const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
@@ -188,6 +193,60 @@ describe('a listing', () => {
     ];
     await supervisorService.refresh('timer');
     expect(db.noteTaskSession).toHaveBeenCalledWith('t9', 'j9-while-closed', undefined);
+  });
+});
+
+describe("a listing's remote control", () => {
+  let configDir: string;
+  const writeState = (jobId: string, state: object) => {
+    fs.mkdirSync(path.join(configDir, 'jobs', jobId), { recursive: true });
+    fs.writeFileSync(path.join(configDir, 'jobs', jobId, 'state.json'), JSON.stringify(state));
+  };
+  const row = (extra: object = {}) => ({
+    id: 'j1',
+    sessionId: 'j1-s',
+    cwd: '/wt',
+    kind: 'background',
+    pid: 1,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-supervisor-'));
+    vi.stubEnv('CLAUDE_CONFIG_DIR', configDir);
+    taskRows.push({ id: 't1', jobId: 'j1', shelved: false });
+  });
+  afterEach(async () => {
+    responses = [listing([])];
+    await supervisorService.refresh('test-reset');
+    vi.unstubAllEnvs();
+    fs.rmSync(configDir, { recursive: true, force: true });
+  });
+
+  it("is on for a running job whose state names a bridge, at the bridge's claude.ai link", async () => {
+    writeState('j1', { bridgeSessionId: 'cse_01Abc' });
+    responses = [listing([row()])];
+    await supervisorService.refresh('timer');
+    expect(remoteControlService.getAllStates()).toEqual({
+      t1: { url: 'https://claude.ai/code/session_01Abc' },
+    });
+  });
+
+  it('is off for a stopped job, which keeps its bridge in its state', async () => {
+    writeState('j1', { bridgeSessionId: 'cse_01Abc' });
+    responses = [listing([row({ pid: undefined, state: 'stopped' })])];
+    await supervisorService.refresh('timer');
+    expect(remoteControlService.getAllStates()).toEqual({});
+  });
+
+  it('goes off when the bridge is disconnected', async () => {
+    writeState('j1', { bridgeSessionId: 'cse_01Abc' });
+    responses = [listing([row()])];
+    await supervisorService.refresh('timer');
+    writeState('j1', {});
+    responses = [listing([row()])];
+    await supervisorService.refresh('timer');
+    expect(remoteControlService.getAllStates()).toEqual({});
   });
 });
 

@@ -211,33 +211,32 @@ describe('SessionRegistry: kept terminals (eviction)', () => {
   }
 
   it('disposes the least recently viewed past the count', () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     viewInTurn(['a', 'b', 'c']);
     expect(registry.has('a')).toBe(false);
     expect(registry.has('b') && registry.has('c')).toBe(true);
   });
 
   it('viewing again moves a terminal to the front', () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     viewInTurn(['a', 'b', 'a', 'c']);
     expect(registry.has('a')).toBe(true);
     expect(registry.has('b')).toBe(false);
   });
 
-  it('keeps a shown, a busy and a remote-controlled terminal past the count', () => {
-    registry.setKeptReady(2, (id) => id === 'r');
+  it('keeps a shown and a busy terminal past the count', () => {
+    registry.setKeptReady(2);
     registry.getOrCreate({ id: 'shown', cwd: '/w' });
     fake('shown').show();
     viewInTurn(['busy']);
     fake('busy').isBusy = true;
-    viewInTurn(['r', 'x', 'y']);
+    viewInTurn(['x', 'y']);
     expect(registry.has('shown')).toBe(true);
     expect(registry.has('busy')).toBe(true);
-    expect(registry.has('r')).toBe(true);
   });
 
   it('a held terminal goes on a later pass once it is free', () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     viewInTurn(['a']);
     fake('a').isBusy = true;
     viewInTurn(['b', 'c']);
@@ -248,33 +247,23 @@ describe('SessionRegistry: kept terminals (eviction)', () => {
   });
 
   it('lowering kept-ready evicts at once', () => {
-    registry.setKeptReady(5, () => false);
+    registry.setKeptReady(5);
     viewInTurn(['a', 'b', 'c', 'd']);
     expect(FakeSession.created.some((s) => s.dispose.mock.calls.length > 0)).toBe(false);
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     expect(registry.has('a') || registry.has('b')).toBe(false);
     expect(registry.has('c') && registry.has('d')).toBe(true);
   });
 
-  it('a remote-control change re-applied through setKeptReady releases the terminal', () => {
-    let remote = true;
-    registry.setKeptReady(2, () => remote);
-    viewInTurn(['a', 'b', 'c']);
-    expect(registry.has('a')).toBe(true);
-    remote = false;
-    registry.setKeptReady(2, () => remote);
-    expect(registry.has('a')).toBe(false);
-  });
-
   it('clamps the count into its range', () => {
-    registry.setKeptReady(0, () => false);
+    registry.setKeptReady(0);
     viewInTurn(['a', 'b', 'c']);
     const kept = ['a', 'b', 'c'].filter((id) => registry.has(id));
     expect(kept).toHaveLength(KEPT_READY_MIN);
   });
 
   it('only task panes count: shells and service tabs are never evicted by recency', () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     registry.getOrCreate({ id: 'shell:a', cwd: '/w', shellOnly: true });
     registry.getOrCreate({ id: 'service:a:web', cwd: '/w', shellOnly: true, mainOwned: true });
     fake('shell:a').show();
@@ -286,14 +275,14 @@ describe('SessionRegistry: kept terminals (eviction)', () => {
   });
 
   it('a session not yet shown is not in the recency list, so eviction never takes it', () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     registry.getOrCreate({ id: 'pending', cwd: '/w' });
     viewInTurn(['a', 'b', 'c']);
     expect(registry.has('pending')).toBe(true);
   });
 
   it('a disposed terminal leaves the recency list', async () => {
-    registry.setKeptReady(2, () => false);
+    registry.setKeptReady(2);
     viewInTurn(['a', 'b']);
     registry.dispose('a');
     viewInTurn(['c']);
