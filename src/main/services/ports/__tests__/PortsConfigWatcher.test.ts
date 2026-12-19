@@ -9,7 +9,7 @@ const defaults = vi.hoisted(() => ({
   setupTask: vi.fn(),
   broadcast: vi.fn(),
 }));
-vi.mock('@main/db', () => ({ DatabaseService: defaults.db }));
+vi.mock('@main/db', () => ({ databaseService: defaults.db }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast: defaults.broadcast }));
 vi.mock('../taskPorts', () => ({
   setupTaskPorts: defaults.setupTask,

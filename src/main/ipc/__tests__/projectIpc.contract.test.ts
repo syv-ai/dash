@@ -27,7 +27,7 @@ vi.mock('@main/services/git/gitRepo', async (importOriginal) => ({
   initGitRepo: mocks.gitInit,
 }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
+  databaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
   telemetryService: { capture: mocks.capture },

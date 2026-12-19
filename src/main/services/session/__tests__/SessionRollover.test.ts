@@ -14,7 +14,7 @@ vi.mock('../SupervisorService', async () => {
 type Row = { id: string; jobId: string; shelved: boolean; settingsGeneration: number };
 const db = vi.hoisted(() => ({ tasks: [] as Row[] }));
 vi.mock('@main/db', () => ({
-  DatabaseService: {
+  databaseService: {
     getTasksWithSessions: () => db.tasks,
     setTaskSettingsGeneration: (id: string, generation: number) => {
       db.tasks.find((t) => t.id === id)!.settingsGeneration = generation;

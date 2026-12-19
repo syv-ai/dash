@@ -31,7 +31,7 @@ import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/cl
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
 
 /** What `hookEvents` carries, by event name. */
@@ -321,7 +321,7 @@ class HookServerImpl {
 
   private findTask(ptyId: string): { name: string; projectId: string } | undefined {
     try {
-      return DatabaseService.getTask(ptyId);
+      return databaseService.getTask(ptyId);
     } catch (err) {
       console.warn('[HookServer] task lookup failed:', err);
       return undefined;

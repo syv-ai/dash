@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { newMemoryCount, resolveMemoryDir } from './projectMemory';
 import { MemoryWatcher } from './MemoryWatcher';
 
@@ -12,7 +12,7 @@ function broadcastNewCount(projectId: string, count: number): void {
 /** Tells the renderer of a change in the project's memory folder, and the project's new count. */
 function notifyMemoryChanged(projectId: string, memoryDir: string): void {
   broadcast('memory:changed', { projectId, dir: memoryDir });
-  void newMemoryCount(memoryDir, () => DatabaseService.getMemorySeenAt(projectId)).then((count) =>
+  void newMemoryCount(memoryDir, () => databaseService.getMemorySeenAt(projectId)).then((count) =>
     broadcastNewCount(projectId, count),
   );
 }
@@ -23,18 +23,18 @@ export const memoryWatcher = new MemoryWatcher({ notify: notifyMemoryChanged });
 
 /** At startup: watch every project's memory, and push its count to the renderer on each change. */
 export function startMemoryBadges(): Promise<void> {
-  return memoryWatcher.start(DatabaseService.getProjects());
+  return memoryWatcher.start(databaseService.getProjects());
 }
 
 /** Every project's new-memory count, by project id. */
 export async function newMemoryCounts(): Promise<Record<string, number>> {
-  const projects = DatabaseService.getProjects();
+  const projects = databaseService.getProjects();
   const counts = await Promise.all(
     projects.map(async (p) => {
       const dir = memoryWatcher.watchedDir(p.id) ?? (await resolveMemoryDir(p.path));
       return [
         p.id,
-        await newMemoryCount(dir, () => DatabaseService.getMemorySeenAt(p.id)),
+        await newMemoryCount(dir, () => databaseService.getMemorySeenAt(p.id)),
       ] as const;
     }),
   );
@@ -47,6 +47,6 @@ export async function newMemoryCounts(): Promise<Record<string, number>> {
  * already on its way can't bring the badge back.
  */
 export function markMemorySeen(projectId: string): void {
-  DatabaseService.setMemorySeenAt(projectId, Date.now());
+  databaseService.setMemorySeenAt(projectId, Date.now());
   broadcastNewCount(projectId, 0);
 }

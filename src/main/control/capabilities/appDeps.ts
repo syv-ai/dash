@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import { DatabaseService, FolderOccupiedError } from '@main/db';
+import { databaseService, FolderOccupiedError } from '@main/db';
 import {
   archiveTask,
   createTask,
@@ -121,8 +121,8 @@ export function registryDeps(): {
 } {
   return {
     lookups: {
-      getProjects: () => DatabaseService.getProjects(),
-      getTask: (id) => DatabaseService.getTask(id),
+      getProjects: () => databaseService.getProjects(),
+      getTask: (id) => databaseService.getTask(id),
     },
     hooks: {
       // Which commands get used, by whom: once per command and caller kind a day.
@@ -148,7 +148,7 @@ export function cliDeps(): CliDeps {
 
 export function projectDeps(): ProjectCapabilityDeps {
   return {
-    getProjects: () => DatabaseService.getProjects(),
+    getProjects: () => databaseService.getProjects(),
     taskDefaults,
     defaultBaseRef: async (projectPath) => (await projectDefaultBranch(projectPath))?.ref ?? null,
     sessionConfig: (projectPath) => {
@@ -180,7 +180,7 @@ export function projectDeps(): ProjectCapabilityDeps {
     mainCheckout,
     addProject: (input) => {
       // As project:save saves a new one; the renderer reloads on the broadcast.
-      const project = DatabaseService.saveProject(input);
+      const project = databaseService.saveProject(input);
       telemetryService.capture('project_added', { source: 'api' });
       broadcastProjectChanged(project.id);
       return project;
@@ -190,9 +190,9 @@ export function projectDeps(): ProjectCapabilityDeps {
 
 export function taskDeps(): TaskCapabilityDeps {
   return {
-    getProjects: () => DatabaseService.getProjects(),
-    getTask: (id) => DatabaseService.getTask(id),
-    getTasks: (projectId) => DatabaseService.getTasks(projectId),
+    getProjects: () => databaseService.getProjects(),
+    getTask: (id) => databaseService.getTask(id),
+    getTasks: (projectId) => databaseService.getTasks(projectId),
     getActivity: () => activityMonitor.getAll(),
     getActivityTiming: () => activityMonitor.getTiming(),
     getStatusLine: () => contextUsageService.getAllStatusLine(),
@@ -241,7 +241,7 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
+      const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
       const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
       if (!access) return null;
       return linkedAdoWorkItem(await getAdoWorkItem(access, id));
@@ -274,7 +274,7 @@ const LIVENESS_LEASE_MS = 60_000;
 
 export function serviceDeps(): ServiceCapabilityDeps {
   return {
-    getTask: (id) => DatabaseService.getTask(id),
+    getTask: (id) => databaseService.getTask(id),
     getPorts: getTaskPorts,
     watchLiveness: (taskId, hostPorts) =>
       portLivenessService.leaseTask(taskId, hostPorts, LIVENESS_LEASE_MS),
@@ -288,7 +288,7 @@ export function serviceDeps(): ServiceCapabilityDeps {
 export function reviewDeps(): ReviewCapabilityDeps {
   return {
     providerFor: prProviderForProject,
-    getTask: (id) => DatabaseService.getTask(id),
+    getTask: (id) => databaseService.getTask(id),
     prHead: async (task, number) => {
       const { adapter, ctx } = prContextFor(task.projectId, task.path);
       return adapter.head(ctx, number);
@@ -320,7 +320,7 @@ export function reviewDeps(): ReviewCapabilityDeps {
 
 export function showDeps(): ShowCapabilityDeps {
   return {
-    getTask: (id) => DatabaseService.getTask(id),
+    getTask: (id) => databaseService.getTask(id),
     outsideRoots,
     resolveEditorPath,
     show: showInWindow,

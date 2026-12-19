@@ -3,7 +3,7 @@ import * as path from 'path';
 import { loadWorkspacePorts, loadPortOverrides } from './workspacePortsConfig';
 import { allocatePorts } from './portAllocator';
 import { composeWorktreeEnv, formatEnvExport } from './derivedEnv';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import type { TaskPort } from '@shared/ports';
 
 // The per-task port lifecycle: load schema and overrides, allocate against the
@@ -39,17 +39,17 @@ export function setupTaskPorts(args: SetupTaskPortsArgs, errors?: string[]): Tas
   if (!ports) {
     // Clear a previous good config's rows and its export file, so nothing
     // outside Dash sources defunct ports.
-    DatabaseService.setTaskPorts(args.taskId, []);
+    databaseService.setTaskPorts(args.taskId, []);
     removeExportFile(args.worktreePath, DEFAULT_EXPORT_FILE);
     return [];
   }
 
   const overrides = loadPortOverrides(args.worktreePath);
-  const taken = DatabaseService.getTakenHostPorts(args.taskId);
+  const taken = databaseService.getTakenHostPorts(args.taskId);
   const hashKey = args.hashKey ?? path.basename(args.worktreePath);
   const assignments = allocatePorts({ ports, worktreeName: hashKey, overrides, taken });
 
-  const persisted = DatabaseService.setTaskPorts(
+  const persisted = databaseService.setTaskPorts(
     args.taskId,
     assignments.map((a) => ({
       label: a.label,
@@ -72,21 +72,21 @@ export function setupTaskPorts(args: SetupTaskPortsArgs, errors?: string[]): Tas
 
 /** A task's ports as persisted. */
 export function getTaskPorts(taskId: string): TaskPort[] {
-  return DatabaseService.getTaskPorts(taskId);
+  return databaseService.getTaskPorts(taskId);
 }
 
 /** A task's full env: port vars plus the resolved `derived` composites. */
 export function getTaskPortEnv(taskId: string): Record<string, string> {
-  const task = DatabaseService.getTask(taskId);
+  const task = databaseService.getTask(taskId);
   if (!task) return {};
-  return buildEnv(task.path, DatabaseService.getTaskPorts(taskId));
+  return buildEnv(task.path, databaseService.getTaskPorts(taskId));
 }
 
 /** Same as getTaskPortEnv but keyed by worktree path (a shell PTY's cwd). */
 export function getWorktreePortEnv(worktreePath: string): Record<string, string> {
-  const task = DatabaseService.getTaskByPath(worktreePath);
+  const task = databaseService.getTaskByPath(worktreePath);
   if (!task) return {};
-  return buildEnv(worktreePath, DatabaseService.getTaskPorts(task.id));
+  return buildEnv(worktreePath, databaseService.getTaskPorts(task.id));
 }
 
 /** The worktree's env from its ports and ports.json's `derived` templates.

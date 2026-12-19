@@ -7,7 +7,7 @@ import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/supervisor';
 import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import {
   activityFromSupervisor,
   buildDispatchArgs,
@@ -408,7 +408,7 @@ class SupervisorServiceImpl extends EventEmitter {
   private reconcile(rows: SupervisorSession[], since: number): boolean {
     let tasks;
     try {
-      tasks = DatabaseService.getTasksWithSessions();
+      tasks = databaseService.getTasksWithSessions();
     } catch (err) {
       console.warn('[Supervisor] task lookup failed:', err);
       return false;
@@ -429,7 +429,7 @@ class SupervisorServiceImpl extends EventEmitter {
       const row = byId.get(task.jobId!);
       if (row?.sessionId) {
         if (!task.sessionId) {
-          DatabaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
+          databaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
         }
         // A session whose hooks Dash missed (it ran while Dash was closed).
         noteTaskSession(task.id, row.sessionId);

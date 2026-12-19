@@ -16,7 +16,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/db', () => ({ DatabaseService: { getProjects: m.getProjects } }));
+vi.mock('@main/db', () => ({ databaseService: { getProjects: m.getProjects } }));
 vi.mock('@main/services/claude', () => m.claude);
 
 import { ipcMain } from 'electron';

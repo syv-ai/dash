@@ -1,5 +1,5 @@
 import { detectRepo, GitPresenceWatcher, hasGit } from '@main/services/git';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { broadcastProjectChanged } from './projectEvents';
 
 /**
@@ -9,12 +9,12 @@ import { broadcastProjectChanged } from './projectEvents';
  * `project.isGitRepo`.
  */
 async function redetectProjectGit(projectId: string): Promise<void> {
-  const project = DatabaseService.getProjects().find((p) => p.id === projectId);
+  const project = databaseService.getProjects().find((p) => p.id === projectId);
   if (!project) return;
   const isGitRepo = hasGit(project.path);
   if (isGitRepo === project.isGitRepo) return;
   const detected = isGitRepo ? await detectRepo(project.path) : null;
-  DatabaseService.saveProject({
+  databaseService.saveProject({
     ...project,
     isGitRepo,
     gitRemote: detected?.remote ?? null,
@@ -33,5 +33,5 @@ export const gitPresenceWatcher = new GitPresenceWatcher({
 
 /** At startup: follow every project's git presence live. */
 export function startProjectGitWatches(): void {
-  gitPresenceWatcher.start(DatabaseService.getProjects());
+  gitPresenceWatcher.start(databaseService.getProjects());
 }

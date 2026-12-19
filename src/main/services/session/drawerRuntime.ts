@@ -1,4 +1,4 @@
-import { getRawDb, DatabaseService } from '@main/db';
+import { getRawDb, databaseService } from '@main/db';
 import {
   ServiceRunner,
   getTaskPortEnv,
@@ -40,7 +40,7 @@ let runner: ServiceRunner | null = null;
 export function getServiceRunner(): ServiceRunner {
   if (!runner) {
     runner = new ServiceRunner({
-      getTaskPath: (taskId) => DatabaseService.getTask(taskId)?.path,
+      getTaskPath: (taskId) => databaseService.getTask(taskId)?.path,
       getPorts: getTaskPorts,
       portEnv: getTaskPortEnv,
       clearSnapshot: (tabId) => {

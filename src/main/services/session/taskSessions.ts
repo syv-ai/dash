@@ -1,4 +1,4 @@
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
@@ -11,7 +11,7 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
   const key = `${taskId}\0${sessionId}`;
   if (noted.has(key) && (transcriptPath === undefined || noted.get(key) === transcriptPath)) return;
   try {
-    DatabaseService.noteTaskSession(taskId, sessionId, transcriptPath);
+    databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
     noted.set(key, transcriptPath ?? noted.get(key));
   } catch (err) {
     console.warn('[taskSessions] recording the session failed:', err);

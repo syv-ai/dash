@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 const knownProjects = vi.hoisted(() => ({ paths: [] as string[] }));
 const setMemorySeenAt = vi.hoisted(() => vi.fn());
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: {
+  databaseService: {
     getProjects: () => knownProjects.paths.map((path) => ({ id: `id:${path}`, path })),
     setMemorySeenAt,
   },

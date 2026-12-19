@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const noted = vi.hoisted(() => [] as Array<[string, string, string?]>);
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: {
+  databaseService: {
     noteTaskSession: (taskId: string, sessionId: string, transcriptPath?: string) => {
       if (taskId === 'gone') throw new Error('FOREIGN KEY constraint failed');
       noted.push(transcriptPath ? [taskId, sessionId, transcriptPath] : [taskId, sessionId]);

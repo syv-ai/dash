@@ -36,7 +36,7 @@ async function initialize(shared: 'refuse' | 'backup') {
   vi.resetModules();
   const db = await import('..');
   const start = () =>
-    db.DatabaseService.initialize({
+    db.databaseService.initialize({
       ...ports,
       shared,
       watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
@@ -65,7 +65,7 @@ async function refusal(shared: 'refuse' | 'backup'): Promise<unknown> {
   return null;
 }
 
-describe('DatabaseService.initialize on a shared database', () => {
+describe('databaseService.initialize on a shared database', () => {
   it('starts on a database this build already migrated, with no backup', async () => {
     raw = openMigrated();
     const { start } = await initialize('refuse');

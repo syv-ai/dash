@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import type { Project, StoredTask } from '@shared/types';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
 import { setupTaskPorts } from './taskPorts';
@@ -26,7 +26,7 @@ const PORTS_FILE = 'ports.json';
 /** What the watcher needs outside itself. */
 export interface PortsConfigWatcherDeps {
   /** The projects and tasks whose worktrees are watched from startup. */
-  db?: Pick<typeof DatabaseService, 'getProjects' | 'getTasks'>;
+  db?: Pick<typeof databaseService, 'getProjects' | 'getTasks'>;
   /** Re-applies a task's ports.json, pushing what's wrong with it onto `errors`. */
   setupTask?: (args: { taskId: string; worktreePath: string }, errors: string[]) => void;
   /** Tells the renderer the task's ports were re-read. */
@@ -55,7 +55,7 @@ export class PortsConfigWatcher {
   private closed = false;
 
   constructor(deps: PortsConfigWatcherDeps = {}) {
-    this.db = deps.db ?? DatabaseService;
+    this.db = deps.db ?? databaseService;
     this.setupTask = deps.setupTask ?? setupTaskPorts;
     this.notify = deps.notify ?? ((taskId) => broadcast('ports:configChanged', { taskId }));
   }

@@ -22,7 +22,7 @@ import {
   type SystemHealthSnapshot,
   type TaskMemory,
 } from '@shared/systemHealth';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { supervisorService } from '@main/services/session';
 import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
@@ -388,7 +388,7 @@ class SystemHealthServiceImpl {
       if (s.id && s.pid !== undefined) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
     }
     const sessions: Measurement['sessions'] = [];
-    for (const task of DatabaseService.getTasksWithSessions()) {
+    for (const task of databaseService.getTasksWithSessions()) {
       const job = task.jobId ? byJob.get(task.jobId) : undefined;
       if (job === undefined || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });

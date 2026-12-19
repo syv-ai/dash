@@ -132,8 +132,8 @@ async function runPreload() {
 async function registerMain() {
   // As main.ts does first: some registrations open their store (a real
   // SQLite file under the temp userData).
-  const { DatabaseService } = await import('@main/db');
-  DatabaseService.initialize({
+  const { databaseService } = await import('@main/db');
+  databaseService.initialize({
     hasGit: () => false,
     watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
   });

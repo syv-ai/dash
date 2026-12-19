@@ -12,7 +12,7 @@ import {
   getTaskPorts,
   portsConfigWatcher,
 } from '@main/services/ports';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { createTask } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
@@ -58,7 +58,7 @@ export function portsOnboardingStart(payload: {
           };
         },
         markDismissed: () =>
-          DatabaseService.markFeatureDismissed(payload.projectId, PORTS_FEATURE_ID),
+          databaseService.markFeatureDismissed(payload.projectId, PORTS_FEATURE_ID),
         migrate: ({ signals, guesses }) =>
           handleMigrate({
             currentTaskId: payload.taskId,
@@ -97,7 +97,7 @@ async function handleMigrate(args: {
   signals: string[];
   guesses: string[];
 }): Promise<void> {
-  const project = DatabaseService.getProjects().find((p) => p.id === args.currentProjectId);
+  const project = databaseService.getProjects().find((p) => p.id === args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
 
   const { task } = await createTask(

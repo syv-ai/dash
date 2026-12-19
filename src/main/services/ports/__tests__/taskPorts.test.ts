@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('@main/db', () => ({
-  DatabaseService: {
+  databaseService: {
     setTaskPorts: (taskId: string, rows: Omit<TaskPort, 'id' | 'taskId'>[]) => {
       const persisted = rows.map((r, i) => ({
         ...r,

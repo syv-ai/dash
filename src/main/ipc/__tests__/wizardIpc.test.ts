@@ -38,7 +38,7 @@ vi.mock('@main/wizard', async (importActual) => ({
   ...(await importActual<typeof import('@main/wizard')>()),
   wizardHost: () => host,
 }));
-vi.mock('@main/db', () => ({ DatabaseService: { isFeatureDismissed: () => false } }));
+vi.mock('@main/db', () => ({ databaseService: { isFeatureDismissed: () => false } }));
 vi.mock('@main/services/session', () => ({ getDrawerTabs: vi.fn() }));
 
 import { ipcMain } from 'electron';

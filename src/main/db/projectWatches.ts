@@ -4,7 +4,7 @@ import { unwiredPort } from '@main/utils/unwiredPort';
 /**
  * The watches that follow the project list (memoryWatcher, gitPresenceWatcher).
  * DatabaseService calls them on every project save, delete and archive;
- * main.ts passes the real ones to DatabaseService.initialize.
+ * main.ts passes the real ones to databaseService.initialize.
  */
 export interface ProjectWatchPort {
   /** Keep a memory watch on every project. */
@@ -13,7 +13,7 @@ export interface ProjectWatchPort {
   syncGitPresenceWatches(projects: Project[]): void;
 }
 
-/** Until DatabaseService.initialize: does nothing, as the real watches do before they start, and says so once. */
+/** Until databaseService.initialize: does nothing, as the real watches do before they start, and says so once. */
 export const UNWIRED_PROJECT_WATCHES: ProjectWatchPort = unwiredPort('projectWatches', {
   syncMemoryWatches: () => {},
   syncGitPresenceWatches: () => {},

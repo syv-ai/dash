@@ -849,3 +849,6 @@ export class DatabaseService {
     return this.getTasksByPath(task.path).some((t) => t.id !== task.id);
   }
 }
+
+/** The app's database. */
+export const databaseService = DatabaseService;

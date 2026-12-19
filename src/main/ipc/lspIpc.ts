@@ -4,14 +4,14 @@ import { type WebContents } from 'electron';
 import { URI } from 'vscode-uri';
 import { IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { languageServers } from '@main/lsp';
 import { onPageEnd } from '@main/utils/senderWatches';
 
 /** `worktree` must be a live (unarchived) task's folder, and `uri` a file inside it. */
 function assertInsideTask(channel: string, args: { worktree: string; uri: string }): void {
   // Any live task there: tasks with no branch share a folder.
-  if (!DatabaseService.getTasksByPath(args.worktree).some((t) => !t.archivedAt)) {
+  if (!databaseService.getTasksByPath(args.worktree).some((t) => !t.archivedAt)) {
     throw new IpcError(
       `Invalid IPC arguments for ${channel}: not a live task's worktree`,
       'VALIDATION',

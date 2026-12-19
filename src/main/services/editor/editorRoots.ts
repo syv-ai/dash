@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { resolveMemoryDir } from '@main/services/memory';
 import { scratchpadWatcher } from '@main/services/claude';
 
@@ -11,9 +11,9 @@ import { scratchpadWatcher } from '@main/services/claude';
  * at `cwd` and refuses any other. No task at `cwd`, none.
  */
 export async function outsideRoots(cwd: string): Promise<string[]> {
-  const tasks = DatabaseService.getTasksByPath(path.resolve(cwd));
+  const tasks = databaseService.getTasksByPath(path.resolve(cwd));
   if (tasks.length === 0) return [];
-  const projects = DatabaseService.getProjects();
+  const projects = databaseService.getProjects();
   const roots = await Promise.all(
     tasks.map(async (task) => {
       const project = projects.find((p) => p.id === task.projectId);

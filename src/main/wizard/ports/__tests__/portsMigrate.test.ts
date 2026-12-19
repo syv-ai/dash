@@ -18,7 +18,7 @@ vi.mock('@main/services/worktree', () => ({
   worktreeService: { createWorktree: mocks.createWorktree, resolveBaseRef: mocks.resolveBaseRef },
 }));
 vi.mock('@main/db', () => ({
-  DatabaseService: {
+  databaseService: {
     getProjects: () => [{ id: 'proj-1', path: '/repo' }],
     saveTask: mocks.saveTask,
     markFeatureDismissed: vi.fn(),

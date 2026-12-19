@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Task } from '@shared/types';
-import { DatabaseService, type TaskSession } from '@main/db';
+import { databaseService, type TaskSession } from '@main/db';
 import { claudeProjectDir } from './claudePaths';
 import { readLiveSessions } from './claudeSessionRegistry';
 
@@ -47,7 +47,7 @@ export function sessionTranscriptPath(
   const live = task.jobId ? readLiveSessions().get(task.jobId)?.sessionId : null;
   const sessionId = live ?? task.sessionId;
   if (!sessionId) return null;
-  const sessions = DatabaseService.getTaskSessions(task.id);
+  const sessions = databaseService.getTaskSessions(task.id);
   const own = sessions.filter((s) => s.sessionId === sessionId);
   return transcriptIn(taskTranscriptDirs(task, [...own, ...sessions]), sessionId);
 }

@@ -9,7 +9,7 @@ import {
   portsOnboardingStart,
   wizardHost,
 } from '@main/wizard';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { getDrawerTabs } from '@main/services/session';
 
 export function registerWizardIpc(): void {
@@ -31,7 +31,7 @@ export function registerWizardIpc(): void {
           ? 'suppressed'
           : 'none';
       const decision = decideWizardStart({
-        dismissed: DatabaseService.isFeatureDismissed(projectId, featureId),
+        dismissed: databaseService.isFeatureDismissed(projectId, featureId),
         relevant: isPortsOnboardingRelevant(payload.cwd),
         engagement,
         force,

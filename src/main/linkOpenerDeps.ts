@@ -21,7 +21,7 @@ const DRY_RUN: OsCalls = {
 };
 
 interface Wiring {
-  /** The DB's task by id (`DatabaseService.getTask`). */
+  /** The DB's task by id (`databaseService.getTask`). */
   getTask(taskId: string): Pick<Task, 'path'> | undefined;
 }
 

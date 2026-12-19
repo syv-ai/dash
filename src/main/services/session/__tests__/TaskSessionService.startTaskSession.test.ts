@@ -43,7 +43,7 @@ const sessions: Array<[string, unknown]> = [];
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: {
+  databaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },

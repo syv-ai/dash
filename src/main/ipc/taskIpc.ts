@@ -2,15 +2,15 @@ import { taskContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
 export function registerTaskIpc(): void {
   implement(taskContract, {
-    'task:list': (_event, projectId) => DatabaseService.getTasks(projectId),
+    'task:list': (_event, projectId) => databaseService.getTasks(projectId),
     'task:reorder': (_event, projectId, orderedTaskIds) =>
-      DatabaseService.reorderTasks(projectId, orderedTaskIds),
+      databaseService.reorderTasks(projectId, orderedTaskIds),
     // The pane that mounts next starts the session (and runs the trust
     // prompt if the folder needs it).
     'task:create': (_event, input) => createTask(input, { startSession: false, source: 'ui' }),

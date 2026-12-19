@@ -25,7 +25,7 @@ import {
   redetectClaudeCli,
   claudeConfigDir,
 } from '@main/services/claude';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -139,7 +139,7 @@ class ClaudeUpdateServiceImpl {
   private async readSessions(rows: SupervisorSession[]): Promise<void> {
     let tasks;
     try {
-      tasks = DatabaseService.getTasksWithSessions();
+      tasks = databaseService.getTasksWithSessions();
     } catch {
       return;
     }

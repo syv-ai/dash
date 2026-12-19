@@ -16,7 +16,7 @@ const toastRenderer = vi.hoisted(() => vi.fn());
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/session', () => ({ getServiceRunner: () => runner }));
-vi.mock('@main/db', () => ({ DatabaseService: { getTask } }));
+vi.mock('@main/db', () => ({ databaseService: { getTask } }));
 vi.mock('@main/utils/toast', () => ({ toastRenderer }));
 
 import { ipcMain } from 'electron';

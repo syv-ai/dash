@@ -45,7 +45,7 @@ const svc = vi.hoisted(() => ({
   capture: vi.fn(),
 }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { setTaskContextPrompt: svc.setTaskContextPrompt },
+  databaseService: { setTaskContextPrompt: svc.setTaskContextPrompt },
 }));
 vi.mock('@main/services/session/TerminalSnapshotService', () => ({
   terminalSnapshotService: {

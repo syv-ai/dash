@@ -12,7 +12,7 @@ import type {
 } from '@shared/types';
 import type { RemoveWorktreeOptions } from '@main/services/worktree';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
-import { DatabaseService, FolderOccupiedError } from '@main/db';
+import { databaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import {
   checkoutBranch,
@@ -58,7 +58,7 @@ export const UNATTENDED_INSTRUCTION =
 
 /** End a task's shell and service terminals and its language servers (not its agent pane). */
 async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
-  const task = DatabaseService.getTask(taskId);
+  const task = databaseService.getTask(taskId);
   await Promise.all([
     ...ptyRegistry
       .listForTask(taskId, { kinds: ['shell', 'service'] })
@@ -75,7 +75,7 @@ export async function createTask(
   input: CreateTaskInput,
   opts: CreateTaskRunOptions,
 ): Promise<CreateTaskResult> {
-  const project = DatabaseService.getProjects().find((p) => p.id === input.projectId);
+  const project = databaseService.getProjects().find((p) => p.id === input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
@@ -84,14 +84,14 @@ export async function createTask(
   const problem = launchOptionsProblem({ extraArgs: extraArgs ?? null, addDirs, env: input.env });
   if (problem) throw new IpcError(problem, 'VALIDATION');
   // Before the worktree: a refused env must leave nothing behind.
-  if (input.env && Object.keys(input.env).length > 0) DatabaseService.assertTaskEnvWritable();
+  if (input.env && Object.keys(input.env).length > 0) databaseService.assertTaskEnvWritable();
 
   // saveTask enforces the folder rule (folderSharing); check it before the
   // checkout too, or a refused task would still switch the occupant's
   // branch. A plain folder's tasks share it.
   if (input.kind === 'in-place-checkout' || input.kind === 'in-place-no-git') {
     const branch = input.kind === 'in-place-checkout' ? input.branch : '';
-    const occupant = DatabaseService.findFolderOccupant(project.id, project.path, branch);
+    const occupant = databaseService.findFolderOccupant(project.id, project.path, branch);
     if (occupant) {
       throw new FolderOccupiedError(
         `Cannot run "${name}" in ${project.path}: active task "${occupant.name}" already uses this folder. Archive it first.`,
@@ -152,7 +152,7 @@ export async function createTask(
 
   let task: StoredTask | undefined;
   try {
-    task = DatabaseService.saveTask({
+    task = databaseService.saveTask({
       projectId: project.id,
       name,
       branch,
@@ -200,7 +200,7 @@ export async function createTask(
       // The context (not the one-shot instruction) is also persisted so the
       // SessionStart hook re-injects it on /clear and /compact (which drop it
       // from history).
-      DatabaseService.setTaskContextPrompt(task.id, context);
+      databaseService.setTaskContextPrompt(task.id, context);
     }
   } catch (err) {
     await discardFailedCreate(project.path, input.kind, worktreeInfo, task);
@@ -226,7 +226,7 @@ export async function createTask(
   } finally {
     taskEvents.emitChanged(project.id);
   }
-  return { task: DatabaseService.getTask(task.id) ?? task, session };
+  return { task: databaseService.getTask(task.id) ?? task, session };
 }
 
 /**
@@ -237,23 +237,23 @@ export async function createTask(
  * caller makes when a session runs (applySessionSetting, tasks.configure).
  */
 export function updateTask(id: string, patch: TaskPatch): StoredTask {
-  const task = DatabaseService.getTask(id);
+  const task = databaseService.getTask(id);
   if (!task) throw new IpcError(`No Dash task ${id}`, 'NOT_FOUND');
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');
-  DatabaseService.updateTask(id, patch);
+  databaseService.updateTask(id, patch);
   taskEvents.emitChanged(task.projectId);
-  return DatabaseService.getTask(id) ?? task;
+  return databaseService.getTask(id) ?? task;
 }
 
 /** Link issues / work items to a task as the dialog does at creation: stored,
  *  added to the persisted context (re-injected on /clear and /compact, never
  *  sent to the running session), and the branch commented on each new item. */
 export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
-  const task = DatabaseService.getTask(id);
+  const task = databaseService.getTask(id);
   if (!task) throw new Error(`Task not found: ${id}`);
   const before = task.linkedItems ?? [];
   const added = items.filter(
@@ -261,10 +261,10 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   );
   if (added.length === 0) return task;
   const after = [...before, ...added];
-  DatabaseService.setTaskLinkedItems(id, after);
-  DatabaseService.setTaskContextPrompt(id, relinkTaskContext(task.contextPrompt, before, after));
+  databaseService.setTaskLinkedItems(id, after);
+  databaseService.setTaskContextPrompt(id, relinkTaskContext(task.contextPrompt, before, after));
 
-  const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
+  const project = databaseService.getProjects().find((p) => p.id === task.projectId);
   if (project) {
     const ghIssueNumbers = added.filter((i) => i.provider === 'github').map((i) => i.id);
     const adoItems = added.filter((i): i is LinkedAdoWorkItem => i.provider === 'ado');
@@ -274,7 +274,7 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
     postBranchComments(project, task, ghIssueNumbers, adoItems);
   }
   taskEvents.emitChanged(task.projectId);
-  return DatabaseService.getTask(id) ?? task;
+  return databaseService.getTask(id) ?? task;
 }
 
 /** Put the task's session to sleep (`claude stop`) and archive the row. */
@@ -286,8 +286,8 @@ export async function archiveTask(id: string): Promise<void> {
   await taskSessionService
     .stop(id, 'task_archived')
     .catch((err) => console.warn('[taskLifecycle] archive: session stop failed:', err));
-  const task = DatabaseService.getTask(id);
-  DatabaseService.archiveTask(id);
+  const task = databaseService.getTask(id);
+  databaseService.archiveTask(id);
   // As at boot: an archived task's ports.json isn't followed.
   portsConfigWatcher.unwatch(id);
   telemetryService.capture('task_archived');
@@ -295,9 +295,9 @@ export async function archiveTask(id: string): Promise<void> {
 }
 
 export async function restoreTask(id: string): Promise<void> {
-  DatabaseService.restoreTask(id);
+  databaseService.restoreTask(id);
   telemetryService.capture('task_restored');
-  const task = DatabaseService.getTask(id);
+  const task = databaseService.getTask(id);
   if (!task) return;
   portsConfigWatcher.followTask(task);
   taskEvents.emitChanged(task.projectId);
@@ -306,7 +306,7 @@ export async function restoreTask(id: string): Promise<void> {
 /** Delete the task's worktree (as `options` asks), supervisor session and row.
  *  Branches go only when Dash created them; a missing flag means "keep". */
 export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<void> {
-  const task = DatabaseService.getTask(id);
+  const task = databaseService.getTask(id);
   if (!task) return;
   const removed = await discardTask(task, {
     deleteWorktreeDir: options.deleteWorktreeDir === true,
@@ -324,7 +324,7 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
  * restoring the project brings it back as it was.
  */
 export async function archiveProject(projectId: string): Promise<void> {
-  const live = DatabaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
+  const live = databaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
   await Promise.all(
     live.map((t) =>
       taskSessionService
@@ -334,15 +334,15 @@ export async function archiveProject(projectId: string): Promise<void> {
         ),
     ),
   );
-  DatabaseService.setProjectArchived(projectId, true);
+  databaseService.setProjectArchived(projectId, true);
   // As at boot: an archived project's tasks' ports.json aren't followed.
-  for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
+  for (const t of databaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
   telemetryService.capture('project_archived');
 }
 
 export function restoreProject(projectId: string): void {
-  DatabaseService.setProjectArchived(projectId, false);
-  for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.followTask(t);
+  databaseService.setProjectArchived(projectId, false);
+  for (const t of databaseService.getTasks(projectId)) portsConfigWatcher.followTask(t);
   telemetryService.capture('project_restored');
 }
 
@@ -354,33 +354,33 @@ export function restoreProject(projectId: string): void {
 export async function adoptSession(projectId: string, jobId: string): Promise<StoredTask> {
   const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
-  if (DatabaseService.getTaskByJobId(jobId)) {
+  if (databaseService.getTaskByJobId(jobId)) {
     throw new IpcError('That session already belongs to a task', 'VALIDATION');
   }
   // A plain folder, or git that can't tell: in place, with no branch label.
   const dirs = gitDirs(row.cwd);
   const branch = dirs ? ((await getCurrentBranch(row.cwd)) ?? '') : '';
   await ptyRegistry.kill(sessionPtyId(jobId));
-  const task = DatabaseService.saveTask({
+  const task = databaseService.saveTask({
     projectId,
     name: row.name || `session ${jobId}`,
     branch,
     path: row.cwd,
     useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
   });
-  DatabaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+  databaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
   portsConfigWatcher.followTask(task);
   telemetryService.capture('session_adopted');
   taskEvents.emitChanged(projectId);
-  return DatabaseService.getTask(task.id) ?? task;
+  return databaseService.getTask(task.id) ?? task;
 }
 
 /** Delete a project: each task, archived ones too, through `delete`; then the row. */
 export async function deleteProject(projectId: string, options: DeleteTaskOptions): Promise<void> {
-  for (const task of DatabaseService.getTasks(projectId)) {
+  for (const task of databaseService.getTasks(projectId)) {
     await deleteTask(task.id, options);
   }
-  DatabaseService.deleteProject(projectId);
+  databaseService.deleteProject(projectId);
   connectionConfigService.removeAdoConfig(projectId);
   telemetryService.capture('project_deleted');
 }
@@ -391,7 +391,7 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
  * each package holds for it. True when the worktree was removed.
  */
 async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Promise<boolean> {
-  const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
+  const project = databaseService.getProjects().find((p) => p.id === task.projectId);
   // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
   // its debounced re-read must not run in a folder being deleted; forgetting
   // it first also refuses a page's ports hold during the awaits below.
@@ -417,7 +417,7 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
       console.error(`[taskLifecycle] worktree removal failed for ${task.name}:`, err);
     }
   }
-  DatabaseService.deleteTask(task.id);
+  databaseService.deleteTask(task.id);
   // Again for the liveness probes: a page's ports hold during the awaits above
   // restarts them, and with the row gone none can again.
   forgetPortsTask(task.id);
