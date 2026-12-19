@@ -16,6 +16,8 @@ import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
 import { portsContract } from './ports';
+import { prContract } from './pr';
+import { prReviewContract } from './prReview';
 import { projectContract } from './project';
 import { ptyContract } from './pty';
 import { scaffoldContract } from './scaffold';
@@ -52,6 +54,8 @@ export const contract = {
   ...lspContract,
   ...memoryContract,
   ...portsContract,
+  ...prContract,
+  ...prReviewContract,
   ...projectContract,
   ...ptyContract,
   ...scaffoldContract,
@@ -95,6 +99,8 @@ export {
   lspContract,
   memoryContract,
   portsContract,
+  prContract,
+  prReviewContract,
   projectContract,
   ptyContract,
   scaffoldContract,
