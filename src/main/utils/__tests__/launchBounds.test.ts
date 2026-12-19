@@ -31,13 +31,31 @@ describe('launchBounds', () => {
 });
 
 describe('minWindowSize', () => {
-  it('is the layout floor, or the work area where that is smaller', () => {
-    expect(minWindowSize({ x: 0, y: 0, width: 2560, height: 1415 })).toEqual({
-      width: 1200,
+  const wide = { x: 0, y: 0, width: 2560, height: 1415 };
+
+  it("holds the shell's floor, its CSS px scaled by the zoom", () => {
+    expect(minWindowSize(wide, { zoomFactor: 1, frameWidth: 0 })).toEqual({
+      width: 392,
       height: 800,
     });
-    expect(minWindowSize({ x: 0, y: 25, width: 1280, height: 700 })).toEqual({
-      width: 1200,
+    expect(minWindowSize(wide, { zoomFactor: 1.2, frameWidth: 0 })).toEqual({
+      width: 471,
+      height: 800,
+    });
+  });
+
+  it("adds a framed window's frame, as the floor is the page's", () => {
+    expect(minWindowSize(wide, { zoomFactor: 1, frameWidth: 16 })).toEqual({
+      width: 408,
+      height: 800,
+    });
+  });
+
+  it('is the work area where that is smaller', () => {
+    expect(
+      minWindowSize({ x: 0, y: 25, width: 400, height: 700 }, { zoomFactor: 2, frameWidth: 0 }),
+    ).toEqual({
+      width: 400,
       height: 700,
     });
   });

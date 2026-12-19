@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { isDirty, saveWorking, type DiskStamp } from '../models';
 import { clock, confirm, ipc } from '@renderer/platform';
+import { folderContentChanged } from '@renderer/features/files';
 
 export interface StaleInfo {
   currentMtimeMs: number;
@@ -86,6 +87,8 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
               });
               return null;
             }
+            // A plain folder's save moves no git status: its searches read again here.
+            folderContentChanged(cwd);
             return { mtimeMs: resp.data.mtimeMs, sizeBytes: resp.data.sizeBytes };
           } finally {
             setSaving(false);

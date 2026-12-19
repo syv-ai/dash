@@ -5,7 +5,7 @@
  * by itself or through its task.
  */
 import { errorText } from '@renderer/lib';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import type {
   ConnectionNeeded,
   PrDetails,
@@ -182,4 +182,34 @@ export function usePrDetails(
     details: state.data ?? null,
     error: failure(state),
   };
+}
+
+/**
+ * The details read so far of each of `prs`, by number, re-rendering as more
+ * come: the PRs view's search reads their text. Reads only: each card's own
+ * `usePrDetails` fetches them.
+ */
+export function useListedPrDetails(
+  projectId: string,
+  prs: readonly Pick<RelevantPr, 'number'>[],
+): ReadonlyMap<number, PrDetails> {
+  const last = useRef<readonly (PrDetails | undefined)[]>([]);
+  const read = () => {
+    const now = prs.map((pr) => prDetails.get({ projectId, number: pr.number }).data);
+    const same = now.length === last.current.length && now.every((d, i) => d === last.current[i]);
+    if (!same) last.current = now;
+    return last.current;
+  };
+  const subscribe = useCallback((changed: () => void) => prDetails.watch(changed), []);
+  const shown = useSyncExternalStore(subscribe, read);
+  return useMemo(
+    () =>
+      new Map(
+        prs.flatMap((pr, i) => {
+          const details = shown[i];
+          return details ? [[pr.number, details] as const] : [];
+        }),
+      ),
+    [prs, shown],
+  );
 }

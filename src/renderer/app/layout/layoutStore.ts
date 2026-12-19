@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import type { PanelImperativeHandle } from '@renderer/ui/primitives';
+import type { GroupImperativeHandle, PanelImperativeHandle } from '@renderer/ui/primitives';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
@@ -32,6 +32,8 @@ import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@rendere
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
+import { MAIN_MIN_PX } from './shellFit';
+import { createShellFitter } from './shellFitter';
 
 /*
  * The shell's layout: its three panels (the app sidebar, the centre, the task
@@ -50,9 +52,6 @@ const INSPECTOR_NARROW_MAX_PCT = 40;
 /** The task sidebar's widest (expanded): wide enough that the centre can go
  *  down to its own floor, MAIN_MIN_PX, beside a review. */
 export const INSPECTOR_MAX_PCT = 85;
-/** The centre (the agent's terminal) at its narrowest, in px: its header's
- *  name, branch and actions still fit, and the TUI reflows to it. */
-export const MAIN_MIN_PX = 280;
 /** The shell's two resize handles and rounding, in px: what an expanding
  *  task sidebar leaves beside the centre's MAIN_MIN_PX. */
 const SHELL_SLACK_PX = 8;
@@ -151,6 +150,7 @@ export function createLayout() {
   const get = useLayout.getState;
   let deps: LayoutDeps = NO_DEPS;
 
+  const shellGroup: Slot<GroupImperativeHandle> = { current: null };
   const sidebarPanel: Slot<PanelImperativeHandle> = { current: null };
   const shellDrawerPanel: Slot<PanelImperativeHandle> = { current: null };
   const sidebarBody: Slot<HTMLDivElement> = { current: null };
@@ -175,6 +175,31 @@ export function createLayout() {
   let planOnMount = false;
   // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
+
+  // The sidebars to the window's width (`shellFitter`).
+  const fitter = createShellFitter({
+    group: () => shellGroup.current,
+    left: () => sidebarPanel.current,
+    inspector: () => inspector,
+    mins: (groupPx) => {
+      const inspectorMin = inspectorMinSize(get());
+      return {
+        leftMinPx: sidebarMinSize(get()),
+        inspectorMinPx:
+          typeof inspectorMin === 'number'
+            ? inspectorMin
+            : (parseFloat(inspectorMin) / 100) * groupPx,
+      };
+    },
+    inspectorBackPct: () => {
+      const widths = loadInspectorWidths();
+      return get().expanded ? widths.expanded : widths.narrow;
+    },
+    busy: () => {
+      const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
+      return !!motionPhase || sidebarAnimating || taskSidebarAnimating;
+    },
+  });
 
   // The left sidebar's extent: the motion reads its panel's end layout in px
   // from the shell's width (the panel's own px is mid-transition).
@@ -209,6 +234,8 @@ export function createLayout() {
     const cancel = clock.after(ms, () => {
       pendingClears.delete(cancel);
       set({ [flag]: false });
+      // A resize during the ease was left to its end.
+      fitter.schedule();
     });
     pendingClears.add(cancel);
   };
@@ -493,6 +520,7 @@ export function createLayout() {
       if (!sidebarPanel.current) return;
       // The user's call now: going narrow leaves the left sidebar as it is.
       leftFreedByExpand = null;
+      fitter.release('left');
       runMotion({
         movesLeft: true,
         move: () => {
@@ -524,6 +552,7 @@ export function createLayout() {
     toggleInspector() {
       const panel = inspector;
       if (!panel) return;
+      fitter.release('inspector');
       if (panel.isCollapsed()) {
         showInspector(false);
         return;
@@ -552,6 +581,7 @@ export function createLayout() {
      */
     showInspectorNarrow({ terminal }: { terminal: boolean }) {
       if (!inspector?.isCollapsed()) return;
+      fitter.release('inspector');
       const wasExpanded = get().expanded;
       const restoreLeft =
         wasExpanded && leftFreedByExpand !== null && !!sidebarPanel.current?.isCollapsed();
@@ -625,14 +655,17 @@ export function createLayout() {
 
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
+      fitter.collapsed('left');
       useSettings.getState().setSidebarCollapsed(true);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     sidebarExpanded() {
+      fitter.release('left');
       useSettings.getState().setSidebarCollapsed(false);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     inspectorCollapsed() {
+      fitter.collapsed('inspector');
       expandedAtCollapse = get().expanded;
       useSettings.getState().setTaskSidebarCollapsed(true);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
@@ -641,6 +674,7 @@ export function createLayout() {
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
      *  quit with the editor shown). */
     inspectorExpanded() {
+      fitter.release('inspector');
       useSettings.getState().setTaskSidebarCollapsed(false);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
@@ -657,6 +691,12 @@ export function createLayout() {
   };
 
   const refs = {
+    /** The shell's group: a ref callback, as a launch fits once it is there
+     *  (what an earlier run's narrow window took comes back). */
+    shellGroup(handle: GroupImperativeHandle | null) {
+      shellGroup.current = handle;
+      if (handle) fitter.schedule();
+    },
     sidebarPanel,
     shellDrawerPanel,
     sidebarBody,
@@ -670,6 +710,7 @@ export function createLayout() {
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
+      if (handle) fitter.schedule();
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;
@@ -744,6 +785,7 @@ export function createLayout() {
         ),
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
+      add(fitter.start());
       add(() => {
         cancelExpandPlan();
         motion.stop();
