@@ -12,6 +12,7 @@ import { claudeProjectDir } from '../claudePaths';
 import {
   folderTranscripts,
   latestTaskSession,
+  sessionsLastActiveMs,
   sessionTranscriptPath,
   taskTranscriptDirs,
 } from '../taskTranscripts';
@@ -63,6 +64,17 @@ describe("a task's transcripts", () => {
       path.join(claudeProjectDir('/repo/wt-a'), 's1.jsonl'),
     );
     expect(sessionTranscriptPath(task)).toBeNull();
+  });
+
+  it("reads each task's last activity as its transcript's mtime, null without one", () => {
+    transcript('/repo/wt-a', 's1', 100);
+    expect(
+      sessionsLastActiveMs([
+        { ...task, sessionId: 's1' },
+        { ...task, id: 't2', path: '/repo/wt-c', sessionId: 's2' },
+        { ...task, id: 't3' },
+      ]),
+    ).toEqual({ t1: 100_000, t2: null, t3: null });
   });
 
   it("picks the task's own session that changed last, not the folder's newest transcript", () => {

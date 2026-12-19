@@ -84,7 +84,8 @@ export function liveRows(rows: TaskStateRow[]): TaskStateRow[] {
   return rows.filter((r) => r.state !== 'asleep');
 }
 
-/** The Tasks view's groups, each row in one, each in list order. */
+/** The Tasks view's groups, each row in one, each in list order (the sleeping
+ *  ones until `byLastActive` orders them). */
 export interface TaskGroups {
   /** Favourite tasks, asleep or not. */
   favorites: TaskStateRow[];
@@ -117,6 +118,20 @@ export function taskGroups(rows: TaskStateRow[], launchedAt: string): TaskGroups
     live: rest.filter(up),
     sleeping: rest.filter((r) => !up(r)),
   };
+}
+
+/**
+ * `rows` by their session's latest activity (epoch ms, by task id), the most
+ * recent first: the "Sleeping tasks" order. A task with none known (it never
+ * ran, or the read hasn't landed) goes after those with one; ties keep list
+ * order, so the order never flickers.
+ */
+export function byLastActive(
+  rows: readonly TaskStateRow[],
+  lastActive: Readonly<Record<string, number | null>>,
+): TaskStateRow[] {
+  const at = (row: TaskStateRow) => lastActive[row.task.id] ?? -Infinity;
+  return [...rows].sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? 1 : -1));
 }
 
 /** Most recently updated first; id breaks ties so the order never flickers. */

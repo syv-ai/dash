@@ -5,24 +5,39 @@ import { EmptyState, Button, quietAtRest } from '@renderer/ui/primitives';
 import type { AgentState } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { useResource } from '@renderer/platform';
 import { openAddProject } from '@renderer/features/projects';
-import { LAUNCHED_AT, taskGroups, type TaskStateRow } from './taskStates';
+import { byLastActive, LAUNCHED_AT, taskGroups, type TaskStateRow } from './taskStates';
+import { tasksLastActive } from './lastActive';
 import { taskTreeRows, type TaskTreeRow } from './taskTree';
 import { openTask, showTask } from './taskKeys';
 import { TaskCard } from './TaskCard';
 
 /**
  * The left sidebar's default view: the tasks across projects in `taskGroups`,
- * each a `TaskCard` with its project (and why) on a second line.
+ * the sleeping ones by their latest activity, each a `TaskCard` with its
+ * project (and why) on a second line.
  */
 export function TaskStateList({ rows: list }: { rows: TaskStateRow[] }) {
   const hasProjects = useProjects((s) => s.projects.length > 0);
   const activeTaskId = useProjects((s) => s.activeTaskId);
   const sleepingOpen = useSettings((s) => s.sleepingTasksOpen);
   const setSleepingOpen = useSettings((s) => s.setSleepingTasksOpen);
+  const groups = useMemo(() => taskGroups(list, LAUNCHED_AT), [list]);
+  // Read with the fold shut too, so opening it shows the order at once; the
+  // last order stays while a changed set loads.
+  const sleepingIds = useMemo(
+    () => (groups.sleeping.length ? groups.sleeping.map((r) => r.task.id) : null),
+    [groups.sleeping],
+  );
+  const lastActive = useResource(tasksLastActive, sleepingIds, { keepPrevious: true }).data;
   const rows = useMemo(
-    () => taskTreeRows(taskGroups(list, LAUNCHED_AT), sleepingOpen),
-    [list, sleepingOpen],
+    () =>
+      taskTreeRows(
+        { ...groups, sleeping: byLastActive(groups.sleeping, lastActive ?? {}) },
+        sleepingOpen,
+      ),
+    [groups, lastActive, sleepingOpen],
   );
 
   if (!hasProjects) {

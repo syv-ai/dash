@@ -24,7 +24,7 @@ export { messageAddress, messageAddresses, readLiveSessions } from './claudeSess
 export {
   folderTranscripts,
   latestTaskSession,
-  sessionLastActiveMs,
+  sessionsLastActiveMs,
   sessionTranscriptPath,
 } from './taskTranscripts';
 export type { LiveSession } from './claudeSessionRegistry';
