@@ -8,7 +8,7 @@ export const BLINK_FOR_MS = 10_000;
  * it, then holds it still, as GTK terminals do. Each blink is a frame, even
  * with the cursor hidden (xterm redraws the cursor row either way), and while
  * frames keep coming Chromium's GPU process keeps the window's buffers: a
- * focused, blinking terminal held about 190 MB more than a still one.
+ * focused, blinking terminal held about 170 MB more than a still one.
  */
 export class CursorBlink {
   private blinking = false;
