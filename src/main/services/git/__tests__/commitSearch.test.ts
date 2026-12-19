@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { limited, mergeCommitHits, searchCommits } from '../commitSearch';
+import { gitHost } from '../GitHost';
 
 let repo: string;
 let empty: string;
@@ -95,8 +96,21 @@ describe('searchCommits', () => {
   });
 
   it('says the search of changes stopped when it outran its time', async () => {
-    const found = await searchCommits(repo, 'one', { changes: true, timeoutMs: 1 });
-    expect(found).toEqual({ commits: [], truncated: false, stopped: true });
+    // A real 1 ms timeout races git's own exit, so the kill is handed in as execFile reports it.
+    const real = gitHost.exec.bind(gitHost);
+    const exec = vi
+      .spyOn(gitHost, 'exec')
+      .mockImplementation((args, opts) =>
+        args[0] === 'log'
+          ? Promise.reject(Object.assign(new Error('timed out'), { killed: true }))
+          : real(args, opts),
+      );
+    try {
+      const found = await searchCommits(repo, 'one', { changes: true });
+      expect(found).toEqual({ commits: [], truncated: false, stopped: true });
+    } finally {
+      exec.mockRestore();
+    }
   });
 
   it('answers none in a repository with no commits yet', async () => {

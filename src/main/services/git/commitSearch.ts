@@ -127,13 +127,11 @@ export async function searchCommits(
     range,
     changes = false,
     window = CHANGES_WINDOW,
-    timeoutMs = SEARCH_TIMEOUT_MS,
   }: {
     range?: { base: string; head: string };
     changes?: boolean;
     /** The tests' to lower. */
     window?: number;
-    timeoutMs?: number;
   } = {},
 ): Promise<CommitSearch> {
   const rev = range ? `${range.base}..${range.head}` : 'HEAD';
@@ -145,7 +143,6 @@ export async function searchCommits(
         rev,
         ['-i', `-S${query}`, '--pickaxe-all', ...(boundary ? [`^${boundary}`] : [])],
         'search:changes',
-        timeoutMs,
       );
       return mergeCommitHits([{ matched: 'changes', ...found }]);
     } catch (error) {
