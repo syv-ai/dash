@@ -72,7 +72,12 @@ export function registerPrReviewIpc(): void {
       return taskReviews().submit(
         args.taskId,
         { provider, number: args.number },
-        { adapter, ctx },
+        {
+          adapter,
+          ctx,
+          prFiles: async () =>
+            (await loadPrReview(adapter, ctx, args.number)).files.map((f) => f.path),
+        },
         args.verdict,
         args.body,
       );

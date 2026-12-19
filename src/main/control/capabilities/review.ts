@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
+import type { DiffComment, DiffCommentAnchor, DiffCommentKind } from '@shared/diffComments';
 import type { PrProvider, PrRef, PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import type { Task } from '@shared/types';
 import { parsePrScope, prScope } from '@shared/prScope';
@@ -9,6 +9,7 @@ import {
   anchorOf,
   canDemote,
   isFileComment,
+  isOffPr,
   isOnLines,
   isReplyDraft,
   replyAnchor,
@@ -275,6 +276,22 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     return { ...replyAnchor(thread), replyTo: thread.id };
   };
 
+  /** A PR comment on a whole file the PR doesn't change: the forge would
+   *  refuse it, and with it the whole review, at Submit. */
+  const assertOnPr = async (
+    taskId: string,
+    pr: PrRef,
+    draft: { filePath: string; kind: DiffCommentKind } & DiffCommentAnchor,
+  ) => {
+    if (!isFileComment(draft) || draft.kind !== 'comment') return;
+    const files = new Set((await reviewOf(taskId, pr)).files.map((f) => f.path));
+    if (!isOffPr(draft, files)) return;
+    throw new ControlError(
+      400,
+      `PR #${pr.number} doesn't change ${draft.filePath}: a comment on it would fail the review at Submit. Write a note, or pick a file the PR changes`,
+    );
+  };
+
   /** The target task's PR note or draft, the person's or an agent's, or a 404.
    *  Nothing here reaches the PR, so the person still reviews every change. */
   const draftOrThrow = (taskId: string, id: string): DiffComment => {
@@ -469,6 +486,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         const where = replyTo
           ? await replyLines(taskId, pr, { ...input, replyTo })
           : { ...lines(input), replyTo: null };
+        await assertOnPr(taskId, pr, { ...where, kind: input.kind });
         // A line draft records the head its lines are in; Submit checks it.
         const onLines = !where.replyTo && isOnLines(where);
         const head = !onLines || input.commit ? null : await headOrNull(taskId, pr.number);
@@ -559,6 +577,10 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         if (isFileComment(anchor) && input.commit) {
           throw new ControlError(400, 'a draft on a whole file sits on no commit: drop --commit');
         }
+        const kind = input.kind ?? draft.kind;
+        if (number !== from.number || filePath !== draft.filePath || kind !== draft.kind) {
+          await assertOnPr(taskId, pr, { filePath, kind, ...anchor });
+        }
         // Placing a line draft again anchors it to the code it's on now. Its own
         // PR's number given back is a check, not a move.
         const moved =
@@ -586,7 +608,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
           viewScope: prScope(pr.provider, number),
           replyTo: draft.replyTo,
           commit: !isOnLines(anchor) ? null : moved ? (input.commit ?? head ?? null) : draft.commit,
-          kind: input.kind ?? draft.kind,
+          kind,
         });
         return view(saved, head ?? (await headsFor(taskId, [saved]))(saved));
       },

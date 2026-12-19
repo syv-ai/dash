@@ -578,7 +578,7 @@ describe('PR heads (#233)', () => {
 });
 
 describe('drafts on a whole file', () => {
-  const onFile = { number: 12, path: 'a.ts', body: 'b', kind: 'comment' };
+  const onFile = { number: 12, path: 'src/a.ts', body: 'b', kind: 'comment' };
 
   it('drafts on the whole file when no line is given, on no commit, and lists it first', async () => {
     const d = (await call('review.drafts_create', onFile)) as View;
@@ -586,7 +586,7 @@ describe('drafts on a whole file', () => {
     expect(d).not.toHaveProperty('status');
     expect(d).not.toHaveProperty('commit');
     expect(comments.get(d.id)).toMatchObject({ startLine: null, endLine: null, commit: null });
-    put(row({ id: 'line', filePath: 'a.ts', startLine: 1, endLine: 1 }));
+    put(row({ id: 'line', filePath: 'src/a.ts', startLine: 1, endLine: 1 }));
     const list = (await call('review.drafts_list', {})) as View[];
     expect(list.map((v) => v.id)).toEqual([d.id, 'line']);
   });
@@ -594,6 +594,17 @@ describe('drafts on a whole file', () => {
   it('refuses an end line alone, or a commit, for a whole-file draft', async () => {
     expect(await status(call('review.drafts_create', { ...onFile, endLine: 3 }))).toBe(400);
     expect(await status(call('review.drafts_create', { ...onFile, commit: OLD }))).toBe(400);
+  });
+
+  it("refuses a comment on a file the PR doesn't change, which the forge would refuse at Submit; a note stays local", async () => {
+    const untouched = { ...onFile, path: 'src/zzz.ts' };
+    expect(await status(call('review.drafts_create', untouched))).toBe(400);
+    expect(await status(call('review.drafts_create', { ...untouched, kind: 'note' }))).toBe(200);
+    put(row({ id: 'f', startLine: null, endLine: null }));
+    expect(await status(call('review.drafts_update', { id: 'f', path: 'src/zzz.ts' }))).toBe(400);
+    put(row({ id: 'n', filePath: 'src/zzz.ts', kind: 'note', startLine: null, endLine: null }));
+    expect(await status(call('review.drafts_update', { id: 'n', kind: 'comment' }))).toBe(400);
+    expect(comments.get('f')!.filePath).toBe('src/a.ts');
   });
 
   it('keeps it on its file through an update, and puts it on lines only from a start line', async () => {

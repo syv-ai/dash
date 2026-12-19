@@ -44,14 +44,22 @@ describe('finishReview', () => {
       draft('unknown', { kind: 'comment', commit: null }),
       draft('reply', { kind: 'comment', replyTo: 'T1' }),
     ];
-    const { posting, heldBack } = splitHeldBack(drafts, 'H2');
+    const { posting, moved, offPr } = splitHeldBack(drafts, { head: 'H2', files: [] });
     expect(posting.map((c) => c.id)).toEqual(['now', 'unknown', 'reply']);
-    expect(heldBack.map((c) => c.id)).toEqual(['old']);
+    expect(moved.map((c) => c.id)).toEqual(['old']);
+    expect(offPr).toEqual([]);
   });
 
-  it('never holds back a comment on the whole file, which no head moves', () => {
-    const onFile = draft('file', { kind: 'comment', commit: 'H1', startLine: null, endLine: null });
-    expect(splitHeldBack([onFile], 'H2').posting.map((c) => c.id)).toEqual(['file']);
+  it('holds back a comment on a whole file only when the PR no longer changes it, whatever the head', () => {
+    const onFile = (id: string, filePath: string) =>
+      draft(id, { kind: 'comment', commit: 'H1', filePath, startLine: null, endLine: null });
+    const { posting, moved, offPr } = splitHeldBack(
+      [onFile('in', 'a.ts'), onFile('gone', 'gone.ts')],
+      { head: 'H2', files: [{ path: 'a.ts' }] },
+    );
+    expect(posting.map((c) => c.id)).toEqual(['in']);
+    expect(moved).toEqual([]);
+    expect(offPr.map((c) => c.id)).toEqual(['gone']);
   });
 
   it('posts only when something would reach the PR', () => {

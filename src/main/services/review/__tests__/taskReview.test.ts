@@ -41,6 +41,7 @@ function target(
   posted: (s: PrSubmission) => string[],
   error?: SubmitResult['error'],
   headNow = 'H2',
+  prFiles: readonly string[] = ['src/a.ts'],
 ) {
   const submit = vi.fn(
     async (_ctx: unknown, _n: number, s: PrSubmission): Promise<SubmitResult> => ({
@@ -49,11 +50,13 @@ function target(
     }),
   );
   const head = vi.fn(async () => headNow);
+  const files = vi.fn(async () => prFiles);
   const t: SubmitTarget = {
     adapter: { submit, head },
     ctx: { cwd: '/wt', projectId: 'p1', remote: null },
+    prFiles: files,
   };
-  return { t, submit, head };
+  return { t, submit, head, files };
 }
 const all = (s: PrSubmission) => [...s.comments, ...s.replies].map((d) => d.draftId);
 
@@ -207,6 +210,30 @@ describe('TaskReviews.submit and a PR that moved', () => {
     ]);
   });
 
+  it('holds back a comment on a whole file the PR no longer changes, and posts the rest', async () => {
+    comments.upsertFromUser(
+      draft({ id: 'f1', filePath: 'gone.ts', startLine: null, endLine: null }),
+    );
+    comments.upsertFromUser(draft({ id: 'f2', startLine: null, endLine: null }));
+    const { t, submit } = target(all, undefined, 'H2', ['src/a.ts']);
+    expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
+      postedDraftIds: ['f2', 'c1', 'r1'],
+      heldBackDraftIds: ['f1'],
+    });
+    expect(submit.mock.calls[0]![2].comments.map((c) => c.draftId)).toEqual(['f2', 'c1']);
+    expect(ids()).toContain('f1');
+  });
+
+  it("posts nothing, and says why, when the PR's files can't be read for a comment on a whole file", async () => {
+    comments.upsertFromUser(draft({ id: 'f1', startLine: null, endLine: null }));
+    const { t, submit, files } = target(all);
+    files.mockRejectedValueOnce(new Error('offline'));
+    const result = await reviews.submit('t1', pr, t, 'comment', '');
+    expect(result.postedDraftIds).toEqual([]);
+    expect((result.error as { message: string }).message).toContain('offline');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("posts nothing when every comment is held back and there's nothing else to say", async () => {
     comments.deleteByIds(['r1']);
     comments.upsertFromUser(draft({ id: 'c1', commit: 'H1' }));
@@ -229,10 +256,11 @@ describe('TaskReviews.submit and a PR that moved', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("posts drafts that don't know their head, without asking for it", async () => {
-    const { t, head } = target(all);
+  it("posts drafts that don't know their head, without asking for it or the PR's files", async () => {
+    const { t, head, files } = target(all);
     expect((await reviews.submit('t1', pr, t, 'comment', '')).heldBackDraftIds).toBeUndefined();
     expect(head).not.toHaveBeenCalled();
+    expect(files).not.toHaveBeenCalled();
   });
 });
 

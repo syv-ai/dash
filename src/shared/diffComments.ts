@@ -199,6 +199,14 @@ export const anchorStatus = (
   head: string | null | undefined,
 ): AnchorStatus => (!c.commit || !head ? 'unknown' : c.commit === head ? 'current' : 'moved');
 
+/** A PR comment on a whole file the PR doesn't change (written off it, or the
+ *  file dropped by a push since): the forge has no such file to post it on,
+ *  so Submit holds it back. A note never posts. */
+export const isOffPr = (
+  c: Kinded & Pick<DiffComment, 'filePath'> & DiffCommentAnchor,
+  prFiles: ReadonlySet<string>,
+): boolean => isFileComment(c) && isPrComment(c) && !prFiles.has(c.filePath);
+
 /** A line draft written on an older head of its PR: Submit holds it back. A
  *  file comment sits on no lines, so no head moves it. */
 export const isMoved = (
