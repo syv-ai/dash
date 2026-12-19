@@ -35,7 +35,7 @@ The 17 service packages (`services/<pkg>/`):
 - `claude`: the Claude CLI and its detection, the hook server and hook settings, token stats, context usage, scratchpad, slash commands.
 - `memory`: Claude's memory files, their watches and badges.
 - `editor`: resolving editor paths inside a task's folder, the editor's file reads and saves, preview images.
-- `session`: task sessions under the supervisor, PTYs, activity, terminal snapshots, drawer tabs, task settings.
+- `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
 - `usage`: usage limits and the limit event log.
 - `health`: system health (process tree, machine memory).
