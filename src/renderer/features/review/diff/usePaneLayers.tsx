@@ -92,7 +92,7 @@ function usePaneLayers(
     commentCount: comments.count,
     headerActions: (
       <>
-        {comments.enabled && <FileNoteButton onNote={comments.noteOnFile} />}
+        {comments.enabled && <FileNoteButton onNote={comments.noteOnFile} kind={newKind} />}
         {view.kind === 'pr' && activeTaskId && projectId && nav && (
           <PrFileActions
             pr={view}
