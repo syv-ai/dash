@@ -11,7 +11,7 @@ afterEach(() => resetWindow());
 /** Open-in-IDE after a boot over `stored` (raw storage names and values). */
 async function openWith(stored: Record<string, string>) {
   const openInIDE = vi.fn((_args: unknown) => Promise.resolve({ success: true, data: null }));
-  const storage = installWindow(makeElectronApiMock({ openInIDE }));
+  const storage = installWindow(makeElectronApiMock({ 'app:openInIDE': openInIDE }));
   for (const [name, value] of Object.entries(stored)) storage.setItem(name, value);
   vi.resetModules();
   const { settingsModule } = await import('@renderer/state/settings');

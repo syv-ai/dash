@@ -1,5 +1,3 @@
-import { on } from './handle';
-import { z } from 'zod';
 import { existsSync, mkdirSync } from 'fs';
 import { buildSourceCommand } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
@@ -11,6 +9,8 @@ import {
   startScaffold,
 } from '@main/services/projects';
 import { startCommandPty } from '@main/services/session';
+import { scaffoldContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 
 /**
  * An interactive project generator (cookiecutter/copier) in a PTY the window
@@ -18,19 +18,8 @@ import { startCommandPty } from '@main/services/session';
  * `pty:resize`, `pty:kill`), its end `scaffold:exit`.
  */
 export function registerScaffoldIpc(): void {
-  on(
-    'scaffold:start',
-    [
-      z.looseObject({
-        sessionId: z.string(),
-        methodId: z.string(),
-        url: z.string(),
-        parentDir: z.string(),
-        cols: z.number(),
-        rows: z.number(),
-      }),
-    ],
-    (event, args) => {
+  implement(scaffoldContract, {
+    'scaffold:start': (event, args) => {
       const method = getCloneMethod(args.methodId);
       if (!method || !method.interactive) return;
       let parentDir: string;
@@ -61,5 +50,5 @@ export function registerScaffoldIpc(): void {
         { startPty: (options) => startCommandPty({ ...options, kind: 'scaffold' }) },
       );
     },
-  );
+  });
 }

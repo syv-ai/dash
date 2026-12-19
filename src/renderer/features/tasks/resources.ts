@@ -31,7 +31,7 @@ export function useBypassAvailability(cwd: string | undefined): BypassAvailabili
 export const secretStorage = createResource<'app', SecretStorage>({
   name: 'secretStorage',
   key: () => 'app',
-  fetch: async () => unwrap(await ipc().secretStorage()),
+  fetch: () => request('app:secretStorage'),
 });
 
 /** Whether a task's branch is on `origin`, so deleting the task can offer to delete it there. */

@@ -10,7 +10,7 @@ import {
   bus,
   createResource,
   ipc,
-  unwrap,
+  request,
   useResource,
   type StoreModule,
 } from '@renderer/platform';
@@ -22,7 +22,7 @@ const INFO = 'info' as const;
 export const controlInfo = createResource<typeof INFO, ControlInfo>({
   name: 'control.info',
   key: () => INFO,
-  fetch: async () => unwrap(await ipc().getControlInfo()),
+  fetch: () => request('app:getControlInfo'),
 });
 
 /** Null until loaded (or when main could not say); every Dash access toggle stays hidden until `supported` is true. */
@@ -44,7 +44,7 @@ export function answerAccessRequest(id: string, allowed: boolean): void {
   if (requestId !== id || answered) return;
   useAccessRequest.setState({ answered: true });
   if (allowed) useSettings.getState().setOrchestratorAccess(true);
-  ipc().answerOrchestratorAccess({ id, allowed });
+  ipc().send('app:orchestratorAccessAnswer', { id, allowed });
 }
 
 /** Close request `id`'s prompt (its exit has run, or main ended it); a newer one stays. */

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ILink, ILinkProvider } from '@xterm/xterm';
 import type { FileLinkOpener } from '../fileLinkOpener';
 import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /*
  * TerminalSessionManager's lifecycle outside attach (restart, PTY exit,
@@ -132,7 +133,7 @@ function makeApi() {
     return { promise, resolve };
   };
   let killGate: ReturnType<typeof deferred> | null = null;
-  const api = {
+  const api = withChannels({
     order,
     /** Hold ptyKill until `release()`. */
     holdKill() {
@@ -166,15 +167,15 @@ function makeApi() {
       order.push(`ptyRestartSession:${id}`);
       return { success: true };
     }),
-    sessionAttach: vi.fn(async (o: { jobId: string }) => {
-      order.push(`sessionAttach:${o.jobId}`);
+    'session:attach': vi.fn(async (o: { jobId: string }) => {
+      order.push(`session:attach:${o.jobId}`);
       return { success: true };
     }),
     ptyInput: vi.fn(),
-    clipboardWriteText: vi.fn(),
-    clipboardReadText: vi.fn(async () => ({ success: true, data: '' })),
-    clipboardHasImage: vi.fn(async () => ({ success: true, data: false })),
-  };
+    'app:clipboardWriteText': vi.fn(),
+    'app:clipboardReadText': vi.fn(async () => ({ success: true, data: '' })),
+    'app:clipboardHasImage': vi.fn(async () => ({ success: true, data: false })),
+  });
   return api;
 }
 
@@ -394,7 +395,7 @@ describe('TerminalSessionManager: restart (agent)', () => {
       'ptyKill:session:job9',
       'pty:data:session:job9',
       'pty:exit:session:job9',
-      'sessionAttach:job9',
+      'session:attach:job9',
     ]);
     expect(api.ptyRestartSession).not.toHaveBeenCalled();
   });
@@ -578,10 +579,10 @@ describe('TerminalSessionManager: input and keys', () => {
     expect(term().keyHandler!(keydown({ code: 'KeyC', ctrlKey: true, shiftKey: true }))).toBe(
       false,
     );
-    expect(api.clipboardWriteText).toHaveBeenCalledWith('picked');
+    expect(api['app:clipboardWriteText']).toHaveBeenCalledWith('picked');
     term().selection = '';
     expect(term().keyHandler!(keydown({ code: 'KeyC', ctrlKey: true }))).toBe(true);
-    expect(api.clipboardWriteText).toHaveBeenCalledTimes(1);
+    expect(api['app:clipboardWriteText']).toHaveBeenCalledTimes(1);
   });
 
   it('Ctrl+F opens find only when the pane asked for it', () => {

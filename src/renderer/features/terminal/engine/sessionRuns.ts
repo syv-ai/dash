@@ -22,12 +22,12 @@ export type DetachedInfo =
   | { exitCode: number; reconnecting?: boolean; reason?: never }
   | { reason: 'cancelled'; exitCode?: never; reconnecting?: never };
 
-/** The calls to main a session and its runs make about its PTY. */
+/** The calls to main a session and its runs make about its PTY (`invoke`: attaching a foreign session). */
 export type PtyPort = Pick<
   ElectronAPI,
+  | 'invoke'
   | 'ptyStart'
   | 'ptyStartDirect'
-  | 'sessionAttach'
   | 'ptyTrustWorkspace'
   | 'ptyInput'
   | 'ptyResize'

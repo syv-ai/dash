@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* The control API's info (fetched once, shared) and the outside-access prompt. */
 
@@ -13,17 +14,20 @@ let store: Store;
 let platform: Platform;
 
 const info = { supported: true, launcherPath: '/bin/dashctl' };
-let api: Record<'getControlInfo' | 'answerOrchestratorAccess' | 'on', ReturnType<typeof vi.fn>>;
+let api: Record<
+  'app:getControlInfo' | 'app:orchestratorAccessAnswer' | 'on',
+  ReturnType<typeof vi.fn>
+>;
 const stops: Array<() => void> = [];
 
 beforeEach(async () => {
   vi.resetModules();
   s.setOrchestratorAccess.mockClear();
-  api = {
-    getControlInfo: vi.fn(async () => ({ success: true, data: info })),
-    answerOrchestratorAccess: vi.fn(),
+  api = withChannels({
+    'app:getControlInfo': vi.fn(async () => ({ success: true, data: info })),
+    'app:orchestratorAccessAnswer': vi.fn(),
     on: vi.fn(() => () => {}),
-  };
+  });
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
   platform = await import('@renderer/platform');
   store = await import('../store');
@@ -47,11 +51,11 @@ describe('control info', () => {
     await settle();
     expect(a()).toEqual(info);
     expect(b()).toEqual(info);
-    expect(api.getControlInfo).toHaveBeenCalledTimes(1);
+    expect(api['app:getControlInfo']).toHaveBeenCalledTimes(1);
   });
 
   it('a refused load reads as nothing and is tried again by the next reader', async () => {
-    api.getControlInfo.mockResolvedValueOnce({ success: false, error: 'x' });
+    api['app:getControlInfo'].mockResolvedValueOnce({ success: false, error: 'x' });
     stops.push(store.controlInfo.subscribe('info', () => {}));
     await settle();
     expect(store.controlInfo.get('info').data).toBeUndefined();
@@ -62,7 +66,7 @@ describe('control info', () => {
   });
 
   it('a thrown load is tried again by the next reader', async () => {
-    api.getControlInfo.mockRejectedValueOnce(new Error('x'));
+    api['app:getControlInfo'].mockRejectedValueOnce(new Error('x'));
     stops.push(store.controlInfo.subscribe('info', () => {}));
     await settle();
     stops.splice(0).forEach((stop) => stop());
@@ -88,7 +92,10 @@ describe('the outside-access prompt', () => {
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r1' });
     store.answerAccessRequest('r1', true);
     expect(s.setOrchestratorAccess).toHaveBeenCalledWith(true);
-    expect(api.answerOrchestratorAccess).toHaveBeenLastCalledWith({ id: 'r1', allowed: true });
+    expect(api['app:orchestratorAccessAnswer']).toHaveBeenLastCalledWith({
+      id: 'r1',
+      allowed: true,
+    });
     expect(request()).toBe('r1');
     store.endAccessRequest('r1');
     expect(request()).toBeNull();
@@ -96,31 +103,37 @@ describe('the outside-access prompt', () => {
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r2' });
     store.answerAccessRequest('r2', false);
     expect(s.setOrchestratorAccess).toHaveBeenCalledTimes(1);
-    expect(api.answerOrchestratorAccess).toHaveBeenLastCalledWith({ id: 'r2', allowed: false });
+    expect(api['app:orchestratorAccessAnswer']).toHaveBeenLastCalledWith({
+      id: 'r2',
+      allowed: false,
+    });
   });
 
   it('a newer request denies the open one unless it was answered', () => {
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r1' });
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r2' });
-    expect(api.answerOrchestratorAccess).toHaveBeenCalledWith({ id: 'r1', allowed: false });
+    expect(api['app:orchestratorAccessAnswer']).toHaveBeenCalledWith({ id: 'r1', allowed: false });
     expect(request()).toBe('r2');
 
     store.answerAccessRequest('r2', true);
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r3' });
-    expect(api.answerOrchestratorAccess.mock.calls).toEqual([
+    expect(api['app:orchestratorAccessAnswer'].mock.calls).toEqual([
       [{ id: 'r1', allowed: false }],
       [{ id: 'r2', allowed: true }],
     ]);
     expect(request()).toBe('r3');
     // The newer one starts unanswered.
     store.answerAccessRequest('r3', false);
-    expect(api.answerOrchestratorAccess).toHaveBeenLastCalledWith({ id: 'r3', allowed: false });
+    expect(api['app:orchestratorAccessAnswer']).toHaveBeenLastCalledWith({
+      id: 'r3',
+      allowed: false,
+    });
   });
 
   it('an answer to a request that is not open sends nothing', () => {
     store.answerAccessRequest('r1', true);
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r2' });
     store.answerAccessRequest('r1', true);
-    expect(api.answerOrchestratorAccess).not.toHaveBeenCalled();
+    expect(api['app:orchestratorAccessAnswer']).not.toHaveBeenCalled();
   });
 });

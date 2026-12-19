@@ -25,7 +25,7 @@ describe('ideModule (self-heal an uninstalled IDE)', () => {
   const detect = async (stored: string, installed: string[]) => {
     useSettings.getState().setPreferredIDE(stored);
     const data = installed.map((id) => ({ id, label: id }));
-    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: true, data }));
+    api['app:detectAvailableIDEs'] = vi.fn(() => Promise.resolve({ success: true, data }));
     stop = runInit(ideModule.init);
     await vi.waitFor(() => expect(useIdes.getState().available).toEqual(data));
     return useSettings.getState().preferredIDE;
@@ -47,7 +47,7 @@ describe('ideModule (self-heal an uninstalled IDE)', () => {
   it('a refused detection keeps the stored choice', async () => {
     useSettings.getState().setPreferredIDE('zed');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    api.detectAvailableIDEs = vi.fn(() => Promise.resolve({ success: false, error: 'x' }));
+    api['app:detectAvailableIDEs'] = vi.fn(() => Promise.resolve({ success: false, error: 'x' }));
     stop = runInit(ideModule.init);
     await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
     expect(useSettings.getState().preferredIDE).toBe('zed');

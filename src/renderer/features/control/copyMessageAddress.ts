@@ -1,4 +1,4 @@
-import { toast, ipc, unwrap } from '@renderer/platform';
+import { ipc, toast, unwrap } from '@renderer/platform';
 
 /**
  * Copy where another Claude Code session's SendMessage reaches this task:
@@ -20,6 +20,6 @@ export async function copyTaskMessageAddress(taskId: string): Promise<void> {
     return;
   }
   const text = `${address.ref}\n${address.uds}`;
-  ipc().clipboardWriteText(text);
+  ipc().send('app:clipboardWriteText', text);
   toast.copied('message address', text);
 }

@@ -1,14 +1,11 @@
 import type { AdoInvoke } from './invoke/ado';
-import type { AppInvoke } from './invoke/app';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
-import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
 import type { GitInvoke } from './invoke/git';
 import type { PrInvoke } from './invoke/pr';
 import type { PrReviewInvoke } from './invoke/prReview';
 import type { ProjectInvoke } from './invoke/project';
 import type { PtyInvoke } from './invoke/pty';
-import type { SessionInvoke } from './invoke/session';
 import type { TaskInvoke } from './invoke/task';
 
 /**
@@ -20,16 +17,13 @@ import type { TaskInvoke } from './invoke/task';
 export interface InvokeMap
   extends
     AdoInvoke,
-    AppInvoke,
     DiffCommentsInvoke,
-    DrawerTabsInvoke,
     EditorInvoke,
     GitInvoke,
     PrInvoke,
     PrReviewInvoke,
     ProjectInvoke,
     PtyInvoke,
-    SessionInvoke,
     TaskInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;

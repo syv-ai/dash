@@ -1,15 +1,8 @@
-import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
-import { z } from 'zod';
+import { drawerTabsContract } from '@shared/ipc/contracts';
 import { getDrawerTabs } from '@main/services/session';
+import { implement } from './implement';
 import type { WatchTopicDef } from './watchIpc';
-
-const tabBase = { label: z.string().optional(), featureId: z.string().optional() };
-
-const addTabOptsSchema = z.union([
-  z.looseObject({ ...tabBase, kind: z.literal('shell'), id: z.string().optional() }),
-  z.looseObject({ ...tabBase, kind: z.literal('service'), id: z.string() }),
-]);
 
 /**
  * The task's tab changes, sent to the page as `drawerTabs:changed` while it holds
@@ -25,33 +18,12 @@ export const drawerTabsWatch: WatchTopicDef<'drawerTabs'> = {
 export function registerDrawerTabsIpc(): void {
   const svc = getDrawerTabs();
 
-  handle('drawerTabs:list', [z.string()], (_e, taskId) => {
-    return { success: true, data: svc.list(taskId) };
-  });
-
-  handle('drawerTabs:getActive', [z.string()], (_e, taskId) => {
-    return { success: true, data: svc.getActive(taskId) };
-  });
-
-  handle('drawerTabs:add', [z.string(), addTabOptsSchema], (_e, taskId, opts) => {
-    return { success: true, data: svc.add(taskId, opts) };
-  });
-
-  handle(
-    'drawerTabs:ensureShell',
-    [z.string(), z.looseObject({ id: z.string(), label: z.string() })],
-    (_e, taskId, opts) => {
-      return { success: true, data: svc.ensureShell(taskId, opts) };
-    },
-  );
-
-  handle('drawerTabs:close', [z.string()], (_e, tabId) => {
-    svc.close(tabId);
-    return { success: true };
-  });
-
-  handle('drawerTabs:setActive', [z.string(), z.string()], (_e, taskId, tabId) => {
-    svc.setActive(taskId, tabId);
-    return { success: true };
+  implement(drawerTabsContract, {
+    'drawerTabs:list': (_e, taskId) => svc.list(taskId),
+    'drawerTabs:getActive': (_e, taskId) => svc.getActive(taskId),
+    'drawerTabs:add': (_e, taskId, opts) => svc.add(taskId, opts),
+    'drawerTabs:ensureShell': (_e, taskId, opts) => svc.ensureShell(taskId, opts),
+    'drawerTabs:close': (_e, tabId) => svc.close(tabId),
+    'drawerTabs:setActive': (_e, taskId, tabId) => svc.setActive(taskId, tabId),
   });
 }

@@ -1,4 +1,4 @@
-import { ipc, unwrap, type StoreModule } from '@renderer/platform';
+import { request, type StoreModule } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useIdes, type DetectedIde } from './ideStore';
 
@@ -20,7 +20,7 @@ export const ideModule: StoreModule = {
     });
     void (async () => {
       try {
-        const detected = unwrap(await ipc().detectAvailableIDEs());
+        const detected = await request('app:detectAvailableIDEs');
         if (cancelled) return;
         useIdes.setState({ available: detected });
         useSettings

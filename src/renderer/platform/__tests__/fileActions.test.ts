@@ -4,7 +4,9 @@ import { pickFolder } from '../fileActions';
 
 const answering = (response: { success: boolean; data?: string[]; error?: string }) =>
   vi.stubGlobal('window', {
-    electronAPI: makeElectronApiMock({ showOpenDialog: vi.fn(() => Promise.resolve(response)) }),
+    electronAPI: makeElectronApiMock({
+      'app:showOpenDialog': vi.fn(() => Promise.resolve(response)),
+    }),
   });
 
 describe('pickFolder', () => {

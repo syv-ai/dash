@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { SupervisorSession } from '@shared/supervisor';
 import type { Task } from '@shared/types';
-import { bus, ipc, snapshot, toast, unwrap, type StoreModule } from '@renderer/platform';
+import { bus, request, snapshot, toast, type StoreModule } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
 import { commands } from '@renderer/state/keyboard';
 import { useProjects } from '@renderer/state/projects';
@@ -23,7 +23,7 @@ export const useSessions = create<SessionsStore>(() => ({
 
   stop: async (jobId) => {
     try {
-      unwrap(await ipc().sessionStop(jobId));
+      await request('session:stop', jobId);
     } catch (e) {
       toast.failure('Could not stop the session', e);
     }
@@ -31,7 +31,7 @@ export const useSessions = create<SessionsStore>(() => ({
 
   remove: async (jobId) => {
     try {
-      unwrap(await ipc().sessionRemove(jobId));
+      await request('session:remove', jobId);
     } catch (e) {
       toast.failure('Could not remove the session', e);
     }
@@ -40,7 +40,7 @@ export const useSessions = create<SessionsStore>(() => ({
   adopt: async (projectId, jobId) => {
     let task: Task;
     try {
-      task = unwrap(await ipc().sessionAdopt({ projectId, jobId }));
+      task = await request('session:adopt', { projectId, jobId });
     } catch (e) {
       toast.failure('Could not adopt the session', e);
       return null;

@@ -19,7 +19,7 @@ describe('browseCustomIde', () => {
   it('browseCustomIde toasts the error and leaves state unchanged on failure', async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        pickExecutable: vi.fn(() => Promise.resolve({ success: false, error: 'No picker' })),
+        'app:pickExecutable': vi.fn(() => Promise.resolve({ success: false, error: 'No picker' })),
       }),
     });
     await browseCustomIde();
@@ -30,7 +30,7 @@ describe('browseCustomIde', () => {
   it('sets the picked path and keeps the arguments', async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        pickExecutable: vi.fn(() => Promise.resolve({ success: true, data: '/usr/bin/new' })),
+        'app:pickExecutable': vi.fn(() => Promise.resolve({ success: true, data: '/usr/bin/new' })),
       }),
     });
     await browseCustomIde();

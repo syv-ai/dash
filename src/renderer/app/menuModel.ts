@@ -85,7 +85,7 @@ export const menuModule: StoreModule = {
       const json = JSON.stringify(model);
       if (json === sent) return;
       sent = json;
-      ipc().setMenu(model);
+      ipc().send('app:setMenu', model);
     };
     push();
     add(commands.subscribe(push));

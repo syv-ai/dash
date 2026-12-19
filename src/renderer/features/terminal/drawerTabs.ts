@@ -37,8 +37,8 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
   key: (taskId) => taskId,
   fetch: async (taskId): Promise<DrawerTabs> => {
     const [list, active, live] = await Promise.all([
-      ipc().drawerTabsList(taskId),
-      ipc().drawerTabsGetActive(taskId),
+      ipc().invoke('drawerTabs:list', taskId),
+      ipc().invoke('drawerTabs:getActive', taskId),
       ipc().ptyListForTask(taskId, { kinds: ['service'] }),
     ]);
     const had = drawerTabs.get(taskId).data ?? NO_DRAWER_TABS;
@@ -56,7 +56,7 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
  * task in two windows cannot both add it (#117).
  */
 export async function seedShellTab(taskId: string): Promise<void> {
-  await ipc().drawerTabsEnsureShell(taskId, { id: shellPtyId(taskId), label: '1' });
+  await ipc().invoke('drawerTabs:ensureShell', taskId, { id: shellPtyId(taskId), label: '1' });
 }
 
 /** A main-spawned PTY dying on its own sends no service change: refetch on
@@ -154,17 +154,17 @@ export const newShellTabId = (taskId: string): string => shellPtyId(taskId, `t${
  */
 export async function addShellTab(taskId: string, id: string, labels: string[]): Promise<void> {
   const highest = Math.max(0, ...labels.map((l) => (/^\d+$/.test(l) ? Number(l) : 0)));
-  await ipc().drawerTabsAdd(taskId, { kind: 'shell', label: String(highest + 1), id });
-  void ipc().drawerTabsSetActive(taskId, id);
+  await ipc().invoke('drawerTabs:add', taskId, { kind: 'shell', label: String(highest + 1), id });
+  void ipc().invoke('drawerTabs:setActive', taskId, id);
 }
 
 export function selectDrawerTab(taskId: string, tabId: string): void {
-  void ipc().drawerTabsSetActive(taskId, tabId);
+  void ipc().invoke('drawerTabs:setActive', taskId, tabId);
 }
 
 /** Closes the tab's row. A service tab's PTY died with its terminal, which
  *  bypasses ServiceRunner: tell it to let go, or its row keeps a dead "Stop". */
 export function closeDrawerTab(taskId: string, tab: Pick<Tab, 'id' | 'kind'>): void {
-  void ipc().drawerTabsClose(tab.id);
+  void ipc().invoke('drawerTabs:close', tab.id);
   if (tab.kind === 'service') void ipc().invoke('service:releaseTab', taskId, tab.id);
 }

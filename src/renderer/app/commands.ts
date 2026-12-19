@@ -94,7 +94,7 @@ function shellCommands(layout: LayoutActions): readonly Command[] {
       label: 'Close window',
       category: 'Window',
       keys: { darwin: ['Meta+Shift+w'], other: ['Ctrl+Shift+w'] },
-      run: () => ipc().closeWindow(),
+      run: () => ipc().send('app:closeWindow'),
     },
   ];
 }

@@ -22,21 +22,21 @@ function makeApi(rows: Tab[] = []) {
   const state = { rows, active: null as string | null, live: [] as string[] };
   return {
     state,
-    drawerTabsList: vi.fn(async () => ({ success: true, data: [...state.rows] })),
-    drawerTabsGetActive: vi.fn(async () => ({ success: true, data: state.active })),
+    'drawerTabs:list': vi.fn(async () => ({ success: true, data: [...state.rows] })),
+    'drawerTabs:getActive': vi.fn(async () => ({ success: true, data: state.active })),
     ptyListForTask: vi.fn(async () => ({ success: true, data: [...state.live] })),
-    drawerTabsAdd: vi.fn(async (_taskId: string, opts: { id: string; kind: Tab['kind'] }) => {
+    'drawerTabs:add': vi.fn(async (_taskId: string, opts: { id: string; kind: Tab['kind'] }) => {
       state.rows.push(tab(opts.id, opts.kind));
       return { success: true };
     }),
     // main's ensureShell: one synchronous check-and-add.
-    drawerTabsEnsureShell: vi.fn(async (_taskId: string, opts: { id: string }) => {
+    'drawerTabs:ensureShell': vi.fn(async (_taskId: string, opts: { id: string }) => {
       if (state.rows.some((t) => t.kind === 'shell')) return { success: true, data: null };
       state.rows.push(tab(opts.id, 'shell'));
       return { success: true, data: state.rows.at(-1) };
     }),
-    drawerTabsSetActive: vi.fn(async () => ({ success: true })),
-    drawerTabsClose: vi.fn(async () => ({ success: true })),
+    'drawerTabs:setActive': vi.fn(async () => ({ success: true })),
+    'drawerTabs:close': vi.fn(async () => ({ success: true })),
     'watch:hold': vi.fn(async () => ({ success: true })),
     'watch:release': vi.fn(async () => ({ success: true })),
     'service:releaseTab': vi.fn(async () => ({ success: true })),
@@ -85,7 +85,7 @@ describe('drawerTabs: what loads', () => {
     api.state.active = 'shell:t1';
     read();
     await settle();
-    api.drawerTabsList.mockResolvedValueOnce({ success: false } as never);
+    api['drawerTabs:list'].mockResolvedValueOnce({ success: false } as never);
     api.state.active = null;
     store.drawerTabs.invalidate('t1');
     await settle();
@@ -113,13 +113,13 @@ describe('drawerTabs: the feed', () => {
     read();
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
-    api.drawerTabsGetActive.mockClear();
+    api['drawerTabs:getActive'].mockClear();
     bus.emit('drawerTabs:changed', { taskId: 't2' });
     await settle();
-    expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
+    expect(api['drawerTabs:getActive']).not.toHaveBeenCalled();
     bus.emit('drawerTabs:changed', { taskId: 't1' });
     await settle();
-    expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
+    expect(api['drawerTabs:getActive']).toHaveBeenCalledTimes(1);
     release();
   });
 
@@ -127,10 +127,10 @@ describe('drawerTabs: the feed', () => {
     read();
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
-    api.drawerTabsGetActive.mockClear();
+    api['drawerTabs:getActive'].mockClear();
     bus.emit('service:changed', { taskId: 't1' });
     await settle();
-    expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
+    expect(api['drawerTabs:getActive']).toHaveBeenCalledTimes(1);
     release();
   });
 
@@ -154,10 +154,10 @@ describe('drawerTabs: the feed', () => {
     read();
     store.drawerTabsFeed.acquire('t1')();
     await settle();
-    api.drawerTabsGetActive.mockClear();
+    api['drawerTabs:getActive'].mockClear();
     bus.emit('drawerTabs:changed', { taskId: 't1' });
     await settle();
-    expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
+    expect(api['drawerTabs:getActive']).not.toHaveBeenCalled();
   });
 });
 
@@ -165,8 +165,11 @@ describe('drawerTabs: the shell seed', () => {
   it('asks main to ensure the task has shell:<task>, labelled 1', async () => {
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
-    expect(api.drawerTabsEnsureShell).toHaveBeenCalledWith('t1', { id: 'shell:t1', label: '1' });
-    expect(api.drawerTabsAdd).not.toHaveBeenCalled();
+    expect(api['drawerTabs:ensureShell']).toHaveBeenCalledWith('t1', {
+      id: 'shell:t1',
+      label: '1',
+    });
+    expect(api['drawerTabs:add']).not.toHaveBeenCalled();
     release();
   });
 
@@ -174,7 +177,7 @@ describe('drawerTabs: the shell seed', () => {
     const a = store.drawerTabsFeed.acquire('t1');
     const b = store.drawerTabsFeed.acquire('t1');
     await settle();
-    expect(api.drawerTabsEnsureShell).toHaveBeenCalledTimes(1);
+    expect(api['drawerTabs:ensureShell']).toHaveBeenCalledTimes(1);
     a();
     b();
   });
@@ -193,7 +196,7 @@ describe('drawerTabs: focus requests', () => {
     bus.emit('service:focusTab', { taskId: 't2', tabId: 'service:t2:web', reset: false });
     bus.emit('service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: true });
     expect(heard.mock.calls).toEqual([[{ tabId: 'service:t1:web', reset: true }]]);
-    expect(api.drawerTabsSetActive.mock.calls).toEqual([['t1', 'service:t1:web']]);
+    expect(api['drawerTabs:setActive'].mock.calls).toEqual([['t1', 'service:t1:web']]);
     off();
     release();
   });
@@ -203,19 +206,19 @@ describe('drawerTabs: focus requests', () => {
     store.onDrawerFocusRequest('t1', heard);
     bus.emit('service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: false });
     expect(heard).not.toHaveBeenCalled();
-    expect(api.drawerTabsSetActive).not.toHaveBeenCalled();
+    expect(api['drawerTabs:setActive']).not.toHaveBeenCalled();
   });
 });
 
 describe('drawerTabs: actions', () => {
   it('a new shell tab is labelled one past the highest and made active', async () => {
     await store.addShellTab('t1', 'shell:t1:tX', ['1', '3', 'web']);
-    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
+    expect(api['drawerTabs:add']).toHaveBeenCalledWith('t1', {
       kind: 'shell',
       label: '4',
       id: 'shell:t1:tX',
     });
-    expect(api.drawerTabsSetActive).toHaveBeenCalledWith('t1', 'shell:t1:tX');
+    expect(api['drawerTabs:setActive']).toHaveBeenCalledWith('t1', 'shell:t1:tX');
   });
 
   it.each([
@@ -225,7 +228,7 @@ describe('drawerTabs: actions', () => {
     ['past a service tab', ['web', 'Ports setup', '1'], '2'],
   ])('a new shell tab label, %s', async (_, labels, label) => {
     await store.addShellTab('t1', 'shell:t1:tY', labels);
-    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
+    expect(api['drawerTabs:add']).toHaveBeenCalledWith('t1', {
       kind: 'shell',
       label,
       id: 'shell:t1:tY',
@@ -236,7 +239,7 @@ describe('drawerTabs: actions', () => {
     store.closeDrawerTab('t1', { id: 'shell:t1', kind: 'shell' });
     expect(api['service:releaseTab']).not.toHaveBeenCalled();
     store.closeDrawerTab('t1', { id: 'service:t1:web', kind: 'service' });
-    expect(api.drawerTabsClose.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
+    expect(api['drawerTabs:close'].mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
     expect(api['service:releaseTab']).toHaveBeenCalledWith('t1', 'service:t1:web');
   });
 });

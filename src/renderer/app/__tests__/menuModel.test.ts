@@ -18,10 +18,10 @@ import { createLayout } from '../layout/layoutStore';
  * and a menu click run as its command.
  */
 
-let api: ReturnType<typeof makeElectronApiMock> & { setMenu: ReturnType<typeof vi.fn> };
+let api: ReturnType<typeof makeElectronApiMock> & { 'app:setMenu': ReturnType<typeof vi.fn> };
 const teardowns: Teardown[] = [];
 beforeEach(() => {
-  api = { ...makeElectronApiMock(), setMenu: vi.fn() };
+  api = makeElectronApiMock({ 'app:setMenu': vi.fn() }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
   // Nothing focused: the command runs where no pane is.
   vi.stubGlobal('document', { activeElement: null });
@@ -37,7 +37,8 @@ const isCommand = (e: MenuEntry): e is MenuCommand => 'id' in e;
 const item = (menu: readonly MenuEntry[], id: string) =>
   menu.filter(isCommand).find((e) => e.id === id);
 const closeTab = () => item(model().file, 'tab.close');
-const pushed = () => api.setMenu.mock.calls.map(([m]) => m.file.map((e: { id: string }) => e.id));
+const pushed = () =>
+  api['app:setMenu'].mock.calls.map(([m]) => m.file.map((e: { id: string }) => e.id));
 /** A menu's lines: a command by its id, a separator as '-'. */
 const lines = (menu: AppMenuModel['go']) => menu.map((e) => (isCommand(e) ? e.id : '-'));
 
@@ -120,7 +121,7 @@ describe('menuModule', () => {
     teardowns.push(commands.register([{ id: 'x', label: 'x', category: 'Test' }]));
     expect(pushed()).toEqual([[], ['tab.close']]);
     useSettings.setState({ keybindings: { 'tab.close': ['Meta+Alt+w'] } });
-    expect(api.setMenu).toHaveBeenCalledTimes(3);
+    expect(api['app:setMenu']).toHaveBeenCalledTimes(3);
   });
 
   it('runs the command a menu click names', () => {

@@ -43,7 +43,7 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
   };
   window.addEventListener('resize', onResize);
 
-  ipc().scaffoldStart({
+  ipc().send('scaffold:start', {
     sessionId,
     methodId: s.methodId,
     url: s.url,

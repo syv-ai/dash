@@ -33,7 +33,9 @@ function linkBridge() {
       ok({ status: 'opened' }),
     ),
     'links:confirm': vi.fn((_args: { ticket: string }) => ok({ status: 'opened' })),
-    openInEditor: vi.fn((_args: unknown) => Promise.resolve<IpcResponse<void>>({ success: true })),
+    'app:openInEditor': vi.fn((_args: unknown) =>
+      Promise.resolve<IpcResponse<void>>({ success: true }),
+    ),
   };
 }
 
@@ -247,14 +249,14 @@ describe('openLink', () => {
       await platform.openLink('file:///wt/t1/src/a.ts#L3');
       const { useEditorTabs } = await import('@renderer/features/editor');
       expect(useEditorTabs.getState().reveal).toMatchObject({ key: 't1', path: 'src/a.ts' });
-      expect(api.openInEditor).not.toHaveBeenCalled();
+      expect(api['app:openInEditor']).not.toHaveBeenCalled();
     });
 
     it('opens in the external editor otherwise', async () => {
       api['links:open'].mockImplementation(() => ok(inDash));
       (await settings()).setState({ openFilesIn: 'ide' });
       await platform.openLink('file:///wt/t1/src/a.ts#L3');
-      expect(api.openInEditor).toHaveBeenCalledWith({
+      expect(api['app:openInEditor']).toHaveBeenCalledWith({
         cwd: '/wt/t1',
         filePath: 'src/a.ts',
         line: 3,
@@ -266,7 +268,7 @@ describe('openLink', () => {
       api['links:open'].mockImplementation(() => ok({ ...inDash, taskId: 'gone' }));
       await platform.openLink('file:///wt/gone/src/a.ts');
       expect(toasts.map((t) => t.title)).toEqual(['The task this link opens in is gone.']);
-      expect(api.openInEditor).not.toHaveBeenCalled();
+      expect(api['app:openInEditor']).not.toHaveBeenCalled();
     });
   });
 

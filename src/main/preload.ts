@@ -41,18 +41,6 @@ const post = <C extends SendChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
 
 const invokeMethods = {
-  getAppVersion: call('app:getVersion'),
-  secretStorage: call('app:secretStorage'),
-
-  // Dialogs
-  showOpenDialog: call('app:showOpenDialog'),
-  clipboardReadText: call('app:clipboardReadText'),
-  clipboardHasImage: call('app:clipboardHasImage'),
-  openInEditor: call('app:openInEditor'),
-  openInIDE: call('app:openInIDE'),
-  detectAvailableIDEs: call('app:detectAvailableIDEs'),
-  pickExecutable: call('app:pickExecutable'),
-
   getProjects: call('project:list'),
   saveProject: call('project:save'),
   deleteProject: call('project:delete'),
@@ -79,21 +67,11 @@ const invokeMethods = {
   ptyRestartSession: call('pty:restartSession'),
   ptyListForTask: call('pty:listForTask'),
 
-  // Drawer tabs (per-task tab state owned by main)
-  drawerTabsList: call('drawerTabs:list'),
-  drawerTabsGetActive: call('drawerTabs:getActive'),
-  drawerTabsAdd: call('drawerTabs:add'),
-  drawerTabsEnsureShell: call('drawerTabs:ensureShell'),
-  drawerTabsClose: call('drawerTabs:close'),
-  drawerTabsSetActive: call('drawerTabs:setActive'),
-
   ptyRemoteControlEnable: call('pty:enableRemoteControl'),
   ptyRemoteControlGetAllStates: call('pty:getRemoteControlStates'),
 
   ptyGetSnapshot: call('pty:getSnapshot'),
   ptyClearSnapshot: call('pty:clearSnapshot'),
-
-  getControlInfo: call('app:getControlInfo'),
 
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
@@ -170,23 +148,11 @@ const invokeMethods = {
   diffCommentsMove: call('diffComments:move'),
   diffCommentsDelete: call('diffComments:delete'),
   diffCommentsPruneForTask: call('diffComments:pruneForTask'),
-
-  // Sessions under Claude Code's supervisor
-  sessionAttach: call('session:attach'),
-  sessionStop: call('session:stop'),
-  sessionRemove: call('session:remove'),
-  sessionAdopt: call('session:adopt'),
 } satisfies InvokeBridge;
 
 const sendMethods = {
-  clipboardWriteText: post('app:clipboardWriteText'),
-  showItemInFolder: post('app:showItemInFolder'),
-  setMenu: post('app:setMenu'),
-  closeWindow: post('app:closeWindow'),
   ptyInput: post('pty:input'),
   ptyResize: post('pty:resize'),
-  answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
-  scaffoldStart: post('scaffold:start'),
 } satisfies SendBridge;
 
 // ── Events (main → renderer) ────────────────────────────────────────────────

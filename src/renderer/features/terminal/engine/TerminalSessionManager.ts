@@ -292,7 +292,7 @@ export class TerminalSessionManager {
         const sel = this.terminal.getSelection() || (action.explicit ? this.lastSelection : '');
         if (!sel) return true;
         e.preventDefault();
-        ipc().clipboardWriteText(sel);
+        ipc().send('app:clipboardWriteText', sel);
         return false;
       }
       case 'input':
@@ -787,14 +787,14 @@ export class TerminalSessionManager {
    */
   private async pasteFromClipboard(): Promise<void> {
     const api = ipc();
-    const read = await api.clipboardReadText();
+    const read = await api.invoke('app:clipboardReadText');
     const text = read.success ? read.data : '';
     if (text) {
       this.writeInput(text);
       return;
     }
     if (this.shellOnly) return;
-    const image = await api.clipboardHasImage();
+    const image = await api.invoke('app:clipboardHasImage');
     if (image.success && image.data) this.writeInput('\x16');
   }
 
@@ -1041,7 +1041,7 @@ export class TerminalSessionManager {
       return trusted ? startDirect() : first;
     };
     const resp = foreignJobId
-      ? await this.port.sessionAttach({
+      ? await this.port.invoke('session:attach', {
           jobId: foreignJobId,
           cwd: this.cwd,
           cols,

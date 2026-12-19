@@ -1,35 +1,8 @@
-import type { AppMenuModel } from '../appMenu';
-
 /**
  * Every channel the renderer sends main without awaiting an answer: the bridge
  * method that sends it and the arguments, which cross IPC unchanged.
  */
 export interface SendMap {
-  'app:clipboardWriteText': { method: 'clipboardWriteText'; args: [text: string] };
-  /** Reveal an absolute path in the OS file manager (Finder on macOS). */
-  'app:showItemInFolder': { method: 'showItemInFolder'; args: [path: string] };
-  /** The person's Allow / Deny for an `app:orchestratorAccessRequest`. */
-  'app:orchestratorAccessAnswer': {
-    method: 'answerOrchestratorAccess';
-    args: [answer: { id: string; allowed: boolean }];
-  };
-  /** The app menu's command items, whenever a command or its key changes. */
-  'app:setMenu': { method: 'setMenu'; args: [menu: AppMenuModel] };
-  /** Close the sender's window (the Close window command). */
-  'app:closeWindow': { method: 'closeWindow'; args: [] };
-  'scaffold:start': {
-    method: 'scaffoldStart';
-    args: [
-      args: {
-        sessionId: string;
-        methodId: string;
-        url: string;
-        parentDir: string;
-        cols: number;
-        rows: number;
-      },
-    ];
-  };
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
 }
