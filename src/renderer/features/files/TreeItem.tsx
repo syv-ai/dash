@@ -71,6 +71,8 @@ export interface TreeItemProps {
   /** Open one of a file's notes in the editor (its badge opens the first);
    *  absent: the badge only counts. */
   onOpenComment?: (path: string, commentId: string) => void;
+  /** What the row says in place of its name (a search hit's marked name and folder). */
+  label?: React.ReactNode;
 }
 
 /** A file tree's row (a `TreeRow`): its name, line and status columns,
@@ -87,6 +89,7 @@ export function TreeItem({
   canOpenToSide,
   onActivate,
   onOpenComment,
+  label,
 }: TreeItemProps) {
   const folder = row.kind === 'folder';
   const path = folder ? row.folder.path : row.file.path;
@@ -118,7 +121,7 @@ export function TreeItem({
         </>
       }
     >
-      {folder ? row.name : row.file.name}
+      {label ?? (folder ? row.name : row.file.name)}
     </TreeRow>
   );
   return (

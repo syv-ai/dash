@@ -8,7 +8,7 @@ The rules behind Dash's look. `src/renderer/index.css` holds the tokens and type
 
 ## Tokens
 
-Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well`, `raised`, `line`, `ink`/`ink-2`/`ink-3`/`ink-4`, `hover`, `select`, `btn`. There are no shadcn aliases (`background`, `muted-foreground`, …) and no faded-text utilities: pick the ink tier. HSL tokens only.
+Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well`, `raised`, `line`, `ink`/`ink-2`/`ink-3`/`ink-4`, `hover`, `select`, `mark`, `btn`. There are no shadcn aliases (`background`, `muted-foreground`, …) and no faded-text utilities: pick the ink tier. HSL tokens only.
 
 A value known only at run time (a measured place or size, a stagger delay, a theme's colour) goes in a CSS custom property on `style`, read by a class: ``style={{ '--row-y': `${y}px` } as CSSProperties}`` with `translate-row`, `top-(--at)`, `bg-(--swatch)`. Never a CSS property on `style`. A property list or grid template Tailwind has no name for is a named `@utility` in `index.css` (`transition-press`, `grid-cols-detail`), not an arbitrary value.
 
@@ -17,6 +17,8 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 ## Colour
 
 Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-done` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/done. `warn` (amber caution: usage, pace, confirm) and `focus` (keyboard focus) are roles, not state, so never colour state with them or caution with `state-*`. `focus` draws three things, each saying where the keyboard is and nothing about the agent: the focus ring of a control (`focusRing`, in `focus-ring`: `focus` at a strength per theme, as calm as 3:1 on every surface allows); a row's focus wash (`focus-wash`, `rowFocus`), a faint layer of it over the row's own hover or select fill, on the row of a list that holds focus, by key or by click (`TreeRow`, `ListRow`, `DisclosureButton`, every `stretch-host`: a commit row, an interactive `Card`), where a ring around each row read as heavy; and the focused pane's edge line (`pane-edge`, shown when focus came by key), faded. A small control keeps the ring: a wash on a switch or a tab reads as nothing. Menu, palette and Go to… rows show their highlight in `hover` instead, as the pointer and the keys move one highlight there. Under forced colours the wash gives way to the system's outline.
+
+What a search matched in a row's text (the task sidebar's search boxes, the ⌘P palette) is marked with `mark`, a role like `select`: a neutral wash of ink, stronger than `select` so it reads on a selected row, the text keeping its own ink (`ui/components/Highlight`). Never a colour: a match is no agent state.
 
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 

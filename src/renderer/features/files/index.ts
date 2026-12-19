@@ -13,6 +13,8 @@ export { nextStop, placeOrder, treeOrder, type NavStop } from './treeOrder';
 export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { OpenOptions } from './openOptions';
+export { fileSearchRows } from './searchRows';
+export type { SearchEntry } from './searchRows';
 /** @internal Test seam: git's stage act is checked through the tree's answer to ⌘↵. */
 export { rowActHandlers } from './rowAct';
 export type { ViewedColumn } from './rowAct';

@@ -1,0 +1,128 @@
+// The task sidebar's search boxes as a person uses them, which the Node tests
+// cannot drive: ⌘F (Ctrl+F) in Files' list focuses its box; typing lists the
+// hits as the tree's own rows, the tree hidden under them; ↓ goes to the
+// first hit and Enter opens it in the editor; Escape in the box clears it
+// and the tree is back with its folders and its scroll. cdp.mjs calls this
+// on Files, on the fixture's first task, with a file open.
+
+const META = 4;
+const CTRL = 2;
+const MOD = process.platform === 'darwin' ? META : CTRL;
+
+const key = (name, code, vk, modifiers = 0) => ({
+  key: name,
+  code,
+  windowsVirtualKeyCode: vk,
+  modifiers,
+});
+const FIND = key('f', 'KeyF', 70, MOD);
+const DOWN = key('ArrowDown', 'ArrowDown', 40);
+const ENTER = { ...key('Enter', 'Enter', 13), text: '\r' };
+const ESCAPE = key('Escape', 'Escape', 27);
+
+export async function searchChecks({ inPage, check, send }) {
+  const run = (body) =>
+    inPage(`async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (ok) => {
+      for (let i = 0; i < 50 && !ok(); i++) await wait(100);
+      return ok();
+    };
+    const list = () => document.querySelector('[data-pane=list]');
+    const field = (name) => list()?.querySelector('input[aria-label="' + name + '"]');
+    const hits = () => [...(list()?.querySelectorAll('[role=tree][aria-label="Search results"] [role=treeitem]') ?? [])];
+    const tree = () => [...(list()?.querySelectorAll('[role=tree]') ?? [])].find((t) => t.getAttribute('aria-label') !== 'Search results');
+    const tabs = () => [...(document.querySelector('[role=tablist][aria-label="Open files"]')?.querySelectorAll('[role=tab]') ?? [])].map((t) => t.getAttribute('aria-description'));
+    const allFiles = (on) => {
+      const s = [...document.querySelectorAll('[role=switch]')].find((el) => el.closest('label')?.textContent.includes('All files'));
+      if (s && (s.getAttribute('aria-checked') === 'true') !== on) s.click();
+    };
+    ${body}
+  }`);
+  const press = async (k) => {
+    await send('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+  };
+  const type = (text) => send('Input.insertText', { text });
+
+  // A row of the tree focused, its `many` folder open and scrolled down, so
+  // the tree's scroll has something to keep.
+  const start = await run(`
+    allFiles(true);
+    const many = () => tree()?.querySelector('[role=treeitem][data-key$=":d:many"]');
+    if (!(await until(() => many()))) return { tree: false };
+    if (many().getAttribute('aria-expanded') !== 'true') many().click();
+    await until(() => tree().querySelector('[data-key$="many/file-30.md"]'));
+    tree().scrollTop = 240;
+    await wait(300);
+    tree().querySelector('[data-key$="many/file-30.md"]')?.focus();
+    await wait(100);
+    return { tree: true, scroll: tree().scrollTop, inList: list().contains(document.activeElement) };
+  `);
+  if (
+    !check(start.tree && start.inList, `search: Files' tree holds focus (${JSON.stringify(start)})`)
+  )
+    return;
+
+  await press(FIND);
+  const focused = await run(
+    `await wait(200); return document.activeElement === field('Search files');`,
+  );
+  check(focused, 'search: ⌘F in the list focuses Files’ search box');
+  if (!focused) return;
+
+  await type('util');
+  const found = await run(`
+    await until(() => hits().some((h) => h.dataset.key.endsWith(':f:src/util.ts')));
+    return {
+      hits: hits().map((h) => h.dataset.key),
+      marked: hits()[0]?.querySelector('mark')?.textContent ?? null,
+      treeHidden: !tree()?.checkVisibility(),
+      count: field('Search files').closest('.h-9')?.querySelector('[aria-live]')?.textContent ?? null,
+    };
+  `);
+  check(
+    found.hits.some((k) => k.endsWith(':f:src/util.ts')) && found.marked && found.treeHidden,
+    `search: typing lists a name hit, its letters marked, the tree hidden (${JSON.stringify(found)})`,
+  );
+
+  await press(DOWN);
+  const onHit = await run(`await wait(200); return document.activeElement?.dataset?.key ?? null;`);
+  check(
+    onHit === found.hits[0],
+    `search: ↓ in the box goes to the first hit (${onHit} vs ${found.hits[0]})`,
+  );
+  const target = found.hits[0]?.replace(/^names:f:/, '');
+  await press(ENTER);
+  const opened = await run(`
+    await until(() => tabs().includes(${JSON.stringify(target)}));
+    return { tabs: tabs(), editor: !!document.activeElement?.closest('[data-pane^="editor:"]') };
+  `);
+  check(
+    opened.tabs.includes(target) && opened.editor,
+    `search: Enter on a hit opens it in the editor and goes in (${JSON.stringify(opened)})`,
+  );
+
+  // Back in the box: Escape clears it, and the tree is back as it was.
+  await run(`field('Search files')?.focus();`);
+  await press(ESCAPE);
+  const cleared = await run(`
+    await until(() => tree()?.checkVisibility());
+    await wait(200);
+    return {
+      value: field('Search files')?.value ?? null,
+      hits: hits().length,
+      // Scrolled into the open \`many\` folder, as it was left: its files show.
+      inMany: tree()?.querySelectorAll('[role=treeitem][data-key*=":f:many/"]').length ?? 0,
+      scroll: tree()?.scrollTop ?? null,
+    };
+  `);
+  check(
+    cleared.value === '' && cleared.hits === 0 && cleared.inMany > 0,
+    `search: Escape clears the box and the tree is back with its folders (${JSON.stringify(cleared)})`,
+  );
+  check(
+    cleared.scroll === start.scroll,
+    `search: the tree keeps its scroll through a search (${start.scroll} → ${cleared.scroll})`,
+  );
+}

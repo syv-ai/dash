@@ -218,6 +218,7 @@ export function RightInspector({
   if (landedSplit && (!split || motion)) setLandedSplit(false);
   // Agent's pane: the session's scratchpad or the project's memory.
   const agentPane = useTaskSidebar((s) => s.agentPane);
+  const search = useTaskSidebar((s) => s.search);
   // Expanded, the list column folds to the collapsed sidebar's rail, never to
   // nothing, so a click on it always brings the column back.
   const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
@@ -458,6 +459,8 @@ export function RightInspector({
       canOpenToSide={ws.layout.groups.length < 2}
       repo={repo}
       syncLinks={syncLinks}
+      query={search.files}
+      onQuery={(text) => taskSidebar.setSearch('files', text)}
     />
   );
 
