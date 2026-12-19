@@ -419,12 +419,12 @@ describe('what the cache tells and keeps', () => {
   });
 
   it("a lookup has git read the checkout's live branch too", async () => {
-    api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('switched')));
+    api['git:currentBranch'] = vi.fn(() => Promise.resolve(ok('switched')));
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     const { useGit } = await import('@renderer/features/git');
     await branchPrs.refresh('t1');
     await Promise.resolve();
-    expect(api.gitCurrentBranch).toHaveBeenCalledWith('/wt/t1');
+    expect(api['git:currentBranch']).toHaveBeenCalledWith('/wt/t1');
     expect(useGit.getState().branchByTask.t1).toBe('switched');
   });
 
@@ -434,7 +434,7 @@ describe('what the cache tells and keeps', () => {
     await branchPrs.refresh('t1');
     await Promise.resolve();
     expect(api.prForCheckout).toHaveBeenCalledOnce();
-    expect(api.gitCurrentBranch).not.toHaveBeenCalled();
+    expect(api['git:currentBranch']).not.toHaveBeenCalled();
   });
 
   it('a row shown again within the fresh window asks nothing; after it, it asks again', async () => {

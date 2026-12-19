@@ -34,12 +34,12 @@ beforeEach(() => {
   commitDetail.clear();
   vi.stubGlobal('window', {
     electronAPI: makeElectronApiMock({
-      gitGetCommitGraph: vi.fn((args: GraphArgs) => {
+      'git:getCommitGraph': vi.fn((args: GraphArgs) => {
         const reply = later<CommitGraphData>();
         graphReplies.push({ args, resolve: reply.resolve });
         return reply.promise.then(ok);
       }),
-      gitGetCommitDetail: vi.fn((args: DetailArgs) => {
+      'git:getCommitDetail': vi.fn((args: DetailArgs) => {
         const reply = later<CommitDetail>();
         detailReplies.push({ args, resolve: reply.resolve });
         return reply.promise.then(ok);

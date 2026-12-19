@@ -34,8 +34,8 @@ let api: Record<
   | 'project:list'
   | 'task:list'
   | 'ado:checkConfigured'
-  | 'gitListBranches'
-  | 'gitListKnownBranches'
+  | 'git:listBranches'
+  | 'git:listKnownBranches'
   | 'github:checkAvailable',
   Fn
 >;
@@ -70,8 +70,8 @@ beforeEach(() => {
     Promise.resolve({ success: true, data: tasks[id] ?? [] }),
   );
   api['ado:checkConfigured'] = vi.fn(() => Promise.resolve({ success: true, data: false }));
-  api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
-  api.gitListKnownBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
+  api['git:listBranches'] = vi.fn(() => Promise.resolve({ success: true, data: [] }));
+  api['git:listKnownBranches'] = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api['github:checkAvailable'] = vi.fn(() => Promise.resolve({ success: true, data: true }));
   installWindow(api as unknown as ReturnType<typeof makeElectronApiMock>);
 });
@@ -199,11 +199,11 @@ describe('projectsModule', () => {
     const { useProjects, adoConfigured, knownBranches } = await boot();
     const known = { branches: [{ name: 'main', ref: 'main' }], defaultBranch: null };
     api['ado:checkConfigured'].mockResolvedValue({ success: true, data: true });
-    api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
+    api['git:listKnownBranches'].mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
     expect(api['ado:checkConfigured']).toHaveBeenLastCalledWith('p2', false);
-    expect(api.gitListKnownBranches).toHaveBeenLastCalledWith('/p/p2');
-    expect(api.gitListBranches).not.toHaveBeenCalled();
+    expect(api['git:listKnownBranches']).toHaveBeenLastCalledWith('/p/p2');
+    expect(api['git:listBranches']).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(adoConfigured.get('p2').data).toBe(true));
     expect(knownBranches.get('/p/p2').data).toEqual(known);
   });
@@ -211,14 +211,14 @@ describe('projectsModule', () => {
   it('reads them again on a switch back, keeping what it knew meanwhile', async () => {
     const { useProjects, knownBranches } = await boot();
     const known = { branches: [{ name: 'main', ref: 'main' }], defaultBranch: null };
-    api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
+    api['git:listKnownBranches'].mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
     await vi.waitFor(() => expect(knownBranches.get('/p/p2').data).toEqual(known));
     useProjects.getState().setActiveProject('p1');
-    api.gitListKnownBranches.mockClear();
-    api.gitListKnownBranches.mockReturnValueOnce(new Promise(() => {}));
+    api['git:listKnownBranches'].mockClear();
+    api['git:listKnownBranches'].mockReturnValueOnce(new Promise(() => {}));
     useProjects.getState().setActiveProject('p2');
-    expect(api.gitListKnownBranches).toHaveBeenCalledWith('/p/p2');
+    expect(api['git:listKnownBranches']).toHaveBeenCalledWith('/p/p2');
     expect(knownBranches.get('/p/p2')).toMatchObject({ data: known, status: 'ready' });
   });
 

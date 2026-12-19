@@ -82,15 +82,15 @@ function seedTasks(
 }
 
 type Held = { cwd: string; answer: (data: GitStatus) => void };
-/** `gitGetStatus`'s replies held until the test answers them, in call order. */
+/** `git:getStatus`'s replies held until the test answers them, in call order. */
 function holdStatusReplies(api: ReturnType<typeof makeElectronApiMock>): Held[] {
   const held: Held[] = [];
-  api.gitGetStatus = vi.fn(
+  api['git:getStatus'] = vi.fn(
     (cwd: string) =>
       new Promise((resolve) =>
         held.push({ cwd, answer: (data) => resolve({ success: true, data }) }),
       ),
-  ) as unknown as typeof api.gitGetStatus;
+  ) as unknown as (typeof api)['git:getStatus'];
   return held;
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -103,14 +103,14 @@ describe('gitStatus (a resource keyed by checkout)', () => {
   });
   afterEach(() => resetWindow());
 
-  it("reads a checkout's status from gitGetStatus", async () => {
+  it("reads a checkout's status from git:getStatus", async () => {
     const st = status({ branch: 'feature', ahead: 2 });
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: st }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: st }));
     const { gitStatus } = await freshStores();
 
     await gitStatus.refresh('/wt/t1');
 
-    expect(api.gitGetStatus).toHaveBeenCalledWith('/wt/t1');
+    expect(api['git:getStatus']).toHaveBeenCalledWith('/wt/t1');
     expect(gitStatus.get('/wt/t1')).toMatchObject({ data: st, status: 'ready' });
   });
 
@@ -122,7 +122,7 @@ describe('gitStatus (a resource keyed by checkout)', () => {
       additions: 1,
       deletions: 0,
     };
-    api.gitGetStatus = vi.fn(() =>
+    api['git:getStatus'] = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ files: [{ ...file }] }) }),
     );
     const { gitStatus } = await freshStores();
@@ -132,7 +132,7 @@ describe('gitStatus (a resource keyed by checkout)', () => {
     await gitStatus.refresh('/wt/t1');
     expect(gitStatus.get('/wt/t1').data).toBe(first);
 
-    api.gitGetStatus = vi.fn(() =>
+    api['git:getStatus'] = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ files: [{ ...file, additions: 2 }] }) }),
     );
     await gitStatus.refresh('/wt/t1');
@@ -141,7 +141,7 @@ describe('gitStatus (a resource keyed by checkout)', () => {
   });
 
   it('only says loading for the first status, not for later polls', async () => {
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     const { gitStatus } = await freshStores();
     await gitStatus.refresh('/wt/t1');
 
@@ -153,10 +153,10 @@ describe('gitStatus (a resource keyed by checkout)', () => {
   });
 
   it('keeps the last good status when a read fails', async () => {
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     const { gitStatus } = await freshStores();
     await gitStatus.refresh('/wt/t1');
-    api.gitGetStatus = vi.fn(() => Promise.reject(new Error('boom')));
+    api['git:getStatus'] = vi.fn(() => Promise.reject(new Error('boom')));
     await gitStatus.refresh('/wt/t1').catch(() => {});
     expect(gitStatus.get('/wt/t1')).toMatchObject({ data: status(), status: 'error' });
   });
@@ -212,7 +212,7 @@ describe('gitStatus (a resource keyed by checkout)', () => {
     expect(gitStatus.get('/wt/a')).toMatchObject({ data: { headSha: 'a2' }, stale: false });
     // The move from the last visit to now is seen, so what HEAD moving reads goes again.
     expect(moves).toEqual(['/wt/a']);
-    expect(api.gitGetStatus).toHaveBeenCalledTimes(3);
+    expect(api['git:getStatus']).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -242,26 +242,30 @@ describe('git actions (in the checkout they were asked from, then read it again)
   afterEach(() => resetWindow());
 
   it('stageAll stages the given checkout and reads its status again', async () => {
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     const { actions } = await freshStores();
 
     await actions.stageAll('/wt/t1');
 
-    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: 'all' });
-    expect(api.gitGetStatus).toHaveBeenCalledWith('/wt/t1');
+    expect(api['git:index']).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: 'all' });
+    expect(api['git:getStatus']).toHaveBeenCalledWith('/wt/t1');
   });
 
   it('stageFiles / unstageFiles / discardFiles pass cwd + paths', async () => {
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     const { actions } = await freshStores();
 
     await actions.stageFiles('/wt/t1', ['a.ts']);
     await actions.unstageFiles('/wt/t1', ['b.ts']);
     await actions.discardFiles('/wt/t1', ['c.ts']);
 
-    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: ['a.ts'] });
-    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'unstage', paths: ['b.ts'] });
-    expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['c.ts'] });
+    expect(api['git:index']).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: ['a.ts'] });
+    expect(api['git:index']).toHaveBeenCalledWith({
+      cwd: '/wt/t1',
+      op: 'unstage',
+      paths: ['b.ts'],
+    });
+    expect(api['git:discardFiles']).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['c.ts'] });
   });
 
   it("a row action after a switch to B, before B's status, acts in A, never in B", async () => {
@@ -283,9 +287,13 @@ describe('git actions (in the checkout they were asked from, then read it again)
     for (const reply of held.splice(0)) reply.answer(status());
     await Promise.all([staged, discarded]);
 
-    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['same.ts'] });
-    expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
-    const cwds = [...api.gitIndex.mock.calls, ...api.gitDiscardFiles.mock.calls].map(
+    expect(api['git:index']).toHaveBeenCalledWith({
+      cwd: '/wt/a',
+      op: 'stage',
+      paths: ['same.ts'],
+    });
+    expect(api['git:discardFiles']).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
+    const cwds = [...api['git:index'].mock.calls, ...api['git:discardFiles'].mock.calls].map(
       (call) => (call as unknown as [{ cwd: string }])[0].cwd,
     );
     expect(cwds).not.toContain('/wt/b');
@@ -315,7 +323,7 @@ describe('git actions (in the checkout they were asked from, then read it again)
   });
 
   it('push throws on failure', async () => {
-    api.gitPush = vi.fn(() => Promise.resolve({ success: false, error: 'rejected' }));
+    api['git:push'] = vi.fn(() => Promise.resolve({ success: false, error: 'rejected' }));
     const { actions } = await freshStores();
     await expect(actions.push('/wt/t1')).rejects.toThrow('rejected');
   });
@@ -326,7 +334,7 @@ describe("statusWatch (the active task's, held by the git module)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     api = makeElectronApiMock();
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    api['git:getStatus'] = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     installWindow(api);
     // A focused, visible window, so the poll runs (see platform/clock).
     const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
@@ -344,22 +352,22 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     watch(task('t1', 'p1'));
 
     expect(api['watch:hold']).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
-    expect(api.gitGetStatus).toHaveBeenCalledTimes(1); // immediate refresh
+    expect(api['git:getStatus']).toHaveBeenCalledTimes(1); // immediate refresh
 
     await vi.advanceTimersByTimeAsync(5000);
-    expect(api.gitGetStatus).toHaveBeenCalledTimes(2); // one poll tick
+    expect(api['git:getStatus']).toHaveBeenCalledTimes(2); // one poll tick
   });
 
   it('refreshes when the watched task reports a file change', async () => {
     const { watch, bus } = await freshStores();
     watch(task('t1', 'p1'));
     await vi.advanceTimersByTimeAsync(0);
-    api.gitGetStatus.mockClear();
+    api['git:getStatus'].mockClear();
 
     bus.emit('git:statusChanged', { id: 'other' }); // different task → ignored
-    expect(api.gitGetStatus).not.toHaveBeenCalled();
+    expect(api['git:getStatus']).not.toHaveBeenCalled();
     bus.emit('git:statusChanged', { id: 't1' }); // matching task → refresh
-    expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
+    expect(api['git:getStatus']).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes when the all-files tree sees a file come or go under the task', async () => {
@@ -369,12 +377,12 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     const stopFiles = runInit(filesModule.init);
     watch(task('t1', 'p1'));
     await vi.advanceTimersByTimeAsync(0);
-    api.gitGetStatus.mockClear();
+    api['git:getStatus'].mockClear();
 
     bus.emit('editor:treeChanged', { cwd: '/wt/other' }); // another folder → ignored
-    expect(api.gitGetStatus).not.toHaveBeenCalled();
+    expect(api['git:getStatus']).not.toHaveBeenCalled();
     bus.emit('editor:treeChanged', { cwd: '/wt/t1' });
-    expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
+    expect(api['git:getStatus']).toHaveBeenCalledTimes(1);
     stopFiles();
   });
 
@@ -411,9 +419,9 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(api['watch:release']).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
-    api.gitGetStatus.mockClear();
+    api['git:getStatus'].mockClear();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(api.gitGetStatus).not.toHaveBeenCalled();
+    expect(api['git:getStatus']).not.toHaveBeenCalled();
   });
 });
 
@@ -461,18 +469,18 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
   afterEach(() => resetWindow());
 
   it("readBranch records a task's checked-out branch", async () => {
-    api.gitCurrentBranch = vi.fn((cwd: string) =>
+    api['git:currentBranch'] = vi.fn((cwd: string) =>
       Promise.resolve({ success: true, data: cwd === '/wt/t1' ? 'renamed' : null }),
-    ) as unknown as typeof api.gitCurrentBranch;
+    ) as unknown as (typeof api)['git:currentBranch'];
     const { useGit } = await freshStores();
     await useGit.getState().readBranch('t1', '/wt/t1');
     await useGit.getState().readBranch('t2', '/wt/t2');
-    expect(api.gitCurrentBranch).toHaveBeenCalledWith('/wt/t1');
+    expect(api['git:currentBranch']).toHaveBeenCalledWith('/wt/t1');
     expect(useGit.getState().branchByTask).toEqual({ t1: 'renamed', t2: null });
   });
 
   it('keeps the last known branch when a lookup fails', async () => {
-    api.gitCurrentBranch = vi
+    api['git:currentBranch'] = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: 'renamed' })
       .mockResolvedValue({ success: false, error: 'gone' });
@@ -483,7 +491,7 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
   });
 
   it('a status records the branch of the tasks at its checkout, and only theirs', async () => {
-    api.gitGetStatus = vi.fn(() =>
+    api['git:getStatus'] = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ branch: 'switched' }) }),
     );
     const { useGit, gitStatus, useProjects } = await freshStores();
@@ -495,10 +503,10 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
 
   it('an older branch read never lands over a newer one', async () => {
     let oldBranch!: (r: { success: true; data: string }) => void;
-    api.gitCurrentBranch = vi.fn(
+    api['git:currentBranch'] = vi.fn(
       () => new Promise((r) => (oldBranch = r)),
-    ) as unknown as typeof api.gitCurrentBranch;
-    api.gitGetStatus = vi.fn(() =>
+    ) as unknown as (typeof api)['git:currentBranch'];
+    api['git:getStatus'] = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ branch: 'new' }) }),
     );
     const { useGit, gitStatus, useProjects } = await freshStores();
@@ -515,9 +523,9 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
 
   it('keeps the order of the 64 checkouts read most lately, not of every one ever read', async () => {
     const replies = new Map<string, (r: { success: true; data: string }) => void>();
-    api.gitCurrentBranch = vi.fn(
+    api['git:currentBranch'] = vi.fn(
       (cwd: string) => new Promise((r) => replies.set(cwd, r)),
-    ) as unknown as typeof api.gitCurrentBranch;
+    ) as unknown as (typeof api)['git:currentBranch'];
     const { useGit } = await freshStores();
 
     const first = useGit.getState().readBranch('t0', '/wt/0');

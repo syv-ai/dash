@@ -8,7 +8,7 @@ import { useProjects } from '@renderer/state/projects';
 
 /** Save a folder on disk as a project, with git as detected; resolves with its id. */
 export async function addProjectFolder(path: string, name: string): Promise<string> {
-  const git = await ipc().detectGit(path);
+  const git = await ipc().invoke('git:detect', path);
   const info = git.success ? git.data : null;
   const saved = await ipc().invoke('project:save', {
     name,
@@ -38,7 +38,7 @@ export async function cloneRepo(options: { url: string; parentDir: string }): Pr
  *  Never rejects: the task dialog fires it and moves on. */
 export async function refreshProjectGit(project: Project): Promise<void> {
   try {
-    const git = await ipc().detectGit(project.path);
+    const git = await ipc().invoke('git:detect', project.path);
     const info = git.success ? git.data : null;
     const saved = await ipc().invoke('project:save', {
       ...project,

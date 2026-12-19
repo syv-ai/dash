@@ -116,7 +116,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   api = makeElectronApiMock();
   api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review())));
-  api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('feature')));
+  api['git:currentBranch'] = vi.fn(() => Promise.resolve(ok('feature')));
   // Main keeps each task's review mode, and says it with the task's listing.
   const modes = new Map<string, unknown>();
   api.prReviewSetMode = vi.fn(({ taskId, pr }: { taskId: string; pr: unknown }) => {
@@ -334,7 +334,7 @@ describe('what refetches on a change', () => {
 
   it("lists the task's relevant PRs again on a branch change and a change in its PRs' states; never on a timer", async () => {
     const { useGit, PR_POLL_MS } = await start();
-    api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('renamed')));
+    api['git:currentBranch'] = vi.fn(() => Promise.resolve(ok('renamed')));
     useGit.setState({ branchByTask: { t1: 'renamed' } });
     expect(listings()).toEqual(['t1']);
     // Another task's branch: not this one's listing.

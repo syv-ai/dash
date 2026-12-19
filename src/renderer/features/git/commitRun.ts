@@ -58,7 +58,11 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
   const begin = async (cwd: string): Promise<void> => {
     const run = get().byCwd[cwd]!;
     const { requestId } = unwrap(
-      await ipc().gitCommitStart({ cwd, message: run.message, allowEmpty: run.allowEmpty }),
+      await ipc().invoke('git:commitStart', {
+        cwd,
+        message: run.message,
+        allowEmpty: run.allowEmpty,
+      }),
     );
     put(cwd, { state: initialRunningState(requestId) });
   };
@@ -81,7 +85,7 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
     },
     cancel: (cwd) => {
       const state = get().stateOf(cwd);
-      if (state.status === 'running') void ipc().gitCommitCancel(state.requestId);
+      if (state.status === 'running') void ipc().invoke('git:commitCancel', state.requestId);
     },
     dismiss: (cwd) => put(cwd, { state: IDLE }),
     autoFixPaths: (cwd, unstaged) => {

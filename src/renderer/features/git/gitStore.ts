@@ -10,7 +10,7 @@ import {
   createResource,
   createWatch,
   ipc,
-  unwrap,
+  request,
   useResource,
   type Generation,
   type Resource,
@@ -27,7 +27,7 @@ const apply = <T>(v: Updater<T>, prev: T): T =>
 /** The branch checked out at `cwd` (null: detached), or undefined when it can't be read. */
 async function currentBranch(cwd: string): Promise<string | null | undefined> {
   try {
-    const resp = await ipc().gitCurrentBranch(cwd);
+    const resp = await ipc().invoke('git:currentBranch', cwd);
     return resp.success ? (resp.data ?? null) : undefined;
   } catch {
     return undefined;
@@ -142,7 +142,7 @@ export const gitStatus: Resource<string, GitStatus> = createResource({
   fetch: async (cwd: string) => {
     // The status names the branch: one of the checkout's branch reads.
     const branchRead = beginBranchRead(cwd);
-    const status = unwrap(await ipc().gitGetStatus(cwd));
+    const status = await request('git:getStatus', cwd);
     // A reply without one (not a repo after all) keeps the last, like a failure.
     if (!status) throw new Error(`No git status for ${cwd}`);
     if (branchRead.current) recordBranch(cwd, status.branch || null);

@@ -3,13 +3,13 @@
  * its final layout: projectsModule warms them for the active project.
  */
 import type { KnownBranches } from '@shared/git';
-import { createResource, ipc, request, unwrap } from '@renderer/platform';
+import { createResource, request } from '@renderer/platform';
 
 /** The branches a checkout already knows (local refs, no fetch) and the project's default, by its path. */
 export const knownBranches = createResource<string, KnownBranches>({
   name: 'knownBranches',
   key: (path) => path,
-  fetch: async (path) => unwrap(await ipc().gitListKnownBranches(path)),
+  fetch: (path) => request('git:listKnownBranches', path),
 });
 
 const readAdo = async (projectId: string, afresh: boolean): Promise<boolean> =>

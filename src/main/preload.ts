@@ -76,28 +76,6 @@ const invokeMethods = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 
-  // Git detection
-  detectGit: call('git:detect'),
-  gitInit: call('git:init'),
-
-  gitGetStatus: call('git:getStatus'),
-  gitGetUpstreamCommits: call('git:getUpstreamCommits'),
-  gitIndex: call('git:index'),
-  gitDiscardFiles: call('git:discardFiles'),
-  gitignoreAdd: call('git:gitignoreAdd'),
-  gitCommitStart: call('git:commitStart'),
-  gitCommitCancel: call('git:commitCancel'),
-  gitPush: call('git:push'),
-  gitRemoteBranchExists: call('git:remoteBranchExists'),
-  gitCurrentBranch: call('git:currentBranch'),
-
-  gitListBranches: call('git:listBranches'),
-  gitListKnownBranches: call('git:listKnownBranches'),
-
-  gitGetCommitGraph: call('git:getCommitGraph'),
-  gitGetCommitDetail: call('git:getCommitDetail'),
-  gitCommitLinks: call('git:commitLinks'),
-
   // Diff editor
   editorReadWorking: call('editor:readWorking'),
   editorReadCommit: call('editor:readCommit'),

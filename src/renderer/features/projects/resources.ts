@@ -67,7 +67,7 @@ export const remoteBranchTasks = createResource<
     const found = await Promise.all(
       tasks.map((t) =>
         ipc()
-          .gitRemoteBranchExists({ cwd: t.path, branch: t.branch })
+          .invoke('git:remoteBranchExists', { cwd: t.path, branch: t.branch })
           .then((res) => (res.success && res.data ? t.id : null))
           .catch(() => null),
       ),

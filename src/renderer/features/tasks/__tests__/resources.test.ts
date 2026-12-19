@@ -8,7 +8,7 @@ beforeEach(() => {
   exists.clear();
   remoteBranch.clear();
   const api = makeElectronApiMock({
-    gitRemoteBranchExists: vi.fn(({ cwd }: { cwd: string }) =>
+    'git:remoteBranchExists': vi.fn(({ cwd }: { cwd: string }) =>
       Promise.resolve({ success: true, data: exists.get(cwd) ?? false }),
     ),
   });

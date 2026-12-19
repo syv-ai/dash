@@ -1,8 +1,7 @@
-import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
-import { z } from 'zod';
 import { IpcError } from './validate';
-import { shaSchema } from '@shared/ipc/contracts';
+import { gitContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { randomBytes } from 'crypto';
 import {
   GitService,
@@ -30,65 +29,21 @@ export const gitWatch: WatchTopicDef<'git'> = {
 };
 
 export function registerGitIpc(): void {
-  handle('git:detect', [z.string()], async (_event, folderPath) => {
-    return { success: true, data: await GitService.detectRepo(folderPath) };
-  });
-
-  handle('git:init', [z.string()], async (_event, folderPath) => {
-    await GitService.init(folderPath);
-    return { success: true };
-  });
-
-  handle('git:getStatus', [z.string()], async (_event, cwd) => {
-    const status = await GitService.getStatus(cwd);
-    return { success: true, data: status };
-  });
-
-  handle('git:getUpstreamCommits', [z.string()], async (_event, cwd) => {
-    return { success: true, data: await GitService.getUpstreamCommits(cwd) };
-  });
-
-  handle(
-    'git:index',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        op: z.enum(['stage', 'unstage']),
-        paths: z.union([z.array(z.string()), z.literal('all')]),
-      }),
-    ],
-    async (_event, { cwd, op, paths }) => {
+  implement(gitContract, {
+    'git:detect': (_event, folderPath) => GitService.detectRepo(folderPath),
+    'git:init': (_event, folderPath) => GitService.init(folderPath),
+    'git:getStatus': (_event, cwd) => GitService.getStatus(cwd),
+    'git:getUpstreamCommits': (_event, cwd) => GitService.getUpstreamCommits(cwd),
+    'git:index': async (_event, { cwd, op, paths }) => {
       if (op === 'stage') {
         await (paths === 'all' ? GitService.stageAll(cwd) : GitService.stageFiles(cwd, paths));
       } else {
         await (paths === 'all' ? GitService.unstageAll(cwd) : GitService.unstageFiles(cwd, paths));
       }
-      return { success: true };
     },
-  );
-
-  // Discard changes (tracked checkout + untracked unlinks) for one or more files
-  handle(
-    'git:discardFiles',
-    [z.looseObject({ cwd: z.string(), filePaths: z.array(z.string()) })],
-    async (_event, args) => {
-      await GitService.discardFiles(args.cwd, args.filePaths);
-      return { success: true };
-    },
-  );
-
-  // Start a streamed commit run. Parsed pre-commit/prek events arrive on
-  // `git:commitEvent` keyed by requestId; the final event has `type: 'close'`.
-  handle(
-    'git:commitStart',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        message: z.string(),
-        allowEmpty: z.boolean().optional(),
-      }),
-    ],
-    async (event, args) => {
+    'git:discardFiles': (_event, args) => GitService.discardFiles(args.cwd, args.filePaths),
+    'git:gitignoreAdd': (_event, args) => GitService.addToGitignore(args.cwd, args.filePath),
+    'git:commitStart': (event, args) => {
       const requestId = randomBytes(8).toString('hex');
       const wc = event.sender;
       const commit = GitService.commitStreamed(
@@ -107,92 +62,34 @@ export function registerGitIpc(): void {
         },
       );
       activeCommits.set(requestId, commit);
-      return { success: true, data: { requestId } };
+      return { requestId };
     },
-  );
-
-  // Append a path to the repo's .gitignore (creates the file if missing).
-  handle(
-    'git:gitignoreAdd',
-    [z.looseObject({ cwd: z.string(), filePath: z.string() })],
-    async (_event, args) => {
-      await GitService.addToGitignore(args.cwd, args.filePath);
-      return { success: true };
+    'git:commitCancel': (_event, requestId) => {
+      const commit = activeCommits.get(requestId);
+      if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
+      commit.cancel();
     },
-  );
-
-  // Cancel an in-flight streamed commit (ends the git process tree).
-  handle('git:commitCancel', [z.string()], async (_event, requestId) => {
-    const commit = activeCommits.get(requestId);
-    if (!commit) throw new IpcError('No active commit with that id', 'NOT_FOUND');
-    commit.cancel();
-    return { success: true };
+    'git:push': (_event, cwd) => GitService.push(cwd),
+    'git:remoteBranchExists': (_event, args) =>
+      GitService.remoteBranchExists(args.cwd, args.branch),
+    'git:currentBranch': (_event, cwd) => GitService.getBranch(cwd),
+    'git:listBranches': async (_event, cwd) => {
+      try {
+        return await GitService.fetchAndListBranches(cwd);
+      } catch (error) {
+        // git's own first line says more than the wrapped exec error.
+        const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
+        throw stderr ? new Error(stderr) : error;
+      }
+    },
+    'git:listKnownBranches': async (_event, cwd) => {
+      const defaultBranch = await projectDefaultBranch(cwd);
+      const branches = await GitService.listKnownBranches(cwd, defaultBranch?.ref);
+      return { branches, defaultBranch };
+    },
+    'git:getCommitGraph': (_event, args) =>
+      GitService.getCommitGraph(args.cwd, args.limit, args.skip),
+    'git:getCommitDetail': (_event, args) => GitService.getCommitDetail(args.cwd, args.hash),
+    'git:commitLinks': (_event, args) => commitLinks(args.cwd, args.hash),
   });
-
-  handle('git:push', [z.string()], async (_event, cwd) => {
-    await GitService.push(cwd);
-    return { success: true };
-  });
-
-  handle(
-    'git:remoteBranchExists',
-    [z.looseObject({ cwd: z.string(), branch: z.string() })],
-    async (_event, args) => {
-      const exists = await GitService.remoteBranchExists(args.cwd, args.branch);
-      return { success: true, data: exists };
-    },
-  );
-
-  handle('git:currentBranch', [z.string()], async (_event, cwd) => {
-    return { success: true, data: await GitService.getBranch(cwd) };
-  });
-
-  handle('git:listBranches', [z.string()], async (_event, cwd) => {
-    try {
-      return { success: true, data: await GitService.fetchAndListBranches(cwd) };
-    } catch (error) {
-      // git's own first line says more than the wrapped exec error.
-      const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
-      throw stderr ? new Error(stderr) : error;
-    }
-  });
-
-  handle('git:listKnownBranches', [z.string()], async (_event, cwd) => {
-    const defaultBranch = await projectDefaultBranch(cwd);
-    const branches = await GitService.listKnownBranches(cwd, defaultBranch?.ref);
-    return { success: true, data: { branches, defaultBranch } };
-  });
-
-  handle(
-    'git:getCommitGraph',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        limit: z.number().optional(),
-        skip: z.number().optional(),
-      }),
-    ],
-    async (_event, args) => {
-      const data = await GitService.getCommitGraph(args.cwd, args.limit, args.skip);
-      return { success: true, data };
-    },
-  );
-
-  handle(
-    'git:getCommitDetail',
-    [z.looseObject({ cwd: z.string(), hash: shaSchema })],
-    async (_event, args) => {
-      const data = await GitService.getCommitDetail(args.cwd, args.hash);
-      return { success: true, data };
-    },
-  );
-
-  // A commit's forge pages (commit, author): cached once pushed.
-  handle(
-    'git:commitLinks',
-    [z.looseObject({ cwd: z.string(), hash: shaSchema })],
-    async (_event, args) => {
-      return { success: true, data: await commitLinks(args.cwd, args.hash) };
-    },
-  );
 }

@@ -38,7 +38,7 @@ export const secretStorage = createResource<'app', SecretStorage>({
 export const remoteBranch = createResource<{ cwd: string; branch: string }, boolean>({
   name: 'remoteBranch',
   key: ({ cwd, branch }) => `${cwd}\0${branch}`,
-  fetch: async (args) => unwrap(await ipc().gitRemoteBranchExists(args)) === true,
+  fetch: (args) => request('git:remoteBranchExists', args),
   staleMs: 0,
 });
 
@@ -68,7 +68,7 @@ export const slashCommands = createResource<string, SlashCommand[]>({
 export const branchList = createResource<string, BranchInfo[]>({
   name: 'branchList',
   key: (projectPath) => projectPath,
-  fetch: async (projectPath) => unwrap(await ipc().gitListBranches(projectPath)),
+  fetch: (projectPath) => request('git:listBranches', projectPath),
   staleMs: 0,
 });
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { FileChange } from '@shared/git';
 
 /*
@@ -9,12 +10,12 @@ import type { FileChange } from '@shared/git';
  */
 
 const h = vi.hoisted(() => ({
-  api: { gitIndex: vi.fn(() => Promise.resolve({ success: true, data: undefined })) },
+  api: { 'git:index': vi.fn(() => Promise.resolve({ success: true, data: undefined })) },
   refresh: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('@renderer/platform', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@renderer/platform')>()),
-  ipc: () => h.api,
+  ipc: () => withChannels(h.api),
 }));
 vi.mock('../gitStore', () => ({ gitStatus: { refresh: h.refresh } }));
 
@@ -45,7 +46,7 @@ describe('Files’ ⌘↵', () => {
     const answer = rowActHandlers(rows, stageAct('/wt', FILES));
     answer(cursorOn('unstaged:f:src/app.ts'))[LIST_ACT]!();
     answer(cursorOn('staged:f:src/util.ts'))[LIST_ACT]!();
-    expect(h.api.gitIndex.mock.calls).toEqual([
+    expect(h.api['git:index'].mock.calls).toEqual([
       [{ cwd: '/wt', op: 'stage', paths: ['src/app.ts'] }],
       [{ cwd: '/wt', op: 'unstage', paths: ['src/util.ts'] }],
     ]);

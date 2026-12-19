@@ -51,7 +51,7 @@ let storage: ReturnType<typeof installWindow>;
 beforeEach(() => {
   track.mockClear();
   api = makeElectronApiMock();
-  api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('feature')));
+  api['git:currentBranch'] = vi.fn(() => Promise.resolve(ok('feature')));
   storage = installWindow(api);
 });
 afterEach(() => resetWindow());

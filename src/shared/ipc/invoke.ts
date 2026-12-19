@@ -1,5 +1,4 @@
 import type { EditorInvoke } from './invoke/editor';
-import type { GitInvoke } from './invoke/git';
 import type { PrInvoke } from './invoke/pr';
 import type { PrReviewInvoke } from './invoke/prReview';
 import type { PtyInvoke } from './invoke/pty';
@@ -10,6 +9,6 @@ import type { PtyInvoke } from './invoke/pty';
  * (`main/ipc/<domain>Ipc.ts`). Main registers each with `handle` (`main/ipc/handle.ts`), the preload exposes each as its `method`, and
  * `InvokeBridge` (`./bridge`) derives `window.electronAPI` from it.
  */
-export interface InvokeMap extends EditorInvoke, GitInvoke, PrInvoke, PrReviewInvoke, PtyInvoke {}
+export interface InvokeMap extends EditorInvoke, PrInvoke, PrReviewInvoke, PtyInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;

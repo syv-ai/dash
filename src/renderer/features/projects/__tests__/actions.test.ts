@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('addProjectFolder', () => {
   it('saves the folder with git as detected and resolves with its id', async () => {
     const api = makeElectronApiMock({
-      detectGit: vi.fn(() =>
+      'git:detect': vi.fn(() =>
         Promise.resolve({ success: true, data: { isGitRepo: true, remote: 'r', branch: 'main' } }),
       ),
       'project:save': vi.fn(() => Promise.resolve({ success: true, data: { id: 'p1' } })),
@@ -51,7 +51,7 @@ describe('refreshProjectGit', () => {
 
   it('saves the project as a git repo when detection fails, then reloads the list', async () => {
     const api = makeElectronApiMock({
-      detectGit: vi.fn(() => Promise.resolve({ success: false, error: 'no' })),
+      'git:detect': vi.fn(() => Promise.resolve({ success: false, error: 'no' })),
       'project:save': vi.fn(() => Promise.resolve({ success: true, data: project })),
     });
     vi.stubGlobal('window', { electronAPI: api });

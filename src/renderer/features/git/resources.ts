@@ -4,13 +4,13 @@
  */
 import type { CommitDetail, CommitGraphData, CommitLinks, UpstreamCommits } from '@shared/git';
 import type { EditorCommitListItem } from '@shared/editor';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, ipc, request, unwrap } from '@renderer/platform';
 
 /** Commits per page of the commit graph. */
 const COMMIT_PAGE_SIZE = 150;
 
-const readPage = async (cwd: string, skip: number): Promise<CommitGraphData> =>
-  unwrap(await ipc().gitGetCommitGraph({ cwd, limit: COMMIT_PAGE_SIZE, skip }));
+const readPage = (cwd: string, skip: number): Promise<CommitGraphData> =>
+  request('git:getCommitGraph', { cwd, limit: COMMIT_PAGE_SIZE, skip });
 
 /** A checkout's commit graph: its first page, read again each time a graph opens on it. */
 export const commitGraph = createResource<string, CommitGraphData>({
@@ -43,14 +43,14 @@ export function loadMoreCommits(cwd: string): Promise<CommitGraphData> {
 export const commitDetail = createResource<{ cwd: string; hash: string }, CommitDetail>({
   name: 'commitDetail',
   key: ({ cwd, hash }) => `${cwd}\0${hash}`,
-  fetch: async (args) => unwrap(await ipc().gitGetCommitDetail(args)),
+  fetch: (args) => request('git:getCommitDetail', args),
 });
 
 /** A commit's forge links: its page appears once pushed, so read again each time a card opens. */
 export const commitLinks = createResource<{ cwd: string; hash: string }, CommitLinks>({
   name: 'commitLinks',
   key: ({ cwd, hash }) => `${cwd}\0${hash}`,
-  fetch: async (args) => unwrap(await ipc().gitCommitLinks(args)),
+  fetch: (args) => request('git:commitLinks', args),
   staleMs: 0,
 });
 
@@ -58,7 +58,7 @@ export const commitLinks = createResource<{ cwd: string; hash: string }, CommitL
 export const upstreamCommits = createResource<string, UpstreamCommits>({
   name: 'upstreamCommits',
   key: (cwd) => cwd,
-  fetch: async (cwd) => unwrap(await ipc().gitGetUpstreamCommits(cwd)),
+  fetch: (cwd) => request('git:getUpstreamCommits', cwd),
   staleMs: 0,
 });
 

@@ -26,7 +26,7 @@ beforeEach(() => {
       Promise.resolve({ success: true, data: configs.get(projectId) ?? null }),
     ),
     'ado:removeConfig': vi.fn(() => Promise.resolve({ success: true })),
-    gitRemoteBranchExists: vi.fn(({ cwd }: { cwd: string }) =>
+    'git:remoteBranchExists': vi.fn(({ cwd }: { cwd: string }) =>
       Promise.resolve({ success: true, data: remote.has(cwd) }),
     ),
   }) as unknown as typeof api;
@@ -77,7 +77,7 @@ describe('remoteBranchTasks', () => {
   });
 
   it('a failed lookup leaves that task out', async () => {
-    api.gitRemoteBranchExists!.mockRejectedValueOnce(new Error('offline'));
+    api['git:remoteBranchExists']!.mockRejectedValueOnce(new Error('offline'));
     remote.add('/wt/t2');
     const ids = await remoteBranchTasks.ensure({ projectId: 'p', tasks: [t('t1'), t('t2')] });
     expect(ids).toEqual(['t2']);

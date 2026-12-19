@@ -26,9 +26,11 @@ beforeEach(async () => {
   vi.resetModules();
   let n = 0;
   api = makeElectronApiMock({
-    gitCommitStart: vi.fn(() => Promise.resolve({ success: true, data: { requestId: `r${++n}` } })),
-    gitCommitCancel: vi.fn(() => Promise.resolve({ success: true })),
-    gitIndex: vi.fn(() => Promise.resolve({ success: true })),
+    'git:commitStart': vi.fn(() =>
+      Promise.resolve({ success: true, data: { requestId: `r${++n}` } }),
+    ),
+    'git:commitCancel': vi.fn(() => Promise.resolve({ success: true })),
+    'git:index': vi.fn(() => Promise.resolve({ success: true })),
   }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
   platform = await import('@renderer/platform');
@@ -84,8 +86,8 @@ describe('commit run', () => {
     });
     expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'b.ts']))).toEqual(['a.ts']);
     await run.stageFixesAndRetry('/wt/a', ['a.ts']);
-    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['a.ts'] });
-    expect(api.gitCommitStart).toHaveBeenLastCalledWith({
+    expect(api['git:index']).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['a.ts'] });
+    expect(api['git:commitStart']).toHaveBeenLastCalledWith({
       cwd: '/wt/a',
       message: 'fix: x',
       allowEmpty: true,
@@ -100,20 +102,20 @@ describe('commit run', () => {
       event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
     });
     const locked = "Unable to create '/wt/a/.git/index.lock': File exists.";
-    api.gitIndex.mockResolvedValueOnce({ success: false, error: locked, code: 'BUSY' });
+    api['git:index'].mockResolvedValueOnce({ success: false, error: locked, code: 'BUSY' });
 
     await run.stageFixesAndRetry('/wt/a', ['src/a.ts']);
 
     expect(platform.toast.error).toHaveBeenCalledWith('Couldn’t stage a.ts', {
       description: locked,
     });
-    expect(api.gitCommitStart).toHaveBeenCalledTimes(1);
+    expect(api['git:commitStart']).toHaveBeenCalledTimes(1);
     expect(run.stateOf('/wt/a').status).toBe('failed');
   });
 
   it('cancel stops the running request', async () => {
     await run.start('/wt/a', 'msg', false, []);
     run.cancel('/wt/a');
-    expect(api.gitCommitCancel).toHaveBeenCalledWith('r1');
+    expect(api['git:commitCancel']).toHaveBeenCalledWith('r1');
   });
 });
