@@ -84,6 +84,16 @@ describe('tracked zones', () => {
     expect([...z.editor.zones.values()].map((v) => v.ordinal)).toEqual([undefined, 0]);
   });
 
+  it('makes a zone again when its ordinal changes, as Monaco reads one only as it adds it', () => {
+    const z = mount();
+    z.zones.set([{ ...zone('a', 0), ordinal: 0 }]);
+    z.zones.set([zone('a', 4)]);
+    expect([...z.editor.zones.values()].map((v) => [v.afterLineNumber, v.ordinal])).toEqual([
+      [4, undefined],
+    ]);
+    expect(z.zones.has('a')).toBe(true);
+  });
+
   it('hands out one ref per part and key, holds its element and measures it on request', () => {
     const z = mount();
     const onHeight = vi.fn();

@@ -16,7 +16,8 @@ export interface ZoneTarget {
   afterLineNumber: number;
   height: number;
   /** Its place among the zones after the same line, lowest first; Monaco's
-   *  default puts it after every zone that has one. Fixed for its key. */
+   *  default puts it after every zone that has one. Monaco reads it only as
+   *  it adds a zone, so a zone whose ordinal changes is made again. */
   ordinal?: number;
 }
 
@@ -94,12 +95,16 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
       const tookOver: string[] = [];
       const settled =
         zones.size === wanted.size &&
-        targets.every((t) => zones.get(t.key)?.zone.afterLineNumber === t.afterLineNumber);
+        targets.every((t) => {
+          const held = zones.get(t.key)?.zone;
+          return held?.afterLineNumber === t.afterLineNumber && held.ordinal === t.ordinal;
+        });
       if (!settled) {
         editor.changeViewZones((accessor) => {
           const removed = new Map<string, ZoneBox>();
           for (const [key, entry] of zones) {
-            if (wanted.has(key)) continue;
+            const want = wanted.get(key);
+            if (want && want.ordinal === entry.zone.ordinal) continue;
             removed.set(placeOf(entry.zone.afterLineNumber, entry.zone.ordinal), {
               top: boxes.get(key)?.top,
               height: entry.zone.heightInPx ?? 0,
