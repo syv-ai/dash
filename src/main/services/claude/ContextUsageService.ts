@@ -25,6 +25,37 @@ export interface RawStatusLinePayload {
   model?: string | { display_name?: string; id?: string };
 }
 
+/**
+ * The context a status line reports; none without a window size, as a
+ * percentage of an unknown window is unknown, not 0%.
+ */
+function contextUsageOf(
+  cw: NonNullable<RawStatusLinePayload['context_window']>,
+): ContextUsage | undefined {
+  const total = typeof cw.context_window_size === 'number' ? cw.context_window_size : 0;
+  if (total <= 0) return undefined;
+
+  let used: number;
+  if (typeof cw.current_usage === 'number') {
+    used = cw.current_usage;
+  } else if (cw.current_usage && typeof cw.current_usage === 'object') {
+    used = Object.values(cw.current_usage as Record<string, unknown>).reduce<number>(
+      (sum, v) => sum + (typeof v === 'number' ? v : 0),
+      0,
+    );
+  } else if (typeof cw.used_percentage === 'number') {
+    // Some statusLine payloads report only a percentage (no absolute
+    // current_usage) — a valid shape, not an error. Derive used from it.
+    used = Math.round((cw.used_percentage / 100) * total);
+  } else {
+    // Both null: the session has had no API response yet, or has just
+    // compacted. The docs say to treat it as empty
+    // (code.claude.com/docs/en/statusline, context_window).
+    used = 0;
+  }
+  return { used, total, percentage: Math.max(0, Math.min(100, (used / total) * 100)) };
+}
+
 /** Each task's context-window usage and session stats, from its statusLine (/hook/context). */
 
 class ContextUsageServiceImpl {
@@ -37,32 +68,8 @@ class ContextUsageServiceImpl {
     const cw = data.context_window;
     if (!cw) return;
 
-    const total = typeof cw.context_window_size === 'number' ? cw.context_window_size : 0;
-
-    let used: number;
-    if (typeof cw.current_usage === 'number') {
-      used = cw.current_usage;
-    } else if (cw.current_usage && typeof cw.current_usage === 'object') {
-      used = Object.values(cw.current_usage as Record<string, unknown>).reduce<number>(
-        (sum, v) => sum + (typeof v === 'number' ? v : 0),
-        0,
-      );
-    } else if (typeof cw.used_percentage === 'number') {
-      // Some statusLine payloads report only a percentage (no absolute
-      // current_usage) — a valid shape, not an error. Derive used from it.
-      used = Math.round((cw.used_percentage / 100) * total);
-    } else {
-      // Both null: the session has had no API response yet, or has just
-      // compacted. The docs say to treat it as empty
-      // (code.claude.com/docs/en/statusline, context_window).
-      used = 0;
-    }
-
-    const percentage = Math.max(0, Math.min(100, total > 0 ? (used / total) * 100 : 0));
-
     const now = Date.now();
-
-    const usage: ContextUsage = { used, total, percentage };
+    const usage = contextUsageOf(cw);
 
     let cost: SessionCost | undefined;
     if (data.cost && typeof data.cost === 'object') {
@@ -101,7 +108,7 @@ class ContextUsageServiceImpl {
       typeof modelRaw === 'string' ? modelRaw : (modelRaw?.display_name ?? modelRaw?.id);
 
     const statusLine: StatusLineData = {
-      contextUsage: usage,
+      ...(usage ? { contextUsage: usage } : {}),
       cost,
       rateLimits,
       model: typeof model === 'string' ? model : undefined,

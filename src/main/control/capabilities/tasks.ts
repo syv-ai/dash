@@ -216,7 +216,7 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
     permissionMode: info?.permissionMode ?? null,
     lastActiveAt: iso(timing?.lastActiveAt),
     waitingSince: state === 'waiting' ? iso(timing?.waitingSince) : null,
-    context: line ? { ...line.contextUsage } : null,
+    context: line?.contextUsage ? { ...line.contextUsage } : null,
     costUsd: line?.cost ? line.cost.totalCostUsd : null,
     totalTokens: task.totalTokens,
     totalCostUsd: task.totalCostUsd,

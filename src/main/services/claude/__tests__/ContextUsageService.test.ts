@@ -27,9 +27,9 @@ describe('ContextUsageService', () => {
         },
       });
       const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.used).toBe(100000);
-      expect(sl.contextUsage.total).toBe(200000);
-      expect(sl.contextUsage.percentage).toBeCloseTo(50, 0);
+      expect(sl.contextUsage!.used).toBe(100000);
+      expect(sl.contextUsage!.total).toBe(200000);
+      expect(sl.contextUsage!.percentage).toBeCloseTo(50, 0);
     });
 
     it('parses current_usage as an object with token counts', () => {
@@ -44,8 +44,8 @@ describe('ContextUsageService', () => {
         },
       });
       const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.used).toBe(100000);
-      expect(sl.contextUsage.total).toBe(200000);
+      expect(sl.contextUsage!.used).toBe(100000);
+      expect(sl.contextUsage!.total).toBe(200000);
     });
 
     it('falls back to used_percentage when current_usage is missing (no warning)', () => {
@@ -57,8 +57,8 @@ describe('ContextUsageService', () => {
         },
       });
       const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.used).toBe(150000);
-      expect(sl.contextUsage.percentage).toBeCloseTo(75, 0);
+      expect(sl.contextUsage!.used).toBe(150000);
+      expect(sl.contextUsage!.percentage).toBeCloseTo(75, 0);
       // used_percentage-only is a valid payload shape, not a warn-worthy event.
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
@@ -70,8 +70,8 @@ describe('ContextUsageService', () => {
         context_window: { context_window_size: 200000, current_usage: null, used_percentage: null },
       });
       const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.used).toBe(0);
-      expect(sl.contextUsage.percentage).toBe(0);
+      expect(sl.contextUsage!.used).toBe(0);
+      expect(sl.contextUsage!.percentage).toBe(0);
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
@@ -84,18 +84,19 @@ describe('ContextUsageService', () => {
         },
       });
       const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.percentage).toBe(100);
+      expect(sl.contextUsage!.percentage).toBe(100);
     });
 
-    it('handles zero total gracefully', () => {
-      contextUsageService.updateFromStatusLine('pty1', {
-        context_window: {
-          context_window_size: 0,
-          current_usage: 50000,
-        },
-      });
-      const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage.percentage).toBe(0);
+    it('reads no context without a window size, keeping the rest of the line', () => {
+      for (const context_window_size of [0, undefined]) {
+        contextUsageService.updateFromStatusLine('pty1', {
+          context_window: { context_window_size, current_usage: null },
+          rate_limits: { five_hour: { used_percentage: 12, resets_at: 1 } },
+        });
+        const sl = contextUsageService.getAllStatusLine()['pty1']!;
+        expect(sl.contextUsage).toBeUndefined();
+        expect(sl.rateLimits?.fiveHour?.usedPercentage).toBe(12);
+      }
     });
 
     it('parses cost fields', () => {

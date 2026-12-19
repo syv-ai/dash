@@ -718,7 +718,7 @@ describe("the model a replaced job's status line reported", () => {
   it('is forgotten on a restart that resumes, which keeps the context usage', async () => {
     await service.restart('t1');
     expect(line()?.model).toBeUndefined();
-    expect(line()?.contextUsage.total).toBe(1_000_000);
+    expect(line()?.contextUsage?.total).toBe(1_000_000);
   });
 
   it('is forgotten when the job is removed', async () => {
