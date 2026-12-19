@@ -7,7 +7,7 @@ const calls: Call[] = [];
 let responses: Array<{ stdout?: string; stderr?: string; error?: Error; hold?: Promise<void> }> =
   [];
 
-vi.mock('../cliExec', () => {
+vi.mock('@main/utils/cliExec', () => {
   // Same shape as execCli: resolves { stdout, stderr }, rejects with the
   // error carrying stdout/stderr.
   const execCli = (_file: string, args: string[], opts: Record<string, unknown>) => {

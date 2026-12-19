@@ -23,7 +23,7 @@ import {
 import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { execCli } from './cliExec';
+import { execCli } from '@main/utils/cliExec';
 import { noteTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 

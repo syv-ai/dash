@@ -1,5 +1,5 @@
 import { execFile } from 'child_process';
-import { killTree } from '@main/utils/killTree';
+import { killTree } from './killTree';
 
 export interface CliExecOptions {
   cwd?: string;
