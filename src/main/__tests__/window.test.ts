@@ -43,8 +43,10 @@ vi.mock('@main/wizard', () => ({
   wizardHost: () => ({ handleRendererReload: async () => void m.lifecycle.push('wizards') }),
 }));
 vi.mock('@main/services/session', () => ({
-  killByOwner: (page: { id: number }) => void m.lifecycle.push(`kill:${page.id}`),
-  releasePageClients: (page: { id: number }) => void m.lifecycle.push(`release:${page.id}`),
+  ptyRegistry: {
+    killByOwner: (page: { id: number }) => void m.lifecycle.push(`kill:${page.id}`),
+    releasePage: (page: { id: number }) => void m.lifecycle.push(`release:${page.id}`),
+  },
 }));
 vi.mock('../zoom', () => ({ applyZoom: () => {} }));
 

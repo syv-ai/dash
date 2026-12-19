@@ -7,10 +7,10 @@ import { sessionAccessPort } from '../index';
 import { dashSessionAccess } from '../taskAccess';
 import { cliDeps } from '../capabilities/appDeps';
 
-// The real wiring, not the injection: what main.ts hands ptyManager, and what
+// The real wiring, not the injection: what main.ts hands taskSessionService, and what
 // dashctl resolves a worktree's project with.
 describe('control wiring', () => {
-  it("hands ptyManager the control API's dashSessionAccess", () => {
+  it("hands taskSessionService the control API's dashSessionAccess", () => {
     expect(sessionAccessPort.sessionAccess).toBe(dashSessionAccess);
   });
 

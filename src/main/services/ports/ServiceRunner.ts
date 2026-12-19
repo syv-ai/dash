@@ -55,7 +55,7 @@ export interface RunnerDeps {
    *  showing the dead one. */
   focusTab(taskId: string, tabId: string, opts?: { reset?: boolean }): void;
   sleep(ms: number): Promise<void>;
-  /** Plain text of a PTY's mirror (readPtyText); null when it is gone. */
+  /** Plain text of a PTY's mirror (ptyRegistry.readText); null when it is gone. */
   ptyText(id: string, lines: number): Promise<string | null>;
 }
 

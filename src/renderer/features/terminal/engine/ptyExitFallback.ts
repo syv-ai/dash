@@ -11,7 +11,7 @@ export type PtyExitFallback =
  * back to a fresh shell. An agent pane's `claude attach` client exiting means
  * detached (the session lives on), so it shows the Detached card, or with
  * `reattach` (Dash cycled the session) re-attaches on its own. Main-spawned
- * tabs must NOT respawn: a shell would make `hasPty(tabId)` true again, so
+ * tabs must NOT respawn: a shell would make the PTY registry hold `tabId` again, so
  * ServiceRunner would report the dead service as Dash-owned and Stop would kill
  * an innocent shell.
  */

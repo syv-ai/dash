@@ -41,7 +41,7 @@ describe('classify', () => {
   });
 
   it('places a test with its subject', () => {
-    expect(classify('src/main/services/session/__tests__/ptyManager.mirror.test.ts')).toBe(
+    expect(classify('src/main/services/session/__tests__/shellPty.mirror.test.ts')).toBe(
       'main-service:session',
     );
     expect(classify('src/main/__tests__/preload.test.ts')).toBe('preload');
@@ -70,7 +70,7 @@ describe('allowed', () => {
 
   it('keeps a service off the control API', () => {
     const r = notOk(
-      allowed('src/main/services/session/ptyManager.ts', 'src/main/control/taskAccess.ts'),
+      allowed('src/main/services/session/TaskSessionService.ts', 'src/main/control/taskAccess.ts'),
     );
     expect(r.rule).toBe('layer:main-service:session');
   });

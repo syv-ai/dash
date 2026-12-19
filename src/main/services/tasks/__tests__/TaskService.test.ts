@@ -76,20 +76,29 @@ const startTaskSession = vi.fn(
 const stopTaskSession = vi.fn(async (_id: string, _reason: string) => {});
 const removeTaskSession = vi.fn(async (_id: string) => {});
 const ptysForTask = vi.hoisted(() => ({ list: [] as string[], killed: [] as string[] }));
-vi.mock('@main/services/session/ptyManager', () => ({
-  // Kind by id shape: `shell:<id>…`, `service:<id>:…`, the bare task id is the agent.
-  listForTask: (_taskId: string, opts?: { kinds?: string[] }) =>
-    ptysForTask.list.filter((id) => opts?.kinds?.some((k) => id.startsWith(`${k}:`))),
-  killPtyAwait: async (id: string) => {
-    ptysForTask.killed.push(id);
+vi.mock('@main/services/session/PtyRegistry', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ptyRegistry: {
+    // Kind by id shape: `shell:<id>…`, `service:<id>:…`, the bare task id is the agent.
+    listForTask: (_taskId: string, opts?: { kinds?: string[] }) =>
+      ptysForTask.list.filter((id) => opts?.kinds?.some((k) => id.startsWith(`${k}:`))),
+    kill: async (id: string) => {
+      ptysForTask.killed.push(id);
+    },
+    onRemoved: () => {},
   },
-  setInitialPrompt: (taskId: string, prompt: string) => {
-    initialPrompts[taskId] = prompt;
+}));
+vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  taskSessionService: {
+    setInitialPrompt: (taskId: string, prompt: string) => {
+      initialPrompts[taskId] = prompt;
+    },
+    discardInitialPrompt: vi.fn(),
+    start: (id: string) => startTaskSession(id),
+    stop: (id: string, reason: string) => stopTaskSession(id, reason),
+    remove: (id: string) => removeTaskSession(id),
   },
-  discardInitialPrompt: vi.fn(),
-  startTaskSession: (id: string) => startTaskSession(id),
-  stopTaskSession: (id: string, reason: string) => stopTaskSession(id, reason),
-  removeTaskSession: (id: string) => removeTaskSession(id),
 }));
 
 let workspaceConfig: { taskDefaults?: { dashAccess?: boolean } } | null = null;

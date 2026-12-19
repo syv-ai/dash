@@ -1,6 +1,6 @@
 import type { SupervisorSession } from '@shared/supervisor';
 import { DatabaseService } from '@main/db';
-import { reloadTaskSession, refreshTaskSettings } from './ptyManager';
+import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
 import { TASK_SETTINGS_GENERATION } from './taskSettings';
@@ -46,7 +46,7 @@ class SessionRolloverImpl {
       if (!row) continue;
       if (row.state === 'stopped') {
         // Asleep: it reads the file as it wakes, so the file only has to be current.
-        if (refreshTaskSettings(task.id)) {
+        if (taskSessionService.refreshSettings(task.id)) {
           DatabaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
         }
         continue;
@@ -55,7 +55,7 @@ class SessionRolloverImpl {
       if (activityFromSupervisor(row).state !== 'idle' || this.tried.has(task.id)) continue;
       this.tried.add(task.id);
       this.queue = this.queue
-        .then(() => reloadTaskSession(task.id))
+        .then(() => taskSessionService.reload(task.id))
         // Not reloaded after all (a turn began meanwhile): a later listing tries again.
         .then(() => void this.tried.delete(task.id))
         .catch((err) => console.warn(`[SessionRollover] reloading task ${task.id} failed:`, err));

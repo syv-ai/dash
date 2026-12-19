@@ -81,7 +81,7 @@ export class WorkspacePortsRuntime {
     return WorkspacePortsRuntime.buildEnv(task.path, DatabaseService.getTaskPorts(taskId));
   }
 
-  /** Same as getEnvForTask but keyed by worktree path (ptyManager's spawn cwd). */
+  /** Same as getEnvForTask but keyed by worktree path (a shell PTY's cwd). */
   static getEnvForWorktree(worktreePath: string): Record<string, string> {
     const task = DatabaseService.getTaskByPath(worktreePath);
     if (!task) return {};

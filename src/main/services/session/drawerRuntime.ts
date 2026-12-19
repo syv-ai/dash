@@ -6,7 +6,8 @@ import { listeningPids } from '@main/utils/listeningPids';
 import { processName } from '@main/utils/processName';
 import { toastRenderer } from '@main/utils/toast';
 import { DrawerTabsService } from './DrawerTabsService';
-import { hasPty, killPty, readPtyText, startCommandPty } from './ptyManager';
+import { ptyRegistry } from './PtyRegistry';
+import { startCommandPty } from './shellPty';
 import { commandShell } from './ptyShellConfig';
 import { execViaShell } from './shellExec';
 import { terminalSnapshotService } from './TerminalSnapshotService';
@@ -42,9 +43,9 @@ export function getServiceRunner(): ServiceRunner {
       },
       drawerTabsAdd: (taskId, opts) => getDrawerTabs().add(taskId, opts),
       drawerTabsCloseIfExists: (tabId) => getDrawerTabs().close(tabId),
-      startPty: startCommandPty,
-      killPty,
-      ptyAlive: hasPty,
+      startPty: (opts) => startCommandPty({ ...opts, kind: 'service' }),
+      killPty: (id) => void ptyRegistry.kill(id),
+      ptyAlive: (id) => ptyRegistry.has(id),
       exec: execViaShell,
       commandShell,
       listeningPids,
@@ -56,7 +57,7 @@ export function getServiceRunner(): ServiceRunner {
       focusTab: (taskId, tabId, opts) =>
         broadcast('service:focusTab', { taskId, tabId, reset: opts?.reset ?? false }),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-      ptyText: readPtyText,
+      ptyText: (id, lines) => ptyRegistry.readText(id, lines),
     });
   }
   return runner;

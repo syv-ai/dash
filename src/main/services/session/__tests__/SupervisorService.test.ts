@@ -209,7 +209,7 @@ describe('a listing that began before a lifecycle verb', () => {
     const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
     responses.push({ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row]), listing([row]));
     await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} });
-    // ptyManager records the job on the task row once the dispatch returns.
+    // The session start records the job on the task row once the dispatch returns.
     taskRows.push({ id: 't1', jobId: 'abcd1234', shelved: false });
     listingFromBefore.release();
     await stale;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { gracefulKillProc, ptySignal } from '../ptyManager';
+import { gracefulKillProc, ptySignal } from '../ptyKill';
 
 function fakeProc() {
   let exit: ((e: { exitCode: number; signal?: number }) => void) | undefined;

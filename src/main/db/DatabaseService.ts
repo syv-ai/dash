@@ -740,7 +740,7 @@ export class DatabaseService {
     return new Set(rows.map((r) => r.hostPort));
   }
 
-  /** For ptyManager to merge port env vars without the renderer passing taskId. */
+  /** For a shell PTY to merge port env vars without the renderer passing taskId. */
   static getTaskByPath(path: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();

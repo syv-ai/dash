@@ -1,0 +1,1163 @@
+import * as fs from 'fs';
+import {
+  sessionTranscriptPath,
+  claudeBillingService,
+  contextUsageService,
+  findClaudePath,
+  findLatestSessionId,
+  latestTaskSession,
+  isClaudeVersionAtLeast,
+  requireSupportedClaude,
+  buildClaudeEnv,
+  buildSessionEnv,
+  getDefaultEffort,
+  isWorkspaceTrusted,
+  removeLegacyFolderHooks,
+  preGrantsProjectMcp,
+  setCommitAttributionValue,
+  sessionAttribution,
+  buildTaskHooks,
+  taskContextHook,
+  CLI_PROBE_TIMEOUT_MS,
+} from '@main/services/claude';
+import { loadWorkspaceConfig } from '@main/services/projects';
+import { app, type WebContents } from 'electron';
+import { devMemoryLog } from '@main/utils/devMemoryLog';
+import { IpcError } from '@main/utils/errors';
+import { TelemetryService } from '@main/services/telemetry';
+import { activityMonitor } from './ActivityMonitor';
+import { createBannerFilter } from './bannerFilter';
+import { remoteControlService } from './RemoteControlService';
+import { ptyRegistry, type PtyRegistry } from './PtyRegistry';
+import { supervisorService, DispatchError } from './SupervisorService';
+import { createSessionOps, SupersededStartError } from './sessionOps';
+import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
+import { activityFromSupervisor, buildSessionSettings, ExtraArgsError } from './supervisorSession';
+import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
+import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
+import { unreadableEnvMessage } from '@shared/taskEnv';
+import type { TaskEffort } from '@shared/effort';
+import { DatabaseService } from '@main/db';
+import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
+import { syncTaskSkills } from './taskSkills';
+import { dropTaskInbox } from './taskInbox';
+import type { PermissionMode, TaskModel } from '@shared/types';
+import type { RendererSleepReason } from '@shared/pty';
+import { sessionPtyId } from '@shared/ptyIds';
+
+/** What a task with Dash access needs in its session (control/taskAccess builds it). */
+export interface SessionAccess {
+  env: Record<string, string>;
+  allow: string[];
+  /** SessionStart hooks, for every source (startup, resume, clear, compact). */
+  sessionStart: { type: 'command'; command: string }[];
+  /** dashctl's own path, for a session whose PATH lacks it. */
+  dashctl: string;
+}
+
+/** What the lifecycle asks of the packages above it (main.ts connects them). */
+export interface TaskSessionPorts {
+  /**
+   * The task's Dash access (control/taskAccess builds it, and services never
+   * import control/); null without Dash access, or while the control API is
+   * not running.
+   */
+  sessionAccess(task: { id: string; dashAccess: boolean }): SessionAccess | null;
+  /** Tells the task list a task's view changed (taskEvents). */
+  taskListChanged(projectId: string): void;
+}
+
+/** Until main.ts connects: sessions start without Dash access. */
+const NO_PORTS: TaskSessionPorts = { sessionAccess: () => null, taskListChanged: () => {} };
+
+/**
+ * `claude --bg` refused `root`: its workspace trust prompt was never accepted
+ * (the task's folder, or an `--add-dir` one). A background session cannot show
+ * the prompt, so the pane runs it (runTrustPrompt) and starts again.
+ */
+export class UntrustedWorkspaceError extends Error {
+  constructor(
+    message: string,
+    readonly root: string,
+    readonly kind: 'workspace' | 'addDir' = 'workspace',
+  ) {
+    super(message);
+    this.name = 'UntrustedWorkspaceError';
+  }
+}
+
+/** The task's env holds values this build can't decrypt (another build's or
+ *  machine's keychain): a dispatch or respawn waits for the person to enter them again. */
+export class UnreadableTaskEnvError extends IpcError {
+  constructor(keys: readonly string[]) {
+    super(unreadableEnvMessage(keys), 'ENV_UNREADABLE');
+    this.name = 'UnreadableTaskEnvError';
+  }
+}
+
+/** The task's settings file couldn't be written: no dispatch or respawn without it. */
+export class TaskSettingsError extends IpcError {
+  constructor(cause: unknown) {
+    super(
+      `Dash couldn't write this task's session settings (${cause instanceof Error ? cause.message : String(cause)}), so its session wasn't started.`,
+      'UNAVAILABLE',
+    );
+    this.name = 'TaskSettingsError';
+  }
+}
+
+/**
+ * Whether the CLI takes `permissions.denyInsteadOfPrompting` (2.1.319, newer
+ * than MIN_CLAUDE_VERSION). An older one isn't given the key: a settings key
+ * it doesn't know may cost the whole file (env, dashctl), and it would only
+ * prompt as before.
+ */
+function supportsDenyInsteadOfPrompting(): boolean {
+  if (isClaudeVersionAtLeast(2, 1, 319)) return true;
+  console.warn('[taskSessions] deny instead of prompting needs Claude Code 2.1.319 or later');
+  return false;
+}
+
+function samePath(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return fs.realpathSync(a) === fs.realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
+/** What a task's settings file is built from: its row, and its env once decrypted. */
+interface TaskSettingsSource {
+  id: string;
+  cwd: string;
+  dashAccess: boolean;
+  taskEnv: Record<string, string>;
+  contextPrompt: string | null;
+  denyInsteadOfPrompting: boolean;
+}
+
+type TaskSessionStart = {
+  jobId: string;
+  cwd: string;
+  env: Record<string, string>;
+  claudePath: string;
+};
+
+/** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
+function projectAppendSystemPrompt(projectId: string): string | undefined {
+  try {
+    const project = DatabaseService.getProjects().find((p) => p.id === projectId);
+    return project ? loadWorkspaceConfig(project.path)?.session?.appendSystemPrompt : undefined;
+  } catch (err) {
+    console.warn('[taskSessions] could not read the project session config:', err);
+    return undefined;
+  }
+}
+
+/**
+ * How long a session start may take: each CLI timeout along a healthy start's
+ * longest path (the first start's probes, a moved job's find, stop and rm, a
+ * dispatch and its session-id lookup). A stop or delete waits at most this long.
+ */
+export const START_DEADLINE_MS =
+  2 * CLI_PROBE_TIMEOUT_MS + 3 * LIST_TIMEOUT_MS + DISPATCH_TIMEOUT_MS + RESOLVE_SESSION_BUDGET_MS;
+
+/** A restart-and-start: the restart's find, stop and rm, then a whole start. */
+const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
+
+/**
+ * `work`, unless `signal` aborts first: for a start's awaits on what takes no
+ * signal (the shared CLI probe). Throws the signal's reason, once aborted, even
+ * when `work` settled first.
+ */
+async function untilAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  signal.throwIfAborted();
+  let onAbort!: () => void;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+    signal.throwIfAborted();
+  }
+}
+
+function unwantedError(taskId: string, signal: AbortSignal): Error {
+  return signal.aborted && signal.reason instanceof Error
+    ? signal.reason
+    : new SupersededStartError(taskId);
+}
+
+/**
+ * After every start: a task deleted or shelved meanwhile must not keep a running
+ * session. Catches what doesn't wait on the op queue (a project archive stops only
+ * tasks that already have a job). A deleted task's job is forgotten, a shelved
+ * one's only stopped, so a restore resumes it; the start is refused.
+ */
+async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
+  const task = DatabaseService.getTask(taskId);
+  if (task && !DatabaseService.isTaskShelved(task)) return;
+  await supervisorService.stop(jobId).catch(() => {});
+  if (task) {
+    DatabaseService.markTaskSessionStopped(taskId);
+  } else {
+    await supervisorService.remove(jobId).catch(() => {});
+  }
+  throw new SupersededStartError(taskId);
+}
+
+const TRUST_POLL_MS = 500;
+
+/** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
+export type SleepReason = RendererSleepReason | 'task_archived' | 'project_archived' | 'quit';
+
+const SUBMIT_ENTER_DELAY_MS = 100;
+
+/**
+ * Every task's session under the supervisor (start, attach, stop, remove,
+ * restart, the trust prompt), with the PTYs that show it.
+ */
+export class TaskSessionService {
+  private ports: TaskSessionPorts = NO_PORTS;
+  /**
+   * Per-task first prompt, passed as the first dispatch's positional argument so
+   * Claude Code submits it at start, with no keystroke injection after the spawn
+   * (the ports migrate path). Single-use: the first dispatch consumes it.
+   */
+  private readonly pendingInitialPrompts = new Map<string, string>();
+  /** Tasks whose next dispatch starts a new conversation: restarted with no
+   *  transcript to resume (restart). Cleared by that dispatch. */
+  private readonly freshStarts = new Set<string>();
+  /** Trust root per task whose last dispatch was refused as untrusted. */
+  private readonly untrustedRoots = new Map<string, string>();
+  /** `claude stop` every task session before quitting (setting `stopSessionsOnQuit`,
+   *  default off: sessions outlive Dash by design). */
+  private stopOnQuit = false;
+  /**
+   * Dash's resolved theme, as the renderer reports it at boot and on change (a
+   * pane start's own isDark also lands here). A start with no pane (the control
+   * API) uses it: Dash's theme is not the OS theme, and the env is frozen into
+   * the job, so guessing wrong would stick for the session's life.
+   */
+  private lastIsDark = true;
+  /** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
+  private readonly ops = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_DEADLINE_MS });
+  /**
+   * Set by quit. With `stopOnQuit` on, a start still in flight then must not
+   * leave a job behind; off (the default), sessions outlive Dash, so a job
+   * that lands in the exit window is recorded as usual.
+   */
+  private quitting = false;
+
+  constructor(private readonly ptys: PtyRegistry) {
+    // Activity and context usage are keyed by task and describe the session,
+    // which outlives its attach client, so they go only with a shell or a service.
+    ptys.onRemoved((id, kind) => {
+      if (kind !== 'agent') {
+        activityMonitor.unregister(id);
+        contextUsageService.unregister(id);
+      }
+      remoteControlService.unregister(id);
+    });
+  }
+
+  /** Called once from main.ts, before any task session starts. */
+  connect(ports: TaskSessionPorts): void {
+    this.ports = ports;
+  }
+
+  /** The first prompt the task's next dispatch submits (consumed by it). */
+  setInitialPrompt(taskId: string, prompt: string): void {
+    this.pendingInitialPrompts.set(taskId, prompt);
+  }
+
+  /** The trust root the task's last dispatch was refused for, if it still waits
+   *  on Claude Code's trust prompt. */
+  untrustedRoot(taskId: string): string | undefined {
+    return this.untrustedRoots.get(taskId);
+  }
+
+  /**
+   * Whether the task is clear of the needs-trust mark; a root trusted since
+   * (`claude` run there outside Dash) drops the mark.
+   */
+  async recheckTrust(taskId: string): Promise<boolean> {
+    const root = this.untrustedRoots.get(taskId);
+    if (!root) return true;
+    if (!(await isWorkspaceTrusted(root))) return false;
+    if (this.untrustedRoots.get(taskId) === root) this.untrustedRoots.delete(taskId);
+    return true;
+  }
+
+  private consumeInitialPrompt(taskId: string): string | undefined {
+    const prompt = this.pendingInitialPrompts.get(taskId);
+    if (prompt !== undefined) this.pendingInitialPrompts.delete(taskId);
+    return prompt;
+  }
+
+  /** Drop a stashed first prompt without spawning (a deleted task). */
+  discardInitialPrompt(taskId: string): void {
+    this.pendingInitialPrompts.delete(taskId);
+  }
+
+  /** The `stopSessionsOnQuit` setting. */
+  setStopOnQuit(enabled: boolean): void {
+    this.stopOnQuit = enabled;
+  }
+
+  /** The commit attribution setting, rewritten into every live task's settings file. */
+  setCommitAttribution(value: string | undefined): void {
+    setCommitAttributionValue(value);
+    let tasks: { id: string }[] = [];
+    try {
+      tasks = DatabaseService.getTasksWithSessions().filter((task) => !task.shelved);
+    } catch (err) {
+      console.error('[taskSessions] task lookup failed:', err);
+    }
+    for (const task of tasks) this.refreshSettings(task.id);
+  }
+
+  /**
+   * Write the task's settings file and return its path: everything its session
+   * needs from Dash (env, dashctl access, the hooks and statusLine that report
+   * it, its context on a reset, commit attribution). Throws when it can't.
+   */
+  private writeSettingsFor(task: TaskSettingsSource): string {
+    const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
+    return writeTaskSettings(
+      task.id,
+      buildSessionSettings({
+        allowTools: dash?.allow,
+        // Dash's own last: a task's env never replaces its dashctl access.
+        env: { ...buildSessionEnv(task.cwd, task.taskEnv), ...dash?.env },
+        taskHooks: buildTaskHooks(task.id),
+        attribution: sessionAttribution(),
+        preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
+        sessionStart: dash?.sessionStart,
+        onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
+        denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
+      }),
+    );
+  }
+
+  /**
+   * Rewrite the settings file of a task that has a job, after a change to what
+   * it holds (a linked item's context, commit attribution). Claude Code reads it
+   * at the job's next respawn, not while the session runs. Skipped while an env
+   * value can't be decrypted: the file the job has still holds it. Returns
+   * whether it was written.
+   */
+  refreshSettings(taskId: string): boolean {
+    try {
+      const task = DatabaseService.getTask(taskId);
+      if (!task?.jobId) return false;
+      const taskEnv = DatabaseService.readTaskEnv(taskId);
+      if (taskEnv.unreadable.length > 0) return false;
+      this.writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
+      return true;
+    } catch (err) {
+      console.error(`[taskSessions] settings file for task ${taskId} failed:`, err);
+      return false;
+    }
+  }
+
+  /**
+   * Make sure the task has a live job under the supervisor and return its id:
+   * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
+   * or it is still in the folder Dash moved the task out of. A dispatch resumes
+   * the recorded session, else the last of the task's own.
+   * `wakeStopped`: wake a listed job whose process is gone with `claude respawn`,
+   * which keeps its dispatch options (a pane start needs none: attach wakes it).
+   * `reload`: respawn a running one too, if it is idle.
+   */
+  private async ensureTaskSession(opts: {
+    id: string;
+    cwd: string;
+    name: string;
+    permissionMode?: PermissionMode;
+    model?: TaskModel;
+    previousPath?: string | null;
+    jobId: string | null;
+    sessionId: string | null;
+    /** From the task row at this call, so a restart after toggling picks it up. */
+    dashAccess: boolean;
+    /** The person's own flags, as typed (buildDispatchArgs checks them). */
+    extraArgs: string | null;
+    addDirs: string[];
+    /** The task's own; null → Settings → Claude's default at this start. */
+    effort: TaskEffort | null;
+    agent: string | null;
+    /** The project's (`.dash/config.json` session.appendSystemPrompt), read at this start. */
+    appendSystemPrompt?: string;
+    /** The task's own env vars, for its settings file. */
+    taskEnv: Record<string, string>;
+    /** Its vars Dash can't decrypt: no dispatch or respawn until they are entered again. */
+    unreadableEnv: string[];
+    /** The task's context, re-injected on clear and compact (taskContextHook). */
+    contextPrompt: string | null;
+    denyInsteadOfPrompting: boolean;
+    /** The dispatch process's env (buildClaudeEnv). */
+    env: Record<string, string>;
+    wakeStopped?: boolean;
+    /** Restart a running job in place when it is between turns, so it reads its settings file again. */
+    reload?: boolean;
+    /** The start's deadline (this.ops): aborts the CLI call in flight. */
+    signal: AbortSignal;
+  }): Promise<string> {
+    opts.signal.throwIfAborted();
+    const dash = this.ports.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess });
+    // Before any respawn or dispatch: the job reads it on each. Not without
+    // every env value: a live job keeps the file it has, which holds them.
+    let settings: { path: string } | { error: unknown } | null = null;
+    if (opts.unreadableEnv.length === 0) {
+      try {
+        settings = { path: this.writeSettingsFor(opts) };
+      } catch (error) {
+        console.error(`[taskSessions] settings file for task ${opts.id} failed:`, error);
+        settings = { error };
+      }
+    }
+    const refuseUnreadableEnv = () => {
+      if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
+    };
+    const startedOnCurrentSettings = () =>
+      DatabaseService.setTaskSettingsGeneration(opts.id, TASK_SETTINGS_GENERATION);
+    // A session started without its file would run unseen by Dash: no hooks, no
+    // env, no dashctl. A live job is left alone: it runs on the file it read.
+    const refuseUnwrittenSettings = () => {
+      refuseUnreadableEnv();
+      if (settings && 'error' in settings) throw new TaskSettingsError(settings.error);
+    };
+    // The skills Dash writes into the checkout: dashctl's while access is on
+    // (never without the control API), and how to send the Dash team feedback.
+    try {
+      syncTaskSkills(opts.cwd, {
+        dashAccess: dash !== null,
+        dashctl: dash?.dashctl ?? null,
+        dashVersion: app.getVersion(),
+      });
+    } catch (err) {
+      console.warn(`[taskSessions] skills for task ${opts.id} failed:`, err);
+    }
+    opts.signal.throwIfAborted();
+    let resumeSessionId = opts.sessionId;
+    if (opts.jobId) {
+      let row;
+      try {
+        row = await supervisorService.find(opts.jobId, { signal: opts.signal });
+      } catch (err) {
+        opts.signal.throwIfAborted();
+        console.warn(
+          `[taskSessions] supervisor listing failed; assuming job ${opts.jobId} is live`,
+          err,
+        );
+        return opts.jobId;
+      }
+      // Only a job still in the folder Dash moved the task out of is replaced.
+      // Its cwd alone doesn't say that: it follows the session into a worktree
+      // it enters (verified live, 2.1.337), and that job is still the task's.
+      const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
+      if (row && !leftBehind) {
+        const asleep = row.pid === undefined || row.state === 'stopped';
+        // A reload only between turns: a respawn drops the turn in flight
+        // (verified live, 2.1.337).
+        const respawn = asleep
+          ? opts.wakeStopped
+          : opts.reload && activityFromSupervisor(row).state === 'idle';
+        if (respawn) {
+          refuseUnwrittenSettings();
+          await supervisorService.respawn(opts.jobId, { signal: opts.signal });
+          if (asleep && this.unwanted(opts.signal)) {
+            // Nothing will attach to it: back to sleep, as it was.
+            await supervisorService.stop(opts.jobId).catch(() => {});
+            throw unwantedError(opts.id, opts.signal);
+          }
+          TelemetryService.capture(asleep ? 'session_woken' : 'session_reloaded');
+          devMemoryLog.event(asleep ? 'session.woke' : 'session.reloaded', { taskId: opts.id });
+        }
+        // A stopped job reads the file as it wakes, whoever wakes it. One only
+        // missing its process may be starting on the file as it was.
+        if ((respawn || row.state === 'stopped') && settings && 'path' in settings) {
+          startedOnCurrentSettings();
+        }
+        return opts.jobId;
+      }
+      refuseUnwrittenSettings();
+      if (row) {
+        // The supervisor would refuse a resume there ("working directory no
+        // longer exists") and queue the prompt. Drop it.
+        resumeSessionId = row.sessionId ?? resumeSessionId;
+        await supervisorService.stop(opts.jobId, { signal: opts.signal }).catch(() => {});
+        await supervisorService.remove(opts.jobId, { signal: opts.signal }).catch(() => {});
+        opts.signal.throwIfAborted();
+      }
+    }
+    refuseUnwrittenSettings();
+    // After a restart that found no transcript to resume, start fresh. If not,
+    // the task goes on in the last of its own sessions. Only a task with none
+    // recorded takes the folder's newest transcript, and never in a folder
+    // other tasks share: that one may be theirs.
+    if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
+      const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
+      const own = DatabaseService.getTaskSessions(opts.id);
+      if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
+      else if (!DatabaseService.sharesTranscriptDir(task)) {
+        resumeSessionId = findLatestSessionId(opts.cwd, opts.previousPath);
+      }
+    }
+    const prompt = this.consumeInitialPrompt(opts.id);
+    const effort = opts.effort ?? getDefaultEffort();
+    let dispatched;
+    try {
+      dispatched = await supervisorService.dispatch(
+        {
+          cwd: opts.cwd,
+          name: opts.name,
+          permissionMode: opts.permissionMode,
+          model: opts.model,
+          prompt,
+          resumeSessionId,
+          settingsPath: settings && 'path' in settings ? settings.path : undefined,
+          extraArgs: opts.extraArgs,
+          addDirs: opts.addDirs,
+          effort,
+          appendSystemPrompt: opts.appendSystemPrompt,
+          agent: opts.agent,
+          env: opts.env,
+        },
+        { signal: opts.signal },
+      );
+    } catch (err) {
+      // Extra arguments Dash refuses: nothing was dispatched, so the first
+      // prompt waits for the start that follows the fix.
+      if (err instanceof ExtraArgsError) {
+        if (prompt !== undefined) this.setInitialPrompt(opts.id, prompt);
+        throw err;
+      }
+      if (!(err instanceof DispatchError)) throw err;
+      const root = parseUntrustedRoot(err.output);
+      const addDir = root ? null : parseUntrustedAddDir(err.output);
+      if (!root && !addDir) throw err;
+      // No job was created, so the first prompt is still unsent: keep it for
+      // the dispatch that follows the trust prompt.
+      if (prompt !== undefined) this.setInitialPrompt(opts.id, prompt);
+      if (addDir) {
+        console.warn(
+          `[taskSessions] task ${opts.id}: Claude Code refused the added folder ${addDir} as untrusted`,
+        );
+        this.untrustedRoots.set(opts.id, addDir);
+        throw new UntrustedWorkspaceError(
+          `Claude Code doesn't trust ${addDir}, a folder this task adds. Accept its trust prompt for the folder, or remove it in Task settings → Advanced → Folders.`,
+          addDir,
+          'addDir',
+        );
+      }
+      this.untrustedRoots.set(opts.id, root!);
+      throw new UntrustedWorkspaceError(err.message, root!);
+    }
+    const { jobId, sessionId } = dispatched;
+    if (this.unwanted(opts.signal)) {
+      // Landed after the start's deadline or the quit: whatever ran since did
+      // not see this job, so it is never recorded. Undo it, and keep its first
+      // prompt for the start that follows (unless the task is gone).
+      await supervisorService.stop(jobId).catch(() => {});
+      await supervisorService.remove(jobId).catch(() => {});
+      if (prompt !== undefined && DatabaseService.getTask(opts.id))
+        this.setInitialPrompt(opts.id, prompt);
+      throw unwantedError(opts.id, opts.signal);
+    }
+    const extra = validateExtraArgs(opts.extraArgs);
+    devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
+    TelemetryService.capture('session_started', {
+      resumed: Boolean(resumeSessionId),
+      model: opts.model ?? 'default',
+      permission_mode: opts.permissionMode ?? 'default',
+      effort: effort ?? 'default',
+      // Flag names only, never their values (paths, prompts); '' for none.
+      extra_flags: extraArgFlagNames(extra.args).join(','),
+    });
+    // The supervisor accepted the folder, so it is trusted now (trusted outside
+    // Dash, or after the trust prompt).
+    this.untrustedRoots.delete(opts.id);
+    this.freshStarts.delete(opts.id);
+    DatabaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    startedOnCurrentSettings();
+    // The first prompt starts a turn, but no hook has spoken yet: without this
+    // the entry reads idle until the first one lands (tasks.wait would return at
+    // once). A lost hook is corrected by the supervisor reconcile and the
+    // safety valve, as for any busy state.
+    if (prompt !== undefined) activityMonitor.setBusy(opts.id);
+    return jobId;
+  }
+
+  /**
+   * Spawn a `claude attach <jobId>` client in a PTY. The session process
+   * belongs to the supervisor; this client only renders it, so killing the PTY
+   * (task switch, renderer reload, quit) never touches the session.
+   */
+  private spawnAttach(options: {
+    id: string;
+    jobId: string;
+    cwd: string;
+    cols: number;
+    rows: number;
+    env: Record<string, string>;
+    claudePath: string;
+    taskId: string | null;
+    sender?: WebContents;
+  }): void {
+    const { id, taskId } = options;
+    const args = ['attach', options.jobId];
+    // On Windows, .cmd files must be invoked through cmd.exe
+    const isWin = process.platform === 'win32';
+    // A client spawned for this id while the caller awaited the session (two
+    // pane starts at once) is replaced, not orphaned.
+    const client = this.ptys.spawn({
+      id,
+      kind: 'agent',
+      file: isWin ? 'cmd.exe' : options.claudePath,
+      args: isWin ? ['/c', options.claudePath, ...args] : args,
+      cwd: options.cwd,
+      cols: options.cols,
+      rows: options.rows,
+      env: options.env,
+      owner: options.sender ?? null,
+      taskId,
+      jobId: options.jobId,
+      hooks: {
+        // The Claude logo in the banner becomes Dash's "7" art.
+        filter: createBannerFilter,
+        // The activity clock and the remote-control watcher hear every chunk as
+        // it lands; only the IPC send is batched.
+        onData: (data) => {
+          if (taskId) activityMonitor.noteData(taskId);
+          remoteControlService.onPtyData(id, data);
+        },
+        // A bare Escape (one byte — arrow keys and the like arrive as CSI
+        // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Claude
+        // Code fires no hook for it, so this keystroke is the only instant
+        // signal that the turn is over. See ActivityMonitor.setInterrupted().
+        onInput: taskId
+          ? (data) => {
+              if (data === '\x1b' || data === '\x03') {
+                activityMonitor.setInterrupted(taskId, data === '\x03' ? 'ctrl-c' : 'escape');
+              }
+            }
+          : undefined,
+        // The client exited (Esc out of agent view, Ctrl+Z, or the session
+        // process went away). The session and its activity entry live on; only
+        // the client-side registrations go.
+        onExit: () => remoteControlService.unregister(id),
+      },
+    });
+    devMemoryLog.event('attach.spawned', { id });
+    void client.exited.then(({ exitCode }) =>
+      devMemoryLog.event('attach.exited', { id, exitCode }),
+    );
+  }
+
+  /** Dash's resolved theme, for a start with no pane. */
+  setAppIsDark(isDark: boolean): void {
+    this.lastIsDark = isDark;
+  }
+
+  /** Whether a start's CLI result arrived too late to keep (its deadline, a stopping quit). */
+  private unwanted(signal: AbortSignal): boolean {
+    return signal.aborted || (this.quitting && this.stopOnQuit);
+  }
+
+  /**
+   * Make sure the task's session runs under the supervisor, reading everything
+   * from the task row; no PTY. Shared by the pane (attach) and headless
+   * starts. Throws UntrustedWorkspaceError when the folder needs the trust
+   * prompt, and an UNSUPPORTED_CLI IpcError on a missing or too-old CLI.
+   */
+  private ensureTaskSessionFor(
+    taskId: string,
+    opts: { isDark?: boolean; wakeStopped?: boolean },
+  ): Promise<TaskSessionStart> {
+    return this.ops.start(taskId, (signal) => this.startNow(taskId, opts, signal));
+  }
+
+  private async startNow(
+    taskId: string,
+    opts: { isDark?: boolean; wakeStopped?: boolean; reload?: boolean },
+    signal: AbortSignal,
+  ): Promise<TaskSessionStart> {
+    // Hard floor: never start a task session on a missing or too-old CLI.
+    // After every await: a start past its deadline touches nothing more.
+    await untilAborted(signal, requireSupportedClaude());
+    const task = DatabaseService.getTask(taskId);
+    if (!task) throw new Error(`Task not found: ${taskId}`);
+    // Never a session quietly missing a secret it was given.
+    const taskEnv = DatabaseService.readTaskEnv(taskId);
+    // The read notes which values don't decrypt: the task list shows a change.
+    const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');
+    if (wasUnreadable.join('\0') !== taskEnv.unreadable.join('\0')) {
+      this.ports.taskListChanged(task.projectId);
+    }
+
+    const claudePath = await untilAborted(signal, findClaudePath());
+    if (!claudePath) {
+      throw new IpcError(
+        'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
+        'UNSUPPORTED_CLI',
+      );
+    }
+
+    if (opts.isDark !== undefined) this.lastIsDark = opts.isDark;
+    const env = buildClaudeEnv(opts.isDark ?? this.lastIsDark, task.path);
+
+    removeLegacyFolderHooks(task.path);
+    const hadActivity = activityMonitor.has(taskId);
+    activityMonitor.ensure(taskId);
+    const wasShelved = DatabaseService.isTaskShelved(task);
+
+    try {
+      const jobId = await this.ensureTaskSession({
+        id: taskId,
+        cwd: task.path,
+        name: task.name,
+        permissionMode: task.permissionMode,
+        model: task.model,
+        previousPath: task.previousPath,
+        jobId: task.jobId,
+        sessionId: task.sessionId,
+        dashAccess: task.dashAccess,
+        extraArgs: task.extraArgs,
+        addDirs: task.addDirs,
+        effort: task.effort,
+        appendSystemPrompt: projectAppendSystemPrompt(task.projectId),
+        agent: task.agent,
+        taskEnv: taskEnv.env,
+        unreadableEnv: taskEnv.unreadable,
+        contextPrompt: task.contextPrompt,
+        denyInsteadOfPrompting: task.denyInsteadOfPrompting,
+        env,
+        wakeStopped: opts.wakeStopped,
+        reload: opts.reload,
+        signal,
+      });
+      if (!wasShelved) await reapIfClosed(taskId, jobId);
+      // The env the session signs in with: the dispatch's, and its settings file's.
+      claudeBillingService.refresh(taskId, task.path, {
+        ...env,
+        ...buildSessionEnv(task.path, taskEnv.env),
+      });
+      return { jobId, cwd: task.path, env, claudePath };
+    } catch (err) {
+      // No session started: drop the entry made above, or the task shows an
+      // idle dot for a session that does not exist (nothing would correct it —
+      // the supervisor poll only covers tasks with a job).
+      if (!hadActivity) activityMonitor.unregister(taskId);
+      throw err;
+    }
+  }
+
+  /**
+   * Start the task's session without attaching to it (the control API, a task
+   * nobody has open), waking a stopped job. An untrusted folder is not an error here: the result names
+   * the trust root, the first prompt is kept, and opening the task in Dash runs
+   * the trust prompt. `isDark` defaults to the last pane start's.
+   */
+  async start(
+    taskId: string,
+    opts: { isDark?: boolean } = {},
+  ): Promise<{ jobId: string } | { needsTrust: string }> {
+    try {
+      const { jobId } = await this.ensureTaskSessionFor(taskId, { ...opts, wakeStopped: true });
+      return { jobId };
+    } catch (err) {
+      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
+      throw err;
+    }
+  }
+
+  /**
+   * Open the task's session in a PTY: start it, then `claude attach`. A second
+   * call for the id replaces the attach client, which repaints (no mirror). Throws
+   * UntrustedWorkspaceError (the pane runs the trust prompt), or
+   * SupersededStartError when the id is killed meanwhile (the session runs on).
+   */
+  async attach(options: {
+    id: string;
+    cols: number;
+    rows: number;
+    isDark?: boolean;
+    sender?: WebContents;
+  }): Promise<{
+    reattached: boolean;
+    isDirectSpawn: boolean;
+    jobId: string;
+  }> {
+    const start = this.ptys.beginStart(options.id, options.sender);
+    try {
+      // A shell PTY at the task id (stray) or a previous attach client: either
+      // way the new attach replaces it.
+      await this.ptys.remove(options.id);
+
+      const { jobId, cwd, env, claudePath } = await this.ensureTaskSessionFor(options.id, {
+        isDark: options.isDark,
+      });
+      start.assertWanted();
+
+      this.spawnAttach({
+        id: options.id,
+        jobId,
+        cwd,
+        cols: options.cols,
+        rows: options.rows,
+        env,
+        claudePath,
+        taskId: options.id,
+        sender: options.sender,
+      });
+
+      return { reattached: false, isDirectSpawn: true, jobId };
+    } finally {
+      start.end();
+    }
+  }
+
+  /**
+   * Show Claude Code's workspace trust prompt in the task pane (plain `claude` in
+   * the trust root). True once accepted: the prompt is then closed without an exit
+   * event so the pane can start the session in its place. False when it exits or
+   * is killed first.
+   */
+  async runTrustPrompt(options: {
+    id: string;
+    cols: number;
+    rows: number;
+    isDark?: boolean;
+    sender?: WebContents;
+  }): Promise<boolean> {
+    const root = this.untrustedRoots.get(options.id);
+    if (!root) return false;
+    const start = this.ptys.beginStart(options.id, options.sender);
+    try {
+      if (await isWorkspaceTrusted(root)) {
+        this.untrustedRoots.delete(options.id);
+        return true;
+      }
+      const claudePath = await findClaudePath();
+      if (!claudePath) return false;
+      await this.ptys.remove(options.id);
+      start.assertSamePage();
+      // Killed while it awaited: the user left the task, which is a decline.
+      if (start.superseded) return false;
+      // Awaited, so the start lasts as long as the prompt does.
+      return await this.showTrustPrompt(options, root, claudePath);
+    } finally {
+      start.end();
+    }
+  }
+
+  /** runTrustPrompt's prompt process, once it is still wanted. */
+  private showTrustPrompt(
+    options: { id: string; cols: number; rows: number; isDark?: boolean; sender?: WebContents },
+    root: string,
+    claudePath: string,
+  ): Promise<boolean> {
+    // Agent kind: it dies with its page, and its removal leaves the task's
+    // activity entry alone; no task id, so keystrokes here never count as an
+    // interrupt.
+    const prompt = this.ptys.spawn({
+      id: options.id,
+      kind: 'agent',
+      file: claudePath,
+      args: [],
+      cwd: root,
+      cols: options.cols,
+      rows: options.rows,
+      env: buildClaudeEnv(options.isDark ?? true, root),
+      owner: options.sender ?? null,
+      quietExit: true,
+    });
+
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const settle = (trusted: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(poll);
+        if (trusted) {
+          this.untrustedRoots.delete(options.id);
+          if (prompt.isCurrent()) void this.ptys.remove(options.id);
+        }
+        resolve(trusted);
+      };
+      const poll = setInterval(() => {
+        void isWorkspaceTrusted(root).then((trusted) => {
+          if (trusted) settle(true);
+        });
+      }, TRUST_POLL_MS);
+      void prompt.exited.then(() => settle(false));
+    });
+  }
+
+  /**
+   * Attach to a session that belongs to no task (started outside Dash). No
+   * hooks are written — the worktree's settings file is not Dash's to edit.
+   */
+  async attachForeign(options: {
+    jobId: string;
+    cwd: string;
+    cols: number;
+    rows: number;
+    isDark?: boolean;
+    sender?: WebContents;
+  }): Promise<{ id: string }> {
+    const id = sessionPtyId(options.jobId);
+    const start = this.ptys.beginStart(id, options.sender);
+    try {
+      await this.ptys.remove(id);
+      const claudePath = await findClaudePath();
+      if (!claudePath) {
+        throw new IpcError(
+          'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
+          'UNSUPPORTED_CLI',
+        );
+      }
+      start.assertWanted();
+      this.spawnAttach({
+        id,
+        jobId: options.jobId,
+        cwd: options.cwd,
+        cols: options.cols,
+        rows: options.rows,
+        env: buildClaudeEnv(options.isDark ?? true),
+        claudePath,
+        taskId: null,
+        sender: options.sender,
+      });
+      return { id };
+    } finally {
+      start.end();
+    }
+  }
+
+  /**
+   * Stop the task's session (`claude stop`); the attach client goes with it. A
+   * start in flight is waited for first (the op queue), so the job it is about to
+   * record is the one stopped.
+   */
+  stop(taskId: string, reason: SleepReason): Promise<void> {
+    return this.ops.run(taskId, 'stop', () => this.stopNow(taskId, reason));
+  }
+
+  private async stopNow(taskId: string, reason: SleepReason): Promise<void> {
+    dropTaskInbox(taskId);
+    await this.ptys.remove(taskId, { notify: 'exit' });
+    const task = DatabaseService.getTask(taskId);
+    if (!task?.jobId) return;
+    await supervisorService.stop(task.jobId);
+    DatabaseService.markTaskSessionStopped(taskId);
+    TelemetryService.capture('session_slept', { reason });
+    devMemoryLog.event('session.slept', { taskId, reason });
+  }
+
+  /**
+   * Forget the task's session (`claude stop` + `claude rm`; the transcript is
+   * kept). Task delete uses this; the next open of an archived-then-restored
+   * task starts a fresh job that resumes the recorded session id. Waits for a
+   * start in flight first, as stop does.
+   */
+  remove(taskId: string): Promise<void> {
+    return this.ops.run(taskId, 'remove', () => this.removeNow(taskId));
+  }
+
+  private async removeNow(taskId: string): Promise<void> {
+    dropTaskInbox(taskId);
+    await this.ptys.remove(taskId);
+    const task = DatabaseService.getTask(taskId);
+    try {
+      if (!task?.jobId) return;
+      await supervisorService.stop(task.jobId).catch(() => {});
+      await supervisorService.remove(task.jobId);
+      DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+    } finally {
+      // Last: a listing during the stop or rm can make the entry again.
+      activityMonitor.unregister(taskId);
+      contextUsageService.forgetModel(taskId);
+      claudeBillingService.forget(taskId);
+    }
+  }
+
+  /**
+   * Whether a hook posted for `id` is one of Dash's task sessions (the hook
+   * server's gate). Hooks are keyed by task id and fire for a task's session
+   * whether or not an attach client is open, so a task with a recorded
+   * supervisor job is always accepted, and its activity entry made. Never while
+   * the task's session is being removed: the dying session's last hooks would
+   * bring back an entry (and a "finished" notice) for a task about to go.
+   */
+  isHookTarget(id: string): boolean {
+    if (this.ops.isRemoving(id)) return false;
+    if (this.ptys.has(id) || activityMonitor.has(id)) return true;
+    const task = DatabaseService.getTask(id);
+    if (!task?.jobId || DatabaseService.isTaskShelved(task)) return false;
+    activityMonitor.ensure(id);
+    return true;
+  }
+
+  /**
+   * Re-dispatch the task's session for a changed environment: stop and rm the
+   * job, so the next start resumes the session id in a fresh one (`fresh`: a new
+   * conversation). A start in flight is waited for, then its job restarted.
+   */
+  restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
+    return this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts));
+  }
+
+  private async restartNow(
+    taskId: string,
+    opts: { reattach?: boolean; fresh?: boolean; signal?: AbortSignal } = {},
+  ): Promise<void> {
+    const call = { signal: opts.signal };
+    // The next session reports its own inbox and mode at SessionStart, and its
+    // model at its first status line: it may run another (a model change restarts).
+    dropTaskInbox(taskId);
+    activityMonitor.clearPermissionMode(taskId);
+    contextUsageService.forgetModel(taskId);
+    await this.ptys.remove(taskId, { notify: opts.reattach ? 'reattach' : 'exit' });
+    const task = DatabaseService.getTask(taskId);
+    if (!task) return;
+    if (!task.jobId) {
+      // No job to stop; a fresh start still mustn't resume the recorded (or
+      // the folder's newest) conversation.
+      if (opts.fresh) {
+        this.freshStarts.add(taskId);
+        DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: null });
+      }
+      return;
+    }
+    let sessionId = task.sessionId;
+    try {
+      sessionId = (await supervisorService.find(task.jobId, call))?.sessionId ?? sessionId;
+    } catch {
+      // Listing unavailable — the recorded id is the best we have.
+    }
+    // Asked to, or a session that never took a turn: it has no transcript, and
+    // `--resume` of it fails the job ("source session … not found").
+    if (
+      opts.fresh ||
+      (sessionId && !fs.existsSync(sessionTranscriptPath({ ...task, jobId: null, sessionId })!))
+    ) {
+      sessionId = null;
+      this.freshStarts.add(taskId);
+    }
+    // A new conversation: the old one's context and cost no longer apply.
+    if (opts.fresh) contextUsageService.unregister(taskId);
+    await supervisorService.stop(task.jobId, call).catch(() => {});
+    await supervisorService.remove(task.jobId, call).catch(() => {});
+    opts.signal?.throwIfAborted();
+    DatabaseService.setTaskSession(taskId, { jobId: null, sessionId });
+    TelemetryService.capture('session_restarted');
+  }
+
+  /**
+   * Restart the task's session and start it again as one session start (the
+   * control API's tasks.restart). An open pane is told to re-attach, and its
+   * start waits for this one, so it attaches to the fresh job. `fresh` starts
+   * a new conversation; `prompt` is submitted as the new job's first message.
+   */
+  async restartAndStart(
+    taskId: string,
+    opts: { fresh?: boolean; prompt?: string } = {},
+  ): Promise<{ jobId: string } | { needsTrust: string }> {
+    try {
+      const { jobId } = await this.ops.queueStart(
+        taskId,
+        async (signal) => {
+          await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
+          if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
+          return this.startNow(taskId, {}, signal);
+        },
+        { deadlineMs: RESTART_START_DEADLINE_MS },
+      );
+      return { jobId };
+    } catch (err) {
+      if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
+      throw err;
+    }
+  }
+
+  /**
+   * Restart the task's job in place (`claude respawn`) so it reads its settings
+   * file again: same job, conversation and folder (verified live, 2.1.337). Only
+   * a job between turns; one that is working or asking is left as it is. An
+   * open pane re-attaches.
+   */
+  async reload(taskId: string): Promise<void> {
+    await this.ops.queueStart(
+      taskId,
+      async (signal) => {
+        await this.ptys.remove(taskId, { notify: 'reattach' });
+        return this.startNow(taskId, { reload: true }, signal);
+      },
+      { deadlineMs: RESTART_START_DEADLINE_MS },
+    );
+  }
+
+  /**
+   * Type `payload` into an agent PTY, then press Enter separately 100 ms later,
+   * so Claude Code's input handler takes the keystroke as its own event instead
+   * of part of the typed text. Resolves after the Enter.
+   */
+  private typeAndSubmit(id: string, payload: string): Promise<void> {
+    this.ptys.write(id, payload);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        this.ptys.write(id, '\r');
+        resolve();
+      }, SUBMIT_ENTER_DELAY_MS);
+    });
+  }
+
+  /** Enable remote control for a PTY: send `/rc` and watch for the URL. */
+  enableRemoteControl(id: string): void {
+    remoteControlService.startWatching(id);
+    if (this.ptys.has(id)) void this.typeAndSubmit(id, '/rc');
+  }
+
+  /**
+   * Quit: end every PTY, in parallel (about one grace window). Task sessions run
+   * on unless the stop-on-quit setting, which `claude stop`s each (best effort).
+   */
+  async quit(): Promise<void> {
+    // A start still dispatching: with stop-on-quit, its job is undone if
+    // it lands before Dash exits; without, it is recorded (sessions outlive Dash).
+    this.quitting = true;
+    const pending: Promise<void>[] = [this.ptys.killAll()];
+    // Bulk cleanup — don't rely on onExit during shutdown
+    activityMonitor.stop();
+    if (this.stopOnQuit) {
+      try {
+        for (const task of DatabaseService.getTasksWithSessions()) {
+          if (task.jobId && !task.shelved) {
+            pending.push(
+              supervisorService.stop(task.jobId).then(
+                () => {
+                  DatabaseService.markTaskSessionStopped(task.id);
+                  TelemetryService.capture('session_slept', { reason: 'quit' });
+                },
+                (err) => console.warn(`[taskSessions] stop on quit failed for ${task.name}:`, err),
+              ),
+            );
+          }
+        }
+      } catch (err) {
+        console.warn('[taskSessions] stop-on-quit lookup failed:', err);
+      }
+    }
+    await Promise.all(pending);
+  }
+}
+
+/** The app's task sessions. */
+export const taskSessionService = new TaskSessionService(ptyRegistry);

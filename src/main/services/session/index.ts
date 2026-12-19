@@ -1,4 +1,4 @@
-import { discardInitialPrompt, killAll } from './ptyManager';
+import { taskSessionService } from './TaskSessionService';
 import { sessionRollover } from './SessionRollover';
 import { supervisorService } from './SupervisorService';
 import { removeShellHistory } from './ptyShellConfig';
@@ -8,38 +8,10 @@ import { removeTaskSettings } from './taskSettings';
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export type { ActivityTiming } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
-export { isHookTarget } from './hookTarget';
-export {
-  UntrustedWorkspaceError,
-  getUntrustedRoot,
-  killByOwner,
-  persistAllMirrors,
-  ptyCounts,
-  killPtyAwait,
-  listForTask,
-  recheckWorkspaceTrust,
-  releasePageClients,
-  removeTaskSession,
-  resizePty,
-  restartAndStartTaskSession,
-  restartTaskSession,
-  refreshTaskSettings,
-  runTrustPrompt,
-  sendRemoteControl,
-  setAppIsDark,
-  setCommitAttribution,
-  setInitialPrompt,
-  setSessionAccess,
-  setStopSessionsOnQuit,
-  setTaskListChanged,
-  startDirectPty,
-  startPty,
-  startSessionAttach,
-  startTaskSession,
-  stopTaskSession,
-  writePty,
-} from './ptyManager';
-export type { SessionAccess, SessionAccessPort } from './ptyManager';
+export { ptyRegistry } from './PtyRegistry';
+export { startPty } from './shellPty';
+export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
+export type { SessionAccess, TaskSessionPorts } from './TaskSessionService';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
 export { remoteControlService } from './RemoteControlService';
 export { sessionRollover } from './SessionRollover';
@@ -63,7 +35,7 @@ export { terminalSnapshotService } from './TerminalSnapshotService';
 export function forgetSessionTask(taskId: string): void {
   const steps: readonly [string, (taskId: string) => void][] = [
     ['inbox', forgetInbox],
-    ['initial prompt', discardInitialPrompt],
+    ['initial prompt', (id) => taskSessionService.discardInitialPrompt(id)],
     ['shell history', removeShellHistory],
     ['settings file', removeTaskSettings],
   ];
@@ -84,5 +56,5 @@ export function forgetSessionTask(taskId: string): void {
 export async function disposeSession(): Promise<void> {
   sessionRollover.stop();
   supervisorService.stopPolling();
-  await killAll();
+  await taskSessionService.quit();
 }

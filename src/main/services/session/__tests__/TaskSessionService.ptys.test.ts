@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as os from 'os';
-import * as path from 'path';
 import type { Task } from '@shared/types';
 
 // What the PTY registry promises its callers: spawn env, owner, teardown and quit.
@@ -40,7 +38,6 @@ vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),
-    getTaskByPath: () => undefined,
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},
     markTaskSessionStopped: (id: string) => db.stopped.push(id),
@@ -87,10 +84,6 @@ vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
     return held ?? trust.trusted;
   },
 }));
-vi.mock('../ptyShellConfig', () => ({
-  ensureShellConfig: () => '/dash/zdotdir',
-  shellHistoryPath: (taskId: string) => path.join(os.tmpdir(), `dash-history-${taskId}`),
-}));
 
 type FakeProc = {
   file: string;
@@ -129,28 +122,24 @@ const ptySpawn = vi.fn((file: string, _args: unknown, options: FakeProc['options
   return proc;
 });
 
-import {
-  __setPtyModuleForTest,
-  __testReset,
-  hasPty,
-  killAll,
-  killByOwner,
-  killPty,
-  runTrustPrompt,
-  setSessionAccess,
-  setStopSessionsOnQuit,
-  startCommandPty,
-  startDirectPty,
-  startPty,
-  startTaskSession,
-} from '../ptyManager';
+import { TaskSessionService } from '../TaskSessionService';
+import { PtyRegistry } from '../PtyRegistry';
+
 import { activityMonitor } from '../ActivityMonitor';
 import { remoteControlService } from '../RemoteControlService';
 import { contextUsageService } from '@main/services/claude';
-import { WorkspacePortsRuntime } from '@main/services/ports';
 
-__setPtyModuleForTest({ spawn: ptySpawn });
-setSessionAccess({ sessionAccess: () => null });
+const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
+const loadPty = () =>
+  ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never, never, never])) }) as never;
+let ptys: PtyRegistry;
+let service: TaskSessionService;
+/** A fresh registry and lifecycle, on the fake node-pty. */
+function fresh(): void {
+  ptys = new PtyRegistry({ loadPty });
+  service = new TaskSessionService(ptys);
+  service.connect(PORTS);
+}
 
 function fakeOwner() {
   return { send: vi.fn(), isDestroyed: () => false };
@@ -165,7 +154,7 @@ const batched = () => vi.advanceTimersByTimeAsync(20);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  __testReset();
+  fresh();
   tasks.clear();
   spawned.length = 0;
   ptySpawn.mockClear();
@@ -174,7 +163,7 @@ beforeEach(() => {
   db.withSessions = [];
   trust.trusted = false;
   trust.held = null;
-  setStopSessionsOnQuit(false);
+  service.setStopOnQuit(false);
   tasks.set('t1', {
     id: 't1',
     projectId: 'p1',
@@ -189,7 +178,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  __testReset();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -201,33 +189,43 @@ describe('the trust prompt', () => {
     sup.dispatch.mockRejectedValueOnce(
       new sup.DispatchError('refused', 'Workspace not trusted. Run `claude` in /wt/t1 once.'),
     );
-    expect(await startTaskSession('t1')).toEqual({ needsTrust: '/wt/t1' });
+    expect(await service.start('t1')).toEqual({ needsTrust: '/wt/t1' });
   }
 
   it('accepted: true, with no exit event, and the prompt process ended', async () => {
     await refuseAsUntrusted();
     const owner = fakeOwner();
-    const accepted = runTrustPrompt({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    const accepted = service.runTrustPrompt({
+      id: 't1',
+      cols: 80,
+      rows: 24,
+      sender: owner as never,
+    });
     await flush();
     const prompt = spawned[0]!;
     expect(prompt.options.cwd).toBe('/wt/t1');
-    expect(hasPty('t1')).toBe(true);
+    expect(ptys.has('t1')).toBe(true);
     trust.trusted = true;
     await vi.advanceTimersByTimeAsync(500);
     expect(await accepted).toBe(true);
     expect(prompt.kill).toHaveBeenCalledWith('SIGTERM');
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
     expect(sent(owner, 'pty:exit:t1')).toEqual([]);
   });
 
   it('exits first: false, with no exit event', async () => {
     await refuseAsUntrusted();
     const owner = fakeOwner();
-    const declined = runTrustPrompt({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    const declined = service.runTrustPrompt({
+      id: 't1',
+      cols: 80,
+      rows: 24,
+      sender: owner as never,
+    });
     await flush();
     spawned[0]!.exit(1);
     expect(await declined).toBe(false);
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
     expect(sent(owner, 'pty:exit:t1')).toEqual([]);
   });
 
@@ -235,9 +233,9 @@ describe('the trust prompt', () => {
     await refuseAsUntrusted();
     let answer!: (trusted: boolean) => void;
     trust.held = new Promise((r) => (answer = r));
-    const declined = runTrustPrompt({ id: 't1', cols: 80, rows: 24 });
+    const declined = service.runTrustPrompt({ id: 't1', cols: 80, rows: 24 });
     await flush();
-    killPty('t1');
+    void ptys.kill('t1');
     answer(false);
     expect(await declined).toBe(false);
     expect(ptySpawn).not.toHaveBeenCalled();
@@ -249,7 +247,7 @@ describe('an attach client', () => {
 
   it("shows the banner with Dash's 7 in place of Claude's shield", async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     spawned[0]!.emit(shield);
     await batched();
     const [shown] = sent(owner, 'pty:data:t1') as string[];
@@ -259,10 +257,10 @@ describe('an attach client', () => {
 
   it("a replaced client's output never reaches the pane", async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     const old = spawned[0]!;
     old.kill.mockImplementation(() => {}); // still exiting while the new one starts
-    const next = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    const next = service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     old.emit('from the old client\r\n');
     old.exit();
     await next;
@@ -277,74 +275,37 @@ describe('an attach client', () => {
   it('exiting by itself sends its exit, after its output, and unregisters remote control', async () => {
     const owner = fakeOwner();
     const unregister = vi.spyOn(remoteControlService, 'unregister');
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     spawned[0]!.emit(shield);
     spawned[0]!.exit(3);
     expect(owner.send.mock.calls.map(([c]) => c)).toEqual(['pty:data:t1', 'pty:exit:t1']);
     expect(sent(owner, 'pty:exit:t1')).toEqual([{ exitCode: 3 }]);
     expect(unregister).toHaveBeenCalledWith('t1');
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
   });
 });
 
-describe('a shell', () => {
-  it("spawns with no host terminal's identity or Electron's flags, and with Dash's own env", async () => {
-    vi.stubEnv('SHELL', '/bin/zsh');
-    vi.stubEnv('WARP_SESSION_ID', 'w1');
-    vi.stubEnv('TERM_SESSION_ID', 'term-1');
-    vi.stubEnv('ELECTRON_RUN_AS_NODE', '1');
-    vi.spyOn(WorkspacePortsRuntime, 'getEnvForWorktree').mockReturnValue({ WEB_PORT: '3001' });
-    await startPty({ id: 'shell:t1', cwd: '/wt/t1', cols: 80, rows: 24 });
-    const { env } = spawned[0]!.options;
-    expect(env.WARP_SESSION_ID).toBeUndefined();
-    expect(env.TERM_SESSION_ID).toBeUndefined();
-    expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
-    expect(env.ZDOTDIR).toBe('/dash/zdotdir');
-    expect(env.DASH_HISTFILE).toBe(path.join(os.tmpdir(), 'dash-history-t1'));
-    expect(env.WEB_PORT).toBe('3001');
-    vi.unstubAllEnvs();
+function spawnPlain(id: string, kind: 'shell' | 'service', owner: Owner | null): void {
+  ptys.spawn({
+    id,
+    kind,
+    file: '/bin/sh',
+    args: [],
+    cwd: '/tmp',
+    cols: 80,
+    rows: 24,
+    env: {},
+    owner: owner as never,
+    taskId: 't1',
   });
-
-  it('a reattach sends output still batched to the old owner, then belongs to the new one', async () => {
-    vi.useRealTimers(); // the mirror serializes on a real timer
-    const batched = () => new Promise((r) => setTimeout(r, 20));
-    const before = fakeOwner();
-    const after = fakeOwner();
-    await startPty({ id: 'shell:t1', cwd: '/tmp', cols: 80, rows: 24, sender: before as never });
-    spawned[0]!.emit('early\r\n');
-    const adopted = await startPty({
-      id: 'shell:t1',
-      cwd: '/tmp',
-      cols: 80,
-      rows: 24,
-      sender: after as never,
-    });
-    expect(adopted).toMatchObject({ reattached: true });
-    expect(adopted.serializedState).toContain('early');
-    expect(sent(before, 'pty:data:shell:t1')).toEqual(['early\r\n']);
-    spawned[0]!.emit('late\r\n');
-    await batched();
-    expect(sent(after, 'pty:data:shell:t1')).toEqual(['late\r\n']);
-    expect(sent(before, 'pty:data:shell:t1')).toEqual(['early\r\n']);
-  });
-});
+}
 
 /** An agent, a shell and a service, all owned by `owner`. */
 async function spawnEveryKind(owner: Owner | null): Promise<void> {
   const sender = (owner ?? undefined) as never;
-  await startDirectPty({ id: 't1', cols: 80, rows: 24, sender });
-  await startPty({ id: 'shell:t1', cwd: '/tmp', cols: 80, rows: 24, sender });
-  await startCommandPty({
-    id: 'service:t1:web',
-    command: '/bin/sh',
-    args: ['-c', 'true'],
-    cwd: '/tmp',
-    cols: 80,
-    rows: 24,
-    owner: owner as never,
-    taskId: 't1',
-    featureId: 'web',
-  });
+  await service.attach({ id: 't1', cols: 80, rows: 24, sender });
+  spawnPlain('shell:t1', 'shell', owner);
+  spawnPlain('service:t1:web', 'service', owner);
   expect(spawned).toHaveLength(3);
 }
 
@@ -352,15 +313,15 @@ describe('removing a PTY', () => {
   it('a window closing ends every kind it owns, and leaves the rest', async () => {
     const owner = fakeOwner();
     await spawnEveryKind(owner);
-    await startPty({ id: 'shell:t2', cwd: '/tmp', cols: 80, rows: 24 });
-    killByOwner(owner as never);
+    spawnPlain('shell:t2', 'shell', null);
+    ptys.killByOwner(owner as never);
     expect(spawned.slice(0, 3).map((p) => p.kill.mock.calls)).toEqual([
       [['SIGTERM']],
       [['SIGHUP']],
       [['SIGTERM']],
     ]);
-    expect(['t1', 'shell:t1', 'service:t1:web'].some(hasPty)).toBe(false);
-    expect(hasPty('shell:t2')).toBe(true);
+    expect(['t1', 'shell:t1', 'service:t1:web'].some((id) => ptys.has(id))).toBe(false);
+    expect(ptys.has('shell:t2')).toBe(true);
   });
 
   it("a shell or service's activity, context usage and remote control go by its id; an agent's session keeps them", async () => {
@@ -368,7 +329,7 @@ describe('removing a PTY', () => {
     const activity = vi.spyOn(activityMonitor, 'unregister');
     const context = vi.spyOn(contextUsageService, 'unregister');
     const remote = vi.spyOn(remoteControlService, 'unregister');
-    for (const id of ['t1', 'shell:t1', 'service:t1:web']) killPty(id);
+    for (const id of ['t1', 'shell:t1', 'service:t1:web']) void ptys.kill(id);
     expect(activity.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
     expect(context.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
     expect(remote.mock.calls).toEqual([['t1'], ['shell:t1'], ['service:t1:web']]);
@@ -379,20 +340,20 @@ describe('quit', () => {
   it('ends every kind; sessions run on', async () => {
     await spawnEveryKind(null);
     db.withSessions = [{ id: 't1', name: 'T1', jobId: 'job-1', shelved: false }];
-    await killAll();
+    await service.quit();
     expect(spawned.map((p) => p.kill.mock.calls.length)).toEqual([1, 1, 1]);
-    expect(['t1', 'shell:t1', 'service:t1:web'].some(hasPty)).toBe(false);
+    expect(['t1', 'shell:t1', 'service:t1:web'].some((id) => ptys.has(id))).toBe(false);
     expect(sup.stop).not.toHaveBeenCalled();
   });
 
   it('with stop-on-quit, stops and marks each job but a shelved one', async () => {
-    setStopSessionsOnQuit(true);
+    service.setStopOnQuit(true);
     db.withSessions = [
       { id: 't1', name: 'T1', jobId: 'job-1', shelved: false },
       { id: 't2', name: 'T2', jobId: 'job-2', shelved: true },
       { id: 't3', name: 'T3', jobId: null, shelved: false },
     ];
-    await killAll();
+    await service.quit();
     expect(sup.stop.mock.calls.map(([jobId]) => jobId)).toEqual(['job-1']);
     expect(db.stopped).toEqual(['t1']);
   });

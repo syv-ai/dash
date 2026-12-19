@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { __testReset, startCommandPty, startPty, killPty, readPtyText } from '../ptyManager';
+import { ptyRegistry } from '../PtyRegistry';
+import { startCommandPty, startPty } from '../shellPty';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -14,7 +15,7 @@ function fakeSender() {
 async function printed(id: string, text: string): Promise<void> {
   await vi.waitFor(
     async () => {
-      expect(await readPtyText(id, 24)).toContain(text);
+      expect(await ptyRegistry.readText(id, 24)).toContain(text);
     },
     { timeout: 5_000, interval: 25 },
   );
@@ -25,6 +26,7 @@ const IDS: string[] = [];
 function spawnService(id: string, command: string): Promise<unknown> {
   IDS.push(id);
   return startCommandPty({
+    kind: 'service',
     id,
     command: '/bin/sh',
     args: ['-c', command],
@@ -39,8 +41,8 @@ function spawnService(id: string, command: string): Promise<unknown> {
 }
 
 afterEach(() => {
-  for (const id of IDS.splice(0)) killPty(id);
-  __testReset();
+  for (const id of IDS.splice(0)) void ptyRegistry.kill(id);
+  void ptyRegistry.killAll();
 });
 
 describe('PTY mirror', () => {
@@ -85,7 +87,7 @@ describe('PTY mirror', () => {
   it('readPtyText returns the mirror as plain text, null for an unknown PTY', async () => {
     await spawnService('service:t1:text', 'printf "\\033[32mgreen\\033[0m\\nplain\\n"; sleep 5');
     await printed('service:t1:text', 'plain');
-    expect(await readPtyText('service:t1:text', 2)).toBe('green\nplain');
-    expect(await readPtyText('service:t1:none', 2)).toBeNull();
+    expect(await ptyRegistry.readText('service:t1:text', 2)).toBe('green\nplain');
+    expect(await ptyRegistry.readText('service:t1:none', 2)).toBeNull();
   }, 10_000);
 });

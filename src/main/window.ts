@@ -1,6 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import * as path from 'path';
-import { killByOwner, releasePageClients } from '@main/services/session';
+import { ptyRegistry } from '@main/services/session';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
@@ -56,11 +56,11 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
 
   const page = mainWindow.webContents;
   // Kill the PTYs this window owns on close (⌘W on macOS).
-  mainWindow.on('close', () => killByOwner(page));
+  mainWindow.on('close', () => ptyRegistry.killByOwner(page));
   // A reload or a crash drops the page that started the agent panes' attach
   // clients, and the next page never re-adopts them (shells it does). Released
   // at the commit of the next page, before its scripts run.
-  onPageEnd(page, () => releasePageClients(page));
+  onPageEnd(page, () => ptyRegistry.releasePage(page));
   // A wizard's toast dies with the renderer, so tear every wizard down (and
   // clear the session suppression set) and the fresh renderer re-offers
   // anything still relevant.

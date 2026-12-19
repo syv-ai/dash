@@ -3,16 +3,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { WorkspacePortsRuntime } from '@main/services/ports';
-import {
-  __testReset,
-  startCommandPty,
-  startPty,
-  killPty,
-  killPtyAwait,
-  killAll,
-  hasPty,
-  readPtyText,
-} from '../ptyManager';
+import { ptyRegistry } from '../PtyRegistry';
+import { startCommandPty, startPty } from '../shellPty';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -33,7 +25,7 @@ const IDS: string[] = [];
 async function printed(id: string, text: string): Promise<void> {
   await vi.waitFor(
     async () => {
-      expect(await readPtyText(id, 24)).toContain(text);
+      expect(await ptyRegistry.readText(id, 24)).toContain(text);
     },
     { timeout: 5_000, interval: 25 },
   );
@@ -42,6 +34,7 @@ async function printed(id: string, text: string): Promise<void> {
 async function spawnSleep(id: string, script = 'sleep 30') {
   IDS.push(id);
   await startCommandPty({
+    kind: 'service',
     id,
     command: '/bin/sh',
     args: ['-c', script],
@@ -57,38 +50,38 @@ async function spawnSleep(id: string, script = 'sleep 30') {
 }
 
 afterEach(() => {
-  for (const id of IDS.splice(0)) killPty(id);
-  __testReset();
+  for (const id of IDS.splice(0)) void ptyRegistry.kill(id);
+  void ptyRegistry.killAll();
 });
 
 describe('killPtyAwait (graceful kill)', () => {
   it('resolves only after the process is gone, and removes it from the registry', async () => {
     await spawnSleep('service:t1:graceful');
-    expect(hasPty('service:t1:graceful')).toBe(true);
+    expect(ptyRegistry.has('service:t1:graceful')).toBe(true);
 
-    await killPtyAwait('service:t1:graceful');
+    await ptyRegistry.kill('service:t1:graceful');
 
-    expect(hasPty('service:t1:graceful')).toBe(false);
+    expect(ptyRegistry.has('service:t1:graceful')).toBe(false);
   });
 
   it('exits a SIGTERM-respecting child well within the grace window', async () => {
     await spawnSleep('service:t1:fast');
     const start = Date.now();
-    await killPtyAwait('service:t1:fast');
+    await ptyRegistry.kill('service:t1:fast');
     // `sleep` dies on SIGTERM immediately — must not wait out the 3s grace.
     expect(Date.now() - start).toBeLessThan(1500);
   });
 
   it('resolves immediately when the id is unknown', async () => {
-    await expect(killPtyAwait('service:t1:nope')).resolves.toBeUndefined();
+    await expect(ptyRegistry.kill('service:t1:nope')).resolves.toBeUndefined();
   });
 
   it('killAll awaits every child and empties the registry', async () => {
     await spawnSleep('service:t1:a');
     await spawnSleep('service:t1:b');
-    await killAll();
-    expect(hasPty('service:t1:a')).toBe(false);
-    expect(hasPty('service:t1:b')).toBe(false);
+    await ptyRegistry.killAll();
+    expect(ptyRegistry.has('service:t1:a')).toBe(false);
+    expect(ptyRegistry.has('service:t1:b')).toBe(false);
   });
 
   it.runIf(process.platform !== 'win32')(
@@ -106,7 +99,7 @@ describe('killPtyAwait (graceful kill)', () => {
         await startPty({ id: 'shell:t1', cwd: home, cols: 80, rows: 24 });
         await printed('shell:t1', 'ready$');
         const start = Date.now();
-        await killPtyAwait('shell:t1');
+        await ptyRegistry.kill('shell:t1');
         expect(Date.now() - start).toBeLessThan(1_000);
       } finally {
         vi.unstubAllEnvs();
@@ -126,7 +119,7 @@ describe('killPtyAwait (graceful kill)', () => {
         `trap 'echo > ${ran}; exit 0' TERM; echo READY; while :; do sleep 0.05; done`,
       );
       await printed('service:t1:trap', 'READY');
-      await killPtyAwait('service:t1:trap');
+      await ptyRegistry.kill('service:t1:trap');
       expect(fs.existsSync(ran)).toBe(true);
       fs.rmSync(path.dirname(ran), { recursive: true, force: true });
     },

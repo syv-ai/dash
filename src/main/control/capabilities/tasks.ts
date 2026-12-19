@@ -82,7 +82,7 @@ export interface TaskCapabilityDeps {
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(projectPath: string, pluginDirs: string[]): Promise<AgentDefinition[]>;
-  /** One session start (restartAndStartTaskSession), so an open pane re-attaches.
+  /** One session start (taskSessionService.restartAndStart), so an open pane re-attaches.
    *  `fresh`: a new conversation; `prompt`: the new job's first message. */
   restartSession(
     id: string,

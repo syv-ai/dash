@@ -12,7 +12,7 @@ import {
 } from '@main/services/claude';
 import { notifyDesktop } from '@main/utils/appWindow';
 import { systemHealthService } from '@main/services/health';
-import { setAppIsDark, setCommitAttribution, setStopSessionsOnQuit } from '@main/services/session';
+import { taskSessionService } from '@main/services/session';
 import type { ControlPort, LinksPort } from './ports';
 import { on } from './handle';
 
@@ -42,13 +42,16 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     },
     commitAttribution: {
       schema: z.string().nullable(),
-      apply: (value) => setCommitAttribution(value ?? undefined),
+      apply: (value) => taskSessionService.setCommitAttribution(value ?? undefined),
     },
     claudeEnvVars: { schema: z.record(z.string(), z.string()), apply: setClaudeEnvVars },
     syncShellEnv: { schema: z.boolean(), apply: setSyncShellEnv },
     defaultEffort: { schema: taskEffortSchema.nullable(), apply: setDefaultEffort },
-    stopSessionsOnQuit: { schema: z.boolean(), apply: setStopSessionsOnQuit },
-    isDark: { schema: z.boolean(), apply: setAppIsDark },
+    stopSessionsOnQuit: {
+      schema: z.boolean(),
+      apply: (enabled) => taskSessionService.setStopOnQuit(enabled),
+    },
+    isDark: { schema: z.boolean(), apply: (isDark) => taskSessionService.setAppIsDark(isDark) },
     themeSource: {
       schema: z.enum(['system', 'light', 'dark']),
       apply: (source) => {

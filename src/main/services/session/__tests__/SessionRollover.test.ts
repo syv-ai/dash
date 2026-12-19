@@ -22,11 +22,11 @@ vi.mock('@main/db', () => ({
   },
 }));
 
-const pty = vi.hoisted(() => ({
-  reloadTaskSession: vi.fn(async (_taskId: string) => {}),
-  refreshTaskSettings: vi.fn((_taskId: string) => true),
+const sessions = vi.hoisted(() => ({
+  reload: vi.fn(async (_taskId: string) => {}),
+  refreshSettings: vi.fn((_taskId: string) => true),
 }));
-vi.mock('../ptyManager', () => pty);
+vi.mock('../TaskSessionService', () => ({ taskSessionService: sessions }));
 vi.mock('../taskSettings', () => ({ TASK_SETTINGS_GENERATION: 1 }));
 
 import { sessionRollover } from '../SessionRollover';
@@ -45,8 +45,8 @@ beforeEach(() => {
   sessionRollover.stop();
   db.tasks = [];
   sup.rows = [];
-  pty.reloadTaskSession.mockReset().mockResolvedValue(undefined);
-  pty.refreshTaskSettings.mockReset().mockReturnValue(true);
+  sessions.reload.mockReset().mockResolvedValue(undefined);
+  sessions.refreshSettings.mockReset().mockReturnValue(true);
   sessionRollover.start();
 });
 
@@ -55,13 +55,13 @@ describe('sessionRollover', () => {
     db.tasks = [task('a')];
     listed([{ id: 'job-a', pid: 1, status: 'busy' }]);
     await settle();
-    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
+    expect(sessions.reload).not.toHaveBeenCalled();
     listed([{ id: 'job-a', pid: 1, status: 'waiting' }]);
     await settle();
-    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
+    expect(sessions.reload).not.toHaveBeenCalled();
     listed([{ id: 'job-a', pid: 1, status: 'idle' }]);
     await settle();
-    expect(pty.reloadTaskSession.mock.calls).toEqual([['a']]);
+    expect(sessions.reload.mock.calls).toEqual([['a']]);
   });
 
   it('leaves a job on the current file, a shelved task and a job no longer listed', async () => {
@@ -75,16 +75,16 @@ describe('sessionRollover', () => {
       { id: 'job-shelved', pid: 2, status: 'idle' },
     ]);
     await settle();
-    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
-    expect(pty.refreshTaskSettings).not.toHaveBeenCalled();
+    expect(sessions.reload).not.toHaveBeenCalled();
+    expect(sessions.refreshSettings).not.toHaveBeenCalled();
   });
 
   it("rewrites a sleeping job's file instead of waking it: its wake reads it", async () => {
     db.tasks = [task('asleep')];
     listed([{ id: 'job-asleep', state: 'stopped' }]);
     await settle();
-    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
-    expect(pty.refreshTaskSettings.mock.calls).toEqual([['asleep']]);
+    expect(sessions.reload).not.toHaveBeenCalled();
+    expect(sessions.refreshSettings.mock.calls).toEqual([['asleep']]);
     expect(db.tasks[0]!.settingsGeneration).toBe(1);
   });
 
@@ -92,15 +92,15 @@ describe('sessionRollover', () => {
     db.tasks = [task('starting')];
     listed([{ id: 'job-starting', status: 'idle' }]);
     await settle();
-    expect(pty.reloadTaskSession).not.toHaveBeenCalled();
+    expect(sessions.reload).not.toHaveBeenCalled();
     expect(db.tasks[0]!.settingsGeneration).toBe(0);
     listed([{ id: 'job-starting', pid: 9, status: 'idle' }]);
     await settle();
-    expect(pty.reloadTaskSession.mock.calls).toEqual([['starting']]);
+    expect(sessions.reload.mock.calls).toEqual([['starting']]);
   });
 
   it('keeps a sleeping job behind while its file cannot be written', async () => {
-    pty.refreshTaskSettings.mockReturnValue(false);
+    sessions.refreshSettings.mockReturnValue(false);
     db.tasks = [task('asleep')];
     listed([{ id: 'job-asleep', state: 'stopped' }]);
     expect(db.tasks[0]!.settingsGeneration).toBe(0);
@@ -114,19 +114,19 @@ describe('sessionRollover', () => {
       { id: 'job-b', pid: 2, status: 'idle' },
     ];
     let release!: () => void;
-    pty.reloadTaskSession.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    sessions.reload.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
     sessionRollover.start();
     await settle();
-    expect(pty.reloadTaskSession.mock.calls).toEqual([['a']]);
+    expect(sessions.reload.mock.calls).toEqual([['a']]);
     release();
     await settle();
-    expect(pty.reloadTaskSession.mock.calls).toEqual([['a'], ['b']]);
+    expect(sessions.reload.mock.calls).toEqual([['a'], ['b']]);
   });
 
   it('tries a job whose reload failed once per run, and one a turn got ahead of again', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     db.tasks = [task('fails'), task('raced')];
-    pty.reloadTaskSession.mockImplementation(async (id) => {
+    sessions.reload.mockImplementation(async (id) => {
       if (id === 'fails') throw new Error('respawn failed');
     });
     const rows = [
@@ -138,6 +138,6 @@ describe('sessionRollover', () => {
     listed(rows);
     await settle();
     // 'raced' came back without a reload (still generation 0), so it goes again.
-    expect(pty.reloadTaskSession.mock.calls.map(([id]) => id)).toEqual(['fails', 'raced', 'raced']);
+    expect(sessions.reload.mock.calls.map(([id]) => id)).toEqual(['fails', 'raced', 'raced']);
   });
 });

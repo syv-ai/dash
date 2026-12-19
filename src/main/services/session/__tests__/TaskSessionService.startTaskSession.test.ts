@@ -120,26 +120,13 @@ vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
 }));
 
 const ptySpawn = vi.hoisted(() => vi.fn());
-vi.mock('node-pty', () => ({ spawn: ptySpawn }));
 
-import {
-  startTaskSession,
-  reloadTaskSession,
-  refreshTaskSettings,
-  setCommitAttribution,
-  getUntrustedRoot,
-  setInitialPrompt,
-  recheckWorkspaceTrust,
-  setAppIsDark,
-  setSessionAccess,
-  setTaskListChanged,
-  __testReset,
-} from '../ptyManager';
+import { TaskSessionService, type TaskSessionPorts } from '../TaskSessionService';
+import { PtyRegistry } from '../PtyRegistry';
 
 const listChanges: string[] = [];
-setTaskListChanged((projectId) => listChanges.push(projectId));
-
-setSessionAccess({
+const PORTS: TaskSessionPorts = {
+  taskListChanged: (projectId) => void listChanges.push(projectId),
   sessionAccess: (task) =>
     task.dashAccess
       ? {
@@ -149,7 +136,14 @@ setSessionAccess({
           dashctl: '/u/control/bin/dashctl',
         }
       : null,
-});
+};
+const loadPty = () => ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never])) }) as never;
+let service: TaskSessionService;
+/** A fresh lifecycle, on the fake node-pty. */
+function fresh(): void {
+  service = new TaskSessionService(new PtyRegistry({ loadPty }));
+  service.connect(PORTS);
+}
 import { activityMonitor } from '../ActivityMonitor';
 
 function seed(over: Partial<Task> = {}): Task {
@@ -178,7 +172,7 @@ function seed(over: Partial<Task> = {}): Task {
 const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
 
 beforeEach(() => {
-  __testReset();
+  fresh();
   tasks.clear();
   taskEnvs.clear();
   listChanges.length = 0;
@@ -198,7 +192,7 @@ beforeEach(() => {
 describe('startTaskSession', () => {
   it('dispatches with the task settings from the DB and spawns no PTY', async () => {
     seed();
-    const result = await startTaskSession('t1');
+    const result = await service.start('t1');
     expect(result).toEqual({ jobId: 'job-new' });
     expect(sup.dispatch.mock.calls.map((c) => c[0])).toContainEqual(
       expect.objectContaining({
@@ -219,20 +213,20 @@ describe('startTaskSession', () => {
   it("dispatches the task's own effort over Settings' default, and the default when it has none", async () => {
     defaultEffort.value = 'high';
     seed({ effort: 'ultracode', addDirs: ['/lib'], extraArgs: '--chrome' });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ effort: 'ultracode', addDirs: ['/lib'], extraArgs: '--chrome' }),
     );
-    __testReset();
+    fresh();
     seed({ effort: null });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(expect.objectContaining({ effort: 'high' }));
   });
 
   it('reuses a live job without dispatching', async () => {
     seed({ jobId: 'job-live' });
     sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-old', pid: 7 });
-    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
     expect(sup.dispatch).not.toHaveBeenCalled();
     expect(sup.respawn).not.toHaveBeenCalled();
   });
@@ -241,7 +235,7 @@ describe('startTaskSession', () => {
     seed({ jobId: 'job-live' });
     // The listing's cwd follows the session; the job is still the task's.
     sup.find.mockResolvedValueOnce({ cwd: '/wt/other-task', sessionId: 'sess-old', pid: 7 });
-    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
     expect(sup.stop).not.toHaveBeenCalled();
     expect(sup.remove).not.toHaveBeenCalled();
     expect(sup.dispatch).not.toHaveBeenCalled();
@@ -250,7 +244,7 @@ describe('startTaskSession', () => {
   it('replaces a job left in the folder Dash moved the task out of, resuming its session', async () => {
     seed({ jobId: 'job-old', previousPath: '/old/fix-login' });
     sup.find.mockResolvedValueOnce({ cwd: '/old/fix-login', sessionId: 'sess-there', pid: 7 });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(jobsOf(sup.remove)).toContain('job-old');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ cwd: '/wt/fix-login', resumeSessionId: 'sess-there' }),
@@ -264,12 +258,12 @@ describe('startTaskSession', () => {
       sessionId: 'sess-old',
       state: 'stopped',
     });
-    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+    expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
     expect(jobsOf(sup.respawn)).toContain('job-live');
     expect(sup.dispatch).not.toHaveBeenCalled();
     sup.respawn.mockClear();
     sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, state: 'working' });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(sup.respawn).not.toHaveBeenCalled();
   });
 
@@ -281,7 +275,7 @@ describe('startTaskSession', () => {
         // Its file is current before the job reads it.
         expect(settingsWrites).toHaveLength(1);
       });
-      await reloadTaskSession('t1');
+      await service.reload('t1');
       expect(jobsOf(sup.respawn)).toEqual(['job-live']);
       expect(sup.stop).not.toHaveBeenCalled();
       expect(sup.dispatch).not.toHaveBeenCalled();
@@ -291,7 +285,7 @@ describe('startTaskSession', () => {
     it.each(['busy', 'waiting'])('is left alone while it is %s', async (status) => {
       seed({ jobId: 'job-live' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status });
-      await reloadTaskSession('t1');
+      await service.reload('t1');
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(generations.has('t1')).toBe(false);
     });
@@ -299,20 +293,20 @@ describe('startTaskSession', () => {
     it('is not restarted by a plain start, which only attaches', async () => {
       seed({ jobId: 'job-live' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-      await startTaskSession('t1');
+      await service.start('t1');
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(generations.has('t1')).toBe(false);
     });
 
     it('counts as current once dispatched, woken, or asleep with its file rewritten', async () => {
       seed();
-      await startTaskSession('t1');
+      await service.start('t1');
       expect(generations.get('t1')).toBe(1);
 
       generations.clear();
       seed({ jobId: 'job-live' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', state: 'stopped' });
-      await reloadTaskSession('t1');
+      await service.reload('t1');
       // Asleep: nothing to restart, and its wake reads the file written just now.
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(generations.get('t1')).toBe(1);
@@ -323,7 +317,7 @@ describe('startTaskSession', () => {
       settingsDisk.error = new Error('ENOSPC');
       seed({ jobId: 'job-live' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
-      await expect(reloadTaskSession('t1')).rejects.toThrow(/session settings/);
+      await expect(service.reload('t1')).rejects.toThrow(/session settings/);
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(generations.has('t1')).toBe(false);
     });
@@ -331,20 +325,20 @@ describe('startTaskSession', () => {
 
   it('returns needsTrust for an untrusted folder and keeps the first prompt', async () => {
     seed();
-    setInitialPrompt('t1', 'do the thing');
+    service.setInitialPrompt('t1', 'do the thing');
     sup.dispatch.mockRejectedValueOnce(
       new sup.DispatchError(
         'refused',
         'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
       ),
     );
-    expect(await startTaskSession('t1')).toEqual({ needsTrust: '/wt/fix-login' });
-    expect(getUntrustedRoot('t1')).toBe('/wt/fix-login');
+    expect(await service.start('t1')).toEqual({ needsTrust: '/wt/fix-login' });
+    expect(service.untrustedRoot('t1')).toBe('/wt/fix-login');
     // No session started: no activity entry left behind.
     expect(activityMonitor.has('t1')).toBe(false);
 
     // The next dispatch (after the trust prompt) still carries the prompt.
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ prompt: 'do the thing' }),
     );
@@ -358,29 +352,29 @@ describe('startTaskSession', () => {
         'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
       ),
     );
-    await startTaskSession('t1');
-    expect(getUntrustedRoot('t1')).toBe('/wt/fix-login');
+    await service.start('t1');
+    expect(service.untrustedRoot('t1')).toBe('/wt/fix-login');
     // Trusted elsewhere (e.g. `claude` run in the folder), then started again.
-    await startTaskSession('t1');
-    expect(getUntrustedRoot('t1')).toBeUndefined();
+    await service.start('t1');
+    expect(service.untrustedRoot('t1')).toBeUndefined();
   });
 
   it('marks the task busy after a dispatch that carries the first prompt', async () => {
     seed();
-    setInitialPrompt('t1', 'do the thing');
-    await startTaskSession('t1');
+    service.setInitialPrompt('t1', 'do the thing');
+    await service.start('t1');
     expect(activityMonitor.getAll()['t1']?.state).toBe('busy');
   });
 
   it('leaves a dispatch without a prompt idle', async () => {
     seed();
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(activityMonitor.getAll()['t1']?.state).toBe('idle');
   });
 
   it("dispatches with the task's settings file: its env, and dashctl with Dash access", async () => {
     seed({ dashAccess: true });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(settingsWrites).toEqual([
       [
         't1',
@@ -413,14 +407,14 @@ describe('startTaskSession', () => {
       denyInsteadOfPrompting: true,
     });
     taskEnvs.set('t1', { env: { SEAT: 'lead', DASH_CALLER: 'spoof' }, unreadable: [] });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(settingsWrites[0]![1]).toMatchObject({
       permissions: { allow: ['Bash(dashctl tasks get:*)'], denyInsteadOfPrompting: true },
       env: { SEAT: 'lead', WEB_PORT: '3001', DASH_CALLER: 'task:t1', DASH_TOKEN: 'tok' },
     });
     supported.denyVersion = false;
     tasks.set('t1', { ...tasks.get('t1')!, jobId: null });
-    await startTaskSession('t1');
+    await service.start('t1');
     supported.denyVersion = true;
     expect(settingsWrites[1]![1]).toMatchObject({
       permissions: { allow: ['Bash(dashctl tasks get:*)'] },
@@ -435,7 +429,7 @@ describe('startTaskSession', () => {
     it('refuses a dispatch, naming the values, and tells the task list', async () => {
       seed({ env: { SEAT: 'saved', API_URL: 'saved', TEAM: 'saved' } });
       unreadable();
-      await expect(startTaskSession('t1')).rejects.toMatchObject({
+      await expect(service.start('t1')).rejects.toMatchObject({
         code: 'ENV_UNREADABLE',
         message: expect.stringMatching(
           /^Dash can't read the values of API_URL and TEAM: .* them again/,
@@ -450,7 +444,7 @@ describe('startTaskSession', () => {
       seed({ jobId: 'job-live' });
       unreadable();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
-      await expect(startTaskSession('t1')).rejects.toMatchObject({ code: 'ENV_UNREADABLE' });
+      await expect(service.start('t1')).rejects.toMatchObject({ code: 'ENV_UNREADABLE' });
       expect(sup.respawn).not.toHaveBeenCalled();
     });
 
@@ -458,7 +452,7 @@ describe('startTaskSession', () => {
       seed({ jobId: 'job-live', env: { SEAT: 'saved', API_URL: 'saved', TEAM: 'saved' } });
       unreadable();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
       expect(settingsWrites).toEqual([]);
       expect(listChanges).toEqual(['p1']);
     });
@@ -470,19 +464,19 @@ describe('startTaskSession', () => {
       });
       unreadable();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      await startTaskSession('t1');
+      await service.start('t1');
       expect(listChanges).toEqual([]);
       tasks.set('t1', { ...tasks.get('t1')!, env: { SEAT: 'unreadable' } });
       taskEnvs.set('t1', { env: { SEAT: 'lead' }, unreadable: [] });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      await startTaskSession('t1');
+      await service.start('t1');
       expect(listChanges).toEqual(['p1']);
     });
   });
 
   it("re-injects the task's own context on clear and compact from its settings file", async () => {
     seed({ contextPrompt: 'Issue #7: fix login' });
-    await startTaskSession('t1');
+    await service.start('t1');
     const starts = (
       settingsWrites[0]![1] as {
         hooks: { SessionStart: Array<{ matcher: string; hooks: Array<{ command: string }> }> };
@@ -502,27 +496,27 @@ describe('startTaskSession', () => {
 
     it('refuses a dispatch, and keeps the first prompt for the start that works', async () => {
       seed();
-      setInitialPrompt('t1', 'fix the login');
-      await expect(startTaskSession('t1')).rejects.toThrow(/session settings.*ENOSPC/);
+      service.setInitialPrompt('t1', 'fix the login');
+      await expect(service.start('t1')).rejects.toThrow(/session settings.*ENOSPC/);
       expect(sup.dispatch).not.toHaveBeenCalled();
       settingsDisk.error = null;
-      await startTaskSession('t1');
+      await service.start('t1');
       expect(sup.dispatch.mock.lastCall?.[0]).toMatchObject({ prompt: 'fix the login' });
     });
 
     it('refuses to wake a stopped job, and leaves a running one attached', async () => {
       seed({ jobId: 'job-live' });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
-      await expect(startTaskSession('t1')).rejects.toThrow(/session settings/);
+      await expect(service.start('t1')).rejects.toThrow(/session settings/);
       expect(sup.respawn).not.toHaveBeenCalled();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
     });
   });
 
   it("rewrites a task's settings file with its context as it is now, for its next respawn", () => {
     seed({ jobId: 'job-live', contextPrompt: 'Issue #7: fix login' });
-    refreshTaskSettings('t1');
+    service.refreshSettings('t1');
     expect(JSON.stringify(settingsWrites)).toContain(
       Buffer.from('Issue #7: fix login').toString('base64').slice(0, 16),
     );
@@ -531,24 +525,24 @@ describe('startTaskSession', () => {
 
   it('writes no settings file for a task without a job: its first start does', () => {
     seed({ contextPrompt: 'Issue #7: fix login' });
-    refreshTaskSettings('t1');
+    service.refreshSettings('t1');
     expect(settingsWrites).toEqual([]);
   });
 
   it("rewrites every task with a job's settings file when commit attribution changes", () => {
     seed({ jobId: 'job-live' });
     seed({ id: 't2', jobId: null });
-    setCommitAttribution('Co-Authored-By: Someone <s@example.com>');
+    service.setCommitAttribution('Co-Authored-By: Someone <s@example.com>');
     expect(settingsWrites.map(([id]) => id)).toEqual(['t1']);
     expect(settingsWrites[0]![1]).toMatchObject({
       attribution: { commit: expect.stringContaining('Someone') },
     });
-    setCommitAttribution(undefined);
+    service.setCommitAttribution(undefined);
   });
 
   it('reads Dash access from the row at each start, so a restart after a toggle sees it', async () => {
     seed({ dashAccess: false });
-    await startTaskSession('t1');
+    await service.start('t1');
     // Its hooks even without access: they are how the session reports.
     expect(settingsWrites[0]![1]).toMatchObject({
       env: { WEB_PORT: '3001' },
@@ -556,7 +550,7 @@ describe('startTaskSession', () => {
     });
     expect(settingsWrites[0]![1]).not.toHaveProperty('permissions');
     tasks.set('t1', { ...tasks.get('t1')!, dashAccess: true, jobId: null });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(settingsWrites[1]![1]).toMatchObject({ env: { DASH_CALLER: 'task:t1' } });
   });
 
@@ -566,7 +560,7 @@ describe('startTaskSession', () => {
     sup.respawn.mockImplementationOnce(async () => {
       expect(settingsWrites).toHaveLength(1);
     });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(jobsOf(sup.respawn)).toContain('job-live');
     // Its hooks even without access: they are how the session reports.
     expect(settingsWrites[0]![1]).toMatchObject({
@@ -578,10 +572,10 @@ describe('startTaskSession', () => {
 
   it('uses the last isDark a pane passed when the caller gives none', async () => {
     seed();
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(envCalls.at(-1)).toEqual([true, '/wt/fix-login']);
-    await startTaskSession('t1', { isDark: false });
-    await startTaskSession('t1');
+    await service.start('t1', { isDark: false });
+    await service.start('t1');
     expect(envCalls.slice(-2)).toEqual([
       [false, '/wt/fix-login'],
       [false, '/wt/fix-login'],
@@ -590,19 +584,19 @@ describe('startTaskSession', () => {
 
   it("uses the app's theme for a start with no pane; a pane's own isDark wins", async () => {
     seed();
-    setAppIsDark(false);
-    await startTaskSession('t1');
+    service.setAppIsDark(false);
+    await service.start('t1');
     expect(envCalls.at(-1)).toEqual([false, '/wt/fix-login']);
-    await startTaskSession('t1', { isDark: true });
+    await service.start('t1', { isDark: true });
     expect(envCalls.at(-1)).toEqual([true, '/wt/fix-login']);
-    setAppIsDark(false);
-    await startTaskSession('t1');
+    service.setAppIsDark(false);
+    await service.start('t1');
     expect(envCalls.at(-1)).toEqual([false, '/wt/fix-login']);
   });
 
   it('runs one dispatch for two concurrent starts and gives both its job', async () => {
     seed();
-    const [a, b] = await Promise.all([startTaskSession('t1'), startTaskSession('t1')]);
+    const [a, b] = await Promise.all([service.start('t1'), service.start('t1')]);
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     expect(a).toEqual({ jobId: 'job-new' });
     expect(b).toEqual({ jobId: 'job-new' });
@@ -610,21 +604,21 @@ describe('startTaskSession', () => {
 
   it('starts again after a concurrent pair settles', async () => {
     seed();
-    await Promise.all([startTaskSession('t1'), startTaskSession('t1')]);
-    await startTaskSession('t1');
+    await Promise.all([service.start('t1'), service.start('t1')]);
+    await service.start('t1');
     expect(sup.dispatch).toHaveBeenCalledTimes(2); // the mock DB keeps jobId null
   });
 
   it('refuses an unsupported CLI before touching the task', async () => {
     seed();
     supported.reject = new Error('Claude Code too old');
-    await expect(startTaskSession('t1')).rejects.toThrow('Claude Code too old');
+    await expect(service.start('t1')).rejects.toThrow('Claude Code too old');
     expect(sup.dispatch).not.toHaveBeenCalled();
     expect(legacySweeps).toEqual([]);
   });
 
   it('throws for an unknown task', async () => {
-    await expect(startTaskSession('nope')).rejects.toThrow(/not found/i);
+    await expect(service.start('nope')).rejects.toThrow(/not found/i);
   });
 });
 
@@ -637,23 +631,23 @@ describe('recheckWorkspaceTrust', () => {
         'Workspace not trusted. Run `claude` in /wt/fix-login once to trust it.',
       ),
     );
-    await startTaskSession('t1');
+    await service.start('t1');
   }
 
   it('is true for a task never marked untrusted', async () => {
-    expect(await recheckWorkspaceTrust('t1')).toBe(true);
+    expect(await service.recheckTrust('t1')).toBe(true);
   });
 
   it('stays false while the root is still untrusted', async () => {
     await refuseAsUntrusted();
-    expect(await recheckWorkspaceTrust('t1')).toBe(false);
-    expect(getUntrustedRoot('t1')).toBe('/wt/fix-login');
+    expect(await service.recheckTrust('t1')).toBe(false);
+    expect(service.untrustedRoot('t1')).toBe('/wt/fix-login');
   });
 
   it('clears the mark once the root was trusted outside Dash', async () => {
     await refuseAsUntrusted();
     trust.trusted = true;
-    expect(await recheckWorkspaceTrust('t1')).toBe(true);
-    expect(getUntrustedRoot('t1')).toBeUndefined();
+    expect(await service.recheckTrust('t1')).toBe(true);
+    expect(service.untrustedRoot('t1')).toBeUndefined();
   });
 });

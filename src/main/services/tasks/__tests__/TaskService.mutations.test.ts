@@ -20,8 +20,8 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions },
-  stopTaskSession: m.stopTaskSession,
-  killPtyAwait: m.killPtyAwait,
+  taskSessionService: { stop: m.stopTaskSession },
+  ptyRegistry: { kill: m.killPtyAwait },
 }));
 vi.mock('@main/services/git', () => ({
   GitService: { getBranch: m.getBranch },

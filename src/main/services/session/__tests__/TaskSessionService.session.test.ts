@@ -137,33 +137,23 @@ function fakeProc(): FakeProc {
 const spawned: unknown[] = [];
 const ptySpawn = vi.fn();
 
-import {
-  startDirectPty,
-  startSessionAttach,
-  sendRemoteControl,
-  stopTaskSession,
-  removeTaskSession,
-  startTaskSession,
-  restartTaskSession,
-  restartAndStartTaskSession,
-  hasPty,
-  killPty,
-  releasePageClients,
-  outlivesPage,
-  __testReset,
-  killAll,
-  setInitialPrompt,
-  setStopSessionsOnQuit,
-  START_DEADLINE_MS,
-  __setPtyModuleForTest,
-  setSessionAccess,
-} from '../ptyManager';
+import { TaskSessionService, START_DEADLINE_MS } from '../TaskSessionService';
+import { PtyRegistry } from '../PtyRegistry';
+
 import { activityMonitor } from '../ActivityMonitor';
-import { isHookTarget } from '../hookTarget';
 import { contextUsageService } from '@main/services/claude';
 
-__setPtyModuleForTest({ spawn: ptySpawn });
-setSessionAccess({ sessionAccess: () => null });
+const PORTS = { sessionAccess: () => null, taskListChanged: () => {} };
+const loadPty = () =>
+  ({ spawn: (...a: unknown[]) => ptySpawn(...(a as [never, never, never])) }) as never;
+let ptys: PtyRegistry;
+let service: TaskSessionService;
+/** A fresh registry and lifecycle, on the fake node-pty. */
+function fresh(): void {
+  ptys = new PtyRegistry({ loadPty });
+  service = new TaskSessionService(ptys);
+  service.connect(PORTS);
+}
 
 function procs(): FakeProc[] {
   return spawned as FakeProc[];
@@ -174,7 +164,7 @@ const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) =
 
 beforeEach(() => {
   vi.useFakeTimers();
-  __testReset();
+  fresh();
   activityMonitor.unregister('t1');
   tasks.clear();
   sessions.length = 0;
@@ -202,7 +192,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  __testReset();
   vi.useRealTimers();
 });
 
@@ -228,11 +217,65 @@ function fakeOwner() {
   return { send: vi.fn(), isDestroyed: () => false };
 }
 
+describe('Escape or Ctrl+C typed into the agent pane', () => {
+  // Claude Code's interrupt fires no hook, so the keystroke itself has to
+  // bring the activity dot back from "running".
+  const busy = () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setToolStart('t1', 'Bash', { command: 'sleep 100' });
+  };
+  const state = () => activityMonitor.getAll()['t1']!;
+
+  it('a bare Escape returns the task to idle', async () => {
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    busy();
+    ptys.write('t1', '\x1b');
+    expect(state().state).toBe('idle');
+    expect(state().tool).toBeUndefined();
+    expect(procs()[0]!.write).toHaveBeenCalledWith('\x1b');
+  });
+
+  it('Ctrl+C returns the task to idle as an interrupt', async () => {
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    busy();
+    ptys.write('t1', '\x03');
+    expect(state().state).toBe('idle');
+    expect(state().interrupted).toBe(true);
+  });
+
+  it('a CSI sequence that merely starts with Escape (arrow key) is not an interrupt', async () => {
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
+    busy();
+    ptys.write('t1', '\x1b[A');
+    expect(state().state).toBe('busy');
+  });
+
+  it("Escape in a shell, or in a session that is no task's, leaves the task alone", async () => {
+    await service.attachForeign({ jobId: 'j9', cwd: '/wt/t1', cols: 80, rows: 24 });
+    ptys.spawn({
+      id: 'shell:t1',
+      kind: 'shell',
+      file: '/bin/sh',
+      args: [],
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      env: {},
+      owner: null,
+      taskId: 't1',
+    });
+    busy();
+    ptys.write('session:j9', '\x1b');
+    ptys.write('shell:t1', '\x1b');
+    expect(state().state).toBe('busy');
+  });
+});
+
 describe('sendRemoteControl', () => {
   it('types /rc and submits it 100 ms later', async () => {
-    await startDirectPty({ id: 't1', cols: 80, rows: 24 });
+    await service.attach({ id: 't1', cols: 80, rows: 24 });
     const pane = procs()[0]!;
-    sendRemoteControl('t1');
+    service.enableRemoteControl('t1');
     expect(pane.write.mock.calls).toEqual([['/rc']]);
     await vi.advanceTimersByTimeAsync(100);
     expect(pane.write.mock.calls).toEqual([['/rc'], ['\r']]);
@@ -245,37 +288,37 @@ describe('stopping or restarting the session under an open pane', () => {
 
   it('restartTaskSession tells the pane its attach client is gone', async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
-    await restartTaskSession('t1');
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.restart('t1');
     expect(exitSends(owner)).toHaveLength(1);
     expect(jobsOf(sup.stop)).toContain('job-1');
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
   });
 
   it('stopTaskSession (archive, sleep) shows the pane Detached, not re-attaching', async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
-    await stopTaskSession('t1', 'manual');
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.stop('t1', 'manual');
     expect(exitSends(owner)).toEqual([['pty:exit:t1', { exitCode: 0 }]]);
   });
 
   it('the pane restart path (restartTaskSession) sends a plain exit', async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
-    await restartTaskSession('t1');
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.restart('t1');
     expect(exitSends(owner)).toEqual([['pty:exit:t1', { exitCode: 0 }]]);
   });
 
   it('restartAndStartTaskSession (API restart) re-dispatches and tells the pane to re-attach', async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     let stopped!: () => void;
     sup.stop.mockImplementationOnce(() => new Promise<void>((r) => (stopped = r)));
-    const restarted = restartAndStartTaskSession('t1');
+    const restarted = service.restartAndStart('t1');
     await flush();
     expect(exitSends(owner)).toEqual([['pty:exit:t1', { exitCode: 0, reattach: true }]]);
     // The pane answers the exit at once; its start waits for the restart's.
-    const reattach = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    const reattach = service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     await flush();
     expect(ptySpawn).toHaveBeenCalledTimes(1);
     stopped();
@@ -289,9 +332,9 @@ describe('stopping or restarting the session under an open pane', () => {
   it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
     // job-1 is listed in t1's folder: it keeps the --settings it was dispatched
     // with, another Dash's file if that Dash dispatched it.
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     expect(sup.dispatch).not.toHaveBeenCalled();
-    await restartAndStartTaskSession('t1');
+    await service.restartAndStart('t1');
     expect(jobsOf(sup.remove)).toContain('job-1');
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     // What writeTaskSettings (mocked) returned: <this userData>/task-settings/<id>.json.
@@ -302,9 +345,9 @@ describe('stopping or restarting the session under an open pane', () => {
 
   it('starts fresh after a restart with no transcript, never another conversation in the folder', async () => {
     latestSession.value = 'someone-elses';
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     // s1 never took a turn: no transcript under the test's paths.
-    await restartAndStartTaskSession('t1');
+    await service.restartAndStart('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
@@ -314,14 +357,14 @@ describe('stopping or restarting the session under an open pane', () => {
   it("resumes the folder's newest conversation for a task with none recorded, unless the folder is shared", async () => {
     latestSession.value = 'newest-in-folder';
     Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: 'newest-in-folder' }),
     );
-    __testReset();
+    fresh();
     folder.shared = true;
     Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
@@ -333,7 +376,7 @@ describe('stopping or restarting the session under an open pane', () => {
     latestSession.value = 'someone-elses';
     own.sessions = ['s-before-clear', 's-after-clear'];
     Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: 's-after-clear' }),
     );
@@ -346,12 +389,12 @@ describe('stopping or restarting the session under an open pane', () => {
     transcript.path = path.join(dir, 's1.jsonl');
     fs.writeFileSync(transcript.path, '{}\n');
     try {
-      await restartAndStartTaskSession('t1');
+      await service.restartAndStart('t1');
       expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
         expect.objectContaining({ resumeSessionId: 's1', prompt: undefined }),
       );
       tasks.get('t1')!.sessionId = 's1';
-      await restartAndStartTaskSession('t1', { fresh: true, prompt: 'Resume: read your state.' });
+      await service.restartAndStart('t1', { fresh: true, prompt: 'Resume: read your state.' });
       expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
         expect.objectContaining({ resumeSessionId: null, prompt: 'Resume: read your state.' }),
       );
@@ -364,7 +407,7 @@ describe('stopping or restarting the session under an open pane', () => {
   it('a fresh restart of a task with no job yet never resumes', async () => {
     latestSession.value = 'someone-elses';
     tasks.get('t1')!.jobId = null;
-    await restartAndStartTaskSession('t1', { fresh: true });
+    await service.restartAndStart('t1', { fresh: true });
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
@@ -373,8 +416,8 @@ describe('stopping or restarting the session under an open pane', () => {
 
   it('a pane re-attaching over its own client gets no exit', async () => {
     const owner = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     expect(exitSends(owner)).toHaveLength(0);
   });
 });
@@ -387,21 +430,21 @@ describe('a session lifecycle op during a session start', () => {
 
   it('a kill during the session start spawns no client', async () => {
     const dispatched = holdDispatch();
-    const start = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     await flush();
-    killPty('t1');
+    void ptys.kill('t1');
     dispatched('job-a');
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
   });
 
   it('delete during a start stops and removes the job it dispatched', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    const removed = removeTaskSession('t1');
+    const removed = service.remove('t1');
     dispatched('job-a');
     await Promise.all([start, removed]);
     expect(jobsOf(sup.stop)).toContain('job-a');
@@ -410,9 +453,9 @@ describe('a session lifecycle op during a session start', () => {
 
   it('archive during a start leaves no running job', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    const stopped = stopTaskSession('t1', 'task_archived');
+    const stopped = service.stop('t1', 'task_archived');
     dispatched('job-a');
     await Promise.all([start, stopped]);
     expect(jobsOf(sup.stop)).toContain('job-a');
@@ -421,20 +464,20 @@ describe('a session lifecycle op during a session start', () => {
 
   it('delete while the pane attaches leaves no attach client', async () => {
     const dispatched = holdDispatch();
-    const start = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     await flush();
-    const removed = removeTaskSession('t1');
+    const removed = service.remove('t1');
     dispatched('job-a');
     await Promise.allSettled([start, removed]);
     expect(jobsOf(sup.remove)).toContain('job-a');
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
   });
 
   it('sleep during a start stops the job it dispatched', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    const slept = stopTaskSession('t1', 'manual');
+    const slept = service.stop('t1', 'manual');
     dispatched('job-a');
     await Promise.all([start, slept]);
     expect(jobsOf(sup.stop)).toEqual(['job-a']);
@@ -443,10 +486,10 @@ describe('a session lifecycle op during a session start', () => {
 
   it('a start past its deadline undoes the job a late dispatch made, and records nothing', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await flush();
-    const removed = removeTaskSession('t1');
+    const removed = service.remove('t1');
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     await removed;
@@ -461,17 +504,17 @@ describe('a session lifecycle op during a session start', () => {
 
   it('a restart past the deadline: the late job is undone, and the next start dispatches afresh', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await flush();
-    const restarted = restartTaskSession('t1');
+    const restarted = service.restart('t1');
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     await restarted;
     dispatched('job-a');
     await flush();
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
-    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-new' });
+    expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
     expect(tasks.get('t1')!.jobId).toBe('job-new');
   });
 
@@ -479,7 +522,7 @@ describe('a session lifecycle op during a session start', () => {
     const check = deferred();
     claude.requireSupportedClaude.mockImplementationOnce(() => check.promise);
     activityMonitor.unregister('t1');
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
@@ -495,7 +538,7 @@ describe('a session lifecycle op during a session start', () => {
     const stop = deferred();
     sup.stop.mockImplementationOnce(() => stop.promise);
     const dispatched = holdDispatch();
-    const restarted = restartAndStartTaskSession('t1');
+    const restarted = service.restartAndStart('t1');
     // The restart's stop takes its whole 15 s, then the start nearly all of its own.
     await vi.advanceTimersByTimeAsync(15_000);
     stop.resolve();
@@ -505,28 +548,28 @@ describe('a session lifecycle op during a session start', () => {
   });
 
   it('a start in flight at quit, with sessions stopped on quit, undoes the job it lands with', async () => {
-    setStopSessionsOnQuit(true);
+    service.setStopOnQuit(true);
     try {
       const dispatched = holdDispatch();
-      const start = startTaskSession('t1');
+      const start = service.start('t1');
       const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
       await flush();
-      await killAll();
+      await service.quit();
       dispatched('job-a');
       await refused;
       expect(jobsOf(sup.stop)).toEqual(['job-a']);
       expect(jobsOf(sup.remove)).toEqual(['job-a']);
       expect(tasks.get('t1')!.jobId).toBeNull();
     } finally {
-      setStopSessionsOnQuit(false);
+      service.setStopOnQuit(false);
     }
   });
 
   it('a start in flight at quit, with sessions outliving Dash, records the job it lands with', async () => {
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    await killAll();
+    await service.quit();
     dispatched('job-a');
     expect(await start).toEqual({ jobId: 'job-a' });
     expect(sup.stop).not.toHaveBeenCalled();
@@ -534,39 +577,39 @@ describe('a session lifecycle op during a session start', () => {
   });
 
   it('an undone dispatch keeps its first prompt for the next start', async () => {
-    setInitialPrompt('t1', 'Go on.');
+    service.setInitialPrompt('t1', 'Go on.');
     const dispatched = holdDispatch();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     dispatched('job-a');
     await flush();
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(sup.dispatch.mock.lastCall?.[0]).toEqual(expect.objectContaining({ prompt: 'Go on.' }));
   });
 
   it('a restart during a start re-dispatches', async () => {
     const owner = fakeOwner();
     const dispatched = holdDispatch();
-    const attach = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    const attach = service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     await flush();
-    const restarted = restartTaskSession('t1');
+    const restarted = service.restart('t1');
     dispatched('job-a');
     await Promise.allSettled([attach, restarted]);
     expect(jobsOf(sup.stop)).toContain('job-a');
     expect(jobsOf(sup.remove)).toContain('job-a');
     // The pane's restart path re-attaches once the restart resolves.
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     expect(sup.dispatch).toHaveBeenCalledTimes(2);
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
   });
 
   it("a kill while a foreign session's attach starts spawns no client", async () => {
-    const start = startSessionAttach({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
+    const start = service.attachForeign({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
-    killPty('session:j9');
+    void ptys.kill('session:j9');
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
   });
@@ -579,11 +622,11 @@ describe("a session start's signal", () => {
 
   it('reaches the lookup and the wake, and the deadline aborts it', async () => {
     sup.find.mockResolvedValueOnce({ cwd: '/wt/t1', sessionId: 's1', state: 'stopped' });
-    await startTaskSession('t1');
+    await service.start('t1');
     expect(signalOf(sup.find)).toBeInstanceOf(AbortSignal);
     expect(signalOf(sup.respawn)).toBe(signalOf(sup.find));
     sup.find.mockImplementationOnce(() => new Promise(() => {}));
-    void startTaskSession('t1').catch(() => {});
+    void service.start('t1').catch(() => {});
     await flush();
     const held = signalOf(sup.find, 1)!;
     expect(held.aborted).toBe(false);
@@ -594,7 +637,7 @@ describe("a session start's signal", () => {
   it('reaches the dispatch, and the deadline aborts it', async () => {
     tasks.get('t1')!.jobId = null;
     holdDispatch();
-    void startTaskSession('t1').catch(() => {});
+    void service.start('t1').catch(() => {});
     await flush();
     const signal = signalOf(sup.dispatch)!;
     expect(signal.aborted).toBe(false);
@@ -614,9 +657,9 @@ describe('a lifecycle op during a wake', () => {
 
   it('archive during a wake puts the woken job back to sleep', async () => {
     const woken = holdWake();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    const archived = stopTaskSession('t1', 'task_archived');
+    const archived = service.stop('t1', 'task_archived');
     woken();
     await Promise.all([start, archived]);
     expect(jobsOf(sup.respawn)).toEqual(['job-1']);
@@ -626,9 +669,9 @@ describe('a lifecycle op during a wake', () => {
 
   it('delete during a wake stops and removes the woken job', async () => {
     const woken = holdWake();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     await flush();
-    const removed = removeTaskSession('t1');
+    const removed = service.remove('t1');
     woken();
     await Promise.all([start, removed]);
     expect(jobsOf(sup.stop)).toEqual(['job-1']);
@@ -637,7 +680,7 @@ describe('a lifecycle op during a wake', () => {
 
   it('a wake that lands past the deadline puts the job back to sleep', async () => {
     const woken = holdWake();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
@@ -648,7 +691,7 @@ describe('a lifecycle op during a wake', () => {
 
   it('a task shelved during a wake by a path that does not wait keeps no running session', async () => {
     const woken = holdWake();
-    const start = startTaskSession('t1');
+    const start = service.start('t1');
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     await flush();
     tasks.get('t1')!.archivedAt = '2026-11-28T00:00:00Z';
@@ -673,18 +716,18 @@ describe("the model a replaced job's status line reported", () => {
   const line = () => contextUsageService.getAllStatusLine()['t1'];
 
   it('is forgotten on a restart that resumes, which keeps the context usage', async () => {
-    await restartTaskSession('t1');
+    await service.restart('t1');
     expect(line()?.model).toBeUndefined();
     expect(line()?.contextUsage.total).toBe(1_000_000);
   });
 
   it('is forgotten when the job is removed', async () => {
-    await removeTaskSession('t1');
+    await service.remove('t1');
     expect(line()?.model).toBeUndefined();
   });
 
   it('a stop keeps it: the parked job wakes on the same model', async () => {
-    await stopTaskSession('t1', 'manual');
+    await service.stop('t1', 'manual');
     expect(line()?.model).toBe('Sonnet 5.5');
   });
 });
@@ -694,10 +737,10 @@ describe('a task session being removed', () => {
     activityMonitor.ensure('t1');
     const stop = deferred();
     sup.stop.mockImplementationOnce(() => stop.promise);
-    const removed = removeTaskSession('t1');
+    const removed = service.remove('t1');
     await flush();
     // The dying session's SessionEnd hook, and the listing the stop triggers.
-    expect(isHookTarget('t1')).toBe(false);
+    expect(service.isHookTarget('t1')).toBe(false);
     activityMonitor.applySupervisor('t1', { state: 'stopped' }, 15_000);
     stop.resolve();
     await removed;
@@ -707,14 +750,14 @@ describe('a task session being removed', () => {
   it("a removal that fails still drops the task's activity entry", async () => {
     activityMonitor.ensure('t1');
     sup.remove.mockRejectedValueOnce(new Error('rm failed'));
-    await expect(removeTaskSession('t1')).rejects.toThrow('rm failed');
+    await expect(service.remove('t1')).rejects.toThrow('rm failed');
     expect(activityMonitor.has('t1')).toBe(false);
   });
 
   it('hooks are accepted again once the removal is done', async () => {
-    await removeTaskSession('t1');
+    await service.remove('t1');
     tasks.get('t1')!.jobId = 'job-2';
-    expect(isHookTarget('t1')).toBe(true);
+    expect(service.isHookTarget('t1')).toBe(true);
   });
 });
 
@@ -727,7 +770,7 @@ describe("the old session's last hook during a restart (not reproduced)", () => 
     activityMonitor.ensure('t1');
     const stop = deferred();
     sup.stop.mockImplementationOnce(() => stop.promise);
-    const restarted = restartAndStartTaskSession('t1', { prompt: 'Go on.' });
+    const restarted = service.restartAndStart('t1', { prompt: 'Go on.' });
     await flush();
     activityMonitor.setIdle('t1');
     stop.resolve();
@@ -739,18 +782,18 @@ describe("the old session's last hook during a restart (not reproduced)", () => 
 describe('a page reload or crash', () => {
   it('kills the attach clients the page started, quietly, and leaves the session running', async () => {
     const page = fakeOwner();
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: page as never });
-    releasePageClients(page as never);
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: page as never });
+    ptys.releasePage(page as never);
     expect(procs()[0]!.kill).toHaveBeenCalledWith('SIGTERM');
-    expect(hasPty('t1')).toBe(false);
+    expect(ptys.has('t1')).toBe(false);
     expect(page.send).not.toHaveBeenCalled();
     expect(sup.stop).not.toHaveBeenCalled();
   });
 
   it("leaves another page's attach clients alone", async () => {
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
-    releasePageClients(fakeOwner() as never);
-    expect(hasPty('t1')).toBe(true);
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    ptys.releasePage(fakeOwner() as never);
+    expect(ptys.has('t1')).toBe(true);
   });
 
   it('refuses a start that awaited the session across the reload', async () => {
@@ -759,21 +802,15 @@ describe('a page reload or crash', () => {
     sup.find.mockImplementationOnce(
       () => new Promise((r) => (found = () => r({ cwd: '/wt/t1', sessionId: 's1', pid: 7 }))),
     );
-    const start = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: page as never });
+    const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: page as never });
     const refused = expect(start).rejects.toThrow(/reloaded/);
     await flush();
-    releasePageClients(page as never);
+    ptys.releasePage(page as never);
     found();
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
     // The next page starts as usual.
-    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: page as never });
-    expect(hasPty('t1')).toBe(true);
-  });
-
-  it('keeps what the next page re-adopts: shells and services, not attach clients', () => {
-    expect(outlivesPage('agent')).toBe(false);
-    expect(outlivesPage('shell')).toBe(true);
-    expect(outlivesPage('service')).toBe(true);
+    await service.attach({ id: 't1', cols: 80, rows: 24, sender: page as never });
+    expect(ptys.has('t1')).toBe(true);
   });
 });

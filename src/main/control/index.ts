@@ -22,7 +22,7 @@ import {
   taskDeps,
 } from './capabilities/appDeps';
 import type { ControlInfo } from '@shared/control';
-import type { SessionAccessPort } from './capabilities/appDeps';
+import type { TaskSessionPorts } from './capabilities/appDeps';
 
 /** Started after the HookServer at boot, stopped after it at quit. */
 
@@ -33,10 +33,10 @@ export const registry: Registry = createRegistry(
   hooks,
 );
 
-/** A task session's dashctl access; main.ts hands it to ptyManager (setSessionAccess). */
+/** A task session's dashctl access; main.ts hands it to taskSessionService. */
 export const sessionAccessPort = {
   sessionAccess: dashSessionAccess,
-} satisfies SessionAccessPort;
+} satisfies Pick<TaskSessionPorts, 'sessionAccess'>;
 
 let server: ControlServer | null = null;
 let tokensReady = false;

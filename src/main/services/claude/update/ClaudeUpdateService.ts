@@ -9,7 +9,7 @@ import type { SupervisorSession } from '@shared/supervisor';
 import {
   activityEvents,
   activityMonitor,
-  restartAndStartTaskSession,
+  taskSessionService,
   supervisorService,
 } from '@main/services/session';
 import { ClaudeUpdateController } from './claudeUpdateController';
@@ -55,7 +55,7 @@ class ClaudeUpdateServiceImpl {
   private readonly controller = new ClaudeUpdateController({
     getActivity: () => activityMonitor.getAll(),
     restartTask: async (taskId) => {
-      await restartAndStartTaskSession(taskId);
+      await taskSessionService.restartAndStart(taskId);
     },
     publish: (state) => {
       broadcast('claudeUpdate:state', state);

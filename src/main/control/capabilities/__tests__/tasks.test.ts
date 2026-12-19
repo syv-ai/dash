@@ -899,7 +899,7 @@ describe('tasks.get', () => {
 
 describe('tasks.wake', () => {
   const task = (id: string) => tasks.find((t) => t.id === id)!;
-  /** startSession as ptyManager's: records the job; `register` makes it show up in the registry. */
+  /** startSession as taskSessionService's: records the job; `register` makes it show up in the registry. */
   const starts = (register: boolean) =>
     deps.startSession.mockImplementation(async (id: string) => {
       task(id).jobId = 'job-new';

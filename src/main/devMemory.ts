@@ -3,7 +3,7 @@ import { app, powerMonitor } from 'electron';
 import { gitPresenceWatchCount, gitWatchCount, workingTreeWatchCount } from '@main/services/git';
 import { systemHealthService } from '@main/services/health';
 import { memoryWatchCount } from '@main/services/memory';
-import { ptyCounts } from '@main/services/session';
+import { ptyRegistry } from '@main/services/session';
 import { devMemoryLog, MEMORY_LOG_FILE } from '@main/utils/devMemoryLog';
 import { heldWatchCount } from '@main/utils/senderWatches';
 import { languageServers } from '@main/lsp';
@@ -22,7 +22,7 @@ export function startDevMemoryLog(): void {
   powerMonitor.on('suspend', () => devMemoryLog.event('power.suspend'));
   powerMonitor.on('resume', () => devMemoryLog.event('power.resume'));
   systemHealthService.startMemoryLog(() => ({
-    ptys: ptyCounts(),
+    ptys: ptyRegistry.counts(),
     watches: {
       git: gitWatchCount(),
       workingTree: workingTreeWatchCount(),

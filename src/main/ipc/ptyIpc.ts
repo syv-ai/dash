@@ -2,16 +2,9 @@ import { handle, on } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
 import {
-  startDirectPty,
   startPty,
-  writePty,
-  resizePty,
-  killPtyAwait,
-  sendRemoteControl,
-  listForTask,
-  restartTaskSession,
-  stopTaskSession,
-  runTrustPrompt,
+  ptyRegistry,
+  taskSessionService,
   UntrustedWorkspaceError,
   terminalSnapshotService,
   remoteControlService,
@@ -38,7 +31,7 @@ export function registerPtyIpc(): void {
         // (startTaskSession), not the renderer's. A missing or too-old CLI is
         // refused there (UNSUPPORTED_CLI): defense in depth, so a stale renderer
         // never falls back to a shell in the task pane.
-        const result = await startDirectPty({
+        const result = await taskSessionService.attach({
           id: args.id,
           cols: args.cols,
           rows: args.rows,
@@ -71,7 +64,7 @@ export function registerPtyIpc(): void {
       }),
     ],
     async (event, args) => {
-      const trusted = await runTrustPrompt({ ...args, sender: event.sender });
+      const trusted = await taskSessionService.runTrustPrompt({ ...args, sender: event.sender });
       return { success: true, data: { trusted } };
     },
   );
@@ -90,13 +83,13 @@ export function registerPtyIpc(): void {
 
   // Fire-and-forget channels (`on` instead of `handle`)
   on('pty:input', [z.looseObject({ id: z.string(), data: z.string() })], (_event, { id, data }) => {
-    writePty(id, data);
+    ptyRegistry.write(id, data);
   });
 
   on(
     'pty:resize',
     [z.looseObject({ id: z.string(), cols: z.number(), rows: z.number() })],
-    (_event, { id, cols, rows }) => resizePty(id, cols, rows),
+    (_event, { id, cols, rows }) => ptyRegistry.resize(id, cols, rows),
   );
 
   // Resolves only after the child has exited (or the grace window elapsed).
@@ -104,14 +97,14 @@ export function registerPtyIpc(): void {
   // never races the dying process for the session jsonl. The record is torn
   // down synchronously on arrival, so a later `pty:input` for the id is a no-op.
   handle('pty:kill', [z.string()], async (_event, id) => {
-    await killPtyAwait(id);
+    await ptyRegistry.kill(id);
     return { success: true };
   });
 
   // `claude stop` the supervisor job: killing the agent PTY alone only detaches
   // the client, and the session keeps running.
   handle('pty:stopSession', [z.string(), sleepReasonSchema], async (_event, taskId, reason) => {
-    await stopTaskSession(taskId, reason);
+    await taskSessionService.stop(taskId, reason);
     return { success: true };
   });
 
@@ -119,7 +112,7 @@ export function registerPtyIpc(): void {
   // the same session id in a fresh job with a fresh environment). The
   // renderer's restart path awaits this before re-attaching.
   handle('pty:restartSession', [z.string()], async (_event, taskId) => {
-    await restartTaskSession(taskId);
+    await taskSessionService.restart(taskId);
     return { success: true };
   });
 
@@ -135,7 +128,7 @@ export function registerPtyIpc(): void {
   });
 
   handle('pty:enableRemoteControl', [z.string()], (_event, ptyId) => {
-    sendRemoteControl(ptyId);
+    taskSessionService.enableRemoteControl(ptyId);
     return { success: true };
   });
 
@@ -155,7 +148,7 @@ export function registerPtyIpc(): void {
         .optional(),
     ],
     (_event, taskId, opts) => {
-      return { success: true, data: listForTask(taskId, opts) };
+      return { success: true, data: ptyRegistry.listForTask(taskId, opts) };
     },
   );
 }

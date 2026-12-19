@@ -18,7 +18,7 @@ export interface SetupServices {
 /**
  * Destination-task flow, started by the migrate path. The agent PTY was
  * spawned with the inlined setup prompt as `claude`'s positional arg (via
- * ptyManager.setInitialPrompt), so the agent self-starts as soon as the user
+ * taskSessionService.setInitialPrompt), so the agent self-starts as soon as the user
  * accepts the trust gate — this flow never injects keystrokes; it just
  * listens for the watcher's events and walks the spinner screens.
  */

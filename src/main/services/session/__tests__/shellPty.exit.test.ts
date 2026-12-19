@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { __testReset, startCommandPty, killPty } from '../ptyManager';
+import { ptyRegistry } from '../PtyRegistry';
+import { startCommandPty } from '../shellPty';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -9,8 +10,8 @@ vi.mock('@main/utils/broadcast');
 const IDS: string[] = [];
 
 afterEach(() => {
-  for (const id of IDS.splice(0)) killPty(id);
-  __testReset();
+  for (const id of IDS.splice(0)) void ptyRegistry.kill(id);
+  void ptyRegistry.killAll();
 });
 
 describe('startCommandPty onExit hook', () => {
@@ -18,6 +19,7 @@ describe('startCommandPty onExit hook', () => {
     const onExit = vi.fn();
     IDS.push('service:t1:quick');
     await startCommandPty({
+      kind: 'service',
       id: 'service:t1:quick',
       command: '/bin/sh',
       args: ['-c', 'exit 0'],
@@ -33,10 +35,11 @@ describe('startCommandPty onExit hook', () => {
     await vi.waitFor(() => expect(onExit).toHaveBeenCalled(), { timeout: 5000 });
   });
 
-  it('does NOT fire on an explicit killPty (callers notify themselves on stop)', async () => {
+  it('does NOT fire on an explicit kill (callers notify themselves on stop)', async () => {
     const onExit = vi.fn();
     IDS.push('service:t1:long');
     await startCommandPty({
+      kind: 'service',
       id: 'service:t1:long',
       command: '/bin/sh',
       args: ['-c', 'sleep 30'],
@@ -50,7 +53,7 @@ describe('startCommandPty onExit hook', () => {
       onExit,
     });
     await new Promise((r) => setTimeout(r, 300)); // let the shell start
-    killPty('service:t1:long');
+    void ptyRegistry.kill('service:t1:long');
     await new Promise((r) => setTimeout(r, 500)); // give a stray onExit time to fire
     expect(onExit).not.toHaveBeenCalled();
   });

@@ -12,11 +12,7 @@ import {
   activityMonitor,
   activityEvents,
   supervisorService,
-  getUntrustedRoot,
-  recheckWorkspaceTrust,
-  refreshTaskSettings,
-  restartAndStartTaskSession,
-  startTaskSession,
+  taskSessionService,
   TerminalMirror,
   getServiceRunner,
   dropTaskInbox,
@@ -46,7 +42,7 @@ import { GitService, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
-export type { SessionAccess, SessionAccessPort } from '@main/services/session';
+export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
 import { WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
 import { IpcError } from '@main/utils/errors';
@@ -195,7 +191,7 @@ export function taskDeps(): TaskCapabilityDeps {
     getActivity: () => activityMonitor.getAll(),
     getActivityTiming: () => activityMonitor.getTiming(),
     getStatusLine: () => contextUsageService.getAllStatusLine(),
-    getUntrustedRoot,
+    getUntrustedRoot: (taskId) => taskSessionService.untrustedRoot(taskId),
     getLiveSessions: () => readLiveSessions(),
     messageAddress,
     createMirror: (cols, rows) => new TerminalMirror(cols, rows),
@@ -213,15 +209,15 @@ export function taskDeps(): TaskCapabilityDeps {
     resolveBaseRef: (projectPath) => worktreeService.resolveBaseRef(projectPath),
     currentBranch: (projectPath) => GitService.getBranch(projectPath),
     branchExists: (projectPath, branch) => GitService.branchExists(projectPath, branch),
-    recheckTrust: recheckWorkspaceTrust,
+    recheckTrust: (taskId) => taskSessionService.recheckTrust(taskId),
     createTask: (input, opts) => TaskService.create(input, opts),
     archiveTask: (id) => TaskService.archive(id),
     restoreTask: (id) => TaskService.restore(id),
     deleteTask: (id, opts) => TaskService.delete(id, opts),
     updateTask: (id, patch) => TaskService.update(id, patch),
     listAgents,
-    restartSession: restartAndStartTaskSession,
-    startSession: (id) => startTaskSession(id),
+    restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
+    startSession: (id) => taskSessionService.start(id),
     readLogs: (jobId) => supervisorService.logs(jobId),
     openTask: (task) => {
       // Reload the project's list first, so a task nobody opened yet is there.
@@ -249,7 +245,7 @@ export function taskDeps(): TaskCapabilityDeps {
       const task = TaskService.linkItems(taskId, items);
       // The new context is re-injected on a reset once the session has read
       // the file again, at its next respawn.
-      refreshTaskSettings(taskId);
+      taskSessionService.refreshSettings(taskId);
       return task;
     },
     getInbox: getTaskInbox,

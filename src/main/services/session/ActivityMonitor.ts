@@ -302,7 +302,7 @@ class ActivityMonitorImpl {
     this.emitAll();
   }
 
-  /** Touched on every PTY byte by ptyManager. Used by the safety valve. */
+  /** Touched on every byte of the task's attach client. Used by the safety valve. */
   noteData(ptyId: string): void {
     const a = this.activities.get(ptyId);
     if (a) a.lastPtyOutputTime = Date.now();

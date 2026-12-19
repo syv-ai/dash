@@ -25,12 +25,8 @@ import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
 import { IpcError } from '@main/utils/errors';
 import {
-  setInitialPrompt,
-  startTaskSession,
-  stopTaskSession,
-  removeTaskSession,
-  listForTask,
-  killPtyAwait,
+  taskSessionService,
+  ptyRegistry,
   forgetSessionTask,
   supervisorService,
 } from '@main/services/session';
@@ -50,11 +46,13 @@ export const UNATTENDED_INSTRUCTION =
 async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
   const task = DatabaseService.getTask(taskId);
   await Promise.all([
-    ...listForTask(taskId, { kinds: ['shell', 'service'] }).map((ptyId) =>
-      killPtyAwait(ptyId).catch((err) =>
-        console.warn(`[TaskService] ${why}: could not kill ${ptyId}:`, err),
+    ...ptyRegistry
+      .listForTask(taskId, { kinds: ['shell', 'service'] })
+      .map((ptyId) =>
+        ptyRegistry
+          .kill(ptyId)
+          .catch((err) => console.warn(`[TaskService] ${why}: could not kill ${ptyId}:`, err)),
       ),
-    ),
     task ? taskLifecycle().disposeLanguageServers(task.path) : undefined,
   ]);
 }
@@ -187,7 +185,7 @@ export class TaskService {
       if (firstMessage) {
         // Submitted as the first message of the first dispatch, so the agent acts
         // on it instead of only receiving silent SessionStart context.
-        setInitialPrompt(task.id, firstMessage);
+        taskSessionService.setInitialPrompt(task.id, firstMessage);
       }
       if (context) {
         // The context (not the one-shot instruction) is also persisted so the
@@ -210,7 +208,7 @@ export class TaskService {
     let session: CreateTaskResult['session'] = 'deferred';
     try {
       if (opts.startSession) {
-        const started = await startTaskSession(task.id).catch((err: unknown) => {
+        const started = await taskSessionService.start(task.id).catch((err: unknown) => {
           const reason = err instanceof Error ? err.message : String(err);
           throw new Error(`Task "${name}" was created, but its session did not start: ${reason}`);
         });
@@ -276,9 +274,9 @@ export class TaskService {
     // for a task nobody sees; restoring starts fresh ones.
     await stopTaskProcesses(id, 'archive');
     // Restoring and opening the task attaches, which wakes the session.
-    await stopTaskSession(id, 'task_archived').catch((err) =>
-      console.warn('[TaskService] archive: session stop failed:', err),
-    );
+    await taskSessionService
+      .stop(id, 'task_archived')
+      .catch((err) => console.warn('[TaskService] archive: session stop failed:', err));
     const task = DatabaseService.getTask(id);
     DatabaseService.archiveTask(id);
     TelemetryService.capture('task_archived');
@@ -316,9 +314,11 @@ export class TaskService {
     const live = DatabaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
     await Promise.all(
       live.map((t) =>
-        stopTaskSession(t.id, 'project_archived').catch((err) =>
-          console.warn(`[TaskService] archiveProject: session stop failed for ${t.name}:`, err),
-        ),
+        taskSessionService
+          .stop(t.id, 'project_archived')
+          .catch((err) =>
+            console.warn(`[TaskService] archiveProject: session stop failed for ${t.name}:`, err),
+          ),
       ),
     );
     DatabaseService.setProjectArchived(projectId, true);
@@ -344,7 +344,7 @@ export class TaskService {
     // A plain folder, or git that can't tell: in place, with no branch label.
     const dirs = gitDirs(row.cwd);
     const branch = dirs ? ((await GitService.getBranch(row.cwd)) ?? '') : '';
-    await killPtyAwait(sessionPtyId(jobId));
+    await ptyRegistry.kill(sessionPtyId(jobId));
     const task = DatabaseService.saveTask({
       projectId,
       name: row.name || `session ${jobId}`,
@@ -387,9 +387,9 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   // still carries the job id, and before the worktree goes: the removal
   // waits for a session start in flight, which must not run in a folder
   // being deleted. The agent PTY goes with it.
-  await removeTaskSession(task.id).catch((err) =>
-    console.warn('[TaskService] delete: session removal failed:', err),
-  );
+  await taskSessionService
+    .remove(task.id)
+    .catch((err) => console.warn('[TaskService] delete: session removal failed:', err));
   let removed = false;
   if (task.useWorktree && project) {
     try {

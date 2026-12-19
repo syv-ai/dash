@@ -29,9 +29,11 @@ vi.mock('electron', () => ({
   nativeTheme: m.nativeTheme,
 }));
 vi.mock('@main/services/session', () => ({
-  setCommitAttribution: m.setCommitAttribution,
-  setStopSessionsOnQuit: m.setStopSessionsOnQuit,
-  setAppIsDark: m.setAppIsDark,
+  taskSessionService: {
+    setCommitAttribution: m.setCommitAttribution,
+    setStopOnQuit: m.setStopSessionsOnQuit,
+    setAppIsDark: m.setAppIsDark,
+  },
 }));
 vi.mock('@main/services/claude', () => ({
   hookServer: { setDesktopNotification: m.setDesktopNotification },

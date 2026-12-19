@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { supervisorService, startSessionAttach, killPtyAwait } from '@main/services/session';
+import { ptyRegistry, supervisorService, taskSessionService } from '@main/services/session';
 import { sessionPtyId } from '@shared/ptyIds';
 import { TaskService } from '@main/services/tasks';
 
@@ -22,19 +22,19 @@ export function registerSessionIpc(): void {
       }),
     ],
     async (event, args) => {
-      const result = await startSessionAttach({ ...args, sender: event.sender });
+      const result = await taskSessionService.attachForeign({ ...args, sender: event.sender });
       return { success: true, data: result };
     },
   );
 
   handle('session:stop', [z.string()], async (_event, jobId) => {
-    await killPtyAwait(sessionPtyId(jobId));
+    await ptyRegistry.kill(sessionPtyId(jobId));
     await supervisorService.stop(jobId);
     return { success: true };
   });
 
   handle('session:remove', [z.string()], async (_event, jobId) => {
-    await killPtyAwait(sessionPtyId(jobId));
+    await ptyRegistry.kill(sessionPtyId(jobId));
     await supervisorService.stop(jobId).catch(() => {});
     await supervisorService.remove(jobId);
     return { success: true };

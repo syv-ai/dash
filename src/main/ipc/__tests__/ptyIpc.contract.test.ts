@@ -17,22 +17,24 @@ const pty = vi.hoisted(() => {
   }
   return {
     UntrustedWorkspaceError,
-    startDirectPty: vi.fn(),
+    attach: vi.fn(),
     startPty: vi.fn(),
-    startCommandPty: vi.fn(),
-    writePty: vi.fn(),
-    resizePty: vi.fn(),
-    killPtyAwait: vi.fn(),
-    killByOwner: vi.fn(),
-    sendRemoteControl: vi.fn(),
+    write: vi.fn(),
+    resize: vi.fn(),
+    kill: vi.fn(),
+    enableRemoteControl: vi.fn(),
     listForTask: vi.fn(),
-    setInitialPrompt: vi.fn(),
-    restartTaskSession: vi.fn(),
-    stopTaskSession: vi.fn(),
+    restart: vi.fn(),
+    stop: vi.fn(),
     runTrustPrompt: vi.fn(),
   };
 });
-vi.mock('@main/services/session/ptyManager', () => pty);
+vi.mock('@main/services/session/TaskSessionService', () => ({
+  UntrustedWorkspaceError: pty.UntrustedWorkspaceError,
+  taskSessionService: pty,
+}));
+vi.mock('@main/services/session/PtyRegistry', () => ({ ptyRegistry: pty }));
+vi.mock('@main/services/session/shellPty', () => ({ startPty: pty.startPty }));
 
 const svc = vi.hoisted(() => ({
   setTaskContextPrompt: vi.fn(),
@@ -101,16 +103,16 @@ describe('ptyIpc contract', () => {
 
     it('pty:startDirect rejects a malformed argument', async () => {
       expect(await invoke('pty:startDirect', { ...args, cols: '80' })).toMatchObject(validation);
-      expect(pty.startDirectPty).not.toHaveBeenCalled();
+      expect(pty.attach).not.toHaveBeenCalled();
     });
 
-    it('pty:startDirect delegates to startDirectPty', async () => {
-      pty.startDirectPty.mockResolvedValue({ reattached: false });
+    it('pty:startDirect delegates to attach', async () => {
+      pty.attach.mockResolvedValue({ reattached: false });
       expect(await invoke('pty:startDirect', args)).toEqual({
         success: true,
         data: { reattached: false },
       });
-      expect(pty.startDirectPty).toHaveBeenCalledWith({
+      expect(pty.attach).toHaveBeenCalledWith({
         id: 't1',
         cols: 80,
         rows: 24,
@@ -121,7 +123,7 @@ describe('ptyIpc contract', () => {
     });
 
     it('pty:startDirect maps an untrusted workspace to UNTRUSTED_WORKSPACE', async () => {
-      pty.startDirectPty.mockRejectedValue(new pty.UntrustedWorkspaceError('untrusted', '/repo'));
+      pty.attach.mockRejectedValue(new pty.UntrustedWorkspaceError('untrusted', '/repo'));
       expect(await invoke('pty:startDirect', args)).toEqual({
         success: false,
         error: 'untrusted',
@@ -130,7 +132,7 @@ describe('ptyIpc contract', () => {
     });
 
     it('pty:startDirect maps an untrusted added folder to UNTRUSTED_ADD_DIR with the folder', async () => {
-      pty.startDirectPty.mockRejectedValue(
+      pty.attach.mockRejectedValue(
         new pty.UntrustedWorkspaceError('untrusted', '/other', 'addDir'),
       );
       expect(await invoke('pty:startDirect', args)).toEqual({
@@ -176,40 +178,40 @@ describe('ptyIpc contract', () => {
   describe('pty:input', () => {
     it('pty:input rejects a malformed argument', () => {
       send('pty:input', { id: 's1', data: 42 });
-      expect(pty.writePty).not.toHaveBeenCalled();
+      expect(pty.write).not.toHaveBeenCalled();
     });
 
-    it('pty:input delegates to writePty', () => {
+    it('pty:input delegates to write', () => {
       send('pty:input', { id: 's1', data: 'ls\r' });
-      expect(pty.writePty).toHaveBeenCalledWith('s1', 'ls\r');
+      expect(pty.write).toHaveBeenCalledWith('s1', 'ls\r');
     });
   });
 
   describe('pty:resize', () => {
     it('pty:resize rejects a malformed argument', () => {
       send('pty:resize', { id: 's1', cols: 80 });
-      expect(pty.resizePty).not.toHaveBeenCalled();
+      expect(pty.resize).not.toHaveBeenCalled();
     });
 
-    it('pty:resize delegates to resizePty', () => {
+    it('pty:resize delegates to resize', () => {
       send('pty:resize', { id: 's1', cols: 100, rows: 30 });
-      expect(pty.resizePty).toHaveBeenCalledWith('s1', 100, 30);
+      expect(pty.resize).toHaveBeenCalledWith('s1', 100, 30);
     });
   });
 
   describe('pty:kill', () => {
     it('pty:kill rejects a malformed argument', async () => {
       expect(await invoke('pty:kill', 42)).toMatchObject(validation);
-      expect(pty.killPtyAwait).not.toHaveBeenCalled();
+      expect(pty.kill).not.toHaveBeenCalled();
     });
 
     it('pty:kill answers only once the kill has settled', async () => {
       let exited!: () => void;
-      pty.killPtyAwait.mockReturnValue(new Promise<void>((r) => (exited = r)));
+      pty.kill.mockReturnValue(new Promise<void>((r) => (exited = r)));
       let answer: unknown;
       const pending = invoke('pty:kill', 's1').then((a) => (answer = a));
       await new Promise((r) => setImmediate(r));
-      expect(pty.killPtyAwait).toHaveBeenCalledWith('s1');
+      expect(pty.kill).toHaveBeenCalledWith('s1');
       expect(answer).toBeUndefined();
       exited();
       await pending;
@@ -220,26 +222,26 @@ describe('ptyIpc contract', () => {
   describe('pty:stopSession', () => {
     it('pty:stopSession rejects a malformed argument', async () => {
       expect(await invoke('pty:stopSession', 't1', 'nap')).toMatchObject(validation);
-      expect(pty.stopTaskSession).not.toHaveBeenCalled();
+      expect(pty.stop).not.toHaveBeenCalled();
     });
 
-    it('pty:stopSession delegates to stopTaskSession', async () => {
-      pty.stopTaskSession.mockResolvedValue(undefined);
+    it('pty:stopSession delegates to stop', async () => {
+      pty.stop.mockResolvedValue(undefined);
       expect(await invoke('pty:stopSession', 't1', 'auto_sleep')).toEqual({ success: true });
-      expect(pty.stopTaskSession).toHaveBeenCalledWith('t1', 'auto_sleep');
+      expect(pty.stop).toHaveBeenCalledWith('t1', 'auto_sleep');
     });
   });
 
   describe('pty:restartSession', () => {
     it('pty:restartSession rejects a malformed argument', async () => {
       expect(await invoke('pty:restartSession', undefined)).toMatchObject(validation);
-      expect(pty.restartTaskSession).not.toHaveBeenCalled();
+      expect(pty.restart).not.toHaveBeenCalled();
     });
 
-    it('pty:restartSession delegates to restartTaskSession', async () => {
-      pty.restartTaskSession.mockResolvedValue(undefined);
+    it('pty:restartSession delegates to restart', async () => {
+      pty.restart.mockResolvedValue(undefined);
       expect(await invoke('pty:restartSession', 't1')).toEqual({ success: true });
-      expect(pty.restartTaskSession).toHaveBeenCalledWith('t1');
+      expect(pty.restart).toHaveBeenCalledWith('t1');
     });
   });
 
@@ -275,12 +277,12 @@ describe('ptyIpc contract', () => {
   describe('pty:enableRemoteControl', () => {
     it('pty:enableRemoteControl rejects a malformed argument', async () => {
       expect(await invoke('pty:enableRemoteControl', 42)).toMatchObject(validation);
-      expect(pty.sendRemoteControl).not.toHaveBeenCalled();
+      expect(pty.enableRemoteControl).not.toHaveBeenCalled();
     });
 
-    it('pty:enableRemoteControl delegates to sendRemoteControl', async () => {
+    it('pty:enableRemoteControl delegates to enableRemoteControl', async () => {
       expect(await invoke('pty:enableRemoteControl', 't1')).toEqual({ success: true });
-      expect(pty.sendRemoteControl).toHaveBeenCalledWith('t1');
+      expect(pty.enableRemoteControl).toHaveBeenCalledWith('t1');
     });
   });
 

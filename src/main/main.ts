@@ -20,17 +20,16 @@ import {
   activityEvents,
   activityMonitor,
   disposeSession,
-  isHookTarget,
   noteHookSession,
-  persistAllMirrors,
+  ptyRegistry,
   sessionCounts,
   sessionRollover,
-  setSessionAccess,
   setTaskInbox,
-  setTaskListChanged,
+  taskSessionService,
   supervisorService,
   trackActivity,
 } from '@main/services/session';
+import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { disposeProjects, startProjectGitWatches } from '@main/services/projects';
@@ -121,23 +120,29 @@ const booted = app.whenReady().then(async () => {
       logLimitEvent,
     },
   });
-  hookServer.setPtyValidator(isHookTarget);
+  hookServer.setPtyValidator((id) => taskSessionService.isHookTarget(id));
   await hookServer.start();
 
   // Archiving and deleting a task reach lsp and the wizard host through
   // TaskService's port; wired before its callers (control, IPC) start.
-  setTaskListChanged((projectId) => taskEvents.emitChanged(projectId));
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),
   });
 
-  // Control API for agents (dashctl). Never blocks boot: without it, task
-  // sessions start with no Dash access (ptyManager's default port). Wired
-  // before any task session starts (IPC and the control API both start them).
+  // Wired before any task session starts (IPC and the control API both
+  // start them). Dash access comes from the control API once it runs; a
+  // session started without it has none.
+  let controlAccess: Pick<TaskSessionPorts, 'sessionAccess'> | null = null;
+  taskSessionService.connect({
+    sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
+    taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
+  });
+
+  // Control API for agents (dashctl). Never blocks boot.
   try {
     const control = await import('@main/control');
-    setSessionAccess(control.sessionAccessPort);
+    controlAccess = control.sessionAccessPort;
     await control.startControl();
   } catch (err) {
     console.error('[main] Control API failed to start:', err);
@@ -209,7 +214,7 @@ const booted = app.whenReady().then(async () => {
 
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
   // paths persist too — this only bounds what a hard crash can lose).
-  setInterval(persistAllMirrors, 60_000);
+  setInterval(() => ptyRegistry.persistMirrors(), 60_000);
 
   // Cached for the settings UI. Probed again, after the first probe so its
   // answer can't land last, when the login shell's background read changed
