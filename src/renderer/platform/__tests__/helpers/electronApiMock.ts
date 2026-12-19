@@ -105,7 +105,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     'tokenStats:getGlobal': vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
     'memory:newCounts': vi.fn(() => ok({})),
     'memory:markSeen': vi.fn(() => ok(null)),
-    detectClaude: vi.fn(() =>
+    'claude:detect': vi.fn(() =>
       ok({
         installed: true,
         version: '2.1.278 (Claude Code)',

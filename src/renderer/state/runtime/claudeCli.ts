@@ -1,9 +1,9 @@
 /** The Claude Code CLI Dash found: one value for the whole renderer. */
 import type { ClaudeCliInfo } from '@shared/claude';
-import { createResource, ipc, isAbortError, unwrap } from '@renderer/platform';
+import { createResource, isAbortError, request } from '@renderer/platform';
 
 async function detect(opts?: { refresh?: boolean }): Promise<ClaudeCliInfo> {
-  const info = unwrap(await ipc().detectClaude(opts));
+  const info = await request('claude:detect', opts);
   if (!info) throw new Error('No Claude Code CLI info');
   return info;
 }

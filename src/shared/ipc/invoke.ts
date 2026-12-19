@@ -1,11 +1,9 @@
 import type { AdoInvoke } from './invoke/ado';
 import type { AppInvoke } from './invoke/app';
-import type { ClaudeInvoke } from './invoke/claude';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
 import type { GitInvoke } from './invoke/git';
-import type { LspInvoke } from './invoke/lsp';
 import type { PrInvoke } from './invoke/pr';
 import type { PrReviewInvoke } from './invoke/prReview';
 import type { ProjectInvoke } from './invoke/project';
@@ -23,12 +21,10 @@ export interface InvokeMap
   extends
     AdoInvoke,
     AppInvoke,
-    ClaudeInvoke,
     DiffCommentsInvoke,
     DrawerTabsInvoke,
     EditorInvoke,
     GitInvoke,
-    LspInvoke,
     PrInvoke,
     PrReviewInvoke,
     ProjectInvoke,

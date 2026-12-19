@@ -52,7 +52,7 @@ function flush(doc: Doc): void {
   const version = doc.model.getVersionId();
   if (version <= doc.sentVersion) return;
   doc.sentVersion = version;
-  ipc().lspChange({ uri: doc.uri, version, text: doc.model.getValue() });
+  ipc().send('lsp:change', { uri: doc.uri, version, text: doc.model.getValue() });
 }
 
 function opened(model: Model): void {
@@ -76,7 +76,7 @@ function opened(model: Model): void {
     }),
   };
   doc.ready = ipc()
-    .lspOpen({ worktree, uri, version, text: model.getValue() })
+    .invoke('lsp:open', { worktree, uri, version, text: model.getValue() })
     .then((resp) => {
       if (docs.get(uri) !== doc) return null;
       const serverId = (resp.success && resp.data?.serverId) || null;
@@ -100,7 +100,7 @@ function closed(model: Model): void {
   if (doc.timer) clearTimeout(doc.timer);
   doc.sub.dispose();
   // Ordered after the open on the same IPC pipe; a no-op for an unserved file.
-  ipc().lspClose({ uri });
+  ipc().send('lsp:close', { uri });
   for (const l of closeListeners) l(model);
 }
 

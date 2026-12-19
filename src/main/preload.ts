@@ -67,12 +67,9 @@ const invokeMethods = {
   archiveTask: call('task:archive'),
   restoreTask: call('task:restore'),
   updateTask: call('task:update'),
-  getBypassAvailability: call('claude:bypassAvailability'),
   getTaskMessageAddresses: call('task:messageAddresses'),
   getTaskLastActive: call('task:lastActive'),
   reorderTasks: call('task:reorder'),
-
-  // Claude auto-memory
 
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
@@ -97,7 +94,6 @@ const invokeMethods = {
   ptyClearSnapshot: call('pty:clearSnapshot'),
 
   getControlInfo: call('app:getControlInfo'),
-  getClaudeAttribution: call('claude:getAttribution'),
 
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
@@ -132,11 +128,6 @@ const invokeMethods = {
   // Git detection
   detectGit: call('git:detect'),
   gitInit: call('git:init'),
-  detectClaude: call('claude:detect'),
-
-  // Workspace config (.dash/config.json)
-  slashCommandsList: call('claude:listSlashCommands'),
-  agentsList: call('claude:listAgents'),
 
   // Project sources (clone / empty / scaffold)
   projectInspectPath: call('project:inspectPath'),
@@ -185,13 +176,6 @@ const invokeMethods = {
   sessionStop: call('session:stop'),
   sessionRemove: call('session:remove'),
   sessionAdopt: call('session:adopt'),
-
-  // Claude Code update: live sessions on an older CLI
-
-  // Language servers (contract: src/main/ipc/lspIpc.ts)
-  lspOpen: call('lsp:open'),
-  lspRequest: call('lsp:request'),
-  lspStatus: call('lsp:status'),
 } satisfies InvokeBridge;
 
 const sendMethods = {
@@ -203,9 +187,6 @@ const sendMethods = {
   ptyResize: post('pty:resize'),
   answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
   scaffoldStart: post('scaffold:start'),
-  lspChange: post('lsp:change'),
-  lspClose: post('lsp:close'),
-  lspCancel: post('lsp:cancel'),
 } satisfies SendBridge;
 
 // ── Events (main → renderer) ────────────────────────────────────────────────

@@ -22,7 +22,7 @@ beforeEach(() => {
   // Main's probe: cached until a refresh runs `claude --version` again.
   let probe = OLD;
   api = makeElectronApiMock({
-    detectClaude: vi.fn((opts?: { refresh?: boolean }) => {
+    'claude:detect': vi.fn((opts?: { refresh?: boolean }) => {
       if (opts?.refresh) probe = NEW;
       return Promise.resolve({ success: true, data: probe });
     }),
@@ -48,6 +48,6 @@ describe('claudeCli', () => {
   it('opening Settings reads the probe again', async () => {
     await claudeCli.ensure('cli');
     useUi.getState().openSettings();
-    expect(api.detectClaude).toHaveBeenCalledTimes(2);
+    expect(api['claude:detect']).toHaveBeenCalledTimes(2);
   });
 });

@@ -17,13 +17,6 @@ export interface SendMap {
   'app:setMenu': { method: 'setMenu'; args: [menu: AppMenuModel] };
   /** Close the sender's window (the Close window command). */
   'app:closeWindow': { method: 'closeWindow'; args: [] };
-  /** Full-text sync; `version` strictly increasing. Fire-and-forget. */
-  'lsp:change': {
-    method: 'lspChange';
-    args: [args: { uri: string; version: number; text: string }];
-  };
-  'lsp:close': { method: 'lspClose'; args: [args: { uri: string }] };
-  'lsp:cancel': { method: 'lspCancel'; args: [args: { requestId: string | number }] };
   'scaffold:start': {
     method: 'scaffoldStart';
     args: [

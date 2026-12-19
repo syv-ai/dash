@@ -21,7 +21,7 @@ export function startLspStatusFeed(): () => void {
 
 /** Ask main for a worktree's servers (a push only comes on a change). */
 async function refreshLspStatus(worktree: string): Promise<void> {
-  const resp = await ipc().lspStatus({ worktree });
+  const resp = await ipc().invoke('lsp:status', { worktree });
   if (resp.success && resp.data) useLspStatus.getState().apply(resp.data);
 }
 

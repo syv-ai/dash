@@ -8,13 +8,13 @@ import type { BranchInfo } from '@shared/git';
 import type { BypassAvailability } from '@shared/types';
 import type { SecretStorage } from '@shared/taskEnv';
 import type { PullRequest } from '@shared/pr';
-import { createResource, ipc, unwrap, useResource } from '@renderer/platform';
+import { createResource, ipc, request, unwrap, useResource } from '@renderer/platform';
 
 /** Whether Claude Code's settings let a session in a folder (the key) skip permissions. */
 export const bypassAvailability = createResource<string, BypassAvailability>({
   name: 'bypassAvailability',
   key: (cwd) => cwd,
-  fetch: async (cwd) => unwrap(await ipc().getBypassAvailability(cwd)),
+  fetch: (cwd) => request('claude:bypassAvailability', cwd),
   staleMs: 0,
 });
 
@@ -52,7 +52,7 @@ export const customAgents = createResource<
 >({
   name: 'customAgents',
   key: ({ projectPath, extraArgs }) => `${projectPath}\0${extraArgs ?? ''}`,
-  fetch: async (args) => unwrap(await ipc().agentsList(args)),
+  fetch: (args) => request('claude:listAgents', args),
   staleMs: 0,
 });
 
@@ -60,7 +60,7 @@ export const customAgents = createResource<
 export const slashCommands = createResource<string, SlashCommand[]>({
   name: 'slashCommands',
   key: (projectPath) => projectPath,
-  fetch: async (projectPath) => unwrap(await ipc().slashCommandsList({ projectPath })),
+  fetch: (projectPath) => request('claude:listSlashCommands', { projectPath }),
   staleMs: 0,
 });
 

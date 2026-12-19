@@ -25,9 +25,9 @@ export async function lspRequest<R>(
   if (!doc || token.isCancellationRequested) return undefined;
   const version = model.getVersionId();
   const requestId = `r${++seq}`;
-  const sub = token.onCancellationRequested(() => ipc().lspCancel({ requestId }));
+  const sub = token.onCancellationRequested(() => ipc().send('lsp:cancel', { requestId }));
   try {
-    const resp = await ipc().lspRequest({
+    const resp = await ipc().invoke('lsp:request', {
       uri: doc.uri,
       method,
       params: params(doc) as Record<string, unknown>,

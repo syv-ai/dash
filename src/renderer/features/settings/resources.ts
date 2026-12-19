@@ -2,14 +2,7 @@
  * What the Settings pages read from main, fetched when a page that shows it
  * mounts. The CLI is runtime's (`claudeCli`), read again each time Settings opens.
  */
-import {
-  createResource,
-  ipc,
-  onSelect,
-  request,
-  type Unsubscribe,
-  unwrap,
-} from '@renderer/platform';
+import { createResource, ipc, onSelect, request, type Unsubscribe } from '@renderer/platform';
 import { readClaudeCli } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 
@@ -21,7 +14,7 @@ import { useUi } from '@renderer/state/ui';
 export const claudeAttribution = createResource<string, string | null>({
   name: 'claudeAttribution',
   key: (projectPath) => projectPath,
-  fetch: async (projectPath) => unwrap(await ipc().getClaudeAttribution(projectPath || undefined)),
+  fetch: (projectPath) => request('claude:getAttribution', projectPath || undefined),
   staleMs: 0,
 });
 

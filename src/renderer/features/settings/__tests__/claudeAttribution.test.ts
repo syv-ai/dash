@@ -14,7 +14,7 @@ beforeEach(() => {
   claudeAttribution.clear();
   vi.stubGlobal('window', {
     electronAPI: makeElectronApiMock({
-      getClaudeAttribution: vi.fn(
+      'claude:getAttribution': vi.fn(
         (path?: string) =>
           new Promise((resolve) =>
             replies.push({ path, resolve: (data) => resolve({ success: true, data }) }),
