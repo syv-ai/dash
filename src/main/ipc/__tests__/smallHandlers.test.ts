@@ -74,7 +74,10 @@ vi.mock('@main/services/session', () => ({ getDrawerTabs: () => m.tabs }));
 vi.mock('@main/wizard', () => ({
   decideWizardStart: vi.fn(),
   wizardHost: () => m.tuiHost,
-  getWizard: vi.fn(),
+  PORTS_FEATURE_ID: 'ports',
+  isPortsOnboardingRelevant: vi.fn(),
+  isPortsSetupComplete: vi.fn(),
+  portsOnboardingStart: vi.fn(),
 }));
 
 import { ipcMain } from 'electron';

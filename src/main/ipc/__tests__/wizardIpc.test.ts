@@ -43,9 +43,6 @@ vi.mock('@main/services/session', () => ({ getDrawerTabs: vi.fn() }));
 
 import { ipcMain } from 'electron';
 import { registerWizardIpc } from '../wizardIpc';
-import { registerPortsWizard } from '@main/wizard';
-
-registerPortsWizard();
 registerWizardIpc();
 
 function handler(channel: string) {

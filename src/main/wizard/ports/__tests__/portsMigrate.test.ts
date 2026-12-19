@@ -41,16 +41,13 @@ vi.mock('../PortsOnboardingWizard', () => ({
   },
 }));
 
-import { registerPortsWizard } from '../index';
-import { getWizard, type RequestStartPayload } from '../../wizardRegistry';
-import type { WizardWiring } from '../../WizardHost';
+import { portsOnboardingStart } from '../index';
+import type { WizardIo } from '../../WizardOrchestrator';
 
 async function migrate(): Promise<void> {
-  registerPortsWizard();
-  const payload = { taskId: 'task-old', projectId: 'proj-1', cwd: '/repo' } as RequestStartPayload;
-  getWizard('ports')!
-    .startOpts(payload)
-    .createWizard({} as WizardWiring);
+  portsOnboardingStart({ taskId: 'task-old', projectId: 'proj-1', cwd: '/repo' }).createWizard(
+    {} as WizardIo,
+  );
   await mocks.onboardingServices!.migrate({ signals: ['vite'], guesses: [] });
 }
 
@@ -82,7 +79,7 @@ describe('ports wizard migrate', () => {
     await migrate();
 
     expect(mocks.start).toHaveBeenCalledWith(
-      expect.objectContaining({ taskId: created.id, cwd: created.path, projectId: 'proj-1' }),
+      expect.objectContaining({ taskId: created.id, projectId: 'proj-1' }),
     );
   });
 });

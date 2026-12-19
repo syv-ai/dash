@@ -1,7 +1,7 @@
 import type { EventEmitter } from 'events';
 import type { PortsConfigEventMap } from '@main/services/ports';
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
-import type { PortsShow, PortsChoice, ExitReason } from '@shared/portsWizardProtocol';
+import type { PortsChoice } from '@shared/portsWizardProtocol';
 
 const PORTS_JSON_TIMEOUT_MS = 30 * 60_000; // cap waiting for ports.json
 
@@ -22,14 +22,14 @@ export interface SetupServices {
  * accepts the trust gate — this flow never injects keystrokes; it just
  * listens for the watcher's events and walks the spinner screens.
  */
-export class PortsSetupWizard extends WizardOrchestrator<PortsShow, PortsChoice> {
+export class PortsSetupWizard extends WizardOrchestrator {
   private phase: 'waiting-config' | 'done' | 'restarting' = 'waiting-config';
   private allocatedCount = 0;
 
   constructor(
     taskId: string,
     projectId: string,
-    io: WizardIo<PortsShow, PortsChoice>,
+    io: WizardIo,
     private readonly services: SetupServices,
   ) {
     super(taskId, projectId, io);
@@ -92,9 +92,5 @@ export class PortsSetupWizard extends WizardOrchestrator<PortsShow, PortsChoice>
     } else {
       await this.exit('later');
     }
-  }
-
-  protected exitScreen(reason: string, errorMessage?: string): PortsShow {
-    return { type: 'show', screen: 'exit', props: { reason: reason as ExitReason, errorMessage } };
   }
 }

@@ -1,12 +1,13 @@
+import type { PortsMainToView, PortsViewToMain } from '@shared/portsWizardProtocol';
+
 /**
  * Transport between a WizardOrchestrator and its view, a persistent toast in
- * the renderer. The orchestrator only needs these four methods, so the surface
- * can be anything that can deliver `Out` messages and surface `In` ones.
+ * the renderer; tests drive a flow through their own.
  */
-export interface WizardChannel<In = unknown, Out = unknown> {
-  send(msg: Out): Promise<void>;
+export interface WizardChannel {
+  send(msg: PortsMainToView): Promise<void>;
   close(): Promise<void>;
-  onMessage(cb: (m: In) => void): () => void;
+  onMessage(cb: (m: PortsViewToMain) => void): () => void;
   onClose(cb: () => void): () => void;
 }
 
@@ -15,14 +16,14 @@ export interface WizardChannel<In = unknown, Out = unknown> {
  * renderer's toast controller; the host calls `receive` when the renderer sends
  * a choice/exit back. One channel per active wizard, keyed by task in the host.
  */
-export class IpcWizardChannel<In = unknown, Out = unknown> implements WizardChannel<In, Out> {
-  private messageHandlers = new Set<(m: In) => void>();
+export class IpcWizardChannel implements WizardChannel {
+  private messageHandlers = new Set<(m: PortsViewToMain) => void>();
   private closeHandlers = new Set<() => void>();
   private closed = false;
 
-  constructor(private readonly deliver: (msg: Out) => void) {}
+  constructor(private readonly deliver: (msg: PortsMainToView) => void) {}
 
-  async send(msg: Out): Promise<void> {
+  async send(msg: PortsMainToView): Promise<void> {
     if (this.closed) return;
     this.deliver(msg);
   }
@@ -33,7 +34,7 @@ export class IpcWizardChannel<In = unknown, Out = unknown> implements WizardChan
     for (const cb of this.closeHandlers) cb();
   }
 
-  onMessage(cb: (m: In) => void): () => void {
+  onMessage(cb: (m: PortsViewToMain) => void): () => void {
     this.messageHandlers.add(cb);
     return () => this.messageHandlers.delete(cb);
   }
@@ -44,7 +45,7 @@ export class IpcWizardChannel<In = unknown, Out = unknown> implements WizardChan
   }
 
   /** Feed a renderer-originated message (choice/exit) into the orchestrator. */
-  receive(msg: In): void {
+  receive(msg: PortsViewToMain): void {
     if (this.closed) return;
     for (const cb of this.messageHandlers) cb(msg);
   }

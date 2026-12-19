@@ -1,4 +1,8 @@
 export { decideWizardStart } from './decideWizardStart';
 export { wizardHost } from './hostInstance';
-export { registerPortsWizard } from './ports';
-export { getWizard } from './wizardRegistry';
+export {
+  PORTS_FEATURE_ID,
+  isPortsOnboardingRelevant,
+  isPortsSetupComplete,
+  portsOnboardingStart,
+} from './ports';

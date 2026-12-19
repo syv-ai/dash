@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { WIZARD_FEATURE_IDS } from '@shared/wizardProtocol';
+import { WIZARD_FEATURE_IDS } from '@shared/wizards';
 import type { Project, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { kickWizards } from '../wizardKick';

@@ -1,27 +1,19 @@
 import { mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import { IpcWizardChannel } from './WizardChannel';
-import type { PortsMainToView, PortsViewToMain } from '@shared/portsWizardProtocol';
+import type { WizardIo } from './WizardOrchestrator';
+import type { PortsViewToMain } from '@shared/portsWizardProtocol';
 
 export interface WizardHandle {
   start(): Promise<void>;
   teardown(): Promise<void>;
 }
 
-/** The host's channel speaks the ports wizard's protocol: the only wizard, and what `wizard:show` carries. */
-type PortsChannel = IpcWizardChannel<PortsViewToMain, PortsMainToView>;
-
-export interface WizardWiring {
-  channel: PortsChannel;
-  onTeardown(reason: string | null): void;
-}
-
 export interface StartOpts {
   featureId: string;
   taskId: string;
   projectId: string;
-  cwd: string;
-  createWizard(wiring: WizardWiring): WizardHandle;
+  createWizard(io: WizardIo): WizardHandle;
 }
 
 /** One wizard's lifecycle within the host, one state per engagement:
@@ -33,7 +25,7 @@ type EngagementState = 'pending' | 'active' | 'suppressed';
 interface Engagement {
   state: EngagementState;
   wizard?: WizardHandle;
-  channel?: PortsChannel;
+  channel?: IpcWizardChannel;
 }
 
 /** Hosts wizard flows whose UI is a persistent renderer toast: the orchestrator's
@@ -72,7 +64,7 @@ export class WizardHost {
   async start(opts: StartOpts): Promise<{ taskId: string }> {
     const key = this.key(opts.featureId, opts.taskId);
     let registered = false;
-    const channel: PortsChannel = new IpcWizardChannel((msg) => {
+    const channel = new IpcWizardChannel((msg) => {
       const win = mainWindow();
       if (win) sendTo(win, 'wizard:show', { featureId: opts.featureId, taskId: opts.taskId, msg });
     });

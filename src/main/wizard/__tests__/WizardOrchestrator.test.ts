@@ -1,10 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
-
-type Show =
-  | { type: 'show'; screen: 'main' }
-  | { type: 'show'; screen: 'exit'; props: { reason: string } };
-type Choice = { type: 'choice'; screen: 'main'; value: 'go' | 'quit' };
+import type { PortsChoice } from '@shared/portsWizardProtocol';
 
 class FakeChannel {
   sent: unknown[] = [];
@@ -30,25 +26,22 @@ class FakeChannel {
   }
 }
 
-class TestWizard extends WizardOrchestrator<Show, Choice> {
-  choices: Choice[] = [];
+class TestWizard extends WizardOrchestrator {
+  choices: PortsChoice[] = [];
   cleanupRuns = 0;
 
   protected async onStart(): Promise<void> {
     this.onCleanup(() => {
       this.cleanupRuns++;
     });
-    await this.show({ type: 'show', screen: 'main' });
+    await this.show({ type: 'show', screen: 'waiting-ports-json' });
     this.setTimer('test', 60_000, () => {
       void this.exit('error');
     });
   }
-  protected async onChoice(msg: Choice): Promise<void> {
+  protected async onChoice(msg: PortsChoice): Promise<void> {
     this.choices.push(msg);
-    if (msg.value === 'quit') await this.exit('quit');
-  }
-  protected exitScreen(reason: string): Show {
-    return { type: 'show', screen: 'exit', props: { reason } };
+    if (msg.value === 'not-now') await this.exit('not-now');
   }
 }
 
@@ -59,7 +52,7 @@ let flow: TestWizard;
 function makeFlow() {
   channel = new FakeChannel();
   onTeardown = vi.fn();
-  flow = new TestWizard('t1', 'p1', { channel, onTeardown } as unknown as WizardIo<Show, Choice>);
+  flow = new TestWizard('t1', 'p1', { channel, onTeardown } as unknown as WizardIo);
   return flow;
 }
 
@@ -76,27 +69,27 @@ beforeEach(() => {
 describe('WizardOrchestrator lifecycle', () => {
   it('start shows the first screen without waiting on the view', async () => {
     await makeFlow().start();
-    expect(channel.sent).toEqual([{ type: 'show', screen: 'main' }]);
+    expect(channel.sent).toEqual([{ type: 'show', screen: 'waiting-ports-json' }]);
   });
 
   it('routes choice messages to onChoice', async () => {
     await makeFlow().start();
-    channel.receive({ type: 'choice', screen: 'main', value: 'go' });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'setup' });
     await flush();
     expect(flow.choices).toHaveLength(1);
   });
 
   it('exit() shows the exit screen then tears down with the reason', async () => {
     await makeFlow().start();
-    channel.receive({ type: 'choice', screen: 'main', value: 'quit' });
+    channel.receive({ type: 'choice', screen: 'onboarding', value: 'not-now' });
     await vi.advanceTimersByTimeAsync(300); // graceful-shutdown dance
     expect(channel.sent).toContainEqual({
       type: 'show',
       screen: 'exit',
-      props: { reason: 'quit' },
+      props: { reason: 'not-now' },
     });
     expect(channel.sent).toContainEqual({ type: 'shutdown' });
-    expect(onTeardown).toHaveBeenCalledWith('quit');
+    expect(onTeardown).toHaveBeenCalledWith('not-now');
     expect(onTeardown).toHaveBeenCalledTimes(1);
   });
 

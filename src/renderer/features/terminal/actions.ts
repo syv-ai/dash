@@ -1,6 +1,5 @@
 /** What the drawer's wizard menu asks main. */
-import { WIZARDS } from '@shared/wizards';
-import type { WizardFeatureId } from '@shared/wizardProtocol';
+import { WIZARDS, type WizardFeatureId } from '@shared/wizards';
 import { ipc } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 

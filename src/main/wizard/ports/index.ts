@@ -2,7 +2,6 @@ import { mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import path from 'path';
 import * as fs from 'fs';
-import { registerWizard, type RequestStartPayload } from '../wizardRegistry';
 import type { StartOpts } from '../WizardHost';
 import { wizardHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
@@ -17,40 +16,40 @@ import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { TaskService } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
+import type { WizardFeatureId } from '@shared/wizards';
 
-const FEATURE_ID = 'ports';
+/** The ports wizard's feature id: its engagements, toasts and dismissal row. */
+export const PORTS_FEATURE_ID: WizardFeatureId = 'ports';
 
 /**
- * Ports onboarding is only relevant when the worktree has no
- * `.dash/ports.json` yet — a project that already carries one (committed, or
- * written by a previous setup run) is configured; offering setup again would
- * re-onboard an already-onboarded project.
+ * Whether ports setup already wrote `.dash/ports.json` in `cwd` (committed, or
+ * written by a previous setup run): the drawer menu's checkmark.
  */
-function portsOnboardingRelevant(cwd: string): boolean {
-  return !fs.existsSync(path.join(cwd, '.dash', 'ports.json'));
+export function isPortsSetupComplete(cwd: string): boolean {
+  return fs.existsSync(path.join(cwd, '.dash', 'ports.json'));
 }
 
-export function registerPortsWizard(): void {
-  registerWizard({
-    id: FEATURE_ID,
-    startOpts: onboardingStart,
-    // Only with no ports config yet and services the heuristic detects, or the
-    // onboarding flow would start only to find nothing.
-    isRelevant: (payload) =>
-      portsOnboardingRelevant(payload.cwd) && detectPortsNeed(payload.cwd).needsPorts,
-    isComplete: (cwd) => !portsOnboardingRelevant(cwd),
-  });
+/**
+ * Offer onboarding only with no ports config yet (offering it again would
+ * re-onboard a configured project) and services the heuristic detects, or the
+ * flow would start only to find nothing.
+ */
+export function isPortsOnboardingRelevant(cwd: string): boolean {
+  return !isPortsSetupComplete(cwd) && detectPortsNeed(cwd).needsPorts;
 }
 
 /** Renderer-requested path: offer ports setup for the user's current task. */
-function onboardingStart(payload: RequestStartPayload): StartOpts {
+export function portsOnboardingStart(payload: {
+  taskId: string;
+  projectId: string;
+  cwd: string;
+}): StartOpts {
   return {
-    featureId: FEATURE_ID,
+    featureId: PORTS_FEATURE_ID,
     taskId: payload.taskId,
     projectId: payload.projectId,
-    cwd: payload.cwd,
-    createWizard: (wiring) =>
-      new PortsOnboardingWizard(payload.taskId, payload.projectId, wiring, {
+    createWizard: (io) =>
+      new PortsOnboardingWizard(payload.taskId, payload.projectId, io, {
         heuristic: async () => {
           const result = detectPortsNeed(payload.cwd);
           return {
@@ -58,7 +57,8 @@ function onboardingStart(payload: RequestStartPayload): StartOpts {
             guesses: result.guesses.map((g) => `${g.label} (${g.envVar} @ ${g.defaultPort})`),
           };
         },
-        markDismissed: () => DatabaseService.markFeatureDismissed(payload.projectId, FEATURE_ID),
+        markDismissed: () =>
+          DatabaseService.markFeatureDismissed(payload.projectId, PORTS_FEATURE_ID),
         migrate: ({ signals, guesses }) =>
           handleMigrate({
             currentTaskId: payload.taskId,
@@ -71,14 +71,13 @@ function onboardingStart(payload: RequestStartPayload): StartOpts {
 }
 
 /** Migrate-started path: drive the agent's setup run in the new task. */
-function setupStart(args: { taskId: string; projectId: string; cwd: string }): StartOpts {
+function setupStart(args: { taskId: string; projectId: string }): StartOpts {
   return {
-    featureId: FEATURE_ID,
+    featureId: PORTS_FEATURE_ID,
     taskId: args.taskId,
     projectId: args.projectId,
-    cwd: args.cwd,
-    createWizard: (wiring) =>
-      new PortsSetupWizard(args.taskId, args.projectId, wiring, {
+    createWizard: (io) =>
+      new PortsSetupWizard(args.taskId, args.projectId, io, {
         portsEvents: portsConfigEvents,
         getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
         restartAllForTask: async (tid: string) => {
@@ -125,7 +124,6 @@ async function handleMigrate(args: {
     setupStart({
       taskId: task.id,
       projectId: args.currentProjectId,
-      cwd: task.path,
     }),
   );
 

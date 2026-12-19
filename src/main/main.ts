@@ -39,7 +39,7 @@ import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/
 import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
 import { disposeHealth } from '@main/services/health';
 import { languageServers } from '@main/lsp';
-import { registerPortsWizard, wizardHost } from '@main/wizard';
+import { wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
 import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow } from './window';
@@ -143,9 +143,8 @@ const booted = app.whenReady().then(async () => {
     console.error('[main] Control API failed to start:', err);
   }
 
-  // Before IPC, so the renderer's first wizard request finds its wizard and
-  // its drawer tabs carry none of the last run's dead service tabs.
-  registerPortsWizard();
+  // Before IPC, so the renderer's drawer tabs carry none of the last run's dead
+  // service tabs.
   cleanupWizardsAtBoot();
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.

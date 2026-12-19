@@ -6,7 +6,9 @@ const app = vi.hoisted(() => ({
 }));
 vi.mock('@main/utils/appWindow', () => ({ mainWindow: () => app.window }));
 
-import { WizardHost, type WizardWiring } from '../WizardHost';
+import { WizardHost } from '../WizardHost';
+import type { WizardIo } from '../WizardOrchestrator';
+import type { ExitReason } from '@shared/portsWizardProtocol';
 
 /**
  * Start a wizard whose teardown we can drive manually. Captures the host-side
@@ -15,13 +17,12 @@ import { WizardHost, type WizardWiring } from '../WizardHost';
 async function startCapturing(
   host: WizardHost,
   opts: { featureId: string; taskId: string; projectId: string },
-): Promise<(reason: string | null) => void> {
-  let capturedOnTeardown: ((reason: string | null) => void) | null = null;
+): Promise<(reason: ExitReason | null) => void> {
+  let capturedOnTeardown: ((reason: ExitReason | null) => void) | null = null;
   await host.start({
     ...opts,
-    cwd: '/tmp/x',
-    createWizard: (wiring: WizardWiring) => {
-      capturedOnTeardown = wiring.onTeardown;
+    createWizard: (io: WizardIo) => {
+      capturedOnTeardown = io.onTeardown;
       return { async start() {}, async teardown() {} };
     },
   });
@@ -81,14 +82,13 @@ describe('WizardHost channel', () => {
       isDestroyed: () => false,
       webContents: { send: (...a: unknown[]) => void sent.push(a) },
     };
-    let channel: WizardWiring['channel'] | null = null;
+    let channel: WizardIo['channel'] | null = null;
     await host.start({
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
-      cwd: '/tmp/x',
-      createWizard: (wiring) => {
-        channel = wiring.channel;
+      createWizard: (io) => {
+        channel = io.channel;
         return { async start() {}, async teardown() {} };
       },
     });
@@ -117,7 +117,6 @@ describe('WizardHost channel', () => {
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
-      cwd: '/tmp/x',
       createWizard: ({ channel }) => ({
         async start() {
           channel.onMessage((m) => received.push(m));

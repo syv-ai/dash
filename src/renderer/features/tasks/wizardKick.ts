@@ -1,4 +1,4 @@
-import { WIZARD_FEATURE_IDS } from '@shared/wizardProtocol';
+import { WIZARD_FEATURE_IDS } from '@shared/wizards';
 import { ipc, onSelect, type Unsubscribe } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 

@@ -1,30 +1,32 @@
 import type { WizardChannel } from './WizardChannel';
-import type { MainToView, ViewToMain } from '@shared/wizardProtocol';
+import type {
+  ExitReason,
+  PortsChoice,
+  PortsShow,
+  PortsViewToMain,
+} from '@shared/portsWizardProtocol';
 
-export interface WizardIo<Show, Choice> {
-  channel: WizardChannel<ViewToMain<Choice>, MainToView<Show>>;
+export interface WizardIo {
+  channel: WizardChannel;
   /** Called once at the end of teardown with the exit reason, or null when torn
    *  down without one; the host closes up and decides whether to suppress a restart. */
-  onTeardown(reason: string | null): void;
+  onTeardown(reason: ExitReason | null): void;
 }
 
-/** Base lifecycle for a wizard flow, one instance per run: the envelope (choices,
- *  exit and teardown) and its timers and cleanups; subclasses own the
- *  screens and side effects. taskId/projectId are fixed at construction, so a
+/** Base lifecycle for a ports wizard flow, one instance per run: the envelope
+ *  (choices, exit and its screen, teardown) and its timers and cleanups;
+ *  subclasses own the other screens and side effects. taskId/projectId are fixed at construction, so a
  *  task switch can't retarget a flow mid-run. */
-export abstract class WizardOrchestrator<
-  Show extends { type: 'show' },
-  Choice extends { type: 'choice' },
-> {
+export abstract class WizardOrchestrator {
   private tornDown = false;
-  private exitReason: string | null = null;
+  private exitReason: ExitReason | null = null;
   private timers = new Map<string, NodeJS.Timeout>();
   private cleanups: Array<() => void> = [];
 
   constructor(
     protected readonly taskId: string,
     protected readonly projectId: string,
-    private readonly io: WizardIo<Show, Choice>,
+    private readonly io: WizardIo,
   ) {}
 
   async start(): Promise<void> {
@@ -36,23 +38,17 @@ export abstract class WizardOrchestrator<
   /** Sets the flow up and shows its first screen. */
   protected abstract onStart(): Promise<void>;
 
-  protected abstract onChoice(msg: Choice): Promise<void>;
+  protected abstract onChoice(msg: PortsChoice): Promise<void>;
 
-  /** The feature's exit screen for exit(); shown before teardown. */
-  protected abstract exitScreen(reason: string, errorMessage?: string): Show;
-
-  private async handleMessage(m: ViewToMain<Choice>): Promise<void> {
-    const type = (m as { type?: string }).type;
-    if (type === 'choice') {
-      await this.onChoice(m as Choice);
+  private async handleMessage(m: PortsViewToMain): Promise<void> {
+    if (m.type === 'choice') {
+      await this.onChoice(m);
       return;
     }
-    if (type === 'exit' || type === 'error') {
-      await this.teardown();
-    }
+    await this.teardown();
   }
 
-  protected async show(msg: Show): Promise<void> {
+  protected async show(msg: PortsShow): Promise<void> {
     try {
       await this.io.channel.send(msg);
     } catch {
@@ -62,7 +58,7 @@ export abstract class WizardOrchestrator<
 
   protected async progress(text: string): Promise<void> {
     try {
-      await this.io.channel.send({ type: 'progress', text } as MainToView<Show>);
+      await this.io.channel.send({ type: 'progress', text });
     } catch {
       // The channel may already be closed.
     }
@@ -83,9 +79,10 @@ export abstract class WizardOrchestrator<
     this.cleanups.push(fn);
   }
 
-  protected async exit(reason: string, errorMessage?: string): Promise<void> {
+  /** Shows the exit screen, then tears down with `reason`. */
+  protected async exit(reason: ExitReason, errorMessage?: string): Promise<void> {
     this.exitReason = reason;
-    await this.show(this.exitScreen(reason, errorMessage));
+    await this.show({ type: 'show', screen: 'exit', props: { reason, errorMessage } });
     await this.teardown();
   }
 
@@ -105,7 +102,7 @@ export abstract class WizardOrchestrator<
     // Shut the toast down gracefully before closing the channel, so its
     // final screen isn't cut off mid-render.
     try {
-      await this.io.channel.send({ type: 'shutdown' } as MainToView<Show>);
+      await this.io.channel.send({ type: 'shutdown' });
       await new Promise((resolve) => setTimeout(resolve, 200));
     } catch {
       // The toast is already gone — fall through to unconditional close.

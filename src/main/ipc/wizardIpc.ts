@@ -1,7 +1,14 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { decideWizardStart, wizardHost, getWizard } from '@main/wizard';
+import {
+  PORTS_FEATURE_ID,
+  decideWizardStart,
+  isPortsOnboardingRelevant,
+  isPortsSetupComplete,
+  portsOnboardingStart,
+  wizardHost,
+} from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { getDrawerTabs } from '@main/services/session';
 import { portsViewToMainSchema } from './schemas';
@@ -22,8 +29,8 @@ export function registerWizardIpc(): void {
     ],
     async (_e, payload) => {
       const { featureId, taskId, projectId, force } = payload;
-      const wizard = getWizard(featureId);
-      if (!wizard) throw new IpcError(`unknown wizard feature: ${featureId}`, 'NOT_FOUND');
+      if (featureId !== PORTS_FEATURE_ID)
+        throw new IpcError(`unknown wizard feature: ${featureId}`, 'NOT_FOUND');
       // A freshly reloaded renderer can request before the reload teardown
       // finishes — wait so isActive doesn't report a wizard that's mid-death.
       await wizardHost().reloadSettled();
@@ -38,7 +45,7 @@ export function registerWizardIpc(): void {
           : 'none';
       const decision = decideWizardStart({
         dismissed: DatabaseService.isFeatureDismissed(projectId, featureId),
-        relevant: !wizard.isRelevant || wizard.isRelevant(payload),
+        relevant: isPortsOnboardingRelevant(payload.cwd),
         engagement,
         force,
       });
@@ -48,7 +55,7 @@ export function registerWizardIpc(): void {
           data: { started: false as const, reason: decision.reason },
         };
       }
-      await host.start(wizard.startOpts(payload));
+      await host.start(portsOnboardingStart(payload));
       return { success: true, data: { started: true as const } };
     },
   );
@@ -64,13 +71,10 @@ export function registerWizardIpc(): void {
   handle(
     'wizard:completed',
     [z.looseObject({ featureId: z.string(), cwd: z.string() })],
-    async (_e, q) => {
-      const wizard = getWizard(q.featureId);
-      return {
-        success: true,
-        data: wizard?.isComplete?.(q.cwd) ?? false,
-      };
-    },
+    async (_e, q) => ({
+      success: true,
+      data: q.featureId === PORTS_FEATURE_ID && isPortsSetupComplete(q.cwd),
+    }),
   );
 }
 

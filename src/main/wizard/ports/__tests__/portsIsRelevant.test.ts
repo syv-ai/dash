@@ -2,25 +2,19 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { registerPortsWizard } from '../index';
-import { getWizard, type RequestStartPayload } from '../../wizardRegistry';
+import { isPortsOnboardingRelevant as isRelevant } from '../index';
 
 let dir: string;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-ports-relevant-'));
-  registerPortsWizard();
 });
 
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function isRelevant(cwd: string): boolean {
-  return getWizard('ports')!.isRelevant!({ cwd } as RequestStartPayload);
-}
-
-describe('ports wizard isRelevant', () => {
+describe('isPortsOnboardingRelevant', () => {
   it('not relevant for a project with no port-using services (avoids spawn-then-teardown)', () => {
     expect(isRelevant(dir)).toBe(false);
   });

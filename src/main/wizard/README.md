@@ -13,12 +13,13 @@ both a wizard _and_ long-running services under the same `featureId`.
 
 ## 2. Wizard — `src/main/wizard/`
 
-The guided setup **flow**: orchestration (`WizardOrchestrator`), the registry
-(`wizardRegistry`), the start gate (`decideWizardStart`), and per-feature wizard
-implementations (`ports/`). A wizard decides _whether_ to run (relevance /
-completion gates) and _what_ to render, then drives the toast transport below.
-IPC: `wizard:requestStart` / `wizard:completed`. The drawer
-"+" menu is `src/shared/wizards.ts`.
+The guided setup **flow**. Ports is the only wizard, so the layer is typed to
+it rather than generic: the flows' base lifecycle (`WizardOrchestrator`), the
+start gate (`decideWizardStart`), and the ports flows with their relevance and
+completion checks (`ports/`), which `ipc/wizardIpc.ts` calls directly. A second
+wizard would add its own protocol and a way for the IPC to pick between the two.
+IPC: `wizard:requestStart` / `wizard:completed`. The feature ids and the drawer
+"+" menu are `src/shared/wizards.ts`.
 
 ## 3. Toast transport — `WizardHost` + the renderer toast
 
@@ -27,13 +28,11 @@ is a persistent toast in the renderer. `WizardHost` (`src/main/wizard/`) tracks
 engagements and bridges each running wizard to the renderer over IPC via an
 `IpcWizardChannel`: `wizard:show` pushes a screen, `wizard:message` carries the
 user's choice back. The renderer side is `features/ports/wizardToasts.ts`, which turns
-each screen into a sonner toast (`PortsWizardToasts.tsx`). Wire protocol: `src/shared/wizardProtocol.ts`
-(generic envelope) + `src/shared/portsWizardProtocol.ts` (the ports
-screens/choices). `wizardHost()` (`hostInstance.ts`) is the one host; a
-wizard's `startOpts` hands it what `WizardHost.start` needs, and the wizard
-shows its first screen as it starts. The orchestrator is transport-agnostic (it
-only needs a `WizardChannel`), so the same wizard could render through any
-surface.
+each screen into a sonner toast (`PortsWizardToasts.tsx`). Wire protocol:
+`src/shared/portsWizardProtocol.ts`. `wizardHost()` (`hostInstance.ts`) is the
+one host; `portsOnboardingStart` hands it what `WizardHost.start` needs, and the
+wizard shows its first screen as it starts. The orchestrator only needs a
+`WizardChannel`, so tests drive a flow through their own.
 
 ## In one line
 

@@ -1,5 +1,5 @@
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
-import type { PortsShow, PortsChoice, ExitReason } from '@shared/portsWizardProtocol';
+import type { PortsChoice } from '@shared/portsWizardProtocol';
 
 export interface OnboardingServices {
   heuristic(): Promise<{ signals: string[]; guesses: string[] }>;
@@ -15,14 +15,14 @@ export interface OnboardingServices {
 }
 
 /** Source-task flow: offer ports setup, dispatch to migrate or dismiss. */
-export class PortsOnboardingWizard extends WizardOrchestrator<PortsShow, PortsChoice> {
+export class PortsOnboardingWizard extends WizardOrchestrator {
   private signals: string[] = [];
   private guesses: string[] = [];
 
   constructor(
     taskId: string,
     projectId: string,
-    io: WizardIo<PortsShow, PortsChoice>,
+    io: WizardIo,
     private readonly services: OnboardingServices,
   ) {
     super(taskId, projectId, io);
@@ -62,9 +62,5 @@ export class PortsOnboardingWizard extends WizardOrchestrator<PortsShow, PortsCh
       this.services.markDismissed();
       await this.exit('not-relevant');
     }
-  }
-
-  protected exitScreen(reason: string, errorMessage?: string): PortsShow {
-    return { type: 'show', screen: 'exit', props: { reason: reason as ExitReason, errorMessage } };
   }
 }

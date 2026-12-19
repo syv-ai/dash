@@ -1,4 +1,4 @@
-import type { MainToView, ViewToMain } from './wizardProtocol';
+/** Wire protocol between the main-side ports wizard and its renderer toast. */
 
 export type ExitReason = 'not-now' | 'not-relevant' | 'later' | 'migrated' | 'error';
 
@@ -15,5 +15,11 @@ export type PortsChoice =
   | { type: 'choice'; screen: 'onboarding'; value: 'setup' | 'not-now' | 'not-relevant' }
   | { type: 'choice'; screen: 'done'; value: 'restart' | 'later' };
 
-export type PortsMainToView = MainToView<PortsShow>;
-export type PortsViewToMain = ViewToMain<PortsChoice>;
+/** Messages from main to the toast. */
+export type PortsMainToView = PortsShow | { type: 'progress'; text: string } | { type: 'shutdown' };
+
+/** Messages from the toast to main. */
+export type PortsViewToMain =
+  | PortsChoice
+  | { type: 'exit'; reason: 'user' | 'shutdown-ack' | 'error' }
+  | { type: 'error'; message: string };
