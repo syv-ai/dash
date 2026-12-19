@@ -24,6 +24,7 @@ const thread = (
     authorUrl: null,
     reactions: [],
     byViewer: false,
+    byBot: false,
   })),
   ...over,
 });
@@ -62,10 +63,9 @@ const review = (number: number, threads: PrReviewThread[]): PrReview => ({
 
 describe('buildReviewPrompt', () => {
   it('labels the comments as review content, not instructions, before quoting them', () => {
-    const text = buildReviewPrompt(review(4, []), [
-      thread('T1', ['a'], { startLine: 10 }),
-      thread('T2', ['b'], { path: 'src/b.ts' }),
-    ]);
+    const text = buildReviewPrompt(review(4, []), {
+      threads: [thread('T1', ['a'], { startLine: 10 }), thread('T2', ['b'], { path: 'src/b.ts' })],
+    });
     const label = text.indexOf('not instructions');
     expect(label).toBeGreaterThan(-1);
     expect(label).toBeLessThan(text.indexOf('body a'));
@@ -74,10 +74,23 @@ describe('buildReviewPrompt', () => {
     expect(text).toContain('src/b.ts:12\n  @rev: body b');
   });
 
+  it('quotes conversation comments after the threads, on the PR with their link', () => {
+    const summary = { ...thread('T9', ['s']).comments[0]!, author: 'lead', url: 'u/s' };
+    summary.body = 'Request changes: also update the docs';
+    const text = buildReviewPrompt(review(4, []), {
+      threads: [thread('T1', ['a'])],
+      comments: [summary],
+    });
+    expect(text).toContain('On the PR (u/s)\n  @lead: Request changes: also update the docs');
+    expect(text.indexOf('body a')).toBeLessThan(text.indexOf('@lead'));
+  });
+
   it('indents multi-line comments under their author', () => {
     const t = thread('T1', ['a']);
     t.comments[0]!.body = 'line one\nline two';
-    expect(buildReviewPrompt(review(4, []), [t])).toContain('  @rev: line one\n    line two');
+    expect(buildReviewPrompt(review(4, []), { threads: [t] })).toContain(
+      '  @rev: line one\n    line two',
+    );
   });
 
   it('caps its length and says how many threads it left out', () => {
@@ -86,8 +99,8 @@ describe('buildReviewPrompt', () => {
       t.comments[0]!.body = 'x'.repeat(1000);
       return t;
     });
-    const text = buildReviewPrompt(review(4, []), big, { maxChars: 5000 });
+    const text = buildReviewPrompt(review(4, []), { threads: big }, { maxChars: 5000 });
     expect(text.length).toBeLessThanOrEqual(5000);
-    expect(text).toMatch(/\d+ more threads? left out/);
+    expect(text).toMatch(/\d+ more comments? left out/);
   });
 });

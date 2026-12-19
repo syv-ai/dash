@@ -18,8 +18,9 @@ const SEEN = seenKey<Record<string, SeenReview>>('prReviewCommentsSeen');
 const MIN_INTERVAL_MS = 60_000;
 
 /**
- * When polling sees new comments in an open PR's unresolved review threads,
- * offer once to send those threads to the task as a draft. One `seen` map
+ * When polling sees another person's new comments in an open PR's unresolved
+ * review threads or its conversation, offer once to send them to the task as
+ * a draft. One `seen` map
  * for the run, kept across restarts; one look per task at a time: a trigger
  * while a look is in flight is skipped (race #235).
  */
@@ -33,7 +34,7 @@ export function offerReviewComments(): Unsubscribe {
     const loaded = await reloadPrReview({ projectId, cwd, number: prNumber });
     if (stopped || !loaded.ok) return;
     const review = loaded.review;
-    const { threads, count, next } = newReviewComments(
+    const { threads, comments, count, next } = newReviewComments(
       seen[taskId],
       review,
       unresolvedThreads(review),
@@ -48,7 +49,7 @@ export function offerReviewComments(): Unsubscribe {
       key: `review-comments:${taskId}`,
       action: {
         label: 'Send to task',
-        onClick: () => void typeIntoTask(taskId, buildReviewPrompt(review, threads)),
+        onClick: () => void typeIntoTask(taskId, buildReviewPrompt(review, { threads, comments })),
       },
     });
   };

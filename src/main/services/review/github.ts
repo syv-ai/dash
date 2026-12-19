@@ -51,15 +51,15 @@ export const PR_REVIEW_QUERY = `query($owner: String!, $name: String!, $number: 
         nodes {
           id isResolved isOutdated path line startLine diffSide
           comments(first: 50) {
-            nodes { id author { login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+            nodes { id author { __typename login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
           }
         }
       }
       comments(first: 100) {
-        nodes { id author { login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+        nodes { id author { __typename login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
       }
       reviews(first: 100) {
-        nodes { id author { login url } viewerDidAuthor body state createdAt submittedAt commit { oid } url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+        nodes { id author { __typename login url } viewerDidAuthor body state createdAt submittedAt commit { oid } url reactionGroups { content viewerHasReacted reactors { totalCount } } }
       }
       reviewRequests(first: 100) {
         nodes { requestedReviewer { ... on User { login url } ... on Team { name url } } }
@@ -123,6 +123,11 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const login = (v: unknown): string => str((v as { login?: unknown } | null)?.login);
 /** A user's or team's page on GitHub; null when the node has none. */
 const profileUrl = (v: unknown): string | null => str((v as { url?: unknown } | null)?.url) || null;
+/** An app's account: GraphQL types it Bot, REST types it so and suffixes its login. */
+const isBot = (v: unknown): boolean => {
+  const a = (v ?? {}) as { __typename?: unknown; type?: unknown; login?: unknown };
+  return a.__typename === 'Bot' || a.type === 'Bot' || str(a.login).endsWith('[bot]');
+};
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 const nodes = (v: unknown): Node[] => {
   const list = (v as { nodes?: unknown } | null)?.nodes;
@@ -154,6 +159,7 @@ function commentFrom(c: Node): PrReviewComment {
     url: str(c.url),
     reactions: reactionsFrom(c.reactionGroups),
     byViewer: c.viewerDidAuthor === true,
+    byBot: isBot(c.author),
   };
 }
 
@@ -586,6 +592,7 @@ export function restCommentFrom(c: unknown): PrReviewComment {
     reactions: [],
     // Only the person's own posts come back through REST.
     byViewer: true,
+    byBot: isBot(r.user),
   };
 }
 

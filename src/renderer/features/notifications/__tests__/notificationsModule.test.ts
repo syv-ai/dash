@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { PrReview, PrReviewThread } from '@shared/pr';
+import type { PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import type { Project, Task } from '@shared/types';
 
 /*
@@ -70,7 +70,7 @@ const thread = (resolved: boolean, ...ids: string[]) =>
 /** PR #9's review, as `reloadPrReview` loads it. */
 const review = (...threads: PrReviewThread[]) => ({
   ok: true,
-  review: { number: 9, threads } as PrReview,
+  review: { number: 9, threads, conversation: [] as PrReviewComment[] } as PrReview,
 });
 /** A lookup finds these PRs for each task, as the PR cache tells it. */
 const found = (byTask: Record<string, unknown[]>) => {

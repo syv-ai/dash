@@ -20,6 +20,7 @@ const thread = (id: string, over: Partial<PrReviewThread> = {}): PrReviewThread 
       authorUrl: null,
       reactions: [],
       byViewer: false,
+      byBot: false,
     },
   ],
   ...over,

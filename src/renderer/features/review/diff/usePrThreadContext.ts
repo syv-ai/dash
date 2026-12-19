@@ -90,7 +90,7 @@ export function usePrThreadContext({
               );
           }),
       ask: (thread) => {
-        if (taskId) void typeIntoTask(taskId, buildReviewPrompt(review, [thread]));
+        if (taskId) void typeIntoTask(taskId, buildReviewPrompt(review, { threads: [thread] }));
       },
       replyGeneral: async (comment, text) => {
         const r = await store().replyGeneral(projectId, cwd, review, comment, text);

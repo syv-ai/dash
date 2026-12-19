@@ -91,10 +91,25 @@ describe('githubDetailsFrom', () => {
       url: 'u/C1',
       reactions: [],
       byViewer: false,
+      byBot: false,
     });
     expect(threads[0]!.comments[1]!.byViewer).toBe(true);
     // A deleted account reads as GitHub's "ghost".
     expect(threads[2]!.comments[0]!.author).toBe('ghost');
+  });
+
+  it("marks an app's comments: GraphQL's Bot type, or a [bot] login", () => {
+    const pr = {
+      comments: {
+        nodes: [
+          { ...comment('C1', 'rev'), author: { __typename: 'User', login: 'rev' } },
+          { ...comment('C2', 'copilot'), author: { __typename: 'Bot', login: 'copilot' } },
+          comment('C3', 'renovate[bot]'),
+        ],
+      },
+    };
+    expect(githubDetailsFrom(pr, at).conversation.map((c) => c.byBot)).toEqual([false, true, true]);
+    expect(restCommentFrom({ node_id: 'X', user: { login: 'ci', type: 'Bot' } }).byBot).toBe(true);
   });
 
   it('merges general comments and review summaries into the conversation, oldest first', () => {
@@ -699,6 +714,7 @@ describe('githubProvider.reply', () => {
       createdAt: '2026-11-24T10:00:00Z',
       url: 'https://github.com/o/r/pull/4#discussion_r99',
       byViewer: true,
+      byBot: false,
     });
   });
 
@@ -757,6 +773,7 @@ describe('githubProvider.replyGeneral', () => {
       createdAt: '2026-11-25T10:00:00Z',
       url: 'https://github.com/o/r/pull/4#issuecomment-7',
       byViewer: true,
+      byBot: false,
     });
   });
 });

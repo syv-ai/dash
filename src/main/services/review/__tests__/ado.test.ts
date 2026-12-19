@@ -186,6 +186,19 @@ describe('adoReviewFrom', () => {
     expect(byViewer('')).toEqual([false, false]);
   });
 
+  it("marks a service identity's or service principal's comments as an app's", () => {
+    const by = (descriptor?: string) => ({
+      id: 1,
+      comments: [{ id: 1, content: 'Hm', commentType: 1, author: { id: 'x', descriptor } }],
+    });
+    const threads = [by('aad.person'), by('svc.build'), by('s2s.app'), by()];
+    expect(
+      adoReviewFrom({ pr, iterations, threads, me: '', filesAtHead, checks }, ctx).conversation.map(
+        (c) => c.byBot,
+      ),
+    ).toEqual([false, true, true, false]);
+  });
+
   it('maps file threads, with tracked positions, sides, resolution and outdated files', () => {
     expect(
       review.threads.map((t) => [
@@ -216,6 +229,7 @@ describe('adoReviewFrom', () => {
         url: 'https://dev.azure.com/org/Proj/_git/repo/pullrequest/7204?_a=files&discussionId=101',
         reactions: [{ content: 'LIKE', count: 2, viewerReacted: true }],
         byViewer: false,
+        byBot: false,
       },
       expect.objectContaining({
         id: '101:2',
@@ -654,6 +668,7 @@ describe('adoProvider', () => {
       authorUrl: null,
       reactions: [],
       byViewer: true,
+      byBot: false,
       body: 'agreed',
       createdAt: '2026-11-24T10:00:00Z',
       url: 'https://dev.azure.com/org/My Proj/_git/repo/pullrequest/7204?_a=files&discussionId=101',

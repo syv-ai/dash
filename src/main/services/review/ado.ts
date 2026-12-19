@@ -62,7 +62,8 @@ interface RawComment {
   isDeleted?: boolean;
   publishedDate?: string;
   lastUpdatedDate?: string;
-  author?: { id?: string; displayName?: string } | null;
+  /** `descriptor` is a subject descriptor: its prefix names the kind of identity. */
+  author?: { id?: string; displayName?: string; descriptor?: string } | null;
   /** Who liked it (ADO's one reaction). */
   usersLiked?: { id?: string }[] | null;
 }
@@ -287,7 +288,11 @@ export function adoLikes(c: Pick<RawComment, 'usersLiked'>, me: string): PrReact
   ];
 }
 
-/** One person's comment of thread `tid`, linked to where ADO shows the thread. */
+/** A service identity (a build service, `svc.`) or a service principal (an
+ *  app, `s2s.`); a person's is `aad.` or `msa.`. */
+const SERVICE_IDENTITY = /^(svc|s2s)\./;
+
+/** One comment of thread `tid`, linked to where ADO shows the thread. */
 const commentFrom = (c: RawComment, tid: string, threadUrl: string, me = ''): PrReviewComment => ({
   id: `${tid}:${c.id ?? ''}`,
   author: c.author?.displayName || 'Unknown',
@@ -298,6 +303,7 @@ const commentFrom = (c: RawComment, tid: string, threadUrl: string, me = ''): Pr
   url: threadUrl,
   reactions: adoLikes(c, me),
   byViewer: !!me && c.author?.id === me,
+  byBot: SERVICE_IDENTITY.test(c.author?.descriptor ?? ''),
 });
 
 const threadUrl = (url: string, t: RawThread) =>
@@ -871,7 +877,11 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     const [pr, iterations, me] = await Promise.all([
       deps.request(ado, at),
       deps.request(ado, `${at}/iterations`),
-      deps.getMyId(ado).catch(() => ''),
+      // Without your id the PR still reads, but nothing in it is marked yours.
+      deps.getMyId(ado).catch((e: unknown) => {
+        console.warn('[prReview] could not read your ADO id', e);
+        return '';
+      }),
     ]);
     const { id } = latestIteration(iterations);
     const [threads, checks, issues] = await Promise.all([

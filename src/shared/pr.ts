@@ -38,6 +38,8 @@ export interface PrReviewComment {
   reactions: PrReaction[];
   /** The person wrote it (or an agent of theirs, posting as them). */
   byViewer: boolean;
+  /** An app or service account wrote it, not a person. */
+  byBot: boolean;
 }
 
 /** A review thread on a PR, anchored to a file and line. */

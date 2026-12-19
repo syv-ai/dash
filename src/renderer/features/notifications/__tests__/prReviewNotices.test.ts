@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PrReview, PrReviewThread } from '@shared/pr';
+import type { PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import { unresolvedThreads } from '@renderer/features/review';
 import { newReviewComments as lookAt } from '../prReviewNotices';
@@ -28,10 +28,15 @@ const thread = (
     authorUrl: null,
     reactions: [],
     byViewer: false,
+    byBot: false,
   })),
   ...over,
 });
-const review = (number: number, threads: PrReviewThread[]): PrReview => ({
+const review = (
+  number: number,
+  threads: PrReviewThread[],
+  conversation: PrReviewComment[] = [],
+): PrReview => ({
   provider: 'github',
   capabilities: FORGE_CAPABILITIES.github,
   number,
@@ -46,7 +51,7 @@ const review = (number: number, threads: PrReviewThread[]): PrReview => ({
   base: 'b',
   head: 'h',
   threads,
-  conversation: [],
+  conversation,
   author: 'a',
   authorUrl: null,
   createdAt: '',
@@ -64,12 +69,17 @@ const review = (number: number, threads: PrReviewThread[]): PrReview => ({
   files: [],
 });
 
+const said = (id: string): PrReviewComment => ({
+  ...thread('_', [id]).comments[0]!,
+  author: 'lead',
+});
+
 describe('newReviewComments', () => {
   it('stays quiet the first time it sees a PR, and remembers its comments', () => {
     const r = newReviewComments(undefined, review(4, [thread('T1', ['a', 'b'])]));
     expect(r.threads).toEqual([]);
     expect(r.count).toBe(0);
-    expect(r.next).toEqual({ pr: 4, ids: ['a', 'b'] });
+    expect(r.next).toEqual({ pr: 4, ids: ['a', 'b'], conversation: [] });
   });
 
   it('reports threads with comments not seen before', () => {
@@ -80,13 +90,13 @@ describe('newReviewComments', () => {
     const r = newReviewComments(seen, review(4, [t1, t2, t3]));
     expect(r.threads).toEqual([t1, t2]);
     expect(r.count).toBe(2);
-    expect(r.next).toEqual({ pr: 4, ids: ['a', 'b', 'c'] });
+    expect(r.next).toEqual({ pr: 4, ids: ['a', 'b', 'c'], conversation: [] });
   });
 
   it('treats a different PR on the branch as a first look', () => {
     const r = newReviewComments({ pr: 3, ids: ['x'] }, review(4, [thread('T1', ['a'])]));
     expect(r.count).toBe(0);
-    expect(r.next).toEqual({ pr: 4, ids: ['a'] });
+    expect(r.next).toEqual({ pr: 4, ids: ['a'], conversation: [] });
   });
 
   it("doesn't count the person's own comments, or an agent's posted as them, but remembers them", () => {
@@ -103,6 +113,47 @@ describe('newReviewComments', () => {
     expect(r.threads).toEqual([theirs]);
     expect(r.count).toBe(1);
     expect(r.next.ids).toEqual(['a', 'mine', 'own', 'b']);
+  });
+
+  it("doesn't count an app's comments, in a thread or the conversation", () => {
+    const bot = thread('T1', ['b']);
+    bot.comments[0]!.byBot = true;
+    const r = newReviewComments(
+      { pr: 4, ids: [], conversation: [] },
+      review(4, [bot], [{ ...said('ci'), byBot: true }]),
+    );
+    expect(r.count).toBe(0);
+    expect(r.next).toEqual({ pr: 4, ids: ['b'], conversation: ['ci'] });
+  });
+
+  it("reports another person's new conversation comments and review summaries", () => {
+    const seen = { pr: 4, ids: [], conversation: ['old'] };
+    const summary = said('summary');
+    const r = newReviewComments(
+      seen,
+      review(4, [], [said('old'), summary, { ...said('mine'), byViewer: true }]),
+    );
+    expect(r.comments).toEqual([summary]);
+    expect(r.threads).toEqual([]);
+    expect(r.count).toBe(1);
+    expect(r.next.conversation).toEqual(['old', 'summary', 'mine']);
+  });
+
+  it('counts threads and conversation together', () => {
+    const r = newReviewComments(
+      { pr: 4, ids: [], conversation: [] },
+      review(4, [thread('T1', ['a', 'b'])], [said('s')]),
+    );
+    expect(r.count).toBe(3);
+  });
+
+  it('only records the conversation the first time it looks at one, threads still told', () => {
+    const t = thread('T1', ['a', 'b']);
+    const r = newReviewComments({ pr: 4, ids: ['a'] }, review(4, [t], [said('old')]));
+    expect(r.comments).toEqual([]);
+    expect(r.threads).toEqual([t]);
+    expect(r.count).toBe(1);
+    expect(r.next.conversation).toEqual(['old']);
   });
 
   it('keeps ids of threads resolved since, so reopening one does not re-announce it', () => {
