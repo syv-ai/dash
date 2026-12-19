@@ -7,7 +7,12 @@ import {
   type ZoneTarget,
 } from '@renderer/features/editor';
 import { EASE, MOTION_MS } from '@renderer/lib';
-import type { DiffComment, FileComment, LineComment } from '@shared/diffComments';
+import {
+  FILE_LINE,
+  type DiffComment,
+  type FileComment,
+  type LineComment,
+} from '@shared/diffComments';
 import type { ComposeTarget } from '@renderer/features/editor';
 
 /** A bubble's fade (in as it opens, out as it folds), inside the editor's
@@ -31,22 +36,18 @@ export interface ViewzoneGroup {
    *  moves its lines, so its zone, its fold and its bubble's node stay (a
    *  moved comment never replays its entrance). */
   key: string;
-  /** Its comments' first line; `FILE_ANCHOR` for the comments on the whole file. */
+  /** Its comments' first line; `FILE_LINE` for the comments on the whole file. */
   anchorLine: number;
   comments: DiffComment[];
 }
 
-/** Where the comments on the whole file sit: above the first line, ahead of
- *  a bubble on it. */
-export const FILE_ANCHOR = 0;
-
 /** The group of comments on the whole file: no tail, gutter icon, band or fold. */
 export const isFileGroup = (g: Pick<ViewzoneGroup, 'anchorLine'>): boolean =>
-  g.anchorLine === FILE_ANCHOR;
+  g.anchorLine === FILE_LINE;
 
 /** A zone's place among those after its line: the file's group's first. */
 const ordinalOf = (anchorLine: number): number | undefined =>
-  anchorLine === FILE_ANCHOR ? 0 : undefined;
+  anchorLine === FILE_LINE ? 0 : undefined;
 
 const older = <C extends DiffComment>(a: C, b: C): C =>
   a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id) ? a : b;
@@ -79,7 +80,7 @@ export function zoneGroups(
   const groups = anchorGroups(live);
   if (onFile.length === 0) return groups;
   return [
-    { key: onFile.reduce(older).id, anchorLine: FILE_ANCHOR, comments: [...onFile] },
+    { key: onFile.reduce(older).id, anchorLine: FILE_LINE, comments: [...onFile] },
     ...groups,
   ];
 }
@@ -95,8 +96,7 @@ export function draftKey(range: ComposeTarget | null): string | null {
 }
 
 /** The line a fresh draft's zone sits after. */
-const draftAnchor = (range: ComposeTarget): number =>
-  range === 'file' ? FILE_ANCHOR : range.start;
+const draftAnchor = (range: ComposeTarget): number => (range === 'file' ? FILE_LINE : range.start);
 
 /** What the zones reserve room for, as of the render now in the page. */
 export interface ZoneWants {

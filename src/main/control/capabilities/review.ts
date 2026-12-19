@@ -13,6 +13,7 @@ import {
   isOnLines,
   isReplyDraft,
   replyAnchor,
+  sortLine,
 } from '@shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { ON_TASK, taskIdField } from './fields';
@@ -426,7 +427,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
             (a, b) =>
               numberOf(a) - numberOf(b) ||
               a.filePath.localeCompare(b.filePath) ||
-              (a.startLine ?? 0) - (b.startLine ?? 0),
+              sortLine(a) - sortLine(b),
           )
           .map((c) => view(c, headOfDraft(c)));
       },

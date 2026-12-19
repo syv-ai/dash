@@ -14,6 +14,7 @@ import {
   linesOf,
   MAX_DIFF_COMMENT_MOVES,
   sameLines,
+  sortLine,
 } from '@shared/diffComments';
 import {
   ipc,
@@ -139,9 +140,7 @@ const NO_COMMENTS: ByFile = {};
 function groupByFile(comments: readonly DiffComment[]): ByFile {
   const byFile: ByFile = {};
   for (const c of comments) (byFile[c.filePath] ??= []).push(c);
-  // A comment on the whole file leads its file's.
-  for (const list of Object.values(byFile))
-    list.sort((a, b) => (a.startLine ?? 0) - (b.startLine ?? 0));
+  for (const list of Object.values(byFile)) list.sort((a, b) => sortLine(a) - sortLine(b));
   return byFile;
 }
 /** `next`, with each file's list that holds the same rows as before kept as

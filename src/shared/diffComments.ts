@@ -60,6 +60,15 @@ export type DiffComment = LineComment | FileComment;
 export const isFileComment = <C extends DiffCommentAnchor>(c: C): c is C & NoLines =>
   c.startLine === null;
 
+/** The line a comment on the whole file stands at wherever comments are put
+ *  in line order: ahead of its file's first line. */
+export const FILE_LINE = 0;
+
+/** Where a comment sorts and stops among its file's: its first line, or
+ *  `FILE_LINE` on the whole file. */
+export const sortLine = (c: Pick<DiffCommentAnchor, 'startLine'>): number =>
+  c.startLine ?? FILE_LINE;
+
 /** On lines of its file. */
 export const isOnLines = <C extends DiffCommentAnchor>(c: C): c is C & DiffCommentLines =>
   c.startLine !== null;

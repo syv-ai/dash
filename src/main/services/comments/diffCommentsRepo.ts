@@ -2,6 +2,7 @@ import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
 import { isPrScope, prScope } from '@shared/prScope';
 import {
+  FILE_LINE,
   isOnLines,
   isPrunable,
   isReplyDraft,
@@ -37,17 +38,19 @@ interface DiffCommentRow {
   updated_at: string;
 }
 
-// A comment on the file as a whole is stored on line 0 rather than with null
-// lines: the columns are NOT NULL, dropping that takes SQLite a table rebuild,
-// and an older Dash reading a newer database must still read its rows.
+// A comment on the file as a whole is stored on line 0 (`FILE_LINE`, so
+// `ORDER BY start_line` lists it first) rather than with null lines: the
+// columns are NOT NULL, and dropping that takes SQLite a table rebuild. An
+// older build reads such a row without crashing, as a comment on line 1; it
+// can't write or post it.
 const anchorFromRow = (r: DiffCommentRow): DiffCommentAnchor =>
   r.start_line < 1
     ? { startLine: null, endLine: null }
     : { startLine: r.start_line, endLine: r.end_line };
 
 const anchorToRow = (a: DiffCommentAnchor) => ({
-  startLine: a.startLine ?? 0,
-  endLine: a.endLine ?? 0,
+  startLine: a.startLine ?? FILE_LINE,
+  endLine: a.endLine ?? FILE_LINE,
 });
 
 function rowToComment(r: DiffCommentRow): DiffComment {

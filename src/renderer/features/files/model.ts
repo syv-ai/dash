@@ -3,7 +3,7 @@
  * open, and the visible rows as one flat list the component windows. Every
  * file tree in the app (Files, a PR's files, the Agent tab) renders these rows.
  */
-import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
+import { sortLine, type DiffComment, type DiffCommentKind } from '@shared/diffComments';
 import type { DirEntry, RepoListing } from '@shared/editor';
 import type { FileChange } from '@shared/git';
 import { treeOrder, folderOrder } from './treeOrder';
@@ -436,9 +436,8 @@ export function commentBadge(
   list: readonly Pick<DiffComment, 'id' | 'startLine' | 'kind' | 'createdAt'>[],
 ): Pick<FileBadges, 'comments' | 'firstComment' | 'commentKind'> | null {
   if (list.length === 0) return null;
-  const line = (c: (typeof list)[number]) => c.startLine ?? 0;
   const first = list.reduce((a, b) =>
-    line(b) < line(a) || (line(b) === line(a) && b.createdAt < a.createdAt) ? b : a,
+    sortLine(b) < sortLine(a) || (sortLine(b) === sortLine(a) && b.createdAt < a.createdAt) ? b : a,
   );
   return {
     comments: list.length,

@@ -1,5 +1,5 @@
 import type { IDisposable } from 'monaco-editor';
-import { isFileComment, isReplyDraft } from '@shared/diffComments';
+import { isFileComment, isReplyDraft, sortLine } from '@shared/diffComments';
 import type { DiffComment, DiffCommentKind, FileComment, LineComment } from '@shared/diffComments';
 import {
   createSignal,
@@ -16,7 +16,7 @@ import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { createViewzones, zoneGroups } from '../overlay/viewzones';
 import { noteHere } from '../noteHere';
-import { scopeNotes, stopLine, takeMenuAsk } from '../notesOnScreen';
+import { scopeNotes, takeMenuAsk } from '../notesOnScreen';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
@@ -354,7 +354,7 @@ export function createCommentsBinding(page: Page) {
           const stops = scopeNotes(
             useCommentsStore.getState().byFile,
             scope,
-            (c) => here.get(c.id) ?? stopLine(c),
+            (c) => here.get(c.id) ?? sortLine(c),
           );
           if (stops.length === 0) return undefined;
           return () => {

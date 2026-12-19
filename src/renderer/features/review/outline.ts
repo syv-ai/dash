@@ -1,4 +1,4 @@
-import { isOnLines, isPrComment } from '@shared/diffComments';
+import { isOnLines, isPrComment, sortLine } from '@shared/diffComments';
 import type { CiState, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
 import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { FileChange } from '@shared/git';
@@ -120,7 +120,7 @@ export interface ThreadGroups {
 const itemPlace = (i: ThreadItem): { path: string; line: number } =>
   i.kind === 'posted'
     ? { path: i.thread.path, line: i.thread.line ?? 0 }
-    : { path: i.draft.filePath, line: i.draft.startLine ?? 0 };
+    : { path: i.draft.filePath, line: sortLine(i.draft) };
 
 /**
  * The Threads tab's groups, each by file and line: open threads with the
@@ -246,10 +246,7 @@ export function groupByPath<T extends Pick<DiffComment, 'filePath' | 'startLine'
   }
   return [...m.entries()]
     .sort(([a], [b]) => treeOrder(a, b))
-    .map(([path, list]) => [
-      path,
-      [...list].sort((a, b) => (a.startLine ?? 0) - (b.startLine ?? 0)),
-    ]);
+    .map(([path, list]) => [path, [...list].sort((a, b) => sortLine(a) - sortLine(b))]);
 }
 
 /** The person's comments and replies for the PR whose draft scope is `scope`. */
@@ -307,7 +304,7 @@ export function navStops(
     ...threads.filter(isInlineThread).map((t) => ({ path: t.path, line: t.line!, id: t.id })),
     ...drafts
       .filter((c) => c.replyTo == null)
-      .map((c) => ({ path: c.filePath, line: c.startLine ?? 0, id: c.id })),
+      .map((c) => ({ path: c.filePath, line: sortLine(c), id: c.id })),
   ].sort(placeOrder);
 }
 

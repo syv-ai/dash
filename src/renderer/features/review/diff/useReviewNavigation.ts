@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { prScope } from '@shared/prScope';
+import { FILE_LINE } from '@shared/diffComments';
 import { useCommentsStore } from '@renderer/features/comments';
 import { usePrReview } from '../prHooks';
 import type { EditorLayout, GroupIndex, EditorView } from '@renderer/features/editor';
@@ -88,9 +89,9 @@ export function useReviewNavigation({
     const line = pane.editor.getPosition()?.lineNumber ?? 0;
     const stop = nextStop(stops, { path: filePath, line }, dir);
     if (!stop) return;
-    // A draft on the whole file stops at line 0: its bubble is above line 1,
+    // A draft on the whole file stops at FILE_LINE: its bubble is above line 1,
     // so the cursor goes to line 1 and the file to its top.
-    const onFile = stop.line < 1;
+    const onFile = stop.line === FILE_LINE;
     const toLine = Math.max(1, stop.line);
     const range = { startLineNumber: toLine, startColumn: 1, endLineNumber: toLine, endColumn: 1 };
     if (stop.path !== filePath) {
