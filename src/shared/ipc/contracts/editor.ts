@@ -11,7 +11,12 @@ import type {
   RepoListing,
 } from '../../editor';
 import type { FileChange } from '../../git';
-import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type FileContentSearch } from '../../search';
+import {
+  SEARCH_MAX_CHARS,
+  SEARCH_MIN_CHARS,
+  type CommitSearch,
+  type FileContentSearch,
+} from '../../search';
 import { invoke, returns, type DomainContract } from './define';
 import { shaSchema } from './schemas';
 
@@ -87,6 +92,17 @@ export const editorContract = {
   'editor:searchFiles': invoke(
     [z.object({ cwd, query: searchQuery, paths: z.array(z.string()).optional() })],
     returns<FileContentSearch>(),
+  ),
+  /** HEAD's commits (`range`'s when given) whose message or author holds `query`, and one a typed sha names. */
+  'editor:searchCommits': invoke(
+    [
+      z.object({
+        cwd,
+        query: searchQuery,
+        range: z.object({ base: shaSchema, head: shaSchema }).optional(),
+      }),
+    ],
+    returns<CommitSearch>(),
   ),
   'editor:blame': invoke(
     [z.object({ cwd, filePath, ref: shaSchema.nullable() })],

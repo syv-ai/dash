@@ -1,5 +1,7 @@
 /** The task sidebar's searches beyond what a view filters itself: a folder's file contents, a repo's commits. */
 
+import type { EditorCommitListItem } from './editor';
+
 /** The shortest query main searches for: a single character matches nearly everything. */
 export const SEARCH_MIN_CHARS = 2;
 /** The longest query any search takes. */
@@ -36,6 +38,21 @@ export interface FileContentHit {
 
 export interface FileContentSearch {
   files: FileContentHit[];
+  /** More matched than a cap let through. */
+  truncated: boolean;
+}
+
+/** The most commits a message or author search lists. */
+export const COMMIT_SEARCH_MAX = 100;
+
+/** Where a commit matched a query. */
+export type CommitMatch = 'message' | 'author' | 'sha' | 'changes';
+
+export type CommitSearchHit = EditorCommitListItem & { matched: CommitMatch[] };
+
+export interface CommitSearch {
+  /** Newest first. */
+  commits: CommitSearchHit[];
   /** More matched than a cap let through. */
   truncated: boolean;
 }

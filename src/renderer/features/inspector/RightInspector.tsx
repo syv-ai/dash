@@ -422,6 +422,9 @@ export function RightInspector({
       activePath={activePath(ws.layout)}
       onOpenFile={openFile}
       unpushed={reviewing ? undefined : unpushed}
+      query={search.history}
+      onQuery={(text) => taskSidebar.setSearch('history', text)}
+      range={review.review ? { base: review.review.base, head: review.review.head } : undefined}
     />
   );
 

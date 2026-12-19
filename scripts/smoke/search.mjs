@@ -160,4 +160,48 @@ export async function searchChecks({ inPage, check, send }) {
     cleared.scroll === start.scroll,
     `search: the tree keeps its scroll through a search (${start.scroll} → ${cleared.scroll})`,
   );
+
+  await historyChecks({ run, type, press, check });
+}
+
+/** History keeps the commits whose message matches, the rest left out. */
+async function historyChecks({ run, type, press, check }) {
+  const shown = await run(`
+    const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^History/.test(t.innerText.trim()));
+    // Radix's tabs pick on the press, not the click.
+    const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };
+    tab?.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+    tab?.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
+    tab?.dispatchEvent(new MouseEvent('click', o));
+    await until(() => field('Search commits'));
+    const f = field('Search commits');
+    f?.focus();
+    return { field: !!f, rows: list()?.querySelectorAll('[role=treeitem][data-key^="c:"]').length ?? 0 };
+  `);
+  if (
+    !check(
+      shown.field && shown.rows > 1,
+      `search: History shows its box over its commits (${JSON.stringify(shown)})`,
+    )
+  )
+    return;
+  await type('note 2');
+  const filtered = await run(`
+    const rows = () => [...list().querySelectorAll('[role=treeitem][data-key^="c:"]')].map((r) => r.innerText);
+    await until(() => rows().length === 1);
+    await wait(400);
+    return { rows: rows(), marked: list().querySelector('[role=treeitem] mark')?.textContent ?? null };
+  `);
+  check(
+    filtered.rows.length === 1 &&
+      /Add note 2/.test(filtered.rows[0]) &&
+      filtered.marked === 'note 2',
+    `search: History keeps the commit whose message matches, marked (${JSON.stringify(filtered)})`,
+  );
+  await press(ESCAPE);
+  const back = await run(`
+    await until(() => list().querySelectorAll('[role=treeitem][data-key^="c:"]').length > 1);
+    return field('Search commits')?.value ?? null;
+  `);
+  check(back === '', `search: Escape in History's box clears it, its commits back (${back})`);
 }

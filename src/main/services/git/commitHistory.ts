@@ -48,7 +48,7 @@ export function parseNumstat(out: string): NumstatRow[] {
 /** `git log --numstat`'s format for `parseCommitLog`: each commit opens with
  *  \x1e, its fields split by \x1f (the body, which can hold newlines, last),
  *  and \x1d closes them before its numstat rows. */
-const COMMIT_LOG_FORMAT = '%x1e%H%x1f%h%x1f%an%x1f%at%x1f%s%x1f%b%x1d';
+export const COMMIT_LOG_FORMAT = '%x1e%H%x1f%h%x1f%an%x1f%at%x1f%s%x1f%b%x1d';
 
 /** Parse `git log --numstat --format=COMMIT_LOG_FORMAT`: one git call for the
  *  commits and their line totals. A merge carries no numstat and stays 0/0. */

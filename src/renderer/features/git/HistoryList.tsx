@@ -1,18 +1,28 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { age } from '@shared/time';
 import type { FileChange } from '@shared/git';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
-import { useMinuteClock } from '@renderer/platform';
+import { useMinuteClock, useSearch } from '@renderer/platform';
+import { useListSearch } from '@renderer/state/keyboard';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
-import { LIST_ROW_PX, Markdown } from '@renderer/ui/components';
-import { LineStats, lineStatsWidth, Tree, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
+import { Highlight, LIST_ROW_PX, Markdown } from '@renderer/ui/components';
+import {
+  LineStats,
+  lineStatsWidth,
+  SearchField,
+  Tree,
+  TreeRow,
+  type TreeRowContext,
+} from '@renderer/ui/blocks';
 import type { Reveal } from '@renderer/ui/hooks';
 import { historyNode, historyRows, pickCommit, type HistoryRow } from './historyRows';
 import { CommitHoverCard } from './CommitHoverCard';
-import { cn } from '@renderer/lib';
+import { cn, matchRanges, plural } from '@renderer/lib';
+import { historySearchRows, matchReason, type MatchedCommit } from './historySearch';
+import { commitSearch } from './resources';
 
 /** The task's open PR in History. `threads` and `body` are null until its
  *  review is fetched. */
@@ -54,6 +64,11 @@ interface HistoryListProps {
   onOpenFile: (path: string, opts?: OpenOptions) => void;
   /** Commits not on the upstream yet: marked with the "ahead" arrow. */
   unpushed?: ReadonlySet<string>;
+  /** What the search box holds: while it holds text, the list keeps the commits that match. */
+  query: string;
+  onQuery: (text: string) => void;
+  /** The commits listed are this range's (review mode's PR), which a search keeps to. */
+  range?: { base: string; head: string };
 }
 
 /**
@@ -73,6 +88,9 @@ export function HistoryList({
   activePath,
   onOpenFile,
   unpushed,
+  query,
+  onQuery,
+  range,
 }: HistoryListProps) {
   const activeHash = view.kind === 'commit' ? view.hash : null;
   // One clock for the list, not a timer per row.
@@ -93,9 +111,31 @@ export function HistoryList({
     if (pick.select) onSelectView({ kind: 'commit', hash });
   };
 
+  // A search keeps the loaded commits that match at once, and adds what main
+  // finds in the rest of the history once it answers.
+  const listRef = useRef<HTMLDivElement>(null);
+  const search = useListSearch({ query, onQuery, listRef });
+  const searchShown = commits.length > 0;
+  const searching = searchShown && query.trim() !== '';
+  const typed = useDeferredValue(query);
+  const found = useSearch(commitSearch, query, (q) =>
+    searching ? { cwd, query: q, range } : null,
+  );
+  const matched = useMemo(
+    () => (searching ? historySearchRows({ query: typed, commits, pr, found: found.data }) : null),
+    [searching, typed, commits, pr, found.data],
+  );
+  const listed: readonly (CommitSummary | MatchedCommit)[] = matched?.commits ?? commits;
   const rows = useMemo(
-    () => historyRows({ pr, commits, activeHash, foldedHash, files: commitFiles }),
-    [pr, commits, activeHash, foldedHash, commitFiles],
+    () =>
+      historyRows({
+        pr: matched && !matched.pr ? null : pr,
+        commits: listed,
+        activeHash,
+        foldedHash,
+        files: commitFiles,
+      }),
+    [matched, pr, listed, activeHash, foldedHash, commitFiles],
   );
   // The selected commit is kept in sight when the view changes elsewhere.
   const reveal = useMemo<Reveal<HistoryRow> | null>(
@@ -107,83 +147,101 @@ export function HistoryList({
   const statsWidth = useMemo(() => lineStatsWidth(pr ? [pr, ...commits] : commits), [pr, commits]);
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col">
-      {rows.length > 0 && (
-        <Tree
-          aria-label="History"
-          rows={rows}
-          nodeOf={historyNode}
-          reveal={reveal}
-          className={cn('min-h-0', commits.length > 0 && 'flex-1')}
-          isSelected={(row) =>
-            row.kind === 'commit'
-              ? row.selected
-              : row.kind === 'file' && row.file.path === activePath
-          }
-          onToggle={(row) => row.kind === 'commit' && selectCommit(row.commit.hash)}
-          // A file: Space previews it (and hides it again), Enter pins it and goes in.
-          onShowRow={(row) => {
-            if (row.kind === 'file') onOpenFile(row.file.path, { preview: true, toggle: true });
-            else if (row.kind === 'pr') showPr(!prShown);
-          }}
-          onOpenRow={(row) => {
-            if (row.kind === 'file') onOpenFile(row.file.path, { focus: true });
-            else if (row.kind === 'pr') pr?.onOpen();
-          }}
-          estimateSize={() => LIST_ROW_PX.sm}
-          renderRow={(row, ctx) => {
-            if (row.kind === 'pr')
-              return (
-                pr && (
-                  <PrRow
-                    pr={pr}
-                    ctx={ctx}
-                    statsWidth={statsWidth}
-                    shown={prShown}
-                    onShownChange={setPrShown}
-                  />
-                )
-              );
-            if (row.kind === 'commit') {
-              const c = row.commit;
-              return (
-                <CommitRow
-                  commit={c}
-                  ctx={ctx}
-                  cwd={cwd}
-                  statsWidth={statsWidth}
-                  unfolded={row.unfolded}
-                  commentCount={
-                    commentCountByScope.get(commentScope({ kind: 'commit', hash: c.hash })) ?? 0
-                  }
-                  unpushed={unpushed?.has(c.hash) ?? false}
-                  onSelect={() => selectCommit(c.hash)}
-                  now={now}
-                />
-              );
-            }
-            const f = row.file;
-            return (
-              <TreeRow
-                ctx={ctx}
-                size="sm"
-                dimmed
-                tooltip={f.path}
-                trailing={
-                  <span className="text-xs">
-                    <LineStats add={f.additions} del={f.deletions} />
-                  </span>
-                }
-                // A click previews it, ⌥ to the side; a double-click keeps it.
-                onActivate={(e) => onOpenFile(f.path, { toSide: e.altKey, preview: true })}
-                onDoubleClick={() => onOpenFile(f.path)}
-              >
-                {f.path.slice(f.path.lastIndexOf('/') + 1)}
-              </TreeRow>
-            );
-          }}
+    <div ref={search.offerRef} className="@container flex h-full min-h-0 flex-col">
+      {searchShown && (
+        <SearchField
+          value={query}
+          onChange={onQuery}
+          placeholder="Search commits"
+          count={matched ? plural(matched.commits.length, 'commit') : undefined}
+          busy={found.busy}
+          inputProps={search.field.inputProps}
+          shortcut={search.field.shortcut}
         />
       )}
+      <div ref={listRef} className="contents">
+        {searching && rows.length === 0 && (
+          <p className="type-caption px-3 py-2">No commits match</p>
+        )}
+        {rows.length > 0 && (
+          <Tree
+            aria-label="History"
+            rows={rows}
+            nodeOf={historyNode}
+            reveal={reveal}
+            className={cn('min-h-0', commits.length > 0 && 'flex-1')}
+            isSelected={(row) =>
+              row.kind === 'commit'
+                ? row.selected
+                : row.kind === 'file' && row.file.path === activePath
+            }
+            onToggle={(row) => row.kind === 'commit' && selectCommit(row.commit.hash)}
+            // A file: Space previews it (and hides it again), Enter pins it and goes in.
+            onShowRow={(row) => {
+              if (row.kind === 'file') onOpenFile(row.file.path, { preview: true, toggle: true });
+              else if (row.kind === 'pr') showPr(!prShown);
+            }}
+            onOpenRow={(row) => {
+              if (row.kind === 'file') onOpenFile(row.file.path, { focus: true });
+              else if (row.kind === 'pr') pr?.onOpen();
+            }}
+            estimateSize={() => LIST_ROW_PX.sm}
+            renderRow={(row, ctx) => {
+              if (row.kind === 'pr')
+                return (
+                  pr && (
+                    <PrRow
+                      pr={pr}
+                      ctx={ctx}
+                      statsWidth={statsWidth}
+                      shown={prShown}
+                      onShownChange={setPrShown}
+                    />
+                  )
+                );
+              if (row.kind === 'commit') {
+                const c = row.commit;
+                return (
+                  <CommitRow
+                    commit={c}
+                    ctx={ctx}
+                    cwd={cwd}
+                    statsWidth={statsWidth}
+                    unfolded={row.unfolded}
+                    commentCount={
+                      commentCountByScope.get(commentScope({ kind: 'commit', hash: c.hash })) ?? 0
+                    }
+                    unpushed={unpushed?.has(c.hash) ?? false}
+                    onSelect={() => selectCommit(c.hash)}
+                    now={now}
+                    query={searching ? typed : ''}
+                    reason={searching ? matchReason(c, typed) : null}
+                  />
+                );
+              }
+              const f = row.file;
+              return (
+                <TreeRow
+                  ctx={ctx}
+                  size="sm"
+                  dimmed
+                  tooltip={f.path}
+                  trailing={
+                    <span className="text-xs">
+                      <LineStats add={f.additions} del={f.deletions} />
+                    </span>
+                  }
+                  // A click previews it, ⌥ to the side; a double-click keeps it.
+                  onActivate={(e) => onOpenFile(f.path, { toSide: e.altKey, preview: true })}
+                  onDoubleClick={() => onOpenFile(f.path)}
+                >
+                  {f.path.slice(f.path.lastIndexOf('/') + 1)}
+                </TreeRow>
+              );
+            }}
+          />
+        )}
+      </div>
       {loading && commits.length === 0 && <EmptyState title="Loading…" />}
       {!loading && commits.length === 0 && (
         <EmptyState icon={<History size={14} strokeWidth={1.8} />} title="No commits yet" />
@@ -217,6 +275,8 @@ function CommitRow({
   unpushed,
   onSelect,
   now,
+  query,
+  reason,
 }: {
   commit: CommitSummary;
   /** From `Tree`: the row's node, selection and focus wiring. */
@@ -232,6 +292,10 @@ function CommitRow({
   onSelect: () => void;
   /** The time its age is read against. */
   now: number;
+  /** What a search matched: marked in its subject. */
+  query: string;
+  /** Why a search lists it, where its subject doesn't say ("in message"). */
+  reason: string | null;
 }) {
   const Chevron = unfolded ? ChevronDown : ChevronRight;
   const when = age(commit.authorDate * 1000, now);
@@ -252,8 +316,9 @@ function CommitRow({
             </span>
           }
           trailing={
-            (commentCount > 0 || unpushed || selected) && (
+            (commentCount > 0 || unpushed || selected || reason) && (
               <>
+                {reason && <span className="type-caption">{reason}</span>}
                 {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
                 {unpushed && (
                   <ArrowUp
@@ -271,7 +336,11 @@ function CommitRow({
           }
           onActivate={onSelect}
         >
-          {commit.subject || '(no subject)'}
+          {commit.subject ? (
+            <Highlight text={commit.subject} ranges={matchRanges(commit.subject, query)} />
+          ) : (
+            '(no subject)'
+          )}
         </TreeRow>
       </div>
     </CommitHoverCard>

@@ -23,12 +23,13 @@ export {
   useNow,
   usePassed,
   useResource,
-  useSettled,
+  useSearch,
   useSettledTrack,
   useStartupWindow,
   useToastHost,
   useWatch,
 } from './react';
+export type { SearchState } from './react';
 export { platformModule, runInit } from './module';
 export { devMemoryEvent, devMemoryProbe } from './devMemory';
 export type { InitScope, StoreModule, Teardown } from './module';

@@ -18,6 +18,7 @@ import {
   type ShownState,
 } from './resource';
 import type { Watch } from './watch';
+import { SEARCH_MIN_CHARS } from '@shared/search';
 
 const subscribeToNothing = () => () => {};
 
@@ -62,6 +63,36 @@ export function useSettled<T>(value: T, ms: number): T {
     return clock.after(ms, () => setSettled(value));
   }, [value, settled, ms]);
   return settled;
+}
+
+/** How long a search box's text holds still before main is asked. */
+const SEARCH_SETTLE_MS = 200;
+
+/** What a view shows of a search main runs: its answer (the last query's while the next runs), and whether one runs. */
+export interface SearchState<T> {
+  data: T | undefined;
+  busy: boolean;
+}
+
+/**
+ * A search main runs for what a box holds: asked once the text has held
+ * still, from `SEARCH_MIN_CHARS`, under the key `keyOf` makes of it (null:
+ * not now), each answer kept under its query so typing back shows it at once.
+ */
+export function useSearch<K, T extends Loaded>(
+  resource: Resource<K, T>,
+  query: string,
+  keyOf: (query: string) => K | null,
+): SearchState<T> {
+  const typed = query.trim();
+  const settled = useSettled(typed, SEARCH_SETTLE_MS);
+  const key = settled.length >= SEARCH_MIN_CHARS ? keyOf(settled) : null;
+  const read = useResource(resource, key, { keepPrevious: true });
+  const waiting = typed.length >= SEARCH_MIN_CHARS && settled !== typed && keyOf(typed) !== null;
+  return {
+    data: key === null ? undefined : read.data,
+    busy: waiting || (key !== null && (read.status === 'loading' || read.placeholder)),
+  };
 }
 
 /** Hold one reference to `watch`'s key while mounted with it. */
