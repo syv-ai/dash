@@ -10,6 +10,7 @@ import {
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { SearchField } from '@renderer/ui/blocks';
+import { useScrollKeptHidden } from '@renderer/ui/hooks';
 import {
   AllFilesSwitch,
   FileSearchResults,
@@ -181,6 +182,7 @@ export function WorkingFiles({
     ? listing
     : !!gitStatus && !showingRun && (changedOnly ? files.length > 0 : listing);
   const searching = searchShown && query.trim() !== '';
+  const keptScroll = useScrollKeptHidden(searching);
   const text = useFileContentSearch(cwd, query, {
     enabled: searching && contentShown,
     paths: changedOnly ? changedPaths : undefined,
@@ -227,7 +229,9 @@ export function WorkingFiles({
             rowAct={acts ? stageAct(cwd, files) : undefined}
           />
         )}
-        <div className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>{tree}</div>
+        <div ref={keptScroll} className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>
+          {tree}
+        </div>
       </div>
     </>
   );

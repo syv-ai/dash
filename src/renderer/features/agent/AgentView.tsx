@@ -32,7 +32,7 @@ import {
   ViewTabs,
   type ViewTabsOption,
 } from '@renderer/ui/blocks';
-import { useTruncated } from '@renderer/ui/hooks';
+import { useScrollKeptHidden, useTruncated } from '@renderer/ui/hooks';
 import { IconButton } from '@renderer/ui/components';
 import { cn, searchFiles, tildePath, type TextRange } from '@renderer/lib';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
@@ -242,6 +242,7 @@ function ScratchpadPane({
   const keys = useListSearch({ query, onQuery, listRef });
   const listed = scratchpad?.exists ? scratchpad.listing.files : NO_FILES;
   const searching = listed.length > 0 && query.trim() !== '';
+  const keptScroll = useScrollKeptHidden(searching);
   const typed = useDeferredValue(query);
   const names = useMemo(() => searchFiles(listed, typed), [listed, typed]);
   const text = useScratchpadSearch(taskId, query, searching);
@@ -317,7 +318,7 @@ function ScratchpadPane({
             canOpenToSide={false}
           />
         )}
-        <div className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>
+        <div ref={keptScroll} className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>
           <FileTree
             sections={sections}
             cwd={dir}
