@@ -125,42 +125,6 @@ export function runMigrations(
 
   addColumn('tasks', 'linked_items', 'TEXT');
 
-  // A task's links were GitHub issue numbers (linked_issues) before they were
-  // LinkedItem[]: carry any over, then drop the old column.
-  if (hasColumn('tasks', 'linked_issues')) {
-    const rows = rawDb
-      .prepare(
-        `SELECT id, linked_issues FROM tasks WHERE linked_issues IS NOT NULL AND linked_items IS NULL`,
-      )
-      .all() as { id: string; linked_issues: string }[];
-    for (const row of rows) {
-      try {
-        const nums: number[] = JSON.parse(row.linked_issues);
-        if (Array.isArray(nums) && nums.length > 0) {
-          const items = nums.map((n) => ({ provider: 'github', id: n, title: '', url: '' }));
-          rawDb
-            .prepare(`UPDATE tasks SET linked_items = ? WHERE id = ?`)
-            .run(JSON.stringify(items), row.id);
-        }
-      } catch {
-        /* skip malformed */
-      }
-    }
-    // Dropped only once every link made it over: an installed build's rows may
-    // hold some this copy can't read, and those stay for a later fix.
-    const left = rawDb
-      .prepare(
-        `SELECT id FROM tasks WHERE linked_issues IS NOT NULL AND linked_issues != '[]' AND linked_items IS NULL`,
-      )
-      .all() as { id: string }[];
-    if (left.length === 0) dropColumn('tasks', 'linked_issues');
-    else {
-      console.warn(
-        `[migrate] Kept tasks.linked_issues: links not carried over for ${left.map((r) => r.id).join(', ')}`,
-      );
-    }
-  }
-
   addColumn('tasks', 'branch_created_by_dash', 'INTEGER DEFAULT 0');
 
   // Number each project's tasks newest first, once, when the column arrives.
@@ -208,10 +172,12 @@ export function runMigrations(
 
   // Dead data, after the steps above carried what it held over: conversations
   // were written and never read, pr_reviews_in_progress went with the
-  // In-review mode, and the job and session ids replaced last_session_id. So
-  // did worktree setup and teardown scripts, and their columns.
+  // In-review mode, the job and session ids replaced last_session_id, and
+  // linked_items replaced linked_issues. So did worktree setup and teardown
+  // scripts, and their columns.
   rawDb.exec(`DROP TABLE IF EXISTS conversations; DROP TABLE IF EXISTS pr_reviews_in_progress;`);
   for (const [table, col] of [
+    ['tasks', 'linked_issues'],
     ['tasks', 'auto_approve'],
     ['tasks', 'last_session_id'],
     ['projects', 'worktree_setup_script'],
@@ -228,11 +194,7 @@ export function runMigrations(
   addColumn('tasks', 'total_tokens', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('tasks', 'total_cost_usd', 'REAL NOT NULL DEFAULT 0');
   addColumn('tasks', 'tokens_backfilled_at', 'TEXT');
-  // Before 0.16.15 transcript lookups mis-encoded `.claude/worktrees` paths, so
-  // worktree tasks were backfilled with zero tokens. Backfill those once more
-  // (only zeros: transcripts Claude Code has since pruned would erase a real total).
   if ((rawDb.pragma('user_version', { simple: true }) as number) < 1) {
-    rawDb.exec(`UPDATE tasks SET tokens_backfilled_at = NULL WHERE total_tokens = 0`);
     rawDb.pragma('user_version = 1');
   }
 

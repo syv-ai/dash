@@ -9,7 +9,6 @@ import {
   decryptSecret,
   encryptSecret,
   keychainAvailable,
-  looksLikeSecretBlob,
   secretsWritable,
 } from '@main/utils/keychain';
 import type { AdoAccess } from './AzureDevOpsService';
@@ -110,8 +109,7 @@ export class ConnectionConfigService {
   }
 
   /** The project's connection as kept now. An entry from before `patStorage`
-   *  was recorded reads as unreadable: `sweepLegacyEntries` has rewritten
-   *  every one it could at boot. */
+   *  was recorded reads as unreadable, for the person to connect again. */
   private static read(projectId: string): Kept | null {
     const kept = this.session.get(projectId);
     if (kept) {
@@ -130,45 +128,6 @@ export class ConnectionConfigService {
       },
       pat,
     };
-  }
-
-  /** A legacy entry's PAT: a safeStorage blob that decrypts, else the token
-   *  itself as base64 (written where there was no keychain), else null. */
-  private static legacyPat(encryptedPat: string): string | null {
-    if (looksLikeSecretBlob(encryptedPat)) {
-      const pat = decryptSecret(encryptedPat);
-      if (pat != null) return pat;
-    }
-    const text = Buffer.from(encryptedPat, 'base64').toString('utf-8');
-    return /^[\x20-\x7e]+$/.test(text) ? text : null;
-  }
-
-  /**
-   * One-time sweep of entries written before `patStorage` was recorded, each
-   * kept again as a new save would be: re-encrypted and marked, or moved into
-   * memory and off disk without a keychain. One Dash can't read stays, to read
-   * as unreadable. Run once after `app` is ready (safeStorage needs it),
-   * before any read.
-   */
-  static sweepLegacyEntries(): void {
-    // The installed app sweeps its own entries; this build's key would make them unreadable there.
-    if (!this.writable()) return;
-    for (const [projectId, entry] of Object.entries(this.readConfig().ado ?? {})) {
-      if (entry.patStorage) continue;
-      // Per entry, and never fatal: a denied keychain prompt or a full disk
-      // leaves the entry as it is, to read as unreadable, and Dash boots.
-      try {
-        const pat = this.legacyPat(entry.encryptedPat);
-        if (pat == null) continue;
-        this.keep(projectId, {
-          organizationUrl: entry.organizationUrl,
-          project: normalizeAdoProject(entry.project),
-          pat,
-        });
-      } catch (err) {
-        console.warn(`[ConnectionConfigService] could not sweep ${projectId}'s connection:`, err);
-      }
-    }
   }
 
   /** The project's saved connection and where its PAT is kept, without the

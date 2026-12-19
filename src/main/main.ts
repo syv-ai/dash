@@ -7,7 +7,6 @@ import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { DatabaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, startMemoryBadges, syncMemoryWatches } from '@main/services/memory';
 import { disposeGit, hasGit, syncGitPresenceWatches } from '@main/services/git';
-import { ConnectionConfigService } from '@main/services/forge';
 import {
   detectClaudeCli,
   disposeClaude,
@@ -103,10 +102,8 @@ const booted = app.whenReady().then(async () => {
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });
 
-  // Connections saved before their PAT's storage was recorded, kept again
-  // before anything reads one (safeStorage needs the app ready).
-  ConnectionConfigService.sweepLegacyEntries();
-  // Tasks' env values from before they were encrypted, likewise.
+  // Tasks' env values kept in plain text, encrypted once there is a keychain
+  // (safeStorage needs the app ready).
   DatabaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
 
   // Start hook server (must be ready before any PTY spawns).

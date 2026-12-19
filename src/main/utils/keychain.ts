@@ -5,9 +5,6 @@
 import { safeStorage } from 'electron';
 import { realData } from './realData';
 
-/** safeStorage's blob prefixes (Chromium's OSCrypt versions). */
-const BLOB_PREFIXES = new Set(['v10', 'v11']);
-
 /** Whether a secret may go to disk encrypted: OS-backed encryption, not Linux's
  *  `basic_text` (Chromium's hardcoded key, obfuscation rather than protection). */
 export function keychainAvailable(): boolean {
@@ -36,9 +33,4 @@ export function decryptSecret(blob: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** Whether base64 `blob` starts as a safeStorage blob does. */
-export function looksLikeSecretBlob(blob: string): boolean {
-  return BLOB_PREFIXES.has(Buffer.from(blob, 'base64').subarray(0, 3).toString('latin1'));
 }

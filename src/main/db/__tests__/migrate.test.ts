@@ -10,39 +10,10 @@ beforeEach(() => {
   db = new Database(':memory:');
 });
 
-function insertTask(id: string, totalTokens: number) {
-  db.prepare(
-    `INSERT INTO tasks (id, project_id, name, branch, path, total_tokens, tokens_backfilled_at)
-     VALUES (?, 'p1', ?, 'b', ?, ?, '2026-01-01T00:00:00Z')`,
-  ).run(id, id, `/repo/.claude/worktrees/${id}`, totalTokens);
-}
-
-const backfilledAt = (id: string) =>
-  (db.prepare(`SELECT tokens_backfilled_at AS t FROM tasks WHERE id = ?`).get(id) as { t: string })
-    .t;
-
 describe('runMigrations: user_version', () => {
   it('leaves a fresh database at USER_VERSION, which the shared-data guard measures against', () => {
     runMigrations({ hasGit: () => false });
     expect(db.pragma('user_version', { simple: true })).toBe(USER_VERSION);
-  });
-});
-
-describe('runMigrations: token re-backfill after the path-encoding fix', () => {
-  it('re-queues zero-token tasks once and leaves real totals alone', () => {
-    runMigrations({ hasGit: () => false });
-    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
-    insertTask('empty', 0);
-    insertTask('counted', 1234);
-    db.pragma('user_version = 0'); // as an install from before 0.16.15
-
-    runMigrations({ hasGit: () => false });
-    expect(backfilledAt('empty')).toBeNull();
-    expect(backfilledAt('counted')).not.toBeNull();
-
-    db.prepare(`UPDATE tasks SET tokens_backfilled_at = 'later' WHERE id = 'empty'`).run();
-    runMigrations({ hasGit: () => false });
-    expect(backfilledAt('empty')).toBe('later');
   });
 });
 
@@ -135,7 +106,9 @@ describe('runMigrations: worktree script columns', () => {
     db.exec(`ALTER TABLE tasks ADD COLUMN setup_script TEXT`);
     db.exec(`ALTER TABLE tasks ADD COLUMN teardown_script TEXT`);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
-    insertTask('t1', 0);
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't1', 'b', '/w')`,
+    ).run();
     db.prepare(`UPDATE tasks SET setup_script = 'pnpm install' WHERE id = 't1'`).run();
 
     runMigrations({ hasGit: () => false });
@@ -271,51 +244,17 @@ describe('runMigrations: dead data', () => {
     for (const table of DEAD_TABLES) expect(tables()).not.toContain(table);
   });
 
-  it('carries links and auto-approve over, then drops it from an older database, keeping the tasks', () => {
+  it('carries auto-approve over, then drops it from an older database, keeping the tasks', () => {
     legacyDatabase();
     runMigrations({ hasGit: () => false });
 
     for (const col of DEAD_COLUMNS) expect(columns('tasks')).not.toContain(col);
     for (const table of DEAD_TABLES) expect(tables()).not.toContain(table);
-    expect(
-      db.prepare(`SELECT id, permission_mode, linked_items FROM tasks ORDER BY id`).all(),
-    ).toEqual([
-      { id: 'careful', permission_mode: 'default', linked_items: null },
-      {
-        id: 'yolo',
-        permission_mode: 'bypassPermissions',
-        linked_items: JSON.stringify([
-          { provider: 'github', id: 7, title: '', url: '' },
-          { provider: 'github', id: 9, title: '', url: '' },
-        ]),
-      },
+    expect(db.prepare(`SELECT id, permission_mode FROM tasks ORDER BY id`).all()).toEqual([
+      { id: 'careful', permission_mode: 'default' },
+      { id: 'yolo', permission_mode: 'bypassPermissions' },
     ]);
     expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
-  });
-
-  it('drops linked_issues where an empty list is all a task left unconverted', () => {
-    legacyDatabase();
-    db.prepare(`UPDATE tasks SET linked_issues = '[]' WHERE id = 'careful'`).run();
-    runMigrations({ hasGit: () => false });
-    expect(columns('tasks')).not.toContain('linked_issues');
-  });
-
-  it('keeps linked_issues, and names the tasks, while a link did not carry over', () => {
-    legacyDatabase();
-    db.prepare(`UPDATE tasks SET linked_issues = 'not json' WHERE id = 'careful'`).run();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    runMigrations({ hasGit: () => false });
-    expect(columns('tasks')).toContain('linked_issues');
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('careful'));
-    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('yolo'));
-    expect(db.prepare(`SELECT linked_issues FROM tasks WHERE id = 'careful'`).get()).toEqual({
-      linked_issues: 'not json',
-    });
-    for (const col of ['auto_approve', 'last_session_id']) {
-      expect(columns('tasks')).not.toContain(col);
-    }
-    warn.mockRestore();
   });
 
   it('drops what an older build re-added to a migrated database, leaving its rows', () => {
