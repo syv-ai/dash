@@ -76,8 +76,11 @@
   --color-state-idle: hsl(var(--state-idle));
   /* Caution (usage, pace, confirm): a role, not agent state. */
   --color-warn: hsl(var(--warn));
-  /* The keyboard focus ring (ui/styles.ts focusRing): chrome, not state. */
+  /* Keyboard focus: chrome, not state. */
   --color-focus: hsl(var(--focus));
+  /* A control's focus ring (ui/styles.ts focusRing): `focus` at a strength
+     per theme, as calm as it can be while it stays 3:1 on every surface. */
+  --color-focus-ring: hsl(var(--focus) / var(--focus-ring));
   /* A row's keyboard focus (`row-focus`): a wash of `focus`, its strength
      per theme. Hue, not lightness, parts it from hover and select, which
      are neutral, so it reads on a selected row too. */
@@ -301,9 +304,20 @@
    read as one doubled edge. */
 @utility zone-stop-host {
   &:has([data-zone-stop]:focus-visible) {
-    outline: 2px solid var(--color-focus);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 3px;
   }
+}
+
+/* `truncate` for a box that holds a control (a link in a setting's name or
+   a detail's value): `hidden` cuts off the control's focus ring (`focusRing`
+   reaches 3px out), and only `clip` takes a margin to paint it in. `clip`
+   makes no scroll container, so a flex item needs `min-w-0` to shrink. */
+@utility truncate-control {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A pane's edge (`usePane`): a quiet `focus` line along its top while focus
@@ -455,6 +469,9 @@
        its own role so the two can part. */
     --warn: 34 78% 41%;
     --focus: 212 58% 50%;
+    /* 3.2 / 3.7 / 3.5:1 on ground / well / dialog (full strength: 3.6 / 4.4
+       / 4.2), so little can go. */
+    --focus-ring: 0.9;
     --focus-wash: 0.12;
     --scrim: 225 20% 30% / 0.16;
     --edge: 225 20% 20% / 0.8;
@@ -552,6 +569,9 @@
     --state-idle: 150 40% 55%;
     --warn: 40 75% 62%;
     --focus: 214 65% 68%;
+    /* 3.9 / 3.8 / 3.6 / 3.7:1 on ground / well / raised / dialog, 3.3 on a
+       selected tab's fill (full strength: 8.0 / 7.4 / 6.6 / 7.1, which glared). */
+    --focus-ring: 0.65;
     --focus-wash: 0.2;
     --scrim: 0 0% 0% / 0.55;
     --edge: 0 0% 100%;

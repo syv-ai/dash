@@ -130,11 +130,11 @@ export function Field({
     (own && (control.children as React.ReactElement<{ id?: string }>).props.id) || generated;
   const noteId = note ? `${generated}-note` : undefined;
   const name = group ? (
-    <span id={id} className="type-label min-w-0 truncate">
+    <span id={id} className="type-label min-w-0 truncate-control">
       {label}
     </span>
   ) : (
-    <Label htmlFor={id} className="type-label min-w-0 truncate">
+    <Label htmlFor={id} className="type-label min-w-0 truncate-control">
       {label}
     </Label>
   );
@@ -200,7 +200,7 @@ export function SettingRow({
             <Name
               htmlFor={htmlFor}
               className={cn(
-                'type-body min-w-0 truncate',
+                'type-body min-w-0 truncate-control',
                 htmlFor && 'cursor-pointer',
                 disabled && 'opacity-50',
               )}

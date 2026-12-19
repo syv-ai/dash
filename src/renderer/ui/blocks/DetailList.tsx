@@ -144,7 +144,7 @@ export function DetailItem({
       <dt className="type-label flex min-h-6 items-center truncate">{label}</dt>
       <dd className="group/detail flex min-h-6 min-w-0 items-center gap-1 text-ink group-data-[numeric]/details:justify-end">
         <Tooltip content={title ?? (cut ? text : null)}>
-          <span ref={valueRef} className={cn('min-w-0 truncate', mono && 'font-mono')}>
+          <span ref={valueRef} className={cn('min-w-0 truncate-control', mono && 'font-mono')}>
             {children}
           </span>
         </Tooltip>

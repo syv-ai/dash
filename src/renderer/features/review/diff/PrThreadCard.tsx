@@ -129,7 +129,7 @@ export function PrThreadCard({
           {open && place && (
             // A link names the path in its own tooltip.
             <Tooltip content={onOpenLocation ? null : thread.path}>
-              <span className="type-caption flex h-8 min-w-0 items-center truncate">
+              <span className="type-caption flex h-8 min-w-0 items-center truncate-control">
                 {onOpenLocation ? (
                   <TextLink truncate title={`Open ${thread.path} there`} onClick={onOpenLocation}>
                     {place}

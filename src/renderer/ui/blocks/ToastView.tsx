@@ -90,7 +90,7 @@ export function ToastView({
           <p className="type-heading line-clamp-3">{title}</p>
           {description && <p className="type-body line-clamp-3">{description}</p>}
           {isFixPage(link) && (
-            <p className="type-body truncate">
+            <p className="type-body truncate-control">
               <TextLink href={link}>{link}</TextLink>
             </p>
           )}

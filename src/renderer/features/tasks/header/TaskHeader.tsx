@@ -102,7 +102,7 @@ export function TaskHeader({
         <Badge size="md" weight="normal">
           <GitBranch size={12} strokeWidth={1.8} className="text-icon" />
           {/* Capped so a long branch doesn't crowd the row; the tooltip names it. */}
-          <span className="max-w-64 truncate">
+          <span className="max-w-64 truncate-control">
             {branchHref ? (
               <TextLink href={branchHref} inkAt="task-branch">
                 {branch}

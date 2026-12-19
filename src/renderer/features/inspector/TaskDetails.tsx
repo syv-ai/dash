@@ -328,7 +328,7 @@ function LastCommit({
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
       <CommitHoverCard commit={commit} cwd={cwd} side="left">
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 truncate-control">
           <TextLink truncate onClick={() => onOpen(commit.hash)}>
             {commit.subject || '(no subject)'}
           </TextLink>

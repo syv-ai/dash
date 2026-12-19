@@ -277,7 +277,7 @@ function DraftThreadCard({
         mentions={mentions}
         prHead={prHead}
         place={
-          <span className="min-w-0 truncate">
+          <span className="min-w-0 truncate-control">
             <TextLink
               truncate
               title={c.filePath}

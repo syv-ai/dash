@@ -6,9 +6,14 @@ import { cn } from '@renderer/lib';
  * alike (every menu, every focusable control) are styled in one place.
  */
 
-/** Keyboard focus: a 2px focus-blue outline, offset 1. */
+/** Keyboard focus: a 2px outline in the `focus-ring` role, offset 1. */
 export const focusRing =
-  'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus';
+  'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring';
+
+/** `focusRing` drawn inside the control's edge, for a control whose strip
+ *  clips or scrolls (a tab), where an outset ring is cut off. Joined with
+ *  `cn` after `focusRing`. */
+export const focusRingInset = 'focus-visible:-outline-offset-2';
 
 /** A row's keyboard focus, in place of `focusRing`: a wash of the focus
  *  role over its fill (`row-focus` in index.css). Every row a list's arrows

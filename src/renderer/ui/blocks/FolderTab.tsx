@@ -29,8 +29,6 @@ const folderTabVariants = cva(
     // The lift (`translate`) and the tints; Tailwind's `transition` also
     // fades the outline, border and shadow, which is fine.
     'transition',
-    // Its focus ring (Tab's) inset, so the strip's scroll clip can't cut it.
-    'focus-visible:-outline-offset-2',
   ),
   {
     variants: {

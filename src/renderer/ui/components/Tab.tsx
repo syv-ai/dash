@@ -4,6 +4,7 @@ import { cn } from '@renderer/lib';
 import {
   Button,
   focusRing,
+  focusRingInset,
   pillVariants,
   TabsTrigger,
   Tooltip,
@@ -83,6 +84,8 @@ export function Tab({
       {...props}
       className={cn(
         focusRing,
+        // Its strip clips or scrolls: an outset ring would be cut off at its ends.
+        focusRingInset,
         look === 'pill' && [
           pillVariants({ size: 'sm', selected: active, indicated: true }),
           'shrink-0 select-none',
