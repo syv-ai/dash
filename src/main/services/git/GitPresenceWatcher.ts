@@ -42,7 +42,7 @@ export class GitPresenceWatcher {
 
   /**
    * Watch each of `projects` (unarchived) and stop watching the rest.
-   * DatabaseService calls it on every project save, delete and archive. A
+   * databaseService calls it on every project save, delete and archive. A
    * no-op before `start`.
    */
   sync(projects: WatchedProject[]): void {

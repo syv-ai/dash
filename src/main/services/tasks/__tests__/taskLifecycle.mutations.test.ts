@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
-// sees what the row keeps, not what a fake DatabaseService chose to.
+// sees what the row keeps, not what a fake databaseService chose to.
 let raw: Database.Database;
 let db: ReturnType<typeof drizzle>;
 vi.mock('@main/db/client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
