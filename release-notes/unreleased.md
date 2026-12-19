@@ -20,4 +20,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Pull requests:** new review comments offered to a task include PR comments and review summaries, not yours or bots'.
 - **System health:** a task's tooltip shows its session's memory, and the health popover can sleep an idle heavy task.
 - **Terminals and editor:** the cursor stops blinking 10 s after you type, freeing about 150 MB of graphics memory.
-- **New project:** a template's generator stops with its window or a reload, and no longer sees your terminal's env.
+- **New project:** a template's generator stops when its window closes or reloads.

@@ -33,13 +33,19 @@ interface KindRules {
    * screen on every attach, and a generator's pane is never re-adopted.
    */
   mirror: boolean;
+  /**
+   * Whether what it prints after its removal still reaches its owner while it
+   * ends: a service's shutdown messages ("Stopping… done"). Never an attach
+   * client's: a killed one prints as it exits, over the pane's next client.
+   */
+  tail: boolean;
 }
 
 const KINDS: Record<PtyKind, KindRules> = {
-  agent: { end: 'SIGTERM', outlivesPage: false, mirror: false },
-  shell: { end: 'SIGHUP', outlivesPage: true, mirror: true },
-  service: { end: 'SIGTERM', outlivesPage: true, mirror: true },
-  scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: false },
+  agent: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: false },
+  shell: { end: 'SIGHUP', outlivesPage: true, mirror: true, tail: true },
+  service: { end: 'SIGTERM', outlivesPage: true, mirror: true, tail: true },
+  scaffold: { end: 'SIGTERM', outlivesPage: false, mirror: false, tail: true },
 };
 
 export interface PtySpawn {
@@ -159,8 +165,7 @@ export class PtyRegistry {
 
   /**
    * Spawn at `id`. A record already there is removed and ended, and what it
-   * prints from then on is dropped (a replaced attach client printing as it
-   * exits must not reach the pane's next one).
+   * prints from then on is dropped: the pane is the new one's.
    */
   spawn(options: PtySpawn): PtyHandle {
     const proc = this.loadPty().spawn(options.file, options.args, {
@@ -181,11 +186,12 @@ export class PtyRegistry {
       jobId: options.jobId ?? null,
       mirror: rules.mirror ? new TerminalMirror(options.cols, options.rows) : null,
       // Read at send time, so a batch goes to the owner of the moment; every
-      // path that replaces or removes a record flushes it first.
+      // path that replaces or removes a record flushes it first. Once another
+      // record holds the id, the stream is that one's.
       output: createOutputBatcher((data) => {
-        if (this.ptys.get(id) === record && record.owner) {
-          sendTo(record.owner, `pty:data:${id}`, data);
-        }
+        const current = this.ptys.get(id);
+        if (current !== record && (current || !rules.tail)) return;
+        if (record.owner) sendTo(record.owner, `pty:data:${id}`, data);
       }),
       onInput: hooks?.onInput,
     };
@@ -222,18 +228,20 @@ export class PtyRegistry {
 
   /**
    * Re-own a live PTY (a reloaded page): output still batched goes to the old
-   * owner, as it would have unbatched; the new one gets it in the mirror's
-   * state. Null when there is none at `id`.
+   * owner, as it would have unbatched. `withState`: the new owner gets that
+   * output in the mirror's state instead. Null when there is none at `id`.
    */
   async adopt(
     id: string,
     owner: WebContents | null,
+    opts: { withState?: boolean } = {},
   ): Promise<{ kind: PtyKind; attached: boolean; serializedState?: string } | null> {
     const record = this.ptys.get(id);
     if (!record) return null;
     // Serialized before the owner changes: a chunk arriving meanwhile lands
     // in the mirror only (the next output repaints it), never twice.
-    const serializedState = record.mirror ? await record.mirror.serialize() : undefined;
+    const serializedState =
+      opts.withState && record.mirror ? await record.mirror.serialize() : undefined;
     record.output.flush();
     record.owner = owner;
     return { kind: record.kind, attached: record.jobId !== null, serializedState };

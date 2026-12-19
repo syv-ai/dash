@@ -17,7 +17,7 @@ export async function startPty(options: {
   sender?: WebContents;
 }): Promise<{ reattached: boolean; isDirectSpawn: boolean; serializedState?: string }> {
   const owner = options.sender ?? null;
-  const adopted = await ptyRegistry.adopt(options.id, owner);
+  const adopted = await ptyRegistry.adopt(options.id, owner, { withState: true });
   if (adopted) {
     return {
       reattached: true,
