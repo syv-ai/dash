@@ -1,4 +1,8 @@
 import { execFile, type ChildProcess } from 'child_process';
+// Relative: the git host process (gitHostProcess.ts) runs this file, and main's
+// path aliases are installed only in main.
+// eslint-disable-next-line imports/through-alias
+import { killTree } from '../../utils/killTree';
 
 /** One git run: what `execFile` takes, as plain data that crosses to the git host. */
 export interface GitRequest {
@@ -38,7 +42,8 @@ export function runGitRequest(request: GitRequest): Promise<GitReply> {
   const before = lane === undefined ? undefined : lanes.get(lane);
   if (before) {
     superseded.add(before);
-    before.kill();
+    // Git for Windows runs through a launcher: ending it alone would leave git searching.
+    killTree(before);
   }
   return new Promise((resolve) => {
     const child = execFile(
