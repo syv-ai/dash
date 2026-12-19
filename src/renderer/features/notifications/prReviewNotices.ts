@@ -19,13 +19,16 @@ export interface NewReviewComments {
   next: SeenReview;
 }
 
-/** Another person's comment: the person's own (an agent's replies posted as
- *  them among them) and apps' are remembered, never announced. */
-const fromAnotherPerson = (c: PrReviewComment) => !c.byViewer && !c.byBot;
+/** A thread comment worth announcing: not the person's own (an agent's
+ *  replies posted as them among them); an app's line comment is review. */
+const announcedInThread = (c: PrReviewComment) => !c.byViewer;
+/** A conversation comment worth announcing: not the person's own, nor an
+ *  app's, which there are CI and deploy reports. */
+const announcedInConversation = (c: PrReviewComment) => !c.byViewer && !c.byBot;
 
 /**
  * Of `open`'s unresolved threads and the review's conversation, what has
- * another person's comments not in `seen`, and what to remember next. The
+ * announced comments (see above) not in `seen`, and what to remember next. The
  * first look at a PR only records, so an old PR doesn't announce its
  * history; ids are only added, so a reopened thread stays quiet.
  */
@@ -45,11 +48,11 @@ export function newReviewComments(
     };
   }
   const known = new Set(seen.ids);
-  const isNew = (c: PrReviewComment) => fromAnotherPerson(c) && !known.has(c.id);
+  const isNew = (c: PrReviewComment) => announcedInThread(c) && !known.has(c.id);
   const threads = open.filter((t) => t.comments.some(isNew));
   const saidBefore = seen.conversation && new Set(seen.conversation);
   const comments = saidBefore
-    ? review.conversation.filter((c) => fromAnotherPerson(c) && !saidBefore.has(c.id))
+    ? review.conversation.filter((c) => announcedInConversation(c) && !saidBefore.has(c.id))
     : [];
   const count = open.flatMap((t) => t.comments).filter(isNew).length + comments.length;
   return {

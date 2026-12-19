@@ -32,6 +32,9 @@ export function buildReviewPrompt(
     "fix what holds up, and say which ones you didn't act on and why.";
   return buildAgentPrompt(head, [...threads.map(threadItem), ...comments.map(conversationItem)], {
     maxChars,
-    omitted: (n) => (n > 0 ? `\n\n(${plural(n, 'more comment')} left out; see the PR.)` : ''),
+    omitted: (n) =>
+      n > 0
+        ? `\n\n(${plural(n, 'more thread or comment', 'more threads or comments')} left out; see the PR.)`
+        : '',
   });
 }

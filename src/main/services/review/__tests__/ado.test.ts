@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import threadsFixture from './fixtures/ado-threads.json';
 import prFixture from './fixtures/ado-pr.json';
 import type { PrSubmission } from '../types';
@@ -592,6 +592,23 @@ describe('adoProvider', () => {
       },
     };
     expect((await makeAdoProvider(refusing).load(pctx, 7204)).issues).toEqual([]);
+  });
+
+  it("loads without your id when ADO won't say it, warning once, not every reload", async () => {
+    const { deps } = fakeDeps();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const forge = makeAdoProvider({
+        ...deps,
+        getMyId: async () => Promise.reject(new Error('no')),
+      });
+      const review = await forge.load(pctx, 7204);
+      await forge.load(pctx, 7204);
+      expect(review.viewerCommented).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('fetches and names the target tip the PR was last merged against', async () => {

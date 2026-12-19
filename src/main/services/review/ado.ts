@@ -732,6 +732,8 @@ const repoPath = (ado: NonNullable<PrContext['ado']>) =>
 
 export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const prPath = (ctx: PrContext, n: number) => `${repoPath(adoOf(ctx))}/pullRequests/${n}`;
+  /** Organizations whose missing id was warned of: once a run each, not every reload. */
+  const warnedNoId = new Set<string>();
 
   /** What a failed Azure Pipelines build tells of its failure. A detail ADO
    *  won't give becomes a notice; the build's failure never fails the report. */
@@ -879,7 +881,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       deps.request(ado, `${at}/iterations`),
       // Without your id the PR still reads, but nothing in it is marked yours.
       deps.getMyId(ado).catch((e: unknown) => {
-        console.warn('[prReview] could not read your ADO id', e);
+        if (!warnedNoId.has(ado.organizationUrl)) {
+          warnedNoId.add(ado.organizationUrl);
+          console.warn('[prReview] could not read your ADO id', e);
+        }
         return '';
       }),
     ]);

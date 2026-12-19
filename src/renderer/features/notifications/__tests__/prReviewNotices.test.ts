@@ -115,14 +115,16 @@ describe('newReviewComments', () => {
     expect(r.next.ids).toEqual(['a', 'mine', 'own', 'b']);
   });
 
-  it("doesn't count an app's comments, in a thread or the conversation", () => {
+  it("counts an app's line comments in a thread, not its conversation comments", () => {
     const bot = thread('T1', ['b']);
     bot.comments[0]!.byBot = true;
     const r = newReviewComments(
       { pr: 4, ids: [], conversation: [] },
       review(4, [bot], [{ ...said('ci'), byBot: true }]),
     );
-    expect(r.count).toBe(0);
+    expect(r.threads).toEqual([bot]);
+    expect(r.comments).toEqual([]);
+    expect(r.count).toBe(1);
     expect(r.next).toEqual({ pr: 4, ids: ['b'], conversation: ['ci'] });
   });
 
