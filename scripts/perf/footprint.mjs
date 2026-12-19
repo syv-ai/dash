@@ -3,12 +3,27 @@
 // runs), summed per kind. macOS reads phys_footprint (`footprint`), what
 // Activity Monitor shows as Memory; elsewhere RSS, which counts shared pages
 // in each process and so overstates; the output says which.
+//
+// Measured with the window rendering as if in front, whether it is covered or
+// not: a CDP session makes a hidden window render (client.mjs's `connect`),
+// and the GPU keeps what it took for a while after the session ends, so a
+// reading without one depends on which command ran before. A window that
+// starts to render takes the GPU about two seconds to settle, through a spike
+// of a few hundred MB; the median of SAMPLES passes after that leaves out the
+// second-long spikes it has on its own.
 
 import { execFileSync } from 'node:child_process';
+import { sleep } from '../instance/process.mjs';
+import { connectRenderer } from './cdpClient.mjs';
 import { printLoad, readState } from './cli.mjs';
-import { footprintMb, processKind } from './summary.mjs';
+import { footprintMb, median, processKind } from './summary.mjs';
 
 const onMac = process.platform === 'darwin';
+/** From the session's start to the first pass: the GPU's settling as the window starts to render. */
+const SETTLE_MS = 3000;
+const SAMPLES = 5;
+/** Between passes: a GPU spike lasts about a second, so it reaches at most two of them. */
+const SAMPLE_GAP_MS = 1000;
 
 /** Every process as { pid, ppid, rssMb, command }. */
 function processes() {
@@ -31,34 +46,60 @@ function memoryMb({ pid, rssMb }) {
   }
 }
 
+/** One pass: MB per process kind of the Electron at `pid` and its children, with each kind's process count. */
+function sample(pid) {
+  const all = processes();
+  const main = all.find((p) => p.pid === pid);
+  if (!main) throw new Error(`Electron (pid ${pid}) is not running`);
+  const kinds = new Map();
+  for (const proc of [main, ...all.filter((p) => p.ppid === main.pid)]) {
+    const kind = proc === main ? 'main' : processKind(proc.command);
+    const mb = memoryMb(proc);
+    if (mb === null) continue;
+    const entry = kinds.get(kind) ?? { mb: 0, count: 0 };
+    kinds.set(kind, { mb: entry.mb + mb, count: entry.count + 1 });
+  }
+  return { kinds, all };
+}
+
 export default {
   usage: '--dir <d>',
   flags: ['--dir'],
   async run(args) {
     const state = readState(args);
-    const all = processes();
-    const main = all.find((p) => p.pid === state.pids.electron);
-    if (!main) throw new Error(`Electron (pid ${state.pids.electron}) is not running`);
-    const kinds = new Map();
-    for (const proc of [main, ...all.filter((p) => p.ppid === main.pid)]) {
-      const kind = proc === main ? 'main' : processKind(proc.command);
-      const mb = memoryMb(proc);
-      if (mb === null) continue;
-      const entry = kinds.get(kind) ?? { mb: 0, count: 0 };
-      kinds.set(kind, { mb: entry.mb + mb, count: entry.count + 1 });
+    const session = await connectRenderer(state);
+    const passes = [];
+    try {
+      for (let i = 0; i < SAMPLES; i++) {
+        await sleep(i === 0 ? SETTLE_MS : SAMPLE_GAP_MS);
+        passes.push(sample(state.pids.electron));
+      }
+    } finally {
+      session.close();
     }
+    const { kinds: last, all } = passes.at(-1);
     const attached = all.filter((p) => p.command.includes(`${state.plan.claudeBin} attach`)).length;
 
     const measure = onMac
       ? 'phys_footprint'
       : 'RSS (no footprint off macOS; overstates shared pages)';
-    console.log(`${state.mode} renderer; ${measure} MB`);
-    const rows = [...kinds].sort((a, b) => b[1].mb - a[1].mb);
-    for (const [kind, { mb, count }] of rows) {
+    console.log(
+      `${state.mode} renderer, the window rendering as if in front; ${measure} MB, the median of ${SAMPLES} passes`,
+    );
+    const rows = [...last.keys()]
+      .map((kind) => [
+        kind,
+        median(passes.map((p) => p.kinds.get(kind)?.mb ?? 0)),
+        last.get(kind).count,
+      ])
+      .sort((a, b) => b[1] - a[1]);
+    for (const [kind, mb, count] of rows) {
       const many = count > 1 ? ` (${count} processes)` : '';
       console.log(`${kind.padEnd(44)}${mb.toFixed(0).padStart(7)}${many}`);
     }
-    const total = rows.reduce((sum, [, { mb }]) => sum + mb, 0);
+    const total = median(
+      passes.map((p) => [...p.kinds.values()].reduce((sum, k) => sum + k.mb, 0)),
+    );
     console.log(`${'total'.padEnd(44)}${total.toFixed(0).padStart(7)}`);
     console.log(`agent terminals attached (stub clients): ${attached}`);
     printLoad();
