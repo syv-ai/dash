@@ -468,6 +468,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         createdAt: new Date().toISOString(),
         url: '',
         reactions: [],
+        byViewer: true,
       };
       mapConversation(key, (list) => [...list, pending]);
       setPosting(to.id, true);

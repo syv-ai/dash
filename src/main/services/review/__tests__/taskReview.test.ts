@@ -144,6 +144,7 @@ describe('TaskReviews.reply', () => {
     url: 'u/C9',
     authorUrl: null,
     reactions: [],
+    byViewer: true,
   };
   const replyTarget = (fail = false) => {
     const reply = vi.fn(async () => {

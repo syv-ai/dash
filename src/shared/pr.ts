@@ -36,6 +36,8 @@ export interface PrReviewComment {
   url: string;
   /** Reactions someone gave (count > 0), in the forge's order. */
   reactions: PrReaction[];
+  /** The person wrote it (or an agent of theirs, posting as them). */
+  byViewer: boolean;
 }
 
 /** A review thread on a PR, anchored to a file and line. */

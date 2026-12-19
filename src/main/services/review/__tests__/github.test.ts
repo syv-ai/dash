@@ -30,6 +30,7 @@ const comment = (
 ) => ({
   id,
   author: login === null ? null : { login },
+  viewerDidAuthor: login === 'me',
   body,
   createdAt,
   url: `u/${id}`,
@@ -89,7 +90,9 @@ describe('githubDetailsFrom', () => {
       createdAt: '2026-10-17T10:00:00Z',
       url: 'u/C1',
       reactions: [],
+      byViewer: false,
     });
+    expect(threads[0]!.comments[1]!.byViewer).toBe(true);
     // A deleted account reads as GitHub's "ghost".
     expect(threads[2]!.comments[0]!.author).toBe('ghost');
   });
@@ -695,6 +698,7 @@ describe('githubProvider.reply', () => {
       body: 'agreed',
       createdAt: '2026-11-24T10:00:00Z',
       url: 'https://github.com/o/r/pull/4#discussion_r99',
+      byViewer: true,
     });
   });
 
@@ -752,6 +756,7 @@ describe('githubProvider.replyGeneral', () => {
       body: quoted,
       createdAt: '2026-11-25T10:00:00Z',
       url: 'https://github.com/o/r/pull/4#issuecomment-7',
+      byViewer: true,
     });
   });
 });

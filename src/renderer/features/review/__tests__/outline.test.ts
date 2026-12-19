@@ -51,6 +51,7 @@ const thread = (id: string, over: Partial<PrReviewThread> = {}): PrReviewThread 
       url: '',
       authorUrl: null,
       reactions: [],
+      byViewer: false,
     },
   ],
   ...over,
@@ -219,6 +220,7 @@ describe('threadHeadline', () => {
           url: '',
           authorUrl: null,
           reactions: [],
+          byViewer: false,
         },
       ],
     });

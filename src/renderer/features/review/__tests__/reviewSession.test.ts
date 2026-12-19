@@ -159,6 +159,7 @@ describe('reviewSession writes', () => {
     createdAt: '',
     url: '',
     reactions: [],
+    byViewer: false,
   };
   const withConversation = (): PrReview => ({ ...review(4), conversation: [said] });
 

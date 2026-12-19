@@ -23,6 +23,7 @@ const thread = (
     url: '',
     authorUrl: null,
     reactions: [],
+    byViewer: false,
   })),
   ...over,
 });

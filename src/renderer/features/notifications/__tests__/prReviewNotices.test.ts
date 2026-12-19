@@ -27,6 +27,7 @@ const thread = (
     url: '',
     authorUrl: null,
     reactions: [],
+    byViewer: false,
   })),
   ...over,
 });
@@ -86,6 +87,22 @@ describe('newReviewComments', () => {
     const r = newReviewComments({ pr: 3, ids: ['x'] }, review(4, [thread('T1', ['a'])]));
     expect(r.count).toBe(0);
     expect(r.next).toEqual({ pr: 4, ids: ['a'] });
+  });
+
+  it("doesn't count the person's own comments, or an agent's posted as them, but remembers them", () => {
+    const seen = { pr: 4, ids: ['a'] };
+    const mine = (t: PrReviewThread) => ({
+      ...t,
+      comments: t.comments.map((c) => ({ ...c, byViewer: true })),
+    });
+    const replied = thread('T1', ['a', 'mine']);
+    replied.comments[1]!.byViewer = true;
+    const own = mine(thread('T2', ['own']));
+    const theirs = thread('T3', ['b']);
+    const r = newReviewComments(seen, review(4, [replied, own, theirs]));
+    expect(r.threads).toEqual([theirs]);
+    expect(r.count).toBe(1);
+    expect(r.next.ids).toEqual(['a', 'mine', 'own', 'b']);
   });
 
   it('keeps ids of threads resolved since, so reopening one does not re-announce it', () => {

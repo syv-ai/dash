@@ -51,15 +51,15 @@ export const PR_REVIEW_QUERY = `query($owner: String!, $name: String!, $number: 
         nodes {
           id isResolved isOutdated path line startLine diffSide
           comments(first: 50) {
-            nodes { id author { login url } body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+            nodes { id author { login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
           }
         }
       }
       comments(first: 100) {
-        nodes { id author { login url } body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+        nodes { id author { login url } viewerDidAuthor body createdAt url reactionGroups { content viewerHasReacted reactors { totalCount } } }
       }
       reviews(first: 100) {
-        nodes { id author { login url } body state createdAt submittedAt commit { oid } url reactionGroups { content viewerHasReacted reactors { totalCount } } }
+        nodes { id author { login url } viewerDidAuthor body state createdAt submittedAt commit { oid } url reactionGroups { content viewerHasReacted reactors { totalCount } } }
       }
       reviewRequests(first: 100) {
         nodes { requestedReviewer { ... on User { login url } ... on Team { name url } } }
@@ -153,6 +153,7 @@ function commentFrom(c: Node): PrReviewComment {
     createdAt: str(c.createdAt),
     url: str(c.url),
     reactions: reactionsFrom(c.reactionGroups),
+    byViewer: c.viewerDidAuthor === true,
   };
 }
 
@@ -583,6 +584,8 @@ export function restCommentFrom(c: unknown): PrReviewComment {
     createdAt: str(r.created_at),
     url: str(r.html_url),
     reactions: [],
+    // Only the person's own posts come back through REST.
+    byViewer: true,
   };
 }
 

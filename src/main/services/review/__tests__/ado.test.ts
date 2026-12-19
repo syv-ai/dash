@@ -173,6 +173,19 @@ describe('adoReviewFrom', () => {
     expect(of([thread('other'), thread('me-id')]).viewerCommented).toBe(true);
   });
 
+  it('marks each comment yours by your id', () => {
+    const threads = [
+      { id: 1, comments: [{ id: 1, content: 'Hm', commentType: 1, author: { id: 'other' } }] },
+      { id: 2, comments: [{ id: 1, content: 'Hm', commentType: 1, author: { id: 'me-id' } }] },
+    ];
+    const byViewer = (me: string) =>
+      adoReviewFrom({ pr, iterations, threads, me, filesAtHead, checks }, ctx).conversation.map(
+        (c) => c.byViewer,
+      );
+    expect(byViewer('me-id')).toEqual([false, true]);
+    expect(byViewer('')).toEqual([false, false]);
+  });
+
   it('maps file threads, with tracked positions, sides, resolution and outdated files', () => {
     expect(
       review.threads.map((t) => [
@@ -202,6 +215,7 @@ describe('adoReviewFrom', () => {
         createdAt: '2026-10-10T09:00:00Z',
         url: 'https://dev.azure.com/org/Proj/_git/repo/pullrequest/7204?_a=files&discussionId=101',
         reactions: [{ content: 'LIKE', count: 2, viewerReacted: true }],
+        byViewer: false,
       },
       expect.objectContaining({
         id: '101:2',
@@ -639,6 +653,7 @@ describe('adoProvider', () => {
       author: 'Me',
       authorUrl: null,
       reactions: [],
+      byViewer: true,
       body: 'agreed',
       createdAt: '2026-11-24T10:00:00Z',
       url: 'https://dev.azure.com/org/My Proj/_git/repo/pullrequest/7204?_a=files&discussionId=101',

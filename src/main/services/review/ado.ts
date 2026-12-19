@@ -297,6 +297,7 @@ const commentFrom = (c: RawComment, tid: string, threadUrl: string, me = ''): Pr
   createdAt: c.publishedDate ?? '',
   url: threadUrl,
   reactions: adoLikes(c, me),
+  byViewer: !!me && c.author?.id === me,
 });
 
 const threadUrl = (url: string, t: RawThread) =>
@@ -926,7 +927,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       method: 'POST',
       body: adoReplyBody(body, adoRootCommentId(thread)),
     })) as RawComment;
-    return commentFrom(posted, threadId, threadUrl(prUrl(repoContext(ado), number), thread));
+    return {
+      ...commentFrom(posted, threadId, threadUrl(prUrl(repoContext(ado), number), thread)),
+      byViewer: true,
+    };
   };
 
   return {

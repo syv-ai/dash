@@ -10,6 +10,7 @@ const comment = (author: string): PrReviewComment => ({
   createdAt: '',
   url: '',
   reactions: [],
+  byViewer: false,
 });
 const thread = (...authors: string[]): PrReviewThread => ({
   id: authors.join(),
