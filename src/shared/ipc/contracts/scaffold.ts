@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { send, type DomainContract } from './define';
 
+/** New Project's interactive generators, run in a PTY the window owns. */
 export const scaffoldContract = {
   /**
    * Run an interactive project generator (cookiecutter/copier) in a PTY the

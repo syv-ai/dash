@@ -13,6 +13,7 @@ describe('isAbsolutePath', () => {
   it('knows a full path on any platform', () => {
     expect(isAbsolutePath('/Users/me/lib')).toBe(true);
     expect(isAbsolutePath('C:\\code')).toBe(true);
+    expect(isAbsolutePath('C:/code')).toBe(true);
     expect(isAbsolutePath('\\\\server\\share')).toBe(true);
     expect(isAbsolutePath('~/lib')).toBe(false);
     expect(isAbsolutePath('../lib')).toBe(false);
