@@ -1,13 +1,20 @@
+import type {
+  ArgsIn,
+  Contract,
+  InvokeChannel as ContractInvoke,
+  ResponseOf,
+  SendChannel as ContractSend,
+} from './contracts';
 import type { EventArgs, MainEvent, Unsubscribe } from './events';
 import type { InvokeChannel, InvokeMap } from './invoke';
 import type { SendChannel, SendMap } from './send';
 
 /**
- * What the preload exposes as `window.electronAPI`, derived from the maps: a
- * method per invoke and send channel, named by the channel's `method`, and
- * `on` for every event main sends. The
- * preload is checked against it, so a method that is missing, extra, or wired
- * to another channel fails to compile.
+ * What the preload exposes as `window.electronAPI`: `invoke` and `send` by
+ * channel for the contract's channels, a method per channel still in the maps
+ * (named by its `method`), and `on` for every event main sends. The preload is
+ * checked against it, so a method that is missing, extra, or wired to another
+ * channel fails to compile.
  */
 
 /** A bridge function branded with its channel, so one channel's method cannot stand in for another's even when their signatures match. */
@@ -28,9 +35,16 @@ export type SendBridge = {
   [C in SendChannel as SendMap[C]['method']]: SendMethod<C>;
 };
 
-/** The one generic subscription; `bus` (`renderer/platform`) is built on it. */
-export interface EventBridge {
+/** The bridge by channel name, typed from the contract (`./contract`). */
+export interface ChannelBridge {
+  invoke<C extends ContractInvoke>(
+    channel: C,
+    ...args: ArgsIn<Contract[C]>
+  ): Promise<ResponseOf<Contract[C]>>;
+  send<C extends ContractSend>(channel: C, ...args: ArgsIn<Contract[C]>): void;
+  /** The one subscription; `bus` (`renderer/platform`) is built on it. */
   on<K extends MainEvent>(channel: K, handler: (...args: EventArgs<K>) => void): Unsubscribe;
 }
 
-export type IpcBridge = InvokeBridge & SendBridge & EventBridge;
+/** The method-named functions serve the channels still in `InvokeMap`/`SendMap`. */
+export type IpcBridge = InvokeBridge & SendBridge & ChannelBridge;

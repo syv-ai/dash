@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
+  ChannelBridge,
   EventArgs,
   InvokeBridge,
   InvokeChannel,
@@ -11,9 +12,25 @@ import type {
   Unsubscribe,
 } from '@shared/ipc';
 
-// The preload is sandboxed, so it imports types only and names each channel as
-// a literal the types check: a method missing, extra or wired to another channel
-// fails to compile, as does an event channel missing from STATIC_EVENTS.
+// The preload is sandboxed and unbundled, so it imports types only: it cannot
+// hold the contract's channel list, and `invoke`/`send` pass any `domain:name`
+// to main, which registers only the contract's. A method still in the maps is
+// named here as a literal the types check: one missing, extra or wired to
+// another channel fails to compile, as does an event missing from STATIC_EVENTS.
+
+/** `domain:name`: anything else is refused before it reaches `ipcMain`. */
+const CHANNEL = /^[a-z][a-zA-Z]*:[a-z][a-zA-Z]*$/;
+
+function named(channel: string): string {
+  if (!CHANNEL.test(channel)) throw new Error(`Not a channel: ${channel}`);
+  return channel;
+}
+
+const invoke = ((channel: string, ...args: unknown[]) =>
+  ipcRenderer.invoke(named(channel), ...args)) as ChannelBridge['invoke'];
+
+const send = ((channel: string, ...args: unknown[]) =>
+  ipcRenderer.send(named(channel), ...args)) as ChannelBridge['send'];
 
 /** The bridge method of an invoke channel. */
 const call = <C extends InvokeChannel>(channel: C) =>
@@ -23,7 +40,7 @@ const call = <C extends InvokeChannel>(channel: C) =>
 const post = <C extends SendChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
 
-const invoke = {
+const invokeMethods = {
   getAppVersion: call('app:getVersion'),
   secretStorage: call('app:secretStorage'),
 
@@ -228,7 +245,7 @@ const invoke = {
   lspStatus: call('lsp:status'),
 } satisfies InvokeBridge;
 
-const send = {
+const sendMethods = {
   clipboardWriteText: post('app:clipboardWriteText'),
   showItemInFolder: post('app:showItemInFolder'),
   setMenu: post('app:setMenu'),
@@ -328,4 +345,11 @@ const local = {
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
 };
 
-contextBridge.exposeInMainWorld('electronAPI', { ...invoke, ...send, ...local, on });
+contextBridge.exposeInMainWorld('electronAPI', {
+  ...invokeMethods,
+  ...sendMethods,
+  ...local,
+  invoke,
+  send,
+  on,
+});

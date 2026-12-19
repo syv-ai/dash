@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../storage';
 import type { ElectronAPI } from '../..';
 import type { MainEvents, SnapshotEvent } from '@shared/ipc';
+import type { InvokeChannel, SendChannel } from '@shared/ipc/contracts';
 
 /** What main holds before anything happened, per snapshot event: a dev build's updater, no probe yet. */
 const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
@@ -29,11 +30,31 @@ export function mockSnapshots(held: Partial<Record<SnapshotEvent, unknown>> = {}
   return vi.fn((channel: SnapshotEvent) => Promise.resolve({ success: true, data: all[channel] }));
 }
 
-/** A vi.fn-backed stand-in for window.electronAPI; add/override methods per test. */
+type Channels = {
+  invoke: (channel: string, ...args: unknown[]) => unknown;
+  send: (channel: string, ...args: unknown[]) => unknown;
+};
+
+/**
+ * Gives a mock table, keyed by channel, the bridge's `invoke` and `send`: each
+ * calls the table's entry for its channel, read at the call, so a test that
+ * swaps an entry (`api['events:snapshot'] = …`) is honoured.
+ */
+export function withChannels<T extends object>(table: T): T & Channels {
+  const entries = table as Record<string, unknown>;
+  const dispatch = (channel: string, ...args: unknown[]) => {
+    const fn = entries[channel];
+    if (typeof fn !== 'function') throw new Error(`No mock for ${channel}`);
+    return (fn as (...a: unknown[]) => unknown)(...args);
+  };
+  return Object.assign(table, { invoke: dispatch, send: dispatch });
+}
+
+/** A vi.fn-backed stand-in for window.electronAPI, keyed by channel (or by a method not yet in the contract); add/override entries per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: tests mockResolvedValue arbitrary IpcResponse shapes without fighting narrow inferred return types
   const ok = (data?: unknown): Promise<any> => Promise.resolve({ success: true, data });
-  return {
+  return withChannels({
     getProjects: vi.fn(() => ok([])),
     getTasks: vi.fn(() => ok([])),
     saveProject: vi.fn(),
@@ -110,8 +131,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     diffCommentsMove: vi.fn(() => ok([])),
     diffCommentsPruneForTask: vi.fn(() => ok({ deleted: 0 })),
     ...overrides,
-    // Bridge methods only: a key the bridge no longer has fails type-check.
-  } satisfies Partial<Record<keyof ElectronAPI, unknown>>;
+    // Channels and bridge methods only: a key neither has any more fails type-check.
+  } satisfies Partial<Record<keyof ElectronAPI | InvokeChannel | SendChannel, unknown>>);
 }
 
 /** Install a minimal window with electronAPI, memory localStorage and no reduced motion onto globalThis.

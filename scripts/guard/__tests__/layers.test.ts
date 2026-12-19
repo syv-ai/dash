@@ -84,6 +84,17 @@ describe('allowed', () => {
     );
   });
 
+  it('keeps the IPC contract’s values (zod) out of the renderer', () => {
+    const contract = 'src/shared/ipc/contracts/index.ts';
+    expect(classify(contract)).toBe('shared-ipc:contracts');
+    expect(allowed('src/main/ipc/watchIpc.ts', contract).ok).toBe(true);
+    expect(allowed('src/renderer/platform/ipc.ts', contract, { typeOnly: true }).ok).toBe(true);
+    expect(notOk(allowed('src/renderer/platform/ipc.ts', contract)).rule).toBe(
+      'type-only:r-platform',
+    );
+    expect(notOk(allowed('src/shared/ipc/bridge.ts', contract)).rule).toBe('type-only:shared-ipc');
+  });
+
   it('allows an index-only target through its index and names the index otherwise', () => {
     expect(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/index.ts').ok).toBe(true);
     const r = notOk(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/GitService.ts'));

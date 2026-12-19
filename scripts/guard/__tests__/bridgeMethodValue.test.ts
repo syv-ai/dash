@@ -31,6 +31,8 @@ describe('bridge/method-value', () => {
     'items.forEach(ipc().ptyKill);',
     'const check = window.electronAPI.autoUpdateCheck;',
     'void promise.then(ipc().getProjects);',
+    'const b = <Button onClick={ipc().invoke} />;',
+    'const send = window.electronAPI.send;',
   ])('flags a bridge method used as a value: %s', (code) => {
     expect(findings(code)).toBe(1);
   });
@@ -39,6 +41,8 @@ describe('bridge/method-value', () => {
     'const b = <Button onClick={() => ipc().autoUpdateCheck()} />;',
     'void ipc().getProjects();',
     'window.electronAPI.pushSettings?.({ isDark: true });',
+    "const b = <Button onClick={() => ipc().invoke('autoUpdate:check')} />;",
+    "ipc().send('settings:push', { isDark: true });",
     'const off = ipc().on("task:changed", () => {});',
     'type R = ReturnType<typeof window.electronAPI.getProjects>;',
   ])('lets a call or a type through: %s', (code) => {

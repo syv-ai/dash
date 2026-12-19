@@ -9,7 +9,7 @@ const { ipc, exposed } = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => {
-  ipc.current = new EventEmitter();
+  ipc.current = Object.assign(new EventEmitter(), { invoke: vi.fn(), send: vi.fn() });
   return {
     ipcRenderer: ipc.current,
     contextBridge: {
@@ -24,8 +24,12 @@ vi.mock('electron', () => {
 type Unsub = () => void;
 const api = () =>
   exposed.electronAPI as {
+    invoke: (channel: string, ...args: unknown[]) => unknown;
+    send: (channel: string, ...args: unknown[]) => void;
     on: (channel: string, handler: (...args: unknown[]) => void) => Unsub;
   };
+const renderer = () =>
+  ipc.current as unknown as Record<'invoke' | 'send', ReturnType<typeof vi.fn>>;
 
 describe('preload listen', () => {
   beforeAll(async () => {
@@ -68,4 +72,29 @@ describe('preload listen', () => {
     expect(() => api().on('project:list', vi.fn())).toThrow(/Not a channel main sends/);
     expect(ipc.current.listenerCount('project:list')).toBe(0);
   });
+});
+
+describe('preload invoke and send', () => {
+  beforeAll(async () => {
+    await import('../preload');
+  });
+
+  it('passes a domain:name channel and its arguments to main', () => {
+    api().invoke('watch:hold', { kind: 'health' });
+    api().send('settings:push', { isDark: true });
+    expect(renderer().invoke).toHaveBeenCalledWith('watch:hold', { kind: 'health' });
+    expect(renderer().send).toHaveBeenCalledWith('settings:push', { isDark: true });
+  });
+
+  it.each(['pty:data:a', 'watch', 'Watch:hold', 'watch:hold ', '../x:y'])(
+    'refuses %j, which is not a channel name',
+    (name) => {
+      renderer().invoke.mockClear();
+      renderer().send.mockClear();
+      expect(() => api().invoke(name)).toThrow(/Not a channel/);
+      expect(() => api().send(name)).toThrow(/Not a channel/);
+      expect(renderer().invoke).not.toHaveBeenCalled();
+      expect(renderer().send).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -83,8 +83,14 @@ const LAYERS = [
   {
     name: 'shared-ipc',
     path: ['src/shared/ipc/'],
-    mayImport: ['shared'],
-    hint: 'The IPC contract is types over shared only.',
+    mayImport: ['shared', typeOnly('shared-ipc:contracts')],
+    hint: 'shared/ipc is types over shared, and the contract’s types (`import type`), so no zod reaches what imports it.',
+  },
+  {
+    name: 'shared-ipc:contracts',
+    path: ['src/shared/ipc/contracts/'],
+    mayImport: ['shared', 'shared-ipc'],
+    hint: 'The contract declares channels with zod over shared and shared/ipc; only main imports its values, everything else `import type`.',
   },
   {
     name: 'main-utils',
@@ -160,6 +166,7 @@ const LAYERS = [
       'main-utils',
       'shared',
       'shared-ipc',
+      'shared-ipc:contracts',
     ],
     hint: 'IPC handlers parse, call a service or db index and respond; never control.',
   },
@@ -178,6 +185,7 @@ const LAYERS = [
       'main-utils',
       'shared',
       'shared-ipc',
+      'shared-ipc:contracts',
     ],
     hint: 'Only the IPC channel-set test composes the preload and main; a handler test mocks its services with vi.mock.',
   },
@@ -203,8 +211,8 @@ const LAYERS = [
   {
     name: 'preload',
     path: ['src/main/preload'],
-    mayImport: [typeOnly('shared-ipc'), typeOnly('shared')],
-    hint: 'The preload is sandboxed: electron, plus `import type` from shared and shared/ipc.',
+    mayImport: [typeOnly('shared-ipc'), typeOnly('shared-ipc:contracts'), typeOnly('shared')],
+    hint: 'The preload is sandboxed: electron, plus `import type` from shared, shared/ipc and its contract.',
   },
   {
     name: 'types',
@@ -221,8 +229,8 @@ const LAYERS = [
   {
     name: 'r-platform',
     path: [`${R}platform/`],
-    mayImport: ['r-lib', 'shared', 'shared-ipc'],
-    hint: 'platform sits under ui, state and features: lib and shared only.',
+    mayImport: ['r-lib', 'shared', 'shared-ipc', typeOnly('shared-ipc:contracts')],
+    hint: 'platform sits under ui, state and features: lib and shared only, and the IPC contract’s types (`import type`: no zod in the renderer).',
   },
   // The UI layers: hooks under primitives under components
   // under blocks, each imported through its index.

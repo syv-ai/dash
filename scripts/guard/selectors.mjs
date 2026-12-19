@@ -247,7 +247,7 @@ export const BRIDGE_METHOD_VALUE_RULES = [
 ].map((member) => ({
   selector: `${member}:not(CallExpression > MemberExpression.callee)`,
   message:
-    'Call a bridge method; passing it as a value forwards every argument (a React event, say) across IPC. Wrap it: () => ipc().method().',
+    "Call the bridge; passing `ipc().invoke` (or a method) as a value forwards every argument (a React event, say) across IPC. Wrap it: () => ipc().invoke('<channel>').",
 }));
 
 /**

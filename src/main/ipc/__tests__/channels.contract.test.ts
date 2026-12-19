@@ -3,20 +3,25 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { MainEvent, MainEvents } from '@shared/ipc';
+import { contract } from '@shared/ipc/contracts';
 
 // The IPC channel set and its names (src/main/CLAUDE.md). The preload runs
 // against a recording ipcRenderer; every handler registers against a recording
 // ipcMain. Every channel the renderer invokes or sends must have a handler (an
 // invoke channel exactly one: Electron throws on a second), and both sets are
 // snapshotted, so a channel that appears, disappears or is renamed shows in
-// review. The preload is typed against the maps (InvokeBridge), so every
-// channel in them is invoked here. The events main sends are typed by
-// MainEvents, and the preload fails to compile when its list leaves one out;
-// event and contract-file names are read from source, as types leave nothing
-// at run time.
+// review. A channel is in one of two forms: the contract (`shared/ipc/contracts`,
+// read at run time, each channel invoked or sent through the preload's
+// `invoke`/`send`), or the maps the preload's methods are typed against
+// (InvokeBridge), every one of which is called here. The events main sends are
+// typed by MainEvents, and the preload fails to compile when its list leaves
+// one out; event and map-file names are read from source, as types leave
+// nothing at run time.
 
 const rec = vi.hoisted(() => ({
   invoked: new Set<string>(),
+  /** Invoked through a method the preload names (`InvokeBridge`), not by channel. */
+  viaMethods: new Set<string>(),
   sent: new Set<string>(),
   handled: new Set<string>(),
   handledTwice: new Set<string>(),
@@ -105,20 +110,33 @@ vi.mock('electron', () => {
   return { ...mod, default: mod };
 });
 
-/** Every function the preload exposes, called once with placeholder arguments. */
+/** The contract's channels of one kind. */
+const contractChannels = (kind: 'invoke' | 'send') =>
+  Object.entries(contract)
+    .filter(([, def]) => (def as { kind: string }).kind === kind)
+    .map(([channel]) => channel);
+
+/** Every function the preload exposes, called once with placeholder arguments, and every contract channel through `invoke`/`send`. */
 async function runPreload() {
   await import('../../preload');
-  const api = rec.exposed.electronAPI as Record<string, unknown>;
+  const api = rec.exposed.electronAPI as Record<string, (...a: unknown[]) => unknown>;
   const threw: string[] = [];
-  for (const [name, fn] of Object.entries(api)) {
-    // `on` takes a channel, not placeholders: it has its own tests below.
-    if (typeof fn !== 'function' || name === 'on') continue;
+  const attempt = async (name: string, call: () => unknown) => {
     try {
-      const result = (fn as (...a: unknown[]) => unknown)('<id>', '<id>', '<id>');
+      const result = call();
       if (result instanceof Promise) await result;
     } catch {
       threw.push(name);
     }
+  };
+  for (const [name, fn] of Object.entries(api)) {
+    // These take a channel, not placeholders: `on` has its own tests below.
+    if (typeof fn !== 'function' || ['on', 'invoke', 'send'].includes(name)) continue;
+    await attempt(name, () => fn('<id>', '<id>', '<id>'));
+  }
+  rec.viaMethods = new Set(rec.invoked);
+  for (const kind of ['invoke', 'send'] as const) {
+    for (const channel of contractChannels(kind)) await attempt(channel, () => api[kind]!(channel));
   }
   return threw;
 }
@@ -209,29 +227,57 @@ const SHARED_IPC = join(__dirname, '../../../shared/ipc');
 const keysOf = (file: string) =>
   [...readFileSync(file, 'utf8').matchAll(/^ {2}'([^']+)':/gm)].map((match) => match[1]!);
 
-/** Each `shared/ipc/invoke/<domain>.ts` file's channels, by domain. */
-const invokeContracts = () =>
-  readdirSync(join(SHARED_IPC, 'invoke')).map((file) => ({
-    domain: basename(file, '.ts'),
-    channels: keysOf(join(SHARED_IPC, 'invoke', file)),
-  }));
+/** Each `shared/ipc/<dir>/<domain>.ts` file's channels, by domain. */
+const domainFiles = (dir: string, skip: string[] = []) =>
+  readdirSync(join(SHARED_IPC, dir))
+    .filter((file) => file.endsWith('.ts') && !skip.includes(file))
+    .map((file) => ({
+      domain: basename(file, '.ts'),
+      dir,
+      channels: keysOf(join(SHARED_IPC, dir, file)),
+    }));
+
+/** The invoke map's files (`invoke/`) and the contract's (`contracts/`), by domain. */
+const invokeContracts = () => [
+  ...domainFiles('invoke'),
+  ...domainFiles('contracts', ['define.ts', 'index.ts']),
+];
 
 const domainOf = (channel: string) => channel.split(':')[0]!;
 
 const MAIN_IPC = join(__dirname, '..');
 
-/** Each `main/ipc/<domain>Ipc.ts` module's registered channels, read from its `handle`/`on` literals. */
+/** The contract's channels of one domain. */
+const ofDomain = (domain: string) => Object.keys(contract).filter((c) => domainOf(c) === domain);
+
+/**
+ * Each `main/ipc/<domain>Ipc.ts` module's registered channels: its `handle`/`on`
+ * literals, and every channel of a contract it implements (`implement(<d>Contract`).
+ */
 const handlerModules = () =>
   readdirSync(MAIN_IPC)
     .filter((file) => file.endsWith('Ipc.ts') && file !== 'instrumentIpc.ts')
-    .map((file) => ({
-      domain: basename(file, 'Ipc.ts'),
-      channels: [
-        ...readFileSync(join(MAIN_IPC, file), 'utf8').matchAll(
-          /(?<![.\w])(?:handle|on)\(\s*'([^']+)'/g,
-        ),
-      ].map((match) => match[1]!),
-    }));
+    .map((file) => {
+      const source = readFileSync(join(MAIN_IPC, file), 'utf8');
+      const literals = [...source.matchAll(/(?<![.\w])(?:handle|on)\(\s*'([^']+)'/g)];
+      const implemented = [...source.matchAll(/(?<![.\w])implement\(\s*(\w+)Contract\b/g)];
+      return {
+        domain: basename(file, 'Ipc.ts'),
+        channels: [
+          ...literals.map((match) => match[1]!),
+          ...implemented.flatMap((match) => ofDomain(match[1]!)),
+        ],
+      };
+    });
+
+const RENDERER = join(__dirname, '../../../renderer');
+
+/** The renderer's source, tests left out, in one string. */
+const rendererSource = (): string =>
+  readdirSync(RENDERER, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.tsx?$/.test(file) && !file.includes('__tests__'))
+    .map((file) => readFileSync(join(RENDERER, file), 'utf8'))
+    .join('\n');
 
 // Handlers nobody in the renderer invokes today. Listed, not ignored: a new
 // one has to be added here on purpose.
@@ -267,7 +313,11 @@ describe('IPC channel set', () => {
   });
 
   it('lists every handler nobody invokes', () => {
-    expect(sorted(rec.handled).filter((c) => !rec.invoked.has(c))).toEqual(UNUSED);
+    // Every contract channel is invoked above by construction: the renderer naming it is the use.
+    const source = rendererSource();
+    const named = (c: string) => source.includes(`'${c}'`);
+    const unused = sorted(rec.handled).filter((c) => !rec.viaMethods.has(c) && !named(c));
+    expect(unused).toEqual(UNUSED);
   });
 
   it('subscribes through on to a channel main sends, and unsubscribes', () => {
@@ -295,11 +345,14 @@ describe('IPC channel set', () => {
 
   it("declares each invoke channel in its domain's contract file", () => {
     const contracts = invokeContracts();
-    const stray = contracts.flatMap(({ domain, channels }) =>
-      channels.filter((c) => domainOf(c) !== domain).map((c) => `${c} in invoke/${domain}.ts`),
+    const stray = contracts.flatMap(({ domain, dir, channels }) =>
+      channels.filter((c) => domainOf(c) !== domain).map((c) => `${c} in ${dir}/${domain}.ts`),
     );
     expect(stray).toEqual([]);
-    expect(contracts.flatMap(({ channels }) => channels).sort()).toEqual(sorted(rec.invoked));
+    const sends = new Set(contractChannels('send'));
+    // A domain is in both forms between its contract's proof and its flip.
+    const declared = new Set(contracts.flatMap(({ channels }) => channels));
+    expect(sorted(declared).filter((c) => !sends.has(c))).toEqual(sorted(rec.invoked));
   });
 
   it("registers each channel in its domain's handler module", () => {
