@@ -14,7 +14,7 @@ import {
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
-import { TaskService } from '@main/services/tasks';
+import { createTask } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
 import type { WizardFeatureId } from '@shared/wizards';
 
@@ -100,7 +100,7 @@ async function handleMigrate(args: {
   const project = DatabaseService.getProjects().find((p) => p.id === args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
 
-  const { task } = await TaskService.create(
+  const { task } = await createTask(
     {
       kind: 'worktree-new-branch',
       projectId: project.id,

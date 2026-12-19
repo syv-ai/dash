@@ -32,12 +32,10 @@ vi.mock('@main/db/DatabaseService', () => ({
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
   TelemetryService: { capture: mocks.capture },
 }));
-vi.mock('@main/services/tasks/TaskService', () => ({
-  TaskService: {
-    deleteProject: mocks.deleteProject,
-    archiveProject: mocks.archiveProject,
-    restoreProject: mocks.restoreProject,
-  },
+vi.mock('@main/services/tasks/taskLifecycle', () => ({
+  deleteProject: mocks.deleteProject,
+  archiveProject: mocks.archiveProject,
+  restoreProject: mocks.restoreProject,
 }));
 vi.mock('@main/services/projects/projectSourcePaths', async (actual) => ({
   ...(await actual<object>()),
@@ -175,7 +173,7 @@ describe('projectIpc contract', () => {
     expect(mocks.capture).toHaveBeenCalledOnce();
   });
 
-  it('project:archive and project:restore hand the project to TaskService', async () => {
+  it('project:archive and project:restore hand the project to the task lifecycle', async () => {
     mocks.archiveProject.mockResolvedValue(undefined);
     expect(await invoke('project:archive', 'p1')).toEqual({ success: true });
     expect(mocks.archiveProject).toHaveBeenCalledWith('p1');

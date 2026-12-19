@@ -2,6 +2,17 @@ export { focusTaskInWindow, openPrInWindow, showInWindow } from './focusTask';
 export { taskEvents } from './taskEvents';
 export { taskNoticeBoard } from './taskNotices';
 export type { TaskNotice, TaskNoticeBoard } from './taskNotices';
-export { TaskService } from './TaskService';
-export type { CreateTaskRunOptions } from './TaskService';
+export {
+  adoptSession,
+  archiveProject,
+  archiveTask,
+  createTask,
+  deleteProject,
+  deleteTask,
+  linkTaskItems,
+  restoreProject,
+  restoreTask,
+  updateTask,
+} from './taskLifecycle';
+export type { CreateTaskRunOptions } from './taskLifecycle';
 export { setTaskLifecyclePort } from './taskLifecyclePort';

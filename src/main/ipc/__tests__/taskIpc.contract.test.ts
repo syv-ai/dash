@@ -17,14 +17,12 @@ const mocks = vi.hoisted(() => ({
   reorderTasks: vi.fn(),
 }));
 
-vi.mock('@main/services/tasks/TaskService', () => ({
-  TaskService: {
-    create: mocks.create,
-    delete: mocks.delete,
-    archive: mocks.archive,
-    restore: mocks.restore,
-    update: mocks.update,
-  },
+vi.mock('@main/services/tasks/taskLifecycle', () => ({
+  createTask: mocks.create,
+  deleteTask: mocks.delete,
+  archiveTask: mocks.archive,
+  restoreTask: mocks.restore,
+  updateTask: mocks.update,
 }));
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
@@ -97,7 +95,7 @@ describe('registerTaskIpc', () => {
     expectNoServiceCall();
   });
 
-  it('task:create delegates to TaskService.create', async () => {
+  it('task:create delegates to createTask', async () => {
     const input = {
       kind: 'in-place-no-git',
       projectId: 'p1',
@@ -118,7 +116,7 @@ describe('registerTaskIpc', () => {
     expectNoServiceCall();
   });
 
-  it('task:delete delegates to TaskService.delete', async () => {
+  it('task:delete delegates to deleteTask', async () => {
     mocks.delete.mockResolvedValue(undefined);
     const options = { deleteWorktreeDir: true, deleteLocalBranch: false };
     expect(await invoke('task:delete', 't1', options)).toEqual({ success: true });
@@ -133,7 +131,7 @@ describe('registerTaskIpc', () => {
     expectNoServiceCall();
   });
 
-  it('task:archive delegates to TaskService.archive', async () => {
+  it('task:archive delegates to archiveTask', async () => {
     mocks.archive.mockResolvedValue(undefined);
     expect(await invoke('task:archive', 't1')).toEqual({ success: true });
     expect(mocks.archive).toHaveBeenCalledWith('t1');
@@ -144,7 +142,7 @@ describe('registerTaskIpc', () => {
     expectNoServiceCall();
   });
 
-  it('task:restore delegates to TaskService.restore', async () => {
+  it('task:restore delegates to restoreTask', async () => {
     mocks.restore.mockResolvedValue(undefined);
     expect(await invoke('task:restore', 't1')).toEqual({ success: true });
     expect(mocks.restore).toHaveBeenCalledWith('t1');
@@ -210,7 +208,7 @@ describe('registerTaskIpc', () => {
       { favorite: true, protected: true },
     ];
     for (const patch of patches) {
-      it(`hands ${Object.keys(patch).join(' and ')} to TaskService.update and returns the task`, async () => {
+      it(`hands ${Object.keys(patch).join(' and ')} to updateTask and returns the task`, async () => {
         mocks.update.mockReturnValue(task);
         expect(await invoke('task:update', { taskId: 't1', patch })).toEqual({
           success: true,

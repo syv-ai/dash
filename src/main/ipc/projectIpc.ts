@@ -7,7 +7,7 @@ import { implement } from './implement';
 import { buildSourceCommand, initGitRepo, RemoteError } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
-import { TaskService } from '@main/services/tasks';
+import { archiveProject, deleteProject, restoreProject } from '@main/services/tasks';
 import {
   expandUserPath,
   inspectPath,
@@ -28,9 +28,9 @@ export function registerProjectIpc(): void {
       return saved;
     },
 
-    'project:delete': (_event, id, options) => TaskService.deleteProject(id, options),
-    'project:archive': (_event, id) => TaskService.archiveProject(id),
-    'project:restore': (_event, id) => TaskService.restoreProject(id),
+    'project:delete': (_event, id, options) => deleteProject(id, options),
+    'project:archive': (_event, id) => archiveProject(id),
+    'project:restore': (_event, id) => restoreProject(id),
 
     // What a path typed into the New Project dialog is: a repo, a folder, a folder
     // to create, or part of a project already.

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
     | { migrate: (a: { signals: string[]; guesses: string[] }) => Promise<void> },
 }));
 
-vi.mock('@main/services/tasks', () => ({ TaskService: { create: mocks.create } }));
+vi.mock('@main/services/tasks', () => ({ createTask: mocks.create }));
 vi.mock('@main/services/worktree', () => ({
   worktreeService: { createWorktree: mocks.createWorktree, resolveBaseRef: mocks.resolveBaseRef },
 }));
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe('ports wizard migrate', () => {
-  it('creates the port-setup task through TaskService, with the setup prompt', async () => {
+  it('creates the port-setup task through createTask, with the setup prompt', async () => {
     await migrate();
 
     expect(mocks.create).toHaveBeenCalledWith(
@@ -75,7 +75,7 @@ describe('ports wizard migrate', () => {
     expect(mocks.saveTask).not.toHaveBeenCalled();
   });
 
-  it('starts the setup wizard on the task TaskService created', async () => {
+  it('starts the setup wizard on the task createTask created', async () => {
     await migrate();
 
     expect(mocks.start).toHaveBeenCalledWith(

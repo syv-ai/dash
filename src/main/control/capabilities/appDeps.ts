@@ -1,12 +1,17 @@
 import * as fs from 'fs';
 import { DatabaseService, FolderOccupiedError } from '@main/db';
 import {
-  TaskService,
+  archiveTask,
+  createTask,
+  deleteTask,
+  focusTaskInWindow,
+  linkTaskItems,
+  openPrInWindow,
+  restoreTask,
+  showInWindow,
   taskEvents,
   taskNoticeBoard,
-  focusTaskInWindow,
-  openPrInWindow,
-  showInWindow,
+  updateTask,
 } from '@main/services/tasks';
 import {
   activityMonitor,
@@ -210,11 +215,11 @@ export function taskDeps(): TaskCapabilityDeps {
     currentBranch: (projectPath) => getCurrentBranch(projectPath),
     branchExists: (projectPath, branch) => branchExists(projectPath, branch),
     recheckTrust: (taskId) => taskSessionService.recheckTrust(taskId),
-    createTask: (input, opts) => TaskService.create(input, opts),
-    archiveTask: (id) => TaskService.archive(id),
-    restoreTask: (id) => TaskService.restore(id),
-    deleteTask: (id, opts) => TaskService.delete(id, opts),
-    updateTask: (id, patch) => TaskService.update(id, patch),
+    createTask: (input, opts) => createTask(input, opts),
+    archiveTask: (id) => archiveTask(id),
+    restoreTask: (id) => restoreTask(id),
+    deleteTask: (id, opts) => deleteTask(id, opts),
+    updateTask: (id, patch) => updateTask(id, patch),
     listAgents,
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
     startSession: (id) => taskSessionService.start(id),
@@ -242,7 +247,7 @@ export function taskDeps(): TaskCapabilityDeps {
       return linkedAdoWorkItem(await getAdoWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
-      const task = TaskService.linkItems(taskId, items);
+      const task = linkTaskItems(taskId, items);
       // The new context is re-injected on a reset once the session has read
       // the file again, at its next respawn.
       taskSessionService.refreshSettings(taskId);

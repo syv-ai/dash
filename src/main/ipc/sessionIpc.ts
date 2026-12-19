@@ -2,7 +2,7 @@ import { sessionContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { ptyRegistry, supervisorService, taskSessionService } from '@main/services/session';
 import { sessionPtyId } from '@shared/ptyIds';
-import { TaskService } from '@main/services/tasks';
+import { adoptSession } from '@main/services/tasks';
 
 /**
  * Sessions under Claude Code's supervisor that Dash shows but does not own:
@@ -22,6 +22,6 @@ export function registerSessionIpc(): void {
       await supervisorService.stop(jobId).catch(() => {});
       await supervisorService.remove(jobId);
     },
-    'session:adopt': (_event, args) => TaskService.adopt(args.projectId, args.jobId),
+    'session:adopt': (_event, args) => adoptSession(args.projectId, args.jobId),
   });
 }
