@@ -230,7 +230,14 @@ describe('service.setEnabled', () => {
   });
 });
 
-describe('service.cleanup', () => {
+describe('service.dispose', () => {
+  it('leaves the platform updater unbuilt when it never initialized (a dev run, Windows)', () => {
+    const build = vi.fn(() => updater as unknown as Updater);
+    const never = new AutoUpdateService({ updater: build, notify, capture });
+    never.dispose();
+    expect(build).not.toHaveBeenCalled();
+  });
+
   it('stops the checks, removes every listener and reads as uninitialized', () => {
     service.initialize();
     service.dispose();

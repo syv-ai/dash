@@ -225,7 +225,9 @@ export class AutoUpdateService {
   dispose(): void {
     this.clearTimers();
     this.stopListening();
-    this.updater.removeAllListeners();
+    // Reading the updater builds electron-updater's platform updater: one
+    // never initialized (a dev run, Windows) has no listeners to drop.
+    if (this.status.initialized) this.updater.removeAllListeners();
     this.status = initialStatus(false);
   }
 
