@@ -149,7 +149,7 @@ vi.mock('@main/services/forge/adoApi', async (importOriginal) => ({
 }));
 const removeAdoConfig = vi.fn((_projectId: string) => {});
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({
-  ConnectionConfigService: {
+  connectionConfigService: {
     getAdoAccess: () => null,
     removeAdoConfig: (projectId: string) => removeAdoConfig(projectId),
   },

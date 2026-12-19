@@ -33,7 +33,7 @@ vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),
-  ConnectionConfigService: { getAdoAccess: () => null },
+  connectionConfigService: { getAdoAccess: () => null },
 }));
 vi.mock('@main/services/ports', () => ({
   setupTaskPorts: vi.fn(),

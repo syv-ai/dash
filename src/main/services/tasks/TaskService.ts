@@ -21,7 +21,7 @@ import {
   updateBranchToRemote,
 } from '@main/services/git';
 import {
-  ConnectionConfigService,
+  connectionConfigService,
   postAdoBranchComment,
   postGithubBranchComment,
 } from '@main/services/forge';
@@ -382,7 +382,7 @@ export class TaskService {
       await TaskService.delete(task.id, options);
     }
     DatabaseService.deleteProject(projectId);
-    ConnectionConfigService.removeAdoConfig(projectId);
+    connectionConfigService.removeAdoConfig(projectId);
     TelemetryService.capture('project_deleted');
   }
 }
@@ -480,7 +480,7 @@ function postBranchComments(
     );
   }
   if (adoItems.length === 0) return;
-  const access = ConnectionConfigService.getAdoAccess(project.id, project.gitRemote ?? null);
+  const access = connectionConfigService.getAdoAccess(project.id, project.gitRemote ?? null);
   if (!access) return;
   for (const wi of adoItems) {
     postAdoBranchComment(access, wi.id, branch, created).catch((err) =>

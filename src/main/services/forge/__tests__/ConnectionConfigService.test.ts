@@ -18,7 +18,6 @@ vi.mock('electron', () => {
   const xor = (bytes: Buffer, key: number) => Buffer.from(bytes.map((b) => b ^ key ^ 0x80));
   return {
     app: {
-      getPath: () => keychain.userData,
       get isPackaged() {
         return keychain.packaged;
       },
@@ -59,8 +58,10 @@ const withPat = ({ organizationUrl, project, pat }: AzureDevOpsConfig) => ({
 
 /** The service as a fresh Dash run sees it: its in-memory connections gone. */
 async function freshRun() {
+  // Modules too, for the run's real-data mode (`setRealData`).
   vi.resetModules();
-  return (await import('../ConnectionConfigService')).ConnectionConfigService;
+  const { ConnectionConfigService } = await import('../ConnectionConfigService');
+  return new ConnectionConfigService(() => path.join(keychain.userData, 'config.json'));
 }
 
 /** A's connection as the renderer may see it: never the PAT. */

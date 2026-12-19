@@ -64,7 +64,7 @@ vi.mock('@main/services/telemetry', async (importOriginal) => ({
 vi.mock('@main/services/forge', () => ({
   ...m.github,
   ...m.ado,
-  ConnectionConfigService: m.connections,
+  connectionConfigService: m.connections,
 }));
 vi.mock('@main/services/comments', () => ({
   diffCommentsRepo: () => m.comments,

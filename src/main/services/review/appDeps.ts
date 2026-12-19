@@ -1,7 +1,7 @@
 import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
-import { ConnectionConfigService } from '@main/services/forge';
+import { connectionConfigService } from '@main/services/forge';
 import { getCurrentBranch, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
 import {
@@ -15,7 +15,7 @@ import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './review
 
 const appPrContextDeps: PrContextDeps = {
   getProject: (id) => DatabaseService.getProjects().find((p) => p.id === id),
-  getAdoAccess: (projectId, remote) => ConnectionConfigService.getAdoAccess(projectId, remote),
+  getAdoAccess: (projectId, remote) => connectionConfigService.getAdoAccess(projectId, remote),
 };
 
 /** The forge adapter and context for project `projectId`'s PRs, called from checkout `cwd`. */

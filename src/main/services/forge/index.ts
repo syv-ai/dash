@@ -19,7 +19,7 @@ export type { AdoAccess } from './adoApi';
 export { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';
-export { ConnectionConfigService } from './ConnectionConfigService';
+export { connectionConfigService } from './ConnectionConfigService';
 export {
   checkGithubAvailableAfresh,
   fetchGithubPullRequestBranch,
