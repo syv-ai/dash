@@ -250,11 +250,32 @@ describe('jobLaunchFrom', () => {
     });
     expect(
       jobLaunchFrom({ respawnFlags: ['--settings=/u/t.json', '--permission-mode=plan'] }),
-    ).toEqual({ settingsFile: '/u/t.json', permissionMode: 'default' });
+    ).toEqual({ settingsFile: '/u/t.json', permissionMode: 'plan' });
     expect(jobLaunchFrom({ respawnFlags: ['--dangerously-skip-permissions'] })).toEqual({
       settingsFile: null,
       permissionMode: 'bypassPermissions',
     });
+  });
+
+  it("reads no other flag's value as a flag, nor anything after --", () => {
+    const flags = [
+      '--append-system-prompt',
+      '--settings',
+      '--add-dir',
+      '/a',
+      '/b',
+      '--',
+      '--settings',
+    ];
+    expect(jobLaunchFrom({ respawnFlags: flags })).toEqual({
+      settingsFile: null,
+      permissionMode: null,
+    });
+    expect(
+      jobLaunchFrom({
+        respawnFlags: ['--name', '--dangerously-skip-permissions', '--settings', '/u/t.json'],
+      }),
+    ).toEqual({ settingsFile: '/u/t.json', permissionMode: null });
   });
 
   it('names neither for a job dispatched without them, and is unknown when the state says nothing', () => {

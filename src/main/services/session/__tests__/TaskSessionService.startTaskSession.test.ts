@@ -336,10 +336,10 @@ describe('startTaskSession', () => {
   });
 
   describe("a job that starts on another settings file than this Dash's", () => {
-    // Another Dash's (its own userData) or none (dispatched before the hooks
-    // moved into the file): no hooks, no status line. A respawn keeps them.
+    // None (dispatched before the hooks moved into the file), or another
+    // task's in this Dash: no hooks, no status line. A respawn keeps them.
     it.each([
-      ['another Dash', '/other/task-settings/t1.json'],
+      ["another task's", '/u/task-settings/t9.json'],
       ['no file', null],
     ])('is replaced between turns, resuming its conversation (%s)', async (_, theirs) => {
       seed({ jobId: 'job-old' });
@@ -396,6 +396,55 @@ describe('startTaskSession', () => {
       expect(jobsOf(sup.remove)).toEqual(['job-old']);
       expect(sup.dispatch).toHaveBeenCalledTimes(1);
       sup.launchOf.mockReset();
+    });
+
+    it('is left to another Dash whose file it starts on, with one warning however often it starts', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      seed({ jobId: 'job-theirs' });
+      for (let i = 0; i < 2; i++) {
+        sup.launchOf.mockResolvedValueOnce({
+          settingsFile: '/other-dash/task-settings/t1.json',
+          permissionMode: null,
+        });
+        sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+        expect(await service.start('t1')).toEqual({ jobId: 'job-theirs' });
+      }
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      expect(warn.mock.calls.filter(([m]) => String(m).includes('job-theirs'))).toHaveLength(1);
+    });
+
+    it('is kept in a permission mode Dash has no name for, which no replacement may widen', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      seed({ jobId: 'job-plan', permissionMode: 'bypassPermissions' });
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: 'plan' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-plan' });
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      expect(patches).toEqual([]);
+    });
+
+    it('is not touched when the extra arguments would refuse its replacement', async () => {
+      seed({ jobId: 'job-old', extraArgs: '--settings /mine.json' });
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: null });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      await expect(service.start('t1')).rejects.toThrow(/Extra arguments/);
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.remove).not.toHaveBeenCalled();
+    });
+
+    it("records the job's newest session before removing it, so a failed dispatch resumes it", async () => {
+      seed({ jobId: 'job-old', sessionId: 'sess-recorded' });
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: null });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-newest', pid: 7 });
+      sup.remove.mockImplementationOnce(async () => {
+        expect(sessions).toEqual([['t1', { jobId: null, sessionId: 'sess-newest' }]]);
+      });
+      sup.dispatch.mockRejectedValueOnce(new Error('spawn failed'));
+      await expect(service.start('t1')).rejects.toThrow(/spawn failed/);
+      expect(sup.remove).toHaveBeenCalledTimes(1);
+      expect(sessions).toEqual([['t1', { jobId: null, sessionId: 'sess-newest' }]]);
     });
 
     it("is kept when it starts on this task's file, or its state file can't say", async () => {

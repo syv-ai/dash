@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as path from 'path';
 import {
   sessionTranscriptPath,
   claudeBillingService,
@@ -35,8 +36,8 @@ import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from 
 import {
   activityFromSupervisor,
   buildSessionSettings,
+  checkExtraArgs,
   ExtraArgsError,
-  type JobLaunch,
 } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -46,7 +47,7 @@ import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { dropTaskInbox } from './taskInbox';
-import type { PermissionMode, TaskModel } from '@shared/types';
+import { isPermissionMode, type PermissionMode, type TaskModel } from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
 
@@ -123,24 +124,12 @@ function supportsDenyInsteadOfPrompting(): boolean {
   return false;
 }
 
-/**
- * What the job starts with when that is a settings file other than `ours`;
- * null when it starts on `ours` or its state can't say.
- */
-async function launchOnOtherSettings(jobId: string, ours: string): Promise<JobLaunch | null> {
-  const launch = await supervisorService.launchOf(jobId);
-  if (!launch) return null;
-  if (launch.settingsFile !== null && samePath(launch.settingsFile, ours)) return null;
-  console.warn(
-    `[taskSessions] job ${jobId} starts on ${launch.settingsFile ?? 'no settings file'}, not ${ours}`,
-  );
-  return launch;
-}
-
 function samePath(a: string, b: string): boolean {
   if (a === b) return true;
   try {
-    return fs.realpathSync(a) === fs.realpathSync(b);
+    const [ra, rb] = [fs.realpathSync.native(a), fs.realpathSync.native(b)];
+    // NTFS is case-insensitive, and its real path keeps whatever case was asked for.
+    return process.platform === 'win32' ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
   } catch {
     return false;
   }
@@ -251,6 +240,8 @@ export class TaskSessionService {
   /** Tasks whose next dispatch starts a new conversation: restarted with no
    *  transcript to resume (restart). Cleared by that dispatch. */
   private readonly freshStarts = new Set<string>();
+  /** Jobs a start keeps on another settings file, warned about once each. */
+  private readonly warnedJobs = new Set<string>();
   /** Trust root per task whose last dispatch was refused as untrusted. */
   private readonly untrustedRoots = new Map<string, string>();
   /** `claude stop` every task session before quitting (setting `stopSessionsOnQuit`,
@@ -385,6 +376,37 @@ export class TaskSessionService {
   }
 
   /**
+   * What a listed job starts with when it should be replaced to start on
+   * `ours`, this Dash's settings file for the task: it starts on none, or on
+   * another task's in this Dash's folder. Null to keep it: it starts on
+   * `ours`, its state can't say, it is another Dash's (replacing it there
+   * would fork its conversation between two jobs), or its permission mode is
+   * one Dash has no name for, which a replacement could only widen.
+   */
+  private async replaceableLaunch(
+    jobId: string,
+    ours: string,
+  ): Promise<{ permissionMode: PermissionMode | null } | null> {
+    const launch = await supervisorService.launchOf(jobId);
+    if (!launch) return null;
+    const { settingsFile, permissionMode } = launch;
+    if (settingsFile !== null && samePath(settingsFile, ours)) return null;
+    const keep = (why: string) => {
+      if (this.warnedJobs.has(jobId)) return null;
+      this.warnedJobs.add(jobId);
+      console.warn(`[taskSessions] job ${jobId} keeps running without Dash's hooks: ${why}`);
+      return null;
+    };
+    if (settingsFile !== null && !samePath(path.dirname(settingsFile), path.dirname(ours))) {
+      return keep(`it starts on ${settingsFile}, another Dash's; a restart here replaces it`);
+    }
+    if (permissionMode !== null && !isPermissionMode(permissionMode)) {
+      return keep(`its permission mode ${permissionMode} has no name in Dash`);
+    }
+    return { permissionMode };
+  }
+
+  /**
    * Make sure the task has a live job under the supervisor and return its id:
    * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
    * or it is still in the folder Dash moved the task out of. A dispatch resumes
@@ -465,7 +487,7 @@ export class TaskSessionService {
     }
     opts.signal.throwIfAborted();
     let resumeSessionId = opts.sessionId;
-    let otherLaunch: JobLaunch | null = null;
+    let otherLaunch: { permissionMode: PermissionMode | null } | null = null;
     if (opts.jobId) {
       let row;
       try {
@@ -490,7 +512,7 @@ export class TaskSessionService {
       // brings it onto this file. Between turns only: that drops the turn in flight.
       otherLaunch =
         !!row && !leftBehind && !!settings && 'path' in settings
-          ? await launchOnOtherSettings(opts.jobId, settings.path)
+          ? await this.replaceableLaunch(opts.jobId, settings.path)
           : null;
       if (otherLaunch && !asleep && !idle) {
         // Older than any generation: SessionRollover reloads it at its next idle moment.
@@ -521,9 +543,13 @@ export class TaskSessionService {
       }
       refuseUnwrittenSettings();
       if (row) {
+        // Before the job goes: what would refuse its replacement's dispatch.
+        checkExtraArgs(opts.extraArgs);
         // The supervisor would refuse a resume there ("working directory no
         // longer exists") and queue the prompt. Drop it.
         resumeSessionId = row.sessionId ?? resumeSessionId;
+        // Recorded first, so a dispatch that fails resumes its newest session.
+        databaseService.setTaskSession(opts.id, { jobId: null, sessionId: resumeSessionId });
         await supervisorService.stop(opts.jobId, { signal: opts.signal }).catch(() => {});
         await supervisorService.remove(opts.jobId, { signal: opts.signal }).catch(() => {});
         opts.signal.throwIfAborted();
