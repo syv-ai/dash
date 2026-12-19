@@ -21,11 +21,29 @@ describe('rankFiles', () => {
     expect(rankFiles(['c', 'a', 'b'], '  ', 2)).toEqual(['c', 'a']);
   });
 
-  it('ranks 50 000 paths in under 50 ms and returns 50', () => {
+  // Timed against a plain case-insensitive scan of the same paths (about 1.5×
+  // it), not in ms: a loaded machine slows both alike, and the best of five
+  // leaves out a run the scheduler preempted.
+  it('ranks 50 000 paths within a few times a plain scan of them and returns 50', () => {
     const paths = Array.from({ length: 50_000 }, (_, i) => `src/dir${i % 97}/file${i}.ts`);
-    const start = performance.now();
-    const ranked = rankFiles(paths, 'file1', 50);
-    expect(performance.now() - start).toBeLessThan(50);
-    expect(ranked).toHaveLength(50);
+    const timed = (run: () => unknown) => {
+      const start = performance.now();
+      run();
+      return performance.now() - start;
+    };
+    let rank = Infinity;
+    let scan = Infinity;
+    for (let i = 0; i < 5; i++) {
+      scan = Math.min(
+        scan,
+        timed(() => paths.filter((p) => p.toLowerCase().includes('file1'))),
+      );
+      rank = Math.min(
+        rank,
+        timed(() => rankFiles(paths, 'file1', 50)),
+      );
+    }
+    expect(rank).toBeLessThan(scan * 4);
+    expect(rankFiles(paths, 'file1', 50)).toHaveLength(50);
   });
 });
