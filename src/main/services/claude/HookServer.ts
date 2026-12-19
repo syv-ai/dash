@@ -6,7 +6,6 @@ import { EventEmitter } from 'events';
 import { app } from 'electron';
 import { isAppFocused, mainWindow, notifyDesktop } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
-import { eq } from 'drizzle-orm';
 import { contextUsageService } from './ContextUsageService';
 import { tokenStatsService } from './TokenStatsService';
 import {
@@ -25,13 +24,14 @@ import {
 import { toastRenderer } from '@main/utils/toast';
 import { noteScratchpad } from './scratchpadWatch';
 import { NO_HOOK_PORTS, type HookPorts } from './hookPorts';
+import type { DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
-import { getDb, tasks } from '@main/db';
+import { DatabaseService } from '@main/db';
 import type { UsageLimitHit } from '@shared/rateLimits';
 
 /** What `hookEvents` carries, by event name. */
@@ -48,8 +48,6 @@ export interface HookEventMap {
  * the state changes.
  */
 export const hookEvents = new EventEmitter<HookEventMap>();
-
-let ports: HookPorts = NO_HOOK_PORTS;
 
 const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened', { ptyId, kind });
 
@@ -132,20 +130,20 @@ function observeContract(url: string | undefined, payload: Record<string, unknow
   });
 }
 
-/** Every hook payload names the session's permission mode: keep the task's
- *  current one (ActivityMonitor.notePermissionMode). */
-function notePermissionMode(url: string | undefined, payload: Record<string, unknown>): void {
-  const mode = sessionPermissionMode(payload);
-  if (!mode) return;
-  const ptyId = new URL(url ?? '', 'http://127.0.0.1').searchParams.get('ptyId');
-  if (ptyId) ports.activity.notePermissionMode(ptyId, mode);
+/** A hook's post, as its route reads it. */
+interface HookCall {
+  ptyId: string;
+  payload: Record<string, unknown>;
+  headers: http.IncomingHttpHeaders;
 }
+
+const HOOK_PATH = '/hook/';
 
 class HookServerImpl {
   private server: http.Server | null = null;
   private _port: number = 0;
   private _desktopNotificationEnabled = false;
-  private _hasPty: (id: string) => boolean = () => true;
+  private ports: HookPorts = NO_HOOK_PORTS;
 
   get port(): number {
     return this._port;
@@ -155,14 +153,154 @@ class HookServerImpl {
     this._desktopNotificationEnabled = opts.enabled;
   }
 
-  setPtyValidator(fn: (id: string) => boolean): void {
-    this._hasPty = fn;
+  /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */
+  connect(ports: HookPorts): void {
+    this.ports = ports;
   }
 
-  /** The session and usage packages the hooks report to (main.ts, before start). */
-  connect(next: HookPorts): void {
-    ports = next;
-  }
+  /**
+   * What each endpoint does with its post. Keyed by the endpoints the task's
+   * hooks are written to post to, so the compiler fails on one listed and
+   * unhandled, or handled and never posted.
+   */
+  private readonly routes: Record<DashHookEndpoint, (call: HookCall) => void> = {
+    stop: ({ ptyId, payload }) => {
+      // Background subagents still running keep the task working;
+      // "finished" waits for the last of them.
+      const over = this.ports.activity.endTurn(ptyId, runningSubagentIds(payload));
+      // A turn got through: the account isn't at its limit.
+      this.ports.usage.noteLimitOver();
+      if (over) this.showDesktopNotification(ptyId);
+      // A turn just ended, so the transcript has new usage to total.
+      void tokenStatsService.recomputeForTask(ptyId);
+    },
+    busy: ({ ptyId, payload, headers }) => {
+      const inbox = inboxFromHeaders(headers, payload);
+      if (inbox) this.ports.setTaskInbox(ptyId, inbox);
+      this.ports.activity.setBusy(ptyId, { selfStarted: isSelfStartedPrompt(payload) });
+    },
+    notification: ({ ptyId, payload }) => {
+      const notificationType =
+        typeof payload.notification_type === 'string' ? payload.notification_type : '';
+      const message = typeof payload.message === 'string' ? payload.message : undefined;
+      const effect = WAIT_NOTIFICATIONS[notificationType as NotificationType];
+      if (notificationType.startsWith('quota_')) this.logLimitEvent(ptyId, payload);
+      // Before the task's own effect: clearing puts the limit's red tasks back.
+      if (LIMIT_OVER_NOTIFICATIONS.has(notificationType as NotificationType)) {
+        this.ports.usage.noteLimitOver();
+      }
+      // These notifications come ~6 s into a wait, and only when the user
+      // seems away: the state may already be set by the instant
+      // PermissionRequest/Elicitation hooks, so they mostly alert.
+      if (effect === 'needs') {
+        const kind = NOTIFICATION_WAIT_KINDS[notificationType as NotificationType];
+        if (kind) noteWait(ptyId, kind);
+        this.ports.activity.setWaitingForPermission(ptyId);
+        const taskName = this.getTaskName(ptyId);
+        this.showDesktopNotification(
+          ptyId,
+          message ? `${taskName}: ${message}` : `${taskName} needs you`,
+        );
+      } else if (effect === 'answered') {
+        this.ports.activity.resumeFromWait(ptyId);
+      } else if (effect === 'idle') {
+        this.ports.activity.setIdle(ptyId);
+        this.showDesktopNotification(ptyId);
+      } else if (effect === 'resumed') {
+        // Claude Code continues the turn itself; no UserPromptSubmit says so.
+        this.ports.activity.setBusy(ptyId, { selfStarted: true });
+      }
+    },
+    // A permission prompt opened. The desktop alert waits for the
+    // permission_prompt notification: Claude Code sends it only once the user
+    // seems away.
+    'permission-request': ({ ptyId, payload }) => {
+      noteWait(ptyId, 'permission');
+      // The call it asks about, so the control API can name it.
+      this.ports.activity.setWaitingForPermission(ptyId, toolOf(payload));
+    },
+    // An MCP server asks the user for input.
+    elicitation: ({ ptyId }) => {
+      noteWait(ptyId, 'elicitation');
+      this.ports.activity.setWaitingForPermission(ptyId);
+    },
+    'elicitation-result': ({ ptyId }) => this.ports.activity.resumeFromWait(ptyId),
+    // The statusLine (context usage): a command hook, as http isn't supported there.
+    context: ({ ptyId, payload }) => {
+      contextUsageService.updateFromStatusLine(ptyId, payload);
+      noteScratchpad(ptyId, payload);
+      // The one payload that names the session's Claude Code version.
+      if (typeof payload.version === 'string') noteTaskClaudeVersion(ptyId, payload.version);
+    },
+    'tool-start': ({ ptyId, payload }) => {
+      const { toolName, toolInput } = toolOf(payload);
+      hookEvents.emit('tool-called', { ptyId });
+      // AskUserQuestion is "user attention required", not "Claude is
+      // working" — mirror the Notification(permission_prompt) path.
+      if (toolName === 'AskUserQuestion') {
+        noteWait(ptyId, 'question');
+        this.ports.activity.setWaitingForPermission(ptyId, { toolName, toolInput });
+        const taskName = this.getTaskName(ptyId);
+        this.showDesktopNotification(ptyId, `${taskName} is asking a question`);
+      } else if (isSubagentHook(payload)) {
+        this.ports.activity.noteSubagentHook(ptyId);
+      } else {
+        this.ports.activity.setToolStart(ptyId, toolName, toolInput);
+      }
+    },
+    'tool-end': ({ ptyId, payload }) => {
+      const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
+      if (toolName === 'AskUserQuestion') {
+        this.ports.activity.setBusy(ptyId);
+      } else if (isSubagentHook(payload)) {
+        this.ports.activity.noteSubagentHook(ptyId);
+      } else {
+        this.ports.activity.setToolEnd(ptyId);
+      }
+    },
+    'stop-failure': ({ ptyId, payload }) => {
+      this.logLimitEvent(ptyId, payload);
+      const error = stopFailureError(payload);
+      console.error(`[HookServer] StopFailure for ptyId=${ptyId} type=${error.type}`);
+      this.ports.activity.setError(ptyId, error);
+      // The limit is the account's: one notice per hit, not one per task.
+      if (error.type === 'rate_limit') {
+        const hit = this.ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
+        if (hit) this.notifyLimit(ptyId, hit);
+      }
+    },
+    'subagent-start': ({ ptyId, payload }) => {
+      const agentId = subagentId(payload);
+      hookEvents.emit('subagent-started', { ptyId });
+      if (agentId) this.ports.activity.subagentStart(ptyId, agentId);
+    },
+    'subagent-stop': ({ ptyId, payload }) => {
+      const agentId = subagentId(payload);
+      if (agentId) this.ports.activity.subagentStop(ptyId, agentId, runningSubagentIds(payload));
+    },
+    'compact-start': ({ ptyId, payload }) => {
+      if (!isSubagentHook(payload)) this.ports.activity.setCompacting(ptyId, true);
+    },
+    'compact-end': ({ ptyId, payload }) => {
+      if (!isSubagentHook(payload)) this.ports.activity.setCompacting(ptyId, false);
+    },
+    'session-end': ({ ptyId }) => {
+      this.ports.activity.setIdle(ptyId);
+      void tokenStatsService.recomputeForTask(ptyId);
+    },
+    // SessionStart, every source: only reports the session's inbox
+    // (taskInbox.ts); activity is left alone.
+    inbox: ({ ptyId, payload, headers }) => {
+      const inbox = inboxFromHeaders(headers, payload);
+      if (inbox) this.ports.setTaskInbox(ptyId, inbox);
+      // The first payload of a session to name its scratchpad, and its id
+      // (each SessionStart, a /clear's new session too).
+      noteScratchpad(ptyId, payload);
+    },
+    // Only `clear` and `compact` register this: the session reset, so the
+    // main turn ends. Background subagents survive both.
+    'session-start': ({ ptyId }) => void this.ports.activity.endTurn(ptyId),
+  };
 
   private showDesktopNotification(ptyId: string, body?: string): void {
     if (!this._desktopNotificationEnabled || isAppFocused()) return;
@@ -171,42 +309,35 @@ class HookServerImpl {
       body: body ?? `${this.getTaskName(ptyId)} finished`,
       onClick: () => {
         const win = mainWindow();
-        if (win)
-          sendTo(win, 'app:focusTask', { taskId: ptyId, projectId: this.getTaskProjectId(ptyId) });
+        if (win) {
+          sendTo(win, 'app:focusTask', {
+            taskId: ptyId,
+            projectId: this.findTask(ptyId)?.projectId,
+          });
+        }
       },
     });
   }
 
-  private getTaskProjectId(ptyId: string): string | undefined {
+  private findTask(ptyId: string): { name: string; projectId: string } | undefined {
     try {
-      const db = getDb();
-      const task = db
-        .select({ projectId: tasks.projectId })
-        .from(tasks)
-        .where(eq(tasks.id, ptyId))
-        .get();
-      return task?.projectId;
+      return DatabaseService.getTask(ptyId);
     } catch (err) {
-      console.warn('[HookServer] DB lookup for task project failed:', err);
+      console.warn('[HookServer] task lookup failed:', err);
       return undefined;
     }
   }
 
   private getTaskName(ptyId: string): string {
-    try {
-      const db = getDb();
-      const task = db.select({ name: tasks.name }).from(tasks).where(eq(tasks.id, ptyId)).get();
-      return task?.name || 'A task';
-    } catch (err) {
-      console.warn('[HookServer] DB lookup for task name failed:', err);
-      return 'A task';
-    }
+    return this.findTask(ptyId)?.name || 'A task';
   }
 
   /** The account hit a usage limit: a toast when Dash has focus, else a desktop notification. */
   private notifyLimit(ptyId: string, hit: UsageLimitHit): void {
     // The renderer's locale, so the toast's clock reads as the usage ring's.
-    const { title, body } = ports.usage.limitNotice(hit, Date.now(), { locale: app.getLocale() });
+    const { title, body } = this.ports.usage.limitNotice(hit, Date.now(), {
+      locale: app.getLocale(),
+    });
     if (isAppFocused()) {
       toastRenderer({ kind: 'warning', title, description: body, key: 'usage-limit' });
     } else {
@@ -216,7 +347,7 @@ class HookServerImpl {
 
   /** Keep a StopFailure or quota Notification as evidence (limitEventLog). */
   private logLimitEvent(ptyId: string, payload: Record<string, unknown>): void {
-    ports.usage.logLimitEvent({
+    this.ports.usage.logLimitEvent({
       event: typeof payload.hook_event_name === 'string' ? payload.hook_event_name : 'unknown',
       payload,
       claudeVersion: claudeVersionFor(ptyId),
@@ -273,8 +404,10 @@ class HookServerImpl {
         return;
       }
       observeContract(req.url, parsed);
-      notePermissionMode(req.url, parsed);
-      ports.noteHookSession(ptyId, parsed);
+      // Every payload names the session's permission mode: keep the task's current one.
+      const mode = sessionPermissionMode(parsed);
+      if (mode) this.ports.activity.notePermissionMode(ptyId, mode);
+      this.ports.noteHookSession(ptyId, parsed);
       try {
         callback(parsed);
       } catch (err) {
@@ -291,282 +424,7 @@ class HookServerImpl {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => {
         try {
-          if (req.method !== 'POST') {
-            res.writeHead(405);
-            res.end();
-            return;
-          }
-
-          const url = new URL(req.url || '', `http://127.0.0.1:${this._port}`);
-          const ptyId = url.searchParams.get('ptyId');
-
-          if (!ptyId) {
-            res.writeHead(400);
-            res.end('missing ptyId');
-            return;
-          }
-
-          if (!this._hasPty(ptyId)) {
-            res.writeHead(404);
-            res.end();
-            return;
-          }
-
-          const pathname = url.pathname;
-
-          // A response must have an empty body (not 'ok'): text would be
-          // injected into Claude's conversation context.
-
-          if (pathname === '/hook/stop') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              // Background subagents still running keep the task working;
-              // "finished" waits for the last of them.
-              const over = ports.activity.endTurn(ptyId, runningSubagentIds(payload));
-              // A turn got through: the account isn't at its limit.
-              ports.usage.noteLimitOver();
-              if (over) this.showDesktopNotification(ptyId);
-              // A turn just ended, so the transcript has new usage to total.
-              void tokenStatsService.recomputeForTask(ptyId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/busy') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const inbox = inboxFromHeaders(req.headers, payload);
-              if (inbox) ports.setTaskInbox(ptyId, inbox);
-              ports.activity.setBusy(ptyId, { selfStarted: isSelfStartedPrompt(payload) });
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/notification') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const notificationType =
-                typeof payload.notification_type === 'string' ? payload.notification_type : '';
-              const message = typeof payload.message === 'string' ? payload.message : undefined;
-              const effect = WAIT_NOTIFICATIONS[notificationType as NotificationType];
-              if (notificationType.startsWith('quota_')) this.logLimitEvent(ptyId, payload);
-              // Before the task's own effect: clearing puts the limit's red tasks back.
-              if (LIMIT_OVER_NOTIFICATIONS.has(notificationType as NotificationType)) {
-                ports.usage.noteLimitOver();
-              }
-
-              // These notifications come ~6 s into a wait, and only when the
-              // user seems away: the state may already be set by the instant
-              // PermissionRequest/Elicitation hooks, so they mostly alert.
-              if (effect === 'needs') {
-                const kind = NOTIFICATION_WAIT_KINDS[notificationType as NotificationType];
-                if (kind) noteWait(ptyId, kind);
-                ports.activity.setWaitingForPermission(ptyId);
-                const taskName = this.getTaskName(ptyId);
-                this.showDesktopNotification(
-                  ptyId,
-                  message ? `${taskName}: ${message}` : `${taskName} needs you`,
-                );
-              } else if (effect === 'answered') {
-                ports.activity.resumeFromWait(ptyId);
-              } else if (effect === 'idle') {
-                ports.activity.setIdle(ptyId);
-                this.showDesktopNotification(ptyId);
-              } else if (effect === 'resumed') {
-                // Claude Code continues the turn itself; no UserPromptSubmit says so.
-                ports.activity.setBusy(ptyId, { selfStarted: true });
-              }
-
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          // A permission prompt opened. The desktop alert waits for
-          // the permission_prompt notification: Claude Code sends it only
-          // once the user seems away.
-          if (pathname === '/hook/permission-request') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              noteWait(ptyId, 'permission');
-              // The call it asks about, so the control API can name it.
-              ports.activity.setWaitingForPermission(ptyId, toolOf(payload));
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          // An MCP server asks the user for input.
-          if (pathname === '/hook/elicitation') {
-            this.readJsonBody(req, res, ptyId, () => {
-              noteWait(ptyId, 'elicitation');
-              ports.activity.setWaitingForPermission(ptyId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/elicitation-result') {
-            this.readJsonBody(req, res, ptyId, () => {
-              ports.activity.resumeFromWait(ptyId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          // The statusLine (context usage): a command hook, as http isn't supported there.
-          if (pathname === '/hook/context') {
-            this.readJsonBody(req, res, ptyId, (data) => {
-              contextUsageService.updateFromStatusLine(ptyId, data);
-              noteScratchpad(ptyId, data);
-              // The one payload that names the session's Claude Code version.
-              if (typeof data.version === 'string') noteTaskClaudeVersion(ptyId, data.version);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/tool-start') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const { toolName, toolInput } = toolOf(payload);
-              hookEvents.emit('tool-called', { ptyId });
-              // AskUserQuestion is "user attention required", not "Claude is
-              // working" — mirror the Notification(permission_prompt) path.
-              if (toolName === 'AskUserQuestion') {
-                noteWait(ptyId, 'question');
-                ports.activity.setWaitingForPermission(ptyId, { toolName, toolInput });
-                const taskName = this.getTaskName(ptyId);
-                this.showDesktopNotification(ptyId, `${taskName} is asking a question`);
-              } else if (isSubagentHook(payload)) {
-                ports.activity.noteSubagentHook(ptyId);
-              } else {
-                ports.activity.setToolStart(ptyId, toolName, toolInput);
-              }
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/tool-end') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
-              if (toolName === 'AskUserQuestion') {
-                ports.activity.setBusy(ptyId);
-              } else if (isSubagentHook(payload)) {
-                ports.activity.noteSubagentHook(ptyId);
-              } else {
-                ports.activity.setToolEnd(ptyId);
-              }
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/stop-failure') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              this.logLimitEvent(ptyId, payload);
-              const error = stopFailureError(payload);
-              console.error(`[HookServer] StopFailure for ptyId=${ptyId} type=${error.type}`);
-              ports.activity.setError(ptyId, error);
-
-              // The limit is the account's: one notice per hit, not one per task.
-              if (error.type === 'rate_limit') {
-                const hit = ports.usage.noteRateLimited(ptyId, stopFailureText(payload));
-                if (hit) this.notifyLimit(ptyId, hit);
-              }
-
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/subagent-start') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const agentId = subagentId(payload);
-              hookEvents.emit('subagent-started', { ptyId });
-              if (agentId) ports.activity.subagentStart(ptyId, agentId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/subagent-stop') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const agentId = subagentId(payload);
-              if (agentId) {
-                ports.activity.subagentStop(ptyId, agentId, runningSubagentIds(payload));
-              }
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/compact-start') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              if (!isSubagentHook(payload)) ports.activity.setCompacting(ptyId, true);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/compact-end') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              if (!isSubagentHook(payload)) ports.activity.setCompacting(ptyId, false);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/session-end') {
-            this.readJsonBody(req, res, ptyId, () => {
-              ports.activity.setIdle(ptyId);
-              void tokenStatsService.recomputeForTask(ptyId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          // SessionStart, every source: only reports the session's inbox
-          // (taskInbox.ts); activity is left alone.
-          if (pathname === '/hook/inbox') {
-            this.readJsonBody(req, res, ptyId, (payload) => {
-              const inbox = inboxFromHeaders(req.headers, payload);
-              if (inbox) ports.setTaskInbox(ptyId, inbox);
-              // The first payload of a session to name its scratchpad, and
-              // its id (each SessionStart, a /clear's new session too).
-              noteScratchpad(ptyId, payload);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          if (pathname === '/hook/session-start') {
-            this.readJsonBody(req, res, ptyId, () => {
-              // Only `clear` and `compact` register this: the session reset, so
-              // the main turn ends. Background subagents survive both.
-              ports.activity.endTurn(ptyId);
-              res.writeHead(200);
-              res.end();
-            });
-            return;
-          }
-
-          res.writeHead(404);
-          res.end();
+          this.handle(req, res);
         } catch (err) {
           console.error('[HookServer] Request handler error:', err);
           if (!res.headersSent) {
@@ -589,6 +447,38 @@ class HookServerImpl {
       });
 
       this.server.on('error', reject);
+    });
+  }
+
+  private handle(req: http.IncomingMessage, res: http.ServerResponse): void {
+    if (req.method !== 'POST') {
+      res.writeHead(405);
+      res.end();
+      return;
+    }
+    const url = new URL(req.url || '', `http://127.0.0.1:${this._port}`);
+    const ptyId = url.searchParams.get('ptyId');
+    if (!ptyId) {
+      res.writeHead(400);
+      res.end('missing ptyId');
+      return;
+    }
+    const name = url.pathname.startsWith(HOOK_PATH) ? url.pathname.slice(HOOK_PATH.length) : '';
+    if (
+      !this.ports.isHookTarget(ptyId) ||
+      !Object.prototype.hasOwnProperty.call(this.routes, name)
+    ) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const route = this.routes[name as DashHookEndpoint];
+    this.readJsonBody(req, res, ptyId, (payload) => {
+      route({ ptyId, payload, headers: req.headers });
+      // An empty body (not 'ok'): text would be injected into Claude's
+      // conversation context.
+      res.writeHead(200);
+      res.end();
     });
   }
 

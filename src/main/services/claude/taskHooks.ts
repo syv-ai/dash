@@ -1,4 +1,5 @@
 import { getHookPortFilePath } from './HookServer';
+import type { DashHookEndpoint } from './hookEndpoints';
 import { WAIT_NOTIFICATIONS } from './hookPayload';
 
 /**
@@ -42,26 +43,6 @@ type DashHookEvent =
   | 'SubagentStop'
   | 'Elicitation'
   | 'ElicitationResult';
-
-/** The HookServer endpoints a hook may post to (`/hook/<endpoint>`). */
-type DashHookEndpoint =
-  | 'stop'
-  | 'busy'
-  | 'session-start'
-  | 'session-end'
-  | 'inbox'
-  | 'notification'
-  | 'context'
-  | 'tool-start'
-  | 'tool-end'
-  | 'stop-failure'
-  | 'compact-start'
-  | 'compact-end'
-  | 'permission-request'
-  | 'subagent-start'
-  | 'subagent-stop'
-  | 'elicitation'
-  | 'elicitation-result';
 
 /** A hook's command for an endpoint; `inbox` adds the session's inbox headers. */
 type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;

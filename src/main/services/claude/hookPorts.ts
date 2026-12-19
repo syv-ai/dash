@@ -56,6 +56,8 @@ export interface HookPorts {
   /** The session a hook or statusLine names, and its transcript (taskSessions.noteHookSession). */
   noteHookSession(taskId: string, payload: Record<string, unknown>): void;
   usage: HookUsage;
+  /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
+  isHookTarget(id: string): boolean;
 }
 
 const none = () => {};
@@ -79,6 +81,7 @@ export const noopHookPorts = (): HookPorts => ({
   },
   setTaskInbox: none,
   noteHookSession: none,
+  isHookTarget: () => true,
   usage: {
     noteLimitOver: none,
     noteRateLimited: () => null,

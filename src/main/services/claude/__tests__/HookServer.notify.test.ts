@@ -59,7 +59,6 @@ const stop = () =>
 describe('HookServer desktop notification', () => {
   beforeAll(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    hookServer.setPtyValidator(() => true);
     hookServer.connect({
       ...noopHookPorts(),
       activity: { ...noopHookPorts().activity, endTurn: () => true },

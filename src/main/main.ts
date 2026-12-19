@@ -113,6 +113,7 @@ const booted = app.whenReady().then(async () => {
     activity: activityMonitor,
     setTaskInbox,
     noteHookSession,
+    isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
       noteLimitOver: () => usageLimitService.noteLimitOver(),
       noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
@@ -120,7 +121,6 @@ const booted = app.whenReady().then(async () => {
       logLimitEvent,
     },
   });
-  hookServer.setPtyValidator((id) => taskSessionService.isHookTarget(id));
   await hookServer.start();
 
   // Archiving and deleting a task reach lsp and the wizard host through

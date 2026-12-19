@@ -75,8 +75,7 @@ describe('HookServer statusLine routing', () => {
   let live = (id: string) => TASKS.some((t) => t.id === id);
 
   beforeAll(async () => {
-    hookServer.setPtyValidator((id) => live(id));
-    hookServer.connect(noopHookPorts());
+    hookServer.connect({ ...noopHookPorts(), isHookTarget: (id) => live(id) });
     port = await hookServer.start();
   });
   afterAll(() => hookServer.stop());

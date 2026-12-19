@@ -13,7 +13,7 @@ vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 import { hookServer } from '../HookServer';
 import { noopHookPorts, type HookPorts } from '../hookPorts';
 
-/** The port calls a request made, as `group.method` (noteHookSession aside: every hook makes it). */
+/** The port calls a request made, as `group.method` (noteHookSession and isHookTarget aside: every hook makes them). */
 const calls: string[] = [];
 
 /** Ports that log each call, answering what the no-op ports answer. */
@@ -32,6 +32,7 @@ function recordingPorts(): HookPorts {
   return {
     ...record('', { setTaskInbox: base.setTaskInbox }),
     noteHookSession: base.noteHookSession,
+    isHookTarget: (id) => live(id),
     activity: record('activity', base.activity),
     usage: record('usage', base.usage),
   };
@@ -48,7 +49,6 @@ const post = (path: string, body: string, query = '?ptyId=t1') =>
 const settle = () => new Promise((r) => setImmediate(r));
 
 beforeAll(async () => {
-  hookServer.setPtyValidator((id) => live(id));
   port = await hookServer.start();
 });
 afterAll(() => {

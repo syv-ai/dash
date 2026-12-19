@@ -36,7 +36,6 @@ const activity = { ...noopHookPorts().activity };
 
 describe('HookServer inbox reports', () => {
   beforeAll(async () => {
-    hookServer.setPtyValidator(() => true);
     hookServer.connect({
       ...noopHookPorts(),
       activity,

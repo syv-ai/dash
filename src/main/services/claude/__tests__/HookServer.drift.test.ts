@@ -40,7 +40,6 @@ const stop = {
 describe('HookServer contract drift', () => {
   beforeAll(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    hookServer.setPtyValidator(() => true);
     hookServer.connect({ ...noopHookPorts(), activity });
     port = await hookServer.start();
     noteTaskClaudeVersion('t1', '2.1.332');

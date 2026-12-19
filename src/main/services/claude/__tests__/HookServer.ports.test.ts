@@ -24,7 +24,6 @@ const settle = () => new Promise((r) => setImmediate(r));
 
 describe('HookServer ports', () => {
   beforeAll(async () => {
-    hookServer.setPtyValidator(() => true);
     port = await hookServer.start();
   });
   afterAll(() => {
