@@ -46,8 +46,8 @@ describe('historySearchRows', () => {
       commits: loaded,
       pr: null,
       found: [
-        { commits: [again], truncated: false },
-        { commits: [older], truncated: false },
+        { commits: [again], truncated: false, stopped: false },
+        { commits: [older], truncated: false, stopped: false },
       ],
     }).commits;
     expect(rows.map((c) => [c.hash, c.matched])).toEqual([

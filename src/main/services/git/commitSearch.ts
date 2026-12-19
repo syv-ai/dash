@@ -14,18 +14,30 @@ const SEARCH_TIMEOUT_MS = 10_000;
 /** What a typed sha can be: an abbreviation git accepts, up to a full one. */
 const SHA_PREFIX = /^[0-9a-f]{4,40}$/i;
 
-/** One way a commit can match, and what git found for it. */
-interface Found {
-  matched: CommitMatch;
+/** What git found one way, capped. */
+interface Listed {
   commits: EditorCommitListItem[];
   truncated: boolean;
+}
+
+/** One way a commit can match, and what git found for it. */
+interface Found extends Listed {
+  matched: CommitMatch;
+}
+
+/** `commits` (asked of git one past the cap) as listed: the cap's worth, and whether there were more. */
+export function limited(commits: EditorCommitListItem[]): Listed {
+  return {
+    commits: commits.slice(0, COMMIT_SEARCH_MAX),
+    truncated: commits.length > COMMIT_SEARCH_MAX,
+  };
 }
 
 /**
  * The commits each way found, once each with every way it matched, newest
  * first; truncated if any way was.
  */
-export function mergeCommitHits(found: readonly Found[]): CommitSearch {
+export function mergeCommitHits(found: readonly Found[], stopped = false): CommitSearch {
   const byHash = new Map<string, CommitSearchHit>();
   for (const { matched, commits } of found) {
     for (const commit of commits) {
@@ -38,6 +50,7 @@ export function mergeCommitHits(found: readonly Found[]): CommitSearch {
   return {
     commits: [...byHash.values()].sort((a, b) => b.authorDate - a.authorDate),
     truncated: found.some((f) => f.truncated),
+    stopped,
   };
 }
 
@@ -47,12 +60,13 @@ async function logWith(
   rev: string,
   filter: string[],
   lane: string,
-): Promise<{ commits: EditorCommitListItem[]; truncated: boolean }> {
+  timeout = SEARCH_TIMEOUT_MS,
+): Promise<Listed> {
   const args = [
     'log',
     ...filter,
     '--numstat',
-    `--max-count=${COMMIT_SEARCH_MAX}`,
+    `--max-count=${COMMIT_SEARCH_MAX + 1}`,
     `--format=${COMMIT_LOG_FORMAT}`,
     rev,
   ];
@@ -60,11 +74,10 @@ async function logWith(
     const { stdout } = await gitHost.exec(args, {
       cwd,
       maxBuffer: SEARCH_MAX_BUFFER,
-      timeout: SEARCH_TIMEOUT_MS,
+      timeout,
       lane: `${lane}:${cwd}`,
     });
-    const commits = parseCommitLog(stdout);
-    return { commits, truncated: commits.length >= COMMIT_SEARCH_MAX };
+    return limited(parseCommitLog(stdout));
   } catch (error) {
     if (isGitHostLost(error) || rev !== 'HEAD' || (await hasCommit(cwd, 'HEAD'))) throw error;
     return { commits: [], truncated: false };
@@ -114,18 +127,32 @@ export async function searchCommits(
     range,
     changes = false,
     window = CHANGES_WINDOW,
-  }: { range?: { base: string; head: string }; changes?: boolean; window?: number } = {},
+    timeoutMs = SEARCH_TIMEOUT_MS,
+  }: {
+    range?: { base: string; head: string };
+    changes?: boolean;
+    /** The tests' to lower. */
+    window?: number;
+    timeoutMs?: number;
+  } = {},
 ): Promise<CommitSearch> {
   const rev = range ? `${range.base}..${range.head}` : 'HEAD';
   if (changes) {
     const boundary = range ? null : await changesBoundary(cwd, window);
-    const found = await logWith(
-      cwd,
-      rev,
-      ['-i', `-S${query}`, '--pickaxe-all', ...(boundary ? [`^${boundary}`] : [])],
-      'search:changes',
-    );
-    return mergeCommitHits([{ matched: 'changes', ...found }]);
+    try {
+      const found = await logWith(
+        cwd,
+        rev,
+        ['-i', `-S${query}`, '--pickaxe-all', ...(boundary ? [`^${boundary}`] : [])],
+        'search:changes',
+        timeoutMs,
+      );
+      return mergeCommitHits([{ matched: 'changes', ...found }]);
+    } catch (error) {
+      // execFile's timeout kills git: a history too large to read through in time.
+      if ((error as { killed?: unknown }).killed === true) return mergeCommitHits([], true);
+      throw error;
+    }
   }
   const [message, author, sha] = await Promise.all([
     logWith(cwd, rev, ['-i', '-F', `--grep=${query}`], 'search:message'),

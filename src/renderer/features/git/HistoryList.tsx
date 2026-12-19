@@ -255,6 +255,9 @@ export function HistoryList({
             }}
           />
         )}
+        {searching && inChanges.data?.stopped && (
+          <p className="type-caption px-3 py-2">Search of changes stopped: too slow</p>
+        )}
       </div>
       {loading && commits.length === 0 && <EmptyState title="Loading…" />}
       {!loading && commits.length === 0 && (

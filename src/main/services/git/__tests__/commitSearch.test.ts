@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { mergeCommitHits, searchCommits } from '../commitSearch';
+import { limited, mergeCommitHits, searchCommits } from '../commitSearch';
 
 let repo: string;
 let empty: string;
@@ -94,11 +94,21 @@ describe('searchCommits', () => {
     ]);
   });
 
+  it('says the search of changes stopped when it outran its time', async () => {
+    const found = await searchCommits(repo, 'one', { changes: true, timeoutMs: 1 });
+    expect(found).toEqual({ commits: [], truncated: false, stopped: true });
+  });
+
   it('answers none in a repository with no commits yet', async () => {
-    expect(await searchCommits(empty, 'parser')).toEqual({ commits: [], truncated: false });
+    expect(await searchCommits(empty, 'parser')).toEqual({
+      commits: [],
+      truncated: false,
+      stopped: false,
+    });
     expect(await searchCommits(empty, 'parser', { changes: true })).toEqual({
       commits: [],
       truncated: false,
+      stopped: false,
     });
   });
 });
@@ -126,5 +136,13 @@ describe('mergeCommitHits', () => {
       ['a', ['message', 'author']],
     ]);
     expect(merged.truncated).toBe(true);
+  });
+
+  it('is cut only when a way found more than it lists', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => commit(`c${i}`, i));
+    expect(mergeCommitHits([{ matched: 'message', ...limited(many(100)) }]).truncated).toBe(false);
+    const over = mergeCommitHits([{ matched: 'message', ...limited(many(101)) }]);
+    expect(over.truncated).toBe(true);
+    expect(over.commits).toHaveLength(100);
   });
 });

@@ -59,4 +59,6 @@ export interface CommitSearch {
   commits: CommitSearchHit[];
   /** More matched than a cap let through. */
   truncated: boolean;
+  /** The search of changes ran out of time and was stopped: what it lists is none of it. */
+  stopped: boolean;
 }
