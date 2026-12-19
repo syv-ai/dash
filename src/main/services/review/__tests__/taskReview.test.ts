@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffCommentInput } from '@shared/diffComments';
+import type { DiffCommentInput, DiffCommentLines } from '@shared/diffComments';
 import type { PrSubmission } from '../types';
 import type { SubmitResult } from '@shared/pr';
 
@@ -23,18 +23,24 @@ let comments: DiffCommentsRepo;
 let reviews: TaskReviews;
 let changed: string[];
 
-const draft = (over: Partial<DiffCommentInput> & { id: string }) =>
-  ({
-    taskId: 't1',
-    filePath: 'src/a.ts',
-    startLine: 2,
-    endLine: 3,
-    text: over.id,
-    sent: false,
-    viewScope: 'pr:github:4',
-    kind: 'comment',
-    ...over,
-  }) as DiffCommentInput;
+type OnLines = DiffCommentInput & DiffCommentLines;
+const draft = (over: Partial<OnLines> & { id: string }): OnLines => ({
+  taskId: 't1',
+  filePath: 'src/a.ts',
+  startLine: 2,
+  endLine: 3,
+  text: over.id,
+  sent: false,
+  viewScope: 'pr:github:4',
+  kind: 'comment',
+  ...over,
+});
+/** A draft on its file as a whole. */
+const onFile = (over: Partial<OnLines> & { id: string }): DiffCommentInput => ({
+  ...draft(over),
+  startLine: null,
+  endLine: null,
+});
 
 /** An adapter that posts what `posted` names, then answers with `error`; the PR is at `head`. */
 function target(
@@ -199,7 +205,7 @@ describe('TaskReviews.submit and a PR that moved', () => {
 
   it('posts a comment on a whole file written on an older head, as no head moves a file', async () => {
     comments.upsertFromUser(draft({ id: 'c1', commit: 'H1' }));
-    comments.upsertFromUser(draft({ id: 'f1', commit: 'H1', startLine: null, endLine: null }));
+    comments.upsertFromUser(onFile({ id: 'f1', commit: 'H1' }));
     const { t, submit } = target(all, undefined, 'H2');
     expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
       postedDraftIds: ['f1', 'r1'],
@@ -211,10 +217,8 @@ describe('TaskReviews.submit and a PR that moved', () => {
   });
 
   it('holds back a comment on a whole file the PR no longer changes, and posts the rest', async () => {
-    comments.upsertFromUser(
-      draft({ id: 'f1', filePath: 'gone.ts', startLine: null, endLine: null }),
-    );
-    comments.upsertFromUser(draft({ id: 'f2', startLine: null, endLine: null }));
+    comments.upsertFromUser(onFile({ id: 'f1', filePath: 'gone.ts' }));
+    comments.upsertFromUser(onFile({ id: 'f2' }));
     const { t, submit } = target(all, undefined, 'H2', ['src/a.ts']);
     expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
       postedDraftIds: ['f2', 'c1', 'r1'],
@@ -225,7 +229,7 @@ describe('TaskReviews.submit and a PR that moved', () => {
   });
 
   it("posts nothing, and says why, when the PR's files can't be read for a comment on a whole file", async () => {
-    comments.upsertFromUser(draft({ id: 'f1', startLine: null, endLine: null }));
+    comments.upsertFromUser(onFile({ id: 'f1' }));
     const { t, submit, files } = target(all);
     files.mockRejectedValueOnce(new Error('offline'));
     const result = await reviews.submit('t1', pr, t, 'comment', '');

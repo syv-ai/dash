@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffCommentInput } from '@shared/diffComments';
+import type { DiffCommentInput, DiffCommentLines } from '@shared/diffComments';
 
 let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
@@ -47,18 +47,18 @@ describe('diffCommentsRepo', () => {
     repo = createDiffCommentsRepo(db);
   });
 
-  const input = (over: Partial<DiffCommentInput> = {}) =>
-    ({
-      id: 'c1',
-      taskId: 't1',
-      filePath: 'src/a.ts',
-      startLine: 3,
-      endLine: 5,
-      text: 'hm',
-      sent: false,
-      viewScope: 'pr:github:4',
-      ...over,
-    }) as DiffCommentInput;
+  type OnLines = DiffCommentInput & DiffCommentLines;
+  const input = (over: Partial<OnLines> = {}): OnLines => ({
+    id: 'c1',
+    taskId: 't1',
+    filePath: 'src/a.ts',
+    startLine: 3,
+    endLine: 5,
+    text: 'hm',
+    sent: false,
+    viewScope: 'pr:github:4',
+    ...over,
+  });
 
   it('round-trips side, replyTo and author', () => {
     expect(repo.upsertFromUser(input({ replyTo: 'T9' }))).toMatchObject({
@@ -226,7 +226,7 @@ describe('diffCommentsRepo', () => {
     const onFile = { startLine: null, endLine: null } as const;
 
     it('reads back with no lines, whoever writes it', () => {
-      expect(repo.upsertFromUser(input({ id: 'f', ...onFile }))).toMatchObject(onFile);
+      expect(repo.upsertFromUser({ ...input({ id: 'f' }), ...onFile })).toMatchObject(onFile);
       const agent = repo.upsertFromAgent({
         id: 'g',
         taskId: 't1',
@@ -241,18 +241,30 @@ describe('diffCommentsRepo', () => {
       expect(agent).toMatchObject(onFile);
     });
 
+    it('is stored on line 0, and a row on line 0 reads back as on the whole file', () => {
+      repo.upsertFromUser({ ...input({ id: 'f' }), ...onFile });
+      expect(
+        db.prepare(`SELECT start_line, end_line FROM diff_editor_comments WHERE id = 'f'`).get(),
+      ).toEqual({ start_line: 0, end_line: 0 });
+      db.prepare(
+        `INSERT INTO diff_editor_comments (id, task_id, file_path, start_line, end_line, text, view_scope, created_at, updated_at)
+         VALUES ('raw', 't1', 'src/a.ts', 0, 0, 'x', 'live', '', '')`,
+      ).run();
+      expect(repo.get('raw')).toMatchObject(onFile);
+    });
+
     it("lists ahead of its file's line comments", () => {
       repo.upsertFromUser(input({ id: 'line', startLine: 1, endLine: 1 }));
-      repo.upsertFromUser(input({ id: 'file', ...onFile }));
+      repo.upsertFromUser({ ...input({ id: 'file' }), ...onFile });
       expect(repo.listByTask('t1').map((c) => c.id)).toEqual(['file', 'line']);
     });
 
     it('stays on its file when a save moves lines, and is submitted with the line comments', () => {
-      repo.upsertFromUser(input({ id: 'f', viewScope: 'live', ...onFile }));
+      repo.upsertFromUser({ ...input({ id: 'f', viewScope: 'live' }), ...onFile });
       repo.moveWithFile('t1', [{ id: 'f', from: { startLine: 1, endLine: 1 }, to: null }]);
       expect(repo.get('f')).toMatchObject(onFile);
 
-      repo.upsertFromUser(input({ id: 'pr', kind: 'comment', ...onFile }));
+      repo.upsertFromUser({ ...input({ id: 'pr', kind: 'comment' }), ...onFile });
       expect(repo.listPrDrafts('t1', 'github', 4).comments.map((c) => c.id)).toEqual(['pr']);
     });
   });
