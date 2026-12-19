@@ -1,28 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-
-vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
-vi.mock('../WorkspacePortsRuntime', () => ({
-  WorkspacePortsRuntime: { setupTask: vi.fn(() => []) },
-}));
-const db = vi.hoisted(() => ({ projects: [] as unknown[], tasks: [] as unknown[] }));
-vi.mock('@main/db', () => ({
-  DatabaseService: {
-    getProjects: () => db.projects,
-    getTasks: (projectId: string) =>
-      (db.tasks as { projectId: string }[]).filter((t) => t.projectId === projectId),
-  },
-}));
-
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  portsConfigEvents as events,
-  startPortsConfigWatches,
-  retirePortsConfigWatch,
-  stopPortsConfigWatches,
-  watchPortsConfig,
-} from '../portsConfigWatcher';
+import { portsConfigEvents as events, PortsConfigWatcher } from '../PortsConfigWatcher';
+
+const db = { projects: [] as unknown[], tasks: [] as unknown[] };
+const setupTask = vi.fn<(args: { taskId: string }, errors: string[]) => void>();
+const notify = vi.fn<(taskId: string) => void>();
+let watcher: PortsConfigWatcher;
 
 // Real timers + real fs.watch — the 2s debounce makes these tests slow by
 // design; they cover arming/teardown semantics that only manifest through
@@ -77,24 +62,37 @@ let worktree: string;
 
 beforeEach(() => {
   worktree = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-watcher-test-'));
+  setupTask.mockReset();
+  notify.mockReset();
+  watcher = new PortsConfigWatcher({
+    db: {
+      getProjects: () => db.projects as never,
+      getTasks: (projectId: string) =>
+        (db.tasks as { projectId: string }[]).filter((t) => t.projectId === projectId) as never,
+    },
+    setupTask,
+    notify,
+  });
 });
 
 afterEach(() => {
-  stopPortsConfigWatches();
+  watcher.dispose();
   db.projects = [];
   db.tasks = [];
   fs.rmSync(worktree, { recursive: true, force: true });
 });
 
-describe('portsConfigWatcher lifecycle', () => {
+describe('PortsConfigWatcher lifecycle', () => {
   it('hears a ports.json written into a .dash/ that appeared after the watch began', async () => {
-    watchPortsConfig('tA', worktree);
+    watcher.watch('tA', worktree);
     await settleWatch();
     const wait = waitForConfigEvent('tA', 7000);
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     expect(await wait).toBe(true);
+    expect(setupTask).toHaveBeenCalledWith({ taskId: 'tA', worktreePath: worktree }, []);
+    expect(notify).toHaveBeenCalledWith('tA');
   }, 15_000);
 
   it('arms every live worktree task at startup, and no archived or in-place one', async () => {
@@ -110,7 +108,7 @@ describe('portsConfigWatcher lifecycle', () => {
       { id: 'inPlace', projectId: 'p1', path: worktree, useWorktree: false, archivedAt: null },
       { id: 'shelved', projectId: 'p2', path: worktree, useWorktree: true, archivedAt: null },
     ];
-    startPortsConfigWatches();
+    watcher.start();
     await settleWatch();
 
     const heard: string[] = [];
@@ -125,7 +123,7 @@ describe('portsConfigWatcher lifecycle', () => {
   it('ignores other files in .dash/', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    watchPortsConfig('tE', worktree);
+    watcher.watch('tE', worktree);
     await settleWatch();
     const wait = waitForConfigEvent('tE', 2600);
     fs.writeFileSync(path.join(dashDir, 'config.json'), '{}');
@@ -135,9 +133,9 @@ describe('portsConfigWatcher lifecycle', () => {
   it('is idempotent: repeated calls emit one event per write', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    watchPortsConfig('tB', worktree);
-    watchPortsConfig('tB', worktree);
-    watchPortsConfig('tB', worktree);
+    watcher.watch('tB', worktree);
+    watcher.watch('tB', worktree);
+    watcher.watch('tB', worktree);
     await settleWatch();
 
     let count = 0;
@@ -152,16 +150,12 @@ describe('portsConfigWatcher lifecycle', () => {
   }, 15_000);
 
   it('routes setupTask validation errors to ports:configError (not ports:config)', async () => {
-    const { WorkspacePortsRuntime } = await import('../WorkspacePortsRuntime');
-    (WorkspacePortsRuntime.setupTask as ReturnType<typeof vi.fn>).mockImplementationOnce(
-      (_args: unknown, errors?: string[]) => {
-        errors?.push('ports[0].envVar must match /^[A-Z_]/');
-        return [];
-      },
-    );
+    setupTask.mockImplementationOnce((_args, errors) => {
+      errors.push('ports[0].envVar must match /^[A-Z_]/');
+    });
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    watchPortsConfig('tD', worktree);
+    watcher.watch('tD', worktree);
     await settleWatch();
 
     // The valid-config event must NOT also fire for the same (invalid) write.
@@ -182,25 +176,25 @@ describe('portsConfigWatcher lifecycle', () => {
   it('retiring closes the watch for good: a later watch call arms nothing', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    watchPortsConfig('tC', worktree);
-    retirePortsConfigWatch('tC');
-    watchPortsConfig('tC', worktree);
+    watcher.watch('tC', worktree);
+    watcher.retire('tC');
+    watcher.watch('tC', worktree);
 
     const wait = waitForConfigEvent('tC', 2600);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     expect(await wait).toBe(false);
 
     // Retiring is idempotent.
-    retirePortsConfigWatch('tC');
-    retirePortsConfigWatch('tC');
+    watcher.retire('tC');
+    watcher.retire('tC');
   }, 15_000);
 
   it('closes every watch at stop', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    watchPortsConfig('tF', worktree);
-    watchPortsConfig('tG', worktree);
-    stopPortsConfigWatches();
+    watcher.watch('tF', worktree);
+    watcher.watch('tG', worktree);
+    watcher.dispose();
 
     const heard: string[] = [];
     const handler = (payload: { taskId: string }) => heard.push(payload.taskId);

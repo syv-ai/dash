@@ -33,7 +33,7 @@ import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { startProjectGitWatches } from '@main/services/projects';
-import { disposePorts, startPortsConfigWatches } from '@main/services/ports';
+import { disposePorts, portsConfigWatcher } from '@main/services/ports';
 import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
 import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
 import { disposeHealth } from '@main/services/health';
@@ -170,7 +170,7 @@ const booted = app.whenReady().then(async () => {
   // Follow each project's folder gaining or losing git while Dash runs.
   startProjectGitWatches();
   // Keep each live worktree task's ports in step with its .dash/ports.json.
-  startPortsConfigWatches();
+  portsConfigWatcher.start();
 
   // The app menu, until the renderer pushes its command items.
   installAppMenu();

@@ -3,7 +3,11 @@ import { implement } from './implement';
 import { knownTask } from './known';
 import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
-import { WorkspacePortsRuntime, portLivenessService, watchPortsConfig } from '@main/services/ports';
+import {
+  WorkspacePortsRuntime,
+  portLivenessService,
+  portsConfigWatcher,
+} from '@main/services/ports';
 import { isWatched } from '@main/utils/senderWatches';
 
 const watchKey = (taskId: string) => `ports:${taskId}`;
@@ -21,7 +25,7 @@ function rearm(taskId: string, ports: { hostPort: number }[]): void {
 export const portsWatch: WatchTopicDef<'ports'> = {
   key: ({ taskId }) => watchKey(taskId),
   admit: ({ taskId }) => {
-    watchPortsConfig(taskId, knownTask(taskId).path);
+    portsConfigWatcher.watch(taskId, knownTask(taskId).path);
   },
   start: ({ taskId }) => {
     portLivenessService.watchTask(

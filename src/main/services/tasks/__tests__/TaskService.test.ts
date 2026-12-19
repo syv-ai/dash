@@ -163,7 +163,7 @@ import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
-import { watchPortsConfig } from '@main/services/ports';
+import { portsConfigWatcher } from '@main/services/ports';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
 setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
@@ -591,12 +591,12 @@ describe('TaskService.delete', () => {
   it('holds no ports.json watch on the worktree while removing it, even one a ports hold arms mid-delete', async () => {
     seedTask({ id: 'held', path: '/wt/held' });
     const onWorktree = () => folderWatches.open.filter((dir) => dir.startsWith('/wt/held/'));
-    watchPortsConfig('held', '/wt/held');
+    portsConfigWatcher.watch('held', '/wt/held');
     expect(onWorktree()).toHaveLength(1);
     let openAtRemoval: string[] = [];
     worktree.removeWorktree.mockImplementationOnce(async () => {
       // A page holding the ports view arms the watch while the row is still there.
-      watchPortsConfig('held', '/wt/held');
+      portsConfigWatcher.watch('held', '/wt/held');
       openAtRemoval = onWorktree();
     });
     await TaskService.delete('held', { deleteWorktreeDir: true });

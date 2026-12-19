@@ -1,0 +1,118 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { EventEmitter } from 'events';
+import { DatabaseService } from '@main/db';
+import { broadcast } from '@main/utils/broadcast';
+import { watchFolder } from '@main/utils/watchFolder';
+import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
+
+/** What the ports config bus carries, by event name. */
+export interface PortsConfigEventMap {
+  /** A valid ports.json was applied. */
+  'ports:config': [{ taskId: string }];
+  /** An invalid ports.json was read; nothing was applied. */
+  'ports:configError': [{ taskId: string; errors: string[] }];
+}
+
+/** In-process bus for main-side consumers (PortsSetupWizard), a copy of the renderer's notifications. */
+export const portsConfigEvents = new EventEmitter<PortsConfigEventMap>();
+
+// ports.json changes rarely; this also absorbs editors' several events per save.
+const DEBOUNCE_MS = 2000;
+const DASH_DIR = '.dash';
+const PORTS_FILE = 'ports.json';
+
+/** What the watcher needs outside itself. */
+export interface PortsConfigWatcherDeps {
+  /** The projects and tasks whose worktrees are watched from startup. */
+  db?: Pick<typeof DatabaseService, 'getProjects' | 'getTasks'>;
+  /** Re-applies a task's ports.json, pushing what's wrong with it onto `errors`. */
+  setupTask?: (args: { taskId: string; worktreePath: string }, errors: string[]) => void;
+  /** Tells the renderer the task's ports were re-read. */
+  notify?: (taskId: string) => void;
+}
+
+/**
+ * Watches each worktree task's `.dash/ports.json`: on a change, debounced, it
+ * re-runs setupTask and broadcasts `ports:configChanged`, so agent edits keep
+ * SQLite fresh with no drawer open.
+ *
+ * @internal exported for its tests; the app uses `portsConfigWatcher`.
+ */
+export class PortsConfigWatcher {
+  private readonly watches = new Map<string, () => void>();
+  // A delete's awaits leave its row readable, so a page's ports hold can ask to
+  // watch a folder being removed (Windows then refuses to delete .dash/). Task
+  // ids are never reused, so a retired one stays refused.
+  private readonly retired = new Set<string>();
+  private readonly db: NonNullable<PortsConfigWatcherDeps['db']>;
+  private readonly setupTask: NonNullable<PortsConfigWatcherDeps['setupTask']>;
+  private readonly notify: NonNullable<PortsConfigWatcherDeps['notify']>;
+
+  constructor(deps: PortsConfigWatcherDeps = {}) {
+    this.db = deps.db ?? DatabaseService;
+    this.setupTask =
+      deps.setupTask ?? ((args, errors) => WorkspacePortsRuntime.setupTask(args, errors));
+    this.notify = deps.notify ?? ((taskId) => broadcast('ports:configChanged', { taskId }));
+  }
+
+  /**
+   * Watch the task's ports.json. Idempotent; a watch lives for its task
+   * (retired on deletion, all closed at quit). A `.dash/` that doesn't exist
+   * yet is waited for.
+   */
+  watch(taskId: string, worktreePath: string): void {
+    if (this.watches.has(taskId) || this.retired.has(taskId)) return;
+    const close = watchFolder(path.join(worktreePath, DASH_DIR), {
+      debounceMs: DEBOUNCE_MS,
+      ignore: (rel) => rel !== PORTS_FILE,
+      // A deleted worktree's task is on its way out; nothing above it is its config.
+      root: worktreePath,
+      onChange: () => this.applyConfig(taskId, worktreePath),
+    });
+    this.watches.set(taskId, close);
+  }
+
+  /** At startup: watch the ports config of every live worktree task whose folder is there, as the watches don't outlive a run. */
+  start(): void {
+    for (const project of this.db.getProjects()) {
+      if (project.archivedAt) continue;
+      for (const task of this.db.getTasks(project.id)) {
+        if (task.useWorktree && !task.archivedAt && fs.existsSync(task.path)) {
+          this.watch(task.id, task.path);
+        }
+      }
+    }
+  }
+
+  /** Close the task's watch for good (task deletion): a later `watch` for it does nothing. */
+  retire(taskId: string): void {
+    this.retired.add(taskId);
+    this.watches.get(taskId)?.();
+    this.watches.delete(taskId);
+  }
+
+  /** Close every watch (quit). */
+  dispose(): void {
+    for (const close of this.watches.values()) close();
+    this.watches.clear();
+  }
+
+  private applyConfig(taskId: string, worktreePath: string): void {
+    const errors: string[] = [];
+    try {
+      this.setupTask({ taskId, worktreePath }, errors);
+    } catch (err) {
+      console.error('[PortsConfigWatcher] setupTask failed', taskId, err);
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+    // The panel reads the DB, which setupTask just re-applied or cleared.
+    this.notify(taskId);
+    // A valid config advances the setup wizard; an invalid one keeps it waiting
+    // and shows the errors, so a corrected rewrite re-advances it.
+    if (errors.length > 0) portsConfigEvents.emit('ports:configError', { taskId, errors });
+    else portsConfigEvents.emit('ports:config', { taskId });
+  }
+}
+
+export const portsConfigWatcher = new PortsConfigWatcher();
