@@ -48,11 +48,6 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
   return { gitDir, commonDir };
 }
 
-interface WatcherEntry {
-  close: () => void;
-  cwd: string;
-}
-
 /**
  * Each checkout's git internals, watched by id while a page holds them: a
  * change sends `git:statusChanged` to every window.
@@ -60,7 +55,9 @@ interface WatcherEntry {
  * @internal exported for its tests; the app uses `gitStatusWatcher`.
  */
 export class GitStatusWatcher {
-  private readonly entries = new Map<string, WatcherEntry>();
+  // Each id's closer. An id is a task's, whose folder never changes while Dash runs, so a
+  // later watch of the same id is the same folder.
+  private readonly entries = new Map<string, () => void>();
   private readonly notify: (id: string) => void;
   // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
   private closed = false;
@@ -95,7 +92,7 @@ export class GitStatusWatcher {
 
     if (commonDir === gitDir) {
       const close = watch(gitDir, [...GIT_WATCH_FILES, ...COMMON_WATCH_FILES]);
-      this.entries.set(id, { close, cwd });
+      this.entries.set(id, close);
       return;
     }
     const closers = [watch(gitDir, GIT_WATCH_FILES)];
@@ -104,7 +101,7 @@ export class GitStatusWatcher {
     } catch {
       // The checkout's own dir is watched; the shared one only adds packed refs.
     }
-    this.entries.set(id, { close: () => closers.forEach((close) => close()), cwd });
+    this.entries.set(id, () => closers.forEach((close) => close()));
   }
 
   /** Whether `id`'s git internals are watched (a plain folder's never are). */
@@ -114,9 +111,7 @@ export class GitStatusWatcher {
 
   /** Stop watching a directory. */
   unwatch(id: string): void {
-    const entry = this.entries.get(id);
-    if (!entry) return;
-    entry.close();
+    this.entries.get(id)?.();
     this.entries.delete(id);
   }
 
