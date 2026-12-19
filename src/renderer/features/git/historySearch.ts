@@ -30,8 +30,9 @@ export function historySearchRows({
   query: string;
   commits: readonly CommitSummary[];
   pr: { number: number; title: string } | null;
-  /** What main found, each search's answer once it has one. */
-  found: readonly (CommitSearch | undefined)[];
+  /** What main found, each search's answer once it has one; a placeholder
+   *  answers an earlier query, so only what still matches locally is kept. */
+  found: readonly { data: CommitSearch | undefined; placeholder: boolean }[];
 }): { commits: MatchedCommit[]; pr: boolean } {
   const q = query.trim().toLowerCase();
   const byHash = new Map<string, MatchedCommit>();
@@ -39,7 +40,14 @@ export function historySearchRows({
     const matched = localMatches(commit, q);
     if (matched.length > 0) byHash.set(commit.hash, { ...commit, matched });
   }
-  for (const hit of found.flatMap((f) => f?.commits ?? [])) {
+  const hits = found.flatMap(({ data, placeholder }) =>
+    (data?.commits ?? []).flatMap((hit): MatchedCommit[] => {
+      if (!placeholder) return [hit];
+      const matched = localMatches(hit, q);
+      return matched.length > 0 ? [{ ...hit, matched }] : [];
+    }),
+  );
+  for (const hit of hits) {
     const had = byHash.get(hit.hash);
     byHash.set(
       hit.hash,

@@ -5,7 +5,13 @@
  * row per matching line. Pure, so the order, keys and counts are tested
  * apart from the view.
  */
-import { describeHitCount, plural, type FileSearchResult, type TreeNode } from '@renderer/lib';
+import {
+  describeHitCount,
+  matchRanges,
+  plural,
+  type FileSearchResult,
+  type TreeNode,
+} from '@renderer/lib';
 import type { FileContentMatch, FileContentSearch } from '@shared/search';
 import type { TreeFile } from './model';
 
@@ -112,3 +118,22 @@ export function describeSearchCount(names: FileSearchResult, content?: FileConte
 }
 
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+/**
+ * An earlier query's answer refined to the typed one while its own runs: the
+ * lines whose preview still holds it, marked again; a file with none left out.
+ * A typed query that only grew from the earlier one loses nothing it would show.
+ */
+export function refineContent(search: FileContentSearch, query: string): FileContentSearch {
+  const files = search.files.flatMap(({ path, matches }) => {
+    const kept = matches.flatMap((m) => {
+      const at = matchRanges(m.preview, query)[0];
+      if (!at) return [];
+      // The preview starts this far into its line (`column` is 1-based).
+      const offset = m.column - 1 - m.start;
+      return [{ ...m, column: offset + at.start + 1, start: at.start, end: at.end }];
+    });
+    return kept.length > 0 ? [{ path, matches: kept }] : [];
+  });
+  return { files, truncated: search.truncated };
+}

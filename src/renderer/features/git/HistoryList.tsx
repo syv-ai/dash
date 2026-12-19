@@ -129,9 +129,9 @@ export function HistoryList({
   const matched = useMemo(
     () =>
       searching
-        ? historySearchRows({ query: typed, commits, pr, found: [found.data, inChanges.data] })
+        ? historySearchRows({ query: typed, commits, pr, found: [found, inChanges] })
         : null,
-    [searching, typed, commits, pr, found.data, inChanges.data],
+    [searching, typed, commits, pr, found, inChanges],
   );
   const listed: readonly (CommitSummary | MatchedCommit)[] = matched?.commits ?? commits;
   const rows = useMemo(

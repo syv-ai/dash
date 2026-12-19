@@ -30,6 +30,8 @@ export {
   useWatch,
 } from './react';
 export type { SearchState } from './react';
+/** @internal Test seam: a search's placeholder rule is tested apart from React. */
+export { searchState } from './react';
 export { platformModule, runInit } from './module';
 export { devMemoryEvent, devMemoryProbe } from './devMemory';
 export type { InitScope, StoreModule, Teardown } from './module';

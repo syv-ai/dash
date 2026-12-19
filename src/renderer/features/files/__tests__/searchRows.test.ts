@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { searchFiles } from '@renderer/lib';
 import type { FileContentSearch } from '@shared/search';
-import { describeSearchCount, fileSearchRows, type SearchEntry } from '../searchRows';
+import {
+  describeSearchCount,
+  fileSearchRows,
+  refineContent,
+  type SearchEntry,
+} from '../searchRows';
 
 const entryOf = (path: string): SearchEntry => ({
   file: { name: path.slice(path.lastIndexOf('/') + 1), path, change: null, ignored: false },
@@ -54,5 +59,33 @@ describe('describeSearchCount', () => {
   it('counts the files by name, and the lines once main has answered', () => {
     expect(describeSearchCount(names)).toBe('1 file');
     expect(describeSearchCount(names, content)).toBe('1 file · 3 lines');
+  });
+});
+
+describe('refineContent', () => {
+  it('keeps of an earlier query’s lines only those holding the typed one, marked again', () => {
+    const line = (n: number, preview: string) => ({
+      line: n,
+      column: 1,
+      preview,
+      start: 0,
+      end: 4,
+    });
+    const earlier: FileContentSearch = {
+      files: [
+        { path: 'a.ts', matches: [line(1, 'need it'), line(2, 'needle here')] },
+        { path: 'b.ts', matches: [line(1, 'needs')] },
+      ],
+      truncated: true,
+    };
+    expect(refineContent(earlier, 'needle')).toEqual({
+      files: [
+        {
+          path: 'a.ts',
+          matches: [{ line: 2, column: 1, preview: 'needle here', start: 0, end: 6 }],
+        },
+      ],
+      truncated: true,
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommitSummary } from '@renderer/features/editor';
+import type { CommitSearchHit } from '@shared/search';
 import { historySearchRows, matchReason } from '../historySearch';
 
 const commit = (hash: string, authorDate: number, more: Partial<CommitSummary> = {}) => ({
@@ -14,6 +15,12 @@ const commit = (hash: string, authorDate: number, more: Partial<CommitSummary> =
   ...more,
 });
 
+const NONE = [] as const;
+const answer = (commits: CommitSearchHit[], placeholder = false) => ({
+  data: { commits, truncated: false, stopped: false },
+  placeholder,
+});
+
 describe('historySearchRows', () => {
   const loaded = [
     commit('c3aaaaa', 3, { subject: 'Fix the parser' }),
@@ -23,7 +30,7 @@ describe('historySearchRows', () => {
 
   it('filters the loaded commits at once by message, author and sha', () => {
     const rows = (q: string) =>
-      historySearchRows({ query: q, commits: loaded, pr: null, found: [] }).commits.map((c) => [
+      historySearchRows({ query: q, commits: loaded, pr: null, found: NONE }).commits.map((c) => [
         c.hash,
         c.matched,
       ]);
@@ -45,10 +52,7 @@ describe('historySearchRows', () => {
       query: 'parser',
       commits: loaded,
       pr: null,
-      found: [
-        { commits: [again], truncated: false, stopped: false },
-        { commits: [older], truncated: false, stopped: false },
-      ],
+      found: [answer([again]), answer([older])],
     }).commits;
     expect(rows.map((c) => [c.hash, c.matched])).toEqual([
       ['c3aaaaa', ['message', 'changes']],
@@ -57,11 +61,27 @@ describe('historySearchRows', () => {
     ]);
   });
 
+  it('keeps of an earlier query’s answer only what matches the typed one, as far as it can tell', () => {
+    // Main answered "pars"; "parser" is typed now.
+    const stale = [
+      { ...commit('c9eeeee', 9, { subject: 'Parse more' }), matched: ['message' as const] },
+      { ...commit('c8fffff', 8, { subject: 'Parser speedup' }), matched: ['message' as const] },
+      { ...commit('c7ggggg', 7), matched: ['changes' as const] },
+    ];
+    const rows = historySearchRows({
+      query: 'parser',
+      commits: [],
+      pr: null,
+      found: [answer(stale, true)],
+    }).commits;
+    expect(rows.map((c) => [c.hash, c.matched])).toEqual([['c8fffff', ['message']]]);
+  });
+
   it('keeps the PR row when its title or number matches', () => {
     const pr = { number: 42, title: 'Parser rewrite' };
-    expect(historySearchRows({ query: 'rewrite', commits: [], pr, found: [] }).pr).toBe(true);
-    expect(historySearchRows({ query: '#42', commits: [], pr, found: [] }).pr).toBe(true);
-    expect(historySearchRows({ query: 'nope', commits: [], pr, found: [] }).pr).toBe(false);
+    expect(historySearchRows({ query: 'rewrite', commits: [], pr, found: NONE }).pr).toBe(true);
+    expect(historySearchRows({ query: '#42', commits: [], pr, found: NONE }).pr).toBe(true);
+    expect(historySearchRows({ query: 'nope', commits: [], pr, found: NONE }).pr).toBe(false);
   });
 });
 

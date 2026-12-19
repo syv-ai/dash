@@ -68,10 +68,32 @@ export function useSettled<T>(value: T, ms: number): T {
 /** How long a search box's text holds still before main is asked. */
 const SEARCH_SETTLE_MS = 200;
 
-/** What a view shows of a search main runs: its answer (the last query's while the next runs), and whether one runs. */
+/** What a view shows of a search main runs: its answer, and whether one runs. */
 export interface SearchState<T> {
   data: T | undefined;
+  /** `data` answers an earlier query than the one typed (the next is still
+   *  settling or running): a view refines it to the typed query, never shows it as is. */
+  placeholder: boolean;
   busy: boolean;
+}
+
+/**
+ * A search's state from its resource read: `asked` while a key is asked,
+ * `waiting` while the typed query has yet to settle into one.
+ * @internal Exported for its test.
+ */
+export function searchState<T>(
+  read: ShownState<T>,
+  asked: boolean,
+  waiting: boolean,
+): SearchState<T> {
+  if (!asked) return { data: undefined, placeholder: false, busy: waiting };
+  const running = read.status === 'loading' || read.placeholder;
+  return {
+    data: read.data,
+    placeholder: read.data !== undefined && (waiting || read.placeholder),
+    busy: waiting || running,
+  };
 }
 
 /**
@@ -89,10 +111,7 @@ export function useSearch<K, T extends Loaded>(
   const key = settled.length >= SEARCH_MIN_CHARS ? keyOf(settled) : null;
   const read = useResource(resource, key, { keepPrevious: true });
   const waiting = typed.length >= SEARCH_MIN_CHARS && settled !== typed && keyOf(typed) !== null;
-  return {
-    data: key === null ? undefined : read.data,
-    busy: waiting || (key !== null && (read.status === 'loading' || read.placeholder)),
-  };
+  return searchState(read, key !== null, waiting);
 }
 
 /** Hold one reference to `watch`'s key while mounted with it. */

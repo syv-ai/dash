@@ -3,8 +3,10 @@
  * search of the folder replaces the one still running there (main answers
  * it `SUPERSEDED`).
  */
+import { useMemo } from 'react';
 import type { FileContentSearch } from '@shared/search';
 import { createResource, request, useSearch, type SearchState } from '@renderer/platform';
+import { refineContent } from './searchRows';
 
 export interface FileContentKey {
   cwd: string;
@@ -33,5 +35,25 @@ export function useFileContentSearch(
   query: string,
   { enabled, paths }: { enabled: boolean; paths?: readonly string[] },
 ): SearchState<FileContentSearch> {
-  return useSearch(fileContentSearch, query, (q) => (enabled ? { cwd, query: q, paths } : null));
+  return useTypedContent(
+    useSearch(fileContentSearch, query, (q) => (enabled ? { cwd, query: q, paths } : null)),
+    query,
+  );
+}
+
+/**
+ * A content search's state with its answer always the typed query's: an
+ * earlier query's, kept while the next runs, refined to it (`refineContent`).
+ */
+export function useTypedContent(
+  state: SearchState<FileContentSearch>,
+  query: string,
+): SearchState<FileContentSearch> {
+  return useMemo(
+    () =>
+      state.placeholder && state.data
+        ? { ...state, data: refineContent(state.data, query) }
+        : state,
+    [state, query],
+  );
 }

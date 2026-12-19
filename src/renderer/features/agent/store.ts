@@ -7,6 +7,7 @@
  */
 import type { TaskScratchpad } from '@shared/agent';
 import type { FileContentSearch } from '@shared/search';
+import { useTypedContent } from '@renderer/features/files';
 import {
   bus,
   createResource,
@@ -74,7 +75,10 @@ export function useScratchpadSearch(
   query: string,
   enabled: boolean,
 ): SearchState<FileContentSearch> {
-  return useSearch(scratchpadSearch, query, (q) => (enabled ? { taskId, query: q } : null));
+  return useTypedContent(
+    useSearch(scratchpadSearch, query, (q) => (enabled ? { taskId, query: q } : null)),
+    query,
+  );
 }
 
 export const agentModule: StoreModule = {
