@@ -1,15 +1,21 @@
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo, useRef } from 'react';
 import { Brain, Copy, FolderOpen, MoreHorizontal } from 'lucide-react';
 import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
-import { FilesTopRow, FileTree } from '@renderer/features/files/views';
-import { buildTree, type TreeSection } from '@renderer/features/files';
+import { FileSearchResults, FilesTopRow, FileTree } from '@renderer/features/files/views';
+import {
+  buildTree,
+  describeSearchCount,
+  type OpenOptions,
+  type TreeSection,
+} from '@renderer/features/files';
+import { useListSearch } from '@renderer/state/keyboard';
 import { copyText, ipc, revealLabel } from '@renderer/platform';
 import { revealMemoryFolder, useProjectMemory } from '@renderer/features/memory';
 import { MemoryPane } from '@renderer/features/memory/views';
 import { instructionFiles, scratchpadScope, type AgentPane } from './agentTab';
-import { useTaskScratchpad } from './store';
+import { useScratchpadSearch, useTaskScratchpad } from './store';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,10 +24,16 @@ import {
   EmptyState,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { CopyButton, ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui/blocks';
+import {
+  CopyButton,
+  SearchField,
+  ViewPanel,
+  ViewTabs,
+  type ViewTabsOption,
+} from '@renderer/ui/blocks';
 import { useTruncated } from '@renderer/ui/hooks';
 import { IconButton } from '@renderer/ui/components';
-import { tildePath } from '@renderer/lib';
+import { cn, searchFiles, tildePath, type TextRange } from '@renderer/lib';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 import { pathIn } from '@shared/paths';
 
@@ -40,6 +52,9 @@ export function AgentView({
   repoPaths,
   activePath,
   onOpenFile,
+  onOpenFileAt,
+  search,
+  onSearch,
 }: {
   task: Task;
   pane: AgentPane;
@@ -50,6 +65,11 @@ export function AgentView({
   activePath: string | null;
   /** Open a file in the task's editor (expanding the sidebar): worktree-relative or absolute. */
   onOpenFile: (path: string) => void;
+  /** Open a file at a line a search matched, the match selected. */
+  onOpenFileAt: (path: string, range: TextRange, opts?: OpenOptions) => void;
+  /** Each pane's search box text. */
+  search: Readonly<Record<AgentPane, string>>;
+  onSearch: (pane: AgentPane, text: string) => void;
 }) {
   const { scratchpad, error: scratchpadError } = useTaskScratchpad(task.id);
   const project = useProjects((s) => s.projects.find((p) => p.id === task.projectId) ?? null);
@@ -114,10 +134,14 @@ export function AgentView({
           <>
             {scratchpad && <PaneScope {...scratchpadScope(task, scratchpad, homeDir())} />}
             <ScratchpadPane
+              taskId={task.id}
               scratchpad={scratchpad}
               error={scratchpadError}
               activePath={activePath}
               onOpenFile={onOpenFile}
+              onOpenFileAt={onOpenFileAt}
+              query={search.scratchpad}
+              onQuery={(text) => onSearch('scratchpad', text)}
             />
           </>
         ) : (
@@ -185,16 +209,32 @@ function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
 }
 
 function ScratchpadPane({
+  taskId,
   scratchpad,
   error,
   activePath,
   onOpenFile,
+  onOpenFileAt,
+  query,
+  onQuery,
 }: {
+  taskId: string;
   scratchpad: TaskScratchpad | null | undefined;
   error: string | null;
   activePath: string | null;
   onOpenFile: (path: string) => void;
+  onOpenFileAt: (path: string, range: TextRange, opts?: OpenOptions) => void;
+  query: string;
+  onQuery: (text: string) => void;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const keys = useListSearch({ query, onQuery, listRef });
+  const listed = scratchpad?.exists ? scratchpad.listing.files : NO_FILES;
+  const searching = listed.length > 0 && query.trim() !== '';
+  const typed = useDeferredValue(query);
+  const names = useMemo(() => searchFiles(listed, typed), [listed, typed]);
+  const text = useScratchpadSearch(taskId, query, searching);
+  const content = useMemo(() => (text.data ? { search: text.data } : null), [text.data]);
   const sections = useMemo<TreeSection[]>(
     () =>
       scratchpad
@@ -238,15 +278,53 @@ function ScratchpadPane({
       />
     );
   }
-  const selected = activePath ? pathIn(scratchpad.dir, activePath) : null;
+  const { dir } = scratchpad;
+  const selected = activePath ? pathIn(dir, activePath) : null;
   return (
-    <FileTree
-      sections={sections}
-      cwd={scratchpad.dir}
-      selected={selected ? { path: selected } : null}
-      onOpenFile={(row) => onOpenFile(`${scratchpad.dir}/${row.file.path}`)}
-      canOpenToSide={false}
-      gapAbove
-    />
+    <div ref={keys.offerRef} className="flex min-h-0 flex-1 flex-col">
+      {files.length > 0 && (
+        <SearchField
+          value={query}
+          onChange={onQuery}
+          placeholder="Search scratchpad"
+          count={searching ? describeSearchCount(names, text.data) : undefined}
+          busy={text.busy}
+          inputProps={keys.field.inputProps}
+          shortcut={keys.field.shortcut}
+        />
+      )}
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
+        {searching && (
+          <FileSearchResults
+            names={names}
+            entryOf={plainEntry}
+            content={content}
+            cwd={dir}
+            selectedPath={selected}
+            onOpen={(row) => onOpenFile(`${dir}/${row.file.path}`)}
+            onOpenMatch={(path, range, opts) => onOpenFileAt(`${dir}/${path}`, range, opts)}
+            canOpenToSide={false}
+          />
+        )}
+        <div className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>
+          <FileTree
+            sections={sections}
+            cwd={dir}
+            selected={selected ? { path: selected } : null}
+            onOpenFile={(row) => onOpenFile(`${dir}/${row.file.path}`)}
+            canOpenToSide={false}
+            gapAbove
+          />
+        </div>
+      </div>
+    </div>
   );
 }
+
+const NO_FILES: readonly string[] = [];
+
+/** A scratchpad file as a search lists it: no changes, nothing ignored. */
+const plainEntry = (path: string) => ({
+  file: { name: path.slice(path.lastIndexOf('/') + 1), path, change: null, ignored: false },
+  folder: false,
+});

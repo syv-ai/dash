@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMemo, useState } from 'react';
-import type { FileSearchResult } from '@renderer/lib';
+import type { FileSearchResult, TextRange } from '@renderer/lib';
 import { Highlight, LIST_ROW_PX } from '@renderer/ui/components';
 import { Tree, TreeHeading, TreeRow } from '@renderer/ui/blocks';
 import { useCursorHandlers } from '@renderer/state/keyboard';
@@ -32,7 +32,7 @@ export interface FileSearchResultsProps {
   /** Open a name hit as its row in the tree would (a click previews, Enter keeps it and goes in). */
   onOpen: (row: FileHitRow, opts?: OpenOptions) => void;
   /** Open a file at a matching line, the match selected. */
-  onOpenMatch: (path: string, match: FileContentMatch, opts?: OpenOptions) => void;
+  onOpenMatch: (path: string, range: TextRange, opts?: OpenOptions) => void;
   canOpenToSide: boolean;
   badges?: ReadonlyMap<string, FileBadges>;
   onOpenComment?: (path: string, commentId: string) => void;
@@ -40,6 +40,14 @@ export interface FileSearchResultsProps {
   actions?: (row: ItemRow) => React.ReactNode;
   rowAct?: RowAct;
 }
+
+/** A matching line as the editor selects it. */
+const matchRange = ({ line, column, start, end }: FileContentMatch): TextRange => ({
+  startLineNumber: line,
+  startColumn: column,
+  endLineNumber: line,
+  endColumn: column + end - start,
+});
 
 const estimate = (row: FileSearchRow | undefined) =>
   row?.kind === 'section' ? 28 : LIST_ROW_PX[FILE_ROW];
@@ -87,7 +95,7 @@ export function FileSearchResults({
     });
   const show = (row: FileSearchRow, opts: OpenOptions) => {
     if (row.kind === 'file') onOpen(row, opts);
-    else if (row.kind === 'line') onOpenMatch(row.path, row.match, opts);
+    else if (row.kind === 'line') onOpenMatch(row.path, matchRange(row.match), opts);
   };
 
   if (rows.length === 0) return <p className="type-caption px-3 py-2">No files match</p>;
@@ -129,9 +137,9 @@ export function FileSearchResults({
                 size={FILE_ROW}
                 className="cursor-pointer"
                 onActivate={(e) =>
-                  onOpenMatch(row.path, row.match, { toSide: e.altKey, preview: true })
+                  onOpenMatch(row.path, matchRange(row.match), { toSide: e.altKey, preview: true })
                 }
-                onDoubleClick={() => onOpenMatch(row.path, row.match)}
+                onDoubleClick={() => onOpenMatch(row.path, matchRange(row.match))}
                 leading={<span className="type-caption tabular-nums">{row.match.line}</span>}
               >
                 <span className="font-mono">

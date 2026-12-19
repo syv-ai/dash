@@ -50,7 +50,13 @@ import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath, openFileAt, useListFold, useTreePanel } from '@renderer/features/editor';
+import {
+  activePath,
+  openFileAt,
+  openTabAt,
+  useListFold,
+  useTreePanel,
+} from '@renderer/features/editor';
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
@@ -479,6 +485,9 @@ export function RightInspector({
       repoPaths={ws.data.repoPaths}
       activePath={activePath(ws.layout)}
       onOpenFile={(path) => openFile(path, { preview: true })}
+      onOpenFileAt={(path, range, opts) => openTabAt(task, path, range, opts)}
+      search={search}
+      onSearch={taskSidebar.setSearch}
     />
   );
 

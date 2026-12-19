@@ -219,18 +219,7 @@ export function WorkingFiles({
             cwd={cwd}
             selectedPath={activePath}
             onOpen={openHit}
-            onOpenMatch={(path, match, opts) =>
-              onOpenMatch(
-                path,
-                {
-                  startLineNumber: match.line,
-                  startColumn: match.column,
-                  endLineNumber: match.line,
-                  endColumn: match.column + match.end - match.start,
-                },
-                opts,
-              )
-            }
+            onOpenMatch={onOpenMatch}
             canOpenToSide={canOpenToSide}
             badges={changedOnly ? (working ? repo.badges : undefined) : allBadges}
             onOpenComment={repo.openComment}

@@ -11,19 +11,12 @@ import type {
   RepoListing,
 } from '../../editor';
 import type { FileChange } from '../../git';
-import {
-  SEARCH_MAX_CHARS,
-  SEARCH_MIN_CHARS,
-  type CommitSearch,
-  type FileContentSearch,
-} from '../../search';
+import type { CommitSearch, FileContentSearch } from '../../search';
 import { invoke, returns, type DomainContract } from './define';
-import { shaSchema } from './schemas';
+import { searchQuery, shaSchema } from './schemas';
 
 const cwd = z.string();
 const filePath = z.string();
-/** What a search box sends main: short ones match nearly everything, so the renderer filters those itself. */
-export const searchQuery = z.string().min(SEARCH_MIN_CHARS).max(SEARCH_MAX_CHARS);
 
 /** Which tree `editor:listRepoFiles` lists: the working copy or a commit's. */
 const repoSourceSchema = z.discriminatedUnion('kind', [

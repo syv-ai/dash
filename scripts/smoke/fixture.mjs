@@ -132,6 +132,11 @@ export function buildFixture(dir) {
     mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
     writeFileSync(join(plan.claudeConfig, file), text);
   }
+  // The first task's session scratchpad (its job's folder), with a file to
+  // search for (search.mjs).
+  const scratch = join(plan.claudeConfig, 'jobs', plan.tasks[0].jobId, 'tmp');
+  mkdirSync(join(scratch, 'notes'), { recursive: true });
+  writeFileSync(join(scratch, 'notes', 'plan.md'), 'Step one\nThe scratchtoken step\n');
   writeStubs(plan);
   seedDatabase(plan);
   return plan;

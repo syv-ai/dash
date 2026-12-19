@@ -6,6 +6,7 @@
  * loads again too, for a change made before main was watching.
  */
 import type { TaskScratchpad } from '@shared/agent';
+import type { FileContentSearch } from '@shared/search';
 import {
   bus,
   createResource,
@@ -14,7 +15,9 @@ import {
   problemOf,
   request,
   useResource,
+  useSearch,
   useWatch,
+  type SearchState,
   type StoreModule,
 } from '@renderer/platform';
 
@@ -55,10 +58,34 @@ export function useTaskScratchpad(taskId: string): {
   };
 }
 
+/** The lines of a task's scratchpad files holding a query, searched in main. */
+export const scratchpadSearch = createResource<
+  { taskId: string; query: string },
+  FileContentSearch
+>({
+  name: 'agent.scratchpadSearch',
+  key: ({ taskId, query }) => `${taskId}\0${query}`,
+  fetch: (key) => request('agent:searchScratchpad', key),
+});
+
+/** The scratchpad's content search for `query` while `enabled`. */
+export function useScratchpadSearch(
+  taskId: string,
+  query: string,
+  enabled: boolean,
+): SearchState<FileContentSearch> {
+  return useSearch(scratchpadSearch, query, (q) => (enabled ? { taskId, query: q } : null));
+}
+
 export const agentModule: StoreModule = {
   name: 'agent',
   after: ['projects'],
   init({ add }) {
-    add(bus.on('agent:scratchpadChanged', ({ taskId }) => scratchpad.invalidate(taskId)));
+    add(
+      bus.on('agent:scratchpadChanged', ({ taskId }) => {
+        scratchpad.invalidate(taskId);
+        scratchpadSearch.invalidate((key) => key.taskId === taskId);
+      }),
+    );
   },
 };

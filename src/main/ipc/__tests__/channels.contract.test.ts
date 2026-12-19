@@ -377,6 +377,7 @@ describe('IPC channel set', () => {
           "ado:searchWorkItems",
           "ado:testConnection",
           "agent:scratchpad",
+          "agent:searchScratchpad",
           "app:clipboardHasImage",
           "app:clipboardReadText",
           "app:detectAvailableIDEs",

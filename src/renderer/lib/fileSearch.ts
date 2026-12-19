@@ -98,7 +98,7 @@ function bestAlignment(
 /** Fuzzy-find files by path: the query must be a subsequence of the path.
  *  Prefers matches inside the file name, at word starts, and in runs. */
 export function searchFiles(
-  paths: string[],
+  paths: readonly string[],
   query: string,
   limit = DEFAULT_LIMIT,
 ): FileSearchResult {

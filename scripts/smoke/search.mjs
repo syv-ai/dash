@@ -162,17 +162,13 @@ export async function searchChecks({ inPage, check, send }) {
   );
 
   await historyChecks({ run, type, press, check });
+  await agentChecks({ run, type, press, check });
 }
 
 /** History keeps the commits whose message matches, the rest left out. */
 async function historyChecks({ run, type, press, check }) {
   const shown = await run(`
-    const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^History/.test(t.innerText.trim()));
-    // Radix's tabs pick on the press, not the click.
-    const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };
-    tab?.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
-    tab?.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
-    tab?.dispatchEvent(new MouseEvent('click', o));
+    (${PRESS_TAB})('History');
     await until(() => field('Search commits'));
     const f = field('Search commits');
     f?.focus();
@@ -216,4 +212,35 @@ async function historyChecks({ run, type, press, check }) {
     return field('Search commits')?.value ?? null;
   `);
   check(back === '', `search: Escape in History's box clears it, its commits back (${back})`);
+}
+
+/** Shows a view's tab by pressing it (Radix's tabs pick on the press, not the click). */
+const PRESS_TAB = `(name) => {
+  const tab = [...document.querySelectorAll('[role=tab]')].find((t) => t.innerText.trim().startsWith(name));
+  const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };
+  tab?.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+  tab?.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
+  tab?.dispatchEvent(new MouseEvent('click', o));
+  return !!tab;
+}`;
+
+/** Agent's scratchpad finds a word in its files' text, under "In files". */
+async function agentChecks({ run, type, press, check }) {
+  const shown = await run(`
+    (${PRESS_TAB})('Agent');
+    await until(() => field('Search scratchpad'));
+    field('Search scratchpad')?.focus();
+    return !!field('Search scratchpad');
+  `);
+  if (!check(shown, 'search: Agent shows a box over its scratchpad')) return;
+  await type('scratchtoken');
+  const found = await run(`
+    await until(() => hits().some((h) => h.dataset.key === 'text:l:notes/plan.md:2'));
+    return hits().map((h) => h.dataset.key);
+  `);
+  check(
+    found.includes('text:l:notes/plan.md:2'),
+    `search: the scratchpad's search finds a word in its files (${JSON.stringify(found)})`,
+  );
+  await press(ESCAPE);
 }
