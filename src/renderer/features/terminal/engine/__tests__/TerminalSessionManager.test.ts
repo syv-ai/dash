@@ -29,8 +29,18 @@ const { FakeTerminal } = vi.hoisted(() => {
     disposed = 0;
     resets = 0;
     selectedAll = 0;
+    textarea = new EventTarget();
+    /** CSI handlers by `prefix|intermediates|final`, in the order given. */
+    csi = new Map<string, Array<(params: (number | number[])[]) => boolean>>();
     parser = {
-      registerCsiHandler: () => ({ dispose() {} }),
+      registerCsiHandler: (
+        id: { prefix?: string; intermediates?: string; final: string },
+        fn: (params: (number | number[])[]) => boolean,
+      ) => {
+        const key = `${id.prefix ?? ''}|${id.intermediates ?? ''}|${id.final}`;
+        this.csi.set(key, [...(this.csi.get(key) ?? []), fn]);
+        return { dispose() {} };
+      },
       registerOscHandler: (id: number, fn: (data: string) => boolean) => {
         this.osc.set(id, fn);
         return { dispose() {} };
@@ -56,6 +66,10 @@ const { FakeTerminal } = vi.hoisted(() => {
     }
     write(d: string) {
       this.writes.push(d);
+    }
+    /** Parse one CSI as xterm does: the latest handler first, until one takes it; true when one did. */
+    runCsi(key: string, params: (number | number[])[]): boolean {
+      return [...(this.csi.get(key) ?? [])].reverse().some((fn) => fn(params));
     }
     reset() {
       this.resets++;
@@ -170,7 +184,10 @@ let TSM: typeof import('../TerminalSessionManager').TerminalSessionManager;
 beforeEach(async () => {
   vi.useFakeTimers();
   api = makeApi();
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  (globalThis as unknown as { window: unknown }).window = {
+    electronAPI: api,
+    matchMedia: () => ({ matches: false }),
+  };
   vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
   // A fresh platform bus: it attaches to this test's api on a channel's first handler.
   vi.resetModules();
@@ -795,5 +812,52 @@ describe('TerminalSessionManager: detach and dispose', () => {
     expect(api.ptyKill).toHaveBeenCalledTimes(1);
     expect(term().disposed).toBe(1);
     expect(s.isLive).toBe(false);
+  });
+});
+
+describe('TerminalSessionManager: the cursor', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+  });
+
+  it('holds still until focused, then blinks for a while', async () => {
+    const s = agent();
+    await s.attach({} as HTMLElement);
+    expect(term().options.cursorBlink).toBe(false);
+    term().textarea.dispatchEvent(new Event('focus'));
+    expect(term().options.cursorBlink).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(term().options.cursorBlink).toBe(false);
+  });
+
+  it('blinks again on a key, but not on input xterm sends by itself', () => {
+    agent();
+    term().dataHandler!('\x1b[?1;2c');
+    expect(term().options.cursorBlink).toBe(false);
+    term().keyHandler!({ type: 'keydown', key: 'a', code: 'KeyA' } as KeyboardEvent);
+    expect(term().options.cursorBlink).toBe(true);
+  });
+
+  it("sends a program's blinking cursor shape on steady, and lets a steady one through", () => {
+    agent();
+    expect(term().runCsi('| |q', [5])).toBe(true);
+    expect(term().writes).toEqual(['\x1b[6 q']);
+    expect(term().runCsi('| |q', [6])).toBe(false);
+    expect(term().runCsi('| |q', [0])).toBe(false);
+  });
+
+  it("drops a program's blink mode from a DECSET and keeps its other modes", () => {
+    agent();
+    expect(term().runCsi('?||h', [12])).toBe(true);
+    expect(term().runCsi('?||h', [12, 25])).toBe(true);
+    expect(term().writes).toEqual(['\x1b[?25h']);
+    expect(term().runCsi('?||h', [25])).toBe(false);
   });
 });

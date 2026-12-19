@@ -39,6 +39,7 @@ import { CursorBlink, os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
+import { steadyCursorStyle, withoutBlinkMode } from './steadyCursor';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -236,6 +237,22 @@ export class TerminalSessionManager {
       return false;
     });
 
+    // A program's own blink requests are sent on steady (steadyCursor.ts).
+    // Registered after the mouse-mode handler, so it runs first and the
+    // DECSET it sends on goes through that one.
+    this.terminal.parser.registerCsiHandler({ intermediates: ' ', final: 'q' }, (params) => {
+      const steady = steadyCursorStyle(params);
+      if (steady === null) return false;
+      this.terminal.write(`\x1b[${steady} q`);
+      return true;
+    });
+    this.terminal.parser.registerCsiHandler({ prefix: '?', final: 'h' }, (params) => {
+      const rest = withoutBlinkMode(params);
+      if (rest === null) return false;
+      if (rest.length > 0) this.terminal.write(`\x1b[?${rest.join(';')}h`);
+      return true;
+    });
+
     // Track cwd via OSC 7 (emitted by zsh on macOS by default)
     this.terminal.parser.registerOscHandler(7, (data) => {
       const path = osc7Path(data, os === 'win32');
@@ -243,7 +260,12 @@ export class TerminalSessionManager {
       return false;
     });
 
-    this.terminal.attachCustomKeyEventHandler((e) => this.runKey(e, this.keyAction(e)));
+    // Keys, not `onData`: that also carries xterm's own replies (device
+    // attributes, focus reports), which would keep the cursor blinking.
+    this.terminal.attachCustomKeyEventHandler((e) => {
+      if (e.type === 'keydown') this.cursorBlink.wake();
+      return this.runKey(e, this.keyAction(e));
+    });
 
     this.terminal.onData((data) => this.writeInput(data));
   }
@@ -754,7 +776,6 @@ export class TerminalSessionManager {
   }
 
   writeInput(data: string) {
-    this.cursorBlink.wake();
     this.port.ptyInput({ id: this.id, data });
   }
 
