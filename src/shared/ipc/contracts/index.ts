@@ -109,7 +109,7 @@ export {
   wizardContract,
   workspaceConfigContract,
 };
-export { diffCommentMoveSchema, projectCheckoutShape, shaSchema } from './schemas';
+export { diffCommentMoveSchema, projectCheckoutShape } from './schemas';
 export { mainSettingSchemas } from './settings';
 export type { WatchKind, WatchTopic } from './watch';
 /** @internal Test seam: a test declares its own channels. */

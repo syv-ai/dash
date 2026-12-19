@@ -1,6 +1,6 @@
 import type { FileChange } from '@shared/git';
 import type { RepoListing } from '@shared/editor';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, request } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
 
 /*
@@ -22,9 +22,7 @@ export interface CommitFilesKey {
 export const commitFiles = createResource<CommitFilesKey, FileChange[]>({
   name: 'editor.commitFiles',
   key: ({ cwd, hash, base }) => JSON.stringify([cwd, hash, base ?? null]),
-  fetch: async ({ cwd, hash, base }) => {
-    return unwrap(await ipc().editorListFilesInCommit({ cwd, hash, base }));
-  },
+  fetch: ({ cwd, hash, base }) => request('editor:listFilesInCommit', { cwd, hash, base }),
 });
 
 /** A tree's paths: the working tree's (`hash` null), or a commit's. */
@@ -39,10 +37,10 @@ export const repoListing = createResource<RepoListingKey, RepoListing>({
   // Read again whenever someone starts showing it: nothing watches a tree
   // nobody shows.
   staleMs: 0,
-  fetch: async ({ cwd, hash }) => {
+  fetch: ({ cwd, hash }) => {
     const source =
       hash === null ? ({ kind: 'working' } as const) : ({ kind: 'commit', hash } as const);
-    return unwrap(await ipc().editorListRepoFiles({ cwd, source }));
+    return request('editor:listRepoFiles', { cwd, source });
   },
 });
 
@@ -61,9 +59,7 @@ export const commitList = createResource<CommitsKey, CommitSummary[]>({
   key: ({ cwd, limit, headSha, range }) =>
     JSON.stringify([cwd, limit, headSha ?? null, range?.base ?? null, range?.head ?? null]),
   staleMs: 0,
-  fetch: async ({ cwd, limit, range }) => {
-    return unwrap(await ipc().editorListCommits({ cwd, limit, range }));
-  },
+  fetch: ({ cwd, limit, range }) => request('editor:listCommits', { cwd, limit, range }),
 });
 
 /** The key of the files `view` changes; null for the working views (git status has those). */

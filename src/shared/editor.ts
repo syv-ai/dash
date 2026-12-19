@@ -1,6 +1,6 @@
 /** A folder's paths for the editor's tree: its files, and the directories git
  *  lists as a single entry (a symlinked directory, or a fully ignored one),
- *  which the tree shows as folders and lists lazily (`editorListDir`). */
+ *  which the tree shows as folders and lists lazily (`editor:listDir`). */
 export interface RepoListing {
   files: string[];
   dirs: string[];

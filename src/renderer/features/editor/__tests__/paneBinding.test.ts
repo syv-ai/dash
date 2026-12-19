@@ -192,7 +192,7 @@ beforeEach(() => {
     success: true,
     data: { lines: [blameLine(1, 'aaaaaaa1'), blameLine(2, 'aaaaaaa1'), blameLine(3, 'bbbbbbb2')] },
   });
-  installWindow(makeElectronApiMock({ editorBlame }));
+  installWindow(makeElectronApiMock({ 'editor:blame': editorBlame }));
 });
 afterEach(async () => {
   for (const binding of mounted) binding.controller.dispose();

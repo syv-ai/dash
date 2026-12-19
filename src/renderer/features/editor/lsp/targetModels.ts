@@ -27,7 +27,7 @@ function existing(uri: string): Model | null {
 async function load(worktree: string, uri: string, holder: string): Promise<Model | null> {
   const rel = workingPathIn(worktree, uri);
   if (!rel) return null;
-  const resp = await ipc().editorReadWorking({
+  const resp = await ipc().invoke('editor:readWorking', {
     cwd: worktree,
     filePath: rel,
     ref: 'HEAD',

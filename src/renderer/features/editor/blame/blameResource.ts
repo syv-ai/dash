@@ -19,7 +19,7 @@ export const blameResource = createResource<BlameKey, BlameLine[]>({
   staleMs: 0,
   keep: 8,
   fetch: async (key) => {
-    const resp = await ipc().editorBlame(key);
+    const resp = await ipc().invoke('editor:blame', key);
     return resp.success && resp.data ? resp.data.lines : [];
   },
 });

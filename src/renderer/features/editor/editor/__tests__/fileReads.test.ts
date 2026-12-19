@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { createFileReads, type FileKey } from '../useFileLoad';
 
 /*
@@ -14,9 +15,9 @@ let answer: (resp: unknown) => void;
 
 beforeEach(() => {
   vi.stubGlobal('window', {
-    electronAPI: {
-      editorReadWorking: () => new Promise((resolve) => (answer = resolve)),
-    },
+    electronAPI: withChannels({
+      'editor:readWorking': () => new Promise((resolve) => (answer = resolve)),
+    }),
   });
 });
 

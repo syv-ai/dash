@@ -139,7 +139,7 @@ beforeEach(() => {
   host.loadReview.mockResolvedValue({ ok: false, error: 'offline' });
   installWindow(
     makeElectronApiMock({
-      editorListRepoFiles: vi.fn(({ source }: { source: { kind: string; hash?: string } }) => {
+      'editor:listRepoFiles': vi.fn(({ source }: { source: { kind: string; hash?: string } }) => {
         const tree = source.hash ?? 'working';
         return Promise.resolve(
           failing.has(tree)
@@ -149,7 +149,7 @@ beforeEach(() => {
       }),
       // As main answers: a gone commit changed nothing; any other unknown
       // hash, or one set to fail, is git failing.
-      editorListFilesInCommit: vi.fn(({ hash }: { hash: string }) =>
+      'editor:listFilesInCommit': vi.fn(({ hash }: { hash: string }) =>
         Promise.resolve(
           hash === 'gone'
             ? { success: true, data: [] }

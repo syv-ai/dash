@@ -52,8 +52,8 @@ async function readFile({ cwd, filePath, view }: FileKey): Promise<Settled> {
     // PR's base when the checkout is at its head (a live PR view).
     const resp =
       view.kind === 'working'
-        ? await ipc().editorReadWorking({ cwd, filePath, ref: view.ref })
-        : await ipc().editorReadAgainstBase({ cwd, filePath, base: view.base });
+        ? await ipc().invoke('editor:readWorking', { cwd, filePath, ref: view.ref })
+        : await ipc().invoke('editor:readAgainstBase', { cwd, filePath, base: view.base });
     if (!resp.success) return failure(resp);
     return {
       kind: 'loaded',
@@ -70,7 +70,7 @@ async function readFile({ cwd, filePath, view }: FileKey): Promise<Settled> {
     };
   }
   const frozen = frozenCommit(view)!;
-  const resp = await ipc().editorReadCommit({
+  const resp = await ipc().invoke('editor:readCommit', {
     cwd,
     filePath,
     hash: frozen.hash,

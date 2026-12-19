@@ -65,7 +65,7 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
           setSaving(true);
           setSaveError(null);
           try {
-            const resp = await ipc().editorWriteWorking({
+            const resp = await ipc().invoke('editor:writeWorking', {
               cwd,
               filePath,
               content: text,

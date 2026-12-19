@@ -27,7 +27,7 @@ const status = (over: Partial<GitStatus> = {}): GitStatus => ({
 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-let api: Record<'git:getUpstreamCommits' | 'editorListCommits', ReturnType<typeof vi.fn>>;
+let api: Record<'git:getUpstreamCommits' | 'editor:listCommits', ReturnType<typeof vi.fn>>;
 const stops: Array<() => void> = [];
 
 beforeEach(() => {
@@ -36,7 +36,7 @@ beforeEach(() => {
     'git:getUpstreamCommits': vi.fn(() =>
       Promise.resolve({ success: true, data: { unpushed: [], upstreamHead: null } }),
     ),
-    editorListCommits: vi.fn(() => Promise.resolve({ success: true, data: [] })),
+    'editor:listCommits': vi.fn(() => Promise.resolve({ success: true, data: [] })),
   }) as unknown as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
 });
@@ -56,7 +56,7 @@ async function boot() {
   git.gitStatus.set('/wt/a', status());
   await settle();
   api['git:getUpstreamCommits'].mockClear();
-  api.editorListCommits.mockClear();
+  api['editor:listCommits'].mockClear();
   return git.gitStatus;
 }
 
@@ -65,7 +65,7 @@ describe('gitModule', () => {
     const gitStatus = await boot();
     gitStatus.set('/wt/a', status({ headSha: 'b2', ahead: 1 }));
     expect(api['git:getUpstreamCommits']).toHaveBeenCalledWith('/wt/a');
-    expect(api.editorListCommits).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
+    expect(api['editor:listCommits']).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
   });
 
   it('a HEAD moved while away reads them again on coming back', async () => {
@@ -78,7 +78,7 @@ describe('gitModule', () => {
     await settle();
     expect(gitStatus.get('/wt/a').data?.headSha).toBe('b2');
     expect(api['git:getUpstreamCommits']).toHaveBeenCalledWith('/wt/a');
-    expect(api.editorListCommits).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
+    expect(api['editor:listCommits']).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
     release();
   });
 
@@ -87,6 +87,6 @@ describe('gitModule', () => {
     const edit = { path: 'a.ts', status: 'modified', staged: false, additions: 1, deletions: 0 };
     gitStatus.set('/wt/a', status({ files: [edit as GitStatus['files'][number]] }));
     expect(api['git:getUpstreamCommits']).not.toHaveBeenCalled();
-    expect(api.editorListCommits).not.toHaveBeenCalled();
+    expect(api['editor:listCommits']).not.toHaveBeenCalled();
   });
 });

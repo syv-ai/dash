@@ -108,7 +108,7 @@ export function createDirListings(read: Read = readDir): DirListings {
 }
 
 async function readDir(cwd: string, dirPath: string): Promise<Listing> {
-  const resp = await ipc().editorListDir({ cwd, dirPath });
+  const resp = await ipc().invoke('editor:listDir', { cwd, dirPath });
   return resp.success ? resp.data : { error: resp.error };
 }
 

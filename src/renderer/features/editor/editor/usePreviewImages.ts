@@ -31,7 +31,7 @@ const previewImages = createResource<ImagesKey, ImagesRead>({
   name: 'preview images',
   key: ({ cwd, paths, treeVersion }) => JSON.stringify([cwd, treeVersion, paths]),
   fetch: async ({ cwd, paths }) => {
-    const resp = await ipc().editorReadImages({ cwd, paths: [...paths] });
+    const resp = await ipc().invoke('editor:readImages', { cwd, paths: [...paths] });
     const images: PreviewImage[] =
       resp.success && resp.data ? resp.data : paths.map(() => ({ refused: 'missing' }));
     return { cwd, images: new Map(paths.map((p, i) => [p, images[i]!])) };

@@ -4,7 +4,7 @@
  */
 import type { CommitDetail, CommitGraphData, CommitLinks, UpstreamCommits } from '@shared/git';
 import type { EditorCommitListItem } from '@shared/editor';
-import { createResource, ipc, request, unwrap } from '@renderer/platform';
+import { createResource, request } from '@renderer/platform';
 
 /** Commits per page of the commit graph. */
 const COMMIT_PAGE_SIZE = 150;
@@ -66,6 +66,6 @@ export const upstreamCommits = createResource<string, UpstreamCommits>({
 export const lastCommit = createResource<string, EditorCommitListItem | null>({
   name: 'lastCommit',
   key: (cwd) => cwd,
-  fetch: async (cwd) => unwrap(await ipc().editorListCommits({ cwd, limit: 1 }))?.[0] ?? null,
+  fetch: async (cwd) => (await request('editor:listCommits', { cwd, limit: 1 }))[0] ?? null,
   staleMs: 0,
 });

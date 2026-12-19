@@ -82,7 +82,7 @@ export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
         return resp;
       });
 
-  /** `editorWriteWorking`: refused when the disk moved on since `expected`
+  /** `editor:writeWorking`: refused when the disk moved on since `expected`
    *  (another mtime or size). */
   const writeFile = (
     path: string,

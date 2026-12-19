@@ -75,18 +75,6 @@ const invokeMethods = {
   prReviewSetViewed: call('prReview:setViewed'),
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
-
-  // Diff editor
-  editorReadWorking: call('editor:readWorking'),
-  editorReadCommit: call('editor:readCommit'),
-  editorWriteWorking: call('editor:writeWorking'),
-  editorListCommits: call('editor:listCommits'),
-  editorListFilesInCommit: call('editor:listFilesInCommit'),
-  editorListRepoFiles: call('editor:listRepoFiles'),
-  editorListDir: call('editor:listDir'),
-  editorReadImages: call('editor:readImages'),
-  editorReadAgainstBase: call('editor:readAgainstBase'),
-  editorBlame: call('editor:blame'),
 } satisfies InvokeBridge;
 
 const sendMethods = {
