@@ -6,7 +6,7 @@ import * as crypto from 'crypto';
 import * as os from 'os';
 import { ErrorThrottle } from './errorThrottle';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
-import { realData } from '@main/utils/realData';
+import { realData, type RealData } from '@main/utils/realData';
 import { scrubText } from './telemetryScrub';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -194,6 +194,14 @@ type TelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'shutdown'
 export interface TelemetryServiceDeps {
   /** Builds the PostHog client, once telemetry is on. */
   createClient?: () => TelemetryClient;
+  /** Dash's data folder, where `telemetry.json` goes. */
+  userData?: () => string;
+  /** A packaged build: only one sends unless `TELEMETRY_ENABLED=true`. */
+  isPackaged?: () => boolean;
+  /** The running Dash's version, on every event and for `app_update_installed`. */
+  version?: () => string;
+  /** Whether this run is on the installed app's data (`--real-data`). */
+  realData?: () => RealData;
 }
 
 /**
@@ -204,6 +212,10 @@ export interface TelemetryServiceDeps {
  */
 export class TelemetryService {
   private readonly createClient: () => TelemetryClient;
+  private readonly userData: () => string;
+  private readonly isPackaged: () => boolean;
+  private readonly version: () => string;
+  private readonly realData: () => RealData;
   private client: TelemetryClient | null = null;
   private config: TelemetryConfig | null = null;
   private startTime: number = 0;
@@ -221,6 +233,11 @@ export class TelemetryService {
 
   constructor(deps: TelemetryServiceDeps = {}) {
     this.createClient = deps.createClient ?? createPostHogClient;
+    // Read when used: the app's instance is built as this module loads, before electron's app is ready.
+    this.userData = deps.userData ?? (() => app.getPath('userData'));
+    this.isPackaged = deps.isPackaged ?? (() => app.isPackaged);
+    this.version = deps.version ?? (() => app.getVersion());
+    this.realData = deps.realData ?? realData;
   }
 
   initialize(): void {
@@ -231,8 +248,9 @@ export class TelemetryService {
       // Kept whether or not telemetry is on, so turning it on later doesn't
       // report every version since as one jump.
       const lastVersion = this.config.lastVersion;
-      if (lastVersion !== app.getVersion()) {
-        this.config.lastVersion = app.getVersion();
+      const version = this.version();
+      if (lastVersion !== version) {
+        this.config.lastVersion = version;
         this.writeConfig(this.config);
       }
 
@@ -241,7 +259,7 @@ export class TelemetryService {
       this.client = this.createClient();
 
       this.startPending = true;
-      const installed = installedUpdate(lastVersion, app.getVersion());
+      const installed = installedUpdate(lastVersion, version);
       if (installed) this.capture(installed.event, installed.properties);
       this.checkDailyActiveUser();
       this.dailyTimer = setInterval(() => {
@@ -375,8 +393,8 @@ export class TelemetryService {
    *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always
    *  wins, and so does `--real-data`: that run holds the installed app's instanceId. */
   isEnabled(): boolean {
-    if (process.env.TELEMETRY_ENABLED === 'false' || realData() !== 'off') return false;
-    if (!app.isPackaged && process.env.TELEMETRY_ENABLED !== 'true') return false;
+    if (process.env.TELEMETRY_ENABLED === 'false' || this.realData() !== 'off') return false;
+    if (!this.isPackaged() && process.env.TELEMETRY_ENABLED !== 'true') return false;
     return this.config?.enabled !== false;
   }
 
@@ -401,12 +419,12 @@ export class TelemetryService {
     return {
       enabled: this.config?.enabled !== false,
       envDisabled: process.env.TELEMETRY_ENABLED === 'false',
-      realData: realData() !== 'off',
+      realData: this.realData() !== 'off',
     };
   }
 
   private getConfigPath(): string {
-    return path.join(app.getPath('userData'), CONFIG_FILE);
+    return path.join(this.userData(), CONFIG_FILE);
   }
 
   private readConfig(): TelemetryConfig {
@@ -422,7 +440,7 @@ export class TelemetryService {
     const config: TelemetryConfig = {
       instanceId: crypto.randomUUID(),
       // A dev run (its own Dash-dev folder) sends nothing unless turned on.
-      enabled: app.isPackaged,
+      enabled: this.isPackaged(),
       lastActiveDate: null,
     };
     this.writeConfig(config);
@@ -432,7 +450,7 @@ export class TelemetryService {
   /** Atomic: the usage ledger rewrites it every active minute, and a torn file would mint a new instanceId. */
   private writeConfig(config: TelemetryConfig): void {
     // A dev run on the installed app's data leaves its ledger and lastVersion alone.
-    if (realData() !== 'off') return;
+    if (this.realData() !== 'off') return;
     try {
       writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2));
     } catch {
@@ -442,7 +460,7 @@ export class TelemetryService {
 
   private getBaseProperties(): Record<string, unknown> {
     return {
-      app_version: app.getVersion(),
+      app_version: this.version(),
       platform: process.platform,
       arch: os.arch(),
       is_dev: process.argv.includes('--dev'),

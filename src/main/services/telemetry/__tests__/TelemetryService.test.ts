@@ -3,22 +3,20 @@ import os from 'os';
 import path from 'path';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 
-// A new telemetry.json is written under userData, enabled only when packaged.
-const env = vi.hoisted(() => ({ userData: '', realData: 'off' }));
-const app = vi.hoisted(() => ({
-  isPackaged: true,
-  getPath: () => env.userData,
-  getVersion: () => '0.0.0',
-}));
-vi.mock('electron', () => ({ default: {}, app }));
-vi.mock('@main/utils/realData', () => ({ realData: () => env.realData }));
-
 import {
   TelemetryService,
   scrubExceptionEvent,
   type TelemetryServiceDeps,
 } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
+import type { RealData } from '@main/utils/realData';
+
+/** The run each test's service sees: its data folder, packaging and `--real-data`. */
+const env: { userData: string; isPackaged: boolean; realData: RealData } = {
+  userData: '',
+  isPackaged: true,
+  realData: 'off',
+};
 
 /** Every source file of the main process, tests left out. */
 function mainSources(): string[] {
@@ -35,7 +33,14 @@ const client = { capture: captured, captureException: exceptions, shutdown: shut
 const constructed = vi.fn<NonNullable<TelemetryServiceDeps['createClient']>>(() => client);
 
 /** A run of the service, its PostHog client the fake above. */
-const service = () => new TelemetryService({ createClient: constructed });
+const service = () =>
+  new TelemetryService({
+    createClient: constructed,
+    userData: () => env.userData,
+    isPackaged: () => env.isPackaged,
+    version: () => '0.0.0',
+    realData: () => env.realData,
+  });
 
 beforeEach(() => {
   env.userData = mkdtempSync(path.join(os.tmpdir(), 'dash-telemetry-test-'));
@@ -43,6 +48,7 @@ beforeEach(() => {
   captured.mockClear();
   exceptions.mockClear();
   shutdowns.mockClear();
+  env.isPackaged = true;
   env.realData = 'off';
   delete process.env.TELEMETRY_ENABLED;
 });
@@ -52,7 +58,7 @@ afterEach(() => {
 });
 
 function start(isPackaged: boolean) {
-  app.isPackaged = isPackaged;
+  env.isPackaged = isPackaged;
   const telemetry = service();
   telemetry.initialize();
   const config = JSON.parse(readFileSync(path.join(env.userData, 'telemetry.json'), 'utf-8'));
@@ -78,7 +84,7 @@ describe('TelemetryService default', () => {
 describe('TelemetryService guards', () => {
   it('sends nothing from a dev run even when its config says enabled', () => {
     writeConfig(true);
-    app.isPackaged = false;
+    env.isPackaged = false;
     const telemetry = service();
     telemetry.initialize();
     expect(telemetry.isEnabled()).toBe(false);
@@ -88,7 +94,7 @@ describe('TelemetryService guards', () => {
 
   it('sends from a dev run only when TELEMETRY_ENABLED=true asks for it', () => {
     writeConfig(true);
-    app.isPackaged = false;
+    env.isPackaged = false;
     process.env.TELEMETRY_ENABLED = 'true';
     const telemetry = service();
     telemetry.initialize();
@@ -97,7 +103,7 @@ describe('TelemetryService guards', () => {
 
   it('honours the opt-out', () => {
     writeConfig(false);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     expect(telemetry.capture('task_created')).toBe(false);
@@ -108,7 +114,7 @@ describe('TelemetryService guards', () => {
 describe('TelemetryService properties', () => {
   function packaged() {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     captured.mockClear();
@@ -143,7 +149,7 @@ describe('renderer events', () => {
   /** What main sends for `event` as the renderer gave it, or null when it sends nothing. */
   function fromRenderer(event: string, properties?: Record<string, unknown>) {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     captured.mockClear();
@@ -204,7 +210,7 @@ describe('renderer events', () => {
 describe('app_started', () => {
   it('waits for the first window, with its boot time bucketed, once a run', () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     const started = () =>
@@ -220,7 +226,7 @@ describe('app_started', () => {
 describe('captureDaily', () => {
   it('sends an event once a day per key', () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     const props = { command: 'tasks.list', source: 'task' };
@@ -233,7 +239,7 @@ describe('captureDaily', () => {
 describe('claude_contract_drift', () => {
   it('sends the shape of a drift, nothing else', () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     captured.mockClear();
@@ -263,7 +269,7 @@ describe('claude_contract_drift', () => {
 describe('error tracking', () => {
   function packaged() {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     return telemetry;
@@ -325,7 +331,7 @@ describe('app_update_installed', () => {
         lastVersion: '0.0.0-old',
       }),
     );
-    app.isPackaged = true;
+    env.isPackaged = true;
     const first = service();
     first.initialize();
     const installs = () =>
@@ -358,7 +364,7 @@ describe('daily usage', () => {
         usage: { current: { date: '2026-01-01', activeMinutes: 75, peakBusy: 3 }, finished: null },
       }),
     );
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     expect(sent('daily_active_user')[0]!.properties).toMatchObject({
@@ -381,7 +387,7 @@ describe('daily usage', () => {
           usage: { current: { date: '2026-01-01', activeMinutes: 5, peakBusy: 4 }, finished: null },
         }),
       );
-      app.isPackaged = true;
+      env.isPackaged = true;
       const telemetry = service();
       telemetry.initialize();
       telemetry.noteSessions({ live: 7, busy: 2 });
@@ -417,7 +423,7 @@ const events = () => captured.mock.calls.map((c) => (c[0] as { event: string }).
 describe('opting in and out', () => {
   it('starts the client when turned on, and shuts it when turned off', () => {
     writeConfig(false);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     expect(constructed).not.toHaveBeenCalled();
@@ -435,7 +441,7 @@ describe('opting in and out', () => {
 
   it('saves the choice in a dev run but starts no client there', () => {
     writeConfig(false);
-    app.isPackaged = false;
+    env.isPackaged = false;
     const telemetry = service();
     telemetry.initialize();
     telemetry.setEnabled(true);
@@ -445,7 +451,7 @@ describe('opting in and out', () => {
 
   it('saves the choice before initialize, reading the config first', () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.setEnabled(false);
     expect(configOnDisk()).toMatchObject({ instanceId: 'test', enabled: false });
@@ -461,7 +467,7 @@ describe('getStatus', () => {
       realData: false,
     });
     writeConfig(false);
-    app.isPackaged = true;
+    env.isPackaged = true;
     telemetry.initialize();
     process.env.TELEMETRY_ENABLED = 'false';
     env.realData = 'on';
@@ -476,7 +482,7 @@ describe('getStatus', () => {
 describe('opt-outs that win', () => {
   it('TELEMETRY_ENABLED=false keeps a packaged run silent', () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     process.env.TELEMETRY_ENABLED = 'false';
     const telemetry = service();
     telemetry.initialize();
@@ -489,7 +495,7 @@ describe('opt-outs that win', () => {
       path.join(env.userData, 'telemetry.json'),
       JSON.stringify({ instanceId: 'test', enabled: true, lastActiveDate: null, lastVersion: 'x' }),
     );
-    app.isPackaged = true;
+    env.isPackaged = true;
     env.realData = 'on';
     const telemetry = service();
     telemetry.initialize();
@@ -502,7 +508,7 @@ describe('opt-outs that win', () => {
 describe('capture', () => {
   function packaged() {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     captured.mockClear();
@@ -559,7 +565,7 @@ describe('shutdown', () => {
     vi.useFakeTimers();
     try {
       writeConfig(true);
-      app.isPackaged = true;
+      env.isPackaged = true;
       const telemetry = service();
       telemetry.initialize();
       expect(vi.getTimerCount()).toBe(2);
@@ -593,7 +599,7 @@ describe('active minutes', () => {
     vi.setSystemTime(new Date(Date.UTC(2026, 0, 2, 12, 0, 0)));
     try {
       writeConfig(true);
-      app.isPackaged = true;
+      env.isPackaged = true;
       const telemetry = service();
       telemetry.initialize();
       let focused = true;
@@ -618,7 +624,7 @@ describe('active minutes', () => {
     vi.setSystemTime(new Date(Date.UTC(2026, 0, 2, 23, 30, 0)));
     try {
       writeConfig(true);
-      app.isPackaged = true;
+      env.isPackaged = true;
       const telemetry = service();
       telemetry.initialize();
       vi.advanceTimersByTime(60 * 60_000);
@@ -643,7 +649,7 @@ describe('noteSessions', () => {
 
   it('does nothing while telemetry is off', () => {
     writeConfig(false);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     telemetry.noteSessions({ live: 7, busy: 9 });
@@ -652,7 +658,7 @@ describe('noteSessions', () => {
 
   it("saves a new peak of busy sessions for the day's report", async () => {
     writeConfig(true);
-    app.isPackaged = true;
+    env.isPackaged = true;
     const telemetry = service();
     telemetry.initialize();
     telemetry.noteSessions({ live: 4, busy: 3 });
