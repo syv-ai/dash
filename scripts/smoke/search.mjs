@@ -261,5 +261,9 @@ async function agentChecks({ run, type, press, check }) {
     line.marked.includes('memorytoken') && line.file,
     `search: Memory finds a word in an instruction file, its line marked (${JSON.stringify(line)})`,
   );
+  await press(DOWN);
+  const onRow = await run(`await wait(200); return document.activeElement?.dataset?.key ?? null;`);
+  check(onRow === 'i:CLAUDE.md', `search: ↓ in Memory's box goes to its first row (${onRow})`);
+  await run(`field('Search memories')?.focus();`);
   await press(ESCAPE);
 }

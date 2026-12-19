@@ -1,11 +1,12 @@
-import { useDeferredValue, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useMemo, useRef, type ReactNode } from 'react';
 import { AtSign, Brain, FileText, FolderOpen, Link2, List, Trash2 } from 'lucide-react';
 import { MEMORY_INDEX_FILE } from '@shared/memory';
 import type { MemoryEntry, ProjectMemory } from '@shared/memory';
 import type { FileContentSearch } from '@shared/search';
 import { age } from '@shared/time';
 import { copyText, confirm, revealInFolder, revealLabel, useMinuteClock } from '@renderer/platform';
-import { useSectionOpen } from '@renderer/state/ui';
+import { useSectionOpen, useUi } from '@renderer/state/ui';
+import { useRovingList } from '@renderer/ui/hooks';
 import { useListSearch } from '@renderer/state/keyboard';
 import { matchRange, matchRanges, plural, type TextRange } from '@renderer/lib';
 import {
@@ -99,12 +100,69 @@ export function MemoryPane({
     : instructions;
   const indexShown = hasIndex && (!searching || matchRanges(MEMORY_INDEX_FILE, typed).length > 0);
   const memoryCount = groups.reduce((n, g) => n + g.entries.length, 0);
+
+  // One list for the keys, in the order the rows show: the index, each open
+  // group's memories, then the instruction files and their matching lines.
+  const sectionsOpen = useUi((s) => s.sectionsOpen);
+  const opened = (id: string) => sectionsOpen[id] ?? true;
+  const noMemory = entries.length === 0 && !hasIndex;
+  const pathOf = (file: string) => `${dir}/${file}`;
+  const rowsInOrder: { key: string; label: string; open: () => void; current: boolean }[] = [
+    ...(!noMemory && indexShown
+      ? [
+          {
+            key: 'index',
+            label: MEMORY_INDEX_FILE,
+            open: () => onOpenFile(pathOf(MEMORY_INDEX_FILE)),
+            current: activePath === pathOf(MEMORY_INDEX_FILE),
+          },
+        ]
+      : []),
+    ...(noMemory ? [] : groups)
+      .filter((g) => opened(`memory.${g.type}`))
+      .flatMap((g) =>
+        g.entries.map((entry) => ({
+          key: `m:${entry.file}`,
+          label: entry.name,
+          open: () => onOpenFile(pathOf(entry.file)),
+          current: activePath === pathOf(entry.file),
+        })),
+      ),
+    ...(opened('memory.instructions') ? shownInstructions : []).flatMap((path) => [
+      { key: `i:${path}`, label: path, open: () => onOpenFile(path), current: activePath === path },
+      ...(searching ? (linesOf.get(path) ?? []) : []).map((match) => ({
+        key: `l:${path}:${match.line}`,
+        label: '',
+        open: () => onOpenFileAt(path, matchRange(match)),
+        current: false,
+      })),
+    ]),
+  ];
+  const nodes = rowsInOrder.map(({ key, label }) => ({
+    key,
+    depth: 0,
+    focusable: true,
+    ...(label ? { label } : {}),
+  }));
+  const roving = useRovingList({
+    nodes,
+    selectedIndex: rowsInOrder.findIndex((r) => r.current),
+    onShow: (i) => rowsInOrder[i]?.open(),
+    onOpen: (i) => rowsInOrder[i]?.open(),
+  });
+  const { listRef: rovingRef } = roving;
+  const listRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      listRef.current = el;
+      rovingRef(el);
+    },
+    [rovingRef],
+  );
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
   useMemoryShown(projectId, projectPath);
   const now = useMinuteClock();
 
-  const pathOf = (file: string) => `${dir}/${file}`;
   const remove = async (entry: MemoryEntry) => {
     const ok = await confirm({
       message: hasIndex
@@ -117,7 +175,6 @@ export function MemoryPane({
     await deleteMemory(projectPath, entry.file);
   };
 
-  const noMemory = entries.length === 0 && !hasIndex;
   const searchShown = entries.length > 0 || instructions.length > 0;
   return (
     <div ref={keys.offerRef} className="flex min-h-0 flex-1 flex-col">
@@ -141,7 +198,11 @@ export function MemoryPane({
           shortcut={keys.field.shortcut}
         />
       )}
-      <div ref={listRef} className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2">
+      <div
+        ref={listRefs}
+        onKeyDown={roving.onKeyDown}
+        className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2"
+      >
         <div className="px-1.5">
           {notices.map((notice) => (
             <Notice key={notice} className="mx-1 mb-2">
@@ -159,6 +220,7 @@ export function MemoryPane({
           ) : (
             indexShown && (
               <ListRow
+                {...roving.rowProps('index')}
                 size="sm"
                 selected={activePath === pathOf(MEMORY_INDEX_FILE)}
                 leading={<List size={14} strokeWidth={1.8} />}
@@ -199,6 +261,7 @@ export function MemoryPane({
                       >
                         <ContextMenuTrigger asChild>
                           <ListRow
+                            {...roving.rowProps(`m:${entry.file}`)}
                             size="sm"
                             selected={activePath === pathOf(entry.file)}
                             description={
@@ -279,6 +342,7 @@ export function MemoryPane({
             {shownInstructions.map((path) => (
               <div key={path}>
                 <ListRow
+                  {...roving.rowProps(`i:${path}`)}
                   size="sm"
                   selected={activePath === path}
                   leading={<FileText size={14} strokeWidth={1.8} />}
@@ -290,6 +354,7 @@ export function MemoryPane({
                   linesOf.get(path)?.map((match) => (
                     <ListRow
                       key={match.line}
+                      {...roving.rowProps(`l:${path}:${match.line}`)}
                       size="sm"
                       indent={1}
                       leading={<span className="type-caption tabular-nums">{match.line}</span>}
