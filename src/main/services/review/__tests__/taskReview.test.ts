@@ -23,17 +23,18 @@ let comments: DiffCommentsRepo;
 let reviews: TaskReviews;
 let changed: string[];
 
-const draft = (over: Partial<DiffCommentInput> & { id: string }): DiffCommentInput => ({
-  taskId: 't1',
-  filePath: 'src/a.ts',
-  startLine: 2,
-  endLine: 3,
-  text: over.id,
-  sent: false,
-  viewScope: 'pr:github:4',
-  kind: 'comment',
-  ...over,
-});
+const draft = (over: Partial<DiffCommentInput> & { id: string }) =>
+  ({
+    taskId: 't1',
+    filePath: 'src/a.ts',
+    startLine: 2,
+    endLine: 3,
+    text: over.id,
+    sent: false,
+    viewScope: 'pr:github:4',
+    kind: 'comment',
+    ...over,
+  }) as DiffCommentInput;
 
 /** An adapter that posts what `posted` names, then answers with `error`; the PR is at `head`. */
 function target(
@@ -191,6 +192,19 @@ describe('TaskReviews.submit and a PR that moved', () => {
     expect(submit.mock.calls[0]![2].comments.map((c) => c.draftId)).toEqual(['c2']);
     expect(ids()).toEqual(['c1', 'n1', 'other']);
     expect(reviews.getSummary('t1', pr)).toBeNull();
+  });
+
+  it('posts a comment on a whole file written on an older head, as no head moves a file', async () => {
+    comments.upsertFromUser(draft({ id: 'c1', commit: 'H1' }));
+    comments.upsertFromUser(draft({ id: 'f1', commit: 'H1', startLine: null, endLine: null }));
+    const { t, submit } = target(all, undefined, 'H2');
+    expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
+      postedDraftIds: ['f1', 'r1'],
+      heldBackDraftIds: ['c1'],
+    });
+    expect(submit.mock.calls[0]![2].comments).toEqual([
+      { draftId: 'f1', path: 'src/a.ts', startLine: null, endLine: null, body: 'f1' },
+    ]);
   });
 
   it("posts nothing when every comment is held back and there's nothing else to say", async () => {

@@ -2,7 +2,7 @@ import type { DiffComment } from '@shared/diffComments';
 import type { PrRef, PrReviewComment, PrReviewSummary, PrVerdict, SubmitResult } from '@shared/pr';
 import { prScope } from '@shared/prScope';
 import { telemetryService } from '@main/services/telemetry';
-import { isMoved, isPrDraft } from '@shared/diffComments';
+import { anchorOf, isMoved, isPrDraft } from '@shared/diffComments';
 import {
   diffCommentsRepo,
   type AgentDraft,
@@ -123,8 +123,7 @@ export function createTaskReviews({ comments, summaries, changed }: TaskReviewDe
         comments: toPost.map((c) => ({
           draftId: c.id,
           path: c.filePath,
-          startLine: c.startLine,
-          endLine: c.endLine,
+          ...anchorOf(c),
           body: c.text,
         })),
         replies: drafts.replies.map((c) => ({

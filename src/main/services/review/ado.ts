@@ -45,6 +45,7 @@ import {
 import { adoForkBranchUrl, adoForkHead, fetchAdoForkHead } from './adoFork';
 import { adoAuthFailure } from './forgeErrors';
 import { reviewVerdict } from '@shared/prVerdict';
+import { isFileComment, isOnLines, type DiffCommentAnchor } from '@shared/diffComments';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -550,20 +551,24 @@ const ACTIVE = 1;
 const CLOSED = 4;
 const TEXT = 1;
 
-/** A new thread on lines `startLine`–`endLine` of the PR's (right) side. */
+/** A new thread on lines `startLine`–`endLine` of the PR's (right) side, or
+ *  on the file as a whole (a thread context with no positions). */
 export function adoThreadBody(
-  c: { path: string; startLine: number; endLine: number; body: string },
+  c: { path: string; body: string } & DiffCommentAnchor,
   at: { iteration: number; changeTrackingId?: number; lastLineLength: number },
 ): Record<string, unknown> {
+  const filePath = `/${c.path.replace(/^\/+/, '')}`;
   return {
     comments: [{ parentCommentId: 0, content: c.body, commentType: TEXT }],
     status: ACTIVE,
-    threadContext: {
-      filePath: `/${c.path.replace(/^\/+/, '')}`,
-      rightFileStart: { line: c.startLine, offset: 1 },
-      // ADO's own whole-line comments end one past the last character.
-      rightFileEnd: { line: c.endLine, offset: at.lastLineLength + 1 },
-    },
+    threadContext: isFileComment(c)
+      ? { filePath }
+      : {
+          filePath,
+          rightFileStart: { line: c.startLine, offset: 1 },
+          // ADO's own whole-line comments end one past the last character.
+          rightFileEnd: { line: c.endLine, offset: at.lastLineLength + 1 },
+        },
     ...(at.changeTrackingId !== undefined
       ? {
           pullRequestThreadContext: {
@@ -1123,11 +1128,13 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         }
         const lines = new Map<string, string[]>();
         for (const c of s.comments) {
-          if (!lines.has(c.path)) {
+          if (isOnLines(c) && !lines.has(c.path)) {
             const text = await deps.showFile(ctx.cwd, head, c.path).catch(() => '');
             lines.set(c.path, text.split('\n'));
           }
-          const lastLineLength = lines.get(c.path)![c.endLine - 1]?.length ?? 0;
+          const lastLineLength = isOnLines(c)
+            ? (lines.get(c.path)![c.endLine - 1]?.length ?? 0)
+            : 0;
           await deps.request(ado, `${at}/threads`, {
             method: 'POST',
             body: adoThreadBody(c, {

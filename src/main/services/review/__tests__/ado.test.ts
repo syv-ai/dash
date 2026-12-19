@@ -365,6 +365,15 @@ describe('ADO request bodies', () => {
     ).not.toHaveProperty('pullRequestThreadContext');
   });
 
+  it('anchors a thread on a whole file by its path alone', () => {
+    const body = adoThreadBody(
+      { path: 'src/a.ts', startLine: null, endLine: null, body: 'Hm' },
+      { iteration: 11, changeTrackingId: 7, lastLineLength: 0 },
+    );
+    expect(body.threadContext).toEqual({ filePath: '/src/a.ts' });
+    expect(body).toHaveProperty('pullRequestThreadContext.changeTrackingId', 7);
+  });
+
   it("replies under the thread's first comment, and posts the summary closed", () => {
     expect(adoReplyBody('ok', 3)).toEqual({ content: 'ok', parentCommentId: 3, commentType: 1 });
     const thread = (comments: object[]) => ({ comments });
