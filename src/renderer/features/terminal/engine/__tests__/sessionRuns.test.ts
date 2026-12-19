@@ -371,7 +371,7 @@ const detach = (r: ReturnType<typeof rig>) => {
 };
 
 describe('races: start, attach, restart (T1–T5)', () => {
-  it('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
+  it('dispose during restart: no ptyStart after the kill resolves', async () => {
     const r = rig();
     r.hold('kill');
     const run = r.restart();
@@ -384,7 +384,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('armReady');
   });
 
-  it('dispose during an agent restart: no attach client after the session restarts (T1)', async () => {
+  it('dispose during an agent restart: no attach client after the session restarts', async () => {
     const r = rig(agent);
     r.hold('restart');
     const run = r.restart();
@@ -395,7 +395,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('startPty');
   });
 
-  it('two overlapping restarts start the PTY once (T2)', async () => {
+  it('two overlapping restarts start the PTY once', async () => {
     const r = rig();
     r.hold('kill');
     const a = r.restart();
@@ -413,7 +413,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.port.ptyStart).toHaveBeenCalledTimes(2);
   });
 
-  it('dispose during attach: the late start is killed, nothing is written (T3)', async () => {
+  it('dispose during attach: the late start is killed, nothing is written', async () => {
     const r = rig();
     r.hold('start');
     r.hold('kill');
@@ -428,7 +428,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls.filter((c) => c.startsWith('write:') || c === 'finishAttach')).toEqual([]);
   });
 
-  it('detach during attach creates no observer (T3)', async () => {
+  it('detach during attach creates no observer', async () => {
     const r = rig();
     r.hold('mount');
     const run = r.attach(pane);
@@ -439,7 +439,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('observe');
   });
 
-  it('detach during attach leaves the PTY for the next attach to adopt (T3)', async () => {
+  it('detach during attach leaves the PTY for the next attach to adopt', async () => {
     const r = rig();
     r.hold('start');
     const run = r.attach(pane);
@@ -452,7 +452,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('finishAttach');
   });
 
-  it('detach during restart keeps the session held (T4)', async () => {
+  it('detach during restart keeps the session held', async () => {
     const r = rig();
     r.hold('kill');
     const run = r.restart();
@@ -463,7 +463,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     await run;
   });
 
-  it("restart during attach: the attach's late response is ignored (T5)", async () => {
+  it("restart during attach: the attach's late response is ignored", async () => {
     const r = rig();
     r.hold('snapshot');
     const attach = r.attach(pane);

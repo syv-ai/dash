@@ -71,7 +71,7 @@ describe('review modes', () => {
     stop();
   });
 
-  it('a save that fails puts the mode back at once, with one toast (R6)', async () => {
+  it('a save that fails puts the mode back at once, with one toast', async () => {
     api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
     const { useReviewModes, modeOf } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
@@ -116,7 +116,7 @@ describe('review modes', () => {
     expect(toasts.map((t) => t.type)).toEqual(['show', 'dismiss']);
   });
 
-  it('a Retry after a later change does nothing: that change stands (R6)', async () => {
+  it('a Retry after a later change does nothing: that change stands', async () => {
     api.prReviewSetMode = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'db locked' })
@@ -317,7 +317,7 @@ describe('review modes', () => {
     expect(surface.signals[0]!.aborted).toBe(true);
   });
 
-  it('a failed exit puts the task back in the PR main still holds (R6)', async () => {
+  it('a failed exit puts the task back in the PR main still holds', async () => {
     const { useReviewModes, modeOf } = await fresh();
     const { ask, settle, setMode, attach } = useReviewModes.getState();
     settle('t1', gh(4), ask('t1'));
@@ -414,7 +414,7 @@ describe("review mode's surface", () => {
     expect(api.prReviewSetMode).toHaveBeenCalledTimes(2);
   });
 
-  it('entering another PR shows it, and the view asked for if one was (R5)', async () => {
+  it('entering another PR shows it, and the view asked for if one was', async () => {
     const { useReviewModes } = await fresh();
     const { setMode, attach } = useReviewModes.getState();
     setMode('t1', gh(4));
@@ -478,7 +478,7 @@ describe("review mode's surface", () => {
     expect(surface.calls).toEqual([['showPr', 4, { base: 'b', head: 'h2' }]]);
   });
 
-  it('a PR view asked for is called off once the mode ends, moves to another PR, or the surface detaches (R1)', async () => {
+  it('a PR view asked for is called off once the mode ends, moves to another PR, or the surface detaches', async () => {
     const { useReviewModes } = await fresh();
     const { setMode, attach } = useReviewModes.getState();
     const surface = fakeSurface();

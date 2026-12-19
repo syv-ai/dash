@@ -718,7 +718,7 @@ describe('a task session being removed', () => {
   });
 });
 
-describe("the old session's last hook during a restart (M5, not reproduced)", () => {
+describe("the old session's last hook during a restart (not reproduced)", () => {
   // Pinned, not fixed: the old session's SessionEnd fires as `claude stop`
   // ends it, so it lands before the new job's dispatch returns, and that
   // dispatch's busy (a first prompt) comes after it. Only a hook that outlived

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { planRefsIn } from '../planRefs.mjs';
+import { Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { noPlanRefsRule, planRefsIn } from '../planRefs.mjs';
 
 const matches = (text: string) => planRefsIn(text).map((r) => r.match);
 
@@ -30,5 +32,43 @@ describe('planRefsIn', () => {
     'issue #247 and ES2020',
   ])('leaves %j alone', (text) => {
     expect(matches(text)).toEqual([]);
+  });
+});
+
+const linter = new Linter({ configType: 'flat' });
+
+/** The references the rule reports in `code`. */
+function reported(code: string): string[] {
+  const messages = linter.verify(
+    code,
+    {
+      files: ['**/*.ts'],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { comments: { rules: { 'no-plan-refs': noPlanRefsRule } } },
+      rules: { 'comments/no-plan-refs': 'error' },
+    },
+    'src/a.test.ts',
+  );
+  expect(messages.filter((m) => m.fatal)).toEqual([]);
+  return messages.map((m) => /"(.+?)"/.exec(m.message)![1]!);
+}
+
+describe('comments/no-plan-refs', () => {
+  it('reports a reference in a comment', () => {
+    expect(reported('// per D206\nconst a = 1;')).toEqual(['D206']);
+  });
+
+  it.each([
+    ["it('keeps the rail (D206)', () => {});", '(D206)'],
+    ["describe('the rail, per D258', () => {});", 'D258'],
+    ['test(`H4: a language server`, () => {});', 'H4:'],
+    ["it.each([1])('rests (B1) on %s', () => {});", '(B1)'],
+    ["describe.skip('the refactor plan', () => {});", 'refactor plan'],
+  ])('reports a reference in a test title: %s', (code, match) => {
+    expect(reported(code)).toEqual([match]);
+  });
+
+  it('leaves other strings and calls alone', () => {
+    expect(reported("const id = 'D206'; label('(B1)'); it(name, () => {});")).toEqual([]);
   });
 });

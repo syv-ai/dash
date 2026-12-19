@@ -1,4 +1,4 @@
-// A comment says its reason itself, never by a planning log's ID: the logs
+// A comment (or a test's title) says its reason itself, never by a planning log's ID: the logs
 // (decision IDs like D206, batch tags like (B1), "PR-review log …") are
 // private and gitignored, so a reader of the public code can't follow them.
 //
@@ -53,7 +53,25 @@ export function planRefsIn(text) {
   );
 }
 
-/** eslint: no planning reference in a comment. */
+const TEST_CALLS = new Set(['describe', 'it', 'test']);
+
+/** Whether `callee` names a test block: `it`, `describe.skip`, `it.each([…])`. */
+function isTestCall(callee) {
+  if (callee.type === 'Identifier') return TEST_CALLS.has(callee.name);
+  if (callee.type === 'MemberExpression') return isTestCall(callee.object);
+  if (callee.type === 'CallExpression') return isTestCall(callee.callee);
+  return false;
+}
+
+/** A title's text: a string literal, or a template literal's fixed parts. */
+function titleText(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral') return node.quasis.map((q) => q.value.cooked).join(' ');
+  return null;
+}
+
+/** eslint: no planning reference in a comment, or in a test's title, which a
+ *  test run prints as the comment's peer. */
 export const noPlanRefsRule = {
   meta: {
     type: 'problem',
@@ -63,13 +81,20 @@ export const noPlanRefsRule = {
     },
   },
   create(context) {
+    const report = (text, loc) => {
+      for (const { match, what } of planRefsIn(text)) {
+        context.report({ loc, messageId: 'ref', data: { match, what } });
+      }
+    };
     return {
       Program() {
-        for (const comment of context.sourceCode.getAllComments()) {
-          for (const { match, what } of planRefsIn(comment.value)) {
-            context.report({ loc: comment.loc, messageId: 'ref', data: { match, what } });
-          }
-        }
+        for (const comment of context.sourceCode.getAllComments())
+          report(comment.value, comment.loc);
+      },
+      CallExpression(node) {
+        if (!isTestCall(node.callee)) return;
+        const title = titleText(node.arguments[0]);
+        if (title !== null) report(title, node.arguments[0].loc);
       },
     };
   },
