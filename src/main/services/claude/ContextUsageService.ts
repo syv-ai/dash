@@ -116,6 +116,14 @@ class ContextUsageServiceImpl {
     return Object.fromEntries(this.statusLineData);
   }
 
+  /** Forget the model `ptyId`'s status line named, as the job that reported it is gone. */
+  forgetModel(ptyId: string): void {
+    const line = this.statusLineData.get(ptyId);
+    if (!line?.model) return;
+    this.statusLineData.set(ptyId, { ...line, model: undefined });
+    this.scheduleEmit();
+  }
+
   unregister(ptyId: string): void {
     this.statusLineData.delete(ptyId);
     this.scheduleEmit();

@@ -160,6 +160,7 @@ import {
 } from '../ptyManager';
 import { activityMonitor } from '../ActivityMonitor';
 import { isHookTarget } from '../hookTarget';
+import { contextUsageService } from '@main/services/claude';
 
 __setPtyModuleForTest({ spawn: ptySpawn });
 setSessionAccess({ sessionAccess: () => null });
@@ -656,6 +657,35 @@ describe('a lifecycle op during a wake', () => {
     expect(jobsOf(sup.stop)).toEqual(['job-1']);
     expect(sup.remove).not.toHaveBeenCalled();
     expect(stoppedRows).toEqual(['t1']);
+  });
+});
+
+describe("the model a replaced job's status line reported", () => {
+  // A restart rms the job, and the next one may run another model (a model
+  // change restarts): until that job's first status line, its old model is a lie.
+  beforeEach(() => {
+    contextUsageService.stop();
+    contextUsageService.updateFromStatusLine('t1', {
+      context_window: { context_window_size: 1_000_000, current_usage: null },
+      model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' },
+    });
+  });
+  const line = () => contextUsageService.getAllStatusLine()['t1'];
+
+  it('is forgotten on a restart that resumes, which keeps the context usage', async () => {
+    await restartTaskSession('t1');
+    expect(line()?.model).toBeUndefined();
+    expect(line()?.contextUsage.total).toBe(1_000_000);
+  });
+
+  it('is forgotten when the job is removed', async () => {
+    await removeTaskSession('t1');
+    expect(line()?.model).toBeUndefined();
+  });
+
+  it('a stop keeps it: the parked job wakes on the same model', async () => {
+    await stopTaskSession('t1', 'manual');
+    expect(line()?.model).toBe('Sonnet 5.5');
   });
 });
 

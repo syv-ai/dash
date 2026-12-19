@@ -33,3 +33,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tooltips:** Every hover tip is one card in Dash's look, its facts as lines; a cut-off line shows in full only when cut.
 - **Editor:** A file opened from the sidebar just after closing the last tab now stays open, rather than the editor closing.
 - **Notes:** Note and comment cards are wider, and a note's box says "Send to agent" and offers only what it can be.
+- **Tasks:** After a model change the header shows the new model, not the old one.

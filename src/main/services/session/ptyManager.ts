@@ -1128,6 +1128,7 @@ async function removeTaskSessionNow(taskId: string): Promise<void> {
   } finally {
     // Last: a listing during the stop or rm can make the entry again.
     activityMonitor.unregister(taskId);
+    contextUsageService.forgetModel(taskId);
   }
 }
 
@@ -1150,9 +1151,11 @@ async function restartTaskSessionNow(
   opts: { reattach?: boolean; fresh?: boolean; signal?: AbortSignal } = {},
 ): Promise<void> {
   const call = { signal: opts.signal };
-  // The next session reports its own inbox and mode at SessionStart.
+  // The next session reports its own inbox and mode at SessionStart, and its
+  // model at its first status line: it may run another (a model change restarts).
   dropTaskInbox(taskId);
   activityMonitor.clearPermissionMode(taskId);
+  contextUsageService.forgetModel(taskId);
   await killPtyInternal(taskId, { notifyOwner: true, reattach: opts.reattach });
   const task = DatabaseService.getTask(taskId);
   if (!task) return;

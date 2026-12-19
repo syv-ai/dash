@@ -6,6 +6,8 @@ import { useRuntime } from '@renderer/state/runtime';
  * the session is actually running (it follows `/model` switches); until the
  * first status line arrives, a task pinned to a model family shows that
  * family, and a task on the user's default shows nothing rather than a guess.
+ * The family's version isn't guessed either: which model an alias runs is
+ * Claude Code's call, per version, provider and `ANTHROPIC_DEFAULT_*_MODEL`.
  */
 export function headerModelName(
   statusLineModel: string | undefined,
