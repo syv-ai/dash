@@ -14,6 +14,7 @@ vi.mock('../client', () => ({
 }));
 
 import { runMigrations, USER_VERSION } from '../migrate';
+import { DatabaseService } from '../DatabaseService';
 
 const ports = { hasGit: () => false };
 let dir: string;
@@ -31,17 +32,13 @@ const columns = (db: Database.Database, table: string) =>
     (c) => c.name,
   );
 
-/** A fresh db module per test: DatabaseService initializes once per process. */
-async function initialize(shared: 'refuse' | 'backup') {
-  vi.resetModules();
-  const db = await import('..');
-  const start = () =>
-    db.databaseService.initialize({
-      ...ports,
-      shared,
-      watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
-    });
-  return { start };
+/** Open the app's database as a run that shares it with another build. */
+function start(shared: 'refuse' | 'backup'): void {
+  new DatabaseService().initialize({
+    ...ports,
+    shared,
+    watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+  });
 }
 
 beforeEach(() => {
@@ -55,56 +52,53 @@ afterEach(() => {
 
 const backups = () => fs.readdirSync(dir).filter((f) => f.startsWith('app.db.before-migrate-'));
 
-async function refusal(shared: 'refuse' | 'backup'): Promise<unknown> {
-  const { start } = await initialize(shared);
+function refusal(shared: 'refuse' | 'backup'): unknown {
   try {
-    start();
+    start(shared);
   } catch (err) {
     return err;
   }
   return null;
 }
 
-describe('databaseService.initialize on a shared database', () => {
-  it('starts on a database this build already migrated, with no backup', async () => {
+describe('DatabaseService.initialize on a shared database', () => {
+  it('starts on a database this build already migrated, with no backup', () => {
     raw = openMigrated();
-    const { start } = await initialize('refuse');
-    start();
+    start('refuse');
     expect(backups()).toEqual([]);
   });
 
-  it('refuses to migrate an older database, naming what would change, and leaves it as it was', async () => {
+  it('refuses to migrate an older database, naming what would change, and leaves it as it was', () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
-    expect(await refusal('refuse')).toMatchObject({
+    expect(refusal('refuse')).toMatchObject({
       name: 'MigrationRefusedError',
       changes: ['table diff_editor_comments (changed)'],
     });
     expect(columns(raw, 'diff_editor_comments')).not.toContain('revision');
   });
 
-  it('sees a one-time data migration by its user_version bump', async () => {
+  it('sees a one-time data migration by its user_version bump', () => {
     raw = openMigrated();
     raw.pragma('user_version = 0');
-    expect(await refusal('refuse')).toMatchObject({ changes: ['user_version (changed)'] });
+    expect(refusal('refuse')).toMatchObject({ changes: ['user_version (changed)'] });
   });
 
-  it('refuses a database newer than this build, even with --migrate', async () => {
+  it('refuses a database newer than this build, even with --migrate', () => {
     raw = openMigrated();
     raw.pragma(`user_version = ${USER_VERSION + 1}`);
-    expect(await refusal('backup')).toEqual(
+    expect(refusal('backup')).toEqual(
       expect.objectContaining({ message: expect.stringContaining('newer than this build') }),
     );
     expect(backups()).toEqual([]);
   });
 
-  it('backs an older database up beside itself, readable by the user only, before migrating it', async () => {
+  it('backs an older database up beside itself, readable by the user only, before migrating it', () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
-    const { start } = await initialize('backup');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    start();
+    start('backup');
 
     const [backup] = backups().map((f) => path.join(dir, f));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(backup!));
