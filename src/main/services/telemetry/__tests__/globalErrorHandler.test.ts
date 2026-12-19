@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TelemetryService } from '../TelemetryService';
+import { telemetryService } from '../TelemetryService';
 import { reportMainProcessError, installGlobalErrorHandlers } from '../globalErrorHandler';
 
 describe('reportMainProcessError', () => {
@@ -7,7 +7,7 @@ describe('reportMainProcessError', () => {
 
   beforeEach(() => {
     captureException = vi
-      .spyOn(TelemetryService, 'captureException')
+      .spyOn(telemetryService, 'captureException')
       .mockImplementation(() => true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });

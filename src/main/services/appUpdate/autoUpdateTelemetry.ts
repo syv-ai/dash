@@ -1,5 +1,5 @@
 import type { AutoUpdateState } from '@shared/autoUpdate';
-import type { TelemetryEvent } from '@main/services/telemetry';
+import type { TelemetryEvent, TelemetryEventName } from '@main/services/telemetry';
 
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
@@ -54,7 +54,7 @@ export class UpdateTelemetry {
 
   private once(
     key: string,
-    event: string,
+    event: TelemetryEventName,
     properties: TelemetryEvent['properties'],
   ): TelemetryEvent | null {
     if (this.sent.has(key)) return null;

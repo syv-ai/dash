@@ -1,7 +1,7 @@
 import type { DiffComment } from '@shared/diffComments';
 import type { PrRef, PrReviewComment, PrReviewSummary, PrVerdict, SubmitResult } from '@shared/pr';
 import { prScope } from '@shared/prScope';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { isMoved, isPrDraft } from '@shared/diffComments';
 import {
   diffCommentsRepo,
@@ -138,7 +138,7 @@ export function createTaskReviews({ comments, summaries, changed }: TaskReviewDe
         changed(taskId);
       }
       if (!result.error) setSummary(taskId, pr, { body: '', author: 'user' });
-      TelemetryService.capture('pr_review_submitted', {
+      telemetryService.capture('pr_review_submitted', {
         provider: pr.provider,
         verdict,
         comment_count: toPost.length + drafts.replies.length,

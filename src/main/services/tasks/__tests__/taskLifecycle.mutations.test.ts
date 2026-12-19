@@ -28,7 +28,7 @@ vi.mock('@main/services/git', () => ({
   getCurrentBranch: m.getBranch,
   gitDirs: m.gitDirs,
 }));
-vi.mock('@main/services/telemetry', () => ({ TelemetryService: { capture: m.capture } }));
+vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: m.capture } }));
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},

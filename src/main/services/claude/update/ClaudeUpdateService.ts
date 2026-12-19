@@ -26,7 +26,7 @@ import {
   claudeConfigDir,
 } from '@main/services/claude';
 import { DatabaseService } from '@main/db';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkJobState } from '@main/claudeContract/internalSchemas';
@@ -63,7 +63,7 @@ class ClaudeUpdateServiceImpl {
       if (state.installedVersion && state.outdated.length > 0) {
         if (state.installedVersion !== this.reportedUpdate) {
           this.reportedUpdate = state.installedVersion;
-          TelemetryService.capture('claude_update_detected', {
+          telemetryService.capture('claude_update_detected', {
             outdated_count: state.outdated.length,
           });
         }
@@ -95,7 +95,7 @@ class ClaudeUpdateServiceImpl {
   }
 
   restart(mode: ClaudeUpdateMode): void {
-    TelemetryService.capture('claude_update_restart_requested', {
+    telemetryService.capture('claude_update_restart_requested', {
       mode,
       outdated_count: this.controller.getState().outdated.length,
     });

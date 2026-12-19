@@ -176,7 +176,7 @@ export function trackActivity(
     hooks: EventEmitter<HookEventMap>;
     tasks: EventEmitter;
   },
-  capture: (event: string, properties: TelemetryEvent['properties']) => void,
+  capture: (event: TelemetryEvent['event'], properties: TelemetryEvent['properties']) => void,
 ): void {
   const tracker = new ActivityTelemetry();
   sources.hooks.on('wait-opened', (e) => tracker.noteWait(e.ptyId, e.kind));

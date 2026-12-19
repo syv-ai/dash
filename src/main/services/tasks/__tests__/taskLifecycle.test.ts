@@ -122,7 +122,7 @@ vi.mock('@main/utils/watchFolder', () => ({
 }));
 const captured: Array<[string, unknown]> = [];
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
-  TelemetryService: {
+  telemetryService: {
     capture: (event: string, props?: unknown) => captured.push([event, props]),
   },
 }));

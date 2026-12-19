@@ -58,7 +58,7 @@ vi.mock('@main/services/appUpdate', () => ({ autoUpdateService: m.update }));
 vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUpdate }));
 // The renderer's allowlist is the real one: it is the policy under test.
 vi.mock('@main/services/telemetry', async (importOriginal) => ({
-  TelemetryService: m.telemetry,
+  telemetryService: m.telemetry,
   rendererEvent: (await importOriginal<typeof import('@main/services/telemetry')>()).rendererEvent,
 }));
 vi.mock('@main/services/forge', () => ({

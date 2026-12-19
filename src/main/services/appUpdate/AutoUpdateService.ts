@@ -15,7 +15,7 @@ import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import { initialStatus, reduce, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
 import type { TelemetryEvent } from '@main/services/telemetry';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const INITIAL_DELAY_MS = 10 * 1000; // 10 seconds
@@ -108,7 +108,7 @@ export class AutoUpdateService {
     this.updaterOf = deps.updater ?? (() => autoUpdater);
     this.notify = deps.notify ?? ((status) => broadcast('autoUpdate:status', status));
     this.capture =
-      deps.capture ?? ((event) => TelemetryService.capture(event.event, event.properties));
+      deps.capture ?? ((event) => telemetryService.capture(event.event, event.properties));
     // Read when used, as the updater is: the app's instance is built as this module loads.
     this.userData = deps.userData ?? (() => app.getPath('userData'));
     this.version = deps.version ?? (() => app.getVersion());

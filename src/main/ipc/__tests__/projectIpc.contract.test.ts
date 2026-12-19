@@ -30,7 +30,7 @@ vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
-  TelemetryService: { capture: mocks.capture },
+  telemetryService: { capture: mocks.capture },
 }));
 vi.mock('@main/services/tasks/taskLifecycle', () => ({
   deleteProject: mocks.deleteProject,

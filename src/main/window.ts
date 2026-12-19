@@ -1,7 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import * as path from 'path';
 import { ptyRegistry } from '@main/services/session';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
@@ -53,7 +53,7 @@ export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWind
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
-    TelemetryService.captureStarted(process.uptime() * 1_000);
+    telemetryService.captureStarted(process.uptime() * 1_000);
   });
 
   const page = mainWindow.webContents;

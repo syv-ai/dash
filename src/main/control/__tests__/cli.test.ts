@@ -430,6 +430,9 @@ describe('the dashctl script', () => {
       child.stdout.on('data', (d: Buffer) => (stdout += d));
       child.stderr.on('data', (d: Buffer) => (stderr += d));
       child.on('close', (status: number | null) => resolve({ status, stdout, stderr }));
+      // A script that exits before reading stdin (Dash not running) closes the
+      // pipe under the write: EPIPE, which unhandled fails the whole run.
+      child.stdin.on('error', () => {});
       child.stdin.end(input ?? '');
     });
   };

@@ -24,7 +24,7 @@ import {
 } from '@shared/systemHealth';
 import { DatabaseService } from '@main/db';
 import { supervisorService } from '@main/services/session';
-import { TelemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
+import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
@@ -467,7 +467,7 @@ class SystemHealthServiceImpl {
     );
     broadcast('systemHealth:alert', alert);
     if (background) notifyMemoryAlert(alert);
-    TelemetryService.capture('memory_warning_shown', {
+    telemetryService.capture('memory_warning_shown', {
       reason: alert.reason,
       memory_bucket: memoryBucket(alert.totalBytes),
       memory_metric: metric,

@@ -259,7 +259,7 @@ describe('AutoUpdateService by default', () => {
     vi.resetModules();
     vi.doMock('@main/utils/broadcast', () => ({ broadcast }));
     vi.doMock('@main/services/telemetry', () => ({
-      TelemetryService: { capture: telemetryCapture },
+      telemetryService: { capture: telemetryCapture },
     }));
     const { AutoUpdateService: Fresh } = await import('../AutoUpdateService');
     const wired = new Fresh({

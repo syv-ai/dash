@@ -3,7 +3,7 @@ import { promisify } from 'util';
 import { checkVersionOutput } from '@main/claudeContract/cliSchemas';
 import { claudeVersionFor, setInstalledClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 
 const execFileAsync = promisify(execFile);
 
@@ -78,7 +78,7 @@ async function probe(): Promise<ClaudeCliProbe> {
     cache = NOT_FOUND;
     if (!missingSent) {
       missingSent = true;
-      TelemetryService.capture('claude_cli_missing');
+      telemetryService.capture('claude_cli_missing');
     }
   }
   return cache;

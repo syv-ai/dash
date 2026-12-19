@@ -1,6 +1,6 @@
 import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
 import { DatabaseService } from '@main/db';
-import { TelemetryService } from '@main/services/telemetry';
+import { telemetryService } from '@main/services/telemetry';
 import { connectionConfigService } from '@main/services/forge';
 import { getCurrentBranch, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
@@ -58,7 +58,7 @@ export function appTaskPrs(taskId: string): Promise<TaskPrs> {
 /** Enter review mode for `pr` (null exits it). */
 export function appSetReviewMode(taskId: string, pr: PrRef | null): void {
   reviewModeDeps.storeMode(taskId, pr);
-  TelemetryService.capture(
+  telemetryService.capture(
     pr ? 'review_mode_entered' : 'review_mode_exited',
     pr ? { provider: pr.provider } : {},
   );
