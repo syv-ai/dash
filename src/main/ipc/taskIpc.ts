@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { knownTask } from './known';
-import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
+import { createTaskInputSchema, deleteTaskOptionsSchema } from '@shared/ipc/contracts';
 import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '@shared/schemas/task';
 import { TaskService } from '@main/services/tasks';
 import { DatabaseService } from '@main/db';

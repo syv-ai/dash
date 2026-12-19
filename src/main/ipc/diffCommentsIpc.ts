@@ -1,7 +1,11 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { diffCommentInputSchema, diffCommentMoveSchema, diffCommentMovesSchema } from './schemas';
+import {
+  diffCommentInputSchema,
+  diffCommentMoveSchema,
+  diffCommentMovesSchema,
+} from '@shared/ipc/contracts';
 import {
   DraftConflictError,
   diffCommentsRepo,

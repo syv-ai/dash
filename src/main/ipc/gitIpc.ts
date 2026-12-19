@@ -2,7 +2,7 @@ import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { shaSchema } from './schemas';
+import { shaSchema } from '@shared/ipc/contracts';
 import { randomBytes } from 'crypto';
 import {
   GitService,

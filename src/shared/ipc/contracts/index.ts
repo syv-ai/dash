@@ -76,6 +76,16 @@ export {
   wizardContract,
   workspaceConfigContract,
 };
+export {
+  createTaskInputSchema,
+  deleteTaskOptionsSchema,
+  diffCommentInputSchema,
+  diffCommentMoveSchema,
+  diffCommentMovesSchema,
+  projectCheckoutShape,
+  projectInputSchema,
+  shaSchema,
+} from './schemas';
 export { mainSettingSchemas } from './settings';
 export type { WatchKind, WatchTopic } from './watch';
 /** @internal Test seam: a test declares its own channels. */

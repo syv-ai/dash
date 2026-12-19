@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { shaSchema } from './schemas';
+import { shaSchema } from '@shared/ipc/contracts';
 import type { WatchTopicDef } from './watchIpc';
 import {
   listCommitFiles,

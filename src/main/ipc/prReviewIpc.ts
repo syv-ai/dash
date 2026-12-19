@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { projectCheckoutShape } from './schemas';
+import { projectCheckoutShape } from '@shared/ipc/contracts';
 import {
   prContextFor,
   appSetReviewMode,

@@ -4,13 +4,13 @@ import {
   permissionModeSchema,
   taskEffortSchema,
   taskModelSchema,
-} from '@shared/schemas/task';
-import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
+} from '../../schemas/task';
+import { MAX_DIFF_COMMENT_MOVES } from '../../diffComments';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
  * checked, unknown keys pass through so no field the persistence layer expects is
- * silently dropped. One-off argument shapes live inline in each handler module.
+ * silently dropped. One-off argument shapes live in their domain's contract.
  */
 
 /** A commit id, full or abbreviated. Hex only: a revision reaches git as a

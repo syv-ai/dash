@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { projectCheckoutShape } from './schemas';
+import { projectCheckoutShape } from '@shared/ipc/contracts';
 import {
   prContextFor,
   prContextForProject,

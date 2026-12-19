@@ -4,7 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
-import { deleteTaskOptionsSchema, projectInputSchema } from './schemas';
+import { deleteTaskOptionsSchema, projectInputSchema } from '@shared/ipc/contracts';
 import { buildSourceCommand, GitService, RemoteError } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';

@@ -8,7 +8,7 @@ import {
   diffCommentMoveSchema,
   diffCommentMovesSchema,
   projectInputSchema,
-} from '../schemas';
+} from '@shared/ipc/contracts';
 import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
 import { permissionModeSchema } from '@shared/schemas/task';
 
