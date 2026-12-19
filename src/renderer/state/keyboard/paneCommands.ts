@@ -7,6 +7,8 @@ export const TAB_NEXT = 'tab.next';
 export const TAB_PREV = 'tab.prev';
 /** A list's action on the row under its cursor: stage or unstage a file, or in review mark it viewed. */
 export const LIST_ACT = 'list.act';
+/** Into the task sidebar view's search box, its text selected. */
+export const LIST_SEARCH = 'list.search';
 const AGENT = 'agent';
 
 /** A move with no pane that way is inert, so the key still reaches the focused element, but in a terminal. */
@@ -47,6 +49,13 @@ export const paneCommands: readonly Command[] = [
     label: 'Stage file or mark viewed',
     category: 'Git',
     keys: { darwin: ['Meta+Enter'], other: ['Ctrl+Enter'] },
+    panes: ['sidebarList'],
+  },
+  {
+    id: LIST_SEARCH,
+    label: 'Search this view',
+    category: 'Task sidebar',
+    keys: { darwin: ['Meta+f'], other: ['Ctrl+f'] },
     panes: ['sidebarList'],
   },
   {

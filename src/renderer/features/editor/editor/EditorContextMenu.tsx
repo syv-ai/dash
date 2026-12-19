@@ -3,7 +3,7 @@ import { Bot, Copy, FileCode2, Hash, Link2, MessageSquare } from 'lucide-react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { BoundEditor } from '../binding/EditorController';
 import type { ContextClickExtension } from '../binding/extensions/contextClick';
-import type { Compose } from '../paneLayers';
+import type { Compose, NoComment } from '../paneLayers';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -49,8 +49,8 @@ function targetLines(ed: monacoEditor.ICodeEditor, clickedLine: number | null): 
 
 /**
  * Right-click menu for the diff editor: add a comment or a note on the
- * selection or the clicked line (Add comment stays, disabled, outside
- * a PR view); copy a `path:line` reference, the relative or absolute path, or
+ * selection or the clicked line, or on the file (Add comment stays, disabled,
+ * outside a PR view); copy a `path:line` reference, the relative or absolute path, or
  * the selected text. Replaces Monaco's own menu, which is turned off.
  */
 export function EditorContextMenu({ cwd, filePath, editor, click, compose, children }: Props) {
@@ -76,7 +76,7 @@ export function EditorContextMenu({ cwd, filePath, editor, click, compose, child
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="min-w-56">
-        {compose && target?.side === 'modified' && target.lines && (
+        {compose && target?.side === 'modified' && (
           <ComposeItems compose={compose} lines={target.lines} />
         )}
         {target?.lines && (
@@ -112,20 +112,40 @@ export function EditorContextMenu({ cwd, filePath, editor, click, compose, child
   );
 }
 
-function ComposeItems({ compose, lines }: { compose: Compose; lines: LineRange }) {
+const NO_COMMENT: Record<NoComment, string> = {
+  'no-pr': 'Comments need a pull request',
+  'not-in-pr': 'Not changed in this PR',
+};
+
+function ComposeItems({ compose, lines }: { compose: Compose; lines: LineRange | null }) {
+  const off = compose.noComment !== null;
+  // Said once, on the first comment item.
+  const why = compose.noComment && (
+    <span className="type-caption">{NO_COMMENT[compose.noComment]}</span>
+  );
   return (
     <>
-      <ContextMenuItem
-        disabled={!compose.canComment}
-        onSelect={() => compose.onCompose(lines, 'comment')}
-      >
+      {lines && (
+        <>
+          <ContextMenuItem disabled={off} onSelect={() => compose.onCompose(lines, 'comment')}>
+            <MessageSquare size={14} strokeWidth={1.8} className="text-icon" />
+            <span className="flex-1">Add comment here</span>
+            {why}
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => compose.onCompose(lines, 'note')}>
+            <Bot size={14} strokeWidth={1.8} className="text-icon" />
+            Add note here
+          </ContextMenuItem>
+        </>
+      )}
+      <ContextMenuItem disabled={off} onSelect={() => compose.onCompose('file', 'comment')}>
         <MessageSquare size={14} strokeWidth={1.8} className="text-icon" />
-        <span className="flex-1">Add comment here</span>
-        {!compose.canComment && <span className="type-caption">Comments need a pull request</span>}
+        <span className="flex-1">Add comment on file</span>
+        {!lines && why}
       </ContextMenuItem>
-      <ContextMenuItem onSelect={() => compose.onCompose(lines, 'note')}>
+      <ContextMenuItem onSelect={() => compose.onCompose('file', 'note')}>
         <Bot size={14} strokeWidth={1.8} className="text-icon" />
-        Add note here
+        Add note on file
       </ContextMenuItem>
       <ContextMenuSeparator />
     </>

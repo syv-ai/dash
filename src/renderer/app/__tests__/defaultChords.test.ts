@@ -137,9 +137,12 @@ describe('the default chords', () => {
     expect(conflicts(commands.all(), (id) => chordsOf(id, on))).toEqual(new Map());
   });
 
-  it('none is one the terminal owns, but git.stageAll off macOS', () => {
+  // A command that never applies in a terminal (⌘F in the sidebar's list) may
+  // share a key the terminal keeps: the two never meet.
+  it('none that applies in a terminal is one the terminal owns, but git.stageAll off macOS', () => {
     const owned = OSES.flatMap((on) =>
       defaults(on)
+        .filter(({ command }) => !command.panes || command.panes.some((k) => TERMINALS.includes(k)))
         .filter(({ chord }) =>
           [true, false].some(
             (shellOnly) =>

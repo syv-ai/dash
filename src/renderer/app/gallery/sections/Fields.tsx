@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { Input, Select, Slider, Switch, Textarea } from '@renderer/ui/primitives';
-import { SwitchField } from '@renderer/ui/blocks';
-import { Segmented } from '@renderer/ui/components';
+import { SearchField, SwitchField } from '@renderer/ui/blocks';
+import { Highlight, Segmented } from '@renderer/ui/components';
+import { matchRanges } from '@renderer/lib';
 import { noop, Section, Line } from '../GalleryParts';
 
 export function Fields() {
@@ -11,8 +12,9 @@ export function Fields() {
   const [on, setOn] = React.useState(true);
   const [level, setLevel] = React.useState(40);
   const [view, setView] = React.useState<'changed' | 'all' | 'staged'>('changed');
+  const [query, setQuery] = React.useState('store');
   return (
-    <Section title="Input · Textarea · Select · Switch · Slider · Segmented">
+    <Section title="Input · Textarea · Select · Switch · Slider · Segmented · SearchField">
       <Input value={text} onChange={(e) => setText(e.target.value)} aria-label="Branch" />
       <Line>
         <Input placeholder="Placeholder" className="w-40" aria-label="Placeholder" />
@@ -79,6 +81,14 @@ export function Fields() {
           { value: 'staged', label: 'Staged' },
         ]}
       />
+      <SearchField value={query} onChange={setQuery} placeholder="Search files" count="3 files" />
+      <SearchField value="" onChange={noop} placeholder="Search commits" busy />
+      <p className="type-body">
+        <Highlight
+          text="src/state/uiStore.ts"
+          ranges={matchRanges('src/state/uiStore.ts', query)}
+        />
+      </p>
     </Section>
   );
 }

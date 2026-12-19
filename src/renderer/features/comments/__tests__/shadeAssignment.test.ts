@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { assignShades } from '../shadeAssignment';
-import type { DiffComment } from '@shared/diffComments';
+import type { LineComment } from '@shared/diffComments';
 
-function c(over: Partial<DiffComment>): DiffComment {
+function c(over: Partial<LineComment>): LineComment {
   return {
     id: 'x',
     taskId: 't',

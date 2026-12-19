@@ -2,13 +2,14 @@ import type { ComponentProps } from 'react';
 import { BubbleHeader } from './BubbleHeader';
 import { BubbleShell } from './BubbleShell';
 import { CommentInputBar, type ComposerKind } from './CommentInputBar';
-import type { LineRange } from '@shared/lineRange';
+import type { ComposeTarget } from '@renderer/features/editor';
 
 interface Props {
-  range: LineRange;
+  range: ComposeTarget;
   /** The edited comment's text; empty for a fresh draft. */
   initialText: string;
-  tailLeftPx: number;
+  /** Where its tail points; null for none (a draft on the whole file). */
+  tailLeftPx: number | null;
   submitLabel?: string;
   /** A fresh draft's note/comment switch; absent when editing. */
   kind?: ComposerKind;
@@ -38,8 +39,8 @@ export function DraftBubble({
   return (
     <BubbleShell
       shade={1}
-      hasTail
-      tailLeftPx={tailLeftPx}
+      hasTail={tailLeftPx !== null}
+      tailLeftPx={tailLeftPx ?? 0}
       rule={ruleKind ? (ruleKind === 'note' ? 'dashed' : 'solid') : undefined}
     >
       <div className="flex flex-col gap-2">

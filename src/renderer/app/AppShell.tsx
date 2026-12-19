@@ -36,10 +36,10 @@ import {
   INSPECTOR_MAX_PCT,
   inspectorMinSize,
   layout,
-  MAIN_MIN_PX,
   sidebarMinSize,
   useLayout,
 } from './layout/layoutStore';
+import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from './layout/shellFit';
 
 /** The shell group's panels; the task sidebar mounts only with an active task.
  *  Its id stays "changes": the shell's autosave keys the saved sizes by panel
@@ -95,6 +95,7 @@ export function App() {
         orientation="horizontal"
         className="flex-1"
         autoSaveId="shell"
+        groupRef={refs.shellGroup}
         storage={storage.byName}
         panelIds={activeTaskId ? SHELL_PANELS_TASK : SHELL_PANELS}
       >
@@ -104,7 +105,7 @@ export function App() {
           animate={sidebarAnimating}
           defaultSize={startedCollapsed.sidebar ? RAIL_PX : '18%'}
           minSize={sidebarMinPx}
-          maxSize="28%"
+          maxSize={`${LEFT_SIDEBAR_MAX_PCT}%`}
           collapsible
           collapsedSize={RAIL_PX}
           onCollapse={actions.sidebarCollapsed}

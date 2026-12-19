@@ -117,17 +117,23 @@ export function buildSessionSettings(opts: {
  * A dispatch's argv: Dash's flags, the person's extras, then the prompt. An
  * extra naming a flag Dash owns throws ExtraArgsError.
  */
+/** The task's extra arguments, checked: throws ExtraArgsError for any a dispatch refuses. */
+export function checkExtraArgs(extraArgs: string | null | undefined): { args: string[] } {
+  const extra = validateExtraArgs(extraArgs);
+  if (!extra.ok) {
+    const why = extra.error ?? extra.blocked.map(flagNoteText).join(' ');
+    throw new ExtraArgsError(`Extra arguments: ${why} Change them in Task settings.`);
+  }
+  return extra;
+}
+
 export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   // Rule: no variadic flag (`--allowedTools`, …) may come directly before the
   // prompt, or the CLI reads the prompt as one more value and the job starts
   // with none. The prompt itself follows `--`, so one starting with "-" (a
   // markdown bullet) is not parsed as an option, and a variadic extra
   // (`--add-dir a b`) ends there too.
-  const extra = validateExtraArgs(opts.extraArgs);
-  if (!extra.ok) {
-    const why = extra.error ?? extra.blocked.map(flagNoteText).join(' ');
-    throw new ExtraArgsError(`Extra arguments: ${why} Change them in Task settings.`);
-  }
+  const extra = checkExtraArgs(opts.extraArgs);
   const args: string[] = ['--bg', '--name', opts.name];
   // Always explicit: without a flag the user's own `defaultMode` applies,
   // which can be bypassPermissions behind a task Dash shows as Default.
@@ -164,6 +170,52 @@ export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
     args.push('--', opts.prompt);
   }
   return args;
+}
+
+/** What a job starts with: the flags of its dispatch that Dash checks. */
+export interface JobLaunch {
+  /** Its `--settings`; null for none. */
+  settingsFile: string | null;
+  /** Its `--permission-mode` as passed, `bypassPermissions` for
+   *  `--dangerously-skip-permissions`; null for none. Not always a mode Dash names. */
+  permissionMode: string | null;
+}
+
+/** The single-valued flags buildDispatchArgs passes, whose value may start with `-`. */
+const VALUE_FLAGS = new Set([
+  '--name',
+  '--model',
+  '--effort',
+  '--agent',
+  '--append-system-prompt',
+  '--resume',
+]);
+
+/**
+ * What a job starts with, from its `state.json`: `respawnFlags` are the flags
+ * it was dispatched with, which every respawn and wake passes again (2.1.353).
+ * Undefined when the state doesn't say.
+ */
+export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
+  const flags = (state as { respawnFlags?: unknown } | null)?.respawnFlags;
+  if (!Array.isArray(flags) || !flags.every((f) => typeof f === 'string')) return undefined;
+  const words = flags as string[];
+  const launch: JobLaunch = { settingsFile: null, permissionMode: null };
+  // The last one wins, as with any single-valued flag; the prompt follows `--`.
+  for (let i = 0; i < words.length && words[i] !== '--'; i++) {
+    const flag = words[i]!;
+    const [name, inline] =
+      flag.startsWith('--') && flag.includes('=')
+        ? [flag.slice(0, flag.indexOf('=')), flag.slice(flag.indexOf('=') + 1)]
+        : [flag, undefined];
+    const value = () => inline ?? words[++i] ?? null;
+    if (name === '--settings') launch.settingsFile = value();
+    else if (name === '--permission-mode') launch.permissionMode = value();
+    else if (name === '--dangerously-skip-permissions') launch.permissionMode = 'bypassPermissions';
+    else if (VALUE_FLAGS.has(name)) value();
+    else if (name === '--add-dir') while (words[i + 1] && !words[i + 1]!.startsWith('-')) i++;
+  }
+  return launch;
 }
 
 // ── `claude agents --json` ──────────────────────────────────

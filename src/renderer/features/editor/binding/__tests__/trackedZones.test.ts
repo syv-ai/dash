@@ -75,6 +75,25 @@ describe('tracked zones', () => {
     ]);
   });
 
+  it('orders zones after one line by ordinal, and hands a box only to a zone of the same ordinal', () => {
+    const z = mount();
+    z.zones.set([{ ...zone('fileDraft', 0, 150), ordinal: 0 }]);
+    [...z.editor.zones.values()][0]!.onDomNodeTop?.(0);
+    const tookOver = z.zones.set([zone('line1', 0), { ...zone('file', 0, 90), ordinal: 0 }]);
+    expect(tookOver).toEqual(['file']);
+    expect([...z.editor.zones.values()].map((v) => v.ordinal)).toEqual([undefined, 0]);
+  });
+
+  it('makes a zone again when its ordinal changes, as Monaco reads one only as it adds it', () => {
+    const z = mount();
+    z.zones.set([{ ...zone('a', 0), ordinal: 0 }]);
+    z.zones.set([zone('a', 4)]);
+    expect([...z.editor.zones.values()].map((v) => [v.afterLineNumber, v.ordinal])).toEqual([
+      [4, undefined],
+    ]);
+    expect(z.zones.has('a')).toBe(true);
+  });
+
   it('hands out one ref per part and key, holds its element and measures it on request', () => {
     const z = mount();
     const onHeight = vi.fn();

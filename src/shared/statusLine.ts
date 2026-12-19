@@ -3,7 +3,7 @@ import type { RateLimits } from './rateLimits';
 export interface ContextUsage {
   used: number;
   total: number;
-  /** Always equals Math.min(100, Math.max(0, total > 0 ? (used / total) * 100 : 0)).
+  /** Always equals Math.min(100, Math.max(0, (used / total) * 100)); total is never 0.
    *  Pre-computed for rendering convenience; derived from used/total at creation time. */
   percentage: number;
 }
@@ -17,7 +17,8 @@ export interface SessionCost {
 }
 
 export interface StatusLineData {
-  contextUsage: ContextUsage;
+  /** Absent when the line names no context window size. */
+  contextUsage?: ContextUsage;
   cost?: SessionCost;
   rateLimits?: RateLimits;
   model?: string;

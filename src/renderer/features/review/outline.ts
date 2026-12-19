@@ -1,6 +1,7 @@
-import { isPrComment } from '@shared/diffComments';
+import { isPrComment, sortLine } from '@shared/diffComments';
+import { commentPlace } from '@renderer/features/comments';
 import type { CiState, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { FileChange } from '@shared/git';
 import type { TextRange } from '@renderer/lib';
 import type { FileBadges } from '@renderer/features/files';
@@ -8,7 +9,6 @@ import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
 import { placeOrder, treeOrder, type NavStop } from '@renderer/features/files';
 import { plural } from '@renderer/lib';
-import { lineSpan } from '@shared/lineRange';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with
@@ -120,7 +120,7 @@ export interface ThreadGroups {
 const itemPlace = (i: ThreadItem): { path: string; line: number } =>
   i.kind === 'posted'
     ? { path: i.thread.path, line: i.thread.line ?? 0 }
-    : { path: i.draft.filePath, line: i.draft.startLine };
+    : { path: i.draft.filePath, line: sortLine(i.draft) };
 
 /**
  * The Threads tab's groups, each by file and line: open threads with the
@@ -216,21 +216,22 @@ export function threadPlace(t: PrReviewThread): { name: string; dir: string } {
 }
 
 /** Where a draft comment sits, split as `threadPlace` splits a thread's:
- *  "a.ts:3" or "a.ts:3-5", and its folder. */
-export function draftPlace(c: Pick<DiffComment, 'filePath' | 'startLine' | 'endLine'>): {
+ *  "a.ts:3", "a.ts:3-5" or "a.ts (file)", and its folder. */
+export function draftPlace(c: Pick<DiffComment, 'filePath'> & DiffCommentAnchor): {
   name: string;
   dir: string;
 } {
   const slash = c.filePath.lastIndexOf('/');
   return {
-    name: `${c.filePath.slice(slash + 1)}:${lineSpan({ start: c.startLine, end: c.endLine })}`,
+    name: commentPlace(c, c.filePath.slice(slash + 1)),
     dir: slash > 0 ? c.filePath.slice(0, slash) : '',
   };
 }
 
 // ── Drafts and notes ──
 
-/** `items` grouped by file, files in tree order, each file's by line. */
+/** `items` grouped by file, files in tree order, each file's by line (one on
+ *  the whole file first). */
 export function groupByPath<T extends Pick<DiffComment, 'filePath' | 'startLine'>>(
   items: readonly T[],
 ): [string, T[]][] {
@@ -242,7 +243,7 @@ export function groupByPath<T extends Pick<DiffComment, 'filePath' | 'startLine'
   }
   return [...m.entries()]
     .sort(([a], [b]) => treeOrder(a, b))
-    .map(([path, list]) => [path, [...list].sort((a, b) => a.startLine - b.startLine)]);
+    .map(([path, list]) => [path, [...list].sort((a, b) => sortLine(a) - sortLine(b))]);
 }
 
 /** The person's comments and replies for the PR whose draft scope is `scope`. */
@@ -288,8 +289,9 @@ export function reviewTally(
 
 /** A place next/previous thread lands on. */
 /**
- * Every thread drawn on a line and every draft on lines (notes and comments;
- * a reply sits with its thread), in outline order: files in tree order, then line.
+ * Every thread drawn on a line and every draft (notes and comments, one on
+ * the whole file at line 0, ahead of its lines; a reply sits with its thread),
+ * in outline order: files in tree order, then line.
  */
 export function navStops(
   threads: readonly PrReviewThread[],
@@ -299,7 +301,7 @@ export function navStops(
     ...threads.filter(isInlineThread).map((t) => ({ path: t.path, line: t.line!, id: t.id })),
     ...drafts
       .filter((c) => c.replyTo == null)
-      .map((c) => ({ path: c.filePath, line: c.startLine, id: c.id })),
+      .map((c) => ({ path: c.filePath, line: sortLine(c), id: c.id })),
   ].sort(placeOrder);
 }
 

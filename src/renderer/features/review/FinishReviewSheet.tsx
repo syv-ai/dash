@@ -73,11 +73,21 @@ const PR_STATE_LABELS: Record<PrReview['state'], string> = {
  * the summary (a stored draft the agent may have written); right, every thread it posts
  * in, as the Threads tab draws them. Nothing posts from the keyboard.
  */
+/** Why a submit kept comments as drafts, by what it held back. */
+function heldBackWhy(moved: boolean, offPr: boolean): string {
+  const why = [
+    moved &&
+      'Some were written on an older version of the PR, so their lines may be other code now: check the ones marked "PR moved".',
+    offPr && "Some are on files this PR doesn't change any more: move or delete them.",
+  ].filter(Boolean);
+  return `${why.join(' ')} Then post again.`;
+}
+
 export function FinishReviewSheet(props: Props) {
   // Read when a close is asked for, which can come before a re-render.
   const posting = useRef(false);
   return (
-    <Dialog size="nav" onClose={props.onClose} canClose={() => !posting.current}>
+    <Dialog size="wide" onClose={props.onClose} canClose={() => !posting.current}>
       <Sheet {...props} posting={posting} />
     </Dialog>
   );
@@ -101,11 +111,14 @@ function Sheet({
   const { summary, setSummary } = useTaskReview(taskId, review);
   const body = summary?.body ?? '';
   const [error, setError] = useState<{ error: PrWriteError; posted: number } | null>(null);
-  // Line comments written on an older head are held back: they don't count.
-  const { posting: postingDrafts, heldBack } = useMemo(
-    () => splitHeldBack(comments, review.head),
-    [comments, review.head],
-  );
+  // What Submit holds back doesn't count: line comments written on an older
+  // head, and comments on a whole file the PR doesn't change.
+  const {
+    posting: postingDrafts,
+    moved,
+    offPr,
+  } = useMemo(() => splitHeldBack(comments, review), [comments, review]);
+  const heldBack = moved.length + offPr.length;
   const toPost = { comments: postingDrafts.length, summary: body, verdict };
   const forge = providerName(review.provider);
   const items = useMemo(() => postingItems(review.threads, comments), [review, comments]);
@@ -132,10 +145,7 @@ function Sheet({
       const nothing = !r.posted && verdict === 'comment' && !body.trim();
       toast.warning(
         `${nothing ? 'Nothing was posted' : 'Review posted'}. Kept ${plural(n, 'comment')} as drafts`,
-        {
-          description:
-            'Written on an older version of the PR, the lines may be other code now. Check the ones marked "PR moved", then post again.',
-        },
+        { description: heldBackWhy(moved.length > 0, offPr.length > 0) },
       );
       close();
     } else if (r.ok) {
@@ -211,11 +221,12 @@ function Sheet({
             <DetailItem label="Drafts">
               <span className="tabular-nums">{draftsLine(postingDrafts)}</span>
             </DetailItem>
-            {heldBack.length > 0 && (
+            {heldBack > 0 && (
               <DetailItem label="Held back">
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  {plural(heldBack.length, 'comment')}
-                  <MovedBadge from={heldBack[0]!.commit!} />
+                  {plural(heldBack, 'comment')}
+                  {moved[0]?.commit && <MovedBadge from={moved[0].commit} />}
+                  {offPr.length > 0 && <span className="type-caption">Not changed in this PR</span>}
                 </span>
               </DetailItem>
             )}

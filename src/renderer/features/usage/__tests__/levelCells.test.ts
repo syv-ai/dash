@@ -32,6 +32,18 @@ describe('levelCells', () => {
     expect(keys({ contextUsage: undefined })[0]).toEqual(['session', null]);
   });
 
+  it('reads 0% for a session whose context was cleared', () => {
+    // After /clear the status line sends no current usage: a reading of none used.
+    const [session] = levelCells({
+      contextUsage: { used: 0, total: 200_000, percentage: 0 },
+      showSession: true,
+      showLimits: false,
+      now: 0,
+    });
+    expect(session?.pct).toBe(0);
+    expect(session?.tooltip.lines).toContainEqual({ label: 'Used', value: '0%' });
+  });
+
   it('leaves out what the settings hide, and the limits before the account reports them', () => {
     expect(keys({ showSession: false }).map(([k]) => k)).toEqual(['fiveHour', 'sevenDay']);
     expect(keys({ showLimits: false })).toEqual([['session', 20]]);
