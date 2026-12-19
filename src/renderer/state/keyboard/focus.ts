@@ -133,17 +133,28 @@ function forget(task: string | null, into: PaneId): void {
     );
 }
 
+/** Focus sits in a dialog: its focus trap owns where focus goes. */
+const inDialog = (): boolean =>
+  !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
+
 /**
  * Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`, else
- * `orElse`; a newer landing replaces it.
+ * `orElse`; a newer landing replaces it. A dialog holding focus ends it: one
+ * opened without a key or press here (the app menu's Settings) would
+ * otherwise have its focus pulled to the pane behind it, and its trap pull
+ * it back, every retry.
  */
 function land(id: PaneId, orElse?: PaneId): void {
   landing?.cancel();
   landing = null;
-  if (reach(id, true)) return;
+  if (inDialog() || reach(id, true)) return;
   const until = clock.now() + LAND_WAIT_MS;
   const retry = () => {
     landing = null;
+    if (inDialog()) {
+      forget(activeTask(), id);
+      return;
+    }
     if (reach(id, true)) return;
     if (clock.now() >= until) {
       if (!focus.to(id) && orElse !== undefined) focus.to(orElse);
@@ -190,10 +201,6 @@ function shownBoxes(): PaneBox[] {
       : [];
   });
 }
-
-/** Focus sits in a dialog: its focus trap owns where focus goes. */
-const inDialog = (): boolean =>
-  !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
 
 /**
  * Focus the first of `order`, stepping from `from`, that takes it; a pane

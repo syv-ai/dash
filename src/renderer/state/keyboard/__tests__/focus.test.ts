@@ -344,6 +344,27 @@ describe('focus.enter and back', () => {
     vi.advanceTimersByTime(100);
     expect(page.activeElement).toBe(list.items[1]);
   });
+
+  it('a landing leaves focus in a dialog, whether it opened before or while the landing waits', () => {
+    const dialog = new El({ role: 'dialog' });
+    const field = new El();
+    dialog.add(field);
+    page.body!.add(dialog);
+
+    field.focus();
+    focus.resume('t1');
+    pane('agent', 'agentTerminal');
+    vi.advanceTimersByTime(1600);
+    expect(page.activeElement).toBe(field);
+
+    page.activeElement = page.body;
+    focus.enter('editor:0');
+    vi.advanceTimersByTime(100);
+    field.focus();
+    pane('editor:0', 'editor');
+    vi.advanceTimersByTime(1600);
+    expect(page.activeElement).toBe(field);
+  });
 });
 
 describe('what a pane answers', () => {

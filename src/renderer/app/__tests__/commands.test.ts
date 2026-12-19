@@ -289,7 +289,8 @@ describe('commands: Escape goes back before it closes', () => {
     };
     const row = {
       isConnected: true,
-      closest: () => root,
+      // In its pane, and in no dialog or roving list.
+      closest: (selector: string) => (selector === '[data-pane]' ? root : null),
       focus() {
         page().activeElement = row;
         focus.note(row as unknown as Element);
