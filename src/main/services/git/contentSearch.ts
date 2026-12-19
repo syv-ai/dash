@@ -11,7 +11,7 @@ import {
 import { matchRanges } from '@shared/textMatch';
 import { IpcError } from '@main/utils/errors';
 import { gitHost } from './GitHost';
-import { withinGitRepo } from './gitPresence';
+import { hasGit } from './gitPresence';
 import { listPlainFolder } from './plainFolder';
 
 /** git grep's output is cut here; what came before it still lists, as `truncated`. */
@@ -217,13 +217,17 @@ async function readText(abs: string): Promise<string | null> {
   }
 }
 
-/** The lines under `cwd` holding `query`: git's search in a repository, a scan of a plain folder. */
+/**
+ * The lines under `cwd` holding `query`: git's search in a checkout, a scan
+ * of a plain folder, as Dash tells them apart (`hasGit`): a folder inside a
+ * repository is plain, its paths its own.
+ */
 export function searchFolderContents(
   cwd: string,
   query: string,
   paths?: readonly string[],
 ): Promise<FileContentSearch> {
-  return withinGitRepo(cwd)
+  return hasGit(cwd)
     ? searchWorkingTree(cwd, query, paths)
     : searchPlainFolder(cwd, query, `search:files:${cwd}`, paths);
 }

@@ -132,6 +132,11 @@ describe('searchPlainFolder', () => {
     ]);
   });
 
+  it('scans a project that is a folder inside a repository, as Dash lists it, paths its own', async () => {
+    const found = await searchFolderContents(path.join(repo, 'docs'), 'needle');
+    expect(found.files.map((f) => f.path)).toEqual(['ünï.md']);
+  });
+
   it('a newer scan under the same key replaces the one still going', async () => {
     const first = searchPlainFolder(plain, 'needle', 'k');
     const second = searchPlainFolder(plain, 'needle', 'k');
