@@ -140,6 +140,13 @@ describe('the git status watches', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('watches nothing once disposed, so a hold during quit opens no watch', () => {
+    watcher.dispose();
+    watcher.watch('late', repo);
+    expect(watcher.isWatched('late')).toBe(false);
+    expect(watcher.watchCount()).toBe(0);
+  });
+
   it('closes every watch at stop', async () => {
     watcher.watch('x', repo);
     watcher.watch('y', worktree);

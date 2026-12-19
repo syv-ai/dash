@@ -109,6 +109,13 @@ describe('WorkingTreeWatcher', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('watches nothing once disposed, so a hold during quit opens no watch', () => {
+    watcher.dispose();
+    watcher.watch(cwd);
+    expect(watcher.watchCount()).toBe(0);
+    expect(treeWatches()).toHaveLength(0);
+  });
+
   it('counts the folders watched, and closes every one at stop', () => {
     watcher.watch(cwd);
     watcher.watch(process.cwd());

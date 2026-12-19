@@ -48,6 +48,8 @@ export class PortsConfigWatcher {
   private readonly db: NonNullable<PortsConfigWatcherDeps['db']>;
   private readonly setupTask: NonNullable<PortsConfigWatcherDeps['setupTask']>;
   private readonly notify: NonNullable<PortsConfigWatcherDeps['notify']>;
+  // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
+  private closed = false;
 
   constructor(deps: PortsConfigWatcherDeps = {}) {
     this.db = deps.db ?? DatabaseService;
@@ -62,7 +64,7 @@ export class PortsConfigWatcher {
    * yet is waited for.
    */
   watch(taskId: string, worktreePath: string): void {
-    if (this.watches.has(taskId) || this.retired.has(taskId)) return;
+    if (this.closed || this.watches.has(taskId) || this.retired.has(taskId)) return;
     const close = watchFolder(path.join(worktreePath, DASH_DIR), {
       debounceMs: DEBOUNCE_MS,
       ignore: (rel) => rel !== PORTS_FILE,
@@ -92,8 +94,9 @@ export class PortsConfigWatcher {
     this.watches.delete(taskId);
   }
 
-  /** Close every watch (quit). */
+  /** Close every watch, and open none from here on (quit). */
   dispose(): void {
+    this.closed = true;
     for (const close of this.watches.values()) close();
     this.watches.clear();
   }

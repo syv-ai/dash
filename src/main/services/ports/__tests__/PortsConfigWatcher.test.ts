@@ -204,4 +204,15 @@ describe('PortsConfigWatcher lifecycle', () => {
     events.off('ports:config', handler);
     expect(heard).toEqual([]);
   }, 15_000);
+
+  it('watches nothing once disposed, so a hold during quit opens no watch', async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    watcher.dispose();
+    watcher.watch('tH', worktree);
+    await settleWatch();
+    const wait = waitForConfigEvent('tH', 2600);
+    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
+    expect(await wait).toBe(false);
+  }, 15_000);
 });
