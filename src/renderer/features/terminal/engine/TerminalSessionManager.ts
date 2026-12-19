@@ -39,6 +39,7 @@ import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
+import { CursorBlink } from './cursorBlink';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -110,6 +111,7 @@ export class TerminalSessionManager {
   // WebGL renderer while shown (see WebglLifecycle). Null for terminals that
   // always use xterm's DOM renderer (see createGpu).
   private readonly gpu: WebglLifecycle<WebglAddon> | null;
+  private readonly cursorBlink: CursorBlink;
   private stopCanvasRepaint: () => void = () => {};
   // The DOM renderer (shell-only sessions, every terminal on Linux, and any
   // terminal whose WebGL isn't loaded) lays glyphs at the font's real
@@ -173,7 +175,8 @@ export class TerminalSessionManager {
       // Shell-only sessions sit on the right pane's glass, which shows through.
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
-      cursorBlink: true,
+      // Blinks only after a key or focus (`CursorBlink`).
+      cursorBlink: false,
       // OSC 8 links of any scheme go to the opener with the text they show:
       // main asks when that text names another target, since only main knows
       // the real path, the host and the task root to classify it.
@@ -185,6 +188,9 @@ export class TerminalSessionManager {
       },
     });
 
+    this.cursorBlink = new CursorBlink((blink) => {
+      this.terminal.options.cursorBlink = blink;
+    });
     this.fitAddon = new FitAddon();
     this.searchAddon = new SearchAddon();
 
@@ -405,6 +411,7 @@ export class TerminalSessionManager {
     if (!this.opened) {
       this.terminal.open(container);
       this.opened = true;
+      this.terminal.textarea?.addEventListener('focus', () => this.cursorBlink.wake());
       const bg = this.effectiveTheme(resolveTheme(this.themeId, this.isDark)).background;
       if (this.terminal.element && bg) {
         this.terminal.element.style.backgroundColor = bg;
@@ -564,6 +571,7 @@ export class TerminalSessionManager {
     void this.port.ptyKill(this.id);
     this.stopCanvasRepaint();
     this.gpu?.dispose(); // frees the WebGL context now, not at GC
+    this.cursorBlink.dispose();
     this.terminal.dispose();
   }
 
@@ -744,6 +752,7 @@ export class TerminalSessionManager {
   }
 
   writeInput(data: string) {
+    this.cursorBlink.wake();
     this.port.ptyInput({ id: this.id, data });
   }
 
