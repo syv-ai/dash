@@ -43,10 +43,10 @@ const watch = (projects: WatchedProject[]) => watcher.start(projects);
 const quiet = () => new Promise((r) => setTimeout(r, 600));
 
 /** A plain (non-git) project folder, and the memory folder Claude would give it. */
-async function project(name: string): Promise<{ id: string; path: string; dir: string }> {
+async function project(name: string): Promise<WatchedProject & { dir: string }> {
   const p = path.join(tmp, name);
   fs.mkdirSync(p);
-  return { id: name, path: p, dir: await resolveMemoryDir(p) };
+  return { id: name, path: p, isGitRepo: false, dir: await resolveMemoryDir(p) };
 }
 
 beforeEach(() => {
@@ -149,15 +149,56 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const sub = path.join(repo, 'sub');
     fs.mkdirSync(sub, { recursive: true });
     execFileSync('git', ['init', '-q'], { cwd: repo });
-    const p = { id: 'sub', path: sub };
+    const p = { id: 'sub', path: sub, isGitRepo: false };
     await watch([p]);
     const before = watcher.watchedDir('sub');
     expect(before).toBe(await resolveMemoryDir(repo));
-    // …until it becomes a repository of its own (its save re-syncs).
+    // …until it becomes a repository of its own (its save, with the flag flipped, re-syncs).
     execFileSync('git', ['init', '-q'], { cwd: sub });
-    await watcher.sync([p]);
+    await watcher.sync([{ ...p, isGitRepo: true }]);
     expect(watcher.watchedDir('sub')).toBe(await resolveMemoryDir(sub));
     expect(watcher.watchedDir('sub')).not.toBe(before);
+  });
+
+  it('resolves a project again only when its path or its git changed', async () => {
+    const resolved: string[] = [];
+    watcher.dispose();
+    watcher = new MemoryWatcher({
+      notify: (id) => seen.push(id),
+      resolveMemoryDir: (projectPath) => {
+        resolved.push(projectPath);
+        return resolveMemoryDir(projectPath);
+      },
+    });
+    const a = await project('a');
+    const b = await project('b');
+    await watch([a, b]);
+    await watcher.sync([a, b]);
+    await watcher.sync([a, b]);
+    expect(resolved).toEqual([a.path, b.path]);
+    await watcher.sync([{ ...a, isGitRepo: true }, b]);
+    expect(resolved).toEqual([a.path, b.path, a.path]);
+  });
+
+  it('closes the watch of a project whose new path cannot be resolved', async () => {
+    const a = await project('a');
+    fs.mkdirSync(a.dir, { recursive: true });
+    watcher.dispose();
+    const unreadable = path.join(tmp, 'unreadable');
+    watcher = new MemoryWatcher({
+      notify: (id) => seen.push(id),
+      resolveMemoryDir: async (projectPath) => {
+        if (projectPath === unreadable) throw new Error('git failed');
+        return resolveMemoryDir(projectPath);
+      },
+    });
+    await watch([a]);
+    await watcher.sync([{ ...a, path: unreadable }]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+    expect(watcher.watchCount()).toBe(0);
+    fs.writeFileSync(path.join(a.dir, 'old-folder.md'), 'x');
+    await quiet();
+    expect(seen).toEqual([]);
   });
 
   it('counts the projects watched', async () => {
