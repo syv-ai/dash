@@ -117,6 +117,12 @@ describe('TelemetryService properties', () => {
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
   });
 
+  it('keeps the memory metric the memory warning reports', async () => {
+    const t = await packaged();
+    t.capture('memory_warning_shown', { reason: 'threshold', memory_metric: 'footprint' });
+    expect(props()).toMatchObject({ reason: 'threshold', memory_metric: 'footprint' });
+  });
+
   it('drops the old free-text exception properties from plain capture', async () => {
     const t = await packaged();
     t.capture('task_created', { $exception_message: 'x', error_message: 'y' });

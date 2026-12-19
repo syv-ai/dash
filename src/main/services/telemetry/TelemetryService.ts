@@ -161,6 +161,7 @@ const ALLOWED_PROPERTIES = new Set([
   'command',
   'language_id',
   'memory_bucket',
+  'memory_metric',
   'count',
   'boot_duration_bucket',
 ]);
