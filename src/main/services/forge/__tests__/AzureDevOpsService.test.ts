@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AzureDevOpsService } from '../AzureDevOpsService';
+
+const config = {
+  organizationUrl: 'https://dev.azure.com/org/',
+  project: 'My Proj',
+  auth: { kind: 'pat' as const, pat: 'p' },
+};
+const PROJECT = 'https://dev.azure.com/org/My%20Proj';
+
+/** One request the fake Azure DevOps saw: its method, URL past the project and body. */
+interface Seen {
+  method: string;
+  path: string;
+  body: unknown;
+  contentType: string | null;
+}
+
+let seen: Seen[];
+
+/** Answers each request with the first route its path (past the organization) starts with; 404 otherwise. */
+function serve(routes: Record<string, unknown>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string>;
+      const path = url
+        .replace('https://dev.azure.com/org/', '')
+        .replace(/[?&]api-version=[^&]*$/, '');
+      seen.push({
+        method: init.method ?? 'GET',
+        path,
+        body: init.body ? JSON.parse(init.body as string) : undefined,
+        contentType: headers['Content-Type'] ?? null,
+      });
+      const key = Object.keys(routes).find((k) => path.startsWith(k));
+      if (key === undefined) return new Response('', { status: 404 });
+      return new Response(JSON.stringify(routes[key]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }),
+  );
+}
+
+const workItem = (id: number, title: string, parent?: number) => ({
+  id,
+  fields: {
+    'System.Title': title,
+    'System.State': 'Active',
+    'System.WorkItemType': 'Task',
+    'System.AssignedTo': { displayName: 'Ada' },
+    'System.Tags': 'a; b',
+  },
+  _links: { html: { href: `https://ado/wi/${id}` } },
+  relations: parent
+    ? [
+        {
+          rel: 'System.LinkTypes.Hierarchy-Reverse',
+          url: `https://ado/_apis/wit/workItems/${parent}`,
+        },
+      ]
+    : [],
+});
+
+beforeEach(() => {
+  seen = [];
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('AzureDevOpsService work items', () => {
+  it('tries a number as an id first, with its parents up the chain', async () => {
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
+      'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
+    });
+    const [item] = await AzureDevOpsService.searchWorkItems(config, '#12');
+    expect(item).toMatchObject({
+      id: 12,
+      title: 'Fix',
+      state: 'Active',
+      type: 'Task',
+      url: 'https://ado/wi/12',
+      assignedTo: 'Ada',
+      tags: ['a', 'b'],
+    });
+    expect(item!.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
+    expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
+  });
+
+  it("falls back to a title search when the id doesn't exist, keeping only safe characters", async () => {
+    serve({
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
+    });
+    expect((await AzureDevOpsService.searchWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
+    await AzureDevOpsService.searchWorkItems(config, "it's <bad>");
+    const queries = seen.filter((s) => s.method === 'POST').map((s) => s.body);
+    expect(queries).toEqual([
+      {
+        query:
+          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
+      },
+      {
+        query:
+          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS 'its bad' ORDER BY [System.ChangedDate] DESC",
+      },
+    ]);
+  });
+
+  it('lists open items for an empty query, and none when nothing matches', async () => {
+    serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
+    expect(await AzureDevOpsService.searchWorkItems(config, ' ')).toEqual([]);
+    expect(seen[0]!.body).toEqual({
+      query:
+        "SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC",
+    });
+  });
+
+  it('reads one work item, and refuses one that is missing', async () => {
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One')] },
+      'My%20Proj/_apis/wit/workitems?ids=4&': { value: [] },
+    });
+    expect((await AzureDevOpsService.getWorkItem(config, 3)).title).toBe('One');
+    await expect(AzureDevOpsService.getWorkItem(config, 4)).rejects.toThrow(
+      'Work item 4 not found',
+    );
+  });
+
+  it("comments the branch in the item's history as a JSON patch", async () => {
+    serve({ 'My%20Proj/_apis/wit/workitems/9': {} });
+    await AzureDevOpsService.postBranchComment(config, 9, 'feat/x');
+    await AzureDevOpsService.postBranchComment(config, 9, 'feat/x', false);
+    expect(seen.map((s) => [s.method, s.path, s.contentType, s.body])).toEqual([
+      [
+        'PATCH',
+        'My%20Proj/_apis/wit/workitems/9',
+        'application/json-patch+json',
+        [
+          {
+            op: 'add',
+            path: '/fields/System.History',
+            value: 'A task branch has been created for this work item:\n\n<code>feat/x</code>',
+          },
+        ],
+      ],
+      [
+        'PATCH',
+        'My%20Proj/_apis/wit/workitems/9',
+        'application/json-patch+json',
+        [
+          {
+            op: 'add',
+            path: '/fields/System.History',
+            value:
+              'A task is working on this work item on an existing branch:\n\n<code>feat/x</code>',
+          },
+        ],
+      ],
+    ]);
+  });
+});
+
+describe('AzureDevOpsService connection', () => {
+  it("tests a connection against the project's queries", async () => {
+    serve({ 'My%20Proj/_apis/wit/queries': {} });
+    await AzureDevOpsService.testConnection(config);
+    expect(seen.map((s) => s.path)).toEqual(['My%20Proj/_apis/wit/queries']);
+    serve({});
+    await expect(AzureDevOpsService.testConnection(config)).rejects.toThrow();
+  });
+
+  it('has a credential whenever a PAT is saved, asking no one', async () => {
+    serve({});
+    expect(await AzureDevOpsService.hasCredential(config)).toBe(true);
+    expect(seen).toEqual([]);
+  });
+});
+
+describe('AzureDevOpsService.getPullRequestChecks', () => {
+  it("reads the PR's policy evaluations and statuses, leaving out what can't be read", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': {
+        value: [
+          {
+            configuration: {
+              type: { id: 'cbdc66da-9728-4af8-aada-9a5a32e4a226', displayName: 'Status' },
+            },
+            status: 'rejected',
+            context: { buildId: 77 },
+          },
+        ],
+      },
+    });
+    const checks = await AzureDevOpsService.getPullRequestChecks(config, 'my repo', 8, 'P1');
+    expect(seen.map((s) => s.path)).toEqual([
+      `My%20Proj/_apis/policy/evaluations?artifactId=${encodeURIComponent('vstfs:///CodeReview/CodeReviewId/P1/8')}`,
+      'My%20Proj/_apis/git/repositories/my%20repo/pullRequests/8/statuses',
+    ]);
+    expect(checks).not.toEqual([]);
+    expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
+  });
+
+  it('asks for no evaluations without the project id', async () => {
+    serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
+    await AzureDevOpsService.getPullRequestChecks(config, 'r', 8, undefined);
+    expect(seen.map((s) => s.path)).toEqual([
+      'My%20Proj/_apis/git/repositories/r/pullRequests/8/statuses',
+    ]);
+  });
+});
