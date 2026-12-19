@@ -194,6 +194,7 @@ export function runMigrations(
   addColumn('tasks', 'total_tokens', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('tasks', 'total_cost_usd', 'REAL NOT NULL DEFAULT 0');
   addColumn('tasks', 'tokens_backfilled_at', 'TEXT');
+  // Stamp a fresh database (0) with USER_VERSION, which the shared-data guard compares against.
   if ((rawDb.pragma('user_version', { simple: true }) as number) < 1) {
     rawDb.pragma('user_version = 1');
   }

@@ -2,7 +2,7 @@
 // (decision IDs like D206, batch tags like (B1), "PR-review log …") are
 // private and gitignored, so a reader of the public code can't follow them.
 //
-//   node scripts/guard/planRefs.mjs   checks scripts/ and the Markdown and HTML the repo ships
+//   node scripts/guard/planRefs.mjs   checks scripts/ (comments and test titles) and the Markdown and HTML the repo ships
 //   (src/ is checked by the eslint rule below, so an agent's edit hears it at once)
 
 import { execFileSync } from 'node:child_process';
@@ -23,8 +23,12 @@ const PATTERNS = [
   // A log by name: "PR-review log", "refactor plan", "UI-overhaul log", "UI plan U2a".
   [/\b(?:PR-review|refactor|UI-overhaul|UI|perf|races?|fix)[ -](?:plan|log)\b/gi, 'a planning log'],
   [/\bdocs\/plans\b|\bdesign-decisions\b/g, 'the planning logs'],
-  // A batch or finding tag in brackets or after a comma: (B1), (H4), [provisional, C5], (S2/S3).
-  [/[([,]\s*[A-Z]{1,2}\d{1,3}[a-z]?(?:\s*\/\s*[A-Z]{1,2}\d{1,3}[a-z]?)*\s*[)\],:]/g, 'a plan tag'],
+  // A batch or finding tag in brackets or after a comma: (B1), (H4), [provisional, C5],
+  // (S2/S3), (T1–T5).
+  [
+    /[([,]\s*[A-Z]{1,2}\d{1,3}[a-z]?(?:\s*[/–-]\s*[A-Z]{1,2}\d{1,3}[a-z]?)*\s*[)\],:]/g,
+    'a plan tag',
+  ],
   // A run of tags: S2/S3/H2/H3.
   [/\b[A-Z]\d{1,2}(?:\/[A-Z]\d{1,2})+\b/g, 'a run of plan tags'],
   // A tag opening a comment line: "H4: a language server …".
@@ -134,12 +138,24 @@ const scriptComment = (line) => {
   return m ? (m[1] ?? m[2] ?? '') : null;
 };
 
+/** A test title opening on the line: `it('…'`, `describe.skip("…"`, `it.each([…])(`…``. */
+const TEST_TITLE =
+  /\b(?:describe|it|test)(?:\.\w+)*(?:\([^()]*\))?\(\s*(['"`])((?:\\.|(?!\1).)*)\1/;
+
+/** What a script line says to a reader: its comment and a test title on it, as the
+ *  eslint rule reads them in src. */
+export function scriptLineTexts(line) {
+  const comment = scriptComment(line);
+  const title = TEST_TITLE.exec(line)?.[2];
+  return [comment, title].filter((t) => t != null);
+}
+
 /** Every planning reference outside src, as `file:line  match (what)`. */
 export function planRefsOutsideSrc() {
   const files = shippedFiles().flatMap((f) => {
-    if (SCRIPT_DIR.test(f) && SCRIPT_FILE.test(f)) return [[f, scriptComment]];
+    if (SCRIPT_DIR.test(f) && SCRIPT_FILE.test(f)) return [[f, scriptLineTexts]];
     if (MARKDOWN.has(f) || (MARKDOWN_DIR.test(f) && PAGE_FILE.test(f))) {
-      return [[f, (line) => line]];
+      return [[f, (line) => [line]]];
     }
     return [];
   });
@@ -152,10 +168,10 @@ export function planRefsOutsideSrc() {
       continue;
     }
     lines.forEach((line, i) => {
-      const text = textOf(line);
-      if (text === null) return;
-      for (const { match, what } of planRefsIn(text)) {
-        out.push(`${relative(ROOT, join(ROOT, file))}:${i + 1}  "${match}" (${what})`);
+      for (const text of textOf(line)) {
+        for (const { match, what } of planRefsIn(text)) {
+          out.push(`${relative(ROOT, join(ROOT, file))}:${i + 1}  "${match}" (${what})`);
+        }
       }
     });
   }

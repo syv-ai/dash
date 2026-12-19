@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { noPlanRefsRule, planRefsIn } from '../planRefs.mjs';
+import { noPlanRefsRule, planRefsIn, scriptLineTexts } from '../planRefs.mjs';
 
 const matches = (text: string) => planRefsIn(text).map((r) => r.match);
 
@@ -17,6 +17,8 @@ describe('planRefsIn', () => {
     ['the S2/S3/H2/H3 runs', ['S2/S3/H2/H3']],
     [' H4: a language server is not an agent', ['H4:']],
     ['see docs/plans for it', ['docs/plans']],
+    ['races: start, attach (T1–T5)', ['(T1–T5)']],
+    ['the rail (H2-H4) stays', ['(H2-H4)']],
   ])('finds the reference in %j', (text, expected) => {
     expect(matches(text)).toEqual(expected);
   });
@@ -70,5 +72,17 @@ describe('comments/no-plan-refs', () => {
 
   it('leaves other strings and calls alone', () => {
     expect(reported("const id = 'D206'; label('(B1)'); it(name, () => {});")).toEqual([]);
+  });
+});
+
+describe('scriptLineTexts', () => {
+  it.each([
+    ["  it('keeps the rail (D206)', () => {", ['keeps the rail (D206)']],
+    ['describe.skip("the rail", () => { // per D258', ['per D258', 'the rail']],
+    ["  it.each([1, 2])('rests on %s', (n) => {", ['rests on %s']],
+    ['test(`H4: a server`, () => {});', ['H4: a server']],
+    ["const label = 'D206';", []],
+  ])('reads %j as %j', (line, texts) => {
+    expect(scriptLineTexts(line)).toEqual(texts);
   });
 });

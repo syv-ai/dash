@@ -3,7 +3,7 @@
 // a browser because Node has no DOM: vitest here has no DOM environment, and
 // what they pin (Radix's layers, focus scopes, pointer-events, animationend)
 // only a browser does. Most drive the gallery's live dialog (`Dialogs` in
-// app/gallery/Gallery.tsx) by its labels and read what happened from its log
+// app/gallery/sections/Dialogs.tsx) by its labels and read what happened from its log
 // line; What's new runs in the app.
 //
 // Keys and presses go through CDP's Input domain, so they are trusted events

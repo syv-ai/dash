@@ -370,7 +370,7 @@ const detach = (r: ReturnType<typeof rig>) => {
   r.hide();
 };
 
-describe('races: start, attach, restart (T1–T5)', () => {
+describe('races: start, attach, restart', () => {
   it('dispose during restart: no ptyStart after the kill resolves', async () => {
     const r = rig();
     r.hold('kill');

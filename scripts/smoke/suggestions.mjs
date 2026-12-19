@@ -3,7 +3,7 @@
 // page helpers. In the app, the `/` list of New task's context prompt, over
 // the two commands the fixture gives the user's Claude Code config; in the
 // gallery, the reply composer's @mentions inside a modal (`Mentions` in
-// app/gallery/Gallery.tsx), which counts its cancels.
+// app/gallery/sections/Mentions.tsx), which counts its cancels.
 //
 // Keys, text and presses go through CDP's Input domain, so they are trusted
 // events with the browser's own focus and click rules.
