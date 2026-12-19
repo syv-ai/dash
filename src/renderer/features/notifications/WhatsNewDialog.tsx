@@ -78,20 +78,20 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
             </div>
           </DialogDescription>
         </div>
-        <section className="grid gap-2.5 px-5 pt-5">
-          <div
-            className="flex items-baseline gap-2 animate-reveal"
-            style={{ '--i': place(3) } as CSSProperties}
-          >
-            <h3 className="type-heading">What you do now</h3>
-            {latest.steps.length > 0 && (
+        {latest.steps.length > 0 && (
+          <section className="grid gap-2.5 px-5 pt-5">
+            <div
+              className="flex items-baseline gap-2 animate-reveal"
+              style={{ '--i': place(3) } as CSSProperties}
+            >
+              <h3 className="type-heading">What you do now</h3>
               <span className="type-caption ml-auto tabular-nums">
                 {plural(latest.steps.length, 'step')}, each only if you use it
               </span>
-            )}
-          </div>
-          <Steps steps={latest.steps} from={4} />
-        </section>
+            </div>
+            <Steps steps={latest.steps} from={4} />
+          </section>
+        )}
         {earlier.map((note) => (
           <EarlierRelease key={note.version} note={note} />
         ))}
@@ -129,21 +129,12 @@ function EarlierRelease({ note }: { note: ReleaseNote }) {
   );
 }
 
-/** A note's steps keyed by area; rising in from place `from` when given. Under
- *  a narrow card the area stacks over its text. */
+/** A note's steps keyed by area, or nothing when it asks none; rising in from
+ *  place `from` when given. Under a narrow card the area stacks over its text. */
 function Steps({ steps, from }: { steps: ReleaseStep[]; from?: number }) {
   const rises = from !== undefined;
   const at = (i: number) => place((from ?? 0) + i);
-  if (steps.length === 0) {
-    return (
-      <p
-        className={cn('type-body', rises && 'animate-reveal')}
-        style={{ '--i': at(0) } as CSSProperties}
-      >
-        Nothing to do this time.
-      </p>
-    );
-  }
+  if (steps.length === 0) return null;
   return (
     <ul className="grid gap-2.5">
       {steps.map((step, i) => (
