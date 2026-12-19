@@ -16,9 +16,13 @@ import { fixturePlan } from '../fixture.mjs';
 import { FAKE_ADO_PR, FAKE_ADO_TENANT, startFakeAdo } from '../fakeAdo.mjs';
 import { azToken, forgetAzAnswers } from '@main/services/forge/azCli';
 import { orgTenant } from '@main/services/forge/adoTenant';
-import { adoPrListQuery, adoRequest, mapAdoPrList } from '@main/services/forge';
+import {
+  adoPrListQuery,
+  adoRequest,
+  checkGithubAvailableAfresh,
+  mapAdoPrList,
+} from '@main/services/forge';
 import { githubBranchPrsFrom } from '@main/services/forge/githubPr';
-import { GithubService } from '@main/services/forge';
 import { parseAgentsJson } from '@main/services/session/supervisorSession';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
@@ -102,9 +106,9 @@ describe.skipIf(process.platform === 'win32')('the gh stub', () => {
   });
 
   it('reads as signed out to the check Dash makes, and signed in once flagged, with PR #7', async () => {
-    expect(await GithubService.checkAvailableAfresh()).toBe(false);
+    expect(await checkGithubAvailableAfresh()).toBe(false);
     writeFileSync(join(dir, GH_SIGNED_IN_FLAG), '');
-    expect(await GithubService.checkAvailableAfresh()).toBe(true);
+    expect(await checkGithubAvailableAfresh()).toBe(true);
     const listed = execFileSync(join(dir, 'gh'), ['pr', 'list', '--json', 'x'], {
       encoding: 'utf8',
     });

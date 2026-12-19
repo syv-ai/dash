@@ -31,7 +31,7 @@ vi.mock('@main/services/git', () => ({
 vi.mock('@main/services/telemetry', () => ({ TelemetryService: { capture: m.capture } }));
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
 vi.mock('@main/services/forge', () => ({
-  GithubService: { postBranchComment: async () => {} },
+  postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),
   ConnectionConfigService: { getAdoAccess: () => null },
 }));

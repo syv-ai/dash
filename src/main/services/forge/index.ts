@@ -20,6 +20,19 @@ export { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';
 export { ConnectionConfigService } from './ConnectionConfigService';
-export { GithubService } from './GithubService';
-export type { GhCliStatus } from './GithubService';
+export {
+  checkGithubAvailableAfresh,
+  fetchGithubPullRequestBranch,
+  getGithubFailedChecks,
+  getGithubIssue,
+  getGithubPullRequestsFrom,
+  githubCliStatus,
+  githubCommitAuthorUrl,
+  githubPullRequestHead,
+  linkGithubBranch,
+  listGithubPullRequests,
+  postGithubBranchComment,
+  searchGithubIssues,
+} from './githubCli';
+export type { GhCliStatus } from './githubCli';
 export { ciOf, githubChecks, relevantPrs } from './prRelevance';

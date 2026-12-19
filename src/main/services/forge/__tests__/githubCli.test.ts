@@ -1,6 +1,19 @@
 import { EventEmitter } from 'node:events';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GithubService } from '../GithubService';
+import {
+  checkGithubAvailableAfresh,
+  fetchGithubPullRequestBranch,
+  getGithubFailedChecks,
+  getGithubIssue,
+  getGithubPullRequestsFrom,
+  githubCliStatus,
+  githubCommitAuthorUrl,
+  githubPullRequestHead,
+  linkGithubBranch,
+  listGithubPullRequests,
+  postGithubBranchComment,
+  searchGithubIssues,
+} from '../githubCli';
 
 /** How the fake `gh` ends: an exit (code, signal), a spawn error's code, or spawn throwing. */
 type End = { exit: number | null; signal?: string } | { error: string } | { throws: true };
@@ -52,7 +65,7 @@ const expire = () => vi.setSystemTime(Date.now() + 60_000);
 const statusOn = (end: End, host: string | null = null) => {
   fake.end = end;
   expire();
-  return GithubService.cliStatus(host);
+  return githubCliStatus(host);
 };
 
 beforeAll(() => vi.useFakeTimers({ toFake: ['Date'] }));
@@ -64,7 +77,7 @@ beforeEach(() => {
   expire();
 });
 
-describe('GithubService.cliStatus', () => {
+describe('githubCliStatus', () => {
   it('asks gh for its stored token, not GitHub, and never reads it', async () => {
     expect(await statusOn({ exit: 0 })).toBe('signed-in');
     expect(fake.calls.at(-1)).toEqual({ cmd: 'gh', args: ['auth', 'token'], stdio: 'ignore' });
@@ -88,34 +101,34 @@ describe('GithubService.cliStatus', () => {
 
   it('checks once per host while its answer is fresh', async () => {
     fake.end = { exit: 1 };
-    const [a, b] = await Promise.all([GithubService.cliStatus(), GithubService.cliStatus()]);
-    expect(await GithubService.cliStatus()).toBe('signed-out');
+    const [a, b] = await Promise.all([githubCliStatus(), githubCliStatus()]);
+    expect(await githubCliStatus()).toBe('signed-out');
     expect([a, b]).toEqual(['signed-out', 'signed-out']);
-    await GithubService.cliStatus('ghe.corp.example');
+    await githubCliStatus('ghe.corp.example');
     expect(fake.calls).toHaveLength(2);
   });
 
   it('checks again once its answer is older than the PR poll', async () => {
     fake.end = { exit: 1 };
-    await GithubService.cliStatus();
+    await githubCliStatus();
     vi.setSystemTime(Date.now() + 29_000);
-    await GithubService.cliStatus();
+    await githubCliStatus();
     expect(fake.calls).toHaveLength(1);
     vi.setSystemTime(Date.now() + 2_000);
-    await GithubService.cliStatus();
+    await githubCliStatus();
     expect(fake.calls).toHaveLength(2);
   });
 });
 
-describe('GithubService.checkAvailableAfresh', () => {
+describe('checkGithubAvailableAfresh', () => {
   it("answers afresh, the TTL notwithstanding, and every host's check with it", async () => {
     fake.end = { exit: 1 };
-    expect(await GithubService.cliStatus()).toBe('signed-out');
-    expect(await GithubService.cliStatus('ghe.corp.example')).toBe('signed-out');
+    expect(await githubCliStatus()).toBe('signed-out');
+    expect(await githubCliStatus('ghe.corp.example')).toBe('signed-out');
     // Signed in in a terminal, a moment later.
     fake.end = { exit: 0 };
-    expect(await GithubService.checkAvailableAfresh()).toBe(true);
-    expect(await GithubService.cliStatus('ghe.corp.example')).toBe('signed-in');
+    expect(await checkGithubAvailableAfresh()).toBe(true);
+    expect(await githubCliStatus('ghe.corp.example')).toBe('signed-in');
     expect(fake.calls).toHaveLength(4);
   });
 });
@@ -130,7 +143,7 @@ const answering = (answers: Record<string, Answer>) => {
 };
 const runArgs = () => fake.runs.map((r) => [r.cmd, ...r.args]);
 
-describe('GithubService issues', () => {
+describe('GitHub issues', () => {
   const raw = {
     number: 7,
     title: 'Bug',
@@ -144,8 +157,8 @@ describe('GithubService issues', () => {
 
   it('searches with the query, or lists without one, twenty at most', async () => {
     answering({ 'gh issue list': JSON.stringify([raw]) });
-    expect(await GithubService.searchIssues('/repo', 'crash')).toEqual([mapped]);
-    await GithubService.searchIssues('/repo', '  ');
+    expect(await searchGithubIssues('/repo', 'crash')).toEqual([mapped]);
+    await searchGithubIssues('/repo', '  ');
     expect(runArgs()).toEqual([
       [
         'gh',
@@ -173,12 +186,12 @@ describe('GithubService issues', () => {
 
   it('reads one issue by its number', async () => {
     answering({ 'gh issue view 7': JSON.stringify(raw) });
-    expect(await GithubService.getIssue('/repo', 7)).toEqual(mapped);
+    expect(await getGithubIssue('/repo', 7)).toEqual(mapped);
   });
 
   it('comments the branch on an issue, saying whether Dash made it', async () => {
-    await GithubService.postBranchComment('/repo', 7, 'feat/x');
-    await GithubService.postBranchComment('/repo', 7, 'feat/x', false);
+    await postGithubBranchComment('/repo', 7, 'feat/x');
+    await postGithubBranchComment('/repo', 7, 'feat/x', false);
     expect(runArgs()).toEqual([
       [
         'gh',
@@ -200,7 +213,7 @@ describe('GithubService issues', () => {
   });
 });
 
-describe('GithubService pull requests', () => {
+describe('GitHub pull requests', () => {
   it("lists a branch's PRs in every state", async () => {
     answering({
       'gh pr list --head': JSON.stringify([
@@ -214,7 +227,7 @@ describe('GithubService pull requests', () => {
         },
       ]),
     });
-    const prs = await GithubService.getPullRequestsFrom('/repo', 'feat/x');
+    const prs = await getGithubPullRequestsFrom('/repo', 'feat/x');
     expect(prs).toMatchObject([{ number: 3, state: 'merged' }]);
     expect(runArgs()[0]).toEqual([
       'gh',
@@ -233,7 +246,7 @@ describe('GithubService pull requests', () => {
 
   it("lists the repo's open PRs", async () => {
     answering({ 'gh pr list --state open': JSON.stringify([{ number: 4, title: 't' }]) });
-    expect(await GithubService.listPullRequests('/repo')).toMatchObject([{ number: 4 }]);
+    expect(await listGithubPullRequests('/repo')).toMatchObject([{ number: 4 }]);
   });
 
   it("reads a PR's head branch and whether it is a fork's, and refuses one with none", async () => {
@@ -241,7 +254,7 @@ describe('GithubService pull requests', () => {
       'gh pr view 3': JSON.stringify({ headRefName: 'feat/x', isCrossRepository: true }),
       'gh pr view 4': JSON.stringify({}),
     });
-    expect(await GithubService.pullRequestHead('/repo', 3)).toEqual({
+    expect(await githubPullRequestHead('/repo', 3)).toEqual({
       headRefName: 'feat/x',
       fromFork: true,
     });
@@ -253,26 +266,26 @@ describe('GithubService pull requests', () => {
       '--json',
       'headRefName,isCrossRepository',
     ]);
-    await expect(GithubService.pullRequestHead('/repo', 4)).rejects.toThrow(
+    await expect(githubPullRequestHead('/repo', 4)).rejects.toThrow(
       'gh names no head branch for PR #4',
     );
   });
 
   it("reads a commit author's profile, null when GitHub matched none", async () => {
     answering({ 'gh api repos/{owner}/{repo}/commits/abc': 'https://github.com/ada\n' });
-    expect(await GithubService.commitAuthorUrl('/repo', 'abc')).toBe('https://github.com/ada');
+    expect(await githubCommitAuthorUrl('/repo', 'abc')).toBe('https://github.com/ada');
     answering({});
-    expect(await GithubService.commitAuthorUrl('/repo', 'abc')).toBeNull();
+    expect(await githubCommitAuthorUrl('/repo', 'abc')).toBeNull();
   });
 
   it("fetches a same-repo PR's branch from origin and a fork's from its pull ref", async () => {
     const run = vi.fn(async (_cwd: string, _args: string[], _timeout: number) => '');
-    await GithubService.fetchPullRequestBranch(
+    await fetchGithubPullRequestBranch(
       '/repo',
       { number: 5, headRefName: 'feat/x', fromFork: false },
       run,
     );
-    await GithubService.fetchPullRequestBranch(
+    await fetchGithubPullRequestBranch(
       '/repo',
       { number: 6, headRefName: 'main', fromFork: true },
       run,
@@ -285,7 +298,7 @@ describe('GithubService pull requests', () => {
   });
 });
 
-describe('GithubService.getFailedChecks', () => {
+describe('getGithubFailedChecks', () => {
   const actionsLink = 'https://github.com/o/r/actions/runs/1/job/42';
 
   it("reads an Actions job's failed steps, annotations and log, and leaves other checks to their link", async () => {
@@ -301,7 +314,7 @@ describe('GithubService.getFailedChecks', () => {
       'gh api repos/{owner}/{repo}/check-runs/42/annotations': JSON.stringify([]),
       'gh run view --job 42 --log': new Error('log expired'),
     });
-    const checks = await GithubService.getFailedChecks('/repo', 9);
+    const checks = await getGithubFailedChecks('/repo', 9);
     expect(checks.map((c) => c.name)).toEqual(['build', 'ext']);
     expect(checks[0]).toMatchObject({
       failedSteps: ['test'],
@@ -319,7 +332,7 @@ describe('GithubService.getFailedChecks', () => {
   });
 });
 
-describe('GithubService.linkBranch', () => {
+describe('linkGithubBranch', () => {
   it("links the branch's commit to the issue through the repo's and issue's ids", async () => {
     answering({
       'gh repo view': 'o/r\n',
@@ -328,9 +341,7 @@ describe('GithubService.linkBranch', () => {
       }),
       'git rev-parse feat/x': 'abc123\n',
     });
-    expect(await GithubService.linkBranch('/repo', 7, 'feat/x')).toBe(
-      'https://github.com/o/r/issues/7',
-    );
+    expect(await linkGithubBranch('/repo', 7, 'feat/x')).toBe('https://github.com/o/r/issues/7');
     const mutation = runArgs().at(-1)!;
     expect(mutation.slice(0, 11)).toEqual([
       'gh',
@@ -350,7 +361,7 @@ describe('GithubService.linkBranch', () => {
 
   it('refuses when GitHub names no repository or issue', async () => {
     answering({ 'gh repo view': 'o/r\n', 'gh api graphql': JSON.stringify({ data: {} }) });
-    await expect(GithubService.linkBranch('/repo', 7, 'feat/x')).rejects.toThrow(
+    await expect(linkGithubBranch('/repo', 7, 'feat/x')).rejects.toThrow(
       'Could not resolve repository or issue ID',
     );
   });

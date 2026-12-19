@@ -15,8 +15,9 @@ vi.mock('@main/services/git/gitCommit', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isOnRemote: vi.fn(async () => git.pushed),
 }));
-vi.mock('@main/services/forge/GithubService', () => ({
-  GithubService: { commitAuthorUrl: authorUrl },
+vi.mock('@main/services/forge/githubCli', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  githubCommitAuthorUrl: authorUrl,
 }));
 
 let n = 0;

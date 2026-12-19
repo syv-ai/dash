@@ -137,11 +137,10 @@ vi.mock('@main/services/git/gitBranches', async (importOriginal) => ({
 const liveness = vi.hoisted(() => ({ forgetTask: vi.fn() }));
 vi.mock('@main/services/ports/PortLivenessService', () => ({ portLivenessService: liveness }));
 const githubComments: Array<[number, string, boolean]> = [];
-vi.mock('@main/services/forge/GithubService', () => ({
-  GithubService: {
-    postBranchComment: async (_cwd: string, num: number, branch: string, created: boolean) => {
-      githubComments.push([num, branch, created]);
-    },
+vi.mock('@main/services/forge/githubCli', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postGithubBranchComment: async (_cwd: string, num: number, branch: string, created: boolean) => {
+    githubComments.push([num, branch, created]);
   },
 }));
 vi.mock('@main/services/forge/adoApi', async (importOriginal) => ({

@@ -20,7 +20,11 @@ import {
   gitDirs,
   updateBranchToRemote,
 } from '@main/services/git';
-import { GithubService, ConnectionConfigService, postAdoBranchComment } from '@main/services/forge';
+import {
+  ConnectionConfigService,
+  postAdoBranchComment,
+  postGithubBranchComment,
+} from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
@@ -471,7 +475,7 @@ function postBranchComments(
 ): void {
   const { branch, branchCreatedByDash: created } = task;
   for (const num of ghIssueNumbers) {
-    GithubService.postBranchComment(project.path, num, branch, created).catch((err) =>
+    postGithubBranchComment(project.path, num, branch, created).catch((err) =>
       console.warn(`[TaskService] failed to link branch to issue #${num}:`, err),
     );
   }

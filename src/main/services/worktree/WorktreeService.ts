@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
-import { GithubService } from '@main/services/forge';
+import { linkGithubBranch } from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
   branchLocation,
@@ -286,7 +286,7 @@ class WorktreeService {
   ): Promise<void> {
     for (const num of issueNumbers) {
       try {
-        const issueUrl = await GithubService.linkBranch(cwd, num, branch);
+        const issueUrl = await linkGithubBranch(cwd, num, branch);
         toastRenderer({
           kind: 'success',
           title: `Issue #${num} linked to branch '${branch}'`,

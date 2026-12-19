@@ -62,7 +62,7 @@ import {
   appDefaultReviewPr,
   loadPrReview,
 } from '@main/services/review';
-import { GithubService, ConnectionConfigService, getAdoWorkItem } from '@main/services/forge';
+import { ConnectionConfigService, getAdoWorkItem, getGithubIssue } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
@@ -228,7 +228,7 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     getGithubIssue: async (projectPath, issueNumber) => {
       try {
-        return linkedGithubIssue(await GithubService.getIssue(projectPath, issueNumber));
+        return linkedGithubIssue(await getGithubIssue(projectPath, issueNumber));
       } catch (err) {
         // gh's own reason, not execFile's "Command failed: gh …".
         const stderr = (err as { stderr?: unknown }).stderr;

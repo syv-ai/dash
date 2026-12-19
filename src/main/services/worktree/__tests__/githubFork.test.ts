@@ -6,7 +6,7 @@ import path from 'path';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
-import { GithubService } from '@main/services/forge';
+import { fetchGithubPullRequestBranch } from '@main/services/forge';
 import { deleteOwnPushedBranch, ownPushedBranch } from '../WorktreeService';
 
 /**
@@ -66,7 +66,7 @@ describe('a GitHub PR task branch, and deleting its remote branch', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it("puts a fork PR's head on pr/<n>/<head> with no upstream, leaving origin's same-named branch alone", async () => {
-    const branch = await GithubService.fetchPullRequestBranch(checkout, {
+    const branch = await fetchGithubPullRequestBranch(checkout, {
       number: 7,
       headRefName: 'fix/typo',
       fromFork: true,
@@ -89,23 +89,23 @@ describe('a GitHub PR task branch, and deleting its remote branch', () => {
 
   it("puts a same-repo PR's head on its own branch, tracking origin's, and fast-forwards it later", async () => {
     const pr = { number: 8, headRefName: 'feat/a', fromFork: false };
-    expect(await GithubService.fetchPullRequestBranch(checkout, pr)).toBe('feat/a');
+    expect(await fetchGithubPullRequestBranch(checkout, pr)).toBe('feat/a');
     expect(git(checkout, 'rev-parse', '--abbrev-ref', 'feat/a@{upstream}')).toBe('origin/feat/a');
     const next = commit(work, 'c.txt', 'more feature');
     git(work, 'push', '-q', 'origin', 'feat/a');
-    await GithubService.fetchPullRequestBranch(checkout, pr);
+    await fetchGithubPullRequestBranch(checkout, pr);
     expect(git(checkout, 'rev-parse', 'refs/heads/feat/a')).toBe(next);
   });
 
   it("keeps a task branch that diverged from the PR's head", async () => {
     const pr = { number: 8, headRefName: 'feat/a', fromFork: false };
-    await GithubService.fetchPullRequestBranch(checkout, pr);
+    await fetchGithubPullRequestBranch(checkout, pr);
     git(checkout, 'checkout', '-q', 'feat/a');
     const local = commit(checkout, 'd.txt', 'local work');
     git(checkout, 'checkout', '-q', 'main');
     commit(work, 'e.txt', 'remote work');
     git(work, 'push', '-q', 'origin', 'feat/a');
-    await GithubService.fetchPullRequestBranch(checkout, pr);
+    await fetchGithubPullRequestBranch(checkout, pr);
     expect(git(checkout, 'rev-parse', 'refs/heads/feat/a')).toBe(local);
   });
 

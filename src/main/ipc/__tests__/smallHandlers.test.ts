@@ -19,7 +19,7 @@ const m = vi.hoisted(() => {
     },
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
-    github: { checkAvailableAfresh: fn(), searchIssues: fn() },
+    github: { checkGithubAvailableAfresh: fn(), searchGithubIssues: fn() },
     ado: { forgetAdoCliAnswers: fn(), hasAdoCredential: fn(), searchAdoWorkItems: fn() },
     connections: { getAdoAccess: fn(), saveAdoConfig: fn() },
     comments: {
@@ -62,7 +62,7 @@ vi.mock('@main/services/telemetry', async (importOriginal) => ({
   rendererEvent: (await importOriginal<typeof import('@main/services/telemetry')>()).rendererEvent,
 }));
 vi.mock('@main/services/forge', () => ({
-  GithubService: m.github,
+  ...m.github,
   ...m.ado,
   ConnectionConfigService: m.connections,
 }));
@@ -167,9 +167,9 @@ describe('what the handlers make of their arguments', () => {
   });
 
   it('github:searchIssues searches the checkout it names', async () => {
-    m.github.searchIssues.mockReturnValue([{ id: 'x' }]);
+    m.github.searchGithubIssues.mockReturnValue([{ id: 'x' }]);
     expect(await invoke('github:searchIssues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
-    expect(m.github.searchIssues).toHaveBeenCalledWith('/r', 'bug');
+    expect(m.github.searchGithubIssues).toHaveBeenCalledWith('/r', 'bug');
   });
 
   it('ado:checkConfigured asks az afresh only when told to', async () => {
