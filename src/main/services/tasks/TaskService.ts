@@ -17,8 +17,9 @@ import { worktreeService } from '@main/services/worktree';
 import { GitService, gitDirs } from '@main/services/git';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
-import { WorkspacePortsRuntime, forgetPortsTask, watchPortsConfig } from '@main/services/ports';
+import { WorkspacePortsRuntime, forgetPortsTask, portsConfigWatcher } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
+import { scratchpadWatcher } from '@main/services/claude';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
@@ -171,7 +172,7 @@ export class TaskService {
       if (task.useWorktree) {
         try {
           WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
-          watchPortsConfig(task.id, task.path);
+          portsConfigWatcher.watch(task.id, task.path);
         } catch (err) {
           console.error('[TaskService] setupTask ports allocation failed:', err);
         }
@@ -279,6 +280,8 @@ export class TaskService {
       .catch((err) => console.warn('[TaskService] archive: session stop failed:', err));
     const task = DatabaseService.getTask(id);
     DatabaseService.archiveTask(id);
+    // As at boot: an archived task's ports.json isn't followed.
+    portsConfigWatcher.unwatch(id);
     TelemetryService.capture('task_archived');
     if (task) taskEvents.emitChanged(task.projectId);
   }
@@ -287,7 +290,9 @@ export class TaskService {
     DatabaseService.restoreTask(id);
     TelemetryService.capture('task_restored');
     const task = DatabaseService.getTask(id);
-    if (task) taskEvents.emitChanged(task.projectId);
+    if (!task) return;
+    portsConfigWatcher.followTask(task);
+    taskEvents.emitChanged(task.projectId);
   }
 
   /** Delete the task's worktree (as `options` asks), supervisor session and row.
@@ -322,11 +327,14 @@ export class TaskService {
       ),
     );
     DatabaseService.setProjectArchived(projectId, true);
+    // As at boot: an archived project's tasks' ports.json aren't followed.
+    for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
     TelemetryService.capture('project_archived');
   }
 
   static restoreProject(projectId: string): void {
     DatabaseService.setProjectArchived(projectId, false);
+    for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.followTask(t);
     TelemetryService.capture('project_restored');
   }
 
@@ -353,6 +361,7 @@ export class TaskService {
       useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
     });
     DatabaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+    portsConfigWatcher.followTask(task);
     TelemetryService.capture('session_adopted');
     taskEvents.emitChanged(projectId);
     return DatabaseService.getTask(task.id) ?? task;
@@ -407,6 +416,7 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   forgetPortsTask(task.id);
   forgetSessionTask(task.id);
   forgetTaskNotices(task.id);
+  scratchpadWatcher.forget(task.id);
   void taskLifecycle().cancelWizards(task.id);
   return removed;
 }

@@ -1,4 +1,4 @@
-import { hasGit, GitService, startGitPresenceWatches } from '@main/services/git';
+import { hasGit, GitPresenceWatcher, GitService } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { broadcastProjectChanged } from './projectEvents';
 
@@ -23,9 +23,15 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   broadcastProjectChanged(projectId);
 }
 
-/** At startup: follow every project's git presence live (`gitPresenceWatch`). */
-export function startProjectGitWatches(): void {
-  startGitPresenceWatches(DatabaseService.getProjects(), (id) => {
+// Built here rather than in git: what a change means (the project's git state) is projects'.
+/** Each project folder's `.git` coming or going, watched; each change re-detects the project. */
+export const gitPresenceWatcher = new GitPresenceWatcher({
+  onChange: (id) => {
     redetectProjectGit(id).catch((err) => console.error('[projectGit] redetect failed', err));
-  });
+  },
+});
+
+/** At startup: follow every project's git presence live. */
+export function startProjectGitWatches(): void {
+  gitPresenceWatcher.start(DatabaseService.getProjects());
 }

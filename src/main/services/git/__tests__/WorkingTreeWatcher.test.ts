@@ -27,13 +27,14 @@ vi.mock('fs', async (importOriginal) => {
 const broadcast = vi.fn();
 vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
+const notify = vi.fn<(cwd: string) => void>();
+let watcher: WorkingTreeWatcher;
+
 import {
   WORKING_TREE_DEBOUNCE_MS,
+  WorkingTreeWatcher,
   isUnwatchedPath,
-  stopWorkingTreeWatches,
-  unwatchWorkingTree,
-  watchWorkingTree,
-} from '../workingTreeWatcher';
+} from '../WorkingTreeWatcher';
 
 const cwd = os.tmpdir();
 // The tree's own watches; on Linux each also has a plain one on the folder, for its removal.
@@ -42,37 +43,39 @@ const treeWatches = () => watches.filter((w) => w.recursive);
 beforeEach(() => {
   watches.length = 0;
   broadcast.mockClear();
+  notify.mockClear();
+  watcher = new WorkingTreeWatcher({ notify });
   vi.useFakeTimers();
 });
 
 afterEach(() => {
-  stopWorkingTreeWatches();
+  watcher.dispose();
   vi.useRealTimers();
 });
 
 const settle = () => vi.advanceTimersByTime(WORKING_TREE_DEBOUNCE_MS);
 
-describe('workingTreeWatcher', () => {
+describe('WorkingTreeWatcher', () => {
   it('watches the whole tree and reports a folder moved or deleted out of it', () => {
-    watchWorkingTree(cwd);
+    watcher.watch(cwd);
     expect(treeWatches()).toHaveLength(1);
     // FSEvents reports `mv dir out` and `rm -rf dir` as renames of the paths.
     watches[0]!.listener('rename', 'smoke-review/shots-truncate');
     settle();
-    expect(broadcast).toHaveBeenCalledExactlyOnceWith('editor:treeChanged', { cwd });
+    expect(notify).toHaveBeenCalledExactlyOnceWith(cwd);
   });
 
   it("ignores git's own bookkeeping, which every status poll may touch", () => {
-    watchWorkingTree(cwd);
+    watcher.watch(cwd);
     const { listener } = watches[0]!;
     listener('change', '.git/index');
     listener('rename', '.git/index.lock');
     listener('change', '.git');
     settle();
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
     listener('change', '.github/workflows/ci.yml');
     settle();
-    expect(broadcast).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledOnce();
   });
 
   it("skips churn the tree has no use for: node_modules and the tasks' worktrees", () => {
@@ -88,21 +91,49 @@ describe('workingTreeWatcher', () => {
   });
 
   it('counts a nameless event as a change', () => {
-    watchWorkingTree(cwd);
+    watcher.watch(cwd);
     watches[0]!.listener('rename', null);
     settle();
-    expect(broadcast).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledOnce();
   });
 
   // Who holds it is counted once, per page, in `senderWatches`.
   it('watches a folder once, and its unwatch closes it', () => {
-    watchWorkingTree(cwd);
-    watchWorkingTree(cwd);
+    watcher.watch(cwd);
+    watcher.watch(cwd);
     expect(treeWatches()).toHaveLength(1);
-    unwatchWorkingTree(cwd);
+    watcher.unwatch(cwd);
     expect(watches[0]!.watcher.close).toHaveBeenCalled();
     watches[0]!.listener('rename', 'a');
     settle();
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('watches nothing once disposed, so a hold during quit opens no watch', () => {
+    watcher.dispose();
+    watcher.watch(cwd);
+    expect(watcher.watchCount()).toBe(0);
+    expect(treeWatches()).toHaveLength(0);
+  });
+
+  it('counts the folders watched, and closes every one at stop', () => {
+    watcher.watch(cwd);
+    watcher.watch(process.cwd());
+    expect(watcher.watchCount()).toBe(2);
+    watcher.dispose();
+    expect(watcher.watchCount()).toBe(0);
+    for (const w of treeWatches()) expect(w.watcher.close).toHaveBeenCalled();
+    treeWatches()[0]!.listener('rename', 'a');
+    settle();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('tells every window by default', () => {
+    const app = new WorkingTreeWatcher();
+    app.watch(cwd);
+    treeWatches()[0]!.listener('rename', 'a');
+    settle();
+    app.dispose();
+    expect(broadcast).toHaveBeenCalledExactlyOnceWith('editor:treeChanged', { cwd });
   });
 });

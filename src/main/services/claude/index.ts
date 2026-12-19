@@ -1,6 +1,6 @@
 import { contextUsageService } from './ContextUsageService';
 import { hookServer } from './HookServer';
-import { stopScratchpadWatches } from './scratchpadWatch';
+import { scratchpadWatcher } from './ScratchpadWatcher';
 
 export { readBypassAvailability } from './claudeBypassPolicy';
 export {
@@ -45,12 +45,7 @@ export { buildTaskHooks, taskContextHook } from './taskHooks';
 export type { TaskHooks } from './taskHooks';
 export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher } from './jobsWatcher';
-export {
-  readTaskScratchpad,
-  taskScratchpadDir,
-  unwatchTaskScratchpad,
-  watchTaskScratchpad,
-} from './scratchpadWatch';
+export { scratchpadWatcher } from './ScratchpadWatcher';
 export { listAgents, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';
 
@@ -58,5 +53,5 @@ export { tokenStatsService } from './TokenStatsService';
 export function disposeClaude(): void {
   hookServer.stop();
   contextUsageService.stop();
-  stopScratchpadWatches();
+  scratchpadWatcher.dispose();
 }

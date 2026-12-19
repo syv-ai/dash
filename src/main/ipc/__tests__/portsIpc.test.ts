@@ -16,7 +16,7 @@ vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, shell: {
 vi.mock('@main/services/ports', () => ({
   WorkspacePortsRuntime: m.runtime,
   portLivenessService: m.liveness,
-  watchPortsConfig: m.watchConfig,
+  portsConfigWatcher: { watch: m.watchConfig },
 }));
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 

@@ -5,8 +5,8 @@ import { realData } from '@main/utils/realData';
 import { disposeTelemetry, TelemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { DatabaseService, MigrationRefusedError } from '@main/db';
-import { disposeMemory, startMemoryBadges, syncMemoryWatches } from '@main/services/memory';
-import { disposeGit, hasGit, syncGitPresenceWatches } from '@main/services/git';
+import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
+import { disposeGit, hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   disposeClaude,
@@ -32,8 +32,12 @@ import {
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
-import { startProjectGitWatches } from '@main/services/projects';
-import { disposePorts, startPortsConfigWatches } from '@main/services/ports';
+import {
+  disposeProjects,
+  gitPresenceWatcher,
+  startProjectGitWatches,
+} from '@main/services/projects';
+import { disposePorts, portsConfigWatcher } from '@main/services/ports';
 import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
 import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
 import { disposeHealth } from '@main/services/health';
@@ -97,8 +101,8 @@ const booted = app.whenReady().then(async () => {
     hasGit,
     transcriptsIn: folderTranscripts,
     watches: {
-      syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
-      syncGitPresenceWatches,
+      syncMemoryWatches: (projects) => void memoryWatcher.sync(projects),
+      syncGitPresenceWatches: (projects) => gitPresenceWatcher.sync(projects),
     },
     shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
   });
@@ -170,7 +174,7 @@ const booted = app.whenReady().then(async () => {
   // Follow each project's folder gaining or losing git while Dash runs.
   startProjectGitWatches();
   // Keep each live worktree task's ports in step with its .dash/ports.json.
-  startPortsConfigWatches();
+  portsConfigWatcher.start();
 
   // The app menu, until the renderer pushes its command items.
   installAppMenu();
@@ -276,6 +280,7 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   // A shutdown handshake, SIGKILL after each server's budget.
   ['lsp', () => languageServers.shutdownAll()],
   ['git', disposeGit],
+  ['projects', disposeProjects],
   ['ports', disposePorts],
   ['memory', disposeMemory],
   ['claudeContract', flushDriftLog],

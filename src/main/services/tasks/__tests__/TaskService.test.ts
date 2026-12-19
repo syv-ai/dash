@@ -163,7 +163,10 @@ import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
-import { watchPortsConfig } from '@main/services/ports';
+import { portsConfigWatcher } from '@main/services/ports';
+import { scratchpadWatcher } from '@main/services/claude';
+import * as os from 'os';
+import * as path from 'path';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
 setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
@@ -591,18 +594,29 @@ describe('TaskService.delete', () => {
   it('holds no ports.json watch on the worktree while removing it, even one a ports hold arms mid-delete', async () => {
     seedTask({ id: 'held', path: '/wt/held' });
     const onWorktree = () => folderWatches.open.filter((dir) => dir.startsWith('/wt/held/'));
-    watchPortsConfig('held', '/wt/held');
+    portsConfigWatcher.watch('held', '/wt/held');
     expect(onWorktree()).toHaveLength(1);
     let openAtRemoval: string[] = [];
     worktree.removeWorktree.mockImplementationOnce(async () => {
       // A page holding the ports view arms the watch while the row is still there.
-      watchPortsConfig('held', '/wt/held');
+      portsConfigWatcher.watch('held', '/wt/held');
       openAtRemoval = onWorktree();
     });
     await TaskService.delete('held', { deleteWorktreeDir: true });
     expect(worktree.removeWorktree).toHaveBeenCalledOnce();
     expect(openAtRemoval).toEqual([]);
     expect(onWorktree()).toEqual([]);
+  });
+
+  it("forgets the task's scratchpad and closes its watch", async () => {
+    seedTask();
+    const scratch = '/tmp/claude-1/-wt-x/s1/scratchpad';
+    scratchpadWatcher.note('del', { session_id: 's1', scratchpad_dir: scratch });
+    scratchpadWatcher.watch('del');
+    expect(folderWatches.open).toContain(scratch);
+    await TaskService.delete('del', {});
+    expect(scratchpadWatcher.dirFor('del')).toBeNull();
+    expect(folderWatches.open).not.toContain(scratch);
   });
 
   it("kills the task's shell and service terminals before removing the worktree", async () => {
@@ -687,6 +701,25 @@ describe('TaskService.archive / restore', () => {
       taskEvents.off('task-changed', on);
     }
     expect(seen).toEqual(['p1', 'p1']);
+  });
+
+  it("closes a worktree task's ports.json watch while it is archived, and restoring arms it again", async () => {
+    const dir = os.tmpdir();
+    db.tasks.push({
+      id: 'ported',
+      projectId: 'p1',
+      path: dir,
+      useWorktree: true,
+      archivedAt: null,
+    } as Task);
+    const dashDir = path.join(dir, '.dash');
+    portsConfigWatcher.watch('ported', dir);
+    expect(folderWatches.open).toContain(dashDir);
+    await TaskService.archive('ported');
+    expect(folderWatches.open).not.toContain(dashDir);
+    await TaskService.restore('ported');
+    expect(folderWatches.open).toContain(dashDir);
+    portsConfigWatcher.unwatch('ported');
   });
 
   it("ends the task's shell and service terminals, but leaves the agent pane to the session stop", async () => {

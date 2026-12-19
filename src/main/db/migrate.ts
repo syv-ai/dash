@@ -146,7 +146,7 @@ export function runMigrations(
   addColumn('tasks', 'context_prompt', 'TEXT');
 
   // Sync is_git_repo with the disk on every start (a folder `git init`ed or
-  // stripped of `.git` while Dash was closed); `gitPresenceWatch` follows it live.
+  // stripped of `.git` while Dash was closed); `gitPresenceWatcher` follows it live.
   try {
     const allProjects = rawDb.prepare(`SELECT id, path FROM projects`).all() as {
       id: string;

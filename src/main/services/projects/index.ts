@@ -1,6 +1,8 @@
+import { gitPresenceWatcher } from './projectGit';
+
 export { broadcastProjectChanged } from './projectEvents';
 export { declaredDefaultBranch, projectDefaultBranch } from './projectDefaultBranch';
-export { startProjectGitWatches } from './projectGit';
+export { gitPresenceWatcher, startProjectGitWatches } from './projectGit';
 export {
   expandUserPath,
   inspectPath,
@@ -15,3 +17,8 @@ export {
   saveLocalTaskDefaults,
   writeWorkspaceConfig,
 } from './workspaceConfig';
+
+/** Close every git presence watch (quit). */
+export function disposeProjects(): void {
+  gitPresenceWatcher.dispose();
+}

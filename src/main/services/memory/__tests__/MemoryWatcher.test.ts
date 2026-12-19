@@ -1,18 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  startMemoryWatches,
-  stopAllMemoryWatches,
-  syncMemoryWatches,
-  watchedMemoryDir,
-  type WatchedProject,
-} from '../memoryWatches';
+import { MemoryWatcher, type WatchedProject } from '../MemoryWatcher';
 import { newMemoryCount, resolveMemoryDir } from '../projectMemory';
 
 let tmp: string;
 let seen: string[];
+let watcher: MemoryWatcher;
 const originalConfigDir = process.env.CLAUDE_CONFIG_DIR;
 
 async function waitFor(check: () => boolean, ms = 15_000): Promise<void> {
@@ -42,15 +38,15 @@ const writeUntilSeen = (file: string) =>
   untilSeen(() => fs.writeFileSync(file, String(Date.now())));
 
 /** Start watching, recording each project that hears a change in `seen`. */
-const watch = (projects: WatchedProject[]) => startMemoryWatches(projects, (id) => seen.push(id));
+const watch = (projects: WatchedProject[]) => watcher.start(projects);
 
 const quiet = () => new Promise((r) => setTimeout(r, 600));
 
 /** A plain (non-git) project folder, and the memory folder Claude would give it. */
-async function project(name: string): Promise<{ id: string; path: string; dir: string }> {
+async function project(name: string): Promise<WatchedProject & { dir: string }> {
   const p = path.join(tmp, name);
   fs.mkdirSync(p);
-  return { id: name, path: p, dir: await resolveMemoryDir(p) };
+  return { id: name, path: p, isGitRepo: false, dir: await resolveMemoryDir(p) };
 }
 
 beforeEach(() => {
@@ -58,17 +54,18 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
   fs.mkdirSync(path.join(tmp, 'claude'), { recursive: true });
   seen = [];
+  watcher = new MemoryWatcher({ notify: (id) => seen.push(id) });
 });
 
 afterEach(() => {
-  stopAllMemoryWatches();
+  watcher.dispose();
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
 // FSEvents can lag by seconds while the full suite loads the machine.
-describe('memoryWatches', { timeout: 20_000 }, () => {
+describe('MemoryWatcher', { timeout: 20_000 }, () => {
   it('notifies the project whose memory was written, of all the watched ones', async () => {
     const a = await project('a');
     const b = await project('b');
@@ -133,17 +130,106 @@ describe('memoryWatches', { timeout: 20_000 }, () => {
     const b = await project('b');
     fs.mkdirSync(a.dir, { recursive: true });
     await watch([a, b]);
-    await syncMemoryWatches([b]);
-    expect(watchedMemoryDir('a')).toBeUndefined();
-    expect(watchedMemoryDir('b')).toBe(b.dir);
+    await watcher.sync([b]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+    expect(watcher.watchedDir('b')).toBe(b.dir);
     fs.writeFileSync(path.join(a.dir, 'gone.md'), 'x');
     await quiet();
     expect(seen).toEqual([]);
   });
   it('watches nothing until started, so a project saved early opens no watch', async () => {
     const a = await project('a');
-    await syncMemoryWatches([a]);
-    expect(watchedMemoryDir('a')).toBeUndefined();
+    await watcher.sync([a]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+  });
+
+  it('follows the memory folder to a new repository root under the same project path', async () => {
+    // A project in a subfolder of a repository keeps its memory at the repository's root…
+    const repo = path.join(tmp, 'repo');
+    const sub = path.join(repo, 'sub');
+    fs.mkdirSync(sub, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    const p = { id: 'sub', path: sub, isGitRepo: false };
+    await watch([p]);
+    const before = watcher.watchedDir('sub');
+    expect(before).toBe(await resolveMemoryDir(repo));
+    // …until it becomes a repository of its own (its save, with the flag flipped, re-syncs).
+    execFileSync('git', ['init', '-q'], { cwd: sub });
+    await watcher.sync([{ ...p, isGitRepo: true }]);
+    expect(watcher.watchedDir('sub')).toBe(await resolveMemoryDir(sub));
+    expect(watcher.watchedDir('sub')).not.toBe(before);
+  });
+
+  it('resolves a project again only when its path or its git changed', async () => {
+    const resolved: string[] = [];
+    watcher.dispose();
+    watcher = new MemoryWatcher({
+      notify: (id) => seen.push(id),
+      resolveMemoryDir: (projectPath) => {
+        resolved.push(projectPath);
+        return resolveMemoryDir(projectPath);
+      },
+    });
+    const a = await project('a');
+    const b = await project('b');
+    await watch([a, b]);
+    await watcher.sync([a, b]);
+    await watcher.sync([a, b]);
+    expect(resolved).toEqual([a.path, b.path]);
+    await watcher.sync([{ ...a, isGitRepo: true }, b]);
+    expect(resolved).toEqual([a.path, b.path, a.path]);
+  });
+
+  it('closes the watch of a project whose new path cannot be resolved', async () => {
+    const a = await project('a');
+    fs.mkdirSync(a.dir, { recursive: true });
+    watcher.dispose();
+    const unreadable = path.join(tmp, 'unreadable');
+    watcher = new MemoryWatcher({
+      notify: (id) => seen.push(id),
+      resolveMemoryDir: async (projectPath) => {
+        if (projectPath === unreadable) throw new Error('git failed');
+        return resolveMemoryDir(projectPath);
+      },
+    });
+    await watch([a]);
+    await watcher.sync([{ ...a, path: unreadable }]);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+    expect(watcher.watchCount()).toBe(0);
+    fs.writeFileSync(path.join(a.dir, 'old-folder.md'), 'x');
+    await quiet();
+    expect(seen).toEqual([]);
+  });
+
+  it('counts the projects watched', async () => {
+    const a = await project('a');
+    const b = await project('b');
+    await watch([a, b]);
+    expect(watcher.watchCount()).toBe(2);
+    await watcher.sync([b]);
+    expect(watcher.watchCount()).toBe(1);
+  });
+
+  it('opens no watch when stopped while a memory folder resolves', async () => {
+    const a = await project('a');
+    const started = watch([a]);
+    watcher.dispose();
+    await started;
+    expect(watcher.watchCount()).toBe(0);
+    expect(watcher.watchedDir('a')).toBeUndefined();
+  });
+
+  it('closes every watch at stop, and a later sync opens none', async () => {
+    const a = await project('a');
+    fs.mkdirSync(a.dir, { recursive: true });
+    await watch([a]);
+    watcher.dispose();
+    expect(watcher.watchCount()).toBe(0);
+    await watcher.sync([a]);
+    expect(watcher.watchCount()).toBe(0);
+    fs.writeFileSync(path.join(a.dir, 'after-stop.md'), 'x');
+    await quiet();
+    expect(seen).toEqual([]);
   });
 });
 
