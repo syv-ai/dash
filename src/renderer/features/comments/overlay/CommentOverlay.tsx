@@ -2,7 +2,7 @@ import { useCallback, type CSSProperties } from 'react';
 import { cn } from '@renderer/lib';
 import type { BoundEditor } from '@renderer/features/editor';
 import { useSignal } from '@renderer/features/editor';
-import type { DiffComment } from '@shared/diffComments';
+import { isFileComment, type DiffComment } from '@shared/diffComments';
 import type { CommentsBinding } from '../binding/commentsBinding';
 import type { Shade } from '../types';
 import { BubbleStack, bubbleMeta } from '../BubbleStack';
@@ -12,7 +12,13 @@ import type { ComposerKind } from '../CommentInputBar';
 import { NoteMenu } from '../NoteMenu';
 import { cardWidth } from '../cardWidth';
 import type { NoteAction } from '../noteHere';
-import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX, zoneAfter } from './viewzones';
+import {
+  draftKey as draftKeyOf,
+  isFileGroup,
+  VIEWZONE_TOP_PAD_PX,
+  zoneAfter,
+  zoneGroups,
+} from './viewzones';
 
 /**
  * How far a line's text starts past its left edge, from its leading whitespace (monospace
@@ -96,6 +102,7 @@ function Bubbles({
   // opacity 0 while the DraftBubble crossfades in beside it, both in the same
   // viewzone wrapper, so the read-only → editable transition morphs in place.
   const liveComments = useSignal(binding.live);
+  const fileNotes = useSignal(binding.fileNotes);
   const shadeById = useSignal(binding.shades);
   const hoveredId = useSignal(binding.hovered);
   const composer = useSignal(binding.composer);
@@ -119,7 +126,7 @@ function Bubbles({
     [binding],
   );
 
-  const groups = anchorGroups(liveComments);
+  const groups = zoneGroups(fileNotes, liveComments);
   // The box waits for the gutter drag to end, so it doesn't take the focus.
   const pendingRange = composer.dragging ? null : composer.range;
   const pendingText = composer.text;
@@ -149,7 +156,9 @@ function Bubbles({
   // size events then set ReviewRail's state during this render.
   const model = modifiedEditor.getModel();
   const spaceWidth = modifiedEditor.getOption(monaco.editor.EditorOption.fontInfo).spaceWidth;
-  const tailLeftForAnchor = (anchorLine: number): number => {
+  const tailLeftForAnchor = (anchorLine: number): number | null => {
+    // The comments on the whole file point at no line.
+    if (isFileGroup({ anchorLine })) return null;
     let tipX = contentLeft;
     if (model && anchorLine >= 1 && anchorLine <= model.getLineCount()) {
       tipX += leadingIndentPx(
@@ -171,11 +180,15 @@ function Bubbles({
     '--bubble-width': `${bubbleWidth}px`,
   } as CSSProperties;
 
-  const menuOn = liveComments.find((c) => c.id === menuId) ?? null;
-  // Under its last line, where the code starts.
-  const menuTop = menuOn
-    ? modifiedEditor.getTopForLineNumber(menuOn.endLine) - scrollTop + lineHeight
-    : 0;
+  const menuOn: DiffComment | null =
+    liveComments.find((c) => c.id === menuId) ?? fileNotes.find((c) => c.id === menuId) ?? null;
+  // Under its last line, where the code starts; for one on the whole file,
+  // over the first line, under its bubble.
+  const menuTop = !menuOn
+    ? 0
+    : isFileComment(menuOn)
+      ? modifiedEditor.getTopForLineNumber(1) - scrollTop
+      : modifiedEditor.getTopForLineNumber(menuOn.endLine) - scrollTop + lineHeight;
 
   return (
     <div ref={holdDraft} className="contents" style={box}>
@@ -192,34 +205,36 @@ function Bubbles({
           scroll via the viewzone-driven re-render; they can't be portaled
           into the viewzone because they belong on the anchor row itself,
           not above it. */}
-      {groups.map(({ key, anchorLine, comments }) => {
-        const anchorTop = modifiedEditor.getTopForLineNumber(anchorLine) - scrollTop;
-        const isCollapsed = collapsed.has(key);
-        const stacked = comments.length >= 2;
-        const iconShade: Shade | null = stacked ? null : (shadeById.get(comments[0]!.id) ?? 1);
-        return (
-          <div
-            key={`icon-${key}`}
-            className="pointer-events-auto absolute top-(--icon-top) left-(--icon-left)"
-            style={
-              {
-                '--icon-top': `${anchorTop + (lineHeight - ICON_HEIGHT_PX) / 2}px`,
-              } as CSSProperties
-            }
-          >
-            <CommentIcon
-              shade={iconShade}
-              state={isCollapsed ? 'collapsed' : 'expanded'}
-              kind={comments.every((c) => c.kind === 'note') ? 'note' : 'comment'}
-              count={stacked ? comments.length : undefined}
-              onClick={() => toggleGroup(key)}
-              onMouseEnter={() => !stacked && onHoveredIdChange(comments[0]!.id)}
-              onMouseLeave={() => !stacked && onHoveredIdChange(null)}
-              title={stacked ? `Toggle ${comments.length} comments` : 'Toggle comment'}
-            />
-          </div>
-        );
-      })}
+      {groups
+        .filter((g) => !isFileGroup(g))
+        .map(({ key, anchorLine, comments }) => {
+          const anchorTop = modifiedEditor.getTopForLineNumber(anchorLine) - scrollTop;
+          const isCollapsed = collapsed.has(key);
+          const stacked = comments.length >= 2;
+          const iconShade: Shade | null = stacked ? null : (shadeById.get(comments[0]!.id) ?? 1);
+          return (
+            <div
+              key={`icon-${key}`}
+              className="pointer-events-auto absolute top-(--icon-top) left-(--icon-left)"
+              style={
+                {
+                  '--icon-top': `${anchorTop + (lineHeight - ICON_HEIGHT_PX) / 2}px`,
+                } as CSSProperties
+              }
+            >
+              <CommentIcon
+                shade={iconShade}
+                state={isCollapsed ? 'collapsed' : 'expanded'}
+                kind={comments.every((c) => c.kind === 'note') ? 'note' : 'comment'}
+                count={stacked ? comments.length : undefined}
+                onClick={() => toggleGroup(key)}
+                onMouseEnter={() => !stacked && onHoveredIdChange(comments[0]!.id)}
+                onMouseLeave={() => !stacked && onHoveredIdChange(null)}
+                title={stacked ? `Toggle ${comments.length} comments` : 'Toggle comment'}
+              />
+            </div>
+          );
+        })}
 
       {/* Bubbles — rendered as React absolute overlays in editorAreaEl,
           OUTSIDE Monaco's DOM tree. Position + opacity are imperatively
@@ -303,7 +318,7 @@ function Bubbles({
         draftKey &&
         !editingId &&
         (() => {
-          const tailLeftPx = tailLeftForAnchor(pendingRange.start);
+          const tailLeftPx = pendingRange === 'file' ? null : tailLeftForAnchor(pendingRange.start);
           const k = draftKey;
           return (
             <div

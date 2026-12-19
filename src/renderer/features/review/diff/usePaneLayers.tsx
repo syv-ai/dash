@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { commentScope } from '@renderer/features/comments';
-import { useCommentLayer } from '@renderer/features/comments/views';
+import { FileNoteButton, useCommentLayer } from '@renderer/features/comments/views';
 import {
   useSignal,
   type EditorLayers,
@@ -60,16 +60,22 @@ function usePaneLayers(
     projectId,
     cwd,
   });
+  // A file the PR doesn't change takes notes only: the forge has no diff of
+  // it to put a comment on.
+  const inPr = !pr.review || pr.review.files.some((f) => f.path === filePath);
+  const setNewKind = inPr ? pr.setNewKind : null;
+  const newKind = inPr ? pr.newKind : 'note';
   const comments = useCommentLayer(
     pane,
     {
-      newKind: pr.newKind,
-      setNewKind: pr.setNewKind,
-      canComment: pr.setNewKind !== null && pr.draftScope !== null,
-      canPromote: pr.canPromote,
+      newKind,
+      setNewKind,
+      noComment:
+        pr.setNewKind === null || pr.draftScope === null ? 'no-pr' : inPr ? null : 'not-in-pr',
+      canPromote: pr.canPromote && inPr,
       // A PR view's head: the version of the files its line drafts are written on.
       commit: view.kind === 'pr' ? view.head : null,
-      submitLabel: (editingKind) => draftSubmitLabel(isPrView, pr.newKind, editingKind),
+      submitLabel: (editingKind) => draftSubmitLabel(isPrView, newKind, editingKind),
     },
     bound.comments,
   );
@@ -84,17 +90,21 @@ function usePaneLayers(
 
   return {
     commentCount: comments.count,
-    headerActions:
-      view.kind === 'pr' && activeTaskId && projectId && nav ? (
-        <PrFileActions
-          pr={view}
-          projectId={projectId}
-          cwd={cwd}
-          taskId={activeTaskId}
-          filePath={filePath}
-          nav={nav}
-        />
-      ) : null,
+    headerActions: (
+      <>
+        {comments.enabled && <FileNoteButton onNote={comments.noteOnFile} kind={newKind} />}
+        {view.kind === 'pr' && activeTaskId && projectId && nav && (
+          <PrFileActions
+            pr={view}
+            projectId={projectId}
+            cwd={cwd}
+            taskId={activeTaskId}
+            filePath={filePath}
+            nav={nav}
+          />
+        )}
+      </>
+    ),
     compose: comments.compose,
     gutter: comments.gutter,
     marks,

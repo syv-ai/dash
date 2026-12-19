@@ -5,6 +5,7 @@ import { gitCommands } from './commands';
 import { listenToCommitEvents } from './commitRun';
 import { gitStatus, headMoved, statusWatch } from './gitStore';
 import { lastCommit, upstreamCommits } from './resources';
+import { folderContentChanged } from '@renderer/features/files';
 
 /**
  * The active task's status watch, moved when the task changes or its folder
@@ -40,6 +41,13 @@ export const gitModule: StoreModule = {
         if (!now || !was || now === was || !headMoved(was, now)) return;
         upstreamCommits.invalidate(cwd);
         lastCommit.invalidate(cwd);
+      }),
+    );
+    // The status moved (a file edited, staged, committed): what a search of
+    // the checkout's text found may be out of date.
+    add(
+      gitStatus.watch((cwd, { data: now }, { data: was }) => {
+        if (now && was && now !== was) folderContentChanged(cwd);
       }),
     );
   },

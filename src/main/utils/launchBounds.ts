@@ -1,3 +1,5 @@
+import { SHELL_MIN_PX } from '@shared/shellWidth';
+
 export interface Rect {
   x: number;
   y: number;
@@ -10,8 +12,8 @@ export interface Rect {
  *  at their defaults, shows its default 95 columns. */
 const LAUNCH_WIDTH = 1520;
 
-/** Dash's layout below these has no room for its three columns. */
-export const MIN_WINDOW = { width: 1200, height: 800 };
+/** The window's least height; its least width follows the zoom (`minWindowSize`). */
+const MIN_HEIGHT = 800;
 
 /**
  * Where the window opens on a display: the whole height of its work area (the
@@ -29,11 +31,16 @@ export function launchBounds(workArea: Rect): Rect {
   };
 }
 
-/** The least size the window takes: `MIN_WINDOW`, or the work area where that
- *  is smaller, so the window never has to open taller or wider than its display. */
-export function minWindowSize(workArea: Rect): { width: number; height: number } {
+/** The least size the window takes: wide enough for the shell's floor
+ *  (`SHELL_MIN_PX`, CSS px, which `zoomFactor` scales) plus a framed window's
+ *  frame (`frameWidth`), or the work area where that is smaller, so the window
+ *  never has to be taller or wider than its display. */
+export function minWindowSize(
+  workArea: Rect,
+  { zoomFactor, frameWidth }: { zoomFactor: number; frameWidth: number },
+): { width: number; height: number } {
   return {
-    width: Math.min(MIN_WINDOW.width, workArea.width),
-    height: Math.min(MIN_WINDOW.height, workArea.height),
+    width: Math.min(Math.ceil(SHELL_MIN_PX * zoomFactor) + frameWidth, workArea.width),
+    height: Math.min(MIN_HEIGHT, workArea.height),
   };
 }

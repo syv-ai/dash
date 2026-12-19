@@ -1,15 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { buildAgentPrompt, buildCommentPrompt, type PromptComment } from '../agentPrompt';
 
-const pc = (over: Partial<PromptComment>): PromptComment => ({
-  id: over.id ?? 'c',
-  filePath: over.filePath ?? 'a.ts',
-  startLine: over.startLine ?? 1,
-  endLine: over.endLine ?? 1,
-  text: over.text ?? 'note',
-  viewScope: over.viewScope ?? 'live',
-  ...over,
-});
+const pc = (over: Partial<PromptComment>) =>
+  ({
+    id: 'c',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 1,
+    text: 'note',
+    viewScope: 'live',
+    ...over,
+  }) as PromptComment;
 
 describe('buildAgentPrompt', () => {
   it('puts the head, then each item: location, fenced code when given, body', () => {
@@ -104,5 +105,30 @@ describe('buildCommentPrompt', () => {
       },
     });
     expect(out).toBe('a.ts:4: (commit abcdef1)\nold');
+  });
+
+  it('places one on the whole file as `path (file):`, with no code, ahead of its lines', () => {
+    const out = buildCommentPrompt({
+      ids: ['f', 'l'],
+      byFile: {
+        'a.ts': [
+          pc({
+            id: 'f',
+            startLine: null,
+            endLine: null,
+            text: 'split this',
+            viewScope: 'pr:github:4',
+            kind: 'comment',
+          }),
+          pc({ id: 'l', startLine: 2, endLine: 2, text: 'here' }),
+        ],
+      },
+      currentFilePath: 'a.ts',
+      currentScope: 'live',
+      currentFile: { language: 'typescript', codeForId: () => 'x()' },
+    });
+    expect(out).toBe(
+      'a.ts (file): (PR #4 review comment)\nsplit this\n\na.ts:2:\n```typescript\nx()\n```\nhere',
+    );
   });
 });

@@ -554,6 +554,11 @@ describe('commentBadge', () => {
     });
   });
 
+  it('opens a note on the whole file first, ahead of any on lines', () => {
+    const onFile = { ...c('f', 1, 'note', 't9'), startLine: null };
+    expect(commentBadge([c('a', 1), onFile])).toMatchObject({ comments: 2, firstComment: 'f' });
+  });
+
   it('reads as comments when any is a PR draft, as a gutter stack does', () => {
     expect(commentBadge([c('a', 1), c('b', 2, 'comment')])!.commentKind).toBe('comment');
   });

@@ -75,6 +75,10 @@ const PROJECT_FILES = {
   'README.md': '# Smoke project\n\nA fixture for the Dash smoke run.\n',
   'src/app.ts': 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\n',
   'src/util.ts': 'export const answer = 41;\n',
+  // A word in one file's text and no path, for the content search (search.mjs).
+  'docs/search.txt': 'Search\n\nThe smoketoken sits on line three.\n',
+  // An instruction file Agent's Memory lists, with a word for its search (search.mjs).
+  'CLAUDE.md': '# Smoke\n\nKeep the memorytoken here.\n',
   // A folder of more rows than the Files tree's window holds open, so End
   // has a row to scroll to (treeFocus.mjs).
   ...Object.fromEntries(
@@ -130,6 +134,11 @@ export function buildFixture(dir) {
     mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
     writeFileSync(join(plan.claudeConfig, file), text);
   }
+  // The first task's session scratchpad (its job's folder), with a file to
+  // search for (search.mjs).
+  const scratch = join(plan.claudeConfig, 'jobs', plan.tasks[0].jobId, 'tmp');
+  mkdirSync(join(scratch, 'notes'), { recursive: true });
+  writeFileSync(join(scratch, 'notes', 'plan.md'), 'Step one\nThe scratchtoken step\n');
   writeStubs(plan);
   seedDatabase(plan);
   return plan;

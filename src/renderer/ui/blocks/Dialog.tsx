@@ -30,9 +30,13 @@ const SIZES = {
   lg: 'w-160',
   /** 760: new task, review sheets. */
   xl: 'w-190',
-  /** 960 × 760, capped to the window as every size is: a nav column plus
-   *  content (`NavDialog`), a fixed height so switching pages never resizes it. */
-  nav: 'w-240 h-190',
+  /** 760 tall and as wide as its content, capped to the window as every size
+   *  is: a nav column plus a section of fixed width (`NavDialogLayout`), a
+   *  fixed height so switching pages never resizes it. */
+  nav: 'h-190',
+  /** 960 × 760: two panes side by side (Finish review), a fixed height so its
+   *  panes never resize it. */
+  wide: 'w-240 h-190',
   /** 760 × 680: a showcase with a drawing over its text (What's new), tall
    *  enough that a short note doesn't shrink it. */
   showcase: 'w-190 h-170',

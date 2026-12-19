@@ -2,11 +2,14 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCodeEditor, Ledger } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
 import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
-import { anchorGroups, createViewzones, draftKey } from '../viewzones';
-import type { DiffComment } from '@shared/diffComments';
+import { anchorGroups, createViewzones, draftKey, zoneGroups } from '../viewzones';
+import type { FileComment, LineComment } from '@shared/diffComments';
 
 const live = (id: string, startLine: number, endLine = startLine) =>
-  ({ id, startLine, endLine }) as DiffComment;
+  ({ id, startLine, endLine }) as LineComment;
+
+const onFile = (id: string, createdAt = '') =>
+  ({ id, startLine: null, endLine: null, createdAt }) as FileComment;
 
 const element = () => ({ style: {} }) as unknown as HTMLElement;
 
@@ -57,10 +60,22 @@ describe('anchorGroups', () => {
   });
 });
 
+describe('zoneGroups', () => {
+  it('puts the comments on the whole file in one group at line 0, ahead of a group on line 1', () => {
+    const groups = zoneGroups([onFile('f2', 'b'), onFile('f1', 'a')], [live('l1', 1)]);
+    expect(groups.map((g) => [g.key, g.anchorLine, g.comments.map((c) => c.id)])).toEqual([
+      ['f1', 0, ['f2', 'f1']],
+      ['l1', 1, ['l1']],
+    ]);
+    expect(zoneGroups([], [live('l1', 1)]).map((g) => g.key)).toEqual(['l1']);
+  });
+});
+
 describe('draftKey', () => {
   it('is a fresh draft’s own key, and none while the composer is closed', () => {
     expect(draftKey(null)).toBeNull();
     expect(draftKey({ start: 3, end: 5 })).toBe('draft:3:5');
+    expect(draftKey('file')).toBe('draft:file');
   });
 });
 
@@ -119,6 +134,26 @@ describe('the comment view zones', () => {
     // The persisted zone starts where the draft's stood, then snaps to its own.
     expect(z.editor.zones.size).toBe(1);
     expect(z.heights()).toEqual([[3, 96 + 24]]);
+  });
+
+  it('a draft on the whole file sits above line 1 ahead of its bubbles, and hands its zone to the file’s group, not to line 1’s', () => {
+    const z = mount();
+    const lineOne = anchorGroups([live('l1', 1)]);
+    z.zones.show({ groups: lineOne, pendingRange: 'file', editingId: null, anchored: false });
+    expect([...z.editor.zones.values()].map((v) => [v.afterLineNumber, v.ordinal])).toEqual([
+      [0, undefined],
+      [0, 0],
+    ]);
+    z.zones.show({
+      groups: zoneGroups([onFile('f1')], [live('l1', 1)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
+    const file = [...z.editor.zones.values()].find((v) => v.ordinal === 0)!;
+    // In the draft's place: no entrance from nothing, straight to its own height.
+    expect(file.heightInPx).toBe(96 + 24);
+    expect(z.editor.zones.size).toBe(2);
   });
 
   it('a render that draws the same bubbles changes no zone', () => {

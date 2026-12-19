@@ -75,7 +75,11 @@ function followStatusLines({ add }: InitScope): void {
       const statusLine = replaceEqualDeep(s.statusLine, data);
       const contextUsage = replaceEqualDeep(
         s.contextUsage,
-        Object.fromEntries(Object.entries(statusLine).map(([id, sl]) => [id, sl.contextUsage])),
+        Object.fromEntries(
+          Object.entries(statusLine).flatMap(([id, sl]) =>
+            sl.contextUsage ? [[id, sl.contextUsage]] : [],
+          ),
+        ),
       );
       const rateLimits = replaceEqualDeep(s.rateLimits, mergeRateLimits(statusLine, now));
       const limitHistories = rateLimits

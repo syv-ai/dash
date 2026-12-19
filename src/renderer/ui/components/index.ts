@@ -9,6 +9,7 @@ export { DrawerBar } from './DrawerBar';
 export { Expandable } from './Expandable';
 export { Glance } from './Glance';
 export { HeldFrame } from './HeldFrame';
+export { Highlight } from './Highlight';
 export { HoverSwapSlot } from './HoverSwapSlot';
 export { IconButton } from './IconButton';
 export { InfoTip } from './InfoTip';

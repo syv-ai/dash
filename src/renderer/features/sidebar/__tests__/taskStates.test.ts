@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
-import { liveRows, listTaskRows, newTaskProjectId, taskGroups } from '../taskStates';
+import { byLastActive, liveRows, listTaskRows, newTaskProjectId, taskGroups } from '../taskStates';
 
 const project = (id: string) => ({ id, name: `Project ${id}` }) as Project;
 const task = (id: string, updatedAt: string, extra: Partial<Task> = {}) =>
@@ -159,6 +159,37 @@ describe('taskGroups', () => {
   it('places every task exactly once', () => {
     const all = [...groups.favorites, ...groups.live, ...groups.sleeping];
     expect(ids(all).sort()).toEqual(ids(list).sort());
+  });
+});
+
+describe('byLastActive', () => {
+  const asleep = (...names: string[]) =>
+    listTaskRows(inP(names.map((n) => task(n, '1', { jobId: n }))), {}, new Set(), []);
+
+  it('puts the latest activity first, whatever the list order or last update', () => {
+    const rows = asleep('old', 'newest', 'mid');
+    expect(ids(byLastActive(rows, { old: 100, newest: 300, mid: 200 }))).toEqual([
+      'newest',
+      'mid',
+      'old',
+    ]);
+  });
+
+  it('puts tasks with no known activity last, each kept in list order', () => {
+    const rows = asleep('never', 'a', 'unread', 'b', 'tieA', 'tieB');
+    const lastActive = { never: null, a: 100, b: 200, tieA: 150, tieB: 150 };
+    expect(ids(byLastActive(rows, lastActive))).toEqual([
+      'b',
+      'tieA',
+      'tieB',
+      'a',
+      'never',
+      'unread',
+    ]);
+  });
+
+  it('keeps list order while nothing is known yet', () => {
+    expect(ids(byLastActive(asleep('x', 'y', 'z'), {}))).toEqual(['x', 'y', 'z']);
   });
 });
 

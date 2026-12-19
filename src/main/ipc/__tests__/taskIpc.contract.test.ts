@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   getTask: vi.fn(),
   messageAddresses: vi.fn(),
-  sessionLastActiveMs: vi.fn(),
+  sessionsLastActiveMs: vi.fn(),
   getTasks: vi.fn(),
   reorderTasks: vi.fn(),
 }));
@@ -35,7 +35,7 @@ vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
 }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({
-  sessionLastActiveMs: mocks.sessionLastActiveMs,
+  sessionsLastActiveMs: mocks.sessionsLastActiveMs,
 }));
 
 import { ipcMain } from 'electron';
@@ -166,18 +166,18 @@ describe('registerTaskIpc', () => {
   });
 
   it('task:lastActive rejects a malformed argument', async () => {
-    expect(await invoke('task:lastActive', null)).toMatchObject(validation);
+    expect(await invoke('task:lastActive', 't1')).toMatchObject(validation);
     expectNoServiceCall();
   });
 
-  it('task:lastActive delegates to sessionLastActiveMs', async () => {
-    mocks.sessionLastActiveMs.mockReturnValue(1700000000000);
-    expect(await invoke('task:lastActive', 't1')).toEqual({
+  it('task:lastActive delegates the tasks Dash has to sessionsLastActiveMs', async () => {
+    mocks.sessionsLastActiveMs.mockResolvedValue({ t1: 1700000000000 });
+    mocks.getTask.mockImplementation((id: string) => (id === 't1' ? task : undefined));
+    expect(await invoke('task:lastActive', ['t1', 'gone'])).toEqual({
       success: true,
-      data: 1700000000000,
+      data: { t1: 1700000000000 },
     });
-    expect(mocks.getTask).toHaveBeenCalledWith('t1');
-    expect(mocks.sessionLastActiveMs).toHaveBeenCalledWith(task);
+    expect(mocks.sessionsLastActiveMs).toHaveBeenCalledWith([task]);
   });
 
   it('task:messageAddresses rejects a malformed argument', async () => {

@@ -3,7 +3,7 @@ import { implement } from './implement';
 import { knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
 import { databaseService } from '@main/db';
-import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
+import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
 export function registerTaskIpc(): void {
@@ -18,8 +18,9 @@ export function registerTaskIpc(): void {
     'task:archive': (_event, id) => archiveTask(id),
     'task:restore': (_event, id) => restoreTask(id),
     'task:update': (_event, { taskId, patch }) => updateTask(taskId, patch),
-    // When the task's conversation last changed: its transcript's mtime.
-    'task:lastActive': (_event, id) => sessionLastActiveMs(knownTask(id)),
+    // When each task's conversation last changed: its transcript's mtime.
+    'task:lastActive': (_event, ids) =>
+      sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),
     // Read at the moment of copying: the socket changes whenever the session restarts.
     'task:messageAddresses': (_event, id) => messageAddresses(knownTask(id).jobId),
   });

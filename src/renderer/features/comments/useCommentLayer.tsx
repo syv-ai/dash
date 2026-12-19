@@ -4,10 +4,11 @@ import { noteActions, type NoteAction } from './noteHere';
 import {
   useSignal,
   type Compose,
+  type NoComment,
   type PaneSurface,
   type RailMarkSource,
 } from '@renderer/features/editor';
-import type { CommentsBinding } from './binding/commentsBinding';
+import { canNoteOnFile, type CommentsBinding } from './binding/commentsBinding';
 import { commentMarks } from './commentMarks';
 import { commentScope, scopeLabel } from './commentScope';
 import { useCommentsStore } from './commentsStore';
@@ -22,8 +23,8 @@ export interface CommentPolicy {
   newKind: DiffCommentKind;
   /** Pick what new ones are; null where everything is a note. */
   setNewKind: ((kind: DiffCommentKind) => void) | null;
-  /** A comment, not only a note, can be written here. */
-  canComment: boolean;
+  /** Why only a note can be written here; null where a comment can too. */
+  noComment: NoComment | null;
   canPromote: boolean;
   /** The commit new line drafts are written on (a PR's head), or null. */
   commit: string | null;
@@ -39,8 +40,10 @@ export interface CommentLayer {
   byFile: Record<string, DiffComment[]>;
   /** How many the open view holds, across its files. */
   count: number;
-  /** Write one on the lines a right-click names; absent while off. */
+  /** Write one on the lines a right-click names, or on the file; absent while off. */
   compose: Compose | undefined;
+  /** The header's Note on this file: what it does now; absent while it can't (comments off, the code not shown). */
+  noteOnFile: (() => void) | undefined;
   /** The file has some: their icons need the gutter's room. */
   gutter: boolean;
   /** The review rail's marks for them, at their live lines. */
@@ -78,26 +81,30 @@ export function useCommentLayer(
   // Read here, not only in the overlay: the pane renders with them, and its
   // binding puts the view zones under what that render drew.
   const liveComments = useSignal(binding.live);
+  const fileNotes = useSignal(binding.fileNotes);
   const composer = useSignal(binding.composer);
-  const editingKind = composer.editing
-    ? liveComments.find((c) => c.id === composer.editing?.id)?.kind
+  const editingId = composer.editing?.id;
+  const editingKind = editingId
+    ? (liveComments.find((c) => c.id === editingId) ?? fileNotes.find((c) => c.id === editingId))
+        ?.kind
     : undefined;
 
-  // The context menu's Add comment / Add note here: the composer on those
-  // lines, its kind preset (in a PR view the pick sticks, as the switch's does).
-  const { newKind, setNewKind, canComment, commit } = policy;
+  // The context menu's Add comment / Add note, here or on the file: the
+  // composer there, its kind preset (in a PR view the pick sticks, as the
+  // switch's does).
+  const { newKind, setNewKind, noComment, commit } = policy;
   const compose = useMemo<Compose | undefined>(
     () =>
       enabled
         ? {
-            canComment,
-            onCompose: (lines, kind) => {
+            noComment,
+            onCompose: (target, kind) => {
               setNewKind?.(kind);
-              binding.compose(lines);
+              binding.compose(target);
             },
           }
         : undefined,
-    [enabled, setNewKind, canComment, binding],
+    [enabled, setNewKind, noComment, binding],
   );
 
   const marks = useMemo(() => commentMarks(liveComments), [liveComments]);
@@ -121,6 +128,9 @@ export function useCommentLayer(
     byFile,
     count,
     compose,
+    // From this render's surface: the binding hears of a load or the preview
+    // only once the render is in the page.
+    noteOnFile: canNoteOnFile(pane, enabled) ? () => binding.noteOnFile()?.() : undefined,
     gutter: liveComments.length > 0,
     marks,
     overlay: (

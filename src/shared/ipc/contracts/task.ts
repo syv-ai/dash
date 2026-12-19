@@ -41,6 +41,7 @@ export const taskContract = {
   'task:update': invoke([updateTaskInputSchema], returns<Task>()),
   /** Where SendMessage reaches the task's live session; null when it is not running. */
   'task:messageAddresses': invoke([z.string()], returns<TaskMessageAddresses | null>()),
-  /** When the task's conversation last changed (epoch ms), or null before it has one. */
-  'task:lastActive': invoke([z.string()], returns<number | null>()),
+  /** When each task's conversation last changed (epoch ms), by id: null before it
+   *  has one; a task Dash doesn't have is left out. One read for a whole list. */
+  'task:lastActive': invoke([z.array(z.string())], returns<Record<string, number | null>>()),
 } satisfies DomainContract<'task'>;

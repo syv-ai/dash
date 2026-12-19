@@ -37,11 +37,11 @@ export const placeOrder = (a: Omit<NavStop, 'id'>, b: Omit<NavStop, 'id'>): numb
  * `placeOrder`: on in the same file, then across files, wrapping round. Null
  * when there are none.
  */
-export function nextStop(
-  stops: readonly NavStop[],
+export function nextStop<S extends NavStop>(
+  stops: readonly S[],
   at: Omit<NavStop, 'id'>,
   dir: 1 | -1,
-): NavStop | null {
+): S | null {
   if (stops.length === 0) return null;
   if (dir === 1) return stops.find((s) => placeOrder(s, at) > 0) ?? stops[0]!;
   return [...stops].reverse().find((s) => placeOrder(s, at) < 0) ?? stops[stops.length - 1]!;

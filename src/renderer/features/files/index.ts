@@ -13,6 +13,11 @@ export { nextStop, placeOrder, treeOrder, type NavStop } from './treeOrder';
 export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { OpenOptions } from './openOptions';
+export { describeSearchCount } from './searchRows';
+export { folderContentChanged, useFileContentSearch, useTypedContent } from './contentSearch';
+/** @internal Test seam: git's module test checks a status change searches again. */
+export { fileContentSearch } from './contentSearch';
+export type { SearchEntry } from './searchRows';
 /** @internal Test seam: git's stage act is checked through the tree's answer to ⌘↵. */
 export { rowActHandlers } from './rowAct';
 export type { ViewedColumn } from './rowAct';

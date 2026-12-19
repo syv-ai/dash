@@ -67,7 +67,8 @@ export function NavDialogLayout<T extends string>({
         </div>
         {navFooter && <div className="type-caption px-5 py-3 tabular-nums">{navFooter}</div>}
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* As wide as its section, which sets the dialog's width (`size="nav"`). */}
+      <div className="flex min-w-0 flex-col">
         <header className="flex shrink-0 items-start gap-3 pt-4 pr-3 pb-2 pl-8">
           <div className="min-w-0 flex-1 pt-1">
             <DialogTitleLine title={heading} hint={hint} />
@@ -82,7 +83,7 @@ export function NavDialogLayout<T extends string>({
           key={value}
           className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto px-8 pt-3 pb-8"
         >
-          <div className="grid max-w-150 animate-fade-in gap-5">{children}</div>
+          <div className="grid w-150 max-w-full animate-fade-in gap-5">{children}</div>
         </div>
       </div>
     </div>

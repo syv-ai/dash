@@ -4,6 +4,7 @@ import {
   Panel,
   Separator,
   useDefaultLayout,
+  type GroupImperativeHandle,
   type GroupProps,
   type LayoutStorage,
   type PanelImperativeHandle,
@@ -13,7 +14,7 @@ import {
 } from 'react-resizable-panels';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 
-export type { PanelImperativeHandle, PanelSize };
+export type { GroupImperativeHandle, PanelImperativeHandle, PanelSize };
 
 /** How long an animated panel eases: `--motion-slow`, as `[data-animating]`
  *  in index.css takes it. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
-import { focus, type PaneKind } from '../focus';
+import { CURSOR_SKIP, focus, type PaneKind } from '../focus';
 
 /*
  * A page of fake elements: enough of the DOM for the tracker (closest,
@@ -170,6 +170,18 @@ describe('focus.to', () => {
     focus.to('agent');
     expect(focus.to('list')).toBe(true);
     expect(page.activeElement).toBe(list.items[2]);
+  });
+
+  it('never comes back to a search box: focus there forgets the cursor, so the list’s tab stop takes it', () => {
+    const list = pane('list', 'sidebarList', 3);
+    pane('agent', 'agentTerminal');
+    const box = new El({ ...CURSOR_SKIP });
+    list.root.add(box);
+    list.items[2]!.focus();
+    box.focus();
+    focus.to('agent');
+    expect(focus.to('list')).toBe(true);
+    expect(page.activeElement).toBe(list.items[0]);
   });
 
   it('uses the pane’s own focus first, and the default when that doesn’t land', () => {

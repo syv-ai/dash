@@ -98,6 +98,16 @@ describe('the task sidebar module', () => {
     expect(view()).toMatchObject({ taskId: 't2', view: 'overview', lastTab: 'overview' });
   });
 
+  it('each view keeps its search as the views change, and a task switch clears them', async () => {
+    const { useProjects, taskSidebar, view } = await start();
+    taskSidebar.setSearch('files', 'token');
+    taskSidebar.setSearch('history', 'fix');
+    taskSidebar.show('history');
+    expect(view().search).toMatchObject({ files: 'token', history: 'fix' });
+    useProjects.setState({ activeTaskId: 't2' });
+    expect(view().search).toMatchObject({ files: '', history: '' });
+  });
+
   it("review mode moves the open task's views without a component: entering shows Overview and the PR", async () => {
     const { useReviewModes, view, settle } = await start();
     settle('t1', null);

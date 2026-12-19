@@ -13,6 +13,11 @@ const ZOOM_STEP = 0.5;
 const MIN_ZOOM_LEVEL = -3;
 const MAX_ZOOM_LEVEL = 5;
 
+/** Chromium's scale for a zoom level: each level is 1.2 times the last. */
+export function zoomFactor(level: number): number {
+  return 1.2 ** level;
+}
+
 export type ZoomCommand = 'in' | 'out' | 'reset';
 
 /** The level a command leads to from `current`, within bounds. Pure. */
