@@ -97,8 +97,10 @@ export async function searchChecks({ inPage, check, send }) {
   const target = found.hits[0]?.replace(/^names:f:/, '');
   await press(ENTER);
   const opened = await run(`
-    await until(() => tabs().includes(${JSON.stringify(target)}));
-    return { tabs: tabs(), editor: !!document.activeElement?.closest('[data-pane^="editor:"]') };
+    // From the narrow sidebar the editor opens first, and focus lands once it has.
+    const inEditor = () => !!document.activeElement?.closest('[data-pane^="editor:"]');
+    await until(() => tabs().includes(${JSON.stringify(target)}) && inEditor());
+    return { tabs: tabs(), editor: inEditor() };
   `);
   check(
     opened.tabs.includes(target) && opened.editor,
@@ -163,6 +165,20 @@ export async function searchChecks({ inPage, check, send }) {
 
   await historyChecks({ run, type, press, check });
   await agentChecks({ run, type, press, check });
+
+  // As the walk's next groups expect it: narrow on Files' changes, no tabs
+  // open (the last tab's close closes the editor).
+  await run(`
+    (${PRESS_TAB})('Files');
+    await until(() => field('Search files'));
+    allFiles(false);
+    const strip = () => document.querySelector('[role=tablist][aria-label="Open files"]');
+    for (let i = 0; i < 10 && strip(); i++) {
+      strip().querySelector('[role=tab] [aria-label^="Close"]')?.click();
+      await wait(300);
+    }
+    await until(() => !strip());
+  `);
 }
 
 /** History keeps the commits whose message matches, the rest left out. */
