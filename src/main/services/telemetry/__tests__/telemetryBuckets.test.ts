@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { countBucket, durationBucket, memoryBucket, minutesBucket } from '../telemetryBuckets';
+import {
+  bootBucket,
+  countBucket,
+  durationBucket,
+  memoryBucket,
+  minutesBucket,
+} from '../telemetryBuckets';
+
+describe('bootBucket', () => {
+  it.each([
+    [300, 'lt_500ms'],
+    [500, '500ms_1s'],
+    [1_500, '1s_2s'],
+    [4_999, '2s_5s'],
+    [12_000, 'gt_5s'],
+  ])('%i ms → %s', (ms, bucket) => {
+    expect(bootBucket(ms)).toBe(bucket);
+  });
+});
 
 describe('durationBucket', () => {
   it.each([

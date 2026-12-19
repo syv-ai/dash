@@ -1,5 +1,6 @@
 import { app, utilityProcess } from 'electron';
 import * as path from 'path';
+import { TelemetryService } from '@main/services/telemetry';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
 /** execFile's own default. */
@@ -57,6 +58,8 @@ export class GitHost {
   constructor(
     private readonly fork: () => GitHostChild = forkGitHostProcess,
     private readonly hostable: () => boolean = canHost,
+    /** Called once, as git gives up on its host for the run. */
+    private readonly onFallback: () => void = () => TelemetryService.capture('git_host_abandoned'),
   ) {}
 
   /** Run git like `execFile`: its output, or the error execFile rejects with. */
@@ -111,6 +114,7 @@ export class GitHost {
       if (this.child === child) this.child = null;
       if (!answered && !this.closed && ++this.failedStarts === FAILED_STARTS_LIMIT) {
         console.error(`[git] the git host exits before answering (${code}); git runs in main`);
+        this.onFallback();
       }
       const failure = { message: `git host exited (${code})`, code: GIT_HOST_LOST };
       for (const resolve of this.pending.values()) resolve({ stdout: '', stderr: '', failure });

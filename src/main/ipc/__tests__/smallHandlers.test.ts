@@ -58,7 +58,11 @@ vi.mock('@main/utils/broadcast', () => ({ sendTo: m.sendTo }));
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 vi.mock('@main/services/appUpdate', () => ({ AutoUpdateService: m.update }));
 vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUpdate }));
-vi.mock('@main/services/telemetry', () => ({ TelemetryService: m.telemetry }));
+// The renderer's allowlist is the real one: it is the policy under test.
+vi.mock('@main/services/telemetry', async (importOriginal) => ({
+  TelemetryService: m.telemetry,
+  rendererEvent: (await importOriginal<typeof import('@main/services/telemetry')>()).rendererEvent,
+}));
 vi.mock('@main/services/forge', () => ({
   GithubService: m.github,
   AzureDevOpsService: m.ado,
@@ -210,11 +214,17 @@ describe('what the handlers make of their arguments', () => {
     expect(await invoke('systemHealth:history')).toEqual({ success: true, data: [{ id: 'x' }] });
   });
 
-  it('telemetry:capture sends an event the renderer may send, with its properties, and drops any other', async () => {
+  it('telemetry:capture sends an event the renderer may send, with only its own properties, and drops any other', async () => {
     expect(await invoke('telemetry:capture', 'file_opened', { n: 1 })).toEqual(ok());
-    expect(m.telemetry.capture).toHaveBeenCalledWith('file_opened', { n: 1 });
+    expect(m.telemetry.capture).toHaveBeenCalledWith('file_opened', {});
+    await invoke('telemetry:capture', 'review_comments_sent', {
+      count: 2,
+      body: 'Rename the token in .env',
+    });
+    expect(m.telemetry.capture).toHaveBeenLastCalledWith('review_comments_sent', { count: '2_3' });
     m.telemetry.capture.mockClear();
     await invoke('telemetry:capture', 'made_up');
+    await invoke('telemetry:capture', 'review_comments_sent', { count: 'the comment itself' });
     expect(m.telemetry.capture).not.toHaveBeenCalled();
   });
 

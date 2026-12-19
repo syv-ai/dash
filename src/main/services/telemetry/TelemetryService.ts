@@ -10,7 +10,7 @@ import { realData } from '@main/utils/realData';
 import { scrubText } from './telemetryScrub';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
-import { countBucket, minutesBucket } from './telemetryBuckets';
+import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
 import { installedUpdate } from './telemetryEvent';
 
@@ -102,6 +102,13 @@ const ALLOWED_EVENTS = new Set([
   'memory_warning_shown',
   'memory_warning_acted',
 
+  // New PR review comments (renderer)
+  'review_comments_offered',
+  'review_comments_sent',
+
+  // Git left its utility process for main (GitHost)
+  'git_host_abandoned',
+
   // Errors ($exception goes through captureException, not this list)
   'ipc_failed',
 
@@ -154,6 +161,8 @@ const ALLOWED_PROPERTIES = new Set([
   'command',
   'language_id',
   'memory_bucket',
+  'count',
+  'boot_duration_bucket',
 ]);
 
 interface TelemetryConfig {
@@ -185,6 +194,8 @@ export class TelemetryService {
   private static usage = new UsageLedger();
   private static usageSource: UsageSource | null = null;
   private static liveSessions = 0;
+  /** `app_started` waits for the first window (`captureStarted`). */
+  private static startPending = false;
   /** `captureDaily` keys sent, by day. */
   private static dailySent = new Set<string>();
   /** One report per error per minute, 30 an hour in all. */
@@ -207,7 +218,7 @@ export class TelemetryService {
 
       this.client = createClient();
 
-      this.capture('app_started');
+      this.startPending = true;
       const installed = installedUpdate(lastVersion, app.getVersion());
       if (installed) this.capture(installed.event, installed.properties);
       this.checkDailyActiveUser();
@@ -260,6 +271,14 @@ export class TelemetryService {
     } catch {
       return false;
     }
+  }
+
+  /** `app_started`, once a run, as the first window is ready to show `bootMs`
+   *  after the process started; a window reopened from the Dock isn't a launch. */
+  static captureStarted(bootMs: number): void {
+    if (!this.startPending) return;
+    this.startPending = false;
+    this.capture('app_started', { boot_duration_bucket: bootBucket(bootMs) });
   }
 
   /** At most once a day per `key` (in memory: a restart may send it again). */

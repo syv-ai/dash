@@ -13,6 +13,15 @@ export function durationBucket(ms: number): string {
   return 'gt_1h';
 }
 
+/** Launch time in ms, process start to the window ready to show. */
+export function bootBucket(ms: number): string {
+  if (ms < 500) return 'lt_500ms';
+  if (ms < 1_000) return '500ms_1s';
+  if (ms < 2_000) return '1s_2s';
+  if (ms < 5_000) return '2s_5s';
+  return 'gt_5s';
+}
+
 /** A count (projects, tasks, sessions, tool calls). One, two-three and four-five stay apart: that is where parallel work shows. */
 export function countBucket(n: number): string {
   if (!(n >= 1)) return '0';

@@ -4,7 +4,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ## Rules
 
-- **One client, in main.** `TelemetryService` (posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events listed under `RENDERER_ALLOWED_EVENTS` in `telemetryIpc.ts`.
+- **One client, in main.** `TelemetryService` (posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events in `RENDERER_EVENTS` (`rendererEvents.ts`), each with its own properties: fixed enums, and counts main buckets itself. Any other property is stripped and a value off its schema drops the event, so no string the renderer makes up reaches PostHog.
 - **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. Free text that has to go (an exception message or stack) is scrubbed first (`telemetryScrub.ts`: paths become `<path>`, tokens and email addresses `<redacted>`; a failed command keeps only its program, and a branch or task name Dash quotes becomes `<name>`).
 - **Allowlisted.** An event or property missing from `ALLOWED_EVENTS` / `ALLOWED_PROPERTIES` is dropped silently. Adding one means adding it there and here.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
@@ -28,11 +28,13 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 | Event               | When                                                                  | Properties                                                                     |
 | ------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `app_started`       | launch                                                                |                                                                                |
+| `app_started`       | launch, as the first window is ready to show                          | `boot_duration_bucket`                                                         |
 | `app_session`       | quit                                                                  | `session_duration_ms`                                                          |
 | `app_closed`        | quit                                                                  |                                                                                |
 | `daily_active_user` | first launch of a day, then checked hourly                            | `date`, `timezone`, `active_minutes_bucket`                                    |
 | `usage_snapshot`    | at most once a day, a few minutes after launch or on the hourly check | `project_count`, `open_task_count`, `live_session_count`, `peak_busy_sessions` |
+
+`boot_duration_bucket` is the time from process start to the first window ready to show (`lt_500ms`, `500ms_1s`, `1s_2s`, `2s_5s`, `gt_5s`). `app_started` waits for that window, so a launch that fails before it sends none.
 
 `active_minutes_bucket` is the minutes a Dash window had focus on the last closed day (`0`, `lt_15m`, `15m_1h`, `1h_2h`, `2h_4h`, `4h_8h`, `gt_8h`), absent on an install's first day. Main counts them a minute at a time into `telemetry.json` (`UsageLedger`), so a day that ends in a crash still counts; `app_session` stays as it was and fires only on a clean quit.
 
@@ -86,12 +88,16 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ### Review and editor
 
-| Event                 | When                                  | Properties                                   |
-| --------------------- | ------------------------------------- | -------------------------------------------- |
-| `review_mode_entered` | a task enters PR review mode          | `provider`                                   |
-| `review_mode_exited`  | it leaves review mode                 |                                              |
-| `pr_review_submitted` | a review is submitted to the forge    | `provider`, `verdict`, `comment_count`, `ok` |
-| `file_opened`         | a file opens in the editor (renderer) |                                              |
+| Event                     | When                                                                   | Properties                                   |
+| ------------------------- | ---------------------------------------------------------------------- | -------------------------------------------- |
+| `review_mode_entered`     | a task enters PR review mode                                           | `provider`                                   |
+| `review_mode_exited`      | it leaves review mode                                                  |                                              |
+| `pr_review_submitted`     | a review is submitted to the forge                                     | `provider`, `verdict`, `comment_count`, `ok` |
+| `file_opened`             | a file opens in the editor (renderer)                                  |                                              |
+| `review_comments_offered` | the "new review comments" toast offers a task's PR comments (renderer) | `count`                                      |
+| `review_comments_sent`    | that toast's "Send to task" is used (renderer)                         | `count`                                      |
+
+`count` is how many new comments the toast announced, as a count bucket (`usage_snapshot`'s). Never the comments, their authors, or the PR.
 
 ### Task outcomes
 
@@ -113,7 +119,7 @@ Dash doesn't open PRs itself (the agent or the user does, with `gh` or on the fo
 | `dashctl_called`         | a control API call to a capability the caller may use, once per command and caller a day | `command` (the capability, `tasks.create`), `source` (`task`, `orchestrator`) |
 | `lsp_failed`             | a language server gives up after its restarts                                            | `language_id` (`typescript`, `python`, `go`, `rust`)                          |
 
-`dashctl_called` goes at most once a day per command and caller kind (`captureDaily`, in memory): agents call some commands in loops, so every call would be volume, not signal. Its `command` is a registered capability name; an unknown name is refused before it is counted. `sidebar_mode_changed` waits for the state to hold a second, so a pass through narrow on the way to expanded isn't counted.
+`dashctl_called` goes at most once a day per command and caller kind (`captureDaily`, in memory): agents call some commands in loops, so every call would be volume, not signal. Its `command` is a registered capability name; an unknown name is refused before it is counted. `sidebar_mode_changed` waits for the state to hold a second, so a pass through narrow on the way to expanded isn't counted. The four renderer events here reach PostHog from 0.29.0; before it, main's renderer list left them out.
 
 Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard is one step), memory panel use, services (ports) runs, remote control.
 
@@ -122,7 +128,9 @@ Not added: onboarding steps (Dash has no onboarding flow; the new-project wizard
 | Event                  | When                                                                                                                                                                           | Properties                                                                                                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `memory_warning_shown` | Dash's memory (its processes plus every task session's process tree) crosses the user's threshold, or macOS reports memory pressure; once per crossing (`SystemHealthService`) | `reason` (`threshold`, `pressure`), `memory_bucket` (`lt_2gb`, `2_4gb`, `4_8gb`, `8_16gb`, `16_32gb`, `gt_32gb`), `memory_metric` (`footprint` macOS, `rss` Linux or a failed footprint read, `working_set` Windows), `live_session_count` |
-| `memory_warning_acted` | the warning's "Sleep idle tasks" is picked (renderer)                                                                                                                          | `task_count` (tasks put to sleep)                                                                                                                                                                                                          |
+| `memory_warning_acted` | the warning's "Sleep idle tasks", or a row's "Put to sleep" in the health popover, is picked (renderer)                                                                        | `source` (`warning`, `health_row`), `task_count` (tasks put to sleep, a count bucket; `1` from a row)                                                                                                                                      |
+
+Before 0.29.0, `memory_warning_acted` has no `source` (treat a missing one as `warning`) and its `task_count` is a raw number, not a bucket.
 
 Memory was RSS until 2026-11-28; since then macOS counts the physical footprint (Activity Monitor's Memory), which reads about 0.65 of RSS, and the default threshold went from 8 to 6 GB. Events from before carry no `memory_metric`: treat them as `rss`, and expect `memory_bucket` to shift down a bucket for the same load.
 
@@ -136,10 +144,11 @@ Memory was RSS until 2026-11-28; since then macOS counts the physical footprint 
 
 ### Errors
 
-| Event        | When                                                                                                             | Properties                            |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `$exception` | PostHog error tracking, via `TelemetryService.captureException` (posthog-node parses the stack)                  | `source`, `channel` (IPC), `severity` |
-| `ipc_failed` | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees | `channel`, `error_code`               |
+| Event                | When                                                                                                                 | Properties                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `$exception`         | PostHog error tracking, via `TelemetryService.captureException` (posthog-node parses the stack)                      | `source`, `channel` (IPC), `severity` |
+| `ipc_failed`         | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`               |
+| `git_host_abandoned` | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                       |
 
 An IPC `channel` is the channel's name, or `channel#op` for a channel that carries several ops (`src/main/ipc/reportKey.ts`): the op is read from the call's first argument and kept only if it is one of that channel's allowed literals, so no renderer string reaches telemetry. A channel that replaced several reports its failures under its own name, so the IPC failures tile (`JCUz6pOY`) loses continuity for the channels it replaced.
 

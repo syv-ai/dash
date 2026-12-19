@@ -23,6 +23,7 @@ class FakeChild extends EventEmitter implements GitHostChild {
 
 function host() {
   const children: FakeChild[] = [];
+  const fellBack = vi.fn();
   const gitHost = new GitHost(
     () => {
       const child = new FakeChild();
@@ -30,8 +31,9 @@ function host() {
       return child;
     },
     () => true,
+    fellBack,
   );
-  return { gitHost, children };
+  return { gitHost, children, fellBack };
 }
 
 const opts = { cwd: os.tmpdir(), timeout: 5000 };
@@ -62,7 +64,7 @@ describe('GitHost', () => {
 
   it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { gitHost, children } = host();
+    const { gitHost, children, fellBack } = host();
     for (let i = 0; i < 2; i++) {
       const run = gitHost.exec(['status'], opts);
       children[i]!.exit();
@@ -73,11 +75,12 @@ describe('GitHost', () => {
     expect(children).toHaveLength(2);
     expect(isGitHostLost(inProcess)).toBe(false);
     expect(error).toHaveBeenCalledTimes(1);
+    expect(fellBack).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });
 
   it('keeps hosting after a host that had answered dies', async () => {
-    const { gitHost, children } = host();
+    const { gitHost, children, fellBack } = host();
     for (let i = 0; i < 3; i++) {
       const run = gitHost.exec(['status'], opts);
       children[i]!.answer({ stdout: '', stderr: '' });
@@ -87,5 +90,6 @@ describe('GitHost', () => {
     }
     gitHost.exec(['status'], opts).catch(() => {});
     expect(children).toHaveLength(4);
+    expect(fellBack).not.toHaveBeenCalled();
   });
 });

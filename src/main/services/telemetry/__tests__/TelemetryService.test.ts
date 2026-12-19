@@ -118,6 +118,89 @@ describe('TelemetryService properties', () => {
   });
 });
 
+describe('renderer events', () => {
+  const BASE = ['app_version', 'platform', 'arch', 'is_dev', 'claude_version'];
+
+  /** What main sends for `event` as the renderer gave it, or null when it sends nothing. */
+  async function fromRenderer(event: string, properties?: Record<string, unknown>) {
+    writeConfig(true);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    const { rendererEvent } = await import('../rendererEvents');
+    TelemetryService.initialize();
+    captured.mockClear();
+    const allowed = rendererEvent(event, properties);
+    if (allowed) TelemetryService.capture(allowed.event, allowed.properties);
+    const sent = captured.mock.calls.at(-1)?.[0] as
+      | { event: string; properties: Record<string, unknown> }
+      | undefined;
+    if (!sent) return null;
+    const own = Object.fromEntries(
+      Object.entries(sent.properties).filter(([key]) => !BASE.includes(key)),
+    );
+    return { event: sent.event, properties: own };
+  }
+
+  it.each([
+    ['review_comments_offered', { count: 3 }, { count: '2_3' }],
+    ['review_comments_sent', { count: 1 }, { count: '1' }],
+    [
+      'memory_warning_acted',
+      { source: 'health_row', task_count: 1 },
+      { source: 'health_row', task_count: '1' },
+    ],
+    [
+      'memory_warning_acted',
+      { source: 'warning', task_count: 4 },
+      { source: 'warning', task_count: '4_5' },
+    ],
+  ])('sends %s with exactly its own properties, counts bucketed', async (event, given, sent) => {
+    expect(await fromRenderer(event, given)).toEqual({ event, properties: sent });
+  });
+
+  it('strips a property the event does not list, a comment body among them', async () => {
+    const sent = await fromRenderer('review_comments_offered', {
+      count: 2,
+      body: 'Please rename fooBar in src/secret/plan.ts',
+      author: 'octocat',
+      pr: 42,
+      channel: 'ipc:smuggled',
+    });
+    expect(sent).toEqual({ event: 'review_comments_offered', properties: { count: '2_3' } });
+  });
+
+  it('drops an event whose value is off its schema, so no renderer string gets through', async () => {
+    expect(await fromRenderer('review_comments_sent', { count: 'Fix the login bug' })).toBeNull();
+    expect(
+      await fromRenderer('memory_warning_acted', { source: 'my-task', task_count: 1 }),
+    ).toBeNull();
+    expect(
+      await fromRenderer('pr_opened', { provider: 'https://github.com/acme/app/pull/7' }),
+    ).toBeNull();
+  });
+
+  it('drops an event the renderer may not send', async () => {
+    expect(await fromRenderer('git_host_abandoned')).toBeNull();
+    expect(await fromRenderer('__proto__')).toBeNull();
+  });
+});
+
+describe('app_started', () => {
+  it('waits for the first window, with its boot time bucketed, once a run', async () => {
+    writeConfig(true);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    const started = () =>
+      captured.mock.calls.filter(([m]) => (m as { event: string }).event === 'app_started');
+    expect(started()).toHaveLength(0);
+    TelemetryService.captureStarted(1_400);
+    TelemetryService.captureStarted(90_000);
+    expect(started()).toHaveLength(1);
+    expect(started()[0]![0]).toMatchObject({ properties: { boot_duration_bucket: '1s_2s' } });
+  });
+});
+
 describe('captureDaily', () => {
   it('sends an event once a day per key', async () => {
     writeConfig(true);

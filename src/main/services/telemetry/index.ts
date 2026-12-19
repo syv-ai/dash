@@ -2,6 +2,7 @@ import { TelemetryService } from './TelemetryService';
 
 export { installGlobalErrorHandlers } from './globalErrorHandler';
 export { countBucket, durationBucket, memoryBucket } from './telemetryBuckets';
+export { rendererEvent } from './rendererEvents';
 export { TelemetryService } from './TelemetryService';
 export type { TelemetryEvent } from './telemetryEvent';
 

@@ -118,7 +118,10 @@ describe('systemHealthModule: memory alerts', () => {
     expect(opts.action.label).toBe('Sleep 2 idle tasks');
     opts.action.onClick();
     expect(s.sleepIdleTasks).toHaveBeenCalled();
-    expect(s.track).toHaveBeenCalledWith('memory_warning_acted', { task_count: 2 });
+    expect(s.track).toHaveBeenCalledWith('memory_warning_acted', {
+      source: 'warning',
+      task_count: 2,
+    });
   });
 
   it('with nothing idle, a lasting warning with no action', () => {

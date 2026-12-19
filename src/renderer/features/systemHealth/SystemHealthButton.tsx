@@ -16,7 +16,12 @@ import {
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
 import { useProjects } from '@renderer/state/projects';
-import { healthLive, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
+import {
+  healthLive,
+  sleepIdleTasks,
+  sleepTaskFromHealth,
+  useSystemHealthStore,
+} from './systemHealthStore';
 import { useWatch } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
 import { Button, Popover, PopoverContent, PopoverTrigger, TextLink } from '@renderer/ui/primitives';
@@ -172,7 +177,7 @@ function HealthPanel({
                               title="Put to sleep"
                               description="It wakes with its conversation when you open it"
                               size="sm"
-                              onClick={() => void useProjects.getState().closeTask(t.taskId)}
+                              onClick={() => sleepTaskFromHealth(t.taskId)}
                             >
                               <Power size={12} strokeWidth={1.8} />
                             </IconButton>

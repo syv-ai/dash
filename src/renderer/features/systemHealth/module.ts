@@ -8,7 +8,7 @@ import { idleTasksNow, sleepIdleTasks, useSystemHealthStore } from './systemHeal
 const TOAST_KEY = 'memory-warning';
 
 function actOnWarning(): void {
-  track('memory_warning_acted', { task_count: sleepIdleTasks() });
+  track('memory_warning_acted', { source: 'warning', task_count: sleepIdleTasks() });
 }
 
 function showWarning(alert: MemoryAlert): void {

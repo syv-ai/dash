@@ -8,7 +8,7 @@ import {
 } from '@renderer/features/review';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
-import { clock, storage, toast, type Unsubscribe } from '@renderer/platform';
+import { clock, storage, toast, track, type Unsubscribe } from '@renderer/platform';
 import { newReviewComments, type SeenReview } from './prReviewNotices';
 import { seenKey } from './seenStore';
 import { plural } from '@renderer/lib';
@@ -49,9 +49,13 @@ export function offerReviewComments(): Unsubscribe {
       key: `review-comments:${taskId}`,
       action: {
         label: 'Send to task',
-        onClick: () => void typeIntoTask(taskId, buildReviewPrompt(review, { threads, comments })),
+        onClick: () => {
+          track('review_comments_sent', { count });
+          void typeIntoTask(taskId, buildReviewPrompt(review, { threads, comments }));
+        },
       },
     });
+    track('review_comments_offered', { count });
   };
 
   // Each task's newest current PR: a change in any task's PRs is the occasion
