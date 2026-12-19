@@ -12,12 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Terminals:** the selected terminal tab's highlight stays on its tab when the tab strip scrolls.
-- **Task sidebar:** switching tasks mid-ease keeps the expanded width and closes an editor you were closing.
-- **Tasks:** switching tasks answers sooner, as git now runs outside Dash's main process. Nothing to do.
-- **Startup:** Dash opens without waiting for your login shell, reading it in the background after the first launch.
-- **Pull requests:** new review comments offered to a task include PR comments and review summaries, not yours or bots'.
-- **System health:** a task's tooltip shows its session's memory, and the health popover can sleep an idle heavy task.
-- **Terminals and editor:** the cursor stops blinking 10 s after you type, freeing about 150 MB of graphics memory.
-- **New project:** a template's generator stops when its window closes or reloads.
