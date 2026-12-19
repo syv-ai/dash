@@ -850,4 +850,5 @@ export class DatabaseService {
   }
 }
 
+/** The app's database. */
 export const databaseService = new DatabaseService();
