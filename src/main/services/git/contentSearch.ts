@@ -193,10 +193,11 @@ export async function searchPlainFolder(
   try {
     const asked = paths ? new Set(paths) : null;
     const { files } = await listPlainFolder(root);
+    const realRoot = await fs.realpath(root);
     const hits = collector(query);
     for (const file of files) {
       if (asked && !asked.has(file)) continue;
-      const text = await readText(path.join(root, file));
+      const text = await readText(path.join(root, file), realRoot);
       if (scan.signal.aborted) throw new IpcError('A newer search replaced it', 'SUPERSEDED');
       if (text === null) continue;
       const lines = text.split('\n');
@@ -211,12 +212,18 @@ export async function searchPlainFolder(
   }
 }
 
-/** A file's text, or null for one too large, binary or gone. */
-async function readText(abs: string): Promise<string | null> {
+/**
+ * A file's text, or null for one too large, binary, gone, or reached through
+ * a link to outside `realRoot`: a scan never reads past the folder it was
+ * asked about.
+ */
+async function readText(abs: string, realRoot: string): Promise<string | null> {
   try {
-    const stat = await fs.stat(abs);
+    const real = await fs.realpath(abs);
+    if (!real.startsWith(realRoot + path.sep)) return null;
+    const stat = await fs.stat(real);
     if (!stat.isFile() || stat.size > PLAIN_FILE_MAX_BYTES) return null;
-    const bytes = await fs.readFile(abs);
+    const bytes = await fs.readFile(real);
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) return null;
     return bytes.toString('utf8');
   } catch {

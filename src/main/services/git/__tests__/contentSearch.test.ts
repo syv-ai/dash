@@ -14,6 +14,7 @@ import {
 
 let repo: string;
 let plain: string;
+let outside: string;
 
 const write = (root: string, file: string, text: string | Buffer) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -38,6 +39,7 @@ beforeAll(() => {
   write(repo, 'bin.dat', Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0, 1, 2]));
 
   write(plain, 'notes/plan.md', 'step one\nthe NEEDLE step\n');
+  outside = fs.mkdtempSync(path.join(os.tmpdir(), 'content-search-outside-'));
   write(plain, 'dos.txt', 'first\r\na needle, Windows-style\r\n');
   write(plain, 'blob.bin', Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0, 1]));
 });
@@ -45,6 +47,7 @@ beforeAll(() => {
 afterAll(() => {
   fs.rmSync(repo, { recursive: true, force: true });
   fs.rmSync(plain, { recursive: true, force: true });
+  fs.rmSync(outside, { recursive: true, force: true });
 });
 
 const paths = (r: { files: { path: string }[] }) => r.files.map((f) => f.path).sort();
@@ -168,6 +171,21 @@ describe('searchPlainFolder', () => {
       },
     ]);
   });
+
+  // Windows makes a symlink only with Developer Mode or elevation.
+  it.skipIf(process.platform === 'win32')(
+    'never reads through a link to a file outside the folder; a link inside it is read',
+    async () => {
+      const root = path.join(outside, 'scratch');
+      write(outside, 'secret.txt', 'a needle outside the root\n');
+      write(root, 'own.txt', 'a needle of its own\n');
+      fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
+      fs.symlinkSync(path.join(root, 'own.txt'), path.join(root, 'inside.txt'));
+      const found = paths(await searchPlainFolder(root, 'needle', 'links'));
+      expect(found).not.toContain('link.txt');
+      expect(found).toEqual(['inside.txt', 'own.txt']);
+    },
+  );
 
   it('scans a project that is a folder inside a repository, as Dash lists it, paths its own', async () => {
     const found = await searchFolderContents(path.join(repo, 'docs'), 'needle');
