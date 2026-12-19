@@ -62,6 +62,90 @@ function normalizeModel(value: string | null | undefined): TaskModel {
     : 'default';
 }
 
+function mapProject(row: typeof projects.$inferSelect): Project {
+  return {
+    id: row.id,
+    name: row.name,
+    path: row.path,
+    isGitRepo: row.isGitRepo ?? true,
+    gitRemote: row.gitRemote,
+    gitBranch: row.gitBranch,
+    baseRef: row.baseRef,
+    archivedAt: row.archivedAt ?? null,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
+/** A task row as Dash shows it; `unreadableEnv` holds the vars a session
+ *  start found it can't decrypt, per task (`readTaskEnv`). */
+function mapTask(
+  row: typeof tasks.$inferSelect,
+  unreadableEnv: ReadonlyMap<string, ReadonlySet<string>>,
+): StoredTask {
+  let linkedItems: LinkedItem[] | null = null;
+  if (row.linkedItems) {
+    try {
+      linkedItems = JSON.parse(row.linkedItems);
+    } catch {
+      // Corrupted JSON — ignore
+    }
+  }
+
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    name: row.name,
+    branch: row.branch,
+    path: row.path,
+    useWorktree: row.useWorktree ?? true,
+    permissionMode: normalizePermissionMode(row.permissionMode),
+    model: normalizeModel(row.model),
+    branchCreatedByDash: row.branchCreatedByDash ?? false,
+    linkedItems,
+    contextPrompt: row.contextPrompt ?? null,
+    previousPath: row.previousPath ?? null,
+    jobId: row.jobId ?? null,
+    sessionId: row.sessionId ?? null,
+    sessionStoppedAt: row.sessionStoppedAt ?? null,
+    archivedAt: row.archivedAt,
+    dashAccess: row.dashAccess ?? false,
+    extraArgs: row.extraArgs ?? null,
+    addDirs: parseAddDirs(row.addDirs),
+    effort: isTaskEffort(row.effort) ? row.effort : null,
+    agent: row.agent ?? null,
+    env: taskEnvStates(row.env, unreadableEnv.get(row.id) ?? new Set()),
+    denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
+    parentTaskId: row.parentTaskId ?? null,
+    favorite: row.favorite ?? false,
+    protected: row.protected ?? false,
+    sortOrder: row.sortOrder,
+    totalTokens: row.totalTokens ?? 0,
+    totalCostUsd: row.totalCostUsd ?? 0,
+    tokensBackfilledAt: row.tokensBackfilledAt ?? null,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
+function mapTaskPort(row: typeof taskPorts.$inferSelect): TaskPort {
+  return {
+    id: row.id,
+    taskId: row.taskId,
+    label: row.label,
+    envVar: row.envVar,
+    defaultPort: row.defaultPort,
+    hostPort: row.hostPort,
+    source: row.source as PortSource,
+    runCommand: row.runCommand,
+    stopCommand: row.stopCommand,
+    logsCommand: row.logsCommand,
+    cwd: row.cwd,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
 
@@ -96,7 +180,7 @@ export class DatabaseService {
   static getProjects(): Project[] {
     const db = getDb();
     const rows = db.select().from(projects).all();
-    return rows.map(this.mapProject);
+    return rows.map(mapProject);
   }
 
   static saveProject(data: Partial<Project> & { name: string; path: string }): Project {
@@ -136,7 +220,7 @@ export class DatabaseService {
     // Every way a project is added or moved comes through here: keep its memory watched.
     this.watches.syncMemoryWatches(this.getProjects());
     this.watches.syncGitPresenceWatches(this.getProjects());
-    return this.mapProject(rows[0]!);
+    return mapProject(rows[0]!);
   }
 
   static deleteProject(id: string): void {
@@ -222,7 +306,7 @@ export class DatabaseService {
       .where(eq(tasks.projectId, projectId))
       .orderBy(asc(tasks.sortOrder), desc(tasks.createdAt))
       .all();
-    return rows.map(this.mapTask);
+    return rows.map((row) => mapTask(row, this.unreadableEnv));
   }
 
   /**
@@ -323,13 +407,13 @@ export class DatabaseService {
     });
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
-    return this.mapTask(rows[0]!);
+    return mapTask(rows[0]!, this.unreadableEnv);
   }
 
   static getTask(id: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
-    return row ? this.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   static setTaskContextPrompt(id: string, prompt: string): void {
@@ -565,7 +649,7 @@ export class DatabaseService {
       .where(isNotNull(tasks.jobId))
       .all()
       .map((row) => ({
-        ...this.mapTask(row.task),
+        ...mapTask(row.task, this.unreadableEnv),
         shelved: !!(row.task.archivedAt || row.projectArchivedAt),
         settingsGeneration: row.task.settingsGeneration,
       }));
@@ -575,7 +659,7 @@ export class DatabaseService {
   static getTaskByJobId(jobId: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
-    return row ? this.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   static updateTaskTokenStats(
@@ -678,7 +762,7 @@ export class DatabaseService {
       .where(eq(taskPorts.taskId, taskId))
       .orderBy(asc(taskPorts.label))
       .all();
-    return rows.map(DatabaseService.mapTaskPort);
+    return rows.map(mapTaskPort);
   }
 
   /** The whole snapshot, never a diff: the allocator's output is the truth, and a
@@ -744,100 +828,24 @@ export class DatabaseService {
   static getTaskByPath(path: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();
-    return row ? DatabaseService.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   /** Every task at `path`: one per worktree, or the tasks working in the
    *  project's own checkout, which share its path. */
   static getTasksByPath(path: string): StoredTask[] {
     const db = getDb();
-    return db.select().from(tasks).where(eq(tasks.path, path)).all().map(DatabaseService.mapTask);
+    return db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.path, path))
+      .all()
+      .map((row) => mapTask(row, this.unreadableEnv));
   }
 
   /** Whether another task, archived or not, works in `task`'s folder: Claude
    *  Code keeps one transcript dir per folder, so theirs sit beside its own. */
   static sharesTranscriptDir(task: Pick<Task, 'id' | 'path'>): boolean {
     return this.getTasksByPath(task.path).some((t) => t.id !== task.id);
-  }
-
-  // ── Mappers ──────────────────────────────────────────────
-
-  private static mapProject(row: typeof projects.$inferSelect): Project {
-    return {
-      id: row.id,
-      name: row.name,
-      path: row.path,
-      isGitRepo: row.isGitRepo ?? true,
-      gitRemote: row.gitRemote,
-      gitBranch: row.gitBranch,
-      baseRef: row.baseRef,
-      archivedAt: row.archivedAt ?? null,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
-
-  private static mapTask(row: typeof tasks.$inferSelect): StoredTask {
-    let linkedItems: LinkedItem[] | null = null;
-    if (row.linkedItems) {
-      try {
-        linkedItems = JSON.parse(row.linkedItems);
-      } catch {
-        // Corrupted JSON — ignore
-      }
-    }
-
-    return {
-      id: row.id,
-      projectId: row.projectId,
-      name: row.name,
-      branch: row.branch,
-      path: row.path,
-      useWorktree: row.useWorktree ?? true,
-      permissionMode: normalizePermissionMode(row.permissionMode),
-      model: normalizeModel(row.model),
-      branchCreatedByDash: row.branchCreatedByDash ?? false,
-      linkedItems,
-      contextPrompt: row.contextPrompt ?? null,
-      previousPath: row.previousPath ?? null,
-      jobId: row.jobId ?? null,
-      sessionId: row.sessionId ?? null,
-      sessionStoppedAt: row.sessionStoppedAt ?? null,
-      archivedAt: row.archivedAt,
-      dashAccess: row.dashAccess ?? false,
-      extraArgs: row.extraArgs ?? null,
-      addDirs: parseAddDirs(row.addDirs),
-      effort: isTaskEffort(row.effort) ? row.effort : null,
-      agent: row.agent ?? null,
-      env: taskEnvStates(row.env, DatabaseService.unreadableEnv.get(row.id) ?? new Set()),
-      denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
-      parentTaskId: row.parentTaskId ?? null,
-      favorite: row.favorite ?? false,
-      protected: row.protected ?? false,
-      sortOrder: row.sortOrder,
-      totalTokens: row.totalTokens ?? 0,
-      totalCostUsd: row.totalCostUsd ?? 0,
-      tokensBackfilledAt: row.tokensBackfilledAt ?? null,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
-
-  private static mapTaskPort(row: typeof taskPorts.$inferSelect): TaskPort {
-    return {
-      id: row.id,
-      taskId: row.taskId,
-      label: row.label,
-      envVar: row.envVar,
-      defaultPort: row.defaultPort,
-      hostPort: row.hostPort,
-      source: row.source as PortSource,
-      runCommand: row.runCommand,
-      stopCommand: row.stopCommand,
-      logsCommand: row.logsCommand,
-      cwd: row.cwd,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
   }
 }
