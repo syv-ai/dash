@@ -4,7 +4,7 @@ import { implement } from './implement';
 import { activityMonitor, supervisorService } from '@main/services/session';
 import { claudeBillingService, contextUsageService } from '@main/services/claude';
 import { usageLimitService } from '@main/services/usage';
-import { AutoUpdateService } from '@main/services/appUpdate';
+import { autoUpdateService } from '@main/services/appUpdate';
 import { claudeUpdateService } from '@main/services/claude/update';
 
 /** Each whole-state event's getter: the payload its next push would carry. */
@@ -14,7 +14,7 @@ const SNAPSHOTS = {
   'claude:billing': () => claudeBillingService.getAll(),
   'usage:limit': () => usageLimitService.get(),
   'session:list': () => supervisorService.getSessions(),
-  'autoUpdate:status': () => AutoUpdateService.getStatus(),
+  'autoUpdate:status': () => autoUpdateService.getStatus(),
   'claudeUpdate:state': () => claudeUpdateService.getState(),
 } satisfies { [K in SnapshotEvent]: () => MainEvents[K] };
 

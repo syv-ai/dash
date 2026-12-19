@@ -1,12 +1,12 @@
 import { autoUpdateContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { AutoUpdateService } from '@main/services/appUpdate';
+import { autoUpdateService } from '@main/services/appUpdate';
 
 export function registerAutoUpdateIpc(): void {
   implement(autoUpdateContract, {
-    'autoUpdate:check': () => AutoUpdateService.checkForUpdates({ source: 'user' }),
-    'autoUpdate:quitAndInstall': () => AutoUpdateService.quitAndInstall(),
-    'autoUpdate:getEnabled': () => AutoUpdateService.readPreference(),
-    'autoUpdate:setEnabled': (_event, enabled) => AutoUpdateService.setEnabled(enabled),
+    'autoUpdate:check': () => autoUpdateService.checkForUpdates({ source: 'user' }),
+    'autoUpdate:quitAndInstall': () => autoUpdateService.quitAndInstall(),
+    'autoUpdate:getEnabled': () => autoUpdateService.readPreference(),
+    'autoUpdate:setEnabled': (_event, enabled) => autoUpdateService.setEnabled(enabled),
   });
 }

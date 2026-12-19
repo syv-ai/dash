@@ -39,7 +39,7 @@ import {
 } from '@main/services/projects';
 import { disposePorts, portsConfigWatcher } from '@main/services/ports';
 import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
-import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
+import { autoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
 import { disposeHealth } from '@main/services/health';
 import { languageServers } from '@main/lsp';
 import { wizardHost } from '@main/wizard';
@@ -83,7 +83,7 @@ const booted = app.whenReady().then(async () => {
   // --real-data; disabled on Windows custom builds) starts before anything that
   // can throw: a release that fails to boot must still take the next one.
   if (app.isPackaged && !process.argv.includes('--dev') && process.platform !== 'win32') {
-    AutoUpdateService.initialize();
+    autoUpdateService.initialize();
   }
 
   // Claude Code contract drift (claudeContract/): the local log, ready before
