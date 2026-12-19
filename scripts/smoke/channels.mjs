@@ -18,6 +18,7 @@ export const CHANNELS = {
   // The runtime store's feeds.
   'pty:activity': 1,
   'pty:statusLine': 1,
+  'claude:billing': 1,
   'usage:limit': 1,
   'pty:remoteControlChanged': 1,
   // The update features' state.

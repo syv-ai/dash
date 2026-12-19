@@ -1,3 +1,4 @@
+import { billedPerToken } from '@shared/claudeBilling';
 import type { Task, TaskModel } from '@shared/types';
 import { useRuntime } from '@renderer/state/runtime';
 
@@ -25,4 +26,9 @@ export function headerModelName(
 export function useTaskModelName(task: Pick<Task, 'id' | 'model'>): string | null {
   const live = useRuntime((s) => s.statusLine[task.id]?.model);
   return headerModelName(live, task.model);
+}
+
+/** Whether `taskId`'s session is billed per token (`billedPerToken`), which the model label names. */
+export function useTaskBilledPerToken(taskId: string): boolean {
+  return useRuntime((s) => billedPerToken(s.billing[taskId], s.statusLine[taskId]));
 }

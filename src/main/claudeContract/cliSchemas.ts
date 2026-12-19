@@ -12,9 +12,9 @@ import { checkShape } from './check';
 import { driftValue, type DriftFinding } from './types';
 
 /**
- * Claude Code's command-line output Dash reads: `claude agents --json` (a
- * documented script interface: strict, new fields report), `claude
- * --version`, `claude --bg`'s dispatch line, and exit codes.
+ * Claude Code's command-line output Dash reads: `claude agents --json` and
+ * `claude auth status` (documented script interfaces: strict, new fields
+ * report), `claude --version`, `claude --bg`'s dispatch line, and exit codes.
  */
 
 const opt = <T extends z.ZodType>(t: T) => t.optional();
@@ -60,6 +60,64 @@ export function checkDispatchOutput(output: string): DriftFinding[] {
     parseUntrustedRoot(output) !== null ||
     parseUntrustedAddDir(output) !== null;
   return known ? [] : [{ kind: 'unparseable-output', path: 'stdout' }];
+}
+
+/** How a session signs in, as `claude auth status` names it (code.claude.com/docs/en/cli-reference). */
+export const AUTH_METHODS = [
+  'none',
+  'claude.ai',
+  'oauth_token',
+  'api_key',
+  'api_key_helper',
+  'third_party',
+] as const;
+export type AuthMethod = (typeof AUTH_METHODS)[number];
+
+/**
+ * `claude auth status`'s JSON, which it prints with exit 0 when signed in and
+ * 1 when not. The first four fields are documented; the rest were seen live
+ * (2.1.353) and are not, so each is optional and loose.
+ */
+export const authStatusSchema = z.strictObject({
+  loggedIn: z.boolean(),
+  authMethod: z.enum(AUTH_METHODS),
+  loginExpiresAt: z.string().nullable(),
+  configDirectory: z.string(),
+  // Seen live, undocumented.
+  apiProvider: opt(z.string()),
+  apiKeySource: opt(z.string()),
+  subscriptionType: opt(z.string()),
+  planTier: opt(z.string()),
+  storedClaudeAiLogin: opt(z.boolean()),
+  analyticsDisabled: opt(z.boolean()),
+  projectsDirectory: opt(z.string()),
+  consoleProfileSignInOffered: opt(z.boolean()),
+  consoleProfileSignInFirst: opt(z.boolean()),
+  // The account's identity: checked for shape only, never kept.
+  email: opt(z.string()),
+  orgId: opt(z.string()),
+  orgName: opt(z.string()),
+  storedLoginOrganizationUuid: opt(z.string()),
+});
+
+/**
+ * The sign-in method in `claude auth status`'s output (null when it names
+ * none Dash knows), and the output's drift. Nothing else leaves: the output
+ * names the account (email, organisation).
+ */
+export function readAuthStatus(stdout: string): {
+  authMethod: AuthMethod | null;
+  findings: DriftFinding[];
+} {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(stdout);
+  } catch {
+    return { authMethod: null, findings: [{ kind: 'unparseable-output', path: 'stdout' }] };
+  }
+  const method = (raw as { authMethod?: unknown } | null)?.authMethod;
+  const authMethod = AUTH_METHODS.find((m) => m === method) ?? null;
+  return { authMethod, findings: checkShape(authStatusSchema, raw) };
 }
 
 /** `claude --version` should start with `M.m.p`. */

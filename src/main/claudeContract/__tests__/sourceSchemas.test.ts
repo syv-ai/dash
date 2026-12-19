@@ -6,6 +6,7 @@ import {
   checkDispatchOutput,
   checkVersionOutput,
   exitCodeDrift,
+  readAuthStatus,
 } from '../cliSchemas';
 import {
   checkInstalledPlugins,
@@ -16,6 +17,7 @@ import {
 } from '../internalSchemas';
 import statusLineDocs from './fixtures/statusline-docs.json';
 import agents from './fixtures/agents-2.1.332.json';
+import authStatus from './fixtures/auth-status-2.1.353.json';
 
 describe('statusLine', () => {
   it('matches the documented full payload', () => {
@@ -69,6 +71,35 @@ describe('claude agents --json', () => {
     expect(checkAgentsJson('Error: no supervisor')).toEqual([
       { kind: 'unparseable-output', path: 'stdout' },
     ]);
+  });
+});
+
+describe('claude auth status', () => {
+  it('matches each 2.1.353 output and reads its sign-in method, nothing more', () => {
+    for (const [method, output] of Object.entries(authStatus.outputs)) {
+      expect(readAuthStatus(JSON.stringify(output)), method).toEqual({
+        authMethod: method,
+        findings: [],
+      });
+    }
+  });
+
+  it('reports an unknown method, which reads as none known, and a new field', () => {
+    const output = { ...authStatus.outputs.api_key, authMethod: 'sso', region: 'eu' };
+    expect(readAuthStatus(JSON.stringify(output))).toEqual({
+      authMethod: null,
+      findings: [
+        { kind: 'unknown-enum-value', path: 'authMethod', value: 'sso' },
+        { kind: 'unexpected-field', path: 'region' },
+      ],
+    });
+  });
+
+  it('reports output that is not JSON', () => {
+    expect(readAuthStatus('Not logged in')).toEqual({
+      authMethod: null,
+      findings: [{ kind: 'unparseable-output', path: 'stdout' }],
+    });
   });
 });
 

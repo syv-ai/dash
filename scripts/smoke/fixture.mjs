@@ -26,6 +26,15 @@ const AZ_ADO_REMOTE = 'https://dev.azure.com/dash-smoke/smoke-3/_git/smoke-3';
 const REMOTES = { 2: SIGNED_OUT_GITHUB_REMOTE, 3: AZ_ADO_REMOTE };
 
 /**
+ * The first two tasks' models, so their headers name one, and how the stub
+ * says each signs in: the first with an API key, which the header names.
+ */
+const TASK_SIGN_INS = [
+  { model: 'opus', authMethod: 'api_key' },
+  { model: 'sonnet', authMethod: 'claude.ai' },
+];
+
+/**
  * Where everything goes under `root`, and the rows to seed. Each task runs in
  * its project's own folder (no worktree) and is bound to a supervisor job the
  * stub lists, so selecting it attaches to the stub at once.
@@ -47,6 +56,7 @@ export function fixturePlan(root) {
     path: project.path,
     jobId: `smokejob${i + 1}`,
     sessionId: `0000000${i + 1}-0000-4000-8000-000000000000`,
+    ...TASK_SIGN_INS[i],
   }));
   return {
     userData: join(root, 'userdata'),

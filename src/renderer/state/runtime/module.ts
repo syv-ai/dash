@@ -1,4 +1,5 @@
 import type { ActivityInfo } from '@shared/activity';
+import type { ClaudeBilling } from '@shared/claudeBilling';
 import type { UsageLimitHit } from '@shared/rateLimits';
 import type { StatusLineData } from '@shared/statusLine';
 import { bus, ipc, snapshot, type InitScope, type StoreModule } from '@renderer/platform';
@@ -92,6 +93,13 @@ function followStatusLines({ add }: InitScope): void {
   void snapshot('pty:statusLine').then(receive, snapshotFailed('pty:statusLine'));
 }
 
+function followBilling({ add }: InitScope): void {
+  const receive = (data: Record<string, ClaudeBilling>) =>
+    set((s) => ({ billing: replaceEqualDeep(s.billing, data) }));
+  add(bus.on('claude:billing', receive));
+  void snapshot('claude:billing').then(receive, snapshotFailed('claude:billing'));
+}
+
 /** The account-wide usage limit, held in main. */
 function followUsageLimit({ add }: InitScope): void {
   const receive = (usageLimit: UsageLimitHit | null) =>
@@ -136,13 +144,14 @@ function followRemoteControl({ add }: InitScope): void {
     });
 }
 
-/** The live sessions: activity, status lines, limits, remote control, and the Claude CLI floor. */
+/** The live sessions: activity, status lines, billing, limits, remote control, and the Claude CLI floor. */
 export const runtimeModule: StoreModule = {
   name: 'runtime',
   after: ['settings', 'projects'],
   init(scope) {
     followActivity(scope);
     followStatusLines(scope);
+    followBilling(scope);
     followUsageLimit(scope);
     followRemoteControl(scope);
     void readClaudeCli();

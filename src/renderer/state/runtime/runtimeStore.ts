@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ActivityInfo } from '@shared/activity';
+import type { ClaudeBilling } from '@shared/claudeBilling';
 import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { ContextUsage, StatusLineData } from '@shared/statusLine';
 import type { RemoteControlState } from '@shared/pty';
@@ -15,6 +16,8 @@ export interface RuntimeState {
   taskActivity: Record<string, ActivityInfo>;
   /** Each live session's last status line (context, cost, limits, model), by task id. */
   statusLine: Record<string, StatusLineData>;
+  /** How each task's session is billed, where its sign-in says, by task id. */
+  billing: Record<string, ClaudeBilling>;
   /** Each live session's context, from its status line, by task id. */
   contextUsage: Record<string, ContextUsage>;
   /** The account's limits, merged across the sessions' status lines (`mergeRateLimits`). */
@@ -41,6 +44,7 @@ export function liveSessionIds(activity: Record<string, ActivityInfo>): string[]
 export const useRuntime = create<RuntimeState>(() => ({
   taskActivity: {},
   statusLine: {},
+  billing: {},
   contextUsage: {},
   rateLimits: undefined,
   usageLimit: null,

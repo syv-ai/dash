@@ -34,6 +34,7 @@ export {
   sessionAttribution,
   setCommitAttributionValue,
 } from './commitAttribution';
+export { claudeBillingService } from './ClaudeBillingService';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';

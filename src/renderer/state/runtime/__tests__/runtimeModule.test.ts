@@ -102,6 +102,7 @@ describe('runtimeModule — snapshots', () => {
       eventSnapshot: mockSnapshots({
         'pty:activity': { a: { state: 'busy' } },
         'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
+        'claude:billing': { a: 'api' },
         'usage:limit': limit,
       }),
     });
@@ -113,8 +114,10 @@ describe('runtimeModule — snapshots', () => {
     const s = useRuntime.getState();
     expect(s.taskActivity).toEqual({ a: { state: 'busy' } });
     expect(s.statusLine.a?.model).toBe('Opus');
+    expect(s.billing).toEqual({ a: 'api' });
     expect(s.usageLimit).toEqual(limit);
     expect(api.eventSnapshot.mock.calls.map(([channel]) => channel).sort()).toEqual([
+      'claude:billing',
       'pty:activity',
       'pty:statusLine',
       'usage:limit',
@@ -131,13 +134,15 @@ describe('runtimeModule — snapshots', () => {
     const { useRuntime, init } = await freshStores();
     const before = useRuntime.getState();
     const cleanup = runInit(init);
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(4));
 
     const s = useRuntime.getState();
     expect(s.taskActivity).toBe(before.taskActivity);
     expect(s.statusLine).toBe(before.statusLine);
+    expect(s.billing).toBe(before.billing);
     expect(s.usageLimit).toBeNull();
     expect(warn.mock.calls.map(([message]) => message).sort()).toEqual([
+      '[claude:billing] snapshot failed:',
       '[pty:activity] snapshot failed:',
       '[pty:statusLine] snapshot failed:',
       '[usage:limit] snapshot failed:',

@@ -29,6 +29,7 @@ export type DriftSource =
   | 'agents-json'
   | 'dispatch'
   | 'cli-version'
+  | 'auth-status'
   | 'job-state'
   | 'session-registry'
   | 'transcript'

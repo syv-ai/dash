@@ -25,7 +25,7 @@ import { useBranchPrs } from '@renderer/features/review';
 import { BranchPrLabel } from '@renderer/features/review/views';
 import { TaskTokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, useTaskMenuFocus } from '../TaskMenuItems';
-import { useTaskModelName } from '../modelName';
+import { useTaskBilledPerToken, useTaskModelName } from '../modelName';
 import { chordText, cn } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { SidebarToggle } from '../SidebarToggle';
@@ -68,6 +68,7 @@ export function TaskHeader({
 }: TaskHeaderProps) {
   const gitStatus = useGitStatus(project.isGitRepo ? task.path : null).data;
   const modelName = useTaskModelName(task);
+  const billedPerToken = useTaskBilledPerToken(task.id);
   const branchPrs = useBranchPrs(task.id);
   const remoteControlOn = useRuntime((s) => !!s.remoteControlStates[task.id]);
   const commitGraphChord = useChord('git.commitGraph');
@@ -120,9 +121,24 @@ export function TaskHeader({
     // The model and the token count share one label look, the token
     // badge's, at md: its 8px sides keep the labels apart.
     model: modelName && (
-      <Tooltip content="Model">
+      <Tooltip
+        content={
+          billedPerToken
+            ? {
+                title: 'Model',
+                body: 'Billed per token through an API key or a cloud provider, not a Claude subscription.',
+              }
+            : 'Model'
+        }
+      >
         <Badge size="md" weight="normal">
           {modelName}
+          {billedPerToken && (
+            <>
+              <span className="text-ink-3">·</span>
+              <span>API</span>
+            </>
+          )}
         </Badge>
       </Tooltip>
     ),

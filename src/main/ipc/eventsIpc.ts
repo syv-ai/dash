@@ -2,7 +2,7 @@ import { handle } from './handle';
 import { z } from 'zod';
 import { SNAPSHOT_EVENTS, type MainEvents, type SnapshotEvent } from '@shared/ipc';
 import { activityMonitor, supervisorService } from '@main/services/session';
-import { contextUsageService } from '@main/services/claude';
+import { claudeBillingService, contextUsageService } from '@main/services/claude';
 import { usageLimitService } from '@main/services/usage';
 import { AutoUpdateService } from '@main/services/appUpdate';
 import { claudeUpdateService } from '@main/services/claude/update';
@@ -11,6 +11,7 @@ import { claudeUpdateService } from '@main/services/claude/update';
 const SNAPSHOTS = {
   'pty:activity': () => activityMonitor.getAll(),
   'pty:statusLine': () => contextUsageService.getAllStatusLine(),
+  'claude:billing': () => claudeBillingService.getAll(),
   'usage:limit': () => usageLimitService.get(),
   'session:list': () => supervisorService.getSessions(),
   'autoUpdate:status': () => AutoUpdateService.getStatus(),

@@ -2,6 +2,7 @@ import type { IPty } from 'node-pty';
 import * as fs from 'fs';
 import {
   sessionTranscriptPath,
+  claudeBillingService,
   contextUsageService,
   stripHostTerminalEnv,
   findClaudePath,
@@ -851,6 +852,11 @@ async function startTaskSessionNow(
       signal,
     });
     if (!wasShelved) await reapIfClosed(taskId, jobId);
+    // The env the session signs in with: the dispatch's, and its settings file's.
+    claudeBillingService.refresh(taskId, task.path, {
+      ...env,
+      ...buildSessionEnv(task.path, taskEnv.env),
+    });
     return { jobId, cwd: task.path, env, claudePath };
   } catch (err) {
     // No session started: drop the entry made above, or the task shows an
@@ -1129,6 +1135,7 @@ async function removeTaskSessionNow(taskId: string): Promise<void> {
     // Last: a listing during the stop or rm can make the entry again.
     activityMonitor.unregister(taskId);
     contextUsageService.forgetModel(taskId);
+    claudeBillingService.forget(taskId);
   }
 }
 

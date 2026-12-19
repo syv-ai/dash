@@ -77,9 +77,27 @@ const attachLoop = (busyFile) =>
     : 'while true; do sleep 60; done';
 
 /**
+ * `claude auth status` for a task's folder: signed in as its plan names
+ * (`authMethod`), else to a subscription.
+ */
+const authStatusCase = (tasks) => {
+  const answer = (authMethod) =>
+    shellQuote(
+      JSON.stringify({ loggedIn: true, authMethod, loginExpiresAt: null, configDirectory: '' }),
+    );
+  const named = tasks
+    .filter((task) => task.authMethod)
+    .map((task) => `      ${shellQuote(task.path)}) echo ${answer(task.authMethod)} ;;`);
+  return `case "$(pwd -P)" in
+${[...named, `      *) echo ${answer('claude.ai')} ;;`].join('\n')}
+    esac`;
+};
+
+/**
  * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
- * (the plan's jobs, idle), `attach <job>` (a prompt that waits, or streams
- * while `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
+ * (the plan's jobs, idle), `auth status` (each task's sign-in,
+ * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
+ * `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
  */
 export function claudeStub(plan) {
   const jobs = plan.tasks.map((task) => ({
@@ -95,6 +113,8 @@ export function claudeStub(plan) {
 case "$1" in
   --version) echo '${STUB_CLAUDE_VERSION} (Claude Code)' ;;
   agents) echo ${shellQuote(JSON.stringify(jobs))} ;;
+  auth)
+    ${authStatusCase(plan.tasks)} ;;
   attach)
     printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
     ${attachLoop(plan.busyFile)} ;;

@@ -262,6 +262,7 @@ const STATIC_EVENTS = [
   'app:showFile',
   'app:toast',
   'autoUpdate:status',
+  'claude:billing',
   'claudeUpdate:state',
   'devMemory:requestReport',
   'diffComments:changed',

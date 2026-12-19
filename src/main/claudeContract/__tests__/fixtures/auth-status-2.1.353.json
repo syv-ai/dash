@@ -1,0 +1,55 @@
+{
+  "claudeVersion": "2.1.353",
+  "source": "claude auth status, one output per sign-in, live, scrubbed",
+  "outputs": {
+    "claude.ai": {
+      "loggedIn": true,
+      "authMethod": "claude.ai",
+      "apiProvider": "firstParty",
+      "analyticsDisabled": false,
+      "projectsDirectory": "/scrubbed/projects",
+      "configDirectory": "/scrubbed/config",
+      "loginExpiresAt": "2026-12-20T00:00:00.000Z",
+      "consoleProfileSignInOffered": true,
+      "consoleProfileSignInFirst": false,
+      "email": "<scrubbed>",
+      "orgId": "<scrubbed>",
+      "orgName": "<scrubbed>",
+      "subscriptionType": "team",
+      "storedClaudeAiLogin": true,
+      "planTier": "other",
+      "storedLoginOrganizationUuid": "<scrubbed>"
+    },
+    "api_key": {
+      "loggedIn": true,
+      "authMethod": "api_key",
+      "apiProvider": "firstParty",
+      "analyticsDisabled": false,
+      "projectsDirectory": "/scrubbed/projects",
+      "configDirectory": "/scrubbed/config",
+      "loginExpiresAt": null,
+      "consoleProfileSignInOffered": true,
+      "apiKeySource": "ANTHROPIC_API_KEY"
+    },
+    "third_party": {
+      "loggedIn": true,
+      "authMethod": "third_party",
+      "apiProvider": "bedrock",
+      "analyticsDisabled": true,
+      "projectsDirectory": "/scrubbed/projects",
+      "configDirectory": "/scrubbed/config",
+      "loginExpiresAt": null,
+      "consoleProfileSignInOffered": true
+    },
+    "none": {
+      "loggedIn": false,
+      "authMethod": "none",
+      "apiProvider": "firstParty",
+      "analyticsDisabled": false,
+      "projectsDirectory": "/scrubbed/projects",
+      "configDirectory": "/scrubbed/config",
+      "loginExpiresAt": null,
+      "consoleProfileSignInOffered": true
+    }
+  }
+}

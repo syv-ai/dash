@@ -32,7 +32,7 @@ try {
   for (const project of plan.projects) {
     DatabaseService.saveProject({ ...project, gitBranch: 'main', baseRef: 'main' });
   }
-  for (const { jobId, sessionId, ...task } of plan.tasks) {
+  for (const { jobId, sessionId, authMethod: _stubOnly, ...task } of plan.tasks) {
     DatabaseService.saveTask({ ...task, useWorktree: false });
     DatabaseService.setTaskSession(task.id, { jobId, sessionId });
   }

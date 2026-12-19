@@ -1,5 +1,6 @@
 import type { ActivityInfo } from '../activity';
 import type { AutoUpdateStatus } from '../autoUpdate';
+import type { ClaudeBilling } from '../claudeBilling';
 import type { ClaudeUpdateState } from '../claudeUpdate';
 import type { HeldTaskNotice } from '../types';
 import type { PortLivenessUpdate } from '../ports';
@@ -63,6 +64,8 @@ export interface MainEvents {
   // Sessions and terminals
   'pty:activity': Record<string, ActivityInfo>;
   'pty:statusLine': Record<string, StatusLineData>;
+  /** How each task's session is billed, by task id, where its sign-in says (ClaudeBillingService). */
+  'claude:billing': Record<string, ClaudeBilling>;
   /** The account's usage limit hit, or null; sent on every change. */
   'usage:limit': UsageLimitHit | null;
   /** A PTY's remote control state, or null once it has none. */
@@ -112,6 +115,7 @@ export type MainEvent = keyof MainEvents;
 export const SNAPSHOT_EVENTS = [
   'pty:activity',
   'pty:statusLine',
+  'claude:billing',
   'usage:limit',
   'session:list',
   'autoUpdate:status',
