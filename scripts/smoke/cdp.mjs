@@ -86,6 +86,7 @@ import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
 import { createShots } from './shots.mjs';
+import { settingsPageChecks } from './settingsPages.mjs';
 import { shortcutHintChecks } from './shortcutHints.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
@@ -340,13 +341,16 @@ const ctx = { send: cdp.send, inPage, until, within, check, navigate };
 
 const shots = shotsDir && createShots(ctx, shotsDir);
 
-/** The settings dialog opens, its selects take keys, and it closes. */
+/** The settings dialog opens, its selects take keys, every page fits it, and it closes. */
 async function settingsChecks() {
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>
     document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
   );
-  if (opened) await dialogSelectChecks(ctx);
+  if (opened) {
+    await dialogSelectChecks(ctx);
+    await settingsPageChecks(ctx);
+  }
   await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
   const closed = await until(() => !document.querySelector('[role=dialog]'));
   check(opened && closed, 'the settings dialog opens and closes');
