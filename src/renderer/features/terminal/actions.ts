@@ -23,14 +23,11 @@ export async function readWizardsDone(cwd: string): Promise<Record<string, boole
 export function launchWizard(taskId: string, featureId: WizardFeatureId, cwd: string): void {
   const state = useProjects.getState();
   const task = selectTaskById(state, taskId);
-  const project = task && state.projects.find((p) => p.id === task.projectId);
-  if (!task || !project) return;
+  if (!task || !state.projects.some((p) => p.id === task.projectId)) return;
   void ipc().requestWizard({
     featureId,
     taskId,
     projectId: task.projectId,
-    taskName: task.name,
-    projectName: project.name,
     cwd,
     force: true,
   });

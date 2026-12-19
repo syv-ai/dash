@@ -1,6 +1,6 @@
 /**
  * Features the renderer auto-offers on task switch (via wizard:requestStart).
- * Main starts any other flow itself (the ports setup flow, started by migrate).
+ * Main starts the ports setup flow itself, from migrate.
  */
 export const WIZARD_FEATURE_IDS = ['ports'] as const;
 export type WizardFeatureId = (typeof WIZARD_FEATURE_IDS)[number];

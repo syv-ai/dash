@@ -69,8 +69,6 @@ function payload(over: Record<string, unknown> = {}) {
     featureId: 'ports',
     taskId: 't1',
     projectId: 'p1',
-    taskName: 'T',
-    projectName: 'P',
     cwd,
     ...over,
   };

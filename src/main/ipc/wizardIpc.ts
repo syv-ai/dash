@@ -21,8 +21,6 @@ export function registerWizardIpc(): void {
         featureId: z.string(),
         taskId: z.string(),
         projectId: z.string(),
-        taskName: z.string(),
-        projectName: z.string(),
         cwd: z.string(),
         force: z.boolean().optional(),
       }),

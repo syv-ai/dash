@@ -42,7 +42,7 @@ describe('kickWizards', () => {
     useProjects.setState({ activeTaskId: 't1' });
     expect(requests()).toEqual(WIZARD_FEATURE_IDS.map((f) => `${f}:t1`));
     expect(api.requestWizard).toHaveBeenCalledWith(
-      expect.objectContaining({ projectName: 'p1', taskName: 'name-t1', cwd: '/w/t1' }),
+      expect.objectContaining({ projectId: 'p1', cwd: '/w/t1' }),
     );
   });
 

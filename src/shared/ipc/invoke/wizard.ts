@@ -10,8 +10,6 @@ export interface WizardInvoke {
         featureId: string;
         taskId: string;
         projectId: string;
-        taskName: string;
-        projectName: string;
         cwd: string;
         /** User explicitly picked the wizard — bypass the dismissed/relevance gates. */ force?: boolean;
       },

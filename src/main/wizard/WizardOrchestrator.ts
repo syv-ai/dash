@@ -15,8 +15,8 @@ export interface WizardIo {
 
 /** Base lifecycle for a ports wizard flow, one instance per run: the envelope
  *  (choices, exit and its screen, teardown) and its timers and cleanups;
- *  subclasses own the other screens and side effects. taskId/projectId are fixed at construction, so a
- *  task switch can't retarget a flow mid-run. */
+ *  subclasses own the other screens and side effects. taskId/projectId are
+ *  fixed at construction, so a task switch can't retarget a flow mid-run. */
 export abstract class WizardOrchestrator {
   private tornDown = false;
   private exitReason: ExitReason | null = null;

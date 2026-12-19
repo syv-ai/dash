@@ -25,8 +25,6 @@ export function kickWizards(): Unsubscribe {
           featureId,
           taskId: task.id,
           projectId: project.id,
-          taskName: task.name,
-          projectName: project.name,
           cwd: task.path,
         });
       }

@@ -33,7 +33,7 @@ describe('launchWizard', () => {
     return requestWizard;
   }
 
-  it('runs the wizard on the task, forced, named by the task and its project', () => {
+  it('runs the wizard on the task, forced', () => {
     const requestWizard = withBridge();
     useProjects.setState({ projects: [project], tasksByProject: { p1: [task] } });
     launchWizard('t1', 'ports', '/code/app');
@@ -41,8 +41,6 @@ describe('launchWizard', () => {
       featureId: 'ports',
       taskId: 't1',
       projectId: 'p1',
-      taskName: 'fix',
-      projectName: 'perf',
       cwd: '/code/app',
       force: true,
     });
