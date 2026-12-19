@@ -6,25 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import type { TelemetryEvent } from '@main/services/telemetry';
 
-/** The app and powerMonitor, built as electron is mocked. */
-const fake = vi.hoisted(() => ({
-  app: null as unknown as EventEmitter,
-  powerMonitor: null as unknown as EventEmitter,
-  userData: '',
-}));
-
-vi.mock('electron', async () => {
-  const { EventEmitter: Emitter } = await import('node:events');
-  fake.app = Object.assign(new Emitter(), {
-    getPath: () => fake.userData,
-    getVersion: () => '1.0.0',
-  });
-  fake.powerMonitor = new Emitter();
-  return { app: fake.app, powerMonitor: fake.powerMonitor };
-});
-vi.mock('@main/services/telemetry', () => ({ TelemetryService: { capture: vi.fn() } }));
-
-import { AutoUpdateService, type Updater } from '../AutoUpdateService';
+import { AutoUpdateService, type Updater, type WakeSubscription } from '../AutoUpdateService';
 
 /** electron-updater, faked: its events are emitted by the test. */
 const makeUpdater = () =>
@@ -40,26 +22,43 @@ let updater: ReturnType<typeof makeUpdater>;
 let notify: ReturnType<typeof vi.fn<(status: AutoUpdateStatus) => void>>;
 let capture: ReturnType<typeof vi.fn<(event: TelemetryEvent) => void>>;
 let service: AutoUpdateService;
+let userData: string;
+/** A window's focus or the machine's resume, as the test emits it. */
+let wakes: EventEmitter;
+const wake = () => wakes.emit('wake');
+const wakeListeners = () => wakes.listenerCount('wake');
+
+const subscribe: WakeSubscription = (listener) => {
+  wakes.on('wake', listener);
+  return () => wakes.removeListener('wake', listener);
+};
+
+const build = (updaterOf: () => Updater = () => updater as unknown as Updater) =>
+  new AutoUpdateService({
+    updater: updaterOf,
+    notify,
+    capture,
+    userData: () => userData,
+    version: () => '1.0.0',
+    wakes: subscribe,
+  });
 
 const lastStatus = () => service.getStatus();
 
 beforeEach(() => {
   vi.useFakeTimers();
-  fake.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-autoupdate-'));
+  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-autoupdate-'));
+  wakes = new EventEmitter();
   updater = makeUpdater();
   notify = vi.fn();
   capture = vi.fn();
-  service = new AutoUpdateService({
-    updater: () => updater as unknown as Updater,
-    notify,
-    capture,
-  });
+  service = build();
 });
 
 afterEach(() => {
   service.dispose();
   vi.useRealTimers();
-  fs.rmSync(fake.userData, { recursive: true, force: true });
+  fs.rmSync(userData, { recursive: true, force: true });
 });
 
 describe('AutoUpdateService preference', () => {
@@ -67,7 +66,7 @@ describe('AutoUpdateService preference', () => {
     expect(service.readPreference()).toBe(true);
     service.writePreference(false);
     expect(service.readPreference()).toBe(false);
-    fs.writeFileSync(path.join(fake.userData, 'update-preferences.json'), '{ nope');
+    fs.writeFileSync(path.join(userData, 'update-preferences.json'), '{ nope');
     expect(service.readPreference()).toBe(true);
   });
 
@@ -77,7 +76,7 @@ describe('AutoUpdateService preference', () => {
     service.setEnabled(true);
     vi.advanceTimersByTime(60_000);
     expect(updater.checkForUpdates).not.toHaveBeenCalled();
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(0);
+    expect(wakeListeners()).toBe(0);
   });
 });
 
@@ -110,11 +109,11 @@ describe('service.initialize', () => {
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
     updater.emit('update-not-available');
 
-    fake.app.emit('browser-window-focus');
-    fake.powerMonitor.emit('resume');
+    wake();
+    wake();
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(5 * 60_000);
-    fake.app.emit('browser-window-focus');
+    wake();
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
   });
 
@@ -123,7 +122,7 @@ describe('service.initialize', () => {
     service.initialize();
     vi.advanceTimersByTime(5 * 60 * 60_000);
     expect(updater.checkForUpdates).not.toHaveBeenCalled();
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(0);
+    expect(wakeListeners()).toBe(0);
   });
 
   it("folds the updater's events into the status and reports them", () => {
@@ -155,7 +154,7 @@ describe('service.initialize', () => {
       event: 'app_update_failed',
       properties: expect.objectContaining({ stage: 'download', to_version: '2.0.0' }),
     });
-    expect(fs.readFileSync(path.join(fake.userData, 'logs', 'updater.log'), 'utf-8')).toMatch(
+    expect(fs.readFileSync(path.join(userData, 'logs', 'updater.log'), 'utf-8')).toMatch(
       /\[error\] during downloading: disk full/,
     );
   });
@@ -164,7 +163,7 @@ describe('service.initialize', () => {
     service.initialize();
     service.initialize();
     expect(updater.listenerCount('update-available')).toBe(1);
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(1);
+    expect(wakeListeners()).toBe(1);
   });
 });
 
@@ -218,13 +217,12 @@ describe('service.setEnabled', () => {
   it('stops and restarts the checks and their listeners once initialized', () => {
     service.initialize();
     service.setEnabled(false);
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(0);
-    expect(fake.powerMonitor.listenerCount('resume')).toBe(0);
+    expect(wakeListeners()).toBe(0);
     vi.advanceTimersByTime(5 * 60 * 60_000);
     expect(updater.checkForUpdates).not.toHaveBeenCalled();
 
     service.setEnabled(true);
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(1);
+    expect(wakeListeners()).toBe(1);
     vi.advanceTimersByTime(10_000);
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
   });
@@ -232,17 +230,15 @@ describe('service.setEnabled', () => {
 
 describe('service.dispose', () => {
   it('leaves the platform updater unbuilt when it never initialized (a dev run, Windows)', () => {
-    const build = vi.fn(() => updater as unknown as Updater);
-    const never = new AutoUpdateService({ updater: build, notify, capture });
-    never.dispose();
-    expect(build).not.toHaveBeenCalled();
+    const updaterOf = vi.fn(() => updater as unknown as Updater);
+    build(updaterOf).dispose();
+    expect(updaterOf).not.toHaveBeenCalled();
   });
 
   it('stops the checks, removes every listener and reads as uninitialized', () => {
     service.initialize();
     service.dispose();
-    expect(fake.app.listenerCount('browser-window-focus')).toBe(0);
-    expect(fake.powerMonitor.listenerCount('resume')).toBe(0);
+    expect(wakeListeners()).toBe(0);
     expect(updater.listenerCount('error')).toBe(0);
     expect(lastStatus().initialized).toBe(false);
     vi.advanceTimersByTime(5 * 60 * 60_000);

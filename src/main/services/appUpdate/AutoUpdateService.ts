@@ -21,19 +21,11 @@ const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const INITIAL_DELAY_MS = 10 * 1000; // 10 seconds
 const LOG_MAX_BYTES = 512 * 1024;
 
-function getPreferencePath(): string {
-  return join(app.getPath('userData'), 'update-preferences.json');
-}
-
-function getLogPath(): string {
-  return join(app.getPath('userData'), 'logs', 'updater.log');
-}
-
-/** Append one line to <userData>/logs/updater.log, trimming it when it grows. */
-function writeLog(level: string, message: string): void {
+/** Append one line to `<dir>/updater.log`, trimming it when it grows. */
+function writeLog(dir: string, level: string, message: string): void {
   try {
-    const path = getLogPath();
-    mkdirSync(join(app.getPath('userData'), 'logs'), { recursive: true });
+    const path = join(dir, 'updater.log');
+    mkdirSync(dir, { recursive: true });
     if (existsSync(path) && statSync(path).size > LOG_MAX_BYTES) {
       // Keep the tail: a support case cares about what happened most recently.
       const kept = readFileSync(path, 'utf-8').slice(-LOG_MAX_BYTES / 2);
@@ -45,14 +37,23 @@ function writeLog(level: string, message: string): void {
   }
 }
 
-const fileLogger = {
-  info: (m: unknown) => writeLog('info', String(m)),
-  warn: (m: unknown) => writeLog('warn', String(m)),
-  error: (m: unknown) => writeLog('error', String(m)),
-  debug: (_m: unknown) => {
-    // Dropped: electron-updater's debug stream is far too chatty for a log
-    // the user may be asked to send us.
-  },
+/** Listens for a wake (a window's focus, the machine's resume); returns its removal. */
+export type WakeSubscription = (listener: () => void) => () => void;
+
+/** electron's: a window's focus, and the machine's resume where powerMonitor is up. */
+const electronWakes: WakeSubscription = (listener) => {
+  app.on('browser-window-focus', listener);
+  let resume = false;
+  try {
+    powerMonitor.on('resume', listener);
+    resume = true;
+  } catch {
+    // powerMonitor is unavailable before app ready.
+  }
+  return () => {
+    app.removeListener('browser-window-focus', listener);
+    if (resume) powerMonitor.removeListener('resume', listener);
+  };
 };
 
 /** What of electron-updater the service drives. */
@@ -76,6 +77,12 @@ export interface AutoUpdateServiceDeps {
   notify?: (status: AutoUpdateStatus) => void;
   /** Reports an update event (docs/telemetry.md). */
   capture?: (event: TelemetryEvent) => void;
+  /** Dash's data folder, where the preference and the updater's log go. */
+  userData?: () => string;
+  /** The running Dash's version, the one an update is reported from. */
+  version?: () => string;
+  /** What starts a check between the timer's. */
+  wakes?: WakeSubscription;
 }
 
 /**
@@ -88,10 +95,13 @@ export class AutoUpdateService {
   private readonly updaterOf: () => Updater;
   private readonly notify: NonNullable<AutoUpdateServiceDeps['notify']>;
   private readonly capture: NonNullable<AutoUpdateServiceDeps['capture']>;
+  private readonly userData: () => string;
+  private readonly version: () => string;
+  private readonly wakes: WakeSubscription;
   private checkInterval: ReturnType<typeof setInterval> | null = null;
   private initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private status: AutoUpdateStatus = initialStatus(false);
-  private listening = false;
+  private stopWakes: (() => void) | null = null;
   private telemetry: UpdateTelemetry | null = null;
 
   constructor(deps: AutoUpdateServiceDeps = {}) {
@@ -99,7 +109,28 @@ export class AutoUpdateService {
     this.notify = deps.notify ?? ((status) => broadcast('autoUpdate:status', status));
     this.capture =
       deps.capture ?? ((event) => TelemetryService.capture(event.event, event.properties));
+    // Read when used, as the updater is: the app's instance is built as this module loads.
+    this.userData = deps.userData ?? (() => app.getPath('userData'));
+    this.version = deps.version ?? (() => app.getVersion());
+    this.wakes = deps.wakes ?? electronWakes;
   }
+
+  private get preferencePath(): string {
+    return join(this.userData(), 'update-preferences.json');
+  }
+
+  private readonly log = (level: string, message: string): void =>
+    writeLog(join(this.userData(), 'logs'), level, message);
+
+  private readonly fileLogger = {
+    info: (m: unknown) => this.log('info', String(m)),
+    warn: (m: unknown) => this.log('warn', String(m)),
+    error: (m: unknown) => this.log('error', String(m)),
+    debug: (_m: unknown) => {
+      // Dropped: electron-updater's debug stream is far too chatty for a log
+      // the user may be asked to send us.
+    },
+  };
 
   private get updater(): Updater {
     return this.updaterOf();
@@ -107,7 +138,7 @@ export class AutoUpdateService {
 
   readPreference(): boolean {
     try {
-      const path = getPreferencePath();
+      const path = this.preferencePath;
       if (!existsSync(path)) return true;
       const raw = JSON.parse(readFileSync(path, 'utf-8'));
       return raw?.autoUpdateEnabled !== false;
@@ -119,7 +150,7 @@ export class AutoUpdateService {
   writePreference(enabled: boolean): void {
     try {
       writeFileSync(
-        getPreferencePath(),
+        this.preferencePath,
         JSON.stringify({ autoUpdateEnabled: enabled }, null, 2),
         'utf-8',
       );
@@ -134,15 +165,15 @@ export class AutoUpdateService {
     this.clearTimers();
 
     this.status = initialStatus(true);
-    this.telemetry = new UpdateTelemetry(app.getVersion());
+    this.telemetry = new UpdateTelemetry(this.version());
 
     // A restart loses no work: sessions live under Claude Code's supervisor.
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true;
-    updater.logger = fileLogger;
+    updater.logger = this.fileLogger;
 
     updater.on('update-available', (info: UpdateInfo) => {
-      writeLog('info', `update available: ${info.version}`);
+      this.log('info', `update available: ${info.version}`);
       this.send(this.telemetry?.available(info.version));
       this.apply({
         type: 'available',
@@ -160,13 +191,13 @@ export class AutoUpdateService {
     });
 
     updater.on('update-downloaded', () => {
-      writeLog('info', `update downloaded: ${this.status.availableVersion ?? 'unknown'}`);
+      this.log('info', `update downloaded: ${this.status.availableVersion ?? 'unknown'}`);
       this.send(this.telemetry?.downloaded(this.status.availableVersion));
       this.apply({ type: 'downloaded' });
     });
 
     updater.on('error', (err: Error) => {
-      writeLog('error', `during ${this.status.state}: ${err?.message || String(err)}`);
+      this.log('error', `during ${this.status.state}: ${err?.message || String(err)}`);
       this.fail(err);
     });
 
@@ -213,7 +244,7 @@ export class AutoUpdateService {
     }
     try {
       // No confirmation dialog: "Restart to update" is the confirmation.
-      writeLog('info', `installing ${this.status.availableVersion ?? 'update'} and restarting`);
+      this.log('info', `installing ${this.status.availableVersion ?? 'update'} and restarting`);
       this.updater.quitAndInstall();
     } catch (err) {
       // Reported by fail(), as above.
@@ -287,26 +318,12 @@ export class AutoUpdateService {
 
     // A laptop that was shut for a week should notice on the way back, not four
     // hours later. Both are cheap: shouldCheck() holds them to the cooldown.
-    if (!this.listening) {
-      this.listening = true;
-      app.on('browser-window-focus', this.onWake);
-      try {
-        powerMonitor.on('resume', this.onWake);
-      } catch {
-        // powerMonitor is unavailable before app ready / under tests.
-      }
-    }
+    this.stopWakes ??= this.wakes(this.onWake);
   }
 
   private stopListening(): void {
-    if (!this.listening) return;
-    this.listening = false;
-    app.removeListener('browser-window-focus', this.onWake);
-    try {
-      powerMonitor.removeListener('resume', this.onWake);
-    } catch {
-      // see startTimers()
-    }
+    this.stopWakes?.();
+    this.stopWakes = null;
   }
 }
 
