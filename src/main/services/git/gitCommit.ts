@@ -1,6 +1,6 @@
 import { spawn } from 'child_process';
-import { git } from './gitCommand';
-import { GIT_PUSH_TIMEOUT_MS, pushUrl, runGit } from './localCommits';
+import { git, GIT_PUSH_TIMEOUT_MS, runGit } from './gitCommand';
+import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
 import { killTree } from '@main/utils/killTree';

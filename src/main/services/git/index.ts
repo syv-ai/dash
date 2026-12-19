@@ -39,15 +39,13 @@ export {
   fetchHeadInto,
   fetchOriginBranch,
   filesAtCommit,
-  GIT_LOCAL_TIMEOUT_MS,
-  GIT_PUSH_TIMEOUT_MS,
   localDiffStat,
   MissingCommitError,
   prLocalStats,
   preparePrBranch,
-  runGit,
 } from './localCommits';
-export type { RunGit } from './localCommits';
+export { GIT_LOCAL_TIMEOUT_MS, GIT_PUSH_TIMEOUT_MS, runGit } from './gitCommand';
+export type { RunGit } from './gitCommand';
 export { listDirectoryEntries, listPlainFolder } from './plainFolder';
 export { listCommitTree, listWorkingTree } from './repoListing';
 export { RemoteError, remoteFailure } from './remoteFailure';

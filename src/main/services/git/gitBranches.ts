@@ -1,8 +1,8 @@
 import { gitHost } from './GitHost';
-import { git, wrapGitError } from './gitCommand';
+import { git, runGit, wrapGitError } from './gitCommand';
 import { readHeadBranch } from './gitPresence';
 import { gitStderr } from './gitStderr';
-import { remoteUrl, runGit } from './localCommits';
+import { remoteUrl } from './localCommits';
 import { RemoteError } from './remoteFailure';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/git';

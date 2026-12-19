@@ -2,10 +2,9 @@ import { promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { gitHost } from './GitHost';
 import { getCurrentBranch } from './gitBranches';
-import { git } from './gitCommand';
+import { git, GIT_LOCAL_TIMEOUT_MS } from './gitCommand';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit } from './gitPresence';
-import { GIT_LOCAL_TIMEOUT_MS } from './localCommits';
 
 export interface GitDetection {
   isGitRepo: boolean;
