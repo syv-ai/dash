@@ -6,9 +6,8 @@ import type { ReviewLanding } from './landing';
 import { useProjects } from '@renderer/state/projects';
 import { useListSearch } from '@renderer/state/keyboard';
 import { SearchField } from '@renderer/ui/blocks';
-import { plural } from '@renderer/lib';
 import { useListedPrDetails } from './prHooks';
-import { prSearchMatch } from './prSearch';
+import { prSearchCount, prSearchMatch } from './prSearch';
 import { ListedPr } from './ListedPr';
 import { taskPrList } from './prList';
 
@@ -80,7 +79,7 @@ export function PrsView({
           value={query}
           onChange={onQuery}
           placeholder="Search pull requests"
-          count={searching ? plural(prs.length, 'pull request') : undefined}
+          count={searching ? prSearchCount(prs.length, all.length - details.size) : undefined}
           inputProps={keys.field.inputProps}
           shortcut={keys.field.shortcut}
         />

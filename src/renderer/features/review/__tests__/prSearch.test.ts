@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prSearchMatch } from '../prSearch';
+import { prSearchCount, prSearchMatch } from '../prSearch';
 
 const pr = {
   number: 42,
@@ -43,5 +43,12 @@ describe('prSearchMatch', () => {
   it('is null where nothing holds the query, details not yet read or read', () => {
     expect(prSearchMatch(pr, null, 'tokenizer')).toBeNull();
     expect(prSearchMatch(pr, details, 'nowhere')).toBeNull();
+  });
+});
+
+describe('prSearchCount', () => {
+  it('says how many PRs’ text it could not search yet, as their details are still being read', () => {
+    expect(prSearchCount(2, 0)).toBe('2 pull requests');
+    expect(prSearchCount(1, 3)).toBe('1 pull request · 3 not read yet');
   });
 });

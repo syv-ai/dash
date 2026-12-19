@@ -1,5 +1,5 @@
 import type { PrDetails, PullRequest } from '@shared/pr';
-import { matchRanges, snippetAround, type MatchRange, type Snippet } from '@renderer/lib';
+import { matchRanges, plural, snippetAround, type MatchRange, type Snippet } from '@renderer/lib';
 
 /** Where a PR matched a search: its title's marks, and a line saying where else, if not there. */
 export interface PrSearchMatch {
@@ -37,4 +37,14 @@ export function prSearchMatch(
   const thread = details.threads.find((t) => holds(t.path));
   if (thread) return where('in file', thread.path);
   return null;
+}
+
+/**
+ * The count beside the PRs' search box: how many match, and how many PRs'
+ * description and comments aren't searched yet, their details still being
+ * read (or unreadable).
+ */
+export function prSearchCount(matches: number, unread: number): string {
+  const count = plural(matches, 'pull request');
+  return unread > 0 ? `${count} · ${unread} not read yet` : count;
 }
