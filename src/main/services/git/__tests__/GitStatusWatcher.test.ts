@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -7,14 +7,7 @@ import * as path from 'path';
 const broadcast = vi.fn();
 vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
-import {
-  gitWatchCount,
-  isGitStatusWatched,
-  resolveGitDirs,
-  stopGitStatusWatches,
-  unwatchGitStatus,
-  watchGitStatus,
-} from '../gitStatusWatch';
+import { GitStatusWatcher, resolveGitDirs } from '../GitStatusWatcher';
 
 /** Real git: a repository and a linked worktree of it, whose `.git` is a file. */
 let root: string;
@@ -36,9 +29,17 @@ beforeAll(() => {
   git(repo, 'worktree', 'add', '-q', '-b', 'side', worktree);
 });
 
+/** The ids told of a change, in order. */
+const notify = vi.fn<(id: string) => void>();
+let watcher: GitStatusWatcher;
+
+beforeEach(() => {
+  watcher = new GitStatusWatcher({ notify });
+});
+
 afterEach(() => {
-  stopGitStatusWatches();
-  broadcast.mockClear();
+  watcher.dispose();
+  notify.mockClear();
 });
 
 afterAll(() => {
@@ -54,9 +55,9 @@ const stage = (cwd: string, name: string) => {
 /** Longer than the debounce: a change that was going to be told has been. */
 const quiet = () => new Promise((r) => setTimeout(r, 1000));
 
-/** Resolves once `git:statusChanged` went out for `id`. */
+/** Resolves once `id` was told of a change. */
 const changed = (id: string) =>
-  vi.waitFor(() => expect(broadcast).toHaveBeenCalledWith('git:statusChanged', { id }), {
+  vi.waitFor(() => expect(notify).toHaveBeenCalledWith(id), {
     timeout: 4000,
     interval: 50,
   });
@@ -80,16 +81,32 @@ describe('resolveGitDirs', () => {
   });
 });
 
-describe('watchGitStatus', () => {
+describe('GitStatusWatcher.watch', () => {
   it("reports a change to a linked worktree's index", async () => {
-    watchGitStatus('wt', worktree);
+    watcher.watch('wt', worktree);
     fs.writeFileSync(path.join(worktree, 'a.txt'), 'a\n');
     git(worktree, 'add', 'a.txt');
     await changed('wt');
   });
 
+  it('tells every window by default', async () => {
+    const app = new GitStatusWatcher();
+    try {
+      app.watch('app', repo);
+      await vi.waitFor(
+        () => {
+          stage(repo, `app-${Date.now()}.txt`);
+          expect(broadcast).toHaveBeenCalledWith('git:statusChanged', { id: 'app' });
+        },
+        { timeout: 6000, interval: 700 },
+      );
+    } finally {
+      app.dispose();
+    }
+  });
+
   it("reports a change to a main checkout's index", async () => {
-    watchGitStatus('repo', repo);
+    watcher.watch('repo', repo);
     fs.writeFileSync(path.join(repo, 'b.txt'), 'b\n');
     git(repo, 'add', 'b.txt');
     await changed('repo');
@@ -98,39 +115,39 @@ describe('watchGitStatus', () => {
 
 describe('the git status watches', () => {
   it('watches each id once and counts it', () => {
-    watchGitStatus('a', repo);
-    watchGitStatus('a', repo);
-    watchGitStatus('b', worktree);
-    expect(gitWatchCount()).toBe(2);
-    expect(isGitStatusWatched('a')).toBe(true);
+    watcher.watch('a', repo);
+    watcher.watch('a', repo);
+    watcher.watch('b', worktree);
+    expect(watcher.watchCount()).toBe(2);
+    expect(watcher.isWatched('a')).toBe(true);
   });
 
   it('arms nothing for a plain folder', () => {
     const plain = path.join(root, 'plain');
     fs.mkdirSync(plain, { recursive: true });
-    watchGitStatus('plain', plain);
-    expect(isGitStatusWatched('plain')).toBe(false);
-    expect(gitWatchCount()).toBe(0);
+    watcher.watch('plain', plain);
+    expect(watcher.isWatched('plain')).toBe(false);
+    expect(watcher.watchCount()).toBe(0);
   });
 
   it('tells nothing more once unwatched', async () => {
-    watchGitStatus('gone', repo);
-    unwatchGitStatus('gone');
-    unwatchGitStatus('gone');
-    expect(isGitStatusWatched('gone')).toBe(false);
+    watcher.watch('gone', repo);
+    watcher.unwatch('gone');
+    watcher.unwatch('gone');
+    expect(watcher.isWatched('gone')).toBe(false);
     stage(repo, 'c.txt');
     await quiet();
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('closes every watch at stop', async () => {
-    watchGitStatus('x', repo);
-    watchGitStatus('y', worktree);
-    stopGitStatusWatches();
-    expect(gitWatchCount()).toBe(0);
+    watcher.watch('x', repo);
+    watcher.watch('y', worktree);
+    watcher.dispose();
+    expect(watcher.watchCount()).toBe(0);
     stage(repo, 'd.txt');
     stage(worktree, 'e.txt');
     await quiet();
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 });

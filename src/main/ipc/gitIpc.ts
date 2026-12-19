@@ -3,12 +3,7 @@ import { IpcError } from './validate';
 import { gitContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { randomBytes } from 'crypto';
-import {
-  GitService,
-  isGitStatusWatched,
-  unwatchGitStatus,
-  watchGitStatus,
-} from '@main/services/git';
+import { GitService, gitStatusWatcher } from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import { projectDefaultBranch } from '@main/services/projects';
@@ -20,12 +15,12 @@ const activeCommits = new Map<string, { cancel: () => void }>();
 export const gitWatch: WatchTopicDef<'git'> = {
   key: ({ id }) => `git:${id}`,
   start: ({ id, cwd }) => {
-    watchGitStatus(id, cwd);
-    return () => unwatchGitStatus(id);
+    gitStatusWatcher.watch(id, cwd);
+    return () => gitStatusWatcher.unwatch(id);
   },
   // A plain folder arms nothing: hold nothing, so the hold the page sends
   // once it has git starts it.
-  settled: ({ id }) => isGitStatusWatched(id),
+  settled: ({ id }) => gitStatusWatcher.isWatched(id),
 };
 
 export function registerGitIpc(): void {

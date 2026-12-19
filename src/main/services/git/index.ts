@@ -1,16 +1,11 @@
 import { gitHost } from './GitHost';
-import { stopGitStatusWatches } from './gitStatusWatch';
+import { gitStatusWatcher } from './GitStatusWatcher';
 import { stopGitPresenceWatches } from './gitPresenceWatch';
 import { stopWorkingTreeWatches } from './workingTreeWatcher';
 
 export { buildSourceCommand } from './cloneMethods';
 export { listCommitFiles, listCommits } from './commitHistory';
-export {
-  gitWatchCount,
-  isGitStatusWatched,
-  unwatchGitStatus,
-  watchGitStatus,
-} from './gitStatusWatch';
+export { gitStatusWatcher } from './GitStatusWatcher';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
 export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export { gitStderr } from './gitStderr';
@@ -45,7 +40,7 @@ export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './w
 /** Close every git watch and the git host (quit). */
 export function disposeGit(): void {
   gitHost.dispose();
-  stopGitStatusWatches();
+  gitStatusWatcher.dispose();
   stopGitPresenceWatches();
   stopWorkingTreeWatches();
 }
