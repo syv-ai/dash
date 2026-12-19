@@ -36,7 +36,7 @@ import { useTruncated } from '@renderer/ui/hooks';
 import { IconButton } from '@renderer/ui/components';
 import { cn, searchFiles, tildePath, type TextRange } from '@renderer/lib';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
-import { pathIn } from '@shared/paths';
+import { basename, pathIn } from '@shared/paths';
 
 /**
  * The task sidebar's Agent tab: what Claude Code keeps beside the code,
@@ -336,6 +336,6 @@ const NO_FILES: readonly string[] = [];
 
 /** A scratchpad file as a search lists it: no changes, nothing ignored. */
 const plainEntry = (path: string) => ({
-  file: { name: path.slice(path.lastIndexOf('/') + 1), path, change: null, ignored: false },
+  file: { name: basename(path), path, change: null, ignored: false },
   folder: false,
 });

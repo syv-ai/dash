@@ -1,14 +1,13 @@
 import type { SearchEntry } from '@renderer/features/files';
 import type { RepoListing } from '@shared/editor';
 import type { FileChange } from '@shared/git';
+import { basename } from '@shared/paths';
 
 /** What Files' search looks through: the paths its tree lists now, and how each is drawn. */
 export interface FilesSearchSource {
   paths: string[];
   entryOf: (path: string) => SearchEntry;
 }
-
-const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /**
  * The paths the tree on show lists, so the search follows the "All files"
@@ -35,7 +34,7 @@ export function filesSearchSource({
     paths,
     entryOf: (path) => ({
       file: {
-        name: baseName(path),
+        name: basename(path),
         path,
         change: changeOf.get(path) ?? null,
         ignored: ignored.has(path),

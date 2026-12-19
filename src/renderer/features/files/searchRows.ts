@@ -13,6 +13,7 @@ import {
   type TreeNode,
 } from '@renderer/lib';
 import type { FileContentMatch, FileContentSearch } from '@shared/search';
+import { basename } from '@shared/paths';
 import type { TreeFile } from './model';
 
 /** A path a search found, as the tree it stands in lists it. */
@@ -103,7 +104,7 @@ export function searchRowNode(row: FileSearchRow): TreeNode {
     case 'file':
       return { key: row.key, depth: 0, focusable: true, label: row.file.name };
     case 'textFile':
-      return { key: row.key, depth: 0, open: row.open, focusable: true, label: baseName(row.path) };
+      return { key: row.key, depth: 0, open: row.open, focusable: true, label: basename(row.path) };
     case 'line':
       return { key: row.key, depth: 1, focusable: true };
   }
@@ -116,8 +117,6 @@ export function describeSearchCount(names: FileSearchResult, content?: FileConte
   const lines = content.files.reduce((n, f) => n + f.matches.length, 0);
   return `${files} · ${plural(lines, 'line')}`;
 }
-
-const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /**
  * An earlier query's answer refined to the typed one while its own runs: the
