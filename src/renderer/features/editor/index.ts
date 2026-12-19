@@ -22,6 +22,7 @@ export { WORKING_VIEW } from './types';
 export type { RailMarkSource } from './editor/railMarks';
 export type {
   Compose,
+  ComposeTarget,
   EditorLayers,
   GroupSurface,
   LayerExtension,

@@ -46,6 +46,8 @@ export interface PaneSurface {
   inWorktree: boolean;
   /** The file's load is on screen: decorations go on the models now shown. */
   isFileLoaded: boolean;
+  /** The rendered preview covers the code: nothing can be written on it. */
+  previewing: boolean;
   /** The load on screen; a new number with each fresh one (0 before the first). */
   loadId: number;
   /** '' until it loads. */
@@ -78,11 +80,14 @@ export interface PaneBound<Groups = unknown> {
   extensions: readonly LayerExtension<Groups>[];
 }
 
-/** The context menu's Add comment / Add note here. */
+/** What a note or comment is written on: lines of the file, or the file as a whole. */
+export type ComposeTarget = LineRange | 'file';
+
+/** The context menu's Add comment / Add note, here and on the file. */
 export interface Compose {
   /** A comment can be written here (a PR view); else it shows disabled with why. */
   canComment: boolean;
-  onCompose: (lines: LineRange, kind: DiffCommentKind) => void;
+  onCompose: (target: ComposeTarget, kind: DiffCommentKind) => void;
 }
 
 /** What the layers draw on a pane, slot by slot. */

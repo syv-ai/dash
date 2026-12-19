@@ -15,25 +15,26 @@ import {
   unsentNoteCount,
 } from '../finishReview';
 
-const draft = (id: string, over: Partial<DiffComment>): DiffComment => ({
-  id,
-  taskId: 't',
-  filePath: 'a.ts',
-  startLine: 1,
-  endLine: 1,
-  text: id,
-  sent: false,
-  viewScope: 'pr:github:7',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'user',
-  kind: 'note',
-  createdAt: '',
-  revision: 1,
-  updatedAt: '',
-  ...over,
-});
+const draft = (id: string, over: Partial<DiffComment>) =>
+  ({
+    id,
+    taskId: 't',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 1,
+    text: id,
+    sent: false,
+    viewScope: 'pr:github:7',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'user',
+    kind: 'note',
+    createdAt: '',
+    revision: 1,
+    updatedAt: '',
+    ...over,
+  }) as DiffComment;
 
 describe('finishReview', () => {
   it('holds back line comments written on an older head, not replies or unknown ones', () => {
@@ -46,6 +47,11 @@ describe('finishReview', () => {
     const { posting, heldBack } = splitHeldBack(drafts, 'H2');
     expect(posting.map((c) => c.id)).toEqual(['now', 'unknown', 'reply']);
     expect(heldBack.map((c) => c.id)).toEqual(['old']);
+  });
+
+  it('never holds back a comment on the whole file, which no head moves', () => {
+    const onFile = draft('file', { kind: 'comment', commit: 'H1', startLine: null, endLine: null });
+    expect(splitHeldBack([onFile], 'H2').posting.map((c) => c.id)).toEqual(['file']);
   });
 
   it('posts only when something would reach the PR', () => {

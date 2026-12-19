@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Bot, MessageSquare, Send, Trash2, Undo2 } from 'lucide-react';
-import { canPromote } from '@shared/diffComments';
+import { canPromote, isOnLines } from '@shared/diffComments';
 import type { DiffComment } from '@shared/diffComments';
 import { useCommentsStore, scopeLabel } from '@renderer/features/comments';
 import { Button } from '@renderer/ui/primitives';
@@ -125,7 +125,7 @@ function NoteRow({
       size="sm"
       dimmed={c.sent}
       leading={<Bot size={14} strokeWidth={1.8} />}
-      description={`${lineLabel({ start: c.startLine, end: c.endLine })} · ${scopeLabel(c.viewScope)}`}
+      description={`${isOnLines(c) ? lineLabel({ start: c.startLine, end: c.endLine }) : 'File'} · ${scopeLabel(c.viewScope)}`}
       trailing={
         <>
           {onSend ? (

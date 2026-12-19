@@ -430,14 +430,15 @@ export interface FileBadges {
 }
 
 /** A file's badge for its notes and comments needing attention: how many,
- *  the first by line (ties: the earlier made), and a comment's kind if any
+ *  the first by line (one on the whole file ahead of any; ties: the earlier made), and a comment's kind if any
  *  is one (as a gutter stack shows it). Null for none. */
 export function commentBadge(
   list: readonly Pick<DiffComment, 'id' | 'startLine' | 'kind' | 'createdAt'>[],
 ): Pick<FileBadges, 'comments' | 'firstComment' | 'commentKind'> | null {
   if (list.length === 0) return null;
+  const line = (c: (typeof list)[number]) => c.startLine ?? 0;
   const first = list.reduce((a, b) =>
-    b.startLine < a.startLine || (b.startLine === a.startLine && b.createdAt < a.createdAt) ? b : a,
+    line(b) < line(a) || (line(b) === line(a) && b.createdAt < a.createdAt) ? b : a,
   );
   return {
     comments: list.length,

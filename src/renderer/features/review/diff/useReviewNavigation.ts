@@ -88,17 +88,17 @@ export function useReviewNavigation({
     const line = pane.editor.getPosition()?.lineNumber ?? 0;
     const stop = nextStop(stops, { path: filePath, line }, dir);
     if (!stop) return;
-    const range = {
-      startLineNumber: stop.line,
-      startColumn: 1,
-      endLineNumber: stop.line,
-      endColumn: 1,
-    };
+    // A draft on the whole file stops at line 0: its bubble is above line 1,
+    // so the cursor goes to line 1 and the file to its top.
+    const onFile = stop.line < 1;
+    const toLine = Math.max(1, stop.line);
+    const range = { startLineNumber: toLine, startColumn: 1, endLineNumber: toLine, endColumn: 1 };
     if (stop.path !== filePath) {
       onOpenAt(stop.path, range);
       return;
     }
-    pane.editor.revealLineInCenter(stop.line, pane.monaco.editor.ScrollType.Smooth);
+    if (onFile) pane.editor.setScrollTop(0, pane.monaco.editor.ScrollType.Smooth);
+    else pane.editor.revealLineInCenter(toLine, pane.monaco.editor.ScrollType.Smooth);
     pane.editor.setSelection(range);
     pane.editor.focus();
   }, []);

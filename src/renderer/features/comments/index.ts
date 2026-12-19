@@ -5,7 +5,7 @@ export { cardWidth } from './cardWidth';
 export { mentionCandidates } from './mentions';
 export { buildAgentPrompt } from './agentPrompt';
 export type { PromptItem } from './agentPrompt';
-export { NOTE_HERE, NOTES_SEND } from './commands';
+export { NOTE_FILE, NOTE_HERE, NOTES_SEND } from './commands';
 export { notesOnScreen, useNotesOnScreen } from './notesOnScreen';
 export type { NoteStop } from './notesOnScreen';
 /** @internal Test seam: the default chords test reads every default. */

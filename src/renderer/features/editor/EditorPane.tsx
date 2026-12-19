@@ -210,6 +210,7 @@ export function EditorPane({
     projectId,
     inWorktree,
     isFileLoaded,
+    previewing,
     loadId: attachedLoadId,
     language: state.kind === 'loaded' ? state.language : '',
     editor,

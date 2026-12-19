@@ -1,6 +1,6 @@
 import { isMoved, isPrComment } from '@shared/diffComments';
 import { ago } from '@shared/time';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { PrProvider, PrReviewThread, PrVerdict, PrViewerReview } from '@shared/pr';
 import { providerName } from './labels';
 import { threadGroups, type ThreadItem } from './outline';
@@ -31,10 +31,9 @@ export interface ReviewToPost {
 
 /** The comments and replies that post, and the line comments held back:
  *  written on an older head than `head`, the PR's as loaded. */
-export function splitHeldBack<C extends Pick<DiffComment, 'commit' | 'replyTo'>>(
-  drafts: readonly C[],
-  head: string,
-): { posting: C[]; heldBack: C[] } {
+export function splitHeldBack<
+  C extends Pick<DiffComment, 'commit' | 'replyTo'> & DiffCommentAnchor,
+>(drafts: readonly C[], head: string): { posting: C[]; heldBack: C[] } {
   const heldBack = drafts.filter((c) => isMoved(c, head));
   return { posting: drafts.filter((c) => !isMoved(c, head)), heldBack };
 }

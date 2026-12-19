@@ -1,6 +1,6 @@
 import { parsePrScope } from '@shared/prScope';
-import { isPrComment } from '@shared/diffComments';
-import type { DiffCommentKind } from '@shared/diffComments';
+import { isFileComment, isPrComment } from '@shared/diffComments';
+import type { DiffCommentAnchor, DiffCommentKind, DiffCommentLines } from '@shared/diffComments';
 import { lineSpan } from '@shared/lineRange';
 import { commitShortHash } from './commentScope';
 
@@ -48,11 +48,12 @@ export function buildAgentPrompt(
 
 // ── Editor notes and comments ──
 
-export interface PromptComment {
+/** On lines of its file, or on the file as a whole. */
+export type PromptComment = PromptCommentFields & DiffCommentAnchor;
+
+interface PromptCommentFields {
   id: string;
   filePath: string;
-  startLine: number;
-  endLine: number;
   text: string;
   /** Diff state the comment is anchored to ('live', 'commit:<hash>' or 'pr:<provider>:<n>'). */
   viewScope: string;
@@ -70,7 +71,7 @@ export interface BuildPromptArgs {
    *  (already resolved against the live model by the caller). */
   currentFile?: {
     language: string;
-    codeForId: (comment: PromptComment) => string;
+    codeForId: (comment: PromptComment & DiffCommentLines) => string;
   };
 }
 
@@ -84,8 +85,9 @@ function scopeSuffix(c: Pick<PromptComment, 'viewScope' | 'kind'>): string {
   return short ? ` (commit ${short})` : '';
 }
 
-/** Pure: turn a set of comment ids into the `path:line:` prompt body. Current
- *  file sorts first; current-file comments may carry a fenced code excerpt. */
+/** Pure: turn a set of comment ids into the `path:line:` prompt body (`path
+ *  (file):` for one on the whole file, as a PR's file thread reads). Current
+ *  file sorts first; current-file comments on lines may carry a fenced code excerpt. */
 export function buildCommentPrompt(args: BuildPromptArgs): string | null {
   const { ids, byFile, currentFilePath, currentScope, currentFile } = args;
   if (ids.length === 0) return null;
@@ -103,6 +105,7 @@ export function buildCommentPrompt(args: BuildPromptArgs): string | null {
 
   const items = fileGroups.flatMap(([path, list]) =>
     list.map((c): PromptItem => {
+      if (isFileComment(c)) return { location: `${path} (file):${scopeSuffix(c)}`, body: c.text };
       const lineRef = lineSpan({ start: c.startLine, end: c.endLine });
       // Only the open view's content lives in the model, so a code excerpt is
       // trustworthy only for current-file comments of the current scope.

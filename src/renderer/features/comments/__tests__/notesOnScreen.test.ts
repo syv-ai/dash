@@ -43,7 +43,7 @@ describe('the view’s notes', () => {
 
   it('take a file’s lines where its editor has them', () => {
     const lines = new Map([['b9', 1]]);
-    const stops = scopeNotes(BY_FILE, 'live', (c) => lines.get(c.id) ?? c.startLine);
+    const stops = scopeNotes(BY_FILE, 'live', (c) => lines.get(c.id) ?? c.startLine!);
     expect(stops.map((s) => [s.id, s.line])).toEqual([
       ['a5', 5],
       ['b9', 1],
@@ -60,6 +60,23 @@ describe('a note’s row', () => {
       'live',
     );
     expect(noteListing(stop!)).toEqual({ place: 'app.ts:12', text: 'Rename this' });
+  });
+
+  it('names only its file for a note on the whole file, which leads the file’s notes', () => {
+    const stops = scopeNotes(
+      {
+        'app.ts': [
+          note('l', 'app.ts', 1),
+          note('f', 'app.ts', 1, { startLine: null, endLine: null } as Partial<DiffComment>),
+        ],
+      },
+      'live',
+    );
+    expect(stops.map((s) => [s.id, s.line])).toEqual([
+      ['f', 0],
+      ['l', 1],
+    ]);
+    expect(noteListing(stops[0]!).place).toBe('app.ts');
   });
 });
 

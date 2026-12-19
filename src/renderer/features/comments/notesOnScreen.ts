@@ -1,5 +1,5 @@
 import { useCallback, useInsertionEffect, useRef } from 'react';
-import type { DiffComment } from '@shared/diffComments';
+import { isFileComment, type DiffComment } from '@shared/diffComments';
 import { basename } from '@shared/paths';
 import { placeOrder, type NavStop } from '@renderer/features/files';
 import type { Teardown } from '@renderer/platform';
@@ -10,6 +10,10 @@ export interface NoteStop extends NavStop {
   note: DiffComment;
 }
 
+/** Where a note stops: its first line, or line 0 (ahead of its file's
+ *  lines) for one on the whole file. */
+export const stopLine = (c: DiffComment): number => c.startLine ?? 0;
+
 /**
  * The view's notes and comments (`scope`), replies left to their threads, in
  * the files' order at `lineOf` (as stored by default): what ⌥F9 steps through
@@ -18,7 +22,7 @@ export interface NoteStop extends NavStop {
 export function scopeNotes(
   byFile: Readonly<Record<string, readonly DiffComment[]>>,
   scope: string,
-  lineOf: (c: DiffComment) => number = (c) => c.startLine,
+  lineOf: (c: DiffComment) => number = stopLine,
 ): NoteStop[] {
   return Object.values(byFile)
     .flat()
@@ -27,10 +31,12 @@ export function scopeNotes(
     .sort(placeOrder);
 }
 
-/** A note's row: its file's name and line (`app.ts:12`), and its text's first line. */
+/** A note's row: its file's name and line (`app.ts:12`; `app.ts` for one on
+ *  the whole file), and its text's first line. */
 export function noteListing(stop: NoteStop): { place: string; text: string } {
+  const name = basename(stop.path);
   return {
-    place: `${basename(stop.path)}:${stop.line}`,
+    place: isFileComment(stop.note) ? name : `${name}:${stop.line}`,
     text: stop.note.text.split('\n', 1)[0]!,
   };
 }

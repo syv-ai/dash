@@ -1,8 +1,10 @@
 import type { IDisposable } from 'monaco-editor';
-import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
+import { isFileComment, isReplyDraft } from '@shared/diffComments';
+import type { DiffComment, DiffCommentKind, FileComment, LineComment } from '@shared/diffComments';
 import {
   createSignal,
   selectionLines,
+  type ComposeTarget,
   type EditorExtension,
   type Page,
   type PaneSurface,
@@ -12,9 +14,9 @@ import { nextStop } from '@renderer/features/files';
 import { os, pressKind } from '@renderer/lib';
 import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
-import { anchorGroups, createViewzones } from '../overlay/viewzones';
+import { createViewzones, zoneGroups } from '../overlay/viewzones';
 import { noteHere } from '../noteHere';
-import { scopeNotes, takeMenuAsk } from '../notesOnScreen';
+import { scopeNotes, stopLine, takeMenuAsk } from '../notesOnScreen';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
@@ -23,10 +25,10 @@ import { bandDecorations } from './bands';
 import { NO_LIVE, trackRanges, type RangeTracker } from './rangeTracker';
 import type { LineRange } from '@shared/lineRange';
 
-/** The comment being written: on which lines, and over which one (an edit). */
+/** The comment being written: on which lines (or the whole file), and over which one (an edit). */
 export interface Composer {
   /** Null while closed. */
-  range: LineRange | null;
+  range: ComposeTarget | null;
   /** The gutter drag picking the lines is still under way: the box waits,
    *  so it doesn't take the focus mid-drag. */
   dragging: boolean;
@@ -39,6 +41,8 @@ export interface Composer {
 
 const CLOSED: Composer = { range: null, dragging: false, editing: null, text: '' };
 const NO_SHADES: ReadonlyMap<string, Shade> = new Map();
+/** No comments on the whole file: one array, so a file with none publishes nothing new. */
+const NO_FILE_NOTES: FileComment[] = [];
 
 /** What a new comment is, as the view it is written in decides. */
 export interface NewComment {
@@ -55,7 +59,10 @@ export interface NewComment {
  */
 export function createCommentsBinding(page: Page) {
   /** The file's comments at their live lines. */
-  const live: Signal<DiffComment[]> = createSignal(NO_LIVE);
+  const live: Signal<LineComment[]> = createSignal(NO_LIVE);
+  /** The file's comments on the file as a whole: the store's rows, as no
+   *  edit moves them. */
+  const fileNotes: Signal<FileComment[]> = createSignal(NO_FILE_NOTES);
   /** One shade assignment for the bands and the bubbles. */
   const shades = createSignal(NO_SHADES);
   const composer = createSignal(CLOSED);
@@ -69,10 +76,11 @@ export function createCommentsBinding(page: Page) {
 
   /** What the bound widget offers; null while none is. */
   let bound: {
-    add(range: LineRange, text: string, as: NewComment): string | null;
-    rangeOf(comment: DiffComment): LineRange | null;
+    add(target: ComposeTarget, text: string, as: NewComment): string | null;
+    targetOf(comment: DiffComment): ComposeTarget | null;
     promptContext(language: string): PromptContext;
     here(): (() => void) | undefined;
+    onFile(): (() => void) | undefined;
     step(dir: 1 | -1): (() => void) | undefined;
     focus(): void;
   } | null = null;
@@ -115,6 +123,34 @@ export function createCommentsBinding(page: Page) {
           tracking = { model, key, tracker, stop };
         }
         live.set(tracking?.tracker.live.get() ?? NO_LIVE);
+        readFileNotes();
+      };
+
+      /** The store's comments on the pane's file as a whole, in its view;
+       *  none while its load is not on screen. */
+      const readFileNotes = () => {
+        const taskId = pane.isFileLoaded ? pane.activeTaskId : null;
+        const rows = taskId ? useCommentsStore.getState().byTask[taskId]?.[pane.filePath] : null;
+        const scope = commentScope(pane.view);
+        const next = (rows ?? []).filter(
+          (c): c is FileComment => c.viewScope === scope && isFileComment(c) && !isReplyDraft(c),
+        );
+        const was = fileNotes.get();
+        if (next.length === was.length && next.every((c, i) => c === was[i])) return;
+        fileNotes.set(next.length > 0 ? next : NO_FILE_NOTES);
+      };
+
+      /** Bring a composer's or a note's place into view: its lines, or the
+       *  top of the file, where a note on the whole file sits. */
+      const revealTarget = (target: ComposeTarget) => {
+        if (target === 'file') modified.setScrollTop(0, monaco.editor.ScrollType.Smooth);
+        else modified.revealLineInCenter(target.start, monaco.editor.ScrollType.Smooth);
+      };
+      /** The keys on line 1, nothing selected: the code under a note on the whole file. */
+      const toFileTop = () => {
+        modified.setScrollTop(0, monaco.editor.ScrollType.Smooth);
+        modified.setPosition({ lineNumber: 1, column: 1 });
+        modified.focus();
       };
 
       const paintBands = () =>
@@ -129,12 +165,17 @@ export function createCommentsBinding(page: Page) {
        *  files): shown once it lives on this file, then the ask is cleared;
        *  one Go to… picked opens its menu too. */
       const reveal = () => {
-        const target = live.get().find((c) => c.id === pane.revealCommentId);
+        const id = pane.revealCommentId;
+        const target =
+          live.get().find((c) => c.id === id) ?? fileNotes.get().find((c) => c.id === id);
         if (!target || !modified.getModel()) return;
-        const at = new monaco.Range(target.startLine, 1, target.endLine, 1);
-        modified.revealRangeInCenter(at, monaco.editor.ScrollType.Smooth);
-        modified.setSelection(at);
-        modified.focus();
+        if (isFileComment(target)) toFileTop();
+        else {
+          const at = new monaco.Range(target.startLine, 1, target.endLine, 1);
+          modified.revealRangeInCenter(at, monaco.editor.ScrollType.Smooth);
+          modified.setSelection(at);
+          modified.focus();
+        }
         if (takeMenuAsk(target.id)) menu.set(target.id);
         pane.onClearReveal();
       };
@@ -142,7 +183,7 @@ export function createCommentsBinding(page: Page) {
       const showZones = () => {
         const c = composer.get();
         zones.show({
-          groups: anchorGroups(live.get()),
+          groups: zoneGroups(fileNotes.get(), live.get()),
           pendingRange: c.dragging ? null : c.range,
           editingId: c.editing?.id ?? null,
           anchored: commentScope(pane.view) !== WORKING_SCOPE,
@@ -154,7 +195,7 @@ export function createCommentsBinding(page: Page) {
       const paintComposer = () => {
         const c = composer.get();
         selection.set(
-          c.range
+          c.range && c.range !== 'file'
             ? [
                 {
                   range: range(c.range),
@@ -170,14 +211,15 @@ export function createCommentsBinding(page: Page) {
         );
         // A fresh draft's line goes to the centre, so there is room above it
         // for the box: on a file's last lines it would be cut off with no
-        // way to scroll to it. A frame later, once its zone exists.
+        // way to scroll to it; one on the whole file shows at the top. A
+        // frame later, once its zone exists.
         if (frame !== null) cancelAnimationFrame(frame);
         frame = null;
         if (c.dragging || !c.range || c.editing) return;
-        const line = c.range.start;
+        const target = c.range;
         frame = requestAnimationFrame(() => {
           frame = null;
-          modified.revealLineInCenter(line, monaco.editor.ScrollType.Smooth);
+          revealTarget(target);
         });
       };
 
@@ -205,6 +247,8 @@ export function createCommentsBinding(page: Page) {
           paintBands();
           reveal();
         }),
+        fileNotes.subscribe(reveal),
+        useCommentsStore.subscribe(readFileNotes),
         hovered.subscribe(paintBands),
         composer.subscribe(paintComposer),
         page.onPointer('mousemove', onMove),
@@ -241,43 +285,65 @@ export function createCommentsBinding(page: Page) {
         modified.onMouseLeave(() => hovered.set(null)),
       ];
 
+      /** A draft open keeps what is typed in it: the keys go back there.
+       *  Whether one was open. */
+      const refocusDraft = (): boolean => {
+        const open = composer.get();
+        if (!open.range || open.dragging) return false;
+        revealTarget(open.range);
+        focusDraft?.();
+        return true;
+      };
+
       bound = {
-        add(lines, text, as) {
+        add(target, text, as) {
           if (!enabled() || !modified.getModel()) return null;
-          // Its live lines come with the store's change (the model's tracker).
-          const created = useCommentsStore.getState().addComment({
+          const fields = {
             filePath: pane.filePath,
-            startLine: lines.start,
-            endLine: lines.end,
             text,
             viewScope: commentScope(pane.view),
             kind: as.kind,
-            commit: as.commit,
-            // On unsaved text its lines are the buffer's: they are the
-            // file's once it is saved, or the edits given up.
-            unsavedIn: tracking?.tracker.unsavedBuffer(),
-          });
+          };
+          const store = useCommentsStore.getState();
+          // On no lines, so on no head: Submit never holds it back.
+          const created =
+            target === 'file'
+              ? store.addComment({ ...fields, startLine: null, endLine: null, commit: null })
+              : // Its live lines come with the store's change (the model's tracker).
+                store.addComment({
+                  ...fields,
+                  startLine: target.start,
+                  endLine: target.end,
+                  commit: as.commit,
+                  // On unsaved text its lines are the buffer's: they are the
+                  // file's once it is saved, or the edits given up.
+                  unsavedIn: tracking?.tracker.unsavedBuffer(),
+                });
           return created?.id ?? null;
         },
-        rangeOf(comment) {
+        targetOf(comment) {
+          if (!modified.getModel()) return null;
+          if (isFileComment(comment)) {
+            return fileNotes.get().some((c) => c.id === comment.id) ? 'file' : null;
+          }
           const at = live.get().find((c) => c.id === comment.id);
-          return at && modified.getModel() ? { start: at.startLine, end: at.endLine } : null;
+          return at ? { start: at.startLine, end: at.endLine } : null;
         },
         here() {
           if (!enabled() || !modified.getModel()) return undefined;
           return () => {
-            const open = composer.get();
-            // A draft open elsewhere keeps what is typed in it: the keys go back there.
-            if (open.range && !open.dragging) {
-              modified.revealLineInCenter(open.range.start, monaco.editor.ScrollType.Smooth);
-              focusDraft?.();
-              return;
-            }
+            if (refocusDraft()) return;
             const sel = modified.getSelection();
             if (!sel) return;
             const what = noteHere(live.get(), selectionLines(sel));
             if (what.act === 'menu') menu.set(what.comment.id);
             else composer.set({ ...CLOSED, range: what.lines });
+          };
+        },
+        onFile() {
+          if (!enabled() || !modified.getModel() || pane.previewing) return undefined;
+          return () => {
+            if (!refocusDraft()) composer.set({ ...CLOSED, range: 'file' });
           };
         },
         step(dir) {
@@ -288,7 +354,7 @@ export function createCommentsBinding(page: Page) {
           const stops = scopeNotes(
             useCommentsStore.getState().byFile,
             scope,
-            (c) => here.get(c.id) ?? c.startLine,
+            (c) => here.get(c.id) ?? stopLine(c),
           );
           if (stops.length === 0) return undefined;
           return () => {
@@ -296,6 +362,10 @@ export function createCommentsBinding(page: Page) {
             const stop = nextStop(stops, { path: pane.filePath, line }, dir)!;
             if (stop.path !== pane.filePath) {
               pane.onNavigateToComment(scope, stop.path, stop.id);
+              return;
+            }
+            if (isFileComment(stop.note)) {
+              toFileTop();
               return;
             }
             const at = new monaco.Range(stop.line, 1, stop.line, 1);
@@ -314,7 +384,8 @@ export function createCommentsBinding(page: Page) {
               ? {
                   language,
                   codeForId: (c) => {
-                    const at = live.get().find((l) => l.id === c.id) ?? c;
+                    const at: { startLine: number; endLine: number } =
+                      live.get().find((l) => l.id === c.id) ?? c;
                     return model.getValueInRange(
                       new monaco.Range(
                         at.startLine,
@@ -342,6 +413,7 @@ export function createCommentsBinding(page: Page) {
         selection.clear();
         bands.clear();
         live.set(NO_LIVE);
+        fileNotes.set(NO_FILE_NOTES);
         shades.set(NO_SHADES);
         hovered.set(null);
         menu.set(null);
@@ -375,10 +447,12 @@ export function createCommentsBinding(page: Page) {
             prev.loadId !== next.loadId &&
             next.loadId !== 0 &&
             !!c.range &&
+            c.range !== 'file' &&
             c.range.end > lineCount;
           if (elsewhere || cutOff) composer.set(CLOSED);
           if (elsewhere) menu.set(null);
           track();
+          readFileNotes();
           reveal();
           showZones();
         },
@@ -390,6 +464,7 @@ export function createCommentsBinding(page: Page) {
   return {
     extension,
     live,
+    fileNotes,
     shades,
     composer,
     hovered,
@@ -399,6 +474,11 @@ export function createCommentsBinding(page: Page) {
     /** ⌘. at the cursor: the composer on its lines, or the menu of the note there; absent while comments are off. */
     noteHere(): (() => void) | undefined {
       return bound?.here();
+    },
+
+    /** The composer on the whole file (or the keys back in a draft already open); absent while comments are off or the code isn't shown. */
+    noteOnFile(): (() => void) | undefined {
+      return bound?.onFile();
     },
 
     /** The next (1) or previous (-1) note or comment of the view, from the cursor, across files; absent with none. */
@@ -419,14 +499,14 @@ export function createCommentsBinding(page: Page) {
       bound?.focus();
     },
 
-    /** Open the composer on `lines` (the context menu's Add comment / note). */
-    compose(lines: LineRange): void {
-      composer.set({ ...composer.get(), range: lines });
+    /** Open the composer on `target` (the context menu's Add comment / note). */
+    compose(target: ComposeTarget): void {
+      composer.set({ ...composer.get(), range: target });
     },
 
     /** Open the composer over an existing comment (its Edit action). */
     beginEdit(comment: DiffComment): void {
-      const range = bound?.rangeOf(comment);
+      const range = bound?.targetOf(comment);
       if (!range) return;
       composer.set({ range, dragging: false, editing: comment, text: comment.text });
     },

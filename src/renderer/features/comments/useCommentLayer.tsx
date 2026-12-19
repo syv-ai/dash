@@ -39,8 +39,10 @@ export interface CommentLayer {
   byFile: Record<string, DiffComment[]>;
   /** How many the open view holds, across its files. */
   count: number;
-  /** Write one on the lines a right-click names; absent while off. */
+  /** Write one on the lines a right-click names, or on the file; absent while off. */
   compose: Compose | undefined;
+  /** The header's Note on this file: what it does now; absent while it can't (comments off, the code not shown). */
+  noteOnFile: (() => void) | undefined;
   /** The file has some: their icons need the gutter's room. */
   gutter: boolean;
   /** The review rail's marks for them, at their live lines. */
@@ -78,22 +80,26 @@ export function useCommentLayer(
   // Read here, not only in the overlay: the pane renders with them, and its
   // binding puts the view zones under what that render drew.
   const liveComments = useSignal(binding.live);
+  const fileNotes = useSignal(binding.fileNotes);
   const composer = useSignal(binding.composer);
-  const editingKind = composer.editing
-    ? liveComments.find((c) => c.id === composer.editing?.id)?.kind
+  const editingId = composer.editing?.id;
+  const editingKind = editingId
+    ? (liveComments.find((c) => c.id === editingId) ?? fileNotes.find((c) => c.id === editingId))
+        ?.kind
     : undefined;
 
-  // The context menu's Add comment / Add note here: the composer on those
-  // lines, its kind preset (in a PR view the pick sticks, as the switch's does).
+  // The context menu's Add comment / Add note, here or on the file: the
+  // composer there, its kind preset (in a PR view the pick sticks, as the
+  // switch's does).
   const { newKind, setNewKind, canComment, commit } = policy;
   const compose = useMemo<Compose | undefined>(
     () =>
       enabled
         ? {
             canComment,
-            onCompose: (lines, kind) => {
+            onCompose: (target, kind) => {
               setNewKind?.(kind);
-              binding.compose(lines);
+              binding.compose(target);
             },
           }
         : undefined,
@@ -121,6 +127,9 @@ export function useCommentLayer(
     byFile,
     count,
     compose,
+    // Read each render: the pane renders again as its widget binds, a file
+    // loads or the preview toggles.
+    noteOnFile: binding.noteOnFile(),
     gutter: liveComments.length > 0,
     marks,
     overlay: (
