@@ -6,6 +6,7 @@ import {
   taskModelSchema,
 } from '../../schemas/task';
 import { MAX_DIFF_COMMENT_MOVES, type DiffCommentInput } from '../../diffComments';
+import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../search';
 import type { CreateTaskInput, Project } from '../../types';
 
 /**
@@ -158,3 +159,6 @@ export const diffCommentMovesSchema = z.object({
     .array(z.object({ id: z.string(), from: anyLinesSchema, to: anyLinesSchema.nullable() }))
     .max(MAX_DIFF_COMMENT_MOVES),
 });
+
+/** What a search box sends main: short ones match nearly everything, so the renderer filters those itself. */
+export const searchQuery = z.string().min(SEARCH_MIN_CHARS).max(SEARCH_MAX_CHARS);

@@ -11,8 +11,9 @@ import type {
   RepoListing,
 } from '../../editor';
 import type { FileChange } from '../../git';
+import type { CommitSearch, FileContentSearch } from '../../search';
 import { invoke, returns, type DomainContract } from './define';
-import { shaSchema } from './schemas';
+import { searchQuery, shaSchema } from './schemas';
 
 const cwd = z.string();
 const filePath = z.string();
@@ -78,6 +79,25 @@ export const editorContract = {
   'editor:readAgainstBase': invoke(
     [z.object({ cwd, filePath, base: shaSchema })],
     returns<EditorReadBranchResult>(),
+  ),
+  /** The lines of `cwd`'s files holding `query` (a fixed string, case ignored); only `paths` when given.
+   *  A newer search of the folder answers `SUPERSEDED` to the one before. */
+  'editor:searchFiles': invoke(
+    [z.object({ cwd, query: searchQuery, paths: z.array(z.string()).optional() })],
+    returns<FileContentSearch>(),
+  ),
+  /** HEAD's commits (`range`'s when given) whose message or author holds `query`, and one a typed sha
+   *  names; with `changes`, instead those whose diff adds or removes it (the newest 2,000 of HEAD). */
+  'editor:searchCommits': invoke(
+    [
+      z.object({
+        cwd,
+        query: searchQuery,
+        range: z.object({ base: shaSchema, head: shaSchema }).optional(),
+        changes: z.boolean(),
+      }),
+    ],
+    returns<CommitSearch>(),
   ),
   'editor:blame': invoke(
     [z.object({ cwd, filePath, ref: shaSchema.nullable() })],

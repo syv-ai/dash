@@ -28,6 +28,7 @@ export { OptionPicker } from './OptionPicker';
 export type { PickerWidth } from './OptionPicker';
 export { PathInput } from './PathInput';
 export { PillTab, PillTabIndicator } from './PillTab';
+export { SearchField } from './SearchField';
 export { SwitchField } from './SwitchField';
 export { BranchChevron, Tree, TreeHeading, TreeRow, ownNode } from './Tree';
 export type { TreeRowContext } from './Tree';

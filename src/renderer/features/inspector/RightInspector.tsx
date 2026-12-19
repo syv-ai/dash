@@ -50,7 +50,13 @@ import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
 import { EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath, useListFold, useTreePanel } from '@renderer/features/editor';
+import {
+  activePath,
+  openFileAt,
+  openTabAt,
+  useListFold,
+  useTreePanel,
+} from '@renderer/features/editor';
 import { normalViews, type NormalView, type SidebarView } from './sidebarState';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
@@ -218,6 +224,7 @@ export function RightInspector({
   if (landedSplit && (!split || motion)) setLandedSplit(false);
   // Agent's pane: the session's scratchpad or the project's memory.
   const agentPane = useTaskSidebar((s) => s.agentPane);
+  const search = useTaskSidebar((s) => s.search);
   // Expanded, the list column folds to the collapsed sidebar's rail, never to
   // nothing, so a click on it always brings the column back.
   const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
@@ -421,6 +428,9 @@ export function RightInspector({
       activePath={activePath(ws.layout)}
       onOpenFile={openFile}
       unpushed={reviewing ? undefined : unpushed}
+      query={search.history}
+      onQuery={(text) => taskSidebar.setSearch('history', text)}
+      range={review.review ? { base: review.review.base, head: review.review.head } : undefined}
     />
   );
 
@@ -458,6 +468,9 @@ export function RightInspector({
       canOpenToSide={ws.layout.groups.length < 2}
       repo={repo}
       syncLinks={syncLinks}
+      onOpenMatch={(path, range, opts) => openFileAt(path, range, opts)}
+      query={search.files}
+      onQuery={(text) => taskSidebar.setSearch('files', text)}
     />
   );
 
@@ -472,6 +485,9 @@ export function RightInspector({
       repoPaths={ws.data.repoPaths}
       activePath={activePath(ws.layout)}
       onOpenFile={(path) => openFile(path, { preview: true })}
+      onOpenFileAt={(path, range, opts) => openTabAt(task, path, range, opts)}
+      search={search}
+      onSearch={taskSidebar.setSearch}
     />
   );
 
@@ -503,7 +519,15 @@ export function RightInspector({
   );
 
   // PRs (normal mode's): a drawer per PR from or into the branch.
-  const prsView = <PrsView task={task} relevant={review.relevant} onReview={review.enter} />;
+  const prsView = (
+    <PrsView
+      task={task}
+      relevant={review.relevant}
+      onReview={review.enter}
+      query={search.prs}
+      onQuery={(text) => taskSidebar.setSearch('prs', text)}
+    />
+  );
 
   const tree =
     reviewColumn ||

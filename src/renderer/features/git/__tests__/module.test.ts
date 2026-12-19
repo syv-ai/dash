@@ -27,7 +27,10 @@ const status = (over: Partial<GitStatus> = {}): GitStatus => ({
 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-let api: Record<'git:getUpstreamCommits' | 'editor:listCommits', ReturnType<typeof vi.fn>>;
+let api: Record<
+  'git:getUpstreamCommits' | 'editor:listCommits' | 'editor:searchFiles',
+  ReturnType<typeof vi.fn>
+>;
 const stops: Array<() => void> = [];
 
 beforeEach(() => {
@@ -37,6 +40,9 @@ beforeEach(() => {
       Promise.resolve({ success: true, data: { unpushed: [], upstreamHead: null } }),
     ),
     'editor:listCommits': vi.fn(() => Promise.resolve({ success: true, data: [] })),
+    'editor:searchFiles': vi.fn(() =>
+      Promise.resolve({ success: true, data: { files: [], truncated: false } }),
+    ),
   }) as unknown as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
 });
@@ -80,6 +86,21 @@ describe('gitModule', () => {
     expect(api['git:getUpstreamCommits']).toHaveBeenCalledWith('/wt/a');
     expect(api['editor:listCommits']).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
     release();
+  });
+
+  it('a status change searches the checkout’s file contents again, and no other’s', async () => {
+    const gitStatus = await boot();
+    const { fileContentSearch } = await import('@renderer/features/files');
+    stops.push(fileContentSearch.subscribe({ cwd: '/wt/a', query: 'needle' }, () => {}));
+    stops.push(fileContentSearch.subscribe({ cwd: '/wt/b', query: 'needle' }, () => {}));
+    await settle();
+    api['editor:searchFiles'].mockClear();
+    const edit = { path: 'a.ts', status: 'modified', staged: false, additions: 3, deletions: 0 };
+    gitStatus.set('/wt/a', status({ files: [edit as GitStatus['files'][number]] }));
+    await settle();
+    expect(api['editor:searchFiles'].mock.calls).toEqual([
+      [{ cwd: '/wt/a', query: 'needle', paths: undefined }],
+    ]);
   });
 
   it('a file edit reads neither again', async () => {

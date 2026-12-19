@@ -50,10 +50,19 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 | Escape          | close what is open (a hover, suggest, find); with nothing open, back to the row that opened it (`app.back`)                                             |
 | Typing          | jump to the next row whose name starts with what was typed (a pause of 700 ms starts again)                                                             |
 | ⌘↵ / Ctrl+Enter | the row's action (`list.act`): stage or unstage a file in Files; in review mode, mark it viewed                                                         |
+| ⌘F / Ctrl+F     | the task sidebar view's search box (`list.search`), its text selected                                                                                   |
 
 - A row's own controls (a Stage button, a link inside it) keep their keys: a
   key counts as the list's only on the row itself.
 - A list with nothing to show opens on Space.
+- ⌘F is a pane command of the sidebar's list, answered by the view on screen
+  (Files, History, Agent's scratchpad and memory, PRs) while it shows its
+  search box (`useListSearch`, `state/keyboard`). In the box, Escape clears
+  the text, and with none goes to the list's row, as ↓ and Enter do; Home and
+  End stay the caret's, and a key ending an IME composition is the IME's. The
+  results are the view's own rows, so the list's keys hold there. The box is
+  never the pane's cursor (`CURSOR_SKIP`): coming back to the list lands on
+  its row. No global chord: the terminal keeps ⌘F for its own find.
 - ⌘↵ is a pane command: the sidebar's list pane answers it through the list
   whose row holds the cursor (`useCursorHandlers`), so it is inert where no
   row has an action, and in a text field it stays the field's (Commit).
