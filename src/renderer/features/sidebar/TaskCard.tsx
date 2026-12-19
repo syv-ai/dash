@@ -28,7 +28,7 @@ import { useTaskBranch } from '@renderer/features/git';
 import { levelCells } from '@renderer/features/usage';
 import { useSettings } from '@renderer/state/settings';
 import { openInIde } from '@renderer/features/ide';
-import { formatMemory, useTaskMemoryBytes } from '@renderer/features/systemHealth';
+import { formatMemory, useSessionMemory } from '@renderer/features/systemHealth';
 import { isAtRest, stateReason } from './taskStates';
 import { taskTooltip } from './taskTooltip';
 import { ContextLevel } from './ContextLevel';
@@ -88,7 +88,7 @@ export function TaskCard({
   const branch = useTaskBranch(task);
   const showSession = useSettings((s) => s.showUsageInline);
   const [context] = levelCells({ contextUsage: usage, showSession, showLimits: false, now: 0 });
-  const memoryBytes = useTaskMemoryBytes(task.id);
+  const memoryBytes = useSessionMemory().get(task.id);
 
   // What the task is, then what it has: the marks keep this order on every row.
   const badges = (!task.useWorktree || task.favorite || branchPrs || hasRemoteControl) && (
@@ -179,7 +179,9 @@ export function TaskCard({
             contextPct: context?.pct,
             // A sample lags a sleep by up to a cadence: an asleep session holds nothing.
             memory:
-              memoryBytes !== null && state !== 'asleep' ? formatMemory(memoryBytes) : undefined,
+              memoryBytes !== undefined && state !== 'asleep'
+                ? formatMemory(memoryBytes)
+                : undefined,
           })}
         >
           <span>{task.name}</span>

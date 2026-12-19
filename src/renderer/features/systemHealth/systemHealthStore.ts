@@ -93,15 +93,8 @@ export function sleepIdleTasks(): number {
   return ids.length;
 }
 
-/** A live session's memory in the last sample, or null without one (the
- *  health icon off, the session asleep or started since). */
-export function useTaskMemoryBytes(taskId: string): number | null {
-  return useSystemHealthStore(
-    (s) => s.snapshot?.tasks.find((t) => t.taskId === taskId)?.bytes ?? null,
-  );
-}
-
-/** Every live session's memory in the last sample, by task id. */
+/** Every live session's memory in the last sample, by task id: none for a
+ *  session asleep or started since, and none while the health icon is off. */
 export function useSessionMemory(): ReadonlyMap<string, number> {
   const tasks = useSystemHealthStore((s) => s.snapshot?.tasks);
   return useMemo(() => new Map(tasks?.map((t) => [t.taskId, t.bytes])), [tasks]);
