@@ -12,7 +12,7 @@ import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { bootBucket, countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
-import { installedUpdate } from './telemetryEvent';
+import { installedUpdate, type TelemetryEventName } from './telemetryEvent';
 
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
@@ -29,93 +29,6 @@ const SHUTDOWN_TIMEOUT_MS = 3_000;
 const ACTIVE_TICK_MS = 60_000;
 /** The first usage snapshot waits for the supervisor's listing to fill in the sessions. */
 const SNAPSHOT_DELAY_MS = 5 * 60_000;
-
-const ALLOWED_EVENTS = new Set([
-  // App lifecycle
-  'app_started',
-  'app_closed',
-  'app_session',
-  'daily_active_user',
-  'usage_snapshot',
-
-  // Projects
-  'project_added',
-  'project_deleted',
-  'project_archived',
-  'project_restored',
-
-  // Tasks
-  'task_created',
-  'task_deleted',
-  'task_archived',
-  'task_restored',
-
-  // Features
-  'worktree_created',
-  'worktree_created_existing_branch',
-  'worktree_removed',
-  'terminal_started',
-  'session_adopted',
-
-  // Sessions and turns (docs/telemetry.md)
-  'session_started',
-  'session_woken',
-  'session_reloaded',
-  'session_slept',
-  'session_restarted',
-  'turn_completed',
-  'turn_failed',
-  'wait_ended',
-  'first_turn_started',
-
-  // Review and editor
-  'review_mode_entered',
-  'review_mode_exited',
-  'pr_review_submitted',
-  'file_opened',
-
-  // Task outcomes (renderer, from PR polling)
-  'pr_opened',
-  'branch_merged',
-
-  // Claude Code updates
-  'claude_update_detected',
-  'claude_update_restart_requested',
-
-  // Setup
-  'claude_cli_missing',
-
-  // Dash's own updates (AutoUpdateService)
-  'app_update_available',
-  'app_update_downloaded',
-  'app_update_installed',
-  'app_update_failed',
-
-  // Feature use
-  'project_switched',
-  'sidebar_mode_changed',
-  'terminal_drawer_opened',
-  'task_finder_opened',
-  'dashctl_called',
-  'lsp_failed',
-
-  // System health (SystemHealthService; the action from the renderer)
-  'memory_warning_shown',
-  'memory_warning_acted',
-
-  // New PR review comments (renderer)
-  'review_comments_offered',
-  'review_comments_sent',
-
-  // Git left its utility process for main (GitHost)
-  'git_host_abandoned',
-
-  // Errors ($exception goes through captureException, not this list)
-  'ipc_failed',
-
-  // Claude Code behaving differently than Dash expects (claudeContract/)
-  'claude_contract_drift',
-]);
 
 const ALLOWED_PROPERTIES = new Set([
   'app_version',
@@ -274,11 +187,10 @@ export class TelemetryService {
     }
   }
 
-  /** Queue an event; true when it was queued (telemetry on, event allowed). */
-  capture(event: string, properties?: Record<string, unknown>): boolean {
+  /** Queue an event; true when it was queued (telemetry on). */
+  capture(event: TelemetryEventName, properties?: Record<string, unknown>): boolean {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
-      if (!ALLOWED_EVENTS.has(event)) return false;
 
       const sanitized = this.sanitizeProperties(properties);
       const baseProps = this.getBaseProperties();
@@ -322,7 +234,11 @@ export class TelemetryService {
   }
 
   /** At most once a day per `key` (in memory: a restart may send it again). */
-  captureDaily(key: string, event: string, properties?: Record<string, unknown>): boolean {
+  captureDaily(
+    key: string,
+    event: TelemetryEventName,
+    properties?: Record<string, unknown>,
+  ): boolean {
     const dayKey = `${today()}:${key}`;
     if (this.dailySent.has(dayKey)) return false;
     const sent = this.capture(event, properties);

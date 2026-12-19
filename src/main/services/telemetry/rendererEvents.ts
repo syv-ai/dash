@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import type { PrProvider } from '@shared/pr';
 import { countBucket } from './telemetryBuckets';
-import type { TelemetryEvent } from './telemetryEvent';
+import {
+  isTelemetryEventName,
+  type TelemetryEvent,
+  type TelemetryEventName,
+} from './telemetryEvent';
 
 /** A count the renderer reports, bucketed here so its exact value never leaves main. */
 const count = z.number().int().min(0).transform(countBucket);
@@ -14,7 +18,7 @@ const provider = z.enum(['github', 'ado'] satisfies PrProvider[]);
  * can ride along. A property not listed is stripped; a value off its schema
  * drops the event.
  */
-const RENDERER_EVENTS = new Map<string, z.ZodType<TelemetryEvent['properties']>>([
+const RENDERER_EVENTS = new Map<TelemetryEventName, z.ZodType<TelemetryEvent['properties']>>([
   ['file_opened', z.object({})],
   ['project_switched', z.object({})],
   ['terminal_drawer_opened', z.object({})],
@@ -35,6 +39,7 @@ const RENDERER_EVENTS = new Map<string, z.ZodType<TelemetryEvent['properties']>>
 
 /** A renderer event as main sends it, or null when the renderer may not send it as given. */
 export function rendererEvent(event: string, properties: unknown = {}): TelemetryEvent | null {
+  if (!isTelemetryEventName(event)) return null;
   const parsed = RENDERER_EVENTS.get(event)?.safeParse(properties);
   return parsed?.success ? { event, properties: parsed.data } : null;
 }

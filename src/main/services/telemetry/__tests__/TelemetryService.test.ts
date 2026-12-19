@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 import {
   TelemetryService,
@@ -17,14 +17,6 @@ const env: { userData: string; isPackaged: boolean; realData: RealData } = {
   isPackaged: true,
   realData: 'off',
 };
-
-/** Every source file of the main process, tests left out. */
-function mainSources(): string[] {
-  const root = path.resolve(__dirname, '../../..');
-  return readdirSync(root, { recursive: true, encoding: 'utf-8' })
-    .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
-    .map((file) => readFileSync(path.join(root, file), 'utf-8'));
-}
 
 const captured = vi.fn();
 const exceptions = vi.fn();
@@ -199,6 +191,10 @@ describe('renderer events', () => {
     expect(
       fromRenderer('pr_opened', { provider: 'https://github.com/acme/app/pull/7' }),
     ).toBeNull();
+  });
+
+  it('drops an event not on the list', () => {
+    expect(fromRenderer('made_up')).toBeNull();
   });
 
   it('drops an event the renderer may not send', () => {
@@ -514,26 +510,6 @@ describe('capture', () => {
     captured.mockClear();
     return telemetry;
   }
-
-  it('lets through every event main names at a capture call', () => {
-    const t = packaged();
-    const named = mainSources().flatMap((code) => [
-      ...[...code.matchAll(/telemetryService\.capture\(([^,)]*)/g)].flatMap(([, first]) =>
-        [...first!.matchAll(/'([a-z_]+)'/g)].map(([, event]) => event!),
-      ),
-      ...[...code.matchAll(/telemetryService\.captureDaily\([^,]+,\s*'([a-z_]+)'/g)].map(
-        ([, event]) => event!,
-      ),
-    ]);
-    expect(named.length).toBeGreaterThan(20);
-    expect(named.filter((event) => !t.capture(event))).toEqual([]);
-  });
-
-  it('drops an event not on the list', () => {
-    const t = packaged();
-    expect(t.capture('made_up')).toBe(false);
-    expect(captured).not.toHaveBeenCalled();
-  });
 
   it('caps strings, clamps numbers, keeps booleans and drops anything else', () => {
     const t = packaged();

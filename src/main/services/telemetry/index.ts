@@ -4,7 +4,7 @@ export { installGlobalErrorHandlers } from './globalErrorHandler';
 export { countBucket, durationBucket, memoryBucket } from './telemetryBuckets';
 export { rendererEvent } from './rendererEvents';
 export { telemetryService } from './TelemetryService';
-export type { TelemetryEvent } from './telemetryEvent';
+export type { TelemetryEvent, TelemetryEventName } from './telemetryEvent';
 
 /** Send the session's last events and stop the timers (quit). */
 export function disposeTelemetry(): Promise<void> {
