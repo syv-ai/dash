@@ -1,0 +1,46 @@
+import { z } from 'zod';
+import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '../../schemas/task';
+import type { CreateTaskResult, StoredTask, Task, TaskMessageAddresses } from '../../types';
+import { invoke, returns, type DomainContract } from './define';
+import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
+
+const launchOptionsSchema = z.strictObject({
+  extraArgs: z.string().nullable().optional(),
+  addDirs: z.array(z.string()).optional(),
+  effort: taskEffortSchema.nullable().optional(),
+  /** null keeps the saved value (TaskEnvChange). */
+  env: z.record(z.string(), z.string().nullable()).optional(),
+  denyInsteadOfPrompting: z.boolean().optional(),
+});
+
+/** `UpdateTaskInput`. */
+const updateTaskInputSchema = z.strictObject({
+  taskId: z.string(),
+  patch: z.strictObject({
+    name: z.string().trim().min(1).optional(),
+    permissionMode: permissionModeSchema.optional(),
+    model: taskModelSchema.optional(),
+    favorite: z.boolean().optional(),
+    protected: z.boolean().optional(),
+    dashAccess: z.boolean().optional(),
+    launchOptions: launchOptionsSchema.optional(),
+  }),
+});
+
+/** A project's tasks: their order, lifecycle through main's TaskService, and a task's flags and launch options. */
+export const taskContract = {
+  'task:list': invoke([z.string()], returns<StoredTask[]>()),
+  'task:reorder': invoke([z.string(), z.array(z.string())]),
+  /** Create a task through main's TaskService (worktree, row, ports, first prompt). */
+  'task:create': invoke([createTaskInputSchema], returns<CreateTaskResult>()),
+  'task:delete': invoke([z.string(), deleteTaskOptionsSchema.optional()]),
+  'task:archive': invoke([z.string()]),
+  'task:restore': invoke([z.string()]),
+  /** Change a task's flags and launch options; returns the updated task. A running
+   *  session picks up Dash access and launch options when it restarts. */
+  'task:update': invoke([updateTaskInputSchema], returns<Task>()),
+  /** Where SendMessage reaches the task's live session; null when it is not running. */
+  'task:messageAddresses': invoke([z.string()], returns<TaskMessageAddresses | null>()),
+  /** When the task's conversation last changed (epoch ms), or null before it has one. */
+  'task:lastActive': invoke([z.string()], returns<number | null>()),
+} satisfies DomainContract<'task'>;

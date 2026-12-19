@@ -6,6 +6,7 @@ import {
   taskModelSchema,
 } from '../../schemas/task';
 import { MAX_DIFF_COMMENT_MOVES } from '../../diffComments';
+import type { CreateTaskInput, Project } from '../../types';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
@@ -34,8 +35,10 @@ const linkedItemSchema = z.discriminatedUnion('provider', [
   }),
 ]);
 
-/** `project:save` — `Partial<Project> & { name: string; path: string }`. */
-export const projectInputSchema = z.looseObject({
+type ProjectInput = Partial<Project> & { name: string; path: string };
+
+/** `project:save`. */
+export const projectInputSchema: z.ZodType<ProjectInput, ProjectInput> = z.looseObject({
   id: z.string().optional(),
   name: z.string(),
   path: z.string(),
@@ -65,31 +68,32 @@ const createTaskCommon = {
   parentTaskId: z.string().nullable().optional(),
 };
 
-/** `task:create` — `CreateTaskInput` (one variant per task kind). */
-export const createTaskInputSchema = z.discriminatedUnion('kind', [
-  z.looseObject({
-    ...createTaskCommon,
-    kind: z.literal('worktree-new-branch'),
-    baseRef: z.string(),
-    pushRemote: z.boolean(),
-  }),
-  z.looseObject({
-    ...createTaskCommon,
-    kind: z.literal('worktree-existing'),
-    branch: z.string(),
-    updateFromRemote: z.boolean().optional(),
-  }),
-  z.looseObject({
-    ...createTaskCommon,
-    kind: z.literal('in-place-checkout'),
-    branch: z.string(),
-    updateFromRemote: z.boolean().optional(),
-  }),
-  z.looseObject({ ...createTaskCommon, kind: z.literal('in-place-no-git') }),
-]);
+/** `task:create`: one variant per task kind. */
+export const createTaskInputSchema: z.ZodType<CreateTaskInput, CreateTaskInput> =
+  z.discriminatedUnion('kind', [
+    z.looseObject({
+      ...createTaskCommon,
+      kind: z.literal('worktree-new-branch'),
+      baseRef: z.string(),
+      pushRemote: z.boolean(),
+    }),
+    z.looseObject({
+      ...createTaskCommon,
+      kind: z.literal('worktree-existing'),
+      branch: z.string(),
+      updateFromRemote: z.boolean().optional(),
+    }),
+    z.looseObject({
+      ...createTaskCommon,
+      kind: z.literal('in-place-checkout'),
+      branch: z.string(),
+      updateFromRemote: z.boolean().optional(),
+    }),
+    z.looseObject({ ...createTaskCommon, kind: z.literal('in-place-no-git') }),
+  ]);
 
-/** `task:delete` options — the delete dialog's three checkboxes. */
-export const deleteTaskOptionsSchema = z.looseObject({
+/** `task:delete` options: the delete dialog's three checkboxes. */
+export const deleteTaskOptionsSchema = z.object({
   deleteWorktreeDir: z.boolean().optional(),
   deleteLocalBranch: z.boolean().optional(),
   deleteRemoteBranch: z.boolean().optional(),

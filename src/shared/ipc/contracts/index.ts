@@ -12,11 +12,13 @@ import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
 import { portsContract } from './ports';
+import { projectContract } from './project';
 import { scaffoldContract } from './scaffold';
 import { serviceContract } from './service';
 import { sessionContract } from './session';
 import { settingsContract } from './settings';
 import { systemHealthContract } from './systemHealth';
+import { taskContract } from './task';
 import { telemetryContract } from './telemetry';
 import { tokenStatsContract } from './tokenStats';
 import { watchContract } from './watch';
@@ -41,11 +43,13 @@ export const contract = {
   ...lspContract,
   ...memoryContract,
   ...portsContract,
+  ...projectContract,
   ...scaffoldContract,
   ...serviceContract,
   ...sessionContract,
   ...settingsContract,
   ...systemHealthContract,
+  ...taskContract,
   ...telemetryContract,
   ...tokenStatsContract,
   ...watchContract,
@@ -77,11 +81,13 @@ export {
   lspContract,
   memoryContract,
   portsContract,
+  projectContract,
   scaffoldContract,
   serviceContract,
   sessionContract,
   settingsContract,
   systemHealthContract,
+  taskContract,
   telemetryContract,
   tokenStatsContract,
   watchContract,
