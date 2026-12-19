@@ -1,59 +1,51 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  noteScratchpad,
-  readTaskScratchpad,
-  stopScratchpadWatches,
-  taskScratchpadDir,
-  unwatchTaskScratchpad,
-  watchTaskScratchpad,
-} from '../scratchpadWatch';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ScratchpadWatcher } from '../ScratchpadWatcher';
 
-const { sent, tasks } = vi.hoisted(() => ({
-  sent: [] as unknown[][],
-  tasks: {} as Record<string, { path: string; sessionId: string | null; jobId?: string }>,
-}));
-vi.mock('@main/utils/broadcast', () => ({
-  broadcast: (...args: unknown[]) => sent.push(args),
-}));
-vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getTask: (id: string) => tasks[id] },
-}));
+const sent: unknown[][] = [];
+const tasks: Record<string, { path: string; sessionId: string | null; jobId?: string }> = {};
+let watcher: ScratchpadWatcher;
 
-describe('scratchpadWatch', () => {
-  beforeEach(() => {
-    sent.length = 0;
+beforeEach(() => {
+  sent.length = 0;
+  watcher = new ScratchpadWatcher({
+    getTask: (id) => (tasks[id] ? { jobId: null, ...tasks[id] } : undefined),
+    notify: (taskId) => sent.push(['agent:scratchpadChanged', { taskId }]),
   });
+});
 
+afterEach(() => watcher.dispose());
+
+describe('ScratchpadWatcher', () => {
   it('derives the dir from the recorded session until a payload names one', () => {
     tasks.t1 = { path: '/r/wt', sessionId: 'abc' };
     if (process.platform !== 'win32') {
-      expect(taskScratchpadDir('t1')).toMatch(/\/claude-\d+\/-r-wt\/abc\/scratchpad$/);
+      expect(watcher.dirFor('t1')).toMatch(/\/claude-\d+\/-r-wt\/abc\/scratchpad$/);
     }
-    noteScratchpad('t1', {
+    watcher.note('t1', {
       session_id: 'abc',
       scratchpad_dir: '/custom/claude-1/-r-wt/abc/scratchpad',
     });
-    expect(taskScratchpadDir('t1')).toBe('/custom/claude-1/-r-wt/abc/scratchpad');
+    expect(watcher.dirFor('t1')).toBe('/custom/claude-1/-r-wt/abc/scratchpad');
     expect(sent).toEqual([['agent:scratchpadChanged', { taskId: 't1' }]]);
   });
 
   it('tells the renderer only when the dir changes', () => {
     tasks.t2 = { path: '/r', sessionId: null };
-    expect(taskScratchpadDir('t2')).toBeNull();
+    expect(watcher.dirFor('t2')).toBeNull();
     const payload = { session_id: 's', scratchpad_dir: '/x/s/scratchpad' };
-    noteScratchpad('t2', payload);
-    noteScratchpad('t2', payload);
-    noteScratchpad('t2', { session_id: 's', scratchpad_dir: 'not absolute' });
+    watcher.note('t2', payload);
+    watcher.note('t2', payload);
+    watcher.note('t2', { session_id: 's', scratchpad_dir: 'not absolute' });
     expect(sent).toHaveLength(1);
   });
 
   it('reads a missing scratchpad as an empty one', async () => {
     tasks.t3 = { path: '/r', sessionId: null };
-    noteScratchpad('t3', { session_id: 'q', scratchpad_dir: '/nowhere/q/scratchpad' });
-    expect(await readTaskScratchpad('t3')).toEqual({
+    watcher.note('t3', { session_id: 'q', scratchpad_dir: '/nowhere/q/scratchpad' });
+    expect(await watcher.read('t3')).toEqual({
       dir: '/nowhere/q/scratchpad',
       jobId: null,
       exists: false,
@@ -67,14 +59,14 @@ describe('scratchpadWatch', () => {
     process.env.CLAUDE_CONFIG_DIR = config;
     try {
       tasks.t4 = { path: '/r', sessionId: 's4', jobId: 'job4' };
-      noteScratchpad('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
-      expect(taskScratchpadDir('t4')).toBe('/t/s4/scratchpad');
+      watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
+      expect(watcher.dirFor('t4')).toBe('/t/s4/scratchpad');
       mkdirSync(path.join(config, 'jobs/job4'), { recursive: true });
       sent.length = 0;
-      noteScratchpad('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
-      expect(taskScratchpadDir('t4')).toBe(path.join(config, 'jobs/job4/tmp'));
+      watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
+      expect(watcher.dirFor('t4')).toBe(path.join(config, 'jobs/job4/tmp'));
       expect(sent).toEqual([['agent:scratchpadChanged', { taskId: 't4' }]]);
-      expect(await readTaskScratchpad('t4')).toMatchObject({
+      expect(await watcher.read('t4')).toMatchObject({
         dir: path.join(config, 'jobs/job4/tmp'),
         jobId: 'job4',
         exists: false,
@@ -106,32 +98,30 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
     const dir = path.join(root, name, 'scratchpad');
     mkdirSync(dir, { recursive: true });
     tasks[taskId] = { path: '/r', sessionId: null };
-    noteScratchpad(taskId, { session_id: name, scratchpad_dir: dir });
+    watcher.note(taskId, { session_id: name, scratchpad_dir: dir });
     sent.length = 0;
     return dir;
   }
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'dash-scratch-')));
-    sent.length = 0;
   });
   afterEach(() => {
-    stopScratchpadWatches();
     rmSync(root, { recursive: true, force: true });
   });
 
   it('tells the renderer of a file written in the watched scratchpad', async () => {
     const dir = named('w1', 's1');
-    watchTaskScratchpad('w1');
+    watcher.watch('w1');
     await writeUntilTold('w1', dir);
     expect(sent[0]).toEqual(['agent:scratchpadChanged', { taskId: 'w1' }]);
   });
 
   it('tells nothing once unwatched', async () => {
     const dir = named('w2', 's2');
-    watchTaskScratchpad('w2');
-    unwatchTaskScratchpad('w2');
-    unwatchTaskScratchpad('w2');
+    watcher.watch('w2');
+    watcher.unwatch('w2');
+    watcher.unwatch('w2');
     writeFileSync(path.join(dir, 'a'), 'x');
     await quiet();
     expect(told('w2')).toBe(0);
@@ -139,10 +129,10 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
 
   it('moves the watch to the folder a later payload names', async () => {
     const first = named('w3', 's3a');
-    watchTaskScratchpad('w3');
+    watcher.watch('w3');
     const second = path.join(root, 's3b', 'scratchpad');
     mkdirSync(second, { recursive: true });
-    noteScratchpad('w3', { session_id: 's3b', scratchpad_dir: second });
+    watcher.note('w3', { session_id: 's3b', scratchpad_dir: second });
     expect(told('w3')).toBe(1);
     // FSEvents can replay the new folder's creation to its fresh watch.
     await quiet();
@@ -156,9 +146,9 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
   it('closes every watch at stop', async () => {
     const a = named('w4', 's4');
     const b = named('w5', 's5');
-    watchTaskScratchpad('w4');
-    watchTaskScratchpad('w5');
-    stopScratchpadWatches();
+    watcher.watch('w4');
+    watcher.watch('w5');
+    watcher.dispose();
     writeFileSync(path.join(a, 'a'), 'x');
     writeFileSync(path.join(b, 'b'), 'x');
     await quiet();
@@ -167,10 +157,10 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
 
   it('a task with no session watches nothing until one is named', async () => {
     tasks.w6 = { path: '/r', sessionId: null };
-    watchTaskScratchpad('w6');
+    watcher.watch('w6');
     const dir = path.join(root, 's6', 'scratchpad');
     mkdirSync(dir, { recursive: true });
-    noteScratchpad('w6', { session_id: 's6', scratchpad_dir: dir });
+    watcher.note('w6', { session_id: 's6', scratchpad_dir: dir });
     expect(told('w6')).toBe(1);
     sent.length = 0;
     await writeUntilTold('w6', dir);

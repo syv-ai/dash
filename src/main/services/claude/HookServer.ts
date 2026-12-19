@@ -22,7 +22,7 @@ import {
   type WaitKind,
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
-import { noteScratchpad } from './scratchpadWatch';
+import { scratchpadWatcher } from './ScratchpadWatcher';
 import { NO_HOOK_PORTS, type HookPorts } from './hookPorts';
 import type { DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
@@ -228,7 +228,7 @@ class HookServerImpl {
     // The statusLine (context usage): a command hook, as http isn't supported there.
     context: ({ ptyId, payload }) => {
       contextUsageService.updateFromStatusLine(ptyId, payload);
-      noteScratchpad(ptyId, payload);
+      scratchpadWatcher.note(ptyId, payload);
       // The one payload that names the session's Claude Code version.
       if (typeof payload.version === 'string') noteTaskClaudeVersion(ptyId, payload.version);
     },
@@ -295,7 +295,7 @@ class HookServerImpl {
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
       // The first payload of a session to name its scratchpad, and its id
       // (each SessionStart, a /clear's new session too).
-      noteScratchpad(ptyId, payload);
+      scratchpadWatcher.note(ptyId, payload);
     },
     // Only `clear` and `compact` register this: the session reset, so the
     // main turn ends. Background subagents survive both.

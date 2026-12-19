@@ -14,8 +14,8 @@ vi.mock('@main/db/DatabaseService', () => ({
       p === world.worktree ? [{ id: 't1', projectId: 'p1', path: world.worktree }] : [],
   },
 }));
-vi.mock('@main/services/claude/scratchpadWatch', () => ({
-  taskScratchpadDir: (id: string) => (id === 't1' ? world.scratch : null),
+vi.mock('@main/services/claude/ScratchpadWatcher', () => ({
+  scratchpadWatcher: { dirFor: (id: string) => (id === 't1' ? world.scratch : null) },
 }));
 
 import { ipcMain } from 'electron';

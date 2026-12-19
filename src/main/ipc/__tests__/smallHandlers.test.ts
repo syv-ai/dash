@@ -34,9 +34,7 @@ const m = vi.hoisted(() => {
       getProjects: fn(),
     },
     claude: {
-      readTaskScratchpad: fn(),
-      watchTaskScratchpad: fn(),
-      unwatchTaskScratchpad: fn(),
+      scratchpadWatcher: { read: fn(), watch: fn(), unwatch: fn() },
       tokenStatsService: { getGlobalStats: fn() },
     },
     health: { configure: fn(), historyPoints: fn(), setLive: fn() },
@@ -238,12 +236,12 @@ describe('what the handlers make of their arguments', () => {
 
   it('the agent channels name a task Dash knows', async () => {
     m.db.getTask.mockReturnValue({ id: 't1' });
-    m.claude.readTaskScratchpad.mockResolvedValue(row);
+    m.claude.scratchpadWatcher.read.mockResolvedValue(row);
     expect(await invoke('agent:scratchpad', { taskId: 't1' })).toEqual(ok(row));
     expect(await invoke('watch:hold', { kind: 'scratchpad', taskId: 't1' })).toEqual(ok());
-    expect(m.claude.watchTaskScratchpad).toHaveBeenCalledWith('t1');
+    expect(m.claude.scratchpadWatcher.watch).toHaveBeenCalledWith('t1');
     expect(await invoke('watch:release', { kind: 'scratchpad', taskId: 't1' })).toEqual(ok());
-    expect(m.claude.unwatchTaskScratchpad).toHaveBeenCalledWith('t1');
+    expect(m.claude.scratchpadWatcher.unwatch).toHaveBeenCalledWith('t1');
 
     m.db.getTask.mockReturnValue(undefined);
     expect(await invoke('agent:scratchpad', { taskId: 'nope' })).toMatchObject(notFound);
@@ -257,13 +255,13 @@ describe('what the handlers make of their arguments', () => {
     await invoke('watch:hold', { kind: 'scratchpad', taskId: 't8' });
     m.db.getTask.mockReturnValue(undefined);
     expect(await invoke('watch:release', { kind: 'scratchpad', taskId: 't8' })).toEqual(ok());
-    expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t8']]);
+    expect(m.claude.scratchpadWatcher.unwatch.mock.calls).toEqual([['t8']]);
   });
 
   it('a hold of a kind main does not know answers VALIDATION and starts nothing', async () => {
     m.db.getTask.mockReturnValue({ id: 't1' });
     expect(await invoke('watch:hold', { kind: 'nope', taskId: 't1' })).toMatchObject(validation);
-    expect(m.claude.watchTaskScratchpad).not.toHaveBeenCalled();
+    expect(m.claude.scratchpadWatcher.watch).not.toHaveBeenCalled();
     expect(m.tabs.onChange).not.toHaveBeenCalled();
     expect(m.health.setLive).not.toHaveBeenCalled();
   });
@@ -275,9 +273,9 @@ describe('what the handlers make of their arguments', () => {
       handlers.get('watch:hold')!({ sender: page }, { kind: 'scratchpad', taskId: 't9' });
     await hold();
     await hold();
-    expect(m.claude.watchTaskScratchpad.mock.calls).toEqual([['t9']]);
+    expect(m.claude.scratchpadWatcher.watch.mock.calls).toEqual([['t9']]);
     page.emit('did-navigate');
-    expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t9']]);
+    expect(m.claude.scratchpadWatcher.unwatch.mock.calls).toEqual([['t9']]);
   });
 
   it("a drawerTabs hold sends the task's changes once per window, until released", async () => {

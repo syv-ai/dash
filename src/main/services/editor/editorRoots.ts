@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { DatabaseService } from '@main/db';
 import { resolveMemoryDir } from '@main/services/memory';
-import { taskScratchpadDir } from '@main/services/claude';
+import { scratchpadWatcher } from '@main/services/claude';
 
 /**
  * The folders a task's editor may open besides its worktree: Claude
@@ -17,7 +17,10 @@ export async function outsideRoots(cwd: string): Promise<string[]> {
   const roots = await Promise.all(
     tasks.map(async (task) => {
       const project = projects.find((p) => p.id === task.projectId);
-      return [taskScratchpadDir(task.id), project ? await resolveMemoryDir(project.path) : null];
+      return [
+        scratchpadWatcher.dirFor(task.id),
+        project ? await resolveMemoryDir(project.path) : null,
+      ];
     }),
   );
   return [...new Set(roots.flat().filter((r): r is string => r !== null))];
