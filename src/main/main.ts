@@ -287,6 +287,7 @@ app.on('before-quit', (event) => {
   // before-quit entirely and force-terminates.
   const forceExit = setTimeout(() => app.exit(0), 8000);
 
+  const started = Date.now();
   void (async () => {
     // One step failing must not keep the rest from running.
     for (const [name, run] of QUIT_STEPS) {
@@ -299,6 +300,10 @@ app.on('before-quit', (event) => {
 
     // Cleanup done — cancel the safety net and let the re-issued quit through.
     clearTimeout(forceExit);
+    // The smoke run reads this line: Dash's own share of a quit, up to where
+    // Electron takes over (its teardown after that stretches to seconds under
+    // load), logged only once the re-issued quit has gone through.
+    app.once('will-quit', () => console.log(`[main] quit: through in ${Date.now() - started}ms`));
     quitCleanupComplete = true;
     // Not inline: a quick cleanup ends inside Electron's own quit call, which
     // would reset its quitting flag after this nested one, leaving Dash up.

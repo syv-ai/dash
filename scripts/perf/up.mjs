@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { hasPage } from '../cdp/client.mjs';
+import { pageLoaded } from '../cdp/client.mjs';
 import { fixtureEnv } from '../instance/fixture.mjs';
 import {
   buildMain,
@@ -104,7 +104,7 @@ export default {
         ],
         fixtureEnv(plan, devUrl, NO_ADO),
       );
-      await ready(electron, () => hasPage(cdpPort, devUrl));
+      await ready(electron, () => pageLoaded(cdpPort, devUrl));
       const session = await connectRenderer(state);
       rows = await runPage(session, 'prepare');
       session.close();

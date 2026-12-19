@@ -6,11 +6,11 @@
 // `pnpm smoke --fresh` starts one in a temporary folder and removes it after
 // a passing run (cdp.mjs). Ctrl-C stops either and keeps the folder.
 
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browserClose, hasPage } from '../cdp/client.mjs';
+import { browserClose, pageLoaded } from '../cdp/client.mjs';
 import { emptyFixtureFolder, fixtureEnv } from '../instance/fixture.mjs';
 import {
   electronBin,
@@ -25,8 +25,12 @@ import { startFakeAdo } from './fakeAdo.mjs';
 import { buildFixture } from './fixture.mjs';
 
 const STOP_MS = 5_000;
-/** Dash's before-quit cleanup gives up after 8s (main.ts), so it is done by then. */
-const QUIT_MS = 10_000;
+/**
+ * Dash's before-quit cleanup gives up after 8s (main.ts); Electron's teardown
+ * after it took 8s at a load average of 80. A quit that never goes through
+ * is told by Dash's log, not by this wait, so it can be long.
+ */
+const QUIT_MS = 30_000;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /** Whether `child` has exited, waiting for it up to `ms` (or for good). */
@@ -48,18 +52,24 @@ async function end(child) {
   await exited(child);
 }
 
+/** The line main.ts logs once its quit has gone through to Electron. */
+const QUIT_THROUGH = /\[main\] quit: through in (\d+)ms/;
+
 /**
  * Quit Electron through Browser.close, so Dash's before-quit runs. Resolves
- * with how long it took to exit, or null when it did not within QUIT_MS and
- * `end` had to.
+ * with `exitMs`, how long it took to exit (null when it did not within
+ * QUIT_MS and `end` had to), and `ownMs`, how long Dash's own part took by
+ * its log, from before-quit to Electron's will-quit (null when its quit never
+ * went through).
  */
 async function quit(child, cdpPort) {
   const start = Date.now();
   const gone = (await browserClose(cdpPort)) && (await exited(child, QUIT_MS));
-  const quitMs = gone ? Date.now() - start : null;
+  const exitMs = gone ? Date.now() - start : null;
   if (!gone) await end(child);
   signalGroup(child.pid, 'SIGKILL'); // helpers it left behind
-  return quitMs;
+  const through = readFileSync(child.log, 'utf8').match(QUIT_THROUGH);
+  return { exitMs, ownMs: through ? Number(through[1]) : null };
 }
 
 /** `root` for `dir`, new or empty, or a new temporary folder without one. */
@@ -69,10 +79,10 @@ const rootFolder = (dir) =>
 /**
  * Build a fixture in `dir` (or a temporary folder) and start Vite and Electron
  * on it. Resolves with the CDP port, the dev URL, `quit`, which quits Electron
- * and resolves with how long it took (null: it had to be ended), and `stop`,
- * which ends both and then removes a temporary folder unless `keep` (a failed
- * run keeps it, logs and all; `dir` always stays). SIGINT, SIGTERM or SIGHUP
- * stops and keeps it.
+ * and resolves with its timings (`quit` above), and `stop`, which ends both
+ * and then removes a temporary folder unless `keep` (a failed run keeps it,
+ * logs and all; `dir` always stays). SIGINT, SIGTERM or SIGHUP stops and
+ * keeps it.
  */
 export async function launchFresh({ dir } = {}) {
   const root = rootFolder(dir);
@@ -133,7 +143,7 @@ export async function launchFresh({ dir } = {}) {
       ),
       (child) => quit(child, cdpPort),
     );
-    await ready(electron, () => hasPage(cdpPort, devUrl));
+    await ready(electron, () => pageLoaded(cdpPort, devUrl));
     console.log(`smoke: an instance on CDP port ${cdpPort}, dev URL ${devUrl} (${root})`);
     return { port: String(cdpPort), devUrl, plan, quit: electron.stop, stop };
   } catch (error) {

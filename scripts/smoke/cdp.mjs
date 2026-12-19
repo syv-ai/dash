@@ -16,9 +16,9 @@
 // fixture (fixture.mjs: two git projects, a task in each, a Claude Code stub)
 // in a temporary folder, compiles main, starts Vite and Electron on free ports
 // beside your own Dash, runs, and stops them (instance.mjs); then starts an
-// idle one and stops that. Each must quit within QUIT_BUDGET_MS of
-// Browser.close. A passing run removes the folder; a failing one, or Ctrl-C,
-// keeps it, with vite.log and electron.log.
+// idle one and stops that. Each must quit on Browser.close, its own part
+// within QUIT_BUDGET_MS. A passing run removes the folder; a failing one, or
+// Ctrl-C, keeps it, with vite.log and electron.log.
 //
 // --shots: a PNG of each of SCREENS into <dir>, numbered by its place there;
 // with --gallery, one of each gallery section too. A screen this data cannot
@@ -113,7 +113,12 @@ const TASK_SWITCHES = 5;
 const WAIT_MS = 15_000;
 /** A reload or navigation that has not fired its load event by then fails the run. */
 const LOAD_MS = 60_000;
-/** Dash exits about 0.1s after Browser.close; --fresh fails a slower quit. */
+/**
+ * Dash's own part of a quit, its cleanup up to Electron's will-quit, takes
+ * tens of ms; --fresh fails a slower one. The exit after it is Electron's
+ * teardown, which stretches to seconds under load, so the exit is only
+ * checked to happen (within instance.mjs's QUIT_MS).
+ */
 const QUIT_BUDGET_MS = 1_500;
 
 /** The check groups `--only` names, in the order the walk runs them. */
@@ -517,12 +522,14 @@ async function run() {
   if (wants('github')) await appSignedOutGithubChecks({ ...ctx, signIn });
 }
 
-/** Quit a --fresh `instance`, check it took at most QUIT_BUDGET_MS, and stop it. */
+/** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */
 async function checkQuit(instance, who) {
-  const quitMs = await instance.quit();
+  const { exitMs, ownMs } = await instance.quit();
+  const own = ownMs === null ? 'its quit never went through' : `its part ${ownMs}ms`;
+  const exit = exitMs === null ? 'it did not exit, and was ended' : `exit ${exitMs}ms`;
   check(
-    quitMs !== null && quitMs <= QUIT_BUDGET_MS,
-    `${who} quits within ${QUIT_BUDGET_MS / 1000}s of Browser.close (${quitMs === null ? 'it did not, and was ended' : `${quitMs}ms`})`,
+    exitMs !== null && ownMs !== null && ownMs <= QUIT_BUDGET_MS,
+    `${who} quits on Browser.close, its own part within ${QUIT_BUDGET_MS / 1000}s (${own}, ${exit})`,
   );
   await instance.stop({ keep: failures.length > 0 });
 }

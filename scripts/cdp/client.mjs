@@ -58,9 +58,26 @@ export async function targets(port) {
   }
 }
 
-/** Whether `port` lists a page whose URL starts with `urlPrefix`: an instance's readiness. */
-export async function hasPage(port, urlPrefix) {
-  return (await targets(port)).some((t) => t.type === 'page' && t.url.startsWith(urlPrefix));
+/**
+ * Whether `port` has a page that has committed and loaded a document at
+ * `urlPrefix`: an instance's readiness. The target lists that URL as soon as
+ * the navigation starts, while the window still holds its initial empty
+ * document, and a script run there starts Electron 42's sandboxed preload
+ * before it has its startup data ("Cannot destructure property
+ * 'preloadScripts' of 'binding.startupData'"). The frame tree gives the
+ * committed URL without running any script.
+ */
+export async function pageLoaded(port, urlPrefix) {
+  const page = (await targets(port)).find((t) => t.type === 'page' && t.url.startsWith(urlPrefix));
+  if (!page) return false;
+  const session = await openSocket(page.webSocketDebuggerUrl);
+  try {
+    const { frameTree } = await session.send('Page.getFrameTree');
+    if (!frameTree.frame.url.startsWith(urlPrefix)) return false;
+    return (await evaluate(session, 'document.readyState')) === 'complete';
+  } finally {
+    session.close();
+  }
 }
 
 /**
