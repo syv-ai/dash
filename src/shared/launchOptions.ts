@@ -5,7 +5,7 @@ import { envProblems } from './taskEnv';
 /**
  * Why a task's launch options can't be saved (the flags a dispatch would then
  * refuse), or null. One check for every way in: the task dialogs (IPC),
- * TaskService.create and the control API.
+ * createTask and the control API.
  */
 export function launchOptionsProblem(opts: {
   extraArgs?: string | null;

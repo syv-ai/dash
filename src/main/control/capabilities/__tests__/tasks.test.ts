@@ -42,8 +42,8 @@ let deps: Record<keyof TaskCapabilityDeps, Mock<(...args: any[]) => any>>;
 let registry: Registry;
 let mirror: { write: Mock; toPlainText: Mock; dispose: Mock };
 
-/** TaskService's own check, which create and update run before they write. */
-function refuseAsTaskService(opts: Parameters<typeof launchOptionsProblem>[0]): void {
+/** The task lifecycle's own check, which createTask and updateTask run before they write. */
+function refuseAsTaskLifecycle(opts: Parameters<typeof launchOptionsProblem>[0]): void {
   const problem = launchOptionsProblem(opts);
   if (problem) throw new IpcError(problem, 'VALIDATION');
 }
@@ -111,7 +111,7 @@ beforeEach(() => {
     branchExists: vi.fn(async () => true),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
     createTask: vi.fn(async (input: CreateTaskInput) => {
-      refuseAsTaskService({ extraArgs: input.extraArgs, addDirs: input.addDirs, env: input.env });
+      refuseAsTaskLifecycle({ extraArgs: input.extraArgs, addDirs: input.addDirs, env: input.env });
       const task = makeTask({
         id: 'new',
         projectId: input.projectId,
@@ -144,7 +144,7 @@ beforeEach(() => {
     })),
     linkItems: vi.fn(async (taskId: string) => tasks.find((t) => t.id === taskId)!),
     updateTask: vi.fn((id: string, patch: TaskPatch) => {
-      if (patch.launchOptions) refuseAsTaskService(patch.launchOptions);
+      if (patch.launchOptions) refuseAsTaskLifecycle(patch.launchOptions);
       const task = tasks.find((t) => t.id === id)!;
       if (patch.protected !== undefined) task.protected = patch.protected;
       const { env, ...rest } = patch.launchOptions ?? {};
@@ -160,7 +160,7 @@ beforeEach(() => {
     sessionConfig: vi.fn(() => undefined),
     configure: vi.fn(async () => {}),
   } as never;
-  // The app answers TaskService's refusal with its code's status (appDeps.registryDeps).
+  // The app answers the task lifecycle's refusal with its code's status (appDeps.registryDeps).
   registry = createRegistry(fakeLookups(projects, tasks), {
     errorStatus: (err) => (err instanceof IpcError && err.code === 'VALIDATION' ? 400 : undefined),
   });

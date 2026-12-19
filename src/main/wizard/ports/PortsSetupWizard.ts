@@ -8,7 +8,7 @@ const PORTS_JSON_TIMEOUT_MS = 30 * 60_000; // cap waiting for ports.json
 export interface SetupServices {
   portsEvents: EventEmitter<PortsConfigEventMap>;
   /**
-   * Read-only: the watcher already re-ran WorkspacePortsRuntime.setupTask
+   * Read-only: the watcher already re-ran setupTaskPorts
    * before emitting 'ports:config'; only the resulting count is displayed.
    */
   getPortCount(taskId: string): Promise<number>;

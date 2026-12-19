@@ -7,14 +7,17 @@ const git = vi.hoisted(() => ({
 }));
 const authorUrl = vi.hoisted(() => vi.fn(async () => 'https://github.com/someone'));
 
-vi.mock('@main/services/git/GitService', () => ({
-  GitService: {
-    getOriginUrl: vi.fn(async () => git.origin),
-    isOnRemote: vi.fn(async () => git.pushed),
-  },
+vi.mock('@main/services/git/gitRepo', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getOriginUrl: vi.fn(async () => git.origin),
 }));
-vi.mock('@main/services/forge/GithubService', () => ({
-  GithubService: { commitAuthorUrl: authorUrl },
+vi.mock('@main/services/git/gitCommit', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isCommitOnRemote: vi.fn(async () => git.pushed),
+}));
+vi.mock('@main/services/forge/githubCli', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getGithubCommitAuthorUrl: authorUrl,
 }));
 
 let n = 0;

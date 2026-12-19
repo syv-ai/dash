@@ -4,8 +4,8 @@ import { unwiredPort } from '@main/utils/unwiredPort';
  * What archiving and deleting a task tell the modules above the services:
  * lsp (the worktree's language servers) and the wizard host (its runs).
  * main.ts sets it before IPC and the control API start, the only callers of
- * TaskService. The default does nothing, as neither has started before then,
- * and says once that it was reached.
+ * taskLifecycle. The default does nothing, as neither has started before
+ * then, and says once that it was reached.
  */
 
 export interface TaskLifecyclePort {
@@ -25,6 +25,6 @@ export function setTaskLifecyclePort(next: TaskLifecyclePort): void {
   port = next;
 }
 
-export function taskLifecycle(): TaskLifecyclePort {
+export function taskLifecyclePort(): TaskLifecyclePort {
   return port;
 }

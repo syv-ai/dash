@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { PrContext, PrSubmission } from '../types';
 import prFixture from './fixtures/github-pr.json';
 import relevantFixture from './fixtures/github-relevant-prs.json';
@@ -16,11 +16,22 @@ import {
   type Gql,
   type Rest,
 } from '../github';
-import { GithubService, type GhCliStatus } from '@main/services/forge';
+import {
+  getGithubPullRequestsFrom,
+  listGithubPullRequests,
+  type GhCliStatus,
+} from '@main/services/forge';
 import { ensureCommits, type RunGit } from '@main/services/git';
 import { errorResponse } from '@main/utils/errors';
 import { loadPrReview } from '../loadReview';
 import { GithubCliMissingError, GithubSignedOutError } from '../forgeErrors';
+
+// gh's PR listings, faked: only the tests of a failing gh read them.
+vi.mock('@main/services/forge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/forge')>()),
+  getGithubPullRequestsFrom: vi.fn(),
+  listGithubPullRequests: vi.fn(),
+}));
 
 const comment = (
   id: string,
@@ -564,13 +575,11 @@ describe('githubProvider.list', () => {
 });
 
 describe('the GitHub listings, when gh fails', () => {
-  afterEach(() => vi.restoreAllMocks());
-
   /** Every listing read of a provider whose reads all fail (with `failure`),
    *  gh's login check answering `status`. */
   function failingListings(status: GhCliStatus, failure: Error = new Error('gh: HTTP 401')) {
-    vi.spyOn(GithubService, 'getPullRequestsFrom').mockRejectedValue(failure);
-    vi.spyOn(GithubService, 'listPullRequests').mockRejectedValue(failure);
+    vi.mocked(getGithubPullRequestsFrom).mockRejectedValue(failure);
+    vi.mocked(listGithubPullRequests).mockRejectedValue(failure);
     const gql: Gql = () => Promise.reject(failure);
     const cliStatus = vi.fn((_host: string | null) => Promise.resolve(status));
     const forge = makeGithubProvider(gql, undefined, undefined, cliStatus);

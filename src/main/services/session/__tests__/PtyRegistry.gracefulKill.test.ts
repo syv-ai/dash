@@ -2,12 +2,16 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { WorkspacePortsRuntime } from '@main/services/ports';
 import { ptyRegistry } from '../PtyRegistry';
 import { startCommandPty, startPty } from '../shellPty';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+// No database, so no task's ports.
+vi.mock('@main/services/ports', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/ports')>()),
+  getWorktreePortEnv: () => ({}),
+}));
 
 // Electron's `app` (for the shell's rc folder and history file) is not there under vitest.
 vi.mock('../ptyShellConfig', () => ({
@@ -93,7 +97,6 @@ describe('killPtyAwait (graceful kill)', () => {
       vi.stubEnv('SHELL', '/bin/sh');
       vi.stubEnv('HOME', home); // no rc file of the user's
       vi.stubEnv('PS1', 'ready$ ');
-      vi.spyOn(WorkspacePortsRuntime, 'getEnvForWorktree').mockReturnValue({}); // no database
       try {
         IDS.push('shell:t1');
         await startPty({ id: 'shell:t1', cwd: home, cols: 80, rows: 24 });

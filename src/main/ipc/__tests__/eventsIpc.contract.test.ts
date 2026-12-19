@@ -18,7 +18,7 @@ vi.mock('@main/services/claude', () => ({
   contextUsageService: { getAllStatusLine: svc.statusLine },
 }));
 vi.mock('@main/services/usage', () => ({ usageLimitService: { get: svc.usageLimit } }));
-vi.mock('@main/services/appUpdate', () => ({ AutoUpdateService: { getStatus: svc.autoUpdate } }));
+vi.mock('@main/services/appUpdate', () => ({ autoUpdateService: { getStatus: svc.autoUpdate } }));
 vi.mock('@main/services/claude/update', () => ({
   claudeUpdateService: { getState: svc.claudeUpdate },
 }));

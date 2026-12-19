@@ -1,5 +1,5 @@
 import type { ProjectDefaultBranch } from '@shared/git';
-import { GIT_LOCAL_TIMEOUT_MS, GitService, runGit } from '@main/services/git';
+import { getCurrentBranch, GIT_LOCAL_TIMEOUT_MS, runGit } from '@main/services/git';
 import { loadWorkspaceConfig } from './workspaceConfig';
 
 const ORIGIN = 'origin/';
@@ -49,6 +49,6 @@ export async function projectDefaultBranch(
 ): Promise<ProjectDefaultBranch | null> {
   const declared = await declaredDefaultBranch(projectPath);
   if (declared) return declared;
-  const checkedOut = await GitService.getBranch(projectPath);
+  const checkedOut = await getCurrentBranch(projectPath);
   return checkedOut ? { name: checkedOut, ref: checkedOut } : null;
 }

@@ -11,8 +11,8 @@ const defaults = vi.hoisted(() => ({
 }));
 vi.mock('@main/db', () => ({ DatabaseService: defaults.db }));
 vi.mock('@main/utils/broadcast', () => ({ broadcast: defaults.broadcast }));
-vi.mock('../WorkspacePortsRuntime', () => ({
-  WorkspacePortsRuntime: { setupTask: defaults.setupTask },
+vi.mock('../taskPorts', () => ({
+  setupTaskPorts: defaults.setupTask,
 }));
 
 import { PortsConfigWatcher } from '../PortsConfigWatcher';

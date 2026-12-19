@@ -8,7 +8,7 @@ import { composeWorktreeEnv, formatEnvExport } from '../derivedEnv';
 
 // End-to-end check of the export composition the runtime performs: parse
 // ports.json → allocate (real hash) → compose ports + derived → render the
-// sourceable file. Mirrors WorkspacePortsRuntime.writeExportFile without the DB
+// sourceable file. Mirrors taskPorts' writeExportFile without the DB
 // so the parse/allocate/resolve/format chain is verified against a real
 // FastAPI+Vite-style config on disk.
 

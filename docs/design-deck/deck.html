@@ -1476,7 +1476,7 @@
               {
                 label: 'Worktree',
                 note: '.claude/worktrees/',
-                via: 'TaskService starts it',
+                via: 'taskLifecycle starts it',
               },
               {
                 label: 'Claude Code job',
@@ -1489,11 +1489,11 @@
               },
             ],
           },
-          refs: ['services/tasks/TaskService.ts'],
+          refs: ['services/tasks/taskLifecycle.ts'],
           pages: [
             {
               title: 'Deleting a task undoes it in order',
-              eli5: 'TaskService is the one path, so the dialog and dashctl delete a task the same way.',
+              eli5: 'taskLifecycle is the one path, so the dialog and dashctl delete a task the same way.',
               body: {
                 kind: 'flow',
                 nodes: [
@@ -1629,7 +1629,7 @@
             layers: [
               {
                 name: 'tasks',
-                note: 'TaskService, the top',
+                note: 'taskLifecycle, the top',
                 mark: true,
               },
               {
@@ -1945,7 +1945,7 @@
               },
               {
                 label: 'Services',
-                note: 'TaskService…',
+                note: 'taskLifecycle…',
               },
             ],
           },
@@ -2781,7 +2781,7 @@
               ],
             },
           },
-          refs: ['services/git/GitService.ts'],
+          refs: ['services/git/gitStatus.ts', 'services/git/gitCommand.ts'],
           pages: [
             {
               title: 'Git status is keyed by cwd',

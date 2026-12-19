@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as os from 'os';
 import * as path from 'path';
-import { WorkspacePortsRuntime } from '@main/services/ports';
+import { getWorktreePortEnv } from '@main/services/ports';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
+// No database: each test says the task's port env.
+vi.mock('@main/services/ports', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/ports')>()),
+  getWorktreePortEnv: vi.fn(),
+}));
 vi.mock('../ptyShellConfig', () => ({
   ensureShellConfig: () => '/dash/zdotdir',
   shellHistoryPath: (taskId: string) => path.join(os.tmpdir(), `dash-history-${taskId}`),
@@ -49,7 +54,7 @@ const sent = (owner: Owner, channel: string) =>
 beforeEach(() => {
   void ptyRegistry.killAll();
   spawned.length = 0;
-  vi.spyOn(WorkspacePortsRuntime, 'getEnvForWorktree').mockReturnValue({});
+  vi.mocked(getWorktreePortEnv).mockReturnValue({});
 });
 
 describe('a shell', () => {
@@ -58,7 +63,7 @@ describe('a shell', () => {
     vi.stubEnv('WARP_SESSION_ID', 'w1');
     vi.stubEnv('TERM_SESSION_ID', 'term-1');
     vi.stubEnv('ELECTRON_RUN_AS_NODE', '1');
-    vi.mocked(WorkspacePortsRuntime.getEnvForWorktree).mockReturnValue({ WEB_PORT: '3001' });
+    vi.mocked(getWorktreePortEnv).mockReturnValue({ WEB_PORT: '3001' });
     await startPty({ id: 'shell:t1', cwd: '/wt/t1', cols: 80, rows: 24 });
     const { env } = spawned[0]!.options;
     expect(env.WARP_SESSION_ID).toBeUndefined();

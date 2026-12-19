@@ -4,9 +4,10 @@ import { knownTask } from './known';
 import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
 import {
-  WorkspacePortsRuntime,
+  getTaskPorts,
   portLivenessService,
   portsConfigWatcher,
+  setupTaskPorts,
 } from '@main/services/ports';
 import { isWatched } from '@main/utils/senderWatches';
 
@@ -30,7 +31,7 @@ export const portsWatch: WatchTopicDef<'ports'> = {
   start: ({ taskId }) => {
     portLivenessService.watchTask(
       taskId,
-      WorkspacePortsRuntime.getPortsForTask(taskId).map((p) => p.hostPort),
+      getTaskPorts(taskId).map((p) => p.hostPort),
     );
     return () => portLivenessService.unwatchTask(taskId);
   },
@@ -39,13 +40,13 @@ export const portsWatch: WatchTopicDef<'ports'> = {
 export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
   implement(portsContract, {
     'ports:list': (_event, taskId) => {
-      const ports = WorkspacePortsRuntime.getPortsForTask(taskId);
+      const ports = getTaskPorts(taskId);
       // The port set may have changed since the watch began (a config edit).
       rearm(taskId, ports);
       return ports;
     },
     'ports:refresh': (_event, taskId) => {
-      const ports = WorkspacePortsRuntime.setupTask({
+      const ports = setupTaskPorts({
         taskId,
         worktreePath: knownTask(taskId).path,
       });

@@ -68,7 +68,7 @@ export interface TaskCapabilityDeps {
   resolveBaseRef(projectPath: string): Promise<string>;
   /** The branch checked out in the folder now; null on a detached HEAD. */
   currentBranch(projectPath: string): Promise<string | null>;
-  /** A valid branch name that exists locally or on origin (GitService.branchExists). */
+  /** A valid branch name that exists locally or on origin (`branchExists`). */
   branchExists(projectPath: string, branch: string): Promise<boolean>;
   /** Re-read Claude Code's trust for the task's folder, clearing a stale
    *  needs-trust mark; true when the task is not (or no longer) untrusted. */
@@ -77,7 +77,7 @@ export interface TaskCapabilityDeps {
   archiveTask(id: string): Promise<void>;
   restoreTask(id: string): Promise<void>;
   deleteTask(id: string, opts: DeleteTaskOptions): Promise<void>;
-  /** Save a patch to a task (TaskService.update), as Task settings does. */
+  /** Save a patch to a task (updateTask), as Task settings does. */
   updateTask(id: string, patch: TaskPatch): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
@@ -96,7 +96,7 @@ export interface TaskCapabilityDeps {
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
   /** Null when the project has no Azure DevOps connection. */
   getAdoWorkItem(projectId: string, id: number): Promise<LinkedAdoWorkItem | null>;
-  /** TaskService.linkItems: store, add to the context, comment the branch. */
+  /** linkTaskItems: store, add to the context, comment the branch. */
   linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;
   /** The inbox a session in the task's folder reported on that socket (taskInbox.ts); undefined when none did. */
   getInbox(taskId: string, socket: string): TaskInbox | undefined;
@@ -301,7 +301,7 @@ function envChange(
 
 /** From a task caller, a risky flag or a code-running env var is a 403: one
  *  agent must not loosen another's checks; a person can, in Task settings.
- *  What nobody may set is TaskService's refusal (a 400). */
+ *  What nobody may set is the task lifecycle's refusal (a 400). */
 function assertLaunchOptions(
   caller: Caller,
   opts: { extraArgs?: string | null; env?: Record<string, string> },
@@ -584,7 +584,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         assertCanSetProtected(input.protected);
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
-          // the project's default when it gives none (as TaskService resolves them).
+          // the project's default when it gives none (as createTask resolves them).
           const pluginDirs = pluginDirsOf(input.extraArgs ?? defaults?.extraArgs);
           const known = (await deps.listAgents(project.path, pluginDirs)).map((a) => a.name);
           if (!known.includes(input.agent)) {

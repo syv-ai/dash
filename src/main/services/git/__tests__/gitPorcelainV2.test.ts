@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseBranchHeaders, parsePorcelainV2Z } from '../GitService';
+import { parseBranchHeaders, parsePorcelainV2Z } from '../gitStatus';
 import type { FileChange } from '@shared/git';
 
 /**

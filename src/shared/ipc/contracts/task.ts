@@ -27,11 +27,11 @@ const updateTaskInputSchema = z.strictObject({
   }),
 });
 
-/** A project's tasks: their order, lifecycle through main's TaskService, and a task's flags and launch options. */
+/** A project's tasks: their order, lifecycle through main's taskLifecycle, and a task's flags and launch options. */
 export const taskContract = {
   'task:list': invoke([z.string()], returns<StoredTask[]>()),
   'task:reorder': invoke([z.string(), z.array(z.string())]),
-  /** Create a task through main's TaskService (worktree, row, ports, first prompt). */
+  /** Create a task through main's createTask (worktree, row, ports, first prompt). */
   'task:create': invoke([createTaskInputSchema], returns<CreateTaskResult>()),
   'task:delete': invoke([z.string(), deleteTaskOptionsSchema.optional()]),
   'task:archive': invoke([z.string()]),

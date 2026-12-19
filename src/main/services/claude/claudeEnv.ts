@@ -1,6 +1,6 @@
 import * as os from 'os';
 import { stripHostTerminalEnv } from './hostTerminalEnv';
-import { WorkspacePortsRuntime } from '@main/services/ports';
+import { getWorktreePortEnv } from '@main/services/ports';
 import type { TaskEffort } from '@shared/effort';
 // Keys a user/task/ports override must never replace. The hook server port
 // isn't one: hooks read it from a file (HookServer.portFilePath), since the
@@ -59,7 +59,7 @@ export function buildSessionEnv(
   };
   merge(claudeEnvVars);
   merge(taskEnv);
-  if (cwd) merge(WorkspacePortsRuntime.getEnvForWorktree(cwd));
+  if (cwd) merge(getWorktreePortEnv(cwd));
   return env;
 }
 

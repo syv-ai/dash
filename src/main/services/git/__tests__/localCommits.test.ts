@@ -12,9 +12,8 @@ import {
   localDiffStat,
   parseRawNumstat,
   prLocalStats,
-  runGit,
-  type RunGit,
 } from '../localCommits';
+import { runGit, type RunGit } from '../gitCommand';
 
 let repo: string;
 let head: string;

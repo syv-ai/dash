@@ -1,12 +1,17 @@
 import * as fs from 'fs';
 import { DatabaseService, FolderOccupiedError } from '@main/db';
 import {
-  TaskService,
+  archiveTask,
+  createTask,
+  deleteTask,
+  focusTaskInWindow,
+  linkTaskItems,
+  openPrInWindow,
+  restoreTask,
+  showInWindow,
   taskEvents,
   taskNoticeBoard,
-  focusTaskInWindow,
-  openPrInWindow,
-  showInWindow,
+  updateTask,
 } from '@main/services/tasks';
 import {
   activityMonitor,
@@ -38,12 +43,12 @@ import {
   broadcastProjectChanged,
   projectDefaultBranch,
 } from '@main/services/projects';
-import { GitService, mainCheckout } from '@main/services/git';
+import { branchExists, detectRepo, getCurrentBranch, mainCheckout } from '@main/services/git';
 import { TelemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
-import { WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
+import { getTaskPorts, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
 import { IpcError } from '@main/utils/errors';
 import type { CliDeps } from '../cli';
@@ -62,7 +67,7 @@ import {
   appDefaultReviewPr,
   loadPrReview,
 } from '@main/services/review';
-import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
+import { connectionConfigService, getAdoWorkItem, getGithubIssue } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
@@ -171,7 +176,7 @@ export function projectDeps(): ProjectCapabilityDeps {
         });
       }
     },
-    detectGit: (folderPath) => GitService.detectRepo(folderPath),
+    detectGit: (folderPath) => detectRepo(folderPath),
     mainCheckout,
     addProject: (input) => {
       // As project:save saves a new one; the renderer reloads on the broadcast.
@@ -207,14 +212,14 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     taskDefaults,
     resolveBaseRef: (projectPath) => worktreeService.resolveBaseRef(projectPath),
-    currentBranch: (projectPath) => GitService.getBranch(projectPath),
-    branchExists: (projectPath, branch) => GitService.branchExists(projectPath, branch),
+    currentBranch: (projectPath) => getCurrentBranch(projectPath),
+    branchExists: (projectPath, branch) => branchExists(projectPath, branch),
     recheckTrust: (taskId) => taskSessionService.recheckTrust(taskId),
-    createTask: (input, opts) => TaskService.create(input, opts),
-    archiveTask: (id) => TaskService.archive(id),
-    restoreTask: (id) => TaskService.restore(id),
-    deleteTask: (id, opts) => TaskService.delete(id, opts),
-    updateTask: (id, patch) => TaskService.update(id, patch),
+    createTask: (input, opts) => createTask(input, opts),
+    archiveTask: (id) => archiveTask(id),
+    restoreTask: (id) => restoreTask(id),
+    deleteTask: (id, opts) => deleteTask(id, opts),
+    updateTask: (id, patch) => updateTask(id, patch),
     listAgents,
     restartSession: (taskId, opts) => taskSessionService.restartAndStart(taskId, opts),
     startSession: (id) => taskSessionService.start(id),
@@ -228,7 +233,7 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     getGithubIssue: async (projectPath, issueNumber) => {
       try {
-        return linkedGithubIssue(await GithubService.getIssue(projectPath, issueNumber));
+        return linkedGithubIssue(await getGithubIssue(projectPath, issueNumber));
       } catch (err) {
         // gh's own reason, not execFile's "Command failed: gh …".
         const stderr = (err as { stderr?: unknown }).stderr;
@@ -237,12 +242,12 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     getAdoWorkItem: async (projectId, id) => {
       const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
-      const access = ConnectionConfigService.getAdoAccess(projectId, remote ?? null);
+      const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
       if (!access) return null;
-      return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(access, id));
+      return linkedAdoWorkItem(await getAdoWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
-      const task = TaskService.linkItems(taskId, items);
+      const task = linkTaskItems(taskId, items);
       // The new context is re-injected on a reset once the session has read
       // the file again, at its next respawn.
       taskSessionService.refreshSettings(taskId);
@@ -270,7 +275,7 @@ const LIVENESS_LEASE_MS = 60_000;
 export function serviceDeps(): ServiceCapabilityDeps {
   return {
     getTask: (id) => DatabaseService.getTask(id),
-    getPorts: (taskId) => WorkspacePortsRuntime.getPortsForTask(taskId),
+    getPorts: getTaskPorts,
     watchLiveness: (taskId, hostPorts) =>
       portLivenessService.leaseTask(taskId, hostPorts, LIVENESS_LEASE_MS),
     getLiveness: (taskId) => portLivenessService.getStates(taskId),

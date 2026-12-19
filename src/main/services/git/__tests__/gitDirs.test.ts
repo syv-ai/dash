@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { gitDirs, readHeadBranch } from '../gitPresence';
-import { GitService } from '../GitService';
+import { getCurrentBranch } from '../gitBranches';
 
 /*
  * Git itself is the oracle: for each checkout, what the files say must be
@@ -99,13 +99,13 @@ describe('gitDirs', () => {
   });
 });
 
-describe('GitService.getBranch', () => {
+describe('getCurrentBranch', () => {
   // The point is a task switch spawning nothing for it: with git off PATH it still answers.
   it('reads the branch without running git', async () => {
     const pathVar = process.env.PATH;
     process.env.PATH = '';
     try {
-      expect(await GitService.getBranch(checkouts.nestedWorktree)).toBe('task/a');
+      expect(await getCurrentBranch(checkouts.nestedWorktree)).toBe('task/a');
     } finally {
       process.env.PATH = pathVar;
     }

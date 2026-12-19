@@ -20,7 +20,17 @@ import { githubCliHost } from '@shared/urls';
 import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import { githubChecks, GithubService, type GhCliStatus } from '@main/services/forge';
+import {
+  fetchGithubPullRequestBranch,
+  getGithubFailedChecks,
+  getGithubPullRequestsFrom,
+  type GhCliStatus,
+  githubChecks,
+  getGithubCliStatus,
+  getGithubCommitAuthorUrl,
+  getGithubPullRequestHead,
+  listGithubPullRequests,
+} from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
 import { githubCliFailure } from './forgeErrors';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
@@ -628,8 +638,7 @@ export function makeGithubProvider(
   gql: Gql = ghGql,
   rest: Rest = ghRest,
   git: GithubGit = appGit,
-  cliStatus: (host: string | null) => Promise<GhCliStatus> = (host) =>
-    GithubService.cliStatus(host),
+  cliStatus: (host: string | null) => Promise<GhCliStatus> = getGithubCliStatus,
 ): ForgeProvider {
   /** A listing's read, with gh lacking a login (or gh itself) thrown as the
    *  error the PR views offer a fix on. Writes keep theirs for `githubWriteError`. */
@@ -650,20 +659,19 @@ export function makeGithubProvider(
   return {
     capabilities: FORGE_CAPABILITIES.github,
 
-    prsFrom: (ctx, branch) =>
-      listingRead(ctx, () => GithubService.getPullRequestsFrom(ctx.cwd, branch)),
+    prsFrom: (ctx, branch) => listingRead(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
 
-    listOpen: (ctx) => listingRead(ctx, () => GithubService.listPullRequests(ctx.cwd)),
+    listOpen: (ctx) => listingRead(ctx, () => listGithubPullRequests(ctx.cwd)),
 
     prepareBranch: async (ctx, pr) =>
-      GithubService.fetchPullRequestBranch(ctx.cwd, {
+      fetchGithubPullRequestBranch(ctx.cwd, {
         number: pr.number,
-        ...(await GithubService.pullRequestHead(ctx.cwd, pr.number)),
+        ...(await getGithubPullRequestHead(ctx.cwd, pr.number)),
       }),
 
-    failedChecks: (ctx, number) => GithubService.getFailedChecks(ctx.cwd, number),
+    failedChecks: (ctx, number) => getGithubFailedChecks(ctx.cwd, number),
 
-    commitAuthorUrl: (cwd, sha) => GithubService.commitAuthorUrl(cwd, sha),
+    commitAuthorUrl: getGithubCommitAuthorUrl,
 
     list: async (ctx, filter) =>
       githubRelevantPrsFrom(

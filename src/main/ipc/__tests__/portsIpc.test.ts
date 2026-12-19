@@ -7,14 +7,16 @@ import type { InvokeChannel } from '@shared/ipc/contracts';
 
 const m = vi.hoisted(() => ({
   liveness: { watchTask: vi.fn(), unwatchTask: vi.fn(), getStates: vi.fn(() => ({})) },
-  runtime: { getPortsForTask: vi.fn(), setupTask: vi.fn() },
+  getTaskPorts: vi.fn(),
+  setupTaskPorts: vi.fn(),
   watchConfig: vi.fn(),
   db: { getTask: vi.fn() },
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, shell: {} }));
 vi.mock('@main/services/ports', () => ({
-  WorkspacePortsRuntime: m.runtime,
+  getTaskPorts: m.getTaskPorts,
+  setupTaskPorts: m.setupTaskPorts,
   portLivenessService: m.liveness,
   portsConfigWatcher: { watch: m.watchConfig },
 }));
@@ -69,8 +71,8 @@ beforeEach(() => {
   // A task of its own per test: the watches are main's, they outlive a test.
   task = `t${++taskN}`;
   m.db.getTask.mockReturnValue({ id: task, path: `/w/${task}` });
-  m.runtime.getPortsForTask.mockReturnValue(ports(3000));
-  m.runtime.setupTask.mockReturnValue(ports(3000, 3001));
+  m.getTaskPorts.mockReturnValue(ports(3000));
+  m.setupTaskPorts.mockReturnValue(ports(3000, 3001));
 });
 
 describe('a ports hold', () => {
@@ -125,7 +127,7 @@ describe('the list re-arms the liveness ports only while watched', () => {
   it('ports:list of a watched task probes its current ports', async () => {
     const p = page();
     await hold(p, task);
-    m.runtime.getPortsForTask.mockReturnValue(ports(4000));
+    m.getTaskPorts.mockReturnValue(ports(4000));
     expect(await invoke(p, 'ports:list', task)).toEqual({ success: true, data: ports(4000) });
     expect(m.liveness.watchTask).toHaveBeenLastCalledWith(task, [4000]);
   });

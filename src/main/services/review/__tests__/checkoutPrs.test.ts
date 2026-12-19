@@ -18,7 +18,7 @@ const pr = (
 });
 const git = (branch: string | null, movedPast = false): CheckoutGit => ({
   getBranch: async () => branch,
-  hasMovedPast: async () => movedPast,
+  headHasMovedPast: async () => movedPast,
 });
 
 /** The forge for the checkout, resolved only when asked. */

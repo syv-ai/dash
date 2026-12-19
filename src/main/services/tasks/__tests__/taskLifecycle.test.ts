@@ -106,9 +106,7 @@ vi.mock('@main/services/projects/workspaceConfig', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
 }));
 
-vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
-  WorkspacePortsRuntime: { setupTask: vi.fn() },
-}));
+vi.mock('@main/services/ports/taskPorts', () => ({ setupTaskPorts: vi.fn() }));
 // The real ports.json watcher, over a registry of the folder watches it holds open.
 const folderWatches = vi.hoisted(() => ({ open: [] as string[] }));
 vi.mock('@main/utils/watchFolder', () => ({
@@ -132,23 +130,26 @@ const git = vi.hoisted(() => ({
   checkoutBranch: vi.fn(async () => {}),
   updateBranchToRemote: vi.fn(async () => {}),
 }));
-vi.mock('@main/services/git/GitService', () => ({ GitService: git }));
+vi.mock('@main/services/git/gitBranches', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...git,
+}));
 const liveness = vi.hoisted(() => ({ forgetTask: vi.fn() }));
 vi.mock('@main/services/ports/PortLivenessService', () => ({ portLivenessService: liveness }));
 const githubComments: Array<[number, string, boolean]> = [];
-vi.mock('@main/services/forge/GithubService', () => ({
-  GithubService: {
-    postBranchComment: async (_cwd: string, num: number, branch: string, created: boolean) => {
-      githubComments.push([num, branch, created]);
-    },
+vi.mock('@main/services/forge/githubCli', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postGithubBranchComment: async (_cwd: string, num: number, branch: string, created: boolean) => {
+    githubComments.push([num, branch, created]);
   },
 }));
-vi.mock('@main/services/forge/AzureDevOpsService', () => ({
-  AzureDevOpsService: { postBranchComment: vi.fn(async () => {}) },
+vi.mock('@main/services/forge/adoApi', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postAdoBranchComment: vi.fn(async () => {}),
 }));
 const removeAdoConfig = vi.fn((_projectId: string) => {});
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({
-  ConnectionConfigService: {
+  connectionConfigService: {
     getAdoAccess: () => null,
     removeAdoConfig: (projectId: string) => removeAdoConfig(projectId),
   },
@@ -159,7 +160,14 @@ vi.mock('@main/services/session/taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
 }));
 
-import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
+import {
+  archiveTask,
+  createTask,
+  deleteProject,
+  deleteTask,
+  restoreTask,
+  UNATTENDED_INSTRUCTION,
+} from '../taskLifecycle';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
@@ -202,9 +210,9 @@ beforeEach(() => {
   startTaskSession.mockResolvedValue({ jobId: 'j1' });
 });
 
-describe('TaskService.create', () => {
+describe('createTask', () => {
   it('creates a new-branch worktree', async () => {
-    const { task, session } = await TaskService.create(newBranchInput(), UI);
+    const { task, session } = await createTask(newBranchInput(), UI);
     expect(worktree.createWorktree).toHaveBeenCalledOnce();
     expect(task.path).toBe('/wt/fix-login-new');
     expect(task.useWorktree).toBe(true);
@@ -212,10 +220,10 @@ describe('TaskService.create', () => {
   });
 
   it('marks only a new branch as created by Dash', async () => {
-    const fresh = await TaskService.create(newBranchInput(), UI);
+    const fresh = await createTask(newBranchInput(), UI);
     expect(fresh.task.branchCreatedByDash).toBe(true);
 
-    const existing = await TaskService.create(
+    const existing = await createTask(
       {
         kind: 'worktree-existing',
         projectId: 'p1',
@@ -229,7 +237,7 @@ describe('TaskService.create', () => {
     expect(existing.task.branchCreatedByDash).toBe(false);
     expect(existing.task.branch).toBe('feature/x');
 
-    const inPlace = await TaskService.create(
+    const inPlace = await createTask(
       {
         kind: 'in-place-no-git',
         projectId: 'p1',
@@ -246,27 +254,25 @@ describe('TaskService.create', () => {
 
   it('resolves dashAccess: explicit, then the project default, then false', async () => {
     workspaceConfig = { taskDefaults: { dashAccess: true } };
-    expect(
-      (await TaskService.create(newBranchInput({ dashAccess: false }), UI)).task.dashAccess,
-    ).toBe(false);
-    expect((await TaskService.create(newBranchInput(), UI)).task.dashAccess).toBe(true);
+    expect((await createTask(newBranchInput({ dashAccess: false }), UI)).task.dashAccess).toBe(
+      false,
+    );
+    expect((await createTask(newBranchInput(), UI)).task.dashAccess).toBe(true);
     workspaceConfig = null;
-    expect((await TaskService.create(newBranchInput(), UI)).task.dashAccess).toBe(false);
+    expect((await createTask(newBranchInput(), UI)).task.dashAccess).toBe(false);
     workspaceConfig = { taskDefaults: { dashAccess: false } };
-    expect(
-      (await TaskService.create(newBranchInput({ dashAccess: true }), UI)).task.dashAccess,
-    ).toBe(true);
+    expect((await createTask(newBranchInput({ dashAccess: true }), UI)).task.dashAccess).toBe(true);
   });
 
   it('stores parentTaskId', async () => {
-    const { task } = await TaskService.create(newBranchInput({ parentTaskId: 'parent' }), UI);
+    const { task } = await createTask(newBranchInput({ parentTaskId: 'parent' }), UI);
     expect(task.parentTaskId).toBe('parent');
-    const top = await TaskService.create(newBranchInput(), UI);
+    const top = await createTask(newBranchInput(), UI);
     expect(top.task.parentTaskId).toBeNull();
   });
 
   it('joins the context prompt and linked items into the first prompt', async () => {
-    const { task } = await TaskService.create(
+    const { task } = await createTask(
       newBranchInput({
         contextPrompt: '  Use pnpm.  ',
         linkedItems: [
@@ -284,7 +290,7 @@ describe('TaskService.create', () => {
   });
 
   it('comments an existing branch on a linked issue, worded as existing, instead of linking it (#222)', async () => {
-    const { task } = await TaskService.create(
+    const { task } = await createTask(
       {
         kind: 'worktree-existing',
         projectId: 'p1',
@@ -307,7 +313,7 @@ describe('TaskService.create', () => {
   });
 
   it('submits a one-shot initialPrompt first but persists only the context', async () => {
-    const { task } = await TaskService.create(
+    const { task } = await createTask(
       newBranchInput({ contextPrompt: 'Use pnpm.', initialPrompt: 'Write the README.' }),
       UI,
     );
@@ -315,7 +321,7 @@ describe('TaskService.create', () => {
     expect(db.contextPrompts[task.id]).toBe('Use pnpm.');
     expect(task.contextPrompt).toBe('Use pnpm.');
 
-    const bare = await TaskService.create(newBranchInput({ initialPrompt: 'Go.' }), UI);
+    const bare = await createTask(newBranchInput({ initialPrompt: 'Go.' }), UI);
     expect(initialPrompts[bare.task.id]).toBe('Go.');
     expect(db.contextPrompts[bare.task.id]).toBeUndefined();
     expect(bare.task.contextPrompt).toBeNull();
@@ -330,7 +336,7 @@ describe('TaskService.create', () => {
       useWorktree: false,
       archivedAt: null,
     } as Task);
-    const refused = TaskService.create(
+    const refused = createTask(
       {
         kind: 'in-place-checkout',
         projectId: 'p1',
@@ -359,7 +365,7 @@ describe('TaskService.create', () => {
       useWorktree: false,
       archivedAt: null,
     } as Task);
-    const second = await TaskService.create(
+    const second = await createTask(
       {
         kind: 'in-place-no-git',
         projectId: 'p1',
@@ -375,7 +381,7 @@ describe('TaskService.create', () => {
 
   it('starts the first message of an API task with the unattended instruction, and only then', async () => {
     const API = { startSession: false, source: 'api' } as const;
-    const api = await TaskService.create(
+    const api = await createTask(
       newBranchInput({ contextPrompt: 'Use pnpm.', initialPrompt: 'Go.' }),
       API,
     );
@@ -383,21 +389,21 @@ describe('TaskService.create', () => {
     // Context only, as persisted for /clear and /compact.
     expect(db.contextPrompts[api.task.id]).toBe('Use pnpm.');
 
-    const ui = await TaskService.create(newBranchInput({ initialPrompt: 'Go.' }), UI);
+    const ui = await createTask(newBranchInput({ initialPrompt: 'Go.' }), UI);
     expect(initialPrompts[ui.task.id]).toBe('Go.');
 
     // No first message, nothing to start it with.
-    const bare = await TaskService.create(newBranchInput(), API);
+    const bare = await createTask(newBranchInput(), API);
     expect(initialPrompts[bare.task.id]).toBeUndefined();
   });
 
   it('sets no prompt when there is neither context nor linked items', async () => {
-    const { task } = await TaskService.create(newBranchInput(), UI);
+    const { task } = await createTask(newBranchInput(), UI);
     expect(initialPrompts[task.id]).toBeUndefined();
   });
 
   it('reports the source in telemetry', async () => {
-    await TaskService.create(newBranchInput(), { startSession: false, source: 'api' });
+    await createTask(newBranchInput(), { startSession: false, source: 'api' });
     expect(captured).toContainEqual([
       'task_created',
       { kind: 'worktree-new-branch', source: 'api' },
@@ -409,7 +415,7 @@ describe('TaskService.create', () => {
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
     taskEvents.on('task-changed', on);
     try {
-      await TaskService.create(newBranchInput(), UI);
+      await createTask(newBranchInput(), UI);
     } finally {
       taskEvents.off('task-changed', on);
     }
@@ -418,7 +424,7 @@ describe('TaskService.create', () => {
 
   it('refuses launch options nobody may set as a validation error, before the worktree', async () => {
     await expect(
-      TaskService.create(newBranchInput({ extraArgs: '--settings x' }), UI),
+      createTask(newBranchInput({ extraArgs: '--settings x' }), UI),
     ).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringMatching(/^Extra arguments/),
@@ -427,28 +433,26 @@ describe('TaskService.create', () => {
   });
 
   it('rejects an unknown project', async () => {
-    await expect(TaskService.create(newBranchInput({ projectId: 'nope' }), UI)).rejects.toThrow(
-      /project/i,
-    );
+    await expect(createTask(newBranchInput({ projectId: 'nope' }), UI)).rejects.toThrow(/project/i);
   });
 
   it('starts the session when asked and maps the result', async () => {
     const api = { startSession: true, source: 'api' } as const;
-    const started = await TaskService.create(newBranchInput(), api);
+    const started = await createTask(newBranchInput(), api);
     expect(startTaskSession).toHaveBeenCalledWith(started.task.id);
     expect(started.session).toBe('started');
 
     startTaskSession.mockResolvedValueOnce({ needsTrust: '/repo/app' });
-    const untrusted = await TaskService.create(newBranchInput(), api);
+    const untrusted = await createTask(newBranchInput(), api);
     expect(untrusted.session).toBe('needs-trust');
   });
 });
 
-describe('TaskService.create rollback', () => {
+describe('createTask rollback', () => {
   it('removes a new worktree and its local branch, never published, when the row cannot be saved', async () => {
     fail.saveTask = true;
     await expect(
-      TaskService.create(newBranchInput({ pushRemote: true } as Partial<CreateTaskInput>), UI),
+      createTask(newBranchInput({ pushRemote: true } as Partial<CreateTaskInput>), UI),
     ).rejects.toThrow('disk full');
     expect(worktree.removeWorktree).toHaveBeenCalledWith(
       '/repo/app',
@@ -469,7 +473,7 @@ describe('TaskService.create rollback', () => {
       permissionMode: 'default',
       model: 'default',
     } as CreateTaskInput;
-    await expect(TaskService.create(input, UI)).rejects.toThrow('disk full');
+    await expect(createTask(input, UI)).rejects.toThrow('disk full');
     expect(worktree.removeWorktree).toHaveBeenCalledWith('/repo/app', '/wt/review', 'feature/x', {
       deleteWorktreeDir: true,
       deleteLocalBranch: false,
@@ -483,9 +487,9 @@ describe('TaskService.create rollback', () => {
     const on = ({ projectId }: { projectId: string }) => changed.push(projectId);
     taskEvents.on('task-changed', on);
     try {
-      await expect(
-        TaskService.create(newBranchInput({ contextPrompt: 'Use pnpm.' }), UI),
-      ).rejects.toThrow('disk full');
+      await expect(createTask(newBranchInput({ contextPrompt: 'Use pnpm.' }), UI)).rejects.toThrow(
+        'disk full',
+      );
     } finally {
       taskEvents.off('task-changed', on);
     }
@@ -501,12 +505,12 @@ describe('TaskService.create rollback', () => {
   });
 });
 
-describe('TaskService.create publishing', () => {
+describe('createTask publishing', () => {
   it('publishes a new branch, with its linked issues, once the task exists', async () => {
     worktree.publishBranch.mockImplementationOnce(() => {
       expect(db.tasks).toHaveLength(1);
     });
-    await TaskService.create(
+    await createTask(
       newBranchInput({
         pushRemote: true,
         linkedItems: [{ provider: 'github', id: 7, title: 't', url: 'https://x/7', labels: [] }],
@@ -517,12 +521,12 @@ describe('TaskService.create publishing', () => {
   });
 
   it('publishes nothing unless asked', async () => {
-    await TaskService.create(newBranchInput(), UI);
+    await createTask(newBranchInput(), UI);
     expect(worktree.publishBranch).not.toHaveBeenCalled();
   });
 });
 
-describe('TaskService.delete', () => {
+describe('deleteTask', () => {
   function seedTask(over: Partial<Task> = {}): Task {
     const t = {
       id: 'del',
@@ -543,7 +547,7 @@ describe('TaskService.delete', () => {
 
   it('never deletes a branch Dash did not create', async () => {
     seedTask({ branchCreatedByDash: false });
-    await TaskService.delete('del', {
+    await deleteTask('del', {
       deleteWorktreeDir: true,
       deleteLocalBranch: true,
       deleteRemoteBranch: true,
@@ -557,7 +561,7 @@ describe('TaskService.delete', () => {
 
   it('treats missing flags as false', async () => {
     seedTask({ branchCreatedByDash: true });
-    await TaskService.delete('del', {});
+    await deleteTask('del', {});
     expect(worktree.removeWorktree).toHaveBeenCalledWith('/repo/app', '/wt/x', 'x-abc', {
       deleteWorktreeDir: false,
       deleteLocalBranch: false,
@@ -571,7 +575,7 @@ describe('TaskService.delete', () => {
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
     taskEvents.on('task-changed', on);
     try {
-      await TaskService.delete('del', {
+      await deleteTask('del', {
         deleteWorktreeDir: true,
         deleteLocalBranch: true,
         deleteRemoteBranch: false,
@@ -602,7 +606,7 @@ describe('TaskService.delete', () => {
       portsConfigWatcher.watch('held', '/wt/held');
       openAtRemoval = onWorktree();
     });
-    await TaskService.delete('held', { deleteWorktreeDir: true });
+    await deleteTask('held', { deleteWorktreeDir: true });
     expect(worktree.removeWorktree).toHaveBeenCalledOnce();
     expect(openAtRemoval).toEqual([]);
     expect(onWorktree()).toEqual([]);
@@ -614,7 +618,7 @@ describe('TaskService.delete', () => {
     scratchpadWatcher.note('del', { session_id: 's1', scratchpad_dir: scratch });
     scratchpadWatcher.watch('del');
     expect(folderWatches.open).toContain(scratch);
-    await TaskService.delete('del', {});
+    await deleteTask('del', {});
     expect(scratchpadWatcher.dirFor('del')).toBeNull();
     expect(folderWatches.open).not.toContain(scratch);
   });
@@ -625,7 +629,7 @@ describe('TaskService.delete', () => {
     worktree.removeWorktree.mockImplementationOnce(async () => {
       expect(ptysForTask.killed).toEqual(['shell:del', 'shell:del:2', 'service:del:web']);
     });
-    await TaskService.delete('del', { deleteWorktreeDir: true });
+    await deleteTask('del', { deleteWorktreeDir: true });
     expect(worktree.removeWorktree).toHaveBeenCalledOnce();
     expect(ptysForTask.killed).toEqual(['shell:del', 'shell:del:2', 'service:del:web']);
     expect(liveness.forgetTask).toHaveBeenCalledWith('del');
@@ -636,20 +640,20 @@ describe('TaskService.delete', () => {
     const order: string[] = [];
     removeTaskSession.mockImplementationOnce(async () => void order.push('session'));
     worktree.removeWorktree.mockImplementationOnce(async () => void order.push('worktree'));
-    await TaskService.delete('del', { deleteWorktreeDir: true });
+    await deleteTask('del', { deleteWorktreeDir: true });
     expect(order).toEqual(['session', 'worktree']);
   });
 
   it('leaves an in-place task directory alone', async () => {
     seedTask({ useWorktree: false, path: '/repo/app' });
-    await TaskService.delete('del', { deleteWorktreeDir: true });
+    await deleteTask('del', { deleteWorktreeDir: true });
     expect(worktree.removeWorktree).not.toHaveBeenCalled();
     expect(db.tasks).toEqual([]);
   });
 });
 
-describe('TaskService.deleteProject', () => {
-  it('deletes every task the way TaskService.delete does (archived ones too), then the project', async () => {
+describe('deleteProject', () => {
+  it('deletes every task the way deleteTask does (archived ones too), then the project', async () => {
     const seed = (id: string, over: Partial<Task> = {}) =>
       db.tasks.push({
         id,
@@ -669,7 +673,7 @@ describe('TaskService.deleteProject', () => {
     seed('c', { useWorktree: false, path: '/repo/app' });
     db.tasks.push({ id: 'elsewhere', projectId: 'p2' } as Task);
 
-    await TaskService.deleteProject('p1', { deleteWorktreeDir: true, deleteLocalBranch: true });
+    await deleteProject('p1', { deleteWorktreeDir: true, deleteLocalBranch: true });
 
     expect(removeTaskSession.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c']);
     expect(worktree.removeWorktree).toHaveBeenCalledTimes(2);
@@ -685,17 +689,17 @@ describe('TaskService.deleteProject', () => {
   });
 });
 
-describe('TaskService.archive / restore', () => {
+describe('archiveTask / restore', () => {
   it('stops the session, archives, and emits; restore clears it', async () => {
     db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null } as Task);
     const seen: string[] = [];
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
     taskEvents.on('task-changed', on);
     try {
-      await TaskService.archive('a');
+      await archiveTask('a');
       expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
       expect(db.tasks[0]!.archivedAt).toBe('now');
-      await TaskService.restore('a');
+      await restoreTask('a');
       expect(db.tasks[0]!.archivedAt).toBeNull();
     } finally {
       taskEvents.off('task-changed', on);
@@ -715,9 +719,9 @@ describe('TaskService.archive / restore', () => {
     const dashDir = path.join(dir, '.dash');
     portsConfigWatcher.watch('ported', dir);
     expect(folderWatches.open).toContain(dashDir);
-    await TaskService.archive('ported');
+    await archiveTask('ported');
     expect(folderWatches.open).not.toContain(dashDir);
-    await TaskService.restore('ported');
+    await restoreTask('ported');
     expect(folderWatches.open).toContain(dashDir);
     portsConfigWatcher.unwatch('ported');
   });
@@ -725,13 +729,13 @@ describe('TaskService.archive / restore', () => {
   it("ends the task's shell and service terminals, but leaves the agent pane to the session stop", async () => {
     db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null } as Task);
     ptysForTask.list = ['a', 'shell:a', 'shell:a:2', 'service:a:web'];
-    await TaskService.archive('a');
+    await archiveTask('a');
     expect(ptysForTask.killed).toEqual(['shell:a', 'shell:a:2', 'service:a:web']);
     expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
   });
 });
 
-describe('TaskService and the modules above it', () => {
+describe('the task lifecycle and the modules above it', () => {
   const lifecycle = {
     disposeLanguageServers: vi.fn(async (_worktreePath: string) => {}),
     cancelWizards: vi.fn(async (_taskId: string) => {}),
@@ -744,7 +748,7 @@ describe('TaskService and the modules above it', () => {
 
   it("archiving a task stops its worktree's language servers", async () => {
     db.tasks.push({ id: 'a', projectId: 'p1', path: '/wt/a', archivedAt: null } as Task);
-    await TaskService.archive('a');
+    await archiveTask('a');
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/a');
     expect(lifecycle.cancelWizards).not.toHaveBeenCalled();
   });
@@ -759,7 +763,7 @@ describe('TaskService and the modules above it', () => {
       useWorktree: true,
       archivedAt: null,
     } as Task);
-    await TaskService.delete('del', {});
+    await deleteTask('del', {});
     expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/x');
     expect(lifecycle.cancelWizards).toHaveBeenCalledWith('del');
   });

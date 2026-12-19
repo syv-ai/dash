@@ -9,12 +9,12 @@ import { PortsSetupWizard } from './PortsSetupWizard';
 import {
   detectPortsNeed,
   buildPortsSetupPrompt,
-  WorkspacePortsRuntime,
+  getTaskPorts,
   portsConfigWatcher,
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
-import { TaskService } from '@main/services/tasks';
+import { createTask } from '@main/services/tasks';
 import { toastRenderer } from '@main/utils/toast';
 import type { WizardFeatureId } from '@shared/wizards';
 
@@ -79,7 +79,7 @@ function setupStart(args: { taskId: string; projectId: string }): StartOpts {
     createWizard: (io) =>
       new PortsSetupWizard(args.taskId, args.projectId, io, {
         portsEvents: portsConfigWatcher.events,
-        getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
+        getPortCount: async (tid: string) => getTaskPorts(tid).length,
         restartAllForTask: async (tid: string) => {
           const win = mainWindow();
           if (win) sendTo(win, 'ports:restartRequested', { taskId: tid });
@@ -100,7 +100,7 @@ async function handleMigrate(args: {
   const project = DatabaseService.getProjects().find((p) => p.id === args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
 
-  const { task } = await TaskService.create(
+  const { task } = await createTask(
     {
       kind: 'worktree-new-branch',
       projectId: project.id,
