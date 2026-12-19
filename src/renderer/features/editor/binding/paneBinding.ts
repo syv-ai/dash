@@ -4,6 +4,7 @@ import { appearanceExtension, type AppearanceContext } from './extensions/appear
 import { blameExtension, type BlameContext } from './extensions/blame';
 import { bufferExtension, saveActionExtension, type SaveContext } from './extensions/buffer';
 import { contextClickExtension } from './extensions/contextClick';
+import { cursorBlinkExtension } from './extensions/cursorBlink';
 import { focusTargetExtension } from './extensions/focusTarget';
 import { modelsExtension, type ModelsContext } from './extensions/models';
 import { railExtension } from './extensions/rail';
@@ -45,6 +46,7 @@ export function createPaneBinding(layers: readonly LayerExtension[] = []) {
     rail,
     contextClick,
     focusTargetExtension(),
+    cursorBlinkExtension(),
     ...layers.map((extension) => onPart(extension, (ctx: PaneContext) => ctx.layer)),
   ]);
   return { controller, models, buffer, blame, rail, contextClick };

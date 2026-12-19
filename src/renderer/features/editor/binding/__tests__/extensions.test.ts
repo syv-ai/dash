@@ -4,6 +4,7 @@ import { EditorController, type EditorExtension } from '../EditorController';
 import { refForView } from '../extensions/blame';
 import { bufferExtension, saveActionExtension } from '../extensions/buffer';
 import { contextClickExtension } from '../extensions/contextClick';
+import { cursorBlinkExtension } from '../extensions/cursorBlink';
 import { railExtension } from '../extensions/rail';
 import { revealRangeExtension } from '../extensions/revealRange';
 
@@ -144,5 +145,36 @@ describe('refForView', () => {
     const pr = { kind: 'pr', provider: 'github', number: 1, base: 'b', head: 'h' } as const;
     expect(refForView(pr)).toBe('h');
     expect(refForView({ ...pr, live: true })).toBeNull();
+  });
+});
+
+describe('the cursor', () => {
+  it('holds still until focused, blinks a while after a focus or a move, then holds still again', () => {
+    vi.useFakeTimers();
+    try {
+      const after = (ms: number, fn: () => void) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      };
+      const { widget } = bound(cursorBlinkExtension(after), {});
+      expect(widget.modified.options).toEqual([{ cursorBlinking: 'solid' }]);
+      widget.modified.fire('focusEditorText');
+      expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'blink' });
+      vi.advanceTimersByTime(9_000);
+      widget.modified.fire('changeCursorPosition');
+      vi.advanceTimersByTime(9_000);
+      expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'blink' });
+      vi.advanceTimersByTime(1_000);
+      expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'solid' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves no listener once the widget goes', () => {
+    const { widget, controller } = bound(cursorBlinkExtension(), {});
+    controller.dispose();
+    expect(widget.modified.listeners('focusEditorText')).toBe(0);
+    expect(widget.original.listeners('changeCursorPosition')).toBe(0);
   });
 });

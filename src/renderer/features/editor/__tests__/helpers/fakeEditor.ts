@@ -240,6 +240,12 @@ export class FakeCodeEditor {
   onDidChangeModel = (l: Listener) => this.events.on('changeModel', l);
   onDidChangeModelContent = (l: Listener) => this.events.on('changeModelContent', l);
   onDidChangeCursorPosition = (l: Listener) => this.events.on('changeCursorPosition', l);
+  onDidFocusEditorText = (l: Listener) => this.events.on('focusEditorText', l);
+  /** Each `updateOptions` given, in order. */
+  readonly options: unknown[] = [];
+  updateOptions(options: unknown) {
+    this.options.push(options);
+  }
 
   createDecorationsCollection(initial: FakeDecoration[] = []) {
     let mine: FakeDecoration[] = [...initial];

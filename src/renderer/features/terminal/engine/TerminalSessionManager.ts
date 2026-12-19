@@ -34,12 +34,11 @@ import {
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
-import { bus, ipc, openLink } from '@renderer/platform';
-import { os } from '@renderer/lib';
+import { bus, clock, ipc, openLink } from '@renderer/platform';
+import { CursorBlink, os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
-import { CursorBlink } from './cursorBlink';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -188,9 +187,12 @@ export class TerminalSessionManager {
       },
     });
 
-    this.cursorBlink = new CursorBlink((blink) => {
-      this.terminal.options.cursorBlink = blink;
-    });
+    this.cursorBlink = new CursorBlink(
+      (blink) => {
+        this.terminal.options.cursorBlink = blink;
+      },
+      (ms, fn) => clock.after(ms, fn),
+    );
     this.fitAddon = new FitAddon();
     this.searchAddon = new SearchAddon();
 

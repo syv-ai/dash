@@ -4,6 +4,7 @@
 
 export { cn } from './cn';
 export { cycleStep } from './cycle';
+export { CursorBlink } from './cursorBlink';
 export { isFixPage } from '@shared/fixPages';
 export type { FixPage } from '@shared/fixPages';
 export { rankMatches, replaceToken } from './completion';
