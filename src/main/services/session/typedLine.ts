@@ -1,51 +1,68 @@
 /*
- * The line a person is typing into an agent PTY, read from its keystrokes:
+ * The prompt a person is typing into an agent PTY, read from its keystrokes:
  * enough to tell a slash command they submitted by hand. Only what the input
- * says for certain is kept: a key that moves the cursor or edits the line in
- * ways the keystrokes don't show (an arrow, Ctrl+U, a TUI shortcut) drops
- * the line, so a command is missed rather than one invented.
+ * says for certain is kept: a key that moves the cursor or edits the prompt
+ * in ways the keystrokes don't show (an arrow, Ctrl+U, a TUI shortcut) drops
+ * it, so a command is missed rather than one invented. Enter (CR) submits; a
+ * newline inside a bracketed paste, and Shift+Enter (Dash's terminal sends
+ * LF for it), stay in the prompt, as Claude Code keeps them.
  */
 
-/** Longer than any command looked for; a longer line is prose, not one. */
+/** Longer than any command looked for; a longer prompt is prose, not one. */
 const MAX_LINE = 256;
 
-// A bracketed paste's markers frame the pasted text, which stays.
-// eslint-disable-next-line no-control-regex
-const PASTE_MARKS = /\x1b\[20[01]~/g;
+const PASTE_START = '\x1b[200~';
+const PASTE_END = '\x1b[201~';
 // Any other escape sequence: `ESC [` and its parameters, `ESC O` and a key, or ESC and one character.
 // eslint-disable-next-line no-control-regex
 const ESCAPE = /^\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O.|.)?/s;
 
-/** The line typed so far and the lines `data` submitted, from `line` before it. */
-export function typedLines(line: string, data: string): { line: string; submitted: string[] } {
+/** The prompt typed so far, and whether a bracketed paste is still arriving. */
+export interface Typing {
+  line: string;
+  pasting: boolean;
+}
+
+export const NO_TYPING: Typing = { line: '', pasting: false };
+
+/** The typing after `data`, and the prompts it submitted. */
+export function typedLines(typing: Typing, data: string): { typing: Typing; submitted: string[] } {
   const submitted: string[] = [];
-  const text = data.replace(PASTE_MARKS, '');
-  let current = line;
+  let { line, pasting } = typing;
+  const add = (text: string) => (line = (line + text).slice(0, MAX_LINE));
   let at = 0;
-  while (at < text.length) {
-    const escape = ESCAPE.exec(text.slice(at));
+  while (at < data.length) {
+    if (data.startsWith(PASTE_START, at) || data.startsWith(PASTE_END, at)) {
+      pasting = data.startsWith(PASTE_START, at);
+      at += PASTE_START.length;
+      continue;
+    }
+    const escape = ESCAPE.exec(data.slice(at));
     if (escape) {
-      current = '';
+      line = '';
       at += escape[0].length;
       continue;
     }
-    const ch = text.charAt(at);
+    const ch = data.charAt(at);
     at += 1;
-    if (ch === '\r' || ch === '\n') {
-      submitted.push(current);
-      current = '';
+    if (ch === '\r' && !pasting) {
+      submitted.push(line);
+      line = '';
+    } else if (ch === '\r' || ch === '\n') {
+      add('\n');
     } else if (ch === '\x7f' || ch === '\b') {
-      current = current.slice(0, -1);
+      line = line.slice(0, -1);
     } else if (ch < ' ' && ch !== '\t') {
-      current = '';
+      line = '';
     } else {
-      current = (current + ch).slice(0, MAX_LINE);
+      add(ch);
     }
   }
-  return { line: current, submitted };
+  return { typing: { line, pasting }, submitted };
 }
 
-/** Whether a submitted line is Claude Code's remote-control command (`/remote-control` or its `/rc`). */
-export function isRemoteControlCommand(line: string): boolean {
-  return /^\/(?:remote-control|rc)(?:\s|$)/.test(line.trim());
+/** Whether a submitted prompt is Claude Code's remote-control command
+ *  (`/remote-control` or its `/rc`), alone on its line. */
+export function isRemoteControlCommand(prompt: string): boolean {
+  return /^\/(?:remote-control|rc)(?:[ \t][^\n]*)?$/.test(prompt.trim());
 }

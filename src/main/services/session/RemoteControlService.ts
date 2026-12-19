@@ -2,7 +2,7 @@ import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-import { isRemoteControlCommand, typedLines } from './typedLine';
+import { isRemoteControlCommand, NO_TYPING, type Typing, typedLines } from './typedLine';
 
 const MAX_BUFFER = 8 * 1024;
 const WATCH_TIMEOUT = 15_000;
@@ -23,14 +23,21 @@ interface Watcher {
 export class RemoteControlService {
   private states = new Map<string, RemoteControlState>();
   private watchers = new Map<string, Watcher>();
-  // Each agent PTY's line being typed (`typedLines`).
-  private typing = new Map<string, string>();
+  // Each agent PTY's prompt being typed (`typedLines`).
+  private typing = new Map<string, Typing>();
 
-  startWatching(ptyId: string): void {
+  /** Watch a PTY's output for the link: after Dash's own enable, whose dialog
+   *  waits on it, or (`byHand`) a command the person typed, which may have
+   *  been refused, cancelled or mistyped, so its timeout says nothing. */
+  startWatching(ptyId: string, { byHand = false }: { byHand?: boolean } = {}): void {
     // Clear any existing watcher
     this.stopWatching(ptyId);
 
     const timer = setTimeout(() => {
+      if (byHand) {
+        this.stopWatching(ptyId);
+        return;
+      }
       // `/remote-control` printed no claude.ai/code URL Dash recognises.
       reportFindings(
         'remote-control',
@@ -46,15 +53,15 @@ export class RemoteControlService {
     this.watchers.set(ptyId, { buffer: '', timer });
   }
 
-  /** Keystrokes into an agent PTY: a `/remote-control` submitted by hand is
-   *  watched for its URL as Dash's own enable is (whose typed `/rc` this
-   *  hears too, already watched). */
+  /** Every write into an agent PTY: a `/remote-control` submitted by hand is
+   *  watched for its link. Dash's own enable writes its `/rc` here too, already
+   *  watched; a session that has its link is left as it is. */
   onPtyInput(ptyId: string, data: string): void {
-    const { line, submitted } = typedLines(this.typing.get(ptyId) ?? '', data);
-    this.typing.set(ptyId, line);
-    if (submitted.some(isRemoteControlCommand) && !this.watchers.has(ptyId)) {
-      this.startWatching(ptyId);
-    }
+    const { typing, submitted } = typedLines(this.typing.get(ptyId) ?? NO_TYPING, data);
+    this.typing.set(ptyId, typing);
+    if (!submitted.some(isRemoteControlCommand)) return;
+    if (this.watchers.has(ptyId) || this.states.get(ptyId)?.active) return;
+    this.startWatching(ptyId, { byHand: true });
   }
 
   onPtyData(ptyId: string, data: string): void {

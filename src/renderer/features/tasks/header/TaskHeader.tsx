@@ -72,6 +72,7 @@ export function TaskHeader({
   const billedPerToken = useTaskBilledPerToken(task.id);
   const branchPrs = useBranchPrs(task.id);
   const remoteControl = useRuntime((s) => s.remoteControlStates[task.id]);
+  const remoteControlOn = !!remoteControl?.active;
   const commitGraphChord = useChord('git.commitGraph');
   const taskSidebarKeys = useChordKeys('task.toggleSidebar');
   const showTokens = useSettings((s) => s.showTaskTokens);
@@ -222,7 +223,7 @@ export function TaskHeader({
             <DropdownMenuItem onSelect={onEnableRemoteControl}>
               <Globe size={13} strokeWidth={1.8} />
               Remote control
-              {remoteControl && <DropdownMenuShortcut>On</DropdownMenuShortcut>}
+              {remoteControlOn && <DropdownMenuShortcut>On</DropdownMenuShortcut>}
             </DropdownMenuItem>
             {project.isGitRepo && (
               <DropdownMenuItem onSelect={onShowCommitGraph}>

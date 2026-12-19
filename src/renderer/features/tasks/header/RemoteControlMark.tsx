@@ -16,7 +16,8 @@ export function RemoteControlMark({ state }: { state: RemoteControlState }) {
         lines: [{ label: 'Link', value: state.url }],
       }}
     >
-      <Badge role="img" aria-label="Remote control on" tone="bare" size="icon">
+      {/* Focusable, so the keyboard reaches its tooltip. */}
+      <Badge role="img" aria-label="Remote control on" tone="bare" size="icon" tabIndex={0}>
         <Globe size={14} strokeWidth={1.8} className="text-state-idle" />
       </Badge>
     </Tooltip>
