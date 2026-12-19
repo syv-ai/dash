@@ -4,7 +4,7 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ## Rules
 
-- **One client, in main.** `TelemetryService` (posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events in `RENDERER_EVENTS` (`rendererEvents.ts`), each with its own properties: fixed enums, and counts main buckets itself. Any other property is stripped and a value off its schema drops the event, so no string the renderer makes up reaches PostHog.
+- **One client, in main.** `telemetryService` (`TelemetryService.ts`, posthog-node) owns the PostHog client, the opt-out and the allowlists. The renderer only forwards events through `telemetry:capture` (`src/renderer/platform/telemetry.ts`), and main accepts only the events in `RENDERER_EVENTS` (`rendererEvents.ts`), each with its own properties: fixed enums, and counts main buckets itself. Any other property is stripped and a value off its schema drops the event, so no string the renderer makes up reaches PostHog.
 - **Shape and counts, never content.** No prompts, code, file names, paths, branch or repo names, tool input, error text from Claude Code. Durations are coarse buckets. Free text that has to go (an exception message or stack) is scrubbed first (`telemetryScrub.ts`: paths become `<path>`, tokens and email addresses `<redacted>`; a failed command keeps only its program, and a branch or task name Dash quotes becomes `<name>`).
 - **Allowlisted.** An event or property missing from `ALLOWED_EVENTS` / `ALLOWED_PROPERTIES` is dropped silently. Adding one means adding it there and here.
 - **Opt-out wins.** Settings → Telemetry → "Send anonymous usage data" (`telemetry.json` in userData) and `TELEMETRY_ENABLED=false` turn everything off.
@@ -146,7 +146,7 @@ Memory was RSS until 2026-11-28; since then macOS counts the physical footprint 
 
 | Event                | When                                                                                                                 | Properties                            |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `$exception`         | PostHog error tracking, via `TelemetryService.captureException` (posthog-node parses the stack)                      | `source`, `channel` (IPC), `severity` |
+| `$exception`         | PostHog error tracking, via `telemetryService.captureException` (posthog-node parses the stack)                      | `source`, `channel` (IPC), `severity` |
 | `ipc_failed`         | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees     | `channel`, `error_code`               |
 | `git_host_abandoned` | git's utility process dies twice in a row before answering, and git runs in main for the rest of the run; once a run |                                       |
 
