@@ -157,6 +157,23 @@ interface Hint extends HintAnchor {
   keys: readonly string[];
 }
 
+/**
+ * One hint per chord: where two controls on screen share one (the task
+ * sidebar's header button and its folded rail), the smallest keeps it, the
+ * button a press means rather than a surface around it.
+ */
+export function onePerChord<T extends { keys: readonly string[]; area: number }>(
+  hints: readonly T[],
+): T[] {
+  const kept = new Map<string, T>();
+  for (const hint of hints) {
+    const chord = hint.keys.join(' ');
+    const held = kept.get(chord);
+    if (!held || hint.area < held.area) kept.set(chord, hint);
+  }
+  return [...kept.values()];
+}
+
 function placeHints(): Hint[] {
   const screen: HintScreen = {
     layer: topLayer(),
@@ -164,14 +181,15 @@ function placeHints(): Hint[] {
     width: window.innerWidth,
     height: window.innerHeight,
   };
-  const hints: Hint[] = [];
+  const hints: (Hint & { area: number })[] = [];
   for (const [el, latest] of targets) {
     const keys = latest.current;
     if (!keys?.length) continue;
     const at = hintPlace(el, screen);
-    if (at) hints.push({ id: idOf(el), keys, ...at });
+    const { width, height } = el.getBoundingClientRect();
+    if (at) hints.push({ id: idOf(el), keys, area: width * height, ...at });
   }
-  return hints;
+  return onePerChord(hints);
 }
 
 /**

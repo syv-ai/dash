@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hintPlace, spreadHints, type HintScreen, type HintTarget } from '../shortcut-hints';
+import {
+  hintPlace,
+  onePerChord,
+  spreadHints,
+  type HintScreen,
+  type HintTarget,
+} from '../shortcut-hints';
 
 /*
  * Which controls show their shortcut while the reveal key is held, read off
@@ -124,5 +130,14 @@ describe('spreadHints', () => {
     expect(b!.x + 15).toBeLessThanOrEqual(396);
     expect(a!.x + 15).toBeLessThanOrEqual(b!.x - 15 - 4);
     expect(spreadHints([box(3, 3)], 400, 300)[0]).toEqual({ x: 19, y: 17 });
+  });
+});
+
+describe('onePerChord', () => {
+  it('keeps one hint per chord, on the smallest control that has it', () => {
+    const rail = { keys: ['⌘', '⌥', 'B'], area: 40 * 600 };
+    const button = { keys: ['⌘', '⌥', 'B'], area: 24 * 24 };
+    const other = { keys: ['⌘', 'B'], area: 24 * 24 };
+    expect(onePerChord([rail, other, button])).toEqual([button, other]);
   });
 });
