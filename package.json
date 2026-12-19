@@ -8,10 +8,10 @@
   "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "concurrently --passthrough-arguments --kill-others-on-fail -n main,renderer -c blue,green \"pnpm dev:main {@}\" \"pnpm dev:renderer\"",
-    "dev:main": "tsc -p tsconfig.main.json && electron . --dev",
+    "dev:main": "node scripts/build/pruneDist.mjs && tsc -p tsconfig.main.json && electron . --dev",
     "dev:renderer": "vite",
     "build": "pnpm build:main && pnpm build:renderer",
-    "build:main": "tsc -p tsconfig.main.json",
+    "build:main": "node scripts/build/pruneDist.mjs && tsc -p tsconfig.main.json",
     "build:renderer": "vite build",
     "rebuild": "electron-rebuild -f -w node-pty,better-sqlite3",
     "package:mac": "pnpm build && electron-builder --mac",

@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pruneDist } from '../build/pruneDist.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -20,6 +21,7 @@ export const electronBin = () => createRequire(import.meta.url)('electron');
 
 /** Compile main into dist/main, which an instance and seedDb.cjs run. */
 export function buildMain() {
+  pruneDist();
   execFileSync(join(ROOT, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.main.json'], {
     cwd: ROOT,
     stdio: 'inherit',
