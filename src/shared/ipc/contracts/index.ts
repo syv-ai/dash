@@ -8,13 +8,16 @@ import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
 import { diffCommentsContract } from './diffComments';
 import { drawerTabsContract } from './drawerTabs';
+import { editorContract } from './editor';
 import { eventsContract } from './events';
+import { gitContract } from './git';
 import { githubContract } from './github';
 import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
 import { portsContract } from './ports';
 import { projectContract } from './project';
+import { ptyContract } from './pty';
 import { scaffoldContract } from './scaffold';
 import { serviceContract } from './service';
 import { sessionContract } from './session';
@@ -41,13 +44,16 @@ export const contract = {
   ...devMemoryContract,
   ...diffCommentsContract,
   ...drawerTabsContract,
+  ...editorContract,
   ...eventsContract,
+  ...gitContract,
   ...githubContract,
   ...linksContract,
   ...lspContract,
   ...memoryContract,
   ...portsContract,
   ...projectContract,
+  ...ptyContract,
   ...scaffoldContract,
   ...serviceContract,
   ...sessionContract,
@@ -81,13 +87,16 @@ export {
   devMemoryContract,
   diffCommentsContract,
   drawerTabsContract,
+  editorContract,
   eventsContract,
+  gitContract,
   githubContract,
   linksContract,
   lspContract,
   memoryContract,
   portsContract,
   projectContract,
+  ptyContract,
   scaffoldContract,
   serviceContract,
   sessionContract,
