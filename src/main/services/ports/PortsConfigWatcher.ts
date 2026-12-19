@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
-import type { StoredTask } from '@shared/types';
+import type { Project, StoredTask } from '@shared/types';
 import { DatabaseService } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
@@ -14,6 +14,9 @@ export interface PortsConfigEventMap {
   /** An invalid ports.json was read; nothing was applied. */
   'ports:configError': [{ taskId: string; errors: string[] }];
 }
+
+/** What the watcher reads of a task to decide whether to follow it. */
+type FollowedTask = Pick<StoredTask, 'id' | 'projectId' | 'path' | 'useWorktree' | 'archivedAt'>;
 
 // ports.json changes rarely; this also absorbs editors' several events per save.
 const DEBOUNCE_MS = 2000;
@@ -75,25 +78,29 @@ export class PortsConfigWatcher {
     this.watches.set(taskId, close);
   }
 
-  /** At startup: watch the ports config of every live worktree task in an unarchived project, as the watches don't outlive a run. */
+  /** At startup: follow the ports config of every task, as the watches don't outlive a run. */
   start(): void {
     for (const project of this.db.getProjects()) {
-      if (project.archivedAt) continue;
-      for (const task of this.db.getTasks(project.id)) this.followTask(task);
+      for (const task of this.db.getTasks(project.id)) this.follow(task, project);
     }
   }
 
   /**
-   * Watch the task's ports config while it is a live worktree task whose
-   * folder is there, and close its watch otherwise: the one rule for the
-   * start, a restore and an adopt.
+   * Watch the task's ports config while it is a live worktree task in an
+   * unarchived project whose folder is there, and close its watch otherwise:
+   * the one rule for the start, a restore and an adopt.
    */
-  followTask(task: Pick<StoredTask, 'id' | 'path' | 'useWorktree' | 'archivedAt'>): void {
-    if (task.useWorktree && !task.archivedAt && fs.existsSync(task.path)) {
-      this.watch(task.id, task.path);
-    } else {
-      this.unwatch(task.id);
-    }
+  followTask(task: FollowedTask): void {
+    this.follow(
+      task,
+      this.db.getProjects().find((p) => p.id === task.projectId),
+    );
+  }
+
+  private follow(task: FollowedTask, project: Pick<Project, 'archivedAt'> | undefined): void {
+    const live = project && !project.archivedAt && task.useWorktree && !task.archivedAt;
+    if (live && fs.existsSync(task.path)) this.watch(task.id, task.path);
+    else this.unwatch(task.id);
   }
 
   /** Close the task's watch (an archive); a later `watch` arms it again. */

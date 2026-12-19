@@ -120,6 +120,27 @@ describe('PortsConfigWatcher lifecycle', () => {
     expect(heard).toEqual(['live']);
   }, 15_000);
 
+  it("follows a restored or adopted task only while its project isn't archived", async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    db.projects = [
+      { id: 'p1', archivedAt: null },
+      { id: 'p2', archivedAt: 'then' },
+    ];
+    const task = { path: worktree, useWorktree: true, archivedAt: null };
+    watcher.followTask({ ...task, id: 'live', projectId: 'p1' });
+    watcher.followTask({ ...task, id: 'shelved', projectId: 'p2' });
+    await settleWatch();
+
+    const heard: string[] = [];
+    const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
+    watcher.events.on('ports:config', handler);
+    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
+    await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
+    watcher.events.off('ports:config', handler);
+    expect(heard).toEqual(['live']);
+  }, 15_000);
+
   it('ignores other files in .dash/', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
