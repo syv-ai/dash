@@ -7,8 +7,13 @@ import {
   type ZoneTarget,
 } from '@renderer/features/editor';
 import { EASE, MOTION_MS } from '@renderer/lib';
-import type { DiffComment } from '@shared/diffComments';
-import type { LineRange } from '@shared/lineRange';
+import {
+  FILE_LINE,
+  type DiffComment,
+  type FileComment,
+  type LineComment,
+} from '@shared/diffComments';
+import type { ComposeTarget } from '@renderer/features/editor';
 
 /** A bubble's fade (in as it opens, out as it folds), inside the editor's
  *  view zone that grows over `MOTION_MS.slow`. */
@@ -31,17 +36,26 @@ export interface ViewzoneGroup {
    *  moves its lines, so its zone, its fold and its bubble's node stay (a
    *  moved comment never replays its entrance). */
   key: string;
+  /** Its comments' first line; `FILE_LINE` for the comments on the whole file. */
   anchorLine: number;
   comments: DiffComment[];
 }
 
-const older = (a: DiffComment, b: DiffComment) =>
+/** The group of comments on the whole file: no tail, gutter icon, band or fold. */
+export const isFileGroup = (g: Pick<ViewzoneGroup, 'anchorLine'>): boolean =>
+  g.anchorLine === FILE_LINE;
+
+/** A zone's place among those after its line: the file's group's first. */
+const ordinalOf = (anchorLine: number): number | undefined =>
+  anchorLine === FILE_LINE ? 0 : undefined;
+
+const older = <C extends DiffComment>(a: C, b: C): C =>
   a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id) ? a : b;
 
 /** One group per IDENTICAL (startLine, endLine), in line order: a partial
  *  overlap does not stack. */
-export function anchorGroups(live: readonly DiffComment[]): ViewzoneGroup[] {
-  const byLines = new Map<string, DiffComment[]>();
+export function anchorGroups(live: readonly LineComment[]): ViewzoneGroup[] {
+  const byLines = new Map<string, LineComment[]>();
   for (const c of live) {
     const lines = `${c.startLine}:${c.endLine}`;
     const list = byLines.get(lines);
@@ -57,20 +71,38 @@ export function anchorGroups(live: readonly DiffComment[]): ViewzoneGroup[] {
     .sort((a, b) => a.anchorLine - b.anchorLine);
 }
 
+/** Every bubble group of a file: its comments on the whole file in one
+ *  group ahead of the rest, then those on lines (`anchorGroups`). */
+export function zoneGroups(
+  onFile: readonly FileComment[],
+  live: readonly LineComment[],
+): ViewzoneGroup[] {
+  const groups = anchorGroups(live);
+  if (onFile.length === 0) return groups;
+  return [
+    { key: onFile.reduce(older).id, anchorLine: FILE_LINE, comments: [...onFile] },
+    ...groups,
+  ];
+}
+
 /** The line a bubble's zone sits after: the one above its first line (0: above the file's first). */
 export const zoneAfter = (firstLine: number): number => Math.max(0, firstLine - 1);
 
 /** A fresh draft's zone key: a zone of its own. (An edit's draft rides on
  *  its comment's group's zone, so the two crossfade in place.) */
-export function draftKey(range: LineRange | null): string | null {
-  return range ? `draft:${range.start}:${range.end}` : null;
+export function draftKey(range: ComposeTarget | null): string | null {
+  if (!range) return null;
+  return range === 'file' ? 'draft:file' : `draft:${range.start}:${range.end}`;
 }
+
+/** The line a fresh draft's zone sits after. */
+const draftAnchor = (range: ComposeTarget): number => (range === 'file' ? FILE_LINE : range.start);
 
 /** What the zones reserve room for, as of the render now in the page. */
 export interface ZoneWants {
   groups: readonly ViewzoneGroup[];
-  /** The composer's lines, or null while it is closed. */
-  pendingRange: LineRange | null;
+  /** The composer's lines (or the whole file), or null while it is closed. */
+  pendingRange: ComposeTarget | null;
   /** The comment the composer edits, or null for a fresh one. */
   editingId: string | null;
   /** The comments are anchored to line numbers, not to the text (a commit's,
@@ -177,6 +209,7 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
       targets.set(group.key, {
         key: group.key,
         afterLineNumber: zoneAfter(group.anchorLine),
+        ordinal: ordinalOf(group.anchorLine),
         height: collapsed.get().has(group.key) ? 0 : Math.max(bubble, draft) + PAD_PX,
         isDraft: false,
       });
@@ -186,7 +219,8 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
     if (pendingRange && fresh && !editingId) {
       targets.set(fresh, {
         key: fresh,
-        afterLineNumber: zoneAfter(pendingRange.start),
+        afterLineNumber: zoneAfter(draftAnchor(pendingRange)),
+        ordinal: ordinalOf(draftAnchor(pendingRange)),
         height: (zones.measured(INNER, fresh) ?? INITIAL_DRAFT_HEIGHT_PX) + PAD_PX,
         isDraft: true,
       });

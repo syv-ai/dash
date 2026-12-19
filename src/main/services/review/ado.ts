@@ -45,6 +45,12 @@ import {
 import { adoForkBranchUrl, adoForkHead, fetchAdoForkHead } from './adoFork';
 import { adoAuthFailure } from './forgeErrors';
 import { reviewVerdict } from '@shared/prVerdict';
+import {
+  isFileComment,
+  isOnLines,
+  type DiffCommentLines,
+  type NoLines,
+} from '@shared/diffComments';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -550,20 +556,28 @@ const ACTIVE = 1;
 const CLOSED = 4;
 const TEXT = 1;
 
-/** A new thread on lines `startLine`–`endLine` of the PR's (right) side. */
+/** Where a new thread sits: lines `startLine`–`endLine` of the PR's (right)
+ *  side, with the length of the last of them, or the file as a whole. */
+export type AdoThreadAnchor = (DiffCommentLines & { lastLineLength: number }) | NoLines;
+
+/** A new thread on lines of the PR's (right) side, or on the file as a whole
+ *  (a thread context with no positions). */
 export function adoThreadBody(
-  c: { path: string; startLine: number; endLine: number; body: string },
-  at: { iteration: number; changeTrackingId?: number; lastLineLength: number },
+  c: { path: string; body: string } & AdoThreadAnchor,
+  at: { iteration: number; changeTrackingId?: number },
 ): Record<string, unknown> {
+  const filePath = `/${c.path.replace(/^\/+/, '')}`;
   return {
     comments: [{ parentCommentId: 0, content: c.body, commentType: TEXT }],
     status: ACTIVE,
-    threadContext: {
-      filePath: `/${c.path.replace(/^\/+/, '')}`,
-      rightFileStart: { line: c.startLine, offset: 1 },
-      // ADO's own whole-line comments end one past the last character.
-      rightFileEnd: { line: c.endLine, offset: at.lastLineLength + 1 },
-    },
+    threadContext: isFileComment(c)
+      ? { filePath }
+      : {
+          filePath,
+          rightFileStart: { line: c.startLine, offset: 1 },
+          // ADO's own whole-line comments end one past the last character.
+          rightFileEnd: { line: c.endLine, offset: c.lastLineLength + 1 },
+        },
     ...(at.changeTrackingId !== undefined
       ? {
           pullRequestThreadContext: {
@@ -1122,19 +1136,23 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           tracking = changeTrackingIds(pages);
         }
         const lines = new Map<string, string[]>();
-        for (const c of s.comments) {
-          if (!lines.has(c.path)) {
-            const text = await deps.showFile(ctx.cwd, head, c.path).catch(() => '');
-            lines.set(c.path, text.split('\n'));
+        const lineLength = async (path: string, line: number) => {
+          if (!lines.has(path)) {
+            const text = await deps.showFile(ctx.cwd, head, path).catch(() => '');
+            lines.set(path, text.split('\n'));
           }
-          const lastLineLength = lines.get(c.path)![c.endLine - 1]?.length ?? 0;
+          return lines.get(path)![line - 1]?.length ?? 0;
+        };
+        for (const c of s.comments) {
+          const anchored: AdoThreadAnchor = isOnLines(c)
+            ? { ...c, lastLineLength: await lineLength(c.path, c.endLine) }
+            : c;
           await deps.request(ado, `${at}/threads`, {
             method: 'POST',
-            body: adoThreadBody(c, {
-              iteration,
-              changeTrackingId: tracking.get(c.path),
-              lastLineLength,
-            }),
+            body: adoThreadBody(
+              { path: c.path, body: c.body, ...anchored },
+              { iteration, changeTrackingId: tracking.get(c.path) },
+            ),
           });
           posted.push(c.draftId);
         }

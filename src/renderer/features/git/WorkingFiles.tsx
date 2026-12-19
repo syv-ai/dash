@@ -1,5 +1,5 @@
-import { errorText } from '@renderer/lib';
-import { useMemo, useState, type ReactNode } from 'react';
+import { cn, errorText, searchFiles, type TextRange } from '@renderer/lib';
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
   EmptyState,
@@ -9,16 +9,22 @@ import {
   PopoverTrigger,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
+import { SearchField } from '@renderer/ui/blocks';
+import { useScrollKeptHidden } from '@renderer/ui/hooks';
 import {
   AllFilesSwitch,
+  FileSearchResults,
   FilesTopRow,
   FileTree,
   RepoTree,
   TreeHeader,
   TreeTally,
+  type FileHitRow,
 } from '@renderer/features/files/views';
 import {
   buildTree,
+  describeSearchCount,
+  useFileContentSearch,
   type FileBadges,
   type FolderTally,
   type ItemRow,
@@ -41,7 +47,8 @@ import {
   type StageAction,
 } from './changeSections';
 import { runStage, stageAct } from './stageAct';
-import { LIST_ACT, useChordKeys } from '@renderer/state/keyboard';
+import { LIST_ACT, useChordKeys, useListSearch } from '@renderer/state/keyboard';
+import { filesSearchSource } from './filesSearch';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange } from '@shared/git';
@@ -85,9 +92,15 @@ interface WorkingFilesProps {
   repo: RepoView;
   /** Where the sync text's ahead / behind counts lead. */
   syncLinks: SyncLinks;
+  /** Open a file at a line its text matched, the match selected. */
+  onOpenMatch: (path: string, range: TextRange, opts?: OpenOptions) => void;
+  /** What the search box holds: while it holds text, the hits stand in for the tree. */
+  query: string;
+  onQuery: (text: string) => void;
 }
 
 const NO_FILES: readonly FileChange[] = [];
+const NO_LISTING: RepoListing = { files: [], dirs: [] };
 
 /**
  * Normal mode's Files: a top row with where the branch stands against its
@@ -109,11 +122,14 @@ export function WorkingFiles({
   canOpenToSide,
   repo,
   syncLinks,
+  onOpenMatch,
+  query,
+  onQuery,
 }: WorkingFilesProps) {
   const read = useGitStatus(repo.git ? cwd : null);
   const gitStatus = read.data ?? null;
   const fresh = !read.stale;
-  const changedOnly = scope === 'changed';
+  const changedOnly = repo.git && scope === 'changed';
   const working = repo.git && view.kind === 'working';
   const files = gitStatus?.files ?? NO_FILES;
   const merged = useMemo(() => oneChangePerPath(files), [files]);
@@ -121,23 +137,125 @@ export function WorkingFiles({
   // at another view, that view's.
   const shown = changedOnly || working ? merged : repo.changedFiles;
   const tally = useMemo(() => buildTree(shown).tally, [shown]);
+  const allBadges = useMemo(
+    () => (working ? withStaged(repo.badges, files) : repo.badges),
+    [working, repo.badges, files],
+  );
+
+  // The search looks through what the tree lists, so it follows the switch.
+  const listRef = useRef<HTMLDivElement>(null);
+  const search = useListSearch({ query, onQuery, listRef });
+  const source = useMemo(
+    () =>
+      filesSearchSource({
+        changes: shown,
+        all: changedOnly
+          ? undefined
+          : {
+              paths: repo.paths,
+              dirs: repo.dirs,
+              ignored: repo.git && view.kind === 'working' ? repo.ignored : NO_LISTING,
+            },
+      }),
+    [shown, changedOnly, repo.paths, repo.dirs, repo.git, repo.ignored, view.kind],
+  );
+  const typed = useDeferredValue(query);
+  const names = useMemo(() => searchFiles(source.paths, typed), [source, typed]);
+  // Content is the working tree's: a commit's view searches names alone.
+  const contentShown = !repo.git || changedOnly || view.kind === 'working';
+  const changedPaths = useMemo(() => merged.map((c) => c.path), [merged]);
+  const expandFolder = useEditorTabs((s) => s.requestExpandFolder);
+  const openHit = (row: FileHitRow, opts?: OpenOptions) => {
+    const { path, change } = row.file;
+    if (row.folder) {
+      // A folder the listing names as one entry opens in the tree.
+      onQuery('');
+      expandFolder(path);
+    } else if (changedOnly) onOpenChange(path, change?.staged ?? false, opts);
+    else onOpenFile(path, opts);
+  };
+  const acts = working || changedOnly;
+
+  const listing = !(repo.loading && repo.paths.length === 0);
+  const showingRun = changedOnly && isShowingRun(run.state);
+  const searchShown = !repo.git
+    ? listing
+    : !!gitStatus && !showingRun && (changedOnly ? files.length > 0 : listing);
+  const searching = searchShown && query.trim() !== '';
+  const keptScroll = useScrollKeptHidden(searching);
+  const text = useFileContentSearch(cwd, query, {
+    enabled: searching && contentShown,
+    paths: changedOnly ? changedPaths : undefined,
+  });
+  const content = useMemo(
+    () =>
+      !contentShown
+        ? { note: 'Content search covers the working tree' }
+        : text.data
+          ? { search: text.data }
+          : null,
+    [contentShown, text.data],
+  );
+
+  /** The search box over the tree, and while it holds text its hits in the tree's place;
+   *  the tree stays mounted under them, its folders and scroll kept. */
+  const searchable = (tree: ReactNode) => (
+    <>
+      {searchShown && (
+        <SearchField
+          value={query}
+          onChange={onQuery}
+          placeholder="Search files"
+          count={searching ? describeSearchCount(names, text.data) : undefined}
+          busy={text.busy}
+          inputProps={search.field.inputProps}
+          shortcut={search.field.shortcut}
+        />
+      )}
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
+        {searching && (
+          <FileSearchResults
+            names={names}
+            entryOf={source.entryOf}
+            content={content}
+            cwd={cwd}
+            selectedPath={activePath}
+            onOpen={openHit}
+            onOpenMatch={onOpenMatch}
+            canOpenToSide={canOpenToSide}
+            badges={changedOnly ? (working ? repo.badges : undefined) : allBadges}
+            onOpenComment={repo.openComment}
+            actions={acts ? (row) => changeActions(row, files, cwd, fresh) : undefined}
+            rowAct={acts ? stageAct(cwd, files) : undefined}
+          />
+        )}
+        <div ref={keptScroll} className={cn('flex min-h-0 flex-1 flex-col', searching && 'hidden')}>
+          {tree}
+        </div>
+      </div>
+    </>
+  );
+
   // A plain folder (no git): its files alone, with no changes to scope them to.
   if (!repo.git) {
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden">
-        <AllFiles
-          files={NO_FILES}
-          merged={NO_FILES}
-          tally={false}
-          working={false}
-          cwd={cwd}
-          fresh={fresh}
-          onOpenFile={onOpenFile}
-          activePath={activePath}
-          view={view}
-          canOpenToSide={canOpenToSide}
-          repo={repo}
-        />
+      <div ref={search.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+        {searchable(
+          <AllFiles
+            files={NO_FILES}
+            merged={NO_FILES}
+            badges={repo.badges}
+            tally={false}
+            working={false}
+            cwd={cwd}
+            fresh={fresh}
+            onOpenFile={onOpenFile}
+            activePath={activePath}
+            view={view}
+            canOpenToSide={canOpenToSide}
+            repo={repo}
+          />,
+        )}
       </div>
     );
   }
@@ -152,12 +270,11 @@ export function WorkingFiles({
     }
     return <EmptyState title={read.status === 'loading' ? 'Loading…' : 'No task selected'} />;
   }
-  const showingRun = changedOnly && isShowingRun(run.state);
   const outOfSync = isOutOfSync(gitStatus);
   // No sync text to show: the tally takes its place in the top row.
   const tallyInRow = !outOfSync && !showingRun && tally.changed > 0;
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div ref={search.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
       <FilesTopRow
         start={
           outOfSync ? (
@@ -177,35 +294,38 @@ export function WorkingFiles({
           )
         }
       />
-      {changedOnly ? (
-        <ChangedFiles
-          files={gitStatus.files}
-          tally={tallyInRow ? null : tally}
-          cwd={cwd}
-          fresh={fresh}
-          run={run}
-          onOpenChange={onOpenChange}
-          activePath={activePath}
-          view={view}
-          canOpenToSide={canOpenToSide}
-          // The badges count the editor's view; the changes are the working tree's.
-          badges={working ? repo.badges : undefined}
-          onOpenComment={repo.openComment}
-        />
-      ) : (
-        <AllFiles
-          files={gitStatus.files}
-          merged={merged}
-          tally={!tallyInRow}
-          working={working}
-          cwd={cwd}
-          fresh={fresh}
-          onOpenFile={onOpenFile}
-          activePath={activePath}
-          view={view}
-          canOpenToSide={canOpenToSide}
-          repo={repo}
-        />
+      {searchable(
+        changedOnly ? (
+          <ChangedFiles
+            files={gitStatus.files}
+            tally={tallyInRow ? null : tally}
+            cwd={cwd}
+            fresh={fresh}
+            run={run}
+            onOpenChange={onOpenChange}
+            activePath={activePath}
+            view={view}
+            canOpenToSide={canOpenToSide}
+            // The badges count the editor's view; the changes are the working tree's.
+            badges={working ? repo.badges : undefined}
+            onOpenComment={repo.openComment}
+          />
+        ) : (
+          <AllFiles
+            files={gitStatus.files}
+            merged={merged}
+            badges={allBadges}
+            tally={!tallyInRow}
+            working={working}
+            cwd={cwd}
+            fresh={fresh}
+            onOpenFile={onOpenFile}
+            activePath={activePath}
+            view={view}
+            canOpenToSide={canOpenToSide}
+            repo={repo}
+          />
+        ),
       )}
     </div>
   );
@@ -302,6 +422,7 @@ function ChangedFiles({
 function AllFiles({
   files,
   merged,
+  badges,
   tally,
   working,
   cwd,
@@ -315,6 +436,8 @@ function AllFiles({
   files: readonly FileChange[];
   /** `files`, one change per path. */
   merged: readonly FileChange[];
+  /** Its rows' badges, staged marks included in the working tree's view. */
+  badges: ReadonlyMap<string, FileBadges>;
   /** Draws the tree's tally (false: the top row shows it). */
   tally: boolean;
   working: boolean;
@@ -327,10 +450,6 @@ function AllFiles({
   repo: RepoView;
 }) {
   const expand = useEditorTabs((s) => s.expandFolder);
-  const badges = useMemo(
-    () => (working ? withStaged(repo.badges, files) : repo.badges),
-    [working, repo.badges, files],
-  );
   return (
     <div className="min-h-0 flex-1">
       <RepoTree

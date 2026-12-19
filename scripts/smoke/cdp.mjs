@@ -44,7 +44,8 @@
 // suggestions.mjs; the PR badge's menu in menus.mjs; the forge offers
 // (connect Azure DevOps, sign gh in) in connectForge.mjs; a swipe at each
 // wheel surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
-// a tree's focus and reveal in treeFocus.mjs; Dash's chords in keyboard.mjs; a row's hover actions by
+// a tree's focus and reveal in treeFocus.mjs; the task sidebar's search boxes in search.mjs;
+// Dash's chords in keyboard.mjs; a note on a whole file in fileNotes.mjs; a row's hover actions by
 // keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
@@ -74,6 +75,7 @@ import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from 
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
+import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
@@ -86,6 +88,7 @@ import { narrowWindowChecks } from './narrowWindow.mjs';
 import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
+import { searchChecks } from './search.mjs';
 import { createShots } from './shots.mjs';
 import { settingsPageChecks } from './settingsPages.mjs';
 import { shortcutHintChecks } from './shortcutHints.mjs';
@@ -130,7 +133,9 @@ const GROUPS = [
   'terminalTabs',
   'wheel',
   'tree',
+  'search',
   'keyboard',
+  'fileNotes',
   'swapAction',
   'rail',
   'viewRows',
@@ -430,7 +435,9 @@ async function run() {
   if (content) {
     if (wants('wheel')) await wheelChecks(ctx);
     if (wants('tree')) await treeFocusChecks(ctx);
+    if (wants('search')) await searchChecks(ctx);
     if (wants('keyboard')) await keyboardChecks(ctx);
+    if (wants('fileNotes')) await fileNoteChecks(ctx);
     if (wants('swapAction')) await swapActionChecks(ctx);
     if (wants('rail')) await railChecks(ctx);
   }

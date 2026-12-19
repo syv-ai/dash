@@ -2,14 +2,13 @@ import { useCallback, useMemo } from 'react';
 import { Bot, MessageSquare, Send, Trash2, Undo2 } from 'lucide-react';
 import { canPromote } from '@shared/diffComments';
 import type { DiffComment } from '@shared/diffComments';
-import { useCommentsStore, scopeLabel } from '@renderer/features/comments';
+import { commentPlace, useCommentsStore, scopeLabel } from '@renderer/features/comments';
 import { Button } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';
 import { IconButton, ListRow, TruncatedText } from '@renderer/ui/components';
 import { groupByPath, trayNotes } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
 import { sendComments } from '@renderer/features/comments/browser';
-import { lineLabel } from '@renderer/lib';
 import { useSendAllAsk } from './sendAllAsk';
 
 /**
@@ -125,7 +124,7 @@ function NoteRow({
       size="sm"
       dimmed={c.sent}
       leading={<Bot size={14} strokeWidth={1.8} />}
-      description={`${lineLabel({ start: c.startLine, end: c.endLine })} · ${scopeLabel(c.viewScope)}`}
+      description={`${commentPlace(c)} · ${scopeLabel(c.viewScope)}`}
       trailing={
         <>
           {onSend ? (

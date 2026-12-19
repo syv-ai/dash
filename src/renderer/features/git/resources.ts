@@ -4,6 +4,7 @@
  */
 import type { CommitDetail, CommitGraphData, CommitLinks, UpstreamCommits } from '@shared/git';
 import type { EditorCommitListItem } from '@shared/editor';
+import type { CommitSearch } from '@shared/search';
 import { createResource, request } from '@renderer/platform';
 
 /** Commits per page of the commit graph. */
@@ -67,5 +68,23 @@ export const lastCommit = createResource<string, EditorCommitListItem | null>({
   name: 'lastCommit',
   key: (cwd) => cwd,
   fetch: async (cwd) => (await request('editor:listCommits', { cwd, limit: 1 }))[0] ?? null,
+  staleMs: 0,
+});
+
+export interface CommitSearchKey {
+  cwd: string;
+  query: string;
+  /** A PR's commits, base..head; absent: HEAD's. */
+  range?: { base: string; head: string };
+  /** Search the commits' diffs instead: the slow search, asked apart. */
+  changes: boolean;
+}
+
+/** Commits whose message, author or sha (or diff) holds a query, searched in main; commits never change, but HEAD moves. */
+export const commitSearch = createResource<CommitSearchKey, CommitSearch>({
+  name: 'commitSearch',
+  key: ({ cwd, query, range, changes }) =>
+    [cwd, query, range?.base ?? '', range?.head ?? '', changes ? 'changes' : 'log'].join('\0'),
+  fetch: (key) => request('editor:searchCommits', key),
   staleMs: 0,
 });

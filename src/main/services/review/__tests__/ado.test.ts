@@ -341,8 +341,8 @@ describe('ADO request bodies', () => {
   it('anchors a new thread on the right side, ending one past the last line', () => {
     expect(
       adoThreadBody(
-        { path: 'src/a.ts', startLine: 10, endLine: 14, body: 'Hm' },
-        { iteration: 11, changeTrackingId: 7, lastLineLength: 22 },
+        { path: 'src/a.ts', startLine: 10, endLine: 14, lastLineLength: 22, body: 'Hm' },
+        { iteration: 11, changeTrackingId: 7 },
       ),
     ).toEqual({
       comments: [{ parentCommentId: 0, content: 'Hm', commentType: 1 }],
@@ -359,10 +359,19 @@ describe('ADO request bodies', () => {
     });
     expect(
       adoThreadBody(
-        { path: 'b.ts', startLine: 1, endLine: 1, body: 'x' },
-        { iteration: 1, lastLineLength: 0 },
+        { path: 'b.ts', startLine: 1, endLine: 1, lastLineLength: 0, body: 'x' },
+        { iteration: 1 },
       ),
     ).not.toHaveProperty('pullRequestThreadContext');
+  });
+
+  it('anchors a thread on a whole file by its path alone', () => {
+    const body = adoThreadBody(
+      { path: 'src/a.ts', startLine: null, endLine: null, body: 'Hm' },
+      { iteration: 11, changeTrackingId: 7 },
+    );
+    expect(body.threadContext).toEqual({ filePath: '/src/a.ts' });
+    expect(body).toHaveProperty('pullRequestThreadContext.changeTrackingId', 7);
   });
 
   it("replies under the thread's first comment, and posts the summary closed", () => {
@@ -649,6 +658,19 @@ describe('adoProvider', () => {
     expect(writes[2]!.body).toEqual(adoReplyBody('agreed', 1));
     expect(writes[3]!.body).toEqual({ vote: 5 });
     expect(writes[4]!.body).toEqual(adoSummaryBody('Looks fine'));
+  });
+
+  it('posts a comment on a whole file by its path alone, reading no file for it', async () => {
+    const { deps, calls } = fakeDeps();
+    const showFile = vi.fn(deps.showFile);
+    const onFile: PrSubmission = {
+      ...submission,
+      comments: [{ draftId: 'f', path: 'src/a.ts', startLine: null, endLine: null, body: 'all' }],
+    };
+    await makeAdoProvider({ ...deps, showFile }).submit(pctx, 7204, onFile);
+    const thread = calls.find((c) => c.method === 'POST' && c.path.endsWith('/threads'));
+    expect(thread!.body).toMatchObject({ threadContext: { filePath: '/src/a.ts' } });
+    expect(showFile).not.toHaveBeenCalled();
   });
 
   it('stops at the first failure and reports what posted', async () => {

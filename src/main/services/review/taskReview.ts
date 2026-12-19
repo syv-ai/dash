@@ -2,7 +2,7 @@ import type { DiffComment } from '@shared/diffComments';
 import type { PrRef, PrReviewComment, PrReviewSummary, PrVerdict, SubmitResult } from '@shared/pr';
 import { prScope } from '@shared/prScope';
 import { telemetryService } from '@main/services/telemetry';
-import { isMoved, isPrDraft } from '@shared/diffComments';
+import { anchorOf, isFileComment, isMoved, isOffPr, isPrDraft } from '@shared/diffComments';
 import {
   diffCommentsRepo,
   type AgentDraft,
@@ -17,7 +17,10 @@ export interface WriteTarget<K extends keyof ForgeProvider> {
   adapter: Pick<ForgeProvider, K>;
   ctx: PrContext;
 }
-export type SubmitTarget = WriteTarget<'submit' | 'head'>;
+export type SubmitTarget = WriteTarget<'submit' | 'head'> & {
+  /** The paths the PR changes now: what a comment on a whole file can be posted on. */
+  prFiles: () => Promise<readonly string[]>;
+};
 export type ReplyTarget = WriteTarget<'reply'>;
 
 /** A task's review of a PR, for the IPC handlers and the control API alike. A
@@ -37,7 +40,8 @@ export interface TaskReviews {
    *  only if it's still that version (see ReviewSummariesRepo.setSummary). */
   setSummary(taskId: string, pr: PrRef, summary: PrReviewSummary, ifUnchangedSince?: string): void;
   /** Post the task's comments (not its notes) with a verdict and summary; posted
-   *  drafts are deleted. A line comment written on an older head is held back. A
+   *  drafts are deleted. A line comment written on an older head is held back,
+   *  and so is one on a whole file the PR doesn't change. A
    *  clean submit clears the summary; a refused write is the result's error. */
   submit(
     taskId: string,
@@ -92,20 +96,32 @@ export function createTaskReviews({ comments, summaries, changed }: TaskReviewDe
       setSummary(taskId, pr, summary, ifUnchangedSince);
       if (summary.author === 'agent') changed(taskId);
     },
-    async submit(taskId, pr, { adapter, ctx }, verdict, body) {
+    async submit(taskId, pr, { adapter, ctx, prFiles }, verdict, body) {
       const drafts = comments.listPrDrafts(taskId, pr.provider, pr.number);
+      const refused = (err: unknown) => {
+        const why = err instanceof Error ? err.message : String(err);
+        const message = `Couldn't check whether the PR changed since the comments were written, so nothing was posted: ${why}`;
+        return { postedDraftIds: [], error: { kind: 'other' as const, message } };
+      };
       let head = '';
       if (drafts.comments.some((c) => c.commit)) {
         try {
           head = await adapter.head(ctx, pr.number);
         } catch (err) {
-          const why = err instanceof Error ? err.message : String(err);
-          const message = `Couldn't check whether the PR changed since the comments were written, so nothing was posted: ${why}`;
-          return { postedDraftIds: [], error: { kind: 'other', message } };
+          return refused(err);
         }
       }
-      const heldBack = drafts.comments.filter((c) => isMoved(c, head));
-      const toPost = drafts.comments.filter((c) => !isMoved(c, head));
+      let files: ReadonlySet<string> = new Set();
+      if (drafts.comments.some(isFileComment)) {
+        try {
+          files = new Set(await prFiles());
+        } catch (err) {
+          return refused(err);
+        }
+      }
+      const held = (c: DiffComment) => isMoved(c, head) || isOffPr(c, files);
+      const heldBack = drafts.comments.filter(held);
+      const toPost = drafts.comments.filter((c) => !held(c));
       const heldBackDraftIds = heldBack.map((c) => c.id);
       // Everything held back and nothing else to say: there's no review to post.
       if (
@@ -123,8 +139,7 @@ export function createTaskReviews({ comments, summaries, changed }: TaskReviewDe
         comments: toPost.map((c) => ({
           draftId: c.id,
           path: c.filePath,
-          startLine: c.startLine,
-          endLine: c.endLine,
+          ...anchorOf(c),
           body: c.text,
         })),
         replies: drafts.replies.map((c) => ({

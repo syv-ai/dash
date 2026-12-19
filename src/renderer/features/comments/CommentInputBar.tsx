@@ -42,7 +42,8 @@ export interface ComposerKind {
 }
 
 interface Props {
-  lineRange: { start: number; end: number } | null;
+  /** What it is written on, named in its header: lines, or the whole file. */
+  lineRange: { start: number; end: number } | 'file' | null;
   initialText: string;
   onSubmit: (text: string) => void;
   onCancel: () => void;
@@ -97,11 +98,13 @@ export function CommentInputBar({
     if (trimmed && !busy) onSubmit(trimmed);
   };
   const sendNow = onSendNow && (kind?.value ?? 'note') === 'note' ? onSendNow : null;
-  const rangeLabel = lineRange
-    ? lineRange.start === lineRange.end
-      ? `Line ${lineRange.start}`
-      : `Lines ${lineRange.start}–${lineRange.end}`
-    : '';
+  const rangeLabel = !lineRange
+    ? ''
+    : lineRange === 'file'
+      ? 'File'
+      : lineRange.start === lineRange.end
+        ? `Line ${lineRange.start}`
+        : `Lines ${lineRange.start}–${lineRange.end}`;
   const pickKind = kind?.onChange ?? null;
   return (
     <>

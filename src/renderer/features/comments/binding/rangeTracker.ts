@@ -1,6 +1,6 @@
 import type { editor as monacoEditor } from 'monaco-editor';
-import { isReplyDraft, linesOf, sameLines } from '@shared/diffComments';
-import type { DiffComment, DiffCommentLines } from '@shared/diffComments';
+import { isOnLines, isReplyDraft, linesOf, sameLines } from '@shared/diffComments';
+import type { DiffCommentLines, LineComment } from '@shared/diffComments';
 import { createSignal, type Signal } from '@renderer/features/editor';
 import { WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
@@ -40,7 +40,7 @@ function lineEdits(model: Model, e: monacoEditor.IModelContentChangedEvent): Lin
 }
 
 /** No live comments: one array, so an empty file publishes nothing new. */
-export const NO_LIVE: DiffComment[] = [];
+export const NO_LIVE: LineComment[] = [];
 
 /** Whose comments a model carries: a task's, on one file, in one view scope. */
 export interface Tracked {
@@ -52,7 +52,7 @@ export interface Tracked {
 
 /** A model's comments at their live lines, for one of the panes showing it. */
 export interface RangeTracker {
-  live: Pick<Signal<DiffComment[]>, 'get' | 'subscribe'>;
+  live: Pick<Signal<LineComment[]>, 'get' | 'subscribe'>;
   /** The buffer these comments move with, while it has unsaved edits: one
    *  written now is on the buffer's lines, not yet the file's. */
   unsavedBuffer(): string | undefined;
@@ -83,7 +83,7 @@ export interface RangeTracker {
  *   view): an edit moves or deletes none of them.
  */
 function createRangeTracker(model: Model, of: () => readonly Tracked[], followsEdits: boolean) {
-  const live: Signal<DiffComment[]> = createSignal(NO_LIVE);
+  const live: Signal<LineComment[]> = createSignal(NO_LIVE);
   const buffer = model.uri.toString();
   /** The store's comments were anchored on the model, and are kept equal since. */
   let hydrated = false;
@@ -102,7 +102,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
    *  history, and them. */
   const remembered = new Map<number, ReadonlyMap<string, DiffCommentLines>>();
 
-  const remember = (at: number, comments: readonly DiffComment[]) => {
+  const remember = (at: number, comments: readonly LineComment[]) => {
     const lines = new Map(comments.map((c) => [c.id, linesOf(c)]));
     remembered.delete(at);
     remembered.set(at, lines);
@@ -120,20 +120,20 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     }
   };
 
-  const publish = (next: DiffComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
+  const publish = (next: LineComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
 
   /** The store's comments on these lines, or null while it holds none of
    *  the tasks they are of. Reply drafts belong to their PR thread's card,
-   *  not to lines. */
-  const stored = (): DiffComment[] | null => {
+   *  and a comment on the whole file to no lines. */
+  const stored = (): LineComment[] | null => {
     const { byTask } = useCommentsStore.getState();
-    let rows: DiffComment[] | null = null;
+    let rows: LineComment[] | null = null;
     for (const whose of of()) {
       const byFile = byTask[whose.taskId];
       if (!byFile) continue;
       rows ??= [];
       for (const c of byFile[whose.filePath] ?? []) {
-        if (c.viewScope === whose.scope && !isReplyDraft(c)) rows.push(c);
+        if (c.viewScope === whose.scope && isOnLines(c) && !isReplyDraft(c)) rows.push(c);
       }
     }
     return rows;
@@ -149,7 +149,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
 
   /** The live comments made again from the store, whatever they say now:
    *  the first time, and after a wholesale content swap. */
-  const hydrate = (from: readonly DiffComment[]) => {
+  const hydrate = (from: readonly LineComment[]) => {
     remembered.clear();
     publish(from.map((c) => ({ ...c, ...clamp(c) })));
     hydrated = true;
@@ -158,7 +158,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
   /** What is live made equal to the store: its removals, additions and
    *  edits, each on the store's lines. Compared as clamped, so a comment
    *  past the end of a short file is not published again on every change. */
-  const reconcile = (from: readonly DiffComment[]) => {
+  const reconcile = (from: readonly LineComment[]) => {
     const fresh = new Map(from.map((c) => [c.id, c]));
     const current = live.get();
     let changed = current.some((c) => !fresh.has(c.id));
@@ -227,7 +227,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
       return lines && (sameLines(c, lines) ? c : { ...c, ...lines });
     });
     remember(before, was);
-    const after = placed.filter((c): c is DiffComment => c !== null);
+    const after = placed.filter((c): c is LineComment => c !== null);
     const moved = after.filter((c) => !was.includes(c));
     const gone = was.filter((_, i) => placed[i] === null).map((c) => c.id);
     if (moved.length > 0 || gone.length > 0) publish(after);
@@ -406,8 +406,8 @@ export function trackRanges(model: Model, tracked: Tracked): RangeTracker {
   if (own?.model === model) {
     const { live } = own.tracker;
     // One array for as long as the model's is the same.
-    let from: DiffComment[] = NO_LIVE;
-    let mine: DiffComment[] = NO_LIVE;
+    let from: LineComment[] = NO_LIVE;
+    let mine: LineComment[] = NO_LIVE;
     const get = () => {
       const all = live.get();
       if (all !== from) {

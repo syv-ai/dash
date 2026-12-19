@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DiffComment } from '@shared/diffComments';
+import type { LineComment } from '@shared/diffComments';
 import { noteActions, noteHere } from '../noteHere';
 
 /*
@@ -12,7 +12,7 @@ const note = (
   id: string,
   startLine: number,
   endLine = startLine,
-  over: Partial<DiffComment> = {},
+  over: Partial<LineComment> = {},
 ) =>
   ({
     id,
@@ -22,7 +22,7 @@ const note = (
     kind: 'note',
     viewScope: 'live',
     ...over,
-  }) as DiffComment;
+  }) as LineComment;
 
 describe('⌘. on lines', () => {
   it('composes on them where no note covers any of them', () => {

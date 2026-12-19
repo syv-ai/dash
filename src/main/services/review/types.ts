@@ -10,6 +10,7 @@ import type {
   RelevantPr,
   SubmitResult,
 } from '@shared/pr';
+import type { DiffCommentAnchor } from '@shared/diffComments';
 import type { PrReactionContent } from '@shared/prReactions';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
 import type { AdoAccess, FailedCheck, PrListFilter } from '@main/services/forge';
@@ -18,8 +19,8 @@ import type { AdoAccess, FailedCheck, PrListFilter } from '@main/services/forge'
 export interface PrSubmission {
   verdict: PrVerdict;
   body: string;
-  /** New threads, on the PR's (RIGHT) side. */
-  comments: { draftId: string; path: string; startLine: number; endLine: number; body: string }[];
+  /** New threads, on lines of the PR's (RIGHT) side or on a file as a whole. */
+  comments: ({ draftId: string; path: string; body: string } & DiffCommentAnchor)[];
   replies: { draftId: string; threadId: string; body: string }[];
 }
 

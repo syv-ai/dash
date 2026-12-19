@@ -6,7 +6,7 @@ import {
 } from '@shared/memory';
 import type { MemoryEntry, MemoryType, ProjectMemory } from '@shared/memory';
 import type { Task } from '@shared/types';
-import { plural } from '@renderer/lib';
+import { matchRanges, plural, snippetAround, type Snippet } from '@renderer/lib';
 
 export const MEMORY_TYPE_LABELS: Record<MemoryType, string> = {
   user: 'User',
@@ -37,6 +37,25 @@ export interface ListedMemory {
 export function memoryMatches(entry: MemoryEntry, query: string): boolean {
   const q = query.trim().toLowerCase();
   return !q || [entry.name, entry.description, entry.body].some((f) => f.toLowerCase().includes(q));
+}
+
+/**
+ * A memory's row while searching: its name and description with the matches
+ * marked; when only its text matched, a cut of the text round the match in
+ * the description's place, so the row says why it is listed.
+ */
+export function memorySearchRow(
+  entry: Pick<MemoryEntry, 'name' | 'description' | 'body'>,
+  query: string,
+): { name: Snippet; description: Snippet | null } {
+  const mark = (text: string): Snippet => ({ text, ranges: matchRanges(text, query) });
+  const name = mark(entry.name);
+  const description = entry.description ? mark(entry.description) : null;
+  const shown = name.ranges.length > 0 || (description?.ranges.length ?? 0) > 0;
+  if (!query.trim() || shown || matchRanges(entry.body, query).length === 0) {
+    return { name, description };
+  }
+  return { name, description: snippetAround(entry.body, query) };
 }
 
 /** Each memory with what is off about it. */

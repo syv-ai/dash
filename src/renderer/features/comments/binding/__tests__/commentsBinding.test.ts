@@ -28,25 +28,26 @@ const WORKING = { kind: 'working' } as EditorView;
 const PR = { kind: 'pr', provider: 'github', number: 4 } as EditorView;
 const PR_SCOPE = 'pr:github:4';
 
-const comment = (id: string, startLine: number, over: Partial<DiffComment> = {}): DiffComment => ({
-  id,
-  taskId: 't1',
-  filePath: 'a.ts',
-  startLine,
-  endLine: startLine,
-  text: `note ${id}`,
-  sent: false,
-  viewScope: 'live',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'user',
-  kind: 'note',
-  createdAt: '',
-  revision: 1,
-  updatedAt: '',
-  ...over,
-});
+const comment = (id: string, startLine: number, over: Partial<DiffComment> = {}) =>
+  ({
+    id,
+    taskId: 't1',
+    filePath: 'a.ts',
+    startLine,
+    endLine: startLine,
+    text: `note ${id}`,
+    sent: false,
+    viewScope: 'live',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'user',
+    kind: 'note',
+    createdAt: '',
+    revision: 1,
+    updatedAt: '',
+    ...over,
+  }) as DiffComment;
 
 /** The store shows t1, with these comments of it. */
 const store = (byFile: Record<string, DiffComment[]>) =>
@@ -708,6 +709,109 @@ describe('⌘. and the note steps', () => {
   it('has no step with no notes in the view', () => {
     store({ 'a.ts': [comment('c1', 3, { viewScope: PR_SCOPE })] });
     expect(mount().binding.noteStep(1)).toBeUndefined();
+  });
+});
+
+describe('a note on the whole file', () => {
+  const onFile = (id: string, over: Partial<DiffComment> = {}) =>
+    comment(id, 1, { startLine: null, endLine: null, ...over } as Partial<DiffComment>);
+  const ids = (pane: ReturnType<typeof mount>) => pane.binding.fileNotes.get().map((c) => c.id);
+
+  it('Note on this file opens the composer on the file, at its top, with no lines tinted', () => {
+    const pane = mount();
+    pane.binding.noteOnFile()!();
+    expect(pane.binding.composer.get()).toMatchObject({ range: 'file', editing: null });
+    expect(
+      pane.widget.modified
+        .decorations()
+        .filter((d) => d.options.className === 'monaco-select-line'),
+    ).toEqual([]);
+  });
+
+  it('is off where comments are, and under the rendered preview', () => {
+    expect(mount({ activeTaskId: null }).binding.noteOnFile()).toBeUndefined();
+    expect(mount({ previewing: true }).binding.noteOnFile()).toBeUndefined();
+  });
+
+  it('with a draft open goes back to it and opens nothing new', () => {
+    const pane = mount();
+    const focusDraft = vi.fn();
+    pane.binding.focusDraftWith(focusDraft);
+    pane.binding.compose({ start: 10, end: 10 });
+    pane.binding.noteOnFile()!();
+    expect(pane.binding.composer.get().range).toEqual({ start: 10, end: 10 });
+    expect(focusDraft).toHaveBeenCalledOnce();
+  });
+
+  it('saves with no lines and on no head, and closes', () => {
+    const real = useCommentsStore.getState().addComment;
+    const addComment = vi.fn(() => onFile('new'));
+    useCommentsStore.setState({ addComment });
+    onTestFinished(() => useCommentsStore.setState({ addComment: real }));
+    const pane = mount();
+    pane.binding.compose('file');
+    expect(pane.binding.submit('split this', { kind: 'comment', commit: 'abc' })).toBe('new');
+    expect(addComment).toHaveBeenCalledExactlyOnceWith({
+      filePath: 'a.ts',
+      startLine: null,
+      endLine: null,
+      text: 'split this',
+      viewScope: 'live',
+      kind: 'comment',
+      commit: null,
+    });
+    expect(pane.binding.composer.get().range).toBeNull();
+  });
+
+  it('shows the view’s notes on the file apart from those on lines, and no reply', () => {
+    store({
+      'a.ts': [
+        onFile('f1'),
+        comment('l1', 1),
+        onFile('old', { viewScope: 'commit:abc' }),
+        onFile('reply', { replyTo: 'thread-1' }),
+      ],
+    });
+    const pane = mount();
+    expect(ids(pane)).toEqual(['f1']);
+    expect(pane.binding.live.get().map((c) => c.id)).toEqual(['l1']);
+  });
+
+  it('stays on the file when typing deletes line 1, and the save moves nothing of it', async () => {
+    store({ 'a.ts': [onFile('f1'), comment('l1', 1)] });
+    const pane = mount({}, new FakeLineModel(40, BUFFER));
+    pane.model.deleteLines(1, 2);
+    expect(ids(pane)).toEqual(['f1']);
+    await save();
+    const moved = (
+      api['diffComments:move'].mock.calls as unknown as Array<[{ moves: { id: string }[] }]>
+    ).flatMap(([m]) => m.moves.map((x) => x.id));
+    expect(moved).not.toContain('f1');
+  });
+
+  it('edits over the note as it was, on the file', () => {
+    store({ 'a.ts': [onFile('f1')] });
+    const pane = mount();
+    pane.binding.beginEdit(pane.binding.fileNotes.get()[0]!);
+    expect(pane.binding.composer.get()).toMatchObject({ range: 'file', editing: { id: 'f1' } });
+  });
+
+  it('is revealed at the top of the file, the keys on line 1 and nothing selected', () => {
+    const onClearReveal = vi.fn();
+    const pane = mount({ revealCommentId: 'f1', onClearReveal });
+    store({ 'a.ts': [onFile('f1')] });
+    expect(pane.widget.modified.calls.map((c) => c[0])).toEqual(['setScrollTop', 'focus']);
+    expect(pane.widget.modified.position).toEqual({ lineNumber: 1, column: 1 });
+    expect(onClearReveal).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a step ahead of the file’s lines', () => {
+    store({ 'a.ts': [comment('c1', 3), onFile('f1')] });
+    const pane = mount();
+    pane.widget.modified.position = { lineNumber: 2, column: 4 };
+    pane.binding.noteStep(-1)!();
+    expect(pane.widget.modified.calls.map((c) => c[0])).toEqual(['setScrollTop', 'focus']);
+    expect(pane.widget.modified.position).toEqual({ lineNumber: 1, column: 1 });
   });
 });
 

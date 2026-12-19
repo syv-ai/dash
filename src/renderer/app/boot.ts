@@ -16,6 +16,7 @@ import { gitModule } from '@renderer/features/git';
 import { ideModule } from '@renderer/features/ide';
 import { linksModule } from '@renderer/features/links';
 import { tasksModule } from '@renderer/features/tasks';
+import { taskSessionModule } from '@renderer/features/tasks/browser';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { agentModule } from '@renderer/features/agent';
@@ -82,6 +83,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   }),
   sidebarModule({ showNarrow: layout.actions.showNarrowIfRailed }),
   tasksModule,
+  taskSessionModule,
   sessionsModule,
   taskSwitcherModule,
   projectCommandsModule,

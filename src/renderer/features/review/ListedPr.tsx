@@ -7,7 +7,8 @@ import { PrStateIcon } from './PrStateIcon';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';
 import { PrMergeLine } from './ReviewHeader';
-import { Markdown } from '@renderer/ui/components';
+import { Highlight, Markdown } from '@renderer/ui/components';
+import type { PrSearchMatch } from './prSearch';
 import type { RovingRow } from '@renderer/ui/hooks';
 
 /** One PR in the task's PRs view: its card, its details read from the forge
@@ -19,6 +20,7 @@ export function ListedPr({
   row,
   described,
   onReview,
+  match,
 }: {
   pr: RelevantPr;
   projectId: string;
@@ -28,6 +30,8 @@ export function ListedPr({
   /** Its description shown in the card (Space on it). */
   described: boolean;
   onReview: () => void;
+  /** Where a search matched it. */
+  match?: PrSearchMatch;
 }) {
   const { details, error } = usePrDetails(projectId, pr);
   return (
@@ -39,6 +43,7 @@ export function ListedPr({
       row={row}
       description={described ? (details?.body ?? null) : undefined}
       onReview={onReview}
+      match={match}
     />
   );
 }
@@ -65,6 +70,7 @@ export function PrCard({
   row,
   description,
   onReview,
+  match,
 }: {
   pr: RelevantPr;
   /** Its details from the forge; null until they've come. */
@@ -79,6 +85,8 @@ export function PrCard({
    *  undefined: not shown. */
   description?: string | null;
   onReview: () => void;
+  /** Where a search matched it: its title marked, and a line saying where else. */
+  match?: PrSearchMatch;
 }) {
   const head = prHead(pr, details, remote);
   return (
@@ -101,7 +109,7 @@ export function PrCard({
                 {...row}
               >
                 <span className="sr-only">Review </span>
-                {head.title}
+                {match ? <Highlight text={head.title} ranges={match.title} /> : head.title}
               </Button>
             </h3>
             {actions && <div className="shrink-0">{actions}</div>}
@@ -116,6 +124,12 @@ export function PrCard({
           </div>
         </div>
         <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
+        {match?.where && (
+          <p className="type-caption truncate">
+            {match.where.label}:{' '}
+            <Highlight text={match.where.snippet.text} ranges={match.where.snippet.ranges} />
+          </p>
+        )}
         {/* A div: the skeleton is one, which a <p> can't hold. */}
         <div className="type-body text-ink-2">
           {details ? (
