@@ -148,7 +148,7 @@ const discard = () =>
 beforeEach(() => {
   installWindow((api = makeElectronApiMock()));
   // Main moves what it is asked to, and answers with the rows left.
-  api.diffCommentsMove = vi.fn(
+  api['diffComments:move'] = vi.fn(
     ({ moves }: { moves: Array<{ id: string; to: { startLine: number } | null }> }) =>
       Promise.resolve({
         success: true,
@@ -273,8 +273,8 @@ describe('a pane’s comments on its widget', () => {
     expect(linesInStore('c1')).toEqual([3, 3]);
     store({ 'a.ts': [comment('c1', 9, { endLine: 10, viewScope: PR_SCOPE })] });
     expect(shown(pane)).toEqual([[9, 10]]);
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
   });
 
   it('draws nothing while the file loads, and the file’s comments again after', () => {
@@ -325,7 +325,7 @@ describe('a pane’s comments on its widget', () => {
     expect(linesInStore('c1')).toBeNull();
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c2', 5]]);
     // Hidden, not deleted: nothing went to main.
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
 
     pane.model.undo();
     expect(shown(pane).sort()).toEqual([
@@ -352,7 +352,7 @@ describe('a pane’s comments on its widget', () => {
     // Below the note: it stays, and the version before is remembered with it there.
     model.insertLines(10, 2);
     // An agent moves it (dashctl), and the store reads main's rows again.
-    api.diffCommentsList = vi.fn(() =>
+    api['diffComments:list'] = vi.fn(() =>
       Promise.resolve({ success: true, data: [comment('c1', 20, { revision: 2 })] }),
     ) as never;
     await useCommentsStore.getState().reload('t1');
@@ -370,10 +370,10 @@ describe('a pane’s comments on its widget', () => {
     pane.model.insertLines(1, 2);
     pane.model.insertLines(1, 1);
     pane.model.deleteLines(12, 12);
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsUpsert).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:upsert']).not.toHaveBeenCalled();
     await save();
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [
         { id: 'c1', from: line(3), to: line(6) },
@@ -416,7 +416,7 @@ describe('a pane’s comments on its widget', () => {
     ]);
     expect(linesInStore('c1')).toEqual([5, 5]);
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
   });
 
   it('a file loaded again anchors its comments from the store, where typing left them', () => {
@@ -520,7 +520,7 @@ describe('the composer', () => {
     await discard();
     expect(linesInStore(id)).toEqual([3, 3]);
     expect(pane.binding.live.get().map((c) => c.startLine)).toEqual([3]);
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [{ id, from: line(5), to: line(3) }],
     });
@@ -533,7 +533,7 @@ describe('the composer', () => {
     pane.binding.compose({ start: 5, end: 5 });
     const id = pane.binding.submit('on unsaved text', { kind: 'note', commit: null })!;
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
     expect(linesInStore(id)).toEqual([5, 5]);
   });
 
@@ -545,7 +545,7 @@ describe('the composer', () => {
     pane.model.deleteLines(2, 5);
     expect(pane.binding.live.get()).toEqual([]);
     pane.binding.submit('better', { kind: 'note', commit: null });
-    expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+    expect(api['diffComments:upsert']).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'c1', text: 'better', ifUnchangedSince: 4 }),
     );
     expect(offer).not.toHaveBeenCalled();
@@ -554,8 +554,8 @@ describe('the composer', () => {
     pane.model.undo();
     expect(pane.binding.live.get()[0]).toMatchObject({ id: 'c1', startLine: 3, text: 'better' });
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
   });
 
   it('saves an edit over the comment as it was when the edit began', () => {
@@ -762,7 +762,7 @@ describe('two panes on one file', () => {
 
 describe('a working file’s notes, whatever shows the file', () => {
   const lists = (...rows: DiffComment[]) => {
-    api.diffCommentsList = vi.fn(() => Promise.resolve({ success: true, data: rows }));
+    api['diffComments:list'] = vi.fn(() => Promise.resolve({ success: true, data: rows }));
   };
 
   it('an edit of a file no pane shows moves its notes, and the save writes the move', async () => {
@@ -772,7 +772,7 @@ describe('a working file’s notes, whatever shows the file', () => {
     model.insertLines(1, 2);
     expect(linesInStore('c1')).toEqual([12, 12]);
     await save();
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [{ id: 'c1', from: line(10), to: line(12) }],
     });
@@ -787,7 +787,7 @@ describe('a working file’s notes, whatever shows the file', () => {
     expect(linesInStore('note')).toEqual([13, 13]);
     expect(pr.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['draft', 12]]);
     await save();
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [{ id: 'note', from: line(10), to: line(13) }],
     });
@@ -828,8 +828,8 @@ describe('a working file’s notes, whatever shows the file', () => {
       ['c1', 3],
     ]);
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
   });
 
   it('a file outside the loaded task’s folder carries none of its notes', () => {
@@ -860,7 +860,7 @@ describe('a PR’s live view beside the working file', () => {
     expect(pr.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['draft', 12]]);
     expect(linesInStore('draft')).toEqual([12, 12]);
     await save();
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [
         { id: 'gone', from: line(12), to: null },
@@ -885,7 +885,7 @@ describe('two tasks in one folder', () => {
   /** Both tasks are in /w, the editor shows t1, and the file is open. */
   async function shared(byTask: Record<string, DiffComment[]>) {
     rows = byTask;
-    api.diffCommentsList = vi.fn(({ taskId }: { taskId: string }) =>
+    api['diffComments:list'] = vi.fn(({ taskId }: { taskId: string }) =>
       Promise.resolve({ success: true, data: rows[taskId] ?? [] }),
     ) as never;
     useCommentsStore.setState({ byTask: {} });
@@ -921,8 +921,8 @@ describe('two tasks in one folder', () => {
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['n', 16]]);
     pane.model.undo();
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
     expect(linesOf('t1')).toEqual([
       ['c', 3],
       ['d', 9],
@@ -949,7 +949,7 @@ describe('two tasks in one folder', () => {
     await switching;
     expect(linesOf('t1')).toEqual([['c', 5]]);
     await save();
-    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+    expect(api['diffComments:move']).toHaveBeenCalledExactlyOnceWith({
       taskId: 't1',
       moves: [{ id: 'c', from: line(3), to: line(5) }],
     });
@@ -967,8 +967,8 @@ describe('two tasks in one folder', () => {
     pane.model.deleteLines(1, 3);
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['n', 2]]);
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
   });
 
   it('an edit made while one task is shown moves the other’s notes, and the save writes each task’s own', async () => {
@@ -979,7 +979,7 @@ describe('two tasks in one folder', () => {
     expect(linesOf('t1')).toEqual([['a', 12]]);
     expect(linesOf('t2')).toEqual([['n', 22]]);
     await save();
-    expect(api.diffCommentsMove.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+    expect(api['diffComments:move'].mock.calls.map((call: unknown[]) => call[0])).toEqual([
       { taskId: 't1', moves: [{ id: 'a', from: line(10), to: line(12) }] },
       { taskId: 't2', moves: [{ id: 'n', from: line(20), to: line(22) }] },
     ]);
@@ -1012,8 +1012,8 @@ describe('the working files’ trackers and the task list', () => {
     // No undo would reach n here any more.
     model.undo();
     await save();
-    expect(api.diffCommentsMove).not.toHaveBeenCalled();
-    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(api['diffComments:move']).not.toHaveBeenCalled();
+    expect(api['diffComments:delete']).not.toHaveBeenCalled();
   });
 
   it('a model opened at a uri whose last one was never said closed takes its place', () => {

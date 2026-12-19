@@ -7,13 +7,13 @@
  * config.json from outside Dash shows on the next read.
  */
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/ado';
-import { createResource, ipc, unwrap, useResource, type ResourceState } from '@renderer/platform';
+import { createResource, request, useResource, type ResourceState } from '@renderer/platform';
 import { forgeConnectionChanged } from '@renderer/features/review';
 
 export const adoConfig = createResource<string, AdoConnection | null>({
   name: 'adoConfig',
   key: (projectId) => projectId,
-  fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)),
+  fetch: (projectId) => request('ado:getConfig', projectId),
 });
 
 /** Whether this run may change connections: false on a dev run on the
@@ -21,7 +21,7 @@ export const adoConfig = createResource<string, AdoConnection | null>({
 export const adoConnectionsWritable = createResource<'app', boolean>({
   name: 'adoConnectionsWritable',
   key: () => 'app',
-  fetch: async () => unwrap(await ipc().adoConnectionsWritable()),
+  fetch: () => request('ado:connectionsWritable'),
 });
 
 /** `adoConnectionsWritable` as the form and dialog read it: undefined until
@@ -65,7 +65,7 @@ export async function saveAdoConfig(
   projectId: string,
   config: AzureDevOpsConfig,
 ): Promise<AdoTokenKept> {
-  const tokenKept = unwrap(await ipc().adoSaveConfig(config, projectId));
+  const tokenKept = await request('ado:saveConfig', config, projectId);
   adoConfig.set(projectId, {
     organizationUrl: config.organizationUrl,
     project: config.project,
@@ -76,7 +76,7 @@ export async function saveAdoConfig(
 }
 
 export async function removeAdoConfig(projectId: string): Promise<void> {
-  unwrap(await ipc().adoRemoveConfig(projectId));
+  await request('ado:removeConfig', projectId);
   adoConfig.set(projectId, null);
   forgeConnectionChanged(projectId);
 }

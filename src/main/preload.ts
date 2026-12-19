@@ -76,15 +76,6 @@ const invokeMethods = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 
-  adoCheckConfigured: call('ado:checkConfigured'),
-  adoAzTenant: call('ado:azTenant'),
-  adoTestConnection: call('ado:testConnection'),
-  adoSaveConfig: call('ado:saveConfig'),
-  adoGetConfig: call('ado:getConfig'),
-  adoRemoveConfig: call('ado:removeConfig'),
-  adoConnectionsWritable: call('ado:connectionsWritable'),
-  adoSearchWorkItems: call('ado:searchWorkItems'),
-
   // Git detection
   detectGit: call('git:detect'),
   gitInit: call('git:init'),
@@ -118,13 +109,6 @@ const invokeMethods = {
   editorReadImages: call('editor:readImages'),
   editorReadAgainstBase: call('editor:readAgainstBase'),
   editorBlame: call('editor:blame'),
-
-  // Diff editor comments
-  diffCommentsList: call('diffComments:list'),
-  diffCommentsUpsert: call('diffComments:upsert'),
-  diffCommentsMove: call('diffComments:move'),
-  diffCommentsDelete: call('diffComments:delete'),
-  diffCommentsPruneForTask: call('diffComments:pruneForTask'),
 } satisfies InvokeBridge;
 
 const sendMethods = {

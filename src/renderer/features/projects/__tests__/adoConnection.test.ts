@@ -20,8 +20,8 @@ const A: AzureDevOpsConfig = {
 beforeEach(() => {
   review.forgeConnectionChanged.mockClear();
   const api = makeElectronApiMock({
-    adoSaveConfig: vi.fn(() => Promise.resolve({ success: true })),
-    adoRemoveConfig: vi.fn(() => Promise.resolve({ success: true })),
+    'ado:saveConfig': vi.fn(() => Promise.resolve({ success: true })),
+    'ado:removeConfig': vi.fn(() => Promise.resolve({ success: true })),
   } as never);
   vi.stubGlobal('window', { electronAPI: api });
 });

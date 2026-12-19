@@ -32,6 +32,7 @@ import {
   ipc,
   isAbortError,
   problemOf,
+  request,
   singleFlight,
   unwrap,
 } from '@renderer/platform';
@@ -334,7 +335,7 @@ export function onCheckingForge(listener: () => void): Unsubscribe {
 export const adoAzTenants: Resource<string, string | null> = createResource({
   name: 'adoAzTenants',
   key: (projectId) => projectId,
-  fetch: async (projectId) => unwrap(await ipc().adoAzTenant(projectId)),
+  fetch: (projectId) => request('ado:azTenant', projectId),
 });
 
 /** A checkout to measure against a PR's head. `headSha` is the checkout's

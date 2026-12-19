@@ -7,7 +7,14 @@ import type {
   DiffCommentMove,
 } from '@shared/diffComments';
 import { clearedBySent, linesOf, MAX_DIFF_COMMENT_MOVES, sameLines } from '@shared/diffComments';
-import { ipc, keyedQueue, offerMine, toast, writeStamps } from '@renderer/platform';
+import {
+  ipc,
+  keyedQueue,
+  offerMine,
+  toast,
+  writeStamps,
+  type InvokeResponse,
+} from '@renderer/platform';
 
 interface AddInput {
   filePath: string;
@@ -169,7 +176,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    * A refused write means the agent got there first.
    */
   type Guard = { since: number } | { after: number } | 'current' | 'none';
-  type UpsertResponse = Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsUpsert']>>;
+  type UpsertResponse = InvokeResponse<'diffComments:upsert'>;
   /** One row's writes, one after another. */
   const rowWrites = keyedQueue();
 
@@ -210,7 +217,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       const since = from === undefined ? undefined : pastOwn(row.id, from);
       let resp: UpsertResponse | undefined;
       try {
-        resp = await ipc().diffCommentsUpsert({
+        resp = await ipc().invoke('diffComments:upsert', {
           id: row.id,
           taskId: row.taskId,
           filePath: row.filePath,
@@ -421,7 +428,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   const reaskOrNone = new Set<string>();
   /** Delete row `id` of `taskId` in main, as one of the task's writes. */
   const deleteRow = (taskId: string, id: string) =>
-    stamps.send(taskId, () => ipc().diffCommentsDelete({ id }));
+    stamps.send(taskId, () => ipc().invoke('diffComments:delete', { id }));
 
   // The lists asked of main and not answered yet, by task, and the tasks whose
   // dropped list waits to be asked again: one at a time for a task that is
@@ -438,7 +445,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     const asked = stamps.ask(taskId);
     let rows: DiffComment[] | undefined;
     try {
-      const resp = await ipc().diffCommentsList({ taskId });
+      const resp = await ipc().invoke('diffComments:list', { taskId });
       rows = resp.success && resp.data ? resp.data : undefined;
     } finally {
       loading.delete(taskId);
@@ -522,9 +529,9 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
     };
     const send = async (taskId: string, moves: DiffCommentMove[]) => {
-      let resp: Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsMove']>> | undefined;
+      let resp: InvokeResponse<'diffComments:move'> | undefined;
       try {
-        resp = await ipc().diffCommentsMove({ taskId, moves });
+        resp = await ipc().invoke('diffComments:move', { taskId, moves });
       } catch {
         resp = undefined;
       }
@@ -825,7 +832,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     },
 
     prune: async (taskId, existingFilePaths) => {
-      const resp = await ipc().diffCommentsPruneForTask({
+      const resp = await ipc().invoke('diffComments:pruneForTask', {
         taskId,
         existingFilePaths: Array.from(existingFilePaths),
       });

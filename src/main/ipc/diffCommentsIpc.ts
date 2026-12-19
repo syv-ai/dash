@@ -1,11 +1,6 @@
-import { handle } from './handle';
-import { z } from 'zod';
 import { IpcError } from './validate';
-import {
-  diffCommentInputSchema,
-  diffCommentMoveSchema,
-  diffCommentMovesSchema,
-} from '@shared/ipc/contracts';
+import { diffCommentMoveSchema, diffCommentsContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import {
   DraftConflictError,
   diffCommentsRepo,
@@ -41,38 +36,26 @@ export function moveEach(
 }
 
 export function registerDiffCommentsIpc(): void {
-  handle('diffComments:list', [z.looseObject({ taskId: z.string() })], (_e, args) => {
-    return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
-  });
+  implement(diffCommentsContract, {
+    'diffComments:list': (_e, args) => diffCommentsRepo().listByTask(args.taskId),
 
-  handle('diffComments:upsert', [diffCommentInputSchema], (_e, c) => {
-    try {
-      return { success: true, data: diffCommentsRepo().upsertFromUser(c) };
-    } catch (err) {
-      // The agent changed or deleted it since the person started editing: say
-      // so, with the row as it is now, rather than overwrite it.
-      if (err instanceof DraftConflictError) {
-        throw new IpcError(err.message, 'CONFLICT', { data: err.current });
+    'diffComments:upsert': (_e, c) => {
+      try {
+        return diffCommentsRepo().upsertFromUser(c);
+      } catch (err) {
+        // The agent changed or deleted it since the person started editing: say
+        // so, with the row as it is now, rather than overwrite it.
+        if (err instanceof DraftConflictError) {
+          throw new IpcError(err.message, 'CONFLICT', { data: err.current });
+        }
+        throw err;
       }
-      throw err;
-    }
-  });
-
-  handle('diffComments:move', [diffCommentMovesSchema], (_e, { taskId, moves }) => {
-    return { success: true, data: moveEach(diffCommentsRepo(), taskId, moves) };
-  });
-
-  handle('diffComments:delete', [z.looseObject({ id: z.string() })], (_e, args) => {
-    diffCommentsRepo().delete(args.id);
-    return { success: true };
-  });
-
-  handle(
-    'diffComments:pruneForTask',
-    [z.looseObject({ taskId: z.string(), existingFilePaths: z.array(z.string()) })],
-    (_e, args) => {
-      const deleted = diffCommentsRepo().prune(args.taskId, new Set(args.existingFilePaths));
-      return { success: true, data: { deleted } };
     },
-  );
+
+    'diffComments:move': (_e, { taskId, moves }) => moveEach(diffCommentsRepo(), taskId, moves),
+    'diffComments:delete': (_e, args) => diffCommentsRepo().delete(args.id),
+    'diffComments:pruneForTask': (_e, args) => ({
+      deleted: diffCommentsRepo().prune(args.taskId, new Set(args.existingFilePaths)),
+    }),
+  });
 }

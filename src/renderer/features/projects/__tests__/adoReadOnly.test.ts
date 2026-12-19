@@ -42,7 +42,7 @@ describe("the project's Azure DevOps form", () => {
     expect(form()).toBe('');
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        adoConnectionsWritable: vi.fn(() => Promise.reject(new Error('down'))),
+        'ado:connectionsWritable': vi.fn(() => Promise.reject(new Error('down'))),
       } as never),
     });
     await adoConnectionsWritable.ensure('app').catch(() => {});

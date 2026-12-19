@@ -312,10 +312,10 @@ describe('checkForgeAgain', () => {
     });
     await shownFailing('AZ_SIGNED_OUT');
     api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
-    api.adoCheckConfigured = vi.fn(() => Promise.resolve(ok(true)));
+    api['ado:checkConfigured'] = vi.fn(() => Promise.resolve(ok(true)));
     answerPrs();
     await checkForgeAgain('p1');
-    expect(api.adoCheckConfigured).toHaveBeenCalledWith('p1', true);
+    expect(api['ado:checkConfigured']).toHaveBeenCalledWith('p1', true);
     expect(api['github:checkAvailable']).not.toHaveBeenCalled();
     expect(adoConfigured.get('p1').data).toBe(true);
     expect(projectPrList.get('p1').data).toEqual([listed]);

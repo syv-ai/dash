@@ -65,7 +65,8 @@ export function useAdoConnection({
     setTesting(true);
     setTestResult(null);
     try {
-      const resp = await ipc().adoTestConnection(
+      const resp = await ipc().invoke(
+        'ado:testConnection',
         { organizationUrl: normalizeUrl(orgUrl), project, pat },
         projectId,
       );

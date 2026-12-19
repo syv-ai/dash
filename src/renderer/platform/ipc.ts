@@ -1,6 +1,6 @@
 import { errorText } from '@renderer/lib';
 import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
-import type { ArgsIn, Contract, DataOf, InvokeChannel } from '@shared/ipc/contracts';
+import type { ArgsIn, Contract, DataOf, InvokeChannel, ResponseOf } from '@shared/ipc/contracts';
 import type { FixPage } from '@shared/fixPages';
 import type {
   IpcErrorCode,
@@ -12,6 +12,9 @@ import { createBus, type EventBus } from './bus';
 
 /** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */
 export type ElectronAPI = Window['electronAPI'];
+
+/** What `ipc().invoke(channel, …)` resolves to, for a caller that reads the response itself. */
+export type InvokeResponse<C extends InvokeChannel> = ResponseOf<Contract[C]>;
 
 declare global {
   interface Window {

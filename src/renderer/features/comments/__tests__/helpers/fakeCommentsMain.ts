@@ -35,12 +35,12 @@ export interface FakeMainDeps {
   answering?(channel: string, args: unknown): void;
 }
 
-const CHANNELS = {
-  diffCommentsList: 'diffComments:list',
-  diffCommentsUpsert: 'diffComments:upsert',
-  diffCommentsMove: 'diffComments:move',
-  diffCommentsDelete: 'diffComments:delete',
-} as const;
+const CHANNELS = [
+  'diffComments:list',
+  'diffComments:upsert',
+  'diffComments:move',
+  'diffComments:delete',
+] as const;
 
 export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
   /** The highest revision each id was ever written at, a deleted row's too. */
@@ -73,13 +73,12 @@ export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
   };
 
   const call =
-    (method: keyof typeof CHANNELS) =>
+    (channel: (typeof CHANNELS)[number]) =>
     (args: unknown): Promise<unknown> =>
       ask(async () => {
-        const channel = CHANNELS[method];
         answering?.(channel, args);
         const resp = await invoke(channel, args);
-        for (const row of rowsOf(resp)) watch(row, method === 'diffCommentsUpsert');
+        for (const row of rowsOf(resp)) watch(row, channel === 'diffComments:upsert');
         return resp;
       });
 
@@ -108,9 +107,7 @@ export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
     disk,
     /** What the renderer's `window.electronAPI` reaches. */
     api: {
-      ...Object.fromEntries(
-        Object.keys(CHANNELS).map((m) => [m, call(m as keyof typeof CHANNELS)]),
-      ),
+      ...Object.fromEntries(CHANNELS.map((channel) => [channel, call(channel)])),
       on: (channel: string, handler: Handler) => {
         let set = handlers.get(channel);
         if (!set) handlers.set(channel, (set = new Set()));

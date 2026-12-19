@@ -1,15 +1,8 @@
-import { handle } from './handle';
+import { adoContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { IpcError } from './validate';
-import { z } from 'zod';
 import { DatabaseService } from '@main/db';
 import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
-
-const adoConfigSchema = z.looseObject({
-  // The PAT goes to this host: https only, checked here, not just in the form.
-  organizationUrl: z.url({ protocol: /^https$/ }),
-  project: z.string(),
-  pat: z.string(),
-});
 
 /** How Dash reaches the project's Azure DevOps (`getAdoAccess`, from its remote). */
 function accessOf(projectId: string) {
@@ -18,60 +11,43 @@ function accessOf(projectId: string) {
 }
 
 export function registerAdoIpc(): void {
-  handle('ado:connectionsWritable', () => ({
-    success: true,
-    data: ConnectionConfigService.writable(),
-  }));
+  implement(adoContract, {
+    'ado:connectionsWritable': () => ConnectionConfigService.writable(),
 
-  handle(
-    'ado:checkConfigured',
-    [z.string(), z.boolean().optional()],
-    async (_event, projectId, afresh) => {
+    'ado:checkConfigured': async (_event, projectId, afresh) => {
       if (afresh) AzureDevOpsService.forgetCliAnswers();
       const access = accessOf(projectId);
-      return { success: true, data: !!access && (await AzureDevOpsService.hasCredential(access)) };
+      return !!access && (await AzureDevOpsService.hasCredential(access));
     },
-  );
 
-  handle('ado:azTenant', [z.string()], async (_event, projectId) => {
-    const access = accessOf(projectId);
-    return {
-      success: true,
-      data: access?.auth.kind === 'az' ? await AzureDevOpsService.tenantOf(access) : null,
-    };
-  });
+    'ado:azTenant': async (_event, projectId) => {
+      const access = accessOf(projectId);
+      return access?.auth.kind === 'az' ? await AzureDevOpsService.tenantOf(access) : null;
+    },
 
-  handle('ado:testConnection', [adoConfigSchema, z.string()], async (_event, config, projectId) => {
-    const { organizationUrl, project, pat } = ConnectionConfigService.withSavedPat(
-      config,
-      projectId,
-    );
-    // A failure rejects with a message naming what to fix (PAT, project, network).
-    await AzureDevOpsService.testConnection({
-      organizationUrl,
-      project,
-      auth: { kind: 'pat', pat },
-    });
-    return { success: true, data: true };
-  });
+    'ado:testConnection': async (_event, config, projectId) => {
+      const { organizationUrl, project, pat } = ConnectionConfigService.withSavedPat(
+        config,
+        projectId,
+      );
+      // A failure rejects with a message naming what to fix (PAT, project, network).
+      await AzureDevOpsService.testConnection({
+        organizationUrl,
+        project,
+        auth: { kind: 'pat', pat },
+      });
+      return true;
+    },
 
-  handle('ado:saveConfig', [adoConfigSchema, z.string()], async (_event, config, projectId) => {
-    return { success: true, data: ConnectionConfigService.saveAdoConfig(config, projectId) };
-  });
+    'ado:saveConfig': (_event, config, projectId) =>
+      ConnectionConfigService.saveAdoConfig(config, projectId),
+    'ado:getConfig': (_event, projectId) => ConnectionConfigService.getAdoConnection(projectId),
+    'ado:removeConfig': (_event, projectId) => ConnectionConfigService.removeAdoConfig(projectId),
 
-  handle('ado:getConfig', [z.string()], async (_event, projectId) => {
-    return { success: true, data: ConnectionConfigService.getAdoConnection(projectId) };
-  });
-
-  handle('ado:removeConfig', [z.string()], async (_event, projectId) => {
-    ConnectionConfigService.removeAdoConfig(projectId);
-    return { success: true };
-  });
-
-  handle('ado:searchWorkItems', [z.string(), z.string()], async (_event, query, projectId) => {
-    const access = accessOf(projectId);
-    if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
-    const items = await AzureDevOpsService.searchWorkItems(access, query);
-    return { success: true, data: items };
+    'ado:searchWorkItems': (_event, query, projectId) => {
+      const access = accessOf(projectId);
+      if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
+      return AzureDevOpsService.searchWorkItems(access, query);
+    },
   });
 }

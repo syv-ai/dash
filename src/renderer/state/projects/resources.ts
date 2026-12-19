@@ -13,7 +13,7 @@ export const knownBranches = createResource<string, KnownBranches>({
 });
 
 const readAdo = async (projectId: string, afresh: boolean): Promise<boolean> =>
-  !!unwrap(await ipc().adoCheckConfigured(projectId, afresh));
+  !!(await request('ado:checkConfigured', projectId, afresh));
 
 /** Whether Dash has a credential for the project's Azure DevOps (a saved PAT, or the Azure CLI's login), by project id. */
 export const adoConfigured = createResource<string, boolean>({

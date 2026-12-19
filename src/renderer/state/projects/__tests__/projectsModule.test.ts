@@ -33,7 +33,7 @@ type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 let api: Record<
   | 'project:list'
   | 'task:list'
-  | 'adoCheckConfigured'
+  | 'ado:checkConfigured'
   | 'gitListBranches'
   | 'gitListKnownBranches'
   | 'github:checkAvailable',
@@ -69,7 +69,7 @@ beforeEach(() => {
   api['task:list'] = vi.fn((id: string) =>
     Promise.resolve({ success: true, data: tasks[id] ?? [] }),
   );
-  api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
+  api['ado:checkConfigured'] = vi.fn(() => Promise.resolve({ success: true, data: false }));
   api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api.gitListKnownBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api['github:checkAvailable'] = vi.fn(() => Promise.resolve({ success: true, data: true }));
@@ -198,10 +198,10 @@ describe('projectsModule', () => {
   it('prefetches the active project’s ADO config and local branches, never fetching', async () => {
     const { useProjects, adoConfigured, knownBranches } = await boot();
     const known = { branches: [{ name: 'main', ref: 'main' }], defaultBranch: null };
-    api.adoCheckConfigured.mockResolvedValue({ success: true, data: true });
+    api['ado:checkConfigured'].mockResolvedValue({ success: true, data: true });
     api.gitListKnownBranches.mockResolvedValue({ success: true, data: known });
     useProjects.getState().setActiveProject('p2');
-    expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2', false);
+    expect(api['ado:checkConfigured']).toHaveBeenLastCalledWith('p2', false);
     expect(api.gitListKnownBranches).toHaveBeenLastCalledWith('/p/p2');
     expect(api.gitListBranches).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(adoConfigured.get('p2').data).toBe(true));
