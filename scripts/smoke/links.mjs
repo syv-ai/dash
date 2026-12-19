@@ -12,7 +12,6 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sleep } from '../instance/process.mjs';
 
 const CONFIRM = 'Open in Smoke App?';
 /** What the link flow says when a link didn't open (features/links/openLink.ts). */
@@ -262,23 +261,24 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     // The settings push reaches main over IPC: the checks below need it there.
     await until(mainAnswers, 'dash-smoke://probe', 'confirm');
 
+    // The https link's outcome is nothing to see, so the app link after it,
+    // which asks, marks when the opener has answered both: main answers its
+    // link calls in order.
     const clicked = await inPage(clickToastLink, 'Smoke web link', 'https://example.com/smoke');
-    await sleep(800);
+    const asked =
+      (await inPage(clickToastLink, 'Smoke app link', 'dash-smoke://smoke')) &&
+      (await until(confirmUp, CONFIRM));
     const quiet = await inPage(
       (refusals) => ({
-        dialog: Boolean(document.querySelector('[role=alertdialog]')),
+        dialogs: document.querySelectorAll('[role=alertdialog]').length,
         refusal: refusals.find((r) => document.body.innerText.includes(r)) ?? null,
       }),
       REFUSALS,
     );
     check(
-      clicked && !quiet.dialog && !quiet.refusal,
+      clicked && asked && quiet.dialogs === 1 && !quiet.refusal,
       `links: a toast's https link opens through the opener with no confirm or refusal (${said({ clicked, ...quiet })})`,
     );
-
-    const asked =
-      (await inPage(clickToastLink, 'Smoke app link', 'dash-smoke://smoke')) &&
-      (await until(confirmUp, CONFIRM));
     check(asked, `links: a toast's dash-smoke: link asks "${CONFIRM}"`);
     await inPage(cancelConfirm);
     check(
@@ -297,7 +297,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     ) {
       // xterm finds a link on hover, then opens it on a press at the same cell.
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: printed.x, y: printed.y });
-      await sleep(400);
+      await until(() => document.querySelector('.terminal-drawer .xterm-cursor-pointer'));
       await press(printed);
       check(
         await until(confirmUp, CONFIRM),
@@ -337,13 +337,16 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     await inPage(cancelConfirm);
     await until(() => !document.querySelector('[role=alertdialog]'));
 
-    // Chromium drops a file: popup from the frame's opaque origin before main's open handler sees it.
+    // Chromium drops a file: popup from the frame's opaque origin before main's
+    // open handler sees it. Nothing to see, so the dash-smoke: band pressed
+    // after it marks when the frame's presses have reached main: it asks.
     await pressBand(1, 'its file: link');
-    await sleep(1500);
+    const marked =
+      (await pressBand(0, 'its dash-smoke: link again')) && (await until(confirmUp, CONFIRM));
     const dropped = {
       ...(await inPage(
         (refusals) => ({
-          dialog: Boolean(document.querySelector('[role=alertdialog]')),
+          dialogs: document.querySelectorAll('[role=alertdialog]').length,
           refusal: refusals.find((r) => document.body.innerText.includes(r)) ?? null,
         }),
         REFUSALS,
@@ -351,9 +354,11 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       active: await inPage(activeFile, task.id),
     };
     check(
-      !dropped.dialog && !dropped.refusal && dropped.active === PREVIEW_PAGE,
-      `links: a preview's file: link opens nothing, Chromium blocking it (${said(dropped)})`,
+      marked && dropped.dialogs === 1 && !dropped.refusal && dropped.active === PREVIEW_PAGE,
+      `links: a preview's file: link opens nothing, Chromium blocking it (${said({ marked: Boolean(marked), ...dropped })})`,
     );
+    await inPage(cancelConfirm);
+    await until(() => !document.querySelector('[role=alertdialog]'));
 
     await pressBand(2, 'its editor link');
     const opened = await until(activeFile, task.id, 'README.md');
@@ -390,30 +395,43 @@ async function markdownLinkChecks({ inPage, until, check }) {
     );
     if (!check(shown, "links: the What's-new note shows its three Markdown links")) return;
 
+    // The mail and javascript: links' outcomes are nothing to see, so the app
+    // link after each, which asks, marks when main has had both: its open
+    // handler takes the window's requests in order.
+    /** Clicks `label`, then the app link, and reads the state once that asks (cancelling it). */
+    const thenAsk = async (label) => {
+      await inPage(clickMarkdownLink, label);
+      await inPage(clickMarkdownLink, 'app');
+      const asked = Boolean(await until(confirmUp, CONFIRM));
+      const seen = {
+        asked,
+        dialogs: await inPage(() => document.querySelectorAll('[role=alertdialog]').length),
+        ...(await inPage(state, REFUSALS)),
+      };
+      await inPage(cancelConfirm);
+      await until(() => !document.querySelector('[role=alertdialog]'));
+      return seen;
+    };
+
     // Under DASH_LINKS_DRY_RUN main opens the mail link as a web link, reaching no app.
-    await inPage(clickMarkdownLink, 'mail');
-    await sleep(800);
-    const mail = await inPage(state, REFUSALS);
+    const mail = await thenAsk('mail');
     check(
-      mail.opened.includes('mailto:a@b.dk') && !mail.dialog && !mail.refusal,
+      mail.asked && mail.opened.includes('mailto:a@b.dk') && mail.dialogs === 1 && !mail.refusal,
       `links: a Markdown mailto: link opens through the window's open handler, with no confirm or refusal (${said(mail)})`,
     );
-
     // Main forwards an app link back as links:incoming; the flow asks.
-    await inPage(clickMarkdownLink, 'app');
     check(
-      await until(confirmUp, CONFIRM),
+      mail.asked,
       `links: a Markdown dash-smoke: link asks "${CONFIRM}" (window.open → links:incoming)`,
     );
-    await inPage(cancelConfirm);
-    await until(() => !document.querySelector('[role=alertdialog]'));
 
     // Chromium drops a javascript: window.open before main's open handler sees it, so it ends there.
-    await inPage(clickMarkdownLink, 'script');
-    await sleep(800);
-    const script = await inPage(state, REFUSALS);
+    const script = await thenAsk('script');
     check(
-      script.opened.at(-1)?.startsWith('javascript:') && !script.ran && !script.dialog,
+      script.asked &&
+        script.opened.some((url) => url.startsWith('javascript:')) &&
+        !script.ran &&
+        script.dialogs === 1,
       `links: a Markdown javascript: link runs nothing (${said(script)})`,
     );
   } finally {
