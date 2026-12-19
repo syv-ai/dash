@@ -64,8 +64,10 @@ export class ScratchpadWatcher {
    * A hook or statusLine payload from the task's session: note the scratchpad
    * it names, and follow the task to a new folder (a new job, a new session).
    * Checks the dir's shape (claudeContract/); never throws into the hook path.
+   * A no-op once disposed: hooks still arrive while Dash quits.
    */
   note(taskId: string, payload: Record<string, unknown>): void {
+    if (this.closed) return;
     try {
       reportFindings('scratchpad', checkScratchpadDir(payload), claudeVersionFor(taskId));
       const dir = scratchpadFromPayload(payload);
