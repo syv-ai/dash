@@ -10,6 +10,7 @@ vi.mock('electron', () => ({ default: {}, app }));
 const constructed = vi.fn();
 const captured = vi.fn();
 const exceptions = vi.fn();
+const shutdowns = vi.fn();
 vi.mock('posthog-node', () => ({
   PostHog: class {
     constructor() {
@@ -21,15 +22,21 @@ vi.mock('posthog-node', () => ({
     captureException(...args: unknown[]) {
       exceptions(...args);
     }
-    async shutdown() {}
+    async shutdown(timeoutMs?: number) {
+      shutdowns(timeoutMs);
+    }
   },
 }));
+let realDataMode = 'off';
+vi.mock('@main/utils/realData', () => ({ realData: () => realDataMode }));
 
 beforeEach(() => {
   userData = mkdtempSync(path.join(os.tmpdir(), 'dash-telemetry-test-'));
   constructed.mockClear();
   captured.mockClear();
   exceptions.mockClear();
+  shutdowns.mockClear();
+  realDataMode = 'off';
   delete process.env.TELEMETRY_ENABLED;
   vi.resetModules();
 });
@@ -397,6 +404,247 @@ describe('daily usage', () => {
       const { TelemetryService } = await import('../TelemetryService');
       await TelemetryService.shutdown();
     }
+  });
+});
+
+const configOnDisk = () =>
+  JSON.parse(readFileSync(path.join(userData, 'telemetry.json'), 'utf-8')) as Record<
+    string,
+    unknown
+  >;
+const events = () => captured.mock.calls.map((c) => (c[0] as { event: string }).event);
+
+describe('opting in and out', () => {
+  it('starts the client when turned on, and shuts it when turned off', async () => {
+    writeConfig(false);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    expect(constructed).not.toHaveBeenCalled();
+
+    TelemetryService.setEnabled(true);
+    expect(configOnDisk().enabled).toBe(true);
+    expect(constructed).toHaveBeenCalledTimes(1);
+    expect(TelemetryService.capture('task_created')).toBe(true);
+
+    TelemetryService.setEnabled(false);
+    expect(configOnDisk().enabled).toBe(false);
+    expect(shutdowns).toHaveBeenCalledTimes(1);
+    expect(TelemetryService.capture('task_created')).toBe(false);
+  });
+
+  it('saves the choice in a dev run but starts no client there', async () => {
+    writeConfig(false);
+    app.isPackaged = false;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    TelemetryService.setEnabled(true);
+    expect(configOnDisk().enabled).toBe(true);
+    expect(constructed).not.toHaveBeenCalled();
+  });
+
+  it('saves the choice before initialize, reading the config first', async () => {
+    writeConfig(true);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.setEnabled(false);
+    expect(configOnDisk()).toMatchObject({ instanceId: 'test', enabled: false });
+  });
+});
+
+describe('getStatus', () => {
+  it('reports the saved choice, the env opt-out and a real-data run', async () => {
+    const { TelemetryService } = await import('../TelemetryService');
+    expect(TelemetryService.getStatus()).toEqual({
+      enabled: true,
+      envDisabled: false,
+      realData: false,
+    });
+    writeConfig(false);
+    app.isPackaged = true;
+    TelemetryService.initialize();
+    process.env.TELEMETRY_ENABLED = 'false';
+    realDataMode = 'on';
+    expect(TelemetryService.getStatus()).toEqual({
+      enabled: false,
+      envDisabled: true,
+      realData: true,
+    });
+  });
+});
+
+describe('opt-outs that win', () => {
+  it('TELEMETRY_ENABLED=false keeps a packaged run silent', async () => {
+    writeConfig(true);
+    app.isPackaged = true;
+    process.env.TELEMETRY_ENABLED = 'false';
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    expect(TelemetryService.isEnabled()).toBe(false);
+    expect(constructed).not.toHaveBeenCalled();
+  });
+
+  it("a real-data run sends nothing and leaves the installed app's config alone", async () => {
+    writeFileSync(
+      path.join(userData, 'telemetry.json'),
+      JSON.stringify({ instanceId: 'test', enabled: true, lastActiveDate: null, lastVersion: 'x' }),
+    );
+    app.isPackaged = true;
+    realDataMode = 'on';
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    expect(TelemetryService.isEnabled()).toBe(false);
+    expect(constructed).not.toHaveBeenCalled();
+    expect(configOnDisk().lastVersion).toBe('x');
+  });
+});
+
+describe('capture', () => {
+  async function packaged() {
+    writeConfig(true);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    captured.mockClear();
+    return TelemetryService;
+  }
+
+  it('drops an event not on the list', async () => {
+    const t = await packaged();
+    expect(t.capture('made_up')).toBe(false);
+    expect(captured).not.toHaveBeenCalled();
+  });
+
+  it('caps strings, clamps numbers, keeps booleans and drops anything else', async () => {
+    const t = await packaged();
+    t.capture('task_created', {
+      kind: 'k'.repeat(150),
+      count: 5_000_000,
+      task_count: -3,
+      ok: false,
+      source: { nested: true },
+    });
+    const sent = captured.mock.calls[0]![0] as {
+      distinctId: string;
+      properties: Record<string, unknown>;
+    };
+    expect(sent.distinctId).toBe('test');
+    expect(sent.properties).toMatchObject({
+      kind: 'k'.repeat(100),
+      count: 1_000_000,
+      task_count: 0,
+      ok: false,
+      app_version: '0.0.0',
+    });
+    expect(sent.properties).not.toHaveProperty('source');
+  });
+});
+
+describe('shutdown', () => {
+  it('sends the session and the close, stops both timers and flushes the client', async () => {
+    vi.useFakeTimers();
+    try {
+      writeConfig(true);
+      app.isPackaged = true;
+      const { TelemetryService } = await import('../TelemetryService');
+      TelemetryService.initialize();
+      expect(vi.getTimerCount()).toBe(2);
+      vi.advanceTimersByTime(90_000);
+      captured.mockClear();
+
+      await TelemetryService.shutdown();
+      expect(events()).toEqual(['app_session', 'app_closed']);
+      expect(captured.mock.calls[0]![0]).toMatchObject({
+        properties: { session_duration_ms: 90_000 },
+      });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(shutdowns).toHaveBeenCalledWith(3_000);
+      expect(TelemetryService.capture('task_created')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does nothing before initialize', async () => {
+    const { TelemetryService } = await import('../TelemetryService');
+    await TelemetryService.shutdown();
+    expect(captured).not.toHaveBeenCalled();
+    expect(shutdowns).not.toHaveBeenCalled();
+  });
+});
+
+describe('active minutes', () => {
+  it('counts a minute per tick while a window has focus, saved to disk', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 2, 12, 0, 0)));
+    try {
+      writeConfig(true);
+      app.isPackaged = true;
+      const { TelemetryService } = await import('../TelemetryService');
+      TelemetryService.initialize();
+      let focused = true;
+      TelemetryService.setUsageSource({
+        counts: () => ({ projects: 0, openTasks: 0 }),
+        isForeground: () => focused,
+      });
+      vi.advanceTimersByTime(2 * 60_000);
+      focused = false;
+      vi.advanceTimersByTime(3 * 60_000);
+      expect(configOnDisk().usage).toMatchObject({
+        current: { date: '2026-01-02', activeMinutes: 2 },
+      });
+      await TelemetryService.shutdown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends the next daily-active once the hourly check sees a new UTC day', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 2, 23, 30, 0)));
+    try {
+      writeConfig(true);
+      app.isPackaged = true;
+      const { TelemetryService } = await import('../TelemetryService');
+      TelemetryService.initialize();
+      vi.advanceTimersByTime(60 * 60_000);
+      const dates = captured.mock.calls
+        .map((c) => c[0] as { event: string; properties: { date?: string } })
+        .filter((m) => m.event === 'daily_active_user')
+        .map((m) => m.properties.date);
+      expect(dates).toEqual(['2026-01-02', '2026-01-03']);
+      await TelemetryService.shutdown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('noteSessions', () => {
+  it('does nothing before initialize', async () => {
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.noteSessions({ live: 7, busy: 9 });
+    expect(() => readFileSync(path.join(userData, 'telemetry.json'))).toThrow();
+  });
+
+  it('does nothing while telemetry is off', async () => {
+    writeConfig(false);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    TelemetryService.noteSessions({ live: 7, busy: 9 });
+    expect(configOnDisk()).not.toHaveProperty('usage');
+  });
+
+  it("saves a new peak of busy sessions for the day's report", async () => {
+    writeConfig(true);
+    app.isPackaged = true;
+    const { TelemetryService } = await import('../TelemetryService');
+    TelemetryService.initialize();
+    TelemetryService.noteSessions({ live: 4, busy: 3 });
+    TelemetryService.noteSessions({ live: 4, busy: 2 });
+    expect(configOnDisk().usage).toMatchObject({ current: { peakBusy: 3 } });
+    await TelemetryService.shutdown();
   });
 });
 
