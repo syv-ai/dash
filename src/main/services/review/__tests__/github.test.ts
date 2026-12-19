@@ -424,6 +424,43 @@ describe('githubProvider.submit', () => {
     });
   });
 
+  describe('a comment on a whole file', () => {
+    const onFile: PrSubmission = {
+      ...submission,
+      comments: [
+        { draftId: 'f1', path: 'src/c.ts', startLine: null, endLine: null, body: 'whole file' },
+        ...submission.comments,
+      ],
+    };
+
+    it('posts as a FILE thread in the same pending review as the line comments', async () => {
+      const { gql, calls, ops } = fakeGql();
+      const result = await makeGithubProvider(gql).submit(ctx, 4, onFile);
+      expect(result).toEqual({ postedDraftIds: ['f1', 'd1', 'd2', 'd3'] });
+      expect(ops().slice(1, 4)).toEqual([
+        'addPullRequestReview',
+        'addPullRequestReviewThread',
+        'addPullRequestReviewThread',
+      ]);
+      expect(calls[2]!.vars).toEqual({ review: 'R_1', path: 'src/c.ts', body: 'whole file' });
+      expect(calls[2]!.query).toContain('subjectType: FILE');
+      expect(calls[2]!.query).not.toContain('line');
+    });
+
+    it('names its file when it fails, and posts nothing of the review', async () => {
+      const { gql, ops } = fakeGql({ failOn: 'addPullRequestReviewThread' });
+      const result = await makeGithubProvider(gql).submit(ctx, 4, onFile);
+      expect(result).toEqual({
+        postedDraftIds: [],
+        error: {
+          kind: 'other',
+          message: 'comment on src/c.ts ("whole file"): GraphQL: something broke',
+        },
+      });
+      expect(ops().at(-1)).toBe('deletePullRequestReview');
+    });
+  });
+
   it('refuses to write when the viewer already has a pending review on GitHub', async () => {
     const { gql, ops } = fakeGql({ pending: true });
     expect(await makeGithubProvider(gql).submit(ctx, 4, submission)).toEqual({

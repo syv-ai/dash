@@ -8,6 +8,17 @@ import type { AgentPane } from '@renderer/features/agent';
 import { modeOf } from '@renderer/features/review';
 import { sidebarViewOnMode, type TabView, type SidebarView } from './sidebarState';
 
+/** The views with a search box, each keeping its own query. */
+export type SearchScope = 'files' | 'history' | 'scratchpad' | 'memory' | 'prs';
+
+const NO_SEARCH: Readonly<Record<SearchScope, string>> = {
+  files: '',
+  history: '',
+  scratchpad: '',
+  memory: '',
+  prs: '',
+};
+
 interface TaskSidebarState {
   /** The task the views are of; null with no task open. */
   taskId: string | null;
@@ -17,6 +28,8 @@ interface TaskSidebarState {
   lastTab: TabView;
   /** Agent's pane: the session's scratchpad or the project's memory. */
   agentPane: AgentPane;
+  /** Each view's search query: kept as the view changes, cleared with the task. */
+  search: Readonly<Record<SearchScope, string>>;
 }
 
 /** The view the task sidebar opens on: Overview for a task already in
@@ -35,15 +48,16 @@ export const useTaskSidebar = create<TaskSidebarState>(() => ({
   view: 'files',
   lastTab: 'files',
   agentPane: 'scratchpad',
+  search: NO_SEARCH,
 }));
 
 const set = (patch: Partial<TaskSidebarState>) => useTaskSidebar.setState(patch);
 
 export const taskSidebar = {
-  /** The task's sidebar starts over: on its first view, Agent on the scratchpad. */
+  /** The task's sidebar starts over: on its first view, Agent on the scratchpad, no search. */
   open(taskId: string | null): void {
     const view = taskId ? initialView(taskId) : 'files';
-    set({ taskId, view, lastTab: view, agentPane: 'scratchpad' });
+    set({ taskId, view, lastTab: view, agentPane: 'scratchpad', search: NO_SEARCH });
   },
 
   /** The view shown now, whoever has rendered it or not. */
@@ -64,5 +78,10 @@ export const taskSidebar = {
 
   setAgentPane(agentPane: AgentPane): void {
     set({ agentPane });
+  },
+
+  setSearch(scope: SearchScope, text: string): void {
+    const { search } = useTaskSidebar.getState();
+    if (search[scope] !== text) set({ search: { ...search, [scope]: text } });
   },
 };

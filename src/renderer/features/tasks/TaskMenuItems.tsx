@@ -10,6 +10,7 @@ import {
   GitBranch,
   Link2,
   Flame,
+  RotateCcw,
 } from 'lucide-react';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui/primitives';
 import { IdeIcon } from '@renderer/features/ide/views';
@@ -17,11 +18,13 @@ import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import type { Task } from '@shared/types';
 import { useProjects, selectTaskById } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
 import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { applySessionSetting } from './applySessionSetting';
 import { useBypassAvailability } from './resources';
+import { canRestartSession, restartSession } from './restartSession';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 
 /** What the favourite toggle says. */
@@ -120,6 +123,7 @@ export function TaskMenuItems({
   const task = useProjects((s) => selectTaskById(s, taskId));
   const setFavorite = useProjects((s) => s.setFavorite);
   const archiving = useProjects((s) => !!s.archivingTaskIds[taskId]);
+  const activityState = useRuntime((s) => s.taskActivity[taskId]?.state);
   // Read as the menu opens. While unknown, or when a setting turns it off,
   // the item stays out: Task settings shows it off with the reason.
   const bypass = useBypassAvailability(task?.path);
@@ -168,6 +172,12 @@ export function TaskMenuItems({
         >
           <Flame size={13} strokeWidth={1.8} />
           Switch to Yolo…
+        </Item>
+      )}
+      {task && canRestartSession(task, activityState) && (
+        <Item onSelect={() => void restartSession(taskId)}>
+          <RotateCcw size={13} strokeWidth={1.8} />
+          Restart session
         </Item>
       )}
       <Item

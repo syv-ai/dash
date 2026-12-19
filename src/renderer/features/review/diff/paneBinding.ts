@@ -1,5 +1,5 @@
 import { createCommentsBinding, type CommentsBinding } from '@renderer/features/comments/browser';
-import { NOTE_HERE } from '@renderer/features/comments';
+import { NOTE_FILE, NOTE_HERE } from '@renderer/features/comments';
 import {
   isZoneStop,
   onPart,
@@ -53,7 +53,8 @@ export const lendToNav: LayerExtension<GroupLayers> = {
 };
 
 /**
- * What the pane's code answers by key: ⌘. a note on the cursor's lines, and,
+ * What the pane's code answers by key: ⌘. a note on the cursor's lines, Note
+ * on this file a note on the whole file, and,
  * outside a PR view (whose toolbar steps threads and drafts together), ⌥F9
  * the next note. Offered on the code's own element, so the composer and the
  * toolbar keep theirs. On a bubble the arrows stopped on, ⌘. is its Enter
@@ -67,6 +68,7 @@ function paneKeys(comments: CommentsBinding): LayerExtension<GroupLayers> {
         const steps = ctx.pane.view.kind !== 'pr';
         return {
           [NOTE_HERE]: comments.noteHere(),
+          [NOTE_FILE]: comments.noteOnFile(),
           [REVIEW_NEXT_THREAD]: steps ? comments.noteStep(1) : undefined,
           [REVIEW_PREV_THREAD]: steps ? comments.noteStep(-1) : undefined,
         };

@@ -15,25 +15,26 @@ import {
   unsentNoteCount,
 } from '../finishReview';
 
-const draft = (id: string, over: Partial<DiffComment>): DiffComment => ({
-  id,
-  taskId: 't',
-  filePath: 'a.ts',
-  startLine: 1,
-  endLine: 1,
-  text: id,
-  sent: false,
-  viewScope: 'pr:github:7',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'user',
-  kind: 'note',
-  createdAt: '',
-  revision: 1,
-  updatedAt: '',
-  ...over,
-});
+const draft = (id: string, over: Partial<DiffComment>) =>
+  ({
+    id,
+    taskId: 't',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 1,
+    text: id,
+    sent: false,
+    viewScope: 'pr:github:7',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'user',
+    kind: 'note',
+    createdAt: '',
+    revision: 1,
+    updatedAt: '',
+    ...over,
+  }) as DiffComment;
 
 describe('finishReview', () => {
   it('holds back line comments written on an older head, not replies or unknown ones', () => {
@@ -43,9 +44,22 @@ describe('finishReview', () => {
       draft('unknown', { kind: 'comment', commit: null }),
       draft('reply', { kind: 'comment', replyTo: 'T1' }),
     ];
-    const { posting, heldBack } = splitHeldBack(drafts, 'H2');
+    const { posting, moved, offPr } = splitHeldBack(drafts, { head: 'H2', files: [] });
     expect(posting.map((c) => c.id)).toEqual(['now', 'unknown', 'reply']);
-    expect(heldBack.map((c) => c.id)).toEqual(['old']);
+    expect(moved.map((c) => c.id)).toEqual(['old']);
+    expect(offPr).toEqual([]);
+  });
+
+  it('holds back a comment on a whole file only when the PR no longer changes it, whatever the head', () => {
+    const onFile = (id: string, filePath: string) =>
+      draft(id, { kind: 'comment', commit: 'H1', filePath, startLine: null, endLine: null });
+    const { posting, moved, offPr } = splitHeldBack(
+      [onFile('in', 'a.ts'), onFile('gone', 'gone.ts')],
+      { head: 'H2', files: [{ path: 'a.ts' }] },
+    );
+    expect(posting.map((c) => c.id)).toEqual(['in']);
+    expect(moved).toEqual([]);
+    expect(offPr.map((c) => c.id)).toEqual(['gone']);
   });
 
   it('posts only when something would reach the PR', () => {

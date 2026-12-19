@@ -185,6 +185,7 @@ export class FakeLineModel implements FakeTextModel {
 /** A view zone as the fake widget holds it. */
 export interface FakeZone {
   afterLineNumber: number;
+  ordinal?: number;
   heightInPx?: number;
   onDomNodeTop?: (top: number) => void;
   onComputedHeight?: (height: number) => void;
@@ -294,6 +295,9 @@ export class FakeCodeEditor {
   }
   revealLineInCenter(line: number) {
     this.calls.push(['revealLineInCenter', line]);
+  }
+  setScrollTop(top: number) {
+    this.calls.push(['setScrollTop', top]);
   }
   revealRangeInCenter(range: unknown) {
     this.calls.push(['revealRangeInCenter', range]);

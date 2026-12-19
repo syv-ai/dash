@@ -11,6 +11,7 @@ export { useMeasure, useOnResize } from './useMeasure';
 export { usePresence } from './usePresence';
 export { type Reveal, useReveal } from './useReveal';
 export { scrollIntoSight } from './scrollIntoSight';
+export { useScrollKeptHidden } from './useScrollKeptHidden';
 export { useSettleIn } from './useSettleIn';
 export {
   type SuggestionQuery,

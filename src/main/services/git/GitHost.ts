@@ -1,6 +1,7 @@
 import { app, utilityProcess } from 'electron';
 import * as path from 'path';
 import { telemetryService } from '@main/services/telemetry';
+import { IpcError } from '@main/utils/errors';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
 /** execFile's own default. */
@@ -16,6 +17,8 @@ export interface GitExecOptions {
   cwd: string;
   timeout: number;
   maxBuffer?: number;
+  /** One run at a time on it: a newer run kills this one, which throws `SUPERSEDED`. */
+  lane?: string;
 }
 
 /** What GitHost needs of a utility process. */
@@ -73,8 +76,11 @@ export class GitHost {
       // boot's background shell read can widen PATH after the host started.
       // A copy, as Electron can't clone process.env itself.
       env: { ...process.env },
+      ...(opts.lane === undefined ? {} : { lane: opts.lane }),
     };
-    return gitReplyOutput(await this.run(request));
+    const reply = await this.run(request);
+    if (reply.failure?.superseded) throw new IpcError('A newer run replaced it', 'SUPERSEDED');
+    return gitReplyOutput(reply);
   }
 
   /** Stop the host; git runs in-process from here on. */

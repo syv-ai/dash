@@ -41,25 +41,26 @@ const badges = (view: EditorView = { kind: 'working', ref: 'HEAD' }) =>
   fileBadges(host(), view, h.byFile, view.kind === 'pr' ? host().reviewOf('p1', '/w', view) : null);
 
 let nextId = 0;
-const comment = (over: Partial<DiffComment> = {}): DiffComment => ({
-  id: `c${++nextId}`,
-  taskId: 't1',
-  filePath: 'a.ts',
-  startLine: 1,
-  endLine: 1,
-  text: '',
-  sent: false,
-  viewScope: 'live',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'user',
-  kind: 'note',
-  createdAt: '2026-01-01',
-  revision: 1,
-  updatedAt: '2026-01-01',
-  ...over,
-});
+const comment = (over: Partial<DiffComment> = {}) =>
+  ({
+    id: `c${++nextId}`,
+    taskId: 't1',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 1,
+    text: '',
+    sent: false,
+    viewScope: 'live',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'user',
+    kind: 'note',
+    createdAt: '2026-01-01',
+    revision: 1,
+    updatedAt: '2026-01-01',
+    ...over,
+  }) as DiffComment;
 
 const thread = (path: string, resolved = false): PrReviewThread =>
   ({

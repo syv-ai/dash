@@ -20,6 +20,7 @@ import { githubCliHost } from '@shared/urls';
 import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
+import { isFileComment } from '@shared/diffComments';
 import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
@@ -546,6 +547,11 @@ const addThread = (
     }
   }) { thread { id } }
 }`;
+const ADD_FILE_THREAD = `mutation($review: ID!, $path: String!, $body: String!) {
+  addPullRequestReviewThread(input: {
+    pullRequestReviewId: $review, path: $path, body: $body, subjectType: FILE
+  }) { thread { id } }
+}`;
 const ADD_REPLY = `mutation($review: ID!, $thread: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {
     pullRequestReviewId: $review, pullRequestReviewThreadId: $thread, body: $body
@@ -765,6 +771,12 @@ export function makeGithubProvider(
         if (!reviewId) throw new Error('GitHub did not return the new review');
         const review = reviewId;
         for (const c of s.comments) {
+          if (isFileComment(c)) {
+            await posting(`comment on ${c.path}`, c.body, () =>
+              gql(ctx.cwd, ADD_FILE_THREAD, { review, path: c.path, body: c.body }),
+            );
+            continue;
+          }
           const range = c.startLine < c.endLine;
           await posting(`comment on ${c.path}:${c.startLine}`, c.body, () =>
             gql(ctx.cwd, addThread(range), {

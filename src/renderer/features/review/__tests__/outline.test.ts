@@ -58,25 +58,26 @@ const thread = (id: string, over: Partial<PrReviewThread> = {}): PrReviewThread 
   ...over,
 });
 
-const draft = (id: string, over: Partial<DiffComment> = {}): DiffComment => ({
-  id,
-  taskId: 't1',
-  filePath: 'a.ts',
-  startLine: 1,
-  endLine: 1,
-  text: id,
-  sent: false,
-  viewScope: 'pr:github:4',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'user',
-  kind: 'comment',
-  createdAt: '',
-  revision: 1,
-  updatedAt: '',
-  ...over,
-});
+const draft = (id: string, over: Partial<DiffComment> = {}) =>
+  ({
+    id,
+    taskId: 't1',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 1,
+    text: id,
+    sent: false,
+    viewScope: 'pr:github:4',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'user',
+    kind: 'comment',
+    createdAt: '',
+    revision: 1,
+    updatedAt: '',
+    ...over,
+  }) as DiffComment;
 
 describe('fileRows', () => {
   it('orders by path and counts unresolved threads and the person’s comments', () => {
@@ -262,6 +263,10 @@ describe('drafts and notes', () => {
       name: 'a.ts:3-5',
       dir: '',
     });
+    expect(draftPlace({ filePath: 'src/a.ts', startLine: null, endLine: null })).toEqual({
+      name: 'a.ts (file)',
+      dir: 'src',
+    });
   });
 });
 
@@ -325,6 +330,18 @@ describe('next/previous thread or draft', () => {
     expect(nextStop(stops, { path: 'b.ts', line: 10 }, -1)?.id).toBe('d1');
     expect(nextStop(stops, { path: 'a.ts', line: 8 }, -1)?.id).toBe('t2');
     expect(nextStop(stops, { path: 'a.ts', line: 3 }, -1)?.id).toBe('t1');
+  });
+
+  it('stops on a draft on the whole file at line 0, ahead of its file’s lines', () => {
+    const withFile = navStops(
+      [thread('t2', { path: 'a.ts', line: 3 })],
+      [draft('f', { filePath: 'a.ts', startLine: null, endLine: null } as Partial<DiffComment>)],
+    );
+    expect(withFile.map((s) => [s.id, s.line])).toEqual([
+      ['f', 0],
+      ['t2', 3],
+    ]);
+    expect(nextStop(withFile, { path: 'a.ts', line: 1 }, -1)?.id).toBe('f');
   });
 
   it('has nowhere to go without threads or drafts', () => {

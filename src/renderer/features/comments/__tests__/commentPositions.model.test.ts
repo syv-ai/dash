@@ -729,7 +729,7 @@ async function run(
     const row = repo.get(c.id)!;
     const disk = diskRef.get(c.file)!;
     const last = Math.min(ref.now.lines.length, disk.lines.length);
-    const startLine = Math.min(last, Math.max(1, row.startLine + int(p1, -3, 3)));
+    const startLine = Math.min(last, Math.max(1, row.startLine! + int(p1, -3, 3)));
     const endLine = Math.min(last, startLine + int(p2, 0, 1));
     const both = (i: number) => ref.now.lines[i - 1]!.id === disk.lines[i - 1]!.id;
     for (let i = startLine; i <= endLine; i++) if (!both(i)) return null;
@@ -939,7 +939,7 @@ async function run(
         const draft = { ...row };
         let did = `an agent edits ${c.id}'s text`;
         if (op.kind === 'agentMovesDraft') {
-          const startLine = Math.max(1, row.startLine + int(p1, -3, 3));
+          const startLine = Math.max(1, row.startLine! + int(p1, -3, 3));
           c.lines = { startLine, endLine: startLine + int(p2, 0, 1) };
           Object.assign(draft, c.lines);
           did = `an agent moves ${c.id} to ${startLine}-${c.lines.endLine}`;
@@ -1117,7 +1117,7 @@ async function run(
       const want = Object.values(byTask[pane.taskId] ?? {})
         .flat()
         .filter((c) => c.filePath === pane.file && c.viewScope === pane.view)
-        .map((c) => `${c.id}@${clamp(c.startLine)}-${clamp(c.endLine)}`)
+        .map((c) => `${c.id}@${clamp(c.startLine!)}-${clamp(c.endLine!)}`)
         .sort();
       const got = pane.tracker.live
         .get()

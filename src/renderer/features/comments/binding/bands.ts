@@ -1,6 +1,6 @@
 import { computeRowDecorations } from '../rowShades';
 import type { Shade } from '../types';
-import type { DiffComment } from '@shared/diffComments';
+import type { LineComment } from '@shared/diffComments';
 import type { LineRange } from '@shared/lineRange';
 
 /** One decoration on whole lines of the open file. */
@@ -22,7 +22,7 @@ export interface Band {
  * whole file is the review rail's (`ReviewRail`).
  */
 export function bandDecorations(
-  live: readonly DiffComment[],
+  live: readonly LineComment[],
   shades: ReadonlyMap<string, Shade>,
   hoveredId: string | null,
 ): Band[] {

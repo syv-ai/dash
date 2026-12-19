@@ -20,6 +20,13 @@ const SCOPE: Readonly<Record<PaneKind, 'task' | 'app'>> = {
   details: 'task',
 };
 
+/**
+ * Spread on an element that is never its pane's cursor (a view's search box):
+ * focus there forgets the cursor, so coming back to the pane lands on its
+ * list's tab stop, and the list answers nothing for a row while it is typed in.
+ */
+export const CURSOR_SKIP = { 'data-pane-cursor': 'skip' } as const;
+
 /** Command id → what the pane does for it; absent: the pane has nothing to do for it. */
 export type Handlers = Readonly<Record<string, (() => void) | undefined>>;
 
@@ -457,7 +464,8 @@ export const focus = {
     if (left && left.id !== pane?.id && !opening(left.id, pane?.id)) forget(activeTask(), left.id);
     mark(pane && byKey ? pane.el : null);
     if (!pane) return;
-    if (isFocusable(target)) cursors.set(pane.id, target);
+    if (target.closest('[data-pane-cursor="skip"]')) cursors.delete(pane.id);
+    else if (isFocusable(target)) cursors.set(pane.id, target);
     const task = activeTask();
     if (task === null || SCOPE[pane.kind] !== 'task') return;
     lastPanes.set(task, pane.id);
