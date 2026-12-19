@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeDiffEditor, fakeMonaco } from '../../__tests__/helpers/fakeEditor';
 import { EditorController, type EditorExtension } from '../EditorController';
 import { refForView } from '../extensions/blame';
@@ -149,7 +149,10 @@ describe('refForView', () => {
 });
 
 describe('the cursor', () => {
-  it('holds still until focused, blinks a while after a focus or a move, then holds still again', () => {
+  beforeEach(() => vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("holds still until focused, blinks a while after a focus or the person's own move (not code's), then holds still", () => {
     vi.useFakeTimers();
     try {
       const after = (ms: number, fn: () => void) => {
@@ -161,7 +164,12 @@ describe('the cursor', () => {
       widget.modified.fire('focusEditorText');
       expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'blink' });
       vi.advanceTimersByTime(9_000);
-      widget.modified.fire('changeCursorPosition');
+      widget.modified.fire('changeCursorPosition', { source: 'api' });
+      vi.advanceTimersByTime(1_000);
+      expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'solid' });
+      widget.modified.fire('focusEditorText');
+      vi.advanceTimersByTime(9_000);
+      widget.modified.fire('changeCursorPosition', { source: 'keyboard' });
       vi.advanceTimersByTime(9_000);
       expect(widget.modified.options.at(-1)).toEqual({ cursorBlinking: 'blink' });
       vi.advanceTimersByTime(1_000);

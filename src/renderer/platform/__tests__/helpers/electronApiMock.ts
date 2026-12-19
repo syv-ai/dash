@@ -114,11 +114,15 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
   } satisfies Partial<Record<keyof ElectronAPI, unknown>>;
 }
 
-/** Install a minimal window with electronAPI + memory localStorage onto globalThis.
+/** Install a minimal window with electronAPI, memory localStorage and no reduced motion onto globalThis.
  *  Returns the storage so tests can assert/seed keys. Call resetWindow() in afterEach. */
 export function installWindow(electronAPI: ReturnType<typeof makeElectronApiMock>): StorageLike {
   const storage = createMemoryStorage();
-  (globalThis as unknown as { window: unknown }).window = { electronAPI, localStorage: storage };
+  (globalThis as unknown as { window: unknown }).window = {
+    electronAPI,
+    localStorage: storage,
+    matchMedia: () => ({ matches: false }),
+  };
   return storage;
 }
 

@@ -2,7 +2,7 @@ import { CursorBlink } from '@renderer/lib';
 import { clock } from '@renderer/platform';
 import type { EditorExtension } from '../EditorController';
 
-/** Each side's cursor blinks only for a while after focus or a move (`CursorBlink`), then holds still. */
+/** Each side's cursor blinks only for a while after focus or a move the person made (`CursorBlink`), then holds still. */
 export function cursorBlinkExtension(
   after: (ms: number, fn: () => void) => () => void = (ms, fn) => clock.after(ms, fn),
 ): EditorExtension<unknown> {
@@ -16,7 +16,9 @@ export function cursorBlinkExtension(
         );
         const subs = [
           side.onDidFocusEditorText(() => blink.wake()),
-          side.onDidChangeCursorPosition(() => blink.wake()),
+          side.onDidChangeCursorPosition((e) => {
+            if (e.source !== 'api') blink.wake();
+          }),
         ];
         return { blink, subs };
       });
