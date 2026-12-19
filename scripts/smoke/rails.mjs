@@ -36,8 +36,21 @@ const PAGE_HELPERS = `
     return [...seen];
   };
   const o = { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: 'mouse', isPrimary: true, pointerId: 1, view: window };
+  // A person's cursor passing over the window sends the same pointer (id 1)
+  // with no button held, and react-resizable-panels ends the drag on it:
+  // their pointer events stay out of the window while the scripted drag runs.
+  const PERSON = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
+  const shutOut = (e) => e.isTrusted && e.stopImmediatePropagation();
   // A drag on the panel's handle by dx (px), in steps a frame apart.
   const drag = async (id, dx) => {
+    for (const type of PERSON) window.addEventListener(type, shutOut, true);
+    try {
+      await dragSteps(id, dx);
+    } finally {
+      for (const type of PERSON) window.removeEventListener(type, shutOut, true);
+    }
+  };
+  const dragSteps = async (id, dx) => {
     const p = panel(id);
     const sep = p.nextElementSibling?.matches('[data-separator]') ? p.nextElementSibling : p.previousElementSibling;
     const r = sep.getBoundingClientRect();
