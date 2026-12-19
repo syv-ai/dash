@@ -6,6 +6,7 @@ export type { PaneOptions } from './usePane';
 export { chordsOf, conflicts, defaultKeys, useChord, useChordKeys } from './bindings';
 export { LIST_ACT, TAB_CLOSE, TAB_NEXT, TAB_PREV } from './paneCommands';
 export { dispatcher, keyboardModule } from './module';
+export { useShortcutReveal } from './reveal';
 /** @internal Test seam: the default chords test resolves every default in every pane kind. */
 export { resolveKey } from './resolve';
 /** @internal Test seam: the default chords test resolves every default in every pane kind. */

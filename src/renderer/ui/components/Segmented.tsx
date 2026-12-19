@@ -199,7 +199,7 @@ export function Segmented<T extends string | number | null>({
         );
         // Wrapped whenever a tip can appear, so a density change never
         // remounts (and unfocuses) the button.
-        return opt.title || opt.count != null ? (
+        return opt.title || opt.count != null || opt.shortcut ? (
           <Tooltip key={String(opt.value)} content={tip}>
             {segment}
           </Tooltip>

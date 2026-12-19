@@ -327,8 +327,8 @@ describe('boot', { timeout: 30_000 }, () => {
     // and bubble), the focus tracker's keydown, pointerdown, focusin and focusout, Ctrl+Tab's keyup and blur,
     // the clock's focus, blur and visibility (review's PR poll ticks from boot), the
     // PR poll's own focus (the review reloads on it), and system health's focus (a
-    // memory warning waits for it)
-    expect(outside.windowListeners()).toBe(16);
+    // memory warning waits for it), and the reveal key's keydown, keyup, pointerdown and blur
+    expect(outside.windowListeners()).toBe(20);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -338,6 +338,6 @@ describe('boot', { timeout: 30_000 }, () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(16);
+    expect(outside.windowListeners()).toBe(20);
   });
 });

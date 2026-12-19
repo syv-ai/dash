@@ -6,6 +6,7 @@ import { commands } from './commands';
 import { focus, type Pane } from './focus';
 import { paneCommands } from './paneCommands';
 import { resolveKey, type Candidate } from './resolve';
+import { watchRevealKey } from './reveal';
 
 let suspensions = 0;
 
@@ -114,7 +115,8 @@ function resumeOnSwitch(): Teardown {
  * takes before any widget, in the bubble phase for the keys a widget has
  * first (Escape). Chords are read at the key, so a rebinding needs no reload.
  * Beside it, what the focus tracker hears: where focus goes, whether a key or
- * a press came last, a focused element leaving the page, and each task switch.
+ * a press came last, a focused element leaving the page, and each task switch;
+ * and the reveal key's lone hold, which shows the shortcuts on screen.
  */
 export const keyboardModule: StoreModule = {
   name: 'keyboard',
@@ -138,6 +140,7 @@ export const keyboardModule: StoreModule = {
       ),
     );
     add(resumeOnSwitch());
+    add(watchRevealKey());
     add(() => focus.cancelLanding());
   },
 };

@@ -86,5 +86,6 @@ export { Tabs, TabsTrigger, useTabSelected } from './tabs';
 export { TextLink } from './text-link';
 export { Textarea } from './textarea';
 export { ToggleGroup, ToggleGroupItem } from './toggle-group';
+export { ShortcutHints } from './shortcut-hints';
 export { Tooltip } from './tooltip';
 export type { RichTooltip, TooltipContent, TooltipLine } from './tooltip';

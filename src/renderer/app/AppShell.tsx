@@ -12,6 +12,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
+import { ShortcutHintsHost } from './hosts/ShortcutHintsHost';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
@@ -188,6 +189,7 @@ export function App() {
       <ClaudeUpdateHost />
       <WhatsNewHost />
       <ToastHost />
+      <ShortcutHintsHost />
     </div>
   );
 }

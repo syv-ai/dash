@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import type { LucideIcon } from 'lucide-react';
 import { Keys } from './kbd';
+import { useShortcutTarget } from './shortcut-hints';
 
 /** The window's top strip doubles as the macOS titlebar drag region; keep
  *  tooltips out of it so a header button's tooltip flips below. */
@@ -23,7 +24,8 @@ export interface TooltipLine {
 export interface RichTooltip {
   title: React.ReactNode;
   icon?: LucideIcon;
-  /** Keycaps, in order: `['⌘', 'W']` (`chordKeys` gives them). */
+  /** Keycaps, in order: `['⌘', 'W']` (`chordKeys` gives them); also the
+   *  trigger's hint while the reveal key is held (`ShortcutHints`). */
   shortcut?: readonly string[];
   body?: React.ReactNode;
   lines?: readonly TooltipLine[];
@@ -94,6 +96,10 @@ export function Tooltip({
   const [innerShown, setInnerShown] = React.useState(0);
   const tellOuter = React.useContext(NestedShown);
   const empty = isEmpty(content);
+  // Its trigger shows the shortcut as a hint too, while the reveal key is held.
+  const shortcutTarget = useShortcutTarget(
+    !empty && isRichTooltip(content) ? content.shortcut : undefined,
+  );
   const shown = !empty && innerShown === 0 && (open ?? hovered);
   React.useEffect(() => {
     if (!shown || !tellOuter) return;
@@ -106,6 +112,7 @@ export function Tooltip({
       <TooltipPrimitive.Provider delayDuration={delay} skipDelayDuration={300}>
         <TooltipPrimitive.Root open={shown} onOpenChange={setHovered}>
           <TooltipPrimitive.Trigger
+            ref={shortcutTarget}
             asChild
             // A trigger keeps the pointer inside a `stretch-host`, so it can show its tip.
             data-tip={empty ? undefined : ''}

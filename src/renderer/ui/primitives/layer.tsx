@@ -28,7 +28,7 @@ const open = new Set<Element>();
 const escapes = new WeakMap<Element, () => void>();
 
 /** The topmost open layer, dropping those gone from the page. */
-function topLayer(): Element | undefined {
+export function topLayer(): Element | undefined {
   for (const layer of open) if (!layer.isConnected) open.delete(layer);
   return [...open].at(-1);
 }

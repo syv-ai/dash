@@ -48,7 +48,8 @@
 // keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
-// the What's-new dialog's content and reveal in whatsNew.mjs; a toast's link
+// the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
+// hints the reveal key shows in shortcutHints.mjs; a toast's link
 // through main's link opener in links.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
 // context, `ctx` below.
@@ -83,6 +84,7 @@ import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
 import { createShots } from './shots.mjs';
+import { shortcutHintChecks } from './shortcutHints.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
 import { wheelChecks } from './wheel.mjs';
@@ -126,6 +128,7 @@ const GROUPS = [
   'commitGraph',
   'handMade',
   'taskCards',
+  'shortcutHints',
   'settings',
   'switching',
   'switcher',
@@ -421,6 +424,7 @@ async function run() {
   if (wants('commitGraph')) await commitGraphChecks(ctx);
   if (wants('handMade')) await noHandMadeControlChecks(ctx, 'a task open');
   if (wants('taskCards')) await taskCardChecks(ctx);
+  if (wants('shortcutHints')) await shortcutHintChecks(ctx);
 
   if (wants('settings')) await settingsChecks();
 

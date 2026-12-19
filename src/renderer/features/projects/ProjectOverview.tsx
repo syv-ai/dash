@@ -154,10 +154,12 @@ export function ProjectOverview({ project, tasks, archivedTasks }: ProjectOvervi
               <Trash2 size={14} strokeWidth={1.8} />
             </IconButton>
             <div className="mx-1.5 h-5 w-px bg-line" />
-            <Button variant="secondary" onClick={() => void openNewTask(project.id)}>
-              <Plus size={14} strokeWidth={1.8} />
-              <span>New task</span>
-            </Button>
+            <Tooltip content={newTaskKeys && { title: 'New task', shortcut: newTaskKeys }}>
+              <Button variant="secondary" onClick={() => void openNewTask(project.id)}>
+                <Plus size={14} strokeWidth={1.8} />
+                <span>New task</span>
+              </Button>
+            </Tooltip>
           </div>
         </div>
 

@@ -274,6 +274,7 @@ export function TerminalTabs({
           label={label}
           live={hasLiveService}
           onExpand={onExpand}
+          shortcut={collapseKeys}
         />
       ) : (
         // The strip: the indicator's host and the wheel's target. The tablist

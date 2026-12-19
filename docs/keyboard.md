@@ -67,6 +67,29 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   as review mode takes the list), it goes to the task's last pane once that
   can take it, else the agent terminal.
 
+## Showing the shortcuts on screen
+
+Hold ⌥ alone (Ctrl on Windows and Linux) and every control on screen that has
+a shortcut shows it, as keycaps on its bottom edge; let go and they go.
+
+- Ctrl off macOS: Alt alone opens the window's menu bar there, and AltGr is
+  reported as Ctrl+Alt.
+- They show after 350 ms of the key held alone, so the first key of a chord
+  (⌥F9, Ctrl+Tab, Ctrl+Shift+P) never flashes them. Any other key, a press
+  or the window losing focus hides them until the key is let go
+  (`holdStep`, `state/keyboard/reveal.ts`).
+- A control shows its shortcut there because its tooltip does: a `Tooltip`
+  whose card has a `shortcut` registers its trigger
+  (`ui/primitives/shortcut-hints.tsx`). So the rule above, "every control
+  that does what a command does shows its chord in its tooltip", is all a
+  control needs; nothing else is declared.
+- Only what a press would reach now shows one (`hintPlace`): not greyed
+  out, inert, hidden (a row's hover actions), scrolled away or covered; with
+  a dialog, menu or popover open, only the controls inside it.
+- Neighbours on one line move apart so no two overlap (`spreadHints`), and
+  the hints sit in a layer above the page, so no overflow cuts them and
+  nothing moves.
+
 ## Few chords, popovers of actions
 
 Dash keeps a few simple ⌘ chords that open a box of actions (the palette, Go
