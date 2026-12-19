@@ -245,3 +245,37 @@ describe('service.dispose', () => {
     expect(updater.checkForUpdates).not.toHaveBeenCalled();
   });
 });
+
+describe('AutoUpdateService by default', () => {
+  afterEach(() => {
+    vi.doUnmock('@main/utils/broadcast');
+    vi.doUnmock('@main/services/telemetry');
+    vi.resetModules();
+  });
+
+  it('broadcasts its status to the renderer and reports its events to telemetry', async () => {
+    const broadcast = vi.fn();
+    const telemetryCapture = vi.fn();
+    vi.resetModules();
+    vi.doMock('@main/utils/broadcast', () => ({ broadcast }));
+    vi.doMock('@main/services/telemetry', () => ({
+      TelemetryService: { capture: telemetryCapture },
+    }));
+    const { AutoUpdateService: Fresh } = await import('../AutoUpdateService');
+    const wired = new Fresh({
+      updater: () => updater as unknown as Updater,
+      userData: () => userData,
+      version: () => '1.0.0',
+      wakes: subscribe,
+    });
+
+    wired.initialize();
+    updater.emit('update-available', { version: '2.0.0' });
+    expect(broadcast).toHaveBeenLastCalledWith('autoUpdate:status', wired.getStatus());
+    expect(telemetryCapture).toHaveBeenCalledWith('app_update_available', {
+      to_version: '2.0.0',
+      from_version: '1.0.0',
+    });
+    wired.dispose();
+  });
+});
