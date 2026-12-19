@@ -128,7 +128,7 @@ const booted = app.whenReady().then(async () => {
   await hookServer.start();
 
   // Archiving and deleting a task reach lsp and the wizard host through
-  // TaskService's port; wired before its callers (control, IPC) start.
+  // the task lifecycle's port; wired before its callers (control, IPC) start.
   setTaskLifecyclePort({
     disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
     cancelWizards: (taskId) => wizardHost().cancelForTask(taskId),

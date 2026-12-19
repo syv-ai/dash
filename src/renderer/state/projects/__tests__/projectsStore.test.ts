@@ -586,7 +586,7 @@ describe('projectsStore delete', () => {
     await useProjects
       .getState()
       .deleteTask(task('t1', 'p1', { branchCreatedByDash: true }), options);
-    // Worktree removal and branch gating live in main (TaskService.delete).
+    // Worktree removal and branch gating live in main (deleteTask).
     expect(api['task:delete']).toHaveBeenCalledWith('t1', options);
     expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
@@ -625,7 +625,7 @@ describe('projectsStore delete', () => {
       deleteRemoteBranches: false,
     };
     await useProjects.getState().deleteProject(proj('p1'), opts);
-    // Worktree removal and branch gating live in main (TaskService.deleteProject).
+    // Worktree removal and branch gating live in main (deleteProject).
     expect(api['project:delete']).toHaveBeenCalledWith('p1', {
       deleteWorktreeDir: true,
       deleteLocalBranch: true,

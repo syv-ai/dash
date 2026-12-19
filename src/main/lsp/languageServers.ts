@@ -6,7 +6,7 @@ import { TelemetryService } from '@main/services/telemetry';
 /**
  * The app's one LanguageServerManager: diagnostics go to the renderer that
  * opened the document, status changes to every window. Task lifecycle
- * (`TaskService`) and quit (`main.ts`) stop servers through it.
+ * (`taskLifecycle`) and quit (`main.ts`) stop servers through it.
  */
 export const languageServers = new LanguageServerManager({
   onDiagnostics: (owner, event) => {

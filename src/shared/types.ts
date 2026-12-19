@@ -172,13 +172,13 @@ export type CreateTaskOptions = {
    *  never persisted, so /clear and /compact don't re-run it. The control API's
    *  `prompt`; the task dialog doesn't use it. */
   initialPrompt?: string;
-  /** undefined → project taskDefaults.dashAccess → false. Resolved only in TaskService.create. */
+  /** undefined → project taskDefaults.dashAccess → false. Resolved only in createTask. */
   dashAccess?: boolean;
   /** Extra `claude` flags, as typed. undefined → the project's default from
-   *  `.dash/config.local.json`. Resolved only in TaskService.create. */
+   *  `.dash/config.local.json`. Resolved only in createTask. */
   extraArgs?: string;
   /** `--add-dir` folders. undefined → the project's default from
-   *  `.dash/config.local.json`. Resolved only in TaskService.create. */
+   *  `.dash/config.local.json`. Resolved only in createTask. */
   addDirs?: string[];
   /** null/undefined → Settings → Claude's default at each start. */
   effort?: TaskEffort | null;
@@ -196,7 +196,7 @@ export type CreateTaskOptions = {
   | { kind: 'in-place-no-git' }
 );
 
-/** Input to `TaskService.create` (main), shared by the task dialog and the control API. */
+/** Input to `createTask` (main), shared by the task dialog and the control API. */
 export type CreateTaskInput = CreateTaskOptions & {
   projectId: string;
   parentTaskId?: string | null;

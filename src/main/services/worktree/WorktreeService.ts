@@ -379,7 +379,7 @@ class WorktreeService {
 
     // No GitHub branch link for an existing branch: createLinkedBranch creates
     // the branch on the remote (a push nobody asked for), and fails for one
-    // already there. TaskService comments the branch on linked issues instead.
+    // already there. The task lifecycle comments the branch on linked issues instead.
 
     return {
       id: stableIdFromPath(worktreePath),

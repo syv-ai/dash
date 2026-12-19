@@ -5,7 +5,7 @@ import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@m
 import { DatabaseService } from '@main/db';
 import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
 
-/** A project's tasks from the task dialog and sidebar; TaskService does the lifecycle. */
+/** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
 export function registerTaskIpc(): void {
   implement(taskContract, {
     'task:list': (_event, projectId) => DatabaseService.getTasks(projectId),

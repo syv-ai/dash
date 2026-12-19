@@ -182,7 +182,7 @@ export async function createTask(
         setupTaskPorts({ taskId: task.id, worktreePath: task.path });
         portsConfigWatcher.watch(task.id, task.path);
       } catch (err) {
-        console.error('[taskLifecycle] setupTask ports allocation failed:', err);
+        console.error('[taskLifecycle] setupTaskPorts failed:', err);
       }
     }
 
