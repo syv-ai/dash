@@ -1,5 +1,5 @@
 import type { SupervisorSession } from '@shared/supervisor';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { taskSessionService } from './TaskSessionService';
 import { supervisorService } from './SupervisorService';
 import { activityFromSupervisor } from './supervisorSession';
@@ -33,7 +33,7 @@ class SessionRolloverImpl {
   private onSessions = (rows: SupervisorSession[]): void => {
     let tasks;
     try {
-      tasks = DatabaseService.getTasksWithSessions();
+      tasks = databaseService.getTasksWithSessions();
     } catch (err) {
       console.warn('[SessionRollover] task lookup failed:', err);
       return;
@@ -47,7 +47,7 @@ class SessionRolloverImpl {
       if (row.state === 'stopped') {
         // Asleep: it reads the file as it wakes, so the file only has to be current.
         if (taskSessionService.refreshSettings(task.id)) {
-          DatabaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
+          databaseService.setTaskSettingsGeneration(task.id, TASK_SETTINGS_GENERATION);
         }
         continue;
       }

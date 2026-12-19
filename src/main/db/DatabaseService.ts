@@ -62,19 +62,112 @@ function normalizeModel(value: string | null | undefined): TaskModel {
     : 'default';
 }
 
+function mapProject(row: typeof projects.$inferSelect): Project {
+  return {
+    id: row.id,
+    name: row.name,
+    path: row.path,
+    isGitRepo: row.isGitRepo ?? true,
+    gitRemote: row.gitRemote,
+    gitBranch: row.gitBranch,
+    baseRef: row.baseRef,
+    archivedAt: row.archivedAt ?? null,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
+/** A task row as Dash shows it; `unreadableEnv` holds the vars a session
+ *  start found it can't decrypt, per task (`readTaskEnv`). */
+function mapTask(
+  row: typeof tasks.$inferSelect,
+  unreadableEnv: ReadonlyMap<string, ReadonlySet<string>>,
+): StoredTask {
+  let linkedItems: LinkedItem[] | null = null;
+  if (row.linkedItems) {
+    try {
+      linkedItems = JSON.parse(row.linkedItems);
+    } catch {
+      // Corrupted JSON — ignore
+    }
+  }
+
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    name: row.name,
+    branch: row.branch,
+    path: row.path,
+    useWorktree: row.useWorktree ?? true,
+    permissionMode: normalizePermissionMode(row.permissionMode),
+    model: normalizeModel(row.model),
+    branchCreatedByDash: row.branchCreatedByDash ?? false,
+    linkedItems,
+    contextPrompt: row.contextPrompt ?? null,
+    previousPath: row.previousPath ?? null,
+    jobId: row.jobId ?? null,
+    sessionId: row.sessionId ?? null,
+    sessionStoppedAt: row.sessionStoppedAt ?? null,
+    archivedAt: row.archivedAt,
+    dashAccess: row.dashAccess ?? false,
+    extraArgs: row.extraArgs ?? null,
+    addDirs: parseAddDirs(row.addDirs),
+    effort: isTaskEffort(row.effort) ? row.effort : null,
+    agent: row.agent ?? null,
+    env: taskEnvStates(row.env, unreadableEnv.get(row.id) ?? new Set()),
+    denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
+    parentTaskId: row.parentTaskId ?? null,
+    favorite: row.favorite ?? false,
+    protected: row.protected ?? false,
+    sortOrder: row.sortOrder,
+    totalTokens: row.totalTokens ?? 0,
+    totalCostUsd: row.totalCostUsd ?? 0,
+    tokensBackfilledAt: row.tokensBackfilledAt ?? null,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
+function mapTaskPort(row: typeof taskPorts.$inferSelect): TaskPort {
+  return {
+    id: row.id,
+    taskId: row.taskId,
+    label: row.label,
+    envVar: row.envVar,
+    defaultPort: row.defaultPort,
+    hostPort: row.hostPort,
+    source: row.source as PortSource,
+    runCommand: row.runCommand,
+    stopCommand: row.stopCommand,
+    logsCommand: row.logsCommand,
+    cwd: row.cwd,
+    createdAt: row.createdAt ?? '',
+    updatedAt: row.updatedAt ?? '',
+  };
+}
+
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
 
+/**
+ * The app's SQLite database: projects, tasks, their ports and sessions, and
+ * the env vars a session start found unreadable, which only this run knows.
+ *
+ * @internal exported for its tests; the app uses `databaseService`.
+ */
 export class DatabaseService {
-  private static initialized = false;
-  private static watches: ProjectWatchPort = UNWIRED_PROJECT_WATCHES;
+  private initialized = false;
+  private watches: ProjectWatchPort = UNWIRED_PROJECT_WATCHES;
+  /** Per task, the env vars a session start couldn't decrypt; the task shows
+   *  them as unreadable until its env is next set. A list read never decrypts. */
+  private readonly unreadableEnv = new Map<string, Set<string>>();
 
   /**
    * Open the database and migrate it; `watches` follow the project list from here on.
    * With `shared`, the database is another build's too: `guardSharedMigration`
    * goes first.
    */
-  static initialize({
+  initialize({
     watches,
     shared,
     ...migration
@@ -93,13 +186,13 @@ export class DatabaseService {
 
   // ── Projects ─────────────────────────────────────────────
 
-  static getProjects(): Project[] {
+  getProjects(): Project[] {
     const db = getDb();
     const rows = db.select().from(projects).all();
-    return rows.map(this.mapProject);
+    return rows.map(mapProject);
   }
 
-  static saveProject(data: Partial<Project> & { name: string; path: string }): Project {
+  saveProject(data: Partial<Project> & { name: string; path: string }): Project {
     const db = getDb();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
@@ -136,10 +229,10 @@ export class DatabaseService {
     // Every way a project is added or moved comes through here: keep its memory watched.
     this.watches.syncMemoryWatches(this.getProjects());
     this.watches.syncGitPresenceWatches(this.getProjects());
-    return this.mapProject(rows[0]!);
+    return mapProject(rows[0]!);
   }
 
-  static deleteProject(id: string): void {
+  deleteProject(id: string): void {
     const db = getDb();
     for (const row of db
       .select({ id: tasks.id })
@@ -153,7 +246,7 @@ export class DatabaseService {
     this.watches.syncGitPresenceWatches(this.getProjects());
   }
 
-  static setProjectArchived(id: string, archived: boolean): void {
+  setProjectArchived(id: string, archived: boolean): void {
     const db = getDb();
     const now = new Date().toISOString();
     db.update(projects)
@@ -164,7 +257,7 @@ export class DatabaseService {
   }
 
   /** When the project's memory was last seen (epoch ms); null for an unknown project. */
-  static getMemorySeenAt(id: string): number | null {
+  getMemorySeenAt(id: string): number | null {
     const db = getDb();
     const row = db
       .select({ at: projects.memorySeenAt })
@@ -174,13 +267,13 @@ export class DatabaseService {
     return row?.at ?? null;
   }
 
-  static setMemorySeenAt(id: string, at: number): void {
+  setMemorySeenAt(id: string, at: number): void {
     const db = getDb();
     db.update(projects).set({ memorySeenAt: at }).where(eq(projects.id, id)).run();
   }
 
   /** True when the task is archived or belongs to an archived project. */
-  static isTaskShelved(task: Task): boolean {
+  isTaskShelved(task: Task): boolean {
     if (task.archivedAt) return true;
     const db = getDb();
     const row = db
@@ -192,7 +285,7 @@ export class DatabaseService {
   }
 
   /** The user picked "Never for this project"; wizard:requestStart short-circuits on it. */
-  static isFeatureDismissed(projectId: string, featureId: string): boolean {
+  isFeatureDismissed(projectId: string, featureId: string): boolean {
     const db = getDb();
     const row = db
       .select({ at: featureDismissals.dismissedAt })
@@ -204,7 +297,7 @@ export class DatabaseService {
     return Boolean(row);
   }
 
-  static markFeatureDismissed(projectId: string, featureId: string): void {
+  markFeatureDismissed(projectId: string, featureId: string): void {
     const db = getDb();
     db.insert(featureDismissals)
       .values({ projectId, featureId, dismissedAt: new Date().toISOString() })
@@ -214,7 +307,7 @@ export class DatabaseService {
 
   // ── Tasks ────────────────────────────────────────────────
 
-  static getTasks(projectId: string): StoredTask[] {
+  getTasks(projectId: string): StoredTask[] {
     const db = getDb();
     const rows = db
       .select()
@@ -222,7 +315,7 @@ export class DatabaseService {
       .where(eq(tasks.projectId, projectId))
       .orderBy(asc(tasks.sortOrder), desc(tasks.createdAt))
       .all();
-    return rows.map(this.mapTask);
+    return rows.map((row) => mapTask(row, this.unreadableEnv));
   }
 
   /**
@@ -230,7 +323,7 @@ export class DatabaseService {
    * null. The load-bearing check: create, save and restore come here; TaskModal's
    * gating is best-effort.
    */
-  static findFolderOccupant(
+  findFolderOccupant(
     projectId: string,
     path: string,
     branch: string,
@@ -254,7 +347,7 @@ export class DatabaseService {
   }
 
   /** Insert a new task; a change to one goes through updateTask. */
-  static saveTask(
+  saveTask(
     data: Partial<Omit<Task, 'env'>> & {
       projectId: string;
       name: string;
@@ -323,16 +416,16 @@ export class DatabaseService {
     });
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
-    return this.mapTask(rows[0]!);
+    return mapTask(rows[0]!, this.unreadableEnv);
   }
 
-  static getTask(id: string): StoredTask | undefined {
+  getTask(id: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
-    return row ? this.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  static setTaskContextPrompt(id: string, prompt: string): void {
+  setTaskContextPrompt(id: string, prompt: string): void {
     const db = getDb();
     db.update(tasks)
       .set({ contextPrompt: prompt, updatedAt: new Date().toISOString() })
@@ -341,7 +434,7 @@ export class DatabaseService {
   }
 
   /** Replace a task's linked issues / work items (`tasks link`). */
-  static setTaskLinkedItems(id: string, items: LinkedItem[]): void {
+  setTaskLinkedItems(id: string, items: LinkedItem[]): void {
     const db = getDb();
     db.update(tasks)
       .set({ linkedItems: JSON.stringify(items), updatedAt: new Date().toISOString() })
@@ -350,7 +443,7 @@ export class DatabaseService {
   }
 
   /** Apply the keys a patch gives, all or none. */
-  static updateTask(id: string, patch: TaskPatch): void {
+  updateTask(id: string, patch: TaskPatch): void {
     // The setters write through getDb(), the transaction's connection. Launch
     // options go last: they can refuse (an env write), and they update the
     // in-memory unreadable marks once their row is written.
@@ -374,7 +467,7 @@ export class DatabaseService {
   }
 
   /** Turn a task's Dash access (dashctl, the control API) on or off. */
-  private static setTaskDashAccess(id: string, enabled: boolean): void {
+  private setTaskDashAccess(id: string, enabled: boolean): void {
     const db = getDb();
     db.update(tasks)
       .set({ dashAccess: enabled, updatedAt: new Date().toISOString() })
@@ -383,7 +476,7 @@ export class DatabaseService {
   }
 
   /** Change a task's launch options (the keys given only). */
-  private static setTaskLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): void {
+  private setTaskLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): void {
     const set: Partial<typeof tasks.$inferInsert> = {};
     if (patch.extraArgs !== undefined) set.extraArgs = patch.extraArgs?.trim() || null;
     if (patch.addDirs !== undefined) set.addDirs = addDirsJson(patch.addDirs);
@@ -406,7 +499,7 @@ export class DatabaseService {
 
   /** Refuses a task env write on a run that mustn't write secrets: what it
    *  encrypted the installed app couldn't read (secretsWritable). */
-  static assertTaskEnvWritable(): void {
+  assertTaskEnvWritable(): void {
     if (secretsWritable()) return;
     throw new IpcError(
       "A dev run on the installed app's data can't change task environment variables. Change them in the installed Dash.",
@@ -416,27 +509,23 @@ export class DatabaseService {
 
   /** After an env change, the unreadable marks of the vars it kept as they
    *  were; one it set or removed is no longer unreadable. */
-  private static keepUnreadableMarks(id: string, change: TaskEnvChange): void {
+  private keepUnreadableMarks(id: string, change: TaskEnvChange): void {
     const marks = this.unreadableEnv.get(id);
     if (!marks) return;
     for (const key of marks) if (change[key] !== null) marks.delete(key);
     if (marks.size === 0) this.unreadableEnv.delete(id);
   }
 
-  private static taskEnvColumn(id: string): string | null {
+  private taskEnvColumn(id: string): string | null {
     return (
       getDb().select({ env: tasks.env }).from(tasks).where(eq(tasks.id, id)).get()?.env ?? null
     );
   }
 
-  /** Per task, the env vars a session start couldn't decrypt; the task shows
-   *  them as unreadable until its env is next set. A list read never decrypts. */
-  private static readonly unreadableEnv = new Map<string, Set<string>>();
-
   /** The env a task's session starts with, and the vars whose value this build
    *  can't read (encrypted under another keychain), noted for the task's view:
    *  main only, never sent to the renderer. */
-  static readTaskEnv(id: string): { env: Record<string, string>; unreadable: string[] } {
+  readTaskEnv(id: string): { env: Record<string, string>; unreadable: string[] } {
     const read = decodeTaskEnv(this.taskEnvColumn(id));
     if (read.unreadable.length > 0) this.unreadableEnv.set(id, new Set(read.unreadable));
     else this.unreadableEnv.delete(id);
@@ -450,7 +539,7 @@ export class DatabaseService {
    * that row as it is, still readable, and Dash boots. `skip`: a run that must not
    * rewrite this data (a dev run on the installed app's).
    */
-  static sealPlainTaskEnvs({ skip }: { skip: boolean }): void {
+  sealPlainTaskEnvs({ skip }: { skip: boolean }): void {
     if (skip) return;
     try {
       if (!keychainAvailable()) return;
@@ -476,7 +565,7 @@ export class DatabaseService {
   }
 
   /** Protect a task from agents archiving or deleting it, or not. */
-  private static setTaskProtected(id: string, value: boolean): void {
+  private setTaskProtected(id: string, value: boolean): void {
     const db = getDb();
     db.update(tasks)
       .set({ protected: value, updatedAt: new Date().toISOString() })
@@ -486,14 +575,14 @@ export class DatabaseService {
 
   /** Mark a task a favourite or not. Leaves `updatedAt` alone: pinning a
    *  task isn't activity, and the task list orders by recency. */
-  private static setTaskFavorite(id: string, favorite: boolean): void {
+  private setTaskFavorite(id: string, favorite: boolean): void {
     const db = getDb();
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }
 
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
    *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it). */
-  static setTaskSession(
+  setTaskSession(
     id: string,
     session: { jobId: string | null; sessionId: string | null } | null,
   ): void {
@@ -515,7 +604,7 @@ export class DatabaseService {
    * and where its transcript is when the caller knows; a path already
    * recorded stays when it doesn't.
    */
-  static noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
+  noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
     const insert = getDb()
       .insert(taskSessions)
       .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null });
@@ -531,7 +620,7 @@ export class DatabaseService {
   }
 
   /** Every session the task ran, as far as Dash saw them. */
-  static getTaskSessions(taskId: string): TaskSession[] {
+  getTaskSessions(taskId: string): TaskSession[] {
     return getDb()
       .select({ sessionId: taskSessions.sessionId, transcriptPath: taskSessions.transcriptPath })
       .from(taskSessions)
@@ -540,11 +629,11 @@ export class DatabaseService {
   }
 
   /** Record that the task's job started on generation `generation` of its settings file. */
-  static setTaskSettingsGeneration(id: string, generation: number): void {
+  setTaskSettingsGeneration(id: string, generation: number): void {
     getDb().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
   }
 
-  static markTaskSessionStopped(id: string): void {
+  markTaskSessionStopped(id: string): void {
     const db = getDb();
     db.update(tasks)
       .set({ sessionStoppedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
@@ -554,9 +643,7 @@ export class DatabaseService {
 
   /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
    *  project is; its session sleeps and Dash doesn't track it. */
-  static getTasksWithSessions(): Array<
-    StoredTask & { shelved: boolean; settingsGeneration: number }
-  > {
+  getTasksWithSessions(): Array<StoredTask & { shelved: boolean; settingsGeneration: number }> {
     const db = getDb();
     return db
       .select({ task: tasks, projectArchivedAt: projects.archivedAt })
@@ -565,23 +652,20 @@ export class DatabaseService {
       .where(isNotNull(tasks.jobId))
       .all()
       .map((row) => ({
-        ...this.mapTask(row.task),
+        ...mapTask(row.task, this.unreadableEnv),
         shelved: !!(row.task.archivedAt || row.projectArchivedAt),
         settingsGeneration: row.task.settingsGeneration,
       }));
   }
 
   /** Task whose recorded job id matches, if any. */
-  static getTaskByJobId(jobId: string): StoredTask | undefined {
+  getTaskByJobId(jobId: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
-    return row ? this.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  static updateTaskTokenStats(
-    id: string,
-    stats: { totalTokens: number; totalCostUsd: number },
-  ): void {
+  updateTaskTokenStats(id: string, stats: { totalTokens: number; totalCostUsd: number }): void {
     const db = getDb();
     db.update(tasks)
       .set({
@@ -593,7 +677,7 @@ export class DatabaseService {
       .run();
   }
 
-  static getGlobalTokenStats(): TokenStatsRollup {
+  getGlobalTokenStats(): TokenStatsRollup {
     const db = getDb();
     const row = db
       .select({
@@ -610,7 +694,7 @@ export class DatabaseService {
     };
   }
 
-  static listTasksNeedingBackfill(): Array<{
+  listTasksNeedingBackfill(): Array<{
     id: string;
     path: string;
     previousPath: string | null;
@@ -623,13 +707,13 @@ export class DatabaseService {
       .all();
   }
 
-  static deleteTask(id: string): void {
+  deleteTask(id: string): void {
     const db = getDb();
     db.delete(tasks).where(eq(tasks.id, id)).run();
     this.unreadableEnv.delete(id);
   }
 
-  static archiveTask(id: string): void {
+  archiveTask(id: string): void {
     const db = getDb();
     db.update(tasks)
       .set({ archivedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
@@ -637,7 +721,7 @@ export class DatabaseService {
       .run();
   }
 
-  static reorderTasks(projectId: string, orderedTaskIds: string[]): void {
+  reorderTasks(projectId: string, orderedTaskIds: string[]): void {
     const db = getDb();
     const now = new Date().toISOString();
     db.transaction((tx) => {
@@ -650,7 +734,7 @@ export class DatabaseService {
     });
   }
 
-  static restoreTask(id: string): void {
+  restoreTask(id: string): void {
     const db = getDb();
     const target = db.select().from(tasks).where(eq(tasks.id, id)).get();
     if (!target) return;
@@ -670,7 +754,7 @@ export class DatabaseService {
 
   // ── Task ports ───────────────────────────────────────────
 
-  static getTaskPorts(taskId: string): TaskPort[] {
+  getTaskPorts(taskId: string): TaskPort[] {
     const db = getDb();
     const rows = db
       .select()
@@ -678,12 +762,12 @@ export class DatabaseService {
       .where(eq(taskPorts.taskId, taskId))
       .orderBy(asc(taskPorts.label))
       .all();
-    return rows.map(DatabaseService.mapTaskPort);
+    return rows.map(mapTaskPort);
   }
 
   /** The whole snapshot, never a diff: the allocator's output is the truth, and a
    *  stale row from an older .dash/ports.json would break the env-var contract. */
-  static setTaskPorts(
+  setTaskPorts(
     taskId: string,
     assignments: Array<{
       label: string;
@@ -722,12 +806,12 @@ export class DatabaseService {
         )
         .run();
     });
-    return DatabaseService.getTaskPorts(taskId);
+    return this.getTaskPorts(taskId);
   }
 
   /** Host ports other tasks claim, for the allocator's collision probe. Archived
    *  tasks' ports are free to re-issue. */
-  static getTakenHostPorts(excludeTaskId?: string): Set<number> {
+  getTakenHostPorts(excludeTaskId?: string): Set<number> {
     const db = getDb();
     const conditions = [isNull(tasks.archivedAt)];
     if (excludeTaskId) conditions.push(ne(tasks.id, excludeTaskId));
@@ -741,103 +825,30 @@ export class DatabaseService {
   }
 
   /** For a shell PTY to merge port env vars without the renderer passing taskId. */
-  static getTaskByPath(path: string): StoredTask | undefined {
+  getTaskByPath(path: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();
-    return row ? DatabaseService.mapTask(row) : undefined;
+    return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   /** Every task at `path`: one per worktree, or the tasks working in the
    *  project's own checkout, which share its path. */
-  static getTasksByPath(path: string): StoredTask[] {
+  getTasksByPath(path: string): StoredTask[] {
     const db = getDb();
-    return db.select().from(tasks).where(eq(tasks.path, path)).all().map(DatabaseService.mapTask);
+    return db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.path, path))
+      .all()
+      .map((row) => mapTask(row, this.unreadableEnv));
   }
 
   /** Whether another task, archived or not, works in `task`'s folder: Claude
    *  Code keeps one transcript dir per folder, so theirs sit beside its own. */
-  static sharesTranscriptDir(task: Pick<Task, 'id' | 'path'>): boolean {
+  sharesTranscriptDir(task: Pick<Task, 'id' | 'path'>): boolean {
     return this.getTasksByPath(task.path).some((t) => t.id !== task.id);
   }
-
-  // ── Mappers ──────────────────────────────────────────────
-
-  private static mapProject(row: typeof projects.$inferSelect): Project {
-    return {
-      id: row.id,
-      name: row.name,
-      path: row.path,
-      isGitRepo: row.isGitRepo ?? true,
-      gitRemote: row.gitRemote,
-      gitBranch: row.gitBranch,
-      baseRef: row.baseRef,
-      archivedAt: row.archivedAt ?? null,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
-
-  private static mapTask(row: typeof tasks.$inferSelect): StoredTask {
-    let linkedItems: LinkedItem[] | null = null;
-    if (row.linkedItems) {
-      try {
-        linkedItems = JSON.parse(row.linkedItems);
-      } catch {
-        // Corrupted JSON — ignore
-      }
-    }
-
-    return {
-      id: row.id,
-      projectId: row.projectId,
-      name: row.name,
-      branch: row.branch,
-      path: row.path,
-      useWorktree: row.useWorktree ?? true,
-      permissionMode: normalizePermissionMode(row.permissionMode),
-      model: normalizeModel(row.model),
-      branchCreatedByDash: row.branchCreatedByDash ?? false,
-      linkedItems,
-      contextPrompt: row.contextPrompt ?? null,
-      previousPath: row.previousPath ?? null,
-      jobId: row.jobId ?? null,
-      sessionId: row.sessionId ?? null,
-      sessionStoppedAt: row.sessionStoppedAt ?? null,
-      archivedAt: row.archivedAt,
-      dashAccess: row.dashAccess ?? false,
-      extraArgs: row.extraArgs ?? null,
-      addDirs: parseAddDirs(row.addDirs),
-      effort: isTaskEffort(row.effort) ? row.effort : null,
-      agent: row.agent ?? null,
-      env: taskEnvStates(row.env, DatabaseService.unreadableEnv.get(row.id) ?? new Set()),
-      denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
-      parentTaskId: row.parentTaskId ?? null,
-      favorite: row.favorite ?? false,
-      protected: row.protected ?? false,
-      sortOrder: row.sortOrder,
-      totalTokens: row.totalTokens ?? 0,
-      totalCostUsd: row.totalCostUsd ?? 0,
-      tokensBackfilledAt: row.tokensBackfilledAt ?? null,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
-
-  private static mapTaskPort(row: typeof taskPorts.$inferSelect): TaskPort {
-    return {
-      id: row.id,
-      taskId: row.taskId,
-      label: row.label,
-      envVar: row.envVar,
-      defaultPort: row.defaultPort,
-      hostPort: row.hostPort,
-      source: row.source as PortSource,
-      runCommand: row.runCommand,
-      stopCommand: row.stopCommand,
-      logsCommand: row.logsCommand,
-      cwd: row.cwd,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
 }
+
+/** The app's database. */
+export const databaseService = new DatabaseService();

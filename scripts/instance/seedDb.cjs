@@ -21,20 +21,20 @@ Module._resolveFilename = function (request, ...rest) {
   return resolveFilename.call(this, resolveAlias(request, mainDir), ...rest);
 };
 
-const { DatabaseService } = require(path.join(mainDir, 'db/DatabaseService.js'));
+const { databaseService } = require(path.join(mainDir, 'db/DatabaseService.js'));
 const { getRawDb } = require(path.join(mainDir, 'db/client.js'));
 
 try {
-  DatabaseService.initialize({
+  databaseService.initialize({
     hasGit: (dir) => fs.existsSync(path.join(dir, '.git')),
     watches: { syncMemoryWatches() {}, syncGitPresenceWatches() {} },
   });
   for (const project of plan.projects) {
-    DatabaseService.saveProject({ ...project, gitBranch: 'main', baseRef: 'main' });
+    databaseService.saveProject({ ...project, gitBranch: 'main', baseRef: 'main' });
   }
   for (const { jobId, sessionId, authMethod: _stubOnly, ...task } of plan.tasks) {
-    DatabaseService.saveTask({ ...task, useWorktree: false });
-    DatabaseService.setTaskSession(task.id, { jobId, sessionId });
+    databaseService.saveTask({ ...task, useWorktree: false });
+    databaseService.setTaskSession(task.id, { jobId, sessionId });
   }
   getRawDb()?.close();
   app.exit(0);

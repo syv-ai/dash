@@ -37,7 +37,7 @@ import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/s
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { dropTaskInbox } from './taskInbox';
@@ -147,7 +147,7 @@ type TaskSessionStart = {
 /** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
 function projectAppendSystemPrompt(projectId: string): string | undefined {
   try {
-    const project = DatabaseService.getProjects().find((p) => p.id === projectId);
+    const project = databaseService.getProjects().find((p) => p.id === projectId);
     return project ? loadWorkspaceConfig(project.path)?.session?.appendSystemPrompt : undefined;
   } catch (err) {
     console.warn('[taskSessions] could not read the project session config:', err);
@@ -199,11 +199,11 @@ function unwantedError(taskId: string, signal: AbortSignal): Error {
  * one's only stopped, so a restore resumes it; the start is refused.
  */
 async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
-  const task = DatabaseService.getTask(taskId);
-  if (task && !DatabaseService.isTaskShelved(task)) return;
+  const task = databaseService.getTask(taskId);
+  if (task && !databaseService.isTaskShelved(task)) return;
   await supervisorService.stop(jobId).catch(() => {});
   if (task) {
-    DatabaseService.markTaskSessionStopped(taskId);
+    databaseService.markTaskSessionStopped(taskId);
   } else {
     await supervisorService.remove(jobId).catch(() => {});
   }
@@ -314,7 +314,7 @@ export class TaskSessionService {
     setCommitAttributionValue(value);
     let tasks: { id: string }[] = [];
     try {
-      tasks = DatabaseService.getTasksWithSessions().filter((task) => !task.shelved);
+      tasks = databaseService.getTasksWithSessions().filter((task) => !task.shelved);
     } catch (err) {
       console.error('[taskSessions] task lookup failed:', err);
     }
@@ -353,9 +353,9 @@ export class TaskSessionService {
    */
   refreshSettings(taskId: string): boolean {
     try {
-      const task = DatabaseService.getTask(taskId);
+      const task = databaseService.getTask(taskId);
       if (!task?.jobId) return false;
-      const taskEnv = DatabaseService.readTaskEnv(taskId);
+      const taskEnv = databaseService.readTaskEnv(taskId);
       if (taskEnv.unreadable.length > 0) return false;
       this.writeSettingsFor({ ...task, cwd: task.path, taskEnv: taskEnv.env });
       return true;
@@ -425,7 +425,7 @@ export class TaskSessionService {
       if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
     };
     const startedOnCurrentSettings = () =>
-      DatabaseService.setTaskSettingsGeneration(opts.id, TASK_SETTINGS_GENERATION);
+      databaseService.setTaskSettingsGeneration(opts.id, TASK_SETTINGS_GENERATION);
     // A session started without its file would run unseen by Dash: no hooks, no
     // env, no dashctl. A live job is left alone: it runs on the file it read.
     const refuseUnwrittenSettings = () => {
@@ -503,9 +503,9 @@ export class TaskSessionService {
     // other tasks share: that one may be theirs.
     if (!resumeSessionId && !this.freshStarts.has(opts.id)) {
       const task = { id: opts.id, path: opts.cwd, previousPath: opts.previousPath ?? null };
-      const own = DatabaseService.getTaskSessions(opts.id);
+      const own = databaseService.getTaskSessions(opts.id);
       if (own.length > 0) resumeSessionId = latestTaskSession(task, own);
-      else if (!DatabaseService.sharesTranscriptDir(task)) {
+      else if (!databaseService.sharesTranscriptDir(task)) {
         resumeSessionId = findLatestSessionId(opts.cwd, opts.previousPath);
       }
     }
@@ -566,7 +566,7 @@ export class TaskSessionService {
       // prompt for the start that follows (unless the task is gone).
       await supervisorService.stop(jobId).catch(() => {});
       await supervisorService.remove(jobId).catch(() => {});
-      if (prompt !== undefined && DatabaseService.getTask(opts.id))
+      if (prompt !== undefined && databaseService.getTask(opts.id))
         this.setInitialPrompt(opts.id, prompt);
       throw unwantedError(opts.id, opts.signal);
     }
@@ -584,7 +584,7 @@ export class TaskSessionService {
     // Dash, or after the trust prompt).
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
-    DatabaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    databaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
     startedOnCurrentSettings();
     // The first prompt starts a turn, but no hook has spoken yet: without this
     // the entry reads idle until the first one lands (tasks.wait would return at
@@ -691,10 +691,10 @@ export class TaskSessionService {
     // Hard floor: never start a task session on a missing or too-old CLI.
     // After every await: a start past its deadline touches nothing more.
     await untilAborted(signal, requireSupportedClaude());
-    const task = DatabaseService.getTask(taskId);
+    const task = databaseService.getTask(taskId);
     if (!task) throw new Error(`Task not found: ${taskId}`);
     // Never a session quietly missing a secret it was given.
-    const taskEnv = DatabaseService.readTaskEnv(taskId);
+    const taskEnv = databaseService.readTaskEnv(taskId);
     // The read notes which values don't decrypt: the task list shows a change.
     const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');
     if (wasUnreadable.join('\0') !== taskEnv.unreadable.join('\0')) {
@@ -715,7 +715,7 @@ export class TaskSessionService {
     removeLegacyFolderHooks(task.path);
     const hadActivity = activityMonitor.has(taskId);
     activityMonitor.ensure(taskId);
-    const wasShelved = DatabaseService.isTaskShelved(task);
+    const wasShelved = databaseService.isTaskShelved(task);
 
     try {
       const jobId = await this.ensureTaskSession({
@@ -953,10 +953,10 @@ export class TaskSessionService {
   private async stopNow(taskId: string, reason: SleepReason): Promise<void> {
     dropTaskInbox(taskId);
     await this.ptys.remove(taskId, { notify: 'exit' });
-    const task = DatabaseService.getTask(taskId);
+    const task = databaseService.getTask(taskId);
     if (!task?.jobId) return;
     await supervisorService.stop(task.jobId);
-    DatabaseService.markTaskSessionStopped(taskId);
+    databaseService.markTaskSessionStopped(taskId);
     telemetryService.capture('session_slept', { reason });
     devMemoryLog.event('session.slept', { taskId, reason });
   }
@@ -974,12 +974,12 @@ export class TaskSessionService {
   private async removeNow(taskId: string): Promise<void> {
     dropTaskInbox(taskId);
     await this.ptys.remove(taskId);
-    const task = DatabaseService.getTask(taskId);
+    const task = databaseService.getTask(taskId);
     try {
       if (!task?.jobId) return;
       await supervisorService.stop(task.jobId).catch(() => {});
       await supervisorService.remove(task.jobId);
-      DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+      databaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
     } finally {
       // Last: a listing during the stop or rm can make the entry again.
       activityMonitor.unregister(taskId);
@@ -999,8 +999,8 @@ export class TaskSessionService {
   isHookTarget(id: string): boolean {
     if (this.ops.isRemoving(id)) return false;
     if (this.ptys.has(id) || activityMonitor.has(id)) return true;
-    const task = DatabaseService.getTask(id);
-    if (!task?.jobId || DatabaseService.isTaskShelved(task)) return false;
+    const task = databaseService.getTask(id);
+    if (!task?.jobId || databaseService.isTaskShelved(task)) return false;
     activityMonitor.ensure(id);
     return true;
   }
@@ -1025,14 +1025,14 @@ export class TaskSessionService {
     activityMonitor.clearPermissionMode(taskId);
     contextUsageService.forgetModel(taskId);
     await this.ptys.remove(taskId, { notify: opts.reattach ? 'reattach' : 'exit' });
-    const task = DatabaseService.getTask(taskId);
+    const task = databaseService.getTask(taskId);
     if (!task) return;
     if (!task.jobId) {
       // No job to stop; a fresh start still mustn't resume the recorded (or
       // the folder's newest) conversation.
       if (opts.fresh) {
         this.freshStarts.add(taskId);
-        DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: null });
+        databaseService.setTaskSession(taskId, { jobId: null, sessionId: null });
       }
       return;
     }
@@ -1056,7 +1056,7 @@ export class TaskSessionService {
     await supervisorService.stop(task.jobId, call).catch(() => {});
     await supervisorService.remove(task.jobId, call).catch(() => {});
     opts.signal?.throwIfAborted();
-    DatabaseService.setTaskSession(taskId, { jobId: null, sessionId });
+    databaseService.setTaskSession(taskId, { jobId: null, sessionId });
     telemetryService.capture('session_restarted');
   }
 
@@ -1138,12 +1138,12 @@ export class TaskSessionService {
     activityMonitor.stop();
     if (this.stopOnQuit) {
       try {
-        for (const task of DatabaseService.getTasksWithSessions()) {
+        for (const task of databaseService.getTasksWithSessions()) {
           if (task.jobId && !task.shelved) {
             pending.push(
               supervisorService.stop(task.jobId).then(
                 () => {
-                  DatabaseService.markTaskSessionStopped(task.id);
+                  databaseService.markTaskSessionStopped(task.id);
                   telemetryService.capture('session_slept', { reason: 'quit' });
                 },
                 (err) => console.warn(`[taskSessions] stop on quit failed for ${task.name}:`, err),

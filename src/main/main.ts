@@ -4,7 +4,7 @@ import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
 import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
-import { DatabaseService, MigrationRefusedError } from '@main/db';
+import { databaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
 import { disposeGit, hasGit } from '@main/services/git';
 import {
@@ -58,7 +58,7 @@ import { startDevMemoryLog } from './devMemory';
 const links = app
   .whenReady()
   .then(() =>
-    createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) })),
+    createLinkOpener(linkOpenerDeps({ getTask: (taskId) => databaseService.getTask(taskId) })),
   );
 
 let opening: Promise<void> | null = null;
@@ -97,7 +97,7 @@ const booted = app.whenReady().then(async () => {
   // misses them; each does nothing until its own start below.
   // On the installed app's data, an older installed Dash must still open the
   // database after this build has run, so a schema change waits for consent.
-  DatabaseService.initialize({
+  databaseService.initialize({
     hasGit,
     transcriptsIn: folderTranscripts,
     watches: {
@@ -109,7 +109,7 @@ const booted = app.whenReady().then(async () => {
 
   // Tasks' env values kept in plain text, encrypted once there is a keychain
   // (safeStorage needs the app ready).
-  DatabaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
+  databaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
 
   // Start hook server (must be ready before any PTY spawns).
   // Before start: the first hook already reports to session and usage.
@@ -193,9 +193,9 @@ const booted = app.whenReady().then(async () => {
   activityEvents.on('change', (all) => telemetryService.noteSessions(sessionCounts(all)));
   telemetryService.setUsageSource({
     counts: () => {
-      const open = DatabaseService.getProjects().filter((p) => !p.archivedAt);
+      const open = databaseService.getProjects().filter((p) => !p.archivedAt);
       const openTasks = open.reduce(
-        (n, p) => n + DatabaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
+        (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,
       );
       return { projects: open.length, openTasks };

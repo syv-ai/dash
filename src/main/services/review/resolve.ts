@@ -7,7 +7,7 @@ import { adoProvider } from './ado';
 import { AdoTokenUnreadableError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
-/** Lookups the resolver needs; `appDeps` binds the app's (DatabaseService,
+/** Lookups the resolver needs; `appDeps` binds the app's (databaseService,
  *  connectionConfigService). */
 export interface PrContextDeps {
   getProject(id: string): Project | undefined;

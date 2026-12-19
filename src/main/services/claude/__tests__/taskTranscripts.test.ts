@@ -6,7 +6,7 @@ import * as os from 'os';
 const ledger = vi.hoisted(() => ({
   sessions: [] as { sessionId: string; transcriptPath: string | null }[],
 }));
-vi.mock('@main/db', () => ({ DatabaseService: { getTaskSessions: () => ledger.sessions } }));
+vi.mock('@main/db', () => ({ databaseService: { getTaskSessions: () => ledger.sessions } }));
 
 import { claudeProjectDir } from '../claudePaths';
 import {

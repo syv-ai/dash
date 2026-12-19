@@ -5,7 +5,7 @@ import { join } from 'path';
 import { projectContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { buildSourceCommand, initGitRepo, RemoteError } from '@main/services/git';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
 import { archiveProject, deleteProject, restoreProject } from '@main/services/tasks';
 import {
@@ -19,11 +19,11 @@ const execFileAsync = promisify(execFile);
 
 export function registerProjectIpc(): void {
   implement(projectContract, {
-    'project:list': () => DatabaseService.getProjects(),
+    'project:list': () => databaseService.getProjects(),
 
     'project:save': (_event, project) => {
       const isNew = !project.id;
-      const saved = DatabaseService.saveProject(project);
+      const saved = databaseService.saveProject(project);
       if (isNew) telemetryService.capture('project_added', { source: 'ui' });
       return saved;
     },
@@ -34,7 +34,7 @@ export function registerProjectIpc(): void {
 
     // What a path typed into the New Project dialog is: a repo, a folder, a folder
     // to create, or part of a project already.
-    'project:inspectPath': (_event, input) => inspectPath(input, DatabaseService.getProjects()),
+    'project:inspectPath': (_event, input) => inspectPath(input, databaseService.getProjects()),
 
     // Non-interactive git clone into a chosen parent dir.
     'project:clone': async (_event, args) => {

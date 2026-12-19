@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const broadcast = vi.fn();
 const getTask = vi.fn();
 vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
-vi.mock('@main/db', () => ({ DatabaseService: { getTask: (id: string) => getTask(id) } }));
+vi.mock('@main/db', () => ({ databaseService: { getTask: (id: string) => getTask(id) } }));
 
 import { ScratchpadWatcher } from '../ScratchpadWatcher';
 

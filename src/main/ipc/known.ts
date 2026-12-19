@@ -1,4 +1,4 @@
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import type { Project, StoredTask } from '@shared/types';
 import { IpcError } from './validate';
 
@@ -8,9 +8,9 @@ import { IpcError } from './validate';
 
 /** One of Dash's projects, by id or path; else an IpcError NOT_FOUND. */
 export function knownProject(by: { id: string } | { path: string }): Project {
-  const project = DatabaseService.getProjects().find((p) =>
-    'id' in by ? p.id === by.id : p.path === by.path,
-  );
+  const project = databaseService
+    .getProjects()
+    .find((p) => ('id' in by ? p.id === by.id : p.path === by.path));
   if (!project) {
     throw new IpcError(`No Dash project ${'id' in by ? by.id : by.path}`, 'NOT_FOUND');
   }
@@ -19,7 +19,7 @@ export function knownProject(by: { id: string } | { path: string }): Project {
 
 /** One of Dash's tasks; else an IpcError NOT_FOUND. */
 export function knownTask(taskId: string): StoredTask {
-  const task = DatabaseService.getTask(taskId);
+  const task = databaseService.getTask(taskId);
   if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
   return task;
 }

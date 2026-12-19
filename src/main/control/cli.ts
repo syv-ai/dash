@@ -113,7 +113,7 @@ class UsageError extends Error {}
 /** What `dashctl` needs from the app (capabilities/appDeps.ts `cliDeps`). */
 export interface CliDeps {
   /** The main checkout of the repository `dir` is in, or null: a worktree's project. */
-  mainCheckout(dir: string): string | null;
+  mainCheckout: (dir: string) => string | null;
 }
 
 /**

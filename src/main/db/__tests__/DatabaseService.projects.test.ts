@@ -5,7 +5,8 @@ import * as schema from '../schema';
 
 let raw: Database.Database;
 let db: ReturnType<typeof drizzle<typeof schema>>;
-vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
+const opened = vi.hoisted(() => vi.fn(() => db));
+vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: opened }));
 
 const { calls, memory, presence } = vi.hoisted(() => {
   const calls: string[] = [];
@@ -20,18 +21,19 @@ const { calls, memory, presence } = vi.hoisted(() => {
     }),
   };
 });
-import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
+
+let database: DatabaseService;
 
 beforeEach(() => {
   raw = new Database(':memory:');
   db = drizzle(raw, { schema });
-  // The first opens with the watches; later ones keep them (initialize runs once).
-  DatabaseService.initialize({
+  opened.mockClear();
+  database = new DatabaseService();
+  database.initialize({
     hasGit: () => false,
     watches: { syncMemoryWatches: memory, syncGitPresenceWatches: presence },
   });
-  runMigrations({ hasGit: () => false });
   calls.length = 0;
   memory.mockClear();
   presence.mockClear();
@@ -39,32 +41,32 @@ beforeEach(() => {
 
 describe('DatabaseService keeps the project watches in step with the projects', () => {
   it('saving a project starts its memory watch', () => {
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
     expect(calls).toEqual(['memory:p1', 'presence:p1']);
   });
 
   it('moving a project resyncs both watches with its new path', () => {
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
     calls.length = 0;
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/moved' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/moved' });
     expect(memory.mock.lastCall?.[0]).toMatchObject([{ id: 'p1', path: '/moved' }]);
     expect(presence.mock.lastCall?.[0]).toMatchObject([{ id: 'p1', path: '/moved' }]);
     expect(calls).toEqual(['memory:p1', 'presence:p1']);
   });
 
   it('deleting a project stops its memory watch and git-presence watch', () => {
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
-    DatabaseService.saveProject({ id: 'p2', name: 'q', path: '/other' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p2', name: 'q', path: '/other' });
     calls.length = 0;
-    DatabaseService.deleteProject('p1');
+    database.deleteProject('p1');
     expect(calls).toEqual(['memory:p2', 'presence:p2']);
   });
 
   it('archiving or restoring a project resyncs only the git-presence watch', () => {
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
     calls.length = 0;
-    DatabaseService.setProjectArchived('p1', true);
-    DatabaseService.setProjectArchived('p1', false);
+    database.setProjectArchived('p1', true);
+    database.setProjectArchived('p1', false);
     expect(calls).toEqual(['presence:p1', 'presence:p1']);
     expect(presence.mock.calls.at(-2)![0]).toMatchObject([
       { id: 'p1', archivedAt: expect.any(String) },
@@ -73,29 +75,66 @@ describe('DatabaseService keeps the project watches in step with the projects', 
   });
 
   it('reading and writing tasks touches neither watch', () => {
-    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
     calls.length = 0;
-    const t = DatabaseService.saveTask({
+    const t = database.saveTask({
       projectId: 'p1',
       branch: 'b',
       path: '/repo/wt',
       name: 'a',
     });
-    DatabaseService.archiveTask(t.id);
-    DatabaseService.deleteTask(t.id);
+    database.archiveTask(t.id);
+    database.deleteTask(t.id);
     expect(calls).toEqual([]);
   });
 });
 
 describe('before initialize wires the watches', () => {
-  it('the default port does nothing, as the real watches do before they start, and says so once', async () => {
+  it('a project change syncs no watch, as the real watches do before they start, and says so once', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.resetModules();
-    const { UNWIRED_PROJECT_WATCHES } = await import('../projectWatches');
-    UNWIRED_PROJECT_WATCHES.syncMemoryWatches([]);
-    UNWIRED_PROJECT_WATCHES.syncGitPresenceWatches([]);
+    const unwired = new DatabaseService();
+    unwired.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    unwired.deleteProject('p1');
+    expect(memory).not.toHaveBeenCalled();
+    expect(presence).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(expect.stringContaining('projectWatches is not wired'));
     error.mockRestore();
+  });
+});
+
+describe('DatabaseService projects: what Dash remembers of one', () => {
+  it('keeps a dismissed feature per project, once', () => {
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    database.saveProject({ id: 'p2', name: 'q', path: '/other' });
+    expect(database.isFeatureDismissed('p1', 'ports')).toBe(false);
+    database.markFeatureDismissed('p1', 'ports');
+    database.markFeatureDismissed('p1', 'ports');
+    expect(database.isFeatureDismissed('p1', 'ports')).toBe(true);
+    expect(database.isFeatureDismissed('p1', 'other')).toBe(false);
+    expect(database.isFeatureDismissed('p2', 'ports')).toBe(false);
+  });
+
+  it("counts a new project's memories as seen, and keeps the time it is told", () => {
+    const before = Date.now();
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    expect(database.getMemorySeenAt('p1')).toBeGreaterThanOrEqual(before);
+    database.setMemorySeenAt('p1', 42);
+    expect(database.getMemorySeenAt('p1')).toBe(42);
+    expect(database.getMemorySeenAt('nope')).toBeNull();
+  });
+});
+
+describe('DatabaseService.initialize', () => {
+  it('runs once: a second call opens nothing, migrates nothing and keeps the first watches', () => {
+    const hasGit = vi.fn(() => false);
+    const other = { syncMemoryWatches: vi.fn(), syncGitPresenceWatches: vi.fn() };
+    raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    database.initialize({ hasGit, watches: other });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(hasGit).not.toHaveBeenCalled();
+    database.saveProject({ id: 'p2', name: 'q', path: '/other' });
+    expect(other.syncMemoryWatches).not.toHaveBeenCalled();
+    expect(memory).toHaveBeenCalledTimes(1);
   });
 });

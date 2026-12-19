@@ -2,7 +2,7 @@ import * as path from 'path';
 import type Database from 'better-sqlite3';
 import { getRawDb } from './client';
 
-/** What the migrations ask the services; main.ts passes it through DatabaseService.initialize. */
+/** What the migrations ask the services; main.ts passes it through databaseService.initialize. */
 export interface MigrationPorts {
   /** Whether a folder holds `.git` (gitPresence.hasGit): is_git_repo follows the disk on every start. */
   hasGit: (dir: string) => boolean;

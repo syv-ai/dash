@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
-// sees what the row keeps, not what a fake DatabaseService chose to.
+// sees what the row keeps, not what a fake databaseService chose to.
 let raw: Database.Database;
 let db: ReturnType<typeof drizzle>;
 vi.mock('@main/db/client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
@@ -41,7 +41,7 @@ vi.mock('@main/services/ports', () => ({
 }));
 vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
 
-import { DatabaseService, runMigrations } from '@main/db';
+import { databaseService, runMigrations } from '@main/db';
 import {
   adoptSession,
   archiveProject,
@@ -56,8 +56,8 @@ taskEvents.on('task-changed', (e: TaskChangedEvent) => changed.push(e.projectId)
 
 const linkedItems = [{ provider: 'github' as const, id: 7, title: 'Login bug', url: 'u' }];
 
-function seedTask(over: Partial<Parameters<typeof DatabaseService.saveTask>[0]> = {}) {
-  return DatabaseService.saveTask({
+function seedTask(over: Partial<Parameters<typeof databaseService.saveTask>[0]> = {}) {
+  return databaseService.saveTask({
     projectId: 'p1',
     name: 'fix-login',
     branch: 'fix-login',
@@ -89,7 +89,7 @@ describe('updateTask', () => {
       branch: 'fix-login',
       path: '/repo/wt',
     });
-    expect(DatabaseService.getTask(task.id)).toMatchObject({ name: 'renamed', linkedItems });
+    expect(databaseService.getTask(task.id)).toMatchObject({ name: 'renamed', linkedItems });
     expect(changed).toEqual(['p1']);
   });
 
@@ -97,7 +97,7 @@ describe('updateTask', () => {
     const task = seedTask({ linkedItems: null });
     linkTaskItems(task.id, linkedItems);
     updateTask(task.id, { model: 'opus', permissionMode: 'acceptEdits' });
-    expect(DatabaseService.getTask(task.id)).toMatchObject({
+    expect(databaseService.getTask(task.id)).toMatchObject({
       model: 'opus',
       permissionMode: 'acceptEdits',
       linkedItems,
@@ -107,7 +107,7 @@ describe('updateTask', () => {
   it('writes the flags and launch options a patch gives in one go', () => {
     const task = seedTask();
     updateTask(task.id, { protected: true, launchOptions: { effort: 'high' } });
-    expect(DatabaseService.getTask(task.id)).toMatchObject({ protected: true, effort: 'high' });
+    expect(databaseService.getTask(task.id)).toMatchObject({ protected: true, effort: 'high' });
   });
 
   it('refuses invalid launch options before writing anything beside them', () => {
@@ -117,7 +117,7 @@ describe('updateTask', () => {
     ).toThrow(
       expect.objectContaining({ code: 'VALIDATION', message: expect.stringMatching(/^Folders:/) }),
     );
-    expect(DatabaseService.getTask(task.id)?.favorite).toBe(false);
+    expect(databaseService.getTask(task.id)?.favorite).toBe(false);
     expect(changed).toEqual([]);
   });
 
@@ -134,23 +134,23 @@ describe('updateTask', () => {
 describe('archiveProject and restoreProject', () => {
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
-    DatabaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
+    databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
     const asleep = seedTask({ name: 'asleep', path: '/repo/b' });
     const archived = seedTask({ name: 'archived', path: '/repo/c' });
-    DatabaseService.setTaskSession(archived.id, { jobId: 'j2', sessionId: null });
-    DatabaseService.archiveTask(archived.id);
+    databaseService.setTaskSession(archived.id, { jobId: 'j2', sessionId: null });
+    databaseService.archiveTask(archived.id);
 
     await archiveProject('p1');
     expect(m.stopTaskSession.mock.calls).toEqual([[live.id, 'project_archived']]);
-    expect(DatabaseService.getProjects()[0]?.archivedAt).toBeTruthy();
+    expect(databaseService.getProjects()[0]?.archivedAt).toBeTruthy();
 
     // Its tasks' ports.json watches close with it, as at boot, and come back with it.
     const ids = [live.id, asleep.id, archived.id];
     expect(m.portsWatcher.unwatch.mock.calls.map(([id]) => id).sort()).toEqual([...ids].sort());
     restoreProject('p1');
     expect(m.portsWatcher.followTask.mock.calls.map(([t]) => t.id).sort()).toEqual([...ids].sort());
-    expect(DatabaseService.getProjects()[0]?.archivedAt).toBeNull();
-    expect(DatabaseService.getTask(archived.id)?.archivedAt).toBeTruthy();
+    expect(databaseService.getProjects()[0]?.archivedAt).toBeNull();
+    expect(databaseService.getTask(archived.id)?.archivedAt).toBeTruthy();
     expect(m.capture.mock.calls.map(([event]) => event)).toEqual([
       'project_archived',
       'project_restored',
@@ -194,6 +194,6 @@ describe('adoptSession', () => {
     m.sessions = [session];
     await adoptSession('p1', 'job-1');
     await expect(adoptSession('p1', 'job-1')).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(DatabaseService.getTasks('p1')).toHaveLength(1);
+    expect(databaseService.getTasks('p1')).toHaveLength(1);
   });
 });

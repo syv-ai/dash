@@ -3,7 +3,7 @@ import type { CreateTaskInput, Project, Task } from '@shared/types';
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
-// In-memory stand-in for the SQLite-backed DatabaseService.
+// In-memory stand-in for the SQLite-backed databaseService.
 const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, string> } = {
   projects: [],
   tasks: [],
@@ -11,7 +11,7 @@ const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, s
 };
 const fail = { saveTask: false, contextPrompt: false };
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: {
+  databaseService: {
     getProjects: () => db.projects,
     getTask: (id: string) => db.tasks.find((t) => t.id === id),
     getTasks: (projectId: string) => db.tasks.filter((t) => t.projectId === projectId),

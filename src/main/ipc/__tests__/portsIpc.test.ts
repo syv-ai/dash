@@ -20,7 +20,7 @@ vi.mock('@main/services/ports', () => ({
   portLivenessService: m.liveness,
   portsConfigWatcher: { watch: m.watchConfig },
 }));
-vi.mock('@main/db', () => ({ DatabaseService: m.db }));
+vi.mock('@main/db', () => ({ databaseService: m.db }));
 
 import { ipcMain } from 'electron';
 import { createLinkOpener } from '@main/utils/linkOpener';

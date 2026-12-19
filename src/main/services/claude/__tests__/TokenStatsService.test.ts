@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
 vi.mock('@main/db', () => ({
-  DatabaseService: {
+  databaseService: {
     getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     updateTaskTokenStats: m.update,

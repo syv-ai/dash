@@ -25,7 +25,7 @@ vi.mock('@main/services/tasks/taskLifecycle', () => ({
   updateTask: mocks.update,
 }));
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: {
+  databaseService: {
     getTask: mocks.getTask,
     getTasks: mocks.getTasks,
     reorderTasks: mocks.reorderTasks,

@@ -1,7 +1,7 @@
 import { adoContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { IpcError } from './validate';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import {
   connectionConfigService,
   getAdoTenant,
@@ -13,7 +13,7 @@ import {
 
 /** How Dash reaches the project's Azure DevOps (`getAdoAccess`, from its remote). */
 function accessOf(projectId: string) {
-  const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote ?? null;
+  const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote ?? null;
   return connectionConfigService.getAdoAccess(projectId, remote);
 }
 

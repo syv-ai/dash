@@ -1,5 +1,5 @@
 import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
 import { connectionConfigService } from '@main/services/forge';
 import { getCurrentBranch, hasGit } from '@main/services/git';
@@ -14,7 +14,7 @@ import { listRelevantPrs } from './relevantPrs';
 import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './reviewMode';
 
 const appPrContextDeps: PrContextDeps = {
-  getProject: (id) => DatabaseService.getProjects().find((p) => p.id === id),
+  getProject: (id) => databaseService.getProjects().find((p) => p.id === id),
   getAdoAccess: (projectId, remote) => connectionConfigService.getAdoAccess(projectId, remote),
 };
 
@@ -36,7 +36,7 @@ export function prProviderForProject(projectId: string): PrProvider | null {
 /** The open PRs from and into the branch task `taskId`'s checkout is on now
  *  (see `listRelevantPrs`); none, with no forge asked, for a plain folder. */
 async function appRelevantPrs(taskId: string): Promise<RelevantPrs> {
-  const task = DatabaseService.getTask(taskId);
+  const task = databaseService.getTask(taskId);
   if (!task) throw new Error('Unknown task');
   const branch = hasGit(task.path) ? ((await getCurrentBranch(task.path)) ?? task.branch) : null;
   const { adapter, ctx } = prContextFor(task.projectId, task.path);

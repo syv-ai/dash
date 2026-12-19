@@ -53,7 +53,7 @@ const m = vi.hoisted(() => {
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/utils/broadcast', () => ({ sendTo: m.sendTo }));
-vi.mock('@main/db', () => ({ DatabaseService: m.db }));
+vi.mock('@main/db', () => ({ databaseService: m.db }));
 vi.mock('@main/services/appUpdate', () => ({ autoUpdateService: m.update }));
 vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUpdate }));
 // The renderer's allowlist is the real one: it is the policy under test.

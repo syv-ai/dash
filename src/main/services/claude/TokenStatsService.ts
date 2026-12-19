@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import { DatabaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import { aggregateTokenStats } from './taskTokenAggregator';
 import { taskTranscriptDirs } from './taskTranscripts';
 import type { TokenStatsRollup } from '@shared/tokenStats';
@@ -31,7 +31,7 @@ class TokenStatsServiceImpl {
     if (this.backfillRunning) return;
     this.backfillRunning = true;
     try {
-      const pending = DatabaseService.listTasksNeedingBackfill();
+      const pending = databaseService.listTasksNeedingBackfill();
       for (const t of pending) {
         await this.recomputeForTask(t.id);
         await new Promise<void>((resolve) => setImmediate(resolve));
@@ -42,19 +42,19 @@ class TokenStatsServiceImpl {
   }
 
   getGlobalStats(): TokenStatsRollup {
-    return DatabaseService.getGlobalTokenStats();
+    return databaseService.getGlobalTokenStats();
   }
 
   private async recomputeOnce(taskId: string): Promise<void> {
     try {
-      const task = DatabaseService.getTask(taskId);
+      const task = databaseService.getTask(taskId);
       if (!task) return;
-      const sessions = DatabaseService.getTaskSessions(taskId);
+      const sessions = databaseService.getTaskSessions(taskId);
       const stats = await aggregateTokenStats(
         taskTranscriptDirs(task, sessions),
         new Set(sessions.map((s) => s.sessionId)),
       );
-      DatabaseService.updateTaskTokenStats(taskId, stats);
+      databaseService.updateTaskTokenStats(taskId, stats);
       broadcast('tokenStats:totals', { taskId, ...stats });
     } catch (err) {
       console.warn('[TokenStatsService] recomputeForTask failed', { taskId, err });

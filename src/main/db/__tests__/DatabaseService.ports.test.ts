@@ -1,0 +1,63 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import * as schema from '../schema';
+
+let raw: Database.Database;
+let db: ReturnType<typeof drizzle<typeof schema>>;
+vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
+
+import { runMigrations } from '../migrate';
+import { DatabaseService } from '../DatabaseService';
+
+let database: DatabaseService;
+
+beforeEach(() => {
+  database = new DatabaseService();
+  raw = new Database(':memory:');
+  db = drizzle(raw, { schema });
+  runMigrations({ hasGit: () => false });
+  raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+});
+
+const task = (name: string) =>
+  database.saveTask({ projectId: 'p1', branch: name, path: `/repo/${name}`, name });
+
+const port = (label: string, hostPort: number) => ({
+  label,
+  envVar: `${label.toUpperCase()}_PORT`,
+  defaultPort: 3000,
+  hostPort,
+  source: 'hash' as const,
+  runCommand: null,
+  stopCommand: null,
+  logsCommand: null,
+  cwd: null,
+});
+
+describe('DatabaseService task ports', () => {
+  it("replaces a task's ports with each snapshot and lists them by label", () => {
+    const t = task('a');
+    database.setTaskPorts(t.id, [port('web', 4001), port('api', 4002)]);
+    const second = database.setTaskPorts(t.id, [port('web', 4003), port('db', 4004)]);
+    expect(second.map((p) => [p.label, p.hostPort])).toEqual([
+      ['db', 4004],
+      ['web', 4003],
+    ]);
+    expect(second[0]).toMatchObject({ taskId: t.id, envVar: 'DB_PORT', source: 'hash' });
+    expect(database.getTaskPorts(t.id)).toEqual(second);
+    expect(database.setTaskPorts(t.id, [])).toEqual([]);
+  });
+
+  it("counts the host ports other open tasks hold, never an archived task's or the one asking", () => {
+    const a = task('a');
+    const b = task('b');
+    const archived = task('c');
+    database.setTaskPorts(a.id, [port('web', 4001)]);
+    database.setTaskPorts(b.id, [port('web', 4002), port('api', 4003)]);
+    database.setTaskPorts(archived.id, [port('web', 4004)]);
+    database.archiveTask(archived.id);
+    expect([...database.getTakenHostPorts()].sort()).toEqual([4001, 4002, 4003]);
+    expect([...database.getTakenHostPorts(b.id)]).toEqual([4001]);
+  });
+});

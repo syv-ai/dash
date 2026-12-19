@@ -60,9 +60,9 @@ export interface TaskCapabilityDeps {
   getUntrustedRoot(taskId: string): string | undefined;
   /** Claude Code's running sessions by job id (claudeSessionRegistry). */
   getLiveSessions(): ReadonlyMap<string, LiveSession>;
-  onActivityChange(listener: () => void): () => void;
+  onActivityChange: (listener: () => void) => () => void;
   /** Subscribe to task list changes (created, archived, restored, deleted); returns the unsubscribe. */
-  onTasksChange(listener: () => void): () => void;
+  onTasksChange: (listener: () => void) => () => void;
   taskDefaults(projectPath: string): WorkspaceTaskDefaults | undefined;
   /** The project's default branch's ref, when nothing names a base (`projectDefaultBranch`). */
   resolveBaseRef(projectPath: string): Promise<string>;
