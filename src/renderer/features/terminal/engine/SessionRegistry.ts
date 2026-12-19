@@ -200,7 +200,7 @@ class SessionRegistryImpl {
    * on its next run.
    */
   async restartAllForTask(taskId: string): Promise<void> {
-    const resp = await ipc().ptyListForTask(taskId, {
+    const resp = await ipc().invoke('pty:listForTask', taskId, {
       kinds: ['agent', 'shell'],
     });
     if (!resp.success || !resp.data) return;
@@ -220,7 +220,7 @@ class SessionRegistryImpl {
   async restartAgent(taskId: string): Promise<void> {
     const session = this.sessions.get(taskId);
     if (session) await session.restart();
-    else await ipc().ptyRestartSession(taskId);
+    else await ipc().invoke('pty:restartSession', taskId);
   }
 
   setAllTerminalThemes(themeId: string, isDark: boolean): void {

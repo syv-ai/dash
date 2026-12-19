@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* Remote control's dialog: turning it on as it opens, and the QR per link. */
 
-let api: { ptyRemoteControlEnable: ReturnType<typeof vi.fn> };
+let api: { 'pty:enableRemoteControl': ReturnType<typeof vi.fn> };
 let rc: typeof import('../remoteControl');
 let runtime: typeof import('@renderer/state/runtime');
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  api = { ptyRemoteControlEnable: vi.fn(async () => ({ success: true })) };
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  api = { 'pty:enableRemoteControl': vi.fn(async () => ({ success: true })) };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   vi.resetModules();
   rc = await import('../remoteControl');
   runtime = await import('@renderer/state/runtime');
@@ -25,8 +26,8 @@ describe('remoteControlDialog', () => {
     a();
     const b = rc.remoteControlDialog.acquire('t1');
     await vi.advanceTimersByTimeAsync(0);
-    expect(api.ptyRemoteControlEnable).toHaveBeenCalledTimes(1);
-    expect(api.ptyRemoteControlEnable).toHaveBeenCalledWith('t1');
+    expect(api['pty:enableRemoteControl']).toHaveBeenCalledTimes(1);
+    expect(api['pty:enableRemoteControl']).toHaveBeenCalledWith('t1');
     b();
   });
 
@@ -35,14 +36,14 @@ describe('remoteControlDialog', () => {
       remoteControlStates: { t1: { url: 'https://claude.ai/rc/x' } } as never,
     });
     rc.remoteControlDialog.acquire('t1')();
-    expect(api.ptyRemoteControlEnable).not.toHaveBeenCalled();
+    expect(api['pty:enableRemoteControl']).not.toHaveBeenCalled();
   });
 
   it('opening it again after it closed asks again', async () => {
     rc.remoteControlDialog.acquire('t1')();
     await vi.advanceTimersByTimeAsync(0);
     rc.remoteControlDialog.acquire('t1')();
-    expect(api.ptyRemoteControlEnable).toHaveBeenCalledTimes(2);
+    expect(api['pty:enableRemoteControl']).toHaveBeenCalledTimes(2);
   });
 });
 

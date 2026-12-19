@@ -592,7 +592,7 @@ export class TerminalSessionManager {
     if (this.unsubData) this.unsubData();
     if (this.unsubExit) this.unsubExit();
 
-    void this.port.ptyKill(this.id);
+    void this.port.invoke('pty:kill', this.id);
     this.stopCanvasRepaint();
     this.gpu?.dispose(); // frees the WebGL context now, not at GC
     this.cursorBlink.dispose();
@@ -776,7 +776,7 @@ export class TerminalSessionManager {
   }
 
   writeInput(data: string) {
-    this.port.ptyInput({ id: this.id, data });
+    this.port.send('pty:input', { id: this.id, data });
   }
 
   /**
@@ -932,9 +932,9 @@ export class TerminalSessionManager {
       const dims = this.proposeDims();
       if (dims) {
         const cols = this.ptyCols(dims.cols);
-        this.port.ptyResize({ id: this.id, cols, rows: dims.rows + 1 });
+        this.port.send('pty:resize', { id: this.id, cols, rows: dims.rows + 1 });
         setTimeout(() => {
-          this.port.ptyResize({ id: this.id, cols, rows: dims.rows });
+          this.port.send('pty:resize', { id: this.id, cols, rows: dims.rows });
         }, 50);
       }
     }
@@ -992,7 +992,7 @@ export class TerminalSessionManager {
     if (cols === this.lastPtyCols && dims.rows === this.lastPtyRows) return;
     this.lastPtyCols = cols;
     this.lastPtyRows = dims.rows;
-    this.port.ptyResize({ id: this.id, cols, rows: dims.rows });
+    this.port.send('pty:resize', { id: this.id, cols, rows: dims.rows });
   }
 
   /** Whether a box `height` px tall (visible) fits a different grid than
@@ -1023,7 +1023,7 @@ export class TerminalSessionManager {
     // pane is started by task id and main resolves the job.
     const foreignJobId = this.foreignJobId;
     const startDirect = () =>
-      this.port.ptyStartDirect({
+      this.port.invoke('pty:startDirect', {
         id: this.id,
         cols,
         rows,
@@ -1098,7 +1098,7 @@ export class TerminalSessionManager {
             'Accept its prompt and the task session starts.',
           ),
     );
-    const resp = await this.port.ptyTrustWorkspace({
+    const resp = await this.port.invoke('pty:trustWorkspace', {
       id: this.id,
       cols,
       rows,
@@ -1169,7 +1169,7 @@ export class TerminalSessionManager {
     this.unsubExit = bus.on(`pty:exit:${this.id}`, (info) => {
       if (this.lifecycle.disposed) return;
 
-      void this.port.ptyKill(this.id);
+      void this.port.invoke('pty:kill', this.id);
 
       const fallback = ptyExitFallback(this.id, this.mainOwned, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
@@ -1197,9 +1197,11 @@ export class TerminalSessionManager {
 
       this.terminal.write('\x1b[?25h');
 
-      void this.port.ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() }).then(() => {
-        this.connectPtyListeners();
-      });
+      void this.port
+        .invoke('pty:start', { id: this.id, cwd: this.cwd, ...this.spawnSize() })
+        .then(() => {
+          this.connectPtyListeners();
+        });
     });
   }
 

@@ -304,7 +304,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     api['task:list'].mockResolvedValue({ success: true, data: [task('t2', 'p1')] });
     await useProjects.getState().loadTasks('p1');
     expect(released).toEqual([{ taskId: 't1', services: true }]);
-    expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
+    expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
   });
 
@@ -326,7 +326,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     });
     await useProjects.getState().loadTasks('p1');
     expect(released).toEqual([{ taskId: 't1', services: true }]);
-    expect(api.ptyClearSnapshot).not.toHaveBeenCalledWith('t1');
+    expect(api['pty:clearSnapshot']).not.toHaveBeenCalledWith('t1');
   });
 
   it('loadTasks frees the folder of a task archived or deleted in the background', async () => {
@@ -534,16 +534,16 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     useProjects.getState().setActiveTask('t1');
     await useProjects.getState().closeTask('t1');
-    // A bare ptyKill only detaches the attach client; sleeping means `claude stop`.
-    expect(api.ptyStopSession).toHaveBeenCalledWith('t1', 'manual');
-    expect(api.ptyKill).not.toHaveBeenCalled();
-    expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
+    // A bare pty:kill only detaches the attach client; sleeping means `claude stop`.
+    expect(api['pty:stopSession']).toHaveBeenCalledWith('t1', 'manual');
+    expect(api['pty:kill']).not.toHaveBeenCalled();
+    expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
   });
 
   it('closeTask surfaces a failed stop as a toast', async () => {
     const useProjects = await freshStore();
-    api.ptyStopSession.mockResolvedValueOnce({ success: false, error: 'claude stop failed' });
+    api['pty:stopSession'].mockResolvedValueOnce({ success: false, error: 'claude stop failed' });
     await useProjects.getState().closeTask('t1');
     const { toast } = await import('@renderer/platform');
     expect(toast.failure).toHaveBeenCalledWith(
@@ -588,7 +588,7 @@ describe('projectsStore delete', () => {
       .deleteTask(task('t1', 'p1', { branchCreatedByDash: true }), options);
     // Worktree removal and branch gating live in main (TaskService.delete).
     expect(api['task:delete']).toHaveBeenCalledWith('t1', options);
-    expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
+    expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
     // The list reloads on main's `task:changed` push.
     expect(api['task:list']).not.toHaveBeenCalled();
@@ -631,7 +631,7 @@ describe('projectsStore delete', () => {
       deleteLocalBranch: true,
       deleteRemoteBranch: false,
     });
-    expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
+    expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeProjectId).toBeNull();
     expect(useProjects.getState().tasksByProject.p1).toBeUndefined();
   });
@@ -707,7 +707,7 @@ describe('projectsStore project archive', () => {
       deleteRemoteBranches: false,
     });
     expect(api['task:list']).toHaveBeenCalledWith('p1');
-    expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
+    expect(api['pty:clearSnapshot']).toHaveBeenCalledWith('t1');
   });
 
   it('deleteProject keeps the project and toasts when main refuses', async () => {

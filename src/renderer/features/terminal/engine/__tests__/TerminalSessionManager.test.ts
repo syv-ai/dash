@@ -135,7 +135,7 @@ function makeApi() {
   let killGate: ReturnType<typeof deferred> | null = null;
   const api = withChannels({
     order,
-    /** Hold ptyKill until `release()`. */
+    /** Hold pty:kill until `release()`. */
     holdKill() {
       killGate = deferred();
       return () => killGate!.resolve({ success: true });
@@ -150,20 +150,20 @@ function makeApi() {
       return { data: data.get(id)?.size ?? 0, exit: exit.get(id)?.size ?? 0 };
     },
     on: vi.fn(on),
-    ptyKill: vi.fn(async (id: string) => {
+    'pty:kill': vi.fn(async (id: string) => {
       order.push(`ptyKill:${id}`);
       if (killGate) await killGate.promise;
       return { success: true };
     }),
-    ptyStart: vi.fn(async (o: { id: string }) => {
+    'pty:start': vi.fn(async (o: { id: string }) => {
       order.push(`ptyStart:${o.id}`);
       return { success: true };
     }),
-    ptyStartDirect: vi.fn(async (o: { id: string }) => {
+    'pty:startDirect': vi.fn(async (o: { id: string }) => {
       order.push(`ptyStartDirect:${o.id}`);
       return { success: true };
     }),
-    ptyRestartSession: vi.fn(async (id: string) => {
+    'pty:restartSession': vi.fn(async (id: string) => {
       order.push(`ptyRestartSession:${id}`);
       return { success: true };
     }),
@@ -171,7 +171,7 @@ function makeApi() {
       order.push(`session:attach:${o.jobId}`);
       return { success: true };
     }),
-    ptyInput: vi.fn(),
+    'pty:input': vi.fn(),
     'app:clipboardWriteText': vi.fn(),
     'app:clipboardReadText': vi.fn(async () => ({ success: true, data: '' })),
     'app:clipboardHasImage': vi.fn(async () => ({ success: true, data: false })),
@@ -267,7 +267,12 @@ describe('TerminalSessionManager: restart (shell)', () => {
       'pty:data:shell:t1',
       'pty:exit:shell:t1',
     ]);
-    expect(api.ptyStart).toHaveBeenCalledWith({ id: 'shell:t1', cwd: '/w', cols: 80, rows: 24 });
+    expect(api['pty:start']).toHaveBeenCalledWith({
+      id: 'shell:t1',
+      cwd: '/w',
+      cols: 80,
+      rows: 24,
+    });
     expect(s.isLive).toBe(true);
   });
 
@@ -340,17 +345,17 @@ describe('TerminalSessionManager: restart (shell)', () => {
     const b = s.restart();
     release();
     await Promise.all([a, b]);
-    expect(api.ptyStart).toHaveBeenCalledTimes(1);
+    expect(api['pty:start']).toHaveBeenCalledTimes(1);
   });
 
-  it('dispose during restart: no ptyStart after the kill resolves', async () => {
+  it('dispose during restart: no pty:start after the kill resolves', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();
     s.dispose();
     release();
     await run;
-    expect(api.ptyStart).not.toHaveBeenCalled();
+    expect(api['pty:start']).not.toHaveBeenCalled();
     expect(api.listeners('shell:t1')).toEqual({ data: 0, exit: 0 });
   });
 
@@ -376,7 +381,7 @@ describe('TerminalSessionManager: restart (agent)', () => {
       'pty:exit:t1',
       'ptyStartDirect:t1',
     ]);
-    expect(api.ptyStartDirect).toHaveBeenCalledWith({
+    expect(api['pty:startDirect']).toHaveBeenCalledWith({
       id: 't1',
       cols: 80,
       rows: 24,
@@ -385,7 +390,7 @@ describe('TerminalSessionManager: restart (agent)', () => {
     expect(term().resets).toBe(1);
     // The pane is told it is attached again.
     expect(detached).toHaveBeenCalledWith(null);
-    expect(api.ptyKill).not.toHaveBeenCalled();
+    expect(api['pty:kill']).not.toHaveBeenCalled();
   });
 
   it('a foreign session only gets a fresh attach client', async () => {
@@ -397,12 +402,12 @@ describe('TerminalSessionManager: restart (agent)', () => {
       'pty:exit:session:job9',
       'session:attach:job9',
     ]);
-    expect(api.ptyRestartSession).not.toHaveBeenCalled();
+    expect(api['pty:restartSession']).not.toHaveBeenCalled();
   });
 
   it('a failed start writes why and still counts as started', async () => {
     const s = agent();
-    api.ptyStartDirect.mockResolvedValueOnce({ success: false, error: 'boom' } as never);
+    api['pty:startDirect'].mockResolvedValueOnce({ success: false, error: 'boom' } as never);
     await s.restart();
     expect(term().writes.join('')).toContain('Could not start the Claude session.');
     expect(term().writes.join('')).toContain('boom');
@@ -411,7 +416,7 @@ describe('TerminalSessionManager: restart (agent)', () => {
 
   it('a start cancelled by a kill writes nothing', async () => {
     const s = agent();
-    api.ptyStartDirect.mockResolvedValueOnce({
+    api['pty:startDirect'].mockResolvedValueOnce({
       success: false,
       code: 'CANCELLED',
       error: 'The terminal t1 was closed while it started',
@@ -456,11 +461,11 @@ describe('TerminalSessionManager: PTY exit', () => {
     const detached = vi.fn();
     s.onDetached(detached);
     api.emitExit('t1', { exitCode: 0 });
-    expect(api.ptyKill).toHaveBeenCalledWith('t1');
+    expect(api['pty:kill']).toHaveBeenCalledWith('t1');
     expect(detached).toHaveBeenLastCalledWith({ exitCode: 0 });
     expect(s.isDetached).toBe(true);
     expect(s.isLive).toBe(false);
-    expect(api.ptyStart).not.toHaveBeenCalled();
+    expect(api['pty:start']).not.toHaveBeenCalled();
   });
 
   it('onDetached hands a late subscriber the current state at once', async () => {
@@ -508,7 +513,7 @@ describe('TerminalSessionManager: PTY exit', () => {
     detached.mockClear();
     api.emitExit('t1', { exitCode: 0 });
     // Only the new session's listener hears it: one kill, its own card.
-    expect(api.ptyKill.mock.calls.filter(([id]) => id === 't1')).toHaveLength(2);
+    expect(api['pty:kill'].mock.calls.filter(([id]) => id === 't1')).toHaveLength(2);
     expect(detached).toHaveBeenCalledTimes(1);
     expect(oldTerm.resets).toBe(1);
   });
@@ -529,13 +534,13 @@ describe('TerminalSessionManager: input and keys', () => {
   it('typed input goes to the PTY', () => {
     shell();
     term().dataHandler!('ls\r');
-    expect(api.ptyInput).toHaveBeenCalledWith({ id: 'shell:t1', data: 'ls\r' });
+    expect(api['pty:input']).toHaveBeenCalledWith({ id: 'shell:t1', data: 'ls\r' });
   });
 
   it('writeInput writes to the PTY', () => {
     const s = agent();
     s.writeInput('y');
-    expect(api.ptyInput).toHaveBeenCalledWith({ id: 't1', data: 'y' });
+    expect(api['pty:input']).toHaveBeenCalledWith({ id: 't1', data: 'y' });
   });
 
   const keydown = (over: Partial<KeyboardEvent>) =>
@@ -554,7 +559,7 @@ describe('TerminalSessionManager: input and keys', () => {
   it('Shift+Enter sends Ctrl+J (a new line in Claude Code)', () => {
     agent();
     expect(term().keyHandler!(keydown({ key: 'Enter', shiftKey: true }))).toBe(false);
-    expect(api.ptyInput).toHaveBeenCalledWith({ id: 't1', data: '\x0A' });
+    expect(api['pty:input']).toHaveBeenCalledWith({ id: 't1', data: '\x0A' });
   });
 
   it('⌘← ⌘→ ⌘⌫ send line start, line end and kill line', () => {
@@ -562,7 +567,7 @@ describe('TerminalSessionManager: input and keys', () => {
     term().keyHandler!(keydown({ key: 'ArrowLeft', metaKey: true }));
     term().keyHandler!(keydown({ key: 'ArrowRight', metaKey: true }));
     term().keyHandler!(keydown({ key: 'Backspace', metaKey: true }));
-    expect(api.ptyInput.mock.calls.map((c) => c[0].data)).toEqual(['\x01', '\x05', '\x15']);
+    expect(api['pty:input'].mock.calls.map((c) => c[0].data)).toEqual(['\x01', '\x05', '\x15']);
   });
 
   it('owns the keys it takes from xterm, and only those', () => {
@@ -728,7 +733,7 @@ describe('TerminalSessionManager: reconnect', () => {
     s.onDetached(detached);
     // Dash cycles the session: the reconnect's start fails late…
     let failLate!: () => void;
-    api.ptyStartDirect.mockImplementationOnce(
+    api['pty:startDirect'].mockImplementationOnce(
       () =>
         new Promise(
           (resolve) => (failLate = () => resolve({ success: false, error: 'gone' })),
@@ -755,7 +760,7 @@ describe('TerminalSessionManager: reconnect', () => {
     s.onDetached(detached);
     const held = () => {
       let release!: () => void;
-      api.ptyStartDirect.mockImplementationOnce(
+      api['pty:startDirect'].mockImplementationOnce(
         () => new Promise((resolve) => (release = () => resolve({ success: true }))) as never,
       );
       return () => release();
@@ -806,11 +811,11 @@ describe('TerminalSessionManager: detach and dispose', () => {
   it('dispose stops listening, kills the PTY client and frees xterm, once', async () => {
     const s = shell();
     await s.restart();
-    api.ptyKill.mockClear();
+    api['pty:kill'].mockClear();
     s.dispose();
     s.dispose();
     expect(api.listeners('shell:t1')).toEqual({ data: 0, exit: 0 });
-    expect(api.ptyKill).toHaveBeenCalledTimes(1);
+    expect(api['pty:kill']).toHaveBeenCalledTimes(1);
     expect(term().disposed).toBe(1);
     expect(s.isLive).toBe(false);
   });

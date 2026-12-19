@@ -132,7 +132,7 @@ function followRemoteControl({ add }: InitScope): void {
     }),
   );
   void ipc()
-    .ptyRemoteControlGetAllStates()
+    .invoke('pty:getRemoteControlStates')
     .then((resp) => {
       const pushed = pushedBeforeSeed;
       pushedBeforeSeed = null;

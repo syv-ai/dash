@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { RESTART_WAIT_MS, SessionLifecycle } from '../sessionLifecycle';
 import {
   runAttach,
@@ -38,29 +39,29 @@ function rig(over: Partial<SessionHost> = {}) {
   const pass = async (gate: Gate) => {
     await gates.get(gate)?.promise;
   };
-  const port = {
-    ptyKill: vi.fn(async (id: string) => {
+  const port = withChannels({
+    'pty:kill': vi.fn(async (id: string) => {
       calls.push(`kill:${id}`);
       await pass('kill');
       return { success: true };
     }),
-    ptyStart: vi.fn(async (o: { id: string }) => {
+    'pty:start': vi.fn(async (o: { id: string }) => {
       calls.push(`start:${o.id}`);
       await pass('start');
       return { success: true, data: { reattached: false } };
     }),
-    ptyRestartSession: vi.fn(async (id: string) => {
+    'pty:restartSession': vi.fn(async (id: string) => {
       calls.push(`restartSession:${id}`);
       await pass('restart');
       return { success: true };
     }),
-    ptyGetSnapshot: vi.fn(async (id: string) => {
+    'pty:getSnapshot': vi.fn(async (id: string) => {
       calls.push(`snapshot:${id}`);
       await pass('snapshot');
       return { success: true, data: null };
     }),
-    ptyListForTask: vi.fn(async () => ({ success: true, data: [] as string[] })),
-  };
+    'pty:listForTask': vi.fn(async () => ({ success: true, data: [] as string[] })),
+  });
   let container: HTMLElement | null = null;
   const record =
     (name: string) =>
@@ -151,10 +152,10 @@ describe('runRestart', () => {
     r.hold('kill');
     const run = r.restart();
     await settle();
-    expect(r.port.ptyStart).not.toHaveBeenCalled();
+    expect(r.port['pty:start']).not.toHaveBeenCalled();
     r.release('kill');
     await run;
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
   });
 
   it('restart (agent) restarts the session, resets, then starts the PTY', async () => {
@@ -214,7 +215,7 @@ describe('runRestart', () => {
 
   it('a restart whose session restart throws still flushes the buffer', async () => {
     const r = rig(agent);
-    r.port.ptyRestartSession.mockRejectedValueOnce(new Error('ipc gone'));
+    r.port['pty:restartSession'].mockRejectedValueOnce(new Error('ipc gone'));
     await expect(r.restart()).rejects.toThrow('ipc gone');
     expect(r.calls).toContain('flush');
     expect(r.life.busy).toBe(false);
@@ -247,7 +248,7 @@ describe('runAttach', () => {
 
   it('a fresh shell with a snapshot of more than a prompt replays it, then parks the cursor', async () => {
     const r = rig();
-    r.port.ptyGetSnapshot.mockResolvedValueOnce({
+    r.port['pty:getSnapshot'].mockResolvedValueOnce({
       success: true,
       data: { data: 'old output\r\n' },
     } as never);
@@ -320,7 +321,7 @@ describe('runAttach', () => {
     const r = rig({ id: 'service:t1:web', mainOwned: true });
     await r.attach(pane);
     expect(r.calls.at(-1)).toContain('Backing process not running');
-    expect(r.port.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['service'] });
+    expect(r.port['pty:listForTask']).toHaveBeenCalledWith('t1', { kinds: ['service'] });
     expect(r.life.ptyStarted).toBe(true);
   });
 
@@ -371,7 +372,7 @@ const detach = (r: ReturnType<typeof rig>) => {
 };
 
 describe('races: start, attach, restart', () => {
-  it('dispose during restart: no ptyStart after the kill resolves', async () => {
+  it('dispose during restart: no pty:start after the kill resolves', async () => {
     const r = rig();
     r.hold('kill');
     const run = r.restart();
@@ -379,7 +380,7 @@ describe('races: start, attach, restart', () => {
     r.life.dispose();
     r.release('kill');
     await run;
-    expect(r.port.ptyStart).not.toHaveBeenCalled();
+    expect(r.port['pty:start']).not.toHaveBeenCalled();
     expect(r.calls).not.toContain('connect');
     expect(r.calls).not.toContain('armReady');
   });
@@ -402,15 +403,15 @@ describe('races: start, attach, restart', () => {
     const b = r.restart();
     r.release('kill');
     await Promise.all([a, b]);
-    expect(r.port.ptyKill).toHaveBeenCalledTimes(1);
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:kill']).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
   });
 
   it('a restart after the first one settled runs again', async () => {
     const r = rig();
     await r.restart();
     await r.restart();
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(2);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(2);
   });
 
   it('dispose during attach: the late start is killed, nothing is written', async () => {
@@ -423,8 +424,8 @@ describe('races: start, attach, restart', () => {
     r.release('start');
     await run;
     // The run ended with its kill still held: a superseded run doesn't wait.
-    expect(r.port.ptyKill).toHaveBeenCalledWith('shell:t1');
-    expect(r.port.ptyKill).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:kill']).toHaveBeenCalledWith('shell:t1');
+    expect(r.port['pty:kill']).toHaveBeenCalledTimes(1);
     expect(r.calls.filter((c) => c.startsWith('write:') || c === 'finishAttach')).toEqual([]);
   });
 
@@ -448,7 +449,7 @@ describe('races: start, attach, restart', () => {
     r.release('start');
     await run;
     expect(r.life.ptyStarted).toBe(false);
-    expect(r.port.ptyKill).not.toHaveBeenCalled();
+    expect(r.port['pty:kill']).not.toHaveBeenCalled();
     expect(r.calls).not.toContain('finishAttach');
   });
 
@@ -472,7 +473,7 @@ describe('races: start, attach, restart', () => {
     r.release('snapshot');
     await attach;
     // One start, the restart's; the attach still finishes the pane, once.
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
     expect(r.calls.at(-1)).toBe('finishAttach');
   });
@@ -500,7 +501,7 @@ describe('races: start, attach, restart', () => {
     await Promise.all([attach, restart]);
     expect(r.calls).toContain('observe');
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
     expect(r.calls).not.toContain('bufferStartup');
   });
 
@@ -578,7 +579,7 @@ describe('races: start, attach, restart', () => {
     const respawn = r.respawn();
     r.release('snapshot');
     await Promise.all([first, respawn]);
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
   });
 
@@ -590,7 +591,7 @@ describe('races: start, attach, restart', () => {
     await settle();
     r.release('kill');
     await Promise.all([restart, attach]);
-    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.port['pty:start']).toHaveBeenCalledTimes(1);
     expect(r.calls.at(-1)).toBe('finishAttach');
     expect(r.calls).not.toContain('bufferStartup');
   });

@@ -4,7 +4,7 @@
  * session's xterm side). They hold every await, so the races between them are
  * here, and run in Node with fakes for the port and the host.
  */
-import type { ElectronAPI } from '@renderer/platform';
+import type { ChannelPort } from '@renderer/platform';
 import type { TerminalSnapshot } from '@shared/pty';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
@@ -22,19 +22,17 @@ export type DetachedInfo =
   | { exitCode: number; reconnecting?: boolean; reason?: never }
   | { reason: 'cancelled'; exitCode?: never; reconnecting?: never };
 
-/** The calls to main a session and its runs make about its PTY (`invoke`: attaching a foreign session). */
-export type PtyPort = Pick<
-  ElectronAPI,
-  | 'invoke'
-  | 'ptyStart'
-  | 'ptyStartDirect'
-  | 'ptyTrustWorkspace'
-  | 'ptyInput'
-  | 'ptyResize'
-  | 'ptyKill'
-  | 'ptyRestartSession'
-  | 'ptyGetSnapshot'
-  | 'ptyListForTask'
+/** The calls to main a session and its runs make about its PTY (`session:attach`: a foreign session's). */
+export type PtyPort = ChannelPort<
+  | 'pty:start'
+  | 'pty:startDirect'
+  | 'pty:trustWorkspace'
+  | 'pty:kill'
+  | 'pty:restartSession'
+  | 'pty:getSnapshot'
+  | 'pty:listForTask'
+  | 'session:attach',
+  'pty:input' | 'pty:resize'
 >;
 
 /** What the runs ask of the session's xterm side. */
@@ -137,7 +135,7 @@ export async function runAttach(
    */
   const overtaken = async (started: boolean): Promise<boolean> => {
     if (!token.current) {
-      if (started && life.disposed) void port.ptyKill(host.id);
+      if (started && life.disposed) void port.invoke('pty:kill', host.id);
       return true;
     }
     if (token.ptyCurrent) return false;
@@ -157,7 +155,7 @@ export async function runAttach(
       // back to a shell would hide the failure behind a plausible-looking
       // prompt, so say so and stop.
       if (host.mainOwned) {
-        const targets = await port.ptyListForTask(ptyTaskId(host.id) ?? '', {
+        const targets = await port.invoke('pty:listForTask', ptyTaskId(host.id) ?? '', {
           kinds: ['service'],
         });
         if (await overtaken(false)) return;
@@ -177,33 +175,33 @@ export async function runAttach(
 
       let existingSnapshot: TerminalSnapshot | null = null;
       try {
-        const snapshotResp = await port.ptyGetSnapshot(host.id);
+        const snapshotResp = await port.invoke('pty:getSnapshot', host.id);
         if (snapshotResp.success && snapshotResp.data) {
           existingSnapshot = snapshotResp.data;
         }
       } catch (err) {
         // A legitimate "no snapshot" is a success with empty data, so reaching
         // the catch means IPC itself misbehaved.
-        console.warn('[terminal] ptyGetSnapshot failed:', err);
+        console.warn('[terminal] pty:getSnapshot failed:', err);
       }
       if (await overtaken(false)) return;
 
       const size = host.spawnSize();
-      let shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
+      let shellResp = await port.invoke('pty:start', { id: host.id, cwd: host.cwd, ...size });
       if (await overtaken(true)) return;
       reattached = shellResp.success && shellResp.data.reattached;
 
       // Self-heal: an old bug could have spawned Claude into this shell-mode
-      // PTY id, and ptyStart reattaches blindly. Kill the stray and respawn a
+      // PTY id, and `pty:start` reattaches blindly. Kill the stray and respawn a
       // real shell; its snapshot is the Claude session's, so drop it too.
       if (reattached && shellResp.success && shellResp.data.isDirectSpawn) {
         console.warn(
           `[terminal] stray direct-spawn at shell id ${host.id} — killing and respawning as shell`,
         );
-        void port.ptyKill(host.id);
+        void port.invoke('pty:kill', host.id);
         existingSnapshot = null;
         await new Promise((r) => setTimeout(r, 50));
-        shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
+        shellResp = await port.invoke('pty:start', { id: host.id, cwd: host.cwd, ...size });
         if (await overtaken(true)) return;
         reattached = shellResp.success && shellResp.data.reattached;
       }
@@ -295,18 +293,18 @@ async function restartPty(
   if (host.shellOnly) {
     // main drops the record at once, then waits for the child to exit, so
     // the respawn below spawns fresh.
-    await port.ptyKill(host.id);
+    await port.invoke('pty:kill', host.id);
     if (!token.current) return;
     life.setStarted(token, false);
-    await port.ptyStart({ id: host.id, cwd: host.cwd, ...host.spawnSize() });
-    if (!token.current) return void port.ptyKill(host.id);
+    await port.invoke('pty:start', { id: host.id, cwd: host.cwd, ...host.spawnSize() });
+    if (!token.current) return void port.invoke('pty:kill', host.id);
     life.setStarted(token, true);
     host.connectPtyListeners();
   } else {
     if (!host.foreign) {
-      await port.ptyRestartSession(host.id);
+      await port.invoke('pty:restartSession', host.id);
     } else {
-      await port.ptyKill(host.id);
+      await port.invoke('pty:kill', host.id);
     }
     if (!token.current) return;
     life.setStarted(token, false);
@@ -316,7 +314,7 @@ async function restartPty(
     // must show live, or nobody can answer it and the start never settles.
     host.connectPtyListeners();
     const result = await host.startPty();
-    if (!token.current) return void port.ptyKill(host.id);
+    if (!token.current) return void port.invoke('pty:kill', host.id);
     if (result.cancelled) cancelledStart(life, host);
     else life.setStarted(token, true);
   }

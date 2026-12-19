@@ -24,7 +24,7 @@ function makeApi(rows: Tab[] = []) {
     state,
     'drawerTabs:list': vi.fn(async () => ({ success: true, data: [...state.rows] })),
     'drawerTabs:getActive': vi.fn(async () => ({ success: true, data: state.active })),
-    ptyListForTask: vi.fn(async () => ({ success: true, data: [...state.live] })),
+    'pty:listForTask': vi.fn(async () => ({ success: true, data: [...state.live] })),
     'drawerTabs:add': vi.fn(async (_taskId: string, opts: { id: string; kind: Tab['kind'] }) => {
       state.rows.push(tab(opts.id, opts.kind));
       return { success: true };
@@ -77,7 +77,7 @@ describe('drawerTabs: what loads', () => {
       activeTabId: 'shell:t1',
       liveIds: ['service:t1:web'],
     });
-    expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['service'] });
+    expect(api['pty:listForTask']).toHaveBeenCalledWith('t1', { kinds: ['service'] });
   });
 
   it('a part main fails to answer keeps what the task had', async () => {

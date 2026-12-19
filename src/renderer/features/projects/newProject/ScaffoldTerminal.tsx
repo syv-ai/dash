@@ -36,10 +36,10 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
   const offExit = bus.on('scaffold:exit', (p) => {
     if (p.sessionId === sessionId) s.onExit(p.exitCode, p.resultPath);
   });
-  const input = term.onData((data) => ipc().ptyInput({ id, data }));
+  const input = term.onData((data) => ipc().send('pty:input', { id, data }));
   const onResize = () => {
     fit.fit();
-    ipc().ptyResize({ id, cols: term.cols, rows: term.rows });
+    ipc().send('pty:resize', { id, cols: term.cols, rows: term.rows });
   };
   window.addEventListener('resize', onResize);
 
@@ -57,7 +57,7 @@ function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
     input.dispose();
     offData();
     offExit();
-    void ipc().ptyKill(id);
+    void ipc().invoke('pty:kill', id);
     term.dispose();
   };
 }

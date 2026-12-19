@@ -10,7 +10,7 @@ import type { FixPage } from './fixPages';
  *   instead of falling back to a shell.
  * - `UNTRUSTED_WORKSPACE`: Claude Code refused to start a background session
  *   because its workspace trust prompt was never accepted for the folder; the
- *   pane shows that prompt (`ptyTrustWorkspace`) and starts again.
+ *   pane shows that prompt (`pty:trustWorkspace`) and starts again.
  * - `UNTRUSTED_ADD_DIR`: the same, for a folder the task adds (`--add-dir`);
  *   `data.folder` names it. The pane offers the same prompt, in that folder.
  * - `CONFLICT`: a conditional write found the row changed (or gone) since the

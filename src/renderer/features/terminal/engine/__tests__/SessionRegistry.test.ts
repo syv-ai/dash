@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { KEPT_READY_MIN } from '@renderer/state/settings';
 
 const { FakeSession } = vi.hoisted(() => {
@@ -61,15 +62,18 @@ vi.mock('../TerminalSessionManager', () => ({ TerminalSessionManager: FakeSessio
 
 type Registry = (typeof import('../SessionRegistry'))['sessionRegistry'];
 let registry: Registry;
-let api: { ptyListForTask: ReturnType<typeof vi.fn>; ptyRestartSession: ReturnType<typeof vi.fn> };
+let api: {
+  'pty:listForTask': ReturnType<typeof vi.fn>;
+  'pty:restartSession': ReturnType<typeof vi.fn>;
+};
 
 beforeEach(async () => {
   FakeSession.created = [];
   api = {
-    ptyListForTask: vi.fn(async () => ({ success: true, data: [] as string[] })),
-    ptyRestartSession: vi.fn(async () => ({ success: true })),
+    'pty:listForTask': vi.fn(async () => ({ success: true, data: [] as string[] })),
+    'pty:restartSession': vi.fn(async () => ({ success: true })),
   };
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   vi.resetModules();
   registry = (await import('../SessionRegistry')).sessionRegistry;
 });
@@ -302,9 +306,9 @@ describe('SessionRegistry: restarts', () => {
     registry.getOrCreate({ id: 't1', cwd: '/w' });
     registry.getOrCreate({ id: 'shell:t1', cwd: '/w', shellOnly: true });
     registry.getOrCreate({ id: 'service:t1:web', cwd: '/w', shellOnly: true, mainOwned: true });
-    api.ptyListForTask.mockResolvedValue({ success: true, data: ['t1', 'shell:t1', 'gone'] });
+    api['pty:listForTask'].mockResolvedValue({ success: true, data: ['t1', 'shell:t1', 'gone'] });
     await registry.restartAllForTask('t1');
-    expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['agent', 'shell'] });
+    expect(api['pty:listForTask']).toHaveBeenCalledWith('t1', { kinds: ['agent', 'shell'] });
     expect(fake('t1').restart).toHaveBeenCalledTimes(1);
     expect(fake('shell:t1').restart).toHaveBeenCalledTimes(1);
     expect(fake('service:t1:web').restart).not.toHaveBeenCalled();
@@ -312,7 +316,7 @@ describe('SessionRegistry: restarts', () => {
 
   it('restartAllForTask restarts nothing when main fails', async () => {
     registry.getOrCreate({ id: 't1', cwd: '/w' });
-    api.ptyListForTask.mockResolvedValue({ success: false, error: 'x' });
+    api['pty:listForTask'].mockResolvedValue({ success: false, error: 'x' });
     await registry.restartAllForTask('t1');
     expect(fake('t1').restart).not.toHaveBeenCalled();
   });
@@ -321,12 +325,12 @@ describe('SessionRegistry: restarts', () => {
     registry.getOrCreate({ id: 't1', cwd: '/w' });
     await registry.restartAgent('t1');
     expect(fake('t1').restart).toHaveBeenCalledTimes(1);
-    expect(api.ptyRestartSession).not.toHaveBeenCalled();
+    expect(api['pty:restartSession']).not.toHaveBeenCalled();
   });
 
   it('restartAgent without a session has main restart it', async () => {
     await registry.restartAgent('t1');
-    expect(api.ptyRestartSession).toHaveBeenCalledWith('t1');
+    expect(api['pty:restartSession']).toHaveBeenCalledWith('t1');
   });
 });
 

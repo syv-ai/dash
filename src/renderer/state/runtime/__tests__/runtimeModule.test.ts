@@ -205,7 +205,7 @@ describe('runtimeModule — remote control', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     api = makeElectronApiMock();
-    api.ptyRemoteControlGetAllStates = vi.fn(() => Promise.resolve({ success: true, data: {} }));
+    api['pty:getRemoteControlStates'] = vi.fn(() => Promise.resolve({ success: true, data: {} }));
     installWindow(api);
   });
   afterEach(() => resetWindow());
@@ -223,7 +223,7 @@ describe('runtimeModule — remote control', () => {
 
   it('keeps a push that lands before the first read answers', async () => {
     let answer!: (resp: unknown) => void;
-    api.ptyRemoteControlGetAllStates = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    api['pty:getRemoteControlStates'] = vi.fn(() => new Promise((resolve) => (answer = resolve)));
     const { bus, useRuntime, init } = await freshStores();
     const cleanup = runInit(init);
 

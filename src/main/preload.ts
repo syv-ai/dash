@@ -6,9 +6,6 @@ import type {
   InvokeChannel,
   InvokeMethod,
   MainEvent,
-  SendBridge,
-  SendChannel,
-  SendMethod,
   Unsubscribe,
 } from '@shared/ipc';
 
@@ -36,25 +33,7 @@ const send = ((channel: string, ...args: unknown[]) =>
 const call = <C extends InvokeChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.invoke(channel, ...args)) as InvokeMethod<C>;
 
-/** The bridge method of a fire-and-forget channel. */
-const post = <C extends SendChannel>(channel: C) =>
-  ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
-
 const invokeMethods = {
-  ptyStartDirect: call('pty:startDirect'),
-  ptyTrustWorkspace: call('pty:trustWorkspace'),
-  ptyStart: call('pty:start'),
-  ptyKill: call('pty:kill'),
-  ptyStopSession: call('pty:stopSession'),
-  ptyRestartSession: call('pty:restartSession'),
-  ptyListForTask: call('pty:listForTask'),
-
-  ptyRemoteControlEnable: call('pty:enableRemoteControl'),
-  ptyRemoteControlGetAllStates: call('pty:getRemoteControlStates'),
-
-  ptyGetSnapshot: call('pty:getSnapshot'),
-  ptyClearSnapshot: call('pty:clearSnapshot'),
-
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
   prListOpen: call('pr:listOpen'),
@@ -76,11 +55,6 @@ const invokeMethods = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 } satisfies InvokeBridge;
-
-const sendMethods = {
-  ptyInput: post('pty:input'),
-  ptyResize: post('pty:resize'),
-} satisfies SendBridge;
 
 // ── Events (main → renderer) ────────────────────────────────────────────────
 
@@ -166,7 +140,6 @@ const local = {
 
 contextBridge.exposeInMainWorld('electronAPI', {
   ...invokeMethods,
-  ...sendMethods,
   ...local,
   invoke,
   send,

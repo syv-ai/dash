@@ -22,7 +22,6 @@ import {
   storage,
   toast,
   track,
-  unwrap,
   type Generation,
   type StorageKey,
   type Token,
@@ -241,7 +240,7 @@ async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Pr
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
-  void ipc().ptyClearSnapshot(taskId);
+  void ipc().invoke('pty:clearSnapshot', taskId);
   if (useProjects.getState().activeTaskId === taskId) useProjects.getState().setActiveTask(null);
   releaseTaskFolder(task);
 }
@@ -437,12 +436,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   closeTask: async (id, reason = 'manual') => {
     releaseTaskTerminals(id, false);
-    void ipc().ptyClearSnapshot(id);
+    void ipc().invoke('pty:clearSnapshot', id);
     if (get().activeTaskId === id) get().setActiveTask(null);
-    // "Put to sleep" = `claude stop` under the supervisor. A bare ptyKill only
+    // "Put to sleep" = `claude stop` under the supervisor. A bare `pty:kill` only
     // detaches the attach client and leaves the session running.
     try {
-      unwrap(await ipc().ptyStopSession(id, reason));
+      await request('pty:stopSession', id, reason);
     } catch (e) {
       toast.failure('Failed to put task to sleep', e);
     }

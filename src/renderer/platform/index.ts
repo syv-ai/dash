@@ -3,7 +3,7 @@
 // files beside it.
 export type { Unsubscribe } from './bus';
 export { bus, installElectronApiStub, ipc, problemOf, request, snapshot, unwrap } from './ipc';
-export type { ElectronAPI, InvokeResponse, Problem } from './ipc';
+export type { ChannelPort, InvokeResponse, Problem } from './ipc';
 export { clock } from './clock';
 export { fanOutStorage, storage } from './storage';
 export type { StorageKey } from './storage';

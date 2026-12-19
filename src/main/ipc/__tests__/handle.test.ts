@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
 
-const ipc = vi.hoisted(() => ({ handle: vi.fn(), on: vi.fn() }));
+const ipc = vi.hoisted(() => ({ handle: vi.fn() }));
 vi.mock('electron', () => ({ ipcMain: ipc }));
 
 import { z } from 'zod';
-import { handle, on } from '../handle';
+import { handle } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
@@ -23,15 +23,15 @@ describe('handle', () => {
     const sink = { failure: vi.fn(), exception: vi.fn() };
     instrumentIpcHandlers(ipc, sink);
 
-    handle('pty:getRemoteControlStates', () => ({
+    handle('prReview:checkout', [checkout], () => ({
       success: false,
       error: 'no db',
       code: 'UNKNOWN',
     }));
 
-    const answer = await registered.get('pty:getRemoteControlStates')!({});
+    const answer = await registered.get('prReview:checkout')!({}, at);
     expect(answer).toEqual({ success: false, error: 'no db', code: 'UNKNOWN' });
-    expect(sink.failure).toHaveBeenCalledWith('pty:getRemoteControlStates', 'UNKNOWN');
+    expect(sink.failure).toHaveBeenCalledWith('prReview:checkout', 'UNKNOWN');
   });
 
   it('hands the handler the event and the parsed arguments', async () => {
@@ -80,26 +80,6 @@ describe('handle', () => {
       code: 'UNKNOWN',
     });
     expect(sink.exception).toHaveBeenCalledWith(boom, 'prReview:checkout');
-  });
-
-  it('answers and reports a throw from a channel with no arguments the same way', async () => {
-    const registered = new Map<string, Listener>();
-    ipc.handle = vi.fn(
-      (channel: string, listener: Listener) => void registered.set(channel, listener),
-    );
-    const sink = { failure: vi.fn(), exception: vi.fn() };
-    instrumentIpcHandlers(ipc, sink);
-    const boom = new Error('no db');
-    handle('pty:getRemoteControlStates', () => {
-      throw boom;
-    });
-    expect(await registered.get('pty:getRemoteControlStates')!({} as IpcMainInvokeEvent)).toEqual({
-      success: false,
-      error: 'no db',
-      code: 'UNKNOWN',
-    });
-    expect(sink.exception).toHaveBeenCalledWith(boom, 'pty:getRemoteControlStates');
-    expect(sink.failure).toHaveBeenCalledWith('pty:getRemoteControlStates', 'UNKNOWN');
   });
 
   it("answers an IpcError's code and data, as a channel's coded failure", async () => {
@@ -170,44 +150,7 @@ describe('handle', () => {
     handle('prReview:checkout', [checkout, z.string()], () => ({ success: true, data: null }));
     // @ts-expect-error a channel with an argument names its schema
     handle('prReview:checkout', () => ({ success: true, data: null }));
-    // @ts-expect-error answers a record of states, not a string
-    handle('pty:getRemoteControlStates', () => ({ success: true, data: 'main' }));
-  });
-});
-
-describe('on', () => {
-  it('registers on ipcMain.on and hands the listener the parsed arguments', () => {
-    const seen: unknown[] = [];
-    on(
-      'pty:input',
-      [z.object({ id: z.string().trim(), data: z.string() })],
-      (_event, input) => void seen.push(input.id),
-    );
-    const [channel, listener] = ipc.on.mock.calls[0]! as [
-      string,
-      (e: IpcMainEvent, ...args: unknown[]) => void,
-    ];
-    expect(channel).toBe('pty:input');
-    listener({} as IpcMainEvent, { id: ' t1 ', data: 'x' });
-    expect(seen).toEqual(['t1']);
-  });
-
-  it('drops and logs a bad argument without calling the listener', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const fn = vi.fn();
-    ipc.on.mockClear();
-    on('pty:input', [z.object({ id: z.string(), data: z.string() })], fn);
-    const listener = ipc.on.mock.calls[0]![1] as (e: IpcMainEvent, ...args: unknown[]) => void;
-    listener({} as IpcMainEvent, 123);
-    expect(fn).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('dropping pty:input'));
-    error.mockRestore();
-  });
-
-  it('rejects a channel or arguments outside the contract', () => {
-    // @ts-expect-error an invoke channel, not a send
-    on('pty:getRemoteControlStates', [], () => {});
-    // @ts-expect-error pty:input carries an object
-    on('pty:input', [z.number()], () => {});
+    // @ts-expect-error answers where the checkout stands, not a string
+    handle('prReview:checkout', [checkout], () => ({ success: true, data: 'main' }));
   });
 });

@@ -41,11 +41,7 @@ export function handleChannel(
 }
 
 /** Through `ipcMain.on`. With no caller to answer, a bad argument is logged and the message dropped. */
-export function listenChannel(
-  channel: string,
-  schemas: readonly z.ZodType[],
-  listener: Listener,
-): void {
+function listenChannel(channel: string, schemas: readonly z.ZodType[], listener: Listener): void {
   ipcMain.on(channel, (event, ...raw: unknown[]) => {
     let args: unknown[];
     try {

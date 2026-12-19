@@ -1,6 +1,13 @@
 import { errorText } from '@renderer/lib';
 import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
-import type { ArgsIn, Contract, DataOf, InvokeChannel, ResponseOf } from '@shared/ipc/contracts';
+import type {
+  ArgsIn,
+  Contract,
+  DataOf,
+  InvokeChannel,
+  ResponseOf,
+  SendChannel,
+} from '@shared/ipc/contracts';
 import type { FixPage } from '@shared/fixPages';
 import type {
   IpcErrorCode,
@@ -15,6 +22,12 @@ export type ElectronAPI = Window['electronAPI'];
 
 /** What `ipc().invoke(channel, …)` resolves to, for a caller that reads the response itself. */
 export type InvokeResponse<C extends InvokeChannel> = ResponseOf<Contract[C]>;
+
+/** The bridge's `invoke` and `send` narrowed to the channels a caller uses: a port a test fakes with just those. */
+export interface ChannelPort<I extends InvokeChannel, S extends SendChannel = never> {
+  invoke<C extends I>(channel: C, ...args: ArgsIn<Contract[C]>): Promise<InvokeResponse<C>>;
+  send<C extends S>(channel: C, ...args: ArgsIn<Contract[C]>): void;
+}
 
 declare global {
   interface Window {

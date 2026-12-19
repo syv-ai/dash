@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../storage';
-import type { ElectronAPI } from '../..';
+import type { ElectronAPI } from '../../ipc';
 import type { MainEvents, SnapshotEvent } from '@shared/ipc';
 import type { InvokeChannel, SendChannel } from '@shared/ipc/contracts';
 
@@ -100,7 +100,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     prListProject: vi.fn(() => ok([])),
     prReviewRelevant: vi.fn(() => ok({ relevant: null, unreachable: 'failed', mode: null })),
     'git:currentBranch': vi.fn(() => ok(null)),
-    ptyRemoteControlGetAllStates: vi.fn(() => ok({})),
+    'pty:getRemoteControlStates': vi.fn(() => ok({})),
     'events:snapshot': mockSnapshots(),
     'tokenStats:getGlobal': vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
     'memory:newCounts': vi.fn(() => ok({})),
@@ -119,9 +119,9 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     'autoUpdate:quitAndInstall': vi.fn(() => ok(undefined)),
     'claudeUpdate:restart': vi.fn(() => ok(undefined)),
     'claudeUpdate:cancel': vi.fn(() => ok(undefined)),
-    ptyKill: vi.fn(() => ok(undefined)),
-    ptyStopSession: vi.fn(() => ok(undefined)),
-    ptyClearSnapshot: vi.fn(),
+    'pty:kill': vi.fn(() => ok(undefined)),
+    'pty:stopSession': vi.fn(() => ok(undefined)),
+    'pty:clearSnapshot': vi.fn(),
     'session:stop': vi.fn(() => ok(undefined)),
     'session:remove': vi.fn(() => ok(undefined)),
     'session:adopt': vi.fn(() => ok(null)),

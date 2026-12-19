@@ -25,7 +25,7 @@ export const remoteControlDialog = createWatch<string>({
   key: (ptyId) => ptyId,
   start(ptyId) {
     if (!useRuntime.getState().remoteControlStates[ptyId]) {
-      void ipc().ptyRemoteControlEnable(ptyId);
+      void ipc().invoke('pty:enableRemoteControl', ptyId);
     }
   },
 });

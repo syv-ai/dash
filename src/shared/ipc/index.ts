@@ -10,14 +10,6 @@ export type {
   Unsubscribe,
 } from './events';
 export type { InvokeChannel, InvokeMap } from './invoke';
-export type { SendChannel, SendMap } from './send';
 export type { Answer } from './contract';
 export type { WatchKind, WatchTopic } from './contracts';
-export type {
-  ChannelBridge,
-  InvokeBridge,
-  InvokeMethod,
-  IpcBridge,
-  SendBridge,
-  SendMethod,
-} from './bridge';
+export type { ChannelBridge, InvokeBridge, InvokeMethod, IpcBridge } from './bridge';

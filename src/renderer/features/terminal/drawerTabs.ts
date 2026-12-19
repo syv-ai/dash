@@ -39,7 +39,7 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
     const [list, active, live] = await Promise.all([
       ipc().invoke('drawerTabs:list', taskId),
       ipc().invoke('drawerTabs:getActive', taskId),
-      ipc().ptyListForTask(taskId, { kinds: ['service'] }),
+      ipc().invoke('pty:listForTask', taskId, { kinds: ['service'] }),
     ]);
     const had = drawerTabs.get(taskId).data ?? NO_DRAWER_TABS;
     return {
