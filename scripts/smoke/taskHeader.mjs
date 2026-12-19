@@ -3,7 +3,9 @@
 // on the second, signed in to a subscription, the model alone. Which model
 // is left to the groups before (Option picker switches the first task's). While
 // the selected task's session has a remote-control link, the header shows its
-// mark. cdp.mjs calls this in the app; it leaves the second task selected.
+// mark. Restart session is in the header's More menu and the task row's
+// right-click menu, and mid-turn asks first. cdp.mjs calls this in the app;
+// it leaves the second task selected.
 
 import { select } from './nav.mjs';
 
@@ -54,6 +56,77 @@ async function remoteControlChecks(ctx) {
   ctx.check(await remoteMark(ctx, false), 'task header: the mark goes when the link does');
 }
 
+/** The selected task's Restart session, with its runtime state set to
+ *  `state` the way main's event sets it, then put back: whether the header's
+ *  More menu and its row's right-click menu offer it, and, picked from the
+ *  header, whether it asks first. */
+const restartItem = ({ inPage }, state) =>
+  inPage(async (activity) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const { selectActiveTask, useProjects, useRuntime } = window.__dashSmoke;
+    const id = selectActiveTask(useProjects.getState()).id;
+    const before = useRuntime.getState().taskActivity[id];
+    const setActivity = (info) =>
+      useRuntime.setState((s) => ({ taskActivity: { ...s.taskActivity, [id]: info } }));
+    setActivity({ state: activity });
+    const item = () =>
+      [...document.querySelectorAll('[role=menuitem]')].find(
+        (i) => i.innerText.trim() === 'Restart session',
+      );
+    const closeMenu = async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      for (let i = 0; i < 20 && document.querySelector('[role=menu]'); i++) await wait(100);
+    };
+    const o = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true };
+    try {
+      const row = document.querySelector(`[role=treeitem][data-key="t:${id}"]`);
+      const b = row?.getBoundingClientRect();
+      row?.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          ...o,
+          button: 2,
+          clientX: b?.left + 4,
+          clientY: b?.top + 4,
+        }),
+      );
+      await wait(400);
+      const inRowMenu = !!item();
+      await closeMenu();
+
+      const more = document
+        .querySelector('h1')
+        ?.closest('.titlebar-drag')
+        ?.querySelector('button[aria-label="More"]');
+      more?.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+      await wait(400);
+      const inHeader = !!item();
+      item()?.click();
+      await wait(400);
+      const dialog = document.querySelector('[role=alertdialog]');
+      const asked = !!dialog?.innerText.includes('Restart the session now?');
+      [...(dialog?.querySelectorAll('button') ?? [])]
+        .find((btn) => btn.innerText.trim() === 'Cancel')
+        ?.click();
+      for (let i = 0; i < 20 && document.querySelector('[role=alertdialog]'); i++) await wait(100);
+      if (document.querySelector('[role=menu]')) await closeMenu();
+      return { inRowMenu, inHeader, asked };
+    } finally {
+      setActivity(before);
+    }
+  }, state);
+
+/** Restart session in the task's menus: asked first mid-turn, cancelled here. */
+async function restartChecks(ctx) {
+  const busy = await restartItem(ctx, 'busy');
+  ctx.check(
+    busy.inRowMenu && busy.inHeader,
+    `task header: Restart session is in the task row's and the header's menus (${JSON.stringify(busy)})`,
+  );
+  ctx.check(busy.asked, 'task header: Restart session mid-turn asks first');
+}
+
 /** Each fixture task's model label, with and without the API suffix, and the remote-control mark. */
 export async function taskHeaderChecks(ctx) {
   await select(ctx, 't:t1');
@@ -71,4 +144,5 @@ export async function taskHeaderChecks(ctx) {
     `task header: a subscription session's model label is the model alone (${plain})`,
   );
   await remoteControlChecks(ctx);
+  await restartChecks(ctx);
 }
