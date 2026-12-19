@@ -1,3 +1,4 @@
+import { adoContract } from './ado';
 import { agentContract } from './agent';
 import { appContract } from './app';
 import { autoUpdateContract } from './autoUpdate';
@@ -5,6 +6,7 @@ import { claudeContract } from './claude';
 import { claudeUpdateContract } from './claudeUpdate';
 import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
+import { diffCommentsContract } from './diffComments';
 import { drawerTabsContract } from './drawerTabs';
 import { eventsContract } from './events';
 import { githubContract } from './github';
@@ -30,12 +32,14 @@ import { workspaceConfigContract } from './workspaceConfig';
 
 /** Every channel the renderer invokes or sends, one domain's object each. */
 export const contract = {
+  ...adoContract,
   ...agentContract,
   ...appContract,
   ...autoUpdateContract,
   ...claudeContract,
   ...claudeUpdateContract,
   ...devMemoryContract,
+  ...diffCommentsContract,
   ...drawerTabsContract,
   ...eventsContract,
   ...githubContract,
@@ -68,12 +72,14 @@ export type SendChannel = {
 }[keyof Contract];
 
 export {
+  adoContract,
   agentContract,
   appContract,
   autoUpdateContract,
   claudeContract,
   claudeUpdateContract,
   devMemoryContract,
+  diffCommentsContract,
   drawerTabsContract,
   eventsContract,
   githubContract,
