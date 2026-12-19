@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 
 // A new telemetry.json is written under userData, enabled only when packaged.
 const env = vi.hoisted(() => ({ userData: '', realData: 'off' }));
@@ -19,6 +19,14 @@ import {
   type TelemetryServiceDeps,
 } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
+
+/** Every source file of the main process, tests left out. */
+function mainSources(): string[] {
+  const root = path.resolve(__dirname, '../../..');
+  return readdirSync(root, { recursive: true, encoding: 'utf-8' })
+    .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
+    .map((file) => readFileSync(path.join(root, file), 'utf-8'));
+}
 
 const captured = vi.fn();
 const exceptions = vi.fn();
@@ -500,6 +508,20 @@ describe('capture', () => {
     captured.mockClear();
     return telemetry;
   }
+
+  it('lets through every event main names at a capture call', () => {
+    const t = packaged();
+    const named = mainSources().flatMap((code) => [
+      ...[...code.matchAll(/telemetryService\.capture\(([^,)]*)/g)].flatMap(([, first]) =>
+        [...first!.matchAll(/'([a-z_]+)'/g)].map(([, event]) => event!),
+      ),
+      ...[...code.matchAll(/telemetryService\.captureDaily\([^,]+,\s*'([a-z_]+)'/g)].map(
+        ([, event]) => event!,
+      ),
+    ]);
+    expect(named.length).toBeGreaterThan(20);
+    expect(named.filter((event) => !t.capture(event))).toEqual([]);
+  });
 
   it('drops an event not on the list', () => {
     const t = packaged();

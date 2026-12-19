@@ -60,6 +60,7 @@ const ALLOWED_EVENTS = new Set([
   // Sessions and turns (docs/telemetry.md)
   'session_started',
   'session_woken',
+  'session_reloaded',
   'session_slept',
   'session_restarted',
   'turn_completed',

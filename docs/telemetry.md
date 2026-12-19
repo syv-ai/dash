@@ -65,17 +65,18 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ### Sessions and turns
 
-| Event                | When                                                        | Properties                                                                     |
-| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `session_started`    | a task's Claude Code session is dispatched (`claude --bg`)  | `resumed`, `model` (alias), `permission_mode`, `extra_flags`, `effort`         |
-| `session_woken`      | a sleeping session is respawned                             |                                                                                |
-| `session_slept`      | a session is stopped (sleep)                                | `reason` (`manual`, `auto_sleep`, `task_archived`, `project_archived`, `quit`) |
-| `session_restarted`  | a session is re-dispatched (env change, update restart)     |                                                                                |
-| `terminal_started`   | a task pane attaches to its session                         |                                                                                |
-| `turn_completed`     | a turn ends (busy → idle/stopped), from ActivityMonitor     | `duration_bucket`, `interrupted`, `tool_call_bucket`, `subagent_used`          |
-| `turn_failed`        | a turn ends in an error                                     | `error_type` (StopFailure's `error`, or `supervisor`)                          |
-| `wait_ended`         | a wait on the user (permission, question, elicitation) ends | `duration_bucket`, `kind`                                                      |
-| `first_turn_started` | a task created this run starts its first turn               | `duration_bucket` (since the task was created)                                 |
+| Event                | When                                                                  | Properties                                                                     |
+| -------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `session_started`    | a task's Claude Code session is dispatched (`claude --bg`)            | `resumed`, `model` (alias), `permission_mode`, `extra_flags`, `effort`         |
+| `session_woken`      | a sleeping session is respawned                                       |                                                                                |
+| `session_reloaded`   | a running session is respawned in place to take a newer settings file |                                                                                |
+| `session_slept`      | a session is stopped (sleep)                                          | `reason` (`manual`, `auto_sleep`, `task_archived`, `project_archived`, `quit`) |
+| `session_restarted`  | a session is re-dispatched (env change, update restart)               |                                                                                |
+| `terminal_started`   | a task pane attaches to its session                                   |                                                                                |
+| `turn_completed`     | a turn ends (busy → idle/stopped), from ActivityMonitor               | `duration_bucket`, `interrupted`, `tool_call_bucket`, `subagent_used`          |
+| `turn_failed`        | a turn ends in an error                                               | `error_type` (StopFailure's `error`, or `supervisor`)                          |
+| `wait_ended`         | a wait on the user (permission, question, elicitation) ends           | `duration_bucket`, `kind`                                                      |
+| `first_turn_started` | a task created this run starts its first turn                         | `duration_bucket` (since the task was created)                                 |
 
 `duration_bucket` is one of `lt_10s`, `10s_1m`, `1m_5m`, `5m_15m`, `15m_1h`, `gt_1h`.
 
