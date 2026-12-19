@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Ports:** a restored or adopted task picks up edits to its `.dash/ports.json` again, without a restart.
+- **Memory:** a project's new-memories badge keeps counting after its folder becomes a git repository of its own.

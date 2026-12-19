@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -140,6 +141,23 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const a = await project('a');
     await watcher.sync([a]);
     expect(watcher.watchedDir('a')).toBeUndefined();
+  });
+
+  it('follows the memory folder to a new repository root under the same project path', async () => {
+    // A project in a subfolder of a repository keeps its memory at the repository's root…
+    const repo = path.join(tmp, 'repo');
+    const sub = path.join(repo, 'sub');
+    fs.mkdirSync(sub, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    const p = { id: 'sub', path: sub };
+    await watch([p]);
+    const before = watcher.watchedDir('sub');
+    expect(before).toBe(await resolveMemoryDir(repo));
+    // …until it becomes a repository of its own (its save re-syncs).
+    execFileSync('git', ['init', '-q'], { cwd: sub });
+    await watcher.sync([p]);
+    expect(watcher.watchedDir('sub')).toBe(await resolveMemoryDir(sub));
+    expect(watcher.watchedDir('sub')).not.toBe(before);
   });
 
   it('counts the projects watched', async () => {

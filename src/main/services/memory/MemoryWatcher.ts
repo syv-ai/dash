@@ -15,7 +15,6 @@ export interface WatchedProject {
 export type MemoryChangeNotifier = (projectId: string, memoryDir: string) => void;
 
 interface Watch {
-  projectPath: string;
   memoryDir: string;
   close: () => void;
 }
@@ -74,12 +73,14 @@ export class MemoryWatcher {
   private async syncNow(projects: WatchedProject[]): Promise<void> {
     const wanted = new Map(projects.map((p) => [p.id, p.path]));
     for (const [id, entry] of this.watches) {
-      if (wanted.get(id) === entry.projectPath) continue;
+      if (wanted.has(id)) continue;
       entry.close();
       this.watches.delete(id);
     }
+    // Every listed project is resolved again, watched or not: its memory
+    // follows its repository's root, which a `git init` at or above the same
+    // path moves (that save is what syncs).
     for (const [projectId, projectPath] of wanted) {
-      if (this.watches.has(projectId)) continue;
       let memoryDir: string;
       try {
         memoryDir = await resolveMemoryDir(projectPath);
@@ -89,11 +90,14 @@ export class MemoryWatcher {
       }
       // Stopped while the folder resolved.
       if (!this.started) return;
+      const entry = this.watches.get(projectId);
+      if (entry?.memoryDir === memoryDir) continue;
+      entry?.close();
       const close = watchFolder(memoryDir, {
         debounceMs: DEBOUNCE_MS,
         onChange: () => this.notify(projectId, memoryDir),
       });
-      this.watches.set(projectId, { projectPath, memoryDir, close });
+      this.watches.set(projectId, { memoryDir, close });
     }
   }
 }
