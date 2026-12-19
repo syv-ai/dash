@@ -5,7 +5,7 @@ import { telemetryService } from '@main/services/telemetry';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import type { LinkOpener } from '@main/utils/linkOpener';
-import { launchBounds, minWindowSize } from '@main/utils/launchBounds';
+import { launchBounds } from '@main/utils/launchBounds';
 import { mayNavigate } from '@main/utils/navigation';
 import { realData } from '@main/utils/realData';
 import { onPageEnd } from '@main/utils/senderWatches';
@@ -19,11 +19,9 @@ const isDev = process.argv.includes('--dev');
 export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWindow {
   // The display the person is on, which a second monitor makes other than the primary.
   const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const min = minWindowSize(workArea);
+  // Its least size is the zoom's (`applyZoom`).
   const mainWindow = new BrowserWindow({
     ...launchBounds(workArea),
-    minWidth: min.width,
-    minHeight: min.height,
     title: 'Dash',
     webPreferences: {
       nodeIntegration: false,

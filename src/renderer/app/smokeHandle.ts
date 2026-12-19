@@ -21,6 +21,7 @@ import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { RAIL_PX } from '@renderer/ui/components';
 import { layout, useLayout } from './layout/layoutStore';
+import { SHELL_MIN_PX } from '@shared/shellWidth';
 
 /**
  * What the CDP smoke run (scripts/smoke) reaches in the page, read
@@ -48,6 +49,7 @@ export const dashSmoke = {
   /** A command run where focus is, as its chord or the palette would: for those with no default chord. */
   runCommand: (id: string) => commands.run(id),
   selectActiveTask,
+  SHELL_MIN_PX,
   sessionRegistry,
   setLinkHandler,
   toast,

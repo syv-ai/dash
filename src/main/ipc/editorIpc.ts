@@ -6,6 +6,8 @@ import {
   listCommits,
   listCommitTree,
   listWorkingTree,
+  searchCommits,
+  searchFolderContents,
   workingTreeWatcher,
 } from '@main/services/git';
 import {
@@ -48,6 +50,9 @@ export function registerEditorIpc(): void {
         ? listWorkingTree(args.cwd)
         : listCommitTree(args.cwd, args.source.hash),
     'editor:readImages': (_event, args) => readPreviewImages(args.cwd, args.paths),
+    'editor:searchFiles': (_event, args) => searchFolderContents(args.cwd, args.query, args.paths),
+    'editor:searchCommits': (_event, args) =>
+      searchCommits(args.cwd, args.query, { range: args.range, changes: args.changes }),
     'editor:listDir': (_event, args) => listDirectory(args.cwd, args.dirPath),
     'editor:readAgainstBase': (_event, args) => readAgainstBase(args.cwd, args.filePath, args.base),
   });

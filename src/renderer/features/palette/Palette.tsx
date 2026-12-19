@@ -12,7 +12,8 @@ import {
   useModalClose,
   useModalLeave,
 } from '@renderer/ui/primitives';
-import { StatusDot } from '@renderer/ui/components';
+import { Highlight, StatusDot } from '@renderer/ui/components';
+import { searchFiles, type FileHit } from '@renderer/lib';
 import { useResource } from '@renderer/platform';
 import { commands, focus } from '@renderer/state/keyboard';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
@@ -29,7 +30,6 @@ import {
   runChosen,
   searchOf,
 } from './paletteRows';
-import { rankFiles } from './rankFiles';
 
 /** At most this many files render, whatever the tree holds: typing stays quick. */
 const FILE_ROWS = 50;
@@ -155,7 +155,13 @@ function FileRows({ search, leave }: { search: string; leave: Leave }) {
   const task = useProjects(selectActiveTask);
   const listing = useResource(repoListing, task ? repoListingKey(task.path, WORKING_VIEW) : null);
   const files = listing.data?.files;
-  const paths = useMemo(() => (files ? rankFiles(files, search, FILE_ROWS) : []), [files, search]);
+  // An empty query lists the first files in the listing's order, unmarked.
+  const hits = useMemo<FileHit[]>(() => {
+    if (!files) return [];
+    if (!search.trim())
+      return files.slice(0, FILE_ROWS).map((path) => ({ path, indices: [], score: 0 }));
+    return searchFiles(files, search, FILE_ROWS).hits;
+  }, [files, search]);
   const empty = !task
     ? 'Open a task to find its files'
     : !files
@@ -164,8 +170,8 @@ function FileRows({ search, leave }: { search: string; leave: Leave }) {
   return (
     <>
       <CommandEmpty>{empty}</CommandEmpty>
-      {paths.map((path) => {
-        const cut = path.lastIndexOf('/');
+      {hits.map(({ path, indices }) => {
+        const cut = path.lastIndexOf('/') + 1;
         return (
           <CommandItem
             key={path}
@@ -173,8 +179,15 @@ function FileRows({ search, leave }: { search: string; leave: Leave }) {
             onSelect={() => leave(() => openFileAt(path, undefined, { focus: true }))}
           >
             <File size={14} strokeWidth={1.8} className="text-icon" />
-            <span className="shrink-0 truncate">{path.slice(cut + 1)}</span>
-            <span className="min-w-0 flex-1 truncate type-caption">{path.slice(0, cut + 1)}</span>
+            <span className="shrink-0 truncate">
+              <Highlight
+                text={path.slice(cut)}
+                indices={indices.filter((i) => i >= cut).map((i) => i - cut)}
+              />
+            </span>
+            <span className="min-w-0 flex-1 truncate type-caption">
+              <Highlight text={path.slice(0, cut)} indices={indices.filter((i) => i < cut)} />
+            </span>
           </CommandItem>
         );
       })}

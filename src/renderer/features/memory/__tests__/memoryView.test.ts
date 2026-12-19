@@ -8,6 +8,7 @@ import {
   memoryMatches,
   memoryMention,
   memoryNotices,
+  memorySearchRow,
   memoryTaskOf,
   newMemoriesLabel,
 } from '../memoryView';
@@ -58,6 +59,35 @@ describe('memoryMatches', () => {
     for (const q of ['role', 'SENIOR', 'postgres', '  '])
       expect(memoryMatches(memory, q)).toBe(true);
     expect(memoryMatches(memory, 'mysql')).toBe(false);
+  });
+});
+
+describe('memorySearchRow', () => {
+  const memory = entry({
+    file: 'testing.md',
+    name: 'Testing',
+    description: 'How the tests run',
+    body: 'Run them under Electron. The vitest runner needs the native build.',
+  });
+
+  it('marks the name and description where they match, the description kept', () => {
+    const row = memorySearchRow(memory, 'test');
+    expect(row.name.ranges).toEqual([{ start: 0, end: 4 }]);
+    expect(row.description).toEqual({ text: 'How the tests run', ranges: [{ start: 8, end: 12 }] });
+  });
+
+  it('shows the text round the match in the description’s place when only the text matched', () => {
+    const row = memorySearchRow(memory, 'native');
+    expect(row.description?.text).toContain('native build');
+    const at = row.description!.ranges[0]!;
+    expect(row.description!.text.slice(at.start, at.end)).toBe('native');
+  });
+
+  it('keeps the description, unmarked, with no query', () => {
+    expect(memorySearchRow(memory, '').description).toEqual({
+      text: 'How the tests run',
+      ranges: [],
+    });
   });
 });
 

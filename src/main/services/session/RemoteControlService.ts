@@ -2,6 +2,7 @@ import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/pty';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
+import { isRemoteControlCommand, NO_TYPING, type Typing, typedLines } from './typedLine';
 
 const MAX_BUFFER = 8 * 1024;
 const WATCH_TIMEOUT = 15_000;
@@ -18,14 +19,25 @@ interface Watcher {
   timer: ReturnType<typeof setTimeout>;
 }
 
-class RemoteControlService {
+/** @internal exported for its tests; the app uses `remoteControlService`. */
+export class RemoteControlService {
   private states = new Map<string, RemoteControlState>();
   private watchers = new Map<string, Watcher>();
-  startWatching(ptyId: string): void {
+  // Each agent PTY's prompt being typed (`typedLines`).
+  private typing = new Map<string, Typing>();
+
+  /** Watch a PTY's output for the link: after Dash's own enable, whose dialog
+   *  waits on it, or (`byHand`) a command the person typed, which may have
+   *  been refused, cancelled or mistyped, so its timeout says nothing. */
+  startWatching(ptyId: string, { byHand = false }: { byHand?: boolean } = {}): void {
     // Clear any existing watcher
     this.stopWatching(ptyId);
 
     const timer = setTimeout(() => {
+      if (byHand) {
+        this.stopWatching(ptyId);
+        return;
+      }
       // `/remote-control` printed no claude.ai/code URL Dash recognises.
       reportFindings(
         'remote-control',
@@ -39,6 +51,17 @@ class RemoteControlService {
     }, WATCH_TIMEOUT);
 
     this.watchers.set(ptyId, { buffer: '', timer });
+  }
+
+  /** Every write into an agent PTY: a `/remote-control` submitted by hand is
+   *  watched for its link. Dash's own enable writes its `/rc` here too, already
+   *  watched; a session that has its link is left as it is. */
+  onPtyInput(ptyId: string, data: string): void {
+    const { typing, submitted } = typedLines(this.typing.get(ptyId) ?? NO_TYPING, data);
+    this.typing.set(ptyId, typing);
+    if (!submitted.some(isRemoteControlCommand)) return;
+    if (this.watchers.has(ptyId) || this.states.get(ptyId)?.active) return;
+    this.startWatching(ptyId, { byHand: true });
   }
 
   onPtyData(ptyId: string, data: string): void {
@@ -64,6 +87,7 @@ class RemoteControlService {
 
   unregister(ptyId: string): void {
     this.stopWatching(ptyId);
+    this.typing.delete(ptyId);
     if (this.states.delete(ptyId)) {
       this.emit(ptyId, null);
     }

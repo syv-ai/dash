@@ -67,6 +67,10 @@
   --color-code-ink: hsl(var(--code-ink));
   --color-hover: hsl(var(--hover));
   --color-select: hsl(var(--select));
+  /* What a search matched in a row's text (`Highlight`): a neutral wash of
+     ink, stronger than select so it still reads on a selected row; the text
+     keeps its own ink. A role, not a colour: matching is no agent state. */
+  --color-mark: hsl(var(--mark));
   --color-btn: hsl(var(--btn));
   --color-btn-ink: hsl(var(--btn-ink));
   --color-state-needs: hsl(var(--state-needs));
@@ -421,7 +425,7 @@
 
 @layer base {
   /* Tokens are HSL channels so `hsl(var(--x) / a)` works. The role tokens
-     line, hover, select, scrim, edge and shade carry their own alpha: use
+     line, hover, select, mark, scrim, edge and shade carry their own alpha: use
      them as Tailwind colours (`/N` still works), never as `hsl(var(--line) / a)`. */
   :root {
     /* Light — mirrors the dark roles. */
@@ -455,6 +459,7 @@
     --code-ink: 335 55% 40%;
     --hover: 225 20% 20% / 0.05;
     --select: 225 20% 20% / 0.09;
+    --mark: 225 20% 20% / 0.16;
     --btn: 225 14% 22%;
     --btn-ink: 0 0% 100%;
     /* State dots and their text, contrast on ground / well: work 3.1 / 3.8,
@@ -557,6 +562,7 @@
     --code-ink: 335 55% 78%;
     --hover: 0 0% 100% / 0.05;
     --select: 0 0% 100% / 0.09;
+    --mark: 0 0% 100% / 0.2;
     --btn: 220 6% 91%;
     --btn-ink: 220 6% 5%;
     /* On ground / well / raised: work 10.7 / 9.9 / 8.8, needs

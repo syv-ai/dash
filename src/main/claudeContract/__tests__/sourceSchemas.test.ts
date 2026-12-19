@@ -144,6 +144,13 @@ describe('internal files (loose)', () => {
     ]);
   });
 
+  it("checks a job state's respawnFlags, which say what settings file the job starts on", () => {
+    expect(checkJobState({ respawnFlags: ['--settings', '/u/t.json'] })).toEqual([]);
+    expect(checkJobState({ respawnFlags: '--settings /u/t.json' })).toEqual([
+      { kind: 'wrong-type', path: 'respawnFlags' },
+    ]);
+  });
+
   it('checks only the registry fields Dash reads', () => {
     expect(
       checkSessionEntry({ pid: 1, sessionId: 's', version: '2.1.332', peerFeatures: [] }),

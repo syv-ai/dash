@@ -1,9 +1,18 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
 import { isPrScope, prScope } from '@shared/prScope';
-import { isPrunable, isReplyDraft, isSubmittable, kindFor, sameLines } from '@shared/diffComments';
+import {
+  FILE_LINE,
+  isOnLines,
+  isPrunable,
+  isReplyDraft,
+  isSubmittable,
+  kindFor,
+  sameLines,
+} from '@shared/diffComments';
 import type {
   DiffComment,
+  DiffCommentAnchor,
   DiffCommentInput,
   DiffCommentKind,
   DiffCommentMove,
@@ -29,13 +38,27 @@ interface DiffCommentRow {
   updated_at: string;
 }
 
+// A comment on the file as a whole is stored on line 0 (`FILE_LINE`, so
+// `ORDER BY start_line` lists it first) rather than with null lines: the
+// columns are NOT NULL, and dropping that takes SQLite a table rebuild. An
+// older build reads such a row without crashing, as a comment on line 1; it
+// can't write or post it.
+const anchorFromRow = (r: DiffCommentRow): DiffCommentAnchor =>
+  r.start_line < 1
+    ? { startLine: null, endLine: null }
+    : { startLine: r.start_line, endLine: r.end_line };
+
+const anchorToRow = (a: DiffCommentAnchor) => ({
+  startLine: a.startLine ?? FILE_LINE,
+  endLine: a.endLine ?? FILE_LINE,
+});
+
 function rowToComment(r: DiffCommentRow): DiffComment {
   return {
     id: r.id,
     taskId: r.task_id,
     filePath: r.file_path,
-    startLine: r.start_line,
-    endLine: r.end_line,
+    ...anchorFromRow(r),
     text: r.text,
     sent: r.sent === 1,
     viewScope: r.view_scope,
@@ -64,12 +87,12 @@ const COLS =
   'id, task_id, file_path, start_line, end_line, text, sent, view_scope, side, reply_to, commit_sha, author, kind, revision, created_at, updated_at';
 
 /** A draft an agent writes through the control API. */
-export interface AgentDraft {
+export type AgentDraft = AgentDraftBase & DiffCommentAnchor;
+
+interface AgentDraftBase {
   id: string;
   taskId: string;
   filePath: string;
-  startLine: number;
-  endLine: number;
   text: string;
   viewScope: string;
   replyTo: string | null;
@@ -200,7 +223,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
     moves.flatMap(({ id, from, to }) => {
       const row = get(id);
       if (!row || row.taskId !== taskId) return [];
-      if (!sameLines(row, from) || isPrScope(row.viewScope)) return [row];
+      if (!isOnLines(row) || !sameLines(row, from) || isPrScope(row.viewScope)) return [row];
       if (!to) {
         s.delete!.run(id);
         return [];
@@ -223,6 +246,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
       }
       s.upsertFromUser!.run({
         ...input,
+        ...anchorToRow(input),
         commit: input.commit ?? null,
         sent: input.sent ? 1 : 0,
         side: input.side ?? 'RIGHT',
@@ -237,6 +261,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
     upsertFromAgent(draft) {
       s.upsertFromAgent!.run({
         ...draft,
+        ...anchorToRow(draft),
         kind: kindFor(draft.viewScope, draft.kind),
         now: new Date().toISOString(),
       });

@@ -1,16 +1,16 @@
 import { canDemote, canPromote } from '@shared/diffComments';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, LineComment } from '@shared/diffComments';
 import type { LineRange } from '@shared/lineRange';
 
 /** What ⌘. does on `lines`: write a note there, or act on the one already there. */
-export type NoteHere = { act: 'compose'; lines: LineRange } | { act: 'menu'; comment: DiffComment };
+export type NoteHere = { act: 'compose'; lines: LineRange } | { act: 'menu'; comment: LineComment };
 
 /**
  * A note or comment covering any of `lines` gets its menu, the narrowest
  * first (the one most about these lines); none, the composer opens on them.
  * A reply belongs to its thread, not to lines.
  */
-export function noteHere(live: readonly DiffComment[], lines: LineRange): NoteHere {
+export function noteHere(live: readonly LineComment[], lines: LineRange): NoteHere {
   const covering = live
     .filter((c) => c.replyTo == null && c.startLine <= lines.end && c.endLine >= lines.start)
     .sort((a, b) => a.endLine - a.startLine - (b.endLine - b.startLine));

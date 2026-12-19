@@ -30,16 +30,29 @@ export function openFileAt(
   if (!task) return false;
   const rel = isAbsolutePath(path) ? pathIn(task.path, path) : path;
   if (!rel) return false;
+  openTabAt(task, rel, range, opts);
+  return true;
+}
 
+/**
+ * `openFileAt` for a tab's own path: worktree-relative, or absolute for a
+ * file the task keeps outside its worktree (its scratchpad, its project's
+ * memory), which opens plain.
+ */
+export function openTabAt(
+  task: Pick<Task, 'id' | 'path'>,
+  tabPath: string,
+  range?: TextRange,
+  opts: OpenOptions = { preview: true },
+): void {
   const tabs = useEditorTabs.getState();
   tabs.load(task.id, true);
-  if (range) tabs.openAt(task.id, rel, range, opts);
-  else tabs.open(task.id, rel, opts);
+  if (range) tabs.openAt(task.id, tabPath, range, opts);
+  else tabs.open(task.id, tabPath, opts);
 
   showEditor(task);
   // The group may mount only once the editor has opened: `enter` waits for it.
   if (opts.focus) focus.enter(editorPaneId(useEditorTabs.getState().layouts[task.id]!.focused));
-  return true;
 }
 
 /** Open `task`'s editor on its tabs if it is closed; the sidebar expands to show it. */

@@ -58,3 +58,34 @@ describe('a git run crossing to the git host and back', () => {
     expect(failure).toMatchObject({ code: 1, stderr: '' });
   });
 });
+
+describe('a lane', () => {
+  // A hook-free command that waits for input: it runs until killed.
+  const waiting = (lane: string) => ({
+    ...request(repo, ['hash-object', '--stdin']),
+    timeout: 5000,
+    lane,
+  });
+
+  it('kills the run still going when the next starts, which answers superseded', async () => {
+    const first = runGitRequest(waiting('search:files:x'));
+    const second = runGitRequest({
+      ...request(repo, ['rev-parse', '--is-inside-work-tree']),
+      lane: 'search:files:x',
+    });
+    expect((await first).failure).toMatchObject({ superseded: true });
+    expect((await second).stdout).toBe('true\n');
+  });
+
+  it('leaves a run on another lane, or on none, alone', async () => {
+    const other = runGitRequest({
+      ...request(repo, ['rev-parse', 'HEAD']),
+      lane: 'search:files:y',
+    });
+    void runGitRequest({
+      ...request(repo, ['rev-parse', '--is-inside-work-tree']),
+      lane: 'search:files:z',
+    });
+    expect((await other).failure?.superseded).toBeUndefined();
+  });
+});

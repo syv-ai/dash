@@ -3,7 +3,7 @@
  * open, and the visible rows as one flat list the component windows. Every
  * file tree in the app (Files, a PR's files, the Agent tab) renders these rows.
  */
-import type { DiffComment, DiffCommentKind } from '@shared/diffComments';
+import { sortLine, type DiffComment, type DiffCommentKind } from '@shared/diffComments';
 import type { DirEntry, RepoListing } from '@shared/editor';
 import type { FileChange } from '@shared/git';
 import { treeOrder, folderOrder } from './treeOrder';
@@ -430,14 +430,14 @@ export interface FileBadges {
 }
 
 /** A file's badge for its notes and comments needing attention: how many,
- *  the first by line (ties: the earlier made), and a comment's kind if any
+ *  the first by line (one on the whole file ahead of any; ties: the earlier made), and a comment's kind if any
  *  is one (as a gutter stack shows it). Null for none. */
 export function commentBadge(
   list: readonly Pick<DiffComment, 'id' | 'startLine' | 'kind' | 'createdAt'>[],
 ): Pick<FileBadges, 'comments' | 'firstComment' | 'commentKind'> | null {
   if (list.length === 0) return null;
   const first = list.reduce((a, b) =>
-    b.startLine < a.startLine || (b.startLine === a.startLine && b.createdAt < a.createdAt) ? b : a,
+    sortLine(b) < sortLine(a) || (sortLine(b) === sortLine(a) && b.createdAt < a.createdAt) ? b : a,
   );
   return {
     comments: list.length,

@@ -12,7 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Tasks:** sleeping tasks are listed by their latest activity, the most recent at the top.
-- **Usage:** after /clear the Session ring and a task's context read 0%, not "—".
-- **Settings:** the dialog fits its pages, with no blank band right of them.

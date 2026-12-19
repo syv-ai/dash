@@ -2,7 +2,21 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_ZOOM_LEVEL, nextZoomLevel, readZoomLevel, writeZoomLevel } from '../zoomLevel';
+import {
+  DEFAULT_ZOOM_LEVEL,
+  nextZoomLevel,
+  readZoomLevel,
+  writeZoomLevel,
+  zoomFactor,
+} from '../zoomLevel';
+
+describe('zoomFactor', () => {
+  it("is Chromium's scale for a level: 1.2 per level", () => {
+    expect(zoomFactor(0)).toBe(1);
+    expect(zoomFactor(1)).toBeCloseTo(1.2);
+    expect(zoomFactor(DEFAULT_ZOOM_LEVEL)).toBeCloseTo(1.0954, 4);
+  });
+});
 
 describe('nextZoomLevel', () => {
   it('steps by Chromium half levels', () => {

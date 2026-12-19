@@ -48,6 +48,18 @@ describe('GitHost', () => {
     await expect(run).resolves.toEqual({ stdout: 'clean\n', stderr: '' });
   });
 
+  it('passes a lane on to the host, and answers a run its lane superseded as SUPERSEDED', async () => {
+    const { gitHost, children } = host();
+    const run = gitHost.exec(['grep', 'x'], { ...opts, lane: 'search:files:/wt' });
+    expect(children[0]!.posted[0]!.request.lane).toBe('search:files:/wt');
+    children[0]!.answer({
+      stdout: '',
+      stderr: '',
+      failure: { message: 'killed', killed: true, signal: 'SIGTERM', superseded: true },
+    });
+    await expect(run).rejects.toMatchObject({ name: 'IpcError', code: 'SUPERSEDED' });
+  });
+
   it('fails a run pending on a host that exits as lost, not as git, and starts another', async () => {
     const { gitHost, children } = host();
     const run = gitHost.exec(['log'], opts);
