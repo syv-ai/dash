@@ -1,11 +1,13 @@
 import { agentContract } from './agent';
 import { autoUpdateContract } from './autoUpdate';
+import { claudeContract } from './claude';
 import { claudeUpdateContract } from './claudeUpdate';
 import type { InvokeDef, SendDef } from './define';
 import { devMemoryContract } from './devMemory';
 import { eventsContract } from './events';
 import { githubContract } from './github';
 import { linksContract } from './links';
+import { lspContract } from './lsp';
 import { memoryContract } from './memory';
 import { portsContract } from './ports';
 import { serviceContract } from './service';
@@ -24,11 +26,13 @@ import { workspaceConfigContract } from './workspaceConfig';
 export const contract = {
   ...agentContract,
   ...autoUpdateContract,
+  ...claudeContract,
   ...claudeUpdateContract,
   ...devMemoryContract,
   ...eventsContract,
   ...githubContract,
   ...linksContract,
+  ...lspContract,
   ...memoryContract,
   ...portsContract,
   ...serviceContract,
@@ -54,11 +58,13 @@ export type SendChannel = {
 export {
   agentContract,
   autoUpdateContract,
+  claudeContract,
   claudeUpdateContract,
   devMemoryContract,
   eventsContract,
   githubContract,
   linksContract,
+  lspContract,
   memoryContract,
   portsContract,
   serviceContract,
