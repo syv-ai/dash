@@ -238,8 +238,7 @@ export const BUS_EMIT_RULE = {
 
 /**
  * A bridge method passed as a value rather than called: it forwards every
- * argument across IPC, so `onClick={ipc().autoUpdateCheck}` sends the React
- * event to main.
+ * argument across IPC, so `onClick={ipc().send}` sends the React event to main.
  */
 export const BRIDGE_METHOD_VALUE_RULES = [
   "MemberExpression[object.type='CallExpression'][object.callee.name='ipc']",
