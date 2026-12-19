@@ -20,6 +20,12 @@ export function isUnwatchedPath(relPath: string): boolean {
   );
 }
 
+/** What the watcher needs outside itself. */
+export interface WorkingTreeWatcherDeps {
+  /** Tells the renderer something under the folder was created, deleted or renamed. */
+  notify?: (cwd: string) => void;
+}
+
 /**
  * Tells the all-files tree (`editor:treeChanged`) when anything under a
  * folder is created, deleted or renamed: git's own signals say nothing about
@@ -29,11 +35,11 @@ export function isUnwatchedPath(relPath: string): boolean {
  */
 export class WorkingTreeWatcher {
   private readonly watches = new Map<string, () => void>();
-  private readonly notify: (cwd: string) => void;
+  private readonly notify: NonNullable<WorkingTreeWatcherDeps['notify']>;
   // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
   private closed = false;
 
-  constructor(deps: { notify?: (cwd: string) => void } = {}) {
+  constructor(deps: WorkingTreeWatcherDeps = {}) {
     this.notify = deps.notify ?? ((cwd) => broadcast('editor:treeChanged', { cwd }));
   }
 

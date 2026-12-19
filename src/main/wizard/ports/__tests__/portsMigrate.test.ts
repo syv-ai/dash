@@ -28,7 +28,7 @@ vi.mock('@main/services/ports', () => ({
   detectPortsNeed: () => ({ needsPorts: true, signals: [], guesses: [] }),
   buildPortsSetupPrompt: () => 'set up ports',
   WorkspacePortsRuntime: { getPortsForTask: () => [] },
-  portsConfigEvents: {},
+  portsConfigWatcher: { events: {} },
 }));
 vi.mock('@main/utils/appWindow', () => ({ mainWindow: () => null }));
 vi.mock('@main/utils/toast', () => ({ toastRenderer: vi.fn() }));

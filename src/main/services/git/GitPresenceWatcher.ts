@@ -6,25 +6,37 @@ const DEBOUNCE_MS = 500;
 
 type WatchedProject = Pick<Project, 'id' | 'path' | 'archivedAt'>;
 
+/** What the watcher needs outside itself. */
+export interface GitPresenceWatcherDeps {
+  /** Hears that a project's folder gained or lost `.git`. */
+  onChange: (projectId: string) => void;
+}
+
 /**
  * Follows whether each unarchived project's folder holds `.git` while Dash
- * runs: one non-recursive `fs.watch` per project, telling the handler `start`
- * names when `.git` comes or goes.
- *
- * @internal exported for its tests; the app uses `gitPresenceWatcher`.
+ * runs: one non-recursive `fs.watch` per project, telling `onChange` when
+ * `.git` comes or goes. The app's instance is `gitPresenceWatcher`, built by
+ * projects (`projectGit.ts`), whose handler re-detects the project.
  */
 export class GitPresenceWatcher {
   private readonly watches = new Map<string, { path: string; close: () => void }>();
-  private onChange: ((projectId: string) => void) | null = null;
+  private readonly onChange: GitPresenceWatcherDeps['onChange'];
+  // Nothing is watched before start (at app start), so a project saved
+  // earlier, or in a test, opens no watch.
+  private started = false;
+
+  constructor(deps: GitPresenceWatcherDeps) {
+    this.onChange = deps.onChange;
+  }
 
   /** How many project folders are watched for `.git` (the dev memory log). */
   watchCount(): number {
     return this.watches.size;
   }
 
-  /** Watch `projects`, telling `handler` of each `.git` that comes or goes. Called once at app start. */
-  start(projects: WatchedProject[], handler: (projectId: string) => void): void {
-    this.onChange = handler;
+  /** Watch `projects`. Called once at app start. */
+  start(projects: WatchedProject[]): void {
+    this.started = true;
     this.sync(projects);
   }
 
@@ -34,7 +46,7 @@ export class GitPresenceWatcher {
    * no-op before `start`.
    */
   sync(projects: WatchedProject[]): void {
-    if (!this.onChange) return;
+    if (!this.started) return;
     const wanted = new Map(projects.filter((p) => !p.archivedAt).map((p) => [p.id, p.path]));
     for (const [id, entry] of this.watches) {
       if (wanted.get(id) === entry.path) continue;
@@ -47,7 +59,7 @@ export class GitPresenceWatcher {
         const close = watchDir(dir, {
           filter: (name) => name === '.git',
           debounceMs: DEBOUNCE_MS,
-          onChange: () => this.onChange?.(id),
+          onChange: () => this.onChange(id),
         });
         this.watches.set(id, { path: dir, close });
       } catch {
@@ -58,10 +70,8 @@ export class GitPresenceWatcher {
 
   /** Close every watch. Idempotent; called at quit. */
   dispose(): void {
-    this.onChange = null;
+    this.started = false;
     for (const entry of this.watches.values()) entry.close();
     this.watches.clear();
   }
 }
-
-export const gitPresenceWatcher = new GitPresenceWatcher();

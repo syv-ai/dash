@@ -54,7 +54,7 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
   fs.mkdirSync(path.join(tmp, 'claude'), { recursive: true });
   seen = [];
-  watcher = new MemoryWatcher((id) => seen.push(id));
+  watcher = new MemoryWatcher({ notify: (id) => seen.push(id) });
 });
 
 afterEach(() => {

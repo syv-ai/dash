@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { portsConfigEvents as events, PortsConfigWatcher } from '../PortsConfigWatcher';
+import { PortsConfigWatcher } from '../PortsConfigWatcher';
 
 const db = { projects: [] as unknown[], tasks: [] as unknown[] };
 const setupTask = vi.fn<(args: { taskId: string }, errors: string[]) => void>();
@@ -27,15 +27,15 @@ function waitForConfigEvent(taskId: string, timeoutMs = DEBOUNCE_MARGIN_MS): Pro
   return new Promise((resolve) => {
     const handler = (payload: { taskId: string }) => {
       if (payload.taskId !== taskId) return;
-      events.off('ports:config', handler);
+      watcher.events.off('ports:config', handler);
       clearTimeout(timer);
       resolve(true);
     };
     const timer = setTimeout(() => {
-      events.off('ports:config', handler);
+      watcher.events.off('ports:config', handler);
       resolve(false);
     }, timeoutMs);
-    events.on('ports:config', handler);
+    watcher.events.on('ports:config', handler);
   });
 }
 
@@ -46,15 +46,15 @@ function waitForConfigError(
   return new Promise((resolve) => {
     const handler = (payload: { taskId: string; errors: string[] }) => {
       if (payload.taskId !== taskId) return;
-      events.off('ports:configError', handler);
+      watcher.events.off('ports:configError', handler);
       clearTimeout(timer);
       resolve(payload.errors);
     };
     const timer = setTimeout(() => {
-      events.off('ports:configError', handler);
+      watcher.events.off('ports:configError', handler);
       resolve(null);
     }, timeoutMs);
-    events.on('ports:configError', handler);
+    watcher.events.on('ports:configError', handler);
   });
 }
 
@@ -113,10 +113,10 @@ describe('PortsConfigWatcher lifecycle', () => {
 
     const heard: string[] = [];
     const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
-    events.on('ports:config', handler);
+    watcher.events.on('ports:config', handler);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
-    events.off('ports:config', handler);
+    watcher.events.off('ports:config', handler);
     expect(heard).toEqual(['live']);
   }, 15_000);
 
@@ -142,10 +142,10 @@ describe('PortsConfigWatcher lifecycle', () => {
     const handler = (payload: { taskId: string }) => {
       if (payload.taskId === 'tB') count++;
     };
-    events.on('ports:config', handler);
+    watcher.events.on('ports:config', handler);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
-    events.off('ports:config', handler);
+    watcher.events.off('ports:config', handler);
     expect(count).toBe(1);
   }, 15_000);
 
@@ -164,12 +164,12 @@ describe('PortsConfigWatcher lifecycle', () => {
     const configFlag = (p: { taskId: string }) => {
       if (p.taskId === 'tD') configFired = true;
     };
-    events.on('ports:config', configFlag);
+    watcher.events.on('ports:config', configFlag);
 
     const errPromise = waitForConfigError('tD', 7000);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[{"label":"x"}]}');
     expect(await errPromise).toEqual(['ports[0].envVar must match /^[A-Z_]/']);
-    events.off('ports:config', configFlag);
+    watcher.events.off('ports:config', configFlag);
     expect(configFired).toBe(false);
   }, 15_000);
 
@@ -198,10 +198,10 @@ describe('PortsConfigWatcher lifecycle', () => {
 
     const heard: string[] = [];
     const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
-    events.on('ports:config', handler);
+    watcher.events.on('ports:config', handler);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
-    events.off('ports:config', handler);
+    watcher.events.off('ports:config', handler);
     expect(heard).toEqual([]);
   }, 15_000);
 

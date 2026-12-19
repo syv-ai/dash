@@ -15,9 +15,6 @@ export interface PortsConfigEventMap {
   'ports:configError': [{ taskId: string; errors: string[] }];
 }
 
-/** In-process bus for main-side consumers (PortsSetupWizard), a copy of the renderer's notifications. */
-export const portsConfigEvents = new EventEmitter<PortsConfigEventMap>();
-
 // ports.json changes rarely; this also absorbs editors' several events per save.
 const DEBOUNCE_MS = 2000;
 const DASH_DIR = '.dash';
@@ -41,6 +38,8 @@ export interface PortsConfigWatcherDeps {
  * @internal exported for its tests; the app uses `portsConfigWatcher`.
  */
 export class PortsConfigWatcher {
+  /** In-process bus for main-side consumers (PortsSetupWizard), a copy of the renderer's notifications. */
+  readonly events = new EventEmitter<PortsConfigEventMap>();
   private readonly watches = new Map<string, () => void>();
   // A delete's awaits leave its row readable, so a page's ports hold can ask to
   // watch a folder being removed (Windows then refuses to delete .dash/). Task
@@ -128,8 +127,8 @@ export class PortsConfigWatcher {
     this.notify(taskId);
     // A valid config advances the setup wizard; an invalid one keeps it waiting
     // and shows the errors, so a corrected rewrite re-advances it.
-    if (errors.length > 0) portsConfigEvents.emit('ports:configError', { taskId, errors });
-    else portsConfigEvents.emit('ports:config', { taskId });
+    if (errors.length > 0) this.events.emit('ports:configError', { taskId, errors });
+    else this.events.emit('ports:config', { taskId });
   }
 }
 

@@ -11,8 +11,11 @@ export interface WatchedProject {
   path: string;
 }
 
-/** Hears that a project's memory folder changed. */
-export type MemoryChangeNotifier = (projectId: string, memoryDir: string) => void;
+/** What the watcher needs outside itself. */
+export interface MemoryWatcherDeps {
+  /** Hears that a project's memory folder changed. */
+  notify: (projectId: string, memoryDir: string) => void;
+}
 
 interface Watch {
   memoryDir: string;
@@ -33,7 +36,11 @@ export class MemoryWatcher {
   // earlier, or in a test, doesn't open watches.
   private started = false;
 
-  constructor(private readonly notify: MemoryChangeNotifier) {}
+  private readonly notify: MemoryWatcherDeps['notify'];
+
+  constructor(deps: MemoryWatcherDeps) {
+    this.notify = deps.notify;
+  }
 
   /** How many projects' memory folders are watched (the dev memory log). */
   watchCount(): number {

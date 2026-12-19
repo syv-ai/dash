@@ -6,7 +6,7 @@ import { disposeTelemetry, TelemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { DatabaseService, MigrationRefusedError } from '@main/db';
 import { disposeMemory, memoryWatcher, startMemoryBadges } from '@main/services/memory';
-import { disposeGit, gitPresenceWatcher, hasGit } from '@main/services/git';
+import { disposeGit, hasGit } from '@main/services/git';
 import {
   detectClaudeCli,
   disposeClaude,
@@ -32,7 +32,11 @@ import {
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
-import { startProjectGitWatches } from '@main/services/projects';
+import {
+  disposeProjects,
+  gitPresenceWatcher,
+  startProjectGitWatches,
+} from '@main/services/projects';
 import { disposePorts, portsConfigWatcher } from '@main/services/ports';
 import { claudeUpdateService, disposeClaudeUpdate } from '@main/services/claude/update';
 import { AutoUpdateService, disposeAppUpdate } from '@main/services/appUpdate';
@@ -276,6 +280,7 @@ const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   // A shutdown handshake, SIGKILL after each server's budget.
   ['lsp', () => languageServers.shutdownAll()],
   ['git', disposeGit],
+  ['projects', disposeProjects],
   ['ports', disposePorts],
   ['memory', disposeMemory],
   ['claudeContract', flushDriftLog],

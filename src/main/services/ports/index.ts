@@ -2,7 +2,7 @@ import { portLivenessService } from './PortLivenessService';
 import { portsConfigWatcher } from './PortsConfigWatcher';
 
 export { portLivenessService } from './PortLivenessService';
-export { portsConfigEvents, portsConfigWatcher } from './PortsConfigWatcher';
+export { portsConfigWatcher } from './PortsConfigWatcher';
 export type { PortsConfigEventMap } from './PortsConfigWatcher';
 export { detectPortsNeed } from './portsHeuristic';
 export { buildPortsSetupPrompt } from './portsSetupPrompt';

@@ -9,13 +9,17 @@ function broadcastNewCount(projectId: string, count: number): void {
   broadcast('memory:newCount', { projectId, count });
 }
 
-/** Every project's memory folder, watched; each change goes out with the project's new count. */
-export const memoryWatcher = new MemoryWatcher((projectId, memoryDir) => {
+/** Tells the renderer of a change in the project's memory folder, and the project's new count. */
+function notifyMemoryChanged(projectId: string, memoryDir: string): void {
   broadcast('memory:changed', { projectId, dir: memoryDir });
   void newMemoryCount(memoryDir, () => DatabaseService.getMemorySeenAt(projectId)).then((count) =>
     broadcastNewCount(projectId, count),
   );
-});
+}
+
+// Built here rather than beside the class: what a change means (the badge's count) is the badge's.
+/** Every project's memory folder, watched; each change goes out with the project's new count. */
+export const memoryWatcher = new MemoryWatcher({ notify: notifyMemoryChanged });
 
 /** At startup: watch every project's memory, and push its count to the renderer on each change. */
 export function startMemoryBadges(): Promise<void> {

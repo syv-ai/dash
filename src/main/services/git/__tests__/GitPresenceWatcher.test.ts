@@ -14,8 +14,7 @@ const project = (id: string, archivedAt: string | null = null) => {
   return { id, path: dir, archivedAt };
 };
 
-const start = (projects: ReturnType<typeof project>[]) =>
-  watcher.start(projects, (id) => heard.push(id));
+const start = (projects: ReturnType<typeof project>[]) => watcher.start(projects);
 
 /** Longer than the debounce: a change that was going to be told has been. */
 const quiet = () => new Promise((r) => setTimeout(r, 900));
@@ -35,7 +34,7 @@ async function toggleGitUntilHeard(id: string, dir: string): Promise<void> {
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-presence-watch-')));
   heard = [];
-  watcher = new GitPresenceWatcher();
+  watcher = new GitPresenceWatcher({ onChange: (id) => heard.push(id) });
 });
 
 afterEach(() => {

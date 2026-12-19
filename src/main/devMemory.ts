@@ -1,8 +1,9 @@
 import * as path from 'path';
 import { app, powerMonitor } from 'electron';
-import { gitPresenceWatcher, gitStatusWatcher, workingTreeWatcher } from '@main/services/git';
+import { gitStatusWatcher, workingTreeWatcher } from '@main/services/git';
 import { systemHealthService } from '@main/services/health';
 import { memoryWatcher } from '@main/services/memory';
+import { gitPresenceWatcher } from '@main/services/projects';
 import { ptyRegistry } from '@main/services/session';
 import { devMemoryLog, MEMORY_LOG_FILE } from '@main/utils/devMemoryLog';
 import { heldWatchCount } from '@main/utils/senderWatches';

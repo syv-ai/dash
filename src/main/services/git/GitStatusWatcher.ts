@@ -48,6 +48,12 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
   return { gitDir, commonDir };
 }
 
+/** What the watcher needs outside itself. */
+export interface GitStatusWatcherDeps {
+  /** Tells the renderer the checkout's git status may have changed. */
+  notify?: (id: string) => void;
+}
+
 /**
  * Each checkout's git internals, watched by id while a page holds them: a
  * change sends `git:statusChanged` to every window.
@@ -58,11 +64,11 @@ export class GitStatusWatcher {
   // Each id's closer. An id is a task's, whose folder never changes while Dash runs, so a
   // later watch of the same id is the same folder.
   private readonly entries = new Map<string, () => void>();
-  private readonly notify: (id: string) => void;
+  private readonly notify: NonNullable<GitStatusWatcherDeps['notify']>;
   // Set at quit: a page's hold can still arrive while Dash quits, and must open nothing.
   private closed = false;
 
-  constructor(deps: { notify?: (id: string) => void } = {}) {
+  constructor(deps: GitStatusWatcherDeps = {}) {
     this.notify = deps.notify ?? ((id) => broadcast('git:statusChanged', { id }));
   }
 
