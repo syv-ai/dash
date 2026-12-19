@@ -133,9 +133,15 @@ function forget(task: string | null, into: PaneId): void {
     );
 }
 
-/** Focus sits in a dialog: its focus trap owns where focus goes. */
-const inDialog = (): boolean =>
-  !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
+/**
+ * Focus sits in a dialog: its focus trap owns where focus goes. Not one in its
+ * exit (`data-state="closed"`): its trap is released, and a pick made in it
+ * lands from there when nothing had the focus to give back as it opened.
+ */
+function inDialog(): boolean {
+  const dialog = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
+  return !!dialog && dialog.getAttribute('data-state') !== 'closed';
+}
 
 /**
  * Focus `id` now, or as soon as it can take it, within `LAND_WAIT_MS`, else
@@ -406,11 +412,14 @@ export const focus = {
    * list (`data-roving-list`) that stays owns its rows' focus: it hands a
    * removed row's to a neighbour, and leaves a row's that only scrolled out
    * of its window on the page, where a heal would scroll the list back.
+   * One still on the page but hidden (its column folded away as the editor
+   * closes) lost it to the browser's own focus fixup, which no list resolves.
    */
   lost(target: Element): void {
     const list = target.closest('[data-roving-list]');
+    const hidden = target.isConnected && !target.checkVisibility();
     clock.after(0, () => {
-      if (!target.isConnected && !list?.isConnected) focus.heal();
+      if (hidden || (!target.isConnected && !list?.isConnected)) focus.heal();
     });
   },
 
