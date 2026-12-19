@@ -16,7 +16,7 @@ import {
   type StoreModule,
   type Unsubscribe,
 } from '@renderer/platform';
-import { fileContentSearch } from './contentSearch';
+import { folderContentChanged } from './contentSearch';
 
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
@@ -74,6 +74,6 @@ export const filesModule: StoreModule = {
       ),
     );
     // Files came or went: a folder's searches read again.
-    add(onTreeChanged((cwd) => fileContentSearch.invalidate((key) => key.cwd === cwd)));
+    add(onTreeChanged(folderContentChanged));
   },
 };

@@ -14,7 +14,9 @@ export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './stor
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { OpenOptions } from './openOptions';
 export { describeSearchCount } from './searchRows';
-export { useFileContentSearch } from './contentSearch';
+export { folderContentChanged, useFileContentSearch } from './contentSearch';
+/** @internal Test seam: git's module test checks a status change searches again. */
+export { fileContentSearch } from './contentSearch';
 export type { SearchEntry } from './searchRows';
 /** @internal Test seam: git's stage act is checked through the tree's answer to ⌘↵. */
 export { rowActHandlers } from './rowAct';

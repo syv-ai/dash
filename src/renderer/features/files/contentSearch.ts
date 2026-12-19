@@ -22,6 +22,11 @@ export const fileContentSearch = createResource<FileContentKey, FileContentSearc
   staleMs: 0,
 });
 
+/** `cwd`'s files changed (an edit, a save, a file come or gone): its searches read again. */
+export function folderContentChanged(cwd: string): void {
+  fileContentSearch.invalidate((key) => key.cwd === cwd);
+}
+
 /** The content search for `query` in `cwd` while `enabled`. */
 export function useFileContentSearch(
   cwd: string,
