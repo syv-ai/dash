@@ -111,8 +111,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
         hasGit,
         parentTaskName: parentName,
         liveModel: modelName,
-        contextPercent:
-          contextUsage && contextUsage.percentage > 0 ? contextUsage.percentage : null,
+        contextPercent: contextUsage?.percentage ?? null,
         showCost,
         activity,
         livePermissionMode,

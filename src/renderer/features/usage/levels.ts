@@ -113,7 +113,7 @@ export function levelCells({
 }): LevelCell[] {
   const cells: LevelCell[] = [];
   if (showSession) {
-    cells.push(sessionCell(contextUsage && contextUsage.percentage > 0 ? contextUsage : null));
+    cells.push(sessionCell(contextUsage ?? null));
   }
   // Both limits show once the account reports either: a window that isn't
   // running (it reset, and no message has started the next) reads 0%.
