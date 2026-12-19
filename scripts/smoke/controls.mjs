@@ -54,6 +54,13 @@ export async function taskCardChecks({ send, inPage, until, check }) {
       host?.setAttribute('data-smoke-card', '');
       return !!host;
     });
+  // An editor left open by a group before opens the task expanded, which
+  // folds the app sidebar to its rail: no task rows there to read, nor the
+  // project's to go back to the overview by.
+  await inPage(async () => {
+    document.querySelector('[aria-label="Close editor"]')?.click();
+    await new Promise((r) => setTimeout(r, 600));
+  });
   if (!check(await open(), 'task card: the project overview lists its tasks as cards')) return;
 
   const hits = await inPage((card) => {

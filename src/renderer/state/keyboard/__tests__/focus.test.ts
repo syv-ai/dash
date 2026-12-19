@@ -18,6 +18,8 @@ class El {
   dataset: Record<string, string> = {};
   /** False: focusing it does nothing (hidden, or not yet able to). */
   takesFocus = true;
+  /** False: rendered under `display: none` (a folded column), though still on the page. */
+  visible = true;
   /** Its box on the page; all zero: not shown. */
   rect = { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -79,8 +81,11 @@ class El {
     const { left, top, right, bottom } = this.rect;
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
+  checkVisibility(): boolean {
+    return this.visible && (this.parent?.checkVisibility() ?? true);
+  }
   focus(): void {
-    if (!this.takesFocus || !this.isConnected) return;
+    if (!this.takesFocus || !this.isConnected || !this.checkVisibility()) return;
     page.activeElement = this;
     focus.note(this as unknown as Element);
   }
@@ -365,6 +370,16 @@ describe('focus.enter and back', () => {
     vi.advanceTimersByTime(1600);
     expect(page.activeElement).toBe(field);
   });
+
+  it('a landing goes on from a dialog in its exit (a Go to… pick from a box opened with nothing focused)', () => {
+    const dialog = new El({ role: 'dialog', 'data-state': 'closed' });
+    const row = new El();
+    page.body!.add(dialog.add(row));
+    row.focus();
+    const drawer = pane('drawer', 'shellDrawer');
+    focus.land('drawer');
+    expect(page.activeElement).toBe(drawer.items[0]);
+  });
 });
 
 describe('what a pane answers', () => {
@@ -553,6 +568,21 @@ describe('task memory', () => {
     focus.lost(again as unknown as Element);
     rows.remove();
     page.activeElement = page.body;
+    vi.advanceTimersByTime(0);
+    expect(page.activeElement).toBe(list.items[0]);
+  });
+
+  it('an element hidden under focus (its column folded away) hands focus on, once the page has settled, its roving list still there', () => {
+    const list = pane('list', 'sidebarList', 1);
+    pane('agent', 'agentTerminal');
+    const column = new El({ 'data-roving-list': '' });
+    const row = new El({ tabindex: '-1' });
+    list.root.add(column.add(row));
+    row.focus();
+    column.visible = false;
+    page.activeElement = page.body;
+    focus.lost(row as unknown as Element);
+    expect(page.activeElement).toBe(page.body);
     vi.advanceTimersByTime(0);
     expect(page.activeElement).toBe(list.items[0]);
   });
