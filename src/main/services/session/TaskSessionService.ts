@@ -32,7 +32,12 @@ import { ptyRegistry, type PtyRegistry } from './PtyRegistry';
 import { supervisorService, DispatchError } from './SupervisorService';
 import { createSessionOps, SupersededStartError } from './sessionOps';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
-import { activityFromSupervisor, buildSessionSettings, ExtraArgsError } from './supervisorSession';
+import {
+  activityFromSupervisor,
+  buildSessionSettings,
+  ExtraArgsError,
+  type JobLaunch,
+} from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
@@ -118,15 +123,18 @@ function supportsDenyInsteadOfPrompting(): boolean {
   return false;
 }
 
-/** Whether the job starts on a settings file other than `ours`; false when its state can't say. */
-async function startsOnOtherSettings(jobId: string, ours: string): Promise<boolean> {
-  const theirs = await supervisorService.settingsFileOf(jobId);
-  if (theirs === undefined) return false;
-  if (theirs !== null && samePath(theirs, ours)) return false;
+/**
+ * What the job starts with when that is a settings file other than `ours`;
+ * null when it starts on `ours` or its state can't say.
+ */
+async function launchOnOtherSettings(jobId: string, ours: string): Promise<JobLaunch | null> {
+  const launch = await supervisorService.launchOf(jobId);
+  if (!launch) return null;
+  if (launch.settingsFile !== null && samePath(launch.settingsFile, ours)) return null;
   console.warn(
-    `[taskSessions] job ${jobId} starts on ${theirs ?? 'no settings file'}, not ${ours}`,
+    `[taskSessions] job ${jobId} starts on ${launch.settingsFile ?? 'no settings file'}, not ${ours}`,
   );
-  return true;
+  return launch;
 }
 
 function samePath(a: string, b: string): boolean {
@@ -387,6 +395,7 @@ export class TaskSessionService {
    */
   private async ensureTaskSession(opts: {
     id: string;
+    projectId: string;
     cwd: string;
     name: string;
     permissionMode?: PermissionMode;
@@ -456,6 +465,7 @@ export class TaskSessionService {
     }
     opts.signal.throwIfAborted();
     let resumeSessionId = opts.sessionId;
+    let otherLaunch: JobLaunch | null = null;
     if (opts.jobId) {
       let row;
       try {
@@ -478,16 +488,16 @@ export class TaskSessionService {
       // before Dash passed this file, runs without the hooks and status line
       // Dash writes here, and a respawn keeps its flags: only a new dispatch
       // brings it onto this file. Between turns only: that drops the turn in flight.
-      const otherSettings =
+      otherLaunch =
         !!row && !leftBehind && !!settings && 'path' in settings
-          ? await startsOnOtherSettings(opts.jobId, settings.path)
-          : false;
-      if (otherSettings && !asleep && !idle) {
+          ? await launchOnOtherSettings(opts.jobId, settings.path)
+          : null;
+      if (otherLaunch && !asleep && !idle) {
         // Older than any generation: SessionRollover reloads it at its next idle moment.
         databaseService.setTaskSettingsGeneration(opts.id, 0);
         return opts.jobId;
       }
-      if (row && !leftBehind && !otherSettings) {
+      if (row && !leftBehind && !otherLaunch) {
         // A reload only between turns: a respawn drops the turn in flight
         // (verified live, 2.1.337).
         const respawn = asleep ? opts.wakeStopped : opts.reload && idle;
@@ -532,6 +542,10 @@ export class TaskSessionService {
         resumeSessionId = findLatestSessionId(opts.cwd, opts.previousPath);
       }
     }
+    // A job replaced for its settings file keeps its own mode: the task's may
+    // be wider than what the person started it with.
+    const keptMode = otherLaunch?.permissionMode ?? null;
+    const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const effort = opts.effort ?? getDefaultEffort();
     let dispatched;
@@ -540,7 +554,7 @@ export class TaskSessionService {
         {
           cwd: opts.cwd,
           name: opts.name,
-          permissionMode: opts.permissionMode,
+          permissionMode,
           model: opts.model,
           prompt,
           resumeSessionId,
@@ -598,7 +612,7 @@ export class TaskSessionService {
     telemetryService.capture('session_started', {
       resumed: Boolean(resumeSessionId),
       model: opts.model ?? 'default',
-      permission_mode: opts.permissionMode ?? 'default',
+      permission_mode: permissionMode ?? 'default',
       effort: effort ?? 'default',
       // Flag names only, never their values (paths, prompts); '' for none.
       extra_flags: extraArgFlagNames(extra.args).join(','),
@@ -608,6 +622,11 @@ export class TaskSessionService {
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
     databaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    if (keptMode && keptMode !== opts.permissionMode) {
+      // So the task shows the mode it runs in, and its next restart keeps it.
+      databaseService.updateTask(opts.id, { permissionMode: keptMode });
+      this.ports.taskListChanged(opts.projectId);
+    }
     startedOnCurrentSettings();
     // The first prompt starts a turn, but no hook has spoken yet: without this
     // the entry reads idle until the first one lands (tasks.wait would return at
@@ -743,6 +762,7 @@ export class TaskSessionService {
     try {
       const jobId = await this.ensureTaskSession({
         id: taskId,
+        projectId: task.projectId,
         cwd: task.path,
         name: task.name,
         permissionMode: task.permissionMode,

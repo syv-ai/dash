@@ -6,7 +6,7 @@ import {
   buildSessionSettings,
   parseAgentsJson,
   activityFromSupervisor,
-  respawnSettingsFile,
+  jobLaunchFrom,
   sameSessions,
   SESSION_REMOVED_DETAIL,
   SESSION_SLEEPING_DETAIL,
@@ -234,20 +234,37 @@ describe('buildDispatchArgs', () => {
   });
 });
 
-describe('respawnSettingsFile', () => {
-  it("reads the --settings a job's respawn passes, as Claude Code 2.1.353 records it", () => {
-    const flags = ['--name', 'main', '--settings', '/u/task-settings/t1.json', '--model', 'opus'];
-    expect(respawnSettingsFile({ respawnFlags: flags })).toBe('/u/task-settings/t1.json');
-    expect(respawnSettingsFile({ respawnFlags: ['--settings=/u/t.json'] })).toBe('/u/t.json');
+describe('jobLaunchFrom', () => {
+  it("reads the settings file and permission mode a job's respawn passes, as 2.1.353 records them", () => {
+    const flags = [
+      '--name',
+      'main',
+      '--settings',
+      '/u/task-settings/t1.json',
+      '--permission-mode',
+      'auto',
+    ];
+    expect(jobLaunchFrom({ respawnFlags: flags })).toEqual({
+      settingsFile: '/u/task-settings/t1.json',
+      permissionMode: 'auto',
+    });
+    expect(
+      jobLaunchFrom({ respawnFlags: ['--settings=/u/t.json', '--permission-mode=plan'] }),
+    ).toEqual({ settingsFile: '/u/t.json', permissionMode: 'default' });
+    expect(jobLaunchFrom({ respawnFlags: ['--dangerously-skip-permissions'] })).toEqual({
+      settingsFile: null,
+      permissionMode: 'bypassPermissions',
+    });
   });
 
-  it('is null for a job dispatched without one, and unknown when the state says nothing', () => {
-    expect(
-      respawnSettingsFile({ respawnFlags: ['--name', 'main', '--permission-mode', 'auto'] }),
-    ).toBe(null);
-    expect(respawnSettingsFile({ state: 'working' })).toBeUndefined();
-    expect(respawnSettingsFile({ respawnFlags: 'oops' })).toBeUndefined();
-    expect(respawnSettingsFile(null)).toBeUndefined();
+  it('names neither for a job dispatched without them, and is unknown when the state says nothing', () => {
+    expect(jobLaunchFrom({ respawnFlags: ['--name', 'main'] })).toEqual({
+      settingsFile: null,
+      permissionMode: null,
+    });
+    expect(jobLaunchFrom({ state: 'working' })).toBeUndefined();
+    expect(jobLaunchFrom({ respawnFlags: 'oops' })).toBeUndefined();
+    expect(jobLaunchFrom(null)).toBeUndefined();
   });
 });
 

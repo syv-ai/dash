@@ -23,8 +23,13 @@ const sup = vi.hoisted(() => {
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async (_jobId: string) => {}),
-    /** What the job's state file names; unknown unless a test says. */
-    settingsFileOf: vi.fn(async (_jobId: string): Promise<string | null | undefined> => undefined),
+    /** What the job's state file says it starts with; unknown unless a test says. */
+    launchOf: vi.fn(
+      async (
+        _jobId: string,
+      ): Promise<{ settingsFile: string | null; permissionMode: string | null } | undefined> =>
+        undefined,
+    ),
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -35,7 +40,7 @@ vi.mock('../SupervisorService', () => ({
     stop: sup.stop,
     remove: sup.remove,
     respawn: sup.respawn,
-    settingsFileOf: sup.settingsFileOf,
+    launchOf: sup.launchOf,
   },
 }));
 
@@ -43,6 +48,8 @@ const tasks = new Map<string, Task>();
 /** Each task's env as main reads it at a start (decrypted; unreadable names). */
 const taskEnvs = new Map<string, { env: Record<string, string>; unreadable: string[] }>();
 const sessions: Array<[string, unknown]> = [];
+/** Task rows patched (updateTask). */
+const patches: Array<[string, unknown]> = [];
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
@@ -52,6 +59,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
+    updateTask: (id: string, patch: unknown) => patches.push([id, patch]),
     sharesTranscriptDir: () => false,
     setTaskSettingsGeneration: (id: string, generation: number) => generations.set(id, generation),
     getTaskSessions: () => [],
@@ -180,6 +188,7 @@ beforeEach(() => {
   taskEnvs.clear();
   listChanges.length = 0;
   sessions.length = 0;
+  patches.length = 0;
   legacySweeps.length = 0;
   envCalls.length = 0;
   settingsWrites.length = 0;
@@ -334,7 +343,7 @@ describe('startTaskSession', () => {
       ['no file', null],
     ])('is replaced between turns, resuming its conversation (%s)', async (_, theirs) => {
       seed({ jobId: 'job-old' });
-      sup.settingsFileOf.mockResolvedValueOnce(theirs);
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: theirs, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-live', pid: 7 });
       expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
       expect(jobsOf(sup.remove)).toEqual(['job-old']);
@@ -343,14 +352,27 @@ describe('startTaskSession', () => {
         expect.objectContaining({
           settingsPath: '/u/task-settings/t1.json',
           resumeSessionId: 'sess-live',
+          permissionMode: 'acceptEdits',
         }),
       );
       expect(generations.get('t1')).toBe(1);
     });
 
+    it("keeps the job's own permission mode over the task's, and records it on the task", async () => {
+      seed({ jobId: 'job-old', permissionMode: 'bypassPermissions' });
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: 'auto' });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      await service.start('t1');
+      expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({ permissionMode: 'auto' }),
+      );
+      expect(patches).toEqual([['t1', { permissionMode: 'auto' }]]);
+      expect(listChanges).toEqual(['p1']);
+    });
+
     it('is replaced, not woken, when asleep', async () => {
       seed({ jobId: 'job-old' });
-      sup.settingsFileOf.mockResolvedValueOnce(null);
+      sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
       await service.start('t1');
       expect(sup.respawn).not.toHaveBeenCalled();
@@ -361,7 +383,7 @@ describe('startTaskSession', () => {
     it('is left running mid-turn and marked behind, so its reload at the next idle replaces it', async () => {
       seed({ jobId: 'job-old' });
       generations.set('t1', 1);
-      sup.settingsFileOf.mockResolvedValue(null);
+      sup.launchOf.mockResolvedValue({ settingsFile: null, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'busy' });
       expect(await service.start('t1')).toEqual({ jobId: 'job-old' });
       expect(sup.stop).not.toHaveBeenCalled();
@@ -373,15 +395,18 @@ describe('startTaskSession', () => {
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(jobsOf(sup.remove)).toEqual(['job-old']);
       expect(sup.dispatch).toHaveBeenCalledTimes(1);
-      sup.settingsFileOf.mockReset();
+      sup.launchOf.mockReset();
     });
 
     it("is kept when it starts on this task's file, or its state file can't say", async () => {
       seed({ jobId: 'job-live' });
-      sup.settingsFileOf.mockResolvedValueOnce('/u/task-settings/t1.json');
+      sup.launchOf.mockResolvedValueOnce({
+        settingsFile: '/u/task-settings/t1.json',
+        permissionMode: 'auto',
+      });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
       expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
-      sup.settingsFileOf.mockResolvedValueOnce(undefined);
+      sup.launchOf.mockResolvedValueOnce(undefined);
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
       expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
       expect(sup.dispatch).not.toHaveBeenCalled();

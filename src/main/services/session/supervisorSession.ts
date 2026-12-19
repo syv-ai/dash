@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IpcError } from '@main/utils/errors';
 import type { ActivityError, ActivityState } from '@shared/activity';
-import type { PermissionMode, TaskModel } from '@shared/types';
+import { isPermissionMode, type PermissionMode, type TaskModel } from '@shared/types';
 import type { SupervisorSession } from '@shared/supervisor';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
@@ -166,22 +166,37 @@ export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   return args;
 }
 
+/** What a job starts with: the flags of its dispatch that Dash checks. */
+export interface JobLaunch {
+  /** Its `--settings`; null for none. */
+  settingsFile: string | null;
+  /** Its `--permission-mode` (`--dangerously-skip-permissions` is bypass); null for none. */
+  permissionMode: PermissionMode | null;
+}
+
 /**
- * The settings file a job starts on, from its `state.json`: `respawnFlags` are
- * the flags it was dispatched with, which every respawn and wake passes again
- * (2.1.353). Null for a job dispatched without `--settings`; undefined when the
- * state doesn't say.
+ * What a job starts with, from its `state.json`: `respawnFlags` are the flags
+ * it was dispatched with, which every respawn and wake passes again (2.1.353).
+ * A mode Dash has no name for reads as `default`, so nothing built from it can
+ * widen what the job may do. Undefined when the state doesn't say.
  */
-export function respawnSettingsFile(state: unknown): string | null | undefined {
+export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
   const flags = (state as { respawnFlags?: unknown } | null)?.respawnFlags;
   if (!Array.isArray(flags) || !flags.every((f) => typeof f === 'string')) return undefined;
-  let file: string | null = null;
+  const launch: JobLaunch = { settingsFile: null, permissionMode: null };
+  const asMode = (v: string | undefined) => (isPermissionMode(v) ? v : 'default');
   // The last one wins, as with any single-valued flag.
   for (const [i, flag] of (flags as string[]).entries()) {
-    if (flag === '--settings') file = flags[i + 1] ?? null;
-    else if (flag.startsWith('--settings=')) file = flag.slice('--settings='.length);
+    const next = flags[i + 1] as string | undefined;
+    if (flag === '--settings') launch.settingsFile = next ?? null;
+    else if (flag.startsWith('--settings=')) launch.settingsFile = flag.slice('--settings='.length);
+    else if (flag === '--permission-mode') launch.permissionMode = asMode(next);
+    else if (flag.startsWith('--permission-mode=')) {
+      launch.permissionMode = asMode(flag.slice('--permission-mode='.length));
+    } else if (flag === '--dangerously-skip-permissions')
+      launch.permissionMode = 'bypassPermissions';
   }
-  return file;
+  return launch;
 }
 
 // ── `claude agents --json` ──────────────────────────────────

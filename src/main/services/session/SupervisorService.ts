@@ -19,7 +19,8 @@ import {
   buildDispatchArgs,
   type DispatchArgsOptions,
   parseAgentsJson,
-  respawnSettingsFile,
+  jobLaunchFrom,
+  type JobLaunch,
   sameSessions,
 } from './supervisorSession';
 import {
@@ -286,10 +287,10 @@ class SupervisorServiceImpl extends EventEmitter {
   }
 
   /**
-   * The settings file the job starts on (respawnSettingsFile): null for none,
-   * undefined when its state file can't say. The listing doesn't carry it.
+   * What the job starts with (jobLaunchFrom): undefined when its state file
+   * can't say. The listing doesn't carry it.
    */
-  async settingsFileOf(jobId: string): Promise<string | null | undefined> {
+  async launchOf(jobId: string): Promise<JobLaunch | undefined> {
     let raw: unknown;
     try {
       const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
@@ -299,7 +300,7 @@ class SupervisorServiceImpl extends EventEmitter {
       return undefined;
     }
     reportFindings('job-state', checkJobState(raw), claudeVersionFor());
-    return respawnSettingsFile(raw);
+    return jobLaunchFrom(raw);
   }
 
   // ── Reconcile loop ────────────────────────────────────────

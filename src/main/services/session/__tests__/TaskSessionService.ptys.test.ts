@@ -22,8 +22,8 @@ const sup = vi.hoisted(() => {
     stop: vi.fn(async (_jobId: string) => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async () => {}),
-    // Its state file can't say what settings file it starts on: the job is kept.
-    settingsFileOf: vi.fn(async (): Promise<string | null | undefined> => undefined),
+    // Its state file can't say what it starts with: the job is kept.
+    launchOf: vi.fn(async (): Promise<undefined> => undefined),
   };
 });
 vi.mock('../SupervisorService', () => ({
