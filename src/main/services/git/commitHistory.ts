@@ -1,10 +1,8 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { gitHost } from './GitHost';
 import type { EditorCommitListItem } from '@shared/editor';
 import type { FileChange } from '@shared/git';
 import { parseRawNumstat } from './localCommits';
 
-const execFileAsync = promisify(execFile);
 const HISTORY_MAX_BUFFER = 5 * 1024 * 1024;
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -13,7 +11,7 @@ const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
  *  is git failing (not a repository, a lock). */
 export async function hasCommit(cwd: string, rev: string): Promise<boolean> {
   try {
-    await execFileAsync('git', ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`], {
+    await gitHost.exec(['rev-parse', '--verify', '--quiet', `${rev}^{commit}`], {
       cwd,
       timeout: 5000,
     });
@@ -91,8 +89,7 @@ export async function listCommits(
   const rev = range ? `${range.base}..${range.head}` : 'HEAD';
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(
-      'git',
+    ({ stdout } = await gitHost.exec(
       ['log', '--numstat', `--max-count=${limit}`, `--format=${COMMIT_LOG_FORMAT}`, rev],
       { cwd, maxBuffer: HISTORY_MAX_BUFFER, timeout: 15000 },
     ));
@@ -116,7 +113,7 @@ export async function listCommitFiles(
   let against = base ?? `${hash}~1`;
   if (!base) {
     try {
-      await execFileAsync('git', ['rev-parse', '--verify', against], { cwd, timeout: 5000 });
+      await gitHost.exec(['rev-parse', '--verify', against], { cwd, timeout: 5000 });
     } catch {
       against = EMPTY_TREE;
     }
@@ -124,8 +121,7 @@ export async function listCommitFiles(
 
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(
-      'git',
+    ({ stdout } = await gitHost.exec(
       ['diff-tree', '--no-commit-id', '-r', '-z', '--raw', '--numstat', '-M', against, hash],
       { cwd, maxBuffer: HISTORY_MAX_BUFFER, timeout: 15000 },
     ));

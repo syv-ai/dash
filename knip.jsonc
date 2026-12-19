@@ -15,6 +15,8 @@
     // window.ts loads by path; renderer/main.tsx is found through vite's index.html.
     "src/main/entry.ts!",
     "src/main/preload.ts!",
+    // The git host's process, which GitHost.ts forks by path.
+    "src/main/services/git/gitHostProcess.ts!",
     // Run by hand (`node scripts/generate-sounds.mjs`).
     "scripts/generate-sounds.mjs",
     // Run by claude-hook.sh, the PostToolUse hook in .claude/settings.json.

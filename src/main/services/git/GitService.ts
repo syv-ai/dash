@@ -1,4 +1,5 @@
-import { execFile, spawn } from 'child_process';
+import { spawn } from 'child_process';
+import { gitHost } from './GitHost';
 import { parseNumstat } from './commitHistory';
 import { createParser } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
@@ -14,7 +15,6 @@ import {
 import { RemoteError } from './remoteFailure';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
-import { promisify } from 'util';
 import { IpcError } from '@main/utils/errors';
 import { killTree } from '@main/utils/killTree';
 import { defaultBranch } from '@shared/newTaskBranch';
@@ -35,8 +35,6 @@ import type {
   HookEvent,
 } from '@shared/git';
 
-const execFileAsync = promisify(execFile);
-
 export interface GitDetection {
   isGitRepo: boolean;
   remote: string | null;
@@ -50,7 +48,7 @@ const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
 async function git(cwd: string, args: string[], timeout = GIT_LOCAL_TIMEOUT_MS): Promise<string> {
   if (!withinGitRepo(cwd)) throw new NotAGitRepoError(cwd);
-  const { stdout } = await execFileAsync('git', args, {
+  const { stdout } = await gitHost.exec(args, {
     cwd,
     maxBuffer: MAX_DIFF_SIZE * 2,
     timeout,
@@ -322,7 +320,7 @@ async function worktreeStamps(cwd: string, files: FileChange[]): Promise<string[
 /** Whether the repo at `cwd` has a remote named origin; false when git can't say. */
 async function hasOrigin(cwd: string): Promise<boolean> {
   try {
-    const { stdout } = await execFileAsync('git', ['remote'], { cwd, timeout: 5000 });
+    const { stdout } = await gitHost.exec(['remote'], { cwd, timeout: 5000 });
     return stdout.split('\n').some((r) => r.trim() === 'origin');
   } catch {
     return false;
@@ -368,7 +366,7 @@ export class GitService {
       // Pack loose refs first: a loose ref disagreeing with packed-refs (frequent
       // force-pushes) fails the fetch with "cannot lock ref". Best effort.
       try {
-        await execFileAsync('git', ['pack-refs', '--all', '--prune'], {
+        await gitHost.exec(['pack-refs', '--all', '--prune'], {
           cwd,
           timeout: 10000,
         });
@@ -376,7 +374,7 @@ export class GitService {
         // ignore — fetch will report its own error if there's a real problem
       }
       try {
-        await execFileAsync('git', ['fetch', '--prune', 'origin'], {
+        await gitHost.exec(['fetch', '--prune', 'origin'], {
           cwd,
           timeout: 30000,
         });
@@ -408,8 +406,7 @@ export class GitService {
       });
 
     if (origin) {
-      const { stdout } = await execFileAsync(
-        'git',
+      const { stdout } = await gitHost.exec(
         [
           'branch',
           '-r',
@@ -430,8 +427,7 @@ export class GitService {
     }
 
     try {
-      const { stdout } = await execFileAsync(
-        'git',
+      const { stdout } = await gitHost.exec(
         [
           'branch',
           '--format=%(refname:short)\t%(objectname:short)\t%(committerdate:relative)',
@@ -541,7 +537,7 @@ export class GitService {
 
   /** Make `folderPath` a git repository (`git init`); outside one, so not through `git()`. */
   static async init(folderPath: string): Promise<void> {
-    await execFileAsync('git', ['init'], { cwd: folderPath, timeout: GIT_LOCAL_TIMEOUT_MS });
+    await gitHost.exec(['init'], { cwd: folderPath, timeout: GIT_LOCAL_TIMEOUT_MS });
   }
 
   /** The `origin` remote's URL, or null without one. */

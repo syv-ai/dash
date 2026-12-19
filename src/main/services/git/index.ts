@@ -1,3 +1,4 @@
+import { gitHost } from './GitHost';
 import { stopGitStatusWatches } from './gitStatusWatch';
 import { stopGitPresenceWatches } from './gitPresenceWatch';
 import { stopWorkingTreeWatches } from './workingTreeWatcher';
@@ -41,8 +42,9 @@ export { RemoteError, remoteFailure } from './remoteFailure';
 export { blameAt, showAtRevision, showStaged } from './revisionFiles';
 export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './workingTreeWatcher';
 
-/** Close every git watch (quit). */
+/** Close every git watch and the git host (quit). */
 export function disposeGit(): void {
+  gitHost.dispose();
   stopGitStatusWatches();
   stopGitPresenceWatches();
   stopWorkingTreeWatches();

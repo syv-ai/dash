@@ -1,12 +1,10 @@
-import { execFile } from 'child_process';
+import { gitHost } from './GitHost';
 import path from 'path';
-import { promisify } from 'util';
 import type { RepoListing } from '@shared/editor';
 import { hasCommit } from './commitHistory';
 import { withinGitRepo } from './gitPresence';
 import { isDirectory, listPlainFolder } from './plainFolder';
 
-const execFileAsync = promisify(execFile);
 const LISTING_MAX_BUFFER = 50 * 1024 * 1024;
 const SYMLINK_MODE = '120000';
 
@@ -39,8 +37,7 @@ export function parseLsFilesStageZ(out: string): { path: string; symlink: boolea
 async function listWorkingRepoFiles(cwd: string): Promise<RepoListing> {
   // One git for both, not two: `-t` tags each record, `? ` an
   // untracked path, any other tag a staged entry.
-  const { stdout } = await execFileAsync(
-    'git',
+  const { stdout } = await gitHost.exec(
     ['ls-files', '-t', '-s', '-z', '--others', '--exclude-standard'],
     { cwd, maxBuffer: LISTING_MAX_BUFFER, timeout: 15000 },
   );
@@ -95,8 +92,7 @@ async function listIgnoredRepoFiles(cwd: string): Promise<RepoListing> {
   let out: string;
   try {
     out = (
-      await execFileAsync(
-        'git',
+      await gitHost.exec(
         ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
         { cwd, maxBuffer: LISTING_MAX_BUFFER, timeout: 15000 },
       )
@@ -134,7 +130,7 @@ export async function listWorkingTree(cwd: string): Promise<RepoListing> {
 export async function listCommitTree(cwd: string, hash: string): Promise<RepoListing> {
   let out: string;
   try {
-    ({ stdout: out } = await execFileAsync('git', ['ls-tree', '-r', '-z', '--name-only', hash], {
+    ({ stdout: out } = await gitHost.exec(['ls-tree', '-r', '-z', '--name-only', hash], {
       cwd,
       maxBuffer: LISTING_MAX_BUFFER,
       timeout: 15000,

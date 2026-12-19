@@ -1,9 +1,7 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { gitHost } from './GitHost';
 import type { BlameLine } from '@shared/editor';
 import { parseBlameIncremental } from './blameParser';
 
-const execFileAsync = promisify(execFile);
 /** Twice the editor's large-file cut, so a file just over it still reads, and shows as large. */
 const SHOW_MAX_BUFFER = 10 * 1024 * 1024;
 const BLAME_MAX_BUFFER = 5 * 1024 * 1024;
@@ -17,7 +15,7 @@ export function toGitPath(relPath: string): string {
 
 async function gitShow(cwd: string, spec: string): Promise<string> {
   try {
-    const { stdout } = await execFileAsync('git', ['show', spec], {
+    const { stdout } = await gitHost.exec(['show', spec], {
       cwd,
       maxBuffer: SHOW_MAX_BUFFER,
       timeout: 15000,
@@ -48,8 +46,7 @@ export async function blameAt(
 ): Promise<BlameLine[]> {
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(
-      'git',
+    ({ stdout } = await gitHost.exec(
       ['blame', '--incremental', ...(revision ? [revision] : []), '--', toGitPath(relPath)],
       { cwd, maxBuffer: BLAME_MAX_BUFFER, timeout: 15000 },
     ));
