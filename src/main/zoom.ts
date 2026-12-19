@@ -1,7 +1,13 @@
 import { BrowserWindow, app, screen } from 'electron';
 import * as path from 'path';
 import { minWindowSize } from '@main/utils/launchBounds';
-import { nextZoomLevel, readZoomLevel, writeZoomLevel, type ZoomCommand } from './zoomLevel';
+import {
+  nextZoomLevel,
+  readZoomLevel,
+  writeZoomLevel,
+  zoomFactor,
+  type ZoomCommand,
+} from './zoomLevel';
 
 /*
  * The window's zoom, owned by Dash rather than Chromium: the app opens one
@@ -16,12 +22,22 @@ const zoomFile = () => path.join(app.getPath('userData'), 'zoom.json');
 let level: number | null = null;
 const currentLevel = () => (level ??= readZoomLevel(zoomFile()));
 
-/** Set a window's level, and its least size, which the level scales. */
+/** Set a window's level, and its least size, which the level scales; a
+ *  window the new least leaves smaller grows to it. */
 function setLevel(window: BrowserWindow, zoomLevel: number): void {
   window.webContents.setZoomLevel(zoomLevel);
-  const { workArea } = screen.getDisplayMatching(window.getBounds());
-  const min = minWindowSize(workArea, zoomLevel);
+  const bounds = window.getBounds();
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const { width, height } = bounds;
+  // The floor is the page's: a framed window (Windows, Linux) adds its frame.
+  const min = minWindowSize(workArea, {
+    zoomFactor: zoomFactor(zoomLevel),
+    frameWidth: width - window.getContentBounds().width,
+  });
   window.setMinimumSize(min.width, min.height);
+  if (width < min.width || height < min.height) {
+    window.setSize(Math.max(width, min.width), Math.max(height, min.height));
+  }
 }
 
 /** Apply the level to a window now and after every load (a reload or a

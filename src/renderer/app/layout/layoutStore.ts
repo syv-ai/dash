@@ -32,7 +32,8 @@ import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@rendere
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
-import { fitShell, MAIN_MIN_PX, type ShellFit, shellWidths } from './shellFit';
+import { MAIN_MIN_PX } from './shellFit';
+import { createShellFitter } from './shellFitter';
 
 /*
  * The shell's layout: its three panels (the app sidebar, the centre, the task
@@ -172,16 +173,33 @@ export function createLayout() {
   // A change of `expanded` that came before the task sidebar's panel
   // mounted (a task selected from the project page): planned once it has.
   let planOnMount = false;
-  // The sidebars the window's width put on their rails (`fitShell`), given
-  // back as it widens; the user's own toggle makes either their call again.
-  let takenByWidth: ShellFit['taken'] = { left: false, inspector: false };
-  // Whether the window has resized since the last fit: the library's own
-  // collapses meanwhile are the width's too.
-  let resized = false;
-  // The app sidebar's last open width at or over its least, px.
-  let leftOpenPx = 0;
   // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
+
+  // The sidebars to the window's width (`shellFitter`).
+  const fitter = createShellFitter({
+    group: () => shellGroup.current,
+    left: () => sidebarPanel.current,
+    inspector: () => inspector,
+    mins: (groupPx) => {
+      const inspectorMin = inspectorMinSize(get());
+      return {
+        leftMinPx: sidebarMinSize(get()),
+        inspectorMinPx:
+          typeof inspectorMin === 'number'
+            ? inspectorMin
+            : (parseFloat(inspectorMin) / 100) * groupPx,
+      };
+    },
+    inspectorBackPct: () => {
+      const widths = loadInspectorWidths();
+      return get().expanded ? widths.expanded : widths.narrow;
+    },
+    busy: () => {
+      const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
+      return !!motionPhase || sidebarAnimating || taskSidebarAnimating;
+    },
+  });
 
   // The left sidebar's extent: the motion reads its panel's end layout in px
   // from the shell's width (the panel's own px is mid-transition).
@@ -216,6 +234,8 @@ export function createLayout() {
     const cancel = clock.after(ms, () => {
       pendingClears.delete(cancel);
       set({ [flag]: false });
+      // A resize during the ease was left to its end.
+      fitter.schedule();
     });
     pendingClears.add(cancel);
   };
@@ -486,61 +506,6 @@ export function createLayout() {
     planExpanded(expanded, switched);
   };
 
-  // The shell to the window's width, a frame after a resize, once the panel
-  // library has laid it out: its own clamp, one greedy pass, can leave a
-  // sidebar open under its least width or a rail squeezed. Set as one layout
-  // where it did, at once (a window being dragged takes no ease); left as the
-  // library has it otherwise, so a widening window gets back the layout it
-  // had. Mid-motion the plan owns the panels; the next resize fits.
-  const fitToWindow = () => {
-    const left = sidebarPanel.current;
-    const group = shellGroup.current;
-    const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
-    if (!left || !group || motionPhase || sidebarAnimating || taskSidebarAnimating) return;
-    // The shell fills the window.
-    const groupPx = window.innerWidth;
-    const inspectorMin = inspectorMinSize(get());
-    const room = {
-      groupPx,
-      leftMinPx: sidebarMinSize(get()),
-      inspectorMinPx:
-        typeof inspectorMin === 'number'
-          ? inspectorMin
-          : (parseFloat(inspectorMin) / 100) * groupPx,
-    };
-    const leftPx = left.getSize().inPixels;
-    // Where the app sidebar comes back: its last open width at or over its least.
-    if (!left.isCollapsed() && leftPx >= room.leftMinPx) leftOpenPx = leftPx;
-    // The task sidebar's: its mode's remembered width.
-    const widths = loadInspectorWidths();
-    const inspectorBackPx = ((get().expanded ? widths.expanded : widths.narrow) / 100) * groupPx;
-    const fit = fitShell(
-      {
-        open: { left: !left.isCollapsed(), inspector: inspector ? !inspector.isCollapsed() : null },
-        taken: takenByWidth,
-      },
-      room,
-    );
-    takenByWidth = fit.taken;
-    const want = shellWidths(fit.open, room, {
-      left: left.isCollapsed() ? leftOpenPx : leftPx,
-      inspector:
-        inspector && !inspector.isCollapsed() ? inspector.getSize().inPixels : inspectorBackPx,
-    });
-    const at = group.getLayout();
-    const pxOf = (id: string) => ((at[id] ?? 0) / 100) * groupPx;
-    const off = (id: string, px: number | null) => px !== null && Math.abs(pxOf(id) - px) > 1;
-    if (!off('sidebar', want.left) && !off('main', want.main) && !off('changes', want.inspector)) {
-      return;
-    }
-    const pct = (px: number) => (px / groupPx) * 100;
-    group.setLayout({
-      sidebar: pct(want.left),
-      main: pct(want.main),
-      ...(want.inspector !== null && { changes: pct(want.inspector) }),
-    });
-  };
-
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
@@ -555,7 +520,7 @@ export function createLayout() {
       if (!sidebarPanel.current) return;
       // The user's call now: going narrow leaves the left sidebar as it is.
       leftFreedByExpand = null;
-      takenByWidth.left = false;
+      fitter.release('left');
       runMotion({
         movesLeft: true,
         move: () => {
@@ -587,7 +552,7 @@ export function createLayout() {
     toggleInspector() {
       const panel = inspector;
       if (!panel) return;
-      takenByWidth.inspector = false;
+      fitter.release('inspector');
       if (panel.isCollapsed()) {
         showInspector(false);
         return;
@@ -616,7 +581,7 @@ export function createLayout() {
      */
     showInspectorNarrow({ terminal }: { terminal: boolean }) {
       if (!inspector?.isCollapsed()) return;
-      takenByWidth.inspector = false;
+      fitter.release('inspector');
       const wasExpanded = get().expanded;
       const restoreLeft =
         wasExpanded && leftFreedByExpand !== null && !!sidebarPanel.current?.isCollapsed();
@@ -690,17 +655,17 @@ export function createLayout() {
 
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
-      if (resized) takenByWidth.left = true;
+      fitter.collapsed('left');
       useSettings.getState().setSidebarCollapsed(true);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     sidebarExpanded() {
-      takenByWidth.left = false;
+      fitter.release('left');
       useSettings.getState().setSidebarCollapsed(false);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     inspectorCollapsed() {
-      if (resized) takenByWidth.inspector = true;
+      fitter.collapsed('inspector');
       expandedAtCollapse = get().expanded;
       useSettings.getState().setTaskSidebarCollapsed(true);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
@@ -709,7 +674,7 @@ export function createLayout() {
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
      *  quit with the editor shown). */
     inspectorExpanded() {
-      takenByWidth.inspector = false;
+      fitter.release('inspector');
       useSettings.getState().setTaskSidebarCollapsed(false);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
@@ -726,7 +691,12 @@ export function createLayout() {
   };
 
   const refs = {
-    shellGroup,
+    /** The shell's group: a ref callback, as a launch fits once it is there
+     *  (what an earlier run's narrow window took comes back). */
+    shellGroup(handle: GroupImperativeHandle | null) {
+      shellGroup.current = handle;
+      if (handle) fitter.schedule();
+    },
     sidebarPanel,
     shellDrawerPanel,
     sidebarBody,
@@ -740,6 +710,7 @@ export function createLayout() {
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
+      if (handle) fitter.schedule();
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;
@@ -814,23 +785,7 @@ export function createLayout() {
         ),
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
-      // A frame after the resize: the panels' library takes the shell's new
-      // width in its ResizeObserver, after the event, and a panel moved
-      // before then is clamped to the old width.
-      let fitFrame = 0;
-      const onResize = () => {
-        resized = true;
-        cancelAnimationFrame(fitFrame);
-        fitFrame = requestAnimationFrame(() => {
-          resized = false;
-          fitToWindow();
-        });
-      };
-      window.addEventListener('resize', onResize);
-      add(() => {
-        window.removeEventListener('resize', onResize);
-        cancelAnimationFrame(fitFrame);
-      });
+      add(fitter.start());
       add(() => {
         cancelExpandPlan();
         motion.stop();

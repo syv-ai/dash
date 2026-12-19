@@ -118,11 +118,11 @@ let inspector: FakePanel;
 let stop: () => void;
 
 let resizeListeners: Set<() => void>;
-/** The window resized to `width`, as the browser tells the page, and the frame after. */
+/** The window resized to `width`, as the browser tells the page, and the two frames after. */
 const resizeWindow = async (width: number) => {
   (window as { innerWidth: number }).innerWidth = width;
   for (const fn of resizeListeners) fn();
-  await vi.advanceTimersByTimeAsync(20);
+  await vi.advanceTimersByTimeAsync(40);
 };
 
 /** The split's list, as wide as the narrow column (it is while expanded). */
@@ -132,7 +132,7 @@ function mount(opts: { inspectorCollapsed?: boolean; inspectorMounted?: boolean 
   left = new FakePanel(pctOf(240));
   inspector = new FakePanel(26, opts.inspectorCollapsed);
   layout.refs.sidebarPanel.current = left.handle;
-  layout.refs.shellGroup.current = fakeGroup();
+  layout.refs.shellGroup(fakeGroup());
   layout.refs.sidebarBody.current = body(() => undefined);
   layout.refs.inspectorBody.current = body(() => listPx);
   if (opts.inspectorMounted !== false) layout.refs.inspectorPanel(inspector.handle);
@@ -195,17 +195,7 @@ beforeEach(() => {
   listPx = undefined;
   loadEditor = () => Promise.resolve();
   focusDrawer = vi.fn();
-  stop = runInit(
-    layout.module({
-      focusPane: vi.fn(),
-      healFocus: vi.fn(),
-      focusDrawer,
-      expandShellDrawer: (d) => d.expand(),
-      loadEditor: () => loadEditor(),
-      // With the 26% list and its gutter, an expanded default of half the window.
-      editorWidthPx: () => GROUP_PX * 0.24 - 8,
-    }).init,
-  );
+  stop = runInit(layout.module(deps()).init);
 });
 
 afterEach(() => {
@@ -213,6 +203,19 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+/** The browser-only parts, as fakes. */
+function deps() {
+  return {
+    focusPane: vi.fn(),
+    healFocus: vi.fn(),
+    focusDrawer,
+    expandShellDrawer: (d: PanelImperativeHandle) => d.expand(),
+    loadEditor: () => loadEditor(),
+    // With the 26% list and its gutter, an expanded default of half the window.
+    editorWidthPx: () => GROUP_PX * 0.24 - 8,
+  };
+}
 
 const openFile = () => {
   useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
@@ -285,12 +288,70 @@ describe('a window narrowed', () => {
     fitMount();
     (window as { innerWidth: number }).innerWidth = bothOpenPx() - 1;
     for (const fn of resizeListeners) fn();
-    // The library's own clamp, in its ResizeObserver, before the frame.
+    // The library's own clamp, in its ResizeObserver, before the fit.
     left.collapse();
     layout.actions.sidebarCollapsed();
-    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(40);
     await resizeWindow(GROUP_PX);
     expect(left.collapsed).toBe(false);
+  });
+
+  it('a quit while narrow relaunches wide with the sidebars given back', async () => {
+    fitMount();
+    await resizeWindow(leftRailedPx() - 1);
+    expect(railed()).toEqual([true, true]);
+    // Quit there; the next run opens wide on the layout and settings saved narrow.
+    stop();
+    (window as { innerWidth: number }).innerWidth = GROUP_PX;
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    left = new FakePanel(pctOf(240), true);
+    inspector = new FakePanel(26, true);
+    layout.refs.sidebarPanel.current = left.handle;
+    layout.refs.sidebarBody.current = body(() => undefined);
+    layout.refs.inspectorBody.current = body(() => listPx);
+    layout.refs.inspectorPanel(inspector.handle);
+    layout.refs.shellGroup(fakeGroup());
+    await vi.advanceTimersByTimeAsync(40);
+    expect(railed()).toEqual([false, false]);
+  });
+
+  it('a sidebar the person put on its rail stays there on the next launch', async () => {
+    fitMount();
+    layout.actions.toggleSidebar();
+    await settle();
+    stop();
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    left = new FakePanel(pctOf(240), true);
+    layout.refs.sidebarPanel.current = left.handle;
+    layout.refs.shellGroup(fakeGroup());
+    await vi.advanceTimersByTimeAsync(40);
+    expect(left.collapsed).toBe(true);
+  });
+
+  it('a resize during an ease is fitted once the ease ends', async () => {
+    fitMount();
+    layout.useLayout.setState({ sidebarAnimating: true });
+    await resizeWindow(leftRailedPx() - 1);
+    expect(railed()).toEqual([false, false]);
+    // The panel's own callback as its ease lands.
+    layout.actions.sidebarExpanded();
+    await settle();
+    expect(railed()).toEqual([true, true]);
+  });
+
+  it('a taken sidebar the library snaps open at its least comes back at its own width', async () => {
+    fitMount();
+    await resizeWindow(leftRailedPx() - 1);
+    (window as { innerWidth: number }).innerWidth = GROUP_PX;
+    for (const fn of resizeListeners) fn();
+    // The library's clamp, widening: the rail snaps open at its least.
+    inspector.collapsed = false;
+    inspector.pct = pctOf(viewRowMinPx(180));
+    layout.actions.inspectorExpanded();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(inspector.pct).toBeCloseTo(26);
   });
 
   it('closes nothing while everything fits', async () => {

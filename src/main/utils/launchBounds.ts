@@ -15,9 +15,6 @@ const LAUNCH_WIDTH = 1520;
 /** The window's least height; its least width follows the zoom (`minWindowSize`). */
 const MIN_HEIGHT = 800;
 
-/** Chromium's zoom: each level scales the page by this much. */
-const ZOOM_BASE = 1.2;
-
 /**
  * Where the window opens on a display: the whole height of its work area (the
  * screen but for the menu bar, the Dock or the taskbar), since every column in
@@ -34,16 +31,16 @@ export function launchBounds(workArea: Rect): Rect {
   };
 }
 
-/** The least size the window takes at `zoomLevel`: wide enough for the
- *  shell's floor (`SHELL_MIN_PX`, CSS px, which the zoom scales), or the work
- *  area where that is smaller, so the window never has to be taller or wider
- *  than its display. */
+/** The least size the window takes: wide enough for the shell's floor
+ *  (`SHELL_MIN_PX`, CSS px, which `zoomFactor` scales) plus a framed window's
+ *  frame (`frameWidth`), or the work area where that is smaller, so the window
+ *  never has to be taller or wider than its display. */
 export function minWindowSize(
   workArea: Rect,
-  zoomLevel: number,
+  { zoomFactor, frameWidth }: { zoomFactor: number; frameWidth: number },
 ): { width: number; height: number } {
   return {
-    width: Math.min(Math.ceil(SHELL_MIN_PX * ZOOM_BASE ** zoomLevel), workArea.width),
+    width: Math.min(Math.ceil(SHELL_MIN_PX * zoomFactor) + frameWidth, workArea.width),
     height: Math.min(MIN_HEIGHT, workArea.height),
   };
 }

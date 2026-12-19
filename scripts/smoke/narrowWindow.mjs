@@ -36,8 +36,8 @@ const measure = () => {
 export async function narrowWindowChecks({ send, inPage, until, check }) {
   const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
   const { RAIL_PX, SHELL_MIN_PX } = await inPage(() => {
-    const { RAIL_PX, MAIN_MIN_PX } = window.__dashSmoke;
-    return { RAIL_PX, SHELL_MIN_PX: 2 * RAIL_PX + MAIN_MIN_PX };
+    const { RAIL_PX, SHELL_MIN_PX } = window.__dashSmoke;
+    return { RAIL_PX, SHELL_MIN_PX };
   });
   const emulate = async (cssPx) => {
     await send('Emulation.setDeviceMetricsOverride', {
