@@ -1,7 +1,7 @@
 import { gitHost } from './GitHost';
 import { gitStatusWatcher } from './GitStatusWatcher';
 import { stopGitPresenceWatches } from './gitPresenceWatch';
-import { stopWorkingTreeWatches } from './workingTreeWatcher';
+import { workingTreeWatcher } from './WorkingTreeWatcher';
 
 export { buildSourceCommand } from './cloneMethods';
 export { listCommitFiles, listCommits } from './commitHistory';
@@ -35,12 +35,12 @@ export { listDirectoryEntries, listPlainFolder } from './plainFolder';
 export { listCommitTree, listWorkingTree } from './repoListing';
 export { RemoteError, remoteFailure } from './remoteFailure';
 export { blameAt, showAtRevision, showStaged } from './revisionFiles';
-export { unwatchWorkingTree, watchWorkingTree, workingTreeWatchCount } from './workingTreeWatcher';
+export { workingTreeWatcher } from './WorkingTreeWatcher';
 
 /** Close every git watch and the git host (quit). */
 export function disposeGit(): void {
   gitHost.dispose();
   gitStatusWatcher.dispose();
   stopGitPresenceWatches();
-  stopWorkingTreeWatches();
+  workingTreeWatcher.dispose();
 }

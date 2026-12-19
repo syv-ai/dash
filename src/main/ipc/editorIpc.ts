@@ -6,8 +6,7 @@ import {
   listCommits,
   listCommitTree,
   listWorkingTree,
-  unwatchWorkingTree,
-  watchWorkingTree,
+  workingTreeWatcher,
 } from '@main/services/git';
 import {
   blameFile,
@@ -23,8 +22,8 @@ import {
 export const treeWatch: WatchTopicDef<'tree'> = {
   key: ({ cwd }) => `tree:${cwd}`,
   start: ({ cwd }) => {
-    watchWorkingTree(cwd);
-    return () => unwatchWorkingTree(cwd);
+    workingTreeWatcher.watch(cwd);
+    return () => workingTreeWatcher.unwatch(cwd);
   },
 };
 
