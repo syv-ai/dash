@@ -7,7 +7,7 @@ import { useSettings } from '@renderer/state/settings';
 import { viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import { RAIL_PX } from '@renderer/ui/components';
-import { type PanelImperativeHandle } from '@renderer/ui/primitives';
+import { type GroupImperativeHandle, type PanelImperativeHandle } from '@renderer/ui/primitives';
 import {
   createLayout,
   INSPECTOR_MAX_PCT,
@@ -16,6 +16,7 @@ import {
   INSPECTOR_MIN_PCT,
   type Layout,
 } from '../layoutStore';
+import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from '../shellFit';
 
 /*
  * The shell's layout, against fake panels: the task sidebar's states
@@ -70,6 +71,29 @@ class FakePanel {
   }
 }
 
+/** The shell's group over the fake panels: its layout in % of the window, a
+ *  sidebar set to its rail's share collapsed, the centre the rest. */
+function fakeGroup() {
+  const groupPx = () => (window as { innerWidth: number }).innerWidth;
+  const share = (panel: FakePanel) => (panel.getSize().inPixels / groupPx()) * 100;
+  const place = (panel: FakePanel, pct: number) => {
+    panel.collapsed = Math.abs((pct / 100) * groupPx() - RAIL_PX) < 1;
+    if (!panel.collapsed) panel.pct = pctOf((pct / 100) * groupPx());
+  };
+  return {
+    getLayout: () => ({
+      sidebar: share(left),
+      changes: share(inspector),
+      main: 100 - share(left) - share(inspector),
+    }),
+    setLayout: (layout: { sidebar: number; changes: number }) => {
+      place(left, layout.sidebar);
+      place(inspector, layout.changes);
+      return layout;
+    },
+  } as unknown as GroupImperativeHandle;
+}
+
 /** A frame's body in the shell; `listPx`: the split's list panel, if split. */
 function body(listPx: () => number | undefined) {
   return {
@@ -93,6 +117,14 @@ let left: FakePanel;
 let inspector: FakePanel;
 let stop: () => void;
 
+let resizeListeners: Set<() => void>;
+/** The window resized to `width`, as the browser tells the page, and the frame after. */
+const resizeWindow = async (width: number) => {
+  (window as { innerWidth: number }).innerWidth = width;
+  for (const fn of resizeListeners) fn();
+  await vi.advanceTimersByTimeAsync(20);
+};
+
 /** The split's list, as wide as the narrow column (it is while expanded). */
 let listPx: number | undefined;
 
@@ -100,6 +132,7 @@ function mount(opts: { inspectorCollapsed?: boolean; inspectorMounted?: boolean 
   left = new FakePanel(pctOf(240));
   inspector = new FakePanel(26, opts.inspectorCollapsed);
   layout.refs.sidebarPanel.current = left.handle;
+  layout.refs.shellGroup.current = fakeGroup();
   layout.refs.sidebarBody.current = body(() => undefined);
   layout.refs.inspectorBody.current = body(() => listPx);
   if (opts.inspectorMounted !== false) layout.refs.inspectorPanel(inspector.handle);
@@ -134,8 +167,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   storage = new Map();
   reducedMotion = false;
+  resizeListeners = new Set();
   vi.stubGlobal('window', {
     innerWidth: GROUP_PX,
+    addEventListener: (type: string, fn: () => void) =>
+      type === 'resize' && resizeListeners.add(fn),
+    removeEventListener: (type: string, fn: () => void) => resizeListeners.delete(fn),
     matchMedia: () => ({ matches: reducedMotion }),
     localStorage: {
       getItem: (k: string) => storage.get(k) ?? null,
@@ -196,6 +233,70 @@ describe('least widths', () => {
     expect(inspectorMinSize(state())).toBe(`${INSPECTOR_MIN_PCT}%`);
     layout.actions.setInspectorTabsPx(180);
     expect(inspectorMinSize(state())).toBe(viewRowMinPx(180));
+  });
+});
+
+describe('a window narrowed', () => {
+  // Each sidebar's least open width, measured: the app sidebar's floor, the task sidebar's view row.
+  const fitMount = () => {
+    mount();
+    layout.actions.setInspectorTabsPx(180);
+  };
+  // Open, the app sidebar also needs its least within its widest share.
+  const bothOpenPx = () =>
+    Math.max(
+      LEFT_SIDEBAR_MIN_PX + MAIN_MIN_PX + viewRowMinPx(180),
+      Math.ceil(LEFT_SIDEBAR_MIN_PX / (LEFT_SIDEBAR_MAX_PCT / 100)),
+    );
+  const leftRailedPx = () => RAIL_PX + MAIN_MIN_PX + viewRowMinPx(180);
+  const railed = () => [left.collapsed, inspector.collapsed];
+
+  it('puts the app sidebar on its rail first, then the task sidebar, and gives both back widening', async () => {
+    fitMount();
+    await resizeWindow(bothOpenPx() - 1);
+    expect(railed()).toEqual([true, false]);
+    await resizeWindow(leftRailedPx() - 1);
+    expect(railed()).toEqual([true, true]);
+    await resizeWindow(leftRailedPx());
+    expect(railed()).toEqual([true, false]);
+    await resizeWindow(bothOpenPx());
+    expect(railed()).toEqual([false, false]);
+  });
+
+  it('gives back nothing the user put on its rail themselves', async () => {
+    fitMount();
+    await resizeWindow(bothOpenPx() - 1);
+    layout.actions.toggleSidebar();
+    await settle();
+    layout.actions.toggleSidebar();
+    await settle();
+    await resizeWindow(GROUP_PX);
+    expect(left.collapsed).toBe(true);
+  });
+
+  it('puts on its rail an app sidebar the panel library left open under its least', async () => {
+    fitMount();
+    left.pct = pctOf(140);
+    await resizeWindow(500);
+    expect(railed()).toEqual([true, true]);
+  });
+
+  it('gives back a sidebar the panel library put on its rail as the window narrowed', async () => {
+    fitMount();
+    (window as { innerWidth: number }).innerWidth = bothOpenPx() - 1;
+    for (const fn of resizeListeners) fn();
+    // The library's own clamp, in its ResizeObserver, before the frame.
+    left.collapse();
+    layout.actions.sidebarCollapsed();
+    await vi.advanceTimersByTimeAsync(20);
+    await resizeWindow(GROUP_PX);
+    expect(left.collapsed).toBe(false);
+  });
+
+  it('closes nothing while everything fits', async () => {
+    fitMount();
+    await resizeWindow(bothOpenPx());
+    expect(railed()).toEqual([false, false]);
   });
 });
 

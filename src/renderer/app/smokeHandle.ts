@@ -21,6 +21,7 @@ import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { RAIL_PX } from '@renderer/ui/components';
 import { layout, useLayout } from './layout/layoutStore';
+import { MAIN_MIN_PX } from './layout/shellFit';
 
 /**
  * What the CDP smoke run (scripts/smoke) reaches in the page, read
@@ -37,6 +38,7 @@ export const dashSmoke = {
   ipc,
   layout,
   linksHandler,
+  MAIN_MIN_PX,
   monaco,
   openLink,
   openNewTask,

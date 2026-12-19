@@ -82,6 +82,7 @@ import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
 import { taskHeaderChecks } from './taskHeader.mjs';
+import { narrowWindowChecks } from './narrowWindow.mjs';
 import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
@@ -148,6 +149,7 @@ const GROUPS = [
   'taskEnv',
   'whatsNew',
   'taskHeader',
+  'narrowWindow',
   'suggestion',
   'links',
   'azureCli',
@@ -503,6 +505,7 @@ async function run() {
     await whatsNewChecks(ctx);
     check(await appShown(ctx), "the app is back after the what's new checks");
   }
+  if (wants('narrowWindow')) await narrowWindowChecks(ctx);
   if (wants('taskHeader')) {
     await taskHeaderChecks(ctx);
     check(await appShown(ctx), 'the app is back after the task header checks');

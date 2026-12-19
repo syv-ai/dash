@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** sleeping tasks are listed by their latest activity, the most recent at the top.
 - **Usage:** after /clear the Session ring and a task's context read 0%, not "—".
 - **Settings:** the dialog fits its pages, with no blank band right of them.
+- **Window:** the window narrows to about a quarter of a laptop screen; sidebars go to their rails and come back as it widens.
