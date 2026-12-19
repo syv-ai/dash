@@ -31,24 +31,30 @@ export function taskTranscriptDirs(
   return [...new Set(dirs)];
 }
 
+/** Where `sessionId`'s transcript may be, one file per dir, in `dirs`' order. */
+function transcriptFiles(dirs: readonly string[], sessionId: string): string[] {
+  return dirs.map((dir) => path.join(dir, `${sessionId}.jsonl`));
+}
+
 /** `sessionId`'s transcript in the first of `dirs` that holds it, else where the first would. */
 function transcriptIn(dirs: readonly string[], sessionId: string): string {
-  const files = dirs.map((dir) => path.join(dir, `${sessionId}.jsonl`));
+  const files = transcriptFiles(dirs, sessionId);
   return files.find((f) => fs.existsSync(f)) ?? files[0]!;
 }
 
 type TranscriptTask = TaskFolders & Pick<Task, 'jobId' | 'sessionId'>;
 
-/** `task`'s transcript; `live` reads the live sessions, only for a task with a job. */
-function transcriptOf(
+/** Where `task`'s transcript may be, the likeliest first; none without a
+ *  session. `live` reads the live sessions, only for a task with a job. */
+function transcriptCandidates(
   task: TranscriptTask,
   live: () => ReadonlyMap<string, LiveSession>,
-): string | null {
+): string[] {
   const sessionId = (task.jobId ? live().get(task.jobId)?.sessionId : null) ?? task.sessionId;
-  if (!sessionId) return null;
+  if (!sessionId) return [];
   const sessions = databaseService.getTaskSessions(task.id);
   const own = sessions.filter((s) => s.sessionId === sessionId);
-  return transcriptIn(taskTranscriptDirs(task, [...own, ...sessions]), sessionId);
+  return transcriptFiles(taskTranscriptDirs(task, [...own, ...sessions]), sessionId);
 }
 
 /**
@@ -56,26 +62,28 @@ function transcriptOf(
  * or its recorded one.
  */
 export function sessionTranscriptPath(task: TranscriptTask): string | null {
-  return transcriptOf(task, () => readLiveSessions());
+  const files = transcriptCandidates(task, () => readLiveSessions());
+  return files.find((f) => fs.existsSync(f)) ?? files[0] ?? null;
+}
+
+/** The first of `files` that exists, as its mtime (epoch ms); null when none does. */
+async function firstMtimeMs(files: readonly string[]): Promise<number | null> {
+  const stats = await Promise.all(files.map((f) => fs.promises.stat(f).catch(() => null)));
+  return stats.find((st) => st !== null)?.mtimeMs ?? null;
 }
 
 /** When each task's conversation last changed (its transcript's mtime, epoch
- *  ms), by task id; null before it has one. Reads the live sessions at most once. */
-export function sessionsLastActiveMs(
+ *  ms), by task id; null before it has one. Stats off main's thread, all at
+ *  once, and reads the live sessions at most once. */
+export async function sessionsLastActiveMs(
   tasks: readonly TranscriptTask[],
-): Record<string, number | null> {
+): Promise<Record<string, number | null>> {
   let live: Map<string, LiveSession> | undefined;
   const liveOnce = () => (live ??= readLiveSessions());
-  return Object.fromEntries(
-    tasks.map((task) => {
-      const file = transcriptOf(task, liveOnce);
-      try {
-        return [task.id, file ? fs.statSync(file).mtimeMs : null];
-      } catch {
-        return [task.id, null];
-      }
-    }),
+  const times = await Promise.all(
+    tasks.map((task) => firstMtimeMs(transcriptCandidates(task, liveOnce))),
   );
+  return Object.fromEntries(tasks.map((task, i) => [task.id, times[i] ?? null]));
 }
 
 /**

@@ -66,10 +66,10 @@ describe("a task's transcripts", () => {
     expect(sessionTranscriptPath(task)).toBeNull();
   });
 
-  it("reads each task's last activity as its transcript's mtime, null without one", () => {
+  it("reads each task's last activity as its transcript's mtime, null without one", async () => {
     transcript('/repo/wt-a', 's1', 100);
     expect(
-      sessionsLastActiveMs([
+      await sessionsLastActiveMs([
         { ...task, sessionId: 's1' },
         { ...task, id: 't2', path: '/repo/wt-c', sessionId: 's2' },
         { ...task, id: 't3' },

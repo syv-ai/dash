@@ -171,7 +171,7 @@ describe('registerTaskIpc', () => {
   });
 
   it('task:lastActive delegates the tasks Dash has to sessionsLastActiveMs', async () => {
-    mocks.sessionsLastActiveMs.mockReturnValue({ t1: 1700000000000 });
+    mocks.sessionsLastActiveMs.mockResolvedValue({ t1: 1700000000000 });
     mocks.getTask.mockImplementation((id: string) => (id === 't1' ? task : undefined));
     expect(await invoke('task:lastActive', ['t1', 'gone'])).toEqual({
       success: true,
