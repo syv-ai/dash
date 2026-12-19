@@ -169,19 +169,10 @@ export class TelemetryService {
 
       if (!this.isEnabled()) return;
 
-      this.client = this.createClient();
-
+      this.start();
       this.startPending = true;
       const installed = installedUpdate(lastVersion, version);
       if (installed) this.capture(installed.event, installed.properties);
-      this.checkDailyActiveUser();
-      this.dailyTimer = setInterval(() => {
-        this.checkDailyActiveUser();
-        this.checkUsageSnapshot();
-      }, DAILY_CHECK_MS);
-      this.dailyTimer.unref?.();
-      this.activeTimer = setInterval(() => this.tickActive(), ACTIVE_TICK_MS);
-      this.activeTimer.unref?.();
     } catch {
       // Telemetry must never crash the app
     }
@@ -293,10 +284,7 @@ export class TelemetryService {
         this.capture('app_closed');
       }
 
-      if (this.dailyTimer) clearInterval(this.dailyTimer);
-      if (this.activeTimer) clearInterval(this.activeTimer);
-      this.dailyTimer = null;
-      this.activeTimer = null;
+      this.stopTimers();
       await this.client.shutdown(SHUTDOWN_TIMEOUT_MS);
       this.client = null;
     } catch {
@@ -320,9 +308,10 @@ export class TelemetryService {
       this.config.enabled = enabled;
       this.writeConfig(this.config);
 
-      if (enabled && !this.client && this.isEnabled()) {
-        this.client = this.createClient();
+      if (enabled && this.isEnabled()) {
+        this.start();
       } else if (!enabled && this.client) {
+        this.stopTimers();
         this.client.shutdown().catch(() => {});
         this.client = null;
       }
@@ -337,6 +326,28 @@ export class TelemetryService {
       envDisabled: process.env.TELEMETRY_ENABLED === 'false',
       realData: this.realData() !== 'off',
     };
+  }
+
+  /** The client, the day's daily-active and the timers, once: at launch or as
+   *  telemetry is turned on mid-run. */
+  private start(): void {
+    if (this.client) return;
+    this.client = this.createClient();
+    this.checkDailyActiveUser();
+    this.dailyTimer = setInterval(() => {
+      this.checkDailyActiveUser();
+      this.checkUsageSnapshot();
+    }, DAILY_CHECK_MS);
+    this.dailyTimer.unref?.();
+    this.activeTimer = setInterval(() => this.tickActive(), ACTIVE_TICK_MS);
+    this.activeTimer.unref?.();
+  }
+
+  private stopTimers(): void {
+    if (this.dailyTimer) clearInterval(this.dailyTimer);
+    if (this.activeTimer) clearInterval(this.activeTimer);
+    this.dailyTimer = null;
+    this.activeTimer = null;
   }
 
   private getConfigPath(): string {

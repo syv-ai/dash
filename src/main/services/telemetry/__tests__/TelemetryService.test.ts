@@ -435,6 +435,57 @@ describe('opting in and out', () => {
     expect(telemetry.capture('task_created')).toBe(false);
   });
 
+  it('turned on mid-run, sends the daily-active and starts the daily and active-minute timers', () => {
+    vi.useFakeTimers();
+    try {
+      writeConfig(false);
+      const telemetry = service();
+      telemetry.initialize();
+      expect(vi.getTimerCount()).toBe(0);
+
+      telemetry.setEnabled(true);
+      expect(events()).toEqual(['daily_active_user']);
+      expect(vi.getTimerCount()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('turned off mid-run, stops the timers and counts no more active minutes', () => {
+    vi.useFakeTimers();
+    try {
+      writeConfig(true);
+      const telemetry = service();
+      telemetry.initialize();
+      telemetry.setEnabled(false);
+      telemetry.setUsageSource({
+        counts: () => ({ projects: 0, openTasks: 0 }),
+        isForeground: () => true,
+      });
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(3 * 60_000);
+      expect(configOnDisk().usage).toMatchObject({ current: { activeMinutes: 0 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps one set of timers however often it is toggled', () => {
+    vi.useFakeTimers();
+    try {
+      writeConfig(false);
+      const telemetry = service();
+      telemetry.initialize();
+      telemetry.setEnabled(true);
+      telemetry.setEnabled(true);
+      telemetry.setEnabled(false);
+      telemetry.setEnabled(true);
+      expect(vi.getTimerCount()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('saves the choice in a dev run but starts no client there', () => {
     writeConfig(false);
     env.isPackaged = false;
