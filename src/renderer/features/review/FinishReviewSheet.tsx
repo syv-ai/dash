@@ -77,7 +77,7 @@ export function FinishReviewSheet(props: Props) {
   // Read when a close is asked for, which can come before a re-render.
   const posting = useRef(false);
   return (
-    <Dialog size="nav" onClose={props.onClose} canClose={() => !posting.current}>
+    <Dialog size="wide" onClose={props.onClose} canClose={() => !posting.current}>
       <Sheet {...props} posting={posting} />
     </Dialog>
   );
