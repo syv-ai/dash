@@ -70,6 +70,17 @@ export function useNow(periodMs: number): number {
   return now;
 }
 
+/** Whether the time `at` (epoch ms) has come; false for null. Re-renders once,
+ *  at `at`, rather than ticking towards it. */
+export function usePassed(at: number | null): boolean {
+  const [passed, setPassed] = useState<number | null>(null);
+  useEffect(() => {
+    if (at === null) return;
+    return clock.after(Math.max(0, at - clock.now()), () => setPassed(at));
+  }, [at]);
+  return at !== null && passed === at;
+}
+
 /**
  * Whether this window loaded less than `windowMs` ago; it turns false once, on
  * time: the deadline for a placeholder whose value may never come.

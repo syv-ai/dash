@@ -21,6 +21,7 @@ export type { Release } from './watch';
 export {
   useMinuteClock,
   useNow,
+  usePassed,
   useResource,
   useSettledTrack,
   useStartupWindow,

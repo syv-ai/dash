@@ -3,7 +3,7 @@ import {
   HELD_LIMIT_MS,
   mountedWith,
   srcdocNavigation,
-  stalled,
+  stallDeadline,
   type SrcdocEvent,
 } from '../srcdocNavigation';
 
@@ -51,8 +51,7 @@ describe('srcdocNavigation', () => {
 
   it('makes a new frame with the held document once a load has not come in time', () => {
     const held = run('a', [want('b', 1000), want('c', 3000)]);
-    expect(stalled(held, 1000 + HELD_LIMIT_MS - 1)).toBe(false);
-    expect(stalled(held, 1000 + HELD_LIMIT_MS)).toBe(true);
+    expect(stallDeadline(held)).toBe(1000 + HELD_LIMIT_MS);
 
     expect(srcdocNavigation(held, { type: 'stalled' })).toMatchObject({
       given: 'c',
@@ -64,7 +63,8 @@ describe('srcdocNavigation', () => {
 
   it('never stalls with nothing held', () => {
     const loading = mountedWith('a');
-    expect(stalled(loading, Number.MAX_SAFE_INTEGER)).toBe(false);
+    expect(stallDeadline(loading)).toBeNull();
+    expect(stallDeadline(run('a', [loaded]))).toBeNull();
     expect(srcdocNavigation(loading, { type: 'stalled' })).toBe(loading);
   });
 });

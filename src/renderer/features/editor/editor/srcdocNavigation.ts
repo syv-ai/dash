@@ -37,9 +37,9 @@ export function mountedWith(doc: string): SrcdocState {
   return { given: doc, latest: doc, loading: true, heldSince: null, frame: 0 };
 }
 
-/** Whether a document has waited on a load past `HELD_LIMIT_MS` at `now`. */
-export function stalled(state: SrcdocState, now: number): boolean {
-  return state.heldSince !== null && now - state.heldSince >= HELD_LIMIT_MS;
+/** When a held document's load counts as stalled, or null when nothing is held. */
+export function stallDeadline(state: SrcdocState): number | null {
+  return state.heldSince === null ? null : state.heldSince + HELD_LIMIT_MS;
 }
 
 const give = (state: SrcdocState, doc: string, frame = state.frame): SrcdocState => ({
