@@ -641,13 +641,13 @@ export class TaskSessionService {
         // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Claude
         // Code fires no hook for it, so this keystroke is the only instant
         // signal that the turn is over. See ActivityMonitor.setInterrupted().
-        onInput: taskId
-          ? (data) => {
-              if (data === '\x1b' || data === '\x03') {
-                activityMonitor.setInterrupted(taskId, data === '\x03' ? 'ctrl-c' : 'escape');
-              }
-            }
-          : undefined,
+        // The remote-control watcher hears a `/remote-control` typed by hand.
+        onInput: (data) => {
+          remoteControlService.onPtyInput(id, data);
+          if (taskId && (data === '\x1b' || data === '\x03')) {
+            activityMonitor.setInterrupted(taskId, data === '\x03' ? 'ctrl-c' : 'escape');
+          }
+        },
         // The client exited (Esc out of agent view, Ctrl+Z, or the session
         // process went away). The session and its activity entry live on; only
         // the client-side registrations go.
