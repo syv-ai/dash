@@ -4,10 +4,10 @@ import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { projectContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { buildSourceCommand, GitService, RemoteError } from '@main/services/git';
+import { buildSourceCommand, initGitRepo, RemoteError } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
-import { TaskService } from '@main/services/tasks';
+import { archiveProject, deleteProject, restoreProject } from '@main/services/tasks';
 import {
   expandUserPath,
   inspectPath,
@@ -28,9 +28,9 @@ export function registerProjectIpc(): void {
       return saved;
     },
 
-    'project:delete': (_event, id, options) => TaskService.deleteProject(id, options),
-    'project:archive': (_event, id) => TaskService.archiveProject(id),
-    'project:restore': (_event, id) => TaskService.restoreProject(id),
+    'project:delete': (_event, id, options) => deleteProject(id, options),
+    'project:archive': (_event, id) => archiveProject(id),
+    'project:restore': (_event, id) => restoreProject(id),
 
     // What a path typed into the New Project dialog is: a repo, a folder, a folder
     // to create, or part of a project already.
@@ -57,7 +57,7 @@ export function registerProjectIpc(): void {
       const name = uniqueFolderName(parentDir, args.name.trim() || 'project');
       const dest = join(parentDir, name);
       mkdirSync(dest, { recursive: true });
-      if (args.initGit) await GitService.init(dest);
+      if (args.initGit) await initGitRepo(dest);
       return { path: dest, name };
     },
   });

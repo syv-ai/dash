@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseWorktreeList } from '../GitService';
+import { parseWorktreeList } from '../gitBranches';
 
 /**
  * `git worktree list --porcelain` prints one stanza per worktree, blank-line

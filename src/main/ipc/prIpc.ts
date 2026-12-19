@@ -8,7 +8,7 @@ import {
   prsForCheckout,
   writeCiReport,
 } from '@main/services/review';
-import { GitService } from '@main/services/git';
+import { getCheckedOutBranches } from '@main/services/git';
 import { declaredDefaultBranch } from '@main/services/projects';
 import { knownProject } from './known';
 
@@ -38,7 +38,7 @@ export function registerPrIpc(): void {
       const branch = await adapter.prepareBranch(ctx, args);
       // The head may already be checked out (a prior task on this PR). The
       // modal blocks a worktree-existing checkout on it, same as any branch.
-      const checkedOut = (await GitService.getCheckedOutBranches(args.cwd)).has(branch);
+      const checkedOut = (await getCheckedOutBranches(args.cwd)).has(branch);
       return { branch, checkedOut };
     },
 

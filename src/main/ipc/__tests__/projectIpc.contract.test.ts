@@ -22,19 +22,20 @@ vi.mock('child_process', () => ({ execFile: mocks.execFile }));
 vi.mock('@main/services/git/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
 }));
-vi.mock('@main/services/git/GitService', () => ({ GitService: { init: mocks.gitInit } }));
+vi.mock('@main/services/git/gitRepo', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  initGitRepo: mocks.gitInit,
+}));
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
   TelemetryService: { capture: mocks.capture },
 }));
-vi.mock('@main/services/tasks/TaskService', () => ({
-  TaskService: {
-    deleteProject: mocks.deleteProject,
-    archiveProject: mocks.archiveProject,
-    restoreProject: mocks.restoreProject,
-  },
+vi.mock('@main/services/tasks/taskLifecycle', () => ({
+  deleteProject: mocks.deleteProject,
+  archiveProject: mocks.archiveProject,
+  restoreProject: mocks.restoreProject,
 }));
 vi.mock('@main/services/projects/projectSourcePaths', async (actual) => ({
   ...(await actual<object>()),
@@ -152,7 +153,7 @@ describe('projectIpc contract', () => {
     expect(fs.existsSync(path.join(tmp, 'x'))).toBe(false);
   });
 
-  it('project:createEmpty delegates to expandUserPath and GitService.init', async () => {
+  it('project:createEmpty delegates to expandUserPath and initGitRepo', async () => {
     expect(
       await invoke('project:createEmpty', { parentDir: tmp, name: ' app ', initGit: true }),
     ).toEqual({ success: true, data: { path: path.join(tmp, 'app'), name: 'app' } });
@@ -172,7 +173,7 @@ describe('projectIpc contract', () => {
     expect(mocks.capture).toHaveBeenCalledOnce();
   });
 
-  it('project:archive and project:restore hand the project to TaskService', async () => {
+  it('project:archive and project:restore hand the project to the task lifecycle', async () => {
     mocks.archiveProject.mockResolvedValue(undefined);
     expect(await invoke('project:archive', 'p1')).toEqual({ success: true });
     expect(mocks.archiveProject).toHaveBeenCalledWith('p1');

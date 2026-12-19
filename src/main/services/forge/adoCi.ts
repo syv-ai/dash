@@ -97,7 +97,7 @@ export function adoLogStartLine(logs: unknown, logId: number, tail = 400): numbe
 }
 
 /** The build a check links to (`…/_build/results?buildId=N`, as
- *  `AzureDevOpsService.getPullRequestChecks` links a build policy), else null. */
+ *  `getAdoPullRequestChecks` links a build policy), else null. */
 export function adoBuildIdOf(url: string | null): number | null {
   const m = url ? /\/_build\/results\?(?:.*&)?buildId=(\d+)/.exec(url) : null;
   return m ? Number(m[1]) : null;

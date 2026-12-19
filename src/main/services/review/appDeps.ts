@@ -1,8 +1,8 @@
 import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
-import { ConnectionConfigService } from '@main/services/forge';
-import { GitService, hasGit } from '@main/services/git';
+import { connectionConfigService } from '@main/services/forge';
+import { getCurrentBranch, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
 import {
   prContextForProjectWith,
@@ -15,7 +15,7 @@ import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './review
 
 const appPrContextDeps: PrContextDeps = {
   getProject: (id) => DatabaseService.getProjects().find((p) => p.id === id),
-  getAdoAccess: (projectId, remote) => ConnectionConfigService.getAdoAccess(projectId, remote),
+  getAdoAccess: (projectId, remote) => connectionConfigService.getAdoAccess(projectId, remote),
 };
 
 /** The forge adapter and context for project `projectId`'s PRs, called from checkout `cwd`. */
@@ -38,9 +38,7 @@ export function prProviderForProject(projectId: string): PrProvider | null {
 async function appRelevantPrs(taskId: string): Promise<RelevantPrs> {
   const task = DatabaseService.getTask(taskId);
   if (!task) throw new Error('Unknown task');
-  const branch = hasGit(task.path)
-    ? ((await GitService.getBranch(task.path)) ?? task.branch)
-    : null;
+  const branch = hasGit(task.path) ? ((await getCurrentBranch(task.path)) ?? task.branch) : null;
   const { adapter, ctx } = prContextFor(task.projectId, task.path);
   return listRelevantPrs((filter) => adapter.list(ctx, filter), branch);
 }

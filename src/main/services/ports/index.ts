@@ -8,7 +8,7 @@ export { detectPortsNeed } from './portsHeuristic';
 export { buildPortsSetupPrompt } from './portsSetupPrompt';
 export { ServiceRunner } from './ServiceRunner';
 export type { OpResult } from './ServiceRunner';
-export { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
+export { getTaskPortEnv, getTaskPorts, getWorktreePortEnv, setupTaskPorts } from './taskPorts';
 
 /** Drop what ports holds for a task being deleted, its liveness probes and its config watch, which no later hold re-arms. */
 export function forgetPortsTask(taskId: string): void {

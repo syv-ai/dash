@@ -6,7 +6,7 @@ export interface PathFacts {
   path: string;
   exists: boolean;
   isDirectory: boolean;
-  /** It has a `.git` (as `GitService.detectRepo` decides). */
+  /** It has a `.git` (as `detectRepo` decides). */
   isGitRepo: boolean;
   parentExists: boolean;
   /** The Dash project the path is, is inside, or is a worktree of. */

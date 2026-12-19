@@ -2,36 +2,43 @@ import { adoContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
 import { IpcError } from './validate';
 import { DatabaseService } from '@main/db';
-import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
+import {
+  connectionConfigService,
+  getAdoTenant,
+  forgetAdoCliAnswers,
+  hasAdoCredential,
+  searchAdoWorkItems,
+  testAdoConnection,
+} from '@main/services/forge';
 
 /** How Dash reaches the project's Azure DevOps (`getAdoAccess`, from its remote). */
 function accessOf(projectId: string) {
   const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote ?? null;
-  return ConnectionConfigService.getAdoAccess(projectId, remote);
+  return connectionConfigService.getAdoAccess(projectId, remote);
 }
 
 export function registerAdoIpc(): void {
   implement(adoContract, {
-    'ado:connectionsWritable': () => ConnectionConfigService.writable(),
+    'ado:connectionsWritable': () => connectionConfigService.writable(),
 
     'ado:checkConfigured': async (_event, projectId, afresh) => {
-      if (afresh) AzureDevOpsService.forgetCliAnswers();
+      if (afresh) forgetAdoCliAnswers();
       const access = accessOf(projectId);
-      return !!access && (await AzureDevOpsService.hasCredential(access));
+      return !!access && (await hasAdoCredential(access));
     },
 
     'ado:azTenant': async (_event, projectId) => {
       const access = accessOf(projectId);
-      return access?.auth.kind === 'az' ? await AzureDevOpsService.tenantOf(access) : null;
+      return access?.auth.kind === 'az' ? await getAdoTenant(access) : null;
     },
 
     'ado:testConnection': async (_event, config, projectId) => {
-      const { organizationUrl, project, pat } = ConnectionConfigService.withSavedPat(
+      const { organizationUrl, project, pat } = connectionConfigService.withSavedPat(
         config,
         projectId,
       );
       // A failure rejects with a message naming what to fix (PAT, project, network).
-      await AzureDevOpsService.testConnection({
+      await testAdoConnection({
         organizationUrl,
         project,
         auth: { kind: 'pat', pat },
@@ -40,14 +47,14 @@ export function registerAdoIpc(): void {
     },
 
     'ado:saveConfig': (_event, config, projectId) =>
-      ConnectionConfigService.saveAdoConfig(config, projectId),
-    'ado:getConfig': (_event, projectId) => ConnectionConfigService.getAdoConnection(projectId),
-    'ado:removeConfig': (_event, projectId) => ConnectionConfigService.removeAdoConfig(projectId),
+      connectionConfigService.saveAdoConfig(config, projectId),
+    'ado:getConfig': (_event, projectId) => connectionConfigService.getAdoConnection(projectId),
+    'ado:removeConfig': (_event, projectId) => connectionConfigService.removeAdoConfig(projectId),
 
     'ado:searchWorkItems': (_event, query, projectId) => {
       const access = accessOf(projectId);
       if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
-      return AzureDevOpsService.searchWorkItems(access, query);
+      return searchAdoWorkItems(access, query);
     },
   });
 }

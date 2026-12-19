@@ -1,18 +1,18 @@
 import type { PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
-import { GitService } from '@main/services/git';
+import { getCurrentBranch, headHasMovedPast } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
 
 /** The git reads `prsForCheckout` makes; the app's by default. */
 export interface CheckoutGit {
   getBranch(cwd: string): Promise<string | null>;
-  hasMovedPast(cwd: string, sha: string): Promise<boolean>;
+  headHasMovedPast(cwd: string, sha: string): Promise<boolean>;
 }
 
 const appGit: CheckoutGit = {
-  getBranch: (cwd) => GitService.getBranch(cwd),
-  hasMovedPast: (cwd, sha) => GitService.hasMovedPast(cwd, sha),
+  getBranch: (cwd) => getCurrentBranch(cwd),
+  headHasMovedPast: (cwd, sha) => headHasMovedPast(cwd, sha),
 };
 
 /** The forge to ask about a checkout, resolved only once there is a branch to ask about. */
@@ -43,5 +43,5 @@ export async function prsForCheckout(
     ? (await adapter.prsFrom(ctx, fork.headRefName)).filter((p) => p.number === fork.number)
     : [];
   const prs = forks.length > 0 ? forks : await adapter.prsFrom(ctx, branch);
-  return relevantPrs(prs, (sha) => git.hasMovedPast(cwd, sha));
+  return relevantPrs(prs, (sha) => git.headHasMovedPast(cwd, sha));
 }

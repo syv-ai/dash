@@ -3,7 +3,9 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { GitService } from '../GitService';
+import { streamGitCommit } from '../gitCommit';
+import { stageFiles, unstageFiles } from '../gitIndex';
+import { getGitStatus } from '../gitStatus';
 
 /** Real git: a clone one commit ahead of its upstream and one behind it. */
 let root: string;
@@ -17,7 +19,7 @@ const git = (cwd: string, ...args: string[]) =>
 const write = (file: string, body: string) => fs.writeFileSync(path.join(clone, file), body);
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}\n`).join('');
 const fileIn = async (cwd: string, p: string, staged: boolean) =>
-  (await GitService.getStatus(cwd)).files.find((f) => f.path === p && f.staged === staged);
+  (await getGitStatus(cwd)).files.find((f) => f.path === p && f.staged === staged);
 
 beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-status-'));
@@ -29,7 +31,7 @@ beforeAll(() => {
   git(remote, 'add', 'a.txt');
   git(remote, 'commit', '-q', '-m', 'base');
   git(root, 'clone', '-q', remote, clone);
-  // GitService's own commits carry no `-c` identity, and a fresh machine (a CI
+  // streamGitCommit's commits carry no `-c` identity, and a fresh machine (a CI
   // runner) has none in its global config.
   git(clone, 'config', 'user.name', 't');
   git(clone, 'config', 'user.email', 't@t');
@@ -42,9 +44,9 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-describe('GitService.getStatus', () => {
+describe('getGitStatus', () => {
   it('reads the branch, HEAD, upstream and ahead/behind from one status', async () => {
-    expect(await GitService.getStatus(clone)).toEqual({
+    expect(await getGitStatus(clone)).toEqual({
       branch: 'main',
       headSha: git(clone, 'rev-parse', 'HEAD'),
       hasUpstream: true,
@@ -65,7 +67,7 @@ describe('GitService.getStatus', () => {
   it('counts staged changes apart from the worktree ones', async () => {
     git(clone, 'add', 'a.txt');
     write('a.txt', lines(2));
-    const status = await GitService.getStatus(clone);
+    const status = await getGitStatus(clone);
     expect(status.files.find((f) => f.staged)).toMatchObject({ additions: 6, deletions: 0 });
     expect(status.files.find((f) => !f.staged)).toMatchObject({ additions: 0, deletions: 7 });
     git(clone, 'reset', '-q', '--hard');
@@ -88,14 +90,14 @@ describe('GitService.getStatus', () => {
     const later = new Date(Date.now() + 5000);
     fs.utimesSync(path.join(clone, 'a.txt'), later, later);
     const before = fs.readFileSync(index);
-    await GitService.getStatus(clone);
+    await getGitStatus(clone);
     expect(fs.readFileSync(index).equals(before)).toBe(true);
   });
 
   it('reads a linked worktree, whose branch tracks nothing', async () => {
     const wt = path.join(root, 'wt');
     git(clone, 'worktree', 'add', '-q', '-b', 'side', wt);
-    expect(await GitService.getStatus(wt)).toMatchObject({
+    expect(await getGitStatus(wt)).toMatchObject({
       branch: 'side',
       hasUpstream: false,
       upstream: null,
@@ -106,7 +108,7 @@ describe('GitService.getStatus', () => {
 
   it('has no branch or upstream on a detached HEAD', async () => {
     git(clone, 'checkout', '-q', '--detach');
-    expect(await GitService.getStatus(clone)).toMatchObject({
+    expect(await getGitStatus(clone)).toMatchObject({
       branch: null,
       headSha: git(clone, 'rev-parse', 'HEAD'),
       hasUpstream: false,
@@ -117,7 +119,7 @@ describe('GitService.getStatus', () => {
 
   it('is empty outside a repository', async () => {
     const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-plain-'));
-    expect(await GitService.getStatus(plain)).toEqual({
+    expect(await getGitStatus(plain)).toEqual({
       branch: null,
       headSha: null,
       hasUpstream: false,
@@ -130,14 +132,14 @@ describe('GitService.getStatus', () => {
   });
 });
 
-describe('GitService.stageFiles', () => {
+describe('stageFiles', () => {
   it("fails with git's reason when the index is locked", async () => {
     write('a.txt', lines(4));
     const lock = path.join(clone, '.git', 'index.lock');
     fs.writeFileSync(lock, '');
     try {
       // An IpcError: expected contention, which `handle` doesn't report.
-      await expect(GitService.stageFiles(clone, ['a.txt'])).rejects.toMatchObject({
+      await expect(stageFiles(clone, ['a.txt'])).rejects.toMatchObject({
         name: 'IpcError',
         code: 'BUSY',
         message: expect.stringMatching(/^Unable to create '.*index\.lock': File exists\.$/),
@@ -154,7 +156,7 @@ describe('an empty file list is no file, never all', () => {
     write('a.txt', lines(4));
     git(clone, 'add', 'a.txt');
     try {
-      await GitService.unstageFiles(clone, []);
+      await unstageFiles(clone, []);
       expect(await fileIn(clone, 'a.txt', true)).toBeDefined();
     } finally {
       git(clone, 'reset', '-q', '--hard');
@@ -164,7 +166,7 @@ describe('an empty file list is no file, never all', () => {
   it('stageFiles with none leaves a modified file unstaged', async () => {
     write('a.txt', lines(4));
     try {
-      await GitService.stageFiles(clone, []);
+      await stageFiles(clone, []);
       expect(await fileIn(clone, 'a.txt', true)).toBeUndefined();
       expect(await fileIn(clone, 'a.txt', false)).toBeDefined();
     } finally {
@@ -173,7 +175,7 @@ describe('an empty file list is no file, never all', () => {
   });
 });
 
-describe('GitService.commitStreamed', () => {
+describe('streamGitCommit', () => {
   it("runs the repo's hooks without the reads' lock and refresh settings", async () => {
     const seen = path.join(root, 'hook-env');
     const hook = path.join(clone, '.git', 'hooks', 'pre-commit');
@@ -183,9 +185,9 @@ describe('GitService.commitStreamed', () => {
       { mode: 0o755 },
     );
     try {
-      await GitService.getStatus(clone);
+      await getGitStatus(clone);
       const exit = await new Promise<number | null>((resolve) =>
-        GitService.commitStreamed(
+        streamGitCommit(
           clone,
           'hooked',
           { allowEmpty: true },

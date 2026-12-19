@@ -9,7 +9,7 @@ export interface TaskChangedEvent {
  * "A project's tasks changed" (created, archived, restored, deleted), for
  * listeners in main (`taskEvents.on('task-changed', …)`) and the renderer
  * (`task:changed`), which reloads that project's task list. Whatever changes
- * a task's row or view emits it (TaskService, the task handlers, a session
+ * a task's row or view emits it (the task lifecycle, the task handlers, a session
  * start that finds an env value unreadable), so a task created by the control
  * API shows up in the sidebar without anyone opening it.
  */

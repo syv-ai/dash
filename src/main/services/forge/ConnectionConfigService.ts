@@ -11,7 +11,7 @@ import {
   keychainAvailable,
   secretsWritable,
 } from '@main/utils/keychain';
-import type { AdoAccess } from './AzureDevOpsService';
+import type { AdoAccess } from './adoApi';
 
 interface StoredAdoEntry {
   organizationUrl: string;
@@ -34,23 +34,63 @@ interface Kept {
 
 const CONFIG_FILE = 'config.json';
 
+/** Where a secret may be kept, and its encryption. */
+export interface Keychain {
+  /** Whether a secret may go to disk encrypted. */
+  available(): boolean;
+  /** Whether this run may write secrets at all. */
+  writable(): boolean;
+  encrypt(text: string): string;
+  /** The secret, or null when this build can't decrypt it. */
+  decrypt(blob: string): string | null;
+}
+
+/** What the service needs outside itself. */
+export interface ConnectionConfigServiceDeps {
+  /** Where the saved connections live. */
+  configPath?: () => string;
+  keychain?: Keychain;
+  /** Whether this is a packaged build, which never redirects Azure DevOps. */
+  isPackaged?: () => boolean;
+}
+
+const electronKeychain: Keychain = {
+  available: keychainAvailable,
+  writable: secretsWritable,
+  encrypt: encryptSecret,
+  decrypt: decryptSecret,
+};
+
+/**
+ * The projects' Azure DevOps connections: encrypted in `config.json`, or,
+ * without a keychain, in memory for this run.
+ *
+ * @internal exported for its tests; the app uses `connectionConfigService`.
+ */
 export class ConnectionConfigService {
   /** Connections saved where there is no keychain: kept for this run only, never written. */
-  private static readonly session = new Map<string, AzureDevOpsConfig>();
+  private readonly session = new Map<string, AzureDevOpsConfig>();
+
+  private readonly configPath: () => string;
+  private readonly keychain: Keychain;
+  private readonly isPackaged: () => boolean;
+
+  constructor(deps: ConnectionConfigServiceDeps = {}) {
+    // Read when used: the app's instance is built as this module loads.
+    this.configPath = deps.configPath ?? (() => path.join(app.getPath('userData'), CONFIG_FILE));
+    this.keychain = deps.keychain ?? electronKeychain;
+    this.isPackaged = deps.isPackaged ?? (() => app.isPackaged);
+  }
 
   /** Whether this run may change the saved connections: not a dev run on the
    *  installed app's data (`--real-data`), whose tokens it must leave as they are. */
-  static writable(): boolean {
-    return secretsWritable();
+  writable(): boolean {
+    return this.keychain.writable();
   }
 
-  private static getConfigPath(): string {
-    return path.join(app.getPath('userData'), CONFIG_FILE);
-  }
-
-  private static readConfig(): StoredConfig {
+  private readConfig(): StoredConfig {
     try {
-      const configPath = this.getConfigPath();
+      const configPath = this.configPath();
       if (fs.existsSync(configPath)) {
         return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       }
@@ -60,7 +100,7 @@ export class ConnectionConfigService {
     return {};
   }
 
-  private static writeConfig(config: StoredConfig): void {
+  private writeConfig(config: StoredConfig): void {
     // A dev run on the installed app's data writes none of its tokens: this
     // build's safeStorage key isn't the installed app's, so a token it wrote
     // would stop decrypting there.
@@ -71,10 +111,10 @@ export class ConnectionConfigService {
       );
     }
     // Atomic: a torn write would read as {} and the next save drop every other project.
-    writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
+    writeFileAtomic(this.configPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
   }
 
-  private static writeEntry(projectId: string, entry: StoredAdoEntry | null): void {
+  private writeEntry(projectId: string, entry: StoredAdoEntry | null): void {
     const config = this.readConfig();
     if (entry) {
       config.ado = { ...config.ado, [projectId]: entry };
@@ -89,16 +129,13 @@ export class ConnectionConfigService {
 
   /** Keeps `config` where this machine can: encrypted on disk, or in memory
    *  for this run (and off disk) without a keychain. */
-  private static keep(
-    projectId: string,
-    config: AzureDevOpsConfig,
-  ): Exclude<AdoTokenKept, 'unreadable'> {
-    if (keychainAvailable()) {
+  private keep(projectId: string, config: AzureDevOpsConfig): Exclude<AdoTokenKept, 'unreadable'> {
+    if (this.keychain.available()) {
       this.session.delete(projectId);
       this.writeEntry(projectId, {
         organizationUrl: config.organizationUrl,
         project: config.project,
-        encryptedPat: encryptSecret(config.pat),
+        encryptedPat: this.keychain.encrypt(config.pat),
         patStorage: 'safeStorage',
       });
       return 'keychain';
@@ -110,7 +147,7 @@ export class ConnectionConfigService {
 
   /** The project's connection as kept now. An entry from before `patStorage`
    *  was recorded reads as unreadable, for the person to connect again. */
-  private static read(projectId: string): Kept | null {
+  private read(projectId: string): Kept | null {
     const kept = this.session.get(projectId);
     if (kept) {
       const { organizationUrl, project, pat } = kept;
@@ -118,7 +155,7 @@ export class ConnectionConfigService {
     }
     const entry = this.readConfig().ado?.[projectId];
     if (!entry) return null;
-    const pat = entry.patStorage ? decryptSecret(entry.encryptedPat) : null;
+    const pat = entry.patStorage ? this.keychain.decrypt(entry.encryptedPat) : null;
     return {
       connection: {
         organizationUrl: entry.organizationUrl,
@@ -132,7 +169,7 @@ export class ConnectionConfigService {
 
   /** The project's saved connection and where its PAT is kept, without the
    *  PAT (what the renderer may see), or null when it has none. */
-  static getAdoConnection(projectId: string): AdoConnection | null {
+  getAdoConnection(projectId: string): AdoConnection | null {
     return this.read(projectId)?.connection ?? null;
   }
 
@@ -146,7 +183,7 @@ export class ConnectionConfigService {
    * when the saved PAT can't be read: Dash asks for it again rather than
    * switch to az unasked.
    */
-  static getAdoAccess(projectId: string, remote: string | null): AdoAccess | null {
+  getAdoAccess(projectId: string, remote: string | null): AdoAccess | null {
     const kept = this.read(projectId);
     if (kept) {
       if (kept.pat == null) return null;
@@ -156,7 +193,7 @@ export class ConnectionConfigService {
     const fromRemote = remote ? parseAdoRemote(remote) : null;
     if (!fromRemote) return null;
     return {
-      organizationUrl: standInOrigin(fromRemote.organizationUrl),
+      organizationUrl: this.standInOrigin(fromRemote.organizationUrl),
       project: fromRemote.project,
       auth: { kind: 'az' },
     };
@@ -165,7 +202,7 @@ export class ConnectionConfigService {
   /** `config`, a blank PAT meaning the project's saved one (the form never
    *  holds it). Refused when there is none Dash can read, or for another
    *  organization: the token goes only to the host it was saved for. */
-  static withSavedPat(config: AzureDevOpsConfig, projectId: string): AzureDevOpsConfig {
+  withSavedPat(config: AzureDevOpsConfig, projectId: string): AzureDevOpsConfig {
     if (config.pat) return config;
     const saved = this.read(projectId);
     if (!saved?.pat) throw new IpcError('Enter a personal access token.', 'VALIDATION');
@@ -177,7 +214,7 @@ export class ConnectionConfigService {
   }
 
   /** Saves the project's connection (a blank PAT keeps the saved one); says where its PAT is kept. */
-  static saveAdoConfig(
+  saveAdoConfig(
     adoConfig: AzureDevOpsConfig,
     projectId: string,
   ): Exclude<AdoTokenKept, 'unreadable'> {
@@ -189,20 +226,22 @@ export class ConnectionConfigService {
     });
   }
 
-  static removeAdoConfig(projectId: string): void {
+  removeAdoConfig(projectId: string): void {
     this.session.delete(projectId);
     this.writeEntry(projectId, null);
   }
+
+  /**
+   * `organizationUrl` (a dev.azure.com one, from a remote) at the stand-in
+   * Azure DevOps `DASH_ADO_ORIGIN` names, in a dev run only: the smoke
+   * fixture's, so its signed-in `az` stub's token goes nowhere real. A saved
+   * PAT is never redirected.
+   */
+  private standInOrigin(organizationUrl: string): string {
+    const origin = process.env.DASH_ADO_ORIGIN;
+    if (!origin || this.isPackaged()) return organizationUrl;
+    return organizationUrl.replace(/^https:\/\/dev\.azure\.com/, origin.replace(/\/+$/, ''));
+  }
 }
 
-/**
- * `organizationUrl` (a dev.azure.com one, from a remote) at the stand-in
- * Azure DevOps `DASH_ADO_ORIGIN` names, in a dev run only: the smoke
- * fixture's, so its signed-in `az` stub's token goes nowhere real. A saved
- * PAT is never redirected.
- */
-function standInOrigin(organizationUrl: string): string {
-  const origin = process.env.DASH_ADO_ORIGIN;
-  if (!origin || app.isPackaged) return organizationUrl;
-  return organizationUrl.replace(/^https:\/\/dev\.azure\.com/, origin.replace(/\/+$/, ''));
-}
+export const connectionConfigService = new ConnectionConfigService();

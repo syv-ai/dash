@@ -1,7 +1,7 @@
 /**
  * A task's own environment variables (Task settings → Environment, dashctl
  * `--env KEY=VALUE`): which keys it may set, and why not. Pure, so every way
- * in checks with the same rules: the task dialogs (IPC), TaskService and the
+ * in checks with the same rules: the task dialogs (IPC), the task lifecycle and the
  * control API.
  *
  * Two levels. Every caller is refused the keys Dash or Claude Code's sign-in

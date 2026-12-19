@@ -1,4 +1,4 @@
-import { autoUpdater, type UpdateInfo, type ProgressInfo } from 'electron-updater';
+import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { app, powerMonitor } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
 import { IpcError } from '@main/utils/errors';
@@ -17,34 +17,15 @@ import { UpdateTelemetry } from './autoUpdateTelemetry';
 import type { TelemetryEvent } from '@main/services/telemetry';
 import { TelemetryService } from '@main/services/telemetry';
 
-/**
- * electron-updater for Dash: updates download on their own and install on
- * quit; the renderer gets the whole status on one channel (#173).
- */
-
-let checkInterval: ReturnType<typeof setInterval> | null = null;
-let initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
-let status: AutoUpdateStatus = initialStatus(false);
-let listening = false;
-let telemetry: UpdateTelemetry | null = null;
-
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const INITIAL_DELAY_MS = 10 * 1000; // 10 seconds
 const LOG_MAX_BYTES = 512 * 1024;
 
-function getPreferencePath(): string {
-  return join(app.getPath('userData'), 'update-preferences.json');
-}
-
-function getLogPath(): string {
-  return join(app.getPath('userData'), 'logs', 'updater.log');
-}
-
-/** Append one line to <userData>/logs/updater.log, trimming it when it grows. */
-function writeLog(level: string, message: string): void {
+/** Append one line to `<dir>/updater.log`, trimming it when it grows. */
+function writeLog(dir: string, level: string, message: string): void {
   try {
-    const path = getLogPath();
-    mkdirSync(join(app.getPath('userData'), 'logs'), { recursive: true });
+    const path = join(dir, 'updater.log');
+    mkdirSync(dir, { recursive: true });
     if (existsSync(path) && statSync(path).size > LOG_MAX_BYTES) {
       // Keep the tail: a support case cares about what happened most recently.
       const kept = readFileSync(path, 'utf-8').slice(-LOG_MAX_BYTES / 2);
@@ -56,97 +37,108 @@ function writeLog(level: string, message: string): void {
   }
 }
 
-const fileLogger = {
-  info: (m: unknown) => writeLog('info', String(m)),
-  warn: (m: unknown) => writeLog('warn', String(m)),
-  error: (m: unknown) => writeLog('error', String(m)),
-  debug: (_m: unknown) => {
-    // Dropped: electron-updater's debug stream is far too chatty for a log
-    // the user may be asked to send us.
-  },
-};
+/** Listens for a wake (a window's focus, the machine's resume); returns its removal. */
+export type WakeSubscription = (listener: () => void) => () => void;
 
-/** Fold an updater event into the status and push the result to the renderer. */
-function apply(event: UpdateEvent): void {
-  status = reduce(status, event, Date.now());
-  publish();
-}
-
-/** An update failure: reported (docs/telemetry.md) in the state it happened in, then folded in. */
-function fail(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  send(telemetry?.failed(status.state, err, status.availableVersion));
-  apply({ type: 'error', message });
-  return message;
-}
-
-function send(event: TelemetryEvent | null | undefined): void {
-  if (event) TelemetryService.capture(event.event, event.properties);
-}
-
-function publish(): void {
-  broadcast('autoUpdate:status', status);
-}
-
-/** Refuse the call in a build without the updater (dev, unpackaged, Windows). */
-function requireInitialized(): void {
-  if (!status.initialized) {
-    throw new IpcError('Auto-update not available in this build', 'UNAVAILABLE');
-  }
-}
-
-function clearTimers(): void {
-  if (checkInterval) {
-    clearInterval(checkInterval);
-    checkInterval = null;
-  }
-  if (initialCheckTimer) {
-    clearTimeout(initialCheckTimer);
-    initialCheckTimer = null;
-  }
-}
-
-const onWake = (): void => {
-  // A failure is already in the status (fail()); a background check has no one to answer.
-  AutoUpdateService.checkForUpdates({ source: 'background' }).catch(() => {});
-};
-
-function startTimers(): void {
-  clearTimers();
-  initialCheckTimer = setTimeout(() => {
-    initialCheckTimer = null;
-    onWake();
-  }, INITIAL_DELAY_MS);
-  checkInterval = setInterval(onWake, CHECK_INTERVAL_MS);
-
-  // A laptop that was shut for a week should notice on the way back, not four
-  // hours later. Both are cheap: shouldCheck() holds them to the cooldown.
-  if (!listening) {
-    listening = true;
-    app.on('browser-window-focus', onWake);
-    try {
-      powerMonitor.on('resume', onWake);
-    } catch {
-      // powerMonitor is unavailable before app ready / under tests.
-    }
-  }
-}
-
-function stopListening(): void {
-  if (!listening) return;
-  listening = false;
-  app.removeListener('browser-window-focus', onWake);
+/** electron's: a window's focus, and the machine's resume where powerMonitor is up. */
+const electronWakes: WakeSubscription = (listener) => {
+  app.on('browser-window-focus', listener);
+  let resume = false;
   try {
-    powerMonitor.removeListener('resume', onWake);
+    powerMonitor.on('resume', listener);
+    resume = true;
   } catch {
-    // see startTimers()
+    // powerMonitor is unavailable before app ready.
   }
+  return () => {
+    app.removeListener('browser-window-focus', listener);
+    if (resume) powerMonitor.removeListener('resume', listener);
+  };
+};
+
+/** What of electron-updater the service drives. */
+export type Updater = Pick<
+  AppUpdater,
+  | 'on'
+  | 'removeAllListeners'
+  | 'checkForUpdates'
+  | 'quitAndInstall'
+  | 'autoDownload'
+  | 'autoInstallOnAppQuit'
+  | 'logger'
+>;
+
+/** What the service needs outside itself. */
+export interface AutoUpdateServiceDeps {
+  /** The updater, asked for when first used: reading electron-updater's
+   *  `autoUpdater` builds the platform's updater, which a dev run never needs. */
+  updater?: () => Updater;
+  /** Tells the renderer the whole status. */
+  notify?: (status: AutoUpdateStatus) => void;
+  /** Reports an update event (docs/telemetry.md). */
+  capture?: (event: TelemetryEvent) => void;
+  /** Dash's data folder, where the preference and the updater's log go. */
+  userData?: () => string;
+  /** The running Dash's version, the one an update is reported from. */
+  version?: () => string;
+  /** What starts a check between the timer's. */
+  wakes?: WakeSubscription;
 }
 
+/**
+ * electron-updater for Dash: updates download on their own and install on
+ * quit; the renderer gets the whole status on one channel (#173).
+ *
+ * @internal exported for its tests; the app uses `autoUpdateService`.
+ */
 export class AutoUpdateService {
-  static readPreference(): boolean {
+  private readonly updaterOf: () => Updater;
+  private readonly notify: NonNullable<AutoUpdateServiceDeps['notify']>;
+  private readonly capture: NonNullable<AutoUpdateServiceDeps['capture']>;
+  private readonly userData: () => string;
+  private readonly version: () => string;
+  private readonly wakes: WakeSubscription;
+  private checkInterval: ReturnType<typeof setInterval> | null = null;
+  private initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private status: AutoUpdateStatus = initialStatus(false);
+  private stopWakes: (() => void) | null = null;
+  private telemetry: UpdateTelemetry | null = null;
+
+  constructor(deps: AutoUpdateServiceDeps = {}) {
+    this.updaterOf = deps.updater ?? (() => autoUpdater);
+    this.notify = deps.notify ?? ((status) => broadcast('autoUpdate:status', status));
+    this.capture =
+      deps.capture ?? ((event) => TelemetryService.capture(event.event, event.properties));
+    // Read when used, as the updater is: the app's instance is built as this module loads.
+    this.userData = deps.userData ?? (() => app.getPath('userData'));
+    this.version = deps.version ?? (() => app.getVersion());
+    this.wakes = deps.wakes ?? electronWakes;
+  }
+
+  private get preferencePath(): string {
+    return join(this.userData(), 'update-preferences.json');
+  }
+
+  private readonly log = (level: string, message: string): void =>
+    writeLog(join(this.userData(), 'logs'), level, message);
+
+  private readonly fileLogger = {
+    info: (m: unknown) => this.log('info', String(m)),
+    warn: (m: unknown) => this.log('warn', String(m)),
+    error: (m: unknown) => this.log('error', String(m)),
+    debug: (_m: unknown) => {
+      // Dropped: electron-updater's debug stream is far too chatty for a log
+      // the user may be asked to send us.
+    },
+  };
+
+  private get updater(): Updater {
+    return this.updaterOf();
+  }
+
+  readPreference(): boolean {
     try {
-      const path = getPreferencePath();
+      const path = this.preferencePath;
       if (!existsSync(path)) return true;
       const raw = JSON.parse(readFileSync(path, 'utf-8'));
       return raw?.autoUpdateEnabled !== false;
@@ -155,10 +147,10 @@ export class AutoUpdateService {
     }
   }
 
-  static writePreference(enabled: boolean): void {
+  writePreference(enabled: boolean): void {
     try {
       writeFileSync(
-        getPreferencePath(),
+        this.preferencePath,
         JSON.stringify({ autoUpdateEnabled: enabled }, null, 2),
         'utf-8',
       );
@@ -167,100 +159,172 @@ export class AutoUpdateService {
     }
   }
 
-  static initialize(): void {
-    autoUpdater.removeAllListeners();
-    clearTimers();
+  initialize(): void {
+    const updater = this.updater;
+    updater.removeAllListeners();
+    this.clearTimers();
 
-    status = initialStatus(true);
-    telemetry = new UpdateTelemetry(app.getVersion());
+    this.status = initialStatus(true);
+    this.telemetry = new UpdateTelemetry(this.version());
 
     // A restart loses no work: sessions live under Claude Code's supervisor.
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.logger = fileLogger;
+    updater.autoDownload = true;
+    updater.autoInstallOnAppQuit = true;
+    updater.logger = this.fileLogger;
 
-    autoUpdater.on('update-available', (info: UpdateInfo) => {
-      writeLog('info', `update available: ${info.version}`);
-      send(telemetry?.available(info.version));
-      apply({
+    updater.on('update-available', (info: UpdateInfo) => {
+      this.log('info', `update available: ${info.version}`);
+      this.send(this.telemetry?.available(info.version));
+      this.apply({
         type: 'available',
         version: info.version,
         releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
       });
     });
 
-    autoUpdater.on('update-not-available', () => {
-      apply({ type: 'not-available' });
+    updater.on('update-not-available', () => {
+      this.apply({ type: 'not-available' });
     });
 
-    autoUpdater.on('download-progress', (progress: ProgressInfo) => {
-      apply({ type: 'progress', percent: progress.percent });
+    updater.on('download-progress', (progress: ProgressInfo) => {
+      this.apply({ type: 'progress', percent: progress.percent });
     });
 
-    autoUpdater.on('update-downloaded', () => {
-      writeLog('info', `update downloaded: ${status.availableVersion ?? 'unknown'}`);
-      send(telemetry?.downloaded(status.availableVersion));
-      apply({ type: 'downloaded' });
+    updater.on('update-downloaded', () => {
+      this.log('info', `update downloaded: ${this.status.availableVersion ?? 'unknown'}`);
+      this.send(this.telemetry?.downloaded(this.status.availableVersion));
+      this.apply({ type: 'downloaded' });
     });
 
-    autoUpdater.on('error', (err: Error) => {
-      writeLog('error', `during ${status.state}: ${err?.message || String(err)}`);
-      fail(err);
+    updater.on('error', (err: Error) => {
+      this.log('error', `during ${this.status.state}: ${err?.message || String(err)}`);
+      this.fail(err);
     });
 
-    if (AutoUpdateService.readPreference()) startTimers();
-    publish();
+    if (this.readPreference()) this.startTimers();
+    this.publish();
   }
 
-  static getStatus(): AutoUpdateStatus {
-    return status;
+  getStatus(): AutoUpdateStatus {
+    return this.status;
   }
 
-  static setEnabled(enabled: boolean): void {
-    AutoUpdateService.writePreference(enabled);
+  setEnabled(enabled: boolean): void {
+    this.writePreference(enabled);
     // Uninitialized, it is only persisted: the next packaged launch picks it up.
-    if (!status.initialized) return;
+    if (!this.status.initialized) return;
     if (enabled) {
-      startTimers();
+      this.startTimers();
     } else {
-      clearTimers();
-      stopListening();
+      this.clearTimers();
+      this.stopListening();
     }
   }
 
-  static async checkForUpdates(opts: { source?: 'user' | 'background' } = {}): Promise<void> {
-    requireInitialized();
+  async checkForUpdates(opts: { source?: 'user' | 'background' } = {}): Promise<void> {
+    this.requireInitialized();
     const source = opts.source ?? 'user';
     // Not an error: there is already an update in hand, or we checked a
     // moment ago. The renderer re-reads the status either way.
-    if (!shouldCheck(status, source, Date.now())) return;
-    apply({ type: 'check-started' });
+    if (!shouldCheck(this.status, source, Date.now())) return;
+    this.apply({ type: 'check-started' });
     try {
-      await autoUpdater.checkForUpdates();
+      await this.updater.checkForUpdates();
     } catch (err) {
       // `error` usually fires too, but not for every rejection. An IpcError, as
       // fail() has reported it already and the IPC layer would report it again.
-      throw new IpcError(fail(err), 'UNKNOWN');
+      throw new IpcError(this.fail(err), 'UNKNOWN');
     }
   }
 
-  static quitAndInstall(): void {
-    requireInitialized();
-    if (status.state !== 'ready') throw new IpcError('No update ready to install', 'UNAVAILABLE');
+  quitAndInstall(): void {
+    this.requireInitialized();
+    if (this.status.state !== 'ready') {
+      throw new IpcError('No update ready to install', 'UNAVAILABLE');
+    }
     try {
       // No confirmation dialog: "Restart to update" is the confirmation.
-      writeLog('info', `installing ${status.availableVersion ?? 'update'} and restarting`);
-      autoUpdater.quitAndInstall();
+      this.log('info', `installing ${this.status.availableVersion ?? 'update'} and restarting`);
+      this.updater.quitAndInstall();
     } catch (err) {
       // Reported by fail(), as above.
-      throw new IpcError(fail(err), 'UNKNOWN');
+      throw new IpcError(this.fail(err), 'UNKNOWN');
     }
   }
 
-  static cleanup(): void {
-    clearTimers();
-    stopListening();
-    autoUpdater.removeAllListeners();
-    status = initialStatus(false);
+  /** Stop the checks and drop every listener (quit). */
+  dispose(): void {
+    this.clearTimers();
+    this.stopListening();
+    // Reading the updater builds electron-updater's platform updater: one
+    // never initialized (a dev run, Windows) has no listeners to drop.
+    if (this.status.initialized) this.updater.removeAllListeners();
+    this.status = initialStatus(false);
+  }
+
+  /** Fold an updater event into the status and push the result to the renderer. */
+  private apply(event: UpdateEvent): void {
+    this.status = reduce(this.status, event, Date.now());
+    this.publish();
+  }
+
+  /** An update failure: reported (docs/telemetry.md) in the state it happened in, then folded in. */
+  private fail(err: unknown): string {
+    const message = err instanceof Error ? err.message : String(err);
+    this.send(this.telemetry?.failed(this.status.state, err, this.status.availableVersion));
+    this.apply({ type: 'error', message });
+    return message;
+  }
+
+  private send(event: TelemetryEvent | null | undefined): void {
+    if (event) this.capture(event);
+  }
+
+  private publish(): void {
+    this.notify(this.status);
+  }
+
+  /** Refuse the call in a build without the updater (dev, unpackaged, Windows). */
+  private requireInitialized(): void {
+    if (!this.status.initialized) {
+      throw new IpcError('Auto-update not available in this build', 'UNAVAILABLE');
+    }
+  }
+
+  private clearTimers(): void {
+    if (this.checkInterval) {
+      clearInterval(this.checkInterval);
+      this.checkInterval = null;
+    }
+    if (this.initialCheckTimer) {
+      clearTimeout(this.initialCheckTimer);
+      this.initialCheckTimer = null;
+    }
+  }
+
+  // A field, not a method: the listeners it is added as must be removed as the same function.
+  private readonly onWake = (): void => {
+    // A failure is already in the status (fail()); a background check has no one to answer.
+    this.checkForUpdates({ source: 'background' }).catch(() => {});
+  };
+
+  private startTimers(): void {
+    this.clearTimers();
+    this.initialCheckTimer = setTimeout(() => {
+      this.initialCheckTimer = null;
+      this.onWake();
+    }, INITIAL_DELAY_MS);
+    this.checkInterval = setInterval(this.onWake, CHECK_INTERVAL_MS);
+
+    // A laptop that was shut for a week should notice on the way back, not four
+    // hours later. Both are cheap: shouldCheck() holds them to the cooldown.
+    this.stopWakes ??= this.wakes(this.onWake);
+  }
+
+  private stopListening(): void {
+    this.stopWakes?.();
+    this.stopWakes = null;
   }
 }
+
+export const autoUpdateService = new AutoUpdateService();

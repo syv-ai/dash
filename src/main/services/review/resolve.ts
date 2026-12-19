@@ -8,11 +8,11 @@ import { AdoTokenUnreadableError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Lookups the resolver needs; `appDeps` binds the app's (DatabaseService,
- *  ConnectionConfigService). */
+ *  connectionConfigService). */
 export interface PrContextDeps {
   getProject(id: string): Project | undefined;
   /** Null on an Azure DevOps remote only when its saved PAT can't be read
-   *  (`ConnectionConfigService.getAdoAccess`): without one, the Azure CLI. */
+   *  (`connectionConfigService.getAdoAccess`): without one, the Azure CLI. */
   getAdoAccess(projectId: string, remote: string | null): AdoAccess | null;
 }
 

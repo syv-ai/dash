@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseUpstream } from '../GitService';
+import { parseUpstream } from '../gitStatus';
 
 describe('parseUpstream', () => {
   it('reads the remote and the branch on it', () => {

@@ -1,10 +1,10 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
-  blameAt,
+  blameFileAt,
   listDirectoryEntries,
-  showAtRevision,
-  showStaged,
+  readFileAtRevision,
+  readStagedFile,
   withinGitRepo,
 } from '@main/services/git';
 import { writeFileAtomicAsync } from '@main/utils/atomicWrite';
@@ -140,7 +140,7 @@ export async function readWorking(
   if (!plain) {
     const rel = worktreeRelativePath(cwd, abs);
     originalContent =
-      ref === 'HEAD' ? await showAtRevision(cwd, 'HEAD', rel) : await showStaged(cwd, rel);
+      ref === 'HEAD' ? await readFileAtRevision(cwd, 'HEAD', rel) : await readStagedFile(cwd, rel);
   }
   const working = await readWorkingFile(abs, filePath);
   if (plain) originalContent = working.workingContent ?? '';
@@ -156,8 +156,8 @@ export async function readCommitFile(
   base?: string,
 ): Promise<EditorReadCommitResult> {
   const rel = worktreeRelativePath(cwd, resolveInsideCwd(cwd, filePath));
-  const originalContent = await showAtRevision(cwd, base ?? `${hash}~1`, rel);
-  const modifiedContent = await showAtRevision(cwd, hash, rel);
+  const originalContent = await readFileAtRevision(cwd, base ?? `${hash}~1`, rel);
+  const modifiedContent = await readFileAtRevision(cwd, hash, rel);
   const modifiedBuf = Buffer.from(modifiedContent, 'utf8');
   const isLargeFile = modifiedBuf.length > LARGE_FILE_BYTES;
   return {
@@ -177,7 +177,7 @@ export async function readAgainstBase(
   base: string,
 ): Promise<EditorReadBranchResult> {
   const abs = resolveReadableInsideCwd(cwd, filePath);
-  const originalContent = await showAtRevision(cwd, base, worktreeRelativePath(cwd, abs));
+  const originalContent = await readFileAtRevision(cwd, base, worktreeRelativePath(cwd, abs));
   const working = await readWorkingFile(abs, filePath);
   return { originalContent, ...working, language: detectLanguage(filePath) };
 }
@@ -188,7 +188,7 @@ export async function blameFile(
   filePath: string,
   ref: string | null,
 ): Promise<BlameLine[]> {
-  return blameAt(cwd, worktreeRelativePath(cwd, resolveInsideCwd(cwd, filePath)), ref);
+  return blameFileAt(cwd, worktreeRelativePath(cwd, resolveInsideCwd(cwd, filePath)), ref);
 }
 
 /**

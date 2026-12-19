@@ -97,7 +97,7 @@ describe('allowed', () => {
 
   it('allows an index-only target through its index and names the index otherwise', () => {
     expect(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/index.ts').ok).toBe(true);
-    const r = notOk(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/GitService.ts'));
+    const r = notOk(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/gitStatus.ts'));
     expect(r.rule).toBe('deep:main-ipc');
     expect(r.hint).toContain('@main/services/git');
   });

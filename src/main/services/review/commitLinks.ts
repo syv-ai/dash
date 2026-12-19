@@ -1,6 +1,6 @@
 import { forgeCommitUrl, parseForgeRepo } from '@shared/urls';
 import type { CommitLinks } from '@shared/git';
-import { GitService } from '@main/services/git';
+import { getOriginUrl, isCommitOnRemote } from '@main/services/git';
 import { forgeForRemote } from './resolve';
 
 const NONE: CommitLinks = { commitUrl: null, authorUrl: null };
@@ -29,9 +29,9 @@ export function commitLinks(cwd: string, sha: string): Promise<CommitLinks> {
 }
 
 async function resolve(cwd: string, sha: string): Promise<CommitLinks> {
-  const remote = await GitService.getOriginUrl(cwd);
+  const remote = await getOriginUrl(cwd);
   const repo = parseForgeRepo(remote);
-  if (!repo || !(await GitService.isOnRemote(cwd, sha))) return NONE;
+  if (!repo || !(await isCommitOnRemote(cwd, sha))) return NONE;
   const forge = forgeForRemote(remote);
   const authorUrl = forge ? await forge.commitAuthorUrl(cwd, sha).catch(() => null) : null;
   return { commitUrl: forgeCommitUrl(repo, sha), authorUrl };

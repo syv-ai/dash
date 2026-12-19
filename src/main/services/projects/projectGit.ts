@@ -1,4 +1,4 @@
-import { hasGit, GitPresenceWatcher, GitService } from '@main/services/git';
+import { detectRepo, GitPresenceWatcher, hasGit } from '@main/services/git';
 import { DatabaseService } from '@main/db';
 import { broadcastProjectChanged } from './projectEvents';
 
@@ -13,7 +13,7 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   if (!project) return;
   const isGitRepo = hasGit(project.path);
   if (isGitRepo === project.isGitRepo) return;
-  const detected = isGitRepo ? await GitService.detectRepo(project.path) : null;
+  const detected = isGitRepo ? await detectRepo(project.path) : null;
   DatabaseService.saveProject({
     ...project,
     isGitRepo,
