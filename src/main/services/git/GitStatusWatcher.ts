@@ -90,16 +90,23 @@ export class GitStatusWatcher {
         onChange,
       });
 
-    if (commonDir === gitDir) {
-      const close = watch(gitDir, [...GIT_WATCH_FILES, ...COMMON_WATCH_FILES]);
-      this.entries.set(id, close);
+    const shared = commonDir === gitDir;
+    let closers: (() => void)[];
+    try {
+      closers = [
+        watch(gitDir, shared ? [...GIT_WATCH_FILES, ...COMMON_WATCH_FILES] : GIT_WATCH_FILES),
+      ];
+    } catch {
+      // The git dir a worktree's .git names is gone (pruned): there is nothing
+      // to watch, so the hold is let go and a later one tries again.
       return;
     }
-    const closers = [watch(gitDir, GIT_WATCH_FILES)];
-    try {
-      closers.push(watch(commonDir, COMMON_WATCH_FILES));
-    } catch {
-      // The checkout's own dir is watched; the shared one only adds packed refs.
+    if (!shared) {
+      try {
+        closers.push(watch(commonDir, COMMON_WATCH_FILES));
+      } catch {
+        // The checkout's own dir is watched; the shared one only adds packed refs.
+      }
     }
     this.entries.set(id, () => closers.forEach((close) => close()));
   }

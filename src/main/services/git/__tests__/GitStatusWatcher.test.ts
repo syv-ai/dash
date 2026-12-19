@@ -130,6 +130,14 @@ describe('the git status watches', () => {
     expect(watcher.watchCount()).toBe(0);
   });
 
+  it("arms nothing, and doesn't throw, when the git dir a worktree's .git names is gone", () => {
+    const orphan = path.join(root, 'orphan');
+    fs.mkdirSync(orphan, { recursive: true });
+    fs.writeFileSync(path.join(orphan, '.git'), `gitdir: ${path.join(root, 'pruned')}\n`);
+    expect(() => watcher.watch('orphan', orphan)).not.toThrow();
+    expect(watcher.isWatched('orphan')).toBe(false);
+  });
+
   it('tells nothing more once unwatched', async () => {
     watcher.watch('gone', repo);
     watcher.unwatch('gone');
