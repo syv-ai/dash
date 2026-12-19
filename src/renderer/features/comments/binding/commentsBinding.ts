@@ -39,6 +39,15 @@ export interface Composer {
   text: string;
 }
 
+/** Note on this file can be written: comments on (`enabled`), the file's
+ *  code on screen and not under its rendered preview. The one rule for the
+ *  header's button, which reads it off the render, and the command, which
+ *  reads it off the pane the binding was last told of. */
+export const canNoteOnFile = (
+  pane: Pick<PaneSurface, 'editor' | 'isFileLoaded' | 'previewing'>,
+  enabled: boolean,
+): boolean => enabled && pane.editor !== null && pane.isFileLoaded && !pane.previewing;
+
 const CLOSED: Composer = { range: null, dragging: false, editing: null, text: '' };
 const NO_SHADES: ReadonlyMap<string, Shade> = new Map();
 /** No comments on the whole file: one array, so a file with none publishes nothing new. */
@@ -341,7 +350,7 @@ export function createCommentsBinding(page: Page) {
           };
         },
         onFile() {
-          if (!enabled() || !modified.getModel() || pane.previewing) return undefined;
+          if (!canNoteOnFile(pane, enabled())) return undefined;
           return () => {
             if (!refocusDraft()) composer.set({ ...CLOSED, range: 'file' });
           };

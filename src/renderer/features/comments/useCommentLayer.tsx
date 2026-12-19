@@ -8,7 +8,7 @@ import {
   type PaneSurface,
   type RailMarkSource,
 } from '@renderer/features/editor';
-import type { CommentsBinding } from './binding/commentsBinding';
+import { canNoteOnFile, type CommentsBinding } from './binding/commentsBinding';
 import { commentMarks } from './commentMarks';
 import { commentScope, scopeLabel } from './commentScope';
 import { useCommentsStore } from './commentsStore';
@@ -130,10 +130,7 @@ export function useCommentLayer(
     compose,
     // From this render's surface: the binding hears of a load or the preview
     // only once the render is in the page.
-    noteOnFile:
-      enabled && editor && pane.isFileLoaded && !pane.previewing
-        ? () => binding.noteOnFile()?.()
-        : undefined,
+    noteOnFile: canNoteOnFile(pane, enabled) ? () => binding.noteOnFile()?.() : undefined,
     gutter: liveComments.length > 0,
     marks,
     overlay: (
