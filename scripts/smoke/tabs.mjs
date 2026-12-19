@@ -664,6 +664,29 @@ export async function terminalTabChecks({ inPage, check, send }) {
       picked.name && picked.selected === picked.name && picked.ok,
       `terminal tabs: picking from the overflow selects that tab, in the strip under the indicator (${JSON.stringify(picked)})`,
     );
+    // The track (`overflow-hidden`, not positioned) squeezed under one tab's
+    // least width, so even the one it keeps overflows, then scrolled with no
+    // render, as focus scrolls it.
+    const scrolled = await run(`
+      const label = ${JSON.stringify(label)};
+      const strip = group(label).parentElement;
+      const track = [...group(label).children].find((c) => !c.hasAttribute('aria-hidden'));
+      track.style.maxWidth = '24px';
+      await wait(300);
+      track.scrollLeft = track.scrollWidth;
+      await frame();
+      await frame();
+      const now = tabs(label).find((t) => t.getAttribute('aria-selected') === 'true' && !t.closest('[aria-hidden]'));
+      const at = { scroll: track.scrollLeft, ...covers(strip.firstElementChild, now) };
+      track.scrollLeft = 0;
+      track.style.maxWidth = '';
+      await wait(300);
+      return at;
+    `);
+    check(
+      scrolled.scroll > 0 && scrolled.ok,
+      `terminal tabs: the indicator follows its tab when the track scrolls (${JSON.stringify(scrolled)})`,
+    );
   }
 
   const focused = () =>

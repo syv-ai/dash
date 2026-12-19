@@ -23,6 +23,7 @@ interface LaidOut {
   offsetWidth: number;
   offsetHeight: number;
   offsetParent: unknown;
+  parentElement: unknown;
   clientLeft: number;
   clientTop: number;
   scrollLeft: number;
@@ -31,7 +32,9 @@ interface LaidOut {
 
 /**
  * Where `tab` lays out in `host`'s padding box, scrolled content included:
- * its offsets summed up the offset-parent chain to `host`. Layout, not
+ * its offsets summed up the offset-parent chain to `host`, less the scroll
+ * of every box between them, positioned or not (offsets never count a
+ * scroll, and a box that isn't positioned is no offset parent). Layout, not
  * `getBoundingClientRect`, so no transform counts: not a tab's own entrance
  * (`drawer-tab-in` rises 4px), and not one it is caught in mid-way, either
  * of which the surface would keep once it ended (a transform fires no
@@ -40,12 +43,21 @@ interface LaidOut {
 export function boxIn(host: LaidOut, tab: LaidOut): Box {
   let x = tab.offsetLeft;
   let y = tab.offsetTop;
-  let parent = tab.offsetParent as LaidOut | null;
-  // A positioned box between them: its own place, its border, less its scroll.
-  while (parent && parent !== host) {
-    x += parent.offsetLeft + parent.clientLeft - parent.scrollLeft;
-    y += parent.offsetTop + parent.clientTop - parent.scrollTop;
-    parent = parent.offsetParent as LaidOut | null;
+  for (
+    let p = tab.offsetParent as LaidOut | null;
+    p && p !== host;
+    p = p.offsetParent as LaidOut | null
+  ) {
+    x += p.offsetLeft + p.clientLeft;
+    y += p.offsetTop + p.clientTop;
+  }
+  for (
+    let p = tab.parentElement as LaidOut | null;
+    p && p !== host;
+    p = p.parentElement as LaidOut | null
+  ) {
+    x -= p.scrollLeft;
+    y -= p.scrollTop;
   }
   return { x, y, w: tab.offsetWidth, h: tab.offsetHeight };
 }
@@ -62,9 +74,10 @@ function midway(el: HTMLElement) {
  * A strip's selected-tab surface, one box that slides from tab to tab under
  * tabs that draw no selected surface of their own (their shape's `indicated`).
  * Render it as the strip's first child. It is placed against its containing
- * block: a strip that scrolls must be positioned, so the surface scrolls with
- * its tabs. It slides when `active` changes; any other move (a resize, a
- * tab's width) it follows at once.
+ * block, so a strip that scrolls as a whole should be positioned: the surface
+ * then scrolls with its tabs. It slides when `active` changes; any other move
+ * (a resize, a tab's width, a track inside the strip scrolling) it follows at
+ * once.
  */
 export function TabIndicator({ active, className }: { active: unknown; className?: string }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -104,8 +117,10 @@ export function TabIndicator({ active, className }: { active: unknown; className
   // Every render: the strip's tabs may have moved or changed.
   React.useLayoutEffect(() => place(active));
 
-  // A move without a render: the strip (shown again, resized) or the
-  // selected tab resizing. It follows at once.
+  // A move without a render: the strip (shown again, resized), the
+  // selected tab resizing, or a track in the strip scrolling (focus scrolls
+  // even an `overflow-hidden` one). It follows at once. Scroll events don't
+  // bubble, so the strip hears its tracks' in the capture phase.
   React.useEffect(() => {
     const el = ref.current;
     const strip = el?.parentElement;
@@ -116,7 +131,11 @@ export function TabIndicator({ active, className }: { active: unknown; className
     const offs = [strip, host, tab]
       .filter((n): n is Element => !!n)
       .map((n) => observeSize(n, follow, { immediate: false }));
-    return () => offs.forEach((off) => off());
+    strip.addEventListener('scroll', follow, { capture: true, passive: true });
+    return () => {
+      offs.forEach((off) => off());
+      strip.removeEventListener('scroll', follow, { capture: true });
+    };
   }, [active, place]);
 
   return (
