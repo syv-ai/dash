@@ -1,4 +1,5 @@
-import { handle } from './handle';
+import { systemHealthContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import type { WatchTopicDef } from './watchIpc';
 import { systemHealthService } from '@main/services/health';
 
@@ -11,11 +12,8 @@ export const healthWatch: WatchTopicDef<'health'> = {
   },
 };
 
-/** The timeline the health popover draws (`history`), asked for once as it
- *  opens. Its settings arrive through `settings:push`. */
 export function registerSystemHealthIpc(): void {
-  handle('systemHealth:history', () => ({
-    success: true,
-    data: systemHealthService.historyPoints(),
-  }));
+  implement(systemHealthContract, {
+    'systemHealth:history': () => systemHealthService.historyPoints(),
+  });
 }

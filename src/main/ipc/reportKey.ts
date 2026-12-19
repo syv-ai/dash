@@ -5,14 +5,21 @@ import {
   type WatchKind,
   type WatchTopic,
 } from '@shared/ipc';
+import type {
+  ArgsOut,
+  Contract,
+  InvokeChannel as ContractInvokeChannel,
+} from '@shared/ipc/contracts';
 import type { GitIndexOp } from '@shared/git';
 import type { TaskPatch } from '@shared/types';
 import type { PortsServiceRequest } from '@shared/ports';
 
 type PortsServiceOp = PortsServiceRequest['op'];
 
-/** Each invoke channel's arguments. */
-type ArgsMap = { [C in InvokeChannel]: InvokeMap[C]['args'] };
+/** Each invoke channel's arguments, from the maps or the contract. */
+type ArgsMap = { [C in InvokeChannel]: InvokeMap[C]['args'] } & {
+  [C in ContractInvokeChannel]: ArgsOut<Contract[C]>;
+};
 
 type First<W> = W extends readonly [infer A, ...unknown[]] ? A : never;
 

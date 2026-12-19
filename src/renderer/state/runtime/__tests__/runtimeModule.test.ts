@@ -75,7 +75,7 @@ describe('runtimeModule — activity', () => {
   });
 
   it('tells its listeners each push that moved a task, and not the first read', async () => {
-    api.eventSnapshot = mockSnapshots({ 'pty:activity': { x: { state: 'idle' } } });
+    api['events:snapshot'] = mockSnapshots({ 'pty:activity': { x: { state: 'idle' } } });
     const { bus, onActivityTransitions, init } = await freshStores();
     const heard = vi.fn();
     const off = onActivityTransitions(heard);
@@ -99,7 +99,7 @@ describe('runtimeModule — snapshots', () => {
   it('fills each whole-state event from its snapshot on boot', async () => {
     const limit = { kind: 'session', resetsAt: 0 };
     api = makeElectronApiMock({
-      eventSnapshot: mockSnapshots({
+      'events:snapshot': mockSnapshots({
         'pty:activity': { a: { state: 'busy' } },
         'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
         'claude:billing': { a: 'api' },
@@ -116,7 +116,7 @@ describe('runtimeModule — snapshots', () => {
     expect(s.statusLine.a?.model).toBe('Opus');
     expect(s.billing).toEqual({ a: 'api' });
     expect(s.usageLimit).toEqual(limit);
-    expect(api.eventSnapshot.mock.calls.map(([channel]) => channel).sort()).toEqual([
+    expect(api['events:snapshot'].mock.calls.map(([channel]) => channel).sort()).toEqual([
       'claude:billing',
       'pty:activity',
       'pty:statusLine',
@@ -129,7 +129,7 @@ describe('runtimeModule — snapshots', () => {
     vi.mocked(toast.error).mockClear();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     api = makeElectronApiMock();
-    api.eventSnapshot.mockRejectedValue(new Error('main went away'));
+    api['events:snapshot'].mockRejectedValue(new Error('main went away'));
     installWindow(api);
     const { useRuntime, init } = await freshStores();
     const before = useRuntime.getState();

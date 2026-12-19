@@ -72,17 +72,12 @@ const invokeMethods = {
   getTaskLastActive: call('task:lastActive'),
   reorderTasks: call('task:reorder'),
 
-  getGlobalTokenStats: call('tokenStats:getGlobal'),
-
   // Claude auto-memory
   memoryGet: call('memory:get'),
   memoryOpenDir: call('memory:openDir'),
   memoryDelete: call('memory:delete'),
   memoryNewCounts: call('memory:newCounts'),
   memoryMarkSeen: call('memory:markSeen'),
-
-  // The task sidebar's Agent tab
-  agentScratchpad: call('agent:scratchpad'),
 
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
@@ -105,9 +100,6 @@ const invokeMethods = {
 
   ptyRemoteControlEnable: call('pty:enableRemoteControl'),
   ptyRemoteControlGetAllStates: call('pty:getRemoteControlStates'),
-
-  // The first read of an event that carries whole state
-  eventSnapshot: call('events:snapshot'),
 
   ptyGetSnapshot: call('pty:getSnapshot'),
   ptyClearSnapshot: call('pty:clearSnapshot'),
@@ -184,10 +176,6 @@ const invokeMethods = {
   gitGetCommitDetail: call('git:getCommitDetail'),
   gitCommitLinks: call('git:commitLinks'),
 
-  // What main watches while the page holds it
-  watchHold: call('watch:hold'),
-  watchRelease: call('watch:release'),
-
   // Diff editor
   editorReadWorking: call('editor:readWorking'),
   editorReadCommit: call('editor:readCommit'),
@@ -226,7 +214,6 @@ const invokeMethods = {
   // Claude Code update: live sessions on an older CLI
   claudeUpdateRestart: call('claudeUpdate:restart'),
   claudeUpdateCancel: call('claudeUpdate:cancel'),
-  systemHealthHistory: call('systemHealth:history'),
 
   portsList: call('ports:list'),
   portsRefresh: call('ports:refresh'),
@@ -254,7 +241,6 @@ const sendMethods = {
   ptyResize: post('pty:resize'),
   wizardMessage: post('wizard:message'),
   answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
-  pushSettings: post('settings:push'),
   scaffoldStart: post('scaffold:start'),
   lspChange: post('lsp:change'),
   lspClose: post('lsp:close'),

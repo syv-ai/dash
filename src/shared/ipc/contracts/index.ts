@@ -29,6 +29,16 @@ export type SendChannel = {
   [C in keyof Contract]: Contract[C] extends SendDef ? C : never;
 }[keyof Contract];
 
+export {
+  agentContract,
+  eventsContract,
+  settingsContract,
+  systemHealthContract,
+  tokenStatsContract,
+  watchContract,
+};
+export { mainSettingSchemas } from './settings';
+export type { WatchKind, WatchTopic } from './watch';
 /** @internal Test seam: a test declares its own channels. */
 export { invoke, returns, send } from './define';
 export type { ArgsIn, ArgsOut, DataOf, InvokeDef, ResponseOf, SendDef } from './define';

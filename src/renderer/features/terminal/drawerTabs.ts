@@ -116,7 +116,7 @@ export const drawerTabsFeed = createWatch<string>({
   key: (taskId) => taskId,
   start(taskId): Release {
     void ipc()
-      .watchHold({ kind: 'drawerTabs', taskId })
+      .invoke('watch:hold', { kind: 'drawerTabs', taskId })
       .catch(() => {});
     const refetch = () => drawerTabs.invalidate(taskId);
     const offs = [
@@ -137,7 +137,7 @@ export const drawerTabsFeed = createWatch<string>({
     return () => {
       for (const off of offs) off();
       void ipc()
-        .watchRelease({ kind: 'drawerTabs', taskId })
+        .invoke('watch:release', { kind: 'drawerTabs', taskId })
         .catch(() => {});
     };
   },

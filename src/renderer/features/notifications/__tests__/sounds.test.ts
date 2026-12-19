@@ -30,7 +30,7 @@ async function start(voice: string, held = false) {
   let answer: (activity: unknown) => void = () => {};
   if (held) {
     const empty = mockSnapshots();
-    api.eventSnapshot.mockImplementation((channel) =>
+    api['events:snapshot'].mockImplementation((channel) =>
       channel === 'pty:activity'
         ? new Promise((resolve) => (answer = (data) => resolve({ success: true, data })))
         : empty(channel),

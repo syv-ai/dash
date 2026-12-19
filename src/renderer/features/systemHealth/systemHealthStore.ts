@@ -15,7 +15,7 @@ interface SystemHealthState {
   /** Main's last sample while the health icon is on (`systemHealth:snapshot`),
    *  or null before the first one and while the icon is off. */
   snapshot: SystemHealthSnapshot | null;
-  /** The popover's timeline: main's (`systemHealthHistory`, asked for as the
+  /** The popover's timeline: main's (`systemHealth:history`, asked for as the
    *  popover opens), then each snapshot's point. Main keeps the record; this
    *  is its copy, so a reload loses nothing. */
   history: readonly HealthPoint[];
@@ -60,10 +60,10 @@ export const healthLive = createWatch<'popover'>({
   start: () => {
     let open = true;
     void ipc()
-      .watchHold({ kind: 'health' })
+      .invoke('watch:hold', { kind: 'health' })
       .catch(() => {});
     void ipc()
-      .systemHealthHistory()
+      .invoke('systemHealth:history')
       .then(unwrap)
       .then(
         (history) => {
@@ -74,7 +74,7 @@ export const healthLive = createWatch<'popover'>({
     return () => {
       open = false;
       void ipc()
-        .watchRelease({ kind: 'health' })
+        .invoke('watch:release', { kind: 'health' })
         .catch(() => {});
     };
   },

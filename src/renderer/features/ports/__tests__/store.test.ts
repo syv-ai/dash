@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/ports';
 
 /*
@@ -30,8 +31,8 @@ function makeApi() {
     ),
     portsList: vi.fn((_t: string) => ok([] as TaskPort[])),
     portsLivenessGet: vi.fn((_t: string) => ok({} as Record<number, PortLiveness>)),
-    watchHold: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
-    watchRelease: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
+    'watch:hold': vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
+    'watch:release': vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     portsRefresh: vi.fn((_t: string) => ok([] as TaskPort[])),
     portsServiceRun: vi.fn((_req: PortsServiceRequest) => ok<unknown>(undefined)),
     portsOpenUrl: vi.fn((_port: number) => ok<unknown>(undefined)),
@@ -45,7 +46,7 @@ const stops: Array<() => void> = [];
 beforeEach(async () => {
   vi.resetModules();
   api = makeApi();
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   platform = await import('@renderer/platform');
   store = await import('../store');
   stops.push(platform.runInit(store.portsModule.init));
@@ -71,11 +72,11 @@ describe('ports store: the watch', () => {
   it('watch and unwatch pair per task', async () => {
     const release = store.portsWatch.acquire('t1');
     await settle();
-    expect(api.watchHold.mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:hold'].mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
+    expect(api['watch:release']).not.toHaveBeenCalled();
     release();
     await settle();
-    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
+    expect(api['watch:release'].mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
   });
 
   it('switching task releases the old watch', async () => {
@@ -83,11 +84,11 @@ describe('ports store: the watch', () => {
     store.portsWatch.acquire('t2');
     one();
     await settle();
-    expect(api.watchHold.mock.calls).toEqual([
+    expect(api['watch:hold'].mock.calls).toEqual([
       [{ kind: 'ports', taskId: 't1' }],
       [{ kind: 'ports', taskId: 't2' }],
     ]);
-    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
+    expect(api['watch:release'].mock.calls).toEqual([[{ kind: 'ports', taskId: 't1' }]]);
   });
 
   it('two holders of one task watch it once', async () => {
@@ -95,16 +96,16 @@ describe('ports store: the watch', () => {
     const b = store.portsWatch.acquire('t1');
     a();
     await settle();
-    expect(api.watchHold).toHaveBeenCalledTimes(1);
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:hold']).toHaveBeenCalledTimes(1);
+    expect(api['watch:release']).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.watchRelease).toHaveBeenCalledTimes(1);
+    expect(api['watch:release']).toHaveBeenCalledTimes(1);
   });
 
   it('a failed watch or unwatch is not thrown at the page', async () => {
-    api.watchHold.mockResolvedValue({ success: false, error: 'gone' } as never);
-    api.watchRelease.mockRejectedValue(new Error('gone'));
+    api['watch:hold'].mockResolvedValue({ success: false, error: 'gone' } as never);
+    api['watch:release'].mockRejectedValue(new Error('gone'));
     const release = store.portsWatch.acquire('t1');
     await settle();
     release();
@@ -115,7 +116,7 @@ describe('ports store: the watch', () => {
 describe('ports store: list and watch ordering', () => {
   it('the first list arrives even if the watch starts later', async () => {
     const watch = later<{ success: true; data: undefined }>();
-    api.watchHold.mockReturnValue(watch.promise);
+    api['watch:hold'].mockReturnValue(watch.promise);
     api.portsList.mockReturnValue(ok([port('web', 3000)]));
     store.portsWatch.acquire('t1');
     hold(store.portsList, 't1');
@@ -127,7 +128,7 @@ describe('ports store: list and watch ordering', () => {
 
   it('an event between list and watch start is not lost', async () => {
     const watch = later<{ success: true; data: undefined }>();
-    api.watchHold.mockReturnValue(watch.promise);
+    api['watch:hold'].mockReturnValue(watch.promise);
     api.portsList.mockReturnValue(ok([port('web', 3000)]));
     hold(store.portsList, 't1');
     hold(store.portsLiveness, 't1');

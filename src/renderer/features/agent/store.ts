@@ -22,18 +22,18 @@ import {
 export const scratchpad = createResource<string, TaskScratchpad | null>({
   name: 'agent.scratchpad',
   key: (taskId) => taskId,
-  fetch: async (taskId) => unwrap(await ipc().agentScratchpad({ taskId })),
+  fetch: async (taskId) => unwrap(await ipc().invoke('agent:scratchpad', { taskId })),
 });
 
 export const scratchpadWatch = createWatch<string>({
   key: (taskId) => taskId,
   start: async (taskId) => {
     // A refused hold fails the start, so the watch reports it and the next holder tries again.
-    unwrap(await ipc().watchHold({ kind: 'scratchpad', taskId }));
+    unwrap(await ipc().invoke('watch:hold', { kind: 'scratchpad', taskId }));
     scratchpad.invalidate(taskId);
     return () =>
       void ipc()
-        .watchRelease({ kind: 'scratchpad', taskId })
+        .invoke('watch:release', { kind: 'scratchpad', taskId })
         .catch(() => {});
   },
 });

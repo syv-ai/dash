@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron';
-import { z } from 'zod';
 import type { WatchKind, WatchTopic } from '@shared/ipc';
-import { handle } from './handle';
+import { watchContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { release, watchFor } from '@main/utils/senderWatches';
 
 type TopicOf<K extends WatchKind> = Extract<WatchTopic, { kind: K }>;
@@ -20,34 +20,22 @@ export interface WatchTopicDef<K extends WatchKind> {
 
 export type WatchTopics = { readonly [K in WatchKind]: WatchTopicDef<K> };
 
-const taskId = z.string().min(1);
-
-const topicSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('scratchpad'), taskId }),
-  z.object({ kind: z.literal('git'), id: z.string(), cwd: z.string() }),
-  z.object({ kind: z.literal('tree'), cwd: z.string() }),
-  z.object({ kind: z.literal('ports'), taskId }),
-  z.object({ kind: z.literal('drawerTabs'), taskId }),
-  z.object({ kind: z.literal('health') }),
-]);
-
 /** `watch:hold` and `watch:release`: a page's holds on what main watches for it, ended with the page (`senderWatches`). */
 export function registerWatchIpc(topics: WatchTopics): void {
   // TypeScript can't tie `topic.kind` to its def (a correlated union): the
   // def is the one of the topic's own kind.
   const defOf = (topic: WatchTopic) => topics[topic.kind] as WatchTopicDef<WatchKind>;
 
-  handle('watch:hold', [topicSchema], (event, topic) => {
-    const def = defOf(topic);
-    def.admit?.(topic);
-    const key = def.key(topic, event.sender.id);
-    watchFor(event.sender, key, () => def.start(topic, event.sender));
-    if (def.settled?.(topic) === false) release(event.sender, key);
-    return { success: true };
-  });
-
-  handle('watch:release', [topicSchema], (event, topic) => {
-    release(event.sender, defOf(topic).key(topic, event.sender.id));
-    return { success: true };
+  implement(watchContract, {
+    'watch:hold': (event, topic) => {
+      const def = defOf(topic);
+      def.admit?.(topic);
+      const key = def.key(topic, event.sender.id);
+      watchFor(event.sender, key, () => def.start(topic, event.sender));
+      if (def.settled?.(topic) === false) release(event.sender, key);
+    },
+    'watch:release': (event, topic) => {
+      release(event.sender, defOf(topic).key(topic, event.sender.id));
+    },
   });
 }

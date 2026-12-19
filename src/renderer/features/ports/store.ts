@@ -44,7 +44,7 @@ export const portsWatch = createWatch<string>({
   key: byTask,
   start: async (taskId) => {
     try {
-      unwrap(await ipc().watchHold({ kind: 'ports', taskId }));
+      unwrap(await ipc().invoke('watch:hold', { kind: 'ports', taskId }));
     } catch (error) {
       // An unknown task (deleted meanwhile): nothing to watch, nothing to stop.
       console.warn('[ports] watch failed', taskId, error);
@@ -54,7 +54,7 @@ export const portsWatch = createWatch<string>({
     portsLiveness.invalidate(taskId);
     return () =>
       void ipc()
-        .watchRelease({ kind: 'ports', taskId })
+        .invoke('watch:release', { kind: 'ports', taskId })
         .catch(() => {});
   },
 });

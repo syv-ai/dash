@@ -343,7 +343,7 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     const { watch } = await freshStores();
     watch(task('t1', 'p1'));
 
-    expect(api.watchHold).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
+    expect(api['watch:hold']).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1); // immediate refresh
 
     await vi.advanceTimersByTimeAsync(5000);
@@ -410,7 +410,7 @@ describe("statusWatch (the active task's, held by the git module)", () => {
     watch(null);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
+    expect(api['watch:release']).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     api.gitGetStatus.mockClear();
     await vi.advanceTimersByTimeAsync(5000);
     expect(api.gitGetStatus).not.toHaveBeenCalled();

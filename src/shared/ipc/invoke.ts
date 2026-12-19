@@ -1,5 +1,4 @@
 import type { AdoInvoke } from './invoke/ado';
-import type { AgentInvoke } from './invoke/agent';
 import type { AppInvoke } from './invoke/app';
 import type { AutoUpdateInvoke } from './invoke/autoUpdate';
 import type { ClaudeInvoke } from './invoke/claude';
@@ -7,7 +6,6 @@ import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
-import type { EventsInvoke } from './invoke/events';
 import type { GitInvoke } from './invoke/git';
 import type { GithubInvoke } from './invoke/github';
 import type { LinksInvoke } from './invoke/links';
@@ -20,24 +18,20 @@ import type { ProjectInvoke } from './invoke/project';
 import type { PtyInvoke } from './invoke/pty';
 import type { ServiceInvoke } from './invoke/service';
 import type { SessionInvoke } from './invoke/session';
-import type { SystemHealthInvoke } from './invoke/systemHealth';
 import type { TaskInvoke } from './invoke/task';
 import type { TelemetryInvoke } from './invoke/telemetry';
-import type { TokenStatsInvoke } from './invoke/tokenStats';
-import type { WatchInvoke } from './invoke/watch';
 import type { WizardInvoke } from './invoke/wizard';
 import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
 
 /**
- * Every channel the renderer invokes and awaits, one interface per handler
- * module (`main/ipc/<domain>Ipc.ts`). Main registers each with `handle`
+ * Every channel the renderer invokes and awaits that is not yet in the
+ * contract (`./contract`), one interface per handler module (`main/ipc/<domain>Ipc.ts`). Main registers each with `handle`
  * (`main/ipc/handle.ts`), the preload exposes each as its `method`, and
  * `InvokeBridge` (`./bridge`) derives `window.electronAPI` from it.
  */
 export interface InvokeMap
   extends
     AdoInvoke,
-    AgentInvoke,
     AppInvoke,
     AutoUpdateInvoke,
     ClaudeInvoke,
@@ -45,7 +39,6 @@ export interface InvokeMap
     DiffCommentsInvoke,
     DrawerTabsInvoke,
     EditorInvoke,
-    EventsInvoke,
     GitInvoke,
     GithubInvoke,
     LinksInvoke,
@@ -58,11 +51,8 @@ export interface InvokeMap
     PtyInvoke,
     ServiceInvoke,
     SessionInvoke,
-    SystemHealthInvoke,
     TaskInvoke,
     TelemetryInvoke,
-    TokenStatsInvoke,
-    WatchInvoke,
     WizardInvoke,
     WorkspaceConfigInvoke {}
 

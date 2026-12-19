@@ -1,5 +1,4 @@
 import type { PortsViewToMain } from '../portsWizardProtocol';
-import type { MainSettingsPatch } from '../mainSettings';
 import type { DevMemoryEvent, RendererMemoryReport } from '../devMemory';
 import type { AppMenuModel } from '../appMenu';
 
@@ -20,8 +19,6 @@ export interface SendMap {
   'app:setMenu': { method: 'setMenu'; args: [menu: AppMenuModel] };
   /** Close the sender's window (the Close window command). */
   'app:closeWindow': { method: 'closeWindow'; args: [] };
-  /** One setting main acts on, as the renderer changes it (`MainSettings`). */
-  'settings:push': { method: 'pushSettings'; args: [patch: MainSettingsPatch] };
   /** Full-text sync; `version` strictly increasing. Fire-and-forget. */
   'lsp:change': {
     method: 'lspChange';

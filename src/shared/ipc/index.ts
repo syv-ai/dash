@@ -12,7 +12,7 @@ export type {
 export type { InvokeChannel, InvokeMap } from './invoke';
 export type { SendChannel, SendMap } from './send';
 export type { Answer } from './contract';
-export type { WatchKind, WatchTopic } from './invoke/watch';
+export type { WatchKind, WatchTopic } from './contracts';
 export type {
   ChannelBridge,
   InvokeBridge,

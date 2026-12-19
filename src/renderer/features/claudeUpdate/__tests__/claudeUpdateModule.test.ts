@@ -24,7 +24,7 @@ async function start(held?: ClaudeUpdateState) {
   vi.resetModules();
   installWindow(
     makeElectronApiMock({
-      eventSnapshot: mockSnapshots(held ? { 'claudeUpdate:state': held } : {}),
+      'events:snapshot': mockSnapshots(held ? { 'claudeUpdate:state': held } : {}),
     }),
   );
   const { bus, runInit } = await import('@renderer/platform');

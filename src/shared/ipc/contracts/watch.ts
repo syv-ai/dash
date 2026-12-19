@@ -18,6 +18,11 @@ const watchTopicSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('health') }),
 ]);
 
+/** Something main watches or runs while a page holds it; a release names the same topic. */
+export type WatchTopic = z.output<typeof watchTopicSchema>;
+
+export type WatchKind = WatchTopic['kind'];
+
 /**
  * Holds for a page: main starts a topic for its first holder and stops it once
  * the last lets go, reloads or closes (`main/utils/senderWatches.ts`).

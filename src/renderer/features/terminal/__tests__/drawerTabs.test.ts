@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Tab } from '@shared/drawerTabs';
 
 /*
@@ -36,8 +37,8 @@ function makeApi(rows: Tab[] = []) {
     }),
     drawerTabsSetActive: vi.fn(async () => ({ success: true })),
     drawerTabsClose: vi.fn(async () => ({ success: true })),
-    watchHold: vi.fn(async () => ({ success: true })),
-    watchRelease: vi.fn(async () => ({ success: true })),
+    'watch:hold': vi.fn(async () => ({ success: true })),
+    'watch:release': vi.fn(async () => ({ success: true })),
     portsServiceReleaseTab: vi.fn(async () => ({ success: true })),
     on: vi.fn(() => () => {}),
   };
@@ -50,7 +51,7 @@ let bus: typeof import('@renderer/platform').bus;
 beforeEach(async () => {
   vi.useFakeTimers();
   api = makeApi();
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   vi.resetModules();
   store = await import('../drawerTabs');
   ({ bus } = await import('@renderer/platform'));
@@ -99,13 +100,13 @@ describe('drawerTabs: the feed', () => {
   it("holds main's feed once per task however many drawers hold it, and releases it after the last", async () => {
     const a = store.drawerTabsFeed.acquire('t1');
     const b = store.drawerTabsFeed.acquire('t1');
-    expect(api.watchHold).toHaveBeenCalledTimes(1);
+    expect(api['watch:hold']).toHaveBeenCalledTimes(1);
     a();
     await settle();
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:release']).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'drawerTabs', taskId: 't1' });
+    expect(api['watch:release']).toHaveBeenCalledWith({ kind: 'drawerTabs', taskId: 't1' });
   });
 
   it("main's change for the task refetches it; another task's does not", async () => {

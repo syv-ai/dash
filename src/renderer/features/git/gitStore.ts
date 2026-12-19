@@ -194,7 +194,7 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
     gitStatus.invalidate(cwd);
     if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
     void ipc()
-      .watchHold({ kind: 'git', id, cwd })
+      .invoke('watch:hold', { kind: 'git', id, cwd })
       .catch(() => {});
     const offGit = bus.on('git:statusChanged', ({ id: changedId }) => {
       if (changedId === id) readAgain(cwd);
@@ -216,7 +216,7 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
       offTree();
       readAfter.delete(cwd);
       void ipc()
-        .watchRelease({ kind: 'git', id, cwd })
+        .invoke('watch:release', { kind: 'git', id, cwd })
         .catch(() => {});
       stopPoll();
     };

@@ -42,7 +42,7 @@ afterEach(() => resetWindow());
 describe('appUpdate', () => {
   it('seeds the status on init so a pending update is visible at once', async () => {
     const ready = status({ state: 'ready', availableVersion: '0.16.1' });
-    api.eventSnapshot = mockSnapshots({ 'autoUpdate:status': ready });
+    api['events:snapshot'] = mockSnapshots({ 'autoUpdate:status': ready });
     const { runInit, appUpdateModule, useAppUpdate } = await fresh();
     const stop = runInit(appUpdateModule.init);
     await vi.waitFor(() => expect(useAppUpdate.getState().status).toEqual(ready));
@@ -51,7 +51,7 @@ describe('appUpdate', () => {
 
   it('only warns when the first read fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    api.eventSnapshot.mockRejectedValue(new Error('main went away'));
+    api['events:snapshot'].mockRejectedValue(new Error('main went away'));
     const { runInit, appUpdateModule, useAppUpdate } = await fresh();
     const stop = runInit(appUpdateModule.init);
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
@@ -81,11 +81,11 @@ describe('appUpdate', () => {
   // so the action must reconcile or the UI sticks on "Checking…".
   it('re-reads the status after a check that emitted nothing', async () => {
     const found = status({ state: 'available', availableVersion: '0.16.1' });
-    api.eventSnapshot = mockSnapshots({ 'autoUpdate:status': found });
+    api['events:snapshot'] = mockSnapshots({ 'autoUpdate:status': found });
     const { useAppUpdate } = await fresh();
     await useAppUpdate.getState().check();
     expect(api.autoUpdateCheck).toHaveBeenCalled();
-    expect(api.eventSnapshot).toHaveBeenCalledWith('autoUpdate:status');
+    expect(api['events:snapshot']).toHaveBeenCalledWith('autoUpdate:status');
     expect(useAppUpdate.getState().status).toEqual(found);
   });
 

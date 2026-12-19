@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /*
  * The all-files tree's watch on main, ref-counted per folder (the version it
@@ -12,16 +13,16 @@ let platform: Platform;
 
 const ok = () => Promise.resolve({ success: true as const, data: undefined });
 let api: {
-  watchHold: ReturnType<typeof vi.fn>;
-  watchRelease: ReturnType<typeof vi.fn>;
+  'watch:hold': ReturnType<typeof vi.fn>;
+  'watch:release': ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
 };
 const stops: Array<() => void> = [];
 
 beforeEach(async () => {
   vi.resetModules();
-  api = { watchHold: vi.fn(ok), watchRelease: vi.fn(ok), on: vi.fn(() => () => {}) };
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  api = { 'watch:hold': vi.fn(ok), 'watch:release': vi.fn(ok), on: vi.fn(() => () => {}) };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   platform = await import('@renderer/platform');
   store = await import('../store');
   stops.push(platform.runInit(store.filesModule.init));
@@ -38,31 +39,35 @@ describe('files store: the tree watch', () => {
     const a = store.treeWatch.acquire('/r');
     const b = store.treeWatch.acquire('/r');
     await settle();
-    expect(api.watchHold.mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
+    expect(api['watch:hold'].mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
     a();
     await settle();
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:release']).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
+    expect(api['watch:release'].mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
   });
 
   it('a remount in the same tick keeps the watch', async () => {
     store.treeWatch.acquire('/r')();
     store.treeWatch.acquire('/r');
     await settle();
-    expect(api.watchHold).toHaveBeenCalledTimes(1);
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:hold']).toHaveBeenCalledTimes(1);
+    expect(api['watch:release']).not.toHaveBeenCalled();
   });
 
   it('a refused hold holds nothing, so letting go releases nothing', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    api.watchHold.mockResolvedValue({ success: false, error: 'No Dash task', code: 'NOT_FOUND' });
+    api['watch:hold'].mockResolvedValue({
+      success: false,
+      error: 'No Dash task',
+      code: 'NOT_FOUND',
+    });
     const release = store.treeWatch.acquire('/r');
     await settle();
     release();
     await settle();
-    expect(api.watchRelease).not.toHaveBeenCalled();
+    expect(api['watch:release']).not.toHaveBeenCalled();
   });
 
   it('teardown drops the subscription', () => {

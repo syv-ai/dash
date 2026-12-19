@@ -46,7 +46,7 @@ afterEach(() => {
 
 /** The keys of every patch pushed so far, one array per push. */
 const pushedKeys = () =>
-  api.pushSettings!.mock.calls.map(([patch]) => Object.keys(patch as object));
+  api['settings:push']!.mock.calls.map(([patch]) => Object.keys(patch as object));
 
 describe('syncSettings', () => {
   it('boot pushes each synced setting once, one key per push', () => {
@@ -57,11 +57,11 @@ describe('syncSettings', () => {
 
   it('a change pushes exactly that setting', () => {
     const stop = started(syncSettings());
-    api.pushSettings!.mockClear();
+    api['settings:push']!.mockClear();
     useSettings.getState().setStopSessionsOnQuit(!useSettings.getState().stopSessionsOnQuit);
     useSettings.getState().setMemoryWarningGb(useSettings.getState().memoryWarningGb + 1);
     const s = useSettings.getState();
-    expect(api.pushSettings!.mock.calls).toEqual([
+    expect(api['settings:push']!.mock.calls).toEqual([
       [{ stopSessionsOnQuit: s.stopSessionsOnQuit }],
       [
         {
@@ -79,17 +79,17 @@ describe('syncSettings', () => {
   it('no commit attribution crosses as null, which survives the wire', () => {
     useSettings.getState().setCommitAttribution(undefined);
     const stop = started(syncSettings());
-    expect(api.pushSettings).toHaveBeenCalledWith({ commitAttribution: null });
+    expect(api['settings:push']).toHaveBeenCalledWith({ commitAttribution: null });
     useSettings.getState().setCommitAttribution('Made by me');
-    expect(api.pushSettings).toHaveBeenLastCalledWith({ commitAttribution: 'Made by me' });
+    expect(api['settings:push']).toHaveBeenLastCalledWith({ commitAttribution: 'Made by me' });
     stop();
   });
 
   it('a link type added pushes the links main opens by', () => {
     const stop = started(syncSettings());
-    api.pushSettings!.mockClear();
+    api['settings:push']!.mockClear();
     useSettings.getState().setLinks((prev) => addScheme(prev, 'dash-smoke'));
-    expect(api.pushSettings).toHaveBeenCalledExactlyOnceWith({
+    expect(api['settings:push']).toHaveBeenCalledExactlyOnceWith({
       links: { schemes: ['dash-smoke'], alwaysOpenSchemes: [], alwaysOpenFileTypes: [] },
     });
     stop();
@@ -101,15 +101,15 @@ describe('syncSettings', () => {
     s.setSyncShellEnv(s.syncShellEnv);
     s.setCustomClaudeEnvVars({ ...s.customClaudeEnvVars });
     s.setShowTaskTokens(!s.showTaskTokens); // not synced
-    expect(api.pushSettings).toHaveBeenCalledTimes(KEYS.length);
+    expect(api['settings:push']).toHaveBeenCalledTimes(KEYS.length);
     stop();
   });
 
   it('teardown stops pushing', () => {
     syncSettings()();
-    api.pushSettings!.mockClear();
+    api['settings:push']!.mockClear();
     useSettings.getState().setTheme('dark');
-    expect(api.pushSettings).not.toHaveBeenCalled();
+    expect(api['settings:push']).not.toHaveBeenCalled();
   });
 });
 

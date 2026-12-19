@@ -1,9 +1,7 @@
 import { nativeTheme } from 'electron';
 import { z } from 'zod';
-import type { LinkSettings } from '@shared/links';
-import type { MainSettings, MainSettingsPatch } from '@shared/mainSettings';
-import { taskEffortSchema } from '@shared/schemas/task';
-import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
+import type { MainSettings } from '@shared/mainSettings';
+import { mainSettingSchemas, settingsContract } from '@shared/ipc/contracts';
 import {
   hookServer,
   setClaudeEnvVars,
@@ -14,15 +12,12 @@ import { notifyDesktop } from '@main/utils/appWindow';
 import { systemHealthService } from '@main/services/health';
 import { taskSessionService } from '@main/services/session';
 import type { ControlPort, LinksPort } from './ports';
-import { on } from './handle';
+import { implement } from './implement';
 
-interface Setting<T> {
-  schema: z.ZodType<T>;
-  apply: (value: T) => void | Promise<void>;
-}
-
-/** One row per setting, so a new key fails to compile until it has both. */
-type SettingsTable = { [K in keyof MainSettings]: Setting<MainSettings[K]> };
+/** How main applies each setting, so a new key fails to compile until it has a row. */
+type SettingsTable = {
+  [K in keyof MainSettings]: (value: MainSettings[K]) => void | Promise<void>;
+};
 
 /** What the settings reach beyond the services: ports main.ts sets. */
 interface SettingsPorts {
@@ -32,81 +27,50 @@ interface SettingsPorts {
 
 function settingsTable({ control, links }: SettingsPorts): SettingsTable {
   return {
-    desktopNotification: {
-      schema: z.boolean(),
-      apply: (enabled) => {
-        hookServer.setDesktopNotification({ enabled });
-        // As notifications turn on, so macOS asks for permission.
-        if (enabled) notifyDesktop({ title: 'Dash', body: 'Notifications enabled!' });
-      },
+    desktopNotification: (enabled) => {
+      hookServer.setDesktopNotification({ enabled });
+      // As notifications turn on, so macOS asks for permission.
+      if (enabled) notifyDesktop({ title: 'Dash', body: 'Notifications enabled!' });
     },
-    commitAttribution: {
-      schema: z.string().nullable(),
-      apply: (value) => taskSessionService.setCommitAttribution(value ?? undefined),
+    commitAttribution: (value) => taskSessionService.setCommitAttribution(value ?? undefined),
+    claudeEnvVars: setClaudeEnvVars,
+    syncShellEnv: setSyncShellEnv,
+    defaultEffort: setDefaultEffort,
+    stopSessionsOnQuit: (enabled) => taskSessionService.setStopOnQuit(enabled),
+    isDark: (isDark) => taskSessionService.setAppIsDark(isDark),
+    themeSource: (source) => {
+      nativeTheme.themeSource = source;
     },
-    claudeEnvVars: { schema: z.record(z.string(), z.string()), apply: setClaudeEnvVars },
-    syncShellEnv: { schema: z.boolean(), apply: setSyncShellEnv },
-    defaultEffort: { schema: taskEffortSchema.nullable(), apply: setDefaultEffort },
-    stopSessionsOnQuit: {
-      schema: z.boolean(),
-      apply: (enabled) => taskSessionService.setStopOnQuit(enabled),
-    },
-    isDark: { schema: z.boolean(), apply: (isDark) => taskSessionService.setAppIsDark(isDark) },
-    themeSource: {
-      schema: z.enum(['system', 'light', 'dark']),
-      apply: (source) => {
-        nativeTheme.themeSource = source;
-      },
-    },
-    orchestratorAccess: {
-      schema: z.boolean(),
-      apply: (enabled) => control.setOrchestratorAccess(enabled),
-    },
-    systemHealth: {
-      schema: z.object({
-        alerts: z.boolean(),
-        indicator: z.boolean(),
-        thresholdGb: z.number().min(MEMORY_WARNING_MIN_GB).max(MEMORY_WARNING_MAX_GB),
-      }),
-      apply: (config) => systemHealthService.configure(config),
-    },
-    links: {
-      // Any object: the opener's sanitiser is the one rule, and drops an entry it
-      // refuses rather than the whole setting.
-      schema: z.custom<LinkSettings>(
-        (raw) => typeof raw === 'object' && raw !== null && !Array.isArray(raw),
-        'not an object',
-      ),
-      apply: (raw) => links.setSettings(raw),
-    },
+    orchestratorAccess: (enabled) => control.setOrchestratorAccess(enabled),
+    systemHealth: (config) => systemHealthService.configure(config),
+    links: (raw) => links.setSettings(raw),
   };
 }
 
 /** The settings main acts on, as the renderer pushes them. */
 export function registerSettingsIpc(ports: SettingsPorts): void {
   const table = settingsTable(ports);
-  // Only the patch's shape is checked as one (unknown keys dropped); each value
-  // is parsed by its own row below, so a malformed key drops only itself.
-  const wire = z
-    .object(Object.fromEntries(Object.keys(table).map((key) => [key, z.unknown()])))
-    .partial() as z.ZodType<MainSettingsPatch>;
+  const schemas: { [K in keyof MainSettings]: z.ZodType<MainSettings[K]> } = mainSettingSchemas;
 
+  // Each value is parsed by its own schema, so a malformed key drops only itself.
   const apply = async <K extends keyof MainSettings>(key: K, raw: unknown) => {
-    const parsed = table[key].schema.safeParse(raw);
+    const parsed = schemas[key].safeParse(raw);
     if (!parsed.success) {
       console.error(`[settings:push] dropping ${key}: ${z.prettifyError(parsed.error)}`);
       return;
     }
     try {
-      await table[key].apply(parsed.data);
+      await table[key](parsed.data);
     } catch (err) {
       console.error(`[settings:push] ${key} failed:`, err);
     }
   };
 
-  on('settings:push', [wire], (_event, patch) => {
-    for (const key of Object.keys(patch) as (keyof MainSettings)[]) {
-      if (patch[key] !== undefined) void apply(key, patch[key]);
-    }
+  implement(settingsContract, {
+    'settings:push': (_event, patch) => {
+      for (const key of Object.keys(patch) as (keyof MainSettings)[]) {
+        if (patch[key] !== undefined) void apply(key, patch[key]);
+      }
+    },
   });
 }

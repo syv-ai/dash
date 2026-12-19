@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useSettings } from '@renderer/state/settings';
 
 const registry = vi.hoisted(() => ({
@@ -35,7 +36,7 @@ beforeEach(() => {
     },
   });
   vi.stubGlobal('window', {
-    electronAPI: { pushSettings },
+    electronAPI: withChannels({ 'settings:push': pushSettings }),
     matchMedia: () => ({
       get matches() {
         return media.matches;

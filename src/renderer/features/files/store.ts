@@ -20,10 +20,10 @@ import {
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
   start: async (cwd) => {
-    unwrap(await ipc().watchHold({ kind: 'tree', cwd }));
+    unwrap(await ipc().invoke('watch:hold', { kind: 'tree', cwd }));
     return () =>
       void ipc()
-        .watchRelease({ kind: 'tree', cwd })
+        .invoke('watch:release', { kind: 'tree', cwd })
         .catch(() => {});
   },
 });

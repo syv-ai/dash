@@ -11,7 +11,6 @@ import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
 import type { IpcResponse } from '@shared/ipcResponse';
 
-const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
 describe('handle', () => {
@@ -21,11 +20,11 @@ describe('handle', () => {
     const sink = { failure: vi.fn(), exception: vi.fn() };
     instrumentIpcHandlers(ipc, sink);
 
-    handle('tokenStats:getGlobal', () => ({ success: false, error: 'no db', code: 'UNKNOWN' }));
+    handle('app:getVersion', () => ({ success: false, error: 'no db', code: 'UNKNOWN' }));
 
-    const answer = await registered.get('tokenStats:getGlobal')!({});
+    const answer = await registered.get('app:getVersion')!({});
     expect(answer).toEqual({ success: false, error: 'no db', code: 'UNKNOWN' });
-    expect(sink.failure).toHaveBeenCalledWith('tokenStats:getGlobal', 'UNKNOWN');
+    expect(sink.failure).toHaveBeenCalledWith('app:getVersion', 'UNKNOWN');
   });
 
   it('hands the handler the event and the parsed arguments', async () => {
@@ -81,16 +80,16 @@ describe('handle', () => {
     const sink = { failure: vi.fn(), exception: vi.fn() };
     instrumentIpcHandlers(ipc, sink);
     const boom = new Error('no db');
-    handle('tokenStats:getGlobal', () => {
+    handle('app:getVersion', () => {
       throw boom;
     });
-    expect(await registered.get('tokenStats:getGlobal')!({} as IpcMainInvokeEvent)).toEqual({
+    expect(await registered.get('app:getVersion')!({} as IpcMainInvokeEvent)).toEqual({
       success: false,
       error: 'no db',
       code: 'UNKNOWN',
     });
-    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getGlobal');
-    expect(sink.failure).toHaveBeenCalledWith('tokenStats:getGlobal', 'UNKNOWN');
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'app:getVersion');
+    expect(sink.failure).toHaveBeenCalledWith('app:getVersion', 'UNKNOWN');
   });
 
   it("answers an IpcError's code and data, as a channel's coded failure", async () => {
@@ -154,15 +153,15 @@ describe('handle', () => {
 
   it('rejects a channel, arguments or an answer outside the contract', () => {
     // @ts-expect-error not an invoke channel
-    handle('tokenStats:nope', () => ({ success: true, data: rollup }));
+    handle('app:nope', () => ({ success: true, data: '1.0.0' }));
     // @ts-expect-error the argument is a task id, not a number
     handle('task:lastActive', [z.number()], () => ({ success: true, data: 1 }));
     // @ts-expect-error one schema per argument: too many
     handle('task:lastActive', [z.string(), z.string()], () => ({ success: true, data: 1 }));
     // @ts-expect-error a channel with an argument names its schema
     handle('task:lastActive', () => ({ success: true, data: 1 }));
-    // @ts-expect-error answers a rollup, not a string
-    handle('tokenStats:getGlobal', () => ({ success: true, data: 'rollup' }));
+    // @ts-expect-error answers a version string, not a number
+    handle('app:getVersion', () => ({ success: true, data: 1 }));
   });
 });
 
@@ -193,7 +192,7 @@ describe('on', () => {
 
   it('rejects a channel or arguments outside the contract', () => {
     // @ts-expect-error an invoke channel, not a send
-    on('tokenStats:getGlobal', [], () => {});
+    on('app:getVersion', [], () => {});
     // @ts-expect-error app:clipboardWriteText carries a string
     on('app:clipboardWriteText', [z.number()], () => {});
   });

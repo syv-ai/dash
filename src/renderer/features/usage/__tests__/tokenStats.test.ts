@@ -38,27 +38,27 @@ afterEach(() => {
 
 describe('tokenStatsModule', () => {
   it('reads the sum now, on each project list change and each recompute, only', async () => {
-    api.getGlobalTokenStats.mockResolvedValue({ success: true, data: rollup(100) });
+    api['tokenStats:getGlobal'].mockResolvedValue({ success: true, data: rollup(100) });
     const { bus, useTokenStats, useProjects } = await boot();
-    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(1);
+    expect(api['tokenStats:getGlobal']).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(useTokenStats.getState().global).toEqual(rollup(100)));
 
     useProjects.setState({ projects: [{ id: 'p1' } as Project] });
-    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
+    expect(api['tokenStats:getGlobal']).toHaveBeenCalledTimes(2);
     useProjects.setState({ activeTaskId: 't1' });
-    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
+    expect(api['tokenStats:getGlobal']).toHaveBeenCalledTimes(2);
     bus.emit('tokenStats:totals', { taskId: 't1', totalTokens: 1, totalCostUsd: 0 });
-    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(3);
+    expect(api['tokenStats:getGlobal']).toHaveBeenCalledTimes(3);
 
     stop();
     stop = () => {};
     useProjects.setState({ projects: [] });
-    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(3);
+    expect(api['tokenStats:getGlobal']).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the latest read when an older one lands after it', async () => {
     const answers: Array<(total: number) => void> = [];
-    api.getGlobalTokenStats.mockImplementation(
+    api['tokenStats:getGlobal'].mockImplementation(
       () =>
         new Promise((resolve) =>
           answers.push((total) => resolve({ success: true, data: rollup(total) })),

@@ -46,7 +46,7 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
 };
 
 const syncOne = <K extends SyncedKey>(key: K): Unsubscribe =>
-  onSelect(useSettings, SYNCED[key], (value) => ipc().pushSettings(patchOf(key, value)), {
+  onSelect(useSettings, SYNCED[key], (value) => ipc().send('settings:push', patchOf(key, value)), {
     immediate: true,
     equals: shallowEqual,
   });

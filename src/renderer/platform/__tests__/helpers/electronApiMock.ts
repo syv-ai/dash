@@ -24,7 +24,7 @@ const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
   'claudeUpdate:state': { installedVersion: null, outdated: [], restart: { phase: 'none' } },
 };
 
-/** `eventSnapshot`: what main holds per event, empty unless `held` names it. */
+/** `events:snapshot`: what main holds per event, empty unless `held` names it. */
 export function mockSnapshots(held: Partial<Record<SnapshotEvent, unknown>> = {}) {
   const all = { ...EMPTY_SNAPSHOTS, ...held };
   return vi.fn((channel: SnapshotEvent) => Promise.resolve({ success: true, data: all[channel] }));
@@ -69,7 +69,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     reorderTasks: vi.fn(() => ok(undefined)),
     createTask: vi.fn(),
     updateTask: vi.fn(),
-    pushSettings: vi.fn(),
+    'settings:push': vi.fn(),
     // The generic subscription platform/bus is built on.
     on: vi.fn((_channel: string, _handler: (...args: unknown[]) => void) => () => {}),
     prReviewSetResolved: vi.fn(() => ok(undefined)),
@@ -89,8 +89,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     gitDiscardFiles: vi.fn(() => ok(undefined)),
     gitignoreAdd: vi.fn(() => ok(undefined)),
     gitPush: vi.fn(() => ok(undefined)),
-    watchHold: vi.fn(() => ok(undefined)),
-    watchRelease: vi.fn(() => ok(undefined)),
+    'watch:hold': vi.fn(() => ok(undefined)),
+    'watch:release': vi.fn(() => ok(undefined)),
     githubCheckAvailable: vi.fn(() => ok(false)),
     adoCheckConfigured: vi.fn(() => ok(false)),
     prForCheckout: vi.fn(() => ok([])),
@@ -101,8 +101,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     prReviewRelevant: vi.fn(() => ok({ relevant: null, unreachable: 'failed', mode: null })),
     gitCurrentBranch: vi.fn(() => ok(null)),
     ptyRemoteControlGetAllStates: vi.fn(() => ok({})),
-    eventSnapshot: mockSnapshots(),
-    getGlobalTokenStats: vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
+    'events:snapshot': mockSnapshots(),
+    'tokenStats:getGlobal': vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
     memoryNewCounts: vi.fn(() => ok({})),
     memoryMarkSeen: vi.fn(() => ok(null)),
     detectClaude: vi.fn(() =>

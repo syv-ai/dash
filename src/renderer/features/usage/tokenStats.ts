@@ -22,7 +22,7 @@ export const tokenStatsModule: StoreModule = {
     add(reads.end);
     const refresh = async () => {
       const token = reads.begin();
-      const resp = await ipc().getGlobalTokenStats();
+      const resp = await ipc().invoke('tokenStats:getGlobal');
       if (token.current && resp.success && resp.data) useTokenStats.setState({ global: resp.data });
     };
     add(bus.on('tokenStats:totals', () => void refresh()));

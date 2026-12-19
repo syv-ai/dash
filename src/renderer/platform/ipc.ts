@@ -67,7 +67,7 @@ export function problemOf(error: unknown): Problem {
  */
 export async function snapshot<K extends SnapshotEvent>(channel: K): Promise<MainEvents[K]> {
   // The bridge answers the union of every snapshot's payload; the channel names which.
-  return unwrap(await ipc().eventSnapshot(channel)) as MainEvents[K];
+  return unwrap(await ipc().invoke('events:snapshot', channel)) as MainEvents[K];
 }
 
 /**
