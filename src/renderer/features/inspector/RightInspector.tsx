@@ -519,7 +519,15 @@ export function RightInspector({
   );
 
   // PRs (normal mode's): a drawer per PR from or into the branch.
-  const prsView = <PrsView task={task} relevant={review.relevant} onReview={review.enter} />;
+  const prsView = (
+    <PrsView
+      task={task}
+      relevant={review.relevant}
+      onReview={review.enter}
+      query={search.prs}
+      onQuery={(text) => taskSidebar.setSearch('prs', text)}
+    />
+  );
 
   const tree =
     reviewColumn ||

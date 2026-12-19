@@ -25,3 +25,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Task sidebar:** Files and History have a search box (⌘F) that finds files by name and text, commits by message.
 - **Task sidebar:** Files and History have a search box (⌘F) that finds files by name and text, commits by message or diff.
 - **Task sidebar:** Files, History and Agent have a search box (⌘F) that finds names and content.
+- **Task sidebar:** Files, History, Agent and PRs have a search box (⌘F) that finds names and content.
