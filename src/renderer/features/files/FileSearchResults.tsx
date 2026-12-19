@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { useMemo, useState } from 'react';
-import type { FileSearchResult, TextRange } from '@renderer/lib';
+import { matchRange, type FileSearchResult, type TextRange } from '@renderer/lib';
 import { Highlight, LIST_ROW_PX } from '@renderer/ui/components';
 import { Tree, TreeHeading, TreeRow } from '@renderer/ui/blocks';
 import { useCursorHandlers } from '@renderer/state/keyboard';
-import type { FileContentMatch } from '@shared/search';
 import type { OpenOptions } from './openOptions';
 import { treeColumns, type FileBadges, type ItemRow, type TreeRow as FileTreeRow } from './model';
 import { FILE_ROW, TreeItem, TreeNote } from './TreeItem';
@@ -40,14 +39,6 @@ export interface FileSearchResultsProps {
   actions?: (row: ItemRow) => React.ReactNode;
   rowAct?: RowAct;
 }
-
-/** A matching line as the editor selects it. */
-const matchRange = ({ line, column, start, end }: FileContentMatch): TextRange => ({
-  startLineNumber: line,
-  startColumn: column,
-  endLineNumber: line,
-  endColumn: column + end - start,
-});
 
 const estimate = (row: FileSearchRow | undefined) =>
   row?.kind === 'section' ? 28 : LIST_ROW_PX[FILE_ROW];

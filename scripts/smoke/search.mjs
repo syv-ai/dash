@@ -243,4 +243,23 @@ async function agentChecks({ run, type, press, check }) {
     `search: the scratchpad's search finds a word in its files (${JSON.stringify(found)})`,
   );
   await press(ESCAPE);
+  // Memory: an instruction file's line holding the word.
+  const memory = await run(`
+    (${PRESS_TAB})('Memory');
+    await until(() => field('Search memories'));
+    field('Search memories')?.focus();
+    return !!field('Search memories');
+  `);
+  if (!check(memory, 'search: Memory shows its box')) return;
+  await type('memorytoken');
+  const line = await run(`
+    const marked = () => [...list().querySelectorAll('mark')].map((m) => m.textContent);
+    await until(() => marked().includes('memorytoken'));
+    return { marked: marked(), file: list().innerText.includes('CLAUDE.md') };
+  `);
+  check(
+    line.marked.includes('memorytoken') && line.file,
+    `search: Memory finds a word in an instruction file, its line marked (${JSON.stringify(line)})`,
+  );
+  await press(ESCAPE);
 }

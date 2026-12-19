@@ -7,6 +7,7 @@ import { FileSearchResults, FilesTopRow, FileTree } from '@renderer/features/fil
 import {
   buildTree,
   describeSearchCount,
+  useFileContentSearch,
   type OpenOptions,
   type TreeSection,
 } from '@renderer/features/files';
@@ -76,6 +77,11 @@ export function AgentView({
   // Read on either pane: the Memory tab counts the memories.
   const { memory, error } = useProjectMemory(project?.path ?? null);
   const instructions = useMemo(() => instructionFiles(repoPaths), [repoPaths]);
+  // The worktree's CLAUDE.md files are searched as Files searches its files.
+  const instructionText = useFileContentSearch(task.path, search.memory, {
+    enabled: pane === 'memory' && instructions.length > 0 && search.memory.trim() !== '',
+    paths: instructions,
+  });
 
   const end =
     pane === 'scratchpad'
@@ -164,6 +170,11 @@ export function AgentView({
                   instructions={instructions}
                   activePath={activePath}
                   onOpenFile={onOpenFile}
+                  onOpenFileAt={onOpenFileAt}
+                  query={search.memory}
+                  onQuery={(text) => onSearch('memory', text)}
+                  instructionHits={instructionText.data}
+                  searchingInstructions={instructionText.busy}
                   onMention={(mention) => void typeIntoTask(task.id, mention)}
                 />
               )
