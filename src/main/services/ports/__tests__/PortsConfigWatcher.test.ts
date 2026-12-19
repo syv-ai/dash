@@ -2,6 +2,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+
+// Only the app instance's test reaches these; the rest inject their own.
+const defaults = vi.hoisted(() => ({
+  db: { getProjects: vi.fn(), getTasks: vi.fn() },
+  setupTask: vi.fn(),
+  broadcast: vi.fn(),
+}));
+vi.mock('@main/db', () => ({ DatabaseService: defaults.db }));
+vi.mock('@main/utils/broadcast', () => ({ broadcast: defaults.broadcast }));
+vi.mock('../WorkspacePortsRuntime', () => ({
+  WorkspacePortsRuntime: { setupTask: defaults.setupTask },
+}));
+
 import { PortsConfigWatcher } from '../PortsConfigWatcher';
 
 const db = { projects: [] as unknown[], tasks: [] as unknown[] };
@@ -139,6 +152,32 @@ describe('PortsConfigWatcher lifecycle', () => {
     await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
     watcher.events.off('ports:config', handler);
     expect(heard).toEqual(['live']);
+  }, 15_000);
+
+  it("the app instance follows the database's tasks, re-applies through the runtime and tells every window", async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    defaults.db.getProjects.mockReturnValue([{ id: 'p1', archivedAt: null }]);
+    defaults.db.getTasks.mockReturnValue([
+      { id: 'app', projectId: 'p1', path: worktree, useWorktree: true, archivedAt: null },
+    ]);
+    const app = new PortsConfigWatcher();
+    try {
+      app.start();
+      await settleWatch();
+      fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
+      await vi.waitFor(
+        () =>
+          expect(defaults.broadcast).toHaveBeenCalledWith('ports:configChanged', { taskId: 'app' }),
+        { timeout: 7000, interval: 200 },
+      );
+      expect(defaults.setupTask).toHaveBeenCalledWith(
+        { taskId: 'app', worktreePath: worktree },
+        [],
+      );
+    } finally {
+      app.dispose();
+    }
   }, 15_000);
 
   it('ignores other files in .dash/', async () => {

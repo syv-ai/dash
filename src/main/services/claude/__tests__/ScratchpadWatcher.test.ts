@@ -1,10 +1,18 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Only the app instance's test reaches these; the rest inject their own.
+const broadcast = vi.fn();
+const getTask = vi.fn();
+vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
+vi.mock('@main/db', () => ({ DatabaseService: { getTask: (id: string) => getTask(id) } }));
+
 import { ScratchpadWatcher } from '../ScratchpadWatcher';
 
-const sent: unknown[][] = [];
+/** The task ids the renderer was told of, in order. */
+const sent: string[] = [];
 const tasks: Record<string, { path: string; sessionId: string | null; jobId?: string }> = {};
 let watcher: ScratchpadWatcher;
 
@@ -12,7 +20,7 @@ beforeEach(() => {
   sent.length = 0;
   watcher = new ScratchpadWatcher({
     getTask: (id) => (tasks[id] ? { jobId: null, ...tasks[id] } : undefined),
-    notify: (taskId) => sent.push(['agent:scratchpadChanged', { taskId }]),
+    notify: (taskId) => sent.push(taskId),
   });
 });
 
@@ -29,7 +37,7 @@ describe('ScratchpadWatcher', () => {
       scratchpad_dir: '/custom/claude-1/-r-wt/abc/scratchpad',
     });
     expect(watcher.dirFor('t1')).toBe('/custom/claude-1/-r-wt/abc/scratchpad');
-    expect(sent).toEqual([['agent:scratchpadChanged', { taskId: 't1' }]]);
+    expect(sent).toEqual(['t1']);
   });
 
   it('tells the renderer only when the dir changes', () => {
@@ -65,7 +73,7 @@ describe('ScratchpadWatcher', () => {
       sent.length = 0;
       watcher.note('t4', { session_id: 's4', scratchpad_dir: '/t/s4/scratchpad' });
       expect(watcher.dirFor('t4')).toBe(path.join(config, 'jobs/job4/tmp'));
-      expect(sent).toEqual([['agent:scratchpadChanged', { taskId: 't4' }]]);
+      expect(sent).toEqual(['t4']);
       expect(await watcher.read('t4')).toMatchObject({
         dir: path.join(config, 'jobs/job4/tmp'),
         jobId: 'job4',
@@ -78,10 +86,25 @@ describe('ScratchpadWatcher', () => {
   });
 });
 
+describe('the app instance', () => {
+  it("reads the task from the database and tells every window of the dir's move", () => {
+    getTask.mockReturnValue({ path: '/r', sessionId: null, jobId: null });
+    const app = new ScratchpadWatcher();
+    try {
+      app.note('d1', { session_id: 'd', scratchpad_dir: '/x/d/scratchpad' });
+      expect(getTask).toHaveBeenCalledWith('d1');
+      expect(broadcast).toHaveBeenCalledExactlyOnceWith('agent:scratchpadChanged', {
+        taskId: 'd1',
+      });
+    } finally {
+      app.dispose();
+    }
+  });
+});
+
 describe('the scratchpad watch', { timeout: 20_000 }, () => {
   let root: string;
-  const told = (taskId: string) =>
-    sent.filter(([, p]) => (p as { taskId: string }).taskId === taskId).length;
+  const told = (taskId: string) => sent.filter((id) => id === taskId).length;
   /** Longer than the debounce: a change that was going to be told has been. */
   const quiet = () => new Promise((r) => setTimeout(r, 600));
   /** Write into `dir` until `taskId` is told: a watch just armed can miss the first event. */
@@ -114,7 +137,7 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
     const dir = named('w1', 's1');
     watcher.watch('w1');
     await writeUntilTold('w1', dir);
-    expect(sent[0]).toEqual(['agent:scratchpadChanged', { taskId: 'w1' }]);
+    expect(sent[0]).toBe('w1');
   });
 
   it('tells nothing once unwatched', async () => {
