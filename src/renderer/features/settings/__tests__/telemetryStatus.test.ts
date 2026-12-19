@@ -7,13 +7,13 @@ let api: ReturnType<typeof makeElectronApiMock> & Record<string, ReturnType<type
 beforeEach(() => {
   telemetryStatus.clear();
   api = makeElectronApiMock({
-    telemetryGetStatus: vi.fn(() =>
+    'telemetry:getStatus': vi.fn(() =>
       Promise.resolve({
         success: true,
         data: { enabled: true, envDisabled: true, realData: false },
       }),
     ),
-    telemetrySetEnabled: vi.fn(() => Promise.resolve({ success: true, data: null })),
+    'telemetry:setEnabled': vi.fn(() => Promise.resolve({ success: true, data: null })),
   }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
 });
@@ -47,7 +47,7 @@ describe('setTelemetryEnabled', () => {
   });
 
   it('a write main refused shows what main has', async () => {
-    api.telemetrySetEnabled = vi.fn(() => Promise.reject(new Error('down')));
+    api['telemetry:setEnabled'] = vi.fn(() => Promise.reject(new Error('down')));
     stops.push(telemetryStatus.subscribe('telemetry', () => {}));
     await settled();
     setTelemetryEnabled(false);
@@ -57,6 +57,6 @@ describe('setTelemetryEnabled', () => {
 
   it('tells main', () => {
     setTelemetryEnabled(false);
-    expect(api.telemetrySetEnabled).toHaveBeenCalledWith(false);
+    expect(api['telemetry:setEnabled']).toHaveBeenCalledWith(false);
   });
 });

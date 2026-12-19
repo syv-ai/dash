@@ -3,7 +3,7 @@
  * its final layout: projectsModule warms them for the active project.
  */
 import type { KnownBranches } from '@shared/git';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, ipc, request, unwrap } from '@renderer/platform';
 
 /** The branches a checkout already knows (local refs, no fetch) and the project's default, by its path. */
 export const knownBranches = createResource<string, KnownBranches>({
@@ -26,7 +26,7 @@ export const adoConfigured = createResource<string, boolean>({
 export const ghLogin = createResource<'app', boolean>({
   name: 'ghLogin',
   key: (app) => app,
-  fetch: async () => !!unwrap(await ipc().githubCheckAvailable()),
+  fetch: async () => !!(await request('github:checkAvailable')),
 });
 
 /** Ask az again, past main's cache: the person says they signed in. A failure keeps the last answer. */

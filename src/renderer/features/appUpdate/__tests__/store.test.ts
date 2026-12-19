@@ -84,13 +84,13 @@ describe('appUpdate', () => {
     api['events:snapshot'] = mockSnapshots({ 'autoUpdate:status': found });
     const { useAppUpdate } = await fresh();
     await useAppUpdate.getState().check();
-    expect(api.autoUpdateCheck).toHaveBeenCalled();
+    expect(api['autoUpdate:check']).toHaveBeenCalled();
     expect(api['events:snapshot']).toHaveBeenCalledWith('autoUpdate:status');
     expect(useAppUpdate.getState().status).toEqual(found);
   });
 
   it('surfaces a failed check instead of swallowing it', async () => {
-    api.autoUpdateCheck = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
+    api['autoUpdate:check'] = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
     const { toast, useAppUpdate } = await fresh();
     await useAppUpdate.getState().check();
     expect(toast.failure).toHaveBeenCalledWith(
@@ -100,7 +100,7 @@ describe('appUpdate', () => {
   });
 
   it('surfaces a failed install instead of swallowing it', async () => {
-    api.autoUpdateQuitAndInstall = vi.fn(() =>
+    api['autoUpdate:quitAndInstall'] = vi.fn(() =>
       Promise.resolve({ success: false, error: 'not ready' }),
     );
     const { toast, useAppUpdate } = await fresh();

@@ -6,7 +6,7 @@
  */
 import { defaultEffortFrom } from '@shared/effort';
 import type { MainSettings } from '@shared/mainSettings';
-import { ipc, onSelect, shallowEqual, unwrap, type Unsubscribe } from '@renderer/platform';
+import { ipc, onSelect, request, shallowEqual, type Unsubscribe } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
 type Settings = ReturnType<typeof useSettings.getState>;
@@ -114,8 +114,8 @@ function createMainBackedSetting<T>({
 /** Auto-update: main's file is the source of truth. */
 export function syncAutoUpdate(): Unsubscribe {
   return createMainBackedSetting<boolean>({
-    read: async () => unwrap(await ipc().autoUpdateGetEnabled()),
-    write: (value) => void ipc().autoUpdateSetEnabled(value),
+    read: () => request('autoUpdate:getEnabled'),
+    write: (value) => void ipc().invoke('autoUpdate:setEnabled', value),
     select: (s) => s.autoUpdateEnabled,
     apply: (value) => useSettings.getState().setAutoUpdateEnabled(value),
   });

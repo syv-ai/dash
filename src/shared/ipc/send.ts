@@ -1,5 +1,4 @@
 import type { PortsViewToMain } from '../portsWizardProtocol';
-import type { DevMemoryEvent, RendererMemoryReport } from '../devMemory';
 import type { AppMenuModel } from '../appMenu';
 
 /**
@@ -46,10 +45,6 @@ export interface SendMap {
     method: 'wizardMessage';
     args: [p: { featureId: string; taskId: string; msg: PortsViewToMain }];
   };
-  /** Dev runs only: the renderer's figures for the memory log, once a minute. */
-  'devMemory:report': { method: 'devMemoryReport'; args: [report: RendererMemoryReport] };
-  /** Dev runs only: a renderer event for the memory log. */
-  'devMemory:event': { method: 'devMemoryEvent'; args: [event: DevMemoryEvent] };
 }
 
 export type SendChannel = keyof SendMap;

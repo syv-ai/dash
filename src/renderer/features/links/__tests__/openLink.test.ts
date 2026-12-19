@@ -29,10 +29,10 @@ const ok = (data: LinkOutcome): Promise<IpcResponse<LinkOutcome>> =>
 /** The bridge methods the flow calls; the rest of the bridge is the shared mock. */
 function linkBridge() {
   return {
-    linksOpen: vi.fn((_args: { url: string; taskId?: string; text?: string }) =>
+    'links:open': vi.fn((_args: { url: string; taskId?: string; text?: string }) =>
       ok({ status: 'opened' }),
     ),
-    linksConfirm: vi.fn((_args: { ticket: string }) => ok({ status: 'opened' })),
+    'links:confirm': vi.fn((_args: { ticket: string }) => ok({ status: 'opened' })),
     openInEditor: vi.fn((_args: unknown) => Promise.resolve<IpcResponse<void>>({ success: true })),
   };
 }
@@ -108,12 +108,12 @@ async function asked() {
 describe('openLink', () => {
   it('asks main with the active task', async () => {
     await platform.openLink('https://example.com');
-    expect(api.linksOpen).toHaveBeenCalledWith({ url: 'https://example.com', taskId: 't1' });
+    expect(api['links:open']).toHaveBeenCalledWith({ url: 'https://example.com', taskId: 't1' });
     expect(toasts).toEqual([]);
   });
 
   it("passes the link's text to main and asks its text question, with nothing to remember", async () => {
-    api.linksOpen.mockReturnValueOnce(
+    api['links:open'].mockReturnValueOnce(
       ok({
         status: 'confirm',
         ticket: 'k3',
@@ -138,16 +138,16 @@ describe('openLink', () => {
     asked.settle({ confirmed: true, checked: false });
     asked.close();
     await done;
-    expect(api.linksOpen).toHaveBeenCalledWith({
+    expect(api['links:open']).toHaveBeenCalledWith({
       url: 'https://evil.example/',
       taskId: 't1',
       text: 'bank.com',
     });
-    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k3' });
+    expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k3' });
   });
 
   it('a ticked Open on an app link redeems the ticket and remembers the scheme', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    api['links:open'].mockImplementation(() => ok(appAsk()));
     const asked = await openAndAnswer('slack://open', { confirmed: true, checked: true });
     expect(asked).toMatchObject({
       title: 'Open in Slack?',
@@ -156,12 +156,12 @@ describe('openLink', () => {
       confirmLabel: 'Open',
       focusCancel: true,
     });
-    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k1' });
+    expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k1' });
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual(['slack']);
   });
 
   it('a ticked Open on a file remembers its type', async () => {
-    api.linksOpen.mockImplementation(() => ok(fileAsk('report.pdf', 'open', true)));
+    api['links:open'].mockImplementation(() => ok(fileAsk('report.pdf', 'open', true)));
     const asked = await openAndAnswer('file:///tmp/report.pdf', { confirmed: true, checked: true });
     expect(asked).toMatchObject({
       title: 'Open report.pdf?',
@@ -172,42 +172,42 @@ describe('openLink', () => {
   });
 
   it('offers no checkbox for a file type main says it cannot remember', async () => {
-    api.linksOpen.mockImplementation(() => ok(fileAsk('notes.pdf', 'open', false)));
+    api['links:open'].mockImplementation(() => ok(fileAsk('notes.pdf', 'open', false)));
     const asked = await openAndAnswer('file:///tmp/notes.pdf', { confirmed: true, checked: false });
     expect(asked.title).toBe('Open notes.pdf?');
     expect(asked.checkbox).toBeUndefined();
-    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k2' });
+    expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k2' });
   });
 
   it('an unticked Open redeems without remembering', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    api['links:open'].mockImplementation(() => ok(appAsk()));
     await openAndAnswer('slack://open', { confirmed: true, checked: false });
-    expect(api.linksConfirm).toHaveBeenCalledTimes(1);
+    expect(api['links:confirm']).toHaveBeenCalledTimes(1);
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
   });
 
   it('a ticked Cancel neither redeems nor remembers', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    api['links:open'].mockImplementation(() => ok(appAsk()));
     await openAndAnswer('slack://open', { confirmed: false, checked: true });
-    expect(api.linksConfirm).not.toHaveBeenCalled();
+    expect(api['links:confirm']).not.toHaveBeenCalled();
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
   });
 
   it('an ask another confirm replaced is neither redeemed nor remembered', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    api['links:open'].mockImplementation(() => ok(appAsk()));
     const done = platform.openLink('slack://open');
     await asked();
     const other = platform.confirm({ message: 'Discard the changes?', confirmLabel: 'Discard' });
     await done;
-    expect(api.linksConfirm).not.toHaveBeenCalled();
+    expect(api['links:confirm']).not.toHaveBeenCalled();
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
     platform.confirmQueue.pending()!.settle({ confirmed: false, checked: false });
     await other;
   });
 
   it('a ticked Open main fails to open is not remembered and says so', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
-    api.linksConfirm.mockImplementation(() =>
+    api['links:open'].mockImplementation(() => ok(appAsk()));
+    api['links:confirm'].mockImplementation(() =>
       Promise.resolve({ success: false, error: 'No application', code: 'UNAVAILABLE' }),
     );
     await openAndAnswer('slack://open', { confirmed: true, checked: true });
@@ -216,8 +216,8 @@ describe('openLink', () => {
   });
 
   it('a link that changed while asked is not remembered and says so', async () => {
-    api.linksOpen.mockImplementation(() => ok(appAsk()));
-    api.linksConfirm.mockImplementation(() => ok({ status: 'refused', reason: 'changed' }));
+    api['links:open'].mockImplementation(() => ok(appAsk()));
+    api['links:confirm'].mockImplementation(() => ok({ status: 'refused', reason: 'changed' }));
     await openAndAnswer('slack://open', { confirmed: true, checked: true });
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
     expect(toasts.map((t) => t.title)).toEqual([
@@ -226,7 +226,7 @@ describe('openLink', () => {
   });
 
   it('a file Dash only reveals asks to show it, with no checkbox', async () => {
-    api.linksOpen.mockImplementation(() => ok(fileAsk('run.command', 'reveal', false)));
+    api['links:open'].mockImplementation(() => ok(fileAsk('run.command', 'reveal', false)));
     const asked = await openAndAnswer('file:///tmp/run.command', {
       confirmed: true,
       checked: false,
@@ -235,14 +235,14 @@ describe('openLink', () => {
     expect(asked.message).toBe("/tmp/run.command\n\nDash doesn't open files of this type.");
     expect(asked.checkbox).toBeUndefined();
     expect(asked.confirmLabel).toBe('Show');
-    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k2' });
+    expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k2' });
   });
 
   describe('a file in the task', () => {
     const inDash: LinkOutcome = { status: 'inDash', taskId: 't1', path: 'src/a.ts', line: 3 };
 
     it("opens in Dash's editor at its line when files open in Dash", async () => {
-      api.linksOpen.mockImplementation(() => ok(inDash));
+      api['links:open'].mockImplementation(() => ok(inDash));
       (await settings()).setState({ openFilesIn: 'dash' });
       await platform.openLink('file:///wt/t1/src/a.ts#L3');
       const { useEditorTabs } = await import('@renderer/features/editor');
@@ -251,7 +251,7 @@ describe('openLink', () => {
     });
 
     it('opens in the external editor otherwise', async () => {
-      api.linksOpen.mockImplementation(() => ok(inDash));
+      api['links:open'].mockImplementation(() => ok(inDash));
       (await settings()).setState({ openFilesIn: 'ide' });
       await platform.openLink('file:///wt/t1/src/a.ts#L3');
       expect(api.openInEditor).toHaveBeenCalledWith({
@@ -263,7 +263,7 @@ describe('openLink', () => {
     });
 
     it('says so when its task is gone', async () => {
-      api.linksOpen.mockImplementation(() => ok({ ...inDash, taskId: 'gone' }));
+      api['links:open'].mockImplementation(() => ok({ ...inDash, taskId: 'gone' }));
       await platform.openLink('file:///wt/gone/src/a.ts');
       expect(toasts.map((t) => t.title)).toEqual(['The task this link opens in is gone.']);
       expect(api.openInEditor).not.toHaveBeenCalled();
@@ -274,30 +274,30 @@ describe('openLink', () => {
     const WAIT = 'Finish the open question first, then click the link again.';
 
     it('a link from a new window leaves the ask alone and is dropped', async () => {
-      api.linksOpen.mockImplementation(() => ok(appAsk()));
+      api['links:open'].mockImplementation(() => ok(appAsk()));
       const done = platform.openLink('slack://open');
       const first = await asked();
       platform.bus.emit('links:incoming', { url: 'foo://x' });
       await vi.waitFor(() => expect(toasts.map((t) => t.title)).toEqual([WAIT]));
-      expect(api.linksOpen).toHaveBeenCalledTimes(1);
+      expect(api['links:open']).toHaveBeenCalledTimes(1);
       expect(platform.confirmQueue.pending()).toBe(first);
       first.settle({ confirmed: true, checked: false });
       first.close();
       await done;
-      expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k1' });
+      expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k1' });
     });
 
     it('a clicked link is dropped too, whoever asked', async () => {
       const other = platform.confirm({ message: 'Discard the changes?', confirmLabel: 'Discard' });
       await platform.openLink('https://example.com');
-      expect(api.linksOpen).not.toHaveBeenCalled();
+      expect(api['links:open']).not.toHaveBeenCalled();
       expect(toasts.map((t) => t.title)).toEqual([WAIT]);
       platform.confirmQueue.pending()!.settle({ confirmed: false, checked: false });
       await other;
     });
 
     it('of two links main both asks about, only the first is asked; the second ticket is never redeemed', async () => {
-      api.linksOpen
+      api['links:open']
         .mockImplementationOnce(() => ok(appAsk()))
         .mockImplementationOnce(() =>
           ok({
@@ -309,7 +309,7 @@ describe('openLink', () => {
       // Both pass the first check: neither has been asked about when they are clicked.
       const first = platform.openLink('slack://one');
       const second = platform.openLink('slack://two');
-      await vi.waitFor(() => expect(api.linksOpen).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(api['links:open']).toHaveBeenCalledTimes(2));
       await new Promise((settled) => setTimeout(settled, 0));
       const shown = platform.confirmQueue.pending()!;
       expect(shown.message).toBe('slack://open');
@@ -317,8 +317,8 @@ describe('openLink', () => {
       shown.settle({ confirmed: true, checked: false });
       shown.close();
       await Promise.all([first, second]);
-      expect(api.linksConfirm).toHaveBeenCalledTimes(1);
-      expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k1' });
+      expect(api['links:confirm']).toHaveBeenCalledTimes(1);
+      expect(api['links:confirm']).toHaveBeenCalledWith({ ticket: 'k1' });
     });
   });
 
@@ -335,14 +335,14 @@ describe('openLink', () => {
       'That link changed since you were asked; nothing was opened.',
     ],
   ])('%o says so', async (outcome, title) => {
-    api.linksOpen.mockImplementation(() => ok(outcome));
+    api['links:open'].mockImplementation(() => ok(outcome));
     await platform.openLink('x:y');
     expect(toasts.map((t) => t.title)).toEqual([title]);
     expect(toasts[0]!.action).toBeUndefined();
   });
 
   it('an unknown scheme says so and offers Settings › Links', async () => {
-    api.linksOpen.mockImplementation(() =>
+    api['links:open'].mockImplementation(() =>
       ok({ status: 'refused', reason: 'unknown', scheme: 'foo' }),
     );
     await platform.openLink('foo://x');
@@ -354,7 +354,7 @@ describe('openLink', () => {
   });
 
   it('a failed request says the link did not open', async () => {
-    api.linksOpen.mockImplementation(() =>
+    api['links:open'].mockImplementation(() =>
       Promise.resolve({ success: false, error: 'boom', code: 'UNKNOWN' }),
     );
     await platform.openLink('slack://open');
@@ -362,12 +362,12 @@ describe('openLink', () => {
   });
 
   it('a link from a new window goes through the same flow', async () => {
-    api.linksOpen.mockImplementation(() =>
+    api['links:open'].mockImplementation(() =>
       ok({ status: 'refused', reason: 'unknown', scheme: 'foo' }),
     );
     platform.bus.emit('links:incoming', { url: 'foo://x' });
     await vi.waitFor(() => expect(toasts).toHaveLength(1));
-    expect(api.linksOpen).toHaveBeenCalledWith({ url: 'foo://x', taskId: 't1' });
+    expect(api['links:open']).toHaveBeenCalledWith({ url: 'foo://x', taskId: 't1' });
     expect(toasts[0]!.title).toBe("Dash doesn't open foo: links.");
   });
 });

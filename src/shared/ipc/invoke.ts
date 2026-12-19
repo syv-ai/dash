@@ -1,14 +1,10 @@
 import type { AdoInvoke } from './invoke/ado';
 import type { AppInvoke } from './invoke/app';
-import type { AutoUpdateInvoke } from './invoke/autoUpdate';
 import type { ClaudeInvoke } from './invoke/claude';
-import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
 import type { GitInvoke } from './invoke/git';
-import type { GithubInvoke } from './invoke/github';
-import type { LinksInvoke } from './invoke/links';
 import type { LspInvoke } from './invoke/lsp';
 import type { MemoryInvoke } from './invoke/memory';
 import type { PortsInvoke } from './invoke/ports';
@@ -19,7 +15,6 @@ import type { PtyInvoke } from './invoke/pty';
 import type { ServiceInvoke } from './invoke/service';
 import type { SessionInvoke } from './invoke/session';
 import type { TaskInvoke } from './invoke/task';
-import type { TelemetryInvoke } from './invoke/telemetry';
 import type { WizardInvoke } from './invoke/wizard';
 import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
 
@@ -33,15 +28,11 @@ export interface InvokeMap
   extends
     AdoInvoke,
     AppInvoke,
-    AutoUpdateInvoke,
     ClaudeInvoke,
-    ClaudeUpdateInvoke,
     DiffCommentsInvoke,
     DrawerTabsInvoke,
     EditorInvoke,
     GitInvoke,
-    GithubInvoke,
-    LinksInvoke,
     LspInvoke,
     MemoryInvoke,
     PortsInvoke,
@@ -52,7 +43,6 @@ export interface InvokeMap
     ServiceInvoke,
     SessionInvoke,
     TaskInvoke,
-    TelemetryInvoke,
     WizardInvoke,
     WorkspaceConfigInvoke {}
 

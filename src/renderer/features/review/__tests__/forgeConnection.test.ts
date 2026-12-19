@@ -214,7 +214,7 @@ describe('checkForgeAgain', () => {
     await shownFailing('GH_SIGNED_OUT');
     ghLogin.set('app', false);
     let signedIn!: (v: unknown) => void;
-    api.githubCheckAvailable = vi.fn(() => new Promise((r) => (signedIn = r)));
+    api['github:checkAvailable'] = vi.fn(() => new Promise((r) => (signedIn = r)));
     answerPrs();
     api.prForCheckout.mockClear();
     const checked = checkForgeAgain('p1');
@@ -231,7 +231,7 @@ describe('checkForgeAgain', () => {
 
   it('still signed out, keeps the offer throughout: it never goes while gh is asked', async () => {
     await shownFailing('GH_SIGNED_OUT');
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
     api.prForCheckout.mockClear();
     const seen: unknown[] = [];
     const watching = [
@@ -249,7 +249,7 @@ describe('checkForgeAgain', () => {
 
   it("signed in, a read that fails for another reason no longer says gh isn't signed in", async () => {
     await shownFailing('GH_SIGNED_OUT');
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(true)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(true)));
     api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     api.prListProject = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     await checkForgeAgain('p1');
@@ -260,15 +260,15 @@ describe('checkForgeAgain', () => {
 
   it('is one check per project, however many offers press it', async () => {
     await shownFailing('GH_SIGNED_OUT');
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
     await Promise.all([checkForgeAgain('p1'), checkForgeAgain('p1')]);
-    expect(api.githubCheckAvailable).toHaveBeenCalledTimes(1);
+    expect(api['github:checkAvailable']).toHaveBeenCalledTimes(1);
   });
 
   it('tells its watchers when the check starts and when it ends, once each', async () => {
     await shownFailing('GH_SIGNED_OUT');
     let answer!: (v: unknown) => void;
-    api.githubCheckAvailable = vi.fn(() => new Promise((r) => (answer = r)));
+    api['github:checkAvailable'] = vi.fn(() => new Promise((r) => (answer = r)));
     const heard: boolean[] = [];
     const stop = onCheckingForge(() => heard.push(checkingForge('p1')));
     const checked = checkForgeAgain('p1');
@@ -283,7 +283,7 @@ describe('checkForgeAgain', () => {
 
   it('keeps the offer when the poll asks meanwhile: a superseded ask is no failure', async () => {
     await shownFailing('GH_SIGNED_OUT');
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
     let first!: (v: unknown) => void;
     api.prForCheckout = vi
       .fn()
@@ -311,18 +311,18 @@ describe('checkForgeAgain', () => {
       ],
     });
     await shownFailing('AZ_SIGNED_OUT');
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
     api.adoCheckConfigured = vi.fn(() => Promise.resolve(ok(true)));
     answerPrs();
     await checkForgeAgain('p1');
     expect(api.adoCheckConfigured).toHaveBeenCalledWith('p1', true);
-    expect(api.githubCheckAvailable).not.toHaveBeenCalled();
+    expect(api['github:checkAvailable']).not.toHaveBeenCalled();
     expect(adoConfigured.get('p1').data).toBe(true);
     expect(projectPrList.get('p1').data).toEqual([listed]);
   });
 
   it('asks nothing the project has not shown', async () => {
-    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(true)));
+    api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(true)));
     await checkForgeAgain('p1');
     expect(api.prForCheckout).not.toHaveBeenCalled();
     expect(api.prListProject).not.toHaveBeenCalled();

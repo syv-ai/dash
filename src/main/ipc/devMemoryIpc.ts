@@ -1,16 +1,10 @@
-import { z } from 'zod';
+import { devMemoryContract } from '@shared/ipc/contracts';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
-import { on } from './handle';
+import { implement } from './implement';
 
-const report = z.record(z.string(), z.number());
-const event = z.object({
-  name: z.string().max(64),
-  fields: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean()])).optional(),
-});
-
-/** The renderer's half of the dev memory log. Only a dev renderer
- *  sends, and the log drops both until a dev run starts it. */
 export function registerDevMemoryIpc(): void {
-  on('devMemory:report', [report], (_event, r) => devMemoryLog.noteRenderer(r));
-  on('devMemory:event', [event], (_event, e) => devMemoryLog.event(e.name, e.fields));
+  implement(devMemoryContract, {
+    'devMemory:report': (_event, report) => devMemoryLog.noteRenderer(report),
+    'devMemory:event': (_event, event) => devMemoryLog.event(event.name, event.fields),
+  });
 }

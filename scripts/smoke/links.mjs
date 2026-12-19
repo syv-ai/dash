@@ -507,7 +507,7 @@ function linkTypeDescription() {
  */
 async function mainAnswers(url, status) {
   const { ipc, unwrap } = window.__dashSmoke;
-  return unwrap(await ipc().linksOpen({ url })).status === status;
+  return unwrap(await ipc().invoke('links:open', { url })).status === status;
 }
 
 /** Whether the Settings dialog's text holds `text` (`shown`), or doesn't. */

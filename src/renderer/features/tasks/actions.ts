@@ -1,10 +1,10 @@
-import { ipc, unwrap } from '@renderer/platform';
+import { ipc, request, unwrap } from '@renderer/platform';
 import { useGit } from '@renderer/features/git';
 import { useProjects } from '@renderer/state/projects';
 
 /** The new-task dialog's issue search: GitHub issues of the project's remote. */
 export const queryGithubIssues = async (projectPath: string, query: string) =>
-  unwrap(await ipc().githubSearchIssues(projectPath, query));
+  await request('github:searchIssues', projectPath, query);
 
 /** The new-task dialog's work item search, over the project's Azure DevOps connection. */
 export const queryAdoWorkItems = async (projectId: string, query: string) =>

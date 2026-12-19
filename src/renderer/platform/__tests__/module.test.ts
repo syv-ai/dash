@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../ipc';
+import { withChannels } from './helpers/electronApiMock';
 import { platformModule, runInit } from '../module';
 
 const devMemoryReport = vi.fn();
@@ -18,7 +19,11 @@ beforeEach(() => {
   vi.stubGlobal('window', {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    electronAPI: { devMemoryReport, devMemoryEvent: vi.fn(), on: () => () => {} },
+    electronAPI: withChannels({
+      'devMemory:report': devMemoryReport,
+      'devMemory:event': vi.fn(),
+      on: () => () => {},
+    }),
   });
   vi.stubGlobal('document', document);
 });

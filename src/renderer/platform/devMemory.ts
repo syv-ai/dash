@@ -23,7 +23,7 @@ type ChromiumPerformance = Performance & {
 
 /** A lifecycle event for the memory log: ids and counts, never paths. */
 export function devMemoryEvent(name: string, fields?: DevMemoryFields): void {
-  if (started) ipc().devMemoryEvent({ name, fields });
+  if (started) ipc().send('devMemory:event', { name, fields });
 }
 
 /** Add `probe`'s figures to every report, under `name`; returns the removal. */
@@ -65,7 +65,9 @@ export function devMemoryReport(): RendererMemoryReport {
 /** Start sending: a report whenever main samples, and every event from here. */
 export function startDevMemory(): () => void {
   started = true;
-  const stop = bus.on('devMemory:requestReport', () => ipc().devMemoryReport(devMemoryReport()));
+  const stop = bus.on('devMemory:requestReport', () =>
+    ipc().send('devMemory:report', devMemoryReport()),
+  );
   return () => {
     started = false;
     stop();

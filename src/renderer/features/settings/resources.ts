@@ -2,7 +2,14 @@
  * What the Settings pages read from main, fetched when a page that shows it
  * mounts. The CLI is runtime's (`claudeCli`), read again each time Settings opens.
  */
-import { createResource, ipc, onSelect, unwrap, type Unsubscribe } from '@renderer/platform';
+import {
+  createResource,
+  ipc,
+  onSelect,
+  request,
+  type Unsubscribe,
+  unwrap,
+} from '@renderer/platform';
 import { readClaudeCli } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 
@@ -30,7 +37,7 @@ interface TelemetryStatus {
 export const telemetryStatus = createResource<'telemetry', TelemetryStatus>({
   name: 'telemetryStatus',
   key: () => 'telemetry',
-  fetch: async () => unwrap(await ipc().telemetryGetStatus()),
+  fetch: () => request('telemetry:getStatus'),
   staleMs: 0,
 });
 
@@ -46,7 +53,7 @@ export function setTelemetryEnabled(enabled: boolean): void {
     enabled,
   });
   void ipc()
-    .telemetrySetEnabled(enabled)
+    .invoke('telemetry:setEnabled', enabled)
     .catch((err: unknown) => console.warn('[telemetry] could not save the choice', err))
     .finally(() => telemetryStatus.invalidate('telemetry'));
 }

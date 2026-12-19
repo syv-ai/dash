@@ -61,6 +61,9 @@ function installWindow(
         if (typeof name !== 'string') return undefined;
         if (bridge[name]) return bridge[name];
         return (...args: unknown[]) => {
+          const byChannel =
+            name === 'invoke' || name === 'send' ? bridge[String(args[0])] : undefined;
+          if (byChannel) return (byChannel as (...a: unknown[]) => unknown)(...args.slice(1));
           calls.push(name);
           if (name === 'on' || /^on[A-Z]/.test(name)) {
             const subscription = {
@@ -257,7 +260,7 @@ describe('boot', { timeout: 30_000 }, () => {
 
   it('an init that throws is reported with its module name and the next module still inits', async () => {
     const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
-    installWindow({}, { telemetryException });
+    installWindow({}, { 'telemetry:exception': telemetryException });
     const { boot, startedModules } = await freshBoot();
     const log: string[] = [];
     const broken: StoreModule = {

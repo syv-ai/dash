@@ -1,4 +1,5 @@
-import { ipc, type ElectronAPI } from './ipc';
+import type { RendererErrorReport } from '@shared/telemetry';
+import { ipc } from './ipc';
 
 /**
  * Renderer analytics: forwards an event to main, which owns the PostHog
@@ -8,21 +9,24 @@ import { ipc, type ElectronAPI } from './ipc';
 export function track(event: string, properties?: Record<string, string | number | boolean>): void {
   try {
     void ipc()
-      .telemetryCapture(event, properties)
+      .invoke('telemetry:capture', event, properties)
       .catch(() => {});
   } catch {
     // No bridge (gallery, tests): nothing to send.
   }
 }
 
-type ErrorSource = Parameters<ElectronAPI['telemetryException']>[0]['source'];
-
 /** Send a renderer error to main for PostHog error tracking (scrubbed and throttled there). */
-export function reportError(source: ErrorSource, error: unknown): void {
+export function reportError(source: RendererErrorReport['source'], error: unknown): void {
   try {
     const err = error instanceof Error ? error : new Error(String(error));
     void ipc()
-      .telemetryException({ source, name: err.name, message: err.message, stack: err.stack })
+      .invoke('telemetry:exception', {
+        source,
+        name: err.name,
+        message: err.message,
+        stack: err.stack,
+      })
       .catch(() => {});
   } catch {
     // No bridge: nothing to send.

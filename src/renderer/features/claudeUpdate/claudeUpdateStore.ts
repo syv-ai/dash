@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
-import { ipc, toast, unwrap } from '@renderer/platform';
+import { request, toast } from '@renderer/platform';
 
 interface ClaudeUpdateStore {
   /** Live sessions on an older Claude Code than the installed one, and any
@@ -20,7 +20,7 @@ export const useClaudeUpdate = create<ClaudeUpdateStore>(() => ({
 
   restart: async (mode) => {
     try {
-      unwrap(await ipc().claudeUpdateRestart(mode));
+      await request('claudeUpdate:restart', mode);
     } catch (e) {
       toast.failure('Could not restart the sessions', e);
     }
@@ -28,7 +28,7 @@ export const useClaudeUpdate = create<ClaudeUpdateStore>(() => ({
 
   cancel: async () => {
     try {
-      unwrap(await ipc().claudeUpdateCancel());
+      await request('claudeUpdate:cancel');
     } catch (e) {
       toast.failure('Could not cancel the restart', e);
     }

@@ -107,9 +107,6 @@ const invokeMethods = {
   getControlInfo: call('app:getControlInfo'),
   getClaudeAttribution: call('claude:getAttribution'),
 
-  githubCheckAvailable: call('github:checkAvailable'),
-  githubSearchIssues: call('github:searchIssues'),
-
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
   prListOpen: call('pr:listOpen'),
@@ -201,19 +198,7 @@ const invokeMethods = {
   sessionRemove: call('session:remove'),
   sessionAdopt: call('session:adopt'),
 
-  telemetryCapture: call('telemetry:capture'),
-  telemetryException: call('telemetry:exception'),
-  telemetryGetStatus: call('telemetry:getStatus'),
-  telemetrySetEnabled: call('telemetry:setEnabled'),
-
-  autoUpdateCheck: call('autoUpdate:check'),
-  autoUpdateQuitAndInstall: call('autoUpdate:quitAndInstall'),
-  autoUpdateGetEnabled: call('autoUpdate:getEnabled'),
-  autoUpdateSetEnabled: call('autoUpdate:setEnabled'),
-
   // Claude Code update: live sessions on an older CLI
-  claudeUpdateRestart: call('claudeUpdate:restart'),
-  claudeUpdateCancel: call('claudeUpdate:cancel'),
 
   portsList: call('ports:list'),
   portsRefresh: call('ports:refresh'),
@@ -222,9 +207,6 @@ const invokeMethods = {
   portsServiceRun: call('service:run'),
   portsServiceStatus: call('service:status'),
   portsServiceReleaseTab: call('service:releaseTab'),
-
-  linksOpen: call('links:open'),
-  linksConfirm: call('links:confirm'),
 
   // Language servers (contract: src/main/ipc/lspIpc.ts)
   lspOpen: call('lsp:open'),
@@ -245,8 +227,6 @@ const sendMethods = {
   lspChange: post('lsp:change'),
   lspClose: post('lsp:close'),
   lspCancel: post('lsp:cancel'),
-  devMemoryReport: post('devMemory:report'),
-  devMemoryEvent: post('devMemory:event'),
 } satisfies SendBridge;
 
 // ── Events (main → renderer) ────────────────────────────────────────────────

@@ -1,13 +1,12 @@
 import { errorText } from '@renderer/lib';
 import {
+  type ConfirmOptions,
   confirmQueue,
   confirmWith,
   fileManagerName,
-  ipc,
-  toast,
-  unwrap,
-  type ConfirmOptions,
   type LinkOptions,
+  request,
+  toast,
 } from '@renderer/platform';
 import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -34,7 +33,7 @@ export async function openLink(url: string, { text }: LinkOptions = {}): Promise
   if (stillAsking()) return;
   try {
     const taskId = selectActiveTask(useProjects.getState())?.id;
-    await settle(unwrap(await ipc().linksOpen({ url, taskId, text })));
+    await settle(await request('links:open', { url, taskId, text }));
   } catch (error) {
     toast.error("Couldn't open the link", {
       description: errorText(error),
@@ -63,14 +62,14 @@ async function settle(outcome: LinkOutcome): Promise<void> {
 }
 
 /** Asks, and redeems the ticket on Open; a ticked box is kept only once the link opened. */
-async function ask(ticket: string, request: LinkAsk): Promise<void> {
+async function ask(ticket: string, asked: LinkAsk): Promise<void> {
   // Checked again: another link may have raised its ask while main answered this one.
   if (stillAsking()) return;
-  const { confirmed, checked } = await confirmWith(question(request));
+  const { confirmed, checked } = await confirmWith(question(asked));
   if (!confirmed) return;
-  const outcome = unwrap(await ipc().linksConfirm({ ticket }));
+  const outcome = await request('links:confirm', { ticket });
   // A link that changed while asked isn't the one the person agreed never to be asked about.
-  const kept = checked && outcome.status === 'opened' ? remember(request) : null;
+  const kept = checked && outcome.status === 'opened' ? remember(asked) : null;
   if (kept) useSettings.getState().setLinks(kept);
   await settle(outcome);
 }

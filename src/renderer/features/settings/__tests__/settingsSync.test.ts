@@ -34,7 +34,7 @@ const initial = useSettings.getState();
 beforeEach(() => {
   useSettings.setState(initial, true);
   api = makeElectronApiMock() as typeof api;
-  api.autoUpdateSetEnabled = vi.fn(() => Promise.resolve({ success: true }));
+  api['autoUpdate:setEnabled'] = vi.fn(() => Promise.resolve({ success: true }));
   vi.stubGlobal('window', { electronAPI: api });
 });
 const stops: Array<() => void> = [];
@@ -115,34 +115,34 @@ describe('syncSettings', () => {
 
 describe('auto-update (main-backed)', () => {
   it('auto-update: nothing is pushed before hydration', () => {
-    api.autoUpdateGetEnabled = vi.fn(() => new Promise(() => {}));
+    api['autoUpdate:getEnabled'] = vi.fn(() => new Promise(() => {}));
     const stop = started(syncAutoUpdate());
     useSettings.getState().setAutoUpdateEnabled(false);
-    expect(api.autoUpdateSetEnabled).not.toHaveBeenCalled();
+    expect(api['autoUpdate:setEnabled']).not.toHaveBeenCalled();
     stop();
   });
 
   it('applies main’s value without pushing it back, then pushes each change', async () => {
     useSettings.getState().setAutoUpdateEnabled(true);
-    api.autoUpdateGetEnabled = vi.fn(() => Promise.resolve({ success: true, data: false }));
+    api['autoUpdate:getEnabled'] = vi.fn(() => Promise.resolve({ success: true, data: false }));
     const stop = started(syncAutoUpdate());
     await vi.waitFor(() => expect(useSettings.getState().autoUpdateEnabled).toBe(false));
-    expect(api.autoUpdateSetEnabled).not.toHaveBeenCalled();
+    expect(api['autoUpdate:setEnabled']).not.toHaveBeenCalled();
     useSettings.getState().setAutoUpdateEnabled(true);
-    expect(api.autoUpdateSetEnabled).toHaveBeenCalledExactlyOnceWith(true);
+    expect(api['autoUpdate:setEnabled']).toHaveBeenCalledExactlyOnceWith(true);
     stop();
   });
 
   it('a toggle before hydration wins and is pushed once', async () => {
     useSettings.getState().setAutoUpdateEnabled(true);
     const read = deferred<{ success: boolean; data: boolean }>();
-    api.autoUpdateGetEnabled = vi.fn(() => read.promise);
+    api['autoUpdate:getEnabled'] = vi.fn(() => read.promise);
     const stop = started(syncAutoUpdate());
     useSettings.getState().setAutoUpdateEnabled(false);
     read.resolve({ success: true, data: true });
-    await vi.waitFor(() => expect(api.autoUpdateSetEnabled).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api['autoUpdate:setEnabled']).toHaveBeenCalled());
     expect(useSettings.getState().autoUpdateEnabled).toBe(false);
-    expect(api.autoUpdateSetEnabled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(api['autoUpdate:setEnabled']).toHaveBeenCalledExactlyOnceWith(false);
     stop();
   });
 
@@ -154,16 +154,16 @@ describe('auto-update (main-backed)', () => {
     async (_, fail) => {
       useSettings.getState().setAutoUpdateEnabled(true);
       const read = deferred<void>();
-      api.autoUpdateGetEnabled = vi.fn(() => read.promise.then(fail));
+      api['autoUpdate:getEnabled'] = vi.fn(() => read.promise.then(fail));
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const stop = started(syncAutoUpdate());
       useSettings.getState().setAutoUpdateEnabled(false);
       read.resolve();
       await vi.waitFor(() =>
-        expect(api.autoUpdateSetEnabled).toHaveBeenCalledExactlyOnceWith(false),
+        expect(api['autoUpdate:setEnabled']).toHaveBeenCalledExactlyOnceWith(false),
       );
       useSettings.getState().setAutoUpdateEnabled(true);
-      expect(api.autoUpdateSetEnabled).toHaveBeenLastCalledWith(true);
+      expect(api['autoUpdate:setEnabled']).toHaveBeenLastCalledWith(true);
       expect(warn).toHaveBeenCalledOnce();
       warn.mockRestore();
       stop();
@@ -173,12 +173,12 @@ describe('auto-update (main-backed)', () => {
   it('a read that lands after teardown changes nothing', async () => {
     useSettings.getState().setAutoUpdateEnabled(true);
     const read = deferred<{ success: boolean; data: boolean }>();
-    api.autoUpdateGetEnabled = vi.fn(() => read.promise);
+    api['autoUpdate:getEnabled'] = vi.fn(() => read.promise);
     const stop = syncAutoUpdate();
     stop();
     read.resolve({ success: true, data: false });
     await new Promise((r) => setTimeout(r, 0));
     expect(useSettings.getState().autoUpdateEnabled).toBe(true);
-    expect(api.autoUpdateSetEnabled).not.toHaveBeenCalled();
+    expect(api['autoUpdate:setEnabled']).not.toHaveBeenCalled();
   });
 });

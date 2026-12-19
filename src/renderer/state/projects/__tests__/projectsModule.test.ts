@@ -36,7 +36,7 @@ let api: Record<
   | 'adoCheckConfigured'
   | 'gitListBranches'
   | 'gitListKnownBranches'
-  | 'githubCheckAvailable',
+  | 'github:checkAvailable',
   Fn
 >;
 let stop: (() => void) | null = null;
@@ -70,7 +70,7 @@ beforeEach(() => {
   api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
   api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api.gitListKnownBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
-  api.githubCheckAvailable = vi.fn(() => Promise.resolve({ success: true, data: true }));
+  api['github:checkAvailable'] = vi.fn(() => Promise.resolve({ success: true, data: true }));
   installWindow(api as unknown as ReturnType<typeof makeElectronApiMock>);
 });
 afterEach(() => {

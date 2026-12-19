@@ -1,15 +1,10 @@
-import { handle } from './handle';
-import { z } from 'zod';
+import { githubContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { GithubService } from '@main/services/forge';
 
 export function registerGithubIpc(): void {
-  handle('github:checkAvailable', async () => ({
-    success: true,
-    data: await GithubService.checkAvailableAfresh(),
-  }));
-
-  handle('github:searchIssues', [z.string(), z.string()], async (_event, cwd, query) => {
-    const issues = await GithubService.searchIssues(cwd, query);
-    return { success: true, data: issues };
+  implement(githubContract, {
+    'github:checkAvailable': () => GithubService.checkAvailableAfresh(),
+    'github:searchIssues': (_event, cwd, query) => GithubService.searchIssues(cwd, query),
   });
 }
