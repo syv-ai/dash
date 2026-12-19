@@ -51,8 +51,8 @@ function screen(
 const place = (el: Fake, opts?: Parameters<typeof screen>[0]) => hintPlace(el, screen(opts, el));
 
 describe('hintPlace', () => {
-  it("places a shown, pressable control's hint on the middle of its bottom edge", () => {
-    expect(place(control('Settings'))).toEqual({ x: 22, y: 34 });
+  it("anchors a shown, pressable control's hint to its middle and its edges", () => {
+    expect(place(control('Settings'))).toEqual({ x: 22, top: 10, bottom: 34 });
   });
 
   it('skips a control greyed out, inert or hidden (display, visibility, opacity)', () => {
@@ -77,7 +77,7 @@ describe('hintPlace', () => {
     const button = control('button');
     const icon = control('icon');
     button.contains = (other) => other === button || other === icon;
-    expect(hintPlace(button, screen({ hit: () => icon }))).toEqual({ x: 22, y: 34 });
+    expect(hintPlace(button, screen({ hit: () => icon }))).toEqual({ x: 22, top: 10, bottom: 34 });
   });
 
   it('with a dialog, menu or popover open, places only the controls inside it', () => {
@@ -86,19 +86,30 @@ describe('hintPlace', () => {
     const dialog = control('dialog');
     dialog.contains = (other) => other === inside;
     expect(place(behind, { layer: dialog })).toBeNull();
-    expect(place(inside, { layer: dialog })).toEqual({ x: 22, y: 34 });
+    expect(place(inside, { layer: dialog })).toEqual({ x: 22, top: 10, bottom: 34 });
   });
 });
 
 describe('spreadHints', () => {
-  const box = (x: number, y: number, width = 30) => ({ x, y, width, height: 20 });
+  /** A 24px-tall control whose bottom edge is at `bottom`, its hint 20px tall. */
+  const box = (x: number, bottom: number, width = 30) => ({
+    x,
+    top: bottom - 24,
+    bottom,
+    width,
+    height: 20,
+  });
 
-  it('leaves hints that do not touch where they are', () => {
+  it('stands each hint clear below its control', () => {
     expect(spreadHints([box(50, 50), box(150, 50), box(50, 150)], 400, 300)).toEqual([
-      { x: 50, y: 50 },
-      { x: 150, y: 50 },
-      { x: 50, y: 150 },
+      { x: 50, y: 64 },
+      { x: 150, y: 64 },
+      { x: 50, y: 164 },
     ]);
+  });
+
+  it('stands a hint above its control where the window ends below it', () => {
+    expect(spreadHints([box(50, 295)], 400, 300)[0]).toEqual({ x: 50, y: 257 });
   });
 
   it('moves neighbours on one line apart, in their order', () => {
@@ -112,7 +123,6 @@ describe('spreadHints', () => {
     const [a, b] = spreadHints([box(390, 295), box(395, 295)], 400, 300);
     expect(b!.x + 15).toBeLessThanOrEqual(396);
     expect(a!.x + 15).toBeLessThanOrEqual(b!.x - 15 - 4);
-    expect(a!.y).toBe(286);
-    expect(spreadHints([box(3, 3)], 400, 300)[0]).toEqual({ x: 19, y: 14 });
+    expect(spreadHints([box(3, 3)], 400, 300)[0]).toEqual({ x: 19, y: 17 });
   });
 });

@@ -60,14 +60,14 @@ export interface HintScreen {
 }
 
 /**
- * Where a control's hint goes (the middle of its bottom edge, in the
- * window, so the hint covers no more than half of it), or null when its
+ * The control a hint stands by (its middle, its top and bottom edges, in the
+ * window), or null when its
  * shortcut isn't one to offer now: greyed out, inert, hidden (by display,
  * visibility or opacity: a row's hover actions), under an open layer, or
  * where a press would not land on it (off the window, scrolled out of its
  * list, covered).
  */
-export function hintPlace(el: HintTarget, screen: HintScreen): { x: number; y: number } | null {
+export function hintPlace(el: HintTarget, screen: HintScreen): HintAnchor | null {
   if (el.closest('[inert]') || el.matches(':disabled, [aria-disabled="true"]')) return null;
   if (screen.layer && !screen.layer.contains(el)) return null;
   // Both option names: Chromium took `opacityProperty` and `visibilityProperty` later.
@@ -84,13 +84,18 @@ export function hintPlace(el: HintTarget, screen: HintScreen): { x: number; y: n
   const y = rect.top + rect.height / 2;
   if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return null;
   const hit = screen.at(x, y);
-  return hit && el.contains(hit) ? { x, y: rect.top + rect.height } : null;
+  return hit && el.contains(hit) ? { x, top: rect.top, bottom: rect.top + rect.height } : null;
+}
+
+/** Where a hint stands: its control's middle and its top and bottom edges. */
+export interface HintAnchor {
+  x: number;
+  top: number;
+  bottom: number;
 }
 
 /** A hint as laid out: its anchor (`hintPlace`) and its size. */
-export interface HintBox {
-  x: number;
-  y: number;
+export interface HintBox extends HintAnchor {
   width: number;
   height: number;
 }
@@ -98,7 +103,8 @@ export interface HintBox {
 const HINT_GAP = 4;
 
 /**
- * Each hint's centre once neighbours no longer overlap: hints on one line
+ * Each hint's centre: just below its control, clear of it (above it where
+ * the window ends first), then, once neighbours no longer overlap: hints on one line
  * (their boxes overlapping in height) keep their order and move apart
  * sideways, as little as they must, and all stay inside the window. Two icon
  * buttons side by side are narrower than their chords' keycaps.
@@ -108,10 +114,12 @@ export function spreadHints(
   width: number,
   height: number,
 ): { x: number; y: number }[] {
-  const out = boxes.map((b) => ({
-    x: b.x,
-    y: Math.max(b.height / 2 + HINT_GAP, Math.min(b.y, height - b.height / 2 - HINT_GAP)),
-  }));
+  const out = boxes.map((b) => {
+    const half = b.height / 2 + HINT_GAP;
+    const below = b.bottom + half;
+    const y = below <= height - half ? below : b.top - half;
+    return { x: b.x, y: Math.max(half, Math.min(y, height - half)) };
+  });
   const lay = (line: number[]) => {
     line.sort((a, b) => out[a]!.x - out[b]!.x);
     let right = -Infinity;
@@ -144,11 +152,9 @@ export function spreadHints(
   return out;
 }
 
-interface Hint {
+interface Hint extends HintAnchor {
   id: number;
   keys: readonly string[];
-  x: number;
-  y: number;
 }
 
 function placeHints(): Hint[] {
@@ -169,7 +175,7 @@ function placeHints(): Hint[] {
 }
 
 /**
- * The hints, while `shown`: each control's keycaps on its bottom edge, in a
+ * The hints, while `shown`: each control's keycaps just below it, in a
  * layer of their own above the page, so no list's overflow cuts them and
  * nothing moves. They take no pointer, and follow a scroll or a resize.
  */
@@ -185,7 +191,8 @@ function HintLayer() {
     const els = [...(layer.current?.children ?? [])] as HTMLElement[];
     const boxes = hints.map((hint, i) => ({
       x: hint.x,
-      y: hint.y,
+      top: hint.top,
+      bottom: hint.bottom,
       width: els[i]?.offsetWidth ?? 0,
       height: els[i]?.offsetHeight ?? 0,
     }));
@@ -217,7 +224,9 @@ function HintLayer() {
           key={hint.id}
           data-shortcut-hint=""
           className="absolute top-(--hint-y) left-(--hint-x) -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-md bg-raised p-0.5 shadow-raised"
-          style={{ '--hint-x': `${hint.x}px`, '--hint-y': `${hint.y}px` } as React.CSSProperties}
+          style={
+            { '--hint-x': `${hint.x}px`, '--hint-y': `${hint.bottom}px` } as React.CSSProperties
+          }
         >
           <Keys keys={hint.keys} />
         </span>

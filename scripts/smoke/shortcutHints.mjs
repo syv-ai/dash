@@ -22,9 +22,9 @@ const SHIFT_KEY = {
 };
 
 /**
- * The hints on screen, each with the control under its top (it sits on the
- * middle of the control's bottom edge, unless moved aside for a neighbour's)
- * and whether it overlaps another hint.
+ * The hints on screen, each with the control just past its top or bottom (it
+ * stands clear below the control, or above it at the window's foot, unless
+ * moved aside for a neighbour's) and whether it overlaps another hint.
  */
 function readHints() {
   const all = [...document.querySelectorAll('[data-shortcut-hint]')];
@@ -34,11 +34,15 @@ function readHints() {
   return all.map((hint, i) => {
     const box = boxes[i];
     const x = box.left + box.width / 2;
-    const y = box.top + 1;
-    hint.parentElement.style.visibility = 'hidden';
-    const under = document.elementFromPoint(x, y);
-    hint.parentElement.style.visibility = '';
-    const control = under?.closest('button, [role=tab], [role=switch], a');
+    // Hidden: a neighbour's hint may stand where the control is looked for.
+    const near = (y) => {
+      hint.parentElement.style.visibility = 'hidden';
+      const at = document.elementFromPoint(x, y);
+      hint.parentElement.style.visibility = '';
+      return { at, control: at?.closest('button, [role=tab], [role=switch], a') };
+    };
+    const above = near(box.top - 6);
+    const { at: under, control } = above.control ? above : near(box.bottom + 6);
     return {
       keys: hint.textContent,
       control: control?.getAttribute('aria-label') ?? control?.textContent.trim() ?? null,

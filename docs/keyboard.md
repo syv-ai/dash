@@ -70,7 +70,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 ## Showing the shortcuts on screen
 
 Hold ⌥ alone (Ctrl on Windows and Linux) and every control on screen that has
-a shortcut shows it, as keycaps on its bottom edge; let go and they go.
+a shortcut shows it, as keycaps just below it; let go and they go.
 
 - Ctrl off macOS: Alt alone opens the window's menu bar there, and AltGr is
   reported as Ctrl+Alt.
