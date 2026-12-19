@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Terminals:** the selected terminal tab's highlight stays on its tab when the tab strip scrolls.
 - **Task sidebar:** switching tasks mid-ease keeps the expanded width and closes an editor you were closing.
 - **Tasks:** switching tasks answers sooner, as git now runs outside Dash's main process. Nothing to do.
+- **Startup:** Dash opens without waiting for your login shell, reading it in the background after the first launch.

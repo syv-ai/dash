@@ -1,13 +1,14 @@
+import { app } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
 import { installGlobalErrorHandlers } from '@main/services/telemetry';
-import { launchEnv } from '@main/utils/loginShellEnv';
+import { fixLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
  * and the PATH every later module, and every child process, relies on. It
- * imports only telemetry and one helper from utils, so the PATH fix doesn't
- * wait on main's modules.
+ * imports only Electron's app, telemetry and one helper from utils, so the
+ * PATH fix doesn't wait on main's modules.
  */
 
 // ── Stderr EPIPE Guard ───────────────────────────────────────
@@ -63,7 +64,14 @@ function fixPath(): void {
     if (process.env.VOLTA_HOME) additions.push(path.join(process.env.VOLTA_HOME, 'bin'));
   }
 
-  Object.assign(process.env, launchEnv(process.env, process.platform, additions));
+  void fixLaunchEnv({
+    env: process.env,
+    platform: process.platform,
+    additions,
+    // userData is set (entry.ts) and holds the single-instance lock by now.
+    store: shellEnvFile(path.join(app.getPath('userData'), 'login-shell-env.json')),
+    apply: (fixed) => Object.assign(process.env, fixed),
+  });
 }
 
 fixPath();

@@ -1,5 +1,7 @@
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
+import * as fs from 'fs';
 import * as os from 'os';
+import { writeFileAtomic } from './atomicWrite';
 
 /** What Dash takes from the login shell's environment. */
 export interface LoginShellEnv {
@@ -36,6 +38,33 @@ function keepsOwnEnv(env: NodeJS.ProcessEnv): boolean {
 
 const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
+/** The login shell's command line and options, run from `env`. */
+function shellCommand(shell: string, node: string, env: NodeJS.ProcessEnv) {
+  const script = `"${MARK}"+JSON.stringify(process.env)+"${MARK}"`;
+  return {
+    args: ['-i', '-l', '-c', `${singleQuoted(node)} -p ${singleQuoted(script)}`],
+    options: {
+      encoding: 'utf-8' as const,
+      timeout: 3000,
+      killSignal: 'SIGKILL' as const,
+      env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
+    },
+  };
+}
+
+/** What Dash takes from the shell's printed environment; null when it printed none. */
+function takenFrom(out: string): LoginShellEnv | null {
+  const [, json] = out.split(MARK);
+  if (!json) return null;
+  const env = JSON.parse(json) as Record<string, unknown>;
+  const taken: LoginShellEnv = {};
+  for (const key of TAKEN) {
+    const value = env[key];
+    if (typeof value === 'string' && value) taken[key] = value;
+  }
+  return taken;
+}
+
 /**
  * PATH and VISUAL as the user's login shell sets them up, or null
  * when it can't be read. A GUI launch inherits only launchd's or the desktop
@@ -45,55 +74,55 @@ const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
  * JSON between markers (as VS Code reads it), so no shell's syntax matters and
  * whatever the profile prints is skipped. SIGKILL, because an interactive
  * bash or zsh ignores SIGTERM and the timeout would never end it.
- * Synchronous, since PATH must be whole before any other module loads.
+ * Synchronous, for a first launch, which has no earlier read to start on.
  */
 export function loginShellEnv(
   shell: string | null = userShell(),
   node: string = process.execPath,
+  env: NodeJS.ProcessEnv = process.env,
 ): LoginShellEnv | null {
   if (!shell) return null;
-  const script = `"${MARK}"+JSON.stringify(process.env)+"${MARK}"`;
+  const { args, options } = shellCommand(shell, node, env);
   try {
-    const out = execFileSync(
-      shell,
-      ['-i', '-l', '-c', `${singleQuoted(node)} -p ${singleQuoted(script)}`],
-      {
-        encoding: 'utf-8',
-        timeout: 3000,
-        killSignal: 'SIGKILL',
-        stdio: ['ignore', 'pipe', 'ignore'],
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      },
+    return takenFrom(
+      execFileSync(shell, args, { ...options, stdio: ['ignore', 'pipe', 'ignore'] }),
     );
-    const [, json] = out.split(MARK);
-    if (!json) return null;
-    const env = JSON.parse(json) as Record<string, unknown>;
-    const taken: LoginShellEnv = {};
-    for (const key of TAKEN) {
-      const value = env[key];
-      if (typeof value === 'string' && value) taken[key] = value;
-    }
-    return taken;
   } catch {
     return null;
   }
 }
 
+/** `loginShellEnv`, off the thread: what every launch after the first reads. */
+export function loginShellEnvAsync(
+  shell: string | null = userShell(),
+  node: string = process.execPath,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<LoginShellEnv | null> {
+  if (!shell) return Promise.resolve(null);
+  const { args, options } = shellCommand(shell, node, env);
+  return new Promise((resolve) => {
+    const child = execFile(shell, args, options, (error, stdout) => {
+      try {
+        resolve(error ? null : takenFrom(stdout));
+      } catch {
+        resolve(null);
+      }
+    });
+    child.stdin?.end();
+  });
+}
+
 /**
- * The PATH, and VISUAL where `env` has none, Dash runs with. Only a GUI
- * launch reads the login shell; VS Code likewise skips the read for a launch
- * from its CLI and has its own skip variable (VSCODE_SKIP_RESOLVING_SHELL_ENV).
- * A launch from a terminal already has the shell's PATH and editor. A GUI
- * launch puts the shell's PATH first, so Homebrew's or nvm's tools beat the
+ * The PATH, and VISUAL where `env` has none, Dash runs with. A GUI launch
+ * puts the login shell's PATH first, so Homebrew's or nvm's tools beat the
  * system's; `additions` go last.
  */
-export function launchEnv(
+function launchEnv(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
   additions: readonly string[],
-  readShell: () => LoginShellEnv | null = () => loginShellEnv(),
+  shellEnv: LoginShellEnv | null,
 ): { PATH: string; VISUAL?: string } {
-  const shellEnv = platform === 'win32' || keepsOwnEnv(env) ? null : readShell();
   const sep = platform === 'win32' ? ';' : ':';
   const PATH = [
     ...new Set([
@@ -106,4 +135,89 @@ export function launchEnv(
     .join(sep);
   const VISUAL = env.VISUAL || shellEnv?.VISUAL;
   return VISUAL ? { PATH, VISUAL } : { PATH };
+}
+
+/** The last launch's login-shell read, kept between launches. */
+export interface ShellEnvStore {
+  load(): LoginShellEnv | null;
+  save(shellEnv: LoginShellEnv): void;
+}
+
+/** A `ShellEnvStore` in `file`; a missing or unreadable file holds nothing. */
+export function shellEnvFile(file: string): ShellEnvStore {
+  return {
+    load() {
+      try {
+        const stored = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>;
+        const loaded: LoginShellEnv = {};
+        for (const key of TAKEN) {
+          if (typeof stored[key] === 'string') loaded[key] = stored[key];
+        }
+        return loaded.PATH ? loaded : null;
+      } catch {
+        return null;
+      }
+    },
+    save(shellEnv) {
+      try {
+        writeFileAtomic(file, JSON.stringify(shellEnv));
+      } catch {
+        // Only the next launch's head start is lost.
+      }
+    },
+  };
+}
+
+interface FixLaunchEnv {
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  additions: readonly string[];
+  store: ShellEnvStore;
+  apply: (fixed: { PATH: string; VISUAL?: string }) => void;
+  read?: (env: NodeJS.ProcessEnv) => LoginShellEnv | null;
+  readAsync?: (env: NodeJS.ProcessEnv) => Promise<LoginShellEnv | null>;
+}
+
+/**
+ * Set the launch's PATH and VISUAL through `apply` before it returns, so they
+ * are whole before any other module loads. Only a GUI launch reads the login
+ * shell; VS Code likewise skips the read for a launch from its CLI and has its
+ * own skip variable (VSCODE_SKIP_RESOLVING_SHELL_ENV). The read takes from a
+ * third of a second to its timeout (an rc file loading nvm or conda), so a
+ * launch with the last launch's read stored applies that one and reads the
+ * shell in the background, applying and storing the fresh read when it
+ * returns (the promise); only a first launch waits for the shell.
+ */
+export function fixLaunchEnv({
+  env,
+  platform,
+  additions,
+  store,
+  apply,
+  read = (from) => loginShellEnv(userShell(), process.execPath, from),
+  readAsync = (from) => loginShellEnvAsync(userShell(), process.execPath, from),
+}: FixLaunchEnv): Promise<void> {
+  // The environment as launched, for every merge and for the shell itself: a
+  // shell started from the stored PATH would carry its entries into the
+  // fresh read, and a folder gone from the profile would stay forever.
+  const launched = { ...env };
+  const applyWith = (shellEnv: LoginShellEnv | null) =>
+    apply(launchEnv(launched, platform, additions, shellEnv));
+  if (platform === 'win32' || keepsOwnEnv(launched)) {
+    applyWith(null);
+    return Promise.resolve();
+  }
+  const stored = store.load();
+  if (!stored) {
+    const fresh = read(launched);
+    applyWith(fresh);
+    if (fresh) store.save(fresh);
+    return Promise.resolve();
+  }
+  applyWith(stored);
+  return readAsync(launched).then((fresh) => {
+    if (!fresh) return;
+    applyWith(fresh);
+    if (JSON.stringify(fresh) !== JSON.stringify(stored)) store.save(fresh);
+  });
 }
