@@ -18,3 +18,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** switching tasks answers sooner, as git now runs outside Dash's main process. Nothing to do.
 - **Startup:** Dash opens without waiting for your login shell, reading it in the background after the first launch.
 - **Pull requests:** new review comments offered to a task include PR comments and review summaries, not yours or bots'.
+- **System health:** a task's tooltip shows its session's memory, and the health popover can sleep an idle heavy task.

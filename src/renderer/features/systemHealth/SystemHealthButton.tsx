@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse, Power } from 'lucide-react';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
 import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
@@ -114,8 +114,8 @@ function HealthPanel({
   const activeTaskId = useProjects((s) => s.activeTaskId);
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const autoSleepAfter = useSettings((s) => s.autoSleepAfter);
-  const idleCount = useMemo(
-    () => idleTaskIds(activity, activeTaskId).length,
+  const idle = useMemo(
+    () => new Set(idleTaskIds(activity, activeTaskId)),
     [activity, activeTaskId],
   );
   const taskById = useMemo(() => {
@@ -123,7 +123,7 @@ function HealthPanel({
     for (const list of Object.values(tasksByProject)) for (const t of list) m.set(t.id, t);
     return m;
   }, [tasksByProject]);
-  const sleepLabel = sleepIdleLabel(idleCount);
+  const sleepLabel = sleepIdleLabel(idle.size);
 
   function openAutoSleep() {
     onOpenSettings();
@@ -160,9 +160,25 @@ function HealthPanel({
                     <ListRow
                       key={t.taskId}
                       size="xs"
-                      disabled={!task}
-                      onClick={() => task && onSelectTask(task.projectId, task.id)}
-                      trailing={<span className="tabular-nums">{formatMemory(t.bytes)}</span>}
+                      labelButton={{
+                        disabled: !task,
+                        onClick: () => task && onSelectTask(task.projectId, task.id),
+                      }}
+                      trailing={
+                        <>
+                          <span className="tabular-nums">{formatMemory(t.bytes)}</span>
+                          {idle.has(t.taskId) && (
+                            <IconButton
+                              title="Put to sleep"
+                              description="It wakes with its conversation when you open it"
+                              size="sm"
+                              onClick={() => void useProjects.getState().closeTask(t.taskId)}
+                            >
+                              <Power size={12} strokeWidth={1.8} />
+                            </IconButton>
+                          )}
+                        </>
+                      }
                     >
                       {task?.name ?? t.name}
                     </ListRow>

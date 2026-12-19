@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import {
   HEALTH_HISTORY_MS,
@@ -90,4 +91,18 @@ export function sleepIdleTasks(): number {
   const ids = idleTasksNow();
   for (const id of ids) void useProjects.getState().closeTask(id);
   return ids.length;
+}
+
+/** A live session's memory in the last sample, or null without one (the
+ *  health icon off, the session asleep or started since). */
+export function useTaskMemoryBytes(taskId: string): number | null {
+  return useSystemHealthStore(
+    (s) => s.snapshot?.tasks.find((t) => t.taskId === taskId)?.bytes ?? null,
+  );
+}
+
+/** Every live session's memory in the last sample, by task id. */
+export function useSessionMemory(): ReadonlyMap<string, number> {
+  const tasks = useSystemHealthStore((s) => s.snapshot?.tasks);
+  return useMemo(() => new Map(tasks?.map((t) => [t.taskId, t.bytes])), [tasks]);
 }

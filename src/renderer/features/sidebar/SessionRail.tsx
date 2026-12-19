@@ -1,4 +1,5 @@
 import { levelCells, usageColor } from '@renderer/features/usage';
+import { formatMemory, useSessionMemory } from '@renderer/features/systemHealth';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { ProgressRing, RailItem, StatusDot } from '@renderer/ui/components';
@@ -21,8 +22,8 @@ const RING_STROKE_PX = 2;
  * limits are (`usageColor`, the task rail's ramp: the ring sits apart from
  * the state dot inside it, so its green doesn't read as the session's
  * state), just the track until the session has replied or while the
- * setting hides it. The tooltip names the task, its project, state and
- * context; a click selects it.
+ * setting hides it. The tooltip names the task, its project, state,
+ * context and memory; a click selects it.
  */
 export function SessionRail({
   rows,
@@ -36,6 +37,7 @@ export function SessionRail({
 }) {
   const showSession = useSettings((s) => s.showUsageInline);
   const contextUsage = useRuntime((s) => s.contextUsage);
+  const memory = useSessionMemory();
   const initials = railInitials(rows.map((r) => r.task));
   return (
     // The thin scrollbar's 3px gutter is always kept on the right; the same
@@ -50,6 +52,7 @@ export function SessionRail({
         });
         const pct = cell?.pct ?? null;
         const label = STATE_LABELS[state];
+        const bytes = memory.get(task.id);
         return (
           <RailItem
             key={task.id}
@@ -63,6 +66,7 @@ export function SessionRail({
               projectName,
               stateLabel: label,
               contextPct: pct,
+              memory: bytes === undefined ? undefined : formatMemory(bytes),
             })}
           >
             <ProgressRing

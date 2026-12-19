@@ -10,10 +10,12 @@ interface TaskTooltipInput {
   stateLabel: string;
   /** The session's context used, once it has replied. */
   contextPct?: number | null;
+  /** The live session's memory ("1.2 GB"), once the health icon has sampled it. */
+  memory?: string;
 }
 
 /** A task's tooltip wherever the sidebar lists it (a row, the rail): its whole
- *  name, which a row cuts short, then where it is and how it stands. */
+ *  name, which a row cuts short, then where it is and how it stands, and what its session holds. */
 export function taskTooltip(t: TaskTooltipInput): RichTooltip {
   return {
     title: t.name,
@@ -25,6 +27,7 @@ export function taskTooltip(t: TaskTooltipInput): RichTooltip {
       ...(typeof t.contextPct === 'number'
         ? [{ label: 'Context', value: `${t.contextPct}%` }]
         : []),
+      ...(t.memory ? [{ label: 'Memory', value: t.memory }] : []),
     ],
   };
 }
