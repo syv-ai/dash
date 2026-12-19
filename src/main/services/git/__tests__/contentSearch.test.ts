@@ -38,6 +38,7 @@ beforeAll(() => {
   write(repo, 'bin.dat', Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0, 1, 2]));
 
   write(plain, 'notes/plan.md', 'step one\nthe NEEDLE step\n');
+  write(plain, 'dos.txt', 'first\r\na needle, Windows-style\r\n');
   write(plain, 'blob.bin', Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0, 1]));
 });
 
@@ -65,6 +66,11 @@ describe('parseGrepZ', () => {
       ],
       truncated: false,
     });
+  });
+
+  it('leaves a Windows line ending out of the preview', () => {
+    const [match] = parseGrepZ('a.md\x001\x001\x00a needle\r\n', 'needle').files[0]!.matches;
+    expect(match).toEqual({ line: 1, column: 3, preview: 'a needle', start: 2, end: 8 });
   });
 
   it('leaves out a record the output cut off', () => {
@@ -153,6 +159,10 @@ describe('searchPlainFolder', () => {
     const found = await searchFolderContents(plain, 'needle');
     expect(found.files).toEqual([
       {
+        path: 'dos.txt',
+        matches: [{ line: 2, column: 3, preview: 'a needle, Windows-style', start: 2, end: 8 }],
+      },
+      {
         path: 'notes/plan.md',
         matches: [{ line: 2, column: 5, preview: 'the NEEDLE step', start: 4, end: 10 }],
       },
@@ -168,6 +178,6 @@ describe('searchPlainFolder', () => {
     const first = searchPlainFolder(plain, 'needle', 'k');
     const second = searchPlainFolder(plain, 'needle', 'k');
     await expect(first).rejects.toMatchObject({ code: 'SUPERSEDED' });
-    expect(paths(await second)).toEqual(['notes/plan.md']);
+    expect(paths(await second)).toEqual(['dos.txt', 'notes/plan.md']);
   });
 });

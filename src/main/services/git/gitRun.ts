@@ -3,6 +3,8 @@ import { execFile, type ChildProcess } from 'child_process';
 // path aliases are installed only in main.
 // eslint-disable-next-line imports/through-alias
 import { killTree } from '../../utils/killTree';
+// eslint-disable-next-line imports/through-alias
+import { latestPerKey } from '../../utils/latestPerKey';
 
 /** One git run: what `execFile` takes, as plain data that crosses to the git host. */
 export interface GitRequest {
@@ -32,26 +34,24 @@ export interface GitReply {
   failure?: GitFailure;
 }
 
-/** Each lane's run still going, in whichever process runs git. */
-const lanes = new Map<string, ChildProcess>();
 const superseded = new WeakSet<ChildProcess>();
+/** Each lane's run still going, in whichever process runs git. */
+const lanes = latestPerKey<ChildProcess>((child) => {
+  superseded.add(child);
+  // Git for Windows runs through a launcher: ending it alone would leave git searching.
+  killTree(child);
+});
 
 /** Run git as `request` says; never rejects, as a failure is part of the reply. */
 export function runGitRequest(request: GitRequest): Promise<GitReply> {
   const { args, cwd, timeout, maxBuffer, env, lane } = request;
-  const before = lane === undefined ? undefined : lanes.get(lane);
-  if (before) {
-    superseded.add(before);
-    // Git for Windows runs through a launcher: ending it alone would leave git searching.
-    killTree(before);
-  }
   return new Promise((resolve) => {
     const child = execFile(
       'git',
       args,
       { cwd, timeout, maxBuffer, env },
       (error, stdout, stderr) => {
-        if (lane !== undefined && lanes.get(lane) === child) lanes.delete(lane);
+        if (lane !== undefined) lanes.done(lane, child);
         if (!error) return resolve({ stdout, stderr });
         const { message, code, signal, killed } = error;
         const failure: GitFailure = { message, code, signal, killed };
@@ -59,7 +59,7 @@ export function runGitRequest(request: GitRequest): Promise<GitReply> {
         resolve({ stdout, stderr, failure });
       },
     );
-    if (lane !== undefined) lanes.set(lane, child);
+    if (lane !== undefined) lanes.start(lane, child);
   });
 }
 

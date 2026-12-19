@@ -10,6 +10,7 @@ import {
 } from '@shared/search';
 import { matchRanges } from '@shared/textMatch';
 import { IpcError } from '@main/utils/errors';
+import { latestPerKey } from '@main/utils/latestPerKey';
 import { gitHost } from './GitHost';
 import { hasGit } from './gitPresence';
 import { listPlainFolder } from './plainFolder';
@@ -174,15 +175,7 @@ export async function searchWorkingTree(
 }
 
 /** Each key's scan still going: a newer one for the key aborts it. */
-const scans = new Map<string, AbortController>();
-
-/** A signal for a new scan under `key`, aborting the one before it. */
-function supersede(key: string): AbortSignal {
-  scans.get(key)?.abort();
-  const controller = new AbortController();
-  scans.set(key, controller);
-  return controller.signal;
-}
+const scans = latestPerKey<AbortController>((scan) => scan.abort());
 
 /**
  * `searchWorkingTree` for a folder in no repository (a session's
@@ -195,26 +188,26 @@ export async function searchPlainFolder(
   key: string,
   paths?: readonly string[],
 ): Promise<FileContentSearch> {
-  const signal = supersede(key);
+  const scan = new AbortController();
+  scans.start(key, scan);
   try {
     const asked = paths ? new Set(paths) : null;
     const { files } = await listPlainFolder(root);
     const hits = collector(query);
-    const needle = query.trim().toLowerCase();
     for (const file of files) {
       if (asked && !asked.has(file)) continue;
       const text = await readText(path.join(root, file));
-      if (signal.aborted) throw new IpcError('A newer search replaced it', 'SUPERSEDED');
+      if (scan.signal.aborted) throw new IpcError('A newer search replaced it', 'SUPERSEDED');
       if (text === null) continue;
       const lines = text.split('\n');
       for (let i = 0; i < lines.length; i++) {
-        if (!lines[i]!.toLowerCase().includes(needle)) continue;
+        if (matchRanges(lines[i]!, query).length === 0) continue;
         if (!hits.add(file, i + 1, lines[i]!)) return hits.result();
       }
     }
     return hits.result();
   } finally {
-    if (scans.get(key)?.signal === signal) scans.delete(key);
+    scans.done(key, scan);
   }
 }
 
