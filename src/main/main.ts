@@ -10,6 +10,7 @@ import { disposeGit, hasGit, syncGitPresenceWatches } from '@main/services/git';
 import {
   detectClaudeCli,
   disposeClaude,
+  redetectClaudeCli,
   folderTranscripts,
   hookEvents,
   hookServer,
@@ -42,6 +43,7 @@ import { registerPortsWizard, wizardHost } from '@main/wizard';
 import { cleanupWizardsAtBoot, registerAllIpc } from '@main/ipc';
 import { linkOpenerDeps } from './linkOpenerDeps';
 import { createWindow } from './window';
+import { launchPathSettled } from './boot';
 import { installAppMenu, setAppMenu } from './menu';
 import { startDevMemoryLog } from './devMemory';
 
@@ -210,8 +212,12 @@ const booted = app.whenReady().then(async () => {
   // paths persist too — this only bounds what a hard crash can lose).
   setInterval(persistAllMirrors, 60_000);
 
-  // Cached for the settings UI.
-  void detectClaudeCli();
+  // Cached for the settings UI. Probed again, after the first probe so its
+  // answer can't land last, when the login shell's background read changed
+  // the PATH boot started on.
+  void Promise.all([detectClaudeCli(), launchPathSettled]).then(([, changed]) => {
+    if (changed) void redetectClaudeCli();
+  });
 });
 
 void booted.catch((err: unknown) => {

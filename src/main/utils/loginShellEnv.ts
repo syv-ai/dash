@@ -168,12 +168,24 @@ export function shellEnvFile(file: string): ShellEnvStore {
   };
 }
 
+/** The PATH and VISUAL a launch runs with; no VISUAL means none. */
+type LaunchEnv = { PATH: string; VISUAL?: string };
+
+/** An `apply` that makes `target`'s PATH and VISUAL the launch's, taking out a VISUAL it no longer has. */
+export function setLaunchEnv(target: NodeJS.ProcessEnv): (fixed: LaunchEnv) => void {
+  return ({ PATH, VISUAL }) => {
+    target.PATH = PATH;
+    if (VISUAL) target.VISUAL = VISUAL;
+    else delete target.VISUAL;
+  };
+}
+
 interface FixLaunchEnv {
   env: NodeJS.ProcessEnv;
   platform: NodeJS.Platform;
   additions: readonly string[];
   store: ShellEnvStore;
-  apply: (fixed: { PATH: string; VISUAL?: string }) => void;
+  apply: (fixed: LaunchEnv) => void;
   read?: (env: NodeJS.ProcessEnv) => LoginShellEnv | null;
   readAsync?: (env: NodeJS.ProcessEnv) => Promise<LoginShellEnv | null>;
 }
@@ -186,7 +198,9 @@ interface FixLaunchEnv {
  * third of a second to its timeout (an rc file loading nvm or conda), so a
  * launch with the last launch's read stored applies that one and reads the
  * shell in the background, applying and storing the fresh read when it
- * returns (the promise); only a first launch waits for the shell.
+ * returns; only a first launch waits for the shell. The promise settles then,
+ * true when the fresh read changed PATH, so what was found on the stored one
+ * can be looked for again.
  */
 export function fixLaunchEnv({
   env,
@@ -196,28 +210,32 @@ export function fixLaunchEnv({
   apply,
   read = (from) => loginShellEnv(userShell(), process.execPath, from),
   readAsync = (from) => loginShellEnvAsync(userShell(), process.execPath, from),
-}: FixLaunchEnv): Promise<void> {
+}: FixLaunchEnv): Promise<boolean> {
   // The environment as launched, for every merge and for the shell itself: a
   // shell started from the stored PATH would carry its entries into the
   // fresh read, and a folder gone from the profile would stay forever.
   const launched = { ...env };
-  const applyWith = (shellEnv: LoginShellEnv | null) =>
-    apply(launchEnv(launched, platform, additions, shellEnv));
+  const applyWith = (shellEnv: LoginShellEnv | null) => {
+    const fixed = launchEnv(launched, platform, additions, shellEnv);
+    apply(fixed);
+    return fixed;
+  };
   if (platform === 'win32' || keepsOwnEnv(launched)) {
     applyWith(null);
-    return Promise.resolve();
+    return Promise.resolve(false);
   }
   const stored = store.load();
   if (!stored) {
     const fresh = read(launched);
     applyWith(fresh);
     if (fresh) store.save(fresh);
-    return Promise.resolve();
+    return Promise.resolve(false);
   }
-  applyWith(stored);
+  const first = applyWith(stored);
   return readAsync(launched).then((fresh) => {
-    if (!fresh) return;
-    applyWith(fresh);
+    if (!fresh) return false;
+    const fixed = applyWith(fresh);
     if (JSON.stringify(fresh) !== JSON.stringify(stored)) store.save(fresh);
+    return fixed.PATH !== first.PATH;
   });
 }

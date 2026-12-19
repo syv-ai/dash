@@ -6,6 +6,7 @@ import {
   fixLaunchEnv,
   loginShellEnv,
   loginShellEnvAsync,
+  setLaunchEnv,
   shellEnvFile,
   type LoginShellEnv,
 } from '../loginShellEnv';
@@ -90,8 +91,8 @@ describe('fixLaunchEnv', () => {
       readAsync,
     });
     const beforeBackground = [...applied];
-    await fixing;
-    return { beforeBackground, applied };
+    const pathChanged = await fixing;
+    return { beforeBackground, applied, pathChanged };
   }
 
   beforeEach(() => {
@@ -124,8 +125,9 @@ describe('fixLaunchEnv', () => {
   it("starts a later GUI launch on the stored read, then applies and stores the shell's fresh one", async () => {
     const env = { PATH: '/usr/bin' };
     const store = memoryStore({ PATH: '/old/bin' });
-    const { beforeBackground, applied } = await fix(env, 'darwin', [], store);
+    const { beforeBackground, applied, pathChanged } = await fix(env, 'darwin', [], store);
     expect(read).not.toHaveBeenCalled();
+    expect(pathChanged).toBe(true);
     expect(beforeBackground).toEqual([{ PATH: '/old/bin:/usr/bin' }]);
     expect(applied.at(-1)).toEqual({
       PATH: '/opt/homebrew/bin:/usr/bin',
@@ -148,11 +150,26 @@ describe('fixLaunchEnv', () => {
     expect(store.save).not.toHaveBeenCalled();
   });
 
+  it("says PATH didn't change when the fresh read gives the stored PATH", async () => {
+    const store = memoryStore({ PATH: shell.PATH });
+    expect((await fix({ PATH: '/usr/bin' }, 'darwin', [], store)).pathChanged).toBe(false);
+  });
+
   it('never reads a shell on Windows', async () => {
     expect((await fix({ PATH: 'C:\\bin' }, 'win32', ['C:\\npm'])).applied).toEqual([
       { PATH: 'C:\\bin;C:\\npm' },
     ]);
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('setLaunchEnv', () => {
+  it("sets PATH and VISUAL, and takes out a VISUAL the fresh read doesn't have", () => {
+    const target: NodeJS.ProcessEnv = { PATH: '/old', VISUAL: 'vim', HOME: '/h' };
+    setLaunchEnv(target)({ PATH: '/new' });
+    expect(target).toEqual({ PATH: '/new', HOME: '/h' });
+    setLaunchEnv(target)({ PATH: '/new', VISUAL: 'zed' });
+    expect(target.VISUAL).toBe('zed');
   });
 });
 

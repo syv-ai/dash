@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
 import { installGlobalErrorHandlers } from '@main/services/telemetry';
-import { fixLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
+import { fixLaunchEnv, setLaunchEnv, shellEnvFile } from '@main/utils/loginShellEnv';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
@@ -24,7 +24,7 @@ process.stderr.on('error', (err) => {
 installGlobalErrorHandlers();
 
 // ── PATH Fix ──────────────────────────────────────────────────
-function fixPath(): void {
+function fixPath(): Promise<boolean> {
   const additions: string[] = [];
 
   if (process.platform === 'darwin') {
@@ -64,14 +64,15 @@ function fixPath(): void {
     if (process.env.VOLTA_HOME) additions.push(path.join(process.env.VOLTA_HOME, 'bin'));
   }
 
-  void fixLaunchEnv({
+  return fixLaunchEnv({
     env: process.env,
     platform: process.platform,
     additions,
     // userData is set (entry.ts) and holds the single-instance lock by now.
     store: shellEnvFile(path.join(app.getPath('userData'), 'login-shell-env.json')),
-    apply: (fixed) => Object.assign(process.env, fixed),
+    apply: setLaunchEnv(process.env),
   });
 }
 
-fixPath();
+/** Settles once the background login-shell read has landed: true when it changed PATH. */
+export const launchPathSettled = fixPath();
