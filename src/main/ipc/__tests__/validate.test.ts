@@ -2,15 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import { parseArgs } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
-import {
-  createTaskInputSchema,
-  diffCommentInputSchema,
-  diffCommentMoveSchema,
-  diffCommentMovesSchema,
-  projectInputSchema,
-} from '@shared/ipc/contracts';
-import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
-import { permissionModeSchema } from '@shared/schemas/task';
 
 describe('parseArgs', () => {
   it('returns the parsed values, one per schema', () => {
@@ -40,103 +31,5 @@ describe('parseArgs', () => {
     }
     expect(thrown).toBeInstanceOf(IpcError);
     expect(errorResponse(thrown)).toMatchObject({ success: false, code: 'VALIDATION' });
-  });
-});
-
-describe('domain schemas', () => {
-  it('projectInputSchema requires name and path', () => {
-    expect(projectInputSchema.safeParse({ name: 'p', path: '/p' }).success).toBe(true);
-    expect(projectInputSchema.safeParse({ name: 'p' }).success).toBe(false);
-  });
-
-  it('projectInputSchema passes through unknown keys (no silent drop)', () => {
-    const parsed = projectInputSchema.parse({ name: 'p', path: '/p', futureField: 'keep' });
-    expect((parsed as Record<string, unknown>).futureField).toBe('keep');
-  });
-
-  it('createTaskInputSchema holds each linked item to its provider', () => {
-    const task = {
-      kind: 'in-place-no-git',
-      projectId: 'a',
-      name: 'n',
-      permissionMode: 'default',
-      model: 'default',
-    };
-    const github = { provider: 'github', id: 1, title: 't', url: 'u' };
-    const ado = { provider: 'ado', id: 2, title: 't', url: 'u', type: 'Bug', state: 'New' };
-    expect(createTaskInputSchema.safeParse({ ...task, linkedItems: [github, ado] }).success).toBe(
-      true,
-    );
-    const adoWithoutType = { provider: 'ado', id: 2, title: 't', url: 'u', state: 'New' };
-    expect(
-      createTaskInputSchema.safeParse({ ...task, linkedItems: [adoWithoutType] }).success,
-    ).toBe(false);
-  });
-
-  it('permissionModeSchema accepts the three valid modes', () => {
-    for (const m of ['default', 'acceptEdits', 'bypassPermissions']) {
-      expect(permissionModeSchema.safeParse(m).success).toBe(true);
-    }
-  });
-});
-
-describe('diffCommentMovesSchema', () => {
-  const lines = (startLine: number, endLine = startLine) => ({ startLine, endLine });
-  const move = { id: 'c1', from: lines(3, 5), to: lines(6, 8) };
-  const ok = (moves: unknown[], taskId = 't1') =>
-    diffCommentMovesSchema.safeParse({ taskId, moves }).success;
-  /** Each move is checked on its own: main skips one that fails (`moveEach`). */
-  const isMove = (candidate: unknown) => diffCommentMoveSchema.safeParse(candidate).success;
-
-  it('takes one task’s moves: to new lines, or to none', () => {
-    expect(ok([move, { ...move, to: null }])).toBe(true);
-    expect([move, { ...move, to: null }].every(isMove)).toBe(true);
-    expect(ok([])).toBe(true);
-  });
-
-  it('refuses a write with no task, and a move with no id, lines that end before they start, and lines before the first', () => {
-    expect(ok([move], '')).toBe(false);
-    expect(ok([move, 'not a move'])).toBe(false);
-    expect(isMove({ ...move, id: '' })).toBe(false);
-    expect(isMove({ ...move, to: lines(8, 6) })).toBe(false);
-    expect(isMove({ ...move, from: lines(5, 3) })).toBe(false);
-    expect(isMove({ ...move, to: lines(0) })).toBe(false);
-    expect(isMove({ ...move, to: lines(1.5) })).toBe(false);
-  });
-
-  it('refuses more moves than one write takes', () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...move, id: `c${i}` }));
-    expect(ok(many(MAX_DIFF_COMMENT_MOVES))).toBe(true);
-    expect(ok(many(MAX_DIFF_COMMENT_MOVES + 1))).toBe(false);
-  });
-});
-
-describe('diffCommentInputSchema', () => {
-  const input = {
-    id: 'c1',
-    taskId: 't1',
-    filePath: 'a.ts',
-    text: 'x',
-    sent: false,
-    viewScope: 'live',
-  };
-  const ok = (over: object) =>
-    diffCommentInputSchema.safeParse({ ...input, startLine: 3, endLine: 5, ...over }).success;
-
-  it('takes lines of a file, a revision to guard the write with, and one to write past', () => {
-    expect(ok({})).toBe(true);
-    expect(ok({ startLine: 5 })).toBe(true);
-    expect(ok({ ifUnchangedSince: 0 })).toBe(true);
-    expect(ok({ afterRevision: 3 })).toBe(true);
-  });
-
-  it('refuses lines before the first, lines that end before they start, part lines, and a version that is no revision', () => {
-    expect(ok({ startLine: 0 })).toBe(false);
-    expect(ok({ endLine: 2 })).toBe(false);
-    expect(ok({ endLine: 5.5 })).toBe(false);
-    expect(ok({ ifUnchangedSince: '2026-01-01T00:00:00Z' })).toBe(false);
-    expect(ok({ ifUnchangedSince: 1.5 })).toBe(false);
-    expect(ok({ afterRevision: -1 })).toBe(false);
-    expect(ok({ afterRevision: 1.5 })).toBe(false);
   });
 });

@@ -112,11 +112,11 @@ describe('playSounds', () => {
 
   it('in peon mode, a task made here says what', async () => {
     const { useProjects } = await start('peon');
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9'), session: 'deferred' },
     });
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t9')] });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t9')] });
     useProjects.setState({ activeProjectId: 'p1' });
     await useProjects.getState().createTask({ name: 'x' } as CreateTaskOptions);
     expect(s.peon).toHaveBeenCalledWith('what');
@@ -124,7 +124,7 @@ describe('playSounds', () => {
 
   it('a task made in another voice plays nothing', async () => {
     const { useProjects } = await start('default');
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9'), session: 'deferred' },
     });

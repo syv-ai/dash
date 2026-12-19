@@ -95,13 +95,10 @@ export {
   workspaceConfigContract,
 };
 export {
-  createTaskInputSchema,
-  deleteTaskOptionsSchema,
   diffCommentInputSchema,
   diffCommentMoveSchema,
   diffCommentMovesSchema,
   projectCheckoutShape,
-  projectInputSchema,
   shaSchema,
 } from './schemas';
 export { mainSettingSchemas } from './settings';

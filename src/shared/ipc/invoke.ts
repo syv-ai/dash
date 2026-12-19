@@ -4,9 +4,7 @@ import type { EditorInvoke } from './invoke/editor';
 import type { GitInvoke } from './invoke/git';
 import type { PrInvoke } from './invoke/pr';
 import type { PrReviewInvoke } from './invoke/prReview';
-import type { ProjectInvoke } from './invoke/project';
 import type { PtyInvoke } from './invoke/pty';
-import type { TaskInvoke } from './invoke/task';
 
 /**
  * Every channel the renderer invokes and awaits that is not yet in the
@@ -22,8 +20,6 @@ export interface InvokeMap
     GitInvoke,
     PrInvoke,
     PrReviewInvoke,
-    ProjectInvoke,
-    PtyInvoke,
-    TaskInvoke {}
+    PtyInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;

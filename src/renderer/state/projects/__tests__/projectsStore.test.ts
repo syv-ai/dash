@@ -172,7 +172,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
   it('loadProjects applies saved projectOrder and prunes stale ids', async () => {
     const useProjects = await freshStore();
     window.localStorage.setItem('projectOrder', JSON.stringify(['p2', 'p1', 'gone']));
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
     await useProjects.getState().loadProjects();
     expect(useProjects.getState().projects.map((p) => p.id)).toEqual(['p2', 'p1']);
     expect(JSON.parse(window.localStorage.getItem('projectOrder')!)).toEqual(['p2', 'p1']);
@@ -180,7 +180,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadProjects defaults activeProject to first only when no valid selection', async () => {
     const useProjects = await freshStore();
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
     await useProjects.getState().loadProjects();
     expect(useProjects.getState().activeProjectId).toBe('p1');
     useProjects.getState().setActiveProject('p2');
@@ -190,12 +190,12 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('a just-created project that leaves the list stops waiting for its row', async () => {
     const useProjects = await freshStore();
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
     await useProjects.getState().openCreatedProject('p2');
     expect(useProjects.getState().justCreatedProjectId).toBe('p2');
     await useProjects.getState().loadProjects();
     expect(useProjects.getState().justCreatedProjectId).toBe('p2');
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1')] });
     await useProjects.getState().loadProjects();
     expect(useProjects.getState().justCreatedProjectId).toBeNull();
   });
@@ -203,7 +203,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
   it('a superseded loadProjects resolves after the winning list lands', async () => {
     const useProjects = await freshStore();
     let releaseWinner!: () => void;
-    api.getProjects
+    api['project:list']
       .mockResolvedValueOnce({ success: true, data: [proj('p1')] })
       .mockImplementationOnce(
         () =>
@@ -228,7 +228,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks stores tasks under the project id', async () => {
     const useProjects = await freshStore();
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
     await useProjects.getState().loadTasks('p1');
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
@@ -240,7 +240,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
       totalTokens,
       totalCostUsd: totalTokens / 1000,
     });
-    api.getTasks.mockResolvedValue({ success: true, data: [row('t1', 500), row('t2', 0)] });
+    api['task:list'].mockResolvedValue({ success: true, data: [row('t1', 500), row('t2', 0)] });
     await useProjects.getState().loadTasks('p1');
     const s = useProjects.getState();
     expect(s.tasksByProject.p1![0]).not.toHaveProperty('totalTokens');
@@ -249,7 +249,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
     // A reload with the same totals keeps their entries, so their readers stay put.
     const t1Totals = store.selectTokenTotals(s, 't1');
-    api.getTasks.mockResolvedValue({ success: true, data: [row('t1', 500)] });
+    api['task:list'].mockResolvedValue({ success: true, data: [row('t1', 500)] });
     await useProjects.getState().loadTasks('p1');
     expect(store.selectTokenTotals(useProjects.getState(), 't1')).toBe(t1Totals);
     expect(store.selectTokenTotals(useProjects.getState(), 't2')).toBeUndefined();
@@ -257,7 +257,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it("applyTokenStats changes the task's totals and leaves its Task, its list and the other totals as they were", async () => {
     const useProjects = await freshStore();
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [
         { ...task('t1', 'p1'), totalTokens: 1, totalCostUsd: 0 },
@@ -280,10 +280,10 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadProjects drops the totals of a project that left the list, and of tasks never loaded', async () => {
     const useProjects = await freshStore();
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
     await useProjects.getState().loadProjects();
     for (const projectId of ['p1', 'p2']) {
-      api.getTasks.mockResolvedValue({
+      api['task:list'].mockResolvedValue({
         success: true,
         data: [{ ...task(`t-${projectId}`, projectId), totalTokens: 5, totalCostUsd: 0 }],
       });
@@ -291,7 +291,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     }
     useProjects.getState().applyTokenStats({ taskId: 'unloaded', totalTokens: 9, totalCostUsd: 0 });
 
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1')] });
     await useProjects.getState().loadProjects();
     expect(Object.keys(useProjects.getState().tokenTotals)).toEqual(['t-p1']);
   });
@@ -301,7 +301,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     useProjects.getState().setActiveTask('t1');
     // Deleted elsewhere (the control API): main only says the list changed.
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t2', 'p1')] });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t2', 'p1')] });
     await useProjects.getState().loadTasks('p1');
     expect(released).toEqual([{ taskId: 't1', services: true }]);
     expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
@@ -316,7 +316,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
       },
     });
     // Archived elsewhere (the sidebar or the control API): main ended its terminals.
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [
         task('t1', 'p1', { archivedAt: '2' }),
@@ -334,7 +334,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1'), task('t3', 'p1')] },
     });
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { archivedAt: '2' }), task('t3', 'p1')],
     });
@@ -348,7 +348,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1', shared), task('t2', 'p1', shared)] },
     });
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { ...shared, archivedAt: '2' }), task('t2', 'p1', shared)],
     });
@@ -359,7 +359,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
   it('loadTasks drops a response a newer load overtook, so a new task is not read as deleted', async () => {
     const useProjects = await freshStore();
     let releaseStale!: () => void;
-    api.getTasks
+    api['task:list']
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
@@ -404,27 +404,27 @@ describe('projectsStore reordering', () => {
 
   it('commitTaskReorder refetches and toasts on failure', async () => {
     const useProjects = await freshStore();
-    api.reorderTasks.mockResolvedValue({ success: false, error: 'boom' });
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
+    api['task:reorder'].mockResolvedValue({ success: false, error: 'boom' });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
     await useProjects.getState().commitTaskReorder('p1', [task('t2', 'p1')]);
-    expect(api.getTasks).toHaveBeenCalledWith('p1');
+    expect(api['task:list']).toHaveBeenCalledWith('p1');
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
 
   // Race #26.
   it('a reorder recovery does not overwrite a newer task list', async () => {
     const useProjects = await freshStore();
-    api.reorderTasks.mockResolvedValue({ success: false, error: 'boom' });
+    api['task:reorder'].mockResolvedValue({ success: false, error: 'boom' });
     let releaseRefetch!: () => void;
-    api.getTasks.mockImplementationOnce(
+    api['task:list'].mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releaseRefetch = () => resolve({ success: true, data: [task('t1', 'p1')] });
         }),
     );
     const recovering = useProjects.getState().commitTaskReorder('p1', [task('t1', 'p1')]);
-    await vi.waitFor(() => expect(api.getTasks).toHaveBeenCalledTimes(1));
-    api.getTasks.mockResolvedValueOnce({
+    await vi.waitFor(() => expect(api['task:list']).toHaveBeenCalledTimes(1));
+    api['task:list'].mockResolvedValueOnce({
       success: true,
       data: [task('t1', 'p1'), task('new', 'p1')],
     });
@@ -437,14 +437,17 @@ describe('projectsStore reordering', () => {
   it('two overlapping loadProjects: the later list wins', async () => {
     const useProjects = await freshStore();
     let releaseFirst!: () => void;
-    api.getProjects.mockImplementationOnce(
+    api['project:list'].mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releaseFirst = () => resolve({ success: true, data: [proj('old')] });
         }),
     );
     const first = useProjects.getState().loadProjects();
-    api.getProjects.mockResolvedValueOnce({ success: true, data: [proj('old'), proj('added')] });
+    api['project:list'].mockResolvedValueOnce({
+      success: true,
+      data: [proj('old'), proj('added')],
+    });
     await useProjects.getState().loadProjects();
     releaseFirst();
     await first;
@@ -465,20 +468,20 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
     await useProjects.getState().archiveTask('t1');
-    expect(api.archiveTask).toHaveBeenCalledWith('t1');
-    expect(api.getTasks).not.toHaveBeenCalled();
+    expect(api['task:archive']).toHaveBeenCalledWith('t1');
+    expect(api['task:list']).not.toHaveBeenCalled();
   });
 
   it('archiveTask marks the task archiving until main answers, and a second archive meanwhile does nothing', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
     let answer!: (v: unknown) => void;
-    api.archiveTask.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    api['task:archive'].mockImplementationOnce(() => new Promise((r) => (answer = r)));
     const first = useProjects.getState().archiveTask('t1');
     await Promise.resolve();
     expect(useProjects.getState().archivingTaskIds).toEqual({ t1: true });
     await useProjects.getState().archiveTask('t1');
-    expect(api.archiveTask).toHaveBeenCalledTimes(1);
+    expect(api['task:archive']).toHaveBeenCalledTimes(1);
     answer({ success: true });
     await first;
     expect(useProjects.getState().archivingTaskIds).toEqual({});
@@ -496,7 +499,7 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(confirmQueue.pending()).toBe(asked);
     asked!.settle({ confirmed: false, checked: false });
     await first;
-    expect(api.archiveTask).not.toHaveBeenCalled();
+    expect(api['task:archive']).not.toHaveBeenCalled();
     expect(useProjects.getState().archivingTaskIds).toEqual({});
   });
 
@@ -504,14 +507,14 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     const { toast } = await import('@renderer/platform');
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
-    api.archiveTask.mockResolvedValueOnce({ success: false, error: 'worktree busy' });
+    api['task:archive'].mockResolvedValueOnce({ success: false, error: 'worktree busy' });
     await useProjects.getState().archiveTask('t1');
     expect(toast.failure).toHaveBeenLastCalledWith(
       'Failed to archive task',
       expect.objectContaining({ message: 'worktree busy' }),
     );
     expect(useProjects.getState().archivingTaskIds).toEqual({});
-    api.restoreTask.mockResolvedValueOnce({ success: false, error: 'folder taken' });
+    api['task:restore'].mockResolvedValueOnce({ success: false, error: 'folder taken' });
     await useProjects.getState().restoreTask('t1');
     expect(toast.failure).toHaveBeenLastCalledWith(
       'Failed to restore task',
@@ -523,8 +526,8 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { archivedAt: '5' })] } });
     await useProjects.getState().restoreTask('t1');
-    expect(api.restoreTask).toHaveBeenCalledWith('t1');
-    expect(api.getTasks).not.toHaveBeenCalled();
+    expect(api['task:restore']).toHaveBeenCalledWith('t1');
+    expect(api['task:list']).not.toHaveBeenCalled();
   });
 
   it('closeTask stops the supervisor session (not just the pty), clears snapshot, and clears active task if it was active', async () => {
@@ -552,10 +555,10 @@ describe('projectsStore archive/restore/close/update', () => {
   it('updateTask sends only the changed key as a patch, never the whole row', async () => {
     const useProjects = await freshStore();
     const updated = task('t1', 'p1', { name: 'renamed' });
-    api.updateTask.mockResolvedValue({ success: true, data: updated });
+    api['task:update'].mockResolvedValue({ success: true, data: updated });
     const result = await useProjects.getState().updateTask(task('t1', 'p1'), { name: 'renamed' });
     expect(result?.name).toBe('renamed');
-    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { name: 'renamed' } });
+    expect(api['task:update']).toHaveBeenCalledWith({ taskId: 't1', patch: { name: 'renamed' } });
   });
 });
 
@@ -574,7 +577,7 @@ describe('projectsStore delete', () => {
       tasksByProject: { p1: [task('t1', 'p1', { branchCreatedByDash: true })] },
     });
     useProjects.getState().setActiveTask('t1');
-    api.getTasks.mockResolvedValue({ success: true, data: [] });
+    api['task:list'].mockResolvedValue({ success: true, data: [] });
     const options = {
       deleteWorktreeDir: true,
       deleteLocalBranch: true,
@@ -584,17 +587,17 @@ describe('projectsStore delete', () => {
       .getState()
       .deleteTask(task('t1', 'p1', { branchCreatedByDash: true }), options);
     // Worktree removal and branch gating live in main (TaskService.delete).
-    expect(api.deleteTask).toHaveBeenCalledWith('t1', options);
+    expect(api['task:delete']).toHaveBeenCalledWith('t1', options);
     expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
     // The list reloads on main's `task:changed` push.
-    expect(api.getTasks).not.toHaveBeenCalled();
+    expect(api['task:list']).not.toHaveBeenCalled();
   });
 
   it('deleteTask keeps the task selected and toasts when main refuses', async () => {
     const useProjects = await freshStore();
     useProjects.getState().setActiveTask('t1');
-    api.deleteTask.mockResolvedValueOnce({ success: false, error: 'busy' });
+    api['task:delete'].mockResolvedValueOnce({ success: false, error: 'busy' });
     await useProjects.getState().deleteTask(task('t1', 'p1'), {
       deleteWorktreeDir: true,
       deleteLocalBranch: false,
@@ -615,7 +618,7 @@ describe('projectsStore delete', () => {
       tasksByProject: { p1: [task('t1', 'p1', { branchCreatedByDash: true })] },
       activeProjectId: 'p1',
     });
-    api.getProjects.mockResolvedValue({ success: true, data: [] });
+    api['project:list'].mockResolvedValue({ success: true, data: [] });
     const opts: DeleteProjectOptions = {
       deleteWorktreeDirs: true,
       deleteLocalBranches: true,
@@ -623,7 +626,7 @@ describe('projectsStore delete', () => {
     };
     await useProjects.getState().deleteProject(proj('p1'), opts);
     // Worktree removal and branch gating live in main (TaskService.deleteProject).
-    expect(api.deleteProject).toHaveBeenCalledWith('p1', {
+    expect(api['project:delete']).toHaveBeenCalledWith('p1', {
       deleteWorktreeDir: true,
       deleteLocalBranch: true,
       deleteRemoteBranch: false,
@@ -645,7 +648,7 @@ describe('projectsStore project archive', () => {
   it('loadProjects keeps archived projects out of the list and drops their tasks', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')], p2: [task('t2', 'p2')] } });
-    api.getProjects.mockResolvedValue({
+    api['project:list'].mockResolvedValue({
       success: true,
       data: [proj('p1'), proj('p2', { archivedAt: '2026-10-12' })],
     });
@@ -664,12 +667,12 @@ describe('projectsStore project archive', () => {
       activeProjectId: 'p1',
       activeTaskId: 't1',
     });
-    api.getProjects.mockResolvedValue({
+    api['project:list'].mockResolvedValue({
       success: true,
       data: [proj('p1', { archivedAt: '2026-10-12' }), proj('p2')],
     });
     await useProjects.getState().archiveProject('p1');
-    expect(api.archiveProject).toHaveBeenCalledWith('p1');
+    expect(api['project:archive']).toHaveBeenCalledWith('p1');
     const s = useProjects.getState();
     expect(s.activeProjectId).toBe('p2');
     expect(s.activeTaskId).toBeNull();
@@ -679,38 +682,38 @@ describe('projectsStore project archive', () => {
   it('archiveProject leaves state alone and toasts when the IPC fails', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.archiveProject.mockResolvedValue({ success: false, error: 'nope' });
+    api['project:archive'].mockResolvedValue({ success: false, error: 'nope' });
     await useProjects.getState().archiveProject('p1');
     expect(useProjects.getState().activeProjectId).toBe('p1');
-    expect(api.getProjects).not.toHaveBeenCalled();
+    expect(api['project:list']).not.toHaveBeenCalled();
   });
 
   it('restoreProject brings the project back into the list', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [], archivedProjects: [proj('p1', { archivedAt: 'x' })] });
-    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1')] });
     await useProjects.getState().restoreProject('p1');
-    expect(api.restoreProject).toHaveBeenCalledWith('p1');
+    expect(api['project:restore']).toHaveBeenCalledWith('p1');
     expect(useProjects.getState().projects.map((p) => p.id)).toEqual(['p1']);
     expect(useProjects.getState().archivedProjects).toEqual([]);
   });
 
   it('deleteProject on an archived project fetches its tasks to clean up their panes', async () => {
     const useProjects = await freshStore();
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
     await useProjects.getState().deleteProject(proj('p1', { archivedAt: 'x' }), {
       deleteWorktreeDirs: true,
       deleteLocalBranches: false,
       deleteRemoteBranches: false,
     });
-    expect(api.getTasks).toHaveBeenCalledWith('p1');
+    expect(api['task:list']).toHaveBeenCalledWith('p1');
     expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
   });
 
   it('deleteProject keeps the project and toasts when main refuses', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.deleteProject.mockResolvedValueOnce({ success: false, error: 'nope' });
+    api['project:delete'].mockResolvedValueOnce({ success: false, error: 'nope' });
     await useProjects.getState().deleteProject(proj('p1'), {
       deleteWorktreeDirs: false,
       deleteLocalBranches: false,
@@ -736,11 +739,11 @@ describe('projectsStore createTask', () => {
   it('creates the task in main with the target project, then selects it', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9', 'p1'), session: 'deferred' },
     });
-    api.getTasks.mockResolvedValue({ success: true, data: [task('t9', 'p1')] });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t9', 'p1')] });
     const options = {
       kind: 'worktree-new-branch',
       name: 'x',
@@ -750,8 +753,8 @@ describe('projectsStore createTask', () => {
     } as CreateTaskOptions;
     const ok = await useProjects.getState().createTask(options);
     expect(ok).toBe(true);
-    expect(api.createTask).toHaveBeenCalledWith({ ...options, projectId: 'p1' });
-    expect(api.createTask).toHaveBeenCalledTimes(1);
+    expect(api['task:create']).toHaveBeenCalledWith({ ...options, projectId: 'p1' });
+    expect(api['task:create']).toHaveBeenCalledTimes(1);
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t9']);
     expect(useProjects.getState().activeTaskId).toBe('t9');
     expect(useProjects.getState().isCreatingTask).toBe(false);
@@ -760,13 +763,13 @@ describe('projectsStore createTask', () => {
   it("selects the new task only once it is listed, when main's push started a newer load meanwhile", async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9', 'p1'), session: 'deferred' },
     });
     let answerOwn!: () => void;
     let answerPush!: () => void;
-    api.getTasks
+    api['task:list']
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
@@ -786,7 +789,7 @@ describe('projectsStore createTask', () => {
       }
     });
     const created = useProjects.getState().createTask({ name: 'x' } as CreateTaskOptions);
-    await vi.waitFor(() => expect(api.getTasks).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(api['task:list']).toHaveBeenCalledTimes(1));
     // Main's task:changed push reloads before createTask's own load answers,
     // which then lands stale.
     const push = useProjects.getState().loadTasks('p1');
@@ -802,7 +805,7 @@ describe('projectsStore createTask', () => {
   it("passes the dialog's dashAccess choice through to main", async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9', 'p1', { dashAccess: true }), session: 'deferred' },
     });
@@ -812,7 +815,7 @@ describe('projectsStore createTask', () => {
       permissionMode: 'default',
       dashAccess: true,
     } as CreateTaskOptions);
-    expect(api.createTask).toHaveBeenCalledWith(
+    expect(api['task:create']).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: 'p1', dashAccess: true }),
     );
   });
@@ -820,21 +823,21 @@ describe('projectsStore createTask', () => {
   it('targets the given project over the active one', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1'), proj('p2')], activeProjectId: 'p1' });
-    api.createTask.mockResolvedValue({
+    api['task:create'].mockResolvedValue({
       success: true,
       data: { task: task('t9', 'p2'), session: 'deferred' },
     });
     await useProjects
       .getState()
       .createTask({ kind: 'in-place-no-git', name: 'x' } as CreateTaskOptions, 'p2');
-    expect(api.createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p2' }));
+    expect(api['task:create']).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p2' }));
     expect(useProjects.getState().activeProjectId).toBe('p2');
   });
 
   it('returns false and toasts when main fails to create the task', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
-    api.createTask.mockResolvedValue({ success: false, error: 'nope' });
+    api['task:create'].mockResolvedValue({ success: false, error: 'nope' });
     const ok = await useProjects.getState().createTask({
       kind: 'worktree-new-branch',
       name: 'x',
@@ -873,16 +876,16 @@ describe('projectsStore setDashAccess', () => {
   it('sets the flag in main and returns the updated task, leaving the reload to the push', async () => {
     const useProjects = await freshStore();
     const updated = task('t1', 'p1', { dashAccess: true });
-    api.updateTask.mockResolvedValue({ success: true, data: updated });
+    api['task:update'].mockResolvedValue({ success: true, data: updated });
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
-    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { dashAccess: true } });
+    expect(api['task:update']).toHaveBeenCalledWith({ taskId: 't1', patch: { dashAccess: true } });
     expect(result).toEqual(updated);
-    expect(api.getTasks).not.toHaveBeenCalled();
+    expect(api['task:list']).not.toHaveBeenCalled();
   });
 
   it('toasts when main refuses', async () => {
     const useProjects = await freshStore();
-    api.updateTask.mockResolvedValue({ success: false, error: 'nope' });
+    api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
     expect(result).toBeNull();
     const { toast } = await import('@renderer/platform');
@@ -908,7 +911,7 @@ describe('projectsStore setFavorite', () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     let resolve!: (v: unknown) => void;
-    api.updateTask.mockReturnValue(new Promise((r) => (resolve = r)));
+    api['task:update'].mockReturnValue(new Promise((r) => (resolve = r)));
     const done = useProjects.getState().setFavorite(task('t1', 'p1'), true);
     expect(favorite(useProjects)).toEqual([
       ['t1', true],
@@ -916,14 +919,14 @@ describe('projectsStore setFavorite', () => {
     ]);
     resolve({ success: true, data: task('t1', 'p1', { favorite: true }) });
     await done;
-    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { favorite: true } });
+    expect(api['task:update']).toHaveBeenCalledWith({ taskId: 't1', patch: { favorite: true } });
     expect(favorite(useProjects)[0]).toEqual(['t1', true]);
   });
 
   it('puts it back and toasts when main refuses', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { favorite: true })] } });
-    api.updateTask.mockResolvedValue({ success: false, error: 'nope' });
+    api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
     await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
     const { toast } = await import('@renderer/platform');
@@ -953,7 +956,7 @@ describe('projectsStore → terminals', () => {
 
   it('a refused delete lets go of nothing', async () => {
     const useProjects = await freshStore();
-    api.deleteTask.mockResolvedValueOnce({ success: false, error: 'no' });
+    api['task:delete'].mockResolvedValueOnce({ success: false, error: 'no' });
     await useProjects.getState().deleteTask(task('t1', 'p1'));
     expect(released).toEqual([]);
   });
@@ -964,7 +967,7 @@ describe('projectsStore → terminals', () => {
     await useProjects.getState().archiveTask('t1');
     // The action alone leaves the terminals to the reload.
     expect(released).toEqual([]);
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { archivedAt: '1' })],
     });

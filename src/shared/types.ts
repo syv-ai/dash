@@ -227,9 +227,6 @@ export type TaskPatch = {
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 
-/** `task:update`: change a task's name, flags and launch settings in one write. */
-export type UpdateTaskInput = { taskId: string; patch: TaskPatch };
-
 /**
  * The ways another Claude Code session's SendMessage can reach a task's live
  * session. Both die with the session: a restart gets a new socket.

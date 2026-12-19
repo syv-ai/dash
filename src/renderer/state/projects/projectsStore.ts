@@ -18,6 +18,7 @@ import {
   confirm,
   createGeneration,
   ipc,
+  request,
   storage,
   toast,
   track,
@@ -199,7 +200,7 @@ const loadProjectTasks = landingLoads(landTasks);
 
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
 async function fetchProjectTasks(projectId: string): Promise<Task[]> {
-  const resp = await ipc().getTasks(projectId);
+  const resp = await ipc().invoke('task:list', projectId);
   return resp.success && resp.data ? resp.data : [];
 }
 
@@ -229,7 +230,7 @@ function splitTokenTotals(
 /** Save a patch in main: the updated task, or null after a toast saying why. */
 async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
   try {
-    return unwrap(await ipc().updateTask({ taskId: taskItem.id, patch }));
+    return await request('task:update', { taskId: taskItem.id, patch });
   } catch (e) {
     toast.failure(failure, e);
     return null;
@@ -277,7 +278,7 @@ export type ProjectsStore = ProjectsState & ProjectsActions;
 
 /** Fetch the project list and apply it, unless a later loadProjects call began meanwhile. */
 async function landProjects(token: Token): Promise<void> {
-  const resp = await ipc().getProjects();
+  const resp = await ipc().invoke('project:list');
   if (!token.current || !resp.success) return;
   const all = resp.data;
   const projects = all.filter((p) => !p.archivedAt);
@@ -318,7 +319,7 @@ async function landProjects(token: Token): Promise<void> {
 
 /** Fetch a project's tasks and apply them, unless a later loadTasks call for it began meanwhile. */
 async function landTasks(projectId: string, token: Token): Promise<void> {
-  const resp = await ipc().getTasks(projectId);
+  const resp = await ipc().invoke('task:list', projectId);
   // A stale list would read a task created since as deleted.
   if (!token.current || !resp.success) return;
   const rows = resp.data;
@@ -383,11 +384,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }),
   commitTaskReorder: async (projectId, reordered) => {
     try {
-      unwrap(
-        await ipc().reorderTasks(
-          projectId,
-          reordered.map((t) => t.id),
-        ),
+      await request(
+        'task:reorder',
+        projectId,
+        reordered.map((t) => t.id),
       );
     } catch (e) {
       toast.failure('Failed to save task order', e);
@@ -417,7 +417,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     try {
       const task = selectTaskById(get(), id);
       if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
-      unwrap(await ipc().archiveTask(id));
+      await request('task:archive', id);
     } catch (e) {
       toast.failure('Failed to archive task', e);
     } finally {
@@ -430,7 +430,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   restoreTask: async (id) => {
     try {
-      unwrap(await ipc().restoreTask(id));
+      await request('task:restore', id);
     } catch (e) {
       toast.failure('Failed to restore task', e);
     }
@@ -452,7 +452,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     // Main removes the worktree (as the dialog asked; branches only when Dash
     // created them), the supervisor session and the row.
     try {
-      unwrap(await ipc().deleteTask(taskItem.id, options));
+      await request('task:delete', taskItem.id, options);
     } catch (e) {
       toast.failure('Failed to delete task', e);
       return false;
@@ -467,13 +467,11 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     let projectTasks = get().tasksByProject[project.id];
     projectTasks ??= await fetchProjectTasks(project.id);
     try {
-      unwrap(
-        await ipc().deleteProject(project.id, {
-          deleteWorktreeDir: options.deleteWorktreeDirs,
-          deleteLocalBranch: options.deleteLocalBranches,
-          deleteRemoteBranch: options.deleteRemoteBranches,
-        }),
-      );
+      await request('project:delete', project.id, {
+        deleteWorktreeDir: options.deleteWorktreeDirs,
+        deleteLocalBranch: options.deleteLocalBranches,
+        deleteRemoteBranch: options.deleteRemoteBranches,
+      });
     } catch (e) {
       toast.failure('Failed to delete project', e);
       return false;
@@ -494,7 +492,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   archiveProject: async (id) => {
     const projectTasks = get().tasksByProject[id] ?? [];
     try {
-      unwrap(await ipc().archiveProject(id));
+      await request('project:archive', id);
     } catch (e) {
       toast.failure('Failed to archive project', e);
       return;
@@ -507,7 +505,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   restoreProject: async (id) => {
     try {
-      unwrap(await ipc().restoreProject(id));
+      await request('project:restore', id);
     } catch (e) {
       toast.failure('Failed to restore project', e);
       return;
@@ -524,9 +522,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       // branch comments); what's left here is UI.
       let created: Task;
       try {
-        ({ task: created } = unwrap(
-          await ipc().createTask({ ...options, projectId: targetProjectId }),
-        ));
+        ({ task: created } = await request('task:create', {
+          ...options,
+          projectId: targetProjectId,
+        }));
       } catch (e) {
         toast.failure('Failed to create task', e);
         return false;

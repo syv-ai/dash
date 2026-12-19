@@ -41,24 +41,6 @@ const post = <C extends SendChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
 
 const invokeMethods = {
-  getProjects: call('project:list'),
-  saveProject: call('project:save'),
-  deleteProject: call('project:delete'),
-  archiveProject: call('project:archive'),
-  restoreProject: call('project:restore'),
-
-  getTasks: call('task:list'),
-
-  // Task lifecycle (TaskService in main)
-  createTask: call('task:create'),
-  deleteTask: call('task:delete'),
-  archiveTask: call('task:archive'),
-  restoreTask: call('task:restore'),
-  updateTask: call('task:update'),
-  getTaskMessageAddresses: call('task:messageAddresses'),
-  getTaskLastActive: call('task:lastActive'),
-  reorderTasks: call('task:reorder'),
-
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
   ptyStart: call('pty:start'),
@@ -106,11 +88,6 @@ const invokeMethods = {
   // Git detection
   detectGit: call('git:detect'),
   gitInit: call('git:init'),
-
-  // Project sources (clone / empty / scaffold)
-  projectInspectPath: call('project:inspectPath'),
-  projectClone: call('project:clone'),
-  projectCreateEmpty: call('project:createEmpty'),
 
   gitGetStatus: call('git:getStatus'),
   gitGetUpstreamCommits: call('git:getUpstreamCommits'),

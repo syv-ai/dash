@@ -13,7 +13,7 @@ const launchOptionsSchema = z.strictObject({
   denyInsteadOfPrompting: z.boolean().optional(),
 });
 
-/** `UpdateTaskInput`. */
+/** A `TaskPatch` for one task; unknown keys are refused rather than dropped. */
 const updateTaskInputSchema = z.strictObject({
   taskId: z.string(),
   patch: z.strictObject({

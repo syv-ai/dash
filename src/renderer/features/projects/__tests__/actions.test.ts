@@ -23,11 +23,11 @@ describe('addProjectFolder', () => {
       detectGit: vi.fn(() =>
         Promise.resolve({ success: true, data: { isGitRepo: true, remote: 'r', branch: 'main' } }),
       ),
-      saveProject: vi.fn(() => Promise.resolve({ success: true, data: { id: 'p1' } })),
+      'project:save': vi.fn(() => Promise.resolve({ success: true, data: { id: 'p1' } })),
     });
     vi.stubGlobal('window', { electronAPI: api });
     await expect(addProjectFolder('/code/app', 'app')).resolves.toBe('p1');
-    expect(api.saveProject).toHaveBeenCalledWith({
+    expect(api['project:save']).toHaveBeenCalledWith({
       name: 'app',
       path: '/code/app',
       isGitRepo: true,
@@ -39,7 +39,7 @@ describe('addProjectFolder', () => {
   it("throws main's error when the save fails, for the dialog to show", async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        saveProject: vi.fn(() => Promise.resolve({ success: false, error: 'Disk full' })),
+        'project:save': vi.fn(() => Promise.resolve({ success: false, error: 'Disk full' })),
       }),
     });
     await expect(addProjectFolder('/code/app', 'app')).rejects.toThrow('Disk full');
@@ -52,11 +52,11 @@ describe('refreshProjectGit', () => {
   it('saves the project as a git repo when detection fails, then reloads the list', async () => {
     const api = makeElectronApiMock({
       detectGit: vi.fn(() => Promise.resolve({ success: false, error: 'no' })),
-      saveProject: vi.fn(() => Promise.resolve({ success: true, data: project })),
+      'project:save': vi.fn(() => Promise.resolve({ success: true, data: project })),
     });
     vi.stubGlobal('window', { electronAPI: api });
     await refreshProjectGit(project);
-    expect(api.saveProject).toHaveBeenCalledWith({
+    expect(api['project:save']).toHaveBeenCalledWith({
       ...project,
       isGitRepo: true,
       gitRemote: null,
@@ -68,7 +68,7 @@ describe('refreshProjectGit', () => {
   it('refreshProjectGit toasts the error and leaves state unchanged on failure', async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        saveProject: vi.fn(() => Promise.resolve({ success: false, error: 'Disk full' })),
+        'project:save': vi.fn(() => Promise.resolve({ success: false, error: 'Disk full' })),
       }),
     });
     await refreshProjectGit(project);
@@ -81,7 +81,7 @@ describe('renameProject', () => {
   const project = { id: 'p1', name: 'app', path: '/code/app', isGitRepo: true } as Project;
   const saving = (answer: object) =>
     vi.stubGlobal('window', {
-      electronAPI: makeElectronApiMock({ saveProject: vi.fn(() => Promise.resolve(answer)) }),
+      electronAPI: makeElectronApiMock({ 'project:save': vi.fn(() => Promise.resolve(answer)) }),
     });
 
   it('saves the name and reloads the list', async () => {

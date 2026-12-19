@@ -13,7 +13,7 @@ export async function taskEnvChecks({ inPage, until, check }) {
     const { ipc, useProjects } = window.__dashSmoke;
     const task = Object.values(useProjects.getState().tasksByProject).flat()[0];
     if (!task) return null;
-    const resp = await ipc().updateTask({
+    const resp = await ipc().invoke('task:update', {
       taskId: task.id,
       patch: { launchOptions: { env: { SMOKE_VAR: secret } } },
     });
@@ -64,7 +64,9 @@ export async function taskEnvChecks({ inPage, until, check }) {
   } finally {
     await inPage(
       (taskId) =>
-        window.__dashSmoke.ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } }),
+        window.__dashSmoke
+          .ipc()
+          .invoke('task:update', { taskId, patch: { launchOptions: { env: {} } } }),
       saved.taskId,
     );
   }

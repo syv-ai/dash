@@ -1,4 +1,4 @@
-import { ipc, toast, unwrap } from '@renderer/platform';
+import { ipc, request, toast } from '@renderer/platform';
 
 /**
  * Copy where another Claude Code session's SendMessage reaches this task:
@@ -8,7 +8,7 @@ import { ipc, toast, unwrap } from '@renderer/platform';
 export async function copyTaskMessageAddress(taskId: string): Promise<void> {
   let address;
   try {
-    address = unwrap(await ipc().getTaskMessageAddresses(taskId));
+    address = await request('task:messageAddresses', taskId);
   } catch (error) {
     toast.failure('Could not read the message address', error);
     return;

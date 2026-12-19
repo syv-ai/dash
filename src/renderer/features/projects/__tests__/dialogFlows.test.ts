@@ -60,7 +60,7 @@ describe('finishProjectCreation', () => {
 
   it('loads projects, activates the new one, flags it for scroll, and closes the modal', async () => {
     const saved = proj('newid', { name: 'new', path: '/p/new' });
-    api.getProjects = vi.fn(() => Promise.resolve({ success: true, data: [saved] }));
+    api['project:list'] = vi.fn(() => Promise.resolve({ success: true, data: [saved] }));
 
     const { useUi, useProjects, finishProjectCreation } = await freshStores();
     useUi.getState().setShowAddProjectModal(true);
@@ -76,7 +76,7 @@ describe('finishProjectCreation', () => {
   it('prompts ADO setup when the new project has an Azure DevOps remote', async () => {
     const remote = 'https://dev.azure.com/org/proj/_git/repo';
     const saved = proj('adoid', { name: 'repo', path: '/p/repo', gitRemote: remote });
-    api.getProjects = vi.fn(() => Promise.resolve({ success: true, data: [saved] }));
+    api['project:list'] = vi.fn(() => Promise.resolve({ success: true, data: [saved] }));
 
     const { useUi, finishProjectCreation } = await freshStores();
     await finishProjectCreation('adoid');
@@ -112,7 +112,7 @@ describe('delete confirmations', () => {
   });
 
   it('a project delete main refuses leaves the dialog open, with its toast', async () => {
-    api.deleteProject = vi.fn(() => Promise.resolve({ success: false, error: 'in use' }));
+    api['project:delete'] = vi.fn(() => Promise.resolve({ success: false, error: 'in use' }));
     const { useUi, confirmDeleteProject } = await freshStores();
     const p = proj('p1');
     useUi.getState().setDeleteProjectTarget(p);

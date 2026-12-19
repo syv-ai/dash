@@ -31,8 +31,8 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: each test answers the bridge its own way
 type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 let api: Record<
-  | 'getProjects'
-  | 'getTasks'
+  | 'project:list'
+  | 'task:list'
   | 'adoCheckConfigured'
   | 'gitListBranches'
   | 'gitListKnownBranches'
@@ -65,8 +65,10 @@ beforeEach(() => {
   projects = [proj('p1'), proj('p2')];
   tasks = { p1: [task('t1', 'p1'), task('t2', 'p1')], p2: [task('t3', 'p2')] };
   api = makeElectronApiMock() as unknown as typeof api;
-  api.getProjects = vi.fn(() => Promise.resolve({ success: true, data: projects }));
-  api.getTasks = vi.fn((id: string) => Promise.resolve({ success: true, data: tasks[id] ?? [] }));
+  api['project:list'] = vi.fn(() => Promise.resolve({ success: true, data: projects }));
+  api['task:list'] = vi.fn((id: string) =>
+    Promise.resolve({ success: true, data: tasks[id] ?? [] }),
+  );
   api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
   api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api.gitListKnownBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
@@ -82,16 +84,16 @@ afterEach(() => {
 describe('projectsModule', () => {
   it('loads the projects, then each one’s tasks once', async () => {
     const { ghLogin } = await boot();
-    expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p1', 'p2']);
+    expect(api['task:list'].mock.calls.map(([id]) => id).sort()).toEqual(['p1', 'p2']);
     await vi.waitFor(() => expect(ghLogin.get('app').data).toBe(true));
   });
 
   it('task:changed reloads that project only, and only if it is listed', async () => {
     const { bus } = await boot();
-    api.getTasks.mockClear();
+    api['task:list'].mockClear();
     bus.emit('task:changed', { projectId: 'p2' });
     bus.emit('task:changed', { projectId: 'archived' });
-    expect(api.getTasks.mock.calls).toEqual([['p2']]);
+    expect(api['task:list'].mock.calls).toEqual([['p2']]);
   });
 
   it('project:changed reloads the list and keeps the active project', async () => {
@@ -99,16 +101,16 @@ describe('projectsModule', () => {
     useProjects.getState().setActiveProject('p2');
     projects = [...projects, proj('p3')];
     tasks.p3 = [];
-    api.getTasks.mockClear();
+    api['task:list'].mockClear();
     bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().projects).toHaveLength(3));
     expect(useProjects.getState().activeProjectId).toBe('p2');
     // Only the new project's tasks load.
-    await vi.waitFor(() => expect(api.getTasks.mock.calls).toEqual([['p3']]));
+    await vi.waitFor(() => expect(api['task:list'].mock.calls).toEqual([['p3']]));
   });
 
   it('a project whose first task load failed loads again when the list next changes', async () => {
-    api.getTasks.mockImplementation((id: string) =>
+    api['task:list'].mockImplementation((id: string) =>
       Promise.resolve(id === 'p2' ? { success: false } : { success: true, data: tasks[id] }),
     );
     vi.resetModules();
@@ -117,24 +119,24 @@ describe('projectsModule', () => {
     stop = platform.runInit(projectsModule.init);
     await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p1).toBeDefined());
     expect(useProjects.getState().tasksByProject.p2).toBeUndefined();
-    api.getTasks.mockImplementation((id: string) =>
+    api['task:list'].mockImplementation((id: string) =>
       Promise.resolve({ success: true, data: tasks[id] ?? [] }),
     );
-    api.getTasks.mockClear();
+    api['task:list'].mockClear();
     projects = [...projects, proj('p3')];
     tasks.p3 = [];
     platform.bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p2).toEqual(tasks.p2));
-    expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p2', 'p3']);
+    expect(api['task:list'].mock.calls.map(([id]) => id).sort()).toEqual(['p2', 'p3']);
   });
 
   it('renaming a project reloads no tasks', async () => {
     const { bus, useProjects } = await boot();
     projects = [proj('p1', { name: 'renamed' }), projects[1]!];
-    api.getTasks.mockClear();
+    api['task:list'].mockClear();
     bus.emit('project:changed', { projectId: 'p1' });
     await vi.waitFor(() => expect(useProjects.getState().projects[0]!.name).toBe('renamed'));
-    expect(api.getTasks).not.toHaveBeenCalled();
+    expect(api['task:list']).not.toHaveBeenCalled();
   });
 
   it('app:focusTask selects the task and its project', async () => {
@@ -173,7 +175,7 @@ describe('projectsModule', () => {
     // The stored selection is a task that no longer exists.
     window.localStorage.setItem('activeTaskId', 'gone');
     let releaseP2!: () => void;
-    api.getTasks = vi.fn((id: string) =>
+    api['task:list'] = vi.fn((id: string) =>
       id === 'p2'
         ? new Promise((resolve) => (releaseP2 = () => resolve({ success: true, data: tasks.p2 })))
         : Promise.resolve({ success: true, data: tasks[id] }),

@@ -118,7 +118,7 @@ describe('installElectronApiStub', () => {
   it('answers invokes with a failed response and never fires a subscription', async () => {
     (globalThis as unknown as { window: unknown }).window = {};
     installElectronApiStub();
-    expect(await ipc().getProjects()).toEqual({
+    expect(await ipc().invoke('project:list')).toEqual({
       success: false,
       error: 'No main process',
       code: 'UNKNOWN',

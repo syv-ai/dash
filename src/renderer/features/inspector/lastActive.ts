@@ -13,7 +13,7 @@ export const taskLastActive: Resource<LastActiveKey, number | null> = createReso
   key: ({ taskId, activity }) => `${taskId}\0${activity ?? ''}`,
   staleMs: 0,
   fetch: async ({ taskId }) => {
-    const r = await ipc().getTaskLastActive(taskId);
+    const r = await ipc().invoke('task:lastActive', taskId);
     return r.success ? (r.data ?? null) : null;
   },
 });

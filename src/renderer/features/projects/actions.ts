@@ -3,14 +3,14 @@
  * main's error, which the dialog shows inline; the others reload the list.
  */
 import type { Project } from '@shared/types';
-import { ipc, toast, unwrap } from '@renderer/platform';
+import { ipc, request, toast, unwrap } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 
 /** Save a folder on disk as a project, with git as detected; resolves with its id. */
 export async function addProjectFolder(path: string, name: string): Promise<string> {
   const git = await ipc().detectGit(path);
   const info = git.success ? git.data : null;
-  const saved = await ipc().saveProject({
+  const saved = await ipc().invoke('project:save', {
     name,
     path,
     isGitRepo: info?.isGitRepo ?? false,
@@ -26,12 +26,12 @@ export async function createEmptyFolder(options: {
   name: string;
   initGit: boolean;
 }): Promise<string> {
-  return unwrap(await ipc().projectCreateEmpty(options)).path;
+  return (await request('project:createEmpty', options)).path;
 }
 
 /** Clone a repository into `parentDir`; resolves with the clone's path. */
 export async function cloneRepo(options: { url: string; parentDir: string }): Promise<string> {
-  return unwrap(await ipc().projectClone(options)).path;
+  return (await request('project:clone', options)).path;
 }
 
 /** Read a project's git facts again (after `git init`) and reload the list.
@@ -40,7 +40,7 @@ export async function refreshProjectGit(project: Project): Promise<void> {
   try {
     const git = await ipc().detectGit(project.path);
     const info = git.success ? git.data : null;
-    const saved = await ipc().saveProject({
+    const saved = await ipc().invoke('project:save', {
       ...project,
       isGitRepo: info?.isGitRepo ?? true,
       gitRemote: info?.remote ?? null,
@@ -61,7 +61,7 @@ export async function refreshProjectGit(project: Project): Promise<void> {
  *  main refused, which a toast has said. */
 export async function renameProject(project: Project, name: string): Promise<boolean> {
   try {
-    unwrap(await ipc().saveProject({ ...project, name }));
+    await request('project:save', { ...project, name });
   } catch (error) {
     toast.failure('Couldn’t rename the project', error);
     return false;

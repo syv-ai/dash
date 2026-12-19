@@ -45,7 +45,7 @@ describe('sessions', () => {
   it('adopt reloads the project tasks and returns the task', async () => {
     const adopted = { id: 't9', projectId: 'a', jobId: 'abcd1234', archivedAt: null } as Task;
     api['session:adopt'] = vi.fn(() => Promise.resolve({ success: true, data: adopted }));
-    api.getTasks = vi.fn(() => Promise.resolve({ success: true, data: [adopted] }));
+    api['task:list'] = vi.fn(() => Promise.resolve({ success: true, data: [adopted] }));
     const { useSessions, useProjects } = await fresh();
     useProjects.setState({ projects: [{ id: 'a' } as Project] });
     const result = await useSessions.getState().adopt('a', 'abcd1234');

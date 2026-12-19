@@ -39,7 +39,7 @@ describe('editorModule', () => {
     useProjects.setState({ tasksByProject: { p1: [task('t1'), task('t2'), task('t3')] } });
     for (const id of ['t1', 't2', 't3'])
       useEditors.getState().open({ cwd: `/p/p1/${id}`, filePath: '' });
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [task('t1', { archivedAt: '2' }), task('t3')],
     });
@@ -51,7 +51,7 @@ describe('editorModule', () => {
     const shared = { path: '/p/p1', useWorktree: false };
     useProjects.setState({ tasksByProject: { p1: [task('t1', shared), task('t2', shared)] } });
     useEditors.getState().open({ cwd: '/p/p1', filePath: '' });
-    api.getTasks.mockResolvedValue({
+    api['task:list'].mockResolvedValue({
       success: true,
       data: [task('t1', { ...shared, archivedAt: '2' }), task('t2', shared)],
     });

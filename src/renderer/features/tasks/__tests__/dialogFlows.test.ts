@@ -78,7 +78,7 @@ describe('confirmDeleteTask', () => {
   });
 
   it('a delete main refuses leaves the dialog open, with its toast', async () => {
-    api.deleteTask = vi.fn(() => Promise.resolve({ success: false, error: 'worktree locked' }));
+    api['task:delete'] = vi.fn(() => Promise.resolve({ success: false, error: 'worktree locked' }));
     const { useUi, confirmDeleteTask } = await freshStores();
     const shown = task('t1', 'p1');
     useUi.getState().setDeleteTaskTarget(shown);
