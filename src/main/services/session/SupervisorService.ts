@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import { app, powerMonitor } from 'electron';
@@ -5,7 +6,12 @@ import { isAppOnScreen } from '@main/utils/appWindow';
 import { IpcError } from '@main/utils/errors';
 import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/supervisor';
-import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
+import {
+  findClaudePath,
+  claudeConfigDir,
+  JobsWatcher,
+  JOB_STATE_FILE,
+} from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
 import { databaseService } from '@main/db';
 import {
@@ -13,6 +19,8 @@ import {
   buildDispatchArgs,
   type DispatchArgsOptions,
   parseAgentsJson,
+  jobLaunchFrom,
+  type JobLaunch,
   sameSessions,
 } from './supervisorSession';
 import {
@@ -21,6 +29,7 @@ import {
   exitCodeDrift,
 } from '@main/claudeContract/cliSchemas';
 import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
+import { checkJobState } from '@main/claudeContract/internalSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from '@main/utils/cliExec';
@@ -277,6 +286,23 @@ class SupervisorServiceImpl extends EventEmitter {
     return rows.find((r) => r.id === jobId);
   }
 
+  /**
+   * What the job starts with (jobLaunchFrom): undefined when its state file
+   * can't say. The listing doesn't carry it.
+   */
+  async launchOf(jobId: string): Promise<JobLaunch | undefined> {
+    let raw: unknown;
+    try {
+      const file = path.join(jobsDir(), jobId, JOB_STATE_FILE);
+      raw = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+    } catch {
+      // Gone, or mid-write (Claude Code renames a temp file over it).
+      return undefined;
+    }
+    reportFindings('job-state', checkJobState(raw), claudeVersionFor());
+    return jobLaunchFrom(raw);
+  }
+
   // ── Reconcile loop ────────────────────────────────────────
 
   getSessions(): SupervisorSession[] {
@@ -328,7 +354,7 @@ class SupervisorServiceImpl extends EventEmitter {
     void this.refresh('power-resume');
   };
 
-  /** The jobs dir is a trigger only; its files are never read. */
+  /** The jobs dir is a trigger only: a change never reads its files. */
   private armWatcher(): void {
     // Only while polling: a refresh after stopPolling() (say, during quit) must
     // not re-arm it, nor a unit test watch the real ~/.claude/jobs.
