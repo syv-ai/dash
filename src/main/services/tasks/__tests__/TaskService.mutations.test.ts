@@ -32,7 +32,7 @@ vi.mock('@main/services/telemetry', () => ({ TelemetryService: { capture: m.capt
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
 vi.mock('@main/services/forge', () => ({
   GithubService: { postBranchComment: async () => {} },
-  AzureDevOpsService: {},
+  postAdoBranchComment: vi.fn(),
   ConnectionConfigService: { getAdoAccess: () => null },
 }));
 vi.mock('@main/services/ports', () => ({

@@ -144,8 +144,9 @@ vi.mock('@main/services/forge/GithubService', () => ({
     },
   },
 }));
-vi.mock('@main/services/forge/AzureDevOpsService', () => ({
-  AzureDevOpsService: { postBranchComment: vi.fn(async () => {}) },
+vi.mock('@main/services/forge/adoApi', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  postAdoBranchComment: vi.fn(async () => {}),
 }));
 const removeAdoConfig = vi.fn((_projectId: string) => {});
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({

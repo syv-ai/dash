@@ -18,9 +18,10 @@ import type { PrReaction, PrReactionContent } from '@shared/prReactions';
 import type { PrReviewer } from '@shared/prVerdict';
 import {
   AdoRequestError,
-  AzureDevOpsService,
   adoProjectSegment,
   adoRequest,
+  getAdoPullRequestChecks,
+  getMyAdoId,
   adoPrListQuery,
   mapAdoPrList,
   mapAdoRelevantPrs,
@@ -680,7 +681,7 @@ export interface AdoDeps {
 
 const defaultDeps: AdoDeps = {
   request: adoRequest,
-  getMyId: (config) => AzureDevOpsService.getMyId(config),
+  getMyId: getMyAdoId,
   ensureCommits,
   filesAtCommit,
   showFile: async (cwd, sha, path) =>
@@ -692,7 +693,7 @@ const defaultDeps: AdoDeps = {
       })
     ).stdout,
   checks: (ado, number, projectId) =>
-    AzureDevOpsService.getPullRequestChecks(ado, ado.repository, number, projectId),
+    getAdoPullRequestChecks(ado, ado.repository, number, projectId),
   fetchBranch: (cwd, branch) => fetchOriginBranch(cwd, branch),
   fetchForkHead: fetchAdoForkHead,
   diffStat: localDiffStat,

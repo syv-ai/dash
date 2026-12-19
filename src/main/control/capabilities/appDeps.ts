@@ -62,7 +62,7 @@ import {
   appDefaultReviewPr,
   loadPrReview,
 } from '@main/services/review';
-import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
+import { GithubService, ConnectionConfigService, getAdoWorkItem } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
@@ -239,7 +239,7 @@ export function taskDeps(): TaskCapabilityDeps {
       const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
       const access = ConnectionConfigService.getAdoAccess(projectId, remote ?? null);
       if (!access) return null;
-      return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(access, id));
+      return linkedAdoWorkItem(await getAdoWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
       const task = TaskService.linkItems(taskId, items);

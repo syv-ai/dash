@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { azInvocation, azToken, forgetAzAnswers } from '../azCli';
 import { orgTenant } from '../adoTenant';
-import { adoRequest, AdoRequestError, AzureDevOpsService } from '../AzureDevOpsService';
+import { adoRequest, AdoRequestError, forgetAdoCliAnswers, hasAdoCredential } from '../adoApi';
 
 /** How the fake `az` ends: printing `stdout` and `stderr` and exiting, a spawn error's code, or spawn throwing. */
 type End =
@@ -350,12 +350,12 @@ describe("adoRequest's credential", () => {
   });
 });
 
-describe('AzureDevOpsService.hasCredential', () => {
+describe('hasAdoCredential', () => {
   it('has one with a PAT, or with an az login, and not without', async () => {
     stubAdo({ status: 200 });
     const org = freshOrg();
     expect(
-      await AzureDevOpsService.hasCredential({
+      await hasAdoCredential({
         organizationUrl: org,
         project: 'P',
         auth: { kind: 'pat', pat: 'p' },
@@ -363,9 +363,9 @@ describe('AzureDevOpsService.hasCredential', () => {
     ).toBe(true);
     fake.end = SIGNED_OUT;
     const viaAz = { organizationUrl: org, project: 'P', auth: { kind: 'az' as const } };
-    expect(await AzureDevOpsService.hasCredential(viaAz)).toBe(false);
+    expect(await hasAdoCredential(viaAz)).toBe(false);
     fake.end = signedIn();
-    AzureDevOpsService.forgetCliAnswers();
-    expect(await AzureDevOpsService.hasCredential(viaAz)).toBe(true);
+    forgetAdoCliAnswers();
+    expect(await hasAdoCredential(viaAz)).toBe(true);
   });
 });

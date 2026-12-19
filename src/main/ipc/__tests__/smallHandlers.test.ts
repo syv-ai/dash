@@ -20,7 +20,7 @@ const m = vi.hoisted(() => {
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
     github: { checkAvailableAfresh: fn(), searchIssues: fn() },
-    ado: { forgetCliAnswers: fn(), hasCredential: fn(), searchWorkItems: fn() },
+    ado: { forgetAdoCliAnswers: fn(), hasAdoCredential: fn(), searchAdoWorkItems: fn() },
     connections: { getAdoAccess: fn(), saveAdoConfig: fn() },
     comments: {
       listByTask: fn(),
@@ -63,7 +63,7 @@ vi.mock('@main/services/telemetry', async (importOriginal) => ({
 }));
 vi.mock('@main/services/forge', () => ({
   GithubService: m.github,
-  AzureDevOpsService: m.ado,
+  ...m.ado,
   ConnectionConfigService: m.connections,
 }));
 vi.mock('@main/services/comments', () => ({
@@ -175,15 +175,15 @@ describe('what the handlers make of their arguments', () => {
   it('ado:checkConfigured asks az afresh only when told to', async () => {
     m.db.getProjects.mockReturnValue([{ id: 'p1', gitRemote: 'https://dev.azure.com/o/p/_git/r' }]);
     m.connections.getAdoAccess.mockReturnValue({ auth: { kind: 'az' } });
-    m.ado.hasCredential.mockResolvedValue(true);
+    m.ado.hasAdoCredential.mockResolvedValue(true);
     expect(await invoke('ado:checkConfigured', 'p1')).toEqual(ok(true));
-    expect(m.ado.forgetCliAnswers).not.toHaveBeenCalled();
+    expect(m.ado.forgetAdoCliAnswers).not.toHaveBeenCalled();
     expect(m.connections.getAdoAccess).toHaveBeenCalledWith(
       'p1',
       'https://dev.azure.com/o/p/_git/r',
     );
     expect(await invoke('ado:checkConfigured', 'p1', true)).toEqual(ok(true));
-    expect(m.ado.forgetCliAnswers).toHaveBeenCalledOnce();
+    expect(m.ado.forgetAdoCliAnswers).toHaveBeenCalledOnce();
   });
 
   it('ado:saveConfig saves the connection for the project it names', async () => {
@@ -197,9 +197,9 @@ describe('what the handlers make of their arguments', () => {
     m.db.getProjects.mockReturnValue([]);
     const access = { auth: { kind: 'pat' } };
     m.connections.getAdoAccess.mockReturnValue(access);
-    m.ado.searchWorkItems.mockResolvedValue([row]);
+    m.ado.searchAdoWorkItems.mockResolvedValue([row]);
     expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toEqual(ok([row]));
-    expect(m.ado.searchWorkItems).toHaveBeenCalledWith(access, 'bug');
+    expect(m.ado.searchAdoWorkItems).toHaveBeenCalledWith(access, 'bug');
     m.connections.getAdoAccess.mockReturnValue(null);
     expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toMatchObject({
       success: false,

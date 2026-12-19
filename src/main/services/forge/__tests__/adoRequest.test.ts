@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { AdoRequestError, AzureDevOpsService, adoRequest } from '../AzureDevOpsService';
+import { adoRequest, AdoRequestError, getMyAdoId } from '../adoApi';
 
 const config = {
   organizationUrl: 'https://dev.azure.com/org/',
@@ -22,7 +22,7 @@ function stubFetch(status: number, body: unknown, contentType = 'application/jso
 afterEach(() => vi.unstubAllGlobals());
 
 describe('adoRequest', () => {
-  it('works detached from the class, and asks ADO not to redirect to a sign-in page', async () => {
+  it('works passed around as a plain function, and asks ADO not to redirect to a sign-in page', async () => {
     const fetchMock = stubFetch(200, { ok: 1 });
     const request = adoRequest; // passed around as a plain function
     expect(await request(config, 'proj/_apis/x')).toEqual({ ok: 1 });
@@ -60,12 +60,12 @@ describe('adoRequest', () => {
   });
 });
 
-describe('AzureDevOpsService.getMyId', () => {
+describe('getMyAdoId', () => {
   it('reads the token owner from connectionData on the preview API version', async () => {
     const fetchMock = stubFetch(200, {
       authenticatedUser: { id: 'f362db1a-7bc6-6004-abf3-d68de653fcef' },
     });
-    expect(await AzureDevOpsService.getMyId(config)).toBe('f362db1a-7bc6-6004-abf3-d68de653fcef');
+    expect(await getMyAdoId(config)).toBe('f362db1a-7bc6-6004-abf3-d68de653fcef');
     expect(String((fetchMock.mock.calls[0] as unknown as [string])[0])).toBe(
       'https://dev.azure.com/org/_apis/connectionData?api-version=7.1-preview',
     );
@@ -73,7 +73,7 @@ describe('AzureDevOpsService.getMyId', () => {
 
   it('refuses the anonymous identity', async () => {
     stubFetch(200, { authenticatedUser: { id: '00000000-0000-0000-0000-000000000000' } });
-    await expect(AzureDevOpsService.getMyId(config)).rejects.toBeInstanceOf(AdoRequestError);
+    await expect(getMyAdoId(config)).rejects.toBeInstanceOf(AdoRequestError);
   });
 });
 

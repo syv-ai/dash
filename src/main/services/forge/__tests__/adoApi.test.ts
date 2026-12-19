@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AzureDevOpsService } from '../AzureDevOpsService';
+import {
+  getAdoPullRequestChecks,
+  getAdoWorkItem,
+  hasAdoCredential,
+  postAdoBranchComment,
+  searchAdoWorkItems,
+  testAdoConnection,
+} from '../adoApi';
 
 const config = {
   organizationUrl: 'https://dev.azure.com/org/',
@@ -68,14 +75,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('AzureDevOpsService work items', () => {
+describe('Azure DevOps work items', () => {
   it('tries a number as an id first, with its parents up the chain', async () => {
     serve({
       'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
       'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
       'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
     });
-    const [item] = await AzureDevOpsService.searchWorkItems(config, '#12');
+    const [item] = await searchAdoWorkItems(config, '#12');
     expect(item).toMatchObject({
       id: 12,
       title: 'Fix',
@@ -94,8 +101,8 @@ describe('AzureDevOpsService work items', () => {
       'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
       'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
     });
-    expect((await AzureDevOpsService.searchWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
-    await AzureDevOpsService.searchWorkItems(config, "it's <bad>");
+    expect((await searchAdoWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
+    await searchAdoWorkItems(config, "it's <bad>");
     const queries = seen.filter((s) => s.method === 'POST').map((s) => s.body);
     expect(queries).toEqual([
       {
@@ -111,7 +118,7 @@ describe('AzureDevOpsService work items', () => {
 
   it('lists open items for an empty query, and none when nothing matches', async () => {
     serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
-    expect(await AzureDevOpsService.searchWorkItems(config, ' ')).toEqual([]);
+    expect(await searchAdoWorkItems(config, ' ')).toEqual([]);
     expect(seen[0]!.body).toEqual({
       query:
         "SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC",
@@ -123,16 +130,14 @@ describe('AzureDevOpsService work items', () => {
       'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One')] },
       'My%20Proj/_apis/wit/workitems?ids=4&': { value: [] },
     });
-    expect((await AzureDevOpsService.getWorkItem(config, 3)).title).toBe('One');
-    await expect(AzureDevOpsService.getWorkItem(config, 4)).rejects.toThrow(
-      'Work item 4 not found',
-    );
+    expect((await getAdoWorkItem(config, 3)).title).toBe('One');
+    await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
   });
 
   it("comments the branch in the item's history as a JSON patch", async () => {
     serve({ 'My%20Proj/_apis/wit/workitems/9': {} });
-    await AzureDevOpsService.postBranchComment(config, 9, 'feat/x');
-    await AzureDevOpsService.postBranchComment(config, 9, 'feat/x', false);
+    await postAdoBranchComment(config, 9, 'feat/x');
+    await postAdoBranchComment(config, 9, 'feat/x', false);
     expect(seen.map((s) => [s.method, s.path, s.contentType, s.body])).toEqual([
       [
         'PATCH',
@@ -163,23 +168,23 @@ describe('AzureDevOpsService work items', () => {
   });
 });
 
-describe('AzureDevOpsService connection', () => {
+describe('Azure DevOps connection', () => {
   it("tests a connection against the project's queries", async () => {
     serve({ 'My%20Proj/_apis/wit/queries': {} });
-    await AzureDevOpsService.testConnection(config);
+    await testAdoConnection(config);
     expect(seen.map((s) => s.path)).toEqual(['My%20Proj/_apis/wit/queries']);
     serve({});
-    await expect(AzureDevOpsService.testConnection(config)).rejects.toThrow();
+    await expect(testAdoConnection(config)).rejects.toThrow();
   });
 
   it('has a credential whenever a PAT is saved, asking no one', async () => {
     serve({});
-    expect(await AzureDevOpsService.hasCredential(config)).toBe(true);
+    expect(await hasAdoCredential(config)).toBe(true);
     expect(seen).toEqual([]);
   });
 });
 
-describe('AzureDevOpsService.getPullRequestChecks', () => {
+describe('getAdoPullRequestChecks', () => {
   it("reads the PR's policy evaluations and statuses, leaving out what can't be read", async () => {
     serve({
       'My%20Proj/_apis/policy/evaluations': {
@@ -194,7 +199,7 @@ describe('AzureDevOpsService.getPullRequestChecks', () => {
         ],
       },
     });
-    const checks = await AzureDevOpsService.getPullRequestChecks(config, 'my repo', 8, 'P1');
+    const checks = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1');
     expect(seen.map((s) => s.path)).toEqual([
       `My%20Proj/_apis/policy/evaluations?artifactId=${encodeURIComponent('vstfs:///CodeReview/CodeReviewId/P1/8')}`,
       'My%20Proj/_apis/git/repositories/my%20repo/pullRequests/8/statuses',
@@ -205,7 +210,7 @@ describe('AzureDevOpsService.getPullRequestChecks', () => {
 
   it('asks for no evaluations without the project id', async () => {
     serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
-    await AzureDevOpsService.getPullRequestChecks(config, 'r', 8, undefined);
+    await getAdoPullRequestChecks(config, 'r', 8, undefined);
     expect(seen.map((s) => s.path)).toEqual([
       'My%20Proj/_apis/git/repositories/r/pullRequests/8/statuses',
     ]);

@@ -20,7 +20,7 @@ import {
   gitDirs,
   updateBranchToRemote,
 } from '@main/services/git';
-import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
+import { GithubService, ConnectionConfigService, postAdoBranchComment } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
@@ -479,7 +479,7 @@ function postBranchComments(
   const access = ConnectionConfigService.getAdoAccess(project.id, project.gitRemote ?? null);
   if (!access) return;
   for (const wi of adoItems) {
-    AzureDevOpsService.postBranchComment(access, wi.id, branch, created).catch((err) =>
+    postAdoBranchComment(access, wi.id, branch, created).catch((err) =>
       console.warn(`[TaskService] failed to link branch to work item #${wi.id}:`, err),
     );
   }

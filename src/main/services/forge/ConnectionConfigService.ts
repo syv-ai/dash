@@ -11,7 +11,7 @@ import {
   keychainAvailable,
   secretsWritable,
 } from '@main/utils/keychain';
-import type { AdoAccess } from './AzureDevOpsService';
+import type { AdoAccess } from './adoApi';
 
 interface StoredAdoEntry {
   organizationUrl: string;
