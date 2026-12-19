@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'events';
+import * as os from 'os';
+import { GIT_HOST_LOST, GitHost, isGitHostLost, type GitHostChild } from '../GitHost';
+import type { GitReply, GitRequest } from '../gitRun';
+
+/** A stand-in utility process: it records what main posts and answers or exits on cue. */
+class FakeChild extends EventEmitter implements GitHostChild {
+  readonly posted: { id: number; request: GitRequest }[] = [];
+  postMessage(message: { id: number; request: GitRequest }) {
+    this.posted.push(message);
+  }
+  kill() {
+    return true;
+  }
+  answer(reply: GitReply, index = 0) {
+    this.emit('message', { id: this.posted[index]!.id, reply });
+  }
+  exit(code = 1) {
+    this.emit('exit', code);
+  }
+}
+
+function host() {
+  const children: FakeChild[] = [];
+  const gitHost = new GitHost(
+    () => {
+      const child = new FakeChild();
+      children.push(child);
+      return child;
+    },
+    () => true,
+  );
+  return { gitHost, children };
+}
+
+const opts = { cwd: os.tmpdir(), timeout: 5000 };
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('GitHost', () => {
+  it("answers a run with the host's reply", async () => {
+    const { gitHost, children } = host();
+    const run = gitHost.exec(['status'], opts);
+    expect(children[0]!.posted[0]!.request).toMatchObject({ args: ['status'], cwd: opts.cwd });
+    children[0]!.answer({ stdout: 'clean\n', stderr: '' });
+    await expect(run).resolves.toEqual({ stdout: 'clean\n', stderr: '' });
+  });
+
+  it('fails a run pending on a host that exits as lost, not as git, and starts another', async () => {
+    const { gitHost, children } = host();
+    const run = gitHost.exec(['log'], opts);
+    children[0]!.exit(9);
+    const failure = await run.catch((e: unknown) => e);
+    expect(failure).toMatchObject({ code: GIT_HOST_LOST, stderr: '' });
+    expect(isGitHostLost(failure)).toBe(true);
+
+    const next = gitHost.exec(['log'], opts);
+    expect(children).toHaveLength(2);
+    children[1]!.answer({ stdout: 'ok', stderr: '' });
+    await expect(next).resolves.toMatchObject({ stdout: 'ok' });
+  });
+
+  it('runs git in-process for the rest of the run once two hosts in a row die unanswered', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { gitHost, children } = host();
+    for (let i = 0; i < 2; i++) {
+      const run = gitHost.exec(['status'], opts);
+      children[i]!.exit();
+      await run.catch(() => {});
+    }
+    // git itself answers: outside a repository, its own failure (128), not a lost run.
+    const inProcess = await gitHost.exec(['rev-parse', '--git-dir'], opts).catch((e: unknown) => e);
+    expect(children).toHaveLength(2);
+    expect(isGitHostLost(inProcess)).toBe(false);
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+
+  it('keeps hosting after a host that had answered dies', async () => {
+    const { gitHost, children } = host();
+    for (let i = 0; i < 3; i++) {
+      const run = gitHost.exec(['status'], opts);
+      children[i]!.answer({ stdout: '', stderr: '' });
+      await run;
+      children[i]!.exit();
+      await settle();
+    }
+    gitHost.exec(['status'], opts).catch(() => {});
+    expect(children).toHaveLength(4);
+  });
+});

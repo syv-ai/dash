@@ -1,9 +1,15 @@
-import { app, utilityProcess, type UtilityProcess } from 'electron';
+import { app, utilityProcess } from 'electron';
 import * as path from 'path';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
 /** execFile's own default. */
 const DEFAULT_MAX_BUFFER = 1024 * 1024;
+
+/** The code of a run the git host lost: git never answered, so a caller must not read it as git's. */
+export const GIT_HOST_LOST = 'EGITHOST';
+
+/** Hosts in a row that exit before answering once, after which git stays in-process for the run. */
+const FAILED_STARTS_LIMIT = 2;
 
 export interface GitExecOptions {
   cwd: string;
@@ -11,19 +17,47 @@ export interface GitExecOptions {
   maxBuffer?: number;
 }
 
+/** What GitHost needs of a utility process. */
+export interface GitHostChild {
+  postMessage(message: { id: number; request: GitRequest }): void;
+  on(event: 'message', listener: (message: { id: number; reply: GitReply }) => void): unknown;
+  once(event: 'exit', listener: (code: number) => void): unknown;
+  kill(): boolean;
+}
+
+const forkGitHostProcess = (): GitHostChild =>
+  utilityProcess.fork(path.join(__dirname, 'gitHostProcess.js'), [], { serviceName: 'Dash git' });
+
+/** Where a utility process can start: Electron's main, once ready (not the tests). */
+const canHost = () => process.type === 'browser' && app.isReady();
+
+/** Whether `error` is a run the git host lost, rather than git's own failure. */
+export function isGitHostLost(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === GIT_HOST_LOST;
+}
+
 /**
  * Runs git in a utility process of its own. A spawn blocks the calling
  * thread for the whole fork, about 4 ms from Dash's main process (1 ms from a
  * small one), and a task switch spawns dozens of gits, each one delaying every
  * other IPC answer; from here main only posts a message. Git runs in-process
- * where a utility process can't start: outside Electron's main (the tests),
- * before the app is ready, and after quit.
+ * where a utility process can't start (outside Electron's main, before the
+ * app is ready), after quit, and for the rest of the run once hosts keep
+ * dying before they answer: slower beats every git failing.
+ *
+ * @internal exported for its tests; the app uses `gitHost`.
  */
-class GitHost {
-  private child: UtilityProcess | null = null;
+export class GitHost {
+  private child: GitHostChild | null = null;
   private readonly pending = new Map<number, (reply: GitReply) => void>();
   private nextId = 0;
   private closed = false;
+  private failedStarts = 0;
+
+  constructor(
+    private readonly fork: () => GitHostChild = forkGitHostProcess,
+    private readonly hostable: () => boolean = canHost,
+  ) {}
 
   /** Run git like `execFile`: its output, or the error execFile rejects with. */
   async exec(args: string[], opts: GitExecOptions): Promise<{ stdout: string; stderr: string }> {
@@ -57,16 +91,17 @@ class GitHost {
     });
   }
 
-  private host(): UtilityProcess | null {
-    if (this.closed || process.type !== 'browser' || !app.isReady()) return null;
-    return (this.child ??= this.fork());
+  private host(): GitHostChild | null {
+    if (this.closed || this.failedStarts >= FAILED_STARTS_LIMIT || !this.hostable()) return null;
+    return (this.child ??= this.start());
   }
 
-  private fork(): UtilityProcess {
-    const child = utilityProcess.fork(path.join(__dirname, 'gitHostProcess.js'), [], {
-      serviceName: 'Dash git',
-    });
-    child.on('message', ({ id, reply }: { id: number; reply: GitReply }) => {
+  private start(): GitHostChild {
+    const child = this.fork();
+    let answered = false;
+    child.on('message', ({ id, reply }) => {
+      answered = true;
+      this.failedStarts = 0;
       this.pending.get(id)?.(reply);
       this.pending.delete(id);
     });
@@ -74,7 +109,10 @@ class GitHost {
     // and the next run starts another.
     child.once('exit', (code) => {
       if (this.child === child) this.child = null;
-      const failure = { message: `git host exited (${code})` };
+      if (!answered && !this.closed && ++this.failedStarts === FAILED_STARTS_LIMIT) {
+        console.error(`[git] the git host exits before answering (${code}); git runs in main`);
+      }
+      const failure = { message: `git host exited (${code})`, code: GIT_HOST_LOST };
       for (const resolve of this.pending.values()) resolve({ stdout: '', stderr: '', failure });
       this.pending.clear();
     });

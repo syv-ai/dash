@@ -1,4 +1,4 @@
-import { gitHost } from './GitHost';
+import { gitHost, isGitHostLost } from './GitHost';
 import type { EditorCommitListItem } from '@shared/editor';
 import type { FileChange } from '@shared/git';
 import { parseRawNumstat } from './localCommits';
@@ -94,8 +94,8 @@ export async function listCommits(
       { cwd, maxBuffer: HISTORY_MAX_BUFFER, timeout: 15000 },
     ));
   } catch (error) {
-    if (!range && !(await hasCommit(cwd, 'HEAD'))) return [];
-    throw error;
+    if (isGitHostLost(error) || range || (await hasCommit(cwd, 'HEAD'))) throw error;
+    return [];
   }
   return parseCommitLog(stdout);
 }
@@ -114,7 +114,8 @@ export async function listCommitFiles(
   if (!base) {
     try {
       await gitHost.exec(['rev-parse', '--verify', against], { cwd, timeout: 5000 });
-    } catch {
+    } catch (error) {
+      if (isGitHostLost(error)) throw error;
       against = EMPTY_TREE;
     }
   }
@@ -126,8 +127,8 @@ export async function listCommitFiles(
       { cwd, maxBuffer: HISTORY_MAX_BUFFER, timeout: 15000 },
     ));
   } catch (error) {
-    if (!(await hasCommit(cwd, hash))) return [];
-    throw error;
+    if (isGitHostLost(error) || (await hasCommit(cwd, hash))) throw error;
+    return [];
   }
   return parseRawNumstat(stdout).map(({ path, status, oldPath, additions, deletions }) => ({
     path,

@@ -1,4 +1,4 @@
-import { gitHost } from './GitHost';
+import { gitHost, isGitHostLost } from './GitHost';
 import path from 'path';
 import type { RepoListing } from '@shared/editor';
 import { hasCommit } from './commitHistory';
@@ -136,8 +136,8 @@ export async function listCommitTree(cwd: string, hash: string): Promise<RepoLis
       timeout: 15000,
     }));
   } catch (error) {
-    if (!(await hasCommit(cwd, hash))) return { files: [], dirs: [] };
-    throw error;
+    if (isGitHostLost(error) || (await hasCommit(cwd, hash))) throw error;
+    return { files: [], dirs: [] };
   }
   // A commit's symlinks are blobs (their target path): files here.
   return { files: out.split('\0').filter(Boolean).sort(), dirs: [] };

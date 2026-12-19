@@ -1,4 +1,3 @@
-import { execFileSync } from 'child_process';
 import { existsSync, readFileSync, statSync } from 'fs';
 import * as path from 'path';
 
@@ -92,20 +91,10 @@ export function readHeadBranch(dir: string): string | null | undefined {
   return loose?.startsWith('ref:') ? undefined : branch;
 }
 
-/** The main checkout of the git repository `dir` is in (a worktree's too), or null. */
+/** The main checkout of the git repository `dir` is in (a worktree's too), or null: read from its git files, no git spawned. */
 export function mainCheckout(dir: string): string | null {
-  if (!withinGitRepo(dir)) return null;
-  try {
-    const common = execFileSync('git', ['-C', dir, 'rev-parse', '--git-common-dir'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 2000,
-    }).trim();
-    const abs = path.resolve(dir, common);
-    return path.basename(abs) === '.git' ? path.dirname(abs) : null;
-  } catch {
-    return null;
-  }
+  const commonDir = gitDirs(dir)?.commonDir;
+  return commonDir && path.basename(commonDir) === '.git' ? path.dirname(commonDir) : null;
 }
 
 /** Git was asked about a folder that holds no repository; nothing was spawned. */

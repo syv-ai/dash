@@ -1,4 +1,4 @@
-import { gitHost } from './GitHost';
+import { gitHost, isGitHostLost } from './GitHost';
 import type { BlameLine } from '@shared/editor';
 import { parseBlameIncremental } from './blameParser';
 
@@ -21,7 +21,9 @@ async function gitShow(cwd: string, spec: string): Promise<string> {
       timeout: 15000,
     });
     return stdout;
-  } catch {
+  } catch (error) {
+    // '' reads as a file the revision lacks, which a lost run never showed.
+    if (isGitHostLost(error)) throw error;
     return '';
   }
 }
