@@ -3,6 +3,9 @@ import {
   canDemote,
   canPromote,
   clearedBySent,
+  isFileComment,
+  isMoved,
+  isOnLines,
   isPrDraft,
   isPrunable,
   isSubmittable,
@@ -60,5 +63,21 @@ describe('comment rules', () => {
 
   it('prunes only a file that is gone', () => {
     expect(isPrunable({ viewScope: 'live', filePath: 'a.ts' }, new Set(['a.ts']))).toBe(false);
+  });
+});
+
+describe('file comments', () => {
+  const onFile = { startLine: null, endLine: null } as const;
+  const onLines = { startLine: 3, endLine: 4 };
+
+  it('tells a comment on the whole file from one on lines', () => {
+    expect([isFileComment(onFile), isOnLines(onFile)]).toEqual([true, false]);
+    expect([isFileComment(onLines), isOnLines(onLines)]).toEqual([false, true]);
+  });
+
+  it('never holds a file comment back as moved, as no head moves a file', () => {
+    const draft = { replyTo: null, commit: 'old' };
+    expect(isMoved({ ...draft, ...onLines }, 'new')).toBe(true);
+    expect(isMoved({ ...draft, ...onFile }, 'new')).toBe(false);
   });
 });

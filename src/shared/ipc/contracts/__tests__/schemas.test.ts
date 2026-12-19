@@ -105,4 +105,11 @@ describe('diffCommentInputSchema', () => {
     expect(ok({ afterRevision: -1 })).toBe(false);
     expect(ok({ afterRevision: 1.5 })).toBe(false);
   });
+
+  it('takes a comment on the file as a whole, with both lines null and no other', () => {
+    expect(ok({ startLine: null, endLine: null })).toBe(true);
+    expect(ok({ startLine: null })).toBe(false);
+    expect(ok({ endLine: null })).toBe(false);
+    expect(ok({ startLine: 0, endLine: 0 })).toBe(false);
+  });
 });
