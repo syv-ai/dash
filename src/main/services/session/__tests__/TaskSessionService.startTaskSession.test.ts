@@ -23,6 +23,8 @@ const sup = vi.hoisted(() => {
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async (_jobId: string) => {}),
+    /** What the job's state file names; unknown unless a test says. */
+    settingsFileOf: vi.fn(async (_jobId: string): Promise<string | null | undefined> => undefined),
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -33,6 +35,7 @@ vi.mock('../SupervisorService', () => ({
     stop: sup.stop,
     remove: sup.remove,
     respawn: sup.respawn,
+    settingsFileOf: sup.settingsFileOf,
   },
 }));
 
@@ -320,6 +323,68 @@ describe('startTaskSession', () => {
       await expect(service.reload('t1')).rejects.toThrow(/session settings/);
       expect(sup.respawn).not.toHaveBeenCalled();
       expect(generations.has('t1')).toBe(false);
+    });
+  });
+
+  describe("a job that starts on another settings file than this Dash's", () => {
+    // Another Dash's (its own userData) or none (dispatched before the hooks
+    // moved into the file): no hooks, no status line. A respawn keeps them.
+    it.each([
+      ['another Dash', '/other/task-settings/t1.json'],
+      ['no file', null],
+    ])('is replaced between turns, resuming its conversation (%s)', async (_, theirs) => {
+      seed({ jobId: 'job-old' });
+      sup.settingsFileOf.mockResolvedValueOnce(theirs);
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-live', pid: 7 });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-new' });
+      expect(jobsOf(sup.remove)).toEqual(['job-old']);
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          settingsPath: '/u/task-settings/t1.json',
+          resumeSessionId: 'sess-live',
+        }),
+      );
+      expect(generations.get('t1')).toBe(1);
+    });
+
+    it('is replaced, not woken, when asleep', async () => {
+      seed({ jobId: 'job-old' });
+      sup.settingsFileOf.mockResolvedValueOnce(null);
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
+      await service.start('t1');
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(jobsOf(sup.remove)).toEqual(['job-old']);
+      expect(sup.dispatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('is left running mid-turn and marked behind, so its reload at the next idle replaces it', async () => {
+      seed({ jobId: 'job-old' });
+      generations.set('t1', 1);
+      sup.settingsFileOf.mockResolvedValue(null);
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'busy' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-old' });
+      expect(sup.stop).not.toHaveBeenCalled();
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      expect(generations.get('t1')).toBe(0);
+
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      await service.reload('t1');
+      expect(sup.respawn).not.toHaveBeenCalled();
+      expect(jobsOf(sup.remove)).toEqual(['job-old']);
+      expect(sup.dispatch).toHaveBeenCalledTimes(1);
+      sup.settingsFileOf.mockReset();
+    });
+
+    it("is kept when it starts on this task's file, or its state file can't say", async () => {
+      seed({ jobId: 'job-live' });
+      sup.settingsFileOf.mockResolvedValueOnce('/u/task-settings/t1.json');
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      sup.settingsFileOf.mockResolvedValueOnce(undefined);
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, status: 'idle' });
+      expect(await service.start('t1')).toEqual({ jobId: 'job-live' });
+      expect(sup.dispatch).not.toHaveBeenCalled();
     });
   });
 

@@ -28,6 +28,8 @@ const sup = vi.hoisted(() => {
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     respawn: vi.fn(async () => {}),
+    // Its state file can't say what settings file it starts on: the job is kept.
+    settingsFileOf: vi.fn(async (): Promise<string | null | undefined> => undefined),
   };
 });
 vi.mock('../SupervisorService', () => ({
@@ -330,8 +332,8 @@ describe('stopping or restarting the session under an open pane', () => {
   });
 
   it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
-    // job-1 is listed in t1's folder: it keeps the --settings it was dispatched
-    // with, another Dash's file if that Dash dispatched it.
+    // job-1 is listed in t1's folder, and its state file doesn't say what
+    // settings file it starts on, so a start keeps it.
     await service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     expect(sup.dispatch).not.toHaveBeenCalled();
     await service.restartAndStart('t1');

@@ -6,6 +6,7 @@ import {
   buildSessionSettings,
   parseAgentsJson,
   activityFromSupervisor,
+  respawnSettingsFile,
   sameSessions,
   SESSION_REMOVED_DETAIL,
   SESSION_SLEEPING_DETAIL,
@@ -230,6 +231,23 @@ describe('buildDispatchArgs', () => {
     const args = buildDispatchArgs({ name: 't', resumeSessionId: 's', prompt: '- fix the bug' });
     expect(args.slice(-2)).toEqual(['--', '- fix the bug']);
     expect(buildDispatchArgs({ name: 't' })).not.toContain('--');
+  });
+});
+
+describe('respawnSettingsFile', () => {
+  it("reads the --settings a job's respawn passes, as Claude Code 2.1.353 records it", () => {
+    const flags = ['--name', 'main', '--settings', '/u/task-settings/t1.json', '--model', 'opus'];
+    expect(respawnSettingsFile({ respawnFlags: flags })).toBe('/u/task-settings/t1.json');
+    expect(respawnSettingsFile({ respawnFlags: ['--settings=/u/t.json'] })).toBe('/u/t.json');
+  });
+
+  it('is null for a job dispatched without one, and unknown when the state says nothing', () => {
+    expect(
+      respawnSettingsFile({ respawnFlags: ['--name', 'main', '--permission-mode', 'auto'] }),
+    ).toBe(null);
+    expect(respawnSettingsFile({ state: 'working' })).toBeUndefined();
+    expect(respawnSettingsFile({ respawnFlags: 'oops' })).toBeUndefined();
+    expect(respawnSettingsFile(null)).toBeUndefined();
   });
 });
 

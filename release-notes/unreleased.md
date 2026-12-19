@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Window:** the window narrows to about a quarter of a laptop screen; sidebars go to their rails and come back as it widens.
 - **Remote control:** a green globe in the task header shows the session is reachable remotely; hover it for the link.
 - **Remote control:** a green globe in the task header shows the session is reachable, also after a `/rc` you type.
+- **Sessions:** A task whose context usage never showed (its session started by an older or other Dash) now shows it.

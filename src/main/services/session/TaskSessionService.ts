@@ -118,6 +118,17 @@ function supportsDenyInsteadOfPrompting(): boolean {
   return false;
 }
 
+/** Whether the job starts on a settings file other than `ours`; false when its state can't say. */
+async function startsOnOtherSettings(jobId: string, ours: string): Promise<boolean> {
+  const theirs = await supervisorService.settingsFileOf(jobId);
+  if (theirs === undefined) return false;
+  if (theirs !== null && samePath(theirs, ours)) return false;
+  console.warn(
+    `[taskSessions] job ${jobId} starts on ${theirs ?? 'no settings file'}, not ${ours}`,
+  );
+  return true;
+}
+
 function samePath(a: string, b: string): boolean {
   if (a === b) return true;
   try {
@@ -461,13 +472,25 @@ export class TaskSessionService {
       // Its cwd alone doesn't say that: it follows the session into a worktree
       // it enters (verified live, 2.1.337), and that job is still the task's.
       const leftBehind = !!row && !!opts.previousPath && samePath(row.cwd, opts.previousPath);
-      if (row && !leftBehind) {
-        const asleep = row.pid === undefined || row.state === 'stopped';
+      const asleep = !!row && (row.pid === undefined || row.state === 'stopped');
+      const idle = !!row && activityFromSupervisor(row).state === 'idle';
+      // A job another Dash dispatched (its own userData's file), or one from
+      // before Dash passed this file, runs without the hooks and status line
+      // Dash writes here, and a respawn keeps its flags: only a new dispatch
+      // brings it onto this file. Between turns only: that drops the turn in flight.
+      const otherSettings =
+        !!row && !leftBehind && !!settings && 'path' in settings
+          ? await startsOnOtherSettings(opts.jobId, settings.path)
+          : false;
+      if (otherSettings && !asleep && !idle) {
+        // Older than any generation: SessionRollover reloads it at its next idle moment.
+        databaseService.setTaskSettingsGeneration(opts.id, 0);
+        return opts.jobId;
+      }
+      if (row && !leftBehind && !otherSettings) {
         // A reload only between turns: a respawn drops the turn in flight
         // (verified live, 2.1.337).
-        const respawn = asleep
-          ? opts.wakeStopped
-          : opts.reload && activityFromSupervisor(row).state === 'idle';
+        const respawn = asleep ? opts.wakeStopped : opts.reload && idle;
         if (respawn) {
           refuseUnwrittenSettings();
           await supervisorService.respawn(opts.jobId, { signal: opts.signal });
@@ -1089,9 +1112,10 @@ export class TaskSessionService {
 
   /**
    * Restart the task's job in place (`claude respawn`) so it reads its settings
-   * file again: same job, conversation and folder (verified live, 2.1.337). Only
-   * a job between turns; one that is working or asking is left as it is. An
-   * open pane re-attaches.
+   * file again: same job, conversation and folder (verified live, 2.1.337). A
+   * job that starts on another file is replaced by a dispatch that resumes its
+   * conversation instead. Only a job between turns; one that is working or
+   * asking is left as it is. An open pane re-attaches.
    */
   async reload(taskId: string): Promise<void> {
     await this.ops.queueStart(

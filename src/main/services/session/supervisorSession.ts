@@ -166,6 +166,24 @@ export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   return args;
 }
 
+/**
+ * The settings file a job starts on, from its `state.json`: `respawnFlags` are
+ * the flags it was dispatched with, which every respawn and wake passes again
+ * (2.1.353). Null for a job dispatched without `--settings`; undefined when the
+ * state doesn't say.
+ */
+export function respawnSettingsFile(state: unknown): string | null | undefined {
+  const flags = (state as { respawnFlags?: unknown } | null)?.respawnFlags;
+  if (!Array.isArray(flags) || !flags.every((f) => typeof f === 'string')) return undefined;
+  let file: string | null = null;
+  // The last one wins, as with any single-valued flag.
+  for (const [i, flag] of (flags as string[]).entries()) {
+    if (flag === '--settings') file = flags[i + 1] ?? null;
+    else if (flag.startsWith('--settings=')) file = flag.slice('--settings='.length);
+  }
+  return file;
+}
+
 // ── `claude agents --json` ──────────────────────────────────
 
 const rowSchema = z.looseObject({
