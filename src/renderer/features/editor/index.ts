@@ -23,6 +23,7 @@ export type { RailMarkSource } from './editor/railMarks';
 export type {
   Compose,
   ComposeTarget,
+  NoComment,
   EditorLayers,
   GroupSurface,
   LayerExtension,

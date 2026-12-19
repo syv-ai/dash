@@ -70,8 +70,9 @@ function usePaneLayers(
     {
       newKind,
       setNewKind,
-      canComment: setNewKind !== null && pr.draftScope !== null,
-      canPromote: pr.canPromote,
+      noComment:
+        pr.setNewKind === null || pr.draftScope === null ? 'no-pr' : inPr ? null : 'not-in-pr',
+      canPromote: pr.canPromote && inPr,
       // A PR view's head: the version of the files its line drafts are written on.
       commit: view.kind === 'pr' ? view.head : null,
       submitLabel: (editingKind) => draftSubmitLabel(isPrView, newKind, editingKind),

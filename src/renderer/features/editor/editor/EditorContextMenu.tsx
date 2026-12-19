@@ -3,7 +3,7 @@ import { Bot, Copy, FileCode2, Hash, Link2, MessageSquare } from 'lucide-react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { BoundEditor } from '../binding/EditorController';
 import type { ContextClickExtension } from '../binding/extensions/contextClick';
-import type { Compose } from '../paneLayers';
+import type { Compose, NoComment } from '../paneLayers';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -112,18 +112,22 @@ export function EditorContextMenu({ cwd, filePath, editor, click, compose, child
   );
 }
 
+const NO_COMMENT: Record<NoComment, string> = {
+  'no-pr': 'Comments need a pull request',
+  'not-in-pr': 'Not changed in this PR',
+};
+
 function ComposeItems({ compose, lines }: { compose: Compose; lines: LineRange | null }) {
-  const why = !compose.canComment && (
-    <span className="type-caption">Comments need a pull request</span>
+  const off = compose.noComment !== null;
+  // Said once, on the first comment item.
+  const why = compose.noComment && (
+    <span className="type-caption">{NO_COMMENT[compose.noComment]}</span>
   );
   return (
     <>
       {lines && (
         <>
-          <ContextMenuItem
-            disabled={!compose.canComment}
-            onSelect={() => compose.onCompose(lines, 'comment')}
-          >
+          <ContextMenuItem disabled={off} onSelect={() => compose.onCompose(lines, 'comment')}>
             <MessageSquare size={14} strokeWidth={1.8} className="text-icon" />
             <span className="flex-1">Add comment here</span>
             {why}
@@ -134,13 +138,10 @@ function ComposeItems({ compose, lines }: { compose: Compose; lines: LineRange |
           </ContextMenuItem>
         </>
       )}
-      <ContextMenuItem
-        disabled={!compose.canComment}
-        onSelect={() => compose.onCompose('file', 'comment')}
-      >
+      <ContextMenuItem disabled={off} onSelect={() => compose.onCompose('file', 'comment')}>
         <MessageSquare size={14} strokeWidth={1.8} className="text-icon" />
         <span className="flex-1">Add comment on file</span>
-        {why}
+        {!lines && why}
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => compose.onCompose('file', 'note')}>
         <Bot size={14} strokeWidth={1.8} className="text-icon" />

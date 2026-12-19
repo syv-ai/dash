@@ -4,6 +4,7 @@ import { noteActions, type NoteAction } from './noteHere';
 import {
   useSignal,
   type Compose,
+  type NoComment,
   type PaneSurface,
   type RailMarkSource,
 } from '@renderer/features/editor';
@@ -22,8 +23,8 @@ export interface CommentPolicy {
   newKind: DiffCommentKind;
   /** Pick what new ones are; null where everything is a note. */
   setNewKind: ((kind: DiffCommentKind) => void) | null;
-  /** A comment, not only a note, can be written here. */
-  canComment: boolean;
+  /** Why only a note can be written here; null where a comment can too. */
+  noComment: NoComment | null;
   canPromote: boolean;
   /** The commit new line drafts are written on (a PR's head), or null. */
   commit: string | null;
@@ -91,19 +92,19 @@ export function useCommentLayer(
   // The context menu's Add comment / Add note, here or on the file: the
   // composer there, its kind preset (in a PR view the pick sticks, as the
   // switch's does).
-  const { newKind, setNewKind, canComment, commit } = policy;
+  const { newKind, setNewKind, noComment, commit } = policy;
   const compose = useMemo<Compose | undefined>(
     () =>
       enabled
         ? {
-            canComment,
+            noComment,
             onCompose: (target, kind) => {
               setNewKind?.(kind);
               binding.compose(target);
             },
           }
         : undefined,
-    [enabled, setNewKind, canComment, binding],
+    [enabled, setNewKind, noComment, binding],
   );
 
   const marks = useMemo(() => commentMarks(liveComments), [liveComments]);

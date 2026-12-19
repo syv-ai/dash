@@ -83,10 +83,14 @@ export interface PaneBound<Groups = unknown> {
 /** What a note or comment is written on: lines of the file, or the file as a whole. */
 export type ComposeTarget = LineRange | 'file';
 
+/** Why no comment can be written on a file: outside a PR view, or on a file
+ *  the PR doesn't change. */
+export type NoComment = 'no-pr' | 'not-in-pr';
+
 /** The context menu's Add comment / Add note, here and on the file. */
 export interface Compose {
-  /** A comment can be written here (a PR view); else it shows disabled with why. */
-  canComment: boolean;
+  /** Why a comment can't be written here (its items show disabled with it); null where one can. */
+  noComment: NoComment | null;
   onCompose: (target: ComposeTarget, kind: DiffCommentKind) => void;
 }
 
