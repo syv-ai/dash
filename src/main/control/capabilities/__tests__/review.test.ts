@@ -129,24 +129,25 @@ const OLD = 'a'.repeat(40);
 const heads: Record<number, string> = { 12: 'c'.repeat(40), 13: 'd'.repeat(40) };
 let opened: unknown[];
 
-const row = (over: Partial<DiffComment> & { id: string }): DiffComment => ({
-  taskId: 'me',
-  filePath: 'src/a.ts',
-  startLine: 3,
-  endLine: 3,
-  text: 'x',
-  sent: false,
-  viewScope: 'pr:github:12',
-  side: 'RIGHT',
-  replyTo: null,
-  commit: null,
-  author: 'agent',
-  kind: 'comment',
-  revision: 1,
-  createdAt: '',
-  updatedAt: 'v1',
-  ...over,
-});
+const row = (over: Partial<DiffComment> & { id: string }) =>
+  ({
+    taskId: 'me',
+    filePath: 'src/a.ts',
+    startLine: 3,
+    endLine: 3,
+    text: 'x',
+    sent: false,
+    viewScope: 'pr:github:12',
+    side: 'RIGHT',
+    replyTo: null,
+    commit: null,
+    author: 'agent',
+    kind: 'comment',
+    revision: 1,
+    createdAt: '',
+    updatedAt: 'v1',
+    ...over,
+  }) as DiffComment;
 
 /** A stored draft, written as it is (author and all). */
 function put(c: DiffComment) {
@@ -158,8 +159,8 @@ function put(c: DiffComment) {
     c.id,
     c.taskId,
     c.filePath,
-    c.startLine,
-    c.endLine,
+    c.startLine ?? 0,
+    c.endLine ?? 0,
     c.text,
     c.sent ? 1 : 0,
     c.viewScope,
@@ -513,7 +514,7 @@ describe('review.drafts_create --reply-to', () => {
     expect(comments.get(outdated.id)).toMatchObject({ startLine: 1, endLine: 1 });
   });
 
-  it('refuses a note, given lines, an unknown thread, and neither lines nor a thread', async () => {
+  it('refuses a note, given lines, an unknown thread, and neither a path nor a thread', async () => {
     const reply = { replyTo: 'T1', body: 'b', kind: 'comment' };
     const call = (input: object) =>
       status(registry.call(asTask('me'), 'review.drafts_create', input));
@@ -521,7 +522,6 @@ describe('review.drafts_create --reply-to', () => {
     expect(await call({ ...reply, path: 'a.ts', startLine: 1 })).toBe(400);
     expect(await call({ ...reply, replyTo: 'nope' })).toBe(404);
     expect(await call({ body: 'b', kind: 'comment' })).toBe(400);
-    expect(await call({ body: 'b', kind: 'comment', path: 'a.ts' })).toBe(400);
     expect(changed).toEqual([]);
   });
 
@@ -574,6 +574,35 @@ describe('PR heads (#233)', () => {
       ['gone', 99, 'unknown'],
     ]);
     expect(await call('review.drafts_get', { id: 'old' })).toMatchObject({ status: 'moved' });
+  });
+});
+
+describe('drafts on a whole file', () => {
+  const onFile = { number: 12, path: 'a.ts', body: 'b', kind: 'comment' };
+
+  it('drafts on the whole file when no line is given, on no commit, and lists it first', async () => {
+    const d = (await call('review.drafts_create', onFile)) as View;
+    expect(d).toMatchObject({ startLine: null, endLine: null });
+    expect(d).not.toHaveProperty('status');
+    expect(d).not.toHaveProperty('commit');
+    expect(comments.get(d.id)).toMatchObject({ startLine: null, endLine: null, commit: null });
+    put(row({ id: 'line', filePath: 'a.ts', startLine: 1, endLine: 1 }));
+    const list = (await call('review.drafts_list', {})) as View[];
+    expect(list.map((v) => v.id)).toEqual([d.id, 'line']);
+  });
+
+  it('refuses an end line alone, or a commit, for a whole-file draft', async () => {
+    expect(await status(call('review.drafts_create', { ...onFile, endLine: 3 }))).toBe(400);
+    expect(await status(call('review.drafts_create', { ...onFile, commit: OLD }))).toBe(400);
+  });
+
+  it('keeps it on its file through an update, and puts it on lines only from a start line', async () => {
+    put(row({ id: 'f', startLine: null, endLine: null }));
+    await call('review.drafts_update', { id: 'f', body: 'reworded' });
+    expect(comments.get('f')).toMatchObject({ startLine: null, endLine: null, text: 'reworded' });
+    expect(await status(call('review.drafts_update', { id: 'f', endLine: 4 }))).toBe(400);
+    await call('review.drafts_update', { id: 'f', startLine: 4 });
+    expect(comments.get('f')).toMatchObject({ startLine: 4, endLine: 4, commit: heads[12] });
   });
 });
 

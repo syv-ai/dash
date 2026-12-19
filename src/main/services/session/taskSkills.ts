@@ -114,6 +114,7 @@ If the person hasn't said which they want, ask rather than guess.
 When \`viewerIsAuthor\` is false:
 
 - **On lines**: \`dashctl review drafts-create --path <file> --start-line <n> [--end-line <n>] --kind comment\`, the body on stdin. \`--path\` is repo-relative, and the lines are in the PR's version of the file (its head commit, not the base).
+- **On a whole file**: the same without \`--start-line\`: \`dashctl review drafts-create --path <file> --kind comment\`. It sits on no lines, so it never moves.
 - **As a reply to a thread**: \`dashctl review drafts-create --reply-to <id> --kind comment\`: the thread's id, or the id of one of its comments (on GitHub a comment's REST id works too). Dash checks it against the PR's threads. It sits on the thread's lines; give no \`--path\` or lines.
 - **On the whole PR**: \`dashctl review summary-set\` writes the review's summary from stdin, the PR-level comment posted with the verdict. There is one per review; setting it replaces the current one, and \`--body ''\` clears it.
 
