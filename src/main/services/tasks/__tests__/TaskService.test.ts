@@ -164,6 +164,7 @@ import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
 import { portsConfigWatcher } from '@main/services/ports';
+import { scratchpadWatcher } from '@main/services/claude';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
 setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
@@ -603,6 +604,17 @@ describe('TaskService.delete', () => {
     expect(worktree.removeWorktree).toHaveBeenCalledOnce();
     expect(openAtRemoval).toEqual([]);
     expect(onWorktree()).toEqual([]);
+  });
+
+  it("forgets the task's scratchpad and closes its watch", async () => {
+    seedTask();
+    const scratch = '/tmp/claude-1/-wt-x/s1/scratchpad';
+    scratchpadWatcher.note('del', { session_id: 's1', scratchpad_dir: scratch });
+    scratchpadWatcher.watch('del');
+    expect(folderWatches.open).toContain(scratch);
+    await TaskService.delete('del', {});
+    expect(scratchpadWatcher.dirFor('del')).toBeNull();
+    expect(folderWatches.open).not.toContain(scratch);
   });
 
   it("kills the task's shell and service terminals before removing the worktree", async () => {

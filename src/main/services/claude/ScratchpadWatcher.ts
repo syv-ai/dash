@@ -104,10 +104,19 @@ export class ScratchpadWatcher {
     this.watches.delete(taskId);
   }
 
+  /** Drop all the watcher holds for a deleted task: its watch and the folders it was named. */
+  forget(taskId: string): void {
+    this.unwatch(taskId);
+    this.named.delete(taskId);
+    this.current.delete(taskId);
+  }
+
   /** Close every watch (quit). */
   dispose(): void {
     for (const watch of this.watches.values()) watch.close();
     this.watches.clear();
+    this.named.clear();
+    this.current.clear();
   }
 
   /** The task's scratch folder (see above) and the job whose it is; null when it has had no session. */

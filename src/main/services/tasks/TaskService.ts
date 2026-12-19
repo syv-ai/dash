@@ -19,6 +19,7 @@ import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@mai
 import { TelemetryService } from '@main/services/telemetry';
 import { WorkspacePortsRuntime, forgetPortsTask, portsConfigWatcher } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
+import { scratchpadWatcher } from '@main/services/claude';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
@@ -407,6 +408,7 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   forgetPortsTask(task.id);
   forgetSessionTask(task.id);
   forgetTaskNotices(task.id);
+  scratchpadWatcher.forget(task.id);
   void taskLifecycle().cancelWizards(task.id);
   return removed;
 }
