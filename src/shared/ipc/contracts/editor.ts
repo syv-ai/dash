@@ -93,13 +93,15 @@ export const editorContract = {
     [z.object({ cwd, query: searchQuery, paths: z.array(z.string()).optional() })],
     returns<FileContentSearch>(),
   ),
-  /** HEAD's commits (`range`'s when given) whose message or author holds `query`, and one a typed sha names. */
+  /** HEAD's commits (`range`'s when given) whose message or author holds `query`, and one a typed sha
+   *  names; with `changes`, instead those whose diff adds or removes it (the newest 2,000 of HEAD). */
   'editor:searchCommits': invoke(
     [
       z.object({
         cwd,
         query: searchQuery,
         range: z.object({ base: shaSchema, head: shaSchema }).optional(),
+        changes: z.boolean(),
       }),
     ],
     returns<CommitSearch>(),

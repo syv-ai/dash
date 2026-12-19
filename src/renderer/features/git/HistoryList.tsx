@@ -23,6 +23,7 @@ import { CommitHoverCard } from './CommitHoverCard';
 import { cn, matchRanges, plural } from '@renderer/lib';
 import { historySearchRows, matchReason, type MatchedCommit } from './historySearch';
 import { commitSearch } from './resources';
+import { CHANGES_MIN_CHARS } from '@shared/search';
 
 /** The task's open PR in History. `threads` and `body` are null until its
  *  review is fetched. */
@@ -119,11 +120,18 @@ export function HistoryList({
   const searching = searchShown && query.trim() !== '';
   const typed = useDeferredValue(query);
   const found = useSearch(commitSearch, query, (q) =>
-    searching ? { cwd, query: q, range } : null,
+    searching ? { cwd, query: q, range, changes: false } : null,
+  );
+  // The diffs, slower, asked apart so the rest shows first.
+  const inChanges = useSearch(commitSearch, query, (q) =>
+    searching && q.length >= CHANGES_MIN_CHARS ? { cwd, query: q, range, changes: true } : null,
   );
   const matched = useMemo(
-    () => (searching ? historySearchRows({ query: typed, commits, pr, found: found.data }) : null),
-    [searching, typed, commits, pr, found.data],
+    () =>
+      searching
+        ? historySearchRows({ query: typed, commits, pr, found: [found.data, inChanges.data] })
+        : null,
+    [searching, typed, commits, pr, found.data, inChanges.data],
   );
   const listed: readonly (CommitSummary | MatchedCommit)[] = matched?.commits ?? commits;
   const rows = useMemo(
@@ -153,8 +161,14 @@ export function HistoryList({
           value={query}
           onChange={onQuery}
           placeholder="Search commits"
-          count={matched ? plural(matched.commits.length, 'commit') : undefined}
-          busy={found.busy}
+          count={
+            !matched
+              ? undefined
+              : inChanges.busy
+                ? 'Searching changes…'
+                : plural(matched.commits.length, 'commit')
+          }
+          busy={found.busy || inChanges.busy}
           inputProps={search.field.inputProps}
           shortcut={search.field.shortcut}
         />

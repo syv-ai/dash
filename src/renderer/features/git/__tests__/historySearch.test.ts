@@ -23,9 +23,10 @@ describe('historySearchRows', () => {
 
   it('filters the loaded commits at once by message, author and sha', () => {
     const rows = (q: string) =>
-      historySearchRows({ query: q, commits: loaded, pr: null, found: undefined }).commits.map(
-        (c) => [c.hash, c.matched],
-      );
+      historySearchRows({ query: q, commits: loaded, pr: null, found: [] }).commits.map((c) => [
+        c.hash,
+        c.matched,
+      ]);
     expect(rows('PARSER')).toEqual([
       ['c3aaaaa', ['message']],
       ['c2bbbbb', ['message']],
@@ -44,7 +45,10 @@ describe('historySearchRows', () => {
       query: 'parser',
       commits: loaded,
       pr: null,
-      found: { commits: [again, older], truncated: false },
+      found: [
+        { commits: [again], truncated: false },
+        { commits: [older], truncated: false },
+      ],
     }).commits;
     expect(rows.map((c) => [c.hash, c.matched])).toEqual([
       ['c3aaaaa', ['message', 'changes']],
@@ -55,11 +59,9 @@ describe('historySearchRows', () => {
 
   it('keeps the PR row when its title or number matches', () => {
     const pr = { number: 42, title: 'Parser rewrite' };
-    expect(historySearchRows({ query: 'rewrite', commits: [], pr, found: undefined }).pr).toBe(
-      true,
-    );
-    expect(historySearchRows({ query: '#42', commits: [], pr, found: undefined }).pr).toBe(true);
-    expect(historySearchRows({ query: 'nope', commits: [], pr, found: undefined }).pr).toBe(false);
+    expect(historySearchRows({ query: 'rewrite', commits: [], pr, found: [] }).pr).toBe(true);
+    expect(historySearchRows({ query: '#42', commits: [], pr, found: [] }).pr).toBe(true);
+    expect(historySearchRows({ query: 'nope', commits: [], pr, found: [] }).pr).toBe(false);
   });
 });
 

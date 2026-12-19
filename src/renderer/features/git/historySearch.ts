@@ -30,7 +30,8 @@ export function historySearchRows({
   query: string;
   commits: readonly CommitSummary[];
   pr: { number: number; title: string } | null;
-  found: CommitSearch | undefined;
+  /** What main found, each search's answer once it has one. */
+  found: readonly (CommitSearch | undefined)[];
 }): { commits: MatchedCommit[]; pr: boolean } {
   const q = query.trim().toLowerCase();
   const byHash = new Map<string, MatchedCommit>();
@@ -38,7 +39,7 @@ export function historySearchRows({
     const matched = localMatches(commit, q);
     if (matched.length > 0) byHash.set(commit.hash, { ...commit, matched });
   }
-  for (const hit of found?.commits ?? []) {
+  for (const hit of found.flatMap((f) => f?.commits ?? [])) {
     const had = byHash.get(hit.hash);
     byHash.set(
       hit.hash,

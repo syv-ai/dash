@@ -198,6 +198,18 @@ async function historyChecks({ run, type, press, check }) {
       filtered.marked === 'note 2',
     `search: History keeps the commit whose message matches, marked (${JSON.stringify(filtered)})`,
   );
+  // A word only in a commit's diff: found by the slower search, said why.
+  await run(`const f = field('Search commits'); f.focus(); f.select();`);
+  await type('answer');
+  const inChanges = await run(`
+    const rows = () => [...list().querySelectorAll('[role=treeitem][data-key^="c:"]')].map((r) => r.innerText);
+    await until(() => rows().some((r) => /Initial commit/.test(r) && /in changes/.test(r)));
+    return rows();
+  `);
+  check(
+    inChanges.some((r) => /Initial commit/.test(r) && /in changes/.test(r)),
+    `search: History finds a commit by a word in its changes, and says so (${JSON.stringify(inChanges)})`,
+  );
   await press(ESCAPE);
   const back = await run(`
     await until(() => list().querySelectorAll('[role=treeitem][data-key^="c:"]').length > 1);

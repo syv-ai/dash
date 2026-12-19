@@ -1,5 +1,6 @@
 import type { EditorCommitListItem } from '@shared/editor';
 import {
+  CHANGES_WINDOW,
   COMMIT_SEARCH_MAX,
   type CommitMatch,
   type CommitSearch,
@@ -81,17 +82,51 @@ async function commitBySha(cwd: string, query: string): Promise<EditorCommitList
 }
 
 /**
+ * Where a search of changes stops: the commit just past the newest
+ * `window`, excluded with its history; null for a history no longer.
+ */
+async function changesBoundary(cwd: string, window: number): Promise<string | null> {
+  try {
+    const { stdout } = await gitHost.exec(
+      ['rev-list', '--max-count=1', `--skip=${window}`, 'HEAD'],
+      { cwd, timeout: SEARCH_TIMEOUT_MS },
+    );
+    return stdout.trim() || null;
+  } catch (error) {
+    if (isGitHostLost(error) || (await hasCommit(cwd, 'HEAD'))) throw error;
+    return null;
+  }
+}
+
+/**
  * HEAD's commits (`range`'s, base..head, when given) whose message or author
  * holds `query` (a fixed string, case ignored), and the commit a typed sha
- * names, the three asked of git at once. A newer search of the checkout
- * replaces the one still running (`SUPERSEDED`).
+ * names, the three asked of git at once. With `changes`, instead the commits
+ * whose diff adds or removes it (`-S`), through the newest `window` commits
+ * of HEAD (all of a range): the slow search, asked apart so the rest shows
+ * first. A newer search of the checkout replaces the one still running
+ * (`SUPERSEDED`).
  */
 export async function searchCommits(
   cwd: string,
   query: string,
-  { range }: { range?: { base: string; head: string } } = {},
+  {
+    range,
+    changes = false,
+    window = CHANGES_WINDOW,
+  }: { range?: { base: string; head: string }; changes?: boolean; window?: number } = {},
 ): Promise<CommitSearch> {
   const rev = range ? `${range.base}..${range.head}` : 'HEAD';
+  if (changes) {
+    const boundary = range ? null : await changesBoundary(cwd, window);
+    const found = await logWith(
+      cwd,
+      rev,
+      ['-i', `-S${query}`, '--pickaxe-all', ...(boundary ? [`^${boundary}`] : [])],
+      'search:changes',
+    );
+    return mergeCommitHits([{ matched: 'changes', ...found }]);
+  }
   const [message, author, sha] = await Promise.all([
     logWith(cwd, rev, ['-i', '-F', `--grep=${query}`], 'search:message'),
     logWith(cwd, rev, ['-i', '-F', `--author=${query}`], 'search:author'),

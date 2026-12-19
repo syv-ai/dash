@@ -76,12 +76,15 @@ export interface CommitSearchKey {
   query: string;
   /** A PR's commits, base..head; absent: HEAD's. */
   range?: { base: string; head: string };
+  /** Search the commits' diffs instead: the slow search, asked apart. */
+  changes: boolean;
 }
 
-/** Commits whose message, author or sha holds a query, searched in main; commits never change, but HEAD moves. */
+/** Commits whose message, author or sha (or diff) holds a query, searched in main; commits never change, but HEAD moves. */
 export const commitSearch = createResource<CommitSearchKey, CommitSearch>({
   name: 'commitSearch',
-  key: ({ cwd, query, range }) => [cwd, query, range?.base ?? '', range?.head ?? ''].join('\0'),
+  key: ({ cwd, query, range, changes }) =>
+    [cwd, query, range?.base ?? '', range?.head ?? '', changes ? 'changes' : 'log'].join('\0'),
   fetch: (key) => request('editor:searchCommits', key),
   staleMs: 0,
 });

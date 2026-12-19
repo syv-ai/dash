@@ -44,6 +44,10 @@ export interface FileContentSearch {
 
 /** The most commits a message or author search lists. */
 export const COMMIT_SEARCH_MAX = 100;
+/** The shortest query searched for in commits' changes: shorter is in nearly every diff. */
+export const CHANGES_MIN_CHARS = 3;
+/** How many of the newest commits a search of changes reads through. */
+export const CHANGES_WINDOW = 2000;
 
 /** Where a commit matched a query. */
 export type CommitMatch = 'message' | 'author' | 'sha' | 'changes';

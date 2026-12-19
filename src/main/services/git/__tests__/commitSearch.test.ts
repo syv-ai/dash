@@ -79,8 +79,27 @@ describe('searchCommits', () => {
     expect(hashes(found)).toEqual([shas.two]);
   });
 
+  it('finds the commits whose changes add or remove the text, case ignored', async () => {
+    // one.txt holds "one", added by the first commit.
+    const found = await searchCommits(repo, 'ONE', { changes: true });
+    expect(found.commits).toEqual([
+      expect.objectContaining({ hash: shas.one, matched: ['changes'] }),
+    ]);
+  });
+
+  it('reads changes through the newest commits only', async () => {
+    expect(hashes(await searchCommits(repo, 'one', { changes: true, window: 2 }))).toEqual([]);
+    expect(hashes(await searchCommits(repo, 'two', { changes: true, window: 2 }))).toEqual([
+      shas.two,
+    ]);
+  });
+
   it('answers none in a repository with no commits yet', async () => {
     expect(await searchCommits(empty, 'parser')).toEqual({ commits: [], truncated: false });
+    expect(await searchCommits(empty, 'parser', { changes: true })).toEqual({
+      commits: [],
+      truncated: false,
+    });
   });
 });
 
