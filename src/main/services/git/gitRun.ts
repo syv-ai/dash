@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, type ChildProcess } from 'child_process';
 
 /** One git run: what `execFile` takes, as plain data that crosses to the git host. */
 export interface GitRequest {
@@ -7,6 +7,8 @@ export interface GitRequest {
   timeout: number;
   maxBuffer: number;
   env: NodeJS.ProcessEnv;
+  /** Runs one at a time: a new run on the lane kills the one still going (a search typed on). */
+  lane?: string;
 }
 
 /** What a failed run's `execFile` error carries beyond its output. */
@@ -15,6 +17,8 @@ interface GitFailure {
   code?: number | string | null;
   signal?: NodeJS.Signals | null;
   killed?: boolean;
+  /** A newer run on its lane killed it. */
+  superseded?: boolean;
 }
 
 /** A git run's output, and its failure when it had one. */
@@ -24,15 +28,33 @@ export interface GitReply {
   failure?: GitFailure;
 }
 
+/** Each lane's run still going, in whichever process runs git. */
+const lanes = new Map<string, ChildProcess>();
+const superseded = new WeakSet<ChildProcess>();
+
 /** Run git as `request` says; never rejects, as a failure is part of the reply. */
 export function runGitRequest(request: GitRequest): Promise<GitReply> {
-  const { args, cwd, timeout, maxBuffer, env } = request;
+  const { args, cwd, timeout, maxBuffer, env, lane } = request;
+  const before = lane === undefined ? undefined : lanes.get(lane);
+  if (before) {
+    superseded.add(before);
+    before.kill();
+  }
   return new Promise((resolve) => {
-    execFile('git', args, { cwd, timeout, maxBuffer, env }, (error, stdout, stderr) => {
-      if (!error) return resolve({ stdout, stderr });
-      const { message, code, signal, killed } = error;
-      resolve({ stdout, stderr, failure: { message, code, signal, killed } });
-    });
+    const child = execFile(
+      'git',
+      args,
+      { cwd, timeout, maxBuffer, env },
+      (error, stdout, stderr) => {
+        if (lane !== undefined && lanes.get(lane) === child) lanes.delete(lane);
+        if (!error) return resolve({ stdout, stderr });
+        const { message, code, signal, killed } = error;
+        const failure: GitFailure = { message, code, signal, killed };
+        if (superseded.has(child)) failure.superseded = true;
+        resolve({ stdout, stderr, failure });
+      },
+    );
+    if (lane !== undefined) lanes.set(lane, child);
   });
 }
 

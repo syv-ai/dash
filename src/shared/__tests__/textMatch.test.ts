@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchRanges } from '../textSearch';
+import { lowerKeepingLength, matchRanges } from '../textMatch';
 
 const marked = (text: string, ranges: readonly { start: number; end: number }[]) =>
   ranges.map((r) => text.slice(r.start, r.end));
@@ -28,5 +28,14 @@ describe('matchRanges', () => {
 
   it('finds nothing for a blank query', () => {
     expect(matchRanges('anything', '  ')).toEqual([]);
+  });
+});
+
+describe('lowerKeepingLength', () => {
+  it('lowercases without changing the length', () => {
+    for (const s of ['docs/İstanbul/notes.md', 'ÀÉ𐐀x', 'Straße']) {
+      expect(lowerKeepingLength(s)).toHaveLength(s.length);
+    }
+    expect(lowerKeepingLength('ABC')).toBe('abc');
   });
 });

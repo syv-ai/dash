@@ -1,4 +1,4 @@
-import { cn, describeHitCount, errorText, searchFiles } from '@renderer/lib';
+import { cn, errorText, searchFiles, type TextRange } from '@renderer/lib';
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
@@ -22,7 +22,8 @@ import {
 } from '@renderer/features/files/views';
 import {
   buildTree,
-  fileSearchRows,
+  describeSearchCount,
+  useFileContentSearch,
   type FileBadges,
   type FolderTally,
   type ItemRow,
@@ -90,6 +91,8 @@ interface WorkingFilesProps {
   repo: RepoView;
   /** Where the sync text's ahead / behind counts lead. */
   syncLinks: SyncLinks;
+  /** Open a file at a line its text matched, the match selected. */
+  onOpenMatch: (path: string, range: TextRange, opts?: OpenOptions) => void;
   /** What the search box holds: while it holds text, the hits stand in for the tree. */
   query: string;
   onQuery: (text: string) => void;
@@ -118,6 +121,7 @@ export function WorkingFiles({
   canOpenToSide,
   repo,
   syncLinks,
+  onOpenMatch,
   query,
   onQuery,
 }: WorkingFilesProps) {
@@ -156,7 +160,9 @@ export function WorkingFiles({
   );
   const typed = useDeferredValue(query);
   const names = useMemo(() => searchFiles(source.paths, typed), [source, typed]);
-  const hitRows = useMemo(() => fileSearchRows(names, source.entryOf), [names, source]);
+  // Content is the working tree's: a commit's view searches names alone.
+  const contentShown = !repo.git || changedOnly || view.kind === 'working';
+  const changedPaths = useMemo(() => merged.map((c) => c.path), [merged]);
   const expandFolder = useEditorTabs((s) => s.requestExpandFolder);
   const openHit = (row: FileHitRow, opts?: OpenOptions) => {
     const { path, change } = row.file;
@@ -175,6 +181,19 @@ export function WorkingFiles({
     ? listing
     : !!gitStatus && !showingRun && (changedOnly ? files.length > 0 : listing);
   const searching = searchShown && query.trim() !== '';
+  const text = useFileContentSearch(cwd, query, {
+    enabled: searching && contentShown,
+    paths: changedOnly ? changedPaths : undefined,
+  });
+  const content = useMemo(
+    () =>
+      !contentShown
+        ? { note: 'Content search covers the working tree' }
+        : text.data
+          ? { search: text.data }
+          : null,
+    [contentShown, text.data],
+  );
 
   /** The search box over the tree, and while it holds text its hits in the tree's place;
    *  the tree stays mounted under them, its folders and scroll kept. */
@@ -185,7 +204,8 @@ export function WorkingFiles({
           value={query}
           onChange={onQuery}
           placeholder="Search files"
-          count={searching ? describeHitCount(names) : undefined}
+          count={searching ? describeSearchCount(names, text.data) : undefined}
+          busy={text.busy}
           inputProps={search.field.inputProps}
           shortcut={search.field.shortcut}
         />
@@ -193,10 +213,24 @@ export function WorkingFiles({
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
         {searching && (
           <FileSearchResults
-            rows={hitRows}
+            names={names}
+            entryOf={source.entryOf}
+            content={content}
             cwd={cwd}
             selectedPath={activePath}
             onOpen={openHit}
+            onOpenMatch={(path, match, opts) =>
+              onOpenMatch(
+                path,
+                {
+                  startLineNumber: match.line,
+                  startColumn: match.column,
+                  endLineNumber: match.line,
+                  endColumn: match.column + match.end - match.start,
+                },
+                opts,
+              )
+            }
             canOpenToSide={canOpenToSide}
             badges={changedOnly ? (working ? repo.badges : undefined) : allBadges}
             onOpenComment={repo.openComment}

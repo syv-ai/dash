@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { searchFiles, describeHitCount, lowerKeepingLength } from '../fileSearch';
+import { searchFiles, describeHitCount } from '../fileSearch';
 
 const paths = [
   'src/renderer/components/diffEditor/EditorSidebar.tsx',
@@ -33,13 +33,6 @@ describe('searchFiles', () => {
     expect(hit?.indices.map((i) => path.slice(i, i + 1).toLowerCase())).toEqual(
       [...'İstanbul'].map((c) => c.toLowerCase()),
     );
-  });
-
-  it('lowercases without changing the length', () => {
-    for (const s of ['docs/İstanbul/notes.md', 'ÀÉ𐐀x', 'Straße']) {
-      expect(lowerKeepingLength(s)).toHaveLength(s.length);
-    }
-    expect(lowerKeepingLength('ABC')).toBe('abc');
   });
 
   // The ranking tests below pit the path a rule should favour against a rival

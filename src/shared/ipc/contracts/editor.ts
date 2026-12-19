@@ -11,11 +11,14 @@ import type {
   RepoListing,
 } from '../../editor';
 import type { FileChange } from '../../git';
+import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, type FileContentSearch } from '../../search';
 import { invoke, returns, type DomainContract } from './define';
 import { shaSchema } from './schemas';
 
 const cwd = z.string();
 const filePath = z.string();
+/** What a search box sends main: short ones match nearly everything, so the renderer filters those itself. */
+export const searchQuery = z.string().min(SEARCH_MIN_CHARS).max(SEARCH_MAX_CHARS);
 
 /** Which tree `editor:listRepoFiles` lists: the working copy or a commit's. */
 const repoSourceSchema = z.discriminatedUnion('kind', [
@@ -78,6 +81,12 @@ export const editorContract = {
   'editor:readAgainstBase': invoke(
     [z.object({ cwd, filePath, base: shaSchema })],
     returns<EditorReadBranchResult>(),
+  ),
+  /** The lines of `cwd`'s files holding `query` (a fixed string, case ignored); only `paths` when given.
+   *  A newer search of the folder answers `SUPERSEDED` to the one before. */
+  'editor:searchFiles': invoke(
+    [z.object({ cwd, query: searchQuery, paths: z.array(z.string()).optional() })],
+    returns<FileContentSearch>(),
   ),
   'editor:blame': invoke(
     [z.object({ cwd, filePath, ref: shaSchema.nullable() })],

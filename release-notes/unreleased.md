@@ -21,3 +21,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sessions:** A task whose context usage never showed (its session started by an older Dash) now shows it.
 - **Notes:** comment on a whole file from the editor's header or right-click menu; it sends and posts like a line note.
 - **Task sidebar:** Files has a search box (⌘F) that finds files by name.
+- **Task sidebar:** Files has a search box (⌘F) that finds files by name and by the text in them.

@@ -23,6 +23,7 @@ export {
   useNow,
   usePassed,
   useResource,
+  useSettled,
   useSettledTrack,
   useStartupWindow,
   useToastHost,

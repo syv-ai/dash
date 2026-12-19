@@ -1,3 +1,5 @@
+import { lowerKeepingLength } from '@shared/textMatch';
+
 export interface FileHit {
   path: string;
   /** Positions in `path` of the matched characters, for highlighting. */
@@ -60,20 +62,6 @@ function score(path: string, indices: number[], nameStart: number): number {
   s -= (last - first) * 0.5;
   s -= path.length * 0.05;
   return s;
-}
-
-/** Lowercases `s` without ever changing its length: a character whose
- *  lowercase is longer (`İ` becomes two units) stays as it is, so indices into
- *  the result are indices into `s`. */
-export function lowerKeepingLength(s: string): string {
-  const fast = s.toLowerCase();
-  if (fast.length === s.length) return fast;
-  let out = '';
-  for (const c of s) {
-    const l = c.toLowerCase();
-    out += l.length === c.length ? l : c;
-  }
-  return out;
 }
 
 /** Few starts keep a long path cheap. */

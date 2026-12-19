@@ -5,6 +5,7 @@ import { workingTreeWatcher } from './WorkingTreeWatcher';
 export { buildSourceCommand } from './cloneMethods';
 export { getCommitDetail, getCommitGraph } from './commitGraph';
 export { listCommitFiles, listCommits } from './commitHistory';
+export { searchFolderContents } from './contentSearch';
 export { gitStatusWatcher } from './GitStatusWatcher';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
 export {

@@ -50,6 +50,20 @@ export function useResource<K, T extends Loaded>(
   );
 }
 
+/**
+ * `value` once it has held still for `ms`: what a search box sends main, so
+ * a word typed fast asks once. A change back to the value shown cancels the
+ * wait.
+ */
+export function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (Object.is(value, settled)) return;
+    return clock.after(ms, () => setSettled(value));
+  }, [value, settled, ms]);
+  return settled;
+}
+
 /** Hold one reference to `watch`'s key while mounted with it. */
 export function useWatch<K>(watch: Watch<K>, key: K | null): void {
   // The key by value: an object key built in render must not re-acquire.

@@ -418,6 +418,7 @@ describe('IPC channel set', () => {
           "editor:readCommit",
           "editor:readImages",
           "editor:readWorking",
+          "editor:searchFiles",
           "editor:writeWorking",
           "events:snapshot",
           "git:commitCancel",

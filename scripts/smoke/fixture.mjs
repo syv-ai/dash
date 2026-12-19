@@ -75,6 +75,8 @@ const PROJECT_FILES = {
   'README.md': '# Smoke project\n\nA fixture for the Dash smoke run.\n',
   'src/app.ts': 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\n',
   'src/util.ts': 'export const answer = 41;\n',
+  // A word in one file's text and no path, for the content search (search.mjs).
+  'docs/search.txt': 'Search\n\nThe smoketoken sits on line three.\n',
   // A folder of more rows than the Files tree's window holds open, so End
   // has a row to scroll to (treeFocus.mjs).
   ...Object.fromEntries(

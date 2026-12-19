@@ -1,7 +1,9 @@
 // The task sidebar's search boxes as a person uses them, which the Node tests
 // cannot drive: ⌘F (Ctrl+F) in Files' list focuses its box; typing lists the
 // hits as the tree's own rows, the tree hidden under them; ↓ goes to the
-// first hit and Enter opens it in the editor; Escape in the box clears it
+// first hit and Enter opens it in the editor; a word in a file's text lists
+// the file under "In files" with its line, and Enter there opens the editor
+// on that line; Escape in the box clears it
 // and the tree is back with its folders and its scroll. cdp.mjs calls this
 // on Files, on the fixture's first task, with a file open.
 
@@ -103,6 +105,39 @@ export async function searchChecks({ inPage, check, send }) {
     `search: Enter on a hit opens it in the editor and goes in (${JSON.stringify(opened)})`,
   );
 
+  // A word in one file's text: its line, under the file, opens the editor there.
+  await run(`const f = field('Search files'); f.focus(); f.select();`);
+  await type('smoketoken');
+  const inText = await run(`
+    const line = () => hits().find((h) => h.dataset.key === 'text:l:docs/search.txt:3');
+    await until(() => line());
+    line()?.focus();
+    return {
+      hits: hits().map((h) => h.dataset.key),
+      marked: line()?.querySelector('mark')?.textContent ?? null,
+      focused: document.activeElement === line(),
+    };
+  `);
+  check(
+    inText.hits.includes('text:f:docs/search.txt') &&
+      inText.marked === 'smoketoken' &&
+      inText.focused,
+    `search: a word in a file's text lists the file and its line, marked (${JSON.stringify(inText)})`,
+  );
+  await press(ENTER);
+  const atLine = await run(`
+    await until(() => tabs().includes('docs/search.txt') && document.querySelector('[data-pane^="editor:"] .monaco-editor:not(.original-in-monaco-diff-editor) .active-line-number')?.textContent.trim() === '3');
+    return {
+      tabs: tabs(),
+      line: document.querySelector('[data-pane^="editor:"] .monaco-editor:not(.original-in-monaco-diff-editor) .active-line-number')?.textContent.trim() ?? null,
+      editor: !!document.activeElement?.closest('[data-pane^="editor:"]'),
+    };
+  `);
+  check(
+    atLine.tabs.includes('docs/search.txt') && atLine.line === '3' && atLine.editor,
+    `search: Enter on a line opens its file on that line (${JSON.stringify(atLine)})`,
+  );
+
   // Back in the box: Escape clears it, and the tree is back as it was.
   await run(`field('Search files')?.focus();`);
   await press(ESCAPE);
@@ -112,7 +147,7 @@ export async function searchChecks({ inPage, check, send }) {
     return {
       value: field('Search files')?.value ?? null,
       hits: hits().length,
-      // Scrolled into the open \`many\` folder, as it was left: its files show.
+      // Scrolled into the open many folder, as it was left: its files show.
       inMany: tree()?.querySelectorAll('[role=treeitem][data-key*=":f:many/"]').length ?? 0,
       scroll: tree()?.scrollTop ?? null,
     };
