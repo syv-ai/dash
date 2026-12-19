@@ -1,8 +1,14 @@
 import { agentContract } from './agent';
+import { autoUpdateContract } from './autoUpdate';
+import { claudeUpdateContract } from './claudeUpdate';
 import type { InvokeDef, SendDef } from './define';
+import { devMemoryContract } from './devMemory';
 import { eventsContract } from './events';
+import { githubContract } from './github';
+import { linksContract } from './links';
 import { settingsContract } from './settings';
 import { systemHealthContract } from './systemHealth';
+import { telemetryContract } from './telemetry';
 import { tokenStatsContract } from './tokenStats';
 import { watchContract } from './watch';
 
@@ -12,9 +18,15 @@ import { watchContract } from './watch';
 /** Every channel the renderer invokes or sends, one domain's object each. */
 export const contract = {
   ...agentContract,
+  ...autoUpdateContract,
+  ...claudeUpdateContract,
+  ...devMemoryContract,
   ...eventsContract,
+  ...githubContract,
+  ...linksContract,
   ...settingsContract,
   ...systemHealthContract,
+  ...telemetryContract,
   ...tokenStatsContract,
   ...watchContract,
 };
@@ -31,9 +43,15 @@ export type SendChannel = {
 
 export {
   agentContract,
+  autoUpdateContract,
+  claudeUpdateContract,
+  devMemoryContract,
   eventsContract,
+  githubContract,
+  linksContract,
   settingsContract,
   systemHealthContract,
+  telemetryContract,
   tokenStatsContract,
   watchContract,
 };
