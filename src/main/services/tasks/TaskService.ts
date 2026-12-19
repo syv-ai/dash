@@ -280,6 +280,8 @@ export class TaskService {
       .catch((err) => console.warn('[TaskService] archive: session stop failed:', err));
     const task = DatabaseService.getTask(id);
     DatabaseService.archiveTask(id);
+    // As at boot: an archived task's ports.json isn't followed.
+    portsConfigWatcher.unwatch(id);
     TelemetryService.capture('task_archived');
     if (task) taskEvents.emitChanged(task.projectId);
   }
@@ -288,7 +290,9 @@ export class TaskService {
     DatabaseService.restoreTask(id);
     TelemetryService.capture('task_restored');
     const task = DatabaseService.getTask(id);
-    if (task) taskEvents.emitChanged(task.projectId);
+    if (!task) return;
+    portsConfigWatcher.followTask(task);
+    taskEvents.emitChanged(task.projectId);
   }
 
   /** Delete the task's worktree (as `options` asks), supervisor session and row.
@@ -323,11 +327,14 @@ export class TaskService {
       ),
     );
     DatabaseService.setProjectArchived(projectId, true);
+    // As at boot: an archived project's tasks' ports.json aren't followed.
+    for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
     TelemetryService.capture('project_archived');
   }
 
   static restoreProject(projectId: string): void {
     DatabaseService.setProjectArchived(projectId, false);
+    for (const t of DatabaseService.getTasks(projectId)) portsConfigWatcher.followTask(t);
     TelemetryService.capture('project_restored');
   }
 
@@ -354,6 +361,7 @@ export class TaskService {
       useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
     });
     DatabaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+    portsConfigWatcher.followTask(task);
     TelemetryService.capture('session_adopted');
     taskEvents.emitChanged(projectId);
     return DatabaseService.getTask(task.id) ?? task;

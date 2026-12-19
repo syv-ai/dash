@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
+import type { StoredTask } from '@shared/types';
 import { DatabaseService } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
@@ -75,23 +76,37 @@ export class PortsConfigWatcher {
     this.watches.set(taskId, close);
   }
 
-  /** At startup: watch the ports config of every live worktree task whose folder is there, as the watches don't outlive a run. */
+  /** At startup: watch the ports config of every live worktree task in an unarchived project, as the watches don't outlive a run. */
   start(): void {
     for (const project of this.db.getProjects()) {
       if (project.archivedAt) continue;
-      for (const task of this.db.getTasks(project.id)) {
-        if (task.useWorktree && !task.archivedAt && fs.existsSync(task.path)) {
-          this.watch(task.id, task.path);
-        }
-      }
+      for (const task of this.db.getTasks(project.id)) this.followTask(task);
     }
+  }
+
+  /**
+   * Watch the task's ports config while it is a live worktree task whose
+   * folder is there, and close its watch otherwise: the one rule for the
+   * start, a restore and an adopt.
+   */
+  followTask(task: Pick<StoredTask, 'id' | 'path' | 'useWorktree' | 'archivedAt'>): void {
+    if (task.useWorktree && !task.archivedAt && fs.existsSync(task.path)) {
+      this.watch(task.id, task.path);
+    } else {
+      this.unwatch(task.id);
+    }
+  }
+
+  /** Close the task's watch (an archive); a later `watch` arms it again. */
+  unwatch(taskId: string): void {
+    this.watches.get(taskId)?.();
+    this.watches.delete(taskId);
   }
 
   /** Close the task's watch for good (task deletion): a later `watch` for it does nothing. */
   retire(taskId: string): void {
     this.retired.add(taskId);
-    this.watches.get(taskId)?.();
-    this.watches.delete(taskId);
+    this.unwatch(taskId);
   }
 
   /** Close every watch, and open none from here on (quit). */

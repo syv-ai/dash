@@ -165,6 +165,8 @@ import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
 import { portsConfigWatcher } from '@main/services/ports';
 import { scratchpadWatcher } from '@main/services/claude';
+import * as os from 'os';
+import * as path from 'path';
 
 // As main.ts wires it; the lifecycle tests below swap in spies.
 setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
@@ -699,6 +701,25 @@ describe('TaskService.archive / restore', () => {
       taskEvents.off('task-changed', on);
     }
     expect(seen).toEqual(['p1', 'p1']);
+  });
+
+  it("closes a worktree task's ports.json watch while it is archived, and restoring arms it again", async () => {
+    const dir = os.tmpdir();
+    db.tasks.push({
+      id: 'ported',
+      projectId: 'p1',
+      path: dir,
+      useWorktree: true,
+      archivedAt: null,
+    } as Task);
+    const dashDir = path.join(dir, '.dash');
+    portsConfigWatcher.watch('ported', dir);
+    expect(folderWatches.open).toContain(dashDir);
+    await TaskService.archive('ported');
+    expect(folderWatches.open).not.toContain(dashDir);
+    await TaskService.restore('ported');
+    expect(folderWatches.open).toContain(dashDir);
+    portsConfigWatcher.unwatch('ported');
   });
 
   it("ends the task's shell and service terminals, but leaves the agent pane to the session stop", async () => {

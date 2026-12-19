@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
   capture: vi.fn(),
+  portsWatcher: { followTask: vi.fn(), unwatch: vi.fn() },
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions },
@@ -34,7 +35,10 @@ vi.mock('@main/services/forge', () => ({
   AzureDevOpsService: {},
   ConnectionConfigService: { getAdoAccess: () => null },
 }));
-vi.mock('@main/services/ports', () => ({ WorkspacePortsRuntime: {} }));
+vi.mock('@main/services/ports', () => ({
+  WorkspacePortsRuntime: {},
+  portsConfigWatcher: m.portsWatcher,
+}));
 vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
 
 import { DatabaseService, runMigrations } from '@main/db';
@@ -127,7 +131,7 @@ describe('TaskService.archiveProject and restoreProject', () => {
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     DatabaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
-    seedTask({ name: 'asleep', path: '/repo/b' });
+    const asleep = seedTask({ name: 'asleep', path: '/repo/b' });
     const archived = seedTask({ name: 'archived', path: '/repo/c' });
     DatabaseService.setTaskSession(archived.id, { jobId: 'j2', sessionId: null });
     DatabaseService.archiveTask(archived.id);
@@ -136,7 +140,11 @@ describe('TaskService.archiveProject and restoreProject', () => {
     expect(m.stopTaskSession.mock.calls).toEqual([[live.id, 'project_archived']]);
     expect(DatabaseService.getProjects()[0]?.archivedAt).toBeTruthy();
 
+    // Its tasks' ports.json watches close with it, as at boot, and come back with it.
+    const ids = [live.id, asleep.id, archived.id];
+    expect(m.portsWatcher.unwatch.mock.calls.map(([id]) => id).sort()).toEqual([...ids].sort());
     TaskService.restoreProject('p1');
+    expect(m.portsWatcher.followTask.mock.calls.map(([t]) => t.id).sort()).toEqual([...ids].sort());
     expect(DatabaseService.getProjects()[0]?.archivedAt).toBeNull();
     expect(DatabaseService.getTask(archived.id)?.archivedAt).toBeTruthy();
     expect(m.capture.mock.calls.map(([event]) => event)).toEqual([
@@ -165,6 +173,9 @@ describe('TaskService.adopt', () => {
     });
     expect(changed).toEqual(['p1']);
     expect(m.capture).toHaveBeenCalledWith('session_adopted');
+    expect(m.portsWatcher.followTask).toHaveBeenCalledWith(
+      expect.objectContaining({ id: task.id, path: '/repo/wt', useWorktree: true }),
+    );
   });
 
   it('adopts a session in a plain folder in place, with no branch', async () => {
