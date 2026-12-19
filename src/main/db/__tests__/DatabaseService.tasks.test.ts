@@ -198,3 +198,119 @@ describe('DatabaseService tasks: sessions', () => {
     expect(DatabaseService.sharesTranscriptDir(wt)).toBe(false);
   });
 });
+
+describe('DatabaseService tasks: order, links and shelving', () => {
+  it("orders a project's tasks newest first, then as reordered, leaving another project's alone", () => {
+    raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p2', 'q', '/other')`).run();
+    const a = DatabaseService.saveTask({ ...base, name: 'a', path: '/repo/a' });
+    const b = DatabaseService.saveTask({ ...base, name: 'b', path: '/repo/b' });
+    const other = DatabaseService.saveTask({ ...base, projectId: 'p2', name: 'o', path: '/o' });
+    expect(DatabaseService.getTasks('p1').map((t) => t.name)).toEqual(['b', 'a']);
+    DatabaseService.reorderTasks('p1', [a.id, b.id, other.id]);
+    expect(DatabaseService.getTasks('p1').map((t) => [t.name, t.sortOrder])).toEqual([
+      ['a', 0],
+      ['b', 1],
+    ]);
+    expect(DatabaseService.getTask(other.id)?.sortOrder).toBe(other.sortOrder);
+  });
+
+  it('replaces the context prompt and the linked items', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a', contextPrompt: 'old' });
+    const items = [{ provider: 'github' as const, id: 7, title: 'Bug', url: 'u' }];
+    DatabaseService.setTaskContextPrompt(t.id, 'new');
+    DatabaseService.setTaskLinkedItems(t.id, items);
+    expect(DatabaseService.getTask(t.id)).toMatchObject({
+      contextPrompt: 'new',
+      linkedItems: items,
+    });
+  });
+
+  it('finds a task by its folder', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a' });
+    expect(DatabaseService.getTaskByPath(base.path)?.id).toBe(t.id);
+    expect(DatabaseService.getTaskByPath('/nowhere')).toBeUndefined();
+  });
+
+  it('shelves a task when it or its project is archived', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a' });
+    expect(DatabaseService.isTaskShelved(DatabaseService.getTask(t.id)!)).toBe(false);
+    raw.prepare(`UPDATE projects SET archived_at = 'now' WHERE id = 'p1'`).run();
+    expect(DatabaseService.isTaskShelved(DatabaseService.getTask(t.id)!)).toBe(true);
+    raw.prepare(`UPDATE projects SET archived_at = NULL WHERE id = 'p1'`).run();
+    DatabaseService.archiveTask(t.id);
+    expect(DatabaseService.isTaskShelved(DatabaseService.getTask(t.id)!)).toBe(true);
+  });
+});
+
+describe('DatabaseService tasks: the supervisor job', () => {
+  it('records the job, stops it, and clears the stop with the next one', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a' });
+    DatabaseService.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1' });
+    expect(DatabaseService.getTaskByJobId('j1')).toMatchObject({
+      id: t.id,
+      sessionId: 's1',
+      sessionStoppedAt: null,
+    });
+    DatabaseService.markTaskSessionStopped(t.id);
+    expect(DatabaseService.getTask(t.id)?.sessionStoppedAt).toEqual(expect.any(String));
+    DatabaseService.setTaskSession(t.id, { jobId: 'j2', sessionId: 's1' });
+    expect(DatabaseService.getTask(t.id)).toMatchObject({ jobId: 'j2', sessionStoppedAt: null });
+    expect(DatabaseService.getTaskByJobId('j1')).toBeUndefined();
+  });
+
+  it('lists the tasks with a job, shelved when they or their project are archived, with their settings generation', () => {
+    raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p2', 'q', '/other')`).run();
+    const open = DatabaseService.saveTask({ ...base, name: 'open', path: '/repo/a' });
+    const archived = DatabaseService.saveTask({ ...base, name: 'archived', path: '/repo/b' });
+    const inArchived = DatabaseService.saveTask({
+      ...base,
+      projectId: 'p2',
+      name: 'x',
+      path: '/o',
+    });
+    DatabaseService.saveTask({ ...base, name: 'no job', path: '/repo/c' });
+    DatabaseService.setTaskSession(open.id, { jobId: 'j1', sessionId: null });
+    DatabaseService.setTaskSession(archived.id, { jobId: 'j2', sessionId: null });
+    DatabaseService.setTaskSession(inArchived.id, { jobId: 'j3', sessionId: null });
+    DatabaseService.setTaskSettingsGeneration(open.id, 4);
+    DatabaseService.archiveTask(archived.id);
+    raw.prepare(`UPDATE projects SET archived_at = 'now' WHERE id = 'p2'`).run();
+    const listed = DatabaseService.getTasksWithSessions()
+      .map((t) => [t.name, t.shelved, t.settingsGeneration] as const)
+      .sort(([x], [y]) => x.localeCompare(y));
+    expect(listed).toEqual([
+      ['archived', true, 0],
+      ['open', false, 4],
+      ['x', true, 0],
+    ]);
+  });
+});
+
+describe('DatabaseService tasks: token stats', () => {
+  it('sums every task, archived ones too, and lists only the tasks never backfilled', () => {
+    const a = DatabaseService.saveTask({ ...base, name: 'a', path: '/repo/a' });
+    const b = DatabaseService.saveTask({ ...base, name: 'b', path: '/repo/b' });
+    expect(DatabaseService.getGlobalTokenStats()).toEqual({
+      totalTokens: 0,
+      totalCostUsd: 0,
+      taskCount: 2,
+    });
+    DatabaseService.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 });
+    DatabaseService.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 });
+    DatabaseService.archiveTask(b.id);
+    expect(DatabaseService.getGlobalTokenStats()).toEqual({
+      totalTokens: 120,
+      totalCostUsd: 1.75,
+      taskCount: 2,
+    });
+    expect(DatabaseService.getTask(a.id)).toMatchObject({
+      totalTokens: 100,
+      totalCostUsd: 1.5,
+      tokensBackfilledAt: expect.any(String),
+    });
+    const c = DatabaseService.saveTask({ ...base, name: 'c', path: '/repo/c' });
+    expect(DatabaseService.listTasksNeedingBackfill()).toEqual([
+      { id: c.id, path: '/repo/c', previousPath: null },
+    ]);
+  });
+});

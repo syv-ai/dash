@@ -5,7 +5,8 @@ import * as schema from '../schema';
 
 let raw: Database.Database;
 let db: ReturnType<typeof drizzle<typeof schema>>;
-vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
+const opened = vi.hoisted(() => vi.fn(() => db));
+vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: opened }));
 
 const { calls, memory, presence } = vi.hoisted(() => {
   const calls: string[] = [];
@@ -97,5 +98,41 @@ describe('before initialize wires the watches', () => {
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(expect.stringContaining('projectWatches is not wired'));
     error.mockRestore();
+  });
+});
+
+describe('DatabaseService projects: what Dash remembers of one', () => {
+  it('keeps a dismissed feature per project, once', () => {
+    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    DatabaseService.saveProject({ id: 'p2', name: 'q', path: '/other' });
+    expect(DatabaseService.isFeatureDismissed('p1', 'ports')).toBe(false);
+    DatabaseService.markFeatureDismissed('p1', 'ports');
+    DatabaseService.markFeatureDismissed('p1', 'ports');
+    expect(DatabaseService.isFeatureDismissed('p1', 'ports')).toBe(true);
+    expect(DatabaseService.isFeatureDismissed('p1', 'other')).toBe(false);
+    expect(DatabaseService.isFeatureDismissed('p2', 'ports')).toBe(false);
+  });
+
+  it("counts a new project's memories as seen, and keeps the time it is told", () => {
+    const before = Date.now();
+    DatabaseService.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    expect(DatabaseService.getMemorySeenAt('p1')).toBeGreaterThanOrEqual(before);
+    DatabaseService.setMemorySeenAt('p1', 42);
+    expect(DatabaseService.getMemorySeenAt('p1')).toBe(42);
+    expect(DatabaseService.getMemorySeenAt('nope')).toBeNull();
+  });
+});
+
+describe('DatabaseService.initialize', () => {
+  it('runs once: a second call opens nothing, migrates nothing and keeps the first watches', () => {
+    const hasGit = vi.fn(() => false);
+    const other = { syncMemoryWatches: vi.fn(), syncGitPresenceWatches: vi.fn() };
+    raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    DatabaseService.initialize({ hasGit, watches: other });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(hasGit).not.toHaveBeenCalled();
+    DatabaseService.saveProject({ id: 'p2', name: 'q', path: '/other' });
+    expect(other.syncMemoryWatches).not.toHaveBeenCalled();
+    expect(memory).toHaveBeenCalledTimes(1);
   });
 });

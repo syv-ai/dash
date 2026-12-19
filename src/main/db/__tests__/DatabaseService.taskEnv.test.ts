@@ -101,6 +101,39 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     expect(back.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'unreadable' });
   });
 
+  it('shows the vars a session start could not read on every read of the task', async () => {
+    const t = (await freshRun()).saveTask({ ...base, env: { SEAT: 'lead' } });
+    keychain.key = 0x33;
+    const other = await freshRun();
+    other.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1' });
+    other.readTaskEnv(t.id);
+    const unreadable = { SEAT: 'unreadable' };
+    expect(other.getTask(t.id)?.env).toEqual(unreadable);
+    expect(other.getTasks('p1').map((task) => task.env)).toEqual([unreadable]);
+    expect(other.getTasksByPath(base.path).map((task) => task.env)).toEqual([unreadable]);
+    expect(other.getTaskByPath(base.path)?.env).toEqual(unreadable);
+    expect(other.getTaskByJobId('j1')?.env).toEqual(unreadable);
+    expect(other.getTasksWithSessions().map((task) => task.env)).toEqual([unreadable]);
+  });
+
+  it("forgets a task's unreadable vars once it, or its project, is deleted", async () => {
+    const t = (await freshRun()).saveTask({ ...base, env: { SEAT: 'lead' } });
+    keychain.key = 0x33;
+    const other = await freshRun();
+    other.readTaskEnv(t.id);
+    other.deleteTask(t.id);
+    expect(other.saveTask({ ...base, id: t.id, env: { SEAT: 'x' } }).env).toEqual({
+      SEAT: 'saved',
+    });
+    keychain.key = 0x5a;
+    expect(other.readTaskEnv(t.id).unreadable).toEqual(['SEAT']);
+    other.deleteProject('p1');
+    raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    expect(other.saveTask({ ...base, id: t.id, env: { SEAT: 'x' } }).env).toEqual({
+      SEAT: 'saved',
+    });
+  });
+
   it("refuses every env write on a dev run on the installed app's data, and leaves the row", async () => {
     const t = (await freshRun()).saveTask({ ...base, env: { SEAT: 'lead' } });
     const before = column(t.id);
