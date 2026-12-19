@@ -26,7 +26,7 @@ export interface LinkOpenerDeps {
   appNameForProtocol(protocol: string): string;
   /** Must be the native resolver (only it turns a mapped Windows drive into UNC); the nearest
    *  existing ancestor for a missing file. */
-  realpath(absPath: string): string;
+  realpath: (absPath: string) => string;
   platform: LinkContext['platform'];
   localHost: string;
   /** The task's worktree, or undefined for a task Dash doesn't know. */

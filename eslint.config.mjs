@@ -114,6 +114,17 @@ export default tseslint.config(
       ],
     },
   },
+  // Main's stateful modules are class instances, so a method handed on detached
+  // (`.map(databaseService.getTask)`, destructured, a callback) throws when it
+  // reaches `this`, which tsc can't see. A dependency that is a plain function is
+  // typed as a function property, the honest type. Tests read mocks by reference
+  // (`vi.mocked(ipcMain.handle)`), never through `this`. The renderer's
+  // method-typed props and init scopes are not yet converted.
+  {
+    files: ['src/main/**/*.ts'],
+    ignores: ['src/main/**/__tests__/**'],
+    rules: { '@typescript-eslint/unbound-method': 'error' },
+  },
   // File-naming convention (see CLAUDE.md > Code Style > File naming): PascalCase
   // for files whose primary export is a React component or class, camelCase for
   // function/value modules. Enforced where it maps cleanly to a directory;

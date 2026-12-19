@@ -60,7 +60,7 @@ export interface TaskReviewDeps {
   comments: DiffCommentsRepo;
   summaries: ReviewSummariesRepo;
   /** Tell an open diff editor the task's review drafts changed. */
-  changed(taskId: string): void;
+  changed: (taskId: string) => void;
 }
 
 export function createTaskReviews({ comments, summaries, changed }: TaskReviewDeps): TaskReviews {

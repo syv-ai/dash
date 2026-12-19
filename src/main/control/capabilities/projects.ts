@@ -30,7 +30,7 @@ export interface ProjectCapabilityDeps {
   /** A folder's git, as the New Project wizard detects it. */
   detectGit(folderPath: string): Promise<GitDetection>;
   /** The main checkout of the repository `dir` is in, or null (services/git/gitPresence.ts). */
-  mainCheckout(dir: string): string | null;
+  mainCheckout: (dir: string) => string | null;
   addProject(
     input: Omit<Project, 'id' | 'baseRef' | 'archivedAt' | 'createdAt' | 'updatedAt'>,
   ): Project;
