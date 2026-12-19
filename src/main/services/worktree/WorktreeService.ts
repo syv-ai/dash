@@ -7,8 +7,8 @@ import { linkGithubBranch } from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
   branchLocation,
-  ensureExcluded,
-  getUpstream,
+  ensureGitExcluded,
+  getGitUpstream,
   GIT_LOCAL_TIMEOUT_MS,
   GIT_PUSH_TIMEOUT_MS,
   gitStderr,
@@ -59,7 +59,7 @@ export async function ownPushedBranch(
   branch: string,
 ): Promise<{ ref: string; sha: string } | null> {
   if (PROTECTED_BRANCHES.includes(branch)) return null;
-  const upstream = await getUpstream(cwd, branch);
+  const upstream = await getGitUpstream(cwd, branch);
   if (upstream?.remote !== 'origin' || upstream.branch !== branch) return null;
   try {
     const sha = await runGit(
@@ -420,7 +420,7 @@ class WorktreeService {
    */
   async ensureWorktreesExcluded(projectPath: string): Promise<void> {
     try {
-      await ensureExcluded(projectPath, WORKTREES_EXCLUDE_ENTRY);
+      await ensureGitExcluded(projectPath, WORKTREES_EXCLUDE_ENTRY);
     } catch (err) {
       console.warn(
         `[WorktreeService] Could not update .git/info/exclude for ${projectPath}: ${err instanceof Error ? err.message : String(err)}`,

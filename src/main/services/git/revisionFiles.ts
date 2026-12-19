@@ -30,18 +30,22 @@ async function gitShow(cwd: string, spec: string): Promise<string> {
 
 /** The text of `relPath` (relative to the worktree's root) at `revision`; ''
  *  when it has none (a file added since, or absent from a root commit's parent). */
-export function showAtRevision(cwd: string, revision: string, relPath: string): Promise<string> {
+export function readFileAtRevision(
+  cwd: string,
+  revision: string,
+  relPath: string,
+): Promise<string> {
   return gitShow(cwd, `${revision}:${toGitPath(relPath)}`);
 }
 
 /** The staged text of `relPath`; '' when the index has none (an untracked file). */
-export function showStaged(cwd: string, relPath: string): Promise<string> {
+export function readStagedFile(cwd: string, relPath: string): Promise<string> {
   return gitShow(cwd, `:0:${toGitPath(relPath)}`);
 }
 
 /** Each line of `relPath`'s blame, at `revision` or else the working tree.
  *  Untracked, new, binary or unreadable files have none. */
-export async function blameAt(
+export async function blameFileAt(
   cwd: string,
   relPath: string,
   revision: string | null,

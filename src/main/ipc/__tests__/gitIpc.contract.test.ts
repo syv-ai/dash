@@ -6,11 +6,11 @@ const mocks = vi.hoisted(() => ({
     getGitStatus: vi.fn(),
     getUpstreamCommits: vi.fn(),
     stageFiles: vi.fn(),
-    stageAll: vi.fn(),
+    stageAllChanges: vi.fn(),
     unstageFiles: vi.fn(),
-    unstageAll: vi.fn(),
+    unstageAllChanges: vi.fn(),
     discardFiles: vi.fn(),
-    commitStreamed: vi.fn(),
+    streamGitCommit: vi.fn(),
     addToGitignore: vi.fn(),
     pushBranch: vi.fn(),
     remoteBranchExists: vi.fn(),
@@ -229,7 +229,7 @@ describe('delegation', () => {
     },
     {
       channel: 'git:index',
-      method: 'stageAll',
+      method: 'stageAllChanges',
       raw: { cwd: '/r', op: 'stage', paths: 'all' },
       callArgs: ['/r'],
       result: undefined,
@@ -245,7 +245,7 @@ describe('delegation', () => {
     },
     {
       channel: 'git:index',
-      method: 'unstageAll',
+      method: 'unstageAllChanges',
       raw: { cwd: '/r', op: 'unstage', paths: 'all' },
       callArgs: ['/r'],
       result: undefined,
@@ -353,14 +353,14 @@ describe('delegation', () => {
     });
   }
 
-  it('git:commitStart delegates to commitStreamed', async () => {
-    mocks.git.commitStreamed.mockReturnValue({ cancel: vi.fn() });
+  it('git:commitStart delegates to streamGitCommit', async () => {
+    mocks.git.streamGitCommit.mockReturnValue({ cancel: vi.fn() });
     const res = await invoke('git:commitStart', { cwd: '/r', message: 'msg', allowEmpty: false });
     expect(res).toEqual({
       success: true,
       data: { requestId: expect.stringMatching(/^[0-9a-f]{16}$/) },
     });
-    expect(mocks.git.commitStreamed).toHaveBeenCalledWith(
+    expect(mocks.git.streamGitCommit).toHaveBeenCalledWith(
       '/r',
       'msg',
       { allowEmpty: false },
@@ -370,7 +370,7 @@ describe('delegation', () => {
 
     // Parser events and the close result are forwarded on git:commitEvent, keyed by requestId.
     const { requestId } = (res as { data: { requestId: string } }).data;
-    const [, , , onEvent, onClose] = mocks.git.commitStreamed.mock.calls[0] ?? [];
+    const [, , , onEvent, onClose] = mocks.git.streamGitCommit.mock.calls[0] ?? [];
     onEvent({ type: 'hook' });
     onClose({ success: true });
     expect(sender.send).toHaveBeenNthCalledWith(1, 'git:commitEvent', {
@@ -383,9 +383,9 @@ describe('delegation', () => {
     });
   });
 
-  it('git:commitCancel delegates to commitStreamed handle.cancel', async () => {
+  it('git:commitCancel delegates to streamGitCommit handle.cancel', async () => {
     const cancel = vi.fn();
-    mocks.git.commitStreamed.mockReturnValue({ cancel });
+    mocks.git.streamGitCommit.mockReturnValue({ cancel });
     const start = await invoke('git:commitStart', { cwd: '/r', message: 'msg' });
     const { requestId } = (start as { data: { requestId: string } }).data;
 
@@ -448,12 +448,12 @@ describe('git:index', () => {
       success: true,
     });
     expect(mocks.git.stageFiles).toHaveBeenCalledWith('/r', []);
-    expect(mocks.git.stageAll).not.toHaveBeenCalled();
+    expect(mocks.git.stageAllChanges).not.toHaveBeenCalled();
   });
 
   const failing: Array<[op: 'stage' | 'unstage', method: GitMethod, paths: string[] | 'all']> = [
     ['stage', 'stageFiles', ['a.ts']],
-    ['unstage', 'unstageAll', 'all'],
+    ['unstage', 'unstageAllChanges', 'all'],
   ];
   for (const [op, method, paths] of failing) {
     it(`reports a failed ${op} as git:index#${op}`, async () => {

@@ -26,9 +26,9 @@ import {
   getGithubPullRequestsFrom,
   type GhCliStatus,
   githubChecks,
-  githubCliStatus,
-  githubCommitAuthorUrl,
-  githubPullRequestHead,
+  getGithubCliStatus,
+  getGithubCommitAuthorUrl,
+  getGithubPullRequestHead,
   listGithubPullRequests,
 } from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
@@ -638,7 +638,7 @@ export function makeGithubProvider(
   gql: Gql = ghGql,
   rest: Rest = ghRest,
   git: GithubGit = appGit,
-  cliStatus: (host: string | null) => Promise<GhCliStatus> = githubCliStatus,
+  cliStatus: (host: string | null) => Promise<GhCliStatus> = getGithubCliStatus,
 ): ForgeProvider {
   /** A listing's read, with gh lacking a login (or gh itself) thrown as the
    *  error the PR views offer a fix on. Writes keep theirs for `githubWriteError`. */
@@ -666,12 +666,12 @@ export function makeGithubProvider(
     prepareBranch: async (ctx, pr) =>
       fetchGithubPullRequestBranch(ctx.cwd, {
         number: pr.number,
-        ...(await githubPullRequestHead(ctx.cwd, pr.number)),
+        ...(await getGithubPullRequestHead(ctx.cwd, pr.number)),
       }),
 
     failedChecks: (ctx, number) => getGithubFailedChecks(ctx.cwd, number),
 
-    commitAuthorUrl: githubCommitAuthorUrl,
+    commitAuthorUrl: getGithubCommitAuthorUrl,
 
     list: async (ctx, filter) =>
       githubRelevantPrsFrom(

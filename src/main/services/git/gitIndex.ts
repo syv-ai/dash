@@ -9,7 +9,7 @@ export async function stageFiles(cwd: string, filePaths: string[]): Promise<void
 }
 
 /** Stage every changed file. */
-export async function stageAll(cwd: string): Promise<void> {
+export async function stageAllChanges(cwd: string): Promise<void> {
   await gitWrite(cwd, ['add', '-A']);
 }
 
@@ -20,7 +20,7 @@ export async function unstageFiles(cwd: string, filePaths: string[]): Promise<vo
 }
 
 /** Unstage everything. */
-export async function unstageAll(cwd: string): Promise<void> {
+export async function unstageAllChanges(cwd: string): Promise<void> {
   await gitWrite(cwd, ['reset', 'HEAD']);
 }
 

@@ -10,8 +10,8 @@ import {
   remoteBranchExists,
   updateBranchToRemote,
 } from '../gitBranches';
-import { isOnRemote, pushBranch } from '../gitCommit';
-import { detectRepo, ensureExcluded, getOriginUrl, initGitRepo } from '../gitRepo';
+import { isCommitOnRemote, pushBranch } from '../gitCommit';
+import { detectRepo, ensureGitExcluded, getOriginUrl, initGitRepo } from '../gitRepo';
 
 /**
  * Real git: a bare origin with `main`, cloned as `repo` (the one under test)
@@ -100,9 +100,9 @@ describe('origin reads', () => {
   });
 
   it('knows whether a remote-tracking branch holds a commit', async () => {
-    expect(await isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(true);
+    expect(await isCommitOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(true);
     commit(repo, 'local');
-    expect(await isOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(false);
+    expect(await isCommitOnRemote(repo, git(repo, 'rev-parse', 'HEAD'))).toBe(false);
   });
 
   it('asks origin whether it has a branch', async () => {
@@ -200,14 +200,14 @@ describe('getCheckedOutBranches', () => {
   });
 });
 
-describe('ensureExcluded', () => {
+describe('ensureGitExcluded', () => {
   it("adds an entry to the repo's info/exclude once, from a linked worktree too", async () => {
     const wt = path.join(root, 'wt-excluded');
     git(repo, 'worktree', 'add', '-q', '-b', 'excluded', wt);
     const exclude = path.join(repo, '.git', 'info', 'exclude');
     try {
-      await ensureExcluded(wt, '.dash-scratch/');
-      await ensureExcluded(repo, '.dash-scratch/');
+      await ensureGitExcluded(wt, '.dash-scratch/');
+      await ensureGitExcluded(repo, '.dash-scratch/');
       expect(fs.readFileSync(exclude, 'utf8').match(/^\.dash-scratch\/$/gm)).toHaveLength(1);
     } finally {
       git(repo, 'worktree', 'remove', '--force', wt);
@@ -215,6 +215,6 @@ describe('ensureExcluded', () => {
   });
 
   it('throws outside a repository', async () => {
-    await expect(ensureExcluded(plain, 'x')).rejects.toThrow();
+    await expect(ensureGitExcluded(plain, 'x')).rejects.toThrow();
   });
 });

@@ -252,7 +252,7 @@ export async function getGitStatus(cwd: string): Promise<GitStatus> {
   };
 }
 
-/** `getUpstream`, read again only when the branch or its upstream's name changes. */
+/** `getGitUpstream`, read again only when the branch or its upstream's name changes. */
 async function getUpstreamMemo(
   cwd: string,
   branch: string,
@@ -261,7 +261,7 @@ async function getUpstreamMemo(
   const key = `${branch}\0${upstreamName ?? ''}`;
   const memo = upstreamMemo.get(cwd);
   if (memo?.key === key) return memo.upstream;
-  const upstream = await getUpstream(cwd, branch);
+  const upstream = await getGitUpstream(cwd, branch);
   remember(upstreamMemo, cwd, { key, upstream });
   return upstream;
 }
@@ -270,7 +270,7 @@ async function getUpstreamMemo(
  * The remote branch `branch` tracks (`origin` + `feat/x`), or null when it
  * tracks none, or a local branch (remote `.`).
  */
-export async function getUpstream(cwd: string, branch: string): Promise<GitUpstream | null> {
+export async function getGitUpstream(cwd: string, branch: string): Promise<GitUpstream | null> {
   try {
     const out = await git(cwd, [
       'for-each-ref',

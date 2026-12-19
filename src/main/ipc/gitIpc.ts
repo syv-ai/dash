@@ -5,7 +5,7 @@ import { implement } from './implement';
 import { randomBytes } from 'crypto';
 import {
   addToGitignore,
-  commitStreamed,
+  streamGitCommit,
   detectRepo,
   discardFiles,
   fetchAndListBranches,
@@ -19,9 +19,9 @@ import {
   listKnownBranches,
   pushBranch,
   remoteBranchExists,
-  stageAll,
+  stageAllChanges,
   stageFiles,
-  unstageAll,
+  unstageAllChanges,
   unstageFiles,
 } from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
@@ -51,9 +51,9 @@ export function registerGitIpc(): void {
     'git:getUpstreamCommits': (_event, cwd) => getUpstreamCommits(cwd),
     'git:index': async (_event, { cwd, op, paths }) => {
       if (op === 'stage') {
-        await (paths === 'all' ? stageAll(cwd) : stageFiles(cwd, paths));
+        await (paths === 'all' ? stageAllChanges(cwd) : stageFiles(cwd, paths));
       } else {
-        await (paths === 'all' ? unstageAll(cwd) : unstageFiles(cwd, paths));
+        await (paths === 'all' ? unstageAllChanges(cwd) : unstageFiles(cwd, paths));
       }
     },
     'git:discardFiles': (_event, args) => discardFiles(args.cwd, args.filePaths),
@@ -61,7 +61,7 @@ export function registerGitIpc(): void {
     'git:commitStart': (event, args) => {
       const requestId = randomBytes(8).toString('hex');
       const wc = event.sender;
-      const commit = commitStreamed(
+      const commit = streamGitCommit(
         args.cwd,
         args.message,
         { allowEmpty: args.allowEmpty },

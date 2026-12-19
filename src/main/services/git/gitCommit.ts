@@ -10,7 +10,7 @@ import type { CommitClose, HookEvent } from '@shared/git';
  * Spawn `git commit` and stream parsed pre-commit/prek events. Returns a
  * cancel (the process tree); `onClose` runs once after the child exits.
  */
-export function commitStreamed(
+export function streamGitCommit(
   cwd: string,
   message: string,
   options: { allowEmpty?: boolean },
@@ -77,7 +77,7 @@ export async function pushBranch(cwd: string): Promise<void> {
  * commit): `sha` is a strict ancestor of HEAD. False when HEAD is `sha`,
  * behind it, elsewhere, or when `sha` isn't in the local repo.
  */
-export async function hasMovedPast(cwd: string, sha: string): Promise<boolean> {
+export async function headHasMovedPast(cwd: string, sha: string): Promise<boolean> {
   try {
     const head = (await git(cwd, ['rev-parse', 'HEAD'])).trim();
     if (head === sha) return false;
@@ -90,7 +90,7 @@ export async function hasMovedPast(cwd: string, sha: string): Promise<boolean> {
 
 /** Whether a remote-tracking branch holds `sha` (it was pushed, as far as
  *  the last fetch knows). */
-export async function isOnRemote(cwd: string, sha: string): Promise<boolean> {
+export async function isCommitOnRemote(cwd: string, sha: string): Promise<boolean> {
   try {
     return (await git(cwd, ['branch', '-r', '--contains', sha])).trim() !== '';
   } catch {

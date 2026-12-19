@@ -6,9 +6,9 @@ import {
   getGithubFailedChecks,
   getGithubIssue,
   getGithubPullRequestsFrom,
-  githubCliStatus,
-  githubCommitAuthorUrl,
-  githubPullRequestHead,
+  getGithubCliStatus,
+  getGithubCommitAuthorUrl,
+  getGithubPullRequestHead,
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,
@@ -65,7 +65,7 @@ const expire = () => vi.setSystemTime(Date.now() + 60_000);
 const statusOn = (end: End, host: string | null = null) => {
   fake.end = end;
   expire();
-  return githubCliStatus(host);
+  return getGithubCliStatus(host);
 };
 
 beforeAll(() => vi.useFakeTimers({ toFake: ['Date'] }));
@@ -77,7 +77,7 @@ beforeEach(() => {
   expire();
 });
 
-describe('githubCliStatus', () => {
+describe('getGithubCliStatus', () => {
   it('asks gh for its stored token, not GitHub, and never reads it', async () => {
     expect(await statusOn({ exit: 0 })).toBe('signed-in');
     expect(fake.calls.at(-1)).toEqual({ cmd: 'gh', args: ['auth', 'token'], stdio: 'ignore' });
@@ -101,21 +101,21 @@ describe('githubCliStatus', () => {
 
   it('checks once per host while its answer is fresh', async () => {
     fake.end = { exit: 1 };
-    const [a, b] = await Promise.all([githubCliStatus(), githubCliStatus()]);
-    expect(await githubCliStatus()).toBe('signed-out');
+    const [a, b] = await Promise.all([getGithubCliStatus(), getGithubCliStatus()]);
+    expect(await getGithubCliStatus()).toBe('signed-out');
     expect([a, b]).toEqual(['signed-out', 'signed-out']);
-    await githubCliStatus('ghe.corp.example');
+    await getGithubCliStatus('ghe.corp.example');
     expect(fake.calls).toHaveLength(2);
   });
 
   it('checks again once its answer is older than the PR poll', async () => {
     fake.end = { exit: 1 };
-    await githubCliStatus();
+    await getGithubCliStatus();
     vi.setSystemTime(Date.now() + 29_000);
-    await githubCliStatus();
+    await getGithubCliStatus();
     expect(fake.calls).toHaveLength(1);
     vi.setSystemTime(Date.now() + 2_000);
-    await githubCliStatus();
+    await getGithubCliStatus();
     expect(fake.calls).toHaveLength(2);
   });
 });
@@ -123,12 +123,12 @@ describe('githubCliStatus', () => {
 describe('checkGithubAvailableAfresh', () => {
   it("answers afresh, the TTL notwithstanding, and every host's check with it", async () => {
     fake.end = { exit: 1 };
-    expect(await githubCliStatus()).toBe('signed-out');
-    expect(await githubCliStatus('ghe.corp.example')).toBe('signed-out');
+    expect(await getGithubCliStatus()).toBe('signed-out');
+    expect(await getGithubCliStatus('ghe.corp.example')).toBe('signed-out');
     // Signed in in a terminal, a moment later.
     fake.end = { exit: 0 };
     expect(await checkGithubAvailableAfresh()).toBe(true);
-    expect(await githubCliStatus('ghe.corp.example')).toBe('signed-in');
+    expect(await getGithubCliStatus('ghe.corp.example')).toBe('signed-in');
     expect(fake.calls).toHaveLength(4);
   });
 });
@@ -254,7 +254,7 @@ describe('GitHub pull requests', () => {
       'gh pr view 3': JSON.stringify({ headRefName: 'feat/x', isCrossRepository: true }),
       'gh pr view 4': JSON.stringify({}),
     });
-    expect(await githubPullRequestHead('/repo', 3)).toEqual({
+    expect(await getGithubPullRequestHead('/repo', 3)).toEqual({
       headRefName: 'feat/x',
       fromFork: true,
     });
@@ -266,16 +266,16 @@ describe('GitHub pull requests', () => {
       '--json',
       'headRefName,isCrossRepository',
     ]);
-    await expect(githubPullRequestHead('/repo', 4)).rejects.toThrow(
+    await expect(getGithubPullRequestHead('/repo', 4)).rejects.toThrow(
       'gh names no head branch for PR #4',
     );
   });
 
   it("reads a commit author's profile, null when GitHub matched none", async () => {
     answering({ 'gh api repos/{owner}/{repo}/commits/abc': 'https://github.com/ada\n' });
-    expect(await githubCommitAuthorUrl('/repo', 'abc')).toBe('https://github.com/ada');
+    expect(await getGithubCommitAuthorUrl('/repo', 'abc')).toBe('https://github.com/ada');
     answering({});
-    expect(await githubCommitAuthorUrl('/repo', 'abc')).toBeNull();
+    expect(await getGithubCommitAuthorUrl('/repo', 'abc')).toBeNull();
   });
 
   it("fetches a same-repo PR's branch from origin and a fork's from its pull ref", async () => {

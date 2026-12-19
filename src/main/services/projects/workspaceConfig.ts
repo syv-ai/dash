@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { IpcError } from '@main/utils/errors';
-import { ensureExcluded, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
+import { ensureGitExcluded, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
 import {
@@ -189,7 +189,7 @@ export async function saveLocalTaskDefaults(
 ): Promise<void> {
   writeLocalTaskDefaults(projectPath, patch);
   // Best effort: a folder that isn't a repository has nothing to commit it to.
-  await ensureExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
+  await ensureGitExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
 }
 
 /** Write `.dash/config.json`, keeping keys Dash doesn't model; only taskDefaults

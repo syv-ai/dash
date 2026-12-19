@@ -46,7 +46,7 @@ export async function getOriginUrl(cwd: string): Promise<string | null> {
  * Add `entry` to the repository's private `.git/info/exclude` (shared by all
  * of its worktrees). Idempotent; throws when `cwd` is not in a repository.
  */
-export async function ensureExcluded(cwd: string, entry: string): Promise<void> {
+export async function ensureGitExcluded(cwd: string, entry: string): Promise<void> {
   const common = (await git(cwd, ['rev-parse', '--git-common-dir'])).trim();
   const gitDir = isAbsolute(common) ? common : join(cwd, common);
   const infoDir = join(gitDir, 'info');

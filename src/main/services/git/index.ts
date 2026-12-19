@@ -18,21 +18,21 @@ export {
   remoteBranchExists,
   updateBranchToRemote,
 } from './gitBranches';
-export { commitStreamed, hasMovedPast, isOnRemote, pushBranch } from './gitCommit';
+export { streamGitCommit, headHasMovedPast, isCommitOnRemote, pushBranch } from './gitCommit';
 export {
   addToGitignore,
   discardFiles,
-  stageAll,
+  stageAllChanges,
   stageFiles,
-  unstageAll,
+  unstageAllChanges,
   unstageFiles,
 } from './gitIndex';
 export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export { gitStderr } from './gitStderr';
 export { GitPresenceWatcher } from './GitPresenceWatcher';
-export { detectRepo, ensureExcluded, getOriginUrl, initGitRepo } from './gitRepo';
+export { detectRepo, ensureGitExcluded, getOriginUrl, initGitRepo } from './gitRepo';
 export type { GitDetection } from './gitRepo';
-export { getGitStatus, getUpstream, getUpstreamCommits } from './gitStatus';
+export { getGitStatus, getGitUpstream, getUpstreamCommits } from './gitStatus';
 export {
   checkoutVsHead,
   ensureCommits,
@@ -51,7 +51,7 @@ export type { RunGit } from './localCommits';
 export { listDirectoryEntries, listPlainFolder } from './plainFolder';
 export { listCommitTree, listWorkingTree } from './repoListing';
 export { RemoteError, remoteFailure } from './remoteFailure';
-export { blameAt, showAtRevision, showStaged } from './revisionFiles';
+export { blameFileAt, readFileAtRevision, readStagedFile } from './revisionFiles';
 export { workingTreeWatcher } from './WorkingTreeWatcher';
 
 /** Close the git host and the page-held git watches (quit). */

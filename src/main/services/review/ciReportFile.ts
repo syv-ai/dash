@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { ensureExcluded } from '@main/services/git';
+import { ensureGitExcluded } from '@main/services/git';
 import { buildCiReport, ciReportPointer } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
 
@@ -22,7 +22,7 @@ export async function writeCiReport(
   if (checks.length === 0) return null;
   const dir = path.join(ctx.cwd, CI_REPORT_DIR);
   await fs.mkdir(dir, { recursive: true });
-  await ensureExcluded(ctx.cwd, `${CI_REPORT_DIR}/`).catch(() => {});
+  await ensureGitExcluded(ctx.cwd, `${CI_REPORT_DIR}/`).catch(() => {});
   const file = path.join(dir, `ci-pr-${pr.number}.md`);
   await fs.writeFile(file, buildCiReport(pr, checks), 'utf-8');
   return { prompt: ciReportPointer(pr.number, file, checks), file };

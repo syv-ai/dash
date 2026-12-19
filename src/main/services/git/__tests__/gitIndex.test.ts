@@ -6,9 +6,9 @@ import * as path from 'path';
 import {
   addToGitignore,
   discardFiles,
-  stageAll,
+  stageAllChanges,
   stageFiles,
-  unstageAll,
+  unstageAllChanges,
   unstageFiles,
 } from '../gitIndex';
 
@@ -64,9 +64,9 @@ describe('stage and unstage', () => {
     write('a.txt', 'a2\n');
     write('new.txt', 'n\n');
     try {
-      await stageAll(repo);
+      await stageAllChanges(repo);
       expect(status()).toEqual(['M  a.txt', 'A  new.txt']);
-      await unstageAll(repo);
+      await unstageAllChanges(repo);
       expect(status()).toEqual([' M a.txt', '?? new.txt']);
     } finally {
       reset();

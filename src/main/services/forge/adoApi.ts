@@ -176,7 +176,7 @@ export async function hasAdoCredential(access: AdoAccess): Promise<boolean> {
 }
 
 /** The tenant the Azure CLI signs in to for `access`'s organization, or null when it names none. */
-export function adoTenantOf(access: Pick<AdoAccess, 'organizationUrl'>): Promise<string | null> {
+export function getAdoTenant(access: Pick<AdoAccess, 'organizationUrl'>): Promise<string | null> {
   return orgTenant(access.organizationUrl);
 }
 

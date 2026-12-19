@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { commitStreamed } from '../gitCommit';
+import { streamGitCommit } from '../gitCommit';
 import { stageFiles, unstageFiles } from '../gitIndex';
 import { getGitStatus } from '../gitStatus';
 
@@ -31,7 +31,7 @@ beforeAll(() => {
   git(remote, 'add', 'a.txt');
   git(remote, 'commit', '-q', '-m', 'base');
   git(root, 'clone', '-q', remote, clone);
-  // commitStreamed's commits carry no `-c` identity, and a fresh machine (a CI
+  // streamGitCommit's commits carry no `-c` identity, and a fresh machine (a CI
   // runner) has none in its global config.
   git(clone, 'config', 'user.name', 't');
   git(clone, 'config', 'user.email', 't@t');
@@ -175,7 +175,7 @@ describe('an empty file list is no file, never all', () => {
   });
 });
 
-describe('commitStreamed', () => {
+describe('streamGitCommit', () => {
   it("runs the repo's hooks without the reads' lock and refresh settings", async () => {
     const seen = path.join(root, 'hook-env');
     const hook = path.join(clone, '.git', 'hooks', 'pre-commit');
@@ -187,7 +187,7 @@ describe('commitStreamed', () => {
     try {
       await getGitStatus(clone);
       const exit = await new Promise<number | null>((resolve) =>
-        commitStreamed(
+        streamGitCommit(
           clone,
           'hooked',
           { allowEmpty: true },

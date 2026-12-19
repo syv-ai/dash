@@ -23,7 +23,7 @@ const execFileAsync = promisify(execFile);
 
 const TIMEOUT_MS = 15_000;
 
-/** Whether `gh` can act for the person (see `githubCliStatus`). */
+/** Whether `gh` can act for the person (see `getGithubCliStatus`). */
 export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
 
 /** How long a login check answers for its host: the PR poll's period, so a
@@ -62,14 +62,14 @@ function ghLogin(args: string[]): Promise<GhCliStatus> {
 }
 
 /**
- * Whether gh has a login for its default host: `githubCliStatus`'s answer, so the
+ * Whether gh has a login for its default host: `getGithubCliStatus`'s answer, so the
  * New-task dialog and the PR offers agree. Asked at boot and when the person
  * says they signed in, so never from the cache, and every host's check is
  * forgotten: the PR listings asked next may be another host's.
  */
 export async function checkGithubAvailableAfresh(): Promise<boolean> {
   cliChecks.clear();
-  return (await githubCliStatus()) === 'signed-in';
+  return (await getGithubCliStatus()) === 'signed-in';
 }
 
 /**
@@ -83,7 +83,7 @@ export async function checkGithubAvailableAfresh(): Promise<boolean> {
  * failed lookup), and a gh older than 2.17, which has no `auth token`,
  * reads as signed out. One check per host per `CLI_STATUS_TTL_MS`.
  */
-export function githubCliStatus(host: string | null = null): Promise<GhCliStatus> {
+export function getGithubCliStatus(host: string | null = null): Promise<GhCliStatus> {
   const key = host ?? '';
   const held = cliChecks.get(key);
   if (held && Date.now() - held.at < CLI_STATUS_TTL_MS) return held.status;
@@ -93,7 +93,7 @@ export function githubCliStatus(host: string | null = null): Promise<GhCliStatus
 }
 
 /** A commit author's GitHub profile as GitHub matched it from the email, or null. */
-export async function githubCommitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
+export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
   const { stdout } = await execFileAsync(
     'gh',
     ['api', `repos/{owner}/{repo}/commits/${sha}`, '--jq', '.author.html_url // ""'],
@@ -208,7 +208,7 @@ export async function listGithubPullRequests(cwd: string): Promise<PullRequest[]
 }
 
 /** Where PR `prNumber`'s head is, as gh tells it: its branch, and whether that's in a fork. */
-export async function githubPullRequestHead(
+export async function getGithubPullRequestHead(
   cwd: string,
   prNumber: number,
 ): Promise<{ headRefName: string; fromFork: boolean }> {

@@ -4,7 +4,7 @@ import { IpcError } from './validate';
 import { DatabaseService } from '@main/db';
 import {
   connectionConfigService,
-  adoTenantOf,
+  getAdoTenant,
   forgetAdoCliAnswers,
   hasAdoCredential,
   searchAdoWorkItems,
@@ -29,7 +29,7 @@ export function registerAdoIpc(): void {
 
     'ado:azTenant': async (_event, projectId) => {
       const access = accessOf(projectId);
-      return access?.auth.kind === 'az' ? await adoTenantOf(access) : null;
+      return access?.auth.kind === 'az' ? await getAdoTenant(access) : null;
     },
 
     'ado:testConnection': async (_event, config, projectId) => {
