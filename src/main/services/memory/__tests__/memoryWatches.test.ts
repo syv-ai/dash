@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+  memoryWatchCount,
   startMemoryWatches,
   stopAllMemoryWatches,
   syncMemoryWatches,
@@ -144,6 +145,37 @@ describe('memoryWatches', { timeout: 20_000 }, () => {
     const a = await project('a');
     await syncMemoryWatches([a]);
     expect(watchedMemoryDir('a')).toBeUndefined();
+  });
+
+  it('counts the projects watched', async () => {
+    const a = await project('a');
+    const b = await project('b');
+    await watch([a, b]);
+    expect(memoryWatchCount()).toBe(2);
+    await syncMemoryWatches([b]);
+    expect(memoryWatchCount()).toBe(1);
+  });
+
+  it('opens no watch when stopped while a memory folder resolves', async () => {
+    const a = await project('a');
+    const started = watch([a]);
+    stopAllMemoryWatches();
+    await started;
+    expect(memoryWatchCount()).toBe(0);
+    expect(watchedMemoryDir('a')).toBeUndefined();
+  });
+
+  it('closes every watch at stop, and a later sync opens none', async () => {
+    const a = await project('a');
+    fs.mkdirSync(a.dir, { recursive: true });
+    await watch([a]);
+    stopAllMemoryWatches();
+    expect(memoryWatchCount()).toBe(0);
+    await syncMemoryWatches([a]);
+    expect(memoryWatchCount()).toBe(0);
+    fs.writeFileSync(path.join(a.dir, 'after-stop.md'), 'x');
+    await quiet();
+    expect(seen).toEqual([]);
   });
 });
 

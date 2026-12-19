@@ -194,4 +194,20 @@ describe('portsConfigWatcher lifecycle', () => {
     retirePortsConfigWatch('tC');
     retirePortsConfigWatch('tC');
   }, 15_000);
+
+  it('closes every watch at stop', async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    watchPortsConfig('tF', worktree);
+    watchPortsConfig('tG', worktree);
+    stopPortsConfigWatches();
+
+    const heard: string[] = [];
+    const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
+    events.on('ports:config', handler);
+    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
+    await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
+    events.off('ports:config', handler);
+    expect(heard).toEqual([]);
+  }, 15_000);
 });

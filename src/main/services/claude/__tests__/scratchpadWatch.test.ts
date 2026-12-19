@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { noteScratchpad, readTaskScratchpad, taskScratchpadDir } from '../scratchpadWatch';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  noteScratchpad,
+  readTaskScratchpad,
+  stopScratchpadWatches,
+  taskScratchpadDir,
+  unwatchTaskScratchpad,
+  watchTaskScratchpad,
+} from '../scratchpadWatch';
 
 const { sent, tasks } = vi.hoisted(() => ({
   sent: [] as unknown[][],
@@ -76,5 +83,96 @@ describe('scratchpadWatch', () => {
       process.env.CLAUDE_CONFIG_DIR = was;
       rmSync(config, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the scratchpad watch', { timeout: 20_000 }, () => {
+  let root: string;
+  const told = (taskId: string) =>
+    sent.filter(([, p]) => (p as { taskId: string }).taskId === taskId).length;
+  /** Longer than the debounce: a change that was going to be told has been. */
+  const quiet = () => new Promise((r) => setTimeout(r, 600));
+  /** Write into `dir` until `taskId` is told: a watch just armed can miss the first event. */
+  async function writeUntilTold(taskId: string, dir: string): Promise<void> {
+    const start = Date.now();
+    while (told(taskId) === 0) {
+      if (Date.now() - start > 15_000) throw new Error('timed out');
+      writeFileSync(path.join(dir, `f${Date.now()}`), 'x');
+      await quiet();
+    }
+  }
+  /** A real scratchpad folder, named to the task by a payload, then the sent log cleared. */
+  function named(taskId: string, name: string): string {
+    const dir = path.join(root, name, 'scratchpad');
+    mkdirSync(dir, { recursive: true });
+    tasks[taskId] = { path: '/r', sessionId: null };
+    noteScratchpad(taskId, { session_id: name, scratchpad_dir: dir });
+    sent.length = 0;
+    return dir;
+  }
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'dash-scratch-')));
+    sent.length = 0;
+  });
+  afterEach(() => {
+    stopScratchpadWatches();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('tells the renderer of a file written in the watched scratchpad', async () => {
+    const dir = named('w1', 's1');
+    watchTaskScratchpad('w1');
+    await writeUntilTold('w1', dir);
+    expect(sent[0]).toEqual(['agent:scratchpadChanged', { taskId: 'w1' }]);
+  });
+
+  it('tells nothing once unwatched', async () => {
+    const dir = named('w2', 's2');
+    watchTaskScratchpad('w2');
+    unwatchTaskScratchpad('w2');
+    unwatchTaskScratchpad('w2');
+    writeFileSync(path.join(dir, 'a'), 'x');
+    await quiet();
+    expect(told('w2')).toBe(0);
+  });
+
+  it('moves the watch to the folder a later payload names', async () => {
+    const first = named('w3', 's3a');
+    watchTaskScratchpad('w3');
+    const second = path.join(root, 's3b', 'scratchpad');
+    mkdirSync(second, { recursive: true });
+    noteScratchpad('w3', { session_id: 's3b', scratchpad_dir: second });
+    expect(told('w3')).toBe(1);
+    // FSEvents can replay the new folder's creation to its fresh watch.
+    await quiet();
+    sent.length = 0;
+    writeFileSync(path.join(first, 'old'), 'x');
+    await quiet();
+    expect(told('w3')).toBe(0);
+    await writeUntilTold('w3', second);
+  });
+
+  it('closes every watch at stop', async () => {
+    const a = named('w4', 's4');
+    const b = named('w5', 's5');
+    watchTaskScratchpad('w4');
+    watchTaskScratchpad('w5');
+    stopScratchpadWatches();
+    writeFileSync(path.join(a, 'a'), 'x');
+    writeFileSync(path.join(b, 'b'), 'x');
+    await quiet();
+    expect(sent).toEqual([]);
+  });
+
+  it('a task with no session watches nothing until one is named', async () => {
+    tasks.w6 = { path: '/r', sessionId: null };
+    watchTaskScratchpad('w6');
+    const dir = path.join(root, 's6', 'scratchpad');
+    mkdirSync(dir, { recursive: true });
+    noteScratchpad('w6', { session_id: 's6', scratchpad_dir: dir });
+    expect(told('w6')).toBe(1);
+    sent.length = 0;
+    await writeUntilTold('w6', dir);
   });
 });

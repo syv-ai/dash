@@ -33,6 +33,7 @@ import {
   stopWorkingTreeWatches,
   unwatchWorkingTree,
   watchWorkingTree,
+  workingTreeWatchCount,
 } from '../workingTreeWatcher';
 
 const cwd = os.tmpdir();
@@ -102,6 +103,18 @@ describe('workingTreeWatcher', () => {
     unwatchWorkingTree(cwd);
     expect(watches[0]!.watcher.close).toHaveBeenCalled();
     watches[0]!.listener('rename', 'a');
+    settle();
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  it('counts the folders watched, and closes every one at stop', () => {
+    watchWorkingTree(cwd);
+    watchWorkingTree(process.cwd());
+    expect(workingTreeWatchCount()).toBe(2);
+    stopWorkingTreeWatches();
+    expect(workingTreeWatchCount()).toBe(0);
+    for (const w of treeWatches()) expect(w.watcher.close).toHaveBeenCalled();
+    treeWatches()[0]!.listener('rename', 'a');
     settle();
     expect(broadcast).not.toHaveBeenCalled();
   });
