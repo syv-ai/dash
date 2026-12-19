@@ -6,11 +6,16 @@ import { devMemoryContract } from './devMemory';
 import { eventsContract } from './events';
 import { githubContract } from './github';
 import { linksContract } from './links';
+import { memoryContract } from './memory';
+import { portsContract } from './ports';
+import { serviceContract } from './service';
 import { settingsContract } from './settings';
 import { systemHealthContract } from './systemHealth';
 import { telemetryContract } from './telemetry';
 import { tokenStatsContract } from './tokenStats';
 import { watchContract } from './watch';
+import { wizardContract } from './wizard';
+import { workspaceConfigContract } from './workspaceConfig';
 
 // Values for main, which parses with the schemas; the renderer, the preload and
 // src/types import types only, so no zod reaches the renderer's bundle.
@@ -24,11 +29,16 @@ export const contract = {
   ...eventsContract,
   ...githubContract,
   ...linksContract,
+  ...memoryContract,
+  ...portsContract,
+  ...serviceContract,
   ...settingsContract,
   ...systemHealthContract,
   ...telemetryContract,
   ...tokenStatsContract,
   ...watchContract,
+  ...wizardContract,
+  ...workspaceConfigContract,
 };
 
 export type Contract = typeof contract;
@@ -49,11 +59,16 @@ export {
   eventsContract,
   githubContract,
   linksContract,
+  memoryContract,
+  portsContract,
+  serviceContract,
   settingsContract,
   systemHealthContract,
   telemetryContract,
   tokenStatsContract,
   watchContract,
+  wizardContract,
+  workspaceConfigContract,
 };
 export { mainSettingSchemas } from './settings';
 export type { WatchKind, WatchTopic } from './watch';
