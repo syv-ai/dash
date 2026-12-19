@@ -173,7 +173,8 @@ export function createLayout() {
   // A change of `expanded` that came before the task sidebar's panel
   // mounted (a task selected from the project page): planned once it has.
   let planOnMount = false;
-  let cancelExpandPlan = () => {};
+  // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
+  let cancelExpandPlan: () => boolean = () => false;
 
   // The left sidebar's extent: the motion reads its panel's end layout in px
   // from the shell's width (the panel's own px is mid-transition).
@@ -263,7 +264,7 @@ export function createLayout() {
     });
   };
 
-  // Expanding again keeps a `pendingClose` editor.
+  // A `pendingClose` editor shown again (expanded) stays open.
   const settleClose = () => {
     const cwd = pendingClose;
     pendingClose = null;
@@ -293,8 +294,10 @@ export function createLayout() {
   // whichever task is open; only the user's own expand lends it and their
   // own narrowing gives it back.
   const planExpanded = (expanded: boolean, lands = false) => {
-    cancelExpandPlan();
-    cancelExpandPlan = () => {};
+    // A plan dropped before its move leaves the panel at the width of the
+    // layout it was leaving, which is this plan's own: not the one to keep.
+    const unmoved = cancelExpandPlan();
+    cancelExpandPlan = () => false;
     const panel = inspector;
     const left = sidebarPanel.current;
     // No task: its sidebar unmounts with this render; nothing to plan on it.
@@ -316,7 +319,7 @@ export function createLayout() {
     const freedPct = collapseLeft
       ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100
       : lentPct;
-    if (!collapsed) {
+    if (!collapsed && !unmoved) {
       // The expanded width is kept without the room the left sidebar lent it.
       saveInspectorWidth(
         expanded ? 'narrow' : 'expanded',
@@ -392,7 +395,9 @@ export function createLayout() {
         listPct = (listPx / (panel.getSize().inPixels - SIDEBAR_GUTTER_PX)) * 100;
       }
     }
-    if (expanded) pendingClose = null;
+    // A close superseded mid-ease (a switch to an expanded task) still
+    // closes; an editor expanded again isn't hidden, so it stays.
+    if (expanded) settleClose();
     if (width === null) {
       // Narrow behind a collapsed task sidebar: the left sidebar comes back
       // on its own, through the planned motion so its content fades in at
@@ -667,7 +672,7 @@ export function createLayout() {
       inspector = handle;
       if (!handle) {
         cancelExpandPlan();
-        cancelExpandPlan = () => {};
+        cancelExpandPlan = () => false;
         motion.stop();
         return;
       }

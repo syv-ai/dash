@@ -34,8 +34,9 @@ export interface MotionPlan {
 export interface PlannedMotion {
   /** Runs `plan`, superseding the one running; returns its cancel. A plan
    *  superseded before its move lands it at once, without the ease, so a
-   *  quick second toggle never loses the first. Its own cancel drops it. */
-  run(plan: MotionPlan): () => void;
+   *  quick second toggle never loses the first. Its own cancel drops it,
+   *  and says whether that dropped a move still owed. */
+  run(plan: MotionPlan): () => boolean;
   /** Moves the panels at once, at no ease (a task switch): supersedes
    *  the running plan without landing the move it owes, which was for the
    *  layout being left. */
@@ -142,10 +143,12 @@ export function createPlannedMotion({
       if (plan.ready) cancelReady = plan.ready(settleThenEase);
       else settleThenEase();
       const cancel = () => {
+        const dropped = owed;
         owed = false;
         cancelReady();
         cancelSettle();
         clearTimeout(timer);
+        return dropped;
       };
       endRunning = (end) => {
         const wasOwed = owed;

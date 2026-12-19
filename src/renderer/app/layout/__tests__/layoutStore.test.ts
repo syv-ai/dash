@@ -460,6 +460,34 @@ describe('a task switch', () => {
     expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
   });
 
+  it("during the held layout of the user's own expand, to a narrow task: the unmoved panel is not kept as the expanded width", async () => {
+    pendingLoad();
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    openFile();
+    expect(state().motionPhase).toBe('held');
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    expect(stored().expanded).toBeUndefined();
+  });
+
+  it("during the user's own close, to an expanded task: the closing editor is closed, not left hidden", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    useEditors.getState().open({ cwd: other.path, filePath: 'b.ts' });
+    mount();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(state().motion).toMatchObject({ to: 'narrow', phase: 'easing' });
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(state().expanded).toBe(true);
+    expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
+    expect(useEditors.getState().byCwd[other.path]).toMatchObject({ hidden: false });
+  });
+
   it("during the rail's terminal show: the show lands, and focuses no terminal of the task left", async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount({ inspectorCollapsed: true });
