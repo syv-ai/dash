@@ -9,6 +9,8 @@ One push to main is one release: CI tags `v<package.json version>` and refuses a
 
 A release that reaches main as a pull request is cut on its branch, as its last commit: the pull request's `version-check` fails without the notes file, and the merge is the push.
 
+A stack of pull requests reaches main as one release: cut it on the top branch, as its last commit, and land the stack on main in one push (merge each pull request into the branch below it, top down, ending with the bottom one into main; or retarget the top one to main and merge it alone). Merged one by one into main, every pull request but the top one fails `version-check`.
+
 ## 1. Pick the version
 
 Read `package.json`'s `version` and the lines in `release-notes/unreleased.md` (below its header). Propose the next version: minor (`0.25.0` → `0.26.0`) by default, patch only for a release of fixes alone. The user confirms it.
