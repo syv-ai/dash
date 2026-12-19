@@ -127,9 +127,12 @@ export function useCommentLayer(
     byFile,
     count,
     compose,
-    // Read each render: the pane renders again as its widget binds, a file
-    // loads or the preview toggles.
-    noteOnFile: binding.noteOnFile(),
+    // From this render's surface: the binding hears of a load or the preview
+    // only once the render is in the page.
+    noteOnFile:
+      enabled && editor && pane.isFileLoaded && !pane.previewing
+        ? () => binding.noteOnFile()?.()
+        : undefined,
     gutter: liveComments.length > 0,
     marks,
     overlay: (
