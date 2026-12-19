@@ -55,6 +55,15 @@ describe('implement', () => {
     expect([...listeners.keys()]).toEqual(['test:push']);
   });
 
+  it('throws at registration, registering nothing, when a channel has no handler', () => {
+    const contract = { 'test:ready': invoke([]), 'test:orphan': invoke([]) };
+    const partial = { 'test:ready': () => undefined } as unknown as Parameters<
+      typeof implement<typeof contract>
+    >[1];
+    expect(() => implement(contract, partial)).toThrow('no handler for test:orphan');
+    expect(answers.has('test:ready')).toBe(false);
+  });
+
   it("answers the handler's data, from the parsed arguments", async () => {
     expect(await call('test:count', ' abc ', 2)).toEqual({ success: true, data: 6 });
     expect(await call('test:count', 'ab')).toEqual({ success: true, data: 2 });
@@ -124,7 +133,7 @@ describe('implement', () => {
   // Last: these register again, over the handlers the tests above call.
   it('rejects handlers outside the contract', () => {
     // @ts-expect-error a channel with no handler
-    implement(testContract, { 'test:count': handlers['test:count'] });
+    expect(() => implement(testContract, { 'test:count': handlers['test:count'] })).toThrow();
     // @ts-expect-error a handler with no channel
     implement(testContract, { ...handlers, 'test:nope': () => 1 });
     // @ts-expect-error answers a string, not a number

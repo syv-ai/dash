@@ -315,7 +315,7 @@ describe('IPC channel set', () => {
   });
 
   it('names every invoke and send channel domain:name, in a known domain', () => {
-    const misnamed = [...sorted(rec.invoked), ...sorted(rec.sent)].filter(
+    const misnamed = Object.keys(contract).filter(
       (c) => !CHANNEL_NAME.test(c) || !DOMAINS.includes(domainOf(c)),
     );
     expect(misnamed).toEqual([]);

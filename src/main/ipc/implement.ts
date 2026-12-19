@@ -68,9 +68,16 @@ type AnyHandler = (event: IpcMainEvent | IpcMainInvokeEvent, ...args: unknown[])
 /**
  * Register a domain's channels: each parses its arguments with the contract's
  * schemas before its handler runs, and an invoke's data is answered as
- * `{ success: true, data }` (no `data` for none).
+ * `{ success: true, data }` (no `data` for none). Throws, registering nothing,
+ * when a channel has no handler.
  */
 export function implement<C extends Channels>(contract: C, handlers: Handlers<C>): void {
+  // The types demand every handler, but a cast or a spread of a partial table
+  // gets past them, and a missing one would only fail when first invoked.
+  const missing = Object.keys(contract).filter(
+    (channel) => typeof (handlers as Record<string, unknown>)[channel] !== 'function',
+  );
+  if (missing.length > 0) throw new Error(`implement: no handler for ${missing.join(', ')}`);
   for (const [channel, def] of Object.entries(contract)) {
     const handler = handlers[channel] as AnyHandler;
     if (def.kind === 'send') {

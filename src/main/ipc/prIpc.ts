@@ -15,7 +15,6 @@ import { knownProject } from './known';
 /** A project's PRs on GitHub or Azure DevOps: listing them, and starting or fixing a task on one. */
 export function registerPrIpc(): void {
   implement(prContract, {
-    /** The PRs from the branch checked out at `cwd` (see `prsForCheckout`). */
     'pr:forCheckout': async (_e, args) => {
       try {
         const project = knownProject({ id: args.projectId });
