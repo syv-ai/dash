@@ -62,7 +62,7 @@ describe('a note’s row', () => {
     expect(noteListing(stop!)).toEqual({ place: 'app.ts:12', text: 'Rename this' });
   });
 
-  it('names only its file for a note on the whole file, which leads the file’s notes', () => {
+  it('names a note on the whole file as on its file, leading the file’s notes', () => {
     const stops = scopeNotes(
       {
         'app.ts': [
@@ -76,7 +76,7 @@ describe('a note’s row', () => {
       ['f', 0],
       ['l', 1],
     ]);
-    expect(noteListing(stops[0]!).place).toBe('app.ts');
+    expect(noteListing(stops[0]!).place).toBe('app.ts (file)');
   });
 });
 

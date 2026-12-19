@@ -1,4 +1,5 @@
-import { isOnLines, isPrComment, sortLine } from '@shared/diffComments';
+import { isPrComment, sortLine } from '@shared/diffComments';
+import { commentPlace } from '@renderer/features/comments';
 import type { CiState, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
 import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { FileChange } from '@shared/git';
@@ -8,7 +9,6 @@ import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
 import { placeOrder, treeOrder, type NavStop } from '@renderer/features/files';
 import { plural } from '@renderer/lib';
-import { lineSpan } from '@shared/lineRange';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with
@@ -222,11 +222,8 @@ export function draftPlace(c: Pick<DiffComment, 'filePath'> & DiffCommentAnchor)
   dir: string;
 } {
   const slash = c.filePath.lastIndexOf('/');
-  const name = c.filePath.slice(slash + 1);
   return {
-    name: isOnLines(c)
-      ? `${name}:${lineSpan({ start: c.startLine, end: c.endLine })}`
-      : `${name} (file)`,
+    name: commentPlace(c, c.filePath.slice(slash + 1)),
     dir: slash > 0 ? c.filePath.slice(0, slash) : '',
   };
 }

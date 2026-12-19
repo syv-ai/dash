@@ -2,6 +2,7 @@ export { commentCountsByScope, commentScope, scopeLabel, viewOfScope } from './c
 export { useCommentsStore } from './commentsStore';
 export { commentsModule } from './module';
 export { cardWidth } from './cardWidth';
+export { commentPlace } from './commentPlace';
 export { mentionCandidates } from './mentions';
 export { buildAgentPrompt } from './agentPrompt';
 export type { PromptItem } from './agentPrompt';

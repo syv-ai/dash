@@ -3,7 +3,7 @@
 // File with the keys in it; ⌘↵ saves it with no lines and gives the keys back
 // to the code. Its bubble sits above line 1; ↑ from line 1 stops on it, Enter
 // opens its menu and Escape goes back. The file's row counts it, Go to…'s N
-// lists it by its file with no line, and Send to agent types `path (file):`
+// lists it as on its file, and Send to agent types `path (file):`
 // into the agent's prompt and marks it sent. cdp.mjs calls this after the
 // keyboard checks, on the fixture's first task, with no editor open; it
 // leaves it so.
@@ -160,8 +160,8 @@ export async function fileNoteChecks({ inPage, check, send }) {
   `);
   const base = at.path.slice(at.path.lastIndexOf('/') + 1);
   check(
-    listed.includes(`${TEXT}${base}`),
-    `fileNotes: Go to…'s N lists it by its file, with no line (${JSON.stringify({ base, listed })})`,
+    listed.includes(`${TEXT}${base} (file)`),
+    `fileNotes: Go to…'s N lists it as on its file (${JSON.stringify({ base, listed })})`,
   );
   await press(ENTER);
   await run(`await until(() => !goTo() && menu()?.contains(document.activeElement));`);

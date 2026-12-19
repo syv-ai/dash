@@ -1,5 +1,6 @@
 import { useCallback, useInsertionEffect, useRef } from 'react';
-import { isFileComment, sortLine, type DiffComment } from '@shared/diffComments';
+import { sortLine, type DiffComment } from '@shared/diffComments';
+import { commentPlace } from './commentPlace';
 import { basename } from '@shared/paths';
 import { placeOrder, type NavStop } from '@renderer/features/files';
 import type { Teardown } from '@renderer/platform';
@@ -27,12 +28,11 @@ export function scopeNotes(
     .sort(placeOrder);
 }
 
-/** A note's row: its file's name and line (`app.ts:12`; `app.ts` for one on
- *  the whole file), and its text's first line. */
+/** A note's row: its place after its file's name (`commentPlace`: `app.ts:12`,
+ *  `app.ts (file)`), and its text's first line. */
 export function noteListing(stop: NoteStop): { place: string; text: string } {
-  const name = basename(stop.path);
   return {
-    place: isFileComment(stop.note) ? name : `${name}:${stop.line}`,
+    place: commentPlace(stop.note, basename(stop.path)),
     text: stop.note.text.split('\n', 1)[0]!,
   };
 }

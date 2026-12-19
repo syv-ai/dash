@@ -1,7 +1,7 @@
 import { parsePrScope } from '@shared/prScope';
 import { isFileComment, isPrComment } from '@shared/diffComments';
 import type { DiffCommentAnchor, DiffCommentKind, DiffCommentLines } from '@shared/diffComments';
-import { lineSpan } from '@shared/lineRange';
+import { commentPlace } from './commentPlace';
 import { commitShortHash } from './commentScope';
 
 /**
@@ -105,14 +105,14 @@ export function buildCommentPrompt(args: BuildPromptArgs): string | null {
 
   const items = fileGroups.flatMap(([path, list]) =>
     list.map((c): PromptItem => {
-      if (isFileComment(c)) return { location: `${path} (file):${scopeSuffix(c)}`, body: c.text };
-      const lineRef = lineSpan({ start: c.startLine, end: c.endLine });
+      const location = `${commentPlace(c, path)}:${scopeSuffix(c)}`;
+      if (isFileComment(c)) return { location, body: c.text };
       // Only the open view's content lives in the model, so a code excerpt is
       // trustworthy only for current-file comments of the current scope.
       const enrich = path === currentFilePath && c.viewScope === currentScope ? currentFile : null;
       const code = enrich?.codeForId(c);
       return {
-        location: `${path}:${lineRef}:${scopeSuffix(c)}`,
+        location,
         code: enrich && code ? { language: enrich.language, text: code } : undefined,
         body: c.text,
       };

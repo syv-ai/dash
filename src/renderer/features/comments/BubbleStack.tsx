@@ -1,7 +1,7 @@
 import type { Shade } from './types';
 import { CommentBubble } from './CommentBubble';
-import { canDemote, canPromote, isFileComment, isMoved, isPrComment } from '@shared/diffComments';
-import { lineLabel } from '@renderer/lib';
+import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
+import { commentPlace } from './commentPlace';
 import type { DiffComment } from '@shared/diffComments';
 
 interface Props {
@@ -39,13 +39,12 @@ interface Props {
   onOpenMenu(comment: DiffComment): void;
 }
 
-const metaLabel = (c: DiffComment) =>
-  isFileComment(c) ? 'File' : lineLabel({ start: c.startLine, end: c.endLine });
-
 /** A stacked card's place: 'L15' ('File' on the whole file), or 'L15 — 2 of 3' in a stack. */
 export function bubbleMeta(comments: readonly DiffComment[], i: number): string {
   const c = comments[i]!;
-  return comments.length >= 2 ? `${metaLabel(c)} — ${i + 1} of ${comments.length}` : metaLabel(c);
+  return comments.length >= 2
+    ? `${commentPlace(c)} — ${i + 1} of ${comments.length}`
+    : commentPlace(c);
 }
 
 /** A vertical stack of one or more speech bubbles; only the bottom-most carries a tail. */
