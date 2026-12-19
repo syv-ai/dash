@@ -6,7 +6,7 @@ import {
   type WatchTopic,
 } from '@shared/ipc';
 import type {
-  ArgsOut,
+  ArgsIn,
   Contract,
   InvokeChannel as ContractInvokeChannel,
 } from '@shared/ipc/contracts';
@@ -16,9 +16,9 @@ import type { PortsServiceRequest } from '@shared/ports';
 
 type PortsServiceOp = PortsServiceRequest['op'];
 
-/** Each invoke channel's arguments, from the maps or the contract. */
+/** Each invoke channel's arguments as the caller sends them (a row reads them unparsed), from the maps or the contract. */
 type ArgsMap = { [C in InvokeChannel]: InvokeMap[C]['args'] } & {
-  [C in ContractInvokeChannel]: ArgsOut<Contract[C]>;
+  [C in ContractInvokeChannel]: ArgsIn<Contract[C]>;
 };
 
 type First<W> = W extends readonly [infer A, ...unknown[]] ? A : never;

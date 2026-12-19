@@ -107,6 +107,20 @@ describe('implement', () => {
     error.mockRestore();
   });
 
+  it('logs a send handler that throws or rejects, and keeps listening', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const boom = new Error('boom');
+    handlers['test:push'].mockImplementationOnce(() => {
+      throw boom;
+    });
+    handlers['test:push'].mockImplementationOnce(() => Promise.reject(boom));
+    listeners.get('test:push')!({} as IpcMainEvent, { on: true });
+    listeners.get('test:push')!({} as IpcMainEvent, { on: true });
+    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+    expect(error).toHaveBeenCalledWith('[ipc] test:push failed:', boom);
+    error.mockRestore();
+  });
+
   // Last: these register again, over the handlers the tests above call.
   it('rejects handlers outside the contract', () => {
     // @ts-expect-error a channel with no handler

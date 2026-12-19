@@ -1,5 +1,6 @@
 import { errorText } from '@renderer/lib';
 import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
+import type { ArgsIn, Contract, DataOf, InvokeChannel } from '@shared/ipc/contracts';
 import type { FixPage } from '@shared/fixPages';
 import type {
   IpcErrorCode,
@@ -48,6 +49,19 @@ export function unwrap<T>(response: IpcOk<T> | IpcFailureResponse): T {
   return response.data as T;
 }
 
+/** Invoke a channel and unwrap its answer: the data, or a thrown `IpcFailure`. */
+export async function request<C extends InvokeChannel>(
+  channel: C,
+  ...args: ArgsIn<Contract[C]>
+): Promise<DataOf<Contract[C]>> {
+  // TypeScript can't spread an argument tuple it only knows per channel, so the
+  // bridge is called untyped here; the signature above holds the caller to the contract.
+  const bridge = ipc() as unknown as {
+    invoke(channel: string, ...args: unknown[]): Promise<IpcResponse<unknown>>;
+  };
+  return unwrap(await bridge.invoke(channel, ...(args as unknown[]))) as DataOf<Contract[C]>;
+}
+
 /** What went wrong, to show: the message, and Dash's page for the fix when main named one. */
 export interface Problem {
   message: string;
@@ -67,7 +81,7 @@ export function problemOf(error: unknown): Problem {
  */
 export async function snapshot<K extends SnapshotEvent>(channel: K): Promise<MainEvents[K]> {
   // The bridge answers the union of every snapshot's payload; the channel names which.
-  return unwrap(await ipc().invoke('events:snapshot', channel)) as MainEvents[K];
+  return (await request('events:snapshot', channel)) as MainEvents[K];
 }
 
 /**

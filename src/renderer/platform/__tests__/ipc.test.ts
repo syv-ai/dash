@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bus, installElectronApiStub, ipc, IpcFailure, unwrap } from '../ipc';
+import { bus, installElectronApiStub, ipc, IpcFailure, request, unwrap } from '../ipc';
 
 type Handler = (...args: unknown[]) => void;
 
@@ -40,6 +40,24 @@ describe('unwrap', () => {
     expect(() => unwrap(failed)).toThrow(
       expect.objectContaining({ name: 'IpcFailure', message: 'no such task', code: 'NOT_FOUND' }),
     );
+  });
+});
+
+describe('request', () => {
+  it('invokes the channel with its arguments and answers the data', async () => {
+    const invoke = vi.fn(async () => ({ success: true, data: { files: [] } }));
+    (globalThis as unknown as { window: unknown }).window = { electronAPI: { invoke } };
+    expect(await request('agent:scratchpad', { taskId: 't1' })).toEqual({ files: [] });
+    expect(invoke).toHaveBeenCalledWith('agent:scratchpad', { taskId: 't1' });
+  });
+
+  it('throws the failure as an IpcFailure with its code', async () => {
+    const invoke = async () => ({ success: false, error: 'Unknown task', code: 'NOT_FOUND' });
+    (globalThis as unknown as { window: unknown }).window = { electronAPI: { invoke } };
+    await expect(request('agent:scratchpad', { taskId: 't1' })).rejects.toMatchObject({
+      name: 'IpcFailure',
+      code: 'NOT_FOUND',
+    });
   });
 });
 

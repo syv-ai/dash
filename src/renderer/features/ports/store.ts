@@ -11,6 +11,7 @@ import {
   createResource,
   createWatch,
   ipc,
+  request,
   toast,
   unwrap,
   type ShownState,
@@ -44,7 +45,7 @@ export const portsWatch = createWatch<string>({
   key: byTask,
   start: async (taskId) => {
     try {
-      unwrap(await ipc().invoke('watch:hold', { kind: 'ports', taskId }));
+      await request('watch:hold', { kind: 'ports', taskId });
     } catch (error) {
       // An unknown task (deleted meanwhile): nothing to watch, nothing to stop.
       console.warn('[ports] watch failed', taskId, error);

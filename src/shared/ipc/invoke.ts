@@ -25,8 +25,8 @@ import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
 
 /**
  * Every channel the renderer invokes and awaits that is not yet in the
- * contract (`./contract`), one interface per handler module (`main/ipc/<domain>Ipc.ts`). Main registers each with `handle`
- * (`main/ipc/handle.ts`), the preload exposes each as its `method`, and
+ * contract (`./contracts`), one interface per handler module
+ * (`main/ipc/<domain>Ipc.ts`). Main registers each with `handle` (`main/ipc/handle.ts`), the preload exposes each as its `method`, and
  * `InvokeBridge` (`./bridge`) derives `window.electronAPI` from it.
  */
 export interface InvokeMap

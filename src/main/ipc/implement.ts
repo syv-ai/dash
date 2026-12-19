@@ -58,6 +58,15 @@ export function listenChannel(
   });
 }
 
+/** Runs a send's handler at once; with no caller to answer, its throw or rejection is logged. */
+async function logged(channel: string, run: () => unknown): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    console.error(`[ipc] ${channel} failed:`, error);
+  }
+}
+
 type AnyHandler = (event: IpcMainEvent | IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
 /**
@@ -69,7 +78,11 @@ export function implement<C extends Channels>(contract: C, handlers: Handlers<C>
   for (const [channel, def] of Object.entries(contract)) {
     const handler = handlers[channel] as AnyHandler;
     if (def.kind === 'send') {
-      listenChannel(channel, def.args, (event, args) => void handler(event, ...args));
+      listenChannel(
+        channel,
+        def.args,
+        (event, args) => void logged(channel, () => handler(event, ...args)),
+      );
       continue;
     }
     handleChannel(channel, def.args, async (event, args) => {

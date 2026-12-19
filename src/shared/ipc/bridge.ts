@@ -35,7 +35,7 @@ export type SendBridge = {
   [C in SendChannel as SendMap[C]['method']]: SendMethod<C>;
 };
 
-/** The bridge by channel name, typed from the contract (`./contract`). */
+/** The bridge by channel name, typed from the contract (`./contracts`). */
 export interface ChannelBridge {
   invoke<C extends ContractInvoke>(
     channel: C,

@@ -7,7 +7,7 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
-import { createWatch, ipc, unwrap } from '@renderer/platform';
+import { createWatch, ipc, request } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -62,15 +62,12 @@ export const healthLive = createWatch<'popover'>({
     void ipc()
       .invoke('watch:hold', { kind: 'health' })
       .catch(() => {});
-    void ipc()
-      .invoke('systemHealth:history')
-      .then(unwrap)
-      .then(
-        (history) => {
-          if (open) useSystemHealthStore.getState().setHistory(history);
-        },
-        (error: unknown) => console.warn('[systemHealth] history failed', error),
-      );
+    void request('systemHealth:history').then(
+      (history) => {
+        if (open) useSystemHealthStore.getState().setHistory(history);
+      },
+      (error: unknown) => console.warn('[systemHealth] history failed', error),
+    );
     return () => {
       open = false;
       void ipc()
