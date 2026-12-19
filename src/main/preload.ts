@@ -1,19 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type {
-  ChannelBridge,
-  EventArgs,
-  InvokeBridge,
-  InvokeChannel,
-  InvokeMethod,
-  MainEvent,
-  Unsubscribe,
-} from '@shared/ipc';
+import type { EventArgs, IpcBridge, MainEvent, Unsubscribe } from '@shared/ipc';
 
 // The preload is sandboxed and unbundled, so it imports types only: it cannot
 // hold the contract's channel list, and `invoke`/`send` pass any `domain:name`
-// to main, which registers only the contract's. A method still in the maps is
-// named here as a literal the types check: one missing, extra or wired to
-// another channel fails to compile, as does an event missing from STATIC_EVENTS.
+// to main, which registers only the contract's. An event missing from
+// STATIC_EVENTS fails to compile.
 
 /** `domain:name`: anything else is refused before it reaches `ipcMain`. */
 const CHANNEL = /^[a-z][a-zA-Z]*:[a-z][a-zA-Z]*$/;
@@ -24,37 +15,10 @@ function named(channel: string): string {
 }
 
 const invoke = ((channel: string, ...args: unknown[]) =>
-  ipcRenderer.invoke(named(channel), ...args)) as ChannelBridge['invoke'];
+  ipcRenderer.invoke(named(channel), ...args)) as IpcBridge['invoke'];
 
 const send = ((channel: string, ...args: unknown[]) =>
-  ipcRenderer.send(named(channel), ...args)) as ChannelBridge['send'];
-
-/** The bridge method of an invoke channel. */
-const call = <C extends InvokeChannel>(channel: C) =>
-  ((...args: unknown[]) => ipcRenderer.invoke(channel, ...args)) as InvokeMethod<C>;
-
-const invokeMethods = {
-  // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
-  prForCheckout: call('pr:forCheckout'),
-  prListOpen: call('pr:listOpen'),
-  prPrepareBranch: call('pr:prepareBranch'),
-  prWriteCiReport: call('pr:writeCiReport'),
-  prReviewRelevant: call('prReview:relevant'),
-  prReviewLoad: call('prReview:load'),
-  prListProject: call('pr:listProject'),
-  prDetails: call('pr:details'),
-  prReviewSetResolved: call('prReview:setResolved'),
-  prReviewReact: call('prReview:react'),
-  prReviewSubmit: call('prReview:submit'),
-  prReviewReply: call('prReview:reply'),
-  prReviewReplyGeneral: call('prReview:replyGeneral'),
-  prReviewCheckout: call('prReview:checkout'),
-  prReviewSetMode: call('prReview:setMode'),
-  prReviewViewed: call('prReview:viewed'),
-  prReviewSetViewed: call('prReview:setViewed'),
-  prReviewGetSummary: call('prReview:getSummary'),
-  prReviewSetSummary: call('prReview:setSummary'),
-} satisfies InvokeBridge;
+  ipcRenderer.send(named(channel), ...args)) as IpcBridge['send'];
 
 // ── Events (main → renderer) ────────────────────────────────────────────────
 
@@ -139,7 +103,6 @@ const local = {
 };
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  ...invokeMethods,
   ...local,
   invoke,
   send,

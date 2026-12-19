@@ -9,7 +9,5 @@ export type {
   SnapshotEvent,
   Unsubscribe,
 } from './events';
-export type { InvokeChannel, InvokeMap } from './invoke';
-export type { Answer } from './contract';
 export type { WatchKind, WatchTopic } from './contracts';
-export type { ChannelBridge, InvokeBridge, InvokeMethod, IpcBridge } from './bridge';
+export type { IpcBridge } from './bridge';

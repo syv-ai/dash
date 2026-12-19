@@ -77,13 +77,13 @@ afterEach(() => resetWindow());
 
 describe('branchPrs', () => {
   it("looks a task's PRs up at its checkout, split into the current ones and all", async () => {
-    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7), pr(3, { current: false })])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(7), pr(3, { current: false })])));
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     expect(await branchPrs.refresh('t1')).toEqual({
       current: [pr(7)],
       all: [pr(7), pr(3, { current: false })],
     });
-    expect(api.prForCheckout).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1' });
+    expect(api['pr:forCheckout']).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1' });
   });
 
   // #132: the old sidebar poll asked the path it closed over.
@@ -92,19 +92,19 @@ describe('branchPrs', () => {
     await branchPrs.refresh('t1');
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { path: '/moved' })] } });
     await branchPrs.refresh('t1');
-    expect(asked(api.prForCheckout).map((a) => a.cwd)).toEqual(['/wt/t1', '/moved']);
+    expect(asked(api['pr:forCheckout']).map((a) => a.cwd)).toEqual(['/wt/t1', '/moved']);
   });
 
   it('asks nothing for a plain folder or a task that is gone: no PRs', async () => {
     const { branchPrs } = await fresh([proj('p1', { isGitRepo: false })], [task('t1', 'p1')]);
     expect(await branchPrs.refresh('t1')).toEqual({ current: [], all: [] });
     expect(await branchPrs.refresh('gone')).toEqual({ current: [], all: [] });
-    expect(api.prForCheckout).not.toHaveBeenCalled();
+    expect(api['pr:forCheckout']).not.toHaveBeenCalled();
   });
 
   it('an older lookup for a task does not overwrite a newer one; a failed one keeps the last', async () => {
     const older = deferred<unknown>();
-    api.prForCheckout = vi
+    api['pr:forCheckout'] = vi
       .fn()
       .mockImplementationOnce(() => older.promise)
       .mockResolvedValueOnce(ok([pr(7, { state: 'merged' })]))
@@ -124,18 +124,18 @@ describe('branchPrs', () => {
 describe('prCheckouts', () => {
   it('measures a checkout against the PR head, again when its own HEAD moves', async () => {
     const at = { atHead: true, ahead: 0, behind: 0 };
-    api.prReviewCheckout = vi.fn(() => Promise.resolve(ok(at)));
+    api['prReview:checkout'] = vi.fn(() => Promise.resolve(ok(at)));
     const { prCheckouts } = await fresh();
     const target = { cwd: '/wt/t1', head: 'h1', headSha: 's1' };
     expect(await prCheckouts.ensure(target)).toEqual({ cwd: '/wt/t1', head: 'h1', at });
     await prCheckouts.ensure(target);
-    expect(api.prReviewCheckout).toHaveBeenCalledExactlyOnceWith({ cwd: '/wt/t1', head: 'h1' });
+    expect(api['prReview:checkout']).toHaveBeenCalledExactlyOnceWith({ cwd: '/wt/t1', head: 'h1' });
     await prCheckouts.ensure({ ...target, headSha: 's2' });
-    expect(api.prReviewCheckout).toHaveBeenCalledTimes(2);
+    expect(api['prReview:checkout']).toHaveBeenCalledTimes(2);
   });
 
   it('a checkout that cannot be measured reads as not known, under its head', async () => {
-    api.prReviewCheckout = vi
+    api['prReview:checkout'] = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'no git' })
       .mockRejectedValueOnce(new Error('gone'));
@@ -155,7 +155,7 @@ describe('prCheckouts', () => {
 
 describe('prReviews', () => {
   it("is keyed by project and checkout: another project's same-numbered PR is not there", async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review(12, { title: 'X#12' }))));
+    api['prReview:load'] = vi.fn(() => Promise.resolve(ok(review(12, { title: 'X#12' }))));
     const { prReviews, reloadPrReview } = await fresh();
     await reloadPrReview({ projectId: 'pX', cwd: '/wt/tX', number: 12 });
     expect(prReviews.get({ projectId: 'pX', cwd: '/wt/tX', number: 12 }).data?.title).toBe('X#12');
@@ -164,7 +164,7 @@ describe('prReviews', () => {
 
   it('a reload under way is shared; a forced one supersedes it and answers for both', async () => {
     const older = deferred<unknown>();
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockImplementationOnce(() => older.promise)
       .mockResolvedValue(ok(review(4, { head: 'h2' })));
@@ -176,11 +176,11 @@ describe('prReviews', () => {
     older.resolve(ok(review(4)));
     expect(await first).toEqual({ ok: true, review: review(4, { head: 'h2' }) });
     expect(await forced).toEqual({ ok: true, review: review(4, { head: 'h2' }) });
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
+    expect(api['prReview:load']).toHaveBeenCalledTimes(2);
   });
 
   it('ensure fetches once; a failure is a value that names why, and the review stays', async () => {
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce(ok(review(4)))
       .mockResolvedValue({ success: false, error: 'offline' });
@@ -188,14 +188,14 @@ describe('prReviews', () => {
     const target = { projectId: 'p1', cwd: '/wt/t1', number: 4 };
     await ensurePrReview(target);
     await ensurePrReview(target);
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(1);
+    expect(api['prReview:load']).toHaveBeenCalledTimes(1);
     expect(await reloadPrReview(target)).toEqual({ ok: false, error: 'offline' });
     expect(prReviews.get(target).data).toEqual(review(4));
   });
 
   it('an edit in place supersedes a fetch that began before it', async () => {
     const poll = deferred<unknown>();
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce(ok(review(4)))
       .mockImplementationOnce(() => poll.promise);
@@ -211,7 +211,7 @@ describe('prReviews', () => {
 
   it('an edit during a forced reload fetches again, so the reload still answers with the new head', async () => {
     const forced = deferred<unknown>();
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce(ok(review(4)))
       .mockImplementationOnce(() => forced.promise)
@@ -233,7 +233,7 @@ describe('taskRelevant and the review mode', () => {
   const mode = { provider: 'github' as const, number: 4 };
 
   it("a listing carries main's mode for the task", async () => {
-    api.prReviewRelevant = vi.fn(() => Promise.resolve(ok({ relevant: relevant(4), mode })));
+    api['prReview:relevant'] = vi.fn(() => Promise.resolve(ok({ relevant: relevant(4), mode })));
     const { taskRelevant, modeOf } = await fresh();
     expect(modeOf('t1')).toBeUndefined();
     expect(await taskRelevant.refresh('t1')).toEqual(relevant(4));
@@ -242,11 +242,11 @@ describe('taskRelevant and the review mode', () => {
 
   it('a mode set after the listing was asked wins over the mode it carries; its PRs still land', async () => {
     const before = deferred<unknown>();
-    api.prReviewRelevant = vi.fn(() => before.promise);
+    api['prReview:relevant'] = vi.fn(() => before.promise);
     const { taskRelevant, useReviewModes, modeOf } = await fresh();
     const loading = taskRelevant.refresh('t1');
     useReviewModes.getState().setMode('t1', mode);
-    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: 't1', pr: mode });
+    expect(api['prReview:setMode']).toHaveBeenCalledWith({ taskId: 't1', pr: mode });
     before.resolve(ok({ relevant: relevant(5), mode: null }));
     await loading;
     expect(taskRelevant.get('t1').data).toEqual(relevant(5));
@@ -255,7 +255,7 @@ describe('taskRelevant and the review mode', () => {
 
   it("one task's mode change does not drop another task's answer", async () => {
     const before = deferred<unknown>();
-    api.prReviewRelevant = vi.fn(() => before.promise);
+    api['prReview:relevant'] = vi.fn(() => before.promise);
     const { taskRelevant, useReviewModes, modeOf } = await fresh();
     const loading = taskRelevant.refresh('t1');
     useReviewModes.getState().setMode('t2', mode);
@@ -265,7 +265,7 @@ describe('taskRelevant and the review mode', () => {
   });
 
   it('a reply with no listing keeps the last one when the ask failed, and drops it with no connection', async () => {
-    api.prReviewRelevant = vi
+    api['prReview:relevant'] = vi
       .fn()
       .mockResolvedValueOnce(ok({ relevant: relevant(4), unreachable: null, mode: null }))
       .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'failed', mode: null }))
@@ -278,7 +278,7 @@ describe('taskRelevant and the review mode', () => {
 
   it('an older listing does not overwrite a newer one', async () => {
     const older = deferred<unknown>();
-    api.prReviewRelevant = vi
+    api['prReview:relevant'] = vi
       .fn()
       .mockImplementationOnce(() => older.promise)
       .mockResolvedValue(ok({ relevant: relevant(5), mode: null }));
@@ -294,7 +294,7 @@ describe('taskRelevant and the review mode', () => {
 
 describe('projectPrList and prDetails', () => {
   it('a failed listing keeps the PRs and carries the error; no provider lists null', async () => {
-    api.prListProject = vi
+    api['pr:listProject'] = vi
       .fn()
       .mockResolvedValueOnce(ok([listed(4)]))
       .mockResolvedValueOnce({ success: false, error: 'offline' })
@@ -307,10 +307,10 @@ describe('projectPrList and prDetails', () => {
   });
 
   it("details are per project, and fetched again once a listing moves the PR's updatedAt", async () => {
-    api.prDetails = vi.fn(({ projectId }: { projectId: string }) =>
+    api['pr:details'] = vi.fn(({ projectId }: { projectId: string }) =>
       Promise.resolve(ok(details(projectId))),
-    ) as unknown as typeof api.prDetails;
-    api.prListProject = vi
+    ) as unknown as (typeof api)['pr:details'];
+    api['pr:listProject'] = vi
       .fn()
       .mockResolvedValueOnce(ok([listed(4, 'T1')]))
       .mockResolvedValueOnce(ok([listed(4, 'T1')]))
@@ -324,28 +324,28 @@ describe('projectPrList and prDetails', () => {
     expect(prDetails.get({ projectId: 'p2', number: 4 }).data).toEqual(details('p2'));
     // The same updatedAt: nothing is asked again.
     await projectPrList.refresh('p1');
-    expect(api.prDetails).toHaveBeenCalledTimes(2);
+    expect(api['pr:details']).toHaveBeenCalledTimes(2);
     // It moved: the details shown are fetched again, the other project's are not.
     await projectPrList.refresh('p1');
-    expect(asked(api.prDetails).map((a) => a.projectId)).toEqual(['p1', 'p2', 'p1']);
+    expect(asked(api['pr:details']).map((a) => a.projectId)).toEqual(['p1', 'p2', 'p1']);
     stop();
   });
 
   it('a listing is asked again each time a view starts showing it, the last one staying meanwhile', async () => {
-    api.prListProject = vi.fn(() => Promise.resolve(ok([listed(4)])));
+    api['pr:listProject'] = vi.fn(() => Promise.resolve(ok([listed(4)])));
     const { projectPrList } = await fresh();
     const leave = projectPrList.subscribe('p1', () => {});
     await projectPrList.ensure('p1');
     leave();
     const again = projectPrList.subscribe('p1', () => {});
     expect(projectPrList.get('p1').data).toEqual([listed(4)]);
-    expect(api.prListProject).toHaveBeenCalledTimes(2);
+    expect(api['pr:listProject']).toHaveBeenCalledTimes(2);
     again();
   });
 
   it("a task's relevant listing moves its PRs' details too, in the task's project", async () => {
-    api.prDetails = vi.fn(() => Promise.resolve(ok(details('d'))));
-    api.prReviewRelevant = vi
+    api['pr:details'] = vi.fn(() => Promise.resolve(ok(details('d'))));
+    api['prReview:relevant'] = vi
       .fn()
       .mockResolvedValueOnce(ok({ relevant: { branch: 'f', from: [listed(4, 'T1')], into: [] } }))
       .mockResolvedValue(ok({ relevant: { branch: 'f', from: [], into: [listed(4, 'T2')] } }));
@@ -354,32 +354,32 @@ describe('projectPrList and prDetails', () => {
     const stop = prDetails.subscribe({ projectId: 'p1', number: 4 }, () => {});
     await prDetails.ensure({ projectId: 'p1', number: 4 });
     await taskRelevant.refresh('t1');
-    expect(api.prDetails).toHaveBeenCalledTimes(2);
+    expect(api['pr:details']).toHaveBeenCalledTimes(2);
     stop();
   });
 
   it('a forge that gives no updatedAt: every listing counts as a move, but not against a first fetch under way', async () => {
     const first = deferred<unknown>();
-    api.prDetails = vi
+    api['pr:details'] = vi
       .fn()
       .mockImplementationOnce(() => first.promise)
       .mockResolvedValue(ok(details('b')));
-    api.prListProject = vi.fn(() => Promise.resolve(ok([listed(4, null)])));
+    api['pr:listProject'] = vi.fn(() => Promise.resolve(ok([listed(4, null)])));
     const { projectPrList, prDetails } = await fresh();
     await projectPrList.refresh('p1');
     const stop = prDetails.subscribe({ projectId: 'p1', number: 4 }, () => {});
     await projectPrList.refresh('p1');
-    expect(api.prDetails).toHaveBeenCalledTimes(1);
+    expect(api['pr:details']).toHaveBeenCalledTimes(1);
     first.resolve(ok(details('a')));
     await prDetails.ensure({ projectId: 'p1', number: 4 });
     await projectPrList.refresh('p1');
-    expect(api.prDetails).toHaveBeenCalledTimes(2);
+    expect(api['pr:details']).toHaveBeenCalledTimes(2);
     stop();
   });
 
   it('details not shown are only marked: fetched when next asked for', async () => {
-    api.prDetails = vi.fn(() => Promise.resolve(ok(details('d'))));
-    api.prListProject = vi
+    api['pr:details'] = vi.fn(() => Promise.resolve(ok(details('d'))));
+    api['pr:listProject'] = vi
       .fn()
       .mockResolvedValueOnce(ok([listed(4, 'T1')]))
       .mockResolvedValue(ok([listed(4, 'T2')]));
@@ -387,16 +387,16 @@ describe('projectPrList and prDetails', () => {
     await projectPrList.refresh('p1');
     await prDetails.ensure({ projectId: 'p1', number: 4 });
     await projectPrList.refresh('p1');
-    expect(api.prDetails).toHaveBeenCalledTimes(1);
+    expect(api['pr:details']).toHaveBeenCalledTimes(1);
     expect(prDetails.get({ projectId: 'p1', number: 4 }).stale).toBe(true);
     await prDetails.ensure({ projectId: 'p1', number: 4 });
-    expect(api.prDetails).toHaveBeenCalledTimes(2);
+    expect(api['pr:details']).toHaveBeenCalledTimes(2);
   });
 });
 
 describe('what the cache tells and keeps', () => {
   it("onBranchPrs hears a task's PRs when a lookup finds them changed, with those before; never an unchanged poll", async () => {
-    api.prForCheckout = vi
+    api['pr:forCheckout'] = vi
       .fn()
       .mockResolvedValueOnce(ok([pr(7)]))
       .mockResolvedValueOnce(ok([pr(7)]))
@@ -415,7 +415,7 @@ describe('what the cache tells and keeps', () => {
     ]);
     stop();
     // Listening held nothing: no lookup was started by it.
-    expect(api.prForCheckout).toHaveBeenCalledTimes(3);
+    expect(api['pr:forCheckout']).toHaveBeenCalledTimes(3);
   });
 
   it("a lookup has git read the checkout's live branch too", async () => {
@@ -433,7 +433,7 @@ describe('what the cache tells and keeps', () => {
     useProjects.setState({ activeProjectId: 'p1', activeTaskId: 't1' });
     await branchPrs.refresh('t1');
     await Promise.resolve();
-    expect(api.prForCheckout).toHaveBeenCalledOnce();
+    expect(api['pr:forCheckout']).toHaveBeenCalledOnce();
     expect(api['git:currentBranch']).not.toHaveBeenCalled();
   });
 
@@ -448,19 +448,19 @@ describe('what the cache tells and keeps', () => {
       };
       await show();
       await show();
-      expect(api.prForCheckout).toHaveBeenCalledTimes(1);
+      expect(api['pr:forCheckout']).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(BRANCH_PRS_FRESH_MS);
       await show();
-      expect(api.prForCheckout).toHaveBeenCalledTimes(2);
+      expect(api['pr:forCheckout']).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('a task that left the project list keeps its PRs out of the way of a task with the same folder', async () => {
-    api.prForCheckout = vi.fn(({ cwd }: { cwd: string }) =>
+    api['pr:forCheckout'] = vi.fn(({ cwd }: { cwd: string }) =>
       Promise.resolve(ok(cwd === '/wt/t1' ? [pr(1)] : [pr(2)])),
-    ) as unknown as typeof api.prForCheckout;
+    ) as unknown as (typeof api)['pr:forCheckout'];
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1'), task('t2', 'p1')]);
     await Promise.all([branchPrs.refresh('t1'), branchPrs.refresh('t2')]);
     expect(branchPrs.get('t1').data?.current).toEqual([pr(1)]);
@@ -468,7 +468,7 @@ describe('what the cache tells and keeps', () => {
   });
 
   it('an edit to a review that is not loaded does nothing, and edits stay in their project', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review(4))));
+    api['prReview:load'] = vi.fn(() => Promise.resolve(ok(review(4))));
     const { editPrReview, reloadPrReview, prReviews } = await fresh();
     const x = { projectId: 'pX', cwd: '/wt', number: 4 };
     const y = { projectId: 'pY', cwd: '/wt', number: 4 };
@@ -482,7 +482,7 @@ describe('what the cache tells and keeps', () => {
   });
 
   it('ensure tries again after a failed fetch', async () => {
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'offline' })
       .mockResolvedValue(ok(review(4)));

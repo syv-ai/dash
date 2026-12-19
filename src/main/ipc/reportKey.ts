@@ -1,25 +1,13 @@
-import {
-  SNAPSHOT_EVENTS,
-  type InvokeChannel,
-  type InvokeMap,
-  type WatchKind,
-  type WatchTopic,
-} from '@shared/ipc';
-import type {
-  ArgsIn,
-  Contract,
-  InvokeChannel as ContractInvokeChannel,
-} from '@shared/ipc/contracts';
+import { SNAPSHOT_EVENTS, type WatchKind, type WatchTopic } from '@shared/ipc';
+import type { ArgsIn, Contract, InvokeChannel } from '@shared/ipc/contracts';
 import type { GitIndexOp } from '@shared/git';
 import type { TaskPatch } from '@shared/types';
 import type { PortsServiceRequest } from '@shared/ports';
 
 type PortsServiceOp = PortsServiceRequest['op'];
 
-/** Each invoke channel's arguments as the caller sends them (a row reads them unparsed), from the maps or the contract. */
-type ArgsMap = { [C in InvokeChannel]: InvokeMap[C]['args'] } & {
-  [C in ContractInvokeChannel]: ArgsIn<Contract[C]>;
-};
+/** Each invoke channel's arguments as the caller sends them (a row reads them unparsed). */
+type ArgsMap = { [C in InvokeChannel]: ArgsIn<Contract[C]> };
 
 type First<W> = W extends readonly [infer A, ...unknown[]] ? A : never;
 

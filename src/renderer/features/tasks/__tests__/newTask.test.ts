@@ -20,7 +20,7 @@ beforeEach(() => {
   useProjects.setState({ projects: [{ id: 'p', path: '/repo' } as Project] });
   api = makeElectronApiMock({
     'workspaceConfig:read': vi.fn(() => Promise.resolve({ success: true, data: null })),
-    prPrepareBranch: vi.fn(() =>
+    'pr:prepareBranch': vi.fn(() =>
       Promise.resolve({ success: true, data: { branch: 'pr/7', checkedOut: false } }),
     ),
   }) as typeof api;
@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('openNewTask', () => {
   it("opening from a PR starts preparing its head in the project's folder", async () => {
     await openNewTask('p', { pr, review: false });
-    expect(api.prPrepareBranch).toHaveBeenCalledWith({
+    expect(api['pr:prepareBranch']).toHaveBeenCalledWith({
       projectId: 'p',
       cwd: '/repo',
       number: 7,

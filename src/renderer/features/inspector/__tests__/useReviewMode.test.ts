@@ -199,7 +199,7 @@ describe('reviewMode: entering', () => {
     const { hook } = setup();
     hook.result.enter(PR);
     expect(modeOf(task.id)).toEqual(PR);
-    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: task.id, pr: PR });
+    expect(api['prReview:setMode']).toHaveBeenCalledWith({ taskId: task.id, pr: PR });
   });
 
   it('once the mode arrives the sidebar shows Overview and the editor the PR', () => {
@@ -319,7 +319,7 @@ describe('reviewMode: exiting', () => {
     });
     hook.result.exit();
     expect(modeOf(task.id)).toBeNull();
-    expect(api.prReviewSetMode).toHaveBeenLastCalledWith({ taskId: task.id, pr: null });
+    expect(api['prReview:setMode']).toHaveBeenLastCalledWith({ taskId: task.id, pr: null });
     expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
     expect(sidebar.showView).toHaveBeenCalledWith('files');
   });
@@ -392,7 +392,7 @@ describe('reviewMode: navigate', () => {
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
     expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1', 'pr:github:7');
     expect(modeOf(task.id)).toEqual(PR);
-    expect(api.prReviewSetMode).not.toHaveBeenCalled();
+    expect(api['prReview:setMode']).not.toHaveBeenCalled();
   });
 
   it("a note of the PR's own from a commit picked in History shows the PR again, called off with the mode", () => {

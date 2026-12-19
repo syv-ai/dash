@@ -77,7 +77,10 @@ const connectionNeeded = (reply: IpcResponse<unknown>): ConnectionNeeded | null 
   reply.success ? null : connectionNeededFor(reply.code);
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
-  const reply = await ipc().prForCheckout({ projectId: target.projectId, cwd: target.cwd });
+  const reply = await ipc().invoke('pr:forCheckout', {
+    projectId: target.projectId,
+    cwd: target.cwd,
+  });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
   const all = unwrap(reply);
@@ -140,7 +143,7 @@ export const prDetails: Resource<ProjectPrRef, PrDetails> = createResource({
   name: 'prDetails',
   key: detailsId,
   fetch: async ({ projectId, number }) => {
-    const details = unwrap(await ipc().prDetails({ projectId, number }));
+    const details = await request('pr:details', { projectId, number });
     if (!details) throw new Error('unknown error');
     return details;
   },
@@ -183,7 +186,7 @@ export const projectPrList: Resource<string, ProjectPrsListed> = createResource(
   // Listed again each time a view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
   fetch: async (projectId, signal) => {
-    const reply = await ipc().prListProject({ projectId });
+    const reply = await ipc().invoke('pr:listProject', { projectId });
     const unreachable = connectionNeeded(reply);
     if (unreachable) return { unreachable };
     const prs = unwrap(reply);
@@ -203,7 +206,7 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
   key: (taskId) => taskId,
   fetch: async (taskId, signal) => {
     const asked = useReviewModes.getState().ask(taskId);
-    const reply = unwrap(await ipc().prReviewRelevant({ taskId }));
+    const reply = await request('prReview:relevant', { taskId });
     if (!reply) throw new Error('unknown error');
     // No listing: a failed ask keeps the last one; with no connection, or a
     // refused one, there are none to show.
@@ -224,7 +227,7 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
   name: 'prReviews',
   key: ({ projectId, cwd, number }) => `${projectId}\0${cwd}\0${number}`,
   fetch: async ({ projectId, cwd, number }) => {
-    const review = unwrap(await ipc().prReviewLoad({ projectId, cwd, number }));
+    const review = await request('prReview:load', { projectId, cwd, number });
     if (!review) throw new Error('unknown error');
     return review;
   },
@@ -352,7 +355,7 @@ export const prCheckouts: Resource<CheckoutTarget, CheckoutFacts> = createResour
   key: ({ cwd, head, headSha }) => `${cwd}\0${head}\0${headSha ?? ''}`,
   fetch: async ({ cwd, head }) => {
     try {
-      const r = await ipc().prReviewCheckout({ cwd, head });
+      const r = await ipc().invoke('prReview:checkout', { cwd, head });
       return { cwd, head, at: r.success ? (r.data ?? null) : null };
     } catch {
       return { cwd, head, at: null };

@@ -43,12 +43,12 @@ const edit = (file: string, on: boolean) => {
 /** A measure the test lands itself (`land`), for the next checkout asked. */
 const pendingMeasure = () => {
   let land = () => {};
-  api.prReviewCheckout = vi.fn(
+  api['prReview:checkout'] = vi.fn(
     () =>
       new Promise((ok) => {
         land = () => ok({ success: true, data: { atHead: true, ahead: 0, behind: 0 } });
       }),
-  ) as unknown as typeof api.prReviewCheckout;
+  ) as unknown as (typeof api)['prReview:checkout'];
   return () => land();
 };
 
@@ -98,10 +98,12 @@ async function start() {
 
 beforeEach(() => {
   api = makeElectronApiMock();
-  api.prReviewSetMode = vi.fn(() => ok(undefined)) as unknown as typeof api.prReviewSetMode;
-  api.prReviewCheckout = vi.fn(() =>
+  api['prReview:setMode'] = vi.fn(() =>
+    ok(undefined),
+  ) as unknown as (typeof api)['prReview:setMode'];
+  api['prReview:checkout'] = vi.fn(() =>
     ok({ atHead: true, ahead: 0, behind: 0 }),
-  ) as unknown as typeof api.prReviewCheckout;
+  ) as unknown as (typeof api)['prReview:checkout'];
   installWindow(api);
   dirty.uris.clear();
   dirty.listeners.clear();
@@ -181,10 +183,10 @@ describe('the review checkout, derived in the store', () => {
     await vi.waitFor(() => expect(live()).toBe(true));
     const land = pendingMeasure();
     gitStatus.set('/wt/t1', status({ headSha: 'h2' }));
-    expect(api.prReviewCheckout).toHaveBeenCalledWith({ cwd: '/wt/t1', head: 'h1' });
+    expect(api['prReview:checkout']).toHaveBeenCalledWith({ cwd: '/wt/t1', head: 'h1' });
     expect(live()).toBe(true);
     land();
-    await vi.waitFor(() => expect(api.prReviewCheckout).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(api['prReview:checkout']).toHaveBeenCalledTimes(1));
     expect(live()).toBe(true);
   });
 

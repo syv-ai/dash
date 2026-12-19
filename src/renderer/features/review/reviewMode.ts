@@ -19,7 +19,7 @@
 import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
 import type { PrRef } from '@shared/pr';
-import { createGeneration, ipc, reportError, toast, unwrap } from '@renderer/platform';
+import { createGeneration, reportError, request, toast } from '@renderer/platform';
 import type { Generation, Unsubscribe } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import type { ReviewLanding } from './landing';
@@ -312,7 +312,7 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
 
   const persist = async (taskId: string, pr: PrRef | null, change: number): Promise<void> => {
     try {
-      unwrap(await ipc().prReviewSetMode({ taskId, pr }));
+      await request('prReview:setMode', { taskId, pr });
       dispatch(taskId, { type: 'saved', pr });
     } catch (error) {
       dispatch(taskId, { type: 'saveFailed', change, error: errorText(error) });

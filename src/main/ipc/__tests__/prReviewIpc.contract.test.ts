@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InvokeChannel } from '@shared/ipc';
+import type { InvokeChannel } from '@shared/ipc/contracts';
 
 const m = vi.hoisted(() => ({
   reply: vi.fn(),

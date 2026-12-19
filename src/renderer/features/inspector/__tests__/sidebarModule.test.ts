@@ -77,7 +77,9 @@ beforeEach(() => {
   ws.views = {};
   vi.clearAllMocks();
   api = makeElectronApiMock();
-  api.prReviewSetMode = vi.fn(() => ok(undefined)) as unknown as typeof api.prReviewSetMode;
+  api['prReview:setMode'] = vi.fn(() =>
+    ok(undefined),
+  ) as unknown as (typeof api)['prReview:setMode'];
   installWindow(api);
 });
 afterEach(() => {

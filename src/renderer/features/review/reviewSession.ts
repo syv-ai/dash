@@ -254,7 +254,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       // already wrote isn't overwritten unseen.
       const version = since === 'base' ? (summaryBase.get(key) ?? '') : since;
       try {
-        const resp = await ipc().prReviewSetSummary({
+        const resp = await ipc().invoke('prReview:setSummary', {
           taskId,
           provider,
           number,
@@ -305,7 +305,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
   const loadSummary = async (taskId: string, provider: PrProvider, number: number) => {
     const key = reviewKey(taskId, provider, number);
     try {
-      const resp = await ipc().prReviewGetSummary({ taskId, provider, number });
+      const resp = await ipc().invoke('prReview:getSummary', { taskId, provider, number });
       // An edit not yet saved wins over what main had.
       if (resp.success && !unsaved.has(key)) {
         putSummary(taskId, provider, number, resp.data ?? null);
@@ -353,7 +353,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       const key = reviewKey(taskId, provider, number);
       const asked = markWrites.ask(key);
       try {
-        const resp = await ipc().prReviewViewed({ taskId, provider, number });
+        const resp = await ipc().invoke('prReview:viewed', { taskId, provider, number });
         if (markWrites.stale(key, asked)) {
           return markWrites.reask(key, () => get().loadViewed(taskId, provider, number));
         }
@@ -378,7 +378,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       if (blob === null) delete marks[path];
       else marks[path] = blob;
       set({ viewed: { ...get().viewed, [key]: marks } });
-      markWrites.send(key, () => ipc().prReviewSetViewed({ taskId, provider, number, path, blob }));
+      markWrites.send(key, () =>
+        ipc().invoke('prReview:setViewed', { taskId, provider, number, path, blob }),
+      );
     },
 
     setResolved: async (projectId, cwd, review, threadId, resolved) => {
@@ -386,7 +388,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       flip(key, threadId, resolved);
       let error: PrWriteError | null = null;
       try {
-        const resp = await ipc().prReviewSetResolved({
+        const resp = await ipc().invoke('prReview:setResolved', {
           projectId,
           cwd,
           number: review.number,
@@ -413,7 +415,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       flipTo(on);
       let error: PrWriteError | null = null;
       try {
-        const resp = await ipc().prReviewReact({
+        const resp = await ipc().invoke('prReview:react', {
           projectId,
           cwd,
           number: review.number,
@@ -436,7 +438,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       if (get().posting[draft.id]) return { ok: true };
       setPosting(draft.id, true);
       try {
-        const resp = await ipc().prReviewReply({
+        const resp = await ipc().invoke('prReview:reply', {
           projectId,
           cwd,
           taskId,
@@ -475,7 +477,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       setPosting(to.id, true);
       let error: PrWriteError | null = null;
       try {
-        const resp = await ipc().prReviewReplyGeneral({
+        const resp = await ipc().invoke('prReview:replyGeneral', {
           projectId,
           cwd,
           number: review.number,
@@ -499,7 +501,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
 
     submit: async (projectId, cwd, taskId, review, verdict, body) => {
       try {
-        const resp = await ipc().prReviewSubmit({
+        const resp = await ipc().invoke('prReview:submit', {
           projectId,
           cwd,
           taskId,

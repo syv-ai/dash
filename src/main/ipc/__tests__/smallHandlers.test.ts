@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InvokeChannel as MapChannel } from '@shared/ipc';
-import type { InvokeChannel as ContractChannel, SendChannel } from '@shared/ipc/contracts';
+import type { InvokeChannel, SendChannel } from '@shared/ipc/contracts';
 
 // The small handler modules: what each makes of what crossed IPC beyond
 // passing it on (a channel that only forwards is typed by its contract in
@@ -125,7 +124,6 @@ const handlers = new Map(
 const listeners = new Map(vi.mocked(ipcMain.on).mock.calls.map(([ch, fn]) => [ch, fn as Listener]));
 
 /** An invoke channel in either form, the maps' or the contract's. */
-type InvokeChannel = MapChannel | ContractChannel;
 
 const invoke = async (channel: InvokeChannel, ...args: unknown[]) =>
   handlers.get(channel)!({ sender }, ...args);

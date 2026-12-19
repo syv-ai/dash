@@ -19,7 +19,7 @@ export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> 
   const failed = `Could not fetch the checks of PR #${pr.number}`;
   const report = await toast
     .progress(
-      ipc().prWriteCiReport({
+      ipc().invoke('pr:writeCiReport', {
         projectId,
         cwd,
         number: pr.number,

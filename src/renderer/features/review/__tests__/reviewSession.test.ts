@@ -83,13 +83,13 @@ describe('reviewSession writes', () => {
   });
 
   it('resolves a thread at once, and undoes it when the PR refuses', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
+    api['prReview:load'] = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     const resolved = () => held(4)!.threads[0]!.resolved;
 
     let answer: (v: unknown) => void = () => {};
-    api.prReviewSetResolved = vi.fn(() => new Promise((r) => (answer = r)));
+    api['prReview:setResolved'] = vi.fn(() => new Promise((r) => (answer = r)));
     const pending = usePrReviews.getState().setResolved('p1', '/wt', review(4), 'T1', true);
     expect(resolved()).toBe(true);
     answer({ success: false, error: 'Resource not accessible' });
@@ -104,8 +104,8 @@ describe('reviewSession writes', () => {
   const poster = { projectId: 'p1', cwd: '/wt', taskId: 't1', review: review(4) };
 
   it('posts a draft reply, adds it to its thread, and resolves the thread when asked', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
-    api.prReviewReply = vi.fn(() => Promise.resolve({ success: true, data: posted }));
+    api['prReview:load'] = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
+    api['prReview:reply'] = vi.fn(() => Promise.resolve({ success: true, data: posted }));
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     const pending = usePrReviews
@@ -113,7 +113,7 @@ describe('reviewSession writes', () => {
       .postReply(poster, { id: 'd1', replyTo: 'T1', text: 'Done' }, true);
     expect(usePrReviews.getState().posting).toEqual({ d1: true });
     expect(await pending).toEqual({ ok: true });
-    expect(api.prReviewReply).toHaveBeenCalledWith({
+    expect(api['prReview:reply']).toHaveBeenCalledWith({
       projectId: 'p1',
       cwd: '/wt',
       taskId: 't1',
@@ -129,21 +129,21 @@ describe('reviewSession writes', () => {
   });
 
   it('keeps the thread as it was when the PR refuses the reply', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
-    api.prReviewReply = vi.fn(() => Promise.resolve({ success: false, error: 'Not Found' }));
+    api['prReview:load'] = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
+    api['prReview:reply'] = vi.fn(() => Promise.resolve({ success: false, error: 'Not Found' }));
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     expect(
       await usePrReviews.getState().postReply(poster, { id: 'd1', replyTo: 'T1', text: 'x' }, true),
     ).toEqual({ ok: false, error: { kind: 'other', message: 'Not Found' } });
-    expect(api.prReviewSetResolved).not.toHaveBeenCalled();
+    expect(api['prReview:setResolved']).not.toHaveBeenCalled();
     expect(held(4)!.threads[0]!.comments).toEqual([]);
   });
 
   it('says the reply went when only the resolve failed', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
-    api.prReviewReply = vi.fn(() => Promise.resolve({ success: true, data: posted }));
-    api.prReviewSetResolved = vi.fn(() => Promise.resolve({ success: false, error: 'nope' }));
+    api['prReview:load'] = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
+    api['prReview:reply'] = vi.fn(() => Promise.resolve({ success: true, data: posted }));
+    api['prReview:setResolved'] = vi.fn(() => Promise.resolve({ success: false, error: 'nope' }));
     const { usePrReviews, load } = await freshStore();
     await load(4);
     expect(
@@ -165,9 +165,11 @@ describe('reviewSession writes', () => {
   const withConversation = (): PrReview => ({ ...review(4), conversation: [said] });
 
   it('shows a general reply at once as it will post, then swaps in the posted one', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withConversation() }));
+    api['prReview:load'] = vi.fn(() =>
+      Promise.resolve({ success: true, data: withConversation() }),
+    );
     let answer: (v: unknown) => void = () => {};
-    api.prReviewReplyGeneral = vi.fn(() => new Promise((r) => (answer = r)));
+    api['prReview:replyGeneral'] = vi.fn(() => new Promise((r) => (answer = r)));
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     const conversation = () => held(4)!.conversation;
@@ -175,7 +177,7 @@ describe('reviewSession writes', () => {
     const pending = usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes');
     expect(conversation()[1]).toMatchObject({ author: 'You', body: '> Split this?\n\n@ada Yes' });
     expect(usePrReviews.getState().posting).toEqual({ IC1: true });
-    expect(api.prReviewReplyGeneral).toHaveBeenCalledWith({
+    expect(api['prReview:replyGeneral']).toHaveBeenCalledWith({
       projectId: 'p1',
       cwd: '/wt',
       number: 4,
@@ -189,8 +191,12 @@ describe('reviewSession writes', () => {
   });
 
   it('takes a general reply back out when the PR refuses it', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withConversation() }));
-    api.prReviewReplyGeneral = vi.fn(() => Promise.resolve({ success: false, error: 'Forbidden' }));
+    api['prReview:load'] = vi.fn(() =>
+      Promise.resolve({ success: true, data: withConversation() }),
+    );
+    api['prReview:replyGeneral'] = vi.fn(() =>
+      Promise.resolve({ success: false, error: 'Forbidden' }),
+    );
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     expect(await usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes')).toEqual(
@@ -209,12 +215,12 @@ describe('reviewSession writes', () => {
 
   it('a poll that began before the PR confirmed a resolve does not flip it back', async () => {
     const poll = deferred();
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: withThread() })
       .mockImplementationOnce(() => poll.promise);
     const write = deferred();
-    api.prReviewSetResolved = vi.fn(() => write.promise);
+    api['prReview:setResolved'] = vi.fn(() => write.promise);
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     const pending = usePrReviews.getState().setResolved('p1', '/wt', review(4), 'T1', true);
@@ -229,7 +235,7 @@ describe('reviewSession writes', () => {
 
   it('a poll that began before the PR confirmed a general reply does not lose it', async () => {
     const poll = deferred();
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: withConversation() })
       .mockImplementationOnce(() => poll.promise)
@@ -238,7 +244,7 @@ describe('reviewSession writes', () => {
         data: { ...withConversation(), conversation: [said, posted] },
       });
     const write = deferred();
-    api.prReviewReplyGeneral = vi.fn(() => write.promise);
+    api['prReview:replyGeneral'] = vi.fn(() => write.promise);
     const { usePrReviews, load, held } = await freshStore();
     await load(4);
     const pending = usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes');
@@ -255,17 +261,17 @@ describe('reviewSession writes', () => {
   });
 
   it('refetches the review after a submit that posted', async () => {
-    api.prReviewSubmit = vi.fn(() =>
+    api['prReview:submit'] = vi.fn(() =>
       Promise.resolve({ success: true, data: { postedDraftIds: ['d1'] } }),
     );
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: review(4) }));
+    api['prReview:load'] = vi.fn(() => Promise.resolve({ success: true, data: review(4) }));
     const { usePrReviews } = await freshStore();
     expect(
       await usePrReviews.getState().submit('p1', '/wt', 't1', review(4), 'approve', 'LGTM'),
     ).toEqual({
       ok: true,
     });
-    expect(api.prReviewSubmit).toHaveBeenCalledWith({
+    expect(api['prReview:submit']).toHaveBeenCalledWith({
       projectId: 'p1',
       cwd: '/wt',
       taskId: 't1',
@@ -273,11 +279,11 @@ describe('reviewSession writes', () => {
       verdict: 'approve',
       body: 'LGTM',
     });
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(1);
+    expect(api['prReview:load']).toHaveBeenCalledTimes(1);
   });
 
   it("returns the provider's refusal and does not refetch when nothing posted", async () => {
-    api.prReviewSubmit = vi.fn(() =>
+    api['prReview:submit'] = vi.fn(() =>
       Promise.resolve({
         success: true,
         data: { postedDraftIds: [], error: { kind: 'scope', fix: 'gh auth refresh -s repo' } },
@@ -291,11 +297,13 @@ describe('reviewSession writes', () => {
       error: { kind: 'scope', fix: 'gh auth refresh -s repo' },
       posted: 0,
     });
-    expect(api.prReviewLoad).not.toHaveBeenCalled();
+    expect(api['prReview:load']).not.toHaveBeenCalled();
   });
 
   it('marks files viewed at once, saved behind, per task and PR', async () => {
-    api.prReviewViewed = vi.fn(() => Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }));
+    api['prReview:viewed'] = vi.fn(() =>
+      Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }),
+    );
     const { usePrReviews, reviewKey } = await freshStore();
     const key = reviewKey('t1', 'github', 4);
     await usePrReviews.getState().loadViewed('t1', 'github', 4);
@@ -303,7 +311,7 @@ describe('reviewSession writes', () => {
     usePrReviews.getState().setViewed('t1', 'github', 4, 'b.ts', 'b2');
     usePrReviews.getState().setViewed('t1', 'github', 4, 'a.ts', null);
     expect(usePrReviews.getState().viewed[key]).toEqual({ 'b.ts': 'b2' });
-    expect(api.prReviewSetViewed).toHaveBeenLastCalledWith({
+    expect(api['prReview:setViewed']).toHaveBeenLastCalledWith({
       taskId: 't1',
       provider: 'github',
       number: 4,
@@ -325,10 +333,10 @@ describe('reviewSession viewed marks and a read in flight', () => {
     // Main's marks, each call answered in the order it was made.
     const marks: Record<string, string> = { 'a.ts': 'b1' };
     const calls: Array<() => void> = [];
-    api.prReviewViewed = vi.fn(
+    api['prReview:viewed'] = vi.fn(
       () => new Promise((r) => calls.push(() => r({ success: true, data: { ...marks } }))),
     ) as never;
-    api.prReviewSetViewed = vi.fn(
+    api['prReview:setViewed'] = vi.fn(
       ({ path, blob }: { path: string; blob: string | null }) =>
         new Promise((r) =>
           calls.push(() => {
@@ -356,11 +364,11 @@ describe('reviewSession viewed marks and a read in flight', () => {
 
   it('asks for the marks again only once main has answered the mark the reply may lack', async () => {
     const replies: Array<() => void> = [];
-    api.prReviewViewed = vi.fn(
+    api['prReview:viewed'] = vi.fn(
       () => new Promise((r) => replies.push(() => r({ success: true, data: { 'b.ts': 'b2' } }))),
     ) as never;
     let answerMark!: () => void;
-    api.prReviewSetViewed = vi.fn(
+    api['prReview:setViewed'] = vi.fn(
       () => new Promise((r) => (answerMark = () => r({ success: true }))),
     ) as never;
     const { usePrReviews, reviewKey } = await freshStore();
@@ -369,19 +377,21 @@ describe('reviewSession viewed marks and a read in flight', () => {
     replies.shift()!();
     await new Promise((r) => setTimeout(r, 0));
     // The reply may lack the mark, and the mark is unanswered: no read yet.
-    expect(api.prReviewViewed).toHaveBeenCalledTimes(1);
+    expect(api['prReview:viewed']).toHaveBeenCalledTimes(1);
     answerMark();
-    await vi.waitFor(() => expect(api.prReviewViewed).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(api['prReview:viewed']).toHaveBeenCalledTimes(2));
     replies.shift()!();
     await loading;
     expect(usePrReviews.getState().viewed[reviewKey('t1', 'github', 4)]).toEqual({ 'b.ts': 'b2' });
   });
 
   it('a mark whose bridge throws at once leaves the next read to land', async () => {
-    api.prReviewSetViewed = vi.fn(() => {
+    api['prReview:setViewed'] = vi.fn(() => {
       throw new Error('bridge gone');
     }) as never;
-    api.prReviewViewed = vi.fn(() => Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }));
+    api['prReview:viewed'] = vi.fn(() =>
+      Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }),
+    );
     const { usePrReviews, reviewKey } = await freshStore();
     usePrReviews.getState().setViewed('t1', 'github', 4, 'b.ts', 'b2');
     await usePrReviews.getState().loadViewed('t1', 'github', 4);
@@ -402,7 +412,7 @@ describe('reviewSession summaries', () => {
   });
 
   it("loads the agent's summary, saves the person's edit once they stop typing", async () => {
-    api.prReviewGetSummary = vi.fn(() =>
+    api['prReview:getSummary'] = vi.fn(() =>
       Promise.resolve({ success: true, data: { body: 'From agent', author: 'agent' } }),
     );
     const { usePrReviews, reviewKey } = await freshStore();
@@ -414,11 +424,11 @@ describe('reviewSession summaries', () => {
     expect(usePrReviews.getState().summaries[key]).toEqual({ body: 'Mine', author: 'user' });
     // A refetch mid-typing doesn't undo the edit.
     await usePrReviews.getState().refreshSummaries('t1');
-    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(2);
+    expect(api['prReview:getSummary']).toHaveBeenCalledTimes(2);
     expect(usePrReviews.getState().summaries[key]!.body).toBe('Mine');
     vi.advanceTimersByTime(500);
-    expect(api.prReviewSetSummary).toHaveBeenCalledTimes(1);
-    expect(api.prReviewSetSummary).toHaveBeenCalledWith({
+    expect(api['prReview:setSummary']).toHaveBeenCalledTimes(1);
+    expect(api['prReview:setSummary']).toHaveBeenCalledWith({
       taskId: 't1',
       provider: 'ado',
       number: 7,
@@ -431,8 +441,8 @@ describe('reviewSession summaries', () => {
   it("shows the agent's rewrite after a refused save, and offers the person's text back", async () => {
     vi.useFakeTimers();
     const theirs = { body: 'Agent rewrote it', author: 'agent', updatedAt: 'v2' };
-    api.prReviewGetSummary = vi.fn(() => Promise.resolve({ success: true, data: theirs }));
-    api.prReviewSetSummary = vi.fn(() =>
+    api['prReview:getSummary'] = vi.fn(() => Promise.resolve({ success: true, data: theirs }));
+    api['prReview:setSummary'] = vi.fn(() =>
       Promise.resolve({ success: false, code: 'CONFLICT', error: 'changed', data: theirs }),
     );
     const { usePrReviews, reviewKey } = await freshStore();
@@ -450,7 +460,7 @@ describe('reviewSession summaries', () => {
     offer.action.onClick();
     expect(usePrReviews.getState().summaries[key]!.body).toBe('Mine');
     await vi.waitFor(() =>
-      expect(api.prReviewSetSummary).toHaveBeenLastCalledWith({
+      expect(api['prReview:setSummary']).toHaveBeenLastCalledWith({
         taskId: 't1',
         provider: 'ado',
         number: 7,
@@ -462,7 +472,7 @@ describe('reviewSession summaries', () => {
 
   it("waits for the person's save in flight, and builds the next on the version it got", async () => {
     let finish: (v: unknown) => void = () => {};
-    api.prReviewSetSummary = vi
+    api['prReview:setSummary'] = vi
       .fn()
       .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
       .mockResolvedValue({
@@ -475,10 +485,10 @@ describe('reviewSession summaries', () => {
     usePrReviews.getState().setSummary('t1', 'ado', 7, 'Mine, more');
     vi.advanceTimersByTime(500);
     // The second save waits for the first, rather than racing it on the old version.
-    expect(api.prReviewSetSummary).toHaveBeenCalledTimes(1);
+    expect(api['prReview:setSummary']).toHaveBeenCalledTimes(1);
     finish({ success: true, data: { body: 'Mine', author: 'user', updatedAt: 'v1' } });
-    await vi.waitFor(() => expect(api.prReviewSetSummary).toHaveBeenCalledTimes(2));
-    expect(api.prReviewSetSummary).toHaveBeenLastCalledWith(
+    await vi.waitFor(() => expect(api['prReview:setSummary']).toHaveBeenCalledTimes(2));
+    expect(api['prReview:setSummary']).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: 'Mine, more', ifUnchangedSince: 'v1' }),
     );
   });
@@ -505,7 +515,7 @@ describe('reviewSession: per project, and what arrives from main', () => {
     expect(await usePrReviews.getState().setResolved('p1', '/wt', review(4), 'T1', true)).toEqual({
       ok: true,
     });
-    expect(api.prReviewSetResolved).toHaveBeenCalledTimes(1);
+    expect(api['prReview:setResolved']).toHaveBeenCalledTimes(1);
     expect(held(4)).toBeUndefined();
   });
 
@@ -516,12 +526,12 @@ describe('reviewSession: per project, and what arrives from main', () => {
     expect(api.on).not.toHaveBeenCalled();
     await usePrReviews.getState().loadReview('t1', 'github', 4);
     const stop = installSummarySync();
-    vi.mocked(api.prReviewGetSummary).mockClear();
+    vi.mocked(api['prReview:getSummary']).mockClear();
     bus.emit('diffComments:changed', { taskId: 't1' });
     bus.emit('diffComments:changed', { taskId: 'other' });
-    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(1);
+    expect(api['prReview:getSummary']).toHaveBeenCalledTimes(1);
     stop();
     bus.emit('diffComments:changed', { taskId: 't1' });
-    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(1);
+    expect(api['prReview:getSummary']).toHaveBeenCalledTimes(1);
   });
 });

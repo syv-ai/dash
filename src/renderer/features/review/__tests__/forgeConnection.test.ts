@@ -66,9 +66,9 @@ const REASON = {
 
 /** What main answers once the forge can be asked: PR 7 from t1's branch. */
 function answerPrs() {
-  api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
-  api.prListProject = vi.fn(() => Promise.resolve(ok([listed])));
-  api.prReviewRelevant = vi.fn(() =>
+  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
+  api['pr:listProject'] = vi.fn(() => Promise.resolve(ok([listed])));
+  api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(
       ok({
         relevant: { branch: 'feature', from: [listed], into: [] },
@@ -81,9 +81,9 @@ function answerPrs() {
 
 async function shownFailing(code: keyof typeof REASON | null) {
   const reason = code && REASON[code];
-  api.prForCheckout = vi.fn(() => Promise.resolve(code ? fail(code) : ok([pr])));
-  api.prListProject = vi.fn(() => Promise.resolve(code ? fail(code) : ok([listed])));
-  api.prReviewRelevant = vi.fn(() =>
+  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([pr])));
+  api['pr:listProject'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([listed])));
+  api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(
       ok(
         code
@@ -132,13 +132,15 @@ describe('forgeConnectionChanged', () => {
     expect(projectPrList.get('p1').data).toEqual([listed]);
     expect(taskRelevant.get('t1').data?.from).toEqual([listed]);
     // t2 is another project's: not asked again.
-    expect(api.prForCheckout).not.toHaveBeenCalledWith(expect.objectContaining({ cwd: '/wt/t2' }));
+    expect(api['pr:forCheckout']).not.toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: '/wt/t2' }),
+    );
   });
 
   it('once connected, a first ask that fails (a bad PAT, the network) no longer offers to connect', async () => {
     await shownFailing('UNAUTHORIZED');
-    api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
-    api.prListProject = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    api['pr:listProject'] = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     forgeConnectionChanged('p1');
     await settle();
     expect(branchPrs.get('t1')).toMatchObject({ data: undefined, status: 'error' });
@@ -151,9 +153,9 @@ describe('forgeConnectionChanged', () => {
     prDetails.set({ projectId: 'p1', number: 7 }, { title: 'seven' } as never);
     prDetails.set({ projectId: 'p2', number: 7 }, { title: 'other' } as never);
     prReviews.set({ projectId: 'p1', cwd: '/wt/t1', number: 7 }, { title: 'seven' } as never);
-    api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
-    api.prListProject = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
-    api.prReviewRelevant = vi.fn(() =>
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
+    api['pr:listProject'] = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
+    api['prReview:relevant'] = vi.fn(() =>
       Promise.resolve(ok({ relevant: null, unreachable: 'reconnect', mode: null })),
     );
     forgeConnectionChanged('p1');
@@ -181,7 +183,7 @@ describe('forgeConnectionChanged', () => {
     const target = { projectId: 'p1', cwd: '/wt/t1', number: 7 };
     const open = { number: 7, head: 'h1', threads: [{ id: 'th1' }] };
     let land!: (v: unknown) => void;
-    api.prReviewLoad = vi
+    api['prReview:load'] = vi
       .fn()
       .mockResolvedValueOnce(ok(open))
       .mockReturnValueOnce(new Promise((r) => (land = r)));
@@ -190,7 +192,7 @@ describe('forgeConnectionChanged', () => {
     forgeConnectionChanged('p1');
     await settle();
     // Asked again, the review it showed staying meanwhile.
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
+    expect(api['prReview:load']).toHaveBeenCalledTimes(2);
     expect(prReviews.get(target).data).toEqual(open);
     land(ok({ ...open, head: 'h2' }));
     await settle();
@@ -216,11 +218,11 @@ describe('checkForgeAgain', () => {
     let signedIn!: (v: unknown) => void;
     api['github:checkAvailable'] = vi.fn(() => new Promise((r) => (signedIn = r)));
     answerPrs();
-    api.prForCheckout.mockClear();
+    api['pr:forCheckout'].mockClear();
     const checked = checkForgeAgain('p1');
     await settle();
     // The PR lists wait for gh's answer, which main asks afresh.
-    expect(api.prForCheckout).not.toHaveBeenCalled();
+    expect(api['pr:forCheckout']).not.toHaveBeenCalled();
     signedIn(ok(true));
     await checked;
     expect(ghLogin.get('app').data).toBe(true);
@@ -232,7 +234,7 @@ describe('checkForgeAgain', () => {
   it('still signed out, keeps the offer throughout: it never goes while gh is asked', async () => {
     await shownFailing('GH_SIGNED_OUT');
     api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
-    api.prForCheckout.mockClear();
+    api['pr:forCheckout'].mockClear();
     const seen: unknown[] = [];
     const watching = [
       branchPrs.watch((key, state) => key === 't1' && seen.push(state.data)),
@@ -241,7 +243,7 @@ describe('checkForgeAgain', () => {
     await checkForgeAgain('p1');
     for (const stop of watching) stop();
     // Asked again (t1 only: t2 is another project's), and still signed out.
-    expect(api.prForCheckout).toHaveBeenCalledTimes(1);
+    expect(api['pr:forCheckout']).toHaveBeenCalledTimes(1);
     expect(seen).not.toContain(undefined);
     expect(branchPrs.get('t1').data?.unreachable).toBe('gh-signed-out');
     expect(projectPrList.get('p1').data).toEqual({ unreachable: 'gh-signed-out' });
@@ -250,8 +252,8 @@ describe('checkForgeAgain', () => {
   it("signed in, a read that fails for another reason no longer says gh isn't signed in", async () => {
     await shownFailing('GH_SIGNED_OUT');
     api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(true)));
-    api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
-    api.prListProject = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    api['pr:listProject'] = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     await checkForgeAgain('p1');
     await settle();
     expect(branchPrs.get('t1')).toMatchObject({ data: undefined, status: 'error' });
@@ -285,7 +287,7 @@ describe('checkForgeAgain', () => {
     await shownFailing('GH_SIGNED_OUT');
     api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(false)));
     let first!: (v: unknown) => void;
-    api.prForCheckout = vi
+    api['pr:forCheckout'] = vi
       .fn()
       .mockReturnValueOnce(new Promise((r) => (first = r)))
       .mockResolvedValue(fail('GH_SIGNED_OUT'));
@@ -324,7 +326,7 @@ describe('checkForgeAgain', () => {
   it('asks nothing the project has not shown', async () => {
     api['github:checkAvailable'] = vi.fn(() => Promise.resolve(ok(true)));
     await checkForgeAgain('p1');
-    expect(api.prForCheckout).not.toHaveBeenCalled();
-    expect(api.prListProject).not.toHaveBeenCalled();
+    expect(api['pr:forCheckout']).not.toHaveBeenCalled();
+    expect(api['pr:listProject']).not.toHaveBeenCalled();
   });
 });

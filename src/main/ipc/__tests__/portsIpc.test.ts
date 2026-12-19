@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InvokeChannel as MapChannel } from '@shared/ipc';
-import type { InvokeChannel as ContractChannel } from '@shared/ipc/contracts';
+import type { InvokeChannel } from '@shared/ipc/contracts';
 
 // The ports drawer's watch: one per page and task, held by the page that
 // asked for it and dropped when that page reloads or goes.
@@ -53,7 +52,7 @@ const handlers = new Map(registered.mock.calls.map(([ch, fn]) => [ch, fn as List
 
 let nextId = 100;
 const page = () => Object.assign(new EventEmitter(), { id: nextId++ });
-const invoke = (sender: EventEmitter, channel: MapChannel | ContractChannel, ...args: unknown[]) =>
+const invoke = (sender: EventEmitter, channel: InvokeChannel, ...args: unknown[]) =>
   handlers.get(channel)!({ sender }, ...args);
 const hold = (sender: EventEmitter, taskId: string) =>
   invoke(sender, 'watch:hold', { kind: 'ports', taskId });

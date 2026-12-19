@@ -15,7 +15,7 @@ beforeEach(() => {
   usePrPick.setState({ pick: null });
   vi.stubGlobal('window', {
     electronAPI: makeElectronApiMock({
-      prPrepareBranch: vi.fn(
+      'pr:prepareBranch': vi.fn(
         ({ number }: { number: number }) =>
           new Promise((resolve) => held.push({ number, resolve })),
       ),

@@ -31,10 +31,10 @@ describe('review modes', () => {
     const { useReviewModes, modeOf } = await fresh();
     useReviewModes.getState().setMode('t1', gh(4));
     expect(modeOf('t1')).toEqual(gh(4));
-    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: 't1', pr: gh(4) });
+    expect(api['prReview:setMode']).toHaveBeenCalledWith({ taskId: 't1', pr: gh(4) });
     useReviewModes.getState().setMode('t1', null);
     expect(modeOf('t1')).toBeNull();
-    expect(api.prReviewSetMode).toHaveBeenLastCalledWith({ taskId: 't1', pr: null });
+    expect(api['prReview:setMode']).toHaveBeenLastCalledWith({ taskId: 't1', pr: null });
   });
 
   it("main's answer to an ask made before a setMode is dropped; one made after is taken", async () => {
@@ -72,7 +72,7 @@ describe('review modes', () => {
   });
 
   it('a save that fails puts the mode back at once, with one toast', async () => {
-    api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
+    api['prReview:setMode'] = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
     const { useReviewModes, modeOf } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
     const toasts: unknown[] = [];
@@ -96,7 +96,7 @@ describe('review modes', () => {
   });
 
   it("the failed save's Retry asks for the same mode again", async () => {
-    api.prReviewSetMode = vi
+    api['prReview:setMode'] = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'db locked' })
       .mockResolvedValue({ success: true });
@@ -110,14 +110,14 @@ describe('review modes', () => {
     await vi.waitFor(() => expect(modeOf('t1')).toBeNull());
     toasts[0]!.toast!.action!.onClick();
     expect(modeOf('t1')).toEqual(gh(4));
-    expect(api.prReviewSetMode).toHaveBeenLastCalledWith({ taskId: 't1', pr: gh(4) });
+    expect(api['prReview:setMode']).toHaveBeenLastCalledWith({ taskId: 't1', pr: gh(4) });
     await new Promise((r) => setTimeout(r, 0));
     expect(modeOf('t1')).toEqual(gh(4));
     expect(toasts.map((t) => t.type)).toEqual(['show', 'dismiss']);
   });
 
   it('a Retry after a later change does nothing: that change stands', async () => {
-    api.prReviewSetMode = vi
+    api['prReview:setMode'] = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'db locked' })
       .mockResolvedValue({ success: true });
@@ -132,11 +132,11 @@ describe('review modes', () => {
     setMode('t1', gh(5));
     toasts[0]!.toast!.action!.onClick();
     expect(modeOf('t1')).toEqual(gh(5));
-    expect(api.prReviewSetMode).toHaveBeenCalledTimes(2);
+    expect(api['prReview:setMode']).toHaveBeenCalledTimes(2);
   });
 
   it('one toast per task: a later failure replaces it, a later change dismisses it', async () => {
-    api.prReviewSetMode = vi
+    api['prReview:setMode'] = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'db locked' })
       .mockResolvedValueOnce({ success: false, error: 'still locked' })
@@ -169,7 +169,7 @@ describe('review modes', () => {
   });
 
   it("names the task when it isn't the one shown", async () => {
-    api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
+    api['prReview:setMode'] = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
     const { useReviewModes } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
     const { useProjects } = await import('@renderer/state/projects');
@@ -195,7 +195,7 @@ describe('review modes', () => {
   });
 
   it('a save failing before main said what it holds leaves the mode unknown, and asks main again', async () => {
-    api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
+    api['prReview:setMode'] = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
     const { useReviewModes, modeOf } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
     const toasts: unknown[] = [];
@@ -253,14 +253,14 @@ describe('review modes', () => {
     });
     surface.calls.length = 0;
     setMode('t1', gh(4));
-    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: 't1', pr: gh(4) });
+    expect(api['prReview:setMode']).toHaveBeenCalledWith({ taskId: 't1', pr: gh(4) });
     expect(surface.calls).toEqual([['showPr', 4, null]]);
     expect(logged).toHaveBeenCalledTimes(1);
     logged.mockRestore();
   });
 
   it("main moving the mode closes a failed save's toast, and its Retry does nothing", async () => {
-    api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
+    api['prReview:setMode'] = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
     const { useReviewModes, modeOf } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
     const toasts: { type: string; toast?: { action?: { onClick: () => void } } }[] = [];
@@ -275,7 +275,7 @@ describe('review modes', () => {
     expect(toasts.map((t) => t.type)).toEqual(['show', 'dismiss']);
     toasts[0]!.toast!.action!.onClick();
     expect(modeOf('t1')).toBeNull();
-    expect(api.prReviewSetMode).toHaveBeenCalledTimes(1);
+    expect(api['prReview:setMode']).toHaveBeenCalledTimes(1);
   });
 
   it('a failed exit says the task is still in review mode', async () => {
@@ -285,7 +285,7 @@ describe('review modes', () => {
     attachToastHost((command) => toasts.push(command));
     const { ask, settle, setMode } = useReviewModes.getState();
     settle('t1', gh(4), ask('t1'));
-    api.prReviewSetMode = vi.fn(() => Promise.reject(new Error('db locked')));
+    api['prReview:setMode'] = vi.fn(() => Promise.reject(new Error('db locked')));
     setMode('t1', null);
     await vi.waitFor(() => expect(modeOf('t1')).toEqual(gh(4)));
     expect(toasts).toEqual([
@@ -297,7 +297,7 @@ describe('review modes', () => {
   });
 
   it('a save that throws inside the call ends the same way: what entering showed first, then the way back', async () => {
-    api.prReviewSetMode = vi.fn(() => {
+    api['prReview:setMode'] = vi.fn(() => {
       throw new Error('bridge gone');
     });
     const { useReviewModes, modeOf } = await fresh();
@@ -307,7 +307,7 @@ describe('review modes', () => {
     attach('t1', surface);
     surface.calls.length = 0;
     setMode('t1', gh(4));
-    expect(modeOf('t1')).toBeNull();
+    await vi.waitFor(() => expect(modeOf('t1')).toBeNull());
     expect(surface.calls).toEqual([
       ['showSidebarView', 'enter', null],
       ['showPr', 4, null],
@@ -324,7 +324,7 @@ describe('review modes', () => {
     const surface = fakeSurface();
     attach('t1', surface);
     surface.calls.length = 0;
-    api.prReviewSetMode = vi.fn(() => Promise.reject(new Error('db locked')));
+    api['prReview:setMode'] = vi.fn(() => Promise.reject(new Error('db locked')));
     setMode('t1', null);
     expect(modeOf('t1')).toBeNull();
     await vi.waitFor(() => expect(modeOf('t1')).toEqual(gh(4)));
@@ -342,7 +342,7 @@ describe('review modes', () => {
     const toasts: unknown[] = [];
     attachToastHost((command) => toasts.push(command));
     let fail!: (error: Error) => void;
-    api.prReviewSetMode = vi
+    api['prReview:setMode'] = vi
       .fn()
       .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
       .mockResolvedValue({ success: true });
@@ -409,9 +409,9 @@ describe("review mode's surface", () => {
     useReviewModes.getState().setMode('t1', gh(4));
     useReviewModes.getState().setMode('t1', null);
     expect(modeOf('t1')).toBeNull();
-    expect(api.prReviewSetMode).toHaveBeenNthCalledWith(1, { taskId: 't1', pr: gh(4) });
-    expect(api.prReviewSetMode).toHaveBeenNthCalledWith(2, { taskId: 't1', pr: null });
-    expect(api.prReviewSetMode).toHaveBeenCalledTimes(2);
+    expect(api['prReview:setMode']).toHaveBeenNthCalledWith(1, { taskId: 't1', pr: gh(4) });
+    expect(api['prReview:setMode']).toHaveBeenNthCalledWith(2, { taskId: 't1', pr: null });
+    expect(api['prReview:setMode']).toHaveBeenCalledTimes(2);
   });
 
   it('entering another PR shows it, and the view asked for if one was', async () => {
@@ -440,7 +440,7 @@ describe("review mode's surface", () => {
     setMode('t1', gh(4));
     setMode('t1', gh(4), 'history');
     expect(surface.calls).toEqual([['showSidebarView', 'enter', 'history']]);
-    expect(api.prReviewSetMode).toHaveBeenCalledTimes(1);
+    expect(api['prReview:setMode']).toHaveBeenCalledTimes(1);
   });
 
   it('main starting, moving and ending the mode moves the surface as the person would', async () => {
@@ -461,7 +461,7 @@ describe("review mode's surface", () => {
       ['showWorking', true],
       ['showSidebarView', 'exit', null],
     ]);
-    expect(api.prReviewSetMode).not.toHaveBeenCalled();
+    expect(api['prReview:setMode']).not.toHaveBeenCalled();
   });
 
   it("the mode PR's range moving re-points the editor there; in normal mode it moves nothing", async () => {

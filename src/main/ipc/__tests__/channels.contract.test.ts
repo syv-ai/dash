@@ -237,11 +237,8 @@ const domainFiles = (dir: string, skip: string[] = []) =>
       channels: keysOf(join(SHARED_IPC, dir, file)),
     }));
 
-/** The invoke map's files (`invoke/`) and the contract's (`contracts/`), by domain. */
-const invokeContracts = () => [
-  ...domainFiles('invoke'),
-  ...domainFiles('contracts', ['define.ts', 'index.ts']),
-];
+/** The contract's files (`contracts/`), by domain. */
+const invokeContracts = () => domainFiles('contracts', ['define.ts', 'index.ts']);
 
 const domainOf = (channel: string) => channel.split(':')[0]!;
 

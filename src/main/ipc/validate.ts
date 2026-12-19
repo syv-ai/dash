@@ -9,19 +9,6 @@ function formatIssues(error: z.ZodError): string {
 }
 
 /**
- * One schema per argument of a channel, each parsing to what the contract
- * says crosses (an optional argument's schema accepts `undefined`).
- */
-export type ArgSchemas<Args extends unknown[]> = {
-  [K in keyof Args]-?: z.ZodType<object extends Pick<Args, K> ? Args[K] | undefined : Args[K]>;
-};
-
-/** What a handler gets: each schema's output. */
-export type Parsed<S extends readonly unknown[]> = {
-  -readonly [K in keyof S]: S[K] extends z.ZodType ? z.output<S[K]> : never;
-};
-
-/**
  * Validate a channel's arguments, one schema each.
  * The parsed values (zod's output: defaults applied, a strict object's unknown keys
  * dropped), or an `IpcError` (`VALIDATION`) with a compact message. An argument

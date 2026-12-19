@@ -8,7 +8,7 @@ import type { BranchInfo } from '@shared/git';
 import type { BypassAvailability } from '@shared/types';
 import type { SecretStorage } from '@shared/taskEnv';
 import type { PullRequest } from '@shared/pr';
-import { createResource, ipc, request, unwrap, useResource } from '@renderer/platform';
+import { createResource, request, useResource } from '@renderer/platform';
 
 /** Whether Claude Code's settings let a session in a folder (the key) skip permissions. */
 export const bypassAvailability = createResource<string, BypassAvailability>({
@@ -76,7 +76,7 @@ export const branchList = createResource<string, BranchInfo[]>({
 export const openPrs = createResource<{ projectId: string; cwd: string }, PullRequest[]>({
   name: 'openPrs',
   key: ({ projectId, cwd }) => `${projectId}\0${cwd}`,
-  fetch: async (args) => unwrap(await ipc().prListOpen(args)),
+  fetch: (args) => request('pr:listOpen', args),
   staleMs: 0,
 });
 
@@ -94,8 +94,11 @@ export interface PreparedPr {
 }
 
 /** Fetch a PR's head into a local branch, for a task on it. */
-export async function preparePrBranch({ projectId, cwd, pr }: PrSource): Promise<PreparedPr> {
-  return unwrap(
-    await ipc().prPrepareBranch({ projectId, cwd, number: pr.number, headRefName: pr.headRefName }),
-  );
+export function preparePrBranch({ projectId, cwd, pr }: PrSource): Promise<PreparedPr> {
+  return request('pr:prepareBranch', {
+    projectId,
+    cwd,
+    number: pr.number,
+    headRefName: pr.headRefName,
+  });
 }
