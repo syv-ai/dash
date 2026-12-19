@@ -39,7 +39,7 @@ function makeApi(rows: Tab[] = []) {
     drawerTabsClose: vi.fn(async () => ({ success: true })),
     'watch:hold': vi.fn(async () => ({ success: true })),
     'watch:release': vi.fn(async () => ({ success: true })),
-    portsServiceReleaseTab: vi.fn(async () => ({ success: true })),
+    'service:releaseTab': vi.fn(async () => ({ success: true })),
     on: vi.fn(() => () => {}),
   };
 }
@@ -234,9 +234,9 @@ describe('drawerTabs: actions', () => {
 
   it('closing a service tab also releases it from the service runner; a shell does not', () => {
     store.closeDrawerTab('t1', { id: 'shell:t1', kind: 'shell' });
-    expect(api.portsServiceReleaseTab).not.toHaveBeenCalled();
+    expect(api['service:releaseTab']).not.toHaveBeenCalled();
     store.closeDrawerTab('t1', { id: 'service:t1:web', kind: 'service' });
     expect(api.drawerTabsClose.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
-    expect(api.portsServiceReleaseTab).toHaveBeenCalledWith('t1', 'service:t1:web');
+    expect(api['service:releaseTab']).toHaveBeenCalledWith('t1', 'service:t1:web');
   });
 });

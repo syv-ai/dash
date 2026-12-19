@@ -7,7 +7,9 @@ import { launchWizard, readWizardsDone } from '../actions';
 
 const answering = (response: { success: boolean; data?: boolean; error?: string }) =>
   vi.stubGlobal('window', {
-    electronAPI: makeElectronApiMock({ wizardCompleted: vi.fn(() => Promise.resolve(response)) }),
+    electronAPI: makeElectronApiMock({
+      'wizard:completed': vi.fn(() => Promise.resolve(response)),
+    }),
   });
 const every = (done: boolean) => Object.fromEntries(WIZARDS.map((w) => [w.id, done]));
 
@@ -29,7 +31,9 @@ describe('launchWizard', () => {
 
   function withBridge() {
     const requestWizard = vi.fn(() => Promise.resolve({ success: true }));
-    vi.stubGlobal('window', { electronAPI: makeElectronApiMock({ requestWizard }) });
+    vi.stubGlobal('window', {
+      electronAPI: makeElectronApiMock({ 'wizard:requestStart': requestWizard }),
+    });
     return requestWizard;
   }
 

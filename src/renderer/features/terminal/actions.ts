@@ -8,7 +8,7 @@ import { selectTaskById, useProjects } from '@renderer/state/projects';
 export async function readWizardsDone(cwd: string): Promise<Record<string, boolean>> {
   const entries = await Promise.all(
     WIZARDS.map(async (w) => {
-      const r = await ipc().wizardCompleted({ featureId: w.id, cwd });
+      const r = await ipc().invoke('wizard:completed', { featureId: w.id, cwd });
       return [w.id, r.success ? Boolean(r.data) : false] as const;
     }),
   );
@@ -24,7 +24,7 @@ export function launchWizard(taskId: string, featureId: WizardFeatureId, cwd: st
   const state = useProjects.getState();
   const task = selectTaskById(state, taskId);
   if (!task || !state.projects.some((p) => p.id === task.projectId)) return;
-  void ipc().requestWizard({
+  void ipc().invoke('wizard:requestStart', {
     featureId,
     taskId,
     projectId: task.projectId,

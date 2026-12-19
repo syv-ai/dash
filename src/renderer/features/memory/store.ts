@@ -11,11 +11,10 @@ import {
   bus,
   createResource,
   createWatch,
-  ipc,
-  unwrap,
+  request,
+  type StoreModule,
   useResource,
   useWatch,
-  type StoreModule,
 } from '@renderer/platform';
 
 interface MemoryBadges {
@@ -31,7 +30,7 @@ export const useMemoryBadges = create<MemoryBadges>((set) => ({
   markSeen: async (projectId) => {
     set((s) => ({ newCounts: { ...s.newCounts, [projectId]: 0 } }));
     try {
-      unwrap(await ipc().memoryMarkSeen({ projectId }));
+      await request('memory:markSeen', { projectId });
     } catch (err) {
       console.warn('[memoryMarkSeen] failed:', err);
     }
@@ -42,9 +41,7 @@ export const useMemoryBadges = create<MemoryBadges>((set) => ({
 export const projectMemory = createResource<string, ProjectMemory>({
   name: 'memory.project',
   key: (projectPath) => projectPath,
-  fetch: async (projectPath) => {
-    return unwrap(await ipc().memoryGet({ projectPath }));
-  },
+  fetch: (projectPath) => request('memory:get', { projectPath }),
 });
 
 /**
@@ -107,7 +104,7 @@ export const memoryModule: StoreModule = {
     );
     void (async () => {
       try {
-        useMemoryBadges.setState({ newCounts: unwrap(await ipc().memoryNewCounts()) });
+        useMemoryBadges.setState({ newCounts: await request('memory:newCounts') });
       } catch (err) {
         console.warn('[memoryNewCounts] failed:', err);
       }

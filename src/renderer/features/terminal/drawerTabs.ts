@@ -166,5 +166,5 @@ export function selectDrawerTab(taskId: string, tabId: string): void {
  *  bypasses ServiceRunner: tell it to let go, or its row keeps a dead "Stop". */
 export function closeDrawerTab(taskId: string, tab: Pick<Tab, 'id' | 'kind'>): void {
   void ipc().drawerTabsClose(tab.id);
-  if (tab.kind === 'service') void ipc().portsServiceReleaseTab(taskId, tab.id);
+  if (tab.kind === 'service') void ipc().invoke('service:releaseTab', taskId, tab.id);
 }

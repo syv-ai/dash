@@ -18,11 +18,12 @@ const task = (id: string): Task =>
 
 let api: ReturnType<typeof makeElectronApiMock> & Record<string, ReturnType<typeof vi.fn>>;
 let stop: () => void;
-const requests = () => api.requestWizard!.mock.calls.map(([r]) => `${r.featureId}:${r.taskId}`);
+const requests = () =>
+  api['wizard:requestStart']!.mock.calls.map(([r]) => `${r.featureId}:${r.taskId}`);
 
 beforeEach(() => {
   api = makeElectronApiMock() as typeof api;
-  api.requestWizard = vi.fn(() => Promise.resolve({ success: true }));
+  api['wizard:requestStart'] = vi.fn(() => Promise.resolve({ success: true }));
   installWindow(api);
   useProjects.setState({
     projects: [proj('p1')],
@@ -41,7 +42,7 @@ describe('kickWizards', () => {
   it("activating a task requests each feature's wizard once", () => {
     useProjects.setState({ activeTaskId: 't1' });
     expect(requests()).toEqual(WIZARD_FEATURE_IDS.map((f) => `${f}:t1`));
-    expect(api.requestWizard).toHaveBeenCalledWith(
+    expect(api['wizard:requestStart']).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: 'p1', cwd: '/w/t1' }),
     );
   });
@@ -62,7 +63,7 @@ describe('kickWizards', () => {
 
   it('a task restored before its project lists waits for it', () => {
     useProjects.setState({ projects: [], activeTaskId: 't2' });
-    expect(api.requestWizard).not.toHaveBeenCalled();
+    expect(api['wizard:requestStart']).not.toHaveBeenCalled();
     useProjects.setState({ projects: [proj('p1')] });
     expect(requests()).toEqual(WIZARD_FEATURE_IDS.map((f) => `${f}:t2`));
   });

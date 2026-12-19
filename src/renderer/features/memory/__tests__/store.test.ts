@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectMemory } from '@shared/memory';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* A project's memory, read again when its folder changes on disk. */
 
@@ -18,7 +19,7 @@ function later<T>() {
 }
 
 let api: Record<
-  'memoryGet' | 'memoryNewCounts' | 'memoryMarkSeen' | 'on',
+  'memory:get' | 'memory:newCounts' | 'memory:markSeen' | 'on',
   ReturnType<typeof vi.fn>
 >;
 const stops: Array<() => void> = [];
@@ -26,14 +27,14 @@ const stops: Array<() => void> = [];
 beforeEach(async () => {
   vi.resetModules();
   api = {
-    memoryGet: vi.fn(({ projectPath }: { projectPath: string }) =>
+    'memory:get': vi.fn(({ projectPath }: { projectPath: string }) =>
       ok(memory(`${projectPath}/mem`)),
     ),
-    memoryNewCounts: vi.fn(() => ok({ p1: 2, p2: 0 })),
-    memoryMarkSeen: vi.fn(() => ok(null)),
+    'memory:newCounts': vi.fn(() => ok({ p1: 2, p2: 0 })),
+    'memory:markSeen': vi.fn(() => ok(null)),
     on: vi.fn(() => () => {}),
   };
-  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   platform = await import('@renderer/platform');
   store = await import('../store');
   stops.push(platform.runInit(store.memoryModule.init));
@@ -50,27 +51,27 @@ describe('memory store', () => {
   it("a change to the project's memory folder reads it again; another folder's does not", async () => {
     hold('/p');
     await settle();
-    api.memoryGet.mockClear();
+    api['memory:get'].mockClear();
     platform.bus.emit('memory:changed', { projectId: 'q', dir: '/q/mem' });
     platform.bus.emit('memory:changed', { projectId: 'p', dir: '/p/mem' });
     await settle();
-    expect(api.memoryGet.mock.calls).toEqual([[{ projectPath: '/p' }]]);
+    expect(api['memory:get'].mock.calls).toEqual([[{ projectPath: '/p' }]]);
   });
 
   it('a project whose memory has not loaded reads on any change', async () => {
     const first = later<{ success: true; data: ProjectMemory }>();
-    api.memoryGet.mockReturnValueOnce(first.promise);
+    api['memory:get'].mockReturnValueOnce(first.promise);
     hold('/p');
     platform.bus.emit('memory:changed', { projectId: 'x', dir: '/x' });
     await settle();
-    expect(api.memoryGet).toHaveBeenCalledTimes(2);
+    expect(api['memory:get']).toHaveBeenCalledTimes(2);
     first.resolve({ success: true, data: memory('/old') });
     await settle();
     expect(store.projectMemory.get('/p').data?.dir).toBe('/p/mem');
   });
 
   it('a failed read is an error, with main’s message', async () => {
-    api.memoryGet.mockResolvedValueOnce({ success: false, error: 'denied', code: 'UNKNOWN' });
+    api['memory:get'].mockResolvedValueOnce({ success: false, error: 'denied', code: 'UNKNOWN' });
     hold('/a');
     await settle();
     expect((store.projectMemory.get('/a').error as Error).message).toBe('denied');
@@ -104,11 +105,11 @@ describe('new-memory badges', () => {
   });
 
   it('markSeen clears the badge and records the look in main', async () => {
-    await vi.waitFor(() => expect(api.memoryNewCounts).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api['memory:newCounts']).toHaveBeenCalled());
     await Promise.resolve();
     store.useMemoryBadges.setState({ newCounts: { p1: 4, p2: 1 } });
     await store.useMemoryBadges.getState().markSeen('p1');
     expect(store.useMemoryBadges.getState().newCounts).toEqual({ p1: 0, p2: 1 });
-    expect(api.memoryMarkSeen).toHaveBeenCalledWith({ projectId: 'p1' });
+    expect(api['memory:markSeen']).toHaveBeenCalledWith({ projectId: 'p1' });
   });
 });

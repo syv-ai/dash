@@ -22,7 +22,7 @@ async function prefillFor(projectId: string, fromPr?: TaskFromPr): Promise<TaskM
   const project = useProjects.getState().projects.find((p) => p.id === projectId);
   startPrPick(fromPr && project ? { projectId, cwd: project.path, pr: fromPr.pr } : null);
   if (!project) return { defaults: null };
-  const resp = await ipc().readWorkspaceConfig(project.path);
+  const resp = await ipc().invoke('workspaceConfig:read', project.path);
   return { defaults: resp.success ? (resp.data?.taskDefaults ?? null) : null };
 }
 

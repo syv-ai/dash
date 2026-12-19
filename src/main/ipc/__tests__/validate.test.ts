@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import { parseArgs } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
@@ -7,11 +7,9 @@ import {
   diffCommentInputSchema,
   diffCommentMoveSchema,
   diffCommentMovesSchema,
-  portsViewToMainSchema,
   projectInputSchema,
 } from '../schemas';
 import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
-import type { PortsViewToMain } from '@shared/portsWizardProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 
 describe('parseArgs', () => {
@@ -140,35 +138,5 @@ describe('diffCommentInputSchema', () => {
     expect(ok({ ifUnchangedSince: 1.5 })).toBe(false);
     expect(ok({ afterRevision: -1 })).toBe(false);
     expect(ok({ afterRevision: 1.5 })).toBe(false);
-  });
-});
-
-describe('portsViewToMainSchema', () => {
-  /** One of each PortsViewToMain variant, every choice value included. */
-  const every: PortsViewToMain[] = [
-    { type: 'choice', screen: 'onboarding', value: 'setup' },
-    { type: 'choice', screen: 'onboarding', value: 'not-now' },
-    { type: 'choice', screen: 'onboarding', value: 'not-relevant' },
-    { type: 'choice', screen: 'done', value: 'restart' },
-    { type: 'choice', screen: 'done', value: 'later' },
-    { type: 'exit', reason: 'user' },
-    { type: 'exit', reason: 'shutdown-ack' },
-    { type: 'exit', reason: 'error' },
-    { type: 'error', message: 'boom' },
-  ];
-
-  it('has a schema for every variant: a new one fails to compile until it gets one', () => {
-    expectTypeOf<PortsViewToMain>().toExtend<z.output<typeof portsViewToMainSchema>>();
-    expectTypeOf<z.output<typeof portsViewToMainSchema>>().toExtend<PortsViewToMain>();
-  });
-
-  it.each(every)('accepts %o', (msg) => {
-    expect(portsViewToMainSchema.safeParse(msg).success).toBe(true);
-  });
-
-  it('refuses a choice its screen does not offer', () => {
-    expect(
-      portsViewToMainSchema.safeParse({ type: 'choice', screen: 'done', value: 'setup' }).success,
-    ).toBe(false);
   });
 });

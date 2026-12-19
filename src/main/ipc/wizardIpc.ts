@@ -1,5 +1,5 @@
-import { handle, on } from './handle';
-import { z } from 'zod';
+import { wizardContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { IpcError } from './validate';
 import {
   PORTS_FEATURE_ID,
@@ -11,21 +11,10 @@ import {
 } from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { getDrawerTabs } from '@main/services/session';
-import { portsViewToMainSchema } from './schemas';
 
 export function registerWizardIpc(): void {
-  handle(
-    'wizard:requestStart',
-    [
-      z.looseObject({
-        featureId: z.string(),
-        taskId: z.string(),
-        projectId: z.string(),
-        cwd: z.string(),
-        force: z.boolean().optional(),
-      }),
-    ],
-    async (_e, payload) => {
+  implement(wizardContract, {
+    'wizard:requestStart': async (_e, payload) => {
       const { featureId, taskId, projectId, force } = payload;
       if (featureId !== PORTS_FEATURE_ID)
         throw new IpcError(`unknown wizard feature: ${featureId}`, 'NOT_FOUND');
@@ -47,33 +36,13 @@ export function registerWizardIpc(): void {
         engagement,
         force,
       });
-      if (!decision.start) {
-        return {
-          success: true,
-          data: { started: false as const, reason: decision.reason },
-        };
-      }
+      if (!decision.start) return { started: false, reason: decision.reason };
       await host.start(portsOnboardingStart(payload));
-      return { success: true, data: { started: true as const } };
+      return { started: true };
     },
-  );
-
-  // The renderer's toast controller sends user choices (and exit/close) back
-  // here; route them into the matching wizard's channel.
-  on(
-    'wizard:message',
-    [z.looseObject({ featureId: z.string(), taskId: z.string(), msg: portsViewToMainSchema })],
-    (_e, p) => wizardHost().routeMessage(p.featureId, p.taskId, p.msg),
-  );
-
-  handle(
-    'wizard:completed',
-    [z.looseObject({ featureId: z.string(), cwd: z.string() })],
-    async (_e, q) => ({
-      success: true,
-      data: q.featureId === PORTS_FEATURE_ID && isPortsSetupComplete(q.cwd),
-    }),
-  );
+    'wizard:completed': (_e, q) => q.featureId === PORTS_FEATURE_ID && isPortsSetupComplete(q.cwd),
+    'wizard:message': (_e, p) => wizardHost().routeMessage(p.featureId, p.taskId, p.msg),
+  });
 }
 
 /** Clean up wizard state the previous run left behind:

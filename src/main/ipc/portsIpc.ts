@@ -1,5 +1,5 @@
-import { handle } from './handle';
-import { z } from 'zod';
+import { portsContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import { knownTask } from './known';
 import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
@@ -33,31 +33,22 @@ export const portsWatch: WatchTopicDef<'ports'> = {
 };
 
 export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
-  handle('ports:list', [z.string()], (_event, taskId) => {
-    const data = WorkspacePortsRuntime.getPortsForTask(taskId);
-    // The port set may have changed since the watch began (a config edit).
-    rearm(taskId, data);
-    return { success: true, data };
-  });
-
-  handle('ports:refresh', [z.string()], (_event, taskId) => {
-    const task = knownTask(taskId);
-    const data = WorkspacePortsRuntime.setupTask({
-      taskId,
-      worktreePath: task.path,
-    });
-    rearm(taskId, data);
-    return { success: true, data };
-  });
-
-  // Liveness snapshot for the focused task — useful for restoring state after
-  // a renderer reload without waiting for the next 2s tick.
-  handle('ports:getLiveness', [z.string()], (_event, taskId) => {
-    return { success: true, data: portLivenessService.getStates(taskId) };
-  });
-
-  handle('ports:openUrl', [z.number().int().min(1).max(65535)], async (_event, port) => {
-    await links.openWeb(`http://localhost:${port}`);
-    return { success: true };
+  implement(portsContract, {
+    'ports:list': (_event, taskId) => {
+      const ports = WorkspacePortsRuntime.getPortsForTask(taskId);
+      // The port set may have changed since the watch began (a config edit).
+      rearm(taskId, ports);
+      return ports;
+    },
+    'ports:refresh': (_event, taskId) => {
+      const ports = WorkspacePortsRuntime.setupTask({
+        taskId,
+        worktreePath: knownTask(taskId).path,
+      });
+      rearm(taskId, ports);
+      return ports;
+    },
+    'ports:getLiveness': (_event, taskId) => portLivenessService.getStates(taskId),
+    'ports:openUrl': (_event, port) => links.openWeb(`http://localhost:${port}`),
   });
 }

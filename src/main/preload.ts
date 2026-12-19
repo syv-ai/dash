@@ -73,11 +73,6 @@ const invokeMethods = {
   reorderTasks: call('task:reorder'),
 
   // Claude auto-memory
-  memoryGet: call('memory:get'),
-  memoryOpenDir: call('memory:openDir'),
-  memoryDelete: call('memory:delete'),
-  memoryNewCounts: call('memory:newCounts'),
-  memoryMarkSeen: call('memory:markSeen'),
 
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
@@ -94,9 +89,6 @@ const invokeMethods = {
   drawerTabsEnsureShell: call('drawerTabs:ensureShell'),
   drawerTabsClose: call('drawerTabs:close'),
   drawerTabsSetActive: call('drawerTabs:setActive'),
-
-  requestWizard: call('wizard:requestStart'),
-  wizardCompleted: call('wizard:completed'),
 
   ptyRemoteControlEnable: call('pty:enableRemoteControl'),
   ptyRemoteControlGetAllStates: call('pty:getRemoteControlStates'),
@@ -143,10 +135,6 @@ const invokeMethods = {
   detectClaude: call('claude:detect'),
 
   // Workspace config (.dash/config.json)
-  readWorkspaceConfig: call('workspaceConfig:read'),
-  writeWorkspaceConfig: call('workspaceConfig:write'),
-  readLocalTaskDefaults: call('workspaceConfig:readLocal'),
-  writeLocalTaskDefaults: call('workspaceConfig:writeLocal'),
   slashCommandsList: call('claude:listSlashCommands'),
   agentsList: call('claude:listAgents'),
 
@@ -200,14 +188,6 @@ const invokeMethods = {
 
   // Claude Code update: live sessions on an older CLI
 
-  portsList: call('ports:list'),
-  portsRefresh: call('ports:refresh'),
-  portsLivenessGet: call('ports:getLiveness'),
-  portsOpenUrl: call('ports:openUrl'),
-  portsServiceRun: call('service:run'),
-  portsServiceStatus: call('service:status'),
-  portsServiceReleaseTab: call('service:releaseTab'),
-
   // Language servers (contract: src/main/ipc/lspIpc.ts)
   lspOpen: call('lsp:open'),
   lspRequest: call('lsp:request'),
@@ -221,7 +201,6 @@ const sendMethods = {
   closeWindow: post('app:closeWindow'),
   ptyInput: post('pty:input'),
   ptyResize: post('pty:resize'),
-  wizardMessage: post('wizard:message'),
   answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
   scaffoldStart: post('scaffold:start'),
   lspChange: post('lsp:change'),

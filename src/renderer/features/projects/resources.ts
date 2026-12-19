@@ -5,7 +5,7 @@
 import type { PathFacts } from '@shared/pathFacts';
 import type { Task } from '@shared/types';
 import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, ipc, request, unwrap } from '@renderer/platform';
 
 /** What a typed path is on disk, and the project it belongs to; read again each time it is typed. */
 export const pathFacts = createResource<string, PathFacts>({
@@ -37,10 +37,10 @@ export const projectSettings = createResource<
   key: ({ path, opening }) => `${opening}\0${path}`,
   fetch: async ({ path }) => {
     const [shared, local] = await Promise.all([
-      ipc().readWorkspaceConfig(path, { shared: true }),
-      ipc().readLocalTaskDefaults(path),
+      request('workspaceConfig:read', path, { shared: true }),
+      request('workspaceConfig:readLocal', path),
     ]);
-    return { shared: unwrap(shared), local: unwrap(local) };
+    return { shared, local };
   },
 });
 

@@ -17,7 +17,9 @@ const toasted = () => {
 describe('deleteMemory', () => {
   it("toasts main's error on failure", async () => {
     const memoryDelete = vi.fn(() => Promise.resolve({ success: false, error: 'In use' }));
-    vi.stubGlobal('window', { electronAPI: makeElectronApiMock({ memoryDelete }) });
+    vi.stubGlobal('window', {
+      electronAPI: makeElectronApiMock({ 'memory:delete': memoryDelete }),
+    });
     await deleteMemory('/code/app', 'note.md');
     expect(memoryDelete).toHaveBeenCalledWith({ projectPath: '/code/app', file: 'note.md' });
     expect(toasted()).toEqual({ title: 'Couldn’t delete the memory', message: 'In use' });
@@ -26,7 +28,7 @@ describe('deleteMemory', () => {
   it('toasts the thrown error when the call itself fails', async () => {
     vi.stubGlobal('window', {
       electronAPI: makeElectronApiMock({
-        memoryDelete: vi.fn(() => Promise.reject(new Error('gone'))),
+        'memory:delete': vi.fn(() => Promise.reject(new Error('gone'))),
       }),
     });
     await deleteMemory('/code/app', 'note.md');

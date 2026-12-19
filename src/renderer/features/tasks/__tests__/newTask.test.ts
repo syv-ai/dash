@@ -19,7 +19,7 @@ beforeEach(() => {
   useUi.setState({ showTaskModal: false });
   useProjects.setState({ projects: [{ id: 'p', path: '/repo' } as Project] });
   api = makeElectronApiMock({
-    readWorkspaceConfig: vi.fn(() => Promise.resolve({ success: true, data: null })),
+    'workspaceConfig:read': vi.fn(() => Promise.resolve({ success: true, data: null })),
     prPrepareBranch: vi.fn(() =>
       Promise.resolve({ success: true, data: { branch: 'pr/7', checkedOut: false } }),
     ),

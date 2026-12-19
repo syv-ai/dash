@@ -26,16 +26,16 @@ const ok = <T>(data: T) => Promise.resolve({ success: true as const, data });
 
 function makeApi() {
   return {
-    portsServiceStatus: vi.fn((_t: string) =>
+    'service:status': vi.fn((_t: string) =>
       ok({} as Record<string, { ownedTabId: string | null }>),
     ),
-    portsList: vi.fn((_t: string) => ok([] as TaskPort[])),
-    portsLivenessGet: vi.fn((_t: string) => ok({} as Record<number, PortLiveness>)),
+    'ports:list': vi.fn((_t: string) => ok([] as TaskPort[])),
+    'ports:getLiveness': vi.fn((_t: string) => ok({} as Record<number, PortLiveness>)),
     'watch:hold': vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     'watch:release': vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
-    portsRefresh: vi.fn((_t: string) => ok([] as TaskPort[])),
-    portsServiceRun: vi.fn((_req: PortsServiceRequest) => ok<unknown>(undefined)),
-    portsOpenUrl: vi.fn((_port: number) => ok<unknown>(undefined)),
+    'ports:refresh': vi.fn((_t: string) => ok([] as TaskPort[])),
+    'service:run': vi.fn((_req: PortsServiceRequest) => ok<unknown>(undefined)),
+    'ports:openUrl': vi.fn((_port: number) => ok<unknown>(undefined)),
     on: vi.fn(() => () => {}),
   };
 }
@@ -117,7 +117,7 @@ describe('ports store: list and watch ordering', () => {
   it('the first list arrives even if the watch starts later', async () => {
     const watch = later<{ success: true; data: undefined }>();
     api['watch:hold'].mockReturnValue(watch.promise);
-    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    api['ports:list'].mockReturnValue(ok([port('web', 3000)]));
     store.portsWatch.acquire('t1');
     hold(store.portsList, 't1');
     await settle();
@@ -129,7 +129,7 @@ describe('ports store: list and watch ordering', () => {
   it('an event between list and watch start is not lost', async () => {
     const watch = later<{ success: true; data: undefined }>();
     api['watch:hold'].mockReturnValue(watch.promise);
-    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    api['ports:list'].mockReturnValue(ok([port('web', 3000)]));
     hold(store.portsList, 't1');
     hold(store.portsLiveness, 't1');
     store.portsWatch.acquire('t1');
@@ -137,8 +137,8 @@ describe('ports store: list and watch ordering', () => {
     expect(listOf('t1')).toEqual(['web']);
 
     // The config changed before main was watching: no event reached the page.
-    api.portsList.mockReturnValue(ok([port('web', 3000), port('api', 4000)]));
-    api.portsLivenessGet.mockReturnValue(ok({ 4000: 'up' as PortLiveness }));
+    api['ports:list'].mockReturnValue(ok([port('web', 3000), port('api', 4000)]));
+    api['ports:getLiveness'].mockReturnValue(ok({ 4000: 'up' as PortLiveness }));
     watch.resolve({ success: true, data: undefined });
     await settle();
     expect(listOf('t1')).toEqual(['web', 'api']);
@@ -152,22 +152,22 @@ describe('ports store: events', () => {
     hold(store.portsServices, 't1');
     hold(store.portsLiveness, 't1');
     await settle();
-    api.portsList.mockClear();
-    api.portsServiceStatus.mockClear();
+    api['ports:list'].mockClear();
+    api['service:status'].mockClear();
 
     // Another task's events touch nothing of t1's.
     platform.bus.emit('ports:configChanged', { taskId: 't2' });
     platform.bus.emit('service:changed', { taskId: 't2' });
     platform.bus.emit('ports:liveness', { taskId: 't2', results: { 1: 'up' } });
     await settle();
-    expect(api.portsList).not.toHaveBeenCalled();
-    expect(api.portsServiceStatus).not.toHaveBeenCalled();
+    expect(api['ports:list']).not.toHaveBeenCalled();
+    expect(api['service:status']).not.toHaveBeenCalled();
     expect(store.portsLiveness.get('t1').data).toEqual({});
 
     // Two config changes: the first answer lands last and is dropped.
     const stale = later<{ success: true; data: TaskPort[] }>();
-    api.portsList.mockReturnValueOnce(stale.promise).mockReturnValueOnce(ok([port('new', 2)]));
-    api.portsServiceStatus.mockReturnValue(ok({ new: { ownedTabId: 'tab' } }));
+    api['ports:list'].mockReturnValueOnce(stale.promise).mockReturnValueOnce(ok([port('new', 2)]));
+    api['service:status'].mockReturnValue(ok({ new: { ownedTabId: 'tab' } }));
     platform.bus.emit('ports:configChanged', { taskId: 't1' });
     platform.bus.emit('ports:configChanged', { taskId: 't1' });
     platform.bus.emit('service:changed', { taskId: 't1' });
@@ -182,7 +182,7 @@ describe('ports store: events', () => {
 
   it('a list never shows another task’s ports', async () => {
     const first = later<{ success: true; data: TaskPort[] }>();
-    api.portsList.mockReturnValueOnce(first.promise).mockReturnValueOnce(ok([port('t2s', 2)]));
+    api['ports:list'].mockReturnValueOnce(first.promise).mockReturnValueOnce(ok([port('t2s', 2)]));
     hold(store.portsList, 't1');
     hold(store.portsList, 't2');
     first.resolve({ success: true, data: [port('t1s', 1)] });
@@ -202,7 +202,7 @@ describe('ports store: refresh', () => {
     hold(store.portsList, 't1');
     await settle();
     const answer = later<{ success: true; data: TaskPort[] }>();
-    api.portsRefresh.mockReturnValue(answer.promise);
+    api['ports:refresh'].mockReturnValue(answer.promise);
     const run = store.refreshPorts('t1');
     expect(store.isRefreshing('t1')).toBe(true);
     answer.resolve({ success: true, data: [port('web', 3000)] });
@@ -213,19 +213,19 @@ describe('ports store: refresh', () => {
 
   it('a second refresh while one runs does nothing', async () => {
     const answer = later<{ success: true; data: TaskPort[] }>();
-    api.portsRefresh.mockReturnValue(answer.promise);
+    api['ports:refresh'].mockReturnValue(answer.promise);
     void store.refreshPorts('t1');
     void store.refreshPorts('t1');
-    expect(api.portsRefresh).toHaveBeenCalledTimes(1);
+    expect(api['ports:refresh']).toHaveBeenCalledTimes(1);
     answer.resolve({ success: true, data: [] });
     await settle();
   });
 
   it('a failed scan clears refreshing and keeps the list', async () => {
-    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    api['ports:list'].mockReturnValue(ok([port('web', 3000)]));
     hold(store.portsList, 't1');
     await settle();
-    api.portsRefresh.mockRejectedValue(new Error('x'));
+    api['ports:refresh'].mockRejectedValue(new Error('x'));
     await store.refreshPorts('t1');
     expect(store.isRefreshing('t1')).toBe(false);
     expect(listOf('t1')).toEqual(['web']);
@@ -240,7 +240,7 @@ describe('ports store: service actions', () => {
     store.showServiceLogs('t1', web);
     await store.startAllServices('t1');
     await store.stopAllServices('t1');
-    expect(api.portsServiceRun.mock.calls).toEqual([
+    expect(api['service:run'].mock.calls).toEqual([
       [{ taskId: 't1', op: 'start', label: 'web' }],
       [{ taskId: 't1', op: 'stop', label: 'web' }],
       [{ taskId: 't1', op: 'logs', label: 'web' }],
@@ -253,8 +253,8 @@ describe('ports store: service actions', () => {
     const commands: import('@renderer/platform').ToastCommand[] = [];
     stops.push(platform.attachToastHost((c) => commands.push(c)));
     const refuse = (error: string) => Promise.resolve({ success: false, error }) as never;
-    api.portsServiceRun.mockReturnValueOnce(refuse('No run command'));
-    api.portsOpenUrl.mockReturnValueOnce(refuse('No browser'));
+    api['service:run'].mockReturnValueOnce(refuse('No run command'));
+    api['ports:openUrl'].mockReturnValueOnce(refuse('No browser'));
     await store.startService('t1', port('web', 3000));
     store.openPortInBrowser(3000);
     await settle();

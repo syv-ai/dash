@@ -1,8 +1,7 @@
-import { handle } from './handle';
+import { memoryContract } from '@shared/ipc/contracts';
+import { implement } from './implement';
 import * as fs from 'fs';
-import * as path from 'path';
 import { shell } from 'electron';
-import { z } from 'zod';
 import { IpcError } from './validate';
 import {
   deleteMemory,
@@ -13,41 +12,23 @@ import {
 } from '@main/services/memory';
 import { knownProject } from './known';
 
-export const memoryProjectArgsSchema = z.object({
-  projectPath: z.string().refine((p) => path.isAbsolute(p), 'must be an absolute path'),
-});
-
-/** A file of the memory folder itself, by name; projectMemory checks it is a memory. */
-const memoryDeleteArgsSchema = memoryProjectArgsSchema.extend({ file: z.string().min(1) });
-
 export function registerMemoryIpc(): void {
-  handle('memory:get', [memoryProjectArgsSchema], async (_event, { projectPath }) => ({
-    success: true,
-    data: await readProjectMemory(knownProject({ path: projectPath }).path),
-  }));
-
-  handle('memory:newCounts', async () => ({ success: true, data: await newMemoryCounts() }));
-
-  // The project's memory was looked at (the Agent tab's Memory pane): its memories are no longer new.
-  handle('memory:markSeen', [z.object({ projectId: z.string() })], (_event, { projectId }) => {
-    markMemorySeen(knownProject({ id: projectId }).id);
-    return { success: true };
-  });
-
-  // The Memory pane's Delete: to the OS trash, so it can be put back.
-  handle('memory:delete', [memoryDeleteArgsSchema], async (_event, { projectPath, file }) => {
-    const project = knownProject({ path: projectPath }).path;
-    await deleteMemory(project, file, (full) => shell.trashItem(full));
-    return { success: true };
-  });
-
-  // Reveal the folder in the OS file manager. The dir is recomputed here, not
-  // taken from the renderer, so this can only ever open a memory folder.
-  handle('memory:openDir', [memoryProjectArgsSchema], async (_event, { projectPath }) => {
-    const dir = await resolveMemoryDir(knownProject({ path: projectPath }).path);
-    if (!fs.existsSync(dir)) throw new IpcError(`No memory folder at ${dir}`, 'NOT_FOUND');
-    const failure = await shell.openPath(dir);
-    if (failure) throw new IpcError(failure, 'UNAVAILABLE');
-    return { success: true };
+  implement(memoryContract, {
+    'memory:get': (_event, { projectPath }) =>
+      readProjectMemory(knownProject({ path: projectPath }).path),
+    'memory:newCounts': () => newMemoryCounts(),
+    // The Agent tab's Memory pane was looked at.
+    'memory:markSeen': (_event, { projectId }) =>
+      markMemorySeen(knownProject({ id: projectId }).id),
+    'memory:delete': async (_event, { projectPath, file }) => {
+      const project = knownProject({ path: projectPath }).path;
+      await deleteMemory(project, file, (full) => shell.trashItem(full));
+    },
+    'memory:openDir': async (_event, { projectPath }) => {
+      const dir = await resolveMemoryDir(knownProject({ path: projectPath }).path);
+      if (!fs.existsSync(dir)) throw new IpcError(`No memory folder at ${dir}`, 'NOT_FOUND');
+      const failure = await shell.openPath(dir);
+      if (failure) throw new IpcError(failure, 'UNAVAILABLE');
+    },
   });
 }

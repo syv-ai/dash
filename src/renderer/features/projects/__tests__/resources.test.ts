@@ -88,8 +88,8 @@ describe('projectSettings', () => {
   const ok = <T>(data: T) => Promise.resolve({ success: true, data });
 
   it('reads no config.json as none, to seed defaults', async () => {
-    api.readWorkspaceConfig = vi.fn(() => ok(null));
-    api.readLocalTaskDefaults = vi.fn(() => ok({}));
+    api['workspaceConfig:read'] = vi.fn(() => ok(null));
+    api['workspaceConfig:readLocal'] = vi.fn(() => ok({}));
     await expect(projectSettings.ensure({ path: '/p', opening: 1 })).resolves.toEqual({
       shared: null,
       local: {},
@@ -98,10 +98,10 @@ describe('projectSettings', () => {
 
   it("fails with main's reason for a file it can't read, never seeding defaults over it", async () => {
     const error = ".dash/config.json can't be read as JSON (Unexpected token).";
-    api.readWorkspaceConfig = vi.fn(() =>
+    api['workspaceConfig:read'] = vi.fn(() =>
       Promise.resolve({ success: false, error, code: 'VALIDATION' }),
     );
-    api.readLocalTaskDefaults = vi.fn(() => ok({}));
+    api['workspaceConfig:readLocal'] = vi.fn(() => ok({}));
     await expect(projectSettings.ensure({ path: '/p', opening: 2 })).rejects.toThrow(error);
     expect(projectSettings.get({ path: '/p', opening: 2 })).toMatchObject({
       status: 'error',

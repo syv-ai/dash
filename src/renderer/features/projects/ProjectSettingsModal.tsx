@@ -16,7 +16,7 @@ import {
   type LocalValues,
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
-import { ipc, problemOf, toast, unwrap, useResource, type Problem } from '@renderer/platform';
+import { problemOf, request, toast, useResource, type Problem } from '@renderer/platform';
 import { knownBranches } from '@renderer/state/projects';
 import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
@@ -79,12 +79,10 @@ function ProjectSettingsForm({
       const name = next.name.trim();
       if (name && name !== project.name && !(await onRename(project.id, name))) return;
       try {
-        unwrap(
-          await ipc().writeWorkspaceConfig({
-            projectPath: project.path,
-            config: valuesToConfig(next),
-          }),
-        );
+        await request('workspaceConfig:write', {
+          projectPath: project.path,
+          config: valuesToConfig(next),
+        });
       } catch (error) {
         toast.failure('Couldn’t save the project settings', error);
         return;
@@ -92,12 +90,10 @@ function ProjectSettingsForm({
       // Its base ref is the project's default branch, which New task preselects.
       if (project.isGitRepo) void knownBranches.refresh(project.path);
       try {
-        unwrap(
-          await ipc().writeLocalTaskDefaults({
-            projectPath: project.path,
-            defaults: valuesToLocal(own),
-          }),
-        );
+        await request('workspaceConfig:writeLocal', {
+          projectPath: project.path,
+          defaults: valuesToLocal(own),
+        });
       } catch (error) {
         toast.failure('Couldn’t save your own project settings', error);
         return;

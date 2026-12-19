@@ -1,4 +1,3 @@
-import type { PortsViewToMain } from '../portsWizardProtocol';
 import type { AppMenuModel } from '../appMenu';
 
 /**
@@ -40,11 +39,6 @@ export interface SendMap {
   };
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
-  /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
-  'wizard:message': {
-    method: 'wizardMessage';
-    args: [p: { featureId: string; taskId: string; msg: PortsViewToMain }];
-  };
 }
 
 export type SendChannel = keyof SendMap;

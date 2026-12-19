@@ -21,7 +21,7 @@ export function kickWizards(): Unsubscribe {
       const project = state.projects.find((p) => p.id === task?.projectId);
       if (!task || !project) return;
       for (const featureId of WIZARD_FEATURE_IDS) {
-        void ipc().requestWizard({
+        void ipc().invoke('wizard:requestStart', {
           featureId,
           taskId: task.id,
           projectId: project.id,

@@ -19,10 +19,12 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 
 import { ipcMain, shell } from 'electron';
-import { memoryProjectArgsSchema, registerMemoryIpc } from '../memoryIpc';
+import { memoryContract } from '@shared/ipc/contracts';
+import { registerMemoryIpc } from '../memoryIpc';
 import { resolveMemoryDir } from '@main/services/memory';
 
-describe('memoryProjectArgsSchema', () => {
+describe("a memory channel's project path", () => {
+  const [memoryProjectArgsSchema] = memoryContract['memory:get'].args;
   it('accepts an absolute project path', () => {
     expect(() => memoryProjectArgsSchema.parse({ projectPath: '/repos/dash' })).not.toThrow();
   });

@@ -12,10 +12,9 @@ import {
   createWatch,
   ipc,
   request,
-  toast,
-  unwrap,
   type ShownState,
   type StoreModule,
+  toast,
 } from '@renderer/platform';
 
 export type ServiceStates = Record<string, { ownedTabId: string | null }>;
@@ -25,20 +24,20 @@ const byTask = (taskId: string) => taskId;
 export const portsList = createResource<string, TaskPort[]>({
   name: 'ports.list',
   key: byTask,
-  fetch: async (taskId) => unwrap(await ipc().portsList(taskId)),
+  fetch: (taskId) => request('ports:list', taskId),
 });
 
 export const portsLiveness = createResource<string, Record<number, PortLiveness>>({
   name: 'ports.liveness',
   key: byTask,
-  fetch: async (taskId) => unwrap(await ipc().portsLivenessGet(taskId)),
+  fetch: (taskId) => request('ports:getLiveness', taskId),
 });
 
 /** Which services Dash runs (a live PTY): decides whether Logs focuses the run tab. */
 export const portsServices = createResource<string, ServiceStates>({
   name: 'ports.services',
   key: byTask,
-  fetch: async (taskId) => unwrap(await ipc().portsServiceStatus(taskId)),
+  fetch: (taskId) => request('service:status', taskId),
 });
 
 export const portsWatch = createWatch<string>({
@@ -87,7 +86,7 @@ export async function refreshPorts(taskId: string): Promise<void> {
   if (isRefreshing(taskId)) return;
   setRefreshing(taskId, true);
   try {
-    await portsList.refresh(taskId, async (id) => unwrap(await ipc().portsRefresh(id)));
+    await portsList.refresh(taskId, (id) => request('ports:refresh', id));
   } catch {
     // The resource carries it.
   } finally {
@@ -100,7 +99,7 @@ export async function refreshPorts(taskId: string): Promise<void> {
 // failure itself, so each only waits for the call.
 
 const serviceRun = async (req: PortsServiceRequest): Promise<void> => {
-  await ipc().portsServiceRun(req);
+  await ipc().invoke('service:run', req);
 };
 
 export function startService(taskId: string, port: TaskPort): Promise<void> {
@@ -128,7 +127,7 @@ export function showServiceLogs(taskId: string, port: TaskPort): void {
 export function openPortInBrowser(hostPort: number): void {
   void (async () => {
     try {
-      unwrap(await ipc().portsOpenUrl(hostPort));
+      await request('ports:openUrl', hostPort);
     } catch (error) {
       toast.failure(`Couldn’t open localhost:${hostPort}`, error);
     }

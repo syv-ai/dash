@@ -47,7 +47,7 @@ function showWizardToasts(WizardScreen: WizardScreenView): Unsubscribe {
 
   const offShow = bus.on('wizard:show', ({ featureId, taskId, msg }) => {
     const id = `wizard:${featureId}:${taskId}`;
-    const send: Send = (m) => ipc().wizardMessage({ featureId, taskId, msg: m });
+    const send: Send = (m) => ipc().send('wizard:message', { featureId, taskId, msg: m });
 
     if (msg.type === 'progress' || msg.type === 'shutdown') {
       if (msg.type === 'shutdown') {
