@@ -27,7 +27,7 @@ vi.mock('@main/db', () => ({
 vi.mock('@main/services/ports', () => ({
   detectPortsNeed: () => ({ needsPorts: true, signals: [], guesses: [] }),
   buildPortsSetupPrompt: () => 'set up ports',
-  WorkspacePortsRuntime: { getPortsForTask: () => [] },
+  getTaskPorts: () => [],
   portsConfigWatcher: { events: {} },
 }));
 vi.mock('@main/utils/appWindow', () => ({ mainWindow: () => null }));

@@ -17,7 +17,7 @@ import { worktreeService } from '@main/services/worktree';
 import { GitService, gitDirs } from '@main/services/git';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
-import { WorkspacePortsRuntime, forgetPortsTask, portsConfigWatcher } from '@main/services/ports';
+import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { scratchpadWatcher } from '@main/services/claude';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -171,7 +171,7 @@ export class TaskService {
       // reads its env from there. In-place tasks share the project dir and get none.
       if (task.useWorktree) {
         try {
-          WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
+          setupTaskPorts({ taskId: task.id, worktreePath: task.path });
           portsConfigWatcher.watch(task.id, task.path);
         } catch (err) {
           console.error('[TaskService] setupTask ports allocation failed:', err);

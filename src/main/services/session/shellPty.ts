@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron';
 import { stripHostTerminalEnv } from '@main/services/claude';
-import { WorkspacePortsRuntime } from '@main/services/ports';
+import { getWorktreePortEnv } from '@main/services/ports';
 import { ptyTaskId } from '@shared/ptyIds';
 import { ptyRegistry, type PtyExit } from './PtyRegistry';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
@@ -61,7 +61,7 @@ export async function startPty(options: {
 
   // The task's port env, as for its session: the drawer shares its worktree.
   // No RESERVED_ENV_KEYS guard: the allocator's allowlist already excludes them.
-  Object.assign(env, WorkspacePortsRuntime.getEnvForWorktree(options.cwd));
+  Object.assign(env, getWorktreePortEnv(options.cwd));
 
   ptyRegistry.spawn({
     id: options.id,

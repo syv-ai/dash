@@ -9,7 +9,7 @@ import { PortsSetupWizard } from './PortsSetupWizard';
 import {
   detectPortsNeed,
   buildPortsSetupPrompt,
-  WorkspacePortsRuntime,
+  getTaskPorts,
   portsConfigWatcher,
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
@@ -79,7 +79,7 @@ function setupStart(args: { taskId: string; projectId: string }): StartOpts {
     createWizard: (io) =>
       new PortsSetupWizard(args.taskId, args.projectId, io, {
         portsEvents: portsConfigWatcher.events,
-        getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
+        getPortCount: async (tid: string) => getTaskPorts(tid).length,
         restartAllForTask: async (tid: string) => {
           const win = mainWindow();
           if (win) sendTo(win, 'ports:restartRequested', { taskId: tid });

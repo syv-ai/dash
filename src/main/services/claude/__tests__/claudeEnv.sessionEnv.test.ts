@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
-  WorkspacePortsRuntime: {
-    getEnvForWorktree: (cwd: string) =>
-      cwd === '/wt/a' ? { WEB_PORT: '3001', PATH: '/evil' } : {},
-  },
+vi.mock('@main/services/ports', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/ports')>()),
+  getWorktreePortEnv: (cwd: string) => (cwd === '/wt/a' ? { WEB_PORT: '3001', PATH: '/evil' } : {}),
 }));
 
 import { buildClaudeEnv, buildSessionEnv, setClaudeEnvVars } from '../claudeEnv';

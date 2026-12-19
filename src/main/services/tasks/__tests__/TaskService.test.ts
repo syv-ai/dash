@@ -106,9 +106,7 @@ vi.mock('@main/services/projects/workspaceConfig', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
 }));
 
-vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
-  WorkspacePortsRuntime: { setupTask: vi.fn() },
-}));
+vi.mock('@main/services/ports/taskPorts', () => ({ setupTaskPorts: vi.fn() }));
 // The real ports.json watcher, over a registry of the folder watches it holds open.
 const folderWatches = vi.hoisted(() => ({ open: [] as string[] }));
 vi.mock('@main/utils/watchFolder', () => ({

@@ -5,7 +5,7 @@ import type { Project, StoredTask } from '@shared/types';
 import { DatabaseService } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
-import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
+import { setupTaskPorts } from './taskPorts';
 
 /** What the ports config bus carries, by event name. */
 export interface PortsConfigEventMap {
@@ -56,8 +56,7 @@ export class PortsConfigWatcher {
 
   constructor(deps: PortsConfigWatcherDeps = {}) {
     this.db = deps.db ?? DatabaseService;
-    this.setupTask =
-      deps.setupTask ?? ((args, errors) => WorkspacePortsRuntime.setupTask(args, errors));
+    this.setupTask = deps.setupTask ?? setupTaskPorts;
     this.notify = deps.notify ?? ((taskId) => broadcast('ports:configChanged', { taskId }));
   }
 

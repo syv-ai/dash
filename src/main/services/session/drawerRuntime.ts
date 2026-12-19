@@ -1,5 +1,10 @@
 import { getRawDb, DatabaseService } from '@main/db';
-import { ServiceRunner, WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
+import {
+  ServiceRunner,
+  getTaskPortEnv,
+  getTaskPorts,
+  portLivenessService,
+} from '@main/services/ports';
 import { broadcast } from '@main/utils/broadcast';
 import { killPidTree } from '@main/utils/killTree';
 import { listeningPids } from '@main/utils/listeningPids';
@@ -36,8 +41,8 @@ export function getServiceRunner(): ServiceRunner {
   if (!runner) {
     runner = new ServiceRunner({
       getTaskPath: (taskId) => DatabaseService.getTask(taskId)?.path,
-      getPorts: (taskId) => WorkspacePortsRuntime.getPortsForTask(taskId),
-      portEnv: (taskId) => WorkspacePortsRuntime.getEnvForTask(taskId),
+      getPorts: getTaskPorts,
+      portEnv: getTaskPortEnv,
       clearSnapshot: (tabId) => {
         void terminalSnapshotService.deleteSnapshot(tabId);
       },

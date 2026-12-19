@@ -36,7 +36,7 @@ vi.mock('@main/services/forge', () => ({
   ConnectionConfigService: { getAdoAccess: () => null },
 }));
 vi.mock('@main/services/ports', () => ({
-  WorkspacePortsRuntime: {},
+  setupTaskPorts: vi.fn(),
   portsConfigWatcher: m.portsWatcher,
 }));
 vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));

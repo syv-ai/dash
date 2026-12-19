@@ -43,7 +43,7 @@ import { TelemetryService } from '@main/services/telemetry';
 import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, TaskSessionPorts } from '@main/services/session';
-import { WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
+import { getTaskPorts, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
 import { IpcError } from '@main/utils/errors';
 import type { CliDeps } from '../cli';
@@ -270,7 +270,7 @@ const LIVENESS_LEASE_MS = 60_000;
 export function serviceDeps(): ServiceCapabilityDeps {
   return {
     getTask: (id) => DatabaseService.getTask(id),
-    getPorts: (taskId) => WorkspacePortsRuntime.getPortsForTask(taskId),
+    getPorts: getTaskPorts,
     watchLiveness: (taskId, hostPorts) =>
       portLivenessService.leaseTask(taskId, hostPorts, LIVENESS_LEASE_MS),
     getLiveness: (taskId) => portLivenessService.getStates(taskId),

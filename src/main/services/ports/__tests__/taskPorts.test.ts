@@ -31,7 +31,7 @@ vi.mock('@main/db', () => ({
   },
 }));
 
-import { WorkspacePortsRuntime } from '../WorkspacePortsRuntime';
+import { getTaskPortEnv, getTaskPorts, getWorktreePortEnv, setupTaskPorts } from '../taskPorts';
 
 let dir: string;
 
@@ -61,10 +61,10 @@ beforeEach(() => {
 
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-describe('WorkspacePortsRuntime.setupTask', () => {
+describe('setupTaskPorts', () => {
   it('persists the allocated ports and writes the export file and the ignore lines', () => {
     write('.dash/ports.json', PORTS);
-    const ports = WorkspacePortsRuntime.setupTask({
+    const ports = setupTaskPorts({
       taskId: 't1',
       worktreePath: dir,
       hashKey: 'k',
@@ -74,7 +74,7 @@ describe('WorkspacePortsRuntime.setupTask', () => {
       ['Web', 'WEB_PORT', expect.any(String), 'pnpm dev'],
       ['Report', null, expect.any(String), null],
     ]);
-    expect(WorkspacePortsRuntime.getPortsForTask('t1')).toEqual(ports);
+    expect(getTaskPorts('t1')).toEqual(ports);
     const web = ports[0]!.hostPort;
     expect(read('.env.worktree')).toContain(`export WEB_PORT='${web}'`);
     expect(read('.env.worktree')).toContain(`export API_URL='http://localhost:${web}'`);
@@ -85,13 +85,13 @@ describe('WorkspacePortsRuntime.setupTask', () => {
 
   it('allocates around ports other tasks hold', () => {
     write('.dash/ports.json', { ports: [{ label: 'Web', envVar: 'WEB_PORT', defaultPort: 3000 }] });
-    const first = WorkspacePortsRuntime.setupTask({
+    const first = setupTaskPorts({
       taskId: 't1',
       worktreePath: dir,
       hashKey: 'k',
     });
     db.taken = new Set([first[0]!.hostPort]);
-    const second = WorkspacePortsRuntime.setupTask({
+    const second = setupTaskPorts({
       taskId: 't1',
       worktreePath: dir,
       hashKey: 'k',
@@ -102,61 +102,59 @@ describe('WorkspacePortsRuntime.setupTask', () => {
   it('writes the export file ports.json names, and adds only the missing ignore lines', () => {
     write('.dash/ports.json', { ...PORTS, exportFile: 'env/ports.sh' });
     write('.gitignore', 'node_modules\n.dash/ports.local.json');
-    WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
+    setupTaskPorts({ taskId: 't1', worktreePath: dir });
 
     expect(read('env/ports.sh')).toContain('export WEB_PORT=');
     expect(exists('.env.worktree')).toBe(false);
     expect(read('.gitignore')).toBe(
       'node_modules\n.dash/ports.local.json\n\n# Dash — port management (generated per-worktree; do not commit)\nenv/ports.sh\n',
     );
-    WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
+    setupTaskPorts({ taskId: 't1', worktreePath: dir });
     expect(read('.gitignore').match(/env\/ports\.sh/g)).toHaveLength(1);
   });
 
   it('removes the export file when no port has an env var', () => {
     write('.env.worktree', 'stale');
     write('.dash/ports.json', { ports: [{ label: 'Report', port: 9323 }] });
-    expect(WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir })).toHaveLength(1);
+    expect(setupTaskPorts({ taskId: 't1', worktreePath: dir })).toHaveLength(1);
     expect(exists('.env.worktree')).toBe(false);
   });
 
   it('clears the rows and the export file without a ports.json, and reports a malformed one', () => {
     write('.dash/ports.json', PORTS);
-    WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
+    setupTaskPorts({ taskId: 't1', worktreePath: dir });
     write('.dash/ports.json', '{ not json');
     const errors: string[] = [];
 
-    expect(WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir }, errors)).toEqual(
-      [],
-    );
+    expect(setupTaskPorts({ taskId: 't1', worktreePath: dir }, errors)).toEqual([]);
     expect(errors).not.toEqual([]);
     expect(db.ports.get('t1')).toEqual([]);
     expect(exists('.env.worktree')).toBe(false);
   });
 });
 
-describe('WorkspacePortsRuntime env', () => {
+describe('task port env', () => {
   it("gives a task's port vars with ports.json's derived ones, by task or by its folder", () => {
     write('.dash/ports.json', PORTS);
-    const [web] = WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
+    const [web] = setupTaskPorts({ taskId: 't1', worktreePath: dir });
     const env = { WEB_PORT: String(web!.hostPort), API_URL: `http://localhost:${web!.hostPort}` };
 
-    expect(WorkspacePortsRuntime.getEnvForTask('t1')).toEqual(env);
-    expect(WorkspacePortsRuntime.getEnvForWorktree(dir)).toEqual(env);
+    expect(getTaskPortEnv('t1')).toEqual(env);
+    expect(getWorktreePortEnv(dir)).toEqual(env);
   });
 
   it('reads derived anew each call, so an edit applies without a new allocation', () => {
     write('.dash/ports.json', PORTS);
-    WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
+    setupTaskPorts({ taskId: 't1', worktreePath: dir });
     write('.dash/ports.json', { ...PORTS, derived: { OTHER: 'x' } });
-    expect(Object.keys(WorkspacePortsRuntime.getEnvForTask('t1'))).toEqual(['WEB_PORT', 'OTHER']);
+    expect(Object.keys(getTaskPortEnv('t1'))).toEqual(['WEB_PORT', 'OTHER']);
   });
 
   it('is empty for an unknown task or folder, and for a task with no env-var port', () => {
-    expect(WorkspacePortsRuntime.getEnvForTask('nope')).toEqual({});
-    expect(WorkspacePortsRuntime.getEnvForWorktree('/nowhere')).toEqual({});
+    expect(getTaskPortEnv('nope')).toEqual({});
+    expect(getWorktreePortEnv('/nowhere')).toEqual({});
     write('.dash/ports.json', { ports: [{ label: 'Report', port: 9323 }], derived: { A: 'b' } });
-    WorkspacePortsRuntime.setupTask({ taskId: 't1', worktreePath: dir });
-    expect(WorkspacePortsRuntime.getEnvForTask('t1')).toEqual({});
+    setupTaskPorts({ taskId: 't1', worktreePath: dir });
+    expect(getTaskPortEnv('t1')).toEqual({});
   });
 });
