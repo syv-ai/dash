@@ -18,6 +18,7 @@ import {
   type ShownState,
 } from './resource';
 import type { Watch } from './watch';
+import { SEARCH_MIN_CHARS } from '@shared/search';
 
 const subscribeToNothing = () => () => {};
 
@@ -48,6 +49,69 @@ export function useResource<K, T extends Loaded>(
     () => (id === null ? IDLE_SHOWN : shown(state, id, keep ? previous : undefined)),
     [id, state, keep, previous],
   );
+}
+
+/**
+ * `value` once it has held still for `ms`: what a search box sends main, so
+ * a word typed fast asks once. A change back to the value shown cancels the
+ * wait.
+ */
+export function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (Object.is(value, settled)) return;
+    return clock.after(ms, () => setSettled(value));
+  }, [value, settled, ms]);
+  return settled;
+}
+
+/** How long a search box's text holds still before main is asked. */
+const SEARCH_SETTLE_MS = 200;
+
+/** What a view shows of a search main runs: its answer, and whether one runs. */
+export interface SearchState<T> {
+  data: T | undefined;
+  /** `data` answers an earlier query than the one typed (the next is still
+   *  settling or running): a view refines it to the typed query, never shows it as is. */
+  placeholder: boolean;
+  busy: boolean;
+}
+
+/**
+ * A search's state from its resource read: `asked` while a key is asked,
+ * `waiting` while the typed query has yet to settle into one.
+ * @internal Exported for its test.
+ */
+export function searchState<T>(
+  read: ShownState<T>,
+  asked: boolean,
+  waiting: boolean,
+): SearchState<T> {
+  if (!asked) return { data: undefined, placeholder: false, busy: waiting };
+  const running = read.status === 'loading' || read.placeholder;
+  return {
+    data: read.data,
+    placeholder: read.data !== undefined && (waiting || read.placeholder),
+    busy: waiting || running,
+  };
+}
+
+/**
+ * A search main runs for what a box holds: asked once the text has held
+ * still, from `SEARCH_MIN_CHARS`, under the key `keyOf` makes of it (null:
+ * not now), each answer kept under its query so typing back shows it at once.
+ */
+export function useSearch<K, T extends Loaded>(
+  resource: Resource<K, T>,
+  query: string,
+  keyOf: (query: string) => K | null,
+): SearchState<T> {
+  const typed = query.trim();
+  const settled = useSettled(typed, SEARCH_SETTLE_MS);
+  const key = settled.length >= SEARCH_MIN_CHARS ? keyOf(settled) : null;
+  const read = useResource(resource, key, { keepPrevious: true });
+  const waiting = typed.length >= SEARCH_MIN_CHARS && settled !== typed && keyOf(typed) !== null;
+  return searchState(read, key !== null, waiting);
 }
 
 /** Hold one reference to `watch`'s key while mounted with it. */

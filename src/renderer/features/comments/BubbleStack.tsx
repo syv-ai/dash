@@ -1,7 +1,7 @@
 import type { Shade } from './types';
 import { CommentBubble } from './CommentBubble';
 import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
-import { lineLabel } from '@renderer/lib';
+import { commentPlace } from './commentPlace';
 import type { DiffComment } from '@shared/diffComments';
 
 interface Props {
@@ -11,8 +11,9 @@ interface Props {
   shadeById: ReadonlyMap<string, Shade>;
   /** Hovered comment id, or null. Drives per-bubble highlight. */
   hoveredId: string | null;
-  /** Pixel offset for the tail's tip from the bubble's left edge. */
-  tailLeftPx: number;
+  /** Pixel offset for the tail's tip from the bubble's left edge; null for
+   *  no tail (the comments on the whole file point at no line). */
+  tailLeftPx: number | null;
   onBubbleHover(id: string | null): void;
   /** Dbl-click on a bubble → re-open the WIP popover prefilled with that
    *  comment's text. */
@@ -38,12 +39,12 @@ interface Props {
   onOpenMenu(comment: DiffComment): void;
 }
 
-const metaLabel = (c: DiffComment) => lineLabel({ start: c.startLine, end: c.endLine });
-
-/** A stacked card's place: 'L15', or 'L15 — 2 of 3' in a stack. */
+/** A stacked card's place: 'L15' ('File' on the whole file), or 'L15 — 2 of 3' in a stack. */
 export function bubbleMeta(comments: readonly DiffComment[], i: number): string {
   const c = comments[i]!;
-  return comments.length >= 2 ? `${metaLabel(c)} — ${i + 1} of ${comments.length}` : metaLabel(c);
+  return comments.length >= 2
+    ? `${commentPlace(c)} — ${i + 1} of ${comments.length}`
+    : commentPlace(c);
 }
 
 /** A vertical stack of one or more speech bubbles; only the bottom-most carries a tail. */
@@ -79,9 +80,9 @@ export function BubbleStack({
             sent={c.sent}
             byAgent={c.author === 'agent'}
             scopeLabel={scopeLabel}
-            hasTail={isLast}
+            hasTail={isLast && tailLeftPx !== null}
             isHighlighted={hoveredId === c.id}
-            tailLeftPx={tailLeftPx}
+            tailLeftPx={tailLeftPx ?? 0}
             onMouseEnter={() => onBubbleHover(c.id)}
             onMouseLeave={() => onBubbleHover(null)}
             onEdit={() => onEdit(c)}

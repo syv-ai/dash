@@ -1,18 +1,15 @@
 import { isPrScope } from './prScope';
 import type { PrReviewThread } from './pr';
 
-/** A persisted annotation on a working-tree file in the diff editor.
+/** A persisted annotation on a working-tree file in the diff editor, on
+ *  lines of it or on the file as a whole.
  *  Modal-session UX, but stored in SQLite so reopens restore prior state.
  *  Keyed by (taskId, filePath); `sent` is a per-comment flag that excludes
  *  the comment from the next prompt bundle by default. */
-export interface DiffComment {
+interface DiffCommentBase {
   id: string;
   taskId: string;
   filePath: string;
-  /** 1-based, inclusive. */
-  startLine: number;
-  /** 1-based, inclusive. */
-  endLine: number;
   text: string;
   sent: boolean;
   /** Diff state the anchor is meaningful against: 'live' (working/branch
@@ -40,17 +37,53 @@ export interface DiffComment {
   updatedAt: string;
 }
 
+/** A comment's lines in its file: 1-based, inclusive. */
+export interface DiffCommentLines {
+  startLine: number;
+  endLine: number;
+}
+
+/** On its file as a whole. */
+export interface NoLines {
+  startLine: null;
+  endLine: null;
+}
+
+/** Where a comment sits: on lines, or on its file as a whole. */
+export type DiffCommentAnchor = DiffCommentLines | NoLines;
+
+export type LineComment = DiffCommentBase & DiffCommentLines;
+export type FileComment = DiffCommentBase & NoLines;
+export type DiffComment = LineComment | FileComment;
+
+/** On its file as a whole, not on lines. */
+export const isFileComment = <C extends DiffCommentAnchor>(c: C): c is C & NoLines =>
+  c.startLine === null;
+
+/** The line a comment on the whole file stands at wherever comments are put
+ *  in line order: ahead of its file's first line. */
+export const FILE_LINE = 0;
+
+/** Where a comment sorts and stops among its file's: its first line, or
+ *  `FILE_LINE` on the whole file. */
+export const sortLine = (c: Pick<DiffCommentAnchor, 'startLine'>): number =>
+  c.startLine ?? FILE_LINE;
+
+/** On lines of its file. */
+export const isOnLines = <C extends DiffCommentAnchor>(c: C): c is C & DiffCommentLines =>
+  c.startLine !== null;
+
 export type DiffCommentKind = 'note' | 'comment';
 
 /** Payload for `diffComments:upsert` from the renderer. The handler stamps
  *  createdAt/updatedAt, counts the revision and reflects the row back as a
  *  full DiffComment. */
-export interface DiffCommentInput {
+export type DiffCommentInput = DiffCommentInputBase & DiffCommentAnchor;
+
+interface DiffCommentInputBase {
   id: string;
   taskId: string;
   filePath: string;
-  startLine: number;
-  endLine: number;
   text: string;
   sent: boolean;
   viewScope: string;
@@ -67,12 +100,6 @@ export interface DiffCommentInput {
    *  putting their deleted draft back): the row is written past it, so a
    *  revision read of the deleted row never passes for the new one. */
   afterRevision?: number;
-}
-
-/** A comment's lines in its file. */
-export interface DiffCommentLines {
-  startLine: number;
-  endLine: number;
 }
 
 /** A comment the edits of its file moved, as `diffComments:move` takes it
@@ -103,6 +130,10 @@ export const linesOf = ({ startLine, endLine }: DiffCommentLines): DiffCommentLi
   endLine,
 });
 
+/** Just where a comment sits: its lines, or none. */
+export const anchorOf = (c: DiffCommentAnchor): DiffCommentAnchor =>
+  isOnLines(c) ? linesOf(c) : { startLine: null, endLine: null };
+
 export const sameLines = (a: DiffCommentLines, b: DiffCommentLines): boolean =>
   a.startLine === b.startLine && a.endLine === b.endLine;
 
@@ -117,7 +148,7 @@ export const isReplyDraft = (c: Pick<DiffComment, 'replyTo'>): boolean => c.repl
  *  for a whole-file or outdated thread, which has none). */
 export const replyAnchor = (
   thread: Pick<PrReviewThread, 'path' | 'line' | 'startLine'>,
-): Pick<DiffComment, 'filePath' | 'startLine' | 'endLine'> => {
+): Pick<LineComment, 'filePath' | 'startLine' | 'endLine'> => {
   const endLine = thread.line ?? 1;
   return {
     filePath: thread.path,
@@ -177,8 +208,17 @@ export const anchorStatus = (
   head: string | null | undefined,
 ): AnchorStatus => (!c.commit || !head ? 'unknown' : c.commit === head ? 'current' : 'moved');
 
-/** A line draft written on an older head of its PR: Submit holds it back. */
+/** A PR comment on a whole file the PR doesn't change (written off it, or the
+ *  file dropped by a push since): the forge has no such file to post it on,
+ *  so Submit holds it back. A note never posts. */
+export const isOffPr = (
+  c: Kinded & Pick<DiffComment, 'filePath'> & DiffCommentAnchor,
+  prFiles: ReadonlySet<string>,
+): boolean => isFileComment(c) && isPrComment(c) && !prFiles.has(c.filePath);
+
+/** A line draft written on an older head of its PR: Submit holds it back. A
+ *  file comment sits on no lines, so no head moves it. */
 export const isMoved = (
-  c: Pick<DiffComment, 'commit' | 'replyTo'>,
+  c: Pick<DiffComment, 'commit' | 'replyTo'> & DiffCommentAnchor,
   head: string | null | undefined,
-): boolean => !isReplyDraft(c) && anchorStatus(c, head) === 'moved';
+): boolean => isOnLines(c) && !isReplyDraft(c) && anchorStatus(c, head) === 'moved';

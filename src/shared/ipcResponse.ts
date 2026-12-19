@@ -59,6 +59,8 @@ export type IpcErrorCode =
   | 'BUSY'
   | 'ENV_UNREADABLE'
   | 'REMOTE'
+  /** A newer request of the same kind replaced it before it answered (a search typed on). */
+  | 'SUPERSEDED'
   | 'UNKNOWN';
 
 /** A handler's answer when it succeeded; with no `T`, `{ success: true }`. */

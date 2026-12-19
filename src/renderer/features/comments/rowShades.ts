@@ -1,5 +1,5 @@
 import type { RowSignature, Shade } from './types';
-import type { DiffComment } from '@shared/diffComments';
+import type { LineComment } from '@shared/diffComments';
 
 export interface RowDecoration {
   startLine: number;
@@ -9,7 +9,7 @@ export interface RowDecoration {
 
 /** The fewest row decorations that paint the shade bands: a run of same-signature rows is one. */
 export function computeRowDecorations(
-  comments: ReadonlyArray<DiffComment>,
+  comments: ReadonlyArray<LineComment>,
   shades: ReadonlyMap<string, Shade>,
 ): RowDecoration[] {
   if (comments.length === 0) return [];
@@ -41,7 +41,7 @@ export function computeRowDecorations(
 }
 
 function signatureForLine(
-  comments: ReadonlyArray<DiffComment>,
+  comments: ReadonlyArray<LineComment>,
   shades: ReadonlyMap<string, Shade>,
   line: number,
 ): RowSignature | null {
@@ -60,7 +60,7 @@ function signatureForLine(
 }
 
 /** The comments on `line`: the hover lights none when two or more claim it. */
-export function commentIdsAtLine(comments: ReadonlyArray<DiffComment>, line: number): string[] {
+export function commentIdsAtLine(comments: ReadonlyArray<LineComment>, line: number): string[] {
   const out: string[] = [];
   for (const c of comments) {
     if (line >= c.startLine && line <= c.endLine) out.push(c.id);

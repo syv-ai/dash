@@ -4,7 +4,7 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, LineComment } from '@shared/diffComments';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },
@@ -82,6 +82,24 @@ describe('commentsStore', () => {
     expect(created).not.toBeNull();
     expect(useCommentsStore.getState().byFile['a.ts']).toHaveLength(1);
     expect(api['diffComments:upsert']).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a comment on the whole file ahead of its file’s lines, and writes it with no lines', async () => {
+    const useCommentsStore = await freshStore();
+    await useCommentsStore.getState().loadForTask('t1');
+    const { addComment } = useCommentsStore.getState();
+    addComment({ filePath: 'a.ts', startLine: 1, endLine: 1, text: 'l', viewScope: 'live' });
+    const onFile = addComment({
+      filePath: 'a.ts',
+      startLine: null,
+      endLine: null,
+      text: 'f',
+      viewScope: 'live',
+    })!;
+    expect(useCommentsStore.getState().byFile['a.ts']![0]!.id).toBe(onFile.id);
+    expect(api['diffComments:upsert']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: onFile.id, startLine: null, endLine: null }),
+    );
   });
 
   it('mutators no-op when taskId is null (disabled)', async () => {
@@ -405,7 +423,7 @@ describe('commentsStore: comments moved by unsaved edits', () => {
   });
   afterEach(() => resetWindow());
 
-  const at = (id: string, startLine: number, over: Partial<DiffComment> = {}) =>
+  const at = (id: string, startLine: number, over: Partial<LineComment> = {}) =>
     cmt({ id, startLine, endLine: startLine, ...over });
   const lines = (startLine: number) => ({ startLine, endLine: startLine });
   const lists = (...rows: DiffComment[]) => {
@@ -801,7 +819,7 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     const count = MAX_DIFF_COMMENT_MOVES + 3;
     const rows = Array.from({ length: count }, (_, i) => at(`c${i}`, i + 1));
     const { edit, save } = await loaded(...rows);
-    edit(Object.fromEntries(rows.map((row) => [row.id, row.startLine + 1])));
+    edit(Object.fromEntries(rows.map((row) => [row.id, row.startLine! + 1])));
     await save();
     const sizes = (api['diffComments:move'].mock.calls as unknown as Array<[Moves]>).map(
       ([args]) => args.moves.length,

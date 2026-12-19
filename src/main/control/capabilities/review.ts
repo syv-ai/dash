@@ -1,10 +1,20 @@
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, DiffCommentAnchor, DiffCommentKind } from '@shared/diffComments';
 import type { PrProvider, PrRef, PrReview, PrReviewComment, PrReviewThread } from '@shared/pr';
 import type { Task } from '@shared/types';
 import { parsePrScope, prScope } from '@shared/prScope';
-import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '@shared/diffComments';
+import {
+  anchorStatus,
+  anchorOf,
+  canDemote,
+  isFileComment,
+  isOffPr,
+  isOnLines,
+  isReplyDraft,
+  replyAnchor,
+  sortLine,
+} from '@shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { ON_TASK, taskIdField } from './fields';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
@@ -79,7 +89,7 @@ const IF_SUMMARY_UNCHANGED_SINCE = z
   );
 
 /** What an agent sees of a draft. `head` is its PR's head now, when known: a line
- *  draft says whether it was written on it. */
+ *  draft says whether it was written on it. A draft on a whole file has null lines. */
 function view(c: DiffComment, head?: string | null) {
   return {
     id: c.id,
@@ -92,11 +102,31 @@ function view(c: DiffComment, head?: string | null) {
     kind: c.kind,
     body: c.text,
     author: c.author,
-    ...(isReplyDraft(c) ? {} : { commit: c.commit, status: anchorStatus(c, head) }),
+    ...(isReplyDraft(c) || isFileComment(c)
+      ? {}
+      : { commit: c.commit, status: anchorStatus(c, head) }),
     revision: c.revision,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
   };
+}
+
+/** Where an update puts a draft: lines given move it there (a range given
+ *  only its start keeps its length); none leave it where it is, on its lines
+ *  or on its whole file. */
+function placed(
+  draft: DiffComment,
+  input: { startLine?: number; endLine?: number },
+): DiffCommentAnchor {
+  if (input.startLine === undefined && input.endLine === undefined) return anchorOf(draft);
+  const startLine = input.startLine ?? draft.startLine;
+  if (startLine === null) {
+    throw new ControlError(400, 'a draft on a whole file needs --start-line to go on lines');
+  }
+  const endLine =
+    input.endLine ?? (isOnLines(draft) ? startLine + (draft.endLine - draft.startLine) : startLine);
+  if (endLine < startLine) throw new ControlError(400, '--end-line is before --start-line');
+  return { startLine, endLine };
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -181,17 +211,30 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
 
   const reviewOf = (taskId: string, pr: PrRef) => deps.loadReview(deps.getTask(taskId)!, pr);
 
+  /** Lines of `path`, or the whole file when no line is given. */
   const lines = (input: {
     path?: string;
     startLine?: number;
     endLine?: number;
-  }): Pick<DiffComment, 'filePath' | 'startLine' | 'endLine'> => {
-    if (!input.path || input.startLine === undefined) {
-      throw new ControlError(400, 'pass --path and --start-line, or --reply-to <thread-id>');
+    commit?: string;
+  }): { filePath: string } & DiffCommentAnchor => {
+    if (!input.path) {
+      throw new ControlError(
+        400,
+        'pass --path (and --start-line for lines), or --reply-to <thread-id>',
+      );
+    }
+    const filePath = input.path.replace(/^\/+/, '');
+    if (input.startLine === undefined) {
+      if (input.endLine !== undefined) throw new ControlError(400, '--end-line needs --start-line');
+      if (input.commit !== undefined) {
+        throw new ControlError(400, 'a draft on a whole file sits on no commit: drop --commit');
+      }
+      return { filePath, startLine: null, endLine: null };
     }
     const endLine = input.endLine ?? input.startLine;
     if (endLine < input.startLine) throw new ControlError(400, '--end-line is before --start-line');
-    return { filePath: input.path.replace(/^\/+/, ''), startLine: input.startLine, endLine };
+    return { filePath, startLine: input.startLine, endLine };
   };
 
   /** `replyTo` may name the thread or one of its comments (on GitHub its node or
@@ -207,7 +250,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       endLine?: number;
       commit?: string;
     },
-  ): Promise<Pick<DiffComment, 'filePath' | 'startLine' | 'endLine' | 'replyTo'>> => {
+  ): Promise<{ filePath: string; replyTo: string } & DiffCommentAnchor> => {
     if (input.kind !== 'comment') {
       throw new ControlError(400, 'a reply is a comment: pass --kind comment');
     }
@@ -232,6 +275,22 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       );
     }
     return { ...replyAnchor(thread), replyTo: thread.id };
+  };
+
+  /** A PR comment on a whole file the PR doesn't change: the forge would
+   *  refuse it, and with it the whole review, at Submit. */
+  const assertOnPr = async (
+    taskId: string,
+    pr: PrRef,
+    draft: { filePath: string; kind: DiffCommentKind } & DiffCommentAnchor,
+  ) => {
+    if (!isFileComment(draft) || draft.kind !== 'comment') return;
+    const files = new Set((await reviewOf(taskId, pr)).files.map((f) => f.path));
+    if (!isOffPr(draft, files)) return;
+    throw new ControlError(
+      400,
+      `PR #${pr.number} doesn't change ${draft.filePath}: a comment on it would fail the review at Submit. Write a note, or pick a file the PR changes`,
+    );
   };
 
   /** The target task's PR note or draft, the person's or an agent's, or a 404.
@@ -368,7 +427,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
             (a, b) =>
               numberOf(a) - numberOf(b) ||
               a.filePath.localeCompare(b.filePath) ||
-              a.startLine - b.startLine,
+              sortLine(a) - sortLine(b),
           )
           .map((c) => view(c, headOfDraft(c)));
       },
@@ -397,14 +456,14 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     defineCapability({
       name: 'review.drafts_create',
       summary:
-        "Write a note or draft a review comment on a PR's lines (a comment there starts a thread), or draft a reply to one of its threads, in the task's diff editor. Nothing is posted: the person reviews, edits and posts comments; notes stay local. For a comment on the whole PR, use `dashctl review summary-set` instead.",
+        "Write a note or draft a review comment on a PR's lines or on one of its files as a whole (a comment there starts a thread), or draft a reply to one of its threads, in the task's diff editor. Nothing is posted: the person reviews, edits and posts comments; notes stay local. For a comment on the whole PR, use `dashctl review summary-set` instead.",
       input: z.object({
         ...PR_FIELDS,
         path: PATH.optional().describe(
           "Repo-relative path in the PR's version of the file; not with --reply-to",
         ),
         startLine: LINE.optional().describe(
-          "First line, in the PR's version of the file; not with --reply-to",
+          "First line, in the PR's version of the file; left out, the draft is on the whole file; not with --reply-to",
         ),
         endLine: LINE.optional().describe('Last line; defaults to startLine'),
         body: BODY,
@@ -428,15 +487,17 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         const where = replyTo
           ? await replyLines(taskId, pr, { ...input, replyTo })
           : { ...lines(input), replyTo: null };
+        await assertOnPr(taskId, pr, { ...where, kind: input.kind });
         // A line draft records the head its lines are in; Submit checks it.
-        const head = where.replyTo || input.commit ? null : await headOrNull(taskId, pr.number);
+        const onLines = !where.replyTo && isOnLines(where);
+        const head = !onLines || input.commit ? null : await headOrNull(taskId, pr.number);
         const draft = deps.reviews.saveAgentDraft({
           id: randomUUID(),
           taskId,
           ...where,
           text: input.body,
           viewScope: prScope(pr.provider, pr.number),
-          commit: where.replyTo ? null : (input.commit ?? head),
+          commit: onLines ? (input.commit ?? head) : null,
           kind: input.kind,
         });
         return view(draft, head ?? (await headsFor(taskId, [draft]))(draft));
@@ -513,9 +574,14 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
             "a reply belongs to its thread: it can't move to another PR, file or commit. Delete it and draft it again",
           );
         }
-        const startLine = input.startLine ?? draft.startLine;
-        const endLine = input.endLine ?? startLine + (draft.endLine - draft.startLine);
-        if (endLine < startLine) throw new ControlError(400, '--end-line is before --start-line');
+        const anchor = placed(draft, input);
+        if (isFileComment(anchor) && input.commit) {
+          throw new ControlError(400, 'a draft on a whole file sits on no commit: drop --commit');
+        }
+        const kind = input.kind ?? draft.kind;
+        if (number !== from.number || filePath !== draft.filePath || kind !== draft.kind) {
+          await assertOnPr(taskId, pr, { filePath, kind, ...anchor });
+        }
         // Placing a line draft again anchors it to the code it's on now. Its own
         // PR's number given back is a check, not a move.
         const moved =
@@ -538,13 +604,12 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
           id: draft.id,
           taskId,
           filePath,
-          startLine,
-          endLine,
+          ...anchor,
           text: input.body ?? draft.text,
           viewScope: prScope(pr.provider, number),
           replyTo: draft.replyTo,
-          commit: moved ? (input.commit ?? head ?? null) : draft.commit,
-          kind: input.kind ?? draft.kind,
+          commit: !isOnLines(anchor) ? null : moved ? (input.commit ?? head ?? null) : draft.commit,
+          kind,
         });
         return view(saved, head ?? (await headsFor(taskId, [saved]))(saved));
       },

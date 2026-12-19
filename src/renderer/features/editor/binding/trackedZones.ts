@@ -15,7 +15,15 @@ export interface ZoneTarget {
   key: string;
   afterLineNumber: number;
   height: number;
+  /** Its place among the zones after the same line, lowest first; Monaco's
+   *  default puts it after every zone that has one. Monaco reads it only as
+   *  it adds a zone, so a zone whose ordinal changes is made again. */
+  ordinal?: number;
 }
+
+/** A removed zone's place, which only a zone at the same place takes over. */
+const placeOf = (afterLineNumber: number, ordinal: number | undefined) =>
+  `${afterLineNumber}:${ordinal ?? ''}`;
 
 /** Where a zone is: `top` and `height` as Monaco's layout pass last put them
  *  (the one moment its pixels are known in sync with what is painted). */
@@ -74,7 +82,7 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
     /**
      * Hold exactly these zones: the others go, a new one comes in at
      * `startHeight` of it, and one whose line moved follows it. A zone that
-     * takes the line of one removed in the same pass is handed that one's
+     * takes the place (line and ordinal) of one removed in the same pass is handed that one's
      * box (`replaced`), and starts placed there instead of after Monaco's
      * first layout of it. Returns the keys that took a box over.
      */
@@ -87,13 +95,17 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
       const tookOver: string[] = [];
       const settled =
         zones.size === wanted.size &&
-        targets.every((t) => zones.get(t.key)?.zone.afterLineNumber === t.afterLineNumber);
+        targets.every((t) => {
+          const held = zones.get(t.key)?.zone;
+          return held?.afterLineNumber === t.afterLineNumber && held.ordinal === t.ordinal;
+        });
       if (!settled) {
         editor.changeViewZones((accessor) => {
-          const removed = new Map<number, ZoneBox>();
+          const removed = new Map<string, ZoneBox>();
           for (const [key, entry] of zones) {
-            if (wanted.has(key)) continue;
-            removed.set(entry.zone.afterLineNumber, {
+            const want = wanted.get(key);
+            if (want && want.ordinal === entry.zone.ordinal) continue;
+            removed.set(placeOf(entry.zone.afterLineNumber, entry.zone.ordinal), {
               top: boxes.get(key)?.top,
               height: entry.zone.heightInPx ?? 0,
             });
@@ -102,7 +114,7 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
             boxes.delete(key);
           }
           for (const target of targets) {
-            const { key, afterLineNumber } = target;
+            const { key, afterLineNumber, ordinal } = target;
             const held = zones.get(key);
             if (held) {
               if (held.zone.afterLineNumber !== afterLineNumber) {
@@ -111,11 +123,13 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
               }
               continue;
             }
-            const replaced = removed.get(afterLineNumber);
-            removed.delete(afterLineNumber);
+            const spot = placeOf(afterLineNumber, ordinal);
+            const replaced = removed.get(spot);
+            removed.delete(spot);
             const heightInPx = startHeight(target, replaced);
             const zone: monacoEditor.IViewZone = {
               afterLineNumber,
+              ...(ordinal === undefined ? {} : { ordinal }),
               heightInPx,
               domNode: page.spacer(),
               onDomNodeTop: (top) => {

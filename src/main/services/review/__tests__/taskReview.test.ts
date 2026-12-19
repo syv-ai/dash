@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffCommentInput } from '@shared/diffComments';
+import type { DiffCommentInput, DiffCommentLines } from '@shared/diffComments';
 import type { PrSubmission } from '../types';
 import type { SubmitResult } from '@shared/pr';
 
@@ -23,7 +23,8 @@ let comments: DiffCommentsRepo;
 let reviews: TaskReviews;
 let changed: string[];
 
-const draft = (over: Partial<DiffCommentInput> & { id: string }): DiffCommentInput => ({
+type OnLines = DiffCommentInput & DiffCommentLines;
+const draft = (over: Partial<OnLines> & { id: string }): OnLines => ({
   taskId: 't1',
   filePath: 'src/a.ts',
   startLine: 2,
@@ -34,12 +35,19 @@ const draft = (over: Partial<DiffCommentInput> & { id: string }): DiffCommentInp
   kind: 'comment',
   ...over,
 });
+/** A draft on its file as a whole. */
+const onFile = (over: Partial<OnLines> & { id: string }): DiffCommentInput => ({
+  ...draft(over),
+  startLine: null,
+  endLine: null,
+});
 
 /** An adapter that posts what `posted` names, then answers with `error`; the PR is at `head`. */
 function target(
   posted: (s: PrSubmission) => string[],
   error?: SubmitResult['error'],
   headNow = 'H2',
+  prFiles: readonly string[] = ['src/a.ts'],
 ) {
   const submit = vi.fn(
     async (_ctx: unknown, _n: number, s: PrSubmission): Promise<SubmitResult> => ({
@@ -48,11 +56,13 @@ function target(
     }),
   );
   const head = vi.fn(async () => headNow);
+  const files = vi.fn(async () => prFiles);
   const t: SubmitTarget = {
     adapter: { submit, head },
     ctx: { cwd: '/wt', projectId: 'p1', remote: null },
+    prFiles: files,
   };
-  return { t, submit, head };
+  return { t, submit, head, files };
 }
 const all = (s: PrSubmission) => [...s.comments, ...s.replies].map((d) => d.draftId);
 
@@ -193,6 +203,41 @@ describe('TaskReviews.submit and a PR that moved', () => {
     expect(reviews.getSummary('t1', pr)).toBeNull();
   });
 
+  it('posts a comment on a whole file written on an older head, as no head moves a file', async () => {
+    comments.upsertFromUser(draft({ id: 'c1', commit: 'H1' }));
+    comments.upsertFromUser(onFile({ id: 'f1', commit: 'H1' }));
+    const { t, submit } = target(all, undefined, 'H2');
+    expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
+      postedDraftIds: ['f1', 'r1'],
+      heldBackDraftIds: ['c1'],
+    });
+    expect(submit.mock.calls[0]![2].comments).toEqual([
+      { draftId: 'f1', path: 'src/a.ts', startLine: null, endLine: null, body: 'f1' },
+    ]);
+  });
+
+  it('holds back a comment on a whole file the PR no longer changes, and posts the rest', async () => {
+    comments.upsertFromUser(onFile({ id: 'f1', filePath: 'gone.ts' }));
+    comments.upsertFromUser(onFile({ id: 'f2' }));
+    const { t, submit } = target(all, undefined, 'H2', ['src/a.ts']);
+    expect(await reviews.submit('t1', pr, t, 'comment', '')).toEqual({
+      postedDraftIds: ['f2', 'c1', 'r1'],
+      heldBackDraftIds: ['f1'],
+    });
+    expect(submit.mock.calls[0]![2].comments.map((c) => c.draftId)).toEqual(['f2', 'c1']);
+    expect(ids()).toContain('f1');
+  });
+
+  it("posts nothing, and says why, when the PR's files can't be read for a comment on a whole file", async () => {
+    comments.upsertFromUser(onFile({ id: 'f1' }));
+    const { t, submit, files } = target(all);
+    files.mockRejectedValueOnce(new Error('offline'));
+    const result = await reviews.submit('t1', pr, t, 'comment', '');
+    expect(result.postedDraftIds).toEqual([]);
+    expect((result.error as { message: string }).message).toContain('offline');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("posts nothing when every comment is held back and there's nothing else to say", async () => {
     comments.deleteByIds(['r1']);
     comments.upsertFromUser(draft({ id: 'c1', commit: 'H1' }));
@@ -215,10 +260,11 @@ describe('TaskReviews.submit and a PR that moved', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("posts drafts that don't know their head, without asking for it", async () => {
-    const { t, head } = target(all);
+  it("posts drafts that don't know their head, without asking for it or the PR's files", async () => {
+    const { t, head, files } = target(all);
     expect((await reviews.submit('t1', pr, t, 'comment', '')).heldBackDraftIds).toBeUndefined();
     expect(head).not.toHaveBeenCalled();
+    expect(files).not.toHaveBeenCalled();
   });
 });
 

@@ -1,21 +1,13 @@
-import { errorText } from '@renderer/lib';
 import type { BypassAvailability, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
-import { useRuntime } from '@renderer/state/runtime';
 import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingPlan';
 import { confirm, toast } from '@renderer/platform';
-import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { bypassAvailability } from './resources';
+import { activityOf, hasSession, restartNow } from './restartSession';
 
 /** Whether Claude Code's settings let a session in `cwd` skip permissions, read now; null when unknown. */
 function readBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
   return bypassAvailability.refresh(cwd).catch(() => null);
-}
-
-/** A live session, or a parked job that would wake with its old flags. */
-function taskHasSession(task: Task): boolean {
-  const state = useRuntime.getState().taskActivity[task.id]?.state;
-  return (!!state && state !== 'stopped') || !!task.jobId;
 }
 
 function save(task: Task, change: SessionSettingChange): Promise<Task | null> {
@@ -53,7 +45,7 @@ export async function applySessionSetting(
   const plan = planSessionSettingChange({
     task,
     change,
-    hasSession: taskHasSession(task),
+    hasSession: hasSession(task, activityOf(task.id)),
     bypass: toBypass ? await readBypassAvailability(task.path) : null,
   });
   if (plan.kind === 'none') return null;
@@ -63,10 +55,6 @@ export async function applySessionSetting(
   }
   if (plan.confirm && !(await confirm(plan.confirm))) return null;
   const updated = await save(task, change);
-  if (updated && plan.restart) {
-    void sessionRegistry.restartAgent(task.id).catch((err: unknown) => {
-      toast.error(`Failed to restart the session: ${errorText(err)}`);
-    });
-  }
+  if (updated && plan.restart) restartNow(task.id);
   return updated;
 }

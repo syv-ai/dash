@@ -8,6 +8,10 @@ export { CursorBlink } from './cursorBlink';
 export { isFixPage } from '@shared/fixPages';
 export type { FixPage } from '@shared/fixPages';
 export { rankMatches, replaceToken } from './completion';
+export { describeHitCount, searchFiles } from './fileSearch';
+export type { FileHit, FileSearchResult } from './fileSearch';
+export { matchRanges, snippetAround } from '@shared/textMatch';
+export type { MatchRange, Snippet } from '@shared/textMatch';
 export { EASE, MOTION_MS, reducedMotion } from './motion';
 export { pressKind } from './mousePress';
 export { os, type Os } from './os';
@@ -45,6 +49,7 @@ export {
   typeAhead,
 } from './treeNav';
 export type { TreeKeyAction, TreeNode } from './treeNav';
+export { matchRange } from './textRange';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';
 export { heldAcrossRail } from './railCrossing';

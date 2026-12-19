@@ -1,6 +1,6 @@
-import { isMoved, isPrComment } from '@shared/diffComments';
+import { isMoved, isOffPr, isPrComment } from '@shared/diffComments';
 import { ago } from '@shared/time';
-import type { DiffComment } from '@shared/diffComments';
+import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { PrProvider, PrReviewThread, PrVerdict, PrViewerReview } from '@shared/pr';
 import { providerName } from './labels';
 import { threadGroups, type ThreadItem } from './outline';
@@ -29,14 +29,19 @@ export interface ReviewToPost {
   verdict: PrVerdict;
 }
 
-/** The comments and replies that post, and the line comments held back:
- *  written on an older head than `head`, the PR's as loaded. */
-export function splitHeldBack<C extends Pick<DiffComment, 'commit' | 'replyTo'>>(
+/** The comments and replies that post, and the ones Submit holds back, as
+ *  main does: line comments written on an older head than the PR's as loaded
+ *  (`moved`), and comments on a whole file it doesn't change (`offPr`). */
+export function splitHeldBack<
+  C extends Pick<DiffComment, 'commit' | 'replyTo' | 'filePath' | 'kind'> & DiffCommentAnchor,
+>(
   drafts: readonly C[],
-  head: string,
-): { posting: C[]; heldBack: C[] } {
-  const heldBack = drafts.filter((c) => isMoved(c, head));
-  return { posting: drafts.filter((c) => !isMoved(c, head)), heldBack };
+  pr: { head: string; files: readonly { path: string }[] },
+): { posting: C[]; moved: C[]; offPr: C[] } {
+  const files = new Set(pr.files.map((f) => f.path));
+  const moved = drafts.filter((c) => isMoved(c, pr.head));
+  const offPr = drafts.filter((c) => isOffPr(c, files));
+  return { posting: drafts.filter((c) => !moved.includes(c) && !offPr.includes(c)), moved, offPr };
 }
 
 /** Something would reach the PR: a comment or reply, a summary, or a verdict

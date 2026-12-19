@@ -5,7 +5,8 @@ import {
   taskEffortSchema,
   taskModelSchema,
 } from '../../schemas/task';
-import { MAX_DIFF_COMMENT_MOVES } from '../../diffComments';
+import { MAX_DIFF_COMMENT_MOVES, type DiffCommentInput } from '../../diffComments';
+import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../search';
 import type { CreateTaskInput, Project } from '../../types';
 
 /**
@@ -114,13 +115,19 @@ const endsAfterStart = (lines: { startLine: number; endLine: number }) =>
   lines.endLine >= lines.startLine;
 const ENDS_BEFORE_START = 'must not end before it starts';
 
-/** `diffComments:upsert` — `DiffCommentInput`. */
-export const diffCommentInputSchema = z
-  .object({
+const diffCommentLinesSchema = z
+  .object(diffCommentLinesShape)
+  .refine(endsAfterStart, ENDS_BEFORE_START);
+
+const noLinesSchema = z.object({ startLine: z.null(), endLine: z.null() });
+
+/** `diffComments:upsert` — `DiffCommentInput`: on lines of its file, or on
+ *  the file as a whole (both lines null). */
+export const diffCommentInputSchema: z.ZodType<DiffCommentInput, DiffCommentInput> = z.intersection(
+  z.object({
     id: z.string().min(1),
     taskId: z.string().min(1),
     filePath: storedRelPathSchema,
-    ...diffCommentLinesShape,
     text: z.string(),
     sent: z.boolean(),
     viewScope: z.string(),
@@ -130,12 +137,9 @@ export const diffCommentInputSchema = z
     commit: z.string().nullable().optional(),
     ifUnchangedSince: z.number().int().min(0).optional(),
     afterRevision: z.number().int().min(0).optional(),
-  })
-  .refine(endsAfterStart, ENDS_BEFORE_START);
-
-const diffCommentLinesSchema = z
-  .object(diffCommentLinesShape)
-  .refine(endsAfterStart, ENDS_BEFORE_START);
+  }),
+  z.union([diffCommentLinesSchema, noLinesSchema]),
+);
 
 /** One `DiffCommentMove`: lines a file can have. */
 export const diffCommentMoveSchema = z.object({
@@ -155,3 +159,6 @@ export const diffCommentMovesSchema = z.object({
     .array(z.object({ id: z.string(), from: anyLinesSchema, to: anyLinesSchema.nullable() }))
     .max(MAX_DIFF_COMMENT_MOVES),
 });
+
+/** What a search box sends main: short ones match nearly everything, so the renderer filters those itself. */
+export const searchQuery = z.string().min(SEARCH_MIN_CHARS).max(SEARCH_MAX_CHARS);
