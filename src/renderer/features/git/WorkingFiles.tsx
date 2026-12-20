@@ -1,4 +1,12 @@
-import { cn, errorText, searchFiles, type TextRange } from '@renderer/lib';
+import {
+  cn,
+  errorText,
+  includeMatcher,
+  isGlobQuery,
+  listFiles,
+  searchFiles,
+  type TextRange,
+} from '@renderer/lib';
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
@@ -9,12 +17,11 @@ import {
   PopoverTrigger,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
-import { SearchField } from '@renderer/ui/blocks';
+import { SearchField, SearchToggle, TopRow } from '@renderer/ui/blocks';
 import { useScrollKeptHidden } from '@renderer/ui/hooks';
 import {
   AllFilesSwitch,
   FileSearchResults,
-  FilesTopRow,
   FileTree,
   RepoTree,
   TreeHeader,
@@ -47,7 +54,7 @@ import {
   type StageAction,
 } from './changeSections';
 import { runStage, stageAct } from './stageAct';
-import { LIST_ACT, useChordKeys, useListSearch } from '@renderer/state/keyboard';
+import { CURSOR_SKIP, LIST_ACT, useChordKeys, useListSearch } from '@renderer/state/keyboard';
 import { filesSearchSource } from './filesSearch';
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
@@ -97,6 +104,9 @@ interface WorkingFilesProps {
   /** What the search box holds: while it holds text, the hits stand in for the tree. */
   query: string;
   onQuery: (text: string) => void;
+  /** "Files to include": globs the search keeps to, names and contents alike. */
+  include: string;
+  onInclude: (text: string) => void;
 }
 
 const NO_FILES: readonly FileChange[] = [];
@@ -125,6 +135,8 @@ export function WorkingFiles({
   onOpenMatch,
   query,
   onQuery,
+  include,
+  onInclude,
 }: WorkingFilesProps) {
   const read = useGitStatus(repo.git ? cwd : null);
   const gitStatus = read.data ?? null;
@@ -144,7 +156,16 @@ export function WorkingFiles({
 
   // The search looks through what the tree lists, so it follows the switch.
   const listRef = useRef<HTMLDivElement>(null);
-  const search = useListSearch({ query, onQuery, listRef });
+  const search = useListSearch({
+    query,
+    onQuery,
+    listRef,
+    filled: query !== '' || include !== '',
+    onClear: () => {
+      onQuery('');
+      onInclude('');
+    },
+  });
   const source = useMemo(
     () =>
       filesSearchSource({
@@ -160,10 +181,20 @@ export function WorkingFiles({
     [shown, changedOnly, repo.paths, repo.dirs, repo.git, repo.ignored, view.kind],
   );
   const typed = useDeferredValue(query);
-  const names = useMemo(() => searchFiles(source.paths, typed), [source, typed]);
+  const typedInclude = useDeferredValue(include);
+  const included = useMemo(() => {
+    const keep = includeMatcher(typedInclude);
+    return keep ? source.paths.filter(keep) : null;
+  }, [source, typedInclude]);
+  const names = useMemo(() => {
+    const paths = included ?? source.paths;
+    // "Files to include" alone lists what it keeps.
+    return typed.trim() === '' ? listFiles(paths) : searchFiles(paths, typed);
+  }, [source, included, typed]);
   // Content is the working tree's: a commit's view searches names alone.
   const contentShown = !repo.git || changedOnly || view.kind === 'working';
   const changedPaths = useMemo(() => merged.map((c) => c.path), [merged]);
+  const changedSet = useMemo(() => new Set(changedPaths), [changedPaths]);
   const expandFolder = useEditorTabs((s) => s.requestExpandFolder);
   const openHit = (row: FileHitRow, opts?: OpenOptions) => {
     const { path, change } = row.file;
@@ -181,21 +212,34 @@ export function WorkingFiles({
   const searchShown = !repo.git
     ? listing
     : !!gitStatus && !showingRun && (changedOnly ? files.length > 0 : listing);
-  const searching = searchShown && query.trim() !== '';
+  const searching = searchShown && (query.trim() !== '' || included !== null);
   const keptScroll = useScrollKeptHidden(searching);
+  // A glob names paths: it has no text to look for in them.
+  const textQuery = query.trim() !== '' && !isGlobQuery(query);
+  const contentPaths = useMemo(
+    () =>
+      included && changedOnly
+        ? included.filter((path) => changedSet.has(path))
+        : (included ?? (changedOnly ? changedPaths : undefined)),
+    [included, changedOnly, changedPaths, changedSet],
+  );
   const text = useFileContentSearch(cwd, query, {
-    enabled: searching && contentShown,
-    paths: changedOnly ? changedPaths : undefined,
+    enabled: searching && contentShown && textQuery,
+    paths: contentPaths,
   });
   const content = useMemo(
     () =>
-      !contentShown
-        ? { note: 'Content search covers the working tree' }
-        : text.data
-          ? { search: text.data }
-          : null,
-    [contentShown, text.data],
+      !textQuery
+        ? null
+        : !contentShown
+          ? { note: 'Content search covers the working tree' }
+          : text.data
+            ? { search: text.data }
+            : null,
+    [textQuery, contentShown, text.data],
   );
+
+  const searchToggle = searchShown && <SearchToggle title="Search files" {...search.toggle} />;
 
   /** The search box over the tree, and while it holds text its hits in the tree's place;
    *  the tree stays mounted under them, its folders and scroll kept. */
@@ -203,13 +247,21 @@ export function WorkingFiles({
     <>
       {searchShown && (
         <SearchField
+          {...search.field}
           value={query}
           onChange={onQuery}
           placeholder="Search files"
-          count={searching ? describeSearchCount(names, text.data) : undefined}
-          busy={text.busy}
-          inputProps={search.field.inputProps}
-          shortcut={search.field.shortcut}
+          count={
+            searching ? describeSearchCount(names, textQuery ? text.data : undefined) : undefined
+          }
+          busy={textQuery && text.busy}
+          filter={{
+            value: include,
+            onChange: onInclude,
+            label: 'Files to include',
+            placeholder: 'Files to include: src, *.ts',
+            inputProps: CURSOR_SKIP,
+          }}
         />
       )}
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
@@ -240,6 +292,7 @@ export function WorkingFiles({
   if (!repo.git) {
     return (
       <div ref={search.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+        <TopRow tools={searchToggle} />
         {searchable(
           <AllFiles
             files={NO_FILES}
@@ -275,7 +328,7 @@ export function WorkingFiles({
   const tallyInRow = !outOfSync && !showingRun && tally.changed > 0;
   return (
     <div ref={search.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
-      <FilesTopRow
+      <TopRow
         start={
           outOfSync ? (
             <SyncText status={gitStatus} links={syncLinks} />
@@ -293,6 +346,7 @@ export function WorkingFiles({
             />
           )
         }
+        tools={searchToggle}
       />
       {searchable(
         changedOnly ? (

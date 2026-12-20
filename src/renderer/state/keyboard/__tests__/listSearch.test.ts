@@ -13,9 +13,9 @@ const key = (k: string, more: Partial<Parameters<typeof listSearchKey>[0]> = {})
 });
 
 describe('listSearchKey', () => {
-  it('Escape clears a query first, then leaves for the list', () => {
+  it('Escape clears a query first, then folds the box', () => {
     expect(listSearchKey(key('Escape'), 'tok')).toBe('clear');
-    expect(listSearchKey(key('Escape'), '')).toBe('toList');
+    expect(listSearchKey(key('Escape'), '')).toBe('fold');
   });
 
   it('↓ and Enter go to the list', () => {

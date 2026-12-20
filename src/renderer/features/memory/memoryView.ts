@@ -33,6 +33,10 @@ export interface ListedMemory {
   issues: MemoryIssue[];
 }
 
+/** Whether the memory pane has anything to search: a memory, or a CLAUDE.md file. */
+export const memorySearchable = (memory: ProjectMemory, instructions: readonly string[]): boolean =>
+  memory.entries.length > 0 || instructions.length > 0;
+
 /** Whether a memory's name, description or text holds `query` (none: every memory does). */
 export function memoryMatches(entry: MemoryEntry, query: string): boolean {
   const q = query.trim().toLowerCase();

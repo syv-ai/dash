@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useMemo, type ReactNode, type RefObject } from 'react';
 import { AtSign, Brain, FileText, FolderOpen, Link2, List, Trash2 } from 'lucide-react';
 import { MEMORY_INDEX_FILE } from '@shared/memory';
 import type { MemoryEntry, ProjectMemory } from '@shared/memory';
@@ -7,7 +7,7 @@ import { age } from '@shared/time';
 import { copyText, confirm, revealInFolder, revealLabel, useMinuteClock } from '@renderer/platform';
 import { useSectionOpen, useUi } from '@renderer/state/ui';
 import { useRovingList } from '@renderer/ui/hooks';
-import { useListSearch } from '@renderer/state/keyboard';
+import type { ListSearchField } from '@renderer/state/keyboard';
 import { matchRange, matchRanges, plural, type TextRange } from '@renderer/lib';
 import {
   Badge,
@@ -32,6 +32,7 @@ import {
   memoryMention,
   memoryNotices,
   memorySearchRow,
+  memorySearchable,
 } from './memoryView';
 import { useMemoryShown } from './store';
 
@@ -51,6 +52,7 @@ export function MemoryPane({
   onMention,
   query,
   onQuery,
+  search,
   instructionHits,
   searchingInstructions,
 }: {
@@ -70,6 +72,8 @@ export function MemoryPane({
   /** What the search box holds: while it holds text, the rows that match. */
   query: string;
   onQuery: (text: string) => void;
+  /** The search box's fold and keys, the host's: its toggle is in the host's top row. */
+  search: { field: ListSearchField; listRef: RefObject<HTMLDivElement | null> };
   /** The instruction files' lines holding the query, once main has answered. */
   instructionHits?: FileContentSearch;
   /** Main is searching the instruction files. */
@@ -77,8 +81,7 @@ export function MemoryPane({
 }) {
   const { dir, hasIndex, entries } = memory;
   const notices = useMemo(() => memoryNotices(memory), [memory]);
-  const listRef = useRef<HTMLDivElement>(null);
-  const keys = useListSearch({ query, onQuery, listRef });
+  const { listRef } = search;
   const typed = useDeferredValue(query);
   const searching = typed.trim() !== '';
   const issues = useMemo(
@@ -156,7 +159,7 @@ export function MemoryPane({
       listRef.current = el;
       rovingRef(el);
     },
-    [rovingRef],
+    [listRef, rovingRef],
   );
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
@@ -175,11 +178,12 @@ export function MemoryPane({
     await deleteMemory(projectPath, entry.file);
   };
 
-  const searchShown = entries.length > 0 || instructions.length > 0;
+  const searchShown = memorySearchable(memory, instructions);
   return (
-    <div ref={keys.offerRef} className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {searchShown && (
         <SearchField
+          {...search.field}
           value={query}
           onChange={onQuery}
           placeholder="Search memories"
@@ -194,8 +198,6 @@ export function MemoryPane({
               : undefined
           }
           busy={searchingInstructions}
-          inputProps={keys.field.inputProps}
-          shortcut={keys.field.shortcut}
         />
       )}
       <div

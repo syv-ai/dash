@@ -1,4 +1,5 @@
 import { lowerKeepingLength } from '@shared/textMatch';
+import { globMatcher, isGlobQuery } from './fileGlob';
 
 export interface FileHit {
   path: string;
@@ -95,13 +96,25 @@ function bestAlignment(
   return best;
 }
 
-/** Fuzzy-find files by path: the query must be a subsequence of the path.
- *  Prefers matches inside the file name, at word starts, and in runs. */
+/** Every path, in path order, the first `limit` listed. */
+export function listFiles(paths: readonly string[], limit = DEFAULT_LIMIT): FileSearchResult {
+  const sorted = [...paths].sort();
+  return {
+    hits: sorted.slice(0, limit).map((path) => ({ path, indices: [], score: 0 })),
+    total: sorted.length,
+  };
+}
+
+/** Find files by path. A glob (`*.test.ts`, `src/**`) keeps the paths it
+ *  matches, in path order. Anything else is fuzzy: the query must be a
+ *  subsequence of the path, and matches inside the file name, at word starts
+ *  and in runs rank first. */
 export function searchFiles(
   paths: readonly string[],
   query: string,
   limit = DEFAULT_LIMIT,
 ): FileSearchResult {
+  if (isGlobQuery(query)) return listFiles(paths.filter(globMatcher(query)), limit);
   const q = lowerKeepingLength(query.trim().replace(/\s+/g, ''));
   if (!q) return { hits: [], total: 0 };
   const hits: FileHit[] = [];

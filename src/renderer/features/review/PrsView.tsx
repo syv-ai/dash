@@ -5,7 +5,8 @@ import { useRovingList } from '@renderer/ui/hooks';
 import type { ReviewLanding } from './landing';
 import { useProjects } from '@renderer/state/projects';
 import { useListSearch } from '@renderer/state/keyboard';
-import { SearchField } from '@renderer/ui/blocks';
+import { SearchField, SearchToggle, TopRow } from '@renderer/ui/blocks';
+import { plural } from '@renderer/lib';
 import { useListedPrDetails } from './prHooks';
 import { prSearchCount, prSearchMatch } from './prSearch';
 import { ListedPr } from './ListedPr';
@@ -75,13 +76,18 @@ export function PrsView({
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col">
       {all.length > 0 && (
+        <TopRow
+          start={plural(all.length, 'pull request')}
+          tools={<SearchToggle title="Search pull requests" {...keys.toggle} />}
+        />
+      )}
+      {all.length > 0 && (
         <SearchField
+          {...keys.field}
           value={query}
           onChange={onQuery}
           placeholder="Search pull requests"
           count={searching ? prSearchCount(prs.length, all.length - details.size) : undefined}
-          inputProps={keys.field.inputProps}
-          shortcut={keys.field.shortcut}
         />
       )}
       <div ref={listRef} className="contents">

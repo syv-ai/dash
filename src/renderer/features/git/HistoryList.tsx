@@ -13,6 +13,8 @@ import {
   LineStats,
   lineStatsWidth,
   SearchField,
+  SearchToggle,
+  TopRow,
   Tree,
   TreeRow,
   type TreeRowContext,
@@ -156,8 +158,10 @@ export function HistoryList({
 
   return (
     <div ref={search.offerRef} className="@container flex h-full min-h-0 flex-col">
+      {searchShown && <TopRow tools={<SearchToggle title="Search commits" {...search.toggle} />} />}
       {searchShown && (
         <SearchField
+          {...search.field}
           value={query}
           onChange={onQuery}
           placeholder="Search commits"
@@ -169,8 +173,6 @@ export function HistoryList({
                 : plural(matched.commits.length, 'commit')
           }
           busy={found.busy || inChanges.busy}
-          inputProps={search.field.inputProps}
-          shortcut={search.field.shortcut}
         />
       )}
       <div ref={listRef} className="contents">

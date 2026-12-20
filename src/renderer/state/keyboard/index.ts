@@ -6,6 +6,7 @@ export type { PaneOptions } from './usePane';
 export { chordsOf, conflicts, defaultKeys, useChord, useChordKeys } from './bindings';
 export { LIST_ACT, TAB_CLOSE, TAB_NEXT, TAB_PREV } from './paneCommands';
 export { useListSearch } from './useListSearch';
+export type { ListSearchField } from './useListSearch';
 export { dispatcher, keyboardModule } from './module';
 export { useShortcutReveal } from './reveal';
 /** @internal Test seam: the default chords test resolves every default in every pane kind. */
@@ -16,4 +17,4 @@ export type { Candidate } from './resolve';
 export type { PaneKind } from './focus';
 /** @internal Test seam: the default chords test reads every default. */
 export { paneCommands } from './paneCommands';
-export { focus } from './focus';
+export { CURSOR_SKIP, focus } from './focus';

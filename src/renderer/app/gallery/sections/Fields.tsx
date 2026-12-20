@@ -81,8 +81,14 @@ export function Fields() {
           { value: 'staged', label: 'Staged' },
         ]}
       />
-      <SearchField value={query} onChange={setQuery} placeholder="Search files" count="3 files" />
-      <SearchField value="" onChange={noop} placeholder="Search commits" busy />
+      <SearchField
+        open
+        value={query}
+        onChange={setQuery}
+        placeholder="Search files"
+        count="3 files"
+      />
+      <SearchField open value="" onChange={noop} placeholder="Search commits" busy />
       <p className="type-body">
         <Highlight
           text="src/state/uiStore.ts"

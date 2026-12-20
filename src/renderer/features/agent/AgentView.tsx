@@ -1,9 +1,9 @@
-import { useDeferredValue, useMemo, useRef } from 'react';
+import { useDeferredValue, useMemo, useRef, type RefObject } from 'react';
 import { Brain, Copy, FolderOpen, MoreHorizontal } from 'lucide-react';
 import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
-import { FileSearchResults, FilesTopRow, FileTree } from '@renderer/features/files/views';
+import { FileSearchResults, FileTree } from '@renderer/features/files/views';
 import {
   buildTree,
   describeSearchCount,
@@ -11,9 +11,9 @@ import {
   type OpenOptions,
   type TreeSection,
 } from '@renderer/features/files';
-import { useListSearch } from '@renderer/state/keyboard';
+import { useListSearch, type ListSearchField } from '@renderer/state/keyboard';
 import { copyText, ipc, revealLabel } from '@renderer/platform';
-import { revealMemoryFolder, useProjectMemory } from '@renderer/features/memory';
+import { memorySearchable, revealMemoryFolder, useProjectMemory } from '@renderer/features/memory';
 import { MemoryPane } from '@renderer/features/memory/views';
 import { instructionFiles, scratchpadScope, type AgentPane } from './agentTab';
 import { useScratchpadSearch, useTaskScratchpad } from './store';
@@ -28,13 +28,15 @@ import {
 import {
   CopyButton,
   SearchField,
+  SearchToggle,
   ViewPanel,
   ViewTabs,
   type ViewTabsOption,
+  TopRow,
 } from '@renderer/ui/blocks';
 import { useScrollKeptHidden, useTruncated } from '@renderer/ui/hooks';
 import { IconButton } from '@renderer/ui/components';
-import { cn, searchFiles, tildePath, type TextRange } from '@renderer/lib';
+import { cn, isGlobQuery, searchFiles, tildePath, type TextRange } from '@renderer/lib';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 import { basename, pathIn } from '@shared/paths';
 
@@ -82,6 +84,18 @@ export function AgentView({
     enabled: pane === 'memory' && instructions.length > 0 && search.memory.trim() !== '',
     paths: instructions,
   });
+  // One search box per pane, its toggle in the shared top row: the fold and keys are the view's.
+  const listRef = useRef<HTMLDivElement>(null);
+  const keys = useListSearch({
+    query: search[pane],
+    onQuery: (text) => onSearch(pane, text),
+    listRef,
+  });
+  const paneSearch = { field: keys.field, listRef };
+  const searchable =
+    pane === 'scratchpad'
+      ? !!scratchpad?.exists && scratchpad.listing.files.length > 0
+      : !error && !!project && !!memory && memorySearchable(memory, instructions);
 
   const end =
     pane === 'scratchpad'
@@ -117,8 +131,8 @@ export function AgentView({
         );
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <FilesTopRow
+    <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+      <TopRow
         start={
           <ViewTabs<AgentPane>
             variant="pill"
@@ -129,6 +143,14 @@ export function AgentView({
           />
         }
         end={end || undefined}
+        tools={
+          searchable && (
+            <SearchToggle
+              title={pane === 'scratchpad' ? 'Search scratchpad' : 'Search memories'}
+              {...keys.toggle}
+            />
+          )
+        }
       />
       <ViewPanel
         value={pane}
@@ -148,6 +170,7 @@ export function AgentView({
               onOpenFileAt={onOpenFileAt}
               query={search.scratchpad}
               onQuery={(text) => onSearch('scratchpad', text)}
+              search={paneSearch}
             />
           </>
         ) : (
@@ -173,6 +196,7 @@ export function AgentView({
                   onOpenFileAt={onOpenFileAt}
                   query={search.memory}
                   onQuery={(text) => onSearch('memory', text)}
+                  search={paneSearch}
                   instructionHits={instructionText.data}
                   searchingInstructions={instructionText.busy}
                   onMention={(mention) => void typeIntoTask(task.id, mention)}
@@ -228,6 +252,7 @@ function ScratchpadPane({
   onOpenFileAt,
   query,
   onQuery,
+  search,
 }: {
   taskId: string;
   scratchpad: TaskScratchpad | null | undefined;
@@ -237,16 +262,20 @@ function ScratchpadPane({
   onOpenFileAt: (path: string, range: TextRange, opts?: OpenOptions) => void;
   query: string;
   onQuery: (text: string) => void;
+  /** The search box's fold and keys, the Agent view's: its toggle is in the view's top row. */
+  search: { field: ListSearchField; listRef: RefObject<HTMLDivElement | null> };
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const keys = useListSearch({ query, onQuery, listRef });
+  const { listRef } = search;
   const listed = scratchpad?.exists ? scratchpad.listing.files : NO_FILES;
   const searching = listed.length > 0 && query.trim() !== '';
   const keptScroll = useScrollKeptHidden(searching);
   const typed = useDeferredValue(query);
   const names = useMemo(() => searchFiles(listed, typed), [listed, typed]);
-  const text = useScratchpadSearch(taskId, query, searching);
-  const content = useMemo(() => (text.data ? { search: text.data } : null), [text.data]);
+  // A glob names paths: it has no text to look for in them.
+  const textQuery = !isGlobQuery(query);
+  const text = useScratchpadSearch(taskId, query, searching && textQuery);
+  const textData = textQuery ? text.data : undefined;
+  const content = useMemo(() => (textData ? { search: textData } : null), [textData]);
   const sections = useMemo<TreeSection[]>(
     () =>
       scratchpad
@@ -293,16 +322,15 @@ function ScratchpadPane({
   const { dir } = scratchpad;
   const selected = activePath ? pathIn(dir, activePath) : null;
   return (
-    <div ref={keys.offerRef} className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {files.length > 0 && (
         <SearchField
+          {...search.field}
           value={query}
           onChange={onQuery}
           placeholder="Search scratchpad"
-          count={searching ? describeSearchCount(names, text.data) : undefined}
-          busy={text.busy}
-          inputProps={keys.field.inputProps}
-          shortcut={keys.field.shortcut}
+          count={searching ? describeSearchCount(names, textData) : undefined}
+          busy={textQuery && text.busy}
         />
       )}
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col">

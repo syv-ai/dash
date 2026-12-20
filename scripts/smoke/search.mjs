@@ -1,11 +1,14 @@
 // The task sidebar's search boxes as a person uses them, which the Node tests
-// cannot drive: ⌘F (Ctrl+F) in Files' list focuses its box; typing lists the
-// hits as the tree's own rows, the tree hidden under them; ↓ goes to the
-// first hit and Enter opens it in the editor; a word in a file's text lists
-// the file under "In files" with its line, and Enter there opens the editor
-// on that line; Escape in the box clears it
-// and the tree is back with its folders and its scroll. cdp.mjs calls this
-// on Files, on the fixture's first task, with a file open.
+// cannot drive: each folds to a search icon in its view's top row; ⌘F (Ctrl+F)
+// in Files' list unfolds its box and focuses it; typing lists the hits as the
+// tree's own rows, the tree hidden under them; ↓ goes to the first hit and
+// Enter opens it in the editor; a word in a file's text lists the file under
+// "In files" with its line, and Enter there opens the editor on that line; a
+// glob lists the paths it matches, and "Files to include" keeps the search to
+// its globs; Escape in the box clears it, the tree back with its folders and
+// its scroll, and on an empty box folds it. History's and Agent's boxes
+// unfold from their icons. cdp.mjs calls this on Files, on the fixture's
+// first task, with a file open.
 
 const META = 4;
 const CTRL = 2;
@@ -32,6 +35,18 @@ export async function searchChecks({ inPage, check, send }) {
     };
     const list = () => document.querySelector('[data-pane=list]');
     const field = (name) => list()?.querySelector('input[aria-label="' + name + '"]');
+    // The fold round a search box: Radix's content in a collapse-grid.
+    const unfolded = (name) => field(name)?.closest('.collapse-grid > [data-state]')?.dataset.state === 'open';
+    const toggle = (name) => list()?.querySelector('button[aria-label="' + name + '"]');
+    /** Unfolds a box from its view's icon, as a click does, and waits for it in focus. */
+    const openSearch = async (name) => {
+      await until(() => toggle(name));
+      // Left unfolded (Agent's box stays open across its panes), it is focused as a click would.
+      if (unfolded(name)) field(name)?.focus();
+      else toggle(name)?.click();
+      await until(() => document.activeElement === field(name));
+      return document.activeElement === field(name);
+    };
     const hits = () => [...(list()?.querySelectorAll('[role=tree][aria-label="Search results"] [role=treeitem]') ?? [])];
     const tree = () => [...(list()?.querySelectorAll('[role=tree]') ?? [])].find((t) => t.getAttribute('aria-label') !== 'Search results');
     const tabs = () => [...(document.querySelector('[role=tablist][aria-label="Open files"]')?.querySelectorAll('[role=tab]') ?? [])].map((t) => t.getAttribute('aria-description'));
@@ -66,11 +81,19 @@ export async function searchChecks({ inPage, check, send }) {
   )
     return;
 
+  const folded = await run(
+    `return { box: !!field('Search files'), unfolded: unfolded('Search files'), toggle: !!toggle('Search files') };`,
+  );
+  check(
+    folded.box && !folded.unfolded && folded.toggle,
+    `search: Files' box starts folded to the icon in its top row (${JSON.stringify(folded)})`,
+  );
+
   await press(FIND);
   const focused = await run(
-    `await wait(200); return document.activeElement === field('Search files');`,
+    `await wait(200); return document.activeElement === field('Search files') && unfolded('Search files');`,
   );
-  check(focused, 'search: ⌘F in the list focuses Files’ search box');
+  check(focused, 'search: ⌘F in the list unfolds Files’ search box and focuses it');
   if (!focused) return;
 
   await type('util');
@@ -163,6 +186,8 @@ export async function searchChecks({ inPage, check, send }) {
     `search: the tree keeps its scroll through a search (${start.scroll} → ${cleared.scroll})`,
   );
 
+  await globChecks({ run, type, press, check });
+
   await historyChecks({ run, type, press, check });
   await agentChecks({ run, type, press, check });
 
@@ -181,14 +206,83 @@ export async function searchChecks({ inPage, check, send }) {
   `);
 }
 
+/** A glob lists the paths it matches; "Files to include" keeps the search to its globs; Escape folds an empty box. */
+async function globChecks({ run, type, press, check }) {
+  await run(`const f = field('Search files'); f.focus(); f.select();`);
+  await type('*.txt');
+  const glob = await run(`
+    await until(() => hits().some((h) => h.dataset.key === 'names:f:docs/search.txt'));
+    await wait(300);
+    return hits().map((h) => h.dataset.key);
+  `);
+  check(
+    glob.includes('names:f:docs/search.txt') &&
+      glob.every((k) => k.startsWith('names:') && k.endsWith('.txt')),
+    `search: a glob lists the paths it matches, and no text (${JSON.stringify(glob)})`,
+  );
+
+  // Files to include: a folder keeps the names and the text to it.
+  await run(`toggle('Files to include')?.click();`);
+  const filterFocused = await run(
+    `await wait(200); return document.activeElement === field('Files to include');`,
+  );
+  check(filterFocused, 'search: the filter toggle unfolds "Files to include" and focuses it');
+  await type('src');
+  await run(`const f = field('Search files'); f.focus(); f.select();`);
+  await type('util');
+  const kept = await run(`
+    await until(() => hits().some((h) => h.dataset.key === 'names:f:src/util.ts'));
+    await wait(500);
+    return hits().map((h) => h.dataset.key);
+  `);
+  check(
+    kept.includes('names:f:src/util.ts') && kept.every((k) => /^(names|text):[fl]:src\//.test(k)),
+    `search: "Files to include" keeps the hits to its folder (${JSON.stringify(kept)})`,
+  );
+
+  // The search icon folds it all away, cleared.
+  await run(`toggle('Search files')?.click();`);
+  const closed = await run(`
+    await wait(500);
+    return {
+      unfolded: unfolded('Search files'),
+      query: field('Search files')?.value ?? null,
+      include: field('Files to include')?.value ?? null,
+      hits: hits().length,
+    };
+  `);
+  check(
+    !closed.unfolded && closed.query === '' && closed.include === '' && closed.hits === 0,
+    `search: the icon folds the box away, query and filter cleared (${JSON.stringify(closed)})`,
+  );
+
+  // Unfolded again, the search comes alone: the filter folded with it.
+  const alone = await run(
+    `const ok = await openSearch('Search files'); await wait(500); return { ok, filter: unfolded('Files to include') };`,
+  );
+  check(
+    alone.ok && !alone.filter,
+    `search: the box unfolds again without the filter it folded with (${JSON.stringify(alone)})`,
+  );
+
+  // Escape on an empty box folds it, back to the list.
+  await press(ESCAPE);
+  const escaped = await run(`
+    await wait(500);
+    return { unfolded: unfolded('Search files'), inList: list().contains(document.activeElement) && document.activeElement !== field('Search files') };
+  `);
+  check(
+    !escaped.unfolded && escaped.inList,
+    `search: Escape on an empty box folds it, focus back in the list (${JSON.stringify(escaped)})`,
+  );
+}
+
 /** History keeps the commits whose message matches, the rest left out. */
 async function historyChecks({ run, type, press, check }) {
   const shown = await run(`
     (${PRESS_TAB})('History');
-    await until(() => field('Search commits'));
-    const f = field('Search commits');
-    f?.focus();
-    return { field: !!f, rows: list()?.querySelectorAll('[role=treeitem][data-key^="c:"]').length ?? 0 };
+    const opened = await openSearch('Search commits');
+    return { field: opened, rows: list()?.querySelectorAll('[role=treeitem][data-key^="c:"]').length ?? 0 };
   `);
   if (
     !check(
@@ -244,9 +338,7 @@ const PRESS_TAB = `(name) => {
 async function agentChecks({ run, type, press, check }) {
   const shown = await run(`
     (${PRESS_TAB})('Agent');
-    await until(() => field('Search scratchpad'));
-    field('Search scratchpad')?.focus();
-    return !!field('Search scratchpad');
+    return await openSearch('Search scratchpad');
   `);
   if (!check(shown, 'search: Agent shows a box over its scratchpad')) return;
   await type('scratchtoken');
@@ -262,9 +354,7 @@ async function agentChecks({ run, type, press, check }) {
   // Memory: an instruction file's line holding the word.
   const memory = await run(`
     (${PRESS_TAB})('Memory');
-    await until(() => field('Search memories'));
-    field('Search memories')?.focus();
-    return !!field('Search memories');
+    return await openSearch('Search memories');
   `);
   if (!check(memory, 'search: Memory shows its box')) return;
   await type('memorytoken');

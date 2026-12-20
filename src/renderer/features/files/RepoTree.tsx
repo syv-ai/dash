@@ -3,11 +3,10 @@ import { useMemo } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { IconButton } from '@renderer/ui/components';
 import { LIST_ACT, useChordKeys } from '@renderer/state/keyboard';
-import { LineStats } from '@renderer/ui/blocks';
+import { LineStats, TopRow } from '@renderer/ui/blocks';
 import type { OpenOptions } from './openOptions';
 import type { FileChange } from '@shared/git';
 import type { RepoListing } from '@shared/editor';
-import { FilesTopRow } from './FilesTopRow';
 import { FileTree } from './FileTree';
 import { useTreeVersion } from './store';
 import { viewedAct, type RowAct, type ViewedColumn } from './rowAct';
@@ -170,7 +169,7 @@ export function TreeHeader({
   action?: React.ReactNode;
 }) {
   const summary = tally.changed > 0 && <TreeTally tally={tally} viewed={viewed} />;
-  if (action) return <FilesTopRow start={summary} end={action} />;
+  if (action) return <TopRow start={summary} end={action} />;
   if (!summary) return null;
   return <div className="type-caption flex h-8 shrink-0 items-center gap-2 px-3">{summary}</div>;
 }

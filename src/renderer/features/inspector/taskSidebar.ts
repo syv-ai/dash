@@ -30,6 +30,8 @@ interface TaskSidebarState {
   agentPane: AgentPane;
   /** Each view's search query: kept as the view changes, cleared with the task. */
   search: Readonly<Record<SearchScope, string>>;
+  /** Files' "Files to include": globs its search keeps to, kept and cleared as `search` is. */
+  include: string;
 }
 
 /** The view the task sidebar opens on: Overview for a task already in
@@ -49,6 +51,7 @@ export const useTaskSidebar = create<TaskSidebarState>(() => ({
   lastTab: 'files',
   agentPane: 'scratchpad',
   search: NO_SEARCH,
+  include: '',
 }));
 
 const set = (patch: Partial<TaskSidebarState>) => useTaskSidebar.setState(patch);
@@ -57,7 +60,7 @@ export const taskSidebar = {
   /** The task's sidebar starts over: on its first view, Agent on the scratchpad, no search. */
   open(taskId: string | null): void {
     const view = taskId ? initialView(taskId) : 'files';
-    set({ taskId, view, lastTab: view, agentPane: 'scratchpad', search: NO_SEARCH });
+    set({ taskId, view, lastTab: view, agentPane: 'scratchpad', search: NO_SEARCH, include: '' });
   },
 
   /** The view shown now, whoever has rendered it or not. */
@@ -83,5 +86,9 @@ export const taskSidebar = {
   setSearch(scope: SearchScope, text: string): void {
     const { search } = useTaskSidebar.getState();
     if (search[scope] !== text) set({ search: { ...search, [scope]: text } });
+  },
+
+  setInclude(include: string): void {
+    if (useTaskSidebar.getState().include !== include) set({ include });
   },
 };
