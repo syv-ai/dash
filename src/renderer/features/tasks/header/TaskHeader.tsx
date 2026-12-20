@@ -204,7 +204,9 @@ export function TaskHeader({
       </div>
 
       <div className="titlebar-no-drag flex shrink-0 items-center gap-0.5">
-        {remoteControl && <RemoteControlMark state={remoteControl} />}
+        {remoteControl && (
+          <RemoteControlMark state={remoteControl} onOpen={onEnableRemoteControl} />
+        )}
         <IconButton title={openLabel} onClick={onOpenIde}>
           <IdeIcon ideId={ideId} />
         </IconButton>

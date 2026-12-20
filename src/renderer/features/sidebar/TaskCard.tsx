@@ -101,7 +101,7 @@ export function TaskCard({
       )}
       {hasRemoteControl && (
         <RowMark tip="Remote control on" label="Remote control on">
-          <Globe size={11} strokeWidth={1.8} />
+          <Globe size={11} strokeWidth={1.8} className="text-state-idle" />
         </RowMark>
       )}
     </>
