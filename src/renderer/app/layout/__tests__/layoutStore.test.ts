@@ -761,7 +761,7 @@ describe('leaving the task', () => {
     mount({ inspectorMounted: false });
     // The task's tasks arrive; its layout has the sidebar on its rail.
     useProjects.setState({ tasksByProject: { p1: [task] } });
-    changeSet(new FakePanel(26), true);
+    changeSet(new FakePanel(26), true, 240);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
   });
