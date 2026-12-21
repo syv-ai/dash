@@ -94,15 +94,6 @@ describe('updateTask', () => {
     expect(changed).toEqual(['p1']);
   });
 
-  it('rewrites the settings file for an item newly linked, and only then', () => {
-    const task = seedTask({ linkedItems: null });
-    linkTaskItems(task.id, linkedItems);
-    expect(m.refreshSettings).toHaveBeenCalledWith(task.id);
-    m.refreshSettings.mockClear();
-    linkTaskItems(task.id, linkedItems);
-    expect(m.refreshSettings).not.toHaveBeenCalled();
-  });
-
   it('keeps an item dashctl linked after the renderer loaded the task', () => {
     const task = seedTask({ linkedItems: null });
     linkTaskItems(task.id, linkedItems);
@@ -138,6 +129,17 @@ describe('updateTask', () => {
       expect.objectContaining({ code: 'NOT_FOUND' }),
     );
     expect(changed).toEqual([]);
+  });
+});
+
+describe('linkTaskItems', () => {
+  it('rewrites the settings file for an item newly linked, and only then', () => {
+    const task = seedTask({ linkedItems: null });
+    linkTaskItems(task.id, linkedItems);
+    expect(m.refreshSettings).toHaveBeenCalledWith(task.id);
+    m.refreshSettings.mockClear();
+    linkTaskItems(task.id, linkedItems);
+    expect(m.refreshSettings).not.toHaveBeenCalled();
   });
 });
 
