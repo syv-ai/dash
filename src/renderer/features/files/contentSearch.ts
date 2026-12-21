@@ -5,7 +5,14 @@
  */
 import { useMemo } from 'react';
 import type { FileContentSearch } from '@shared/search';
-import { createResource, request, useSearch, type SearchState } from '@renderer/platform';
+import {
+  createResource,
+  problemOf,
+  request,
+  useSearch,
+  type SearchState,
+} from '@renderer/platform';
+import type { SearchFailure } from '@renderer/ui/blocks';
 import { refineContent } from './searchRows';
 
 export interface FileContentKey {
@@ -56,4 +63,9 @@ export function useTypedContent(
         : state,
     [state, query],
   );
+}
+
+/** Why a content search failed, as its list says it; null while it hasn't. */
+export function contentSearchFailure(state: SearchState<FileContentSearch>): SearchFailure | null {
+  return state.error === undefined ? null : { what: 'file contents', ...problemOf(state.error) };
 }

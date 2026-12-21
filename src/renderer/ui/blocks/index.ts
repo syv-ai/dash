@@ -29,6 +29,8 @@ export type { PickerWidth } from './OptionPicker';
 export { PathInput } from './PathInput';
 export { PillTab, PillTabIndicator } from './PillTab';
 export { SearchField } from './SearchField';
+export { SearchNote } from './SearchNote';
+export type { SearchFailure } from './SearchNote';
 export { SearchToggle } from './SearchToggle';
 export { TopRow } from './TopRow';
 export { SwitchField } from './SwitchField';

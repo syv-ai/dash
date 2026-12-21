@@ -19,7 +19,7 @@ import {
   Notice,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { DetailSection, SearchField } from '@renderer/ui/blocks';
+import { DetailSection, SearchField, SearchNote, type SearchFailure } from '@renderer/ui/blocks';
 import { Highlight, ListRow } from '@renderer/ui/components';
 import { deleteMemory } from './actions';
 import {
@@ -56,6 +56,7 @@ export function MemoryPane({
   search,
   instructionHits,
   searchingInstructions,
+  instructionsFailed,
 }: {
   projectId: string;
   projectPath: string;
@@ -81,6 +82,8 @@ export function MemoryPane({
   instructionHits?: FileContentSearch;
   /** Main is searching the instruction files. */
   searchingInstructions: boolean;
+  /** Main's search of the instruction files failed. */
+  instructionsFailed: SearchFailure | null;
 }) {
   const { dir, hasIndex, entries } = memory;
   const notices = useMemo(() => memoryNotices(memory), [memory]);
@@ -333,9 +336,6 @@ export function MemoryPane({
                 })}
               </GroupSection>
             ))}
-            {searching && groups.length === 0 && shownInstructions.length === 0 && !indexShown && (
-              <p className="type-caption px-4 py-3">No matches</p>
-            )}
           </>
         )}
         {shownInstructions.length > 0 && (
@@ -376,6 +376,19 @@ export function MemoryPane({
               </div>
             ))}
           </GroupSection>
+        )}
+        {searching && (
+          <SearchNote
+            className="m-1"
+            failed={instructionsFailed}
+            empty={
+              !noMemory &&
+              groups.length === 0 &&
+              shownInstructions.length === 0 &&
+              !indexShown &&
+              'No matches'
+            }
+          />
         )}
       </div>
     </div>

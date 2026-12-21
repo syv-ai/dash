@@ -6,6 +6,7 @@ import { selectProjectById, useProjects } from '@renderer/state/projects';
 import { FileSearchResults, FileTree } from '@renderer/features/files/views';
 import {
   buildTree,
+  contentSearchFailure,
   describeSearchCount,
   useFileContentSearch,
   type OpenOptions,
@@ -202,6 +203,7 @@ export function AgentView({
                   search={paneSearch}
                   instructionHits={instructionText.data}
                   searchingInstructions={instructionText.busy}
+                  instructionsFailed={contentSearchFailure(instructionText)}
                   onMention={(mention) => void typeIntoTask(task.id, mention)}
                 />
               )
@@ -342,6 +344,7 @@ function ScratchpadPane({
             names={names}
             entryOf={plainEntry}
             content={content}
+            failed={textQuery ? contentSearchFailure(text) : null}
             cwd={dir}
             selectedPath={selected}
             onOpen={(row) => onOpenFile(`${dir}/${row.file.path}`)}

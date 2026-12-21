@@ -18,6 +18,7 @@ import {
   type ShownState,
 } from './resource';
 import type { Watch } from './watch';
+import { isSuperseded } from './ipc';
 import { SEARCH_MIN_CHARS } from '@shared/search';
 
 const subscribeToNothing = () => () => {};
@@ -76,7 +77,7 @@ export interface SearchState<T> {
   placeholder: boolean;
   busy: boolean;
   /** Why the search for the typed query failed, so a failure never reads as
-   *  no matches; undefined otherwise. */
+   *  no matches; undefined otherwise, a search a newer one replaced included. */
   error: unknown;
 }
 
@@ -96,7 +97,8 @@ export function searchState<T>(
     data: read.data,
     placeholder: read.data !== undefined && (waiting || read.placeholder),
     busy: waiting || running,
-    error: read.status === 'error' && !waiting ? read.error : undefined,
+    error:
+      read.status === 'error' && !waiting && !isSuperseded(read.error) ? read.error : undefined,
   };
 }
 

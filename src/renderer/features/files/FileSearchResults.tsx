@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useMemo, useState } from 'react';
 import { matchRange, type FileSearchResult, type TextRange } from '@renderer/lib';
 import { Highlight, LIST_ROW_PX } from '@renderer/ui/components';
-import { Tree, TreeHeading, TreeRow } from '@renderer/ui/blocks';
+import { SearchNote, Tree, TreeHeading, TreeRow, type SearchFailure } from '@renderer/ui/blocks';
 import { useCursorHandlers } from '@renderer/state/keyboard';
 import type { OpenOptions } from './openOptions';
 import { treeColumns, type FileBadges, type ItemRow, type TreeRow as FileTreeRow } from './model';
@@ -25,6 +25,8 @@ export interface FileSearchResultsProps {
   entryOf: (path: string) => SearchEntry;
   /** The lines that matched, or why there are none to show. */
   content?: ContentRows;
+  /** The content search failed: said where its lines would be. */
+  failed?: SearchFailure | null;
   cwd: string;
   /** The file the editor shows: its row reads as current. */
   selectedPath: string | null;
@@ -60,6 +62,7 @@ export function FileSearchResults({
   names,
   entryOf,
   content = null,
+  failed = null,
   cwd,
   selectedPath,
   onOpen,
@@ -89,77 +92,83 @@ export function FileSearchResults({
     else if (row.kind === 'line') onOpenMatch(row.path, matchRange(row.match), opts);
   };
 
-  if (rows.length === 0) return <p className="type-caption px-3 py-2">No files match</p>;
+  if (rows.length === 0) return <SearchNote failed={failed} empty="No files match" />;
   return (
-    <Tree
-      rows={rows}
-      nodeOf={searchRowNode}
-      className="min-h-0 flex-1"
-      aria-label="Search results"
-      isSelected={(row) => row.kind === 'file' && row.file.path === selectedPath}
-      onToggle={(row) => row.kind === 'textFile' && toggle(row.path)}
-      onShowRow={(row) => show(row, { preview: true, toggle: true })}
-      onOpenRow={(row) => show(row, { focus: true })}
-      rootRef={actRef}
-      estimateSize={estimate}
-      renderRow={(row, ctx) => {
-        switch (row.kind) {
-          case 'section':
-            return <TreeHeading>{row.label}</TreeHeading>;
-          case 'note':
-            return <TreeNote row={row} />;
-          case 'textFile':
-            return (
-              <TreeRow
-                ctx={ctx}
-                size={FILE_ROW}
-                tooltip={row.path}
-                className="cursor-pointer"
-                onActivate={() => toggle(row.path)}
-                trailing={<span className="tabular-nums">{row.lines}</span>}
-              >
-                <PathLabel path={row.path} indices={[]} />
-              </TreeRow>
-            );
-          case 'line':
-            return (
-              <TreeRow
-                ctx={ctx}
-                size={FILE_ROW}
-                className="cursor-pointer"
-                onActivate={(e) =>
-                  onOpenMatch(row.path, matchRange(row.match), { toSide: e.altKey, preview: true })
-                }
-                onDoubleClick={() => onOpenMatch(row.path, matchRange(row.match))}
-                leading={<span className="type-caption tabular-nums">{row.match.line}</span>}
-              >
-                <span className="font-mono">
-                  <Highlight
-                    text={row.match.preview}
-                    ranges={[{ start: row.match.start, end: row.match.end }]}
-                  />
-                </span>
-              </TreeRow>
-            );
-          case 'file':
-            return (
-              <TreeItem
-                row={row}
-                ctx={ctx}
-                cwd={cwd}
-                cols={cols}
-                quiet={false}
-                badges={badges?.get(row.file.path)}
-                actions={actions?.(row) ?? null}
-                canOpenToSide={canOpenToSide}
-                onActivate={(opts) => onOpen(row, opts)}
-                onOpenComment={onOpenComment}
-                label={<PathLabel path={row.file.path} indices={row.indices} />}
-              />
-            );
-        }
-      }}
-    />
+    <>
+      <Tree
+        rows={rows}
+        nodeOf={searchRowNode}
+        className="min-h-0 flex-1"
+        aria-label="Search results"
+        isSelected={(row) => row.kind === 'file' && row.file.path === selectedPath}
+        onToggle={(row) => row.kind === 'textFile' && toggle(row.path)}
+        onShowRow={(row) => show(row, { preview: true, toggle: true })}
+        onOpenRow={(row) => show(row, { focus: true })}
+        rootRef={actRef}
+        estimateSize={estimate}
+        renderRow={(row, ctx) => {
+          switch (row.kind) {
+            case 'section':
+              return <TreeHeading>{row.label}</TreeHeading>;
+            case 'note':
+              return <TreeNote row={row} />;
+            case 'textFile':
+              return (
+                <TreeRow
+                  ctx={ctx}
+                  size={FILE_ROW}
+                  tooltip={row.path}
+                  className="cursor-pointer"
+                  onActivate={() => toggle(row.path)}
+                  trailing={<span className="tabular-nums">{row.lines}</span>}
+                >
+                  <PathLabel path={row.path} indices={[]} />
+                </TreeRow>
+              );
+            case 'line':
+              return (
+                <TreeRow
+                  ctx={ctx}
+                  size={FILE_ROW}
+                  className="cursor-pointer"
+                  onActivate={(e) =>
+                    onOpenMatch(row.path, matchRange(row.match), {
+                      toSide: e.altKey,
+                      preview: true,
+                    })
+                  }
+                  onDoubleClick={() => onOpenMatch(row.path, matchRange(row.match))}
+                  leading={<span className="type-caption tabular-nums">{row.match.line}</span>}
+                >
+                  <span className="font-mono">
+                    <Highlight
+                      text={row.match.preview}
+                      ranges={[{ start: row.match.start, end: row.match.end }]}
+                    />
+                  </span>
+                </TreeRow>
+              );
+            case 'file':
+              return (
+                <TreeItem
+                  row={row}
+                  ctx={ctx}
+                  cwd={cwd}
+                  cols={cols}
+                  quiet={false}
+                  badges={badges?.get(row.file.path)}
+                  actions={actions?.(row) ?? null}
+                  canOpenToSide={canOpenToSide}
+                  onActivate={(opts) => onOpen(row, opts)}
+                  onOpenComment={onOpenComment}
+                  label={<PathLabel path={row.file.path} indices={row.indices} />}
+                />
+              );
+          }
+        }}
+      />
+      <SearchNote failed={failed} empty={false} />
+    </>
   );
 }
 

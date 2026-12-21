@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_SHOWN, type ShownState } from '../resource';
+import { IpcFailure } from '../ipc';
+import { createResource, IDLE_SHOWN, shown, type ShownState } from '../resource';
 import { searchState } from '../react';
 
 const read = (over: Partial<ShownState<string>>): ShownState<string> => ({
@@ -49,5 +50,37 @@ describe('searchState', () => {
     });
     // The next query is still settling: that one may yet answer.
     expect(searchState(failed, true, true).error).toBeUndefined();
+  });
+});
+
+describe('a search main answers', () => {
+  /** A search whose every ask main answers with the next of `answers`. */
+  function search(answers: Array<() => Promise<string>>) {
+    const resource = createResource<string, string>({
+      name: 'search',
+      key: (query) => query,
+      fetch: () => answers.shift()!(),
+    });
+    const ask = async (query: string) => {
+      await resource.refresh(query).catch(() => {});
+      return searchState(shown(resource.get(query), query), true, false);
+    };
+    return ask;
+  }
+
+  it('fails as a failure, and a later answer clears it', async () => {
+    const ask = search([
+      () => Promise.reject(new IpcFailure('git is gone', 'UNKNOWN')),
+      () => Promise.resolve('hit'),
+    ]);
+    expect((await ask('needle')).error).toEqual(new IpcFailure('git is gone', 'UNKNOWN'));
+    expect(await ask('needle')).toMatchObject({ data: 'hit', error: undefined });
+  });
+
+  it('never shows one a newer search replaced as failed', async () => {
+    const ask = search([
+      () => Promise.reject(new IpcFailure('A newer search replaced it', 'SUPERSEDED')),
+    ]);
+    expect((await ask('needle')).error).toBeUndefined();
   });
 });

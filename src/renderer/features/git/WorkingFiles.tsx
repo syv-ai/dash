@@ -30,6 +30,7 @@ import {
 } from '@renderer/features/files/views';
 import {
   buildTree,
+  contentSearchFailure,
   describeSearchCount,
   useFileContentSearch,
   type FileBadges,
@@ -270,6 +271,7 @@ export function WorkingFiles({
             names={names}
             entryOf={source.entryOf}
             content={content}
+            failed={contentSearchFailure(text)}
             cwd={cwd}
             selectedPath={activePath}
             onOpen={openHit}
