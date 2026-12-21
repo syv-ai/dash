@@ -6,7 +6,7 @@ import { checkGithubAvailableAfresh, searchProjectGithubIssues } from '@main/ser
 export function registerGithubIpc(): void {
   implement(githubContract, {
     'github:checkAvailable': () => checkGithubAvailableAfresh(),
-    'github:searchIssues': (_event, path, query) =>
-      searchProjectGithubIssues(knownProject({ path }), query),
+    'github:searchIssues': (_event, projectId, query) =>
+      searchProjectGithubIssues(knownProject({ id: projectId }), query),
   });
 }

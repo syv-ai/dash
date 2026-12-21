@@ -166,20 +166,20 @@ describe('what the handlers make of their arguments', () => {
     expect(m.comments.prune).toHaveBeenCalledWith('t1', new Set(['a.ts']));
   });
 
-  it('github:searchIssues searches the project at the path it names, and answers its code', async () => {
+  it('github:searchIssues searches the project it names, and answers its code', async () => {
     const project = { id: 'p1', path: '/r', gitRemote: 'https://github.com/o/r' };
     m.db.getProjects.mockReturnValue([project]);
     m.github.searchProjectGithubIssues.mockResolvedValue([{ id: 'x' }]);
-    expect(await invoke('github:searchIssues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
+    expect(await invoke('github:searchIssues', 'p1', 'bug')).toEqual(ok([{ id: 'x' }]));
     expect(m.github.searchProjectGithubIssues).toHaveBeenCalledWith(project, 'bug');
     m.github.searchProjectGithubIssues.mockRejectedValue(
       new IpcError('signed out', 'GH_SIGNED_OUT'),
     );
-    expect(await invoke('github:searchIssues', '/r', 'bug')).toMatchObject({
+    expect(await invoke('github:searchIssues', 'p1', 'bug')).toMatchObject({
       success: false,
       code: 'GH_SIGNED_OUT',
     });
-    expect(await invoke('github:searchIssues', '/elsewhere', 'bug')).toMatchObject({
+    expect(await invoke('github:searchIssues', 'p2', 'bug')).toMatchObject({
       success: false,
       code: 'NOT_FOUND',
     });
