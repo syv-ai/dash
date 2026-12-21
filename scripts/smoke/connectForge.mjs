@@ -10,6 +10,7 @@
 // cdp.mjs calls these with its page helpers.
 
 import { FAKE_ADO_PR, FAKE_ADO_TENANT } from './fakeAdo.mjs';
+import { appShown } from './nav.mjs';
 
 const ADO = { reconnect: 'Reconnect Azure DevOps' };
 const GITHUB = { 'gh-signed-out': 'Sign in to GitHub', 'gh-missing': 'Install the GitHub CLI' };
@@ -168,16 +169,12 @@ async function popoverChecks({ inPage, check, reason }) {
   check(seen?.closed, `connect forge (${reason}): Escape closes the popover (${said})`);
 }
 
-/**
- * The fixture's GitHub project (its `gh` signed out): its Pull requests tab
- * says why there are none and offers `gh auth login` and "Check again",
- * which asks gh again and still finds it signed out; then its task's header
- * (`headerChecks`). `signIn` (a fresh run's: it flags the fixture's gh stub
- * signed in) checks the focus hand-off as the offer gives way.
- */
 /** Select project `projectId` and its Pull requests tab; whether it shows. */
-const openPrTab = (until, projectId) =>
-  until(async (projectId) => {
+async function openPrTab(until, projectId) {
+  // A task's open editor folds the project list to its rail, which holds no
+  // project rows once the fold's ease ends.
+  await appShown({ until });
+  return until(async (projectId) => {
     document.querySelector(`[role=treeitem][data-key="p:${projectId}"]`)?.click();
     await new Promise((r) => setTimeout(r, 300));
     const prs = [...document.querySelectorAll('[role=tab]')].find((t) =>
@@ -191,7 +188,15 @@ const openPrTab = (until, projectId) =>
     prs.dispatchEvent(new PointerEvent('pointerup', o));
     return prs.getAttribute('aria-selected') === 'true';
   }, projectId);
+}
 
+/**
+ * The fixture's GitHub project (its `gh` signed out): its Pull requests tab
+ * says why there are none and offers `gh auth login` and "Check again",
+ * which asks gh again and still finds it signed out; then its task's header
+ * (`headerChecks`). `signIn` (a fresh run's: it flags the fixture's gh stub
+ * signed in) checks the focus hand-off as the offer gives way.
+ */
 export async function appSignedOutGithubChecks({ inPage, until, check, signIn }) {
   const tab = await openPrTab(until, 'p2');
   if (!check(tab, 'connect forge (app): the GitHub project shows its Pull requests tab')) return;
