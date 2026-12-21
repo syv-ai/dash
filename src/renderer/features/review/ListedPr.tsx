@@ -136,7 +136,7 @@ export function PrCard({
           </p>
         )}
         {/* A div: the skeleton is one, which a <p> can't hold. */}
-        <div className="type-body text-ink-2">
+        <div className="type-body">
           {details ? (
             yourStanding(details, now)
           ) : error ? (
