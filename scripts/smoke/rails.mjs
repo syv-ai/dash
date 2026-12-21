@@ -2,8 +2,9 @@
 // column's), on the fixture's first task: a toggle crosses to the rail with
 // its content held at its open width (`HeldFrame`), a click on the rail (the
 // left sidebar has none: ⌘B) opens it at the width it had, and a drag on its
-// handle shuts it and opens it again, by DOM pointer events. cdp.mjs calls
-// this once the wheel checks are done.
+// handle shuts it and opens it again, by DOM pointer events; and the left
+// sidebar through the project overview. cdp.mjs calls this once the wheel
+// checks are done.
 
 /** In the page: the helpers the checks below run with. */
 const PAGE_HELPERS = `
@@ -113,6 +114,7 @@ export async function railChecks({ inPage, check }) {
   await run(restoreLayout);
   try {
     for (const rail of RAILS) await checkRail(rail);
+    await throughOverview();
   } finally {
     // Whatever failed above, the walk after gets the layout it had.
     await run(restoreLayout);
@@ -157,6 +159,56 @@ export async function railChecks({ inPage, check }) {
     check(
       Math.abs(seen.end - seen.open) <= 2,
       `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
+  }
+
+  /**
+   * The left sidebar through the project overview: navigation never moves it.
+   * Lent to an expand, it stays on its rail on the overview and on the task
+   * (narrow) opened from it; opened there by ⌘B, it stays open on the task.
+   * Every frame is read, so an open-then-fold one fails too.
+   */
+  async function throughOverview() {
+    if (!(await openFile())) return;
+    const seen = await run(`
+      const { selectActiveTask, useEditors, useProjects } = window.__dashSmoke;
+      const task = selectActiveTask(useProjects.getState());
+      const { activeProjectId } = useProjects.getState();
+      // The left sidebar's width in every frame while \`go\` runs and settles.
+      const frames = async (go) => {
+        const seen = new Set();
+        go();
+        for (let t = performance.now(); performance.now() - t < 1500; ) {
+          await frame();
+          seen.add(width('sidebar'));
+        }
+        return [...seen];
+      };
+      const toOverview = () => useProjects.getState().setActiveTask(null);
+      const toTask = () => useProjects.getState().selectTask(activeProjectId, task.id);
+      await wait(1500);
+      const lent = railed('sidebar');
+      const lentOverview = await frames(toOverview);
+      useEditors.getState().hide(task.path);
+      const lentTask = await frames(toTask);
+      await frames(toOverview);
+      toggleLeft();
+      await wait(1500);
+      const openedOverview = width('sidebar');
+      const openedTask = await frames(toTask);
+      return { lent, lentOverview, lentTask, openedOverview, openedTask };
+    `);
+    const said = JSON.stringify(seen);
+    const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
+    const openAll = (ws) => ws.length > 0 && ws.every((w) => w > 56 + 100);
+    check(seen.lent, `rails (overview): an expand lends the left sidebar (${said})`);
+    check(
+      railedAll(seen.lentOverview) && railedAll(seen.lentTask),
+      `rails (overview): the lent left sidebar stays on its rail on the overview and the task opened from it (${said})`,
+    );
+    check(
+      seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
+      `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
     );
   }
 }

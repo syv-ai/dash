@@ -175,6 +175,11 @@ export function createLayout() {
   let planOnMount = false;
   // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
+  // Whether the left sidebar was on its rail as the task sidebar was about
+  // to mount or unmount: read before React renders, as the panel library
+  // then lays the new set of panels out as that set last was, its own saved
+  // layout per set.
+  let leftCollapsedBeforeSet: boolean | null = null;
 
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
@@ -506,6 +511,18 @@ export function createLayout() {
     planExpanded(expanded, switched);
   };
 
+  /**
+   * The left sidebar across the task sidebar's mount or unmount: as it was.
+   * Navigation never moves it (it is the app's); only the person's own acts
+   * do, and the library's saved layout for the new set is neither.
+   */
+  const keepLeftAcrossSet = (collapsed: boolean) => {
+    const left = sidebarPanel.current;
+    if (!left || left.isCollapsed() === collapsed) return;
+    if (collapsed) left.collapse();
+    else left.expand();
+  };
+
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
@@ -706,10 +723,16 @@ export function createLayout() {
      * stops. A change of `expanded` that came before the panel mounted is
      * planned once it has, before the paint: a microtask later, as the
      * library hands the ref a stub (no size, never collapsed) whose methods
-     * go live in a later layout effect of the same commit.
+     * go live in a later layout effect of the same commit. The left sidebar
+     * is put back as it was in a microtask queued before that one: the
+     * library lays the new set out in the same commit, and the plan reads
+     * the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
+      const leftCollapsed = leftCollapsedBeforeSet;
+      leftCollapsedBeforeSet = null;
+      if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
       if (handle) fitter.schedule();
       if (!handle) {
         cancelExpandPlan();
@@ -775,6 +798,16 @@ export function createLayout() {
         onSelect(anyOf(useProjects, useEditors), selectShown, shownChanged, {
           equals: shallowEqual,
         }),
+      );
+      // `App` mounts the task sidebar on exactly this condition.
+      add(
+        onSelect(
+          useProjects,
+          (s) => selectActiveTask(s) !== null,
+          () => {
+            leftCollapsedBeforeSet = sidebarPanel.current?.isCollapsed() ?? null;
+          },
+        ),
       );
       add(
         onSelect(

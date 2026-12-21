@@ -534,6 +534,66 @@ describe('leaving the task', () => {
     expect(() => settle()).not.toThrow();
     expect(state()).toMatchObject({ motion: null, taskSidebarAnimating: false });
   });
+
+  /**
+   * React renders the shell's other set of panels, the task sidebar mounted
+   * (`next`) or not, and the library lays that set out as it last was
+   * (`leftCollapsed`): it keeps a layout per set.
+   */
+  const changeSet = (next: FakePanel | null, leftCollapsed: boolean) => {
+    if (next) {
+      next.phase = 'stub';
+      layout.refs.inspectorPanel(next.handle);
+      next.phase = 'live';
+      inspector = next;
+    } else {
+      layout.refs.inspectorPanel(null);
+      inspector.phase = 'dead';
+    }
+    left.collapsed = leftCollapsed;
+  };
+
+  it('an app sidebar an expand lent stays on its rail on the project page and on the task opened from it', async () => {
+    mount();
+    openFile();
+    await settle();
+    expect(left.collapsed).toBe(true);
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, false);
+    await Promise.resolve();
+    expect(left.collapsed).toBe(true);
+    // The task opens narrow.
+    useEditors.getState().hide(task.path);
+    useProjects.setState({ activeTaskId: 't1' });
+    changeSet(new FakePanel(26), false);
+    await Promise.resolve();
+    expect(left.collapsed).toBe(true);
+    // Still lent: expanding and narrowing there gives it back.
+    openFile();
+    await settle();
+    layout.actions.narrowEditor();
+    await settle();
+    expect(left.collapsed).toBe(false);
+  });
+
+  it('an app sidebar the person opens on the project page stays open on the task opened from it', async () => {
+    mount();
+    openFile();
+    await settle();
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, true);
+    layout.actions.toggleSidebar();
+    await settle();
+    expect(left.collapsed).toBe(false);
+    useProjects.setState({ activeTaskId: 't1' });
+    changeSet(new FakePanel(60), true);
+    await settle();
+    expect(left.collapsed).toBe(false);
+    // The loan is over: narrowing leaves it as it is.
+    layout.actions.narrowEditor();
+    await settle();
+    expect(left.collapsed).toBe(false);
+  });
 });
 
 describe('a task switch', () => {

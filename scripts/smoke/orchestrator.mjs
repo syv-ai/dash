@@ -275,7 +275,7 @@ export async function orchestratorUiChecks(ctx) {
     `orchestrator: its own project is the active one (${opened?.projectId})`,
   );
   // The app sidebar may be on its rail here: the expand the setup's open file
-  // made lent it, and any task opened from an overview takes it back.
+  // made lent it, and navigation leaves it there.
   check((await sidebarFoot(ctx, 'either'))?.selected, 'orchestrator: its row shows it selected');
 
   const menu = await headerMenu(ctx);
