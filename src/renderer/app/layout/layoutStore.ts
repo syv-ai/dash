@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import type { GroupImperativeHandle, PanelImperativeHandle } from '@renderer/ui/primitives';
+import type {
+  GroupImperativeHandle,
+  PanelImperativeHandle,
+  PanelReport,
+} from '@renderer/ui/primitives';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
@@ -711,15 +715,17 @@ export function createLayout() {
     },
     /** The panel comes back at the width it collapsed from, unless it went
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
-     *  quit with the editor shown). */
-    inspectorExpanded() {
-      fitter.release('inspector');
+     *  quit with the editor shown). A mount's report is how the panel landed
+     *  (a plan's width, or the width's to give back), not a show: it came
+     *  from no collapse, and the person opened nothing. */
+    inspectorExpanded({ mount }: PanelReport) {
+      if (!mount) fitter.release('inspector');
       useSettings.getState().setTaskSidebarCollapsed(false);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
       if (!panel) return;
       const width = widthOnShow({
-        expandedAtCollapse,
+        expandedAtCollapse: mount ? get().expanded : expandedAtCollapse,
         expanded: get().expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
@@ -755,7 +761,8 @@ export function createLayout() {
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;
       if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
-      if (handle) fitter.inspectorMounted();
+      // A taken task sidebar that mounts open is the fit's to give back.
+      if (handle) fitter.schedule();
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;

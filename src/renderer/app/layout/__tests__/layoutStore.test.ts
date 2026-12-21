@@ -354,7 +354,7 @@ describe('a window narrowed', () => {
     // The library's clamp, widening: the rail snaps open at its least.
     inspector.collapsed = false;
     inspector.pct = pctOf(viewRowMinPx(180));
-    layout.actions.inspectorExpanded();
+    layout.actions.inspectorExpanded({ mount: false });
     await vi.advanceTimersByTimeAsync(40);
     expect(inspector.pct).toBeCloseTo(26);
   });
@@ -373,7 +373,7 @@ describe('a window narrowed', () => {
     inspector.phase = 'stub';
     layout.refs.inspectorPanel(inspector.handle);
     inspector.phase = 'live';
-    layout.actions.inspectorExpanded();
+    layout.actions.inspectorExpanded({ mount: true });
     await vi.advanceTimersByTimeAsync(40);
     expect(inspector.pct).toBeCloseTo(26);
   });
@@ -640,7 +640,10 @@ describe('leaving the task', () => {
     const landedPx = px(parseFloat(inspector.resizes.at(-1)!));
     expect(landedPx).toBeLessThanOrEqual(GROUP_PX - px(left.pct) - MAIN_MIN_PX - 8 + 0.5);
     expect(stored().narrow).toBe(narrow);
+    // The panel's first resize since it mounted reports how it landed.
+    layout.actions.inspectorExpanded({ mount: true });
     await settle();
+    expect(px(inspector.pct)).toBeCloseTo(landedPx, 5);
     expect(left.collapsed).toBe(false);
     // The loan is over: narrowing leaves it as it is.
     layout.actions.narrowEditor();

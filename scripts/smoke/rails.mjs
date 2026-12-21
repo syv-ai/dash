@@ -169,7 +169,8 @@ export async function railChecks({ send, inPage, check }) {
   /**
    * A task that opens with its editor shown, from the overview where the
    * person opened the left sidebar: the sidebar stays open in every frame,
-   * and the task sidebar's stored narrow width is kept. Then the walk gets
+   * the task sidebar stays at the width it landed at, and its stored narrow
+   * width is kept. Then the walk gets
    * the layout it had.
    */
   async function expandedThroughOverview() {
@@ -188,12 +189,14 @@ export async function railChecks({ send, inPage, check }) {
       await wait(1500);
       const narrowBefore = storedNarrow();
       const sidebar = new Set();
+      const changes = new Set();
       useProjects.getState().selectTask(activeProjectId, task.id);
       for (let t = performance.now(); performance.now() - t < 1500; ) {
         await frame();
         sidebar.add(width('sidebar'));
+        if (panel('changes')) changes.add(width('changes'));
       }
-      return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar] };
+      return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
     `);
     await run(restoreLayout);
     const after = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
@@ -201,6 +204,10 @@ export async function railChecks({ send, inPage, check }) {
     check(
       seen.sidebar.length > 0 && seen.sidebar.every((w) => w > 56 + 100),
       `rails (overview): the left sidebar opened on the overview stays open on a task that opens expanded (${said})`,
+    );
+    check(
+      seen.changes.length > 0 && seen.changes.every((w) => Math.abs(w - seen.changes[0]) <= 2),
+      `rails (overview): a task that opens expanded stays at the width it landed at (${said})`,
     );
     check(
       seen.narrowAfter === seen.narrowBefore,
