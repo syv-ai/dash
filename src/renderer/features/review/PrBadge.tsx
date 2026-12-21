@@ -1,21 +1,18 @@
-import type { Ref } from 'react';
+import { useId, useMemo, useState, type ReactNode, type Ref } from 'react';
 import { CircleQuestionMark, Unlink, Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Tooltip,
   Badge,
   badgeVariants,
   type RichTooltip,
 } from '@renderer/ui/primitives';
 import { IconButton, ListRow, RowMarkButton } from '@renderer/ui/components';
+import { useRovingList, type RovingRow } from '@renderer/ui/hooks';
 import { openLink } from '@renderer/platform';
 import { ciPulse, ciText, prStatusText, prTone } from './prStatus';
 import { PrStateIcon } from './PrStateIcon';
@@ -23,6 +20,7 @@ import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
 import { badgePr, type BadgePr } from './badgePr';
+import { prKey } from './prStore';
 import type { PullRequestInfo, PullRequestState } from '@shared/pr';
 
 interface PrBadgeProps {
@@ -134,9 +132,10 @@ function canFixCi(pr: PullRequestInfo, taskId?: string): taskId is string {
   return !!taskId && pr.state === 'open' && pr.ci === 'failing';
 }
 
-/** Fix CI's icon and words, the same on its menu item and its button. */
-const FIX_CI_ICON = <Wrench size={14} strokeWidth={1.8} />;
+/** Fix CI's name and tooltip, the same on its icon button and its label. */
 const fixCiLabel = (pr: PullRequestInfo) => `Fix CI for #${pr.number}`;
+const fixCiTip = (pr: PullRequestInfo) =>
+  `${fixCiLabel(pr)}: type a prompt with its failed checks into this task`;
 
 /** "Fix CI" for a PR with failing checks: types a prompt pointing at them into the task.
  *  Neutral: only an action that deletes or discards is red; the failing state is the label's. */
@@ -144,7 +143,7 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   if (!canFixCi(pr, taskId)) return null;
   return (
     <IconButton
-      title={`${fixCiLabel(pr)}: type a prompt with its failed checks into this task`}
+      title={fixCiTip(pr)}
       size="sm"
       onClick={(e) => {
         // Beside the pill, in rows that select on a click (a task's PR line).
@@ -152,17 +151,45 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
         void fixCi(taskId, pr);
       }}
     >
-      {FIX_CI_ICON}
+      <Wrench size={14} strokeWidth={1.8} />
     </IconButton>
   );
 }
 
-/** A PR's state icon in its state's colour; its row writes the state
- *  beside it (`PrStateLabel`), so the icon is hidden from screen readers. */
+/** `FixCiButton` as a label in words, at a PR row's or card's end; `onPress` after it
+ *  starts (the list closing). Neutral, as the button is. */
+function FixCiLabel({
+  pr,
+  taskId,
+  onPress,
+}: {
+  pr: PullRequestInfo;
+  taskId?: string;
+  onPress?: () => void;
+}) {
+  if (!canFixCi(pr, taskId)) return null;
+  return (
+    <Tooltip content={fixCiTip(pr)}>
+      <BadgeButton
+        size="sm"
+        aria-label={fixCiLabel(pr)}
+        onClick={() => {
+          void fixCi(taskId, pr);
+          onPress?.();
+        }}
+      >
+        Fix CI
+      </BadgeButton>
+    </Tooltip>
+  );
+}
+
+/** A PR's state icon in its state's colour; its row or card writes the state
+ *  in words, so the icon is hidden from screen readers. */
 function PrMark({ pr }: { pr: PullRequestInfo }) {
   return (
     <span className={badgeVariants({ tone: 'bare', size: 'icon' })}>
-      {/* Its colour on the icon itself, so it holds in a menu row too. */}
+      {/* Its colour on the icon itself: a row's leading slot rests in the icon token. */}
       <StateIcon pr={pr} size={11} className={iconColor(pr)} aria-hidden />
     </span>
   );
@@ -173,54 +200,124 @@ function PrStateLabel({ pr }: { pr: PullRequestInfo }) {
   return <span className={cn('shrink-0 text-xs', stateTextColor(pr))}>{stateText(pr)}</span>;
 }
 
-/** One PR in the badge's menu, which opens it, and under it "Fix CI" when its checks
- *  fail; a past PR reads quieter. */
-function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
+/** One PR in the badge's list, a card as a task's is: its state icon, its number and
+ *  title, its state in words under them; the card opens it, and "Fix CI" trails it
+ *  while its checks fail. A past PR's card is dimmed. */
+function BadgePrCard({
+  pr,
+  taskId,
+  row,
+  onOpen,
+  onFixCi,
+}: {
+  pr: PullRequestInfo;
+  taskId?: string;
+  row: RovingRow;
+  onOpen: () => void;
+  onFixCi: () => void;
+}) {
   return (
-    <>
-      <DropdownMenuItem onSelect={() => void openLink(pr.url)}>
-        <PrMark pr={pr} />
-        <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
-        <span className={cn('min-w-0 flex-1 truncate', !pr.current && 'text-ink-2')}>
-          {pr.title}
-        </span>
-        <PrStateLabel pr={pr} />
-      </DropdownMenuItem>
-      {canFixCi(pr, taskId) && (
-        <DropdownMenuItem onSelect={() => void fixCi(taskId, pr)}>
-          {FIX_CI_ICON}
-          {fixCiLabel(pr)}
-        </DropdownMenuItem>
-      )}
-    </>
+    <ListRow
+      size="dense"
+      pressable
+      dimmed={!pr.current}
+      labelButton={{ ...row, onClick: onOpen }}
+      leading={<PrMark pr={pr} />}
+      description={<span className={stateTextColor(pr)}>{stateText(pr)}</span>}
+      trailing={<FixCiLabel pr={pr} taskId={taskId} onPress={onFixCi} />}
+    >
+      <span className="tabular-nums text-ink-3">#{pr.number}</span> {pr.title}
+    </ListRow>
   );
 }
 
-/** Every PR from the branch, then every one linked to the task, each group
- *  newest first under its label (a group with none isn't drawn); each item
- *  opens the PR. */
-function PrList({ shown, taskId }: { shown: BadgePr; taskId?: string }) {
-  const groups = [
-    { label: 'PRs from this branch', prs: shown.fromBranch },
-    { label: 'PRs linked to this task', prs: shown.linked },
-  ].filter((g) => g.prs.length > 0);
+/** Every PR from the branch, then every one linked to the task, each group newest
+ *  first under its label (a group with none isn't drawn), as cards of one list (the
+ *  list keys, `docs/keyboard.md`); a card opens its PR, and `onDone` follows a press. */
+export function PrCards({
+  shown,
+  taskId,
+  onDone,
+}: {
+  shown: BadgePr;
+  taskId?: string;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const groups = useMemo(
+    () =>
+      [
+        { label: 'PRs from this branch', prs: shown.fromBranch },
+        { label: 'PRs linked to this task', prs: shown.linked },
+      ].filter((g) => g.prs.length > 0),
+    [shown.fromBranch, shown.linked],
+  );
+  const prs = useMemo(() => groups.flatMap((g) => g.prs), [groups]);
+  const nodes = useMemo(
+    () =>
+      prs.map((pr) => ({
+        key: prKey(pr.provider, pr.number),
+        depth: 0,
+        focusable: true,
+        label: pr.title,
+      })),
+    [prs],
+  );
+  const open = (pr: PullRequestInfo) => {
+    void openLink(pr.url);
+    onDone();
+  };
+  const roving = useRovingList({ nodes, selectedIndex: -1, onOpen: (i) => open(prs[i]!) });
   return (
-    <DropdownMenuContent
-      align="end"
-      className="min-w-65 max-w-95"
-      // The badge sits in rows that select on a click (a task card).
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div ref={roving.listRef} onKeyDown={roving.onKeyDown} className="grid gap-2 p-1.5">
       {groups.map((g, i) => (
-        <DropdownMenuGroup key={g.label}>
-          {i > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuLabel>{g.label}</DropdownMenuLabel>
-          {g.prs.map((pr) => (
-            <PrMenuItem key={pr.number} pr={pr} taskId={taskId} />
-          ))}
-        </DropdownMenuGroup>
+        <div key={g.label} role="group" aria-labelledby={`${id}-${i}`} className="grid">
+          <h3 id={`${id}-${i}`} className="type-subheading px-2.5 py-1">
+            {g.label}
+          </h3>
+          {g.prs.map((pr) => {
+            const key = prKey(pr.provider, pr.number);
+            return (
+              <BadgePrCard
+                key={key}
+                pr={pr}
+                taskId={taskId}
+                row={roving.rowProps(key)}
+                onOpen={() => open(pr)}
+                onFixCi={onDone}
+              />
+            );
+          })}
+        </div>
       ))}
-    </DropdownMenuContent>
+    </div>
+  );
+}
+
+/** The badge's list of PR cards (`PrCards`) in a popover opened by `trigger`, a
+ *  `PopoverTrigger`; a press inside closes it. */
+function PrListPopover({
+  shown,
+  taskId,
+  trigger,
+}: {
+  shown: BadgePr;
+  taskId?: string;
+  trigger: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      {trigger}
+      <PopoverContent
+        align="end"
+        className="min-w-65 max-w-95"
+        // The badge sits in rows that select on a click (a task card).
+        onClick={(e) => e.stopPropagation()}
+      >
+        <PrCards shown={shown} taskId={taskId} onDone={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -245,7 +342,7 @@ export function PrRow({
       trailing={
         <>
           <PrStateLabel pr={pr} />
-          <FixCiButton pr={pr} taskId={taskId} />
+          <FixCiLabel pr={pr} taskId={taskId} />
           {onUnlink && (
             <IconButton title={`Unlink #${pr.number} from this task`} size="sm" onClick={onUnlink}>
               <Unlink size={14} strokeWidth={1.8} />
@@ -262,7 +359,7 @@ export function PrRow({
 /**
  * A task's PR (`badgePr`), its icon coloured by state as on GitHub; an open PR's turns red
  * while its checks fail (its open-PR icon keeps it apart from a closed one) and pulses amber
- * while they run. Clicking opens a menu of every PR from the branch and every one linked to
+ * while they run. Clicking opens a list of cards, every PR from the branch and every one linked to
  * the task; with no current PR, the newest past one shows muted. The pill variants hide a
  * closed PR; the icon variant always renders.
  */
@@ -285,40 +382,46 @@ export function PrBadge({
 
   if (variant === 'icon') {
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <RowMarkButton tip={tooltip} label={`PR #${pr.number}`}>
-            <span className={cn('flex items-center gap-0.5', tint)}>
-              <StateIcon pr={pr} size={11} still={!isCurrent} />
-              <UnreadChecksMark pr={pr} size={9} />
-            </span>
-          </RowMarkButton>
-        </DropdownMenuTrigger>
-        <PrList shown={shown} taskId={taskId} />
-      </DropdownMenu>
+      <PrListPopover
+        shown={shown}
+        taskId={taskId}
+        trigger={
+          <PopoverTrigger asChild>
+            <RowMarkButton tip={tooltip} label={`PR #${pr.number}`}>
+              <span className={cn('flex items-center gap-0.5', tint)}>
+                <StateIcon pr={pr} size={11} still={!isCurrent} />
+                <UnreadChecksMark pr={pr} size={9} />
+              </span>
+            </RowMarkButton>
+          </PopoverTrigger>
+        }
+      />
     );
   }
   if (variant === 'button') {
     return (
-      <DropdownMenu>
-        <Tooltip content={tooltip}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={ref}
-              variant="ghost"
-              size="icon"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`PR #${pr.number}`}
-            >
-              <span className={cn('flex items-center gap-0.5', tint)}>
-                <StateIcon pr={pr} size={14} still={!isCurrent} />
-                <UnreadChecksMark pr={pr} size={11} />
-              </span>
-            </Button>
-          </DropdownMenuTrigger>
-        </Tooltip>
-        <PrList shown={shown} taskId={taskId} />
-      </DropdownMenu>
+      <PrListPopover
+        shown={shown}
+        taskId={taskId}
+        trigger={
+          <Tooltip content={tooltip}>
+            <PopoverTrigger asChild>
+              <Button
+                ref={ref}
+                variant="ghost"
+                size="icon"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`PR #${pr.number}`}
+              >
+                <span className={cn('flex items-center gap-0.5', tint)}>
+                  <StateIcon pr={pr} size={14} still={!isCurrent} />
+                  <UnreadChecksMark pr={pr} size={11} />
+                </span>
+              </Button>
+            </PopoverTrigger>
+          </Tooltip>
+        }
+      />
     );
   }
 
@@ -326,21 +429,24 @@ export function PrBadge({
   const iconSize = size === 'sm' ? 10 : 11;
   return (
     <span className="inline-flex items-center gap-0.5">
-      <DropdownMenu>
-        <Tooltip content={tooltip}>
-          <DropdownMenuTrigger asChild>
-            <BadgeButton tone="bare" size={size} onClick={(e) => e.stopPropagation()}>
-              {/* `contents`: the badge still lays out the icon and the number. */}
-              <span className={cn('contents', tint)}>
-                <StateIcon pr={pr} size={iconSize} still={!isCurrent} />
-                PR #{pr.number}
-                <UnreadChecksMark pr={pr} size={iconSize} />
-              </span>
-            </BadgeButton>
-          </DropdownMenuTrigger>
-        </Tooltip>
-        <PrList shown={shown} taskId={taskId} />
-      </DropdownMenu>
+      <PrListPopover
+        shown={shown}
+        taskId={taskId}
+        trigger={
+          <Tooltip content={tooltip}>
+            <PopoverTrigger asChild>
+              <BadgeButton tone="bare" size={size} onClick={(e) => e.stopPropagation()}>
+                {/* `contents`: the badge still lays out the icon and the number. */}
+                <span className={cn('contents', tint)}>
+                  <StateIcon pr={pr} size={iconSize} still={!isCurrent} />
+                  PR #{pr.number}
+                  <UnreadChecksMark pr={pr} size={iconSize} />
+                </span>
+              </BadgeButton>
+            </PopoverTrigger>
+          </Tooltip>
+        }
+      />
       {isCurrent && <FixCiButton pr={pr} taskId={taskId} />}
     </span>
   );

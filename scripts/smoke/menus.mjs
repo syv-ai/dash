@@ -1,6 +1,6 @@
 // The PR list behind a PrBadge, in the gallery's "Badge ·
 // StatusDot" section: `PR #398` (open, checks failing, with a task) lists PRs
-// #412, #398 and #377 as a DropdownMenu, with "Fix CI for #398" under #398;
+// #412, #398 and #377 as cards in a popover, a "Fix CI" label on #398's;
 // `PR #451` (linked to the task, the branch's #377 merged) lists them in two
 // labelled groups. Under them, the task details' PR rows
 // (`data-gallery-pr-rows`, and `data-gallery-linked-pr-rows` with Unlink). What it pins
@@ -19,27 +19,29 @@ const KEYS = {
 const TRIGGER = 'PR #398';
 const LINKED_TRIGGER = 'PR #451';
 
-/** The PR menu's state: open or not, its items, its labels, where the focus is. */
+/** The PR list's state: open or not, its group labels, its cards (each its text, whether
+ *  it has the focus, its icon's colour, its Fix CI label's name), where the focus is. */
 function prMenu(trigger) {
   const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === trigger);
-  const menu = t && document.getElementById(t.getAttribute('aria-controls'));
+  const list = t && document.getElementById(t.getAttribute('aria-controls'));
   const focus = document.activeElement;
   return {
     triggerFocused: focus === t,
-    open: Boolean(menu),
-    role: menu?.getAttribute('role') ?? null,
-    // Each group's label: the one child of a group that isn't an item or a separator.
-    labels: [...(menu?.querySelectorAll('[role=group] > :not([role])') ?? [])].map((l) =>
-      l.innerText.trim(),
-    ),
-    items: [...(menu?.querySelectorAll('[role=menuitem]') ?? [])].map((i) => {
-      const svg = i.querySelector('svg');
+    open: Boolean(list),
+    role: list?.getAttribute('role') ?? null,
+    labels: [...(list?.querySelectorAll('[role=group] > h3') ?? [])].map((l) => l.innerText.trim()),
+    // A card's label is the list's row: the button with its key.
+    items: [...(list?.querySelectorAll('button[data-key]') ?? [])].map((card) => {
+      const svg = card.querySelector('svg');
+      const fixCi = card.parentElement.querySelector('button[aria-label^="Fix CI"]');
       return {
-        text: i.innerText.replace(/\s+/g, ' ').trim(),
-        focused: i === focus,
+        text: card.innerText.replace(/\s+/g, ' ').trim(),
+        focused: card === focus,
         icon: svg && getComputedStyle(svg).color,
+        fixCi: fixCi && { name: fixCi.getAttribute('aria-label'), text: fixCi.innerText.trim() },
       };
     }),
+    focusName: focus?.getAttribute('aria-label') ?? focus?.innerText.trim().split(/\s+/)[0],
   };
 }
 
@@ -82,40 +84,58 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     t?.focus();
     return document.activeElement === t;
   }, TRIGGER);
-  if (!check(focused, `pr menu: the gallery shows "${TRIGGER}"`)) return;
+  if (!check(focused, `pr list: the gallery shows "${TRIGGER}"`)) return;
 
   await key('Enter');
   const opened = await state();
   check(
-    opened.role === 'menu' &&
+    opened.role === 'dialog' &&
       said(opened.labels) === said(['PRs from this branch']) &&
-      JSON.stringify(opened.items.map((i) => i.text.split(' ')[0])) ===
-        JSON.stringify(['#412', '#398', 'Fix', '#377']) &&
+      said(opened.items.map((i) => i.text.split(' ')[0])) === said(['#412', '#398', '#377']) &&
       opened.items[0].focused,
-    `pr menu: Enter opens a menu under its label, the first PR focused (${said(opened)})`,
+    `pr list: Enter opens its cards under their label, the first focused (${said(opened)})`,
   );
-  const prIcons = opened.items.filter((i) => i.text.startsWith('#')).map((i) => i.icon);
   check(
-    new Set(prIcons).size === 3,
-    `pr menu: each PR's icon keeps its state's colour (${said(prIcons)})`,
+    new Set(opened.items.map((i) => i.icon)).size === 3,
+    `pr list: each PR's icon keeps its state's colour (${said(opened.items.map((i) => i.icon))})`,
+  );
+  check(
+    said(opened.items.map((i) => i.fixCi)) ===
+      said([null, { name: 'Fix CI for #398', text: 'Fix CI' }, null]),
+    `pr list: only the failing PR's card has a "Fix CI" label (${said(opened.items.map((i) => i.fixCi))})`,
+  );
+  check(
+    said(opened.items.map((i) => i.text.split(' ').slice(-2).join(' '))) ===
+      said(['checks passing', 'checks failing', 'Theme merged']),
+    `pr list: each card says its state in words (${said(opened.items.map((i) => i.text))})`,
   );
 
   await key('ArrowDown');
   const second = focusedText(await state());
   await key('ArrowDown');
   const third = focusedText(await state());
-  await key('ArrowDown');
-  const fourth = focusedText(await state());
   check(
-    second?.startsWith('#398') && third === 'Fix CI for #398' && fourth?.startsWith('#377'),
-    `pr menu: ArrowDown walks the PRs and reaches the failing PR's Fix CI (${said([second, third, fourth])})`,
+    second?.startsWith('#398') && third?.startsWith('#377'),
+    `pr list: ArrowDown walks the cards (${said([second, third])})`,
   );
-
   await key('Escape');
   const closed = await state();
   check(
     !closed.open && closed.triggerFocused,
-    `pr menu: Esc closes it and gives the focus back to the badge (${said(closed)})`,
+    `pr list: Esc closes it and gives the focus back to the badge (${said(closed)})`,
+  );
+
+  // The cards are one Tab stop (the arrows walk them), their Fix CI labels each
+  // one more: Tab from the first card reaches #398's. It acts and closes the list
+  // (the gallery's task is none, so it types nothing).
+  await key('Enter');
+  await key('Tab');
+  const tabbedTo = (await state()).focusName;
+  await key('Enter');
+  const fixed = await state();
+  check(
+    tabbedTo === 'Fix CI for #398' && !fixed.open && fixed.triggerFocused,
+    `pr list: Tab reaches the failing PR's Fix CI, which closes the list, the focus back on the badge (${said([tabbedTo, fixed])})`,
   );
 
   // The task details' rows: the label button holds the icon, number and title;
@@ -183,14 +203,14 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     t?.focus();
     return document.activeElement === t;
   }, LINKED_TRIGGER);
-  if (!check(linkedFocused, `pr menu: the gallery shows "${LINKED_TRIGGER}"`)) return;
+  if (!check(linkedFocused, `pr list: the gallery shows "${LINKED_TRIGGER}"`)) return;
   await key('Enter');
   const linked = await inPage(prMenu, LINKED_TRIGGER);
   check(
     linked.open &&
       said(linked.labels) === said(['PRs from this branch', 'PRs linked to this task']) &&
       said(linked.items.map((i) => i.text.split(' ')[0])) === said(['#377', '#451']),
-    `pr menu: a linked PR is listed under its own label, after the branch's (${said(linked)})`,
+    `pr list: a linked PR is listed under its own label, after the branch's (${said(linked)})`,
   );
   await key('Escape');
   const linkedRows = await inPage(() =>

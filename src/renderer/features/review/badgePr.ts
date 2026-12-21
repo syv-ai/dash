@@ -1,6 +1,6 @@
 import type { PullRequestInfo } from '@shared/pr';
 
-/** What a task's PR badge shows, and the PRs its menu lists. */
+/** What a task's PR badge shows, and the PRs its list holds. */
 export interface BadgePr {
   pr: PullRequestInfo;
   /** It stands for the task now; a past PR shows muted. */
