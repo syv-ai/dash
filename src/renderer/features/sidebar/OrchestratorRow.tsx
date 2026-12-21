@@ -1,21 +1,18 @@
-import { agentState, selectTask } from '@renderer/features/tasks';
+import { selectTask } from '@renderer/features/tasks';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { useChordKeys } from '@renderer/state/keyboard';
 import { SessionRailItem } from './SessionRail';
 import { TaskCard } from './TaskCard';
-import { stateReason, type TaskStateRow } from './taskStates';
+import { taskStateRow, type TaskStateRow } from './taskStates';
 
 /** The orchestrator's row as the task lists would make it; none while it is off. */
 function useOrchestratorRow(): TaskStateRow | null {
   const task = useProjects((s) => s.orchestrator?.task);
   const info = useRuntime((s) => (task ? s.taskActivity[task.id] : undefined));
   const unseen = useSettings((s) => !!task && s.unseenTaskIds.has(task.id));
-  if (!task) return null;
-  const state = agentState(info, unseen);
-  const reason = stateReason(state, info);
-  return { task, state, ...(reason && { reason }) };
+  return task ? taskStateRow(task, info, unseen) : null;
 }
 
 /**

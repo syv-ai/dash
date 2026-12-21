@@ -14,7 +14,7 @@ import type {
 import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
   confirm,
   createGeneration,
@@ -52,7 +52,7 @@ export interface ProjectsState {
   /** Dash's orchestrator and its built-in project, while its setting is on.
    *  No list holds either; the lookups by id and path find them, so a
    *  selection of it works as any task's. */
-  orchestrator: { project: Project; task: Task } | null;
+  orchestrator: Orchestrator<Task> | null;
   activeProjectId: string | null;
   activeTaskId: string | null;
   isCreatingTask: boolean;

@@ -1,4 +1,4 @@
-import type { Project, StoredTask } from './types';
+import type { Project, StoredTask, Task } from './types';
 
 /*
  * Dash's orchestrator: one task that belongs to no project the person added,
@@ -23,8 +23,9 @@ export function isOrchestratorTask(taskOrId: string | { id: string }): boolean {
   return (typeof taskOrId === 'string' ? taskOrId : taskOrId.id) === ORCHESTRATOR_TASK_ID;
 }
 
-/** The orchestrator's rows, as `task:orchestrator` answers them. */
-export interface Orchestrator {
+/** The orchestrator's rows: as `task:orchestrator` answers them, its task
+ *  with its token totals, or as a holder that keeps the totals apart has them. */
+export interface Orchestrator<T extends Task = StoredTask> {
   project: Project;
-  task: StoredTask;
+  task: T;
 }
