@@ -112,16 +112,16 @@ function azPrOf(answer: Record<string, unknown>, remote: string): PrRef | null {
 /**
  * The PRs a shell call opened: only a command that runs `gh pr create` or
  * `az repos pr create` counts, and only its output is read, never the
- * command (a body naming another PR links nothing). gh prints the PR's URL
- * on a line of its own (also when the PR already exists), so only such a
- * line counts, whatever its repository (see `CreatedPr`). A failed command
- * is read as one that succeeded: a chain can open a PR and then fail. az
- * prints the PR
- * as a JSON object, whose own `pullRequestId` and `repository` count, never
- * the strings in it (its description can name other PRs), and only for the
- * repository `remote` points at. Known limit: az's answer shaped by
- * `--query` or `-o table` names no repository and isn't read (a person or
- * agent links it with `dashctl tasks link --pr`).
+ * command (a body naming another PR links nothing). A failed command is
+ * read as one that succeeded: a chain can open a PR and then fail. gh
+ * prints the PR's URL on a line of its own (also when the PR already
+ * exists), so only such a line counts, whatever its repository (see
+ * `CreatedPr`). az prints the PR as a JSON object, whose own
+ * `pullRequestId` and `repository` count, never the strings in it (its
+ * description can name other PRs), and only for the repository `remote`
+ * points at. Known limit: az's answer shaped by `--query` or `-o table`
+ * names no repository and isn't read (a person or agent links it with
+ * `dashctl tasks link --pr`).
  */
 export function createdPrs(call: ToolCall, remote: string | null): CreatedPr[] {
   const tools = openers(call);
