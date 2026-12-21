@@ -116,10 +116,11 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ---------------------------------------------- | --------------------------------- |
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
-- It always lists Terminal, Editor, Notes, Files, Changes, History, Agent,
-  Tasks, PRs, Details and Shell, each with the plain letter that picks it
+- It always lists Terminal, Editor, Notes, Overview, Files, Changes, Threads,
+  History, Agent, Tasks, PRs, Details and Shell, each with the plain letter that picks it
   (↑↓ and Enter too). A place with nothing to act on now is greyed (Notes
-  with none in the view on screen; Changes without Files' switch: no git, or
+  with none in the view on screen; Overview and Threads out of review mode;
+  Changes without Files' switch: no git, or
   review mode; Agent and Tasks in review mode; Tasks off GitHub and Azure
   DevOps; PRs while the branch has none; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
@@ -325,7 +326,7 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
 ## The menu
 
 - The app menu's command items (File: Close Tab, Close Window, New Task; Go:
-  the panes, the task sidebar's views, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
+  the panes, the task sidebar's places as Go to… lists them, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
   and whenever a command registers or a key is rebound, and main
   (`src/main/menu.ts`) sends a click back as `app:runCommand`, which runs the
   command where focus is, as its chord would. Main never knows a command id.

@@ -72,8 +72,10 @@ const ALL = [
   'Terminal',
   'Editor',
   'Notes',
+  'Overview',
   'Files',
   'Changes',
+  'Threads',
   'History',
   'Agent',
   'Tasks',
@@ -96,8 +98,10 @@ describe('Go to…’s places', () => {
       ['Terminal', 't', 'pane.agent'],
       ['Editor', 'e', 'editor.focus'],
       ['Notes', 'n', 'notes.goTo'],
+      ['Overview', 'o', 'view.overview'],
       ['Files', 'f', 'view.files'],
       ['Changes', 'c', 'view.changes'],
+      ['Threads', 'r', 'view.threads'],
       ['History', 'h', 'view.history'],
       ['Agent', 'a', 'view.agent'],
       ['Tasks', 'i', 'view.issues'],
@@ -184,9 +188,18 @@ describe('Go to… has available', () => {
     expect(labels()).toEqual(['Terminal', 'Editor', 'Files', 'Agent', 'Details', 'Shell']);
   });
 
-  it("review mode's Files and History, with no Changes or Agent", () => {
+  it("review mode's Overview, Files, Threads and History, with no Changes or Agent", () => {
     sidebar({ tabs: ['overview', 'files', 'threads', 'history'], view: 'overview', scope: null });
-    expect(labels()).toEqual(['Terminal', 'Editor', 'Files', 'History', 'Details', 'Shell']);
+    expect(labels()).toEqual([
+      'Terminal',
+      'Editor',
+      'Overview',
+      'Files',
+      'Threads',
+      'History',
+      'Details',
+      'Shell',
+    ]);
   });
 
   it('only the panes with no task sidebar on screen', () => {

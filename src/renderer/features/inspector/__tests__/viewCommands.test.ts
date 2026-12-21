@@ -2,13 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
 import { commentCommands, NOTES_SEND } from '@renderer/features/comments';
-import {
-  DETAILS_PLACE,
-  inspectorCommands,
-  VIEW_PLACES,
-  viewHandlers,
-  type ViewShell,
-} from '../commands';
+import { inspectorCommands, SIDEBAR_PLACES, viewHandlers, type ViewShell } from '../commands';
 
 /*
  * The task sidebar's view commands, through the registry as a key runs them,
@@ -137,8 +131,10 @@ describe('the view commands', () => {
 describe("the palette's view commands", () => {
   it('are listed in order', () => {
     expect(inspectorCommands.map(({ id }) => id)).toEqual([
+      'view.overview',
       'view.files',
       'view.changes',
+      'view.threads',
       'view.history',
       'view.agent',
       'view.issues',
@@ -149,7 +145,7 @@ describe("the palette's view commands", () => {
   });
 
   it('each show their place by its one name', () => {
-    for (const { command, label } of [...VIEW_PLACES, DETAILS_PLACE])
+    for (const { command, label } of SIDEBAR_PLACES)
       expect(inspectorCommands.find((c) => c.id === command)?.label).toBe(`Show ${label}`);
   });
 });

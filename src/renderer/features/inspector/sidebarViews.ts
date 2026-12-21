@@ -58,6 +58,7 @@ const TABLE = [
     needs: [],
     search: [],
     firstFile: always,
+    place: { command: 'view.overview', letter: 'o' },
   },
   {
     id: 'files',
@@ -75,6 +76,7 @@ const TABLE = [
     needs: [],
     search: [],
     firstFile: ({ openThread }) => openThread,
+    place: { command: 'view.threads', letter: 'r' },
   },
   {
     id: 'history',

@@ -24,20 +24,21 @@ const CHANGES_PLACE: SidebarPlace = {
 };
 
 /** The views' places, in order, Changes right after Files. */
-export const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(
-  ({ id, label, place }) => {
-    if (!place) return [];
-    const own: SidebarPlace = { label, ...place };
-    return id === 'files' ? [own, CHANGES_PLACE] : [own];
-  },
-);
+const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
+  if (!place) return [];
+  const own: SidebarPlace = { label, ...place };
+  return id === 'files' ? [own, CHANGES_PLACE] : [own];
+});
 
-/** The task's details: in Go to… and the palette, not in the app menu. */
+/** The task's details, the view row's end button rather than a tab. */
 export const DETAILS_PLACE: SidebarPlace = {
   command: VIEW_DETAILS,
   label: 'Details',
   letter: 'd',
 };
+
+/** Every place, in order: in Go to…, the app menu and the palette. */
+export const SIDEBAR_PLACES: readonly SidebarPlace[] = [...VIEW_PLACES, DETAILS_PLACE];
 
 const command = ({ command: id, label }: SidebarPlace): Command => ({
   id,
@@ -80,7 +81,8 @@ export interface ViewShell {
  * The view commands' answers. A view's command shows it and puts focus in
  * its list; a collapsed sidebar shows narrow, as its rail's click does, and
  * none ever expands the sidebar on its own. A view with no tab now (PRs with
- * no PR, Issues off a forge, Agent in review mode) leaves the command inert. Files and changes
+ * no PR, Issues off a forge, Agent in review mode, Overview and Threads out of
+ * it) leaves the command inert. Files and changes
  * are the one view on either side of its switch.
  */
 export function viewHandlers(shell: ViewShell): Handlers {
