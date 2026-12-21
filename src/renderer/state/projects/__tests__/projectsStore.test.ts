@@ -1033,6 +1033,9 @@ describe('the orchestrator, which no list holds but every lookup finds', () => {
     expect(store.selectTaskByPath(s, '/data/orchestrator')).toBe(own);
     expect(store.selectActiveTask(s)).toBe(own);
     expect(store.selectActiveProject(s)).toBe(builtin);
+    expect(store.selectProjectById(s, ORCHESTRATOR_PROJECT_ID)).toBe(builtin);
+    expect(store.selectProjectById(s, 'p1')?.id).toBe('p1');
+    expect(store.selectAllTasks(s).map((t) => t.id)).toEqual(['t1', ORCHESTRATOR_TASK_ID]);
     expect(store.selectProjectHasGit(s, ORCHESTRATOR_PROJECT_ID)).toBe(false);
     expect(store.selectLiveTasks(s, ORCHESTRATOR_PROJECT_ID)).toEqual([]);
   });

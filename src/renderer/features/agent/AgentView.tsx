@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useRef, type RefObject } from 'react';
 import { Brain, Copy, FolderOpen, MoreHorizontal } from 'lucide-react';
 import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
-import { useProjects } from '@renderer/state/projects';
+import { selectProjectById, useProjects } from '@renderer/state/projects';
 import { FileSearchResults, FileTree } from '@renderer/features/files/views';
 import {
   buildTree,
@@ -75,7 +75,7 @@ export function AgentView({
   onSearch: (pane: AgentPane, text: string) => void;
 }) {
   const { scratchpad, error: scratchpadError } = useTaskScratchpad(task.id);
-  const project = useProjects((s) => s.projects.find((p) => p.id === task.projectId) ?? null);
+  const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
   // Read on either pane: the Memory tab counts the memories.
   const { memory, error } = useProjectMemory(project?.path ?? null);
   const instructions = useMemo(() => instructionFiles(repoPaths), [repoPaths]);

@@ -342,7 +342,7 @@ async function landProjects(token: Token): Promise<void> {
   });
   if (projects.length > 0) {
     const s = useProjects.getState();
-    if (!s.activeProjectId || !findProject(s, s.activeProjectId)) {
+    if (!s.activeProjectId || !selectProjectById(s, s.activeProjectId)) {
       s.setActiveProject(projects[0]!.id);
     }
   }
@@ -607,16 +607,14 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
 // ── Selectors ───────────────────────────────────────────────
 type ProjectLookupState = Pick<ProjectsState, 'projects' | 'orchestrator'>;
 
-/** A listed project by id, or the orchestrator's, which no list holds. */
-function findProject(s: ProjectLookupState, id: string): Project | undefined {
-  return (
-    s.projects.find((p) => p.id === id) ??
-    (s.orchestrator?.project.id === id ? s.orchestrator.project : undefined)
-  );
-}
+/** A listed project by id, or the orchestrator's, which no list holds; the
+ *  stored object: no useShallow. */
+export const selectProjectById = (s: ProjectLookupState, id: string): Project | undefined =>
+  s.projects.find((p) => p.id === id) ??
+  (s.orchestrator?.project.id === id ? s.orchestrator.project : undefined);
 
 export const selectActiveProject = (s: ProjectsState): Project | null =>
-  (s.activeProjectId && findProject(s, s.activeProjectId)) || null;
+  (s.activeProjectId && selectProjectById(s, s.activeProjectId)) || null;
 
 /**
  * Whether the project is a git checkout (main keeps `isGitRepo` in step with
@@ -626,7 +624,7 @@ export const selectActiveProject = (s: ProjectsState): Project | null =>
 export const selectProjectHasGit = (
   s: ProjectLookupState,
   projectId: string | null | undefined,
-): boolean => (projectId ? findProject(s, projectId)?.isGitRepo : undefined) ?? true;
+): boolean => (projectId ? selectProjectById(s, projectId)?.isGitRepo : undefined) ?? true;
 
 type TaskLookupState = Pick<ProjectsState, 'tasksByProject' | 'orchestrator'>;
 type TaskListState = Pick<ProjectsState, 'tasksByProject'>;

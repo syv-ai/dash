@@ -22,7 +22,7 @@ import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
 import { useRuntime } from '@renderer/state/runtime';
-import { useProjects } from '@renderer/state/projects';
+import { selectProjectById, useProjects } from '@renderer/state/projects';
 import { useBranchPrs } from '@renderer/features/review';
 import { useTaskBranch } from '@renderer/features/git';
 import { levelCells } from '@renderer/features/usage';
@@ -56,7 +56,7 @@ interface TaskCardProps {
 
 /** The task's own folder, else its project's (a task that never got one). */
 function openTaskInIde(task: Task): void {
-  const project = useProjects.getState().projects.find((p) => p.id === task.projectId);
+  const project = selectProjectById(useProjects.getState(), task.projectId);
   void openInIde(task.path || project?.path || '');
 }
 

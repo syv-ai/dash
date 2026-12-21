@@ -5,6 +5,7 @@ export {
   selectAllTasks,
   selectArchivedTasks,
   selectLiveTasks,
+  selectProjectById,
   selectProjectHasGit,
   selectTaskById,
   selectTaskByPath,
