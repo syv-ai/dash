@@ -843,6 +843,99 @@ describe('ActivityMonitor — a permission prompt answered', () => {
   });
 });
 
+// Claude Code 2.1.354's orders, recorded live: a question asks through a
+// PermissionRequest of its own, and its end adds `answers` to its input; an
+// elicitation names only its MCP server.
+describe('ActivityMonitor — a question or an elicitation beside a permission prompt', () => {
+  const question = {
+    toolName: 'AskUserQuestion',
+    toolInput: { questions: [{ question: 'Which colour?', options: [{ label: 'Red' }] }] },
+  };
+  const answered = {
+    ...question,
+    toolInput: { ...question.toolInput, answers: { 'Which colour?': 'Red' }, annotations: {} },
+  };
+  const read = { toolName: 'Read', toolInput: { file_path: '/docs/hooks.md', limit: 5 } };
+  const ask = { toolName: 'mcp__probe__ask', toolInput: {} };
+  const probe = { server: 'probe' };
+  const info = () => activityMonitor.getAll()['t1']!;
+
+  beforeEach(() => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+  });
+
+  function askQuestion(): void {
+    activityMonitor.setWaitingForPermission('t1', question);
+    activityMonitor.openPermissionPrompt('t1', question, { answersReported: true });
+  }
+
+  function promptRead(): void {
+    activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
+    activityMonitor.openPermissionPrompt('t1', read, { answersReported: true });
+  }
+
+  it('the answer lifts a question alone and takes its label with it', () => {
+    askQuestion();
+    activityMonitor.answerQuestion('t1', answered);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it("a question answered while another call's prompt is still up waits on that prompt", () => {
+    askQuestion();
+    promptRead();
+    activityMonitor.answerQuestion('t1', answered);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it('a prompt answered while the question is still up waits on the question', () => {
+    promptRead();
+    askQuestion();
+    activityMonitor.setToolEnd('t1', read);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'AskUserQuestion' } });
+    activityMonitor.answerQuestion('t1', answered);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it("a question's answer on a session whose hooks do not report answers lifts the wait and its label", () => {
+    activityMonitor.setWaitingForPermission('t1', question);
+    activityMonitor.openPermissionPrompt('t1', question, { answersReported: false });
+    activityMonitor.answerQuestion('t1', answered);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it("an elicitation's result lifts it and its MCP call runs on under its label", () => {
+    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
+    activityMonitor.openElicitation('t1', probe);
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
+  });
+
+  it('a prompt answered while an elicitation is still up waits on the elicitation', () => {
+    promptRead();
+    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
+    activityMonitor.openElicitation('t1', probe);
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('busy');
+  });
+
+  it("an elicitation answered while a later call's prompt is still up waits on that prompt", () => {
+    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
+    activityMonitor.openElicitation('t1', probe);
+    promptRead();
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
+    activityMonitor.resumeFromWait('t1');
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('busy');
+  });
+});
+
 describe('ActivityMonitor — background subagents', () => {
   const POLL = 15_000;
   const state = () => activityMonitor.getAll()['t1']!.state;

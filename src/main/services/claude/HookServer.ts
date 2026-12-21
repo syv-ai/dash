@@ -24,7 +24,12 @@ import {
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
 import { scratchpadWatcher } from './ScratchpadWatcher';
-import { NO_HOOK_PORTS, type HookPorts, type HookToolCall } from './hookPorts';
+import {
+  NO_HOOK_PORTS,
+  type HookElicitation,
+  type HookPorts,
+  type HookToolCall,
+} from './hookPorts';
 import { answersReported, type DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
@@ -101,6 +106,15 @@ function toolCallOf(payload: Record<string, unknown>): HookToolCall {
       payload.tool_input && typeof payload.tool_input === 'object'
         ? (payload.tool_input as Record<string, unknown>)
         : undefined,
+    ...(agentId ? { agentId } : {}),
+  };
+}
+
+/** An elicitation hook's ask: the MCP server it comes from and the subagent it runs in. */
+function elicitationOf(payload: Record<string, unknown>): HookElicitation {
+  const agentId = hookAgentId(payload);
+  return {
+    server: typeof payload.mcp_server_name === 'string' ? payload.mcp_server_name : '',
     ...(agentId ? { agentId } : {}),
   };
 }
@@ -186,7 +200,7 @@ class HookServerImpl {
   private endTool(ptyId: string, payload: Record<string, unknown>): void {
     const call = toolCallOf(payload);
     if (call.toolName !== 'AskUserQuestion') this.ports.activity.setToolEnd(ptyId, call);
-    else if (payload.is_interrupt !== true) this.ports.activity.setBusy(ptyId);
+    else if (payload.is_interrupt !== true) this.ports.activity.answerQuestion(ptyId, call);
   }
 
   /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */
@@ -258,11 +272,12 @@ class HookServerImpl {
       });
     },
     // An MCP server asks the user for input.
-    elicitation: ({ ptyId }) => {
+    elicitation: ({ ptyId, payload }) => {
       noteWait(ptyId, 'elicitation');
-      this.ports.activity.setWaitingForPermission(ptyId);
+      this.ports.activity.openElicitation(ptyId, elicitationOf(payload));
     },
-    'elicitation-result': ({ ptyId }) => this.ports.activity.resumeFromWait(ptyId),
+    'elicitation-result': ({ ptyId, payload }) =>
+      this.ports.activity.answerElicitation(ptyId, elicitationOf(payload)),
     // The statusLine (context usage): a command hook, as http isn't supported there.
     context: ({ ptyId, payload }) => {
       contextUsageService.updateFromStatusLine(ptyId, payload);

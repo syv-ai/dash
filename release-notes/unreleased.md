@@ -14,3 +14,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Tasks:** A task no longer says it needs you after you answer No, nor turns to working under an open prompt.
+- **Tasks:** A question or MCP form open beside a permission prompt keeps its task waiting until you answer both.
+- **Tasks:** A working task no longer names the question you already answered.

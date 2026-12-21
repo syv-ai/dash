@@ -10,6 +10,12 @@ export interface HookToolCall {
   agentId?: string;
 }
 
+/** An MCP elicitation as its hooks name it: by its server alone; `agentId` for a subagent's. */
+export interface HookElicitation {
+  server: string;
+  agentId?: string;
+}
+
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
@@ -22,6 +28,12 @@ export interface HookActivity {
   /** A call asks permission (PermissionRequest); `answersReported`: the
    *  session's hooks report the answer (hookEndpoints.answersReported). */
   openPermissionPrompt(ptyId: string, call: HookToolCall, opts: { answersReported: boolean }): void;
+  /** An MCP server asks the person for input (Elicitation). */
+  openElicitation(ptyId: string, ask: HookElicitation): void;
+  /** An elicitation was answered, accepted or not (ElicitationResult). */
+  answerElicitation(ptyId: string, ask: HookElicitation): void;
+  /** A question was answered (AskUserQuestion's end). */
+  answerQuestion(ptyId: string, call: HookToolCall): void;
   resumeFromWait(ptyId: string): void;
   /** True when the turn just ended (the desktop notification's cue). */
   endTurn(ptyId: string, running?: readonly string[]): boolean;
@@ -91,6 +103,9 @@ export const noopHookPorts = (): HookPorts => ({
     setIdle: none,
     setWaitingForPermission: none,
     openPermissionPrompt: none,
+    openElicitation: none,
+    answerElicitation: none,
+    answerQuestion: none,
     resumeFromWait: none,
     endTurn: () => false,
     setToolStart: none,
