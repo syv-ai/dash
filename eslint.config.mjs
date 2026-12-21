@@ -47,7 +47,8 @@ export default tseslint.config(
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
   },
   // A regex that backtracks super-linearly can stall a thread for minutes on
-  // hostile text (a hook payload, forge text, a file, terminal output).
+  // hostile text (a hook payload, forge text, a file, terminal output). The
+  // agent hook reports it at an edit under src/; scripts/ only in `pnpm lint`.
   {
     files: ['src/**/*.{ts,tsx,js,mjs,cjs}', 'scripts/**/*.{ts,js,mjs,cjs}'],
     plugins: { [REGEXP]: regexp },

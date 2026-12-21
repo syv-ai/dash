@@ -9,8 +9,7 @@ export function scrubText(text: string, opts: { home: string }): string {
   let out = dropCommandLines(text);
   // Greedy to the line's last such quote: a name can hold a quote itself.
   out = out.replace(/\b(branch(?: name:)?|task) (['"]).*\2/gi, '$1 $2<name>$2');
-  // Dash's own code: keep the module path, drop where the app is installed.
-  out = out.replace(/(?:file:\/\/)?[^\s'"()]*app\.asar(?:\.unpacked)?[\\/]/g, 'app:/');
+  out = out.replace(/[^\s'"()]+/g, fromAppBundle);
   out = out.replace(/file:\/\/\/[^\s'"()]+/g, '<path>');
   if (opts.home) out = out.split(opts.home).join('~');
   out = out
@@ -21,8 +20,24 @@ export function scrubText(text: string, opts: { home: string }): string {
       /\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-ant-[\w-]+|xox[abp]-[\w-]+)/g,
       '<redacted>',
     )
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<redacted>');
+    // Each run of address characters once, then its domain if one follows: a
+    // search from every character of a long run that has no `@` is quadratic.
+    .replace(/[\w.+-]+(@[\w-]+\.[\w.-]+)?/g, (run, domain?: string) =>
+      domain ? '<redacted>' : run,
+    );
   return out;
+}
+
+/**
+ * Dash's own code keeps its module path: a token through its last
+ * `app.asar[.unpacked]/` becomes `app:/`, dropping where the app is installed.
+ * Per token, not as one regex: a search from every character of a long token
+ * is quadratic.
+ */
+function fromAppBundle(token: string): string {
+  let end = -1;
+  for (const m of token.matchAll(/app\.asar(?:\.unpacked)?[\\/]/g)) end = m.index + m[0].length;
+  return end < 0 ? token : `app:/${token.slice(end)}`;
 }
 
 /**

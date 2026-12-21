@@ -86,6 +86,17 @@ describe('scrubText', () => {
     );
   });
 
+  it('scrubs one long token, and a long run of address-like text, in linear time', () => {
+    expectLinear(
+      (n) => 'a'.repeat(n),
+      (text) => scrubText(text, { home }),
+    );
+    expectLinear(
+      (n) => 'a@a'.repeat(n / 3),
+      (text) => scrubText(text, { home }),
+    );
+  });
+
   it('replaces the branch and task names Dash quotes in its own errors', () => {
     expect(scrubText("Branch 'secret-plan' already exists", { home })).toBe(
       "Branch '<name>' already exists",
