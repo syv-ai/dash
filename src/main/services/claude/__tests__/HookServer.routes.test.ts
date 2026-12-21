@@ -90,9 +90,13 @@ describe('HookServer routes', () => {
     ['tool-end', { tool_name: 'Bash' }, ['noteToolEnd', 'activity.setToolEnd']],
     ['tool-end', { tool_name: 'AskUserQuestion' }, ['noteToolEnd', 'activity.setBusy']],
     ['tool-end', { tool_name: 'Bash', ...subagent }, ['noteToolEnd', 'activity.setToolEnd']],
-    ['tool-failure', { tool_name: 'Bash', error: 'Exit code 1' }, ['activity.setToolEnd']],
-    ['tool-failure', { tool_name: 'AskUserQuestion' }, ['activity.setBusy']],
-    ['tool-failure', { tool_name: 'AskUserQuestion', is_interrupt: true }, []],
+    [
+      'tool-failure',
+      { tool_name: 'Bash', error: 'Exit code 1' },
+      ['noteToolEnd', 'activity.setToolEnd'],
+    ],
+    ['tool-failure', { tool_name: 'AskUserQuestion' }, ['noteToolEnd', 'activity.setBusy']],
+    ['tool-failure', { tool_name: 'AskUserQuestion', is_interrupt: true }, ['noteToolEnd']],
     ['tool-batch', { tool_calls: [] }, ['activity.endToolBatch']],
     ['interrupt', { source: 'user', reason: 'permission_denied' }, ['activity.interruptTurn']],
     ['interrupt', { source: 'user', reason: 'stop', ...subagent }, ['activity.noteSubagentHook']],
@@ -172,6 +176,26 @@ describe('HookServer routes', () => {
       ['t1', { byUser: true }],
       ['t1', { byUser: false }],
     ]);
+  });
+
+  it("tells the ports a failed call with its error text, where a shell command's output is", async () => {
+    const noteToolEnd = vi.fn<HookPorts['noteToolEnd']>();
+    hookServer.connect({ ...recordingPorts(), noteToolEnd });
+    const call = {
+      tool_name: 'Bash',
+      tool_input: { command: 'gh pr create --fill && gh pr checks --watch' },
+      tool_use_id: 'toolu_1',
+      error: 'Exit code 1\nhttps://github.com/o/r/pull/12',
+      is_interrupt: false,
+    };
+    const res = await post('/hook/tool-failure', JSON.stringify(call));
+    await settle();
+    expect(res.status).toBe(200);
+    expect(noteToolEnd).toHaveBeenCalledWith('t1', {
+      name: 'Bash',
+      input: call.tool_input,
+      response: call.error,
+    });
   });
 
   it('a port that fails later costs nothing either', async () => {

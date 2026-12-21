@@ -169,10 +169,12 @@ class HookServerImpl {
     this._desktopNotificationEnabled = opts.enabled;
   }
 
-  /** Tell the packages above a tool call finished. Theirs to fail, at once
-   *  or later: it must never cost the activity update that follows. */
-  private noteToolEnd(ptyId: string, name: string, payload: Record<string, unknown>): void {
-    const call = { name, input: payload.tool_input, response: payload.tool_response };
+  /** Tell the packages above a tool call finished, with what it printed
+   *  (`output`). Theirs to fail, at once or later: it must never cost the
+   *  activity update that follows. */
+  private noteToolEnd(ptyId: string, payload: Record<string, unknown>, output: unknown): void {
+    const name = typeof payload.tool_name === 'string' ? payload.tool_name : '';
+    const call = { name, input: payload.tool_input, response: output };
     // The executor runs now and turns a throw into the rejection caught here.
     new Promise<void>((resolve) => resolve(this.ports.noteToolEnd(ptyId, call))).catch(
       (err: unknown) => console.warn('[HookServer] noteToolEnd failed:', err),
@@ -287,11 +289,16 @@ class HookServerImpl {
       }
     },
     'tool-end': ({ ptyId, payload }) => {
-      const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
-      this.noteToolEnd(ptyId, toolName, payload);
+      this.noteToolEnd(ptyId, payload, payload.tool_response);
       this.endTool(ptyId, payload);
     },
-    'tool-failure': ({ ptyId, payload }) => this.endTool(ptyId, payload),
+    // A failure has no tool_response: a shell command's output is in
+    // `error`, after its `Exit code N` line (a PR opened before a later
+    // command of the chain failed).
+    'tool-failure': ({ ptyId, payload }) => {
+      this.noteToolEnd(ptyId, payload, payload.error);
+      this.endTool(ptyId, payload);
+    },
     'tool-batch': ({ ptyId, payload }) =>
       this.ports.activity.endToolBatch(ptyId, hookAgentId(payload)),
     interrupt: ({ ptyId, payload }) => {

@@ -71,8 +71,9 @@ export interface HookPorts {
   /** The session a hook or statusLine names, and its transcript (taskSessions.noteHookSession). */
   noteHookSession(taskId: string, payload: Record<string, unknown>): void;
   usage: HookUsage;
-  /** A tool call of the session, or of a subagent, finished (PostToolUse):
-   *  review links a PR it opened (review's appLinkCreatedPrs). */
+  /** A tool call of the session, or of a subagent, finished (PostToolUse,
+   *  or PostToolUseFailure with its error text as the response): review
+   *  links a PR it opened (review's appLinkCreatedPrs). */
   noteToolEnd(
     taskId: string,
     call: { name: string; input: unknown; response: unknown },
