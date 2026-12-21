@@ -128,11 +128,12 @@ export function TaskMenuItems({
   // Dash's own task: no list to favour it in, it can't be archived or
   // deleted, and it never skips permission prompts.
   const builtin = isOrchestratorTask(taskId);
-  // Read as the menu opens. While unknown, or when a setting turns it off,
-  // the item stays out: Task settings shows it off with the reason.
+  // Read as the menu opens, for any task but the built-in one, which never
+  // offers it. While unknown, or when a setting turns it off, the item stays
+  // out: Task settings shows it off with the reason.
   const bypass = useBypassAvailability(builtin ? undefined : task?.path);
   const canSwitchToYolo =
-    !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
+    !builtin && !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
   return (
     <>
       {task && !builtin && (
