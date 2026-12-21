@@ -26,6 +26,7 @@ import { githubBranchPrsFrom } from '@main/services/forge/githubPr';
 import { parseAgentsJson } from '@main/services/session/supervisorSession';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
+import { ORCHESTRATOR_FOLDER_NAME } from '@shared/orchestrator';
 
 const plan = fixturePlan('/fx');
 
@@ -59,6 +60,12 @@ describe('fixtureEnv', () => {
   });
 });
 
+describe('fixturePlan', () => {
+  it('seeds the orchestrator in the folder Dash gives it', () => {
+    expect(plan.orchestrator.path).toBe(join(plan.userData, ORCHESTRATOR_FOLDER_NAME));
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('claudeStub', () => {
   let dir: string;
   let stub: string;
@@ -78,10 +85,15 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
     expect(version && min && compareClaudeVersions(version, min)).toBeGreaterThanOrEqual(0);
   });
 
-  it("lists each task's job as Dash parses `agents --json`", () => {
-    const tasks = fixturePlan("/it's here").tasks;
+  it("lists each task's job, the orchestrator's last, as Dash parses `agents --json`", () => {
+    const { tasks, orchestrator } = fixturePlan("/it's here");
     expect(parseAgentsJson(run('agents', '--json'))).toMatchObject(
-      tasks.map((t) => ({ id: t.jobId, sessionId: t.sessionId, cwd: t.path, kind: 'background' })),
+      [...tasks, orchestrator].map((t) => ({
+        id: t.jobId,
+        sessionId: t.sessionId,
+        cwd: t.path,
+        kind: 'background',
+      })),
     );
   });
 

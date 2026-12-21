@@ -1,6 +1,8 @@
 // A fixture's database (fixture.mjs), made the way the app makes its own:
 // Electron's main process, the compiled migrations and DatabaseService, the
-// data folder set as entry.ts sets it. Run by seedDatabase after it compiles main:
+// data folder set as entry.ts sets it. A plan's `orchestrator` is seeded under
+// Dash's fixed ids, in rows its boot-time setup takes as they are. Run by
+// seedDatabase after it compiles main:
 //
 //   electron scripts/instance/seedDb.cjs '<the fixture's plan as JSON>'
 
@@ -23,6 +25,31 @@ Module._resolveFilename = function (request, ...rest) {
 
 const { databaseService } = require(path.join(mainDir, 'db/DatabaseService.js'));
 const { getRawDb } = require(path.join(mainDir, 'db/client.js'));
+const { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } = require(
+  path.join(mainDir, '../shared/orchestrator.js'),
+);
+
+/** Dash's orchestrator, bound to the plan's job for it. */
+function seedOrchestrator({ name, path: folder, jobId, sessionId }) {
+  fs.mkdirSync(folder, { recursive: true });
+  databaseService.saveProject({
+    id: ORCHESTRATOR_PROJECT_ID,
+    name,
+    path: folder,
+    isGitRepo: false,
+  });
+  databaseService.saveTask({
+    id: ORCHESTRATOR_TASK_ID,
+    projectId: ORCHESTRATOR_PROJECT_ID,
+    name,
+    branch: '',
+    path: folder,
+    useWorktree: false,
+    dashAccess: true,
+    protected: true,
+  });
+  databaseService.setTaskSession(ORCHESTRATOR_TASK_ID, { jobId, sessionId });
+}
 
 try {
   databaseService.initialize({
@@ -36,6 +63,7 @@ try {
     databaseService.saveTask({ ...task, useWorktree: false });
     databaseService.setTaskSession(task.id, { jobId, sessionId });
   }
+  if (plan.orchestrator) seedOrchestrator(plan.orchestrator);
   getRawDb()?.close();
   app.exit(0);
 } catch (error) {

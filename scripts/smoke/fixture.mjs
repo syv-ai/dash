@@ -37,7 +37,11 @@ const TASK_SIGN_INS = [
 /**
  * Where everything goes under `root`, and the rows to seed. Each task runs in
  * its project's own folder (no worktree) and is bound to a supervisor job the
- * stub lists, so selecting it attaches to the stub at once.
+ * stub lists, so selecting it attaches to the stub at once. The third has Dash
+ * access, so its own control-API calls answer (orchestrator.mjs). Dash's
+ * orchestrator is seeded too, bound to a job of its own, since the stub
+ * cannot dispatch one; its folder is the one Dash gives it
+ * (`ORCHESTRATOR_FOLDER_NAME`, which the fixture's test pins).
  */
 export function fixturePlan(root) {
   const projects = [1, 2, 3].map((n) => ({
@@ -57,15 +61,23 @@ export function fixturePlan(root) {
     jobId: `smokejob${i + 1}`,
     sessionId: `0000000${i + 1}-0000-4000-8000-000000000000`,
     ...TASK_SIGN_INS[i],
+    ...(i === 2 ? { dashAccess: true } : {}),
   }));
+  const userData = join(root, 'userdata');
   return {
-    userData: join(root, 'userdata'),
+    userData,
     claudeConfig: join(root, 'claude-config'),
     claudeBin: join(root, 'claude-stub.sh'),
     /** A folder holding the `gh` and `az` stubs, first on the instance's PATH. */
     cliDir: join(root, 'cli-stubs'),
     projects,
     tasks,
+    orchestrator: {
+      name: 'Orchestrator',
+      path: join(userData, 'orchestrator'),
+      jobId: 'smokejoborchestrator',
+      sessionId: '00000009-0000-4000-8000-000000000000',
+    },
   };
 }
 

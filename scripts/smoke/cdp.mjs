@@ -51,7 +51,8 @@
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
 // the What's-new dialog's content and reveal in whatsNew.mjs; the shortcut
 // hints the reveal key shows in shortcutHints.mjs; the task header's model
-// label in taskHeader.mjs; a toast's link
+// label in taskHeader.mjs; Dash's orchestrator through the control API in
+// orchestrator.mjs; a toast's link
 // through main's link opener in links.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
 // context, `ctx` below.
@@ -85,6 +86,7 @@ import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
 import { taskHeaderChecks } from './taskHeader.mjs';
 import { narrowWindowChecks } from './narrowWindow.mjs';
+import { orchestratorControlChecks } from './orchestrator.mjs';
 import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
 import { appShown, listedTasks, select } from './nav.mjs';
@@ -156,6 +158,7 @@ const GROUPS = [
   'taskHeader',
   'narrowWindow',
   'suggestion',
+  'orchestrator',
   'links',
   'azureCli',
   'github',
@@ -521,6 +524,7 @@ async function run() {
     await suggestionChecks(ctx);
     check(await appShown(ctx), 'the app is back after the suggestion checks');
   }
+  if (wants('orchestrator')) await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
   if (wants('links')) {
     const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
     if (linkTask) await select(ctx, linkTask);

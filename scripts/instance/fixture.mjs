@@ -95,12 +95,12 @@ ${[...named, `      *) echo ${answer('claude.ai')} ;;`].join('\n')}
 
 /**
  * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
- * (the plan's jobs, idle), `auth status` (each task's sign-in,
+ * (the plan's jobs, its orchestrator's among them, idle), `auth status` (each task's sign-in,
  * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
  * `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
  */
 export function claudeStub(plan) {
-  const jobs = plan.tasks.map((task) => ({
+  const jobs = [...plan.tasks, ...(plan.orchestrator ? [plan.orchestrator] : [])].map((task) => ({
     id: task.jobId,
     sessionId: task.sessionId,
     name: task.name,
