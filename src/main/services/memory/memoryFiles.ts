@@ -7,8 +7,8 @@ import {
 import type { MemoryEntry, MemoryFields, MemoryType } from '@shared/memory';
 import type { Frontmatter } from '@main/claudeContract/types';
 
-const FRONTMATTER_RE = /^---\s*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
-const KEY_RE = /^(\s*)([A-Za-z0-9_-]+):\s*(.*)$/;
+const FRONTMATTER_RE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const KEY_RE = /^(\s*)([A-Za-z0-9_-]+):\s*(\S.*)?$/;
 // A block scalar's header: the value is the deeper-indented lines below it.
 const BLOCK_RE = /^[>|][+-]?\d*$/;
 

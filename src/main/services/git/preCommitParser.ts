@@ -1,6 +1,6 @@
 import type { HookEvent, HookStatus } from '@shared/git';
 
-const HEADER = /^(.+?)\.{4,}(Passed|Failed|Skipped)\s*$/;
+const HEADER = /^(.*[^.])\.{4,}(Passed|Failed|Skipped)\s*$/;
 const META_ID = /^- hook id: (.+)$/;
 const META_EXIT = /^- exit code: (\d+)$/;
 const META_DURATION = /^- duration: ([\d.]+)s$/;

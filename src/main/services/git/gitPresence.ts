@@ -82,7 +82,7 @@ export function readHeadBranch(dir: string): string | null | undefined {
   const dirs = gitDirs(dir);
   const head = dirs && readOrNull(path.join(dirs.gitDir, 'HEAD'));
   if (!dirs || head === null) return undefined;
-  const ref = /^ref:\s*(.+?)\s*$/.exec(head)?.[1];
+  const ref = /^ref:\s*(\S.*)$/.exec(head.trimEnd())?.[1];
   if (!ref) return /^(?:[0-9a-f]{40}|[0-9a-f]{64})\s*$/.test(head) ? null : undefined;
   if (!ref.startsWith(HEADS)) return null;
   const branch = ref.slice(HEADS.length);

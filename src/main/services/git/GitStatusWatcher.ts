@@ -30,8 +30,8 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
   let gitDir = dotGit;
   try {
     if (fs.statSync(dotGit).isFile()) {
-      const match = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(dotGit, 'utf8'));
-      if (match) gitDir = path.resolve(cwd, match[1]!);
+      const target = /^gitdir:\s*(\S.*)/m.exec(fs.readFileSync(dotGit, 'utf8'))?.[1]?.trimEnd();
+      if (target) gitDir = path.resolve(cwd, target);
     }
   } catch {
     // No .git yet, or unreadable: watch where it would be.

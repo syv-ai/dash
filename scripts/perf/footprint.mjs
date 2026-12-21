@@ -29,7 +29,7 @@ const SAMPLE_GAP_MS = 1000;
 function processes() {
   return execFileSync('ps', ['-A', '-o', 'pid=,ppid=,rss=,command='], { encoding: 'utf8' })
     .split('\n')
-    .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/))
+    .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\S.*)$/))
     .filter(Boolean)
     .map(([, pid, ppid, rss, command]) => ({ pid: +pid, ppid: +ppid, rssMb: rss / 1024, command }));
 }
