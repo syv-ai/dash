@@ -7,7 +7,8 @@ import type { DriftFinding, DriftSource } from './types';
 /**
  * What Dash expects of every hook payload it registers for, per event, from
  * the hooks reference (code.claude.com/docs/en/hooks, fetched 2026-11-26 for
- * Claude Code 2.1.332) and the payload logs of live sessions.
+ * Claude Code 2.1.332; its common fields again 2026-12-21 for 2.1.354) and the
+ * payload logs of live sessions.
  * Every documented field is modelled, optional where the docs say so, so a
  * documented field never reports; anything else reports `unexpected-field`.
  * Free-form values (tool input and output, MCP schemas, permission
@@ -77,7 +78,7 @@ const common = {
   scratchpad_dir: opt(str),
   permission_mode: opt(z.enum(SESSION_PERMISSION_MODES)),
   effort: opt(effort),
-  // Since 2.1.345, on events with a tool-use context (hooks reference; seen live on 2.1.354).
+  // Since 2.1.345, on most events.
   model: opt(str),
   context_window: opt(z.strictObject({ context_window_size: z.number() })),
   agent_id: opt(str),
