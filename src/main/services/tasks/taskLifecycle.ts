@@ -34,7 +34,6 @@ import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
 import {
-  ORCHESTRATOR_TASK_ID,
   isOrchestratorProject,
   isOrchestratorTask,
   orchestratorRefusal,
@@ -112,11 +111,10 @@ export async function createTask(
   const project = databaseService.getProject(input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
   if (opts.source !== 'builtin') assertTakesTasks(project.id);
-  // Its project holds no task but the orchestrator.
-  const refusal = isOrchestratorProject(project.id)
-    ? orchestratorRefusal(ORCHESTRATOR_TASK_ID, input)
-    : null;
-  if (refusal) throw new IpcError(refusal, 'VALIDATION');
+  if (isOrchestratorProject(project.id)) {
+    const refusal = orchestratorRefusal(input);
+    if (refusal) throw new IpcError(refusal, 'VALIDATION');
+  }
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -283,7 +281,7 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
-  const refusal = orchestratorRefusal(id, patch);
+  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');

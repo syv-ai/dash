@@ -24,16 +24,13 @@ export function isOrchestratorTask(taskOrId: string | { id: string }): boolean {
 }
 
 /**
- * Why the task can't take these settings when it is Dash's orchestrator,
- * whoever asks: it keeps Dash access and its protection, and it never skips
- * permission prompts, since its tools reach every project. Null for any other
- * task, and for settings the orchestrator may take.
+ * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
+ * Dash access and its protection, and it never skips permission prompts,
+ * since its tools reach every project. Null for settings it may take.
  */
 export function orchestratorRefusal(
-  taskId: string,
   settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
 ): string | null {
-  if (!isOrchestratorTask(taskId)) return null;
   if (settings.dashAccess === false || settings.protected === false) {
     return "Dash's orchestrator keeps Dash access and its protection";
   }

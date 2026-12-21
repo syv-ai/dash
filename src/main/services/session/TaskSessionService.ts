@@ -580,8 +580,11 @@ export class TaskSessionService {
     // never take (the orchestrator's bypass): the replacement runs in the
     // task's own, so the stored mode and the running one agree.
     const jobMode = otherLaunch?.permissionMode ?? null;
-    const keptMode =
-      jobMode && !orchestratorRefusal(opts.id, { permissionMode: jobMode }) ? jobMode : null;
+    const refused =
+      jobMode !== null &&
+      isOrchestratorTask(opts.id) &&
+      orchestratorRefusal({ permissionMode: jobMode }) !== null;
+    const keptMode = refused ? null : jobMode;
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const effort = opts.effort ?? getDefaultEffort();
@@ -661,8 +664,8 @@ export class TaskSessionService {
     databaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
-      // Straight to the row: the lifecycle is a tier above, and its one rule
-      // on a mode (orchestratorRefusal) was applied to keptMode above.
+      // Straight to the row, as the lifecycle is a tier above: keptMode
+      // already passed the orchestrator's refusal above.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });
       this.ports.taskListChanged(opts.projectId);
     }
