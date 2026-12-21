@@ -1,5 +1,6 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
+import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 
 /**
@@ -12,14 +13,14 @@ import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
  */
 export const Markdown = memo(function Markdown({
   text,
-  className = '',
+  className,
 }: {
   text: string;
   className?: string;
 }) {
   const tokens = useMemo(() => marked.lexer(text, { gfm: true, breaks: true }), [text]);
   return (
-    <div className={`min-w-0 wrap-break-word [&>*+*]:mt-1.5 ${className}`}>{blocks(tokens)}</div>
+    <div className={cn('min-w-0 wrap-break-word [&>*+*]:mt-1.5', className)}>{blocks(tokens)}</div>
   );
 });
 
@@ -102,7 +103,10 @@ function block(t: Token, key: number): ReactNode {
         return (
           <Tag
             key={i}
-            className={`border border-edge/15 px-1.5 py-0.5 text-left align-top ${head ? 'font-semibold' : ''}`}
+            className={cn(
+              'border border-edge/15 px-1.5 py-0.5 text-left align-top',
+              head && 'font-semibold',
+            )}
           >
             {inline(c.tokens)}
           </Tag>

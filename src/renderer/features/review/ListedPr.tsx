@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/pr';
 import type { ReviewVerdict } from '@shared/prVerdict';
+import { useNow } from '@renderer/platform';
 import { usePrDetails } from './prHooks';
 import { Badge, Button, Card, Skeleton, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
@@ -48,6 +49,9 @@ export function ListedPr({
   );
 }
 
+/** How often the card's "You reviewed it 4 minutes ago" reads the time. */
+const STANDING_TICK_MS = 30_000;
+
 /** The review's standing, as its label says it. */
 const VERDICT_LABELS: Record<ReviewVerdict, string> = {
   approved: 'Approved',
@@ -89,6 +93,7 @@ export function PrCard({
   match?: PrSearchMatch;
 }) {
   const head = prHead(pr, details, remote);
+  const now = useNow(STANDING_TICK_MS);
   return (
     <Card padding="none" interactive className="shrink-0">
       <div className="grid gap-2.5 px-4 py-3.5">
@@ -133,7 +138,7 @@ export function PrCard({
         {/* A div: the skeleton is one, which a <p> can't hold. */}
         <div className="type-body text-ink-2">
           {details ? (
-            yourStanding(details, Date.now())
+            yourStanding(details, now)
           ) : error ? (
             <span className="type-caption">Couldn't read your part in it: {error}</span>
           ) : (
