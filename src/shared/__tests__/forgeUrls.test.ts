@@ -19,8 +19,8 @@ describe('parseForgeRepo', () => {
     expect(parseForgeRepo(remote)).toEqual({ kind: 'github', webUrl });
   });
 
-  // Each github.com form as parseForgeRepo read it with its own host check,
-  // before it read GitHub through the one GitHub remote parser.
+  // Every github.com form keeps the page it always had, and a host Dash can't
+  // confirm is GitHub (Enterprise, an SSH alias, Gitea, plain git) gets none.
   it.each([
     ['git@github.com:o/r.git', 'https://github.com/o/r'],
     ['git@github.com:O/R.git', 'https://github.com/O/R'],

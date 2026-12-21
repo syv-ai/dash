@@ -1048,6 +1048,25 @@ describe('linking issues and work items', () => {
     },
   );
 
+  it("reads a fork's issue URL as upstream's, which gh resolves and looks the number up in", async () => {
+    deps.ghRepoUrl.mockResolvedValue('https://github.com/up/app');
+    await registry.call(orch, 'tasks.link', {
+      taskId: 'sibling',
+      issue: 'https://github.com/up/app/issues/7',
+    });
+    expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
+    await expect(
+      registry.call(orch, 'tasks.link', {
+        taskId: 'sibling',
+        issue: 'https://github.com/acme/app/issues/8',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "github.com/acme/app is not pA's repository (https://github.com/up/app)",
+    });
+    expect(deps.getGithubIssue).toHaveBeenCalledTimes(1);
+  });
+
   it("400s an issue of the same owner/repo on another host than gh's repository", async () => {
     projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
     deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');

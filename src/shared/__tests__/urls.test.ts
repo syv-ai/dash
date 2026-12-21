@@ -201,27 +201,26 @@ describe('githubRepoUrl and linkedItemUrl', () => {
   });
 
   // Timed against itself at a tenth of the input, not in ms: a loaded
-  // machine slows both alike, and the best of five leaves out a preempted
-  // run. Linear grows about 10x; the quadratic trim it replaced, about 100x.
+  // machine slows both alike. Linear grows about 10x, quadratic about 100x.
+  // The small run's best of five leaves out a preempted one; the large one
+  // stops at its first run under the bound, so a quadratic parse fails in
+  // well under a second and a linear one rarely runs twice.
   it('reads a long hostile remote or URL in linear time', () => {
-    const run = (n: number) => {
+    const timed = (n: number) => {
       const slashes = '/'.repeat(n);
+      const start = performance.now();
       githubRepoUrl(`${slashes}x`);
       githubRepoUrl(`https://github.com/o${slashes}x`);
       githubRepoUrl(`git@github.com:o${slashes}x`);
       githubIssueRef(`https://github.com/o/r/issues/1${slashes}x`);
+      return performance.now() - start;
     };
-    const best = (n: number) => {
-      let t = Infinity;
-      for (let i = 0; i < 5; i++) {
-        const start = performance.now();
-        run(n);
-        t = Math.min(t, performance.now() - start);
-      }
-      return t;
-    };
-    const small = best(10_000);
-    expect(best(100_000)).toBeLessThan(Math.max(small, 0.5) * 30);
+    let small = Infinity;
+    for (let i = 0; i < 5; i++) small = Math.min(small, timed(500));
+    const bound = Math.max(small, 0.1) * 30;
+    let large = Infinity;
+    for (let i = 0; i < 3 && large >= bound; i++) large = Math.min(large, timed(5_000));
+    expect(large).toBeLessThan(bound);
   });
 });
 
