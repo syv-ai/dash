@@ -3,8 +3,8 @@ import { useGit } from '@renderer/features/git';
 import { useProjects } from '@renderer/state/projects';
 
 /** The new-task dialog's issue search: GitHub issues of the project's remote. */
-export const queryGithubIssues = (projectPath: string, query: string) =>
-  request('github:searchIssues', projectPath, query);
+export const queryGithubIssues = (projectId: string, query: string) =>
+  request('github:searchIssues', projectId, query);
 
 /** The new-task dialog's work item search, over the project's Azure DevOps connection. */
 export const queryAdoWorkItems = async (projectId: string, query: string) =>

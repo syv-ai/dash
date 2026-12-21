@@ -17,7 +17,8 @@ vi.mock('@main/services/forge', () => ({
 vi.mock('@main/services/tasks', () => ({ linkTaskItems: m.linkTaskItems }));
 vi.mock('@main/db', () => ({
   databaseService: {
-    getProjects: () => [{ id: 'p1', path: '/r', gitRemote: 'https://github.com/o/r' }],
+    getProject: (id: string) =>
+      id === 'p1' ? { id: 'p1', path: '/r', gitRemote: 'https://github.com/o/r' } : undefined,
     getTask: (id: string) => (id === 't1' ? { id: 't1', projectId: 'p1' } : undefined),
   },
 }));

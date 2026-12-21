@@ -29,5 +29,7 @@ export const adoContract = {
   /** False on a dev run on the installed app's data: the connections are the installed Dash's to change. */
   'ado:connectionsWritable': invoke([], returns<boolean>()),
   'ado:removeConfig': invoke([projectId]),
+  /** Work items matching `query` (the first argument) of the project; a failed search answers
+   *  the PR listings' codes (`connectionNeededFor`). */
   'ado:searchWorkItems': invoke([z.string(), projectId], returns<AzureDevOpsWorkItem[]>()),
 } satisfies DomainContract<'ado'>;

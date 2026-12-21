@@ -216,12 +216,11 @@ function TaskModalBody({
   const showGithub = linkedItems === 'issues' && ghAvailable;
   const showAdo = linkedItems === 'workItems' && adoConfigured;
 
+  // Only offered for a project (`showGithub`, `showAdo`), so one is named.
   const searchGithubIssues = useCallback(
-    (query: string) => queryGithubIssues(projectPath, query),
-    [projectPath],
+    (query: string) => (projectId ? queryGithubIssues(projectId, query) : Promise.resolve([])),
+    [projectId],
   );
-
-  // Only offered when the project has a connection (`showAdo`), so a project is named.
   const searchAdoWorkItems = useCallback(
     (query: string) => (projectId ? queryAdoWorkItems(projectId, query) : Promise.resolve([])),
     [projectId],

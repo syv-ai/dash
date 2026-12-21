@@ -19,8 +19,8 @@ const m = vi.hoisted(() => {
     },
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
-    github: { checkGithubAvailableAfresh: fn(), searchGithubIssues: fn() },
-    ado: { forgetAdoCliAnswers: fn(), hasAdoCredential: fn(), searchAdoWorkItems: fn() },
+    github: { checkGithubAvailableAfresh: fn(), searchProjectGithubIssues: fn() },
+    ado: { forgetAdoCliAnswers: fn(), hasAdoCredential: fn(), searchProjectAdoWorkItems: fn() },
     connections: { getAdoAccess: fn(), saveAdoConfig: fn() },
     comments: {
       listByTask: fn(),
@@ -166,10 +166,23 @@ describe('what the handlers make of their arguments', () => {
     expect(m.comments.prune).toHaveBeenCalledWith('t1', new Set(['a.ts']));
   });
 
-  it('github:searchIssues searches the checkout it names', async () => {
-    m.github.searchGithubIssues.mockReturnValue([{ id: 'x' }]);
-    expect(await invoke('github:searchIssues', '/r', 'bug')).toEqual(ok([{ id: 'x' }]));
-    expect(m.github.searchGithubIssues).toHaveBeenCalledWith('/r', 'bug');
+  it('github:searchIssues searches the project it names, and answers its code', async () => {
+    const project = { id: 'p1', path: '/r', gitRemote: 'https://github.com/o/r' };
+    m.db.getProject.mockImplementation((id: string) => (id === project.id ? project : undefined));
+    m.github.searchProjectGithubIssues.mockResolvedValue([{ id: 'x' }]);
+    expect(await invoke('github:searchIssues', 'p1', 'bug')).toEqual(ok([{ id: 'x' }]));
+    expect(m.github.searchProjectGithubIssues).toHaveBeenCalledWith(project, 'bug');
+    m.github.searchProjectGithubIssues.mockRejectedValue(
+      new IpcError('signed out', 'GH_SIGNED_OUT'),
+    );
+    expect(await invoke('github:searchIssues', 'p1', 'bug')).toMatchObject({
+      success: false,
+      code: 'GH_SIGNED_OUT',
+    });
+    expect(await invoke('github:searchIssues', 'p2', 'bug')).toMatchObject({
+      success: false,
+      code: 'NOT_FOUND',
+    });
   });
 
   it('ado:checkConfigured asks az afresh only when told to', async () => {
@@ -193,17 +206,16 @@ describe('what the handlers make of their arguments', () => {
     expect(m.connections.saveAdoConfig).toHaveBeenCalledWith(config, 'p1');
   });
 
-  it("ado:searchWorkItems searches with the project's access, and refuses one with none", async () => {
-    m.db.getProject.mockReturnValue(undefined);
-    const access = { auth: { kind: 'pat' } };
-    m.connections.getAdoAccess.mockReturnValue(access);
-    m.ado.searchAdoWorkItems.mockResolvedValue([row]);
+  it('ado:searchWorkItems searches the project it names, and answers its code', async () => {
+    const project = { id: 'p1', path: '/r', gitRemote: 'https://dev.azure.com/o/p/_git/r' };
+    m.db.getProject.mockImplementation((id: string) => (id === project.id ? project : undefined));
+    m.ado.searchProjectAdoWorkItems.mockResolvedValue([row]);
     expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toEqual(ok([row]));
-    expect(m.ado.searchAdoWorkItems).toHaveBeenCalledWith(access, 'bug');
-    m.connections.getAdoAccess.mockReturnValue(null);
+    expect(m.ado.searchProjectAdoWorkItems).toHaveBeenCalledWith(project, 'bug');
+    m.ado.searchProjectAdoWorkItems.mockRejectedValue(new IpcError('rejected', 'UNAUTHORIZED'));
     expect(await invoke('ado:searchWorkItems', 'bug', 'p1')).toMatchObject({
       success: false,
-      code: 'UNAVAILABLE',
+      code: 'UNAUTHORIZED',
     });
   });
 

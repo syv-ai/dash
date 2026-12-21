@@ -23,3 +23,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **New task:** Work item search stays in the project, finds titles with æ, ø, å or quotes, and leaves Done items out.
 - **Tasks:** The task sidebar's Tasks tab lists GitHub issues or Azure DevOps work items, to read, link or prompt with.
 - **Prompts:** Notes, review threads and issues wait while a session asks you something; its toast can type them anyway.
+- **New task:** Issue search asks you to sign gh in or reconnect Azure DevOps, rather than failing with a raw error.
