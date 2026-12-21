@@ -31,7 +31,7 @@ import {
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
-import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
+import { ensureOrchestratorTask, setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import {
   disposeProjects,
   gitPresenceWatcher,
@@ -142,6 +142,15 @@ const booted = app.whenReady().then(async () => {
     sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
   });
+
+  // Dash's orchestrator, before IPC answers for it. Not on the installed app's
+  // data (--real-data): an installed Dash older than this build would list its
+  // rows as one more project. Never blocks boot.
+  if (realData() === 'off') {
+    await ensureOrchestratorTask(app.getPath('userData')).catch((err: unknown) =>
+      console.error('[main] The orchestrator failed to set up:', err),
+    );
+  }
 
   // Control API for agents (dashctl). Never blocks boot.
   try {

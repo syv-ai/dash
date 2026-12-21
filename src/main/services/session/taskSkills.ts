@@ -19,15 +19,33 @@ const OWNED = '<!-- Written by Dash';
 const MARKER = `${OWNED}: rewritten each time the session starts, removed when Dash access is turned off. -->`;
 const FEEDBACK_MARKER = `${OWNED}: rewritten each time the session starts. -->`;
 
+/** What a task's session sees through `dashctl`: its own project, or (the orchestrator) all of them. */
+export type DashSkillScope = 'task' | 'orchestrator';
+
+/** The lines of the skill that say what the session sees, by its scope (scope.ts). */
+const SCOPE_TEXT: Record<DashSkillScope, { sees: string; project: string }> = {
+  task: {
+    sees: 'You see your own task and the tasks you created, in this project only.',
+    project:
+      "`--project` is your own project, by name or id (`dashctl tasks get` gives your task's `projectId`); your checkout's path isn't the project's when it is a worktree.",
+  },
+  orchestrator: {
+    sees: "You are Dash's orchestrator: you see every project and every task in this Dash.",
+    project:
+      '`--project` names any project, by name, id or path (`dashctl projects list` gives them all).',
+  },
+};
+
 /**
  * How to use `dashctl` from a task: the overview `dashctl` itself doesn't
  * give, above all the review workflow. `dashctl` is its absolute path, for a
  * session whose PATH lacks it.
  */
-export function dashSkill(dashctl: string | null): string {
+export function dashSkill(dashctl: string | null, scope: DashSkillScope): string {
   const fallback = dashctl
     ? ` If the shell can't find it, run it by its path, in double quotes: \`"${dashctl}"\`.`
     : '';
+  const text = SCOPE_TEXT[scope];
   return `---
 name: dash
 description: How to reach Dash from a Dash task with the dashctl command — tasks, services, showing the person a file (lines of code to explain something, or a plan or report rendered), and above all PR review (reading the PR and its threads, notes vs comments, line drafts, replies, the review summary). Use before running dashctl, whenever asked to review a PR or leave review notes or comments in Dash, and when you want to show the person some code, a plan or a report.
@@ -37,7 +55,7 @@ ${MARKER}
 
 # Using Dash from a task
 
-You run inside a Dash task: a Claude Code session in its own checkout (often a git worktree), which the person watches in Dash. \`dashctl\` reaches Dash itself; it is on your \`PATH\`.${fallback} You see your own task and the tasks you created, in this project only.
+You run inside a Dash task: a Claude Code session in its own checkout (often a git worktree), which the person watches in Dash. \`dashctl\` reaches Dash itself; it is on your \`PATH\`.${fallback} ${text.sees}
 
 Run \`dashctl help\` for every command, and \`dashctl <namespace> <verb> --help\` for one command's flags. Results are JSON; a refusal goes to stderr with a non-zero exit. A command about your own task needs no \`--task-id\`.
 
@@ -50,7 +68,7 @@ Run \`dashctl help\` for every command, and \`dashctl <namespace> <verb> --help\
 - Talking to another session: prefer Claude Code's own messaging. A session finds another with \`ListAgents\` and writes to it with \`SendMessage\`, by its name (a Dash task's session is named after the task); the receiver's \`crossSessionInbound\` setting can hold or refuse such messages. \`dashctl tasks message <task-id>\` (the text on stdin; it starts a stopped session) and \`dashctl tasks reply <task-id> --message-id <id>\` are for an orchestrator outside your Claude Code config, or a task you created that needs waking: read the answer with \`tasks reply\` and the id the message returned. Don't send a message twice: each one is a turn the task takes. A message headed \`[Message from … via Dash …]\` that reaches you is answered by your last message of that turn.
 - \`dashctl services list\` / \`start <label>\` / \`stop <label>\` / \`output <label>\` run the services from \`.dash/ports.json\` in Dash terminal tabs, on the task's own ports.
 
-\`--project\` is your own project, by name or id (\`dashctl tasks get\` gives your task's \`projectId\`); your checkout's path isn't the project's when it is a worktree.
+${text.project}
 
 \`\`\`sh
 dashctl tasks create "Fix the flaky test" --project <project> --prompt - <<'EOF'
@@ -247,8 +265,8 @@ function syncSkill(cwd: string, dir: string, content: string | null): void {
 /** Bring a task's checkout's skills up to date at a session start. */
 export function syncTaskSkills(
   cwd: string,
-  opts: { dashAccess: boolean; dashctl: string | null; dashVersion: string },
+  opts: { dashAccess: boolean; scope: DashSkillScope; dashctl: string | null; dashVersion: string },
 ): void {
-  syncSkill(cwd, DASH_SKILL_DIR, opts.dashAccess ? dashSkill(opts.dashctl) : null);
+  syncSkill(cwd, DASH_SKILL_DIR, opts.dashAccess ? dashSkill(opts.dashctl, opts.scope) : null);
   syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
 }

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
+import { ORCHESTRATOR_PROMPT } from '../orchestratorPrompt';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 // The lifecycle reaches the control API's per-task access through a port main.ts
 // sets (setSessionAccess), never by importing control/; it syncs the skills itself.
@@ -23,7 +25,7 @@ const tasks = new Map<string, Task>();
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => [],
+    getProject: () => undefined,
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     isTaskShelved: () => false,
@@ -133,6 +135,7 @@ describe('session access port', () => {
     await service.start('t1');
     expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
       dashAccess: true,
+      scope: 'task',
       dashctl: '/u/control/bin/dashctl',
       dashVersion: '0.0.0-test',
     });
@@ -151,8 +154,44 @@ describe('session access port', () => {
     await service.start('t1');
     expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
       dashAccess: false,
+      scope: 'task',
       dashctl: null,
       dashVersion: '0.0.0-test',
     });
+  });
+});
+
+describe("the orchestrator's session", () => {
+  beforeEach(() => {
+    tasks.set(ORCHESTRATOR_TASK_ID, {
+      ...tasks.get('t1')!,
+      id: ORCHESTRATOR_TASK_ID,
+      projectId: ORCHESTRATOR_PROJECT_ID,
+      name: 'Orchestrator',
+      path: '/u/orchestrator',
+    });
+  });
+
+  it('dispatches with its own appended system prompt and the skill that sees every project', async () => {
+    const service = load();
+    service.connect({ sessionAccess: () => access, taskListChanged: noListChanges });
+    await service.start(ORCHESTRATOR_TASK_ID);
+    expect(sup.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: '/u/orchestrator', appendSystemPrompt: ORCHESTRATOR_PROMPT }),
+      expect.anything(),
+    );
+    expect(syncTaskSkills).toHaveBeenCalledWith(
+      '/u/orchestrator',
+      expect.objectContaining({ scope: 'orchestrator' }),
+    );
+  });
+
+  it('leaves an ordinary task with no project prompt without one', async () => {
+    const service = load();
+    await service.start('t1');
+    expect(sup.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ appendSystemPrompt: undefined }),
+      expect.anything(),
+    );
   });
 });

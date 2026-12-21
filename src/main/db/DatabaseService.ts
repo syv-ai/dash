@@ -20,6 +20,8 @@ import type { TaskPort, PortSource } from '@shared/ports';
 import { isPermissionMode, TASK_MODELS } from '@shared/types';
 import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
+import { isOrchestratorProject, ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
+import { projectAtPath } from '@main/utils/projectPaths';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
 import {
@@ -186,13 +188,38 @@ export class DatabaseService {
 
   // ── Projects ─────────────────────────────────────────────
 
+  /**
+   * The projects the person added. The orchestrator's built-in project is left
+   * out: no list shows it, no watcher follows its folder, no count includes it,
+   * and adding a project by path never finds it. A by-id or by-path read
+   * (`getProject`, `getProjectAt`) still does.
+   */
   getProjects(): Project[] {
     const db = getDb();
-    const rows = db.select().from(projects).all();
+    const rows = db.select().from(projects).where(ne(projects.id, ORCHESTRATOR_PROJECT_ID)).all();
     return rows.map(mapProject);
   }
 
+  /** Any project by id, the built-in one too. */
+  getProject(id: string): Project | undefined {
+    const row = getDb().select().from(projects).where(eq(projects.id, id)).get();
+    return row ? mapProject(row) : undefined;
+  }
+
+  /** The project whose folder is exactly `path`, the built-in one too. */
+  getProjectAt(path: string): Project | undefined {
+    const row = getDb().select().from(projects).where(eq(projects.path, path)).get();
+    return row ? mapProject(row) : undefined;
+  }
+
+  /** Add or change a project; refuses one in the orchestrator's folder, which is Dash's own. */
   saveProject(data: Partial<Project> & { name: string; path: string }): Project {
+    const builtIn = isOrchestratorProject(data.id ?? '')
+      ? undefined
+      : this.getProject(ORCHESTRATOR_PROJECT_ID);
+    if (builtIn && projectAtPath([builtIn], data.path, () => null)) {
+      throw new IpcError(`${data.path} is Dash's own folder, not one for a project`, 'VALIDATION');
+    }
     const db = getDb();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
@@ -417,6 +444,21 @@ export class DatabaseService {
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
     return mapTask(rows[0]!, this.unreadableEnv);
+  }
+
+  /**
+   * Point a task at the folder its old one moved to (Dash's own folder, once
+   * its data folder moved). The old one becomes `previousPath`, where its
+   * session's job and transcripts are still found.
+   */
+  moveTaskFolder(id: string, folder: string): void {
+    const task = this.getTask(id);
+    if (!task || task.path === folder) return;
+    getDb()
+      .update(tasks)
+      .set({ path: folder, previousPath: task.path, updatedAt: new Date().toISOString() })
+      .where(eq(tasks.id, id))
+      .run();
   }
 
   getTask(id: string): StoredTask | undefined {

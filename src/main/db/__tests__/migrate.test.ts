@@ -5,6 +5,7 @@ let db: Database.Database;
 vi.mock('../client', () => ({ getRawDb: () => db }));
 
 import { runMigrations, USER_VERSION } from '../migrate';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 beforeEach(() => {
   db = new Database(':memory:');
@@ -14,6 +15,23 @@ describe('runMigrations: user_version', () => {
   it('leaves a fresh database at USER_VERSION, which the shared-data guard measures against', () => {
     runMigrations({ hasGit: () => false });
     expect(db.pragma('user_version', { simple: true })).toBe(USER_VERSION);
+  });
+});
+
+describe('runMigrations: git presence', () => {
+  it("re-reads each project's git at start, but never the orchestrator's folder", () => {
+    runMigrations({ hasGit: () => false });
+    const add = db.prepare(
+      `INSERT INTO projects (id, name, path, is_git_repo) VALUES (?, ?, ?, 0)`,
+    );
+    add.run('p1', 'p', '/data/repo');
+    add.run(ORCHESTRATOR_PROJECT_ID, 'Orchestrator', '/data/orchestrator');
+    // A data folder inside a repository: every folder in it has git.
+    runMigrations({ hasGit: () => true });
+    expect(db.prepare(`SELECT id, is_git_repo FROM projects ORDER BY id`).all()).toEqual([
+      { id: ORCHESTRATOR_PROJECT_ID, is_git_repo: 0 },
+      { id: 'p1', is_git_repo: 1 },
+    ]);
   });
 });
 

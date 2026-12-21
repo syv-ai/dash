@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from '../schema';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 let raw: Database.Database;
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -136,5 +137,40 @@ describe('DatabaseService.initialize', () => {
     database.saveProject({ id: 'p2', name: 'q', path: '/other' });
     expect(other.syncMemoryWatches).not.toHaveBeenCalled();
     expect(memory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DatabaseService and the orchestrator's built-in project", () => {
+  const builtIn = { id: ORCHESTRATOR_PROJECT_ID, name: 'Orchestrator', path: '/data/orchestrator' };
+
+  it('lists, watches and counts only the projects the person added, yet reads it by id or path', () => {
+    database.saveProject({ ...builtIn, isGitRepo: false });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    expect(database.getProjects().map((p) => p.id)).toEqual(['p1']);
+    expect(calls.filter((c) => c.includes(ORCHESTRATOR_PROJECT_ID))).toEqual([]);
+    expect(database.getProject(ORCHESTRATOR_PROJECT_ID)).toMatchObject(builtIn);
+    expect(database.getProjectAt('/data/orchestrator')?.id).toBe(ORCHESTRATOR_PROJECT_ID);
+    expect(database.getProjectAt('/data')).toBeUndefined();
+  });
+
+  it('refuses a project in its folder or inside it, but lets it be saved again', () => {
+    database.saveProject({ ...builtIn, isGitRepo: false });
+    for (const path of ['/data/orchestrator', '/data/orchestrator/notes']) {
+      expect(() => database.saveProject({ name: 'x', path })).toThrow("Dash's own folder");
+    }
+    expect(database.getProjects()).toEqual([]);
+    database.saveProject({ ...builtIn, path: '/moved/orchestrator', isGitRepo: false });
+    expect(database.getProject(ORCHESTRATOR_PROJECT_ID)?.path).toBe('/moved/orchestrator');
+  });
+});
+
+describe('DatabaseService.moveTaskFolder', () => {
+  it('points the task at the new folder and keeps the old one as its previous path', () => {
+    database.saveProject({ id: 'p1', name: 'p', path: '/old' });
+    const task = database.saveTask({ projectId: 'p1', name: 't', branch: '', path: '/old' });
+    database.moveTaskFolder(task.id, '/new');
+    expect(database.getTask(task.id)).toMatchObject({ path: '/new', previousPath: '/old' });
+    database.moveTaskFolder(task.id, '/new');
+    expect(database.getTask(task.id)?.previousPath).toBe('/old');
   });
 });

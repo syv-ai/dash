@@ -13,6 +13,7 @@ const fail = { saveTask: false, contextPrompt: false };
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getProjects: () => db.projects,
+    getProject: (id: string) => db.projects.find((p) => p.id === id),
     getTask: (id: string) => db.tasks.find((t) => t.id === id),
     getTasks: (projectId: string) => db.tasks.filter((t) => t.projectId === projectId),
     deleteProject: (id: string) => {
@@ -21,11 +22,11 @@ vi.mock('@main/db/DatabaseService', () => ({
     saveTask: (data: Partial<Task> & { projectId: string; name: string }) => {
       if (fail.saveTask) throw new Error('disk full');
       const t = {
-        id: `t${db.tasks.length + 1}`,
         jobId: null,
         sessionId: null,
         archivedAt: null,
         ...data,
+        id: data.id ?? `t${db.tasks.length + 1}`,
       } as Task;
       db.tasks.push(t);
       return t;
@@ -161,6 +162,7 @@ vi.mock('@main/services/session/taskSettings', () => ({
 }));
 
 import {
+  archiveProject,
   archiveTask,
   createTask,
   deleteProject,
@@ -171,6 +173,7 @@ import {
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { portsConfigWatcher } from '@main/services/ports';
 import { scratchpadWatcher } from '@main/services/claude';
 import * as os from 'os';
@@ -408,6 +411,12 @@ describe('createTask', () => {
       'task_created',
       { kind: 'worktree-new-branch', source: 'api' },
     ]);
+  });
+
+  it('makes the task under the fixed id it is given', async () => {
+    const { task } = await createTask(newBranchInput(), { ...UI, id: 'fixed-id' });
+    expect(task.id).toBe('fixed-id');
+    expect(db.tasks.map((t) => t.id)).toEqual(['fixed-id']);
   });
 
   it('emits task-changed for the project', async () => {
@@ -732,6 +741,33 @@ describe('archiveTask / restore', () => {
     await archiveTask('a');
     expect(ptysForTask.killed).toEqual(['shell:a', 'shell:a:2', 'service:a:web']);
     expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
+  });
+});
+
+describe("the orchestrator's rows", () => {
+  beforeEach(() => {
+    db.projects.push({
+      id: ORCHESTRATOR_PROJECT_ID,
+      name: 'Orchestrator',
+      path: '/data',
+    } as Project);
+    db.tasks.push({
+      id: ORCHESTRATOR_TASK_ID,
+      projectId: ORCHESTRATOR_PROJECT_ID,
+      archivedAt: null,
+    } as Task);
+  });
+
+  it('refuses to archive or delete the orchestrator or its project, whoever asks', async () => {
+    const refused = "Dash's orchestrator can't be archived or deleted";
+    await expect(archiveTask(ORCHESTRATOR_TASK_ID)).rejects.toThrow(refused);
+    await expect(deleteTask(ORCHESTRATOR_TASK_ID, {})).rejects.toThrow(refused);
+    await expect(archiveProject(ORCHESTRATOR_PROJECT_ID)).rejects.toThrow(refused);
+    await expect(deleteProject(ORCHESTRATOR_PROJECT_ID, {})).rejects.toThrow(refused);
+    expect(stopTaskSession).not.toHaveBeenCalled();
+    expect(removeTaskSession).not.toHaveBeenCalled();
+    expect(db.tasks.find((t) => t.id === ORCHESTRATOR_TASK_ID)?.archivedAt).toBeNull();
+    expect(db.projects.some((p) => p.id === ORCHESTRATOR_PROJECT_ID)).toBe(true);
   });
 });
 

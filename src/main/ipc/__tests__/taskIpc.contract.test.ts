@@ -81,6 +81,7 @@ describe('registerTaskIpc', () => {
       'task:lastActive',
       'task:list',
       'task:messageAddresses',
+      'task:orchestrator',
       'task:reorder',
       'task:restore',
       'task:update',

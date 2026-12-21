@@ -13,7 +13,7 @@ import {
 
 /** How Dash reaches the project's Azure DevOps (`getAdoAccess`, from its remote). */
 function accessOf(projectId: string) {
-  const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote ?? null;
+  const remote = databaseService.getProject(projectId)?.gitRemote ?? null;
   return connectionConfigService.getAdoAccess(projectId, remote);
 }
 

@@ -256,7 +256,7 @@ const rendererSource = (): string =>
 
 // Channels the renderer never names today. Listed, not ignored: a new
 // one has to be added here on purpose.
-const UNUSED: string[] = [];
+const UNUSED: string[] = ['task:orchestrator'];
 
 const sorted = (s: Set<string>) => [...s].sort();
 
@@ -508,6 +508,7 @@ describe('IPC channel set', () => {
           "task:lastActive",
           "task:list",
           "task:messageAddresses",
+          "task:orchestrator",
           "task:reorder",
           "task:restore",
           "task:update",

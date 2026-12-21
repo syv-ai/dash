@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
-  getProjects: vi.fn(),
+  getProjectAt: vi.fn(),
   probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
   claude: {
     detectClaudeCli: vi.fn(),
@@ -16,7 +16,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock('@main/db', () => ({ databaseService: { getProjects: m.getProjects } }));
+vi.mock('@main/db', () => ({ databaseService: { getProjectAt: m.getProjectAt } }));
 vi.mock('@main/services/claude', () => m.claude);
 
 import { ipcMain } from 'electron';
@@ -96,7 +96,7 @@ describe('claude IPC', () => {
   });
 
   it('claude:listSlashCommands and claude:listAgents answer only for a Dash project', async () => {
-    m.getProjects.mockReturnValue([{ path: '/p' }]);
+    m.getProjectAt.mockImplementation((path: string) => (path === '/p' ? { path } : undefined));
     m.claude.listSlashCommands.mockResolvedValue([row]);
     m.claude.listAgents.mockResolvedValue([row]);
     expect(await invoke('claude:listSlashCommands', { projectPath: '/p' })).toEqual({

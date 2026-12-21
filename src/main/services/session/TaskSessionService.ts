@@ -46,6 +46,8 @@ import type { TaskEffort } from '@shared/effort';
 import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
+import { ORCHESTRATOR_PROMPT } from './orchestratorPrompt';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
 import { isPermissionMode, type PermissionMode, type TaskModel } from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
@@ -152,10 +154,15 @@ type TaskSessionStart = {
   claudePath: string;
 };
 
-/** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
-function projectAppendSystemPrompt(projectId: string): string | undefined {
+/**
+ * The task's `--append-system-prompt`: the orchestrator's own, else its
+ * project's `session.appendSystemPrompt`, read fresh at each start (none on a
+ * read error).
+ */
+function appendSystemPromptFor(task: { id: string; projectId: string }): string | undefined {
+  if (isOrchestratorTask(task)) return ORCHESTRATOR_PROMPT;
   try {
-    const project = databaseService.getProjects().find((p) => p.id === projectId);
+    const project = databaseService.getProject(task.projectId);
     return project ? loadWorkspaceConfig(project.path)?.session?.appendSystemPrompt : undefined;
   } catch (err) {
     console.warn('[taskSessions] could not read the project session config:', err);
@@ -432,7 +439,7 @@ export class TaskSessionService {
     /** The task's own; null → Settings → Claude's default at this start. */
     effort: TaskEffort | null;
     agent: string | null;
-    /** The project's (`.dash/config.json` session.appendSystemPrompt), read at this start. */
+    /** appendSystemPromptFor's, read at this start. */
     appendSystemPrompt?: string;
     /** The task's own env vars, for its settings file. */
     taskEnv: Record<string, string>;
@@ -478,6 +485,7 @@ export class TaskSessionService {
     try {
       syncTaskSkills(opts.cwd, {
         dashAccess: dash !== null,
+        scope: isOrchestratorTask(opts.id) ? 'orchestrator' : 'task',
         dashctl: dash?.dashctl ?? null,
         dashVersion: app.getVersion(),
       });
@@ -791,7 +799,7 @@ export class TaskSessionService {
         extraArgs: task.extraArgs,
         addDirs: task.addDirs,
         effort: task.effort,
-        appendSystemPrompt: projectAppendSystemPrompt(task.projectId),
+        appendSystemPrompt: appendSystemPromptFor(task),
         agent: task.agent,
         taskEnv: taskEnv.env,
         unreadableEnv: taskEnv.unreadable,

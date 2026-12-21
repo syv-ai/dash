@@ -9,7 +9,7 @@ import { broadcastProjectChanged } from './projectEvents';
  * `project.isGitRepo`.
  */
 async function redetectProjectGit(projectId: string): Promise<void> {
-  const project = databaseService.getProjects().find((p) => p.id === projectId);
+  const project = databaseService.getProject(projectId);
   if (!project) return;
   const isGitRepo = hasGit(project.path);
   if (isGitRepo === project.isGitRepo) return;

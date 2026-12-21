@@ -242,7 +242,7 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
+      const remote = databaseService.getProject(projectId)?.gitRemote;
       const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
       if (!access) return null;
       return linkedAdoWorkItem(await getAdoWorkItem(access, id));

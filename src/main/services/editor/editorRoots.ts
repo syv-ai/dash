@@ -13,10 +13,9 @@ import { scratchpadWatcher } from '@main/services/claude';
 export async function outsideRoots(cwd: string): Promise<string[]> {
   const tasks = databaseService.getTasksByPath(path.resolve(cwd));
   if (tasks.length === 0) return [];
-  const projects = databaseService.getProjects();
   const roots = await Promise.all(
     tasks.map(async (task) => {
-      const project = projects.find((p) => p.id === task.projectId);
+      const project = databaseService.getProject(task.projectId);
       return [
         scratchpadWatcher.dirFor(task.id),
         project ? await resolveMemoryDir(project.path) : null,

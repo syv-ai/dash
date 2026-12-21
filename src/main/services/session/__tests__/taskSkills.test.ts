@@ -16,7 +16,7 @@ let repo: string;
 const skill = (dir = DASH_SKILL_DIR) => path.join(repo, dir, 'SKILL.md');
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
 const sync = (dashAccess: boolean, dashctl: string | null = null) =>
-  syncTaskSkills(repo, { dashAccess, dashctl, dashVersion: '0.19.0' });
+  syncTaskSkills(repo, { dashAccess, scope: 'task', dashctl, dashVersion: '0.19.0' });
 
 beforeEach(() => {
   repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-skill-'));
@@ -27,7 +27,7 @@ afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
 describe('syncTaskSkills', () => {
   it('writes both skills with Dash access on, kept out of git status', () => {
     sync(true);
-    expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null));
+    expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'task'));
     expect(fs.readFileSync(skill(FEEDBACK_SKILL_DIR), 'utf8')).toBe(feedbackSkill('0.19.0'));
     expect(git('status', '--porcelain')).toBe('');
     // Again: no exclude line is added twice.
@@ -42,7 +42,12 @@ describe('syncTaskSkills', () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one');
     git('worktree', 'add', '-q', '-b', 'task', '.claude/worktrees/task');
     const worktree = path.join(repo, '.claude', 'worktrees', 'task');
-    syncTaskSkills(worktree, { dashAccess: true, dashctl: null, dashVersion: '0.19.0' });
+    syncTaskSkills(worktree, {
+      dashAccess: true,
+      scope: 'task',
+      dashctl: null,
+      dashVersion: '0.19.0',
+    });
     expect(fs.existsSync(path.join(worktree, DASH_SKILL_DIR, 'SKILL.md'))).toBe(true);
     expect(
       execFileSync('git', ['status', '--porcelain'], { cwd: worktree, encoding: 'utf8' }),
@@ -55,7 +60,12 @@ describe('syncTaskSkills', () => {
     const worktree = path.join(repo, '.claude', 'worktrees', 'task');
     const gitDir = path.join(repo, '.git', 'worktrees', 'task');
     fs.rmSync(gitDir, { recursive: true, force: true });
-    syncTaskSkills(worktree, { dashAccess: true, dashctl: null, dashVersion: '0.19.0' });
+    syncTaskSkills(worktree, {
+      dashAccess: true,
+      scope: 'task',
+      dashctl: null,
+      dashVersion: '0.19.0',
+    });
     expect(fs.existsSync(gitDir)).toBe(false);
   });
 
@@ -68,9 +78,9 @@ describe('syncTaskSkills', () => {
 
   it('refreshes an older copy Dash wrote, and removes the dash skill when access is off', () => {
     sync(true);
-    fs.writeFileSync(skill(), dashSkill(null).replace('Reviewing a PR', 'Old'));
+    fs.writeFileSync(skill(), dashSkill(null, 'task').replace('Reviewing a PR', 'Old'));
     sync(true);
-    expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null));
+    expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'task'));
     sync(false);
     expect(fs.existsSync(path.join(repo, DASH_SKILL_DIR))).toBe(false);
     expect(fs.existsSync(skill(FEEDBACK_SKILL_DIR))).toBe(true);
@@ -92,7 +102,32 @@ describe('syncTaskSkills', () => {
     expect(fs.readFileSync(skill(), 'utf8')).toContain(
       'run it by its path, in double quotes: `"/data/control/bin/dashctl"`',
     );
-    expect(dashSkill(null)).not.toContain('it is at');
+    expect(dashSkill(null, 'task')).not.toContain('it is at');
+  });
+});
+
+describe('dashSkill', () => {
+  it("tells a task it sees its own project's tasks, and the orchestrator every project", () => {
+    const task = dashSkill(null, 'task');
+    const orchestrator = dashSkill(null, 'orchestrator');
+    expect(task).toContain('in this project only');
+    expect(task).toContain('`--project` is your own project');
+    expect(orchestrator).toContain('you see every project and every task in this Dash');
+    expect(orchestrator).toContain('`--project` names any project');
+    expect(orchestrator).toContain('`dashctl projects list`');
+    for (const line of ['in this project only', 'your own project']) {
+      expect(orchestrator).not.toContain(line);
+    }
+  });
+
+  it('writes the scope it is given into the checkout', () => {
+    syncTaskSkills(repo, {
+      dashAccess: true,
+      scope: 'orchestrator',
+      dashctl: null,
+      dashVersion: '0.19.0',
+    });
+    expect(fs.readFileSync(skill(), 'utf8')).toBe(dashSkill(null, 'orchestrator'));
   });
 });
 
