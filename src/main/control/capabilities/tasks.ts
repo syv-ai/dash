@@ -41,6 +41,7 @@ import {
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
+import { assertNotOrchestrator } from '@main/utils/orchestratorRows';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
@@ -1097,6 +1098,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       allowSelf: false,
       handler: async (_ctx, input) => {
+        assertNotOrchestrator({ taskId: input.taskId });
         assertNotProtected(taskOrThrow(input.taskId), 'archive');
         await deps.archiveTask(input.taskId);
         return view(taskOrThrow(input.taskId));
@@ -1132,6 +1134,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       allowSelf: false,
       handler: async (_ctx, input) => {
+        assertNotOrchestrator({ taskId: input.taskId });
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
         await deps.deleteTask(input.taskId, {

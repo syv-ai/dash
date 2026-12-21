@@ -1512,4 +1512,20 @@ describe("Dash's orchestrator task", () => {
     await registry.call(orch, 'projects.configure', { projectId: 'pA', extraArgs: risky });
     expect(projectDeps.configure).toHaveBeenCalledTimes(1);
   });
+
+  it("is refused archiving or deleting as Dash's own before as a protected task, by whoever sees it", async () => {
+    const refused = { status: 400, message: "Dash's orchestrator can't be archived or deleted" };
+    // A caller that sees it: the outside orchestrator, were the list to show its project.
+    projects.push(builtInProject);
+    const self = { taskId: ORCHESTRATOR_TASK_ID };
+    expect(await refusalOf(registry.call(orch, 'tasks.archive', self))).toEqual(refused);
+    expect(await refusalOf(registry.call(orch, 'tasks.delete', self))).toEqual(refused);
+    // Itself: a task can't archive or delete itself, and that is said first.
+    expect(await refusalOf(registry.call(asOrchestratorTask, 'tasks.archive', self))).toEqual({
+      status: 403,
+      message: 'a task cannot tasks.archive itself',
+    });
+    expect(deps.archiveTask).not.toHaveBeenCalled();
+    expect(deps.deleteTask).not.toHaveBeenCalled();
+  });
 });

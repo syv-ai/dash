@@ -33,8 +33,9 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
+import { assertNotOrchestrator } from '@main/utils/orchestratorRows';
 import {
   taskSessionService,
   ptyRegistry,
@@ -58,13 +59,6 @@ export type CreateTaskRunOptions = {
   source: 'ui' | 'api' | 'builtin';
   id?: string;
 };
-
-/** The orchestrator and its project stay as long as Dash does: refused here, whoever asks. */
-function assertNotBuiltIn(what: { taskId: string } | { projectId: string }): void {
-  if ('taskId' in what ? isOrchestratorTask(what.taskId) : isOrchestratorProject(what.projectId)) {
-    throw new IpcError("Dash's orchestrator can't be archived or deleted", 'VALIDATION');
-  }
-}
 
 /** The line an API-created task's first message starts with. */
 export const UNATTENDED_INSTRUCTION =
@@ -297,7 +291,7 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
 
 /** Put the task's session to sleep (`claude stop`) and archive the row. */
 export async function archiveTask(id: string): Promise<void> {
-  assertNotBuiltIn({ taskId: id });
+  assertNotOrchestrator({ taskId: id });
   // Shells and services would otherwise keep running (and holding ports)
   // for a task nobody sees; restoring starts fresh ones.
   await stopTaskProcesses(id, 'archive');
@@ -325,7 +319,7 @@ export async function restoreTask(id: string): Promise<void> {
 /** Delete the task's worktree (as `options` asks), supervisor session and row.
  *  Branches go only when Dash created them; a missing flag means "keep". */
 export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<void> {
-  assertNotBuiltIn({ taskId: id });
+  assertNotOrchestrator({ taskId: id });
   const task = databaseService.getTask(id);
   if (!task) return;
   const removed = await discardTask(task, {
@@ -344,7 +338,7 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
  * restoring the project brings it back as it was.
  */
 export async function archiveProject(projectId: string): Promise<void> {
-  assertNotBuiltIn({ projectId });
+  assertNotOrchestrator({ projectId });
   const live = databaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
   await Promise.all(
     live.map((t) =>
@@ -398,7 +392,7 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
 
 /** Delete a project: each task, archived ones too, through `delete`; then the row. */
 export async function deleteProject(projectId: string, options: DeleteTaskOptions): Promise<void> {
-  assertNotBuiltIn({ projectId });
+  assertNotOrchestrator({ projectId });
   for (const task of databaseService.getTasks(projectId)) {
     await deleteTask(task.id, options);
   }
