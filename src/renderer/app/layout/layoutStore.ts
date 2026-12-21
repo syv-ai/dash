@@ -107,8 +107,9 @@ export interface LayoutState {
   inspectorTabsPx: number | undefined;
   /** The list column's share of the split (%) an expanded landing planned,
    *  as wide as the narrow column was: a landing has no motion to carry it
-   *  (`SidebarMotion.listPct`). Null once the person sets the column, the
-   *  next plan runs, or the task sidebar goes. */
+   *  (`SidebarMotion.listPct`). One-shot, as a motion's is: null once the
+   *  column has taken it or the person set another, the next plan runs, or
+   *  the task sidebar goes. */
   landedListPct: number | null;
 }
 
@@ -563,7 +564,7 @@ export function createLayout() {
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
-    /** The person set the list column's width: the landing's is no longer it. */
+    /** The list column took the landing's share, or the person set another. */
     releaseLandedList,
 
     /**

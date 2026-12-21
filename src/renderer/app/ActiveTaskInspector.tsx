@@ -13,7 +13,7 @@ export function ActiveTaskInspector({ railed }: { railed: boolean }) {
   const editor = useEditors((s) => (task ? s.byCwd[task.path] : undefined));
   const expanded = useLayout((s) => s.expanded);
   const motion = useLayout((s) => s.motion);
-  const landedListPct = useLayout((s) => s.landedListPct);
+  const plannedListPct = useLayout((s) => s.motion?.listPct ?? s.landedListPct);
   const isDark = useIsDark();
   // So the editor's Monaco view matches the terminal.
   const terminalTheme = useResolvedTerminalTheme();
@@ -26,8 +26,8 @@ export function ActiveTaskInspector({ railed }: { railed: boolean }) {
       diff={editor?.target ?? null}
       expanded={expanded}
       motion={motion}
-      landedListPct={landedListPct}
-      onListColumnSet={actions.releaseLandedList}
+      plannedListPct={plannedListPct}
+      onPlannedListOver={actions.releaseLandedList}
       terminalTheme={terminalTheme}
       isDark={isDark}
       onViewDiff={(filePath, staged) => {

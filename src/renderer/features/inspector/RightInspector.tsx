@@ -119,10 +119,11 @@ interface RightInspectorProps {
   /** Mid-ease (see `SidebarMotion`): the expanded layout holds, going narrow
    *  included. */
   motion: SidebarMotion | null;
-  /** The list column's share a landed expand planned, which no motion carries. */
-  landedListPct: number | null;
-  /** The person set the list column's width. */
-  onListColumnSet: () => void;
+  /** The list column's share the layout planned (a motion's, or a landed
+   *  expand's), till the column has taken it. */
+  plannedListPct: number | null;
+  /** The planned share is over: the column took it, or the person set another. */
+  onPlannedListOver: () => void;
   terminalTheme: XtermTheme;
   isDark: boolean;
   onViewDiff: (filePath: string, staged: boolean) => void;
@@ -159,8 +160,8 @@ export function RightInspector({
   diff,
   expanded: expandedProp,
   motion,
-  landedListPct,
-  onListColumnSet,
+  plannedListPct,
+  onPlannedListOver,
   terminalTheme,
   isDark,
   onViewDiff,
@@ -290,10 +291,10 @@ export function RightInspector({
   const listPanelRef = treePanel.panelRef;
   const listColumn = useListColumnWidth({
     split,
-    motionPct: motion?.listPct ?? landedListPct ?? undefined,
+    plannedPct: plannedListPct ?? undefined,
     mode: reviewing ? 'review' : 'normal',
     panelRef: listPanelRef,
-    onUserWidth: onListColumnSet,
+    onPlannedWidthOver: onPlannedListOver,
   });
 
   // The view tabs' labels, measured: the list column (narrow, the sidebar)
