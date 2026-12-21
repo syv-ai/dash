@@ -13,8 +13,8 @@ const issue = (over: Partial<IssueDetail> = {}): IssueDetail => ({
   body: 'Steps to reproduce.',
   sections: [],
   comments: [
-    { author: 'bob', createdAt: '2026-12-01T10:00:00Z', body: 'Seen it too.' },
-    { author: 'ada', createdAt: '2026-12-02T09:00:00Z', body: 'On it.' },
+    { id: 'c1', author: 'bob', createdAt: '2026-12-01T10:00:00Z', body: 'Seen it too.' },
+    { id: 'c2', author: 'ada', createdAt: '2026-12-02T09:00:00Z', body: 'On it.' },
   ],
   earlierComments: 0,
   ...over,
@@ -68,7 +68,7 @@ describe('issuePromptContext', () => {
   it('cuts whole comments oldest first to fit, and says so', () => {
     const long = issue({
       comments: [
-        { author: 'bob', createdAt: '2026-12-01T10:00:00Z', body: 'x'.repeat(500) },
+        { id: 'c0', author: 'bob', createdAt: '2026-12-01T10:00:00Z', body: 'x'.repeat(500) },
         ...issue().comments,
       ],
     });

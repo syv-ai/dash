@@ -302,6 +302,7 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
       .filter((c) => !c.isDeleted)
       .map(
         (c): IssueComment => ({
+          id: String(c.id ?? ''),
           author: c.createdBy?.displayName ?? '',
           createdAt: c.createdDate ?? '',
           body: htmlToMarkdown(c.text ?? ''),
@@ -315,6 +316,7 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
 interface RawCommentPage {
   totalCount?: number;
   comments?: Array<{
+    id?: number;
     text?: string;
     createdBy?: { displayName?: string };
     createdDate?: string;

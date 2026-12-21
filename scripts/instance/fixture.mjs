@@ -126,7 +126,7 @@ esac
 /** The file beside the `gh` stub that signs it in (smoke's connectForge.mjs). */
 export const GH_SIGNED_IN_FLAG = 'signed-in';
 
-/** The open issues the `gh` stub lists, as `gh issue view --json …,comments` answers each. */
+/** The open issues the `gh` stub lists, as `gh issue view --json …,comments` words each. */
 export const SMOKE_ISSUES = [
   {
     number: 3,
@@ -137,7 +137,12 @@ export const SMOKE_ISSUES = [
     labels: [{ name: 'bug' }],
     assignees: [{ login: 'smoke' }],
     comments: [
-      { author: { login: 'smoke' }, createdAt: '2026-12-01T10:00:00Z', body: 'A smoke comment.' },
+      {
+        id: 'IC_smoke',
+        author: { login: 'smoke' },
+        createdAt: '2026-12-01T10:00:00Z',
+        body: 'A smoke comment.',
+      },
     ],
   },
   {
@@ -157,12 +162,35 @@ const issueViewCases = SMOKE_ISSUES.map(
   (issue) => `      ${issue.number}) echo ${shellQuote(JSON.stringify(issue))} ;;`,
 ).join('\n');
 
+/** An issue as GitHub's GraphQL API answers Dash's issue detail query. */
+const gqlIssue = ({ labels, assignees, comments, ...issue }) => ({
+  data: {
+    repository: {
+      issue: {
+        ...issue,
+        labels: { nodes: labels },
+        assignees: { nodes: assignees },
+        comments: {
+          totalCount: comments.length,
+          nodes: comments.map((c) => ({ ...c, isMinimized: false })),
+        },
+      },
+    },
+  },
+});
+
+/** The issue detail query's answers by `number=<n>`, one case arm per issue. */
+const issueQueryCases = SMOKE_ISSUES.map(
+  (issue) => `          ${issue.number}) echo ${shellQuote(JSON.stringify(gqlIssue(issue)))} ;;`,
+).join('\n');
+
 /**
  * The GitHub CLI as Dash meets it. With no login (no `signed-in` file beside
  * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
  * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
  * checkout's HEAD, a GraphQL listing finds none, `gh issue list` lists
- * `SMOKE_ISSUES` whatever the search, `gh issue view` reads one of them, and
+ * `SMOKE_ISSUES` whatever the search, `gh issue view` and the GraphQL issue
+ * query read one of them, and
  * the rest exits 0.
  */
 export const GH_STUB = `#!/bin/bash
@@ -175,7 +203,24 @@ case "$1 $2" in
   'pr list')
     printf '[{"number":7,"title":"Smoke PR","url":"https://github.com/dash-smoke/smoke-2/pull/7","state":"OPEN","headRefOid":"%s","statusCheckRollup":[]}]\\n' "$(git rev-parse HEAD 2>/dev/null)" ;;
   'api graphql')
-    echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+    query=''
+    number=''
+    for arg in "$@"; do
+      case "$arg" in
+        query=*) query="$arg" ;;
+        number=*) number="\${arg#number=}" ;;
+      esac
+    done
+    case "$query" in
+      *'issue(number:'*)
+        case "$number" in
+${issueQueryCases}
+          *)
+            echo "GraphQL: Could not resolve to an Issue with the number of $number. (repository.issue)" >&2
+            exit 1 ;;
+        esac ;;
+      *) echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+    esac ;;
   'issue list')
     echo ${shellQuote(JSON.stringify(SMOKE_ISSUES))} ;;
   'issue view')

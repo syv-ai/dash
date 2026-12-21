@@ -28,6 +28,8 @@ export interface IssueSummary extends IssueRef {
 }
 
 export interface IssueComment {
+  /** The forge's id for it: GitHub's node id, Azure DevOps' comment id. */
+  id: string;
   author: string;
   createdAt: string;
   /** Markdown. */

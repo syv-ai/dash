@@ -93,6 +93,15 @@ describe('listIssues', () => {
     });
   });
 
+  it('answers gh printing more than Dash reads as REMOTE, not as an exception', async () => {
+    m.searchGithubIssues.mockRejectedValue(
+      Object.assign(new RangeError('stdout maxBuffer length exceeded'), {
+        code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+      }),
+    );
+    await expect(listIssues(github, '')).rejects.toMatchObject({ code: 'REMOTE' });
+  });
+
   it('answers a refused PAT as UNAUTHORIZED and an unreachable Azure DevOps as REMOTE', async () => {
     m.searchAdoWorkItems.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
     await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });

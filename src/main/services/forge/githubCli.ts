@@ -8,6 +8,7 @@ import {
   type IssueSummary,
 } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
+import { IpcError } from '@main/utils/errors';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
   actionsJobId,
@@ -34,6 +35,24 @@ const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
 
 /** How many of an issue's comments a detail carries: the newest. */
 const COMMENTS_SHOWN = 50;
+
+/** Room for what gh prints of a page of issues or a PR, past execFile's 1 MiB default. */
+const GH_MAX_BUFFER = 16 * 1024 * 1024;
+
+/** An issue with its labels, assignees and newest comments, as `getGithubIssueDetail` reads it. */
+const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      number title state body url
+      labels(first: 100) { nodes { name } }
+      assignees(first: 100) { nodes { login } }
+      comments(last: ${COMMENTS_SHOWN}) {
+        totalCount
+        nodes { id author { login } body createdAt isMinimized }
+      }
+    }
+  }
+}`;
 
 /** Whether `gh` can act for the person (see `getGithubCliStatus`). */
 export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
@@ -135,13 +154,19 @@ async function gh(cwd: string, args: string[]): Promise<unknown> {
       cwd,
       timeout: TIMEOUT_MS,
       env: process.env as Record<string, string>,
-      maxBuffer: 16 * 1024 * 1024,
+      maxBuffer: GH_MAX_BUFFER,
     }));
   } catch (err) {
-    const e = err as { code?: unknown; stderr?: string; stdout?: string; message?: string };
+    const e = err as {
+      code?: unknown;
+      killed?: unknown;
+      stderr?: string;
+      stdout?: string;
+      message?: string;
+    };
     const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
-    // The exit status and stderr stay, for `githubCliFailure` to tell gh's refusal.
-    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr });
+    // The exit status, stderr and a kill at the timeout stay, for `githubCliFailure` to tell gh's refusal.
+    throw Object.assign(new Error(message), { code: e.code, killed: e.killed, stderr: e.stderr });
   }
   return JSON.parse(stdout) as unknown;
 }
@@ -185,6 +210,7 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
     cwd,
     timeout: TIMEOUT_MS,
     env: process.env as Record<string, string>,
+    maxBuffer: GH_MAX_BUFFER,
   });
 
   const raw = JSON.parse(stdout);
@@ -216,32 +242,65 @@ export function githubIssueSummary(issue: GithubIssue): IssueSummary {
   };
 }
 
-/** An issue with its body and newest comments, oldest first. */
+/** An issue with its body and newest comments, oldest first, minimized ones left out. */
 export async function getGithubIssueDetail(cwd: string, number: number): Promise<IssueDetail> {
-  const { stdout } = await execFileAsync(
-    'gh',
-    ['issue', 'view', String(number), '--json', `${ISSUE_FIELDS},comments`],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
-  const raw = JSON.parse(stdout) as Record<string, unknown>;
-  const issue = mapIssue(raw);
-  const comments = Array.isArray(raw.comments) ? raw.comments.map(githubComment) : [];
-  const shown = comments.slice(-COMMENTS_SHOWN);
+  // GraphQL, not `gh issue view --json comments`, which pages in every comment
+  // of a long thread, past any buffer.
+  const data = await ghGql(cwd, ISSUE_DETAIL_QUERY, { owner: '{owner}', repo: '{repo}', number });
+  const raw = (data.repository as { issue?: RawGqlIssue | null } | null | undefined)?.issue;
+  if (!raw) throw new IpcError(`Issue #${number} not found`, 'NOT_FOUND');
+  const issue = mapIssue({
+    ...raw,
+    labels: (raw.labels?.nodes ?? []).filter(Boolean),
+    assignees: (raw.assignees?.nodes ?? []).filter(Boolean),
+  });
+  const page = (raw.comments?.nodes ?? []).filter((c): c is RawGqlComment => !!c);
   return {
     ...githubIssueSummary(issue),
     body: issue.body ?? '',
     sections: [],
-    comments: shown,
-    earlierComments: comments.length - shown.length,
+    comments: page.filter((c) => !c.isMinimized).map(githubComment),
+    earlierComments: Math.max(0, (raw.comments?.totalCount ?? page.length) - page.length),
   };
 }
 
-function githubComment(raw: {
-  author?: { login?: string };
-  createdAt?: string;
+interface RawGqlComment {
+  id?: string;
+  author?: { login?: string } | null;
   body?: string;
-}): IssueComment {
-  return { author: raw.author?.login ?? '', createdAt: raw.createdAt ?? '', body: raw.body ?? '' };
+  createdAt?: string;
+  isMinimized?: boolean;
+}
+
+interface RawGqlIssue extends Record<string, unknown> {
+  labels?: { nodes?: ({ name?: string } | null)[] };
+  assignees?: { nodes?: ({ login?: string } | null)[] };
+  comments?: { totalCount?: number; nodes?: (RawGqlComment | null)[] };
+}
+
+function githubComment(raw: RawGqlComment): IssueComment {
+  return {
+    id: raw.id ?? '',
+    author: raw.author?.login ?? '',
+    createdAt: raw.createdAt ?? '',
+    body: withoutHtmlComments(raw.body ?? ''),
+  };
+}
+
+/** `text` without its HTML comments, which GitHub shows as nothing (an issue
+ *  template's guidance, a hidden note), so a prompt never carries text the
+ *  person couldn't see. An unclosed one hides the rest, as it can on GitHub. */
+function withoutHtmlComments(text: string): string {
+  let kept = '';
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf('<!--', from);
+    if (open === -1) return kept + text.slice(from);
+    kept += text.slice(from, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close === -1) return kept;
+    from = close + 3;
+  }
 }
 
 /** Every PR from `branch`, in any state, with CI status on open ones. */
@@ -469,7 +528,7 @@ function mapIssue(raw: Record<string, unknown>): GithubIssue {
     title: raw.title as string,
     labels,
     state: raw.state as string,
-    body: raw.body as string,
+    body: withoutHtmlComments((raw.body as string | undefined) ?? ''),
     url: raw.url as string,
     assignees,
   };
