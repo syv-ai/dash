@@ -41,7 +41,9 @@ export async function refreshProjectGit(project: Project): Promise<void> {
     const git = await ipc().invoke('git:detect', project.path);
     const info = git.success ? git.data : null;
     const saved = await ipc().invoke('project:save', {
-      ...project,
+      id: project.id,
+      name: project.name,
+      path: project.path,
       isGitRepo: info?.isGitRepo ?? true,
       gitRemote: info?.remote ?? null,
       gitBranch: info?.branch ?? null,
@@ -61,7 +63,7 @@ export async function refreshProjectGit(project: Project): Promise<void> {
  *  main refused, which a toast has said. */
 export async function renameProject(project: Project, name: string): Promise<boolean> {
   try {
-    await request('project:save', { ...project, name });
+    await request('project:save', { id: project.id, name, path: project.path });
   } catch (error) {
     toast.failure('Couldn’t rename the project', error);
     return false;

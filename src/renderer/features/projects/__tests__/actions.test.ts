@@ -47,7 +47,13 @@ describe('addProjectFolder', () => {
 });
 
 describe('refreshProjectGit', () => {
-  const project = { id: 'p1', name: 'app', path: '/code/app', isGitRepo: false } as Project;
+  const project = {
+    id: 'p1',
+    name: 'app',
+    path: '/code/app',
+    isGitRepo: false,
+    baseRef: 'origin/old',
+  } as Project;
 
   it('saves the project as a git repo when detection fails, then reloads the list', async () => {
     const api = makeElectronApiMock({
@@ -57,7 +63,9 @@ describe('refreshProjectGit', () => {
     vi.stubGlobal('window', { electronAPI: api });
     await refreshProjectGit(project);
     expect(api['project:save']).toHaveBeenCalledWith({
-      ...project,
+      id: 'p1',
+      name: 'app',
+      path: '/code/app',
       isGitRepo: true,
       gitRemote: null,
       gitBranch: null,
@@ -89,6 +97,14 @@ describe('renameProject', () => {
     await expect(renameProject(project, 'App')).resolves.toBe(true);
     expect(loadProjects).toHaveBeenCalledOnce();
     expect(toast.failure).not.toHaveBeenCalled();
+  });
+
+  it("sends only the name, so a git field main changed since the list loaded isn't written back", async () => {
+    const save = vi.fn(() => Promise.resolve({ success: true, data: { id: 'p1' } }));
+    vi.stubGlobal('window', { electronAPI: makeElectronApiMock({ 'project:save': save }) });
+    const stale = { ...project, isGitRepo: false, gitRemote: null, gitBranch: null };
+    await renameProject(stale, 'App');
+    expect(save).toHaveBeenCalledWith({ id: 'p1', name: 'App', path: '/code/app' });
   });
 
   it('says why in a toast when main refuses, and reloads nothing', async () => {
