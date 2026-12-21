@@ -33,7 +33,7 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
-import { isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import { assertNotOrchestrator } from '@main/utils/orchestratorRows';
 import {
@@ -60,6 +60,23 @@ export type CreateTaskRunOptions = {
   id?: string;
 };
 
+/**
+ * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
+ * Dash access and its protection, and it never skips permission prompts,
+ * since its tools reach every project.
+ */
+function orchestratorRefusal(
+  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
+): string | null {
+  if (settings.dashAccess === false || settings.protected === false) {
+    return "Dash's orchestrator keeps Dash access and its protection";
+  }
+  if (settings.permissionMode === 'bypassPermissions') {
+    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
+  }
+  return null;
+}
+
 /** The line an API-created task's first message starts with. */
 export const UNATTENDED_INSTRUCTION =
   "You were started by an orchestrator and may be running unattended. Don't use AskUserQuestion; state your assumptions and continue. Messages may reach you from an orchestrator through Dash, headed [Message from … via Dash …]: your last message of the turn one starts is read as your reply, so answer there; no need to SendMessage.";
@@ -85,6 +102,14 @@ export async function createTask(
 ): Promise<CreateTaskResult> {
   const project = databaseService.getProject(input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
+  if (isOrchestratorProject(project.id)) {
+    // Its one task is made at boot (ensureOrchestratorTask); the project takes no other.
+    if (opts.source !== 'builtin') {
+      throw new IpcError("Dash's orchestrator's project holds only the orchestrator", 'VALIDATION');
+    }
+    const refusal = orchestratorRefusal(input);
+    if (refusal) throw new IpcError(refusal, 'VALIDATION');
+  }
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -251,9 +276,8 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
-  if (isOrchestratorTask(id) && (patch.dashAccess === false || patch.protected === false)) {
-    throw new IpcError("Dash's orchestrator keeps Dash access and its protection", 'VALIDATION');
-  }
+  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
+  if (refusal) throw new IpcError(refusal, 'VALIDATION');
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');
   databaseService.updateTask(id, patch);
