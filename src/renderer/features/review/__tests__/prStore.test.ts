@@ -119,22 +119,6 @@ describe('branchPrs', () => {
     expect(branchPrs.get('t1')).toMatchObject({ status: 'error', stale: true });
     expect(branchPrs.get('t1').data?.current).toEqual([pr(7, { state: 'merged' })]);
   });
-
-  it('keeps the checks a PR last read at the same head through a read that could not, until one can', async () => {
-    const at = (headSha: string, ci: PullRequestInfo['ci']) => ok([pr(7, { headSha, ci })]);
-    api['pr:forCheckout'] = vi
-      .fn()
-      .mockResolvedValueOnce(at('h1', 'passing'))
-      .mockResolvedValueOnce(at('h1', 'unknown'))
-      .mockResolvedValueOnce(at('h1', 'failing'))
-      .mockResolvedValueOnce(at('h2', 'unknown'));
-    const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
-    const ci = async () => (await branchPrs.refresh('t1')).all[0]?.ci;
-    expect(await ci()).toBe('passing');
-    expect(await ci()).toBe('passing');
-    expect(await ci()).toBe('failing');
-    expect(await ci()).toBe('unknown');
-  });
 });
 
 describe('prCheckouts', () => {

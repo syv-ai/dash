@@ -97,6 +97,7 @@ export function Badges() {
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
         <PrBadge prs={[PR_UNREAD]} />
+        <PrBadge prs={[PR_UNREAD]} variant="icon" />
       </Line>
       {/* Where the PR label and the details' PRs show, for each fix the
           person can make (`BranchPrLabel`): an Azure DevOps project with a

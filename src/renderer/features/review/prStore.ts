@@ -19,7 +19,6 @@ import type {
   PrDetails,
   PrRef,
   PrReview,
-  PullRequestInfo,
   RelevantPr,
   RelevantPrs,
 } from '@shared/pr';
@@ -77,27 +76,14 @@ const NO_PRS: BranchPrs = { current: [], all: [] };
 const connectionNeeded = (reply: IpcResponse<unknown>): ConnectionNeeded | null =>
   reply.success ? null : connectionNeededFor(reply.code);
 
-/** `prs`, each whose checks couldn't be read keeping the state `before` read at the same
- *  head: a failed read says nothing new, while a moved head's checks are others. */
-function keepReadCi(
-  prs: PullRequestInfo[],
-  before: readonly PullRequestInfo[] | undefined,
-): PullRequestInfo[] {
-  return prs.map((pr) => {
-    if (pr.ci !== 'unknown' || !pr.headSha) return pr;
-    const read = before?.find((b) => b.number === pr.number && b.headSha === pr.headSha);
-    return read && read.ci !== 'unknown' ? { ...pr, ci: read.ci } : pr;
-  });
-}
-
-async function branchPrsAt(target: PrDetectionTarget, before?: BranchPrs): Promise<BranchPrs> {
+async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   const reply = await ipc().invoke('pr:forCheckout', {
     projectId: target.projectId,
     cwd: target.cwd,
   });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
-  const all = keepReadCi(unwrap(reply), before?.all);
+  const all = unwrap(reply);
   return { current: all.filter((p) => p.current), all };
 }
 
@@ -133,7 +119,7 @@ export const branchPrs: Resource<string, BranchPrs> = createResource({
     if (selectActiveTask(useProjects.getState())?.id !== taskId) {
       void useGit.getState().readBranch(taskId, target.cwd);
     }
-    return branchPrsAt(target, branchPrs.get(taskId).data);
+    return branchPrsAt(target);
   },
 });
 

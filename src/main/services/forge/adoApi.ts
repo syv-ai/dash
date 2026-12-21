@@ -267,8 +267,8 @@ const credentialRefused = (err: unknown): boolean =>
  *   part left out could be the failing check; a refused credential on either part is the
  *   failure it gives. For the checks as one state (a PR listing's `ci`, `unknown` then) and
  *   Fix CI, which then says it couldn't fetch them.
- * - `partial`: what could be read, a failed part left out. For a PR's details, which list
- *   each check.
+ * - `partial`: what could be read, a failed part left out. For a PR's details and a list row,
+ *   which have no last state to fall back on.
  */
 export type AdoChecksRead = 'whole' | 'partial';
 

@@ -112,14 +112,23 @@ describe('the ADO forge', () => {
     ]);
   });
 
-  it("fails a branch's listing as UNAUTHORIZED when an open PR's checks refuse the PAT", async () => {
-    const { d } = deps({ pullrequests: { value: [listed()] } });
-    d.checks = async () => {
-      throw new AdoRequestError('HTTP 401', 401, 'application/json');
+  describe("when an open PR's checks are refused", () => {
+    const refusing = (status: number, contentType = 'application/json') => {
+      const { d } = deps({ pullrequests: { value: [listed()] } });
+      d.checks = async () => {
+        throw new AdoRequestError(`HTTP ${status}`, status, contentType);
+      };
+      return makeAdoProvider(d).prsFrom(ctx, 'feature/x');
     };
-    await expect(makeAdoProvider(d).prsFrom(ctx, 'feature/x')).rejects.toThrow(
-      AdoUnauthorizedError,
-    );
+
+    it('fails the listing as UNAUTHORIZED on a refused PAT or the sign-in page', async () => {
+      await expect(refusing(401)).rejects.toThrow(AdoUnauthorizedError);
+      await expect(refusing(403, 'text/html; charset=utf-8')).rejects.toThrow(AdoUnauthorizedError);
+    });
+
+    it('lists the PR with its CI unknown on a JSON 403, a refusal of that one read', async () => {
+      expect((await refusing(403))[0]?.ci).toBe('unknown');
+    });
   });
 
   describe('with checks only partly readable', () => {
@@ -142,12 +151,12 @@ describe('the ADO forge', () => {
       return makeAdoProvider(d);
     };
 
-    it("lists what could be read in a PR's details", async () => {
+    it("lists what could be read in a PR's details and its list row", async () => {
       expect((await partly().details(ctx, 7)).checks).toEqual([lint]);
+      expect((await partly().list(ctx))[0]?.ci).toBe('failing');
     });
 
-    it("says the CI is unknown on its list row and in its branch's listing", async () => {
-      expect((await partly().list(ctx))[0]?.ci).toBe('unknown');
+    it("says the CI is unknown in its branch's listing", async () => {
       expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
     });
 

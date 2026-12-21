@@ -18,26 +18,29 @@ const pr = (ci: PullRequestInfo['ci']): PullRequestInfo => ({
 });
 const row = (ci: PullRequestInfo['ci']) =>
   renderToStaticMarkup(createElement(PrRow, { pr: pr(ci), taskId: 't1' }));
-const pill = (ci: PullRequestInfo['ci']) =>
-  renderToStaticMarkup(createElement(PrBadge, { prs: [pr(ci)], taskId: 't1' }));
+const badge = (ci: PullRequestInfo['ci'], variant?: 'pill' | 'icon' | 'button') =>
+  renderToStaticMarkup(createElement(PrBadge, { prs: [pr(ci)], taskId: 't1', variant }));
 
 describe('a PR whose checks couldn’t be read', () => {
-  it('says so in neutral ink, with its icon in its open state’s colour and no Fix CI', () => {
+  it('says so in words, in no state’s colour, with no Fix CI', () => {
     const html = row('unknown');
-    expect(html).toContain('text-ink-2">open, checks couldn&#x27;t be read</span>');
+    expect(html).toContain('open, checks couldn&#x27;t be read');
     expect(html).not.toMatch(/state-fail|state-work/);
-    expect(html).toContain('text-state-idle');
     expect(html).not.toContain('Fix CI');
   });
 
-  it('keeps its pill still and uncoloured by checks, as one with none', () => {
-    expect(pill('unknown')).toBe(pill(null));
-    expect(pill('pending')).toContain('animate-breathe');
+  it('reads apart from a PR with no checks on every badge, still and in no state’s colour', () => {
+    for (const variant of ['pill', 'icon', 'button'] as const) {
+      const unread = badge('unknown', variant);
+      expect(unread).not.toBe(badge(null, variant));
+      expect(unread).not.toMatch(/state-fail|state-work|animate-breathe/);
+    }
   });
 
   it('reads apart from failing checks, which offer Fix CI', () => {
     const html = row('failing');
-    expect(html).toContain('text-state-fail">open, checks failing</span>');
+    expect(html).toContain('open, checks failing');
+    expect(html).toContain('state-fail');
     expect(html).toContain('Fix CI for #7');
   });
 });
