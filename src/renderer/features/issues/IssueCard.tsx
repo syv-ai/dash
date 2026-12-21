@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  CardHead,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -45,8 +46,8 @@ export interface IssueCardActions {
 /**
  * One issue or work item in the Issues view: its state, title, `#id` (a link
  * to the forge), labels and who it is assigned to, and a menu of what to do
- * with it. Its title is the row: a press shows its text and comments under
- * it, read as it first opens.
+ * with it. Its head is the row: a press shows its text and comments under
+ * it, read again each time it opens.
  */
 export function IssueCard({
   issue,
@@ -56,6 +57,7 @@ export function IssueCard({
   expanded,
   onToggle,
   actions,
+  adding,
 }: {
   issue: IssueRow;
   projectId: string;
@@ -64,21 +66,21 @@ export function IssueCard({
   expanded: boolean;
   onToggle: () => void;
   actions: IssueCardActions;
+  /** Its text is on its way into the prompt (`addIssueToPrompt`). */
+  adding: boolean;
 }) {
   const text = useResource(issueDetail, expanded ? { projectId, id: issue.id } : null);
-  // Its text, once read, is the freshest word on its state and people.
-  const shown: IssueRow = text.data ? { ...text.data, linked: issue.linked } : issue;
-  const forge = providerName(shown.provider);
+  const forge = providerName(issue.provider);
   const meta = [
-    shown.kind && shown.state ? `${shown.kind} · ${shown.state}` : null,
-    shown.assignees.length > 0 ? `Assigned to ${shown.assignees.join(', ')}` : null,
+    issue.kind && issue.state ? `${issue.kind} · ${issue.state}` : null,
+    issue.assignees.length > 0 ? `Assigned to ${issue.assignees.join(', ')}` : null,
   ].filter(Boolean);
   return (
-    <Card padding="none" interactive className="shrink-0">
-      <div className="grid gap-2.5 px-4 py-3.5">
-        <div className="grid gap-1">
+    <Card padding="none" className="shrink-0">
+      <CardHead>
+        <div className="grid gap-1 px-4 py-3.5">
           <div className="flex items-start gap-2">
-            <StateMark issue={shown} words={words} />
+            <StateMark issue={issue} words={words} />
             <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
               <Button
                 variant="bare"
@@ -88,19 +90,19 @@ export function IssueCard({
                 onClick={onToggle}
                 {...row}
               >
-                {shown.title}
+                {issue.title}
               </Button>
             </h3>
-            <IssueMenu url={shown.url} forge={forge} actions={actions} />
+            <IssueMenu url={issue.url} forge={forge} actions={actions} adding={adding} />
           </div>
           <div className="flex flex-wrap items-center gap-2 pl-5.5">
             <span className="type-label tabular-nums">
-              <TextLink href={shown.url} title={`Open on ${forge}`}>
-                #{shown.id}
+              <TextLink href={issue.url} title={`Open on ${forge}`}>
+                #{issue.id}
               </TextLink>
             </span>
-            {shown.linked && <Badge size="sm">Linked</Badge>}
-            {shown.labels.slice(0, MAX_LABELS).map((label) => (
+            {issue.linked && <Badge size="sm">Linked</Badge>}
+            {issue.labels.slice(0, MAX_LABELS).map((label) => (
               <Badge key={label} size="sm">
                 {label}
               </Badge>
@@ -108,21 +110,22 @@ export function IssueCard({
           </div>
           {meta.length > 0 && <p className="type-caption pl-5.5">{meta.join(' · ')}</p>}
         </div>
-        {expanded && (
-          <div className="type-body animate-fade-in grid gap-3 border-t border-line pt-2.5">
-            {text.data ? (
-              <IssueText detail={text.data} forge={forge} />
-            ) : text.status === 'error' ? (
-              <p className="type-caption">Couldn't read it: {errorText(text.error)}</p>
-            ) : (
-              <div className="grid gap-1.5" role="status" aria-label="Reading">
-                <Skeleton className="h-3.5 w-11/12" />
-                <Skeleton className="h-3.5 w-3/4" />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      </CardHead>
+      {expanded && (
+        // Outside the head, which a press toggles: its text selects and copies.
+        <div className="type-body animate-fade-in mx-4 grid gap-3 border-t border-line pt-2.5 pb-3.5">
+          {text.data ? (
+            <IssueText detail={text.data} forge={forge} />
+          ) : text.status === 'error' ? (
+            <p className="type-caption">Could not read it: {errorText(text.error)}</p>
+          ) : (
+            <div className="grid gap-1.5" role="status" aria-label="Reading">
+              <Skeleton className="h-3.5 w-11/12" />
+              <Skeleton className="h-3.5 w-3/4" />
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -145,10 +148,12 @@ function IssueMenu({
   url,
   forge,
   actions,
+  adding,
 }: {
   url: string;
   forge: string;
   actions: IssueCardActions;
+  adding: boolean;
 }) {
   return (
     <DropdownMenu>
@@ -162,9 +167,9 @@ function IssueMenu({
           <Hash {...icon} />
           Reference in prompt
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={actions.addToPrompt}>
+        <DropdownMenuItem disabled={adding} onSelect={actions.addToPrompt}>
           <TextQuote {...icon} />
-          Add to prompt
+          {adding ? 'Adding to prompt…' : 'Add to prompt'}
         </DropdownMenuItem>
         {actions.link && (
           <DropdownMenuItem onSelect={actions.link}>
@@ -209,7 +214,7 @@ function IssueText({ detail, forge }: { detail: IssueDetail; forge: string }) {
             </p>
           )}
           {detail.comments.map((comment) => (
-            <div key={`${comment.author}\0${comment.createdAt}`} className="grid gap-0.5">
+            <div key={comment.id} className="grid gap-0.5">
               <p className="type-caption">
                 {comment.author} · {ago(comment.createdAt, now, 'long')}
               </p>

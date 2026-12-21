@@ -22,7 +22,14 @@ import {
   type IssueRow,
   type IssueWords,
 } from './issueRows';
-import { expandedIssues, issueList, refreshIssues, toggleIssue, useIssueRows } from './issueStore';
+import {
+  addingIssues,
+  expandedIssues,
+  issueList,
+  refreshIssues,
+  toggleIssue,
+  useIssueRows,
+} from './issueStore';
 
 const rowKey = (row: Pick<IssueRow, 'id'>) => String(row.id);
 
@@ -61,6 +68,7 @@ export function IssuesView({
   );
   const rows = useMemo(() => [...groups.linked, ...groups.listed], [groups]);
   const expanded = useIssueRows(useShallow((s) => expandedIssues(s, task.id)));
+  const adding = useIssueRows(useShallow((s) => addingIssues(s, task.id)));
   const nodes = useMemo(
     () => rows.map((row) => ({ key: rowKey(row), depth: 0, focusable: true, label: row.title })),
     [rows],
@@ -82,6 +90,7 @@ export function IssuesView({
         words={words}
         row={roving.rowProps(rowKey(row))}
         expanded={expanded.includes(row.id)}
+        adding={adding.includes(row.id)}
         onToggle={() => toggleIssue(task.id, row.id)}
         actions={{
           reference: () => void referenceIssue(task, row),

@@ -1,7 +1,7 @@
 /**
  * What Dash has read of a project's issues or work items, each a resource.
  * Nothing polls: the Issues view lists them as it shows, as its search
- * settles and on its refresh; an item's text as its row first expands.
+ * settles and on its refresh; an item's text each time its row expands.
  *
  * | resource      | key             | from main    |
  * | `issueList`   | project, query  | `issue:list` |
@@ -55,10 +55,12 @@ export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
 export const issueDetail: Resource<IssueKey, IssueDetail> = createResource({
   name: 'issueDetail',
   key: ({ projectId, id }) => `${projectId}\0${id}`,
+  // Read again each time its row expands, the text last read staying meanwhile.
+  staleMs: 0,
   fetch: (key) => request('issue:get', key),
 });
 
-/** An item's text, read now if Dash has none: a fetch superseded meanwhile (a refresh) is joined anew. */
+/** An item's text, read now (or joining the read under way): a fetch superseded meanwhile (a refresh) is joined anew. */
 export async function issueText(key: IssueKey): Promise<IssueDetail> {
   try {
     return await issueDetail.ensure(key);
@@ -95,13 +97,17 @@ export const installIssueForgeLists = (): Unsubscribe =>
     },
   });
 
+type IdsByTask = Readonly<Record<string, readonly number[]>>;
+
 interface IssueRowsState {
   /** Per task, the items whose rows show their text, by id. The view's only
    *  while it shows, so kept here: a view switch unmounts it. */
-  expanded: Readonly<Record<string, readonly number[]>>;
+  expanded: IdsByTask;
+  /** Per task, the items whose text is on its way into its prompt, by id. */
+  adding: IdsByTask;
 }
 
-export const useIssueRows = create<IssueRowsState>(() => ({ expanded: {} }));
+export const useIssueRows = create<IssueRowsState>(() => ({ expanded: {}, adding: {} }));
 
 const NONE: readonly number[] = [];
 
@@ -109,11 +115,25 @@ const NONE: readonly number[] = [];
 export const expandedIssues = (s: IssueRowsState, taskId: string): readonly number[] =>
   s.expanded[taskId] ?? NONE;
 
+/** The ids of the items whose text is on its way into the task's prompt. */
+export const addingIssues = (s: IssueRowsState, taskId: string): readonly number[] =>
+  s.adding[taskId] ?? NONE;
+
+/** `ids` with `id` in it, or out of it. */
+const withId = (ids: readonly number[], id: number, on: boolean): readonly number[] =>
+  on ? [...ids.filter((i) => i !== id), id] : ids.filter((i) => i !== id);
+
 /** Show or hide an item's text in the task's view. */
 export function toggleIssue(taskId: string, id: number): void {
   useIssueRows.setState((s) => {
     const shown = expandedIssues(s, taskId);
-    const next = shown.includes(id) ? shown.filter((i) => i !== id) : [...shown, id];
-    return { expanded: { ...s.expanded, [taskId]: next } };
+    return { expanded: { ...s.expanded, [taskId]: withId(shown, id, !shown.includes(id)) } };
   });
+}
+
+/** Mark an item's text as on its way into the task's prompt, or there (or failed). */
+export function markAdding(taskId: string, id: number, on: boolean): void {
+  useIssueRows.setState((s) => ({
+    adding: { ...s.adding, [taskId]: withId(addingIssues(s, taskId), id, on) },
+  }));
 }

@@ -1,16 +1,23 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 
+/** The look of what a `stretched` Button acts for: a press anywhere but its
+ *  own controls is the button's, with a hover tint that is an inset shadow
+ *  at rest in transparent, so only its colour changes and fades in. */
+const acted = [
+  'stretch-host',
+  'inset-shadow-fill inset-shadow-transparent transition-shadow duration-quick ease-settle hover:inset-shadow-hover',
+];
+
 /**
  * A raised sheet that sets one item apart from the surface it sits on (a
  * comment thread in a list); `elevated` for one drawn over other content,
  * `surface="well"` for one set back from the rest (an archived task).
  * A card takes no press of its own: `interactive`'s one `stretched` Button
  * inside is the card's action, so a press anywhere on it but its own
- * controls is that button's. Its hover tint
- * is an inset shadow there at rest in transparent, so only its colour
- * changes: it fades in, beside `elevated`'s shadow too, and a raised card
- * never darkens to what is under it.
+ * controls is that button's (`CardHead` for only a part of it). Its hover
+ * tint fades in beside `elevated`'s shadow too, and a raised card never
+ * darkens to what is under it.
  */
 export function Card({
   elevated = false,
@@ -32,13 +39,23 @@ export function Card({
         surface === 'raised' ? 'bg-raised' : 'bg-well',
         elevated && 'shadow-raised',
         padding === 'md' && 'p-5',
-        interactive && [
-          'stretch-host',
-          'inset-shadow-fill inset-shadow-transparent transition-shadow duration-quick ease-settle hover:inset-shadow-hover',
-        ],
+        interactive && acted,
         className,
       )}
       {...props}
     />
   );
+}
+
+/**
+ * The part of a card one `stretched` Button inside acts for, as `Card`'s
+ * `interactive` is for all of it: its head, where what follows it (an
+ * item's text shown under its title) keeps the pointer, to select and copy.
+ * Rounded as the card at its top, and at its bottom while nothing follows.
+ */
+export function CardHead({
+  className,
+  ...props
+}: Omit<React.ComponentProps<'div'>, 'onClick' | 'onMouseDown' | 'onPointerDown'>) {
+  return <div className={cn('rounded-t-xl last:rounded-b-xl', acted, className)} {...props} />;
 }

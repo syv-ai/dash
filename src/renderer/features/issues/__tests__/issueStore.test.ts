@@ -33,8 +33,15 @@ const { useProjects, checkForgeAgain, forgeConnectionChanged } =
   await import('@renderer/state/projects');
 const { runInit } = await import('@renderer/platform');
 const { issuesModule } = await import('../module');
-const { issueDetail, issueList, refreshIssues, toggleIssue, useIssueRows, expandedIssues } =
-  await import('../issueStore');
+const {
+  addingIssues,
+  issueDetail,
+  issueList,
+  refreshIssues,
+  toggleIssue,
+  useIssueRows,
+  expandedIssues,
+} = await import('../issueStore');
 const { addIssueToPrompt, linkIssue, referenceIssue } = await import('../issueActions');
 
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
@@ -113,6 +120,23 @@ describe('issueList', () => {
   });
 });
 
+describe('issueDetail', () => {
+  it('is read again each time its row expands, the text last read staying meanwhile', async () => {
+    api['issue:get'] = vi.fn(() => ok(detail));
+    const key = { projectId: 'p1', id: 3 };
+    issueDetail.subscribe(key, () => {})();
+    await settle();
+    let answer!: (v: unknown) => void;
+    api['issue:get'] = vi.fn(() => new Promise((r) => (answer = r)));
+    stops.push(issueDetail.subscribe(key, () => {}));
+    expect(api['issue:get']).toHaveBeenCalledTimes(1);
+    expect(issueDetail.get(key).data).toEqual(detail);
+    answer({ success: true, data: { ...detail, state: 'Closed' } });
+    await settle();
+    expect(issueDetail.get(key).data?.state).toBe('Closed');
+  });
+});
+
 describe('kept in step with the forge connection', () => {
   it('once gh is signed in, the Check again of any view lists the issues', async () => {
     await shown(() => fail('GH_SIGNED_OUT'));
@@ -187,6 +211,19 @@ describe('card actions', () => {
     const [, text] = h.typeIntoTask.mock.calls[0]!;
     expect(text).toContain('Issue #3: Crash on start');
     expect(text).toContain('It crashes.');
+  });
+
+  it('Add to prompt once per task and item at a time: a press while one is on its way does nothing', async () => {
+    let answer!: (v: unknown) => void;
+    api['issue:get'] = vi.fn(() => new Promise((r) => (answer = r)));
+    const first = addIssueToPrompt(task, three);
+    await addIssueToPrompt(task, three);
+    expect(addingIssues(useIssueRows.getState(), 't1')).toEqual([3]);
+    answer({ success: true, data: detail });
+    await first;
+    expect(api['issue:get']).toHaveBeenCalledTimes(1);
+    expect(h.typeIntoTask).toHaveBeenCalledTimes(1);
+    expect(addingIssues(useIssueRows.getState(), 't1')).toEqual([]);
   });
 
   it('Add to prompt types nothing and says why when the text cannot be read', async () => {

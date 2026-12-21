@@ -12,7 +12,7 @@ export {
 export { Avatar } from './avatar';
 export { Badge, BadgeButton, badgeVariants } from './badge';
 export { Button } from './button';
-export { Card } from './card';
+export { Card, CardHead } from './card';
 export { Checkbox, CheckboxMark } from './checkbox';
 export { Code } from './code';
 export {
