@@ -143,14 +143,23 @@ describe('DatabaseService.initialize', () => {
 describe("DatabaseService and the orchestrator's built-in project", () => {
   const builtIn = { id: ORCHESTRATOR_PROJECT_ID, name: 'Orchestrator', path: '/data/orchestrator' };
 
-  it('lists, watches and counts only the projects the person added, yet reads it by id or path', () => {
+  it('lists and git-watches only the projects the person added, yet reads it by id or path', () => {
     database.saveProject({ ...builtIn, isGitRepo: false });
     database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
     expect(database.getListedProjects().map((p) => p.id)).toEqual(['p1']);
-    expect(calls.filter((c) => c.includes(ORCHESTRATOR_PROJECT_ID))).toEqual([]);
+    expect(
+      calls.filter((c) => c.startsWith('presence:') && c.includes(ORCHESTRATOR_PROJECT_ID)),
+    ).toEqual([]);
     expect(database.getProject(ORCHESTRATOR_PROJECT_ID)).toMatchObject(builtIn);
     expect(database.getProjectAt('/data/orchestrator')?.id).toBe(ORCHESTRATOR_PROJECT_ID);
     expect(database.getProjectAt('/data')).toBeUndefined();
+  });
+
+  it('watches its memory folder beside the listed projects, so its Memories pane hears of a change', () => {
+    database.saveProject({ ...builtIn, isGitRepo: false });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    expect(calls).toContain(`memory:${ORCHESTRATOR_PROJECT_ID},p1`);
+    expect(database.getAllProjects().map((p) => p.id)).toEqual([ORCHESTRATOR_PROJECT_ID, 'p1']);
   });
 
   it('refuses a project in its folder or inside it, but lets it be saved again', () => {

@@ -191,7 +191,7 @@ export class DatabaseService {
   /**
    * The projects the person added, archived ones too: every project but the
    * orchestrator's built-in one, which is left out here so that no list shows
-   * it, no watcher follows its folder, no count includes it and adding a
+   * it, no git or ports watcher follows its folder, no count includes it and adding a
    * project by path never finds it. A by-id or by-path read (`getProject`,
    * `getProjectAt`) still finds it.
    */
@@ -199,6 +199,14 @@ export class DatabaseService {
     const db = getDb();
     const rows = db.select().from(projects).where(ne(projects.id, ORCHESTRATOR_PROJECT_ID)).all();
     return rows.map(mapProject);
+  }
+
+  /**
+   * Every project, the built-in one too: for what follows each folder Claude
+   * Code keeps memory for, the orchestrator's included. No list reads it.
+   */
+  getAllProjects(): Project[] {
+    return getDb().select().from(projects).all().map(mapProject);
   }
 
   /** Any project by id, the built-in one too. */
@@ -255,7 +263,7 @@ export class DatabaseService {
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.
-    this.watches.syncMemoryWatches(this.getListedProjects());
+    this.watches.syncMemoryWatches(this.getAllProjects());
     this.watches.syncGitPresenceWatches(this.getListedProjects());
     return mapProject(rows[0]!);
   }
@@ -270,7 +278,7 @@ export class DatabaseService {
       this.unreadableEnv.delete(row.id);
     }
     db.delete(projects).where(eq(projects.id, id)).run();
-    this.watches.syncMemoryWatches(this.getListedProjects());
+    this.watches.syncMemoryWatches(this.getAllProjects());
     this.watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
