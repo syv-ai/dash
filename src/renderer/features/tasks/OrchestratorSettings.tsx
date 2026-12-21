@@ -80,11 +80,13 @@ export function OrchestratorSettings({ task }: { task: Task }) {
   return (
     <>
       <ModelPicker
+        aria-label="Orchestrator model"
         value={task.model}
         onChange={(to) => void applySessionSetting(task, { setting: 'model', to })}
         helperText={sessionModelNote(task.model, liveModel)}
       />
       <PermissionModePicker
+        aria-label="Orchestrator permission mode"
         value={task.permissionMode}
         onChange={(to) => void applySessionSetting(task, { setting: 'permissionMode', to })}
         helperText={sessionModeNote(task.permissionMode, sessionMode)}

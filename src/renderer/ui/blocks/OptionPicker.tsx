@@ -20,8 +20,9 @@ export function OptionPicker<T extends string>({
   note,
   width = 'md',
   onChange,
+  'aria-label': name = label,
 }: {
-  /** The row's name and the select's accessible name. */
+  /** The row's name and, unless `aria-label` says otherwise, the select's accessible name. */
   label: string;
   /** The icon of every option that brings none of its own. */
   icon?: LucideIcon;
@@ -31,6 +32,9 @@ export function OptionPicker<T extends string>({
   note?: React.ReactNode;
   width?: PickerWidth;
   onChange: (value: T) => void;
+  /** The select's name where another picker on the page shares the label: it
+   *  says whose the setting is, the label in it. */
+  'aria-label'?: string;
 }) {
   const shown = icon ? options.map((o) => (o.icon ? o : { ...o, icon })) : options;
   return (
@@ -40,7 +44,7 @@ export function OptionPicker<T extends string>({
       note={note}
       control={
         <div className={WIDTHS[width]}>
-          <Select<T> aria-label={label} value={value} onValueChange={onChange} options={shown} />
+          <Select<T> aria-label={name} value={value} onValueChange={onChange} options={shown} />
         </div>
       }
     />

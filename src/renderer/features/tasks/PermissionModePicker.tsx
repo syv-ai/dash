@@ -26,6 +26,7 @@ const DESCRIPTIONS: Record<PermissionMode, string> = {
 export function PermissionModePicker({
   value,
   onChange,
+  'aria-label': name,
   /** A short line kept in view (e.g. the mode the session is in now). */
   helperText,
   width,
@@ -35,6 +36,8 @@ export function PermissionModePicker({
   onChange: (mode: PermissionMode) => void;
   helperText?: string;
   width?: PickerWidth;
+  /** The select's name where another picker of the page is a "Permission mode" too. */
+  'aria-label'?: string;
   /** Claude Code's word on bypass for the session's folder: Yolo is off, with
    *  why, when it isn't available. Null while unknown. */
   bypass?: BypassAvailability | null;
@@ -52,6 +55,7 @@ export function PermissionModePicker({
   return (
     <OptionPicker<PermissionMode>
       label="Permission mode"
+      aria-label={name}
       width={width}
       value={value}
       options={options}

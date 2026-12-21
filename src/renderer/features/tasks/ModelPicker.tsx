@@ -20,6 +20,7 @@ const DESCRIPTIONS: Record<TaskModel, string> = {
 export function ModelPicker({
   value,
   onChange,
+  'aria-label': name,
   /** A short line kept in view (e.g. the model the session is on now). */
   helperText,
   width,
@@ -28,10 +29,13 @@ export function ModelPicker({
   onChange: (model: TaskModel) => void;
   helperText?: string;
   width?: PickerWidth;
+  /** The select's name where another picker of the page is a "Model" too. */
+  'aria-label'?: string;
 }) {
   return (
     <OptionPicker<TaskModel>
       label="Model"
+      aria-label={name}
       icon={Sparkles}
       width={width}
       value={value}
