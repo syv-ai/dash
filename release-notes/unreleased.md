@@ -12,17 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **PRs:** A PR card's "You reviewed it 4 minutes ago" line now ages while it is on screen. Nothing to do.
-- **Tasks:** A tool call that writes a large file no longer leaves the task looking busy.
-- **Azure DevOps:** A PR whose checks can't be read says so on its badge and in Fix CI, rather than showing none.
-- **Pull requests:** A PR a task opens on another branch or worktree shows with the task; unlink it in Details.
-- **Tasks:** `dashctl tasks create` and `tasks link` take `--issue <url>` on a GitHub Enterprise project too.
-- **Orchestrator:** A session at the sidebar's foot sees and steers every task; turn it off in Settings → Claude.
-- **Orchestrator:** Settings → Claude → Orchestrator sets its model, mode, role prompt, arguments and sleep, and shows its command.
-- **Projects:** Opening another project no longer leaves the task you were in on screen; its overview shows.
-- **New task:** Work item search stays in the project, finds titles with æ, ø, å or quotes, and leaves Done items out.
-- **Tasks:** The task sidebar's Tasks tab lists GitHub issues or Azure DevOps work items, to read, link or prompt with.
-- **Prompts:** Notes, review threads and issues wait while a session asks you something; its toast can type them anyway.
-- **New task:** Issue search asks you to sign gh in or reconnect Azure DevOps, rather than failing with a raw error.
-- **Tasks:** A linked work item's text reaches Claude as Markdown; one Azure DevOps can't read links by title alone.
