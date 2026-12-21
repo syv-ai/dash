@@ -1,4 +1,5 @@
 import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { clock, toast } from '@renderer/platform';
 
@@ -21,7 +22,9 @@ const promptText = (text: string): string => text.replace(/\r\n?/g, '\n').replac
  * newlines don't submit it. The markers are written directly rather than via
  * xterm's paste(), which adds them only once it has seen Claude Code turn
  * bracketed paste on, and a pane that just attached may not have. False (with
- * an error toast) when the session can't be reached.
+ * an error toast) when the session can't be reached, and (with a toast saying
+ * so) while it waits on an answer: at a permission prompt the typed keys
+ * would answer it, a digit picking an option.
  */
 export async function typeIntoTask(taskId: string, text: string): Promise<boolean> {
   const task = selectTaskById(useProjects.getState(), taskId);
@@ -32,6 +35,12 @@ export async function typeIntoTask(taskId: string, text: string): Promise<boolea
     return false;
   }
   await new Promise<void>((settle) => clock.after(SETTLE_MS, settle));
+  if (useRuntime.getState().taskActivity[taskId]?.state === 'waiting') {
+    toast.info(`${task?.name ?? 'The task'} is waiting for your answer`, {
+      description: 'Answer it in the terminal, then try again.',
+    });
+    return false;
+  }
   const typed = promptText(text);
   session.writeInput(typed.includes('\n') ? `\x1b[200~${typed}\x1b[201~` : typed);
   session.focus();

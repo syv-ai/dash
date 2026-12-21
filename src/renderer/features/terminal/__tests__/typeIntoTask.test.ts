@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Text typed into a session's prompt from outside (an issue's body, a
  * comment) reaches the terminal as typing: it keeps its lines and tabs, and
  * carries no control that could end the bracketed paste or drive the TUI.
+ * A session waiting on an answer gets none of it.
  */
 
 const h = vi.hoisted(() => ({
   writeInput: vi.fn((_text: string) => {}),
+  info: vi.fn(),
 }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
@@ -17,12 +19,16 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: h.info, success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
+}));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
   playNotificationSound: vi.fn(),
 }));
 
 const { typeIntoTask } = await import('../typeIntoTask');
+const { useRuntime } = await import('@renderer/state/runtime');
 
 /** What `typeIntoTask` wrote into the session, the settle wait passed. */
 async function typed(text: string): Promise<string> {
@@ -35,6 +41,8 @@ async function typed(text: string): Promise<string> {
 beforeEach(() => {
   vi.useFakeTimers();
   h.writeInput.mockClear();
+  h.info.mockClear();
+  useRuntime.setState({ taskActivity: {} });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -56,5 +64,14 @@ describe('typeIntoTask', () => {
   it('drops C0 controls, DEL and C1, and reads CRLF and CR as newlines', async () => {
     expect(await typed('a\x00b\x07c\x7fd\x9be\x85f')).toBe('abcdef');
     expect(await typed('one\r\ntwo\rthree')).toBe('\x1b[200~one\ntwo\nthree\x1b[201~');
+  });
+
+  it('types nothing into a session waiting on an answer, where a key could answer it', async () => {
+    useRuntime.setState({ taskActivity: { t1: { state: 'waiting', detail: 'Approve Bash' } } });
+    const done = typeIntoTask('t1', '#2 ');
+    await vi.runAllTimersAsync();
+    expect(await done).toBe(false);
+    expect(h.writeInput).not.toHaveBeenCalled();
+    expect(h.info).toHaveBeenCalledWith('The task is waiting for your answer', expect.anything());
   });
 });
