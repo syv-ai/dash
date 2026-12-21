@@ -71,6 +71,16 @@ const documented: Record<string, unknown>[] = [
     tool_use_id: 't',
     mcp_server: { name: 's', source: 'plugin' },
   },
+  // The common fields 2.1.345 added, as 2.1.354 sends them.
+  {
+    ...base,
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    tool_input: { command: 'true' },
+    tool_use_id: 't',
+    model: 'claude-haiku-5-5',
+    context_window: { context_window_size: 1000000 },
+  },
   {
     ...base,
     hook_event_name: 'Stop',
@@ -119,6 +129,14 @@ describe('hook drift', () => {
     const task = { id: 'a', type: 'subagent', status: 'running', extra: 1 };
     expect(checkHookPayload({ ...stop, background_tasks: [task, task] }).findings).toEqual([
       { kind: 'unexpected-field', path: 'background_tasks[].extra' },
+    ]);
+  });
+
+  it('reports a context window of another shape by its field', () => {
+    const context_window = { context_window_size: '1M', auto_compact_size: 1 };
+    expect(checkHookPayload({ ...stop, context_window }).findings).toEqual([
+      { kind: 'wrong-type', path: 'context_window.context_window_size' },
+      { kind: 'unexpected-field', path: 'context_window.auto_compact_size' },
     ]);
   });
 

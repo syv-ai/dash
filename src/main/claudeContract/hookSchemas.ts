@@ -77,6 +77,9 @@ const common = {
   scratchpad_dir: opt(str),
   permission_mode: opt(z.enum(SESSION_PERMISSION_MODES)),
   effort: opt(effort),
+  // Since 2.1.345, on events with a tool-use context (hooks reference; seen live on 2.1.354).
+  model: opt(str),
+  context_window: opt(z.strictObject({ context_window_size: z.number() })),
   agent_id: opt(str),
   agent_type: opt(str),
 };
@@ -123,7 +126,6 @@ const compactTrigger = z.enum(['manual', 'auto']);
 export const HOOK_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   SessionStart: event({
     source: z.enum(['startup', 'resume', 'clear', 'compact', 'fork']),
-    model: opt(str),
     session_title: opt(str),
     seconds_since_last_response: opt(z.number()),
     context_tokens: opt(z.number()),
