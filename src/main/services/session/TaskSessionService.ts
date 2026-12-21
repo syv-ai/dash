@@ -47,7 +47,7 @@ import { databaseService } from '@main/db';
 import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import { ORCHESTRATOR_PROMPT } from './orchestratorPrompt';
-import { isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorTask, orchestratorRefusal } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
 import { isPermissionMode, type PermissionMode, type TaskModel } from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
@@ -576,8 +576,12 @@ export class TaskSessionService {
       }
     }
     // A job replaced for its settings file keeps its own mode: the task's may
-    // be wider than what the person started it with.
-    const keptMode = otherLaunch?.permissionMode ?? null;
+    // be wider than what the person started it with. Not one the task may
+    // never take (the orchestrator's bypass): the replacement runs in the
+    // task's own, so the stored mode and the running one agree.
+    const jobMode = otherLaunch?.permissionMode ?? null;
+    const keptMode =
+      jobMode && !orchestratorRefusal(opts.id, { permissionMode: jobMode }) ? jobMode : null;
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const effort = opts.effort ?? getDefaultEffort();
@@ -657,6 +661,8 @@ export class TaskSessionService {
     databaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
+      // Straight to the row: the lifecycle is a tier above, and its one rule
+      // on a mode (orchestratorRefusal) was applied to keptMode above.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });
       this.ports.taskListChanged(opts.projectId);
     }

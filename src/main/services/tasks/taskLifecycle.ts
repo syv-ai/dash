@@ -33,7 +33,12 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import {
+  ORCHESTRATOR_TASK_ID,
+  isOrchestratorProject,
+  isOrchestratorTask,
+  orchestratorRefusal,
+} from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import {
   taskSessionService,
@@ -58,23 +63,6 @@ export type CreateTaskRunOptions = {
   source: 'ui' | 'api' | 'builtin';
   id?: string;
 };
-
-/**
- * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
- * Dash access and its protection, and it never skips permission prompts,
- * since its tools reach every project.
- */
-function orchestratorRefusal(
-  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
-): string | null {
-  if (settings.dashAccess === false || settings.protected === false) {
-    return "Dash's orchestrator keeps Dash access and its protection";
-  }
-  if (settings.permissionMode === 'bypassPermissions') {
-    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
-  }
-  return null;
-}
 
 /**
  * The orchestrator and its project stay as long as Dash does: an archive or a
@@ -124,10 +112,11 @@ export async function createTask(
   const project = databaseService.getProject(input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
   if (opts.source !== 'builtin') assertTakesTasks(project.id);
-  if (isOrchestratorProject(project.id)) {
-    const refusal = orchestratorRefusal(input);
-    if (refusal) throw new IpcError(refusal, 'VALIDATION');
-  }
+  // Its project holds no task but the orchestrator.
+  const refusal = isOrchestratorProject(project.id)
+    ? orchestratorRefusal(ORCHESTRATOR_TASK_ID, input)
+    : null;
+  if (refusal) throw new IpcError(refusal, 'VALIDATION');
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -294,7 +283,7 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
-  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
+  const refusal = orchestratorRefusal(id, patch);
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');
