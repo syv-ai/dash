@@ -118,6 +118,7 @@ export function DetailList({
 export function DetailItem({
   label,
   title,
+  text,
   copy,
   mono = false,
   trailing,
@@ -128,6 +129,9 @@ export function DetailItem({
    *  one), on hover. Without it, a text value cut off shows in full; a link
    *  names its target in its own tooltip. */
   title?: string;
+  /** The value's words, shown in full while it is cut off, where `children`
+   *  is more than a plain string (an icon beside it). */
+  text?: string;
   /** Text to put on the clipboard from a copy button beside the value
    *  (`CopyButton`). */
   copy?: string;
@@ -137,13 +141,13 @@ export function DetailItem({
   trailing?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const text = typeof children === 'string' ? children : '';
-  const [valueRef, cut] = useTruncated<HTMLSpanElement>(text);
+  const words = typeof children === 'string' ? children : (text ?? '');
+  const [valueRef, cut] = useTruncated<HTMLSpanElement>(words);
   return (
     <>
       <dt className="type-label flex min-h-6 items-center truncate">{label}</dt>
       <dd className="group/detail flex min-h-6 min-w-0 items-center gap-1 text-ink group-data-[numeric]/details:justify-end">
-        <Tooltip content={title ?? (cut ? text : null)}>
+        <Tooltip content={title ?? (cut ? words : null)}>
           <span ref={valueRef} className={cn('min-w-0 truncate-control', mono && 'font-mono')}>
             {children}
           </span>

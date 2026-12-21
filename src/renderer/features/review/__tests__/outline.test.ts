@@ -287,6 +287,9 @@ describe('checksSummary', () => {
   });
   it("says some checks couldn't be read beside those that were, or that none could be", () => {
     expect(checksSummary([c('passing')], true)).toBe('some unread · 1 passing');
+    expect(checksSummary([c('passing'), c('failing'), c('pending')], true)).toBe(
+      '1 failing · 1 pending · some unread · 1 passing',
+    );
     expect(checksSummary([], true)).toBe("couldn't be read");
   });
 });

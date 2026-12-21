@@ -195,7 +195,7 @@ function Sheet({
               <Branch remote={remote} name={review.baseRef} /> ←{' '}
               <Branch remote={remote} name={review.headRef} />
             </DetailItem>
-            <DetailItem label="Checks">
+            <DetailItem label="Checks" text={checks ?? undefined}>
               {ci ? (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <ChecksRollupIcon ci={ci} someRead={review.checks.length > 0} />
