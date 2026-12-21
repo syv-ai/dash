@@ -1,5 +1,5 @@
 import type { Project, Task } from '@shared/types';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import type { Caller, CallerKind } from '@main/utils/callers';
 
 /**
@@ -14,11 +14,13 @@ import type { Caller, CallerKind } from '@main/utils/callers';
  *   It acts as a task and as the orchestrator both: it sees itself and every
  *   task the orchestrator sees.
  *
- * The orchestrator's built-in project is in nobody's view.
+ * The orchestrator's built-in project is in nobody's view: `getListedProjects`
+ * leaves it out.
  */
 
 export interface ScopeLookups {
-  getProjects(): Project[];
+  /** What the person added (`DatabaseService.getListedProjects`), archived ones too. */
+  getListedProjects(): Project[];
   getTask(id: string): Task | undefined;
   /** The Settings switch "Let other agents control Dash"; absent → on. */
   isOrchestratorAllowed?(): boolean;
@@ -48,8 +50,8 @@ const ORCHESTRATOR_TASK_ROLES: ReadonlySet<CallerKind> = new Set(['task', 'orche
 function openProjectIds(deps: ScopeLookups): ReadonlySet<string> {
   return new Set(
     deps
-      .getProjects()
-      .filter((p) => p.archivedAt == null && !isOrchestratorProject(p.id))
+      .getListedProjects()
+      .filter((p) => p.archivedAt == null)
       .map((p) => p.id),
   );
 }

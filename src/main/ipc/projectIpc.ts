@@ -19,7 +19,7 @@ const execFileAsync = promisify(execFile);
 
 export function registerProjectIpc(): void {
   implement(projectContract, {
-    'project:list': () => databaseService.getProjects(),
+    'project:list': () => databaseService.getListedProjects(),
 
     'project:save': (_event, project) => {
       const isNew = !project.id;
@@ -34,7 +34,8 @@ export function registerProjectIpc(): void {
 
     // What a path typed into the New Project dialog is: a repo, a folder, a folder
     // to create, or part of a project already.
-    'project:inspectPath': (_event, input) => inspectPath(input, databaseService.getProjects()),
+    'project:inspectPath': (_event, input) =>
+      inspectPath(input, databaseService.getListedProjects()),
 
     // Non-interactive git clone into a chosen parent dir.
     'project:clone': async (_event, args) => {

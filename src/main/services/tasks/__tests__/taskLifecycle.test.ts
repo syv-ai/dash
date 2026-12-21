@@ -12,7 +12,7 @@ const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, s
 const fail = { saveTask: false, contextPrompt: false };
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => db.projects,
+    getListedProjects: () => db.projects,
     getProject: (id: string) => db.projects.find((p) => p.id === id),
     getTask: (id: string) => db.tasks.find((t) => t.id === id),
     getTasks: (projectId: string) => db.tasks.filter((t) => t.projectId === projectId),

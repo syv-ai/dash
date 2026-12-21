@@ -26,7 +26,7 @@ const PORTS_FILE = 'ports.json';
 /** What the watcher needs outside itself. */
 export interface PortsConfigWatcherDeps {
   /** The projects and tasks whose worktrees are watched from startup. */
-  db?: Pick<typeof databaseService, 'getProjects' | 'getTasks'>;
+  db?: Pick<typeof databaseService, 'getListedProjects' | 'getProject' | 'getTasks'>;
   /** Re-applies a task's ports.json, pushing what's wrong with it onto `errors`. */
   setupTask?: (args: { taskId: string; worktreePath: string }, errors: string[]) => void;
   /** Tells the renderer the task's ports were re-read. */
@@ -79,7 +79,7 @@ export class PortsConfigWatcher {
 
   /** At startup: follow the ports config of every task, as the watches don't outlive a run. */
   start(): void {
-    for (const project of this.db.getProjects()) {
+    for (const project of this.db.getListedProjects()) {
       for (const task of this.db.getTasks(project.id)) this.follow(task, project);
     }
   }
@@ -90,10 +90,7 @@ export class PortsConfigWatcher {
    * the one rule for the start, a restore and an adopt.
    */
   followTask(task: FollowedTask): void {
-    this.follow(
-      task,
-      this.db.getProjects().find((p) => p.id === task.projectId),
-    );
+    this.follow(task, this.db.getProject(task.projectId));
   }
 
   private follow(task: FollowedTask, project: Pick<Project, 'archivedAt'> | undefined): void {

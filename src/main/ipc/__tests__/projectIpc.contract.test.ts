@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   execFile: vi.fn(),
   gitInit: vi.fn(),
   buildSourceCommand: vi.fn(),
-  getProjects: vi.fn(),
+  getListedProjects: vi.fn(),
   saveProject: vi.fn(),
   capture: vi.fn(),
   deleteProject: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock('@main/services/git/gitRepo', async (importOriginal) => ({
   initGitRepo: mocks.gitInit,
 }));
 vi.mock('@main/db/DatabaseService', () => ({
-  databaseService: { getProjects: mocks.getProjects, saveProject: mocks.saveProject },
+  databaseService: { getListedProjects: mocks.getListedProjects, saveProject: mocks.saveProject },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
   telemetryService: { capture: mocks.capture },
@@ -92,7 +92,7 @@ describe('projectIpc contract', () => {
 
   it('project:inspectPath delegates to inspectPath', async () => {
     const projects = [{ path: '/repos/a' }];
-    mocks.getProjects.mockReturnValue(projects);
+    mocks.getListedProjects.mockReturnValue(projects);
     mocks.inspectPath.mockReturnValue({ kind: 'repo' });
     expect(await invoke('project:inspectPath', '/repos/a')).toEqual({
       success: true,

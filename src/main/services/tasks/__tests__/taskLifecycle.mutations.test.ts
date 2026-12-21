@@ -142,14 +142,14 @@ describe('archiveProject and restoreProject', () => {
 
     await archiveProject('p1');
     expect(m.stopTaskSession.mock.calls).toEqual([[live.id, 'project_archived']]);
-    expect(databaseService.getProjects()[0]?.archivedAt).toBeTruthy();
+    expect(databaseService.getListedProjects()[0]?.archivedAt).toBeTruthy();
 
     // Its tasks' ports.json watches close with it, as at boot, and come back with it.
     const ids = [live.id, asleep.id, archived.id];
     expect(m.portsWatcher.unwatch.mock.calls.map(([id]) => id).sort()).toEqual([...ids].sort());
     restoreProject('p1');
     expect(m.portsWatcher.followTask.mock.calls.map(([t]) => t.id).sort()).toEqual([...ids].sort());
-    expect(databaseService.getProjects()[0]?.archivedAt).toBeNull();
+    expect(databaseService.getListedProjects()[0]?.archivedAt).toBeNull();
     expect(databaseService.getTask(archived.id)?.archivedAt).toBeTruthy();
     expect(m.capture.mock.calls.map(([event]) => event)).toEqual([
       'project_archived',

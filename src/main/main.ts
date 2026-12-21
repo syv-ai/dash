@@ -204,7 +204,7 @@ const booted = app.whenReady().then(async () => {
   activityEvents.on('change', (all) => telemetryService.noteSessions(sessionCounts(all)));
   telemetryService.setUsageSource({
     counts: () => {
-      const open = databaseService.getProjects().filter((p) => !p.archivedAt);
+      const open = databaseService.getListedProjects().filter((p) => !p.archivedAt);
       const openTasks = open.reduce(
         (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,

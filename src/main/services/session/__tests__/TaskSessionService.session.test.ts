@@ -45,7 +45,7 @@ const sessions: Array<[string, unknown]> = [];
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => [],
+    getListedProjects: () => [],
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: (id: string, s: Partial<Task>) => {

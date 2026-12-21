@@ -33,5 +33,5 @@ export const gitPresenceWatcher = new GitPresenceWatcher({
 
 /** At startup: follow every project's git presence live. */
 export function startProjectGitWatches(): void {
-  gitPresenceWatcher.start(databaseService.getProjects());
+  gitPresenceWatcher.start(databaseService.getListedProjects());
 }

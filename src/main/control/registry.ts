@@ -158,7 +158,7 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
 
     projectsFor(caller) {
       const scope = scopeOrThrow(caller, deps);
-      return deps.getProjects().filter((p) => scope.visibleProjectIds.has(p.id));
+      return deps.getListedProjects().filter((p) => scope.visibleProjectIds.has(p.id));
     },
 
     readOnlyNames() {

@@ -189,12 +189,13 @@ export class DatabaseService {
   // ── Projects ─────────────────────────────────────────────
 
   /**
-   * The projects the person added. The orchestrator's built-in project is left
-   * out: no list shows it, no watcher follows its folder, no count includes it,
-   * and adding a project by path never finds it. A by-id or by-path read
-   * (`getProject`, `getProjectAt`) still does.
+   * The projects the person added, archived ones too: every project but the
+   * orchestrator's built-in one, which is left out here so that no list shows
+   * it, no watcher follows its folder, no count includes it and adding a
+   * project by path never finds it. A by-id or by-path read (`getProject`,
+   * `getProjectAt`) still finds it.
    */
-  getProjects(): Project[] {
+  getListedProjects(): Project[] {
     const db = getDb();
     const rows = db.select().from(projects).where(ne(projects.id, ORCHESTRATOR_PROJECT_ID)).all();
     return rows.map(mapProject);
@@ -254,8 +255,8 @@ export class DatabaseService {
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.
-    this.watches.syncMemoryWatches(this.getProjects());
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getListedProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
     return mapProject(rows[0]!);
   }
 
@@ -269,8 +270,8 @@ export class DatabaseService {
       this.unreadableEnv.delete(row.id);
     }
     db.delete(projects).where(eq(projects.id, id)).run();
-    this.watches.syncMemoryWatches(this.getProjects());
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getListedProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   setProjectArchived(id: string, archived: boolean): void {
@@ -280,7 +281,7 @@ export class DatabaseService {
       .set({ archivedAt: archived ? now : null, updatedAt: now })
       .where(eq(projects.id, id))
       .run();
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   /** When the project's memory was last seen (epoch ms); null for an unknown project. */

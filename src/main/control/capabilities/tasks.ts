@@ -48,7 +48,8 @@ import type { TaskApiState, TaskView } from './taskState';
 
 /** Everything the task capabilities touch outside `control/`; index.ts wires the real services. */
 export interface TaskCapabilityDeps {
-  getProjects(): Project[];
+  getListedProjects(): Project[];
+  getProject(id: string): Project | undefined;
   getTask(id: string): StoredTask | undefined;
   /** Every task of the project, archived ones included. */
   getTasks(projectId: string): StoredTask[];
@@ -460,6 +461,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   ): Promise<LinkedItem[]> => {
     const items: LinkedItem[] = [];
     if (input.issue !== undefined) {
+      // A folder with no remote (the orchestrator's among them) has no issues to fetch.
+      if (!project.gitRemote) throw new ControlError(400, `${project.name} has no GitHub remote`);
       const n = issueNumber(input.issue, project);
       try {
         items.push(await deps.getGithubIssue(project.path, n));
@@ -575,7 +578,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       readOnly: false,
       target: { projectId: 'projectId' },
       handler: async (ctx, input) => {
-        const project = deps.getProjects().find((p) => p.id === input.projectId);
+        const project = deps.getProject(input.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
@@ -685,7 +688,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (input.issue === undefined && input.workItem === undefined) {
           throw new ControlError(400, 'pass --issue or --work-item');
         }
-        const project = deps.getProjects().find((p) => p.id === task.projectId);
+        const project = deps.getProject(task.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const items = await fetchLinkedItems(project, input);
         return view(await deps.linkItems(task.id, items));

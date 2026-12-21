@@ -14,7 +14,7 @@ const tasks = vi.hoisted(() => ({ byPath: new Map<string, { archivedAt: string |
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTasksByPath: (p: string) => tasks.byPath.get(p) ?? [],
-    getProjects: () => [],
+    getListedProjects: () => [],
   },
 }));
 

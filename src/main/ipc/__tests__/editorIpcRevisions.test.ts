@@ -6,7 +6,7 @@ import * as path from 'path';
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock('@main/db/DatabaseService', () => ({
-  databaseService: { getProjects: () => [], getTasksByPath: () => [] },
+  databaseService: { getListedProjects: () => [], getTasksByPath: () => [] },
 }));
 
 import { ipcMain } from 'electron';

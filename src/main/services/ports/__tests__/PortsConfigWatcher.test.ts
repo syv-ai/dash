@@ -5,7 +5,7 @@ import * as os from 'os';
 
 // Only the app instance's test reaches these; the rest inject their own.
 const defaults = vi.hoisted(() => ({
-  db: { getProjects: vi.fn(), getTasks: vi.fn() },
+  db: { getListedProjects: vi.fn(), getProject: vi.fn(), getTasks: vi.fn() },
   setupTask: vi.fn(),
   broadcast: vi.fn(),
 }));
@@ -79,7 +79,9 @@ beforeEach(() => {
   notify.mockReset();
   watcher = new PortsConfigWatcher({
     db: {
-      getProjects: () => db.projects as never,
+      getListedProjects: () => db.projects as never,
+      getProject: (id: string) =>
+        (db.projects as { id: string }[]).find((p) => p.id === id) as never,
       getTasks: (projectId: string) =>
         (db.tasks as { projectId: string }[]).filter((t) => t.projectId === projectId) as never,
     },
@@ -157,7 +159,7 @@ describe('PortsConfigWatcher lifecycle', () => {
   it("the app instance follows the database's tasks, re-applies through the runtime and tells every window", async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    defaults.db.getProjects.mockReturnValue([{ id: 'p1', archivedAt: null }]);
+    defaults.db.getListedProjects.mockReturnValue([{ id: 'p1', archivedAt: null }]);
     defaults.db.getTasks.mockReturnValue([
       { id: 'app', projectId: 'p1', path: worktree, useWorktree: true, archivedAt: null },
     ]);

@@ -21,6 +21,7 @@ import {
   type TaskViewSources,
 } from '../tasks';
 import { DASH_ACCESS_OFF, ORCHESTRATOR_ACCESS_OFF } from '../../scope';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
@@ -31,6 +32,11 @@ let projects = [
   makeProject({ id: 'pArch', archivedAt: '2026-01-02T00:00:00.000Z' }),
 ];
 let tasks: StoredTask[];
+const builtInProject = makeProject({
+  id: ORCHESTRATOR_PROJECT_ID,
+  name: 'Orchestrator',
+  isGitRepo: false,
+});
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
 let sessions: Map<string, LiveSession>;
@@ -78,7 +84,9 @@ beforeEach(() => {
   listeners = [];
   taskListeners = [];
   deps = {
-    getProjects: vi.fn(() => projects),
+    getListedProjects: vi.fn(() => projects),
+    // As the database answers: by id it finds the orchestrator's built-in project too.
+    getProject: vi.fn((id: string) => [...projects, builtInProject].find((p) => p.id === id)),
     getTask: vi.fn((id: string) => tasks.find((t) => t.id === id)),
     getTasks: vi.fn((projectId: string) => tasks.filter((t) => t.projectId === projectId)),
     getActivity: vi.fn(() => activity),
@@ -1436,5 +1444,42 @@ describe('projects.configure', () => {
         )
       ).message,
     ).toMatch(/^Extra arguments: -p works only with --print/);
+  });
+});
+
+describe("Dash's orchestrator task", () => {
+  const asOrchestratorTask = asTask(ORCHESTRATOR_TASK_ID);
+
+  beforeEach(() => {
+    tasks.push(
+      makeTask({
+        id: ORCHESTRATOR_TASK_ID,
+        projectId: ORCHESTRATOR_PROJECT_ID,
+        name: 'Orchestrator',
+        dashAccess: true,
+        protected: true,
+      }),
+    );
+  });
+
+  it("links to itself only what its folder has: it says there's no forge, not that its project is missing", async () => {
+    expect(
+      await refusalOf(
+        registry.call(asOrchestratorTask, 'tasks.link', {
+          taskId: ORCHESTRATOR_TASK_ID,
+          issue: '7',
+        }),
+      ),
+    ).toEqual({ status: 400, message: 'Orchestrator has no GitHub remote' });
+    deps.getAdoWorkItem.mockResolvedValue(null);
+    expect(
+      await refusalOf(
+        registry.call(asOrchestratorTask, 'tasks.link', {
+          taskId: ORCHESTRATOR_TASK_ID,
+          workItem: 3,
+        }),
+      ),
+    ).toEqual({ status: 400, message: 'Orchestrator has no Azure DevOps connection' });
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
 });

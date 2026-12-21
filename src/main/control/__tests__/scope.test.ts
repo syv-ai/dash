@@ -15,8 +15,6 @@ const sibling = makeTask({ id: 'sibling', projectId: 'pA' });
 const otherProject = makeTask({ id: 'other', projectId: 'pB' });
 const inArchived = makeTask({ id: 'arch', projectId: 'pX' });
 const noAccess = makeTask({ id: 'noaccess', projectId: 'pA', dashAccess: false });
-// The built-in project, as a lookup that doesn't hide it would give it.
-const pBuiltIn = makeProject({ id: ORCHESTRATOR_PROJECT_ID, isGitRepo: false });
 const orchestratorTask = makeTask({
   id: ORCHESTRATOR_TASK_ID,
   projectId: ORCHESTRATOR_PROJECT_ID,
@@ -25,7 +23,7 @@ const orchestratorTask = makeTask({
 });
 
 const deps = fakeLookups(
-  [pA, pB, pArchived, pBuiltIn],
+  [pA, pB, pArchived],
   [me, child, sibling, otherProject, inArchived, noAccess, orchestratorTask],
 );
 const orch = { kind: 'orchestrator' } as const;

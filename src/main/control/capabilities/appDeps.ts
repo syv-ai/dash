@@ -122,7 +122,7 @@ export function registryDeps(): {
 } {
   return {
     lookups: {
-      getProjects: () => databaseService.getProjects(),
+      getListedProjects: () => databaseService.getListedProjects(),
       getTask: (id) => databaseService.getTask(id),
     },
     hooks: {
@@ -149,7 +149,8 @@ export function cliDeps(): CliDeps {
 
 export function projectDeps(): ProjectCapabilityDeps {
   return {
-    getProjects: () => databaseService.getProjects(),
+    getListedProjects: () => databaseService.getListedProjects(),
+    getProject: (id) => databaseService.getProject(id),
     taskDefaults,
     defaultBaseRef: async (projectPath) => (await projectDefaultBranch(projectPath))?.ref ?? null,
     sessionConfig: (projectPath) => {
@@ -191,7 +192,8 @@ export function projectDeps(): ProjectCapabilityDeps {
 
 export function taskDeps(): TaskCapabilityDeps {
   return {
-    getProjects: () => databaseService.getProjects(),
+    getListedProjects: () => databaseService.getListedProjects(),
+    getProject: (id) => databaseService.getProject(id),
     getTask: (id) => databaseService.getTask(id),
     getTasks: (projectId) => databaseService.getTasks(projectId),
     getActivity: () => activityMonitor.getAll(),
