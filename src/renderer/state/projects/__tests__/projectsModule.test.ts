@@ -275,6 +275,62 @@ describe('projectsModule', () => {
       expect(useProjects.getState().activeProjectId).toBe('p1');
     });
 
+    const expectSelected = (
+      useProjects: Awaited<ReturnType<typeof boot>>['useProjects'],
+      projectId: string | null,
+      taskId: string | null,
+    ) => {
+      const s = useProjects.getState();
+      expect([s.activeProjectId, s.activeTaskId]).toEqual([projectId, taskId]);
+      expect([
+        window.localStorage.getItem('activeProjectId'),
+        window.localStorage.getItem('activeTaskId'),
+      ]).toEqual([projectId, taskId]);
+    };
+    const loaded = (useProjects: Awaited<ReturnType<typeof boot>>['useProjects']) =>
+      vi.waitFor(() => expect(useProjects.getState().orchestrator).not.toBeNull());
+
+    it('picked from a project overview, it and its project are selected', async () => {
+      const { useProjects } = await boot();
+      await loaded(useProjects);
+      useProjects.getState().setActiveProject('p2');
+      useProjects.getState().setActiveTask(null);
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      expectSelected(useProjects, ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+    });
+
+    it('picked with no project at all, it and its project are selected', async () => {
+      projects = [];
+      tasks = {};
+      const { useProjects } = await boot();
+      await loaded(useProjects);
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      expectSelected(useProjects, ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+    });
+
+    it('app:focusTask from a project overview selects it and its project', async () => {
+      const { bus, useProjects } = await boot();
+      await loaded(useProjects);
+      useProjects.getState().setActiveProject('p2');
+      useProjects.getState().setActiveTask(null);
+      bus.emit('app:focusTask', {
+        taskId: ORCHESTRATOR_TASK_ID,
+        projectId: ORCHESTRATOR_PROJECT_ID,
+      });
+      expectSelected(useProjects, ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+    });
+
+    it('its setting turned off with no project at all clears the selection', async () => {
+      projects = [];
+      tasks = {};
+      const { useProjects, useSettings } = await boot();
+      await loaded(useProjects);
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      useSettings.getState().setOrchestratorEnabled(false);
+      await vi.waitFor(() => expect(useProjects.getState().orchestrator).toBeNull());
+      expectSelected(useProjects, null, null);
+    });
+
     it('its setting turned off takes it away and deselects it; on, it comes back', async () => {
       const { useProjects, useSettings } = await boot();
       useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);

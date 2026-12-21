@@ -14,7 +14,7 @@ import type {
 import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { isOrchestratorProject } from '@shared/orchestrator';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import {
   confirm,
   createGeneration,
@@ -283,11 +283,21 @@ function applyProjectOrder(projectList: Project[]): Project[] {
 
 export type ProjectsStore = ProjectsState & ProjectsActions;
 
+/** A move between the person's own projects: the orchestrator's is none. */
+function trackProjectSwitch(prev: string | null, id: string | null) {
+  if (id && prev && id !== prev && !isOrchestratorProject(id) && !isOrchestratorProject(prev))
+    track('project_switched');
+}
+
 /** Fetch the orchestrator's rows and apply them, unless a later load began meanwhile. */
 async function landOrchestrator(token: Token): Promise<void> {
   const resp = await ipc().invoke('task:orchestrator');
   if (!token.current || !resp.success) return;
   const rows = useSettings.getState().orchestratorEnabled ? resp.data : null;
+  // Known gone here, where deselectVanishedTask can't tell an empty project
+  // list from one not loaded yet.
+  const { activeTaskId, setActiveTask } = useProjects.getState();
+  if (!rows && activeTaskId && isOrchestratorTask(activeTaskId)) setActiveTask(null);
   useProjects.setState((s) => {
     if (!rows) return { orchestrator: null };
     const { tasks, tokenTotals } = splitTokenTotals([rows.task], s.tokenTotals, []);
@@ -377,17 +387,20 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     const prev = get().activeProjectId;
     persistActive(ACTIVE_PROJECT_ID, id);
     set({ activeProjectId: id });
-    // A move between the person's own projects: the orchestrator's is none.
-    if (id && prev && id !== prev && !isOrchestratorProject(id) && !isOrchestratorProject(prev))
-      track('project_switched');
+    trackProjectSwitch(prev, id);
   },
   setActiveTask: (id) => {
     persistActive(ACTIVE_TASK_ID, id);
     set({ activeTaskId: id });
   },
   selectTask: (projectId, taskId) => {
-    get().setActiveProject(projectId);
-    get().setActiveTask(taskId);
+    const from = get().activeProjectId;
+    persistActive(ACTIVE_PROJECT_ID, projectId);
+    persistActive(ACTIVE_TASK_ID, taskId);
+    // One write: a rule that follows the selection never sees the project
+    // without its task.
+    set({ activeProjectId: projectId, activeTaskId: taskId });
+    trackProjectSwitch(from, projectId);
     useSettings.getState().setRotationExclusions((prev) => withoutTask(prev, taskId));
   },
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),

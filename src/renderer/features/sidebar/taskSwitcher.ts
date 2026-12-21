@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { cycleStep, MOTION_MS } from '@renderer/lib';
 import { clock, onSelect, type StoreModule, type Teardown } from '@renderer/platform';
-import { rotationTasksOf, useProjects } from '@renderer/state/projects';
+import { rotationTasksOf, selectTaskById, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 
@@ -73,13 +73,9 @@ export const taskSwitcher = {
     const { walking, ids, index } = useTaskSwitcher.getState();
     if (!walking) return;
     end();
-    const { tasksByProject, setActiveProject, setActiveTask } = useProjects.getState();
-    const task = Object.values(tasksByProject)
-      .flat()
-      .find((t) => t.id === ids[index]);
-    if (!task) return;
-    setActiveProject(task.projectId);
-    setActiveTask(task.id);
+    const projects = useProjects.getState();
+    const task = ids[index] ? selectTaskById(projects, ids[index]) : undefined;
+    if (task) projects.selectTask(task.projectId, task.id);
   },
   /** The walk ends where it began: nothing switches. */
   cancel(): void {

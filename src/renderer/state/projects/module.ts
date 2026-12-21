@@ -7,7 +7,7 @@ import {
   storage,
   type StoreModule,
 } from '@renderer/platform';
-import { isOrchestratorProject } from '@shared/orchestrator';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { useSettings } from '@renderer/state/settings';
 import {
   ACTIVE_PROJECT_ID,
@@ -97,20 +97,20 @@ function deselectVanishedTask(): () => void {
 }
 
 /**
- * The orchestrator's project has nothing to show but its task: with the task
- * no longer selected (put to sleep, or its setting turned off), the first
- * listed project is shown instead of an overview of none.
+ * The orchestrator's project has nothing to show but its task: when the task
+ * is deselected (put to sleep, or its setting turned off), the first listed
+ * project is shown instead of an overview of none.
  */
 function leaveOrchestratorProject(): () => void {
   return onSelect(
     useProjects,
-    (s) => [s.activeProjectId, s.activeTaskId] as const,
-    ([projectId, taskId]) => {
-      if (!projectId || !isOrchestratorProject(projectId) || taskId) return;
-      const { projects, setActiveProject } = useProjects.getState();
-      setActiveProject(projects[0]?.id ?? null);
+    (s) => s.activeTaskId,
+    (taskId, prev) => {
+      if (taskId || !prev || !isOrchestratorTask(prev)) return;
+      const { activeProjectId, projects, setActiveProject } = useProjects.getState();
+      if (activeProjectId && isOrchestratorProject(activeProjectId))
+        setActiveProject(projects[0]?.id ?? null);
     },
-    { immediate: true, equals: shallowEqual },
   );
 }
 
@@ -171,9 +171,9 @@ export const projectsModule: StoreModule = {
     // A notification click, or the control API's tasks.open: the task may live in another project.
     add(
       bus.on('app:focusTask', ({ taskId, projectId }) => {
-        const { setActiveProject, setActiveTask } = useProjects.getState();
-        if (projectId) setActiveProject(projectId);
-        setActiveTask(taskId);
+        const s = useProjects.getState();
+        const owner = projectId ?? selectTaskById(s, taskId)?.projectId;
+        if (owner) s.selectTask(owner, taskId);
       }),
     );
     // The ports setup wizard moved to a worktree task: show it, in the
