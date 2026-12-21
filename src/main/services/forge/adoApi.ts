@@ -245,17 +245,16 @@ export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<Azu
   return items[0]!;
 }
 
-/** A PR's checks (see adoChecks) from its policy evaluations and statuses; what can't be read
- *  is left out, but a PR none of whose checks could be read is a failed read, not one without checks. */
+/** A PR's checks (see adoChecks) from its policy evaluations (with the project id) and
+ *  statuses; either read failing fails it, since a part left out could be the failing check. */
 export async function getAdoPullRequestChecks(
   config: AdoAccess,
   repositoryName: string,
   prId: number,
   projectId: string | undefined,
 ): Promise<PrCheck[]> {
-  const values = (r: PromiseSettledResult<unknown>): unknown =>
-    r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
-  const [evaluations, statuses] = await Promise.allSettled([
+  const values = (r: unknown): unknown => (r as { value?: unknown } | null)?.value;
+  const [evaluations, statuses] = await Promise.all([
     projectId
       ? adoRequest(
           config,
@@ -271,9 +270,6 @@ export async function getAdoPullRequestChecks(
       `${adoProjectSegment(config)}/_apis/git/repositories/${encodeURIComponent(repositoryName)}/pullRequests/${prId}/statuses`,
     ),
   ]);
-  if (statuses.status === 'rejected' && (!projectId || evaluations.status === 'rejected')) {
-    throw statuses.reason;
-  }
   const projectUrl = `${config.organizationUrl.replace(/\/+$/, '')}/${adoProjectSegment(config)}`;
   return adoChecks(
     values(evaluations),

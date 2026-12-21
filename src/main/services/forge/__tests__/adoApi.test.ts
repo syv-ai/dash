@@ -185,19 +185,22 @@ describe('Azure DevOps connection', () => {
 });
 
 describe('getAdoPullRequestChecks', () => {
-  it("reads the PR's policy evaluations and statuses, leaving out what can't be read", async () => {
-    serve({
-      'My%20Proj/_apis/policy/evaluations': {
-        value: [
-          {
-            configuration: {
-              type: { id: 'cbdc66da-9728-4af8-aada-9a5a32e4a226', displayName: 'Status' },
-            },
-            status: 'rejected',
-            context: { buildId: 77 },
-          },
-        ],
+  const evaluations = {
+    value: [
+      {
+        configuration: {
+          type: { id: 'cbdc66da-9728-4af8-aada-9a5a32e4a226', displayName: 'Status' },
+        },
+        status: 'rejected',
+        context: { buildId: 77 },
       },
+    ],
+  };
+
+  it("reads the PR's policy evaluations and statuses", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': evaluations,
+      'My%20Proj/_apis/git/repositories': { value: [] },
     });
     const checks = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1');
     expect(seen.map((s) => s.path)).toEqual([
@@ -208,8 +211,13 @@ describe('getAdoPullRequestChecks', () => {
     expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
   });
 
-  it('fails when none of its checks can be read, rather than answering none', async () => {
-    serve({});
+  it("fails when its evaluations can't be read, though its statuses list none", async () => {
+    serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toThrow();
+  });
+
+  it("fails when its statuses can't be read, though its evaluations could", async () => {
+    serve({ 'My%20Proj/_apis/policy/evaluations': evaluations });
     await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toThrow();
     await expect(getAdoPullRequestChecks(config, 'r', 8, undefined)).rejects.toThrow();
   });
