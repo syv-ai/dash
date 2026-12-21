@@ -2,6 +2,8 @@
  * Pure (the prompt and the clock come in). One prompt at a time: calls arriving
  * while one is open wait on it. After a Deny (or no answer), calls are refused
  * without asking for `denyCooldownMs`, so a retrying agent can't keep raising it.
+ * The gate knows no caller apart, so that refusal covers every outside caller,
+ * not only the one that was denied.
  */
 
 /** How long a refusal stands before a new call may ask again. */
