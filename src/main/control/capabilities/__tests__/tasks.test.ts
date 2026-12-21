@@ -1029,6 +1029,19 @@ describe('linking issues and work items', () => {
     expect(deps.linkItems).not.toHaveBeenCalled();
   });
 
+  it('says a project on another forge has no GitHub remote, for a number as for a URL', async () => {
+    projects.push(
+      makeProject({ id: 'pAdo', gitRemote: 'https://dev.azure.com/acme/app/_git/app' }),
+    );
+    tasks.push(makeTask({ id: 'onAdo', projectId: 'pAdo' }));
+    for (const issue of ['7', 'https://github.com/acme/app/issues/7']) {
+      expect(
+        await refusalOf(registry.call(orch, 'tasks.link', { taskId: 'onAdo', issue })),
+      ).toEqual({ status: 400, message: 'pAdo has no GitHub remote' });
+    }
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
   it('404s an issue gh cannot find, with its reason', async () => {
     deps.getGithubIssue.mockRejectedValue(new Error('Could not resolve to an issue'));
     await expect(

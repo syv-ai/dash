@@ -363,8 +363,14 @@ const linkInputs = {
     ),
 };
 
-/** `123`, `#123` or the issue's github.com URL, which must be the project's repository. */
+/**
+ * `123`, `#123` or the issue's github.com URL, which must be the project's
+ * repository. A project with no GitHub remote (a plain folder, the
+ * orchestrator's, one on another forge) has no issues, in either form.
+ */
 export function issueNumber(ref: string | number, project: Project): number {
+  const repo = githubSlug(project.gitRemote);
+  if (!repo) throw new ControlError(400, `${project.name} has no GitHub remote`);
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
   if (plain) return Number(plain[1]);
@@ -372,8 +378,6 @@ export function issueNumber(ref: string | number, project: Project): number {
     /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/issues\/([1-9]\d*)\/?(?:[?#]\S*)?$/i,
   );
   if (!url) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
-  const repo = githubSlug(project.gitRemote);
-  if (!repo) throw new ControlError(400, `${project.name} has no GitHub remote`);
   if (repo.toLowerCase() !== url[1]!.toLowerCase()) {
     throw new ControlError(400, `${url[1]} is not ${project.name}'s repository (${repo})`);
   }
@@ -1130,7 +1134,6 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       allowSelf: false,
       handler: async (_ctx, input) => {
-        assertNotOrchestrator({ taskId: input.taskId });
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
         await deps.deleteTask(input.taskId, {
