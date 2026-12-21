@@ -37,21 +37,6 @@ const OPENS_PR = new RegExp(
 /** A line that is a GitHub PR's web URL and nothing else, as gh prints it. */
 const PR_URL_LINE = /^https?:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/[1-9]\d*$/;
 
-/** The line gh prints, and fails on, before the URL of a PR the branch
- *  already has (`a pull request for branch "x" into branch "y" already exists:`). */
-const ALREADY_EXISTS_LINE = /already exists:$/;
-
-/** The URLs gh printed for PRs it opened: a PR URL line, but not one that
- *  names the PR the branch already had. */
-function* openedPrUrls(text: string): Generator<string> {
-  let previous = '';
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (PR_URL_LINE.test(line) && !ALREADY_EXISTS_LINE.test(previous)) yield line;
-    if (line) previous = line;
-  }
-}
-
 /** The CLIs whose `pr create` the command runs, but for a `--dry-run`. */
 function openers(call: ToolCall): Set<'gh' | 'az'> {
   const command = (call.input as { command?: unknown } | null)?.command;
@@ -128,10 +113,10 @@ function azPrOf(answer: Record<string, unknown>, remote: string): PrRef | null {
  * The PRs a shell call opened: only a command that runs `gh pr create` or
  * `az repos pr create` counts, and only its output is read, never the
  * command (a body naming another PR links nothing). gh prints the PR's URL
- * on a line of its own, so only such a line counts, whatever its repository
- * (see `CreatedPr`), but not the one after gh's "already exists:": that PR
- * isn't this call's. A failed command is read as one that succeeded: a
- * chain can open a PR and then fail. az prints the PR
+ * on a line of its own (also when the PR already exists), so only such a
+ * line counts, whatever its repository (see `CreatedPr`). A failed command
+ * is read as one that succeeded: a chain can open a PR and then fail. az
+ * prints the PR
  * as a JSON object, whose own `pullRequestId` and `repository` count, never
  * the strings in it (its description can name other PRs), and only for the
  * repository `remote` points at. Known limit: az's answer shaped by
@@ -145,7 +130,9 @@ export function createdPrs(call: ToolCall, remote: string | null): CreatedPr[] {
   const prs: PrRef[] = [];
   for (const text of texts(call.response)) {
     if (tools.has('gh')) {
-      for (const url of openedPrUrls(text)) urls.add(url);
+      for (const line of text.split('\n')) {
+        if (PR_URL_LINE.test(line.trim())) urls.add(line.trim());
+      }
     }
     if (tools.has('az')) {
       for (const answer of jsonObjects(text)) {

@@ -46,16 +46,16 @@ describe('createdPrs', () => {
       [gh(12)],
     ],
     [
-      'not the PR the branch already had: gh opened none',
+      "gh's existing PR on stderr",
       bash(
-        'gh pr create --fill || true',
+        'gh pr create --fill',
         out(
           '',
           'a pull request for branch "feat" into branch "main" already exists:\nhttps://github.com/o/r/pull/12\n',
         ),
       ),
       GH,
-      [],
+      [gh(12)],
     ],
     // A failed call's response is its error text: `Exit code N`, then the
     // command's output, stdout and stderr mixed (PostToolUseFailure, live).
@@ -81,7 +81,7 @@ describe('createdPrs', () => {
         'Exit code 1\na pull request for branch "feat" into branch "main" already exists:\nhttps://github.com/o/r/pull/12',
       ),
       GH,
-      [],
+      [gh(12)],
     ],
     [
       'a URL line in another response shape (a plain string)',
