@@ -173,7 +173,7 @@ export async function railChecks({ send, inPage, check }) {
   async function foldedByWidthThroughOverview() {
     const before = await run(`return width('changes');`);
     const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
-    // Too narrow for the app sidebar beside the task sidebar (`narrowWindow`).
+    // Too narrow for either sidebar open (`narrowWindow`).
     const narrow = () =>
       send('Emulation.setDeviceMetricsOverride', {
         width: Math.ceil(500 * zoom),
@@ -182,7 +182,7 @@ export async function railChecks({ send, inPage, check }) {
         mobile: false,
       });
     await narrow();
-    const folded = await run(`await wait(1500); return railed('sidebar');`);
+    const folded = await run(`await wait(1500); return railed('sidebar') && railed('changes');`);
     const { projectId, taskId } = await run(`
       const { useProjects } = window.__dashSmoke;
       const { activeProjectId: projectId, activeTaskId: taskId } = useProjects.getState();
@@ -199,7 +199,10 @@ export async function railChecks({ send, inPage, check }) {
       return { widened, onTask: width('sidebar'), changes: width('changes') };
     `);
     const said = JSON.stringify({ folded, before, ...seen });
-    check(folded, `rails (overview): a narrow window puts the left sidebar on its rail (${said})`);
+    check(
+      folded,
+      `rails (overview): a narrow window puts the left sidebar and the task sidebar on their rails (${said})`,
+    );
     check(
       seen.widened > 56 + 100 && seen.onTask > 56 + 100,
       `rails (overview): widened on the overview, the window gives back the left sidebar it took (${said})`,

@@ -356,7 +356,7 @@ describe('a window narrowed', () => {
     expect(inspector.pct).toBeCloseTo(26);
   });
 
-  it('a taken task sidebar the library snaps open as the task opens again comes back at its own width', async () => {
+  it('a taken task sidebar that mounts open as the task opens again comes back at its own width', async () => {
     fitMount();
     await resizeWindow(leftRailedPx() - 1);
     useProjects.setState({ activeTaskId: null });
@@ -364,8 +364,8 @@ describe('a window narrowed', () => {
     inspector.phase = 'dead';
     await resizeWindow(GROUP_PX);
     useProjects.setState({ activeTaskId: 't1' });
-    // The library lays the set out from its cache of it, laid out narrow: its
-    // clamp snaps the rail open at its least, and the panel reports it.
+    // The panel mounts open at its least, and reports the expand on its
+    // first resize.
     inspector = new FakePanel(pctOf(viewRowMinPx(180)));
     inspector.phase = 'stub';
     layout.refs.inspectorPanel(inspector.handle);

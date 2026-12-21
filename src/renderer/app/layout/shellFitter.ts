@@ -53,9 +53,9 @@ export interface ShellFitterDeps {
  * sets one layout where it did, at once (a window being dragged takes no
  * ease), and leaves the library's otherwise, so a widening window gets back
  * the layout it had. A collapse between a resize and its fit is the width's,
- * whoever made it. An expand between the task sidebar's mount and its fit is
- * the library's: it lays a set of panels out from its cache of that set,
- * where its clamp can snap open a rail the width took.
+ * whoever made it. An expand reported between the task sidebar's mount and
+ * its fit is the mount's, not the person's: the panel reports how it landed
+ * on its first resize after any mount.
  */
 export function createShellFitter(deps: ShellFitterDeps) {
   let taken: Taken = NOTHING_TAKEN;
