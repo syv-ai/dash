@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 // Only the app instance's test reaches these; the rest inject their own.
 const defaults = vi.hoisted(() => ({
@@ -135,16 +136,18 @@ describe('PortsConfigWatcher lifecycle', () => {
     expect(heard).toEqual(['live']);
   }, 15_000);
 
-  it("follows a restored or adopted task only while its project isn't archived", async () => {
+  it("follows a restored or adopted task only while its project isn't archived, and none in the orchestrator's", async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
     db.projects = [
       { id: 'p1', archivedAt: null },
       { id: 'p2', archivedAt: 'then' },
+      { id: ORCHESTRATOR_PROJECT_ID, archivedAt: null },
     ];
     const task = { path: worktree, useWorktree: true, archivedAt: null };
     watcher.followTask({ ...task, id: 'live', projectId: 'p1' });
     watcher.followTask({ ...task, id: 'shelved', projectId: 'p2' });
+    watcher.followTask({ ...task, id: 'builtIn', projectId: ORCHESTRATOR_PROJECT_ID });
     await settleWatch();
 
     const heard: string[] = [];
