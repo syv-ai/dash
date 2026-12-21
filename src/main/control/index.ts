@@ -22,6 +22,7 @@ import {
   taskDeps,
 } from './capabilities/appDeps';
 import type { ControlInfo } from '@shared/control';
+import { isControlSupported } from '@main/utils/controlSupport';
 import type { TaskSessionPorts } from './capabilities/appDeps';
 
 /** Started after the HookServer at boot, stopped after it at quit. */
@@ -80,8 +81,7 @@ function registerCapabilities(): void {
 
 export async function startControl(): Promise<void> {
   if (server) return;
-  if (process.platform === 'win32') {
-    // dashctl is a shell script, like the hook commands; no win32 path.
+  if (!isControlSupported()) {
     console.error('[control] Control API is not available on Windows; not starting');
     return;
   }
@@ -135,6 +135,6 @@ export function setOrchestratorEnabled(enabled: boolean): void {
 export function controlInfo(): ControlInfo {
   return {
     dashctlPath: controlPaths(app.getPath('userData')).dashctl,
-    supported: process.platform !== 'win32',
+    supported: isControlSupported(),
   };
 }

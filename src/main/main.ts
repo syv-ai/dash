@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
+import { isControlSupported } from '@main/utils/controlSupport';
 import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { databaseService, MigrationRefusedError } from '@main/db';
@@ -146,7 +147,7 @@ const booted = app.whenReady().then(async () => {
   // Dash's orchestrator, before IPC answers for it. Not on the installed app's
   // data (--real-data): an installed Dash older than this build would list its
   // rows as one more project. Never blocks boot.
-  if (realData() === 'off') {
+  if (realData() === 'off' && isControlSupported()) {
     await ensureOrchestratorTask(app.getPath('userData')).catch((err: unknown) =>
       console.error('[main] The orchestrator failed to set up:', err),
     );
