@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **PRs:** A PR card's "You reviewed it 4 minutes ago" line now ages while it is on screen. Nothing to do.
+- **Tasks:** A tool call that writes a large file no longer leaves the task looking busy.

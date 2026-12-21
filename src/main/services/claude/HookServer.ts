@@ -74,7 +74,22 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
-const MAX_HOOK_BODY_BYTES = 65_536;
+/**
+ * The largest hook body Dash reads. Claude Code bounds a Bash or Read result,
+ * but a Write's PreToolUse and PostToolUse carry the whole file it writes,
+ * JSON-escaped. A post over this is refused and its route never runs, so its
+ * tool looks running until the task's next hook; this keeps that to files no
+ * one writes. Parsing this much on loopback takes milliseconds, far inside the
+ * hook's 2 s curl.
+ */
+const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
+
+/**
+ * How long a hook's request may take to arrive, headers and body. Hook posts
+ * give up after 2 s, and a request held open past that is no hook's; it bounds
+ * only the request, never how long an answer takes.
+ */
+const HOOK_REQUEST_TIMEOUT_MS = 5_000;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
 function toolOf(payload: Record<string, unknown>): {
@@ -366,15 +381,23 @@ class HookServerImpl {
     ptyId: string,
     callback: (data: Record<string, unknown>) => void,
   ): void {
-    const maxBytes = MAX_HOOK_BODY_BYTES;
-    let body = '';
-    let overflow = false;
+    const chunks: Buffer[] = [];
+    let size = 0;
+    // Refused without reading the rest: the hook's curl reads no answer, so
+    // draining would only keep a stranger's post open.
+    const refuseTooLarge = () => {
+      res.writeHead(413, { Connection: 'close' });
+      res.end('payload too large', () => req.destroy());
+    };
+    if (Number(req.headers['content-length']) > MAX_HOOK_BODY_BYTES) {
+      refuseTooLarge();
+      return;
+    }
     req.on('data', (chunk: Buffer) => {
-      body += chunk.toString();
-      if (body.length > maxBytes) {
-        overflow = true;
-        req.destroy();
-      }
+      if (res.headersSent) return;
+      size += chunk.length;
+      if (size > MAX_HOOK_BODY_BYTES) refuseTooLarge();
+      else chunks.push(chunk);
     });
     req.on('error', () => {
       if (!res.headersSent) {
@@ -384,14 +407,9 @@ class HookServerImpl {
     });
     req.on('end', () => {
       if (res.headersSent) return;
-      if (overflow) {
-        res.writeHead(413);
-        res.end('payload too large');
-        return;
-      }
       let parsed: Record<string, unknown>;
       try {
-        parsed = JSON.parse(body);
+        parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch (err) {
         console.error('[HookServer] Failed to parse JSON body:', err);
         res.writeHead(400);
@@ -422,7 +440,13 @@ class HookServerImpl {
     if (this.server) return this._port;
 
     return new Promise((resolve, reject) => {
-      this.server = http.createServer((req, res) => {
+      const timeouts = {
+        requestTimeout: HOOK_REQUEST_TIMEOUT_MS,
+        headersTimeout: HOOK_REQUEST_TIMEOUT_MS,
+        // Node checks the two timeouts only this often (30 s by default).
+        connectionsCheckingInterval: 1_000,
+      };
+      this.server = http.createServer(timeouts, (req, res) => {
         try {
           this.handle(req, res);
         } catch (err) {
