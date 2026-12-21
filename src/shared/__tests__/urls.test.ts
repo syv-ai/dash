@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   adoOrganizationKey,
   githubCliHost,
+  githubIssueRef,
+  githubRepo,
+  githubRepoUrl,
+  isGithubRepoOf,
+  linkedItemUrl,
   parseAdoRemote,
   isAdoRemote,
   normalizeAdoProject,
@@ -163,6 +168,87 @@ describe('githubCliHost', () => {
     expect(githubCliHost('git@github.com-work:o/r.git')).toBeNull();
     expect(githubCliHost('ssh://git@ghe.corp.example/o/r.git')).toBeNull();
     expect(githubCliHost(null)).toBeNull();
+  });
+});
+
+describe('githubRepo', () => {
+  it.each([
+    ['git@github.com:o/r.git', 'github.com'],
+    ['git@github.com:o/r', 'github.com'],
+    ['ssh://git@github.com/o/r.git', 'github.com'],
+    ['https://github.com/o/r.git', 'github.com'],
+    ['https://github.com/o/r/', 'github.com'],
+    ['https://GHE.corp.example/o/r', 'ghe.corp.example'],
+    ['https://ghe.corp.example/o/r.git/', 'ghe.corp.example'],
+    ['git@ghe.corp.example:o/r.git', null],
+    ['ssh://git@ghe.corp.example/o/r', null],
+    ['git@github-work:o/r.git', null],
+  ])('reads %s as o/r on %s', (remote, host) => {
+    expect(githubRepo(remote)).toEqual({ host, slug: 'o/r' });
+  });
+
+  it("is null for a remote that isn't GitHub's or names no owner/repo", () => {
+    for (const remote of [
+      null,
+      'git@gitlab.com:o/r.git',
+      'https://org@dev.azure.com/org/Proj/_git/repo',
+      'https://ghe.corp.example/o',
+      'https://ghe.corp.example/o/r/extra',
+      'not a remote',
+    ]) {
+      expect(githubRepo(remote)).toBeNull();
+    }
+  });
+
+  it("gives the repository's page on its own host, never a remote's credentials", () => {
+    expect(githubRepoUrl('https://user:token@ghe.corp.example/o/r.git')).toBe(
+      'https://ghe.corp.example/o/r',
+    );
+    expect(githubRepoUrl('git@github.com:o/r.git')).toBe('https://github.com/o/r');
+    expect(githubRepoUrl('git@ghe.corp.example:o/r.git')).toBeNull();
+  });
+
+  it('reads a long hostile remote or URL in linear time', () => {
+    const slashes = '/'.repeat(100_000);
+    const started = performance.now();
+    expect(githubRepo(`${slashes}x`)).toBeNull();
+    expect(githubRepo(`https://ghe.corp.example/o${slashes}x`)).toBeNull();
+    expect(githubRepo(`git@ghe.corp.example:o${slashes}x`)).toBeNull();
+    expect(githubIssueRef(`https://ghe.corp.example/o/r/issues/1${slashes}x`)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('githubIssueRef and isGithubRepoOf', () => {
+  it('reads an issue URL on any host, an anchor or query after it too', () => {
+    const issue = { host: 'ghe.corp.example', slug: 'o/r', number: 7 };
+    expect(githubIssueRef('https://ghe.corp.example/o/r/issues/7')).toEqual(issue);
+    expect(githubIssueRef('https://ghe.corp.example/o/r/issues/7/#issuecomment-1')).toEqual(issue);
+    expect(githubIssueRef('https://www.github.com/o/r/issues/7?x=1')).toEqual({
+      ...issue,
+      host: 'github.com',
+    });
+    expect(githubIssueRef('https://ghe.corp.example/o/r/pull/7')).toBeNull();
+    expect(githubIssueRef('https://ghe.corp.example/o/r/issues/0')).toBeNull();
+    expect(githubIssueRef('ftp://ghe.corp.example/o/r/issues/7')).toBeNull();
+  });
+
+  it("matches the remote's host and owner/repo, any host for an SSH one that may be an alias", () => {
+    const at = (host: string, slug = 'O/R') => ({ host, slug });
+    expect(isGithubRepoOf(at('ghe.corp.example'), 'https://ghe.corp.example/o/r.git')).toBe(true);
+    expect(isGithubRepoOf(at('github.com'), 'https://ghe.corp.example/o/r.git')).toBe(false);
+    expect(isGithubRepoOf(at('ghe.corp.example', 'o/x'), 'https://ghe.corp.example/o/r')).toBe(
+      false,
+    );
+    expect(isGithubRepoOf(at('ghe.corp.example'), 'git@ghe.corp.example:o/r.git')).toBe(true);
+  });
+
+  it("links a stored issue on the project's own host", () => {
+    const item = { provider: 'github' as const, id: 7, url: '' };
+    expect(linkedItemUrl(item, 'https://u:t@ghe.corp.example/o/r.git')).toBe(
+      'https://ghe.corp.example/o/r/issues/7',
+    );
+    expect(linkedItemUrl(item, 'git@github.com:o/r.git')).toBe('https://github.com/o/r/issues/7');
   });
 });
 

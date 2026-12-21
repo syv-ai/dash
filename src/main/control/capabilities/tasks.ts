@@ -23,7 +23,7 @@ import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
-import { githubSlug, providerForRemote } from '@shared/urls';
+import { githubIssueRef, githubRepo, isGithubRepoOf, providerForRemote } from '@shared/urls';
 import type { PrRef, PullRequestInfo } from '@shared/pr';
 import type { PrSnapshot } from '@main/services/review';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -404,21 +404,23 @@ const linkInputs = {
     ),
 };
 
-/** `123`, `#123` or the issue's github.com URL, which must be the project's repository. */
+/** `123`, `#123` or the issue's URL, which must be of the project's GitHub repository. */
 export function issueNumber(ref: string | number, project: Project): number {
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
   if (plain) return Number(plain[1]);
-  const url = s.match(
-    /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/issues\/([1-9]\d*)\/?(?:[?#]\S*)?$/i,
-  );
-  if (!url) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
-  const repo = githubSlug(project.gitRemote);
+  const issue = githubIssueRef(s);
+  if (!issue) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
+  const repo = githubRepo(project.gitRemote);
   if (!repo) throw new ControlError(400, `${project.name} has no GitHub remote`);
-  if (repo.toLowerCase() !== url[1]!.toLowerCase()) {
-    throw new ControlError(400, `${url[1]} is not ${project.name}'s repository (${repo})`);
+  if (!isGithubRepoOf(issue, project.gitRemote)) {
+    const own = repo.host ? `${repo.host}/${repo.slug}` : repo.slug;
+    throw new ControlError(
+      400,
+      `${issue.host}/${issue.slug} is not ${project.name}'s repository (${own})`,
+    );
   }
-  return Number(url[2]);
+  return issue.number;
 }
 
 /** `--pr` on tasks.link and tasks.unlink. */

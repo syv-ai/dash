@@ -1035,6 +1035,32 @@ describe('linking issues and work items', () => {
     expect(deps.linkItems).not.toHaveBeenCalled();
   });
 
+  it.each(['https://ghe.corp.example/acme/app.git', 'git@ghe.corp.example:acme/app.git'])(
+    "reads an issue URL on a GitHub Enterprise project's host (%s)",
+    async (gitRemote) => {
+      projects[0]!.gitRemote = gitRemote;
+      const issue = 'https://ghe.corp.example/Acme/App/issues/7';
+      await registry.call(orch, 'tasks.link', { taskId: 'sibling', issue });
+      expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
+    },
+  );
+
+  it("400s an issue on another host or repository than an Enterprise project's", async () => {
+    projects[0]!.gitRemote = 'https://ghe.corp.example/acme/app.git';
+    for (const [issue, shown] of [
+      ['https://github.com/acme/app/issues/1', 'github.com/acme/app'],
+      ['https://ghe.corp.example/other/app/issues/1', 'ghe.corp.example/other/app'],
+    ]) {
+      await expect(
+        registry.call(orch, 'tasks.link', { taskId: 'sibling', issue }),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: `${shown} is not pA's repository (ghe.corp.example/acme/app)`,
+      });
+    }
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
   it('404s an issue gh cannot find, with its reason', async () => {
     deps.getGithubIssue.mockRejectedValue(new Error('Could not resolve to an issue'));
     await expect(
