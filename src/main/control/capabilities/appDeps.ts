@@ -67,11 +67,7 @@ import {
   appDefaultReviewPr,
   loadPrReview,
 } from '@main/services/review';
-import {
-  connectionConfigService,
-  getLinkedAdoWorkItem,
-  getLinkedGithubIssue,
-} from '@main/services/forge';
+import { forgeAccessFor, getLinkedAdoWorkItem, getLinkedGithubIssue } from '@main/services/forge';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
 import type { IpcErrorCode } from '@shared/ipcResponse';
@@ -245,10 +241,9 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
-      const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
-      if (!access) return null;
-      return getLinkedAdoWorkItem(access, id);
+      const project = databaseService.getProjects().find((p) => p.id === projectId);
+      const forge = project ? forgeAccessFor(project) : null;
+      return forge?.provider === 'ado' ? getLinkedAdoWorkItem(forge.access, id) : null;
     },
     linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getInbox: getTaskInbox,

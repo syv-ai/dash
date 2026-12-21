@@ -18,10 +18,17 @@ export type { AdoAccess } from './adoApi';
 export { isAdoAuthRefusal } from './adoErrors';
 /** @internal Test seam: review's tests tell which refusal a listing read became. */
 export { AzSignedOutError } from './adoErrors';
-export { adoAuthFailure, AdoTokenUnreadableError, githubCliFailure } from './forgeErrors';
+export { adoAuthFailure, githubCliFailure } from './forgeErrors';
 /** @internal Test seam: review's tests tell which refusal a listing read became. */
-export { AdoUnauthorizedError, GithubCliMissingError, GithubSignedOutError } from './forgeErrors';
+export {
+  AdoTokenUnreadableError,
+  AdoUnauthorizedError,
+  GithubCliMissingError,
+  GithubSignedOutError,
+} from './forgeErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
+export { forgeAccessFor, UnsupportedForgeError } from './forgeAccess';
+export type { ForgeAccessOptions } from './forgeAccess';
 export {
   getIssue,
   getLinkedAdoWorkItem,

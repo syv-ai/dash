@@ -1,13 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { Project } from '@shared/types';
 import type { AdoAccess } from '@main/services/forge';
-import {
-  prContextWith,
-  prContextForProjectWith,
-  UnsupportedForgeError,
-  type PrContextDeps,
-} from '../resolve';
-import { AdoTokenUnreadableError } from '@main/services/forge';
+import { prContextWith, prContextForProjectWith, type PrContextDeps } from '../resolve';
+import { AdoTokenUnreadableError, UnsupportedForgeError } from '@main/services/forge';
 
 const project = (gitRemote: string | null): Project => ({
   id: 'p1',

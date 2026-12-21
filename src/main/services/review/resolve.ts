@@ -1,6 +1,6 @@
 import type { PrProvider } from '@shared/pr';
 import type { Project } from '@shared/types';
-import { AdoTokenUnreadableError, type AdoAccess } from '@main/services/forge';
+import { forgeAccessFor, type ForgeAccessOptions } from '@main/services/forge';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
@@ -12,7 +12,7 @@ export interface PrContextDeps {
   getProject(id: string): Project | undefined;
   /** Null on an Azure DevOps remote only when its saved PAT can't be read
    *  (`connectionConfigService.getAdoAccess`): without one, the Azure CLI. */
-  getAdoAccess(projectId: string, remote: string | null): AdoAccess | null;
+  getAdoAccess: NonNullable<ForgeAccessOptions['getAdoAccess']>;
 }
 
 const adapters: Record<PrProvider, ForgeProvider> = { github: githubProvider, ado: adoProvider };
@@ -21,14 +21,6 @@ const adapters: Record<PrProvider, ForgeProvider> = { github: githubProvider, ad
  *  remote or on a forge Dash has no provider for. The one place that's decided. */
 export function prProviderFor(project: Pick<Project, 'gitRemote'>): PrProvider | null {
   return providerForRemote(project.gitRemote ?? null);
-}
-
-/** A project whose PRs Dash can't reach: no remote, or a forge it has no provider for. */
-export class UnsupportedForgeError extends Error {
-  constructor() {
-    super("This project's remote isn't on GitHub or Azure DevOps");
-    this.name = 'UnsupportedForgeError';
-  }
 }
 
 /** The adapter of the forge a remote is on, for what needs only the checkout
@@ -46,16 +38,13 @@ export function prContextWith(
 ): { provider: PrProvider; adapter: ForgeProvider; ctx: PrContext } {
   const project = deps.getProject(projectId);
   if (!project) throw new Error('Unknown project');
-  const remote = project.gitRemote ?? null;
-  const provider = prProviderFor(project);
-  if (!provider) throw new UnsupportedForgeError();
+  const forge = forgeAccessFor(project, { cwd, getAdoAccess: deps.getAdoAccess });
+  const { provider, remote } = forge;
   const ctx: PrContext = { cwd, projectId, remote };
-  if (provider === 'ado') {
-    const access = deps.getAdoAccess(projectId, remote);
-    if (!access) throw new AdoTokenUnreadableError();
+  if (forge.provider === 'ado') {
     const repository = remote ? parseAdoRemote(remote)?.repository : undefined;
     if (!repository) throw new Error('Could not determine repository from remote');
-    ctx.ado = { ...access, repository };
+    ctx.ado = { ...forge.access, repository };
   }
   return { provider, adapter: adapters[provider], ctx };
 }

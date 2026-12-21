@@ -6,8 +6,11 @@ import {
   settleReviewMode,
   type ReviewModeDeps,
 } from '../reviewMode';
-import { UnsupportedForgeError } from '../resolve';
-import { AdoUnauthorizedError, AzSignedOutError } from '@main/services/forge';
+import {
+  AdoUnauthorizedError,
+  AzSignedOutError,
+  UnsupportedForgeError,
+} from '@main/services/forge';
 import { listRelevantPrs } from '../relevantPrs';
 
 const pr = (number: number, provider: RelevantPr['provider'] = 'github') =>
