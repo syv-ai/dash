@@ -27,7 +27,7 @@ const STUB_CLAUDE_VERSION = '2.1.332';
  * or Claude Code session (a Dash task's DASH_CONTROL_DIR, DASH_TOKEN, …), or
  * run it as plain Node (ELECTRON_RUN_AS_NODE).
  */
-const withoutCaller = (env) =>
+export const withoutCaller = (env) =>
   Object.fromEntries(
     Object.entries(env).filter(
       ([name]) =>
@@ -93,31 +93,70 @@ ${[...named, `      *) echo ${answer('claude.ai')} ;;`].join('\n')}
     esac`;
 };
 
+/** The folder beside the `claude` stub where it keeps the jobs it was dispatched, one `<id>.json` row each. */
+export const STUB_JOBS_DIR = 'claude-jobs';
+
+/** `$1` as a JSON string: control characters dropped, `\` and `"` escaped. */
+const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/[\\"]/\\&/g')"; }`;
+
 /**
- * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
- * (the plan's jobs, idle), `auth status` (each task's sign-in,
- * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
- * `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
+ * A `claude` that answers what Dash asks of it: `--version`, `--bg` (a job
+ * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR),
+ * `agents --json` (the plan's jobs, idle, then the dispatched ones, idle and
+ * running), `auth status` (each task's sign-in, `authStatusCase`), `attach
+ * <job>` (a prompt that waits, or streams while `plan.busyFile` exists),
+ * `rm <job>` (forgets a dispatched one), and exit 0 for the rest (stop, respawn).
  */
 export function claudeStub(plan) {
-  const jobs = plan.tasks.map((task) => ({
+  const seeded = plan.tasks.map((task) => ({
     id: task.jobId,
     sessionId: task.sessionId,
     name: task.name,
     cwd: task.path,
     kind: 'background',
+    // Claude Code always prints one (agentsRowSchema); 0 is what Dash reads for none.
+    startedAt: 0,
     status: 'idle',
   }));
+  const seededRows = JSON.stringify(seeded).slice(1, -1);
   return `#!/bin/bash
 # Claude Code stub for a Dash fixture (scripts/instance/fixture.mjs).
+jobs="$(dirname "$0")/${STUB_JOBS_DIR}"
+${JSON_STRING_FN}
 case "$1" in
   --version) echo '${STUB_CLAUDE_VERSION} (Claude Code)' ;;
-  agents) echo ${shellQuote(JSON.stringify(jobs))} ;;
+  --bg)
+    # Dash passes \`--bg --name <name>\` first (buildDispatchArgs).
+    id=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \\n')
+    session=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f')
+    mkdir -p "$jobs"
+    # With a pid, Dash reads the job as running, as a fresh one is (the seeded
+    # ones have none: asleep). Dash never signals a listed pid but reads its
+    # executable for the session's version, so it is 1, never a real Claude's.
+    # Renamed into place: a listing never reads half a row.
+    printf '{"id":"%s","sessionId":"%s","name":%s,"cwd":%s,"kind":"background","startedAt":%s000,"status":"idle","pid":%s}' \\
+      "$id" "$session" "$(json_string "$3")" "$(json_string "$(pwd -P)")" "$(date +%s)" 1 > "$jobs/$id.tmp"
+    mv "$jobs/$id.tmp" "$jobs/$id.json"
+    echo "backgrounded · $id · $(printf '%s' "$3" | tr -d '\\000-\\037')" ;;
+  agents)
+    rows=${shellQuote(seededRows)}
+    for job in "$jobs"/*.json; do
+      # A job removed between the glob and the read is left out, not a hole in the array.
+      row=$(cat "$job" 2>/dev/null) && [ -n "$row" ] || continue
+      rows="$rows\${rows:+,}$row"
+    done
+    echo "[$rows]" ;;
   auth)
     ${authStatusCase(plan.tasks)} ;;
   attach)
     printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
     ${attachLoop(plan.busyFile)} ;;
+  rm)
+    # Only a dispatched job's id: hex, so never a path.
+    case "$2" in
+      '' | *[!0-9a-f]*) ;;
+      *) rm -f "$jobs/$2.json" ;;
+    esac ;;
   *) exit 0 ;;
 esac
 `;
