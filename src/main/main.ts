@@ -32,6 +32,7 @@ import {
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
 import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
+import { appLinkCreatedPrs } from '@main/services/review';
 import {
   disposeProjects,
   gitPresenceWatcher,
@@ -117,6 +118,7 @@ const booted = app.whenReady().then(async () => {
     activity: activityMonitor,
     setTaskInbox,
     noteHookSession,
+    noteToolEnd: appLinkCreatedPrs,
     isHookTarget: (id) => taskSessionService.isHookTarget(id),
     usage: {
       noteLimitOver: () => usageLimitService.noteLimitOver(),

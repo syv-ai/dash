@@ -9,11 +9,11 @@ export const shownPrState = (pr: { state: PrState; draft?: boolean }): PrState =
 
 /**
  * The PRs view's PRs, in order: the branch's own PRs first (opened from it),
- * then those into it, each newest first as the forge listed them. Empty
- * until listed.
+ * then those into it, then those linked to the task, each newest first as
+ * the forge listed them. Empty until listed.
  */
 export function taskPrList(relevant: RelevantPrs | null): RelevantPr[] {
-  return relevant ? [...relevant.from, ...relevant.into] : [];
+  return relevant ? [...relevant.from, ...relevant.into, ...(relevant.linked ?? [])] : [];
 }
 
 /**
@@ -88,7 +88,7 @@ export function prHead(pr: RelevantPr, review: PrCardReview | null, remote: stri
   };
 }
 
-/** The PRs tab is there only while the branch has PRs from or into it. */
+/** The PRs tab is there only while the branch has PRs from or into it, or the task linked ones. */
 export const prsTabShown = (relevant: RelevantPrs | null): boolean =>
   taskPrList(relevant).length > 0;
 

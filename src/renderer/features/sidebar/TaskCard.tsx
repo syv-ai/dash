@@ -97,7 +97,13 @@ export function TaskCard({
       {!task.useWorktree && <MainRepoBadge task={task} />}
       {task.favorite && <FavoriteStar />}
       {branchPrs && (
-        <PrBadge prs={branchPrs.current} allPrs={branchPrs.all} variant="icon" taskId={task.id} />
+        <PrBadge
+          prs={branchPrs.current}
+          allPrs={branchPrs.all}
+          linkedPrs={branchPrs.linked}
+          variant="icon"
+          taskId={task.id}
+        />
       )}
       {hasRemoteControl && (
         <RowMark tip="Remote control on" label="Remote control on">

@@ -34,6 +34,7 @@ import {
   problemOf,
   request,
   singleFlight,
+  toast,
   unwrap,
 } from '@renderer/platform';
 import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
@@ -45,6 +46,7 @@ import {
   useProjects,
 } from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
+import { taskPrList } from './prList';
 import type { CheckoutFacts } from './checkout';
 import { useReviewModes } from './reviewMode';
 
@@ -68,7 +70,7 @@ export interface PrTarget extends ProjectPrRef {
 /** How long a task's looked-up PRs count as fresh: the poller's sweep period (`prSync`). */
 export const BRANCH_PRS_FRESH_MS = 5 * 60_000;
 
-const NO_PRS: BranchPrs = { current: [], all: [] };
+const NO_PRS: BranchPrs = { current: [], all: [], linked: [] };
 
 /** A failed reply's `connectionNeededFor`: a standing fact the PR views offer
  *  to act on, so it is data, replacing what was listed; null for success or
@@ -80,11 +82,17 @@ async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   const reply = await ipc().invoke('pr:forCheckout', {
     projectId: target.projectId,
     cwd: target.cwd,
+    taskId: target.taskId,
   });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
-  const all = unwrap(reply);
-  return { current: all.filter((p) => p.current), all };
+  const { prs, linked } = unwrap(reply);
+  return {
+    current: prs.filter((p) => p.current),
+    all: prs,
+    // Not read this time: the ones last found stay.
+    linked: linked ?? branchPrs.get(target.taskId).data?.linked ?? [],
+  };
 }
 
 /**
@@ -100,8 +108,9 @@ function targetOf(taskId: string): PrDetectionTarget | null {
 
 /**
  * Per task: the PRs from its checked-out branch, the ones standing for it now
- * and all of them, newest first. Main reads the checkout's live branch, so a
- * session that switched branches is covered and the default branch has none.
+ * and all of them, newest first, and those linked to the task apart. Main
+ * reads the checkout's live branch, so a session that switched branches is
+ * covered and the default branch has none of its own.
  */
 export const branchPrs: Resource<string, BranchPrs> = createResource({
   name: 'branchPrs',
@@ -208,19 +217,31 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     const asked = useReviewModes.getState().ask(taskId);
     const reply = await request('prReview:relevant', { taskId });
     if (!reply) throw new Error('unknown error');
+    const last = taskRelevant.get(taskId).data ?? null;
     // No listing: a failed ask keeps the last one; with no connection, or a
-    // refused one, there are none to show.
-    const last = reply.unreachable === 'failed' ? taskRelevant.get(taskId).data : null;
-    const relevant = reply.relevant ?? last ?? null;
+    // refused one, there are none to show. Linked PRs not read this time
+    // keep the ones last listed.
+    let relevant = reply.unreachable === 'failed' ? last : null;
+    if (reply.relevant) {
+      relevant = { ...reply.relevant, linked: reply.relevant.linked ?? last?.linked ?? [] };
+    }
     if (signal.aborted) return relevant;
     useReviewModes.getState().settle(taskId, reply.mode, asked);
     const projectId = selectTaskById(useProjects.getState(), taskId)?.projectId;
     if (projectId && reply.relevant) {
-      noteListed(projectId, [...reply.relevant.from, ...reply.relevant.into]);
+      noteListed(projectId, taskPrList(reply.relevant));
     }
     return relevant;
   },
 });
+
+/** Unlink PR `pr` from the task; main's `pr:linkedChanged` refreshes its
+ *  lists. A failure shows a toast. */
+export function unlinkPr(taskId: string, pr: PrRef): void {
+  request('pr:unlink', { taskId, provider: pr.provider, number: pr.number }).catch(
+    (err: unknown) => void toast.failure(`Could not unlink PR #${pr.number}`, err),
+  );
+}
 
 /** Per project PR and checkout: its review (threads, files, checks, base and head). */
 export const prReviews: Resource<PrTarget, PrReview> = createResource({

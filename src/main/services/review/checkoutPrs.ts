@@ -1,8 +1,10 @@
-import type { PullRequestInfo } from '@shared/pr';
+import type { CheckoutPrs, PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { getCurrentBranch, headHasMovedPast } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
+import { linkedPrInfos, type LinkedPrReads } from './linkedPrs';
+import type { TaskPrLink } from './taskPrsRepo';
 
 /** The git reads `prsForCheckout` makes; the app's by default. */
 export interface CheckoutGit {
@@ -44,4 +46,36 @@ export async function prsForCheckout(
     : [];
   const prs = forks.length > 0 ? forks : await adapter.prsFrom(ctx, branch);
   return relevantPrs(prs, (sha) => git.headHasMovedPast(cwd, sha));
+}
+
+/** {@link CheckoutForge}, able to read PRs by number too. */
+export type TaskForge = () => {
+  adapter: Pick<ForgeProvider, 'prsFrom' | 'list'>;
+  ctx: PrContext;
+};
+
+/**
+ * The checkout's PRs (`prsForCheckout`), and the PRs linked to its task
+ * (`linkedPrInfos` over `links`, its fresh answers kept with `note`).
+ * Linked PRs are answered on the default branch and a detached HEAD too,
+ * where the checkout has none of its own: an agent in the project's own
+ * checkout opens its PRs from branches it never checks out there.
+ */
+export async function prsForTask(
+  cwd: string,
+  defaultBranch: string | null,
+  links: readonly TaskPrLink[],
+  forge: TaskForge,
+  note: LinkedPrReads['note'],
+  git: CheckoutGit = appGit,
+): Promise<CheckoutPrs> {
+  const prs = await prsForCheckout(cwd, defaultBranch, forge, git);
+  const linked = await linkedPrInfos(links, prs, {
+    read: async (numbers) => {
+      const { adapter, ctx } = forge();
+      return adapter.list(ctx, { numbers });
+    },
+    note,
+  });
+  return { prs, linked };
 }

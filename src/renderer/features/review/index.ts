@@ -14,6 +14,7 @@ export {
   onRelevantData,
   prKey,
   reloadPrReview,
+  unlinkPr,
 } from './prStore';
 /** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds. */
 export { taskRelevant } from './prStore';

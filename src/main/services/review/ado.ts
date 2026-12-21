@@ -981,6 +981,21 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     };
   };
 
+  /** The PRs `numbers` names, one GET each, in any state; one ADO hasn't got is left out. */
+  const prsNumbered = async (ctx: PrContext, numbers: readonly number[]): Promise<RawPr[]> => {
+    const found = await Promise.all(
+      numbers.map((n) =>
+        listingRead(
+          deps.request(adoOf(ctx), prPath(ctx, n)).catch((err: unknown) => {
+            if (err instanceof AdoRequestError && err.status === 404) return null;
+            throw err;
+          }),
+        ),
+      ),
+    );
+    return found.filter((pr): pr is RawPr => !!pr && typeof pr === 'object');
+  };
+
   return {
     capabilities: FORGE_CAPABILITIES.ado,
 
@@ -1033,15 +1048,18 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     // ADO doesn't match a commit's author to a profile page.
     commitAuthorUrl: async () => null,
 
-    /** The listing, with the row facts ADO's list leaves out (see
-     *  `rowFacts`) filled in for its newest PRs. */
+    /** The listing (or the PRs `filter.numbers` names), with the row facts
+     *  ADO's list leaves out (see `rowFacts`) filled in for its newest PRs. */
     async list(ctx, filter) {
       const ado = adoOf(ctx);
-      const [res, me] = await Promise.all([
-        listingRead(deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`)),
+      const [raw, me] = await Promise.all([
+        filter?.numbers
+          ? prsNumbered(ctx, filter.numbers)
+          : listingRead(
+              deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`),
+            ).then((res) => list<RawPr>(res)),
         deps.getMyId(ado).catch(() => ''),
       ]);
-      const raw = list<RawPr>(res);
       const rows = mapAdoRelevantPrs(raw, repoContext(ado)).map((row, i) => ({
         ...row,
         viewer: adoViewerOn(raw[i], me),

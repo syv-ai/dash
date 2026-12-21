@@ -98,6 +98,8 @@ export interface MainEvents {
   'editor:treeChanged': { cwd: string };
   /** A task's diff comments changed outside the editor (agent drafts, a submit). */
   'diffComments:changed': { taskId: string };
+  /** The PRs linked to a task changed: one its session opened, or one linked or unlinked. */
+  'pr:linkedChanged': { taskId: string };
   /** Diagnostics for a document this window opened; drop when `version` is older than the model's. */
   'lsp:diagnostics': LspDiagnosticsEvent;
   /** The language servers Dash runs for a worktree changed. */

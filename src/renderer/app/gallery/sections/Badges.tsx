@@ -47,6 +47,16 @@ const PR_MERGED: PullRequestInfo = {
 
 const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
+/** A PR linked to the task, not from its branch. */
+const PR_LINKED: PullRequestInfo = {
+  number: 451,
+  title: 'Docs',
+  url: '#',
+  state: 'open',
+  provider: 'github',
+  ci: 'passing',
+};
+
 export function Badges() {
   return (
     <Section title="Badge · StatusDot">
@@ -98,6 +108,8 @@ export function Badges() {
         <PrBadge prs={[PR_PASSING]} variant="icon" />
         <PrBadge prs={[PR_UNREAD]} />
         <PrBadge prs={[PR_UNREAD]} variant="icon" />
+        {/* The branch's PR merged, one linked to the task still open. */}
+        <PrBadge prs={[]} allPrs={[PR_MERGED]} linkedPrs={[PR_LINKED]} taskId="gallery" />
       </Line>
       {/* Where the PR label and the details' PRs show, for each fix the
           person can make (`BranchPrLabel`): an Azure DevOps project with a
@@ -120,6 +132,10 @@ export function Badges() {
         {PRS.map((pr) => (
           <PrRow key={pr.number} pr={pr} taskId="gallery" />
         ))}
+      </div>
+      {/* The task details' rows of PRs linked to the task. */}
+      <div className="grid w-80" data-gallery-linked-pr-rows>
+        <PrRow pr={PR_LINKED} taskId="gallery" onUnlink={() => {}} />
       </div>
       <Line>
         {STATES.map((s) => (

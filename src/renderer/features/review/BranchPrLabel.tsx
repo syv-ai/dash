@@ -4,8 +4,8 @@ import { PrBadge } from './PrBadge';
 import type { BranchPrs } from './prDetectionTargets';
 
 /**
- * The task header's PR label: the branch's PR (`PrBadge` on its icon
- * button), or, when the project's forge can't be asked for a reason the
+ * The task header's PR label: the branch's PR, or one linked to the task
+ * (`PrBadge` on its icon button), or, when the project's forge can't be asked for a reason the
  * person can fix (no Azure DevOps connection or a refused one, the GitHub
  * CLI signed out or missing), the offer to fix it, so "not set up" never
  * reads as "no PR". When the offer gives way with its popover open, the
@@ -35,6 +35,7 @@ export function BranchPrLabel({
       ref={prButton}
       prs={prs?.current ?? []}
       allPrs={prs?.all}
+      linkedPrs={prs?.linked}
       taskId={taskId}
       variant="button"
     />

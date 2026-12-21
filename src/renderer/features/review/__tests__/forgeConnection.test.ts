@@ -66,12 +66,14 @@ const REASON = {
 
 /** What main answers once the forge can be asked: PR 7 from t1's branch. */
 function answerPrs() {
-  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
+  api['pr:forCheckout'] = vi.fn(() =>
+    Promise.resolve(ok({ prs: [pr as PullRequestInfo], linked: [] })),
+  );
   api['pr:listProject'] = vi.fn(() => Promise.resolve(ok([listed])));
   api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(
       ok({
-        relevant: { branch: 'feature', from: [listed], into: [] },
+        relevant: { branch: 'feature', from: [listed], into: [], linked: [] },
         unreachable: null,
         mode: null,
       }),
@@ -81,7 +83,9 @@ function answerPrs() {
 
 async function shownFailing(code: keyof typeof REASON | null) {
   const reason = code && REASON[code];
-  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([pr])));
+  api['pr:forCheckout'] = vi.fn(() =>
+    Promise.resolve(code ? fail(code) : ok({ prs: [pr], linked: [] })),
+  );
   api['pr:listProject'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([listed])));
   api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(
@@ -89,7 +93,7 @@ async function shownFailing(code: keyof typeof REASON | null) {
         code
           ? { relevant: null, unreachable: reason, mode: null }
           : {
-              relevant: { branch: 'feature', from: [listed], into: [] },
+              relevant: { branch: 'feature', from: [listed], into: [], linked: [] },
               unreachable: null,
               mode: null,
             },
@@ -128,7 +132,7 @@ describe('forgeConnectionChanged', () => {
     answerPrs();
     forgeConnectionChanged('p1');
     await settle();
-    expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr] });
+    expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr], linked: [] });
     expect(projectPrList.get('p1').data).toEqual([listed]);
     expect(taskRelevant.get('t1').data?.from).toEqual([listed]);
     // t2 is another project's: not asked again.
@@ -163,6 +167,7 @@ describe('forgeConnectionChanged', () => {
     expect(branchPrs.get('t1').data).toEqual({
       current: [],
       all: [],
+      linked: [],
       unreachable: 'reconnect',
     });
     expect(projectPrList.get('p1').data).toEqual({ unreachable: 'reconnect' });
@@ -226,7 +231,7 @@ describe('checkForgeAgain', () => {
     signedIn(ok(true));
     await checked;
     expect(ghLogin.get('app').data).toBe(true);
-    expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr] });
+    expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr], linked: [] });
     expect(projectPrList.get('p1').data).toEqual([listed]);
     expect(taskRelevant.get('t1').data?.from).toEqual([listed]);
   });

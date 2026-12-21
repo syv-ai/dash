@@ -100,6 +100,21 @@ export const PR_REVIEW_QUERY = `query($owner: String!, $name: String!, $number: 
 
 type Node = Record<string, unknown>;
 
+/** What a listing reads of each PR. */
+const RELEVANT_PR_FIELDS = `fragment RelevantPrFields on PullRequest {
+  number title url state isDraft isCrossRepository reviewDecision
+  headRefName baseRefName headRefOid updatedAt additions deletions
+  headRepository { url }
+  latestReviews(first: 20) { nodes { state } }
+  author { login }
+  viewerDidAuthor
+  assignees(first: 20) { nodes { login } }
+  reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } } } }
+  closingIssuesReferences(first: 10) { nodes { number title url } }
+  reviewThreads(first: 100) { totalCount nodes { isResolved } }
+  commits(last: 1) { totalCount nodes { commit { statusCheckRollup { state } } } }
+}`;
+
 /** The open PRs from (`$head`) or into (`$base`) a branch, or all, newest first,
  *  with where you stand and the issues each closes: one call per listing
  *  (`gh pr list` can't count review threads). */
@@ -113,22 +128,22 @@ export const RELEVANT_PRS_QUERY = `query($owner: String!, $name: String!, $head:
       first: 50
       orderBy: { field: CREATED_AT, direction: DESC }
     ) {
-      nodes {
-        number title url state isDraft isCrossRepository reviewDecision
-        headRefName baseRefName updatedAt additions deletions
-        headRepository { url }
-        latestReviews(first: 20) { nodes { state } }
-        author { login }
-        viewerDidAuthor
-        assignees(first: 20) { nodes { login } }
-        reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } } } }
-        closingIssuesReferences(first: 10) { nodes { number title url } }
-        reviewThreads(first: 100) { totalCount nodes { isResolved } }
-        commits(last: 1) { totalCount nodes { commit { statusCheckRollup { state } } } }
-      }
+      nodes { ...RelevantPrFields }
     }
   }
-}`;
+}
+${RELEVANT_PR_FIELDS}`;
+
+/** The PRs `numbers` names, in any state, as RELEVANT_PRS_QUERY reads them:
+ *  one call, each PR an aliased field (`pr<number>`). */
+const relevantPrsNumberedQuery = (numbers: readonly number[]): string =>
+  `query($owner: String!, $name: String!) {
+  viewer { login }
+  repository(owner: $owner, name: $name) {
+${numbers.map((n) => `    pr${n}: pullRequest(number: ${n}) { ...RelevantPrFields }`).join('\n')}
+  }
+}
+${RELEVANT_PR_FIELDS}`;
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const login = (v: unknown): string => str((v as { login?: unknown } | null)?.login);
@@ -217,11 +232,17 @@ const issuesFrom = (p: Node): PrIssue[] =>
 const isRequestedOf = (p: Node, viewer: string): boolean =>
   !!viewer && nodes(p.reviewRequests).some((r) => login(r.requestedReviewer) === viewer);
 
-/** The listed PRs of a RELEVANT_PRS_QUERY answer, with where its `viewer`
- *  stands on each (null when the answer doesn't name them). */
+/** The listed PRs of a RELEVANT_PRS_QUERY answer, or of a
+ *  `relevantPrsNumberedQuery` one (its PRs the repository has), with where
+ *  its `viewer` stands on each (null when the answer doesn't name them). */
 export function githubRelevantPrsFrom(data: Node): RelevantPr[] {
   const viewer = str(pick(data, 'viewer', 'login'));
-  return nodes(pick(data, 'repository', 'pullRequests')).map((p) => {
+  const repo = pick(data, 'repository') as Node | undefined;
+  const listed = repo && 'pullRequests' in repo;
+  const prs = listed
+    ? nodes(repo.pullRequests)
+    : Object.values(repo ?? {}).filter((p): p is Node => !!p && typeof p === 'object');
+  return prs.map((p) => {
     const threads = nodes(p.reviewThreads);
     const total = num(pick(p, 'reviewThreads', 'totalCount')) ?? threads.length;
     const rollup = nodes(p.commits)[0];
@@ -253,6 +274,7 @@ export function githubRelevantPrsFrom(data: Node): RelevantPr[] {
       verdict: listedVerdict(p),
       commits: num(pick(p, 'commits', 'totalCount')),
       headUrl: p.isCrossRepository === true ? forkHeadUrl(p) : null,
+      headSha: str(p.headRefOid) || null,
     };
   });
 }
@@ -287,6 +309,28 @@ function forkHeadUrl(p: Node): string | null {
   const repo = str(pick(p, 'headRepository', 'url'));
   const head = str(p.headRefName);
   return repo && head ? `${repo}/tree/${head.split('/').map(encodeURIComponent).join('/')}` : null;
+}
+
+/**
+ * The answer gh printed beside a failure, when its only errors are PRs the
+ * repository hasn't got (`NOT_FOUND`): gh exits non-zero on any GraphQL
+ * error, though the other aliased PRs answered. Rethrows anything else.
+ */
+function withoutUnknownPrs(err: unknown): Node {
+  const stdout = (err as { stdout?: unknown } | null)?.stdout;
+  const answer = ((): { data?: Node; errors?: { type?: unknown }[] } | null => {
+    try {
+      return typeof stdout === 'string' ? JSON.parse(stdout) : null;
+    } catch {
+      // Not gh's JSON answer: the failure stands.
+      return null;
+    }
+  })();
+  const errors = answer?.errors ?? [];
+  if (!answer?.data || errors.length === 0 || errors.some((e) => e.type !== 'NOT_FOUND')) {
+    throw err;
+  }
+  return answer.data;
 }
 
 /** RELEVANT_PRS_QUERY's variables for `filter`; an unset side isn't sent. */
@@ -438,8 +482,9 @@ async function gh(cwd: string, args: string[]): Promise<unknown> {
   } catch (err) {
     const e = err as { code?: unknown; stderr?: string; stdout?: string; message?: string };
     const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
-    // The exit status and stderr stay, for `githubCliFailure` to tell gh's refusal.
-    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr });
+    // The exit status and stderr stay, for `githubCliFailure` to tell gh's
+    // refusal; stdout for a GraphQL answer gh printed beside its errors.
+    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr, stdout: e.stdout });
   }
   return JSON.parse(stdout) as unknown;
 }
@@ -679,10 +724,14 @@ export function makeGithubProvider(
 
     commitAuthorUrl: getGithubCommitAuthorUrl,
 
-    list: async (ctx, filter) =>
-      githubRelevantPrsFrom(
-        await listingRead(ctx, () => gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter))),
-      ),
+    async list(ctx, filter) {
+      const numbers = filter?.numbers;
+      if (numbers?.length === 0) return [];
+      const read = numbers
+        ? () => gql(ctx.cwd, relevantPrsNumberedQuery(numbers), listVars()).catch(withoutUnknownPrs)
+        : () => gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter));
+      return githubRelevantPrsFrom(await listingRead(ctx, read));
+    },
 
     details: async (ctx, number) => (await fetchDetails(ctx, number)).details,
 

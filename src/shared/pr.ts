@@ -19,6 +19,10 @@ export interface PrRef {
   number: number;
 }
 
+/** Whether `a` and `b` name the same PR. */
+export const samePr = (a: PrRef, b: PrRef): boolean =>
+  a.provider === b.provider && a.number === b.number;
+
 /** A review's outcome. GitHub offers comment / approve / request_changes; ADO's
  *  vote adds approve_with_suggestions / wait_for_author / reject. */
 export type PrVerdict =
@@ -224,6 +228,15 @@ export interface PullRequestInfo {
   current?: boolean;
 }
 
+/** A task's PRs as its badge shows them: those from its checkout's branch
+ *  (`current` flagged), and those linked to the task (`task_prs`) that
+ *  aren't among them, newest first; `linked` is null when they couldn't be
+ *  read this time, for the renderer to keep the ones it had. */
+export interface CheckoutPrs {
+  prs: PullRequestInfo[];
+  linked: PullRequestInfo[] | null;
+}
+
 /**
  * A pull request as surfaced by the "From PR" task quick-start. Unlike
  * PullRequestInfo (a per-branch lookup for the PR badge), this carries the
@@ -271,6 +284,8 @@ export interface RelevantPr extends PullRequest {
   /** How many commits it would merge; null where the listing didn't count
    *  them (ADO, past its newest rows). */
   commits: number | null;
+  /** Its head commit; null where the forge didn't say. */
+  headSha: string | null;
 }
 
 /** Where you stand on a listed PR. */
@@ -283,12 +298,15 @@ export interface PrViewerInvolvement {
   isRequestedReviewer: boolean;
 }
 
-/** The open PRs that matter to a task's branch: opened from it, or into it.
- *  Newest first; both empty on a detached HEAD (`branch` null). */
+/** The open PRs that matter to a task: opened from its branch, or into it
+ *  (both empty on a detached HEAD, `branch` null), and those linked to the
+ *  task (`task_prs`) that are neither. Each newest first. */
 export interface RelevantPrs {
   branch: string | null;
   from: RelevantPr[];
   into: RelevantPr[];
+  /** Null when the task's linked PRs couldn't be read this time. */
+  linked: RelevantPr[] | null;
 }
 
 /** Where a checkout stands against a PR's head: HEAD is it, and the commits

@@ -16,7 +16,8 @@ const prKey = (pr: Pick<PullRequest, 'provider' | 'number'>) => `${pr.provider}:
 
 /**
  * The task sidebar's PRs view: a card per PR (`ListedPr`), the branch's own
- * first, then those into it (`taskPrList`). A list like any other: Space on
+ * first, then those into it, then those linked to the task (`taskPrList`).
+ * A list like any other: Space on
  * a PR shows its description in its card (its overview is review mode's,
  * which checks the PR out), Enter reviews it.
  */

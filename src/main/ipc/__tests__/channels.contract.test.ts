@@ -461,6 +461,7 @@ describe('IPC channel set', () => {
           "pr:listOpen",
           "pr:listProject",
           "pr:prepareBranch",
+          "pr:unlink",
           "pr:writeCiReport",
           "prReview:checkout",
           "prReview:getSummary",

@@ -24,10 +24,13 @@ export function prTargetOf(
   };
 }
 
-/** A branch's PRs: the ones standing for it now, and all of them, newest first. */
+/** A task's PRs: its branch's, the ones standing for it now and all of
+ *  them, and those linked to the task that aren't its branch's; each newest first. */
 export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
+  /** Never in `current` or `all`; one stands for the task while open. */
+  linked: PullRequestInfo[];
   /** Set, with no PRs, when the project's forge can't be asked for a reason
    *  the person can fix (`ConnectionNeeded`): a standing fact, not a failed
    *  lookup (a failure is the resource's error, which keeps the PRs last found). */

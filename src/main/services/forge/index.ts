@@ -26,6 +26,7 @@ export {
   getGithubFailedChecks,
   getGithubIssue,
   getGithubPullRequestsFrom,
+  getGithubCheckoutRepoUrl,
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,

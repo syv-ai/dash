@@ -27,6 +27,7 @@ const CARD_PR: RelevantPr = {
   verdict: 'pending',
   headUrl: null,
   commits: 3,
+  headSha: null,
 };
 
 const CARD_NODES = [{ key: 'pr', depth: 0, focusable: true }];

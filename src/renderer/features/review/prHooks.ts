@@ -40,7 +40,8 @@ export function failure(state: Pick<ResourceState<unknown>, 'status' | 'error'>)
   return errorText(state.error);
 }
 
-/** The PRs from the task's branch (`current`: the ones standing for it now); undefined until looked up. */
+/** The PRs from the task's branch (`current`: the ones standing for it now) and
+ *  those linked to the task; undefined until looked up. */
 export function useBranchPrs(taskId: string | null): BranchPrs | undefined {
   return useResource(branchPrs, taskId).data;
 }
@@ -51,7 +52,7 @@ export function usePrReview(target: PrTarget | null): PrReview | null {
 }
 
 export interface TaskPrsView {
-  /** The open PRs from and into the task's branch; null until first listed. */
+  /** The open PRs from and into the task's branch, and linked to the task; null until first listed. */
   relevant: RelevantPrs | null;
   /** The PR the task is in review mode for; null in normal mode, undefined
    *  until main has said. */

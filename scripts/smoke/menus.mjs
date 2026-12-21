@@ -1,7 +1,9 @@
 // The PR list behind a PrBadge, in the gallery's "Badge ·
 // StatusDot" section: `PR #398` (open, checks failing, with a task) lists PRs
-// #412, #398 and #377 as a DropdownMenu, with "Fix CI for #398" under #398.
-// Under it, the task details' PR rows (`data-gallery-pr-rows`). What it pins
+// #412, #398 and #377 as a DropdownMenu, with "Fix CI for #398" under #398;
+// `PR #451` (linked to the task, the branch's #377 merged) lists them in two
+// labelled groups. Under them, the task details' PR rows
+// (`data-gallery-pr-rows`, and `data-gallery-linked-pr-rows` with Unlink). What it pins
 // is the browser's and Radix's (roving focus, Tab, Esc, focus return, computed
 // colour), so it runs over CDP; keys go through CDP's Input domain as trusted
 // events.
@@ -15,8 +17,9 @@ const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
 };
 const TRIGGER = 'PR #398';
+const LINKED_TRIGGER = 'PR #451';
 
-/** The PR menu's state: open or not, its items, its label, where the focus is. */
+/** The PR menu's state: open or not, its items, its labels, where the focus is. */
 function prMenu(trigger) {
   const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === trigger);
   const menu = t && document.getElementById(t.getAttribute('aria-controls'));
@@ -25,7 +28,10 @@ function prMenu(trigger) {
     triggerFocused: focus === t,
     open: Boolean(menu),
     role: menu?.getAttribute('role') ?? null,
-    label: menu ? [...menu.children].some((c) => c.innerText === 'PRs from this branch') : false,
+    // Each group's label: the one child of a group that isn't an item or a separator.
+    labels: [...(menu?.querySelectorAll('[role=group] > :not([role])') ?? [])].map((l) =>
+      l.innerText.trim(),
+    ),
     items: [...(menu?.querySelectorAll('[role=menuitem]') ?? [])].map((i) => {
       const svg = i.querySelector('svg');
       return {
@@ -82,7 +88,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   const opened = await state();
   check(
     opened.role === 'menu' &&
-      opened.label &&
+      said(opened.labels) === said(['PRs from this branch']) &&
       JSON.stringify(opened.items.map((i) => i.text.split(' ')[0])) ===
         JSON.stringify(['#412', '#398', 'Fix', '#377']) &&
       opened.items[0].focused,
@@ -167,5 +173,34 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   check(
     fixCi.failing && fixCi.ink !== fixCi.failing,
     `pr rows: Fix CI is a neutral button, not red on hover (${said(fixCi)})`,
+  );
+
+  // A PR linked to the task, not from its branch: the badge shows it as current
+  // and its menu lists it apart from the branch's own; its row unlinks.
+  const linkedFocused = await inPage((name) => {
+    const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
+    t?.scrollIntoView({ block: 'center' });
+    t?.focus();
+    return document.activeElement === t;
+  }, LINKED_TRIGGER);
+  if (!check(linkedFocused, `pr menu: the gallery shows "${LINKED_TRIGGER}"`)) return;
+  await key('Enter');
+  const linked = await inPage(prMenu, LINKED_TRIGGER);
+  check(
+    linked.open &&
+      said(linked.labels) === said(['PRs from this branch', 'PRs linked to this task']) &&
+      said(linked.items.map((i) => i.text.split(' ')[0])) === said(['#377', '#451']),
+    `pr menu: a linked PR is listed under its own label, after the branch's (${said(linked)})`,
+  );
+  await key('Escape');
+  const linkedRows = await inPage(() =>
+    [
+      ...(document.querySelector('[data-gallery-linked-pr-rows]')?.querySelectorAll('button') ??
+        []),
+    ].map((b) => b.getAttribute('aria-label') ?? b.innerText.trim()),
+  );
+  check(
+    linkedRows.length === 2 && linkedRows[1] === 'Unlink #451 from this task',
+    `pr rows: a linked PR's row trails an Unlink button (${said(linkedRows)})`,
   );
 }

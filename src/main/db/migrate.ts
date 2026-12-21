@@ -329,6 +329,23 @@ export function runMigrations(
     );
   `);
 
+  // The PRs linked to a task beyond its branch's own (opened from its session
+  // on another branch or worktree, or linked by hand), each with the PR as
+  // last read (title, url, state; null until read): a merged one is never
+  // asked again, and one the forge can't answer for now still shows.
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS task_prs (
+      task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      provider   TEXT NOT NULL,
+      number     INTEGER NOT NULL,
+      title      TEXT,
+      url        TEXT,
+      state      TEXT,
+      linked_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (task_id, provider, number)
+    );
+  `);
+
   // The PR files a task's reviewer marked viewed, with the blob they saw: a
   // push that changes the file un-views it.
   rawDb.exec(`

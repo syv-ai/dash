@@ -23,6 +23,7 @@ const listed = (number: number): RelevantPr => ({
   verdict: null,
   headUrl: null,
   commits: null,
+  headSha: null,
 });
 const detected = (number: number, state: PullRequestInfo['state'] = 'open'): PullRequestInfo => ({
   number,
@@ -34,12 +35,14 @@ const detected = (number: number, state: PullRequestInfo['state'] = 'open'): Pul
 
 describe('branchPr', () => {
   it('is the newest PR the relevant listing has from the branch', () => {
-    const relevant = { branch: 'feat', from: [listed(9), listed(4)], into: [] };
+    const relevant = { branch: 'feat', from: [listed(9), listed(4)], into: [], linked: [] };
     expect(branchPr(relevant, [detected(4)])?.number).toBe(9);
   });
 
   it('is none when the listing has none from the branch, whatever the lookup says', () => {
-    expect(branchPr({ branch: 'feat', from: [], into: [listed(2)] }, [detected(4)])).toBeNull();
+    expect(
+      branchPr({ branch: 'feat', from: [], into: [listed(2)], linked: [] }, [detected(4)]),
+    ).toBeNull();
   });
 
   it("falls back to the lookup's open PR until the listing lands", () => {

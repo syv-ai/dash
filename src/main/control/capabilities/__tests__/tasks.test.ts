@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
+import { prOfCheckout } from '@shared/urls';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -143,6 +144,19 @@ beforeEach(() => {
       state: 'New',
     })),
     linkItems: vi.fn(async (taskId: string) => tasks.find((t) => t.id === taskId)!),
+    getPr: vi.fn(async (_projectId: string, n: number) => ({
+      number: n,
+      title: `PR ${n}`,
+      url: `https://github.com/acme/app/pull/${n}`,
+      state: 'open' as const,
+      provider: 'github' as const,
+    })),
+    prOfUrl: vi.fn((_taskId: string, url: string) =>
+      prOfCheckout(url, 'git@github.com:acme/app.git', async () => null),
+    ),
+    linkedPrs: vi.fn(() => []),
+    linkPr: vi.fn(() => true),
+    unlinkPr: vi.fn(() => true),
     updateTask: vi.fn((id: string, patch: TaskPatch) => {
       if (patch.launchOptions) refuseAsTaskLifecycle(patch.launchOptions);
       const task = tasks.find((t) => t.id === id)!;
@@ -1053,6 +1067,68 @@ describe('linking issues and work items', () => {
       409,
     );
     expect(deps.linkItems).not.toHaveBeenCalled();
+  });
+});
+
+describe('linking PRs', () => {
+  const gh = (number: number) => ({ provider: 'github', number });
+
+  it.each([
+    ['12', 12],
+    ['#12', 12],
+    [12, 12],
+    ['https://github.com/acme/app/pull/12', 12],
+    ['https://github.com/Acme/App/pull/12/files', 12],
+  ])('tasks.link --pr reads %s as #%s, checks the forge has it and links it', async (pr, n) => {
+    const result = await registry.call(orch, 'tasks.link', { taskId: 'sibling', pr });
+    expect(deps.getPr).toHaveBeenCalledWith('pA', n);
+    expect(deps.linkPr).toHaveBeenCalledWith('sibling', gh(n), {
+      title: `PR ${n}`,
+      url: `https://github.com/acme/app/pull/${n}`,
+      state: 'open',
+    });
+    expect(deps.linkItems).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ id: 'sibling' });
+  });
+
+  it("400s a PR URL of another repository, or that isn't a PR", async () => {
+    for (const pr of [
+      'https://github.com/other/app/pull/1',
+      'https://github.com/acme/app/issues/1',
+      'abc',
+    ]) {
+      expect(await status(registry.call(orch, 'tasks.link', { taskId: 'sibling', pr }))).toBe(400);
+    }
+    expect(deps.getPr).not.toHaveBeenCalled();
+    expect(deps.linkPr).not.toHaveBeenCalled();
+  });
+
+  it('404s a PR the forge has not got, and links nothing else in the call', async () => {
+    deps.getPr.mockResolvedValue(null);
+    await expect(
+      registry.call(orch, 'tasks.link', { taskId: 'sibling', pr: '9', issue: '3' }),
+    ).rejects.toMatchObject({ status: 404, message: 'PR #9: pA has no such PR' });
+    expect(deps.linkPr).not.toHaveBeenCalled();
+    expect(deps.linkItems).not.toHaveBeenCalled();
+  });
+
+  it('tasks.unlink takes the link off, and 404s one that was never there', async () => {
+    expect(
+      await registry.call(orch, 'tasks.unlink', { taskId: 'sibling', pr: '#4' }),
+    ).toMatchObject({ id: 'sibling' });
+    expect(deps.unlinkPr).toHaveBeenCalledWith('sibling', gh(4));
+    deps.unlinkPr.mockReturnValue(false);
+    expect(await status(registry.call(orch, 'tasks.unlink', { taskId: 'sibling', pr: 4 }))).toBe(
+      404,
+    );
+  });
+
+  it("tasks.get lists the task's linked PRs", async () => {
+    deps.linkedPrs.mockReturnValue([gh(12), { provider: 'github', number: 4 }]);
+    expect(await registry.call(orch, 'tasks.get', { taskId: 'child' })).toMatchObject({
+      linkedPrs: [gh(12), gh(4)],
+    });
+    expect(deps.linkedPrs).toHaveBeenCalledWith('child');
   });
 });
 

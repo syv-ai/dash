@@ -17,7 +17,7 @@ import { ipc, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown, TruncatedText } from '@renderer/ui/components';
-import { useBranchPrs } from '@renderer/features/review';
+import { unlinkPr, useBranchPrs } from '@renderer/features/review';
 import { useTaskModelName } from '@renderer/features/tasks';
 import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
 import {
@@ -99,6 +99,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
   const branchPrs = useBranchPrs(task.id);
   const prs = branchPrs?.all;
+  const linkedPrs = branchPrs?.linked;
   const lastCommit = useLastCommit(task.path, hasGit);
   const { ms: lastActiveMs, now } = useLastActive(task.id, activity);
 
@@ -202,6 +203,21 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
           <div className="-mx-1 grid">
             {prs.map((pr) => (
               <PrRow key={pr.number} pr={pr} taskId={task.id} />
+            ))}
+          </div>
+        </DetailSection>
+      )}
+
+      {linkedPrs && linkedPrs.length > 0 && (
+        <DetailSection title="PRs linked to this task">
+          <div className="-mx-1 grid">
+            {linkedPrs.map((pr) => (
+              <PrRow
+                key={pr.number}
+                pr={pr}
+                taskId={task.id}
+                onUnlink={() => unlinkPr(task.id, pr)}
+              />
             ))}
           </div>
         </DetailSection>

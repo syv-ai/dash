@@ -65,6 +65,11 @@ import {
   prContextFor,
   prProviderForProject,
   appDefaultReviewPr,
+  appLinkedPrs,
+  appLinkPr,
+  appPrNumbered,
+  appPrOfTaskUrl,
+  appUnlinkPr,
   loadPrReview,
 } from '@main/services/review';
 import { connectionConfigService, getAdoWorkItem, getGithubIssue } from '@main/services/forge';
@@ -254,6 +259,11 @@ export function taskDeps(): TaskCapabilityDeps {
       taskSessionService.refreshSettings(taskId);
       return task;
     },
+    getPr: appPrNumbered,
+    prOfUrl: appPrOfTaskUrl,
+    linkedPrs: appLinkedPrs,
+    linkPr: appLinkPr,
+    unlinkPr: appUnlinkPr,
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,
     postToInbox: (inbox, text) => postToInbox(inbox, text),
