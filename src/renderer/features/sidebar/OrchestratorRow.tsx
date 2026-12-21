@@ -37,8 +37,9 @@ export function OrchestratorRow({ rail = false }: { rail?: boolean }) {
   return (
     <div className="shrink-0 px-2">
       <TaskCard
+        placement="alone"
         task={row.task}
-        ctx={{ selected }}
+        selected={selected}
         state={row.state}
         description={row.reason}
         shortcut={shortcut}

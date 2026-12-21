@@ -34,25 +34,34 @@ import { taskTooltip } from './taskTooltip';
 import { ContextLevel } from './ContextLevel';
 import { cn } from '@renderer/lib';
 
-interface TaskCardProps {
+type TaskCardProps = {
   task: Task;
-  /** From `Tree`: the row's node, selection (the active task), tab stop. A
-   *  row in no tree (the orchestrator's) has only its selection. */
-  ctx: TreeRowContext | { selected: boolean };
   /** The task's agent state (`agentState`), its dot. */
   state: AgentState;
   /** The second line (the Tasks view's project and why); none in Projects. */
   description?: ReactNode;
-  /** Pixels per tree level (a project's tasks sit `TASK_INDENT_PX` in). */
-  indentStep?: number;
-  /** Drag to reorder (the Projects view). */
-  drag?: { isDragging: boolean; handlers: DragHandlers };
-  /** Set the percent column apart from the name and its marks (the Tasks
-   *  view, whose rows lead with the name). */
-  spacedEnd?: boolean;
   /** The keycaps of the command that opens it, for its tooltip. */
   shortcut?: readonly string[];
-}
+} & (
+  | {
+      /** A row of a sidebar tree (Projects, Tasks). */
+      placement: 'tree';
+      /** From `Tree`: the row's node, selection (the active task), tab stop. */
+      ctx: TreeRowContext;
+      /** Pixels per tree level (a project's tasks sit `TASK_INDENT_PX` in). */
+      indentStep: number;
+      /** Drag to reorder (the Projects view). */
+      drag?: { isDragging: boolean; handlers: DragHandlers };
+      /** Set the percent column apart from the name and its marks (the Tasks
+       *  view, whose rows lead with the name). */
+      spacedEnd?: boolean;
+    }
+  | {
+      /** A row of no tree (the orchestrator's), whose label is its button. */
+      placement: 'alone';
+      selected: boolean;
+    }
+);
 
 /** The task's own folder, else its project's (a task that never got one). */
 function openTaskInIde(task: Task): void {
@@ -73,16 +82,9 @@ export const TASK_INDENT_PX = 10;
  * place on hover or keyboard focus, its room kept on every row. Dot and end centre
  * on the row. The task menu is right-click only.
  */
-export function TaskCard({
-  task,
-  ctx,
-  state,
-  description,
-  indentStep,
-  drag,
-  spacedEnd = false,
-  shortcut,
-}: TaskCardProps) {
+export function TaskCard(props: TaskCardProps) {
+  const { task, state, description, shortcut } = props;
+  const selected = props.placement === 'tree' ? props.ctx.selected : props.selected;
   // Its own entries, not the maps: one task's hook or status line re-renders its row only.
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
   const usage = useRuntime((s) => s.contextUsage[task.id]);
@@ -119,7 +121,7 @@ export function TaskCard({
     className: 'group/swap',
     pressable: true,
     dimmed: isAtRest(state),
-    strong: ctx.selected,
+    strong: selected,
     // A little more room than the row's gap between the orb and the
     // name and project. On a one-line row the orb sits a pixel
     // low: it centres on the line box, which the 13px system font's
@@ -140,7 +142,7 @@ export function TaskCard({
     // every row, sleeping ones too, at least a two-digit percent wide, so no
     // name moves as a percent comes or changes.
     trailing: (
-      <span className={cn('flex', spacedEnd && 'pl-2')}>
+      <span className={cn('flex', props.placement === 'tree' && props.spacedEnd && 'pl-2')}>
         <HoverSwapSlot
           reserve
           rest={<ContextLevel usage={usage} />}
@@ -184,18 +186,18 @@ export function TaskCard({
       onArchive={() => archiveTask(task.id)}
       onDelete={() => askDeleteTask(task.id)}
     >
-      {'node' in ctx ? (
+      {props.placement === 'tree' ? (
         <TreeRow
-          ctx={ctx}
-          indentStep={indentStep}
-          draggable={!!drag}
-          {...drag?.handlers}
-          dragging={drag?.isDragging}
+          ctx={props.ctx}
+          indentStep={props.indentStep}
+          draggable={!!props.drag}
+          {...props.drag?.handlers}
+          dragging={props.drag?.isDragging}
           onActivate={open}
           {...look}
         />
       ) : (
-        <ListRow selected={ctx.selected} labelButton={{ onClick: open }} {...look} />
+        <ListRow selected={selected} labelButton={{ onClick: open }} {...look} />
       )}
     </TaskContextMenu>
   );

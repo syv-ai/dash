@@ -305,6 +305,7 @@ export function ProjectsSection() {
         const { task, project } = row;
         return (
           <TaskCard
+            placement="tree"
             task={task}
             ctx={ctx}
             state={agentState(taskActivity[task.id], unseenTaskIds.has(task.id))}

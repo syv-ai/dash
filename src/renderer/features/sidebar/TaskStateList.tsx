@@ -95,6 +95,7 @@ function TaskStateRowItem({ row, ctx }: { row: TaskStateRow; ctx: TreeRowContext
   const { task, state, reason, projectName } = row;
   return (
     <TaskCard
+      placement="tree"
       task={task}
       ctx={ctx}
       state={state}
