@@ -4,9 +4,10 @@
 // `PR #451` (linked to the task, the branch's #377 merged) lists them in two
 // labelled groups. Under them, the task details' PR rows
 // (`data-gallery-pr-rows`, and `data-gallery-linked-pr-rows` with Unlink). What it pins
-// is the browser's and Radix's (roving focus, Tab, Esc, focus return, computed
-// colour), so it runs over CDP; keys go through CDP's Input domain as trusted
-// events.
+// is the browser's, Radix's and the list keys' (`useRovingList`'s arrows and
+// type-ahead, the modal popover's Tab trap, Esc and focus return, a press's
+// scale, computed colour), so it runs over CDP; keys and the outside click go
+// through CDP's Input domain as trusted events.
 
 import { sleep } from '../instance/process.mjs';
 
@@ -15,6 +16,9 @@ const KEYS = {
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
   ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+  ShiftTab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 },
+  Hash: { key: '#', code: 'Digit3', windowsVirtualKeyCode: 51, text: '#', modifiers: 8 },
+  Three: { key: '3', code: 'Digit3', windowsVirtualKeyCode: 51, text: '3' },
 };
 const TRIGGER = 'PR #398';
 const LINKED_TRIGGER = 'PR #451';
@@ -29,6 +33,8 @@ function prMenu(trigger) {
     triggerFocused: focus === t,
     open: Boolean(list),
     role: list?.getAttribute('role') ?? null,
+    name: list?.getAttribute('aria-label') ?? null,
+    focusInside: Boolean(list?.contains(focus)),
     labels: [...(list?.querySelectorAll('[role=group] > h3') ?? [])].map((l) => l.innerText.trim()),
     // A card's label is the list's row: the button with its key.
     items: [...(list?.querySelectorAll('button[data-key]') ?? [])].map((card) => {
@@ -43,6 +49,32 @@ function prMenu(trigger) {
     }),
     focusName: focus?.getAttribute('aria-label') ?? focus?.innerText.trim().split(/\s+/)[0],
   };
+}
+
+/** The `scale` of the first row `selector` names, at rest and with it and its
+ *  label button held down (`:active`, forced). */
+async function pressScale(send, selector) {
+  const { root } = await send('DOM.getDocument');
+  const { nodeId: label } = await send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  // The row is the label's nearest ancestor with the row's state attribute.
+  const { result } = await send('Runtime.evaluate', {
+    expression: `document.querySelector(${JSON.stringify(selector)}).closest('[data-selected]')`,
+  });
+  const { nodeId: row } = await send('DOM.requestNode', { objectId: result.objectId });
+  const scaleOf = async () => {
+    const { computedStyle } = await send('CSS.getComputedStyleForNode', { nodeId: row });
+    return computedStyle.find((p) => p.name === 'scale')?.value;
+  };
+  await send('CSS.enable');
+  const at = await scaleOf();
+  for (const nodeId of [row, label])
+    await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] });
+  // The scale's transition, `duration-quick`, ends before it is read.
+  await sleep(300);
+  const pressed = await scaleOf();
+  for (const nodeId of [row, label])
+    await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+  return { at, pressed };
 }
 
 /** The task details' PR rows: each row's label button, its other buttons, its ink. */
@@ -90,6 +122,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   const opened = await state();
   check(
     opened.role === 'dialog' &&
+      opened.name === 'Pull requests' &&
       said(opened.labels) === said(['PRs from this branch']) &&
       said(opened.items.map((i) => i.text.split(' ')[0])) === said(['#412', '#398', '#377']) &&
       opened.items[0].focused,
@@ -118,6 +151,34 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     second?.startsWith('#398') && third?.startsWith('#377'),
     `pr list: ArrowDown walks the cards (${said([second, third])})`,
   );
+  // Typing finds a card by what it reads, its number first.
+  await key('Hash');
+  await key('Three');
+  const typed = focusedText(await state());
+  check(typed?.startsWith('#398'), `pr list: typing "#3" goes to #398's card (${said(typed)})`);
+  // A press scales the card as a task card's does (its label is the row's own button).
+  const pressed = await pressScale(send, '[data-radix-popper-content-wrapper] button[data-key]');
+  check(
+    pressed.at === 'none' && pressed.pressed !== 'none',
+    `pr list: a press on a card scales it (${said(pressed)})`,
+  );
+  await key('ArrowDown');
+  // Modal, as the menu was: Tab past the last control comes round to the first
+  // inside, never out of the list (where it would close and drop the focus).
+  await key('Tab');
+  const wrapped = await state();
+  check(
+    wrapped.open && wrapped.focusInside && wrapped.focusName === 'Fix CI for #398',
+    `pr list: Tab from the last card stays in the list, on the first control (${said(wrapped)})`,
+  );
+  // And Shift+Tab from that first control comes round to the last card. (Esc on
+  // Fix CI would first close its tooltip, the top layer, as anywhere.)
+  await key('ShiftTab');
+  const round = await state();
+  check(
+    round.open && round.focusInside && focusedText(round)?.startsWith('#377'),
+    `pr list: Shift+Tab from the first control stays in the list, on the last card (${said(round)})`,
+  );
   await key('Escape');
   const closed = await state();
   check(
@@ -125,17 +186,32 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     `pr list: Esc closes it and gives the focus back to the badge (${said(closed)})`,
   );
 
-  // The cards are one Tab stop (the arrows walk them), their Fix CI labels each
-  // one more: Tab from the first card reaches #398's. It acts and closes the list
-  // (the gallery's task is none, so it types nothing).
+  // Shift+Tab from the first card comes round to the last control, #398's Fix
+  // CI, which acts and closes the list (the gallery's task is none, so it
+  // types nothing).
   await key('Enter');
-  await key('Tab');
-  const tabbedTo = (await state()).focusName;
+  await key('ShiftTab');
+  const back = await state();
   await key('Enter');
   const fixed = await state();
   check(
-    tabbedTo === 'Fix CI for #398' && !fixed.open && fixed.triggerFocused,
-    `pr list: Tab reaches the failing PR's Fix CI, which closes the list, the focus back on the badge (${said([tabbedTo, fixed])})`,
+    back.open && back.focusInside && back.focusName === 'Fix CI for #398',
+    `pr list: Shift+Tab from the first card stays in the list (${said(back)})`,
+  );
+  check(
+    !fixed.open && fixed.triggerFocused,
+    `pr list: Fix CI closes the list, the focus back on the badge (${said(fixed)})`,
+  );
+
+  // A click outside closes it too, the focus back on the badge.
+  await key('Enter');
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await send('Input.dispatchMouseEvent', { type, x: 4, y: 4, button: 'left', clickCount: 1 });
+  await sleep(250);
+  const outside = await state();
+  check(
+    !outside.open && outside.triggerFocused,
+    `pr list: a click outside closes it, the focus back on the badge (${said(outside)})`,
   );
 
   // The task details' rows: the label button holds the icon, number and title;

@@ -259,7 +259,8 @@ export function PrCards({
         key: prKey(pr.provider, pr.number),
         depth: 0,
         focusable: true,
-        label: pr.title,
+        // What the card reads, so its number finds it too.
+        label: `#${pr.number} ${pr.title}`,
       })),
     [prs],
   );
@@ -307,10 +308,13 @@ function PrListPopover({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal, as the menu it replaced: Tab and Shift+Tab stay in the list, so its
+    // focus is never dropped past the page's end as the popover dismisses itself.
+    <Popover modal open={open} onOpenChange={setOpen}>
       {trigger}
       <PopoverContent
         align="end"
+        aria-label="Pull requests"
         className="min-w-65 max-w-95"
         // The badge sits in rows that select on a click (a task card).
         onClick={(e) => e.stopPropagation()}
