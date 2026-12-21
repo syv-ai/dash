@@ -329,6 +329,19 @@ export function runMigrations(
     );
   `);
 
+  // The PRs linked to a task beyond its branch's own: opened from its session
+  // on another branch or worktree ('session'), or linked by hand ('manual').
+  rawDb.exec(`
+    CREATE TABLE IF NOT EXISTS task_prs (
+      task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      provider   TEXT NOT NULL,
+      number     INTEGER NOT NULL,
+      source     TEXT NOT NULL,
+      linked_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (task_id, provider, number)
+    );
+  `);
+
   // The PR files a task's reviewer marked viewed, with the blob they saw: a
   // push that changes the file un-views it.
   rawDb.exec(`

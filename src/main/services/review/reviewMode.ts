@@ -1,4 +1,10 @@
-import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/pr';
+import {
+  samePr,
+  type PrRef,
+  type PrsUnreachable,
+  type RelevantPrs,
+  type TaskPrs,
+} from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { IpcError } from '@main/utils/errors';
 import { UnsupportedForgeError } from './resolve';
@@ -8,17 +14,16 @@ export interface ReviewModeDeps {
   /** The PR the task is in review mode for (`taskReviewModesRepo`), or null. */
   storedMode(taskId: string): PrRef | null;
   storeMode(taskId: string, pr: PrRef | null): void;
-  /** The open PRs from and into the task's live branch. Rejects when the
+  /** The open PRs from and into the task's live branch, and linked to it. Rejects when the
    *  forge can't be asked (no remote, ADO not configured, gh offline). */
   relevantPrs(taskId: string): Promise<RelevantPrs>;
 }
 
-const samePr = (a: PrRef, b: PrRef) => a.provider === b.provider && a.number === b.number;
-
 /** Review mode for `mode` holds while the PR is open and from or into the
- *  task's branch: merged, closed, or the branch moved off it, it ends. */
+ *  task's branch, or linked to the task: merged, closed, or the branch moved
+ *  off it (or the link gone), it ends. */
 export function reviewModeHolds(mode: PrRef, relevant: RelevantPrs): boolean {
-  return [...relevant.from, ...relevant.into].some((p) => samePr(p, mode));
+  return [...relevant.from, ...relevant.into, ...relevant.linked].some((p) => samePr(p, mode));
 }
 
 /** The stored mode, ended (and cleared) when it no longer holds. */
@@ -34,7 +39,7 @@ const unreachable = (err: unknown): PrsUnreachable =>
   (err instanceof IpcError && connectionNeededFor(err.code)) || 'failed';
 
 /** A project on no forge Dash has a provider for has no PRs, as `pr:forCheckout` says. */
-const NO_FORGE: RelevantPrs = { branch: null, from: [], into: [] };
+const NO_FORGE: RelevantPrs = { branch: null, from: [], into: [], linked: [] };
 
 /**
  * The task's relevant PRs and the PR it is in review mode for, ending a mode

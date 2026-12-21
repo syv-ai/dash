@@ -30,7 +30,7 @@ function recordingPorts(): HookPorts {
       ]),
     ) as T;
   return {
-    ...record('', { setTaskInbox: base.setTaskInbox }),
+    ...record('', { setTaskInbox: base.setTaskInbox, noteToolEnd: base.noteToolEnd }),
     noteHookSession: base.noteHookSession,
     isHookTarget: (id) => live(id),
     activity: record('activity', base.activity),
@@ -86,8 +86,9 @@ describe('HookServer routes', () => {
     ['tool-start', { tool_name: 'Bash' }, ['activity.setToolStart']],
     ['tool-start', { tool_name: 'AskUserQuestion' }, ['activity.setWaitingForPermission']],
     ['tool-start', { tool_name: 'Bash', ...subagent }, ['activity.noteSubagentHook']],
-    ['tool-end', { tool_name: 'Bash' }, ['activity.setToolEnd']],
-    ['tool-end', { tool_name: 'AskUserQuestion' }, ['activity.setBusy']],
+    ['tool-end', { tool_name: 'Bash' }, ['noteToolEnd', 'activity.setToolEnd']],
+    ['tool-end', { tool_name: 'AskUserQuestion' }, ['noteToolEnd', 'activity.setBusy']],
+    ['tool-end', { tool_name: 'Bash', ...subagent }, ['noteToolEnd', 'activity.noteSubagentHook']],
     [
       'stop-failure',
       { error: 'rate_limit' },
@@ -112,6 +113,29 @@ describe('HookServer routes', () => {
       expect(calls).toEqual(ports);
     },
   );
+
+  it("tells the ports a finished tool call, a subagent's too, and a port that throws costs nothing", async () => {
+    const noteToolEnd = vi.fn<HookPorts['noteToolEnd']>(() => {
+      throw new Error('boom');
+    });
+    hookServer.connect({ ...recordingPorts(), noteToolEnd });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const call = {
+      tool_name: 'Bash',
+      tool_input: { command: 'gh pr create --fill' },
+      tool_response: { stdout: 'https://github.com/o/r/pull/12\n' },
+      ...subagent,
+    };
+    const res = await post('/hook/tool-end', JSON.stringify(call));
+    await settle();
+    expect(res.status).toBe(200);
+    expect(noteToolEnd).toHaveBeenCalledWith('t1', {
+      name: 'Bash',
+      input: call.tool_input,
+      response: call.tool_response,
+    });
+    expect(calls).toEqual(['activity.noteSubagentHook']);
+  });
 
   it('refuses what is not a hook', async () => {
     const get = await fetch(`http://127.0.0.1:${port}/hook/stop?ptyId=t1`);

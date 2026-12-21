@@ -5,6 +5,7 @@ import {
   parseAdoRemote,
   isAdoRemote,
   normalizeAdoProject,
+  prOfRemote,
   providerForRemote,
 } from '../urls';
 
@@ -160,5 +161,54 @@ describe('githubCliHost', () => {
     expect(githubCliHost('git@github.com-work:o/r.git')).toBeNull();
     expect(githubCliHost('ssh://git@ghe.corp.example/o/r.git')).toBeNull();
     expect(githubCliHost(null)).toBeNull();
+  });
+});
+
+describe('prOfRemote', () => {
+  const gh = (number: number) => ({ provider: 'github', number });
+
+  it("reads a GitHub PR URL of the remote's repository, a tab of it too, whatever its case", () => {
+    const remote = 'git@github.com:Syv-AI/dash.git';
+    expect(prOfRemote('https://github.com/syv-ai/dash/pull/12', remote)).toEqual(gh(12));
+    expect(prOfRemote('https://github.com/syv-ai/dash/pull/12/files', remote)).toEqual(gh(12));
+    expect(prOfRemote('https://github.com/syv-ai/dash/pull/12?w=1', remote)).toEqual(gh(12));
+  });
+
+  it("refuses another repository's PR, another host's, and what isn't a PR", () => {
+    const remote = 'https://github.com/o/r.git';
+    expect(prOfRemote('https://github.com/o/other/pull/12', remote)).toBeNull();
+    expect(prOfRemote('https://ghe.corp.example/o/r/pull/12', remote)).toBeNull();
+    expect(prOfRemote('https://github.com/o/r/issues/12', remote)).toBeNull();
+    expect(prOfRemote('https://github.com/o/r/pull/0', remote)).toBeNull();
+    expect(prOfRemote('not a url', remote)).toBeNull();
+    expect(prOfRemote('https://github.com/o/r/pull/12', null)).toBeNull();
+    expect(prOfRemote('https://gitlab.com/o/r/pull/12', 'https://gitlab.com/o/r')).toBeNull();
+  });
+
+  it("takes any host for a remote on an SSH alias, which names none, and an Enterprise host's own", () => {
+    expect(prOfRemote('https://github.com/o/r/pull/3', 'git@github-work:o/r.git')).toEqual(gh(3));
+    expect(
+      prOfRemote('https://ghe.corp.example/o/r/pull/3', 'https://ghe.corp.example/o/r.git'),
+    ).toEqual(gh(3));
+  });
+
+  it("reads an Azure DevOps PR URL of the remote's repository, on either host form", () => {
+    const remote = 'https://org@dev.azure.com/org/My%20Proj/_git/repo';
+    const ado = { provider: 'ado', number: 41 };
+    expect(
+      prOfRemote('https://dev.azure.com/org/My%20Proj/_git/repo/pullrequest/41', remote),
+    ).toEqual(ado);
+    expect(
+      prOfRemote(
+        'https://org.visualstudio.com/My%20Proj/_git/Repo/pullrequest/41?_a=files',
+        remote,
+      ),
+    ).toEqual(ado);
+    expect(
+      prOfRemote('https://dev.azure.com/org/My%20Proj/_git/other/pullrequest/41', remote),
+    ).toBeNull();
+    expect(
+      prOfRemote('https://dev.azure.com/acme/My%20Proj/_git/repo/pullrequest/41', remote),
+    ).toBeNull();
   });
 });

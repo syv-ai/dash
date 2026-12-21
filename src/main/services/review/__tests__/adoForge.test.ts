@@ -90,6 +90,26 @@ describe('the ADO forge', () => {
     ]);
   });
 
+  it('reads PRs by number, with CI on the open ones, leaving out one ADO has not got', async () => {
+    const { d } = deps(
+      {
+        'pullRequests/7': listed(),
+        'pullRequests/3': listed({ pullRequestId: 3, status: 'completed' }),
+      },
+      [{ name: 'Build', state: 'passing', url: null }],
+    );
+    const request = d.request;
+    d.request = async (c, path, opts) => {
+      if (path.endsWith('pullRequests/99')) throw new AdoRequestError('HTTP 404', 404);
+      return request(c, path, opts);
+    };
+    const prs = await makeAdoProvider(d).prsNumbered(ctx, [7, 3, 99]);
+    expect(prs.map((p) => [p.number, p.state, p.ci])).toEqual([
+      [7, 'open', 'passing'],
+      [3, 'merged', null],
+    ]);
+  });
+
   it('says a refused PAT is UNAUTHORIZED on every listing, and any other refusal REMOTE', async () => {
     const failing = (status: number, contentType: string | null = 'application/json') => {
       const { d } = deps({});
@@ -105,7 +125,12 @@ describe('the ADO forge', () => {
     );
     for (const status of [401, 403]) {
       const forge = failing(status);
-      for (const read of [forge.prsFrom(ctx, 'feature/x'), forge.list(ctx), forge.listOpen(ctx)]) {
+      for (const read of [
+        forge.prsFrom(ctx, 'feature/x'),
+        forge.prsNumbered(ctx, [7]),
+        forge.list(ctx),
+        forge.listOpen(ctx),
+      ]) {
         await expect(read).rejects.toThrow(AdoUnauthorizedError);
       }
     }

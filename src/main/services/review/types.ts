@@ -56,6 +56,9 @@ export interface ForgeProvider {
   /** Every PR from `branch`, in any state, with CI on the open ones (see
    *  `prsForCheckout`, which reads the branch and flags the current ones). */
   prsFrom(ctx: PrContext, branch: string): Promise<PullRequestInfo[]>;
+  /** The PRs with these numbers, in any state, with CI on the open ones; a
+   *  number the forge doesn't know is left out (see `prsForTask`). */
+  prsNumbered(ctx: PrContext, numbers: readonly number[]): Promise<PullRequestInfo[]>;
   /** The repo's open PRs, newest first, to start a task on (the new-task PR list). */
   listOpen(ctx: PrContext): Promise<PullRequest[]>;
   /** Fetch PR `pr`'s head into a local branch for a worktree; answers the branch's name. */

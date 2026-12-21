@@ -25,6 +25,7 @@ import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
   getGithubPullRequestsFrom,
+  getGithubPullRequestsNumbered,
   type GhCliStatus,
   githubChecks,
   getGithubCliStatus,
@@ -666,6 +667,9 @@ export function makeGithubProvider(
     capabilities: FORGE_CAPABILITIES.github,
 
     prsFrom: (ctx, branch) => listingRead(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
+
+    prsNumbered: (ctx, numbers) =>
+      listingRead(ctx, () => getGithubPullRequestsNumbered(ctx.cwd, numbers)),
 
     listOpen: (ctx) => listingRead(ctx, () => listGithubPullRequests(ctx.cwd)),
 

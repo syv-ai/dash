@@ -15,6 +15,10 @@ export interface PrRef {
   number: number;
 }
 
+/** Whether `a` and `b` name the same PR. */
+export const samePr = (a: PrRef, b: PrRef): boolean =>
+  a.provider === b.provider && a.number === b.number;
+
 /** A review's outcome. GitHub offers comment / approve / request_changes; ADO's
  *  vote adds approve_with_suggestions / wait_for_author / reject. */
 export type PrVerdict =
@@ -218,6 +222,8 @@ export interface PullRequestInfo {
   ci?: CiState | null;
   /** Stands for its branch now (see relevantPrs); the others are its history. */
   current?: boolean;
+  /** Linked to the task (`task_prs`) rather than from its branch; current while open. */
+  linked?: boolean;
 }
 
 /**
@@ -279,12 +285,14 @@ export interface PrViewerInvolvement {
   isRequestedReviewer: boolean;
 }
 
-/** The open PRs that matter to a task's branch: opened from it, or into it.
- *  Newest first; both empty on a detached HEAD (`branch` null). */
+/** The open PRs that matter to a task: opened from its branch, or into it
+ *  (both empty on a detached HEAD, `branch` null), and those linked to the
+ *  task (`task_prs`) that are neither. Each newest first. */
 export interface RelevantPrs {
   branch: string | null;
   from: RelevantPr[];
   into: RelevantPr[];
+  linked: RelevantPr[];
 }
 
 /** Where a checkout stands against a PR's head: HEAD is it, and the commits

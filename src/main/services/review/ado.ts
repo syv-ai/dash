@@ -963,6 +963,21 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     };
   };
 
+  /** A PR as a branch's PR (`adoBranchPrFrom`), with its checks when open;
+   *  checks ADO won't give leave its CI unknown rather than fail the PR. */
+  const branchPr = async (
+    ado: NonNullable<PrContext['ado']>,
+    pr: RawPr,
+  ): Promise<PullRequestInfo> => {
+    const open = pr.status !== 'completed' && pr.status !== 'abandoned';
+    const ci = open
+      ? ciOf(
+          await deps.checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id).catch(() => []),
+        )
+      : null;
+    return adoBranchPrFrom(pr, repoContext(ado), ci);
+  };
+
   return {
     capabilities: FORGE_CAPABILITIES.ado,
 
@@ -976,19 +991,23 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           )}&searchCriteria.status=all&$top=10`,
         ),
       );
-      return Promise.all(
-        list<RawPr>(res).map(async (pr) => {
-          const open = pr.status !== 'completed' && pr.status !== 'abandoned';
-          const ci = open
-            ? ciOf(
-                await deps
-                  .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id)
-                  .catch(() => []),
-              )
-            : null;
-          return adoBranchPrFrom(pr, repoContext(ado), ci);
+      return Promise.all(list<RawPr>(res).map((pr) => branchPr(ado, pr)));
+    },
+
+    async prsNumbered(ctx, numbers) {
+      const ado = adoOf(ctx);
+      const found = await Promise.all(
+        numbers.map(async (n) => {
+          const pr = await listingRead(
+            deps.request(ado, prPath(ctx, n)).catch((err: unknown) => {
+              if (err instanceof AdoRequestError && err.status === 404) return null;
+              throw err;
+            }),
+          );
+          return pr ? branchPr(ado, pr as RawPr) : null;
         }),
       );
+      return found.filter((pr) => pr !== null);
     },
 
     async listOpen(ctx) {

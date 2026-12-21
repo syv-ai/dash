@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { InvokeChannel } from '@shared/ipc/contracts';
 
-const m = vi.hoisted(() => ({ prsForCheckout: vi.fn() }));
+const m = vi.hoisted(() => ({
+  prsForTask: vi.fn(),
+  appLinkedPrs: vi.fn(() => [{ provider: 'github', number: 12 }]),
+  appUnlinkPr: vi.fn(),
+}));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git', () => ({ getCheckedOutBranches: vi.fn() }));
@@ -14,7 +18,9 @@ vi.mock('@main/services/review', () => ({
   prContextForProject: vi.fn(),
   UnsupportedForgeError: class extends Error {},
   loadPrDetails: vi.fn(),
-  prsForCheckout: m.prsForCheckout,
+  prsForTask: m.prsForTask,
+  appLinkedPrs: m.appLinkedPrs,
+  appUnlinkPr: m.appUnlinkPr,
   writeCiReport: vi.fn(),
 }));
 
@@ -31,14 +37,26 @@ const where = { projectId: 'p1', cwd: '/r' };
 
 describe('pr:forCheckout', () => {
   it("finds none on the project's default branch, as main resolves it", async () => {
-    m.prsForCheckout.mockResolvedValue([]);
+    m.prsForTask.mockResolvedValue([]);
     await invoke('pr:forCheckout', where);
-    expect(m.prsForCheckout).toHaveBeenCalledWith('/r', 'main', expect.any(Function));
+    expect(m.prsForTask).toHaveBeenCalledWith('/r', 'main', [], expect.any(Function));
+  });
+
+  it("adds the task's linked PRs when it names the task", async () => {
+    m.prsForTask.mockResolvedValue([]);
+    await invoke('pr:forCheckout', { ...where, taskId: 't1' });
+    expect(m.appLinkedPrs).toHaveBeenCalledWith('t1');
+    expect(m.prsForTask).toHaveBeenCalledWith(
+      '/r',
+      'main',
+      [{ provider: 'github', number: 12 }],
+      expect.any(Function),
+    );
   });
 
   it("passes a failure's code through, so the renderer can tell no connection from no PRs", async () => {
     const { IpcError } = await import('@main/utils/errors');
-    m.prsForCheckout.mockRejectedValue(
+    m.prsForTask.mockRejectedValue(
       new IpcError("The Azure CLI isn't signed in (az login)", 'AZ_SIGNED_OUT'),
     );
     expect(await invoke('pr:forCheckout', where)).toEqual({
@@ -46,5 +64,12 @@ describe('pr:forCheckout', () => {
       error: "The Azure CLI isn't signed in (az login)",
       code: 'AZ_SIGNED_OUT',
     });
+  });
+});
+
+describe('pr:unlink', () => {
+  it('unlinks the PR from the task', async () => {
+    await invoke('pr:unlink', { taskId: 't1', provider: 'ado', number: 4 });
+    expect(m.appUnlinkPr).toHaveBeenCalledWith('t1', { provider: 'ado', number: 4 });
   });
 });

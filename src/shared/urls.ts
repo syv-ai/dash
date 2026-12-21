@@ -1,5 +1,5 @@
 import type { GitStatus } from './git';
-import type { PrProvider } from './pr';
+import type { PrProvider, PrRef } from './pr';
 
 /** Dash's own repository: its source, releases, issues and docs. */
 export const DASH_REPO_URL = 'https://github.com/syv-ai/dash';
@@ -268,6 +268,48 @@ export function providerForRemote(remote: string | null): PrProvider | null {
   if (isAdoRemote(remote)) return 'ado';
   const host = remoteLocation(remote)?.host.toLowerCase();
   return host && UNSUPPORTED_FORGE_HOST.test(host) ? null : 'github';
+}
+
+const same = (a: string | undefined, b: string | undefined) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/**
+ * The PR a web URL names, when it is a PR of the repository `remote` points
+ * at; null for any other URL or repository. GitHub's
+ * `https://<host>/<owner>/<repo>/pull/<n>` (a tab after it, `/files`, too)
+ * matches on its path, and on its host unless the remote's is an SSH alias
+ * (see `githubCliHost`), which names no host to compare; Azure DevOps'
+ * `…/<project>/_git/<repo>/pullrequest/<n>` on its organization, project and
+ * repository.
+ */
+export function prOfRemote(url: string, remote: string | null): PrRef | null {
+  const provider = providerForRemote(remote);
+  if (!remote || !provider) return null;
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  if (provider === 'ado') {
+    const m = u.pathname.match(/^(.+\/_git\/[^/]+)\/pullrequest\/([1-9]\d*)(?:\/|$)/i);
+    const pr = m ? parseAdoRemote(`${u.origin}${m[1]}`) : null;
+    const own = parseAdoRemote(remote);
+    const ours =
+      !!pr &&
+      !!own &&
+      same(pr.organizationUrl, own.organizationUrl) &&
+      same(pr.project, own.project) &&
+      same(pr.repository, own.repository);
+    return ours ? { provider, number: Number(m![2]) } : null;
+  }
+  const m = u.pathname.match(/^\/([^/]+\/[^/]+)\/pull\/([1-9]\d*)(?:\/|$)/);
+  const own = remoteLocation(remote);
+  if (!m || !own || !same(own.path, m[1])) return null;
+  const host = githubCliHost(remote);
+  const urlHost = u.hostname.toLowerCase().replace(/^www\./, '');
+  return !host || host === urlHost ? { provider, number: Number(m[2]) } : null;
 }
 
 /** Get the display URL for a linked item */

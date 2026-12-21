@@ -13,10 +13,11 @@ import { listRelevantPrs } from '../relevantPrs';
 
 const pr = (number: number, provider: RelevantPr['provider'] = 'github') =>
   ({ number, provider }) as RelevantPr;
-const relevant = (from: number[], into: number[] = []): RelevantPrs => ({
+const relevant = (from: number[], into: number[] = [], linked: number[] = []): RelevantPrs => ({
   branch: 'feat',
   from: from.map((n) => pr(n)),
   into: into.map((n) => pr(n)),
+  linked: linked.map((n) => pr(n)),
 });
 
 function deps(stored: PrRef | null, listing: RelevantPrs | Error) {
@@ -40,6 +41,10 @@ describe('reviewModeHolds', () => {
     expect(reviewModeHolds(gh(7), relevant([3], [7]))).toBe(true);
     expect(reviewModeHolds(gh(9), relevant([3], [7]))).toBe(false);
     expect(reviewModeHolds({ provider: 'ado', number: 3 }, relevant([3]))).toBe(false);
+  });
+
+  it('holds for an open PR linked to the task', () => {
+    expect(reviewModeHolds(gh(12), relevant([3], [], [12]))).toBe(true);
   });
 });
 
@@ -80,7 +85,7 @@ describe('settleReviewMode', () => {
   it('lists none on a forge Dash has no provider for, keeping the stored mode', async () => {
     const { d, mode } = deps(gh(9), new UnsupportedForgeError());
     expect(await settleReviewMode('t', d)).toEqual({
-      relevant: { branch: null, from: [], into: [] },
+      relevant: { branch: null, from: [], into: [], linked: [] },
       unreachable: null,
       mode: gh(9),
     });
@@ -93,6 +98,13 @@ describe('defaultReviewPr', () => {
     expect(await defaultReviewPr('t', deps(gh(7), relevant([3], [7])).d)).toEqual(gh(7));
     expect(await defaultReviewPr('t', deps(null, relevant([5, 3], [7])).d)).toEqual(gh(5));
     expect(await defaultReviewPr('t', deps(null, relevant([], [7])).d)).toBeNull();
+    expect(await defaultReviewPr('t', deps(null, relevant([], [], [12])).d)).toBeNull();
+  });
+
+  it('keeps review mode on a linked PR', async () => {
+    const { d, mode } = deps(gh(12), relevant([3], [], [12]));
+    expect(await defaultReviewPr('t', d)).toEqual(gh(12));
+    expect(mode()).toEqual(gh(12));
   });
 
   it('falls back to the own PR once a stale mode ends', async () => {
@@ -115,7 +127,7 @@ describe('defaultReviewPr', () => {
       storedMode: () => null,
       storeMode: () => undefined,
       relevantPrs: () =>
-        listRelevantPrs(async (f) => (f.head ? [listed(8, true), listed(4, false)] : []), 'feat'),
+        listRelevantPrs(async (f) => (f?.head ? [listed(8, true), listed(4, false)] : []), 'feat'),
     };
     expect(await defaultReviewPr('t', d)).toEqual(gh(4));
   });

@@ -49,6 +49,7 @@ const STATIC_EVENTS = [
   'ports:configChanged',
   'ports:liveness',
   'ports:restartRequested',
+  'pr:linkedChanged',
   'project:changed',
   'pty:activity',
   'pty:remoteControlChanged',

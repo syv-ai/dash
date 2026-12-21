@@ -1,4 +1,4 @@
-import type { PullRequestInfo } from '@shared/pr';
+import { samePr, type PrRef, type PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { getCurrentBranch, headHasMovedPast } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';
@@ -44,4 +44,44 @@ export async function prsForCheckout(
     : [];
   const prs = forks.length > 0 ? forks : await adapter.prsFrom(ctx, branch);
   return relevantPrs(prs, (sha) => git.headHasMovedPast(cwd, sha));
+}
+
+/** How many of a task's links `prsForTask` asks about: each is a forge call
+ *  on every poll. */
+const LINKED_PRS_ASKED = 10;
+
+/** {@link CheckoutForge}, able to read PRs by number too. */
+export type TaskForge = () => {
+  adapter: Pick<ForgeProvider, 'prsFrom' | 'prsNumbered'>;
+  ctx: PrContext;
+};
+
+/**
+ * The checkout's PRs (`prsForCheckout`), then the PRs linked to its task
+ * (`linked`, newest link first; the first `LINKED_PRS_ASKED` of them) that
+ * aren't among those, newest first, each flagged `linked` and current while
+ * open. Linked PRs are asked on the default branch and a detached HEAD too,
+ * where the checkout has none of its own: an agent in the project's own
+ * checkout opens its PRs from branches it never checks out there.
+ */
+export async function prsForTask(
+  cwd: string,
+  defaultBranch: string | null,
+  linked: readonly PrRef[],
+  forge: TaskForge,
+  git: CheckoutGit = appGit,
+): Promise<PullRequestInfo[]> {
+  const own = await prsForCheckout(cwd, defaultBranch, forge, git);
+  const asked = linked.slice(0, LINKED_PRS_ASKED).filter((r) => !own.some((p) => samePr(p, r)));
+  if (asked.length === 0) return own;
+  const { adapter, ctx } = forge();
+  const found = await adapter.prsNumbered(
+    ctx,
+    asked.map((r) => r.number),
+  );
+  const linkedPrs = found
+    .filter((p) => asked.some((r) => samePr(p, r)))
+    .sort((a, b) => b.number - a.number)
+    .map((p) => ({ ...p, linked: true, current: p.state === 'open' }));
+  return [...own, ...linkedPrs];
 }

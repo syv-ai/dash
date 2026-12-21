@@ -6,6 +6,7 @@ import {
   getGithubFailedChecks,
   getGithubIssue,
   getGithubPullRequestsFrom,
+  getGithubPullRequestsNumbered,
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
@@ -242,6 +243,28 @@ describe('GitHub pull requests', () => {
       '--limit',
       '10',
     ]);
+  });
+
+  it('views PRs by number, leaving out one the repository lacks, and fails on anything else', async () => {
+    const view = (state: string) =>
+      JSON.stringify({ number: 3, title: 't', url: 'u', state, statusCheckRollup: [] });
+    const noSuchPr = Object.assign(new Error('exit 1'), {
+      stderr: 'GraphQL: Could not resolve to a PullRequest with the number of 99.',
+    });
+    answering({ 'gh pr view 3 ': view('OPEN'), 'gh pr view 99 ': noSuchPr });
+    expect(await getGithubPullRequestsNumbered('/repo', [3, 99])).toMatchObject([
+      { number: 3, state: 'open', ci: null },
+    ]);
+    expect(runArgs()[0]).toEqual([
+      'gh',
+      'pr',
+      'view',
+      '3',
+      '--json',
+      'number,title,url,state,headRefOid,statusCheckRollup',
+    ]);
+    answering({ 'gh pr view': Object.assign(new Error('offline'), { stderr: 'dial tcp' }) });
+    await expect(getGithubPullRequestsNumbered('/repo', [3])).rejects.toThrow('offline');
   });
 
   it("lists the repo's open PRs", async () => {

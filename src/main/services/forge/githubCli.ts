@@ -154,6 +154,33 @@ export async function getGithubPullRequestsFrom(
   return githubBranchPrsFrom(JSON.parse(stdout));
 }
 
+/** What gh says on stderr for a PR number the repository doesn't have. */
+const NO_SUCH_PR = /Could not resolve to a PullRequest/i;
+
+/** The PRs with these numbers, in any state, with CI status on open ones; a
+ *  number the repository doesn't have is left out. */
+export async function getGithubPullRequestsNumbered(
+  cwd: string,
+  numbers: readonly number[],
+): Promise<PullRequestInfo[]> {
+  const found = await Promise.all(
+    numbers.map((n) =>
+      execFileAsync(
+        'gh',
+        ['pr', 'view', String(n), '--json', 'number,title,url,state,headRefOid,statusCheckRollup'],
+        { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
+      ).then(
+        ({ stdout }) => githubBranchPrsFrom([JSON.parse(stdout)]),
+        (err: { stderr?: unknown }) => {
+          if (typeof err.stderr === 'string' && NO_SUCH_PR.test(err.stderr)) return [];
+          throw err;
+        },
+      ),
+    ),
+  );
+  return found.flat();
+}
+
 /** A PR's failed checks; for Actions jobs the failed steps, annotations and the
  *  log up to the failure. A detail that can't be fetched becomes a notice. */
 export async function getGithubFailedChecks(cwd: string, prNumber: number): Promise<FailedCheck[]> {

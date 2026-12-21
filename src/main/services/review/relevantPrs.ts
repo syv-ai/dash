@@ -1,7 +1,10 @@
 import type { PrListFilter } from '@main/services/forge';
-import type { RelevantPr, RelevantPrs } from '@shared/pr';
+import { samePr, type PrRef, type RelevantPr, type RelevantPrs } from '@shared/pr';
 
 const newestFirst = (a: RelevantPr, b: RelevantPr) => b.number - a.number;
+
+/** A branch's own relevant PRs: `RelevantPrs` but for the task's links. */
+type BranchRelevantPrs = Omit<RelevantPrs, 'linked'>;
 
 /**
  * The open PRs a branch can review (spec Revision 3): `from` it (its head)
@@ -14,7 +17,7 @@ export function groupRelevantPrs(
   branch: string,
   from: readonly RelevantPr[],
   into: readonly RelevantPr[],
-): RelevantPrs {
+): BranchRelevantPrs {
   const open = (prs: readonly RelevantPr[], ref: (p: RelevantPr) => string) =>
     prs.filter((p) => p.state === 'open' && ref(p) === branch).sort(newestFirst);
   return {
@@ -24,13 +27,35 @@ export function groupRelevantPrs(
   };
 }
 
-/** The open PRs from and into `branch`, asked of the forge as two listings;
- *  none on a detached HEAD (null). Rejects when the forge can't be asked. */
+/** The open PRs among `open` that are linked to the task, newest first, but
+ *  those the branch's own already list. */
+function linkedRelevantPrs(
+  open: readonly RelevantPr[],
+  linked: readonly PrRef[],
+  own: BranchRelevantPrs,
+): RelevantPr[] {
+  const listed = [...own.from, ...own.into];
+  const has = (prs: readonly PrRef[], p: RelevantPr) => prs.some((r) => samePr(r, p));
+  return open
+    .filter((p) => p.state === 'open' && has(linked, p) && !has(listed, p))
+    .sort(newestFirst);
+}
+
+/** The open PRs from and into `branch`, asked of the forge as two listings
+ *  (none on a detached HEAD, null), and those of `linked` still open, from
+ *  the unfiltered listing, asked only when there are links. Rejects when the
+ *  forge can't be asked. */
 export async function listRelevantPrs(
-  list: (filter: PrListFilter) => Promise<RelevantPr[]>,
+  list: (filter?: PrListFilter) => Promise<RelevantPr[]>,
   branch: string | null,
+  linked: readonly PrRef[] = [],
 ): Promise<RelevantPrs> {
-  if (!branch) return { branch: null, from: [], into: [] };
-  const [from, into] = await Promise.all([list({ head: branch }), list({ base: branch })]);
-  return groupRelevantPrs(branch, from, into);
+  const none = Promise.resolve([]);
+  const [from, into, open] = await Promise.all([
+    branch ? list({ head: branch }) : none,
+    branch ? list({ base: branch }) : none,
+    linked.length > 0 ? list() : none,
+  ]);
+  const own = branch ? groupRelevantPrs(branch, from, into) : { branch: null, from: [], into: [] };
+  return { ...own, linked: linkedRelevantPrs(open, linked, own) };
 }

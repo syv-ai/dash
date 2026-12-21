@@ -1,9 +1,12 @@
-import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/pr';
+import type { PrProvider, PrRef, PullRequestInfo, RelevantPrs, TaskPrs } from '@shared/pr';
 import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
 import { connectionConfigService } from '@main/services/forge';
 import { getCurrentBranch, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
+import { taskPrsRepo, type TaskPrSource } from './taskPrsRepo';
+import { createdPrs, opensPr, type ToolCall } from './createdPrs';
+import { broadcast } from '@main/utils/broadcast';
 import {
   prContextForProjectWith,
   prContextWith,
@@ -33,14 +36,16 @@ export function prProviderForProject(projectId: string): PrProvider | null {
   return prProviderFor(appPrContextDeps.getProject(projectId) ?? { gitRemote: null });
 }
 
-/** The open PRs from and into the branch task `taskId`'s checkout is on now
- *  (see `listRelevantPrs`); none, with no forge asked, for a plain folder. */
+/** The open PRs from and into the branch task `taskId`'s checkout is on now,
+ *  and those linked to the task (see `listRelevantPrs`); none from a branch,
+ *  with no forge asked for them, in a plain folder. */
 async function appRelevantPrs(taskId: string): Promise<RelevantPrs> {
   const task = databaseService.getTask(taskId);
   if (!task) throw new Error('Unknown task');
   const branch = hasGit(task.path) ? ((await getCurrentBranch(task.path)) ?? task.branch) : null;
   const { adapter, ctx } = prContextFor(task.projectId, task.path);
-  return listRelevantPrs((filter) => adapter.list(ctx, filter), branch);
+  const linked = taskPrsRepo().list(taskId);
+  return listRelevantPrs((filter) => adapter.list(ctx, filter), branch, linked);
 }
 
 const reviewModeDeps: ReviewModeDeps = {
@@ -67,4 +72,48 @@ export function appSetReviewMode(taskId: string, pr: PrRef | null): void {
 /** dashctl's PR without `--number` (see `defaultReviewPr`). */
 export function appDefaultReviewPr(taskId: string): Promise<PrRef | null> {
   return defaultReviewPr(taskId, reviewModeDeps);
+}
+
+/** The PRs linked to task `taskId` (`task_prs`), newest link first. */
+export function appLinkedPrs(taskId: string): PrRef[] {
+  return taskPrsRepo().list(taskId);
+}
+
+/** Link `pr` to the task and tell the renderer; false when it already was. */
+export function appLinkPr(taskId: string, pr: PrRef, source: TaskPrSource): boolean {
+  const added = taskPrsRepo().add(taskId, pr, source);
+  if (added) broadcast('pr:linkedChanged', { taskId });
+  return added;
+}
+
+/** Unlink `pr` from the task and tell the renderer; false when it wasn't linked. */
+export function appUnlinkPr(taskId: string, pr: PrRef): boolean {
+  const removed = taskPrsRepo().remove(taskId, pr);
+  if (removed) broadcast('pr:linkedChanged', { taskId });
+  return removed;
+}
+
+/** PR `number` of project `projectId` as its forge tells it; null when the forge has none. */
+export async function appPrNumbered(
+  projectId: string,
+  number: number,
+): Promise<PullRequestInfo | null> {
+  const { adapter, ctx } = prContextForProject(projectId);
+  return (await adapter.prsNumbered(ctx, [number]))[0] ?? null;
+}
+
+/**
+ * Link to task `taskId` the PRs of its project's repository that a finished
+ * tool call of its session (or a subagent's) opened (`createdPrs`). On the
+ * hook path, so it never throws.
+ */
+export function appLinkCreatedPrs(taskId: string, call: ToolCall): void {
+  if (!opensPr(call)) return;
+  try {
+    const task = databaseService.getTask(taskId);
+    const project = task && databaseService.getProjects().find((p) => p.id === task.projectId);
+    for (const pr of createdPrs(call, project?.gitRemote ?? null)) appLinkPr(taskId, pr, 'session');
+  } catch (err) {
+    console.warn('[review] linking an opened PR failed:', err);
+  }
 }

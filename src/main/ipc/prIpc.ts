@@ -5,7 +5,9 @@ import {
   prContextForProject,
   UnsupportedForgeError,
   loadPrDetails,
-  prsForCheckout,
+  appLinkedPrs,
+  appUnlinkPr,
+  prsForTask,
   writeCiReport,
 } from '@main/services/review';
 import { getCheckedOutBranches } from '@main/services/git';
@@ -20,7 +22,8 @@ export function registerPrIpc(): void {
         const project = knownProject({ id: args.projectId });
         const defaultBranch = (await declaredDefaultBranch(project.path))?.name ?? null;
         const forge = () => prContextFor(args.projectId, args.cwd);
-        return await prsForCheckout(args.cwd, defaultBranch, forge);
+        const linked = args.taskId ? appLinkedPrs(args.taskId) : [];
+        return await prsForTask(args.cwd, defaultBranch, linked, forge);
       } catch (err) {
         // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
         if (err instanceof UnsupportedForgeError) return [];
@@ -58,6 +61,10 @@ export function registerPrIpc(): void {
         if (err instanceof UnsupportedForgeError) return null;
         throw err;
       }
+    },
+
+    'pr:unlink': (_e, { taskId, provider, number }) => {
+      appUnlinkPr(taskId, { provider, number });
     },
 
     /** The project's PR list expands a row into it. */

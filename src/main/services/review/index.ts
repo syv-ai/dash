@@ -1,12 +1,17 @@
 export {
   appDefaultReviewPr,
+  appLinkCreatedPrs,
+  appLinkedPrs,
+  appLinkPr,
+  appPrNumbered,
   appSetReviewMode,
   appTaskPrs,
+  appUnlinkPr,
   prContextFor,
   prContextForProject,
   prProviderForProject,
 } from './appDeps';
-export { prsForCheckout } from './checkoutPrs';
+export { prsForTask } from './checkoutPrs';
 export { writeCiReport } from './ciReportFile';
 export { commitLinks } from './commitLinks';
 export { loadPrDetails, loadPrReview } from './loadReview';

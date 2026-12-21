@@ -56,6 +56,9 @@ export interface HookPorts {
   /** The session a hook or statusLine names, and its transcript (taskSessions.noteHookSession). */
   noteHookSession(taskId: string, payload: Record<string, unknown>): void;
   usage: HookUsage;
+  /** A tool call of the session, or of a subagent, finished (PostToolUse):
+   *  review links a PR it opened (review's appLinkCreatedPrs). */
+  noteToolEnd(taskId: string, call: { name: string; input: unknown; response: unknown }): void;
   /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
   isHookTarget(id: string): boolean;
 }
@@ -81,6 +84,7 @@ export const noopHookPorts = (): HookPorts => ({
   },
   setTaskInbox: none,
   noteHookSession: none,
+  noteToolEnd: none,
   isHookTarget: () => true,
   usage: {
     noteLimitOver: none,
