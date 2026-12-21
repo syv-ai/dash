@@ -55,6 +55,7 @@ function serve(routes: Record<string, unknown>) {
 const workItem = (id: number, title: string, parent?: number) => ({
   id,
   fields: {
+    'System.TeamProject': 'My Proj',
     'System.Title': title,
     'System.State': 'Active',
     'System.WorkItemType': 'Task',
@@ -108,6 +109,17 @@ describe('Azure DevOps work items', () => {
       query:
         "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
     });
+  });
+
+  it("searches by title when the id is another project's, ids being the organization's", async () => {
+    const elsewhere = workItem(42, 'Elsewhere');
+    elsewhere.fields['System.TeamProject'] = 'Other';
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=42&': { value: [elsewhere] },
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
+    });
+    expect((await searchAdoWorkItems(config, '#42')).map((i) => i.id)).toEqual([3]);
   });
 
   it('searches a title as typed, non-ASCII letters too, with a quote escaped', async () => {
@@ -168,14 +180,24 @@ describe('Azure DevOps work items', () => {
         totalCount: 53,
         count: 3,
         comments: [
-          { text: '<p>newest</p>', createdBy: { displayName: 'Bo' }, createdDate: '2026-12-03' },
+          {
+            id: 30,
+            text: '<p>newest</p>',
+            createdBy: { displayName: 'Bo' },
+            createdDate: '2026-12-03',
+          },
           {
             text: 'gone',
             createdBy: { displayName: 'Cy' },
             createdDate: '2026-12-02',
             isDeleted: true,
           },
-          { text: '<b>older</b>', createdBy: { displayName: 'Ada' }, createdDate: '2026-12-01' },
+          {
+            id: 10,
+            text: '<b>older</b>',
+            createdBy: { displayName: 'Ada' },
+            createdDate: '2026-12-01',
+          },
         ],
       },
     });
@@ -187,8 +209,8 @@ describe('Azure DevOps work items', () => {
       body: 'Why\n\nIt & it',
       sections: [{ heading: 'Acceptance criteria', body: '-   works' }],
       comments: [
-        { author: 'Ada', createdAt: '2026-12-01', body: '**older**' },
-        { author: 'Bo', createdAt: '2026-12-03', body: 'newest' },
+        { id: '10', author: 'Ada', createdAt: '2026-12-01', body: '**older**' },
+        { id: '30', author: 'Bo', createdAt: '2026-12-03', body: 'newest' },
       ],
       earlierComments: 50,
     });
@@ -199,6 +221,45 @@ describe('Azure DevOps work items', () => {
     expect(comments).toBe(
       `${PROJECT}/_apis/wit/workItems/3/comments?$top=50&order=desc&api-version=7.1-preview.4`,
     );
+  });
+
+  it('keeps text already in Markdown as written, converting only HTML', async () => {
+    const item = {
+      ...workItem(5, 'Md'),
+      multilineFieldsFormat: { 'System.Description': 'markdown' },
+    };
+    Object.assign(item.fields, {
+      'System.Description': '# Why\n\nUse `List<string>` *here*',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<b>done</b>',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/5/comments': {
+        totalCount: 2,
+        comments: [
+          { id: 2, text: '**md** <x>', format: 'markdown', createdDate: '2026-12-02' },
+          { id: 1, text: '<i>html</i>', format: 'html', createdDate: '2026-12-01' },
+        ],
+      },
+    });
+    expect(await getAdoWorkItemDetail(config, 5)).toMatchObject({
+      body: '# Why\n\nUse `List<string>` *here*',
+      sections: [{ heading: 'Acceptance criteria', body: '**done**' }],
+      comments: [
+        { id: '1', body: '_html_' },
+        { id: '2', body: '**md** <x>' },
+      ],
+    });
+  });
+
+  it('reads the item without comments when only its comments fail', async () => {
+    serve({ 'My%20Proj/_apis/wit/workitems?ids=6&': { value: [workItem(6, 'Quiet')] } });
+    expect(await getAdoWorkItemDetail(config, 6)).toMatchObject({
+      id: 6,
+      title: 'Quiet',
+      comments: [],
+      earlierComments: 0,
+    });
   });
 
   it("gives a Bug's repro steps as a section", async () => {

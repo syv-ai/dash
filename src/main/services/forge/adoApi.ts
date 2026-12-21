@@ -1,4 +1,4 @@
-import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
+import type { AdoTextField, AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
   ISSUE_LIST_LIMIT,
@@ -226,7 +226,7 @@ export async function searchAdoWorkItems(
   if (idMatch) {
     const id = parseInt(idMatch[1]!, 10);
     try {
-      const byId = await getWorkItemsByIds(config, [id], { expand: true });
+      const byId = await getWorkItemsByIds(config, [id], { expand: true, inProject: true });
       if (byId.length > 0) return byId;
     } catch {
       // Nonexistent id → 404; fall through to the title search below.
@@ -280,7 +280,7 @@ export function adoIssueSummary(wi: AzureDevOpsWorkItem): IssueSummary {
 
 /** A work item with its text in Markdown and its newest comments, oldest first. */
 export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promise<IssueDetail> {
-  const [wi, page] = await Promise.all([
+  const [item, page] = await Promise.allSettled([
     getAdoWorkItem(config, id),
     adoRequest(
       config,
@@ -289,14 +289,20 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
       { apiVersion: `${API_VERSION}-preview.4` },
     ) as Promise<RawCommentPage | null>,
   ]);
-  const raw = page?.comments ?? [];
+  if (item.status === 'rejected') throw item.reason;
+  const wi = item.value;
+  // The item still shows when only its comments can't be read, with none.
+  const comments = page.status === 'fulfilled' ? page.value : null;
+  const raw = comments?.comments ?? [];
+  const text = (field: AdoTextField) =>
+    adoTextAsMarkdown(wi[field], wi.markdownFields?.includes(field) ?? false);
   const sections = [
-    { heading: 'Repro steps', body: htmlToMarkdown(wi.reproSteps ?? '') },
-    { heading: 'Acceptance criteria', body: htmlToMarkdown(wi.acceptanceCriteria ?? '') },
+    { heading: 'Repro steps', body: text('reproSteps') },
+    { heading: 'Acceptance criteria', body: text('acceptanceCriteria') },
   ].filter((section) => section.body);
   return {
     ...adoIssueSummary(wi),
-    body: htmlToMarkdown(wi.description ?? ''),
+    body: text('description'),
     sections,
     comments: raw
       .filter((c) => !c.isDeleted)
@@ -305,11 +311,11 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
           id: String(c.id ?? ''),
           author: c.createdBy?.displayName ?? '',
           createdAt: c.createdDate ?? '',
-          body: htmlToMarkdown(c.text ?? ''),
+          body: adoTextAsMarkdown(c.text, isMarkdown(c.format)),
         }),
       )
       .reverse(),
-    earlierComments: Math.max(0, (page?.totalCount ?? raw.length) - raw.length),
+    earlierComments: Math.max(0, (comments?.totalCount ?? raw.length) - raw.length),
   };
 }
 
@@ -318,6 +324,8 @@ interface RawCommentPage {
   comments?: Array<{
     id?: number;
     text?: string;
+    /** `markdown` or `html`. */
+    format?: string;
     createdBy?: { displayName?: string };
     createdDate?: string;
     isDeleted?: boolean;
@@ -385,7 +393,7 @@ export async function postAdoBranchComment(
 async function getWorkItemsByIds(
   config: AdoAccess,
   ids: number[],
-  options?: { expand?: boolean },
+  options?: { expand?: boolean; inProject?: boolean },
 ): Promise<AzureDevOpsWorkItem[]> {
   const idsParam = ids.join(',');
   // ADO API does not allow $expand and fields together; when expanding relations, omit fields
@@ -400,10 +408,17 @@ async function getWorkItemsByIds(
     value: Array<RawWorkItem>;
   };
 
-  const items = result.value.map((item) => mapWorkItem(item, config));
+  // Ids are the organization's: the project's route answers another project's item too.
+  const project = normalizeAdoProject(config.project).toLowerCase();
+  const raws = options?.inProject
+    ? result.value.filter(
+        (item) => String(item.fields['System.TeamProject'] ?? '').toLowerCase() === project,
+      )
+    : result.value;
+  const items = raws.map((item) => mapWorkItem(item, config));
 
   if (options?.expand) {
-    await resolveParents(config, result.value, items);
+    await resolveParents(config, raws, items);
   }
 
   return items;
@@ -510,15 +525,45 @@ function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
           .map((t) => t.trim())
           .filter(Boolean)
       : undefined,
-    description: fields['System.Description'] as string | undefined,
-    acceptanceCriteria: fields['Microsoft.VSTS.Common.AcceptanceCriteria'] as string | undefined,
-    reproSteps: fields['Microsoft.VSTS.TCM.ReproSteps'] as string | undefined,
+    description: fields[TEXT_FIELDS.description] as string | undefined,
+    acceptanceCriteria: fields[TEXT_FIELDS.acceptanceCriteria] as string | undefined,
+    reproSteps: fields[TEXT_FIELDS.reproSteps] as string | undefined,
+    markdownFields: markdownFieldsOf(raw),
   };
+}
+
+/** Each text field Dash reads, by its reference name. */
+const TEXT_FIELDS: Record<AdoTextField, string> = {
+  description: 'System.Description',
+  acceptanceCriteria: 'Microsoft.VSTS.Common.AcceptanceCriteria',
+  reproSteps: 'Microsoft.VSTS.TCM.ReproSteps',
+};
+
+/** The text fields the item keeps as Markdown, or undefined when all are HTML. */
+function markdownFieldsOf(raw: RawWorkItem): AdoTextField[] | undefined {
+  const formats = raw.multilineFieldsFormat ?? {};
+  const markdown = (Object.keys(TEXT_FIELDS) as AdoTextField[]).filter((field) =>
+    isMarkdown(formats[TEXT_FIELDS[field]]),
+  );
+  return markdown.length ? markdown : undefined;
+}
+
+/** Whether Azure DevOps says a text is Markdown (`markdown`), not HTML (`html`, or nothing said). */
+function isMarkdown(format: string | undefined): boolean {
+  return format?.toLowerCase() === 'markdown';
+}
+
+/** Azure DevOps text as Markdown: converted from HTML, or as written when it is Markdown already. */
+function adoTextAsMarkdown(text: string | undefined, markdown: boolean): string {
+  if (!text) return '';
+  return markdown ? text.trim() : htmlToMarkdown(text);
 }
 
 interface RawWorkItem {
   id: number;
   fields: Record<string, unknown>;
+  /** Per text field, by reference name: `markdown` or `html`. */
+  multilineFieldsFormat?: Record<string, string>;
   _links: { html: { href: string } };
   relations?: Array<{ rel: string; url: string; attributes?: Record<string, unknown> }>;
 }
