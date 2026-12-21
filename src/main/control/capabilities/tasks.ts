@@ -41,7 +41,6 @@ import {
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
-import { assertNotOrchestrator } from '@main/utils/orchestratorRows';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
@@ -434,8 +433,6 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   ): Promise<LinkedItem[]> => {
     const items: LinkedItem[] = [];
     if (input.issue !== undefined) {
-      // A folder with no remote (the orchestrator's among them) has no issues to fetch.
-      if (!project.gitRemote) throw new ControlError(400, `${project.name} has no GitHub remote`);
       const n = issueNumber(input.issue, project);
       try {
         items.push(await deps.getGithubIssue(project.path, n));
@@ -1098,7 +1095,6 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       allowSelf: false,
       handler: async (_ctx, input) => {
-        assertNotOrchestrator({ taskId: input.taskId });
         assertNotProtected(taskOrThrow(input.taskId), 'archive');
         await deps.archiveTask(input.taskId);
         return view(taskOrThrow(input.taskId));
