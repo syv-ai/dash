@@ -25,6 +25,11 @@ interface Seen {
 
 let seen: Seen[];
 
+/** A route's answer of an HTTP error, with a JSON body as Azure DevOps sends one. */
+class Refused {
+  constructor(readonly status: number) {}
+}
+
 /** Answers each request with the first route its path (past the organization) starts with; 404 otherwise. */
 function serve(routes: Record<string, unknown>) {
   vi.stubGlobal(
@@ -42,6 +47,13 @@ function serve(routes: Record<string, unknown>) {
       });
       const key = Object.keys(routes).find((k) => path.startsWith(k));
       if (key === undefined) return new Response('', { status: 404 });
+      const answer = routes[key];
+      if (answer instanceof Refused) {
+        return new Response('{"message":"refused"}', {
+          status: answer.status,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       return new Response(JSON.stringify(routes[key]), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -211,13 +223,49 @@ describe('getAdoPullRequestChecks', () => {
     expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
   });
 
+  const status = {
+    state: 'failed',
+    context: { genre: 'ci', name: 'lint' },
+    targetUrl: 'https://ci',
+  };
+
+  it.each([403, 404])(
+    'reads the statuses alone when the evaluations are refused with a %i',
+    async (refusal) => {
+      serve({
+        'My%20Proj/_apis/policy/evaluations': new Refused(refusal),
+        'My%20Proj/_apis/git/repositories': { value: [status] },
+      });
+      expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toEqual([
+        { name: 'ci/lint', state: 'failing', url: 'https://ci' },
+      ]);
+    },
+  );
+
   it("fails when its evaluations can't be read, though its statuses list none", async () => {
-    serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(500),
+      'My%20Proj/_apis/git/repositories': { value: [] },
+    });
     await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toThrow();
   });
 
-  it("fails when its statuses can't be read, though its evaluations could", async () => {
-    serve({ 'My%20Proj/_apis/policy/evaluations': evaluations });
+  it('fails as a refused token when both reads are refused', async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(401),
+      'My%20Proj/_apis/git/repositories': new Refused(401),
+    });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toMatchObject({
+      name: 'AdoRequestError',
+      status: 401,
+    });
+  });
+
+  it("fails when its statuses can't be read, even refused, though its evaluations could", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': evaluations,
+      'My%20Proj/_apis/git/repositories': new Refused(403),
+    });
     await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toThrow();
     await expect(getAdoPullRequestChecks(config, 'r', 8, undefined)).rejects.toThrow();
   });

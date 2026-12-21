@@ -245,16 +245,28 @@ export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<Azu
   return items[0]!;
 }
 
+/** Policy evaluations are a preview API that an organization or a token's scope can refuse
+ *  for good (a 403, or a 404 without the API): a refusal of that one resource, while the PR's
+ *  statuses read, is no evaluations rather than a failed read. An HTML answer is the sign-in
+ *  page, a refused token. */
+function evaluationsRefused(err: unknown): boolean {
+  return (
+    err instanceof AdoRequestError &&
+    (err.status === 403 || err.status === 404) &&
+    !/text\/html/i.test(err.contentType ?? '')
+  );
+}
+
 /** A PR's checks (see adoChecks) from its policy evaluations (with the project id) and
- *  statuses; either read failing fails it, since a part left out could be the failing check. */
+ *  statuses. Any other failure of either read fails it, since a part left out could be the
+ *  failing check; the evaluations alone refused (`evaluationsRefused`) count as none. */
 export async function getAdoPullRequestChecks(
   config: AdoAccess,
   repositoryName: string,
   prId: number,
   projectId: string | undefined,
 ): Promise<PrCheck[]> {
-  const values = (r: unknown): unknown => (r as { value?: unknown } | null)?.value;
-  const [evaluations, statuses] = await Promise.all([
+  const [evaluations, statuses] = await Promise.allSettled([
     projectId
       ? adoRequest(
           config,
@@ -270,6 +282,12 @@ export async function getAdoPullRequestChecks(
       `${adoProjectSegment(config)}/_apis/git/repositories/${encodeURIComponent(repositoryName)}/pullRequests/${prId}/statuses`,
     ),
   ]);
+  if (statuses.status === 'rejected') throw statuses.reason;
+  if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
+    throw evaluations.reason;
+  }
+  const values = (r: PromiseSettledResult<unknown>): unknown =>
+    r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
   const projectUrl = `${config.organizationUrl.replace(/\/+$/, '')}/${adoProjectSegment(config)}`;
   return adoChecks(
     values(evaluations),
