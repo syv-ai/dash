@@ -234,7 +234,7 @@ describe('the one PR poller', () => {
     comeBack();
     await vi.advanceTimersByTimeAsync(0);
     expect(lookups()).toEqual(['/wt/t1']);
-    expect(branchPrs.get('t1').data).toEqual({ current: [pr(7)], all: [pr(7)] });
+    expect(branchPrs.get('t1').data).toEqual({ current: [pr(7)], all: [pr(7)], linked: [] });
   });
 
   // #143: the review poll paused only when hidden, on its own interval.

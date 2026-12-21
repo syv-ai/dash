@@ -26,6 +26,7 @@
  *   review at once, once per head seen (else a push lingers until the next poll).
  */
 import type { PullRequestInfo } from '@shared/pr';
+import type { BranchPrs } from './prDetectionTargets';
 import type { Task } from '@shared/types';
 import { gitStatus, headMoved, useGit } from '@renderer/features/git';
 import { clock, type Teardown } from '@renderer/platform';
@@ -70,6 +71,11 @@ function modeTarget(task: Task | null): PrTarget | null {
 
 const prStates = (prs: readonly PullRequestInfo[] | undefined): string =>
   (prs ?? []).map((p) => `${p.number}:${p.state}`).join();
+
+/** The PRs a task's review mode can be on: its branch's current ones, and
+ *  every one linked to it. */
+const standing = (prs: BranchPrs | undefined): PullRequestInfo[] =>
+  prs ? [...prs.current, ...prs.linked] : [];
 
 export function installPrSync(): Teardown {
   const stops: Teardown[] = [];
@@ -190,13 +196,13 @@ export function installPrSync(): Teardown {
     branchPrs.watch((taskId, state, before) => {
       const task = activeTask();
       if (task?.id !== taskId || !state.data || state.data === before.data) return;
-      if (prStates(state.data.current) !== prStates(before.data?.current)) {
+      if (prStates(standing(state.data)) !== prStates(standing(before.data))) {
         void taskRelevant.refresh(taskId);
       }
       const target = modeTarget(task);
       if (!target) return;
       const id = prReviews.id(target);
-      const detected = state.data.current.find((p) => p.number === target.number)?.headSha;
+      const detected = standing(state.data).find((p) => p.number === target.number)?.headSha;
       if (!headMovedPast(detected, prReviews.get(target).data?.head)) return;
       // A reload that still lands the old head (the forge lagging) doesn't
       // retry until the lookup moves again.

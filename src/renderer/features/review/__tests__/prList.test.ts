@@ -33,9 +33,14 @@ const listed = (number: number): RelevantPr => ({
 });
 
 describe('taskPrList', () => {
-  it("lists the branch's own PRs first, then those into it, each in the forge's order", () => {
-    const relevant = { branch: 'feat', from: [listed(9), listed(4)], into: [listed(7)] };
-    expect(taskPrList(relevant).map((p) => p.number)).toEqual([9, 4, 7]);
+  it("lists the branch's own PRs first, then those into it, then the task's linked ones", () => {
+    const relevant = {
+      branch: 'feat',
+      from: [listed(9), listed(4)],
+      into: [listed(7)],
+      linked: [listed(12), listed(3)],
+    };
+    expect(taskPrList(relevant).map((p) => p.number)).toEqual([9, 4, 7, 12, 3]);
   });
 
   it('is empty until listed', () => {
@@ -44,12 +49,13 @@ describe('taskPrList', () => {
 });
 
 describe('prsTabShown', () => {
-  it('shows the tab only while the branch has PRs from or into it', () => {
+  it('shows the tab only while the branch has PRs from or into it, or the task linked ones', () => {
     expect(prsTabShown(null)).toBe(false);
-    expect(prsTabShown({ branch: 'feat', from: [], into: [] })).toBe(false);
-    expect(prsTabShown({ branch: null, from: [], into: [] })).toBe(false);
-    expect(prsTabShown({ branch: 'feat', from: [], into: [listed(2)] })).toBe(true);
-    expect(prsTabShown({ branch: 'feat', from: [listed(2)], into: [] })).toBe(true);
+    expect(prsTabShown({ branch: 'feat', from: [], into: [], linked: [] })).toBe(false);
+    expect(prsTabShown({ branch: null, from: [], into: [], linked: [] })).toBe(false);
+    expect(prsTabShown({ branch: 'feat', from: [], into: [listed(2)], linked: [] })).toBe(true);
+    expect(prsTabShown({ branch: 'feat', from: [listed(2)], into: [], linked: [] })).toBe(true);
+    expect(prsTabShown({ branch: 'main', from: [], into: [], linked: [listed(12)] })).toBe(true);
   });
 });
 
@@ -98,6 +104,7 @@ describe('headFromFork', () => {
     branch: 'main',
     from: [],
     into: [{ ...listed(7), fromFork: true }, listed(8)],
+    linked: [],
   };
   it("takes the task's listing's word for it", () => {
     expect(headFromFork(7, relevant, 'main')).toBe(true);
@@ -116,6 +123,7 @@ describe('the listing at a glance', () => {
       branch: 'main',
       from: [],
       into: [{ ...listed(3), fromFork: true, headUrl: 'https://x/fork/tree/feat' }],
+      linked: [],
     };
     expect(forkHeadUrl(3, relevant)).toBe('https://x/fork/tree/feat');
     expect(prHead({ ...listed(4), fromFork: true, headUrl: 'u' }, null, null).forkHeadUrl).toBe(

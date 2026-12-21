@@ -1,12 +1,14 @@
 import type { Ref } from 'react';
-import { Wrench } from 'lucide-react';
+import { Unlink, Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Tooltip,
   Badge,
@@ -20,6 +22,7 @@ import { PrStateIcon } from './PrStateIcon';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
+import { badgePr, type BadgePr } from './badgePr';
 import type { PullRequestInfo, PullRequestState } from '@shared/pr';
 
 interface PrBadgeProps {
@@ -28,6 +31,9 @@ interface PrBadgeProps {
   /** Every PR from the branch, newest first, listed when the badge is clicked;
    *  with no current PR the newest of these shows muted. */
   allPrs?: PullRequestInfo[];
+  /** The PRs linked to the task rather than from its branch, newest first,
+   *  listed apart; with no current PR from the branch, the newest open one shows. */
+  linkedPrs?: PullRequestInfo[];
   size?: 'sm' | 'md';
   /** `pill` (default) shows "PR #n"; `icon` is just the state icon, for dense
    *  mark after a row's name (the sidebar's task rows); `button` is the icon on an icon button's
@@ -46,16 +52,28 @@ function stateText(pr: PullRequestInfo): string {
   return pr.state === 'open' && pr.ci ? `open, ${ciLabel(pr.ci)}` : pr.state;
 }
 
-/** A PR's tooltip: its number and title, then its state and checks; with
- *  more than one PR from the branch, that a click lists them. */
-function prTip(pr: PullRequestInfo, isCurrent: boolean, count: number): RichTooltip {
+/** A PR's tooltip: its number and title, then its state and checks, and
+ *  whether the task opened it on another branch; with more than one PR from
+ *  the branch (or the task), that a click lists them. */
+function prTip({ pr, isCurrent, fromBranch, linked }: BadgePr): RichTooltip {
+  const count = fromBranch.length + linked.length;
   return {
     title: `${isCurrent ? 'PR' : 'Past PR'} #${pr.number}`,
     body: pr.title,
     lines: [
       { label: 'State', value: pr.state },
       ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci) }] : []),
-      ...(count > 1 ? [{ label: 'This branch', value: `${count} PRs; click to list them` }] : []),
+      ...(pr.linked
+        ? [{ label: 'Linked', value: 'Opened by this task, not from its branch' }]
+        : []),
+      ...(count > 1
+        ? [
+            {
+              label: linked.length > 0 ? 'This task' : 'This branch',
+              value: `${count} PRs; click to list them`,
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -171,8 +189,14 @@ function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   );
 }
 
-/** Every PR from the branch, newest first; each item opens the PR. */
-function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
+/** Every PR from the branch, then every one linked to the task, each group
+ *  newest first under its label (a group with none isn't drawn); each item
+ *  opens the PR. */
+function PrList({ shown, taskId }: { shown: BadgePr; taskId?: string }) {
+  const groups = [
+    { label: 'PRs from this branch', prs: shown.fromBranch },
+    { label: 'PRs opened by this task', prs: shown.linked },
+  ].filter((g) => g.prs.length > 0);
   return (
     <DropdownMenuContent
       align="end"
@@ -180,18 +204,31 @@ function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
       // The badge sits in rows that select on a click (a task card).
       onClick={(e) => e.stopPropagation()}
     >
-      <DropdownMenuLabel>PRs from this branch</DropdownMenuLabel>
-      {prs.map((pr) => (
-        <PrMenuItem key={pr.number} pr={pr} taskId={taskId} />
+      {groups.map((g, i) => (
+        <DropdownMenuGroup key={g.label}>
+          {i > 0 && <DropdownMenuSeparator />}
+          <DropdownMenuLabel>{g.label}</DropdownMenuLabel>
+          {g.prs.map((pr) => (
+            <PrMenuItem key={pr.number} pr={pr} taskId={taskId} />
+          ))}
+        </DropdownMenuGroup>
       ))}
     </DropdownMenuContent>
   );
 }
 
 /** One PR in the task details' list, a row like its neighbours': its icon, number and
- *  title open it, its state and (when its checks fail) Fix CI at its end; a past PR's
- *  row is dimmed. */
-export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
+ *  title open it, its state, (when its checks fail) Fix CI and (with `onUnlink`, a PR
+ *  linked to the task) Unlink at its end; a past PR's row is dimmed. */
+export function PrRow({
+  pr,
+  taskId,
+  onUnlink,
+}: {
+  pr: PullRequestInfo;
+  taskId?: string;
+  onUnlink?: () => void;
+}) {
   return (
     <ListRow
       size="sm"
@@ -202,6 +239,11 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
         <>
           <PrStateLabel pr={pr} />
           <FixCiButton pr={pr} taskId={taskId} />
+          {onUnlink && (
+            <IconButton title={`Unlink #${pr.number} from this task`} size="sm" onClick={onUnlink}>
+              <Unlink size={14} strokeWidth={1.8} />
+            </IconButton>
+          )}
         </>
       }
     >
@@ -211,20 +253,28 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
 }
 
 /**
- * A task's PR, its icon coloured by state as on GitHub; an open PR's turns red while its
- * checks fail (its open-PR icon keeps it apart from a closed one) and pulses amber while
- * they run. Clicking opens a menu of every PR from the branch; with no current PR, the newest past
- * one shows muted. The pill variants hide a closed PR; the icon variant always renders.
+ * A task's PR (`badgePr`), its icon coloured by state as on GitHub; an open PR's turns red
+ * while its checks fail (its open-PR icon keeps it apart from a closed one) and pulses amber
+ * while they run. Clicking opens a menu of every PR from the branch and every one linked to
+ * the task; with no current PR, the newest past one shows muted. The pill variants hide a
+ * closed PR; the icon variant always renders.
  */
-export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, ref }: PrBadgeProps) {
-  const list = allPrs && allPrs.length > 0 ? allPrs : prs;
-  const pr = prs[0] ?? list[0];
-  if (!pr) return null;
-  const isCurrent = prs.length > 0;
+export function PrBadge({
+  prs,
+  allPrs,
+  linkedPrs,
+  size = 'md',
+  variant = 'pill',
+  taskId,
+  ref,
+}: PrBadgeProps) {
+  const shown = badgePr(prs, allPrs, linkedPrs);
+  if (!shown) return null;
+  const { pr, isCurrent } = shown;
   // No fill: the state colour is carried by the icon (and the number) alone,
   // on the content, so a button's own hover never recolours it.
   const tint = isCurrent ? iconColor(pr) : MUTED;
-  const tooltip = prTip(pr, isCurrent, list.length);
+  const tooltip = prTip(shown);
 
   if (variant === 'icon') {
     return (
@@ -236,7 +286,7 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
             </span>
           </RowMarkButton>
         </DropdownMenuTrigger>
-        <PrList prs={list} taskId={taskId} />
+        <PrList shown={shown} taskId={taskId} />
       </DropdownMenu>
     );
   }
@@ -258,7 +308,7 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
             </Button>
           </DropdownMenuTrigger>
         </Tooltip>
-        <PrList prs={list} taskId={taskId} />
+        <PrList shown={shown} taskId={taskId} />
       </DropdownMenu>
     );
   }
@@ -279,7 +329,7 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
             </BadgeButton>
           </DropdownMenuTrigger>
         </Tooltip>
-        <PrList prs={list} taskId={taskId} />
+        <PrList shown={shown} taskId={taskId} />
       </DropdownMenu>
       {isCurrent && <FixCiButton pr={pr} taskId={taskId} />}
     </span>

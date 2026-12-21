@@ -169,10 +169,15 @@ describe('the task sidebar module', () => {
 
   it("PRs gives way to Files once the branch's last PR from or into it goes", async () => {
     const { taskSidebar, view, listed } = await start();
-    listed('t1', { branch: 'feat', from: [{ number: 7 }], into: [] } as unknown as RelevantPrs);
+    listed('t1', {
+      branch: 'feat',
+      from: [{ number: 7 }],
+      into: [],
+      linked: [],
+    } as unknown as RelevantPrs);
     taskSidebar.show('prs');
     expect(view().view).toBe('prs');
-    listed('t1', { branch: 'feat', from: [], into: [] } as RelevantPrs);
+    listed('t1', { branch: 'feat', from: [], into: [], linked: [] } as RelevantPrs);
     expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
   });
 });

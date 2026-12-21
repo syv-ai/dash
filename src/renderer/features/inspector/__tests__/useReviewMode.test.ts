@@ -616,6 +616,7 @@ describe("reviewMode: the branch's own PR", () => {
     ({
       from: [{ provider: 'github', number: n, title: `PR ${n}`, additions: 3, deletions: 1 }],
       into: [],
+      linked: [],
     }) as unknown as RelevantPrs;
 
   it('reads its review, and offers it to History in normal mode', () => {
@@ -649,6 +650,7 @@ describe("reviewMode: the branch's own PR", () => {
     setMode(null, {
       from: [{ provider: 'github', number: 9, title: 'PR 9', state: 'open', draft: true }],
       into: [],
+      linked: [],
     } as unknown as RelevantPrs);
     const { hook } = setup();
     expect(hook.result.historyPr?.state).toBe('draft');

@@ -48,13 +48,20 @@ function linkedItemsLabel(items: LinkedItem[]): string {
   return items.length === 1 ? `${noun}:` : `${noun}s:`;
 }
 
-/** The PRs from the task's branch; reading them has them looked up while the card shows. */
+/** The PRs from the task's branch and those linked to it; reading them has them looked
+ *  up while the card shows. */
 function PrDetail({ taskId }: { taskId: string }) {
   const prs = useBranchPrs(taskId);
-  if (!prs || prs.all.length === 0) return null;
+  if (!prs || prs.all.length + prs.linked.length === 0) return null;
   return (
     <Detail label="PR:">
-      <PrBadge prs={prs.current} allPrs={prs.all} size="sm" taskId={taskId} />
+      <PrBadge
+        prs={prs.current}
+        allPrs={prs.all}
+        linkedPrs={prs.linked}
+        size="sm"
+        taskId={taskId}
+      />
     </Detail>
   );
 }

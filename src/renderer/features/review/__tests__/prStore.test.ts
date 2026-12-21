@@ -76,14 +76,22 @@ beforeEach(() => {
 afterEach(() => resetWindow());
 
 describe('branchPrs', () => {
-  it("looks a task's PRs up at its checkout, split into the current ones and all", async () => {
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(7), pr(3, { current: false })])));
+  it("looks a task's PRs up at its checkout, split into the current ones, all and the linked ones", async () => {
+    const linked = [pr(12, { linked: true }), pr(5, { linked: true, current: false })];
+    api['pr:forCheckout'] = vi.fn(() =>
+      Promise.resolve(ok([pr(7), pr(3, { current: false }), ...linked])),
+    );
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     expect(await branchPrs.refresh('t1')).toEqual({
       current: [pr(7)],
       all: [pr(7), pr(3, { current: false })],
+      linked,
     });
-    expect(api['pr:forCheckout']).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1' });
+    expect(api['pr:forCheckout']).toHaveBeenCalledWith({
+      projectId: 'p1',
+      cwd: '/wt/t1',
+      taskId: 't1',
+    });
   });
 
   // #132: the old sidebar poll asked the path it closed over.
@@ -97,8 +105,8 @@ describe('branchPrs', () => {
 
   it('asks nothing for a plain folder or a task that is gone: no PRs', async () => {
     const { branchPrs } = await fresh([proj('p1', { isGitRepo: false })], [task('t1', 'p1')]);
-    expect(await branchPrs.refresh('t1')).toEqual({ current: [], all: [] });
-    expect(await branchPrs.refresh('gone')).toEqual({ current: [], all: [] });
+    expect(await branchPrs.refresh('t1')).toEqual({ current: [], all: [], linked: [] });
+    expect(await branchPrs.refresh('gone')).toEqual({ current: [], all: [], linked: [] });
     expect(api['pr:forCheckout']).not.toHaveBeenCalled();
   });
 
@@ -229,7 +237,7 @@ describe('prReviews', () => {
 });
 
 describe('taskRelevant and the review mode', () => {
-  const relevant = (n: number) => ({ branch: 'feature', from: [listed(n)], into: [] });
+  const relevant = (n: number) => ({ branch: 'feature', from: [listed(n)], into: [], linked: [] });
   const mode = { provider: 'github' as const, number: 4 };
 
   it("a listing carries main's mode for the task", async () => {
@@ -347,8 +355,12 @@ describe('projectPrList and prDetails', () => {
     api['pr:details'] = vi.fn(() => Promise.resolve(ok(details('d'))));
     api['prReview:relevant'] = vi
       .fn()
-      .mockResolvedValueOnce(ok({ relevant: { branch: 'f', from: [listed(4, 'T1')], into: [] } }))
-      .mockResolvedValue(ok({ relevant: { branch: 'f', from: [], into: [listed(4, 'T2')] } }));
+      .mockResolvedValueOnce(
+        ok({ relevant: { branch: 'f', from: [listed(4, 'T1')], into: [], linked: [] } }),
+      )
+      .mockResolvedValue(
+        ok({ relevant: { branch: 'f', from: [], into: [], linked: [listed(4, 'T2')] } }),
+      );
     const { taskRelevant, prDetails } = await fresh([proj('p1')], [task('t1', 'p1')]);
     await taskRelevant.refresh('t1');
     const stop = prDetails.subscribe({ projectId: 'p1', number: 4 }, () => {});
