@@ -39,10 +39,12 @@ export {
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  ghGql,
+  ghRest,
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,
   searchGithubIssues,
 } from './githubCli';
-export type { GhCliStatus } from './githubCli';
+export type { GhCliStatus, Gql, Rest } from './githubCli';
 export { ciOf, githubChecks, relevantPrs } from './prRelevance';

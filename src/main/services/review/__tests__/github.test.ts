@@ -13,8 +13,6 @@ import {
   makeGithubProvider,
   restCommentFrom,
   type GithubGit,
-  type Gql,
-  type Rest,
 } from '../github';
 import {
   getGithubPullRequestsFrom,
@@ -22,6 +20,8 @@ import {
   GithubSignedOutError,
   listGithubPullRequests,
   type GhCliStatus,
+  type Gql,
+  type Rest,
 } from '@main/services/forge';
 import { ensureCommits, type RunGit } from '@main/services/git';
 import { errorResponse } from '@main/utils/errors';

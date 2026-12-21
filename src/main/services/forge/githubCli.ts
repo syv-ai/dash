@@ -110,6 +110,65 @@ export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promis
   return url.startsWith('https://') ? url : null;
 }
 
+/** What a GraphQL call answers: its `data`, unchecked. */
+export type GqlData = Record<string, unknown>;
+
+/** Runs a GraphQL call through `gh` in `cwd` and returns its `data`. Strings go
+ *  as raw fields (`-f`); numbers, booleans and the `{owner}` / `{repo}`
+ *  placeholders as typed ones (`-F`), which gh fills from the checkout's repo. */
+export type Gql = (
+  cwd: string,
+  query: string,
+  vars: Record<string, string | number | boolean>,
+) => Promise<GqlData>;
+
+/** Runs `gh` in `cwd` and returns its parsed JSON output; a failure throws with gh's message. */
+async function gh(cwd: string, args: string[]): Promise<unknown> {
+  let stdout: string;
+  try {
+    ({ stdout } = await execFileAsync('gh', args, {
+      cwd,
+      timeout: TIMEOUT_MS,
+      env: process.env as Record<string, string>,
+      maxBuffer: 16 * 1024 * 1024,
+    }));
+  } catch (err) {
+    const e = err as { code?: unknown; stderr?: string; stdout?: string; message?: string };
+    const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
+    // The exit status and stderr stay, for `githubCliFailure` to tell gh's refusal.
+    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr });
+  }
+  return JSON.parse(stdout) as unknown;
+}
+
+export const ghGql: Gql = async (cwd, query, vars) => {
+  const args = ['api', 'graphql', '-f', `query=${query}`];
+  for (const [k, v] of Object.entries(vars)) {
+    const typed = typeof v !== 'string' || /^\{(owner|repo)\}$/.test(v);
+    args.push(typed ? '-F' : '-f', `${k}=${v}`);
+  }
+  return ((await gh(cwd, args)) as { data?: GqlData } | null)?.data ?? {};
+};
+
+/** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
+ *  fills `{owner}` / `{repo}` in the path from the checkout's repo; `fields`
+ *  go as raw strings (`-f`). */
+export type Rest = (
+  cwd: string,
+  method: 'POST',
+  path: string,
+  fields: Record<string, string>,
+) => Promise<unknown>;
+
+export const ghRest: Rest = (cwd, method, path, fields) =>
+  gh(cwd, [
+    'api',
+    '-X',
+    method,
+    path,
+    ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]),
+  ]);
+
 export async function searchGithubIssues(cwd: string, query: string): Promise<GithubIssue[]> {
   const args = ['issue', 'list'];
   if (query.trim()) {
