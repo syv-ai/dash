@@ -156,13 +156,10 @@ function fixtureTools(plan) {
       );
       return stdout.split('\n').filter(Boolean);
     },
-    /** The jobs the stub lists beyond the plan's seeded ones. */
-    dispatchedJobs: async () => {
-      const seeded = new Set(plan.tasks.map((t) => t.jobId));
+    /** The ids of the jobs the stub lists. */
+    jobs: async () => {
       const { stdout } = await run(plan.claudeBin, ['agents', '--json'], { env });
-      return JSON.parse(stdout)
-        .map((row) => row.id)
-        .filter((id) => !seeded.has(id));
+      return JSON.parse(stdout).map((row) => row.id);
     },
   };
 }
@@ -183,6 +180,9 @@ export async function newTaskChecks(ctx, plan) {
   const { inPage, until, check } = ctx;
   const selectedBefore = await inPage(() => window.__dashSmoke.useProjects.getState().activeTaskId);
   const tools = plan && fixtureTools(plan);
+  // Others' jobs stay listed: the seeded ones, the orchestrator's among them,
+  // and those an earlier group's restart dispatched for the fixture's tasks.
+  const jobsBefore = new Set(tools ? await tools.jobs() : []);
   try {
     const created = await createFromDialog(ctx);
     check(created === 'created', `new task: New task creates a task (${created})`);
@@ -237,7 +237,7 @@ export async function newTaskChecks(ctx, plan) {
     }
     if (tools) {
       await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorAccess(false));
-      const left = await tools.dispatchedJobs();
+      const left = (await tools.jobs()).filter((id) => !jobsBefore.has(id));
       check(left.length === 0, `new task: the stub lists no job of theirs after (${left})`);
       const branches = await tools.branches();
       check(
