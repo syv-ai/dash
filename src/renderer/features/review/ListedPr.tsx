@@ -52,6 +52,12 @@ export function ListedPr({
 /** How often the card's "You reviewed it 4 minutes ago" reads the time. */
 const STANDING_TICK_MS = 30_000;
 
+/** The card's line about the person. Its own component, so the clock's tick
+ *  re-renders this text and not every card on the page. */
+function Standing({ details }: { details: PrDetails }) {
+  return yourStanding(details, useNow(STANDING_TICK_MS));
+}
+
 /** The review's standing, as its label says it. */
 const VERDICT_LABELS: Record<ReviewVerdict, string> = {
   approved: 'Approved',
@@ -93,7 +99,6 @@ export function PrCard({
   match?: PrSearchMatch;
 }) {
   const head = prHead(pr, details, remote);
-  const now = useNow(STANDING_TICK_MS);
   return (
     <Card padding="none" interactive className="shrink-0">
       <div className="grid gap-2.5 px-4 py-3.5">
@@ -138,7 +143,7 @@ export function PrCard({
         {/* A div: the skeleton is one, which a <p> can't hold. */}
         <div className="type-body">
           {details ? (
-            yourStanding(details, now)
+            <Standing details={details} />
           ) : error ? (
             <span className="type-caption">Couldn't read your part in it: {error}</span>
           ) : (
