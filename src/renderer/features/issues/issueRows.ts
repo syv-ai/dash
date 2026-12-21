@@ -1,8 +1,9 @@
-import type { IssueSummary } from '@shared/issues';
+import { ISSUE_LIST_LIMIT, type IssueSummary } from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
-import { errorText } from '@renderer/lib';
+import { errorText, plural } from '@renderer/lib';
+import type { ResourceState, SearchState } from '@renderer/platform';
 import type { IssuesListed } from './issueStore';
 
 /** What the project's forge calls what the view lists: GitHub's issues, Azure DevOps' work items. */
@@ -115,4 +116,37 @@ export function issueListing(
   if (data && 'unreachable' in data) return { kind: 'connect', unreachable: data.unreachable };
   if (data) return { kind: 'listed', issues: data, error };
   return error === null ? { kind: 'loading' } : { kind: 'failed', error };
+}
+
+/**
+ * What the view lists, and whether it lists a search's matches: those while
+ * a search is asked, else the open items. A search's answer to an earlier
+ * query (`placeholder`) reads as loading, never as the typed query's.
+ */
+export function shownListing(
+  open: Pick<ResourceState<IssuesListed>, 'data' | 'status' | 'error'>,
+  found: SearchState<IssuesListed>,
+): { listing: IssueListing; searching: boolean } {
+  const searching = found.busy || found.data !== undefined || found.error !== undefined;
+  if (!searching) {
+    return {
+      listing: issueListing(open.data, open.status === 'error' ? { error: open.error } : null),
+      searching,
+    };
+  }
+  const data = found.placeholder ? undefined : found.data;
+  const failure = found.error === undefined ? null : { error: found.error };
+  return { listing: issueListing(data, failure), searching };
+}
+
+/**
+ * How the view counts a listing of `count` items: a search's matches, or the
+ * open ones, which at the forge's cap are only its newest, so it says so
+ * rather than read as all there are.
+ */
+export function listedCount(words: IssueWords, count: number, searching: boolean): string {
+  if (searching) return plural(count, words.one);
+  return count >= ISSUE_LIST_LIMIT
+    ? `Newest ${count} open ${words.view.toLowerCase()}`
+    : plural(count, `open ${words.one}`);
 }

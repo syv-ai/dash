@@ -2,21 +2,21 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { CircleAlert, CircleDot, RefreshCw } from 'lucide-react';
 import type { Task } from '@shared/types';
 import { SEARCH_MIN_CHARS } from '@shared/search';
-import { plural } from '@renderer/lib';
 import { useResource, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { useShallow } from 'zustand/react/shallow';
 import { SearchField, SearchToggle, TopRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { useRovingList } from '@renderer/ui/hooks';
-import { Button, EmptyState, Notice, Skeleton } from '@renderer/ui/primitives';
+import { Button, Card, EmptyState, Notice, Skeleton } from '@renderer/ui/primitives';
 import { ConnectForgeAction, connectForgeWhy } from '@renderer/features/review/views';
 import { addIssueToPrompt, linkIssue, referenceIssue } from './issueActions';
 import { IssueCard } from './IssueCard';
 import {
   ISSUE_WORDS,
   issueGroups,
-  issueListing,
+  listedCount,
+  shownListing,
   type IssueKind,
   type IssueListing,
   type IssueRow,
@@ -56,10 +56,7 @@ export function IssuesView({
   const { projectId } = task;
   const open = useResource(issueList, { projectId, query: '' });
   const found = useSearch(issueList, query, (q) => ({ projectId, query: q }));
-  const searching = found.busy || found.data !== undefined || found.error !== undefined;
-  const listing = searching
-    ? issueListing(found.data, found.error === undefined ? null : { error: found.error })
-    : issueListing(open.data, open.status === 'error' ? { error: open.error } : null);
+  const { listing, searching } = shownListing(open, found);
 
   const listed = listing.kind === 'listed' ? listing.issues : null;
   const groups = useMemo(
@@ -105,7 +102,7 @@ export function IssuesView({
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col">
       <TopRow
-        start={!searching && listed && plural(listed.length, `open ${words.one}`)}
+        start={!searching && listed && listedCount(words, listed.length, false)}
         tools={
           <>
             <IconButton size="sm" title={`Refresh ${many}`} onClick={refresh}>
@@ -121,7 +118,7 @@ export function IssuesView({
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? plural(groups.listed.length, words.one) : undefined}
+        count={searching && listed ? listedCount(words, listed.length, true) : undefined}
       />
       <div ref={listRef} className="contents">
         <div
@@ -232,10 +229,12 @@ function LoadingCards({ label }: { label: string }) {
   return (
     <div className="grid gap-2" role="status" aria-label={label}>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="grid gap-2 rounded-xl border border-line px-4 py-3.5">
-          <Skeleton className={i % 2 ? 'h-4 w-3/4' : 'h-4 w-11/12'} />
-          <Skeleton className="h-3.5 w-16" />
-        </div>
+        <Card key={i} padding="none">
+          <div className="grid gap-2 px-4 py-3.5">
+            <Skeleton className={i % 2 ? 'h-4 w-3/4' : 'h-4 w-11/12'} />
+            <Skeleton className="h-3.5 w-16" />
+          </div>
+        </Card>
       ))}
     </div>
   );

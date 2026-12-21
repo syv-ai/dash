@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { IssueSummary } from '@shared/issues';
 import type { LinkedItem, Project } from '@shared/types';
-import { issueGroups, issueListing, selectIssueKind } from '../issueRows';
+import { ISSUE_LIST_LIMIT } from '@shared/issues';
+import type { ResourceState, SearchState } from '@renderer/platform';
+import {
+  ISSUE_WORDS,
+  issueGroups,
+  issueListing,
+  listedCount,
+  selectIssueKind,
+  shownListing,
+} from '../issueRows';
+import type { IssuesListed } from '../issueStore';
 
 const project = (over: Partial<Project>) =>
   ({ id: 'p1', isGitRepo: true, gitRemote: null, ...over }) as Project;
@@ -107,5 +117,56 @@ describe('issueListing', () => {
       error: 'offline',
     });
     expect(issueListing([], null)).toEqual({ kind: 'listed', issues: [], error: null });
+  });
+});
+
+describe('shownListing', () => {
+  const open: ResourceState<IssuesListed> = {
+    data: [listed(1)],
+    status: 'ready',
+    error: undefined,
+    stale: false,
+  };
+  const search = (over: Partial<SearchState<IssuesListed>>): SearchState<IssuesListed> => ({
+    data: undefined,
+    placeholder: false,
+    busy: false,
+    error: undefined,
+    ...over,
+  });
+
+  it('lists the open items while no search is asked', () => {
+    expect(shownListing(open, search({}))).toEqual({
+      listing: { kind: 'listed', issues: [listed(1)], error: null },
+      searching: false,
+    });
+  });
+
+  it("reads a search answering an earlier query as loading, never as the typed one's matches", () => {
+    const earlier = search({ data: [listed(2)], placeholder: true, busy: true });
+    expect(shownListing(open, earlier)).toEqual({ listing: { kind: 'loading' }, searching: true });
+  });
+
+  it("lists a search's own matches", () => {
+    const answered = search({ data: [listed(2)] });
+    expect(shownListing(open, answered).listing).toMatchObject({ issues: [listed(2)] });
+  });
+});
+
+describe('listedCount', () => {
+  const words = ISSUE_WORDS.workItems;
+
+  it('counts the open items, and at the cap says they are only the newest', () => {
+    expect(listedCount(words, 1, false)).toBe('1 open work item');
+    expect(listedCount(words, ISSUE_LIST_LIMIT - 1, false)).toBe(
+      `${ISSUE_LIST_LIMIT - 1} open work items`,
+    );
+    expect(listedCount(words, ISSUE_LIST_LIMIT, false)).toBe(
+      `Newest ${ISSUE_LIST_LIMIT} open work items`,
+    );
+  });
+
+  it("counts a search's matches", () => {
+    expect(listedCount(words, 3, true)).toBe('3 work items');
   });
 });
