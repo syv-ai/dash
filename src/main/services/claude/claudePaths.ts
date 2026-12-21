@@ -97,8 +97,8 @@ export async function mainRepoRoot(dir: string): Promise<string | null> {
  * Whether the user accepted Claude Code's workspace trust prompt for `root`.
  * Read-only. For a linked worktree Claude Code records the acceptance on the
  * repo's main checkout, which then covers its worktrees; folders above the
- * repo don't count. A file of another shape is reported as drift and reads
- * as not trusted.
+ * repo don't count. A field of another shape is reported as drift; only a
+ * `true` flag trusts a folder.
  */
 export async function isWorkspaceTrusted(root: string): Promise<boolean> {
   let state: unknown;

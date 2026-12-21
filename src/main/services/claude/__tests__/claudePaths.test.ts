@@ -119,6 +119,7 @@ describe('isWorkspaceTrusted', () => {
     installDriftReporter({ dir: null, send: (r) => (drift.push(r), true) });
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     if (original === undefined) delete process.env.CLAUDE_CONFIG_DIR;
     else process.env.CLAUDE_CONFIG_DIR = original;
   });
