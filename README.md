@@ -45,7 +45,7 @@ Dash writes it to `control/bin/dashctl` in its data folder each time it starts. 
 
 Turn on **Dash access** in the New Task dialog (or later in the task's settings; changing it restarts the session). The task's agent can then run `dashctl` for its own project: it sees itself and the tasks it created, and can create tasks only in its own project.
 
-Dash puts it all in the task's `--settings` file, rewritten at every session start: the task's caller id and token in `env`, a SessionStart hook that appends `dashctl`'s folder to `PATH` (through `CLAUDE_ENV_FILE`), and allow rules for the read-only commands. It also writes a `dash` skill to `.claude/skills/dash/SKILL.md` in the task's checkout. It explains `dashctl`, above all the PR review workflow (reading the PR and its threads, notes vs comments, where a draft goes, replies on your own PR, the review summary), and names `dashctl`'s full path in case a session's `PATH` lacks it. It is kept out of git through `.git/info/exclude`, not the repo's `.gitignore`, and removed when Dash access is turned off. A `dash` skill the repo already has, without Dash's marker, is left alone.
+Dash puts it all in the task's `--settings` file, rewritten at every session start: the task's caller id and token in `env`, a SessionStart hook that appends `dashctl`'s folder to `PATH` (through `CLAUDE_ENV_FILE`), and allow rules for the read-only commands. It also writes a `dash` skill to `.claude/skills/dash/SKILL.md` in the task's checkout. It explains `dashctl`, above all the PR review workflow (reading the PR and its threads, notes vs comments, where a draft goes, replies on your own PR, the review summary), and names `dashctl`'s full path in case a session's `PATH` lacks it. It is kept out of git through `.git/info/exclude`, not the repo's `.gitignore`, and removed at the task's next session start once Dash access is off. A `dash` skill the repo already has, without Dash's marker, is left alone.
 
 Every task, Dash access or not, also gets a `dash-feedback` skill (`.claude/skills/dash-feedback/`, kept out of git the same way). When the agent misses something in Dash, finds a Dash skill unclear, or its user has something to say about Dash itself, it drafts a GitHub issue on this repository for the user to submit, through the **Agent feedback** issue form, or with `gh` when asked. Nothing from the user's project goes in it: the repository is public.
 
@@ -59,6 +59,8 @@ Dash has one session that belongs to no project: the **Orchestrator**, at the fo
 
 In **Settings → Claude → Behavior**, turn on **Let other agents control Dash**. That's all: `dashctl` finds Dash's port and the orchestrator token by itself. Settings shows `dashctl`'s path to run it by; in a Holi vault, the Dash plugin (`syv-ai/holi-plugins`, folder `dash`) puts it on the agent's `PATH`.
 
+With the switch off, `dashctl` asks you in Dash (Allow turns it on). After a Deny, or no answer, Dash refuses every outside caller without asking for two minutes, not only the one you denied.
+
 The orchestrator sees every project that isn't archived. Turning the switch off cuts it off on its next call.
 
 ### Commands
@@ -70,7 +72,7 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | `projects configure`         | Change a project's appended system prompt and task defaults (orchestrator only)         |                     |
 | `tasks list`                 | List tasks with their state: idle, working, waiting, error, stopped or needs-trust      | yes                 |
 | `tasks get <task-id>`        | One task: name, branch, worktree path, state and what it waits for                      | yes                 |
-| `tasks create <name>`        | Create a task (new worktree by default) and start its session with a prompt             |                     |
+| `tasks create <name>`        | Create a task (new worktree by default, in place without git) and start its session     |                     |
 | `tasks link <task-id>`       | Link a GitHub issue or ADO work item to a task (also `tasks create --issue`)            |                     |
 | `tasks wait <task-id>`       | Wait up to 110 s until a task is idle, waiting, not working, or changes state           | yes                 |
 | `tasks watch [task-id]`      | Print a JSON line per task change until stopped; meant to run in the background         | yes                 |
