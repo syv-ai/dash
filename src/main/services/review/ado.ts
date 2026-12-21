@@ -33,6 +33,8 @@ import {
   isAdoAuthRefusal,
 } from '@main/services/forge';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
+import { connectionNeededFor } from '@shared/forgeConnection';
+import { IpcError } from '@main/utils/errors';
 import type { AdoChecksRead, FailedCheck } from '@main/services/forge';
 import {
   ensureCommits,
@@ -743,6 +745,15 @@ const listingRead = <T>(read: Promise<T>): Promise<T> =>
     throw adoAuthFailure(err);
   });
 
+/** A listing's answer to an open PR's checks that can't be read: `unknown`, so the
+ *  branch's other PRs still show. A refused credential fails the listing instead, as it
+ *  fails the listing's own read (`listingRead`): what the PR views offer to reconnect on. */
+const unreadChecks = (err: unknown): 'unknown' => {
+  const failure = adoAuthFailure(err);
+  if (failure instanceof IpcError && connectionNeededFor(failure.code)) throw failure;
+  return 'unknown';
+};
+
 const repoPath = (ado: NonNullable<PrContext['ado']>) =>
   `${adoProjectSegment(ado)}/_apis/git/repositories/${encodeURIComponent(ado.repository)}`;
 
@@ -917,7 +928,8 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const rowFactsCache = new Map<string, { at: number; facts: Promise<Partial<RelevantPr>> }>();
 
   /** What ADO's PR list leaves out of a row, a few calls per PR; whatever
-   *  can't be read stays null. Reused for a minute per PR and head. */
+   *  can't be read stays null, but checks, which are `unknown` then. Reused for
+   *  a minute per PR and head. */
   const rowFacts = (ctx: PrContext, pr: RawPr): Promise<Partial<RelevantPr>> => {
     const ado = adoOf(ctx);
     const id = pr.pullRequestId ?? 0;
@@ -929,7 +941,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const at = `${repoPath(ado)}/pullRequests/${id}`;
       const [threads, checks, issues, lines, commits] = await Promise.allSettled([
         deps.request(ado, `${at}/threads`),
-        deps.checks(ado, id, pr.repository?.project?.id, 'partial'),
+        deps.checks(ado, id, pr.repository?.project?.id, 'whole'),
         workItems(ado, at),
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
@@ -937,7 +949,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const stat = lines.status === 'fulfilled' ? lines.value : null;
       return {
         ...(threads.status === 'fulfilled' ? adoRowFacts(pr, threads.value) : {}),
-        ...(checks.status === 'fulfilled' ? { ci: ciOf(checks.value) } : {}),
+        ci: checks.status === 'fulfilled' ? ciOf(checks.value) : 'unknown',
         ...(issues.status === 'fulfilled' ? { issues: issues.value } : {}),
         ...(stat ? stat : {}),
         ...(commits.status === 'fulfilled' ? { commits: adoCommitCount(commits.value) } : {}),
@@ -981,11 +993,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         list<RawPr>(res).map(async (pr) => {
           const open = pr.status !== 'completed' && pr.status !== 'abandoned';
           const ci = open
-            ? ciOf(
-                await listingRead(
-                  deps.checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id, 'whole'),
-                ),
-              )
+            ? await deps
+                .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id, 'whole')
+                .then(ciOf, unreadChecks)
             : null;
           return adoBranchPrFrom(pr, repoContext(ado), ci);
         }),

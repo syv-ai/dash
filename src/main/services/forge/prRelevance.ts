@@ -1,4 +1,4 @@
-import type { CiState, PrCheck, PullRequestInfo } from '@shared/pr';
+import type { ChecksRollup, PrCheck, PullRequestInfo } from '@shared/pr';
 
 /** Every PR from a branch, newest first, `current` on those that stand for it:
  *  every open one, else the newest merged or closed until the branch has a commit
@@ -43,7 +43,7 @@ const RUNNING = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITIN
 const SKIPPED = new Set(['SKIPPED', 'NEUTRAL']);
 
 /** Checks as one state: any failure fails it, then any still running; null without checks. */
-export function ciOf(checks: readonly PrCheck[]): CiState | null {
+export function ciOf(checks: readonly PrCheck[]): ChecksRollup | null {
   if (checks.length === 0) return null;
   if (checks.some((c) => c.state === 'failing')) return 'failing';
   return checks.some((c) => c.state === 'pending') ? 'pending' : 'passing';
@@ -70,7 +70,7 @@ export function githubChecks(rollup: unknown): PrCheck[] {
 }
 
 /** A GitHub PR's checks as one state (see ciOf). */
-export const ciFromRollup = (rollup: unknown): CiState | null => ciOf(githubChecks(rollup));
+export const ciFromRollup = (rollup: unknown): ChecksRollup | null => ciOf(githubChecks(rollup));
 
 // Policy types that are CI: build validation and required external status.
 // Reviewer, comment and work-item policies say nothing about the checks.

@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Azure DevOps:** A PR whose checks can't be read no longer shows as having none, on its badge or in Fix CI.
+- **Azure DevOps:** A PR whose checks can't be read says so on its badge and in Fix CI, rather than showing none.

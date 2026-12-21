@@ -288,6 +288,21 @@ describe('getAdoPullRequestChecks', () => {
     });
   });
 
+  it("fails as a refused token when one part is refused, over the other's outage", async () => {
+    for (const [evaluated, statused] of [
+      [new Refused(401), new Refused(500)],
+      [new Refused(500), new Refused(401)],
+    ]) {
+      serve({
+        'My%20Proj/_apis/policy/evaluations': evaluated,
+        'My%20Proj/_apis/git/repositories': statused,
+      });
+      await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toMatchObject({
+        status: 401,
+      });
+    }
+  });
+
   it("fails when its statuses can't be read, even refused, though its evaluations could", async () => {
     serve({
       'My%20Proj/_apis/policy/evaluations': evaluations,

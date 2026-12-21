@@ -61,9 +61,9 @@ function prTip(pr: PullRequestInfo, isCurrent: boolean, count: number): RichTool
 }
 
 /** The icon's colour: an open PR's red while its checks fail, amber while they
- *  run, else its state's. */
+ *  run, else its state's (checks that couldn't be read leave it to the words). */
 function iconColor(pr: PullRequestInfo): string {
-  if (pr.state === 'open' && pr.ci && pr.ci !== 'passing') return ciText(pr.ci);
+  if (pr.state === 'open' && (pr.ci === 'failing' || pr.ci === 'pending')) return ciText(pr.ci);
   return prStatusText(pr.state);
 }
 

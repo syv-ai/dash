@@ -257,13 +257,18 @@ function evaluationsRefused(err: unknown): boolean {
   );
 }
 
+/** The credential refused, which the person can fix, unlike an outage. */
+const credentialRefused = (err: unknown): boolean =>
+  err instanceof AzSignedOutError || (err instanceof AdoRequestError && isAdoAuthRefusal(err));
+
 /**
  * What a checks read answers when part of it fails.
  * - `whole`: it fails, but for the evaluations alone refused (`evaluationsRefused`), since a
- *   part left out could be the failing check. For a branch's PR listing, which keeps its last
- *   state when it fails, and Fix CI, which then says it couldn't fetch them.
- * - `partial`: what could be read, a failed part left out. For a PR's details and a list row,
- *   which have no last state to fall back on.
+ *   part left out could be the failing check; a refused credential on either part is the
+ *   failure it gives. For the checks as one state (a PR listing's `ci`, `unknown` then) and
+ *   Fix CI, which then says it couldn't fetch them.
+ * - `partial`: what could be read, a failed part left out. For a PR's details, which list
+ *   each check.
  */
 export type AdoChecksRead = 'whole' | 'partial';
 
@@ -293,10 +298,12 @@ export async function getAdoPullRequestChecks(
     ),
   ]);
   if (read === 'whole') {
-    if (statuses.status === 'rejected') throw statuses.reason;
+    const failures: unknown[] = [];
+    if (statuses.status === 'rejected') failures.push(statuses.reason);
     if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
-      throw evaluations.reason;
+      failures.push(evaluations.reason);
     }
+    if (failures.length > 0) throw failures.find(credentialRefused) ?? failures[0];
   }
   const values = (r: PromiseSettledResult<unknown>): unknown =>
     r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;

@@ -90,20 +90,36 @@ describe('the ADO forge', () => {
     ]);
   });
 
-  it("fails a branch's listing whose open PR's checks can't be read, as UNAUTHORIZED or REMOTE", async () => {
-    const failingChecks = (status: number) => {
-      const { d } = deps({ pullrequests: { value: [listed()] } });
-      d.checks = async () => {
-        throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
-      };
-      return makeAdoProvider(d);
+  it("lists every PR from a branch when one's checks can't be read, that one's CI unknown", async () => {
+    const { d } = deps({
+      pullrequests: {
+        value: [
+          listed(),
+          listed({ pullRequestId: 8 }),
+          listed({ pullRequestId: 3, status: 'completed' }),
+        ],
+      },
+    });
+    d.checks = async (_ado, number) => {
+      if (number === 8) throw new AdoRequestError('HTTP 503', 503, 'application/json');
+      return [{ name: 'Build', state: 'failing', url: null }];
     };
-    await expect(failingChecks(401).prsFrom(ctx, 'feature/x')).rejects.toThrow(
+    const prs = await makeAdoProvider(d).prsFrom(ctx, 'feature/x');
+    expect(prs.map((p) => [p.number, p.state, p.ci])).toEqual([
+      [7, 'open', 'failing'],
+      [8, 'open', 'unknown'],
+      [3, 'merged', null],
+    ]);
+  });
+
+  it("fails a branch's listing as UNAUTHORIZED when an open PR's checks refuse the PAT", async () => {
+    const { d } = deps({ pullrequests: { value: [listed()] } });
+    d.checks = async () => {
+      throw new AdoRequestError('HTTP 401', 401, 'application/json');
+    };
+    await expect(makeAdoProvider(d).prsFrom(ctx, 'feature/x')).rejects.toThrow(
       AdoUnauthorizedError,
     );
-    await expect(failingChecks(503).prsFrom(ctx, 'feature/x')).rejects.toMatchObject({
-      code: 'REMOTE',
-    });
   });
 
   describe('with checks only partly readable', () => {
@@ -126,13 +142,16 @@ describe('the ADO forge', () => {
       return makeAdoProvider(d);
     };
 
-    it("shows what could be read in a PR's details and its list row", async () => {
+    it("lists what could be read in a PR's details", async () => {
       expect((await partly().details(ctx, 7)).checks).toEqual([lint]);
-      expect((await partly().list(ctx))[0]?.ci).toBe('failing');
     });
 
-    it("fails the branch's listing and Fix CI, Fix CI as UNAUTHORIZED on a refused PAT", async () => {
-      await expect(partly().prsFrom(ctx, 'feature/x')).rejects.toMatchObject({ code: 'REMOTE' });
+    it("says the CI is unknown on its list row and in its branch's listing", async () => {
+      expect((await partly().list(ctx))[0]?.ci).toBe('unknown');
+      expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+    });
+
+    it('fails Fix CI, as UNAUTHORIZED on a refused PAT', async () => {
       await expect(partly().failedChecks(ctx, 7)).rejects.toMatchObject({ code: 'REMOTE' });
       await expect(partly(401).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
     });

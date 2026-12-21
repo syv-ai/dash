@@ -66,17 +66,30 @@ export function prTone(state: PrState): PrTone {
 /** A PR icon's breaths while its checks run, else nothing: a few, then it
  *  holds in the running colour. */
 export function ciPulse(ci: CiState): string {
-  return ci === 'pending' ? 'motion-safe:animate-breathe-few' : '';
+  switch (ci) {
+    case 'pending':
+      return 'motion-safe:animate-breathe-few';
+    case 'failing':
+    case 'passing':
+    case 'unknown':
+      return '';
+  }
 }
 
 /** Checks' colour by their rolled-up state, as an open PR's icon shows them:
- *  red failing, amber running (the working colour), green passing. */
+ *  red failing, amber running (the working colour), green passing. Checks
+ *  that couldn't be read are no outcome, so they stay neutral. */
 export function ciText(ci: CiState): string {
-  return ci === 'failing'
-    ? 'text-state-fail'
-    : ci === 'pending'
-      ? 'text-state-work'
-      : 'text-state-idle';
+  switch (ci) {
+    case 'failing':
+      return 'text-state-fail';
+    case 'pending':
+      return 'text-state-work';
+    case 'passing':
+      return 'text-state-idle';
+    case 'unknown':
+      return 'text-ink-2';
+  }
 }
 
 /** How one check state (or the rollup) looks: a circle icon coloured as `ciText` colours

@@ -3,8 +3,12 @@ import type { PrReaction, PrReactionContent } from './prReactions';
 
 export type PullRequestState = 'open' | 'merged' | 'closed';
 
-/** A PR's combined checks: any failure fails it, then any still running. */
-export type CiState = 'passing' | 'failing' | 'pending';
+/** A PR's checks, read, as one state: any failure fails it, then any still running. */
+export type ChecksRollup = 'passing' | 'failing' | 'pending';
+
+/** A PR's checks as a listing has them: read (`ChecksRollup`), or `unknown` when
+ *  they couldn't be read, which says nothing of whether they pass. */
+export type CiState = ChecksRollup | 'unknown';
 
 /** Where a PR lives. */
 export type PrProvider = 'github' | 'ado';
@@ -214,7 +218,7 @@ export interface PullRequestInfo {
   provider: 'github' | 'ado';
   /** The PR's last commit, to tell whether the branch has moved past it. */
   headSha?: string;
-  /** Open PRs only; null when it has no checks. */
+  /** Open PRs only; null when it has no checks, `unknown` when they couldn't be read. */
   ci?: CiState | null;
   /** Stands for its branch now (see relevantPrs); the others are its history. */
   current?: boolean;
