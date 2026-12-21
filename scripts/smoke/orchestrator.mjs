@@ -6,33 +6,35 @@
 // selected; its setting off takes the row away and deselects it. Through the
 // control API, as its session's dashctl calls it: it lists every fixture project
 // and their tasks and names any of them by --project, while a fixture task with
-// Dash access (the third) still lists only its own. Each call is signed as the
-// fixture's control folder signs a task's token. cdp.mjs calls these with
+// Dash access (the third) still lists only its own. Each call carries the task's
+// token, minted by main's own tokens module from the fixture's secret. cdp.mjs calls these with
 // --fresh, which knows the fixture's plan; without one the control checks say so.
 // The app checks leave the first listed task selected.
 
-import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import { ROOT } from '../instance/process.mjs';
 import { listedTasks, select } from './nav.mjs';
 
-/** The fixed ids, from main as the fixture compiled it (after this module loads). */
-const orchestratorIds = () =>
-  createRequire(import.meta.url)(join(ROOT, 'dist/main/shared/orchestrator.js'));
+/** Main's own modules, as the fixture compiled them (after this module loads). */
+const { requireMain } = createRequire(import.meta.url)('../instance/mainModules.cjs');
+const orchestratorIds = () => requireMain('../shared/orchestrator.js');
 
-/** A request to the fixture's control API as task `taskId`, its token signed as Dash signs it. */
+/** A request to the fixture's control API as task `taskId`, its token minted as Dash mints it. */
 function requestAs(userData, taskId, endpoint, init) {
-  const dir = join(userData, 'control');
-  const port = readFileSync(join(dir, 'control-port'), 'utf8').trim();
-  const secret = Buffer.from(readFileSync(join(dir, 'secret'), 'utf8').trim(), 'hex');
-  const caller = `task:${taskId}`;
-  const token = createHmac('sha256', secret).update(caller).digest('hex');
+  const { initTokens, tokenFor } = requireMain('control/tokens.js');
+  const { controlPaths } = requireMain('control/paths.js');
+  const { callerString } = requireMain('utils/callers.js');
+  initTokens(userData);
+  const caller = { kind: 'task', taskId };
+  const port = readFileSync(controlPaths(userData).port, 'utf8').trim();
   return fetch(`http://127.0.0.1:${port}${endpoint}`, {
     method: 'POST',
     ...init,
-    headers: { ...init.headers, 'x-dash-caller': caller, authorization: `Bearer ${token}` },
+    headers: {
+      ...init.headers,
+      'x-dash-caller': callerString(caller),
+      authorization: `Bearer ${tokenFor(caller)}`,
+    },
   });
 }
 
