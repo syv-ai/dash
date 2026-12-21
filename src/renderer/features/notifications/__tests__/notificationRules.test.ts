@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Project, Task } from '@shared/types';
 import { billionMilestones } from '../billionToast';
 import { sharedFolderOffenders, sharedFolderSummary } from '../sharedFolderRules';
-import { taskNamesOf } from '../thresholds';
 
 const task = (id: string, projectId = 'p1', over: Partial<Task> = {}): Task =>
   ({
@@ -89,14 +88,5 @@ describe('sharedFolderOffenders (the shared-folder warning)', () => {
         { projectName: 'B', path: '/y', tasks: ['three'] },
       ]),
     ).toBe('"A": "one", "two"; "B": "three"');
-  });
-});
-
-describe('taskNamesOf', () => {
-  it('maps every task id to its name across projects', () => {
-    expect(taskNamesOf({ p1: [task('a')], p2: [task('b', 'p2')] })).toEqual({
-      a: 'name-a',
-      b: 'name-b',
-    });
   });
 });

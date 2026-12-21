@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { HeartPulse, Power } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
-import type { Task } from '@shared/types';
 import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
 import { ago, duration } from '@shared/time';
@@ -15,7 +15,7 @@ import {
 } from './memoryWarning';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
-import { useProjects } from '@renderer/state/projects';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import {
   healthLive,
   sleepIdleTasks,
@@ -117,17 +117,15 @@ function HealthPanel({
 }) {
   const activity = useRuntime((s) => s.taskActivity);
   const activeTaskId = useProjects((s) => s.activeTaskId);
-  const tasksByProject = useProjects((s) => s.tasksByProject);
+  // The lists and the orchestrator, which no list holds: whatever task a session is.
+  const tasks = useProjects(
+    useShallow((s) => ({ tasksByProject: s.tasksByProject, orchestrator: s.orchestrator })),
+  );
   const autoSleepAfter = useSettings((s) => s.autoSleepAfter);
   const idle = useMemo(
     () => new Set(idleTaskIds(activity, activeTaskId)),
     [activity, activeTaskId],
   );
-  const taskById = useMemo(() => {
-    const m = new Map<string, Task>();
-    for (const list of Object.values(tasksByProject)) for (const t of list) m.set(t.id, t);
-    return m;
-  }, [tasksByProject]);
   const sleepLabel = sleepIdleLabel(idle.size);
 
   function openAutoSleep() {
@@ -160,7 +158,7 @@ function HealthPanel({
             ) : (
               <div className="-mx-2.5 grid">
                 {snapshot.tasks.slice(0, TOP_TASKS).map((t) => {
-                  const task = taskById.get(t.taskId);
+                  const task = selectTaskById(tasks, t.taskId);
                   return (
                     <ListRow
                       key={t.taskId}
