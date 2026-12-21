@@ -88,6 +88,7 @@ const TABLE = [
   {
     id: 'agent',
     label: 'Agent',
+    // Not in review mode: the PR is the subject there, not the session.
     mode: 'normal',
     needs: [],
     search: ['scratchpad', 'memory'],

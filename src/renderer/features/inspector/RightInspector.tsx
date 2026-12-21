@@ -320,7 +320,6 @@ export function RightInspector({
   );
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
-  // The counts on the tabs that have one.
   const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
     files: {
       count: (reviewing ? review.review?.files.length : files.length) || undefined,
