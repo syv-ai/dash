@@ -125,6 +125,41 @@ describe('DatabaseService projects: what Dash remembers of one', () => {
   });
 });
 
+describe('DatabaseService.saveProject: an update sets only the fields it is given', () => {
+  const git = {
+    isGitRepo: true,
+    gitRemote: 'git@host:org/repo.git',
+    gitBranch: 'main',
+    baseRef: 'origin/main',
+  };
+
+  it('adds a project as a git repository with no remote, branch or base ref when none is given', () => {
+    expect(database.saveProject({ id: 'p1', name: 'p', path: '/repo' })).toMatchObject({
+      isGitRepo: true,
+      gitRemote: null,
+      gitBranch: null,
+      baseRef: null,
+    });
+  });
+
+  it('keeps the git fields an update leaves out', () => {
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo', ...git });
+    database.saveProject({ id: 'p2', name: 'f', path: '/folder', isGitRepo: false });
+    database.saveProject({ id: 'p1', name: 'renamed', path: '/repo' });
+    database.saveProject({ id: 'p2', name: 'folder', path: '/folder' });
+    expect(database.getProjects()).toMatchObject([
+      { id: 'p1', name: 'renamed', ...git },
+      { id: 'p2', name: 'folder', isGitRepo: false },
+    ]);
+  });
+
+  it('clears a field an update gives as null', () => {
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo', ...git });
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo', gitRemote: null });
+    expect(database.getProjects()[0]).toMatchObject({ ...git, gitRemote: null });
+  });
+});
+
 describe('DatabaseService.initialize', () => {
   it('runs once: a second call opens nothing, migrates nothing and keeps the first watches', () => {
     const hasGit = vi.fn(() => false);

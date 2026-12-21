@@ -192,6 +192,8 @@ export class DatabaseService {
     return rows.map(mapProject);
   }
 
+  /** Add a project, or update one by `id`: a field left out keeps what is stored (or its
+   *  default on add), and a `null` clears it. */
   saveProject(data: Partial<Project> & { name: string; path: string }): Project {
     const db = getDb();
     const id = data.id || randomUUID();
@@ -216,10 +218,11 @@ export class DatabaseService {
         set: {
           name: data.name,
           path: data.path,
-          isGitRepo: data.isGitRepo ?? true,
-          gitRemote: data.gitRemote ?? null,
-          gitBranch: data.gitBranch ?? null,
-          baseRef: data.baseRef ?? null,
+          // Drizzle leaves an `undefined` out of the SET, so a field not given keeps its value.
+          isGitRepo: data.isGitRepo,
+          gitRemote: data.gitRemote,
+          gitBranch: data.gitBranch,
+          baseRef: data.baseRef,
           updatedAt: now,
         },
       })
