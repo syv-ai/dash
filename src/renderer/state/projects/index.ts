@@ -2,6 +2,7 @@ export {
   selectActiveProject,
   selectActiveProjectTasks,
   selectActiveTask,
+  selectAllTasks,
   selectArchivedTasks,
   selectLiveTasks,
   selectProjectHasGit,

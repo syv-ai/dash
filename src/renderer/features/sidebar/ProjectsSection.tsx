@@ -47,7 +47,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { newMemoriesLabel, showProjectMemory, useMemoryBadges } from '@renderer/features/memory';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
-import { selectLiveTasks, tokenRollup, useProjects } from '@renderer/state/projects';
+import {
+  selectAllTasks,
+  selectLiveTasks,
+  tokenRollup,
+  useProjects,
+} from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
 import { OPEN_PROJECTS } from './openProjects';
 import { useSessions } from './sessions';
@@ -86,7 +91,8 @@ export function ProjectsSection() {
   const taskActivity = useRuntime(useShallow((s) => listedActivity(s.taskActivity)));
   const newMemoryCounts = useMemoryBadges((s) => s.newCounts);
   const supervisorSessions = useSessions((s) => s.sessions);
-  const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
+  const allTasks = useProjects(useShallow(selectAllTasks));
+  const owned = useMemo(() => taskOwnership(allTasks), [allTasks]);
   const justCreatedProjectId = useProjects((s) => s.justCreatedProjectId);
   const clearJustCreatedProject = useProjects((s) => s.clearJustCreatedProject);
   const archivedProjects = useProjects((s) => s.archivedProjects);

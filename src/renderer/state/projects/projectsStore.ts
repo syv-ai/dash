@@ -641,6 +641,13 @@ function findTask(s: TaskLookupState, match: (t: Task) => boolean): Task | undef
   return own && match(own) ? own : undefined;
 }
 
+/** Every task: each listed project's (archived included) and the
+ *  orchestrator's; a fresh array: read it with useShallow. */
+export const selectAllTasks = (s: TaskLookupState): Task[] => {
+  const listed = Object.values(s.tasksByProject).flat();
+  return s.orchestrator ? [...listed, s.orchestrator.task] : listed;
+};
+
 /** The task with this id, in any project (archived included) or the
  *  orchestrator's; the stored object: no useShallow. */
 export const selectTaskById = (s: TaskLookupState, id: string): Task | undefined =>

@@ -14,6 +14,7 @@ const s = await vi.hoisted(async () => {
     useProjects: createStore(() => ({
       activeTaskId: null as string | null,
       tasksByProject: {} as Record<string, Array<{ id: string; protected?: boolean }>>,
+      orchestrator: null as { task: { id: string; protected?: boolean } } | null,
       closeTask,
     })),
     useRuntime: createStore(() => ({
@@ -27,7 +28,10 @@ const s = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('@renderer/state/projects/projectsStore', () => ({ useProjects: s.useProjects }));
+vi.mock('@renderer/state/projects/projectsStore', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useProjects: s.useProjects,
+}));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
 
@@ -49,7 +53,7 @@ const busy = { state: 'busy' };
 beforeEach(() => {
   vi.useFakeTimers();
   s.closeTask.mockClear();
-  useProjects.setState({ activeTaskId: null, tasksByProject: {} });
+  useProjects.setState({ activeTaskId: null, tasksByProject: {}, orchestrator: null });
   useRuntime.setState({ taskActivity: {}, remoteControlStates: {} });
   useSettings.setState({ autoSleepAfter: 'off', unseenTaskIds: new Set() });
 });
@@ -85,6 +89,18 @@ describe('autoSleep', () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle, b: idle } });
     useProjects.setState({ tasksByProject: { p: [{ id: 'a', protected: true }, { id: 'b' }] } });
+    renderHook(autoSleep);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(slept()).toEqual([['b', 'auto_sleep']]);
+  });
+
+  it('the orchestrator, protected and in no project, is not slept', async () => {
+    useSettings.setState({ autoSleepAfter: '1h' });
+    useRuntime.setState({ taskActivity: { orch: idle, b: idle } });
+    useProjects.setState({
+      tasksByProject: { p: [{ id: 'b' }] },
+      orchestrator: { task: { id: 'orch', protected: true } },
+    });
     renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(slept()).toEqual([['b', 'auto_sleep']]);

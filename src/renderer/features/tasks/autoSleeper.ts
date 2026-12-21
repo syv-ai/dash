@@ -5,7 +5,7 @@ import {
   restingTaskIds,
   trackRest,
 } from './autoSleep';
-import { useProjects } from '@renderer/state/projects';
+import { selectAllTasks, useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings, type AutoSleepAfter } from '@renderer/state/settings';
 import { clock, onSelect, type Unsubscribe } from '@renderer/platform';
@@ -16,15 +16,16 @@ const devOverride = import.meta.env.DEV
   : undefined;
 
 function restingNow(): string[] {
-  const { activeTaskId, tasksByProject } = useProjects.getState();
+  const projects = useProjects.getState();
   const runtime = useRuntime.getState();
-  const protectedIds = new Set<string>();
-  for (const tasks of Object.values(tasksByProject)) {
-    for (const t of tasks) if (t.protected) protectedIds.add(t.id);
-  }
+  const protectedIds = new Set(
+    selectAllTasks(projects)
+      .filter((t) => t.protected)
+      .map((t) => t.id),
+  );
   return restingTaskIds({
     activity: runtime.taskActivity,
-    activeTaskId,
+    activeTaskId: projects.activeTaskId,
     unseen: useSettings.getState().unseenTaskIds,
     protectedIds,
     remoteControlIds: new Set(Object.keys(runtime.remoteControlStates)),

@@ -2,19 +2,17 @@ import type { Project, Task } from '@shared/types';
 import type { SupervisorSession } from '@shared/supervisor';
 import { pathIn } from '@shared/paths';
 
-/** Job ids and directories every task (any project) owns. */
-export function taskOwnership(tasksByProject: Record<string, Task[]>): {
+/** Job ids and directories the tasks own. */
+export function taskOwnership(tasks: readonly Task[]): {
   jobIds: Set<string>;
   paths: Set<string>;
 } {
   const jobIds = new Set<string>();
   const paths = new Set<string>();
-  for (const list of Object.values(tasksByProject)) {
-    for (const t of list) {
-      if (t.jobId) jobIds.add(t.jobId);
-      paths.add(t.path.replace(/[\\/]+$/, ''));
-      if (t.previousPath) paths.add(t.previousPath.replace(/[\\/]+$/, ''));
-    }
+  for (const t of tasks) {
+    if (t.jobId) jobIds.add(t.jobId);
+    paths.add(t.path.replace(/[\\/]+$/, ''));
+    if (t.previousPath) paths.add(t.previousPath.replace(/[\\/]+$/, ''));
   }
   return { jobIds, paths };
 }

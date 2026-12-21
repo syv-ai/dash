@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Hourglass } from 'lucide-react';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/claudeUpdate';
-import { useProjects } from '@renderer/state/projects';
+import { useShallow } from 'zustand/react/shallow';
+import { selectAllTasks, useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
@@ -18,20 +19,16 @@ const MODE_HINT: Record<ClaudeUpdateMode, string> = {
  *  user): the ones "Interrupt and restart all" would cut off. */
 function useBusyOutdatedNames(outdated: ClaudeUpdateState['outdated']): string[] {
   const activity = useRuntime((s) => s.taskActivity);
-  const tasksByProject = useProjects((s) => s.tasksByProject);
+  const tasks = useProjects(useShallow(selectAllTasks));
   return useMemo(() => {
-    const names = new Map(
-      Object.values(tasksByProject)
-        .flat()
-        .map((t) => [t.id, t.name]),
-    );
+    const names = new Map(tasks.map((t) => [t.id, t.name]));
     return outdated
       .filter(({ taskId }) => {
         const state = activity[taskId]?.state;
         return state === 'busy' || state === 'waiting';
       })
       .map(({ taskId }) => names.get(taskId) ?? 'A task');
-  }, [outdated, activity, tasksByProject]);
+  }, [outdated, activity, tasks]);
 }
 
 /**

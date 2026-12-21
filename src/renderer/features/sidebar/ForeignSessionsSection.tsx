@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { MoreHorizontal, Plug, Square, Trash2, Import } from 'lucide-react';
 import type { Project } from '@shared/types';
 import type { SupervisorSession } from '@shared/supervisor';
-import { useProjects } from '@renderer/state/projects';
+import { selectAllTasks, useProjects } from '@renderer/state/projects';
+import { useShallow } from 'zustand/react/shallow';
 import { age } from '@shared/time';
 import { IconButton, ListRow, StatusDot, type AgentState } from '@renderer/ui/components';
 import {
@@ -46,8 +47,8 @@ export function ForeignSessionsSection({ project }: { project: Project }) {
   const stopSession = useSessions((s) => s.stop);
   const removeSession = useSessions((s) => s.remove);
   const adoptSession = useSessions((s) => s.adopt);
-  const tasksByProject = useProjects((s) => s.tasksByProject);
-  const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
+  const allTasks = useProjects(useShallow(selectAllTasks));
+  const owned = useMemo(() => taskOwnership(allTasks), [allTasks]);
 
   const rows = foreignSessionsFor(project, sessions, owned);
   if (rows.length === 0) return null;
