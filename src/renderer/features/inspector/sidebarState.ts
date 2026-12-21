@@ -1,15 +1,15 @@
 /*
  * What the view switch does to the task sidebar's states (see CLAUDE.md).
  *
- * Normal mode's views are Files, History and Agent (spec Revision 5; Agent,
- * the session's scratchpad and the project's memory, `agentTab`), and
+ * Normal mode's views are Files, History and Agent (the session's
+ * scratchpad and the project's memory, `agentTab`), and
  * PRs while the branch has PRs from or into it (`prsTabShown`). Files
  * is one tree scoped by its "All files" switch (`filesScope`): the
  * changes (Staged / Unstaged, the commit footer) or the whole repo with them.
  * A plain folder's task (no git) has Files, on all files alone, and Agent
  * (`normalViews`).
  *
- * Review mode (spec Revision 4) has its own views, each scoped to a PR:
+ * Review mode has its own views, each scoped to a PR:
  * Overview, Files (the PR's changed files, or all of them at its head),
  * Threads and History (no Agent: the PR is the subject, not the session);
  * the editor shows the PR's view, except a commit picked in History.

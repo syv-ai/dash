@@ -19,6 +19,9 @@ describe('planRefsIn', () => {
     ['see docs/plans for it', ['docs/plans']],
     ['races: start, attach (T1–T5)', ['(T1–T5)']],
     ['the rail (H2-H4) stays', ['(H2-H4)']],
+    ['The open PRs a branch can review (spec Revision 3): from it', ['spec Revision 3']],
+    ['per spec rev. 4', ['spec rev. 4']],
+    ['the checkout when it is not (spec\n *  Revision 3).', ['spec\n *  Revision 3']],
   ])('finds the reference in %j', (text, expected) => {
     expect(matches(text)).toEqual(expected);
   });
@@ -32,6 +35,9 @@ describe('planRefsIn', () => {
     'é = U+00E9 = C3 A9',
     'DA1/DA2 answers',
     'issue #247 and ES2020',
+    'as the LSP spec 3.17 says',
+    'per the spec, a revision 2 file is read as is',
+    'RFC 9110, the HTTP spec',
   ])('leaves %j alone', (text) => {
     expect(matches(text)).toEqual([]);
   });
