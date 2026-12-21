@@ -39,12 +39,16 @@ const pctOf = (width: number) => (width / GROUP_PX) * 100;
  * collapsed, moves ignored) whose methods go live in a later layout effect
  * of the same commit; unmounted (`dead`), every call throws. `domPx`: its
  * element's width while that lags its layout (until the next render), which
- * `getSize().inPixels` reads.
+ * `getSize().inPixels` reads. `collapse()` keeps the share to expand back to
+ * (`expandTo`), which `expand()` opens at; the library opens a panel with
+ * none at its least, which these stand in for with the share they were made
+ * at.
  */
 class FakePanel {
   collapsed: boolean;
   pct: number;
   domPx: number | undefined;
+  expandTo: number | undefined;
   resizes: string[] = [];
   phase: 'stub' | 'live' | 'dead' = 'live';
   constructor(pct: number, collapsed = false) {
@@ -61,12 +65,22 @@ class FakePanel {
     return { asPercentage, inPixels: this.domPx ?? px(asPercentage) };
   }
   isCollapsed = () => this.check() && this.collapsed;
-  collapse = () => void (this.check() && (this.collapsed = true));
-  expand = () => void (this.check() && (this.collapsed = false));
-  resize = (size: string) => {
+  collapse = () => {
+    if (!this.check() || this.collapsed) return;
+    this.expandTo = this.pct;
+    this.collapsed = true;
+  };
+  expand = () => {
+    if (!this.check() || !this.collapsed) return;
+    this.pct = this.expandTo ?? this.pct;
+    this.collapsed = false;
+  };
+  /** A string is a share (%), a number px, as the library takes them. */
+  resize = (size: string | number) => {
     if (!this.check()) return;
-    this.resizes.push(size);
-    this.pct = parseFloat(size);
+    const pct = typeof size === 'number' ? pctOf(size) : parseFloat(size);
+    this.resizes.push(`${pct}%`);
+    this.pct = pct;
     this.collapsed = false;
   };
   get handle() {
@@ -79,8 +93,9 @@ class FakePanel {
  *  unmounted task sidebar takes no share. */
 function fakeGroup() {
   const groupPx = () => (window as { innerWidth: number }).innerWidth;
+  // From the panels' layout, not their elements' (`domPx`).
   const share = (panel: FakePanel) =>
-    panel.phase === 'dead' ? 0 : (panel.getSize().inPixels / groupPx()) * 100;
+    panel.phase === 'dead' ? 0 : (px(panel.getSize().asPercentage) / groupPx()) * 100;
   const place = (panel: FakePanel, pct: number) => {
     panel.collapsed = Math.abs((pct / 100) * groupPx() - RAIL_PX) < 1;
     if (!panel.collapsed) panel.pct = pctOf((pct / 100) * groupPx());
@@ -609,27 +624,89 @@ describe('leaving the task', () => {
     setTimeout(() => (shown.domPx = undefined), 16);
   };
 
-  it('an app sidebar an expand lent stays on its rail on the project page and on the task opened from it', async () => {
+  it('an app sidebar an expand lent stays on its rail on the project page and on the task opened from it, and comes back at its width', async () => {
     mount();
+    left.pct = pctOf(300);
     openFile();
     await settle();
     expect(left.collapsed).toBe(true);
+    // The project page's layout has it open, narrower.
     useProjects.setState({ activeTaskId: null });
-    changeSet(null, false, 320);
+    changeSet(null, false, 220);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
-    // The task opens narrow.
+    // The task opens narrow, its layout too with the sidebar open.
     useEditors.getState().hide(task.path);
     useProjects.setState({ activeTaskId: 't1' });
     changeSet(new FakePanel(26), false, 320);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
-    // Still lent: expanding and narrowing there gives it back.
+    // Still lent: expanding and narrowing there gives it back, at the width
+    // it lent.
     openFile();
     await settle();
     layout.actions.narrowEditor();
     await settle();
     expect(left.collapsed).toBe(false);
+    expect(px(left.pct)).toBeCloseTo(300, 5);
+  });
+
+  it("keeps the app sidebar's width across the project page, open on both", async () => {
+    mount();
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, false, 320);
+    await settle();
+    expect(px(left.pct)).toBeCloseTo(240, 5);
+    // A drag there.
+    left.pct = pctOf(280);
+    useProjects.setState({ activeTaskId: 't1' });
+    changeSet(new FakePanel(26), false, 240);
+    await Promise.resolve();
+    expect(px(left.pct)).toBeCloseTo(280, 5);
+  });
+
+  it('a task that opens narrow gives the app sidebar its width only from the centre', async () => {
+    mount();
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, false, 240);
+    await settle();
+    // A drag there.
+    left.pct = pctOf(350);
+    useProjects.setState({ activeTaskId: 't1' });
+    // The task's layout leaves the centre 95 px over its least.
+    changeSet(new FakePanel(55), false, 200);
+    await Promise.resolve();
+    expect(px(left.pct)).toBeCloseTo(GROUP_PX - px(55) - MAIN_MIN_PX, 5);
+    expect(inspector.pct).toBe(55);
+  });
+
+  it('a task that opens expanded lets the app sidebar take its width from the task sidebar its landing sizes', async () => {
+    mount();
+    openFile();
+    await settle();
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, true, 240);
+    layout.actions.toggleSidebar();
+    await settle();
+    left.pct = pctOf(340);
+    useProjects.setState({ activeTaskId: 't1' });
+    // The task's layout has the sidebar lent and the centre at its least.
+    changeSet(new FakePanel(60), true, 240);
+    await Promise.resolve();
+    expect(px(left.pct)).toBeCloseTo(340, 5);
+    expect(px(inspector.pct)).toBeLessThanOrEqual(GROUP_PX - 340 - MAIN_MIN_PX - 8 + 0.5);
+  });
+
+  it("a launch takes the app sidebar's width from the restored task, not from the shell shown while its tasks load", async () => {
+    stop();
+    useProjects.setState({ tasksByProject: {}, activeTaskId: 't1' });
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    mount({ inspectorMounted: false });
+    useProjects.setState({ tasksByProject: { p1: [task] } });
+    changeSet(new FakePanel(26), false, 300);
+    await Promise.resolve();
+    expect(px(left.pct)).toBeCloseTo(300, 5);
   });
 
   it('keeps no note of the app sidebar for a set change taken back before a render', async () => {
@@ -646,7 +723,7 @@ describe('leaving the task', () => {
     expect(left.collapsed).toBe(true);
   });
 
-  it('an app sidebar the person opens on the project page stays open, at its width, on the task opened from it', async () => {
+  it('an app sidebar the person opens on the project page stays open on the task opened from it', async () => {
     mount();
     openFile();
     await settle();
@@ -657,11 +734,9 @@ describe('leaving the task', () => {
     await settle();
     expect(left.collapsed).toBe(false);
     useProjects.setState({ activeTaskId: 't1' });
-    // The task opens expanded, in the layout the library kept for it, the
-    // app sidebar there at another width.
-    changeSet(new FakePanel(60), true, 320);
+    // The task opens expanded, in the layout the library kept for it.
+    changeSet(new FakePanel(60), true, 240);
     await Promise.resolve();
-    expect(px(left.pct)).toBeCloseTo(240, 5);
     // The editor takes the room the open sidebar leaves: no more, or the
     // library folds the sidebar to make it.
     const landedPx = px(parseFloat(inspector.resizes.at(-1)!));

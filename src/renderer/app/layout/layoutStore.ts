@@ -209,22 +209,34 @@ export function createLayout() {
   // set or clear. Taken by the mount or unmount; null while no set change
   // waits for a render.
   let leftBeforeSet: LeftAsWas | null = null;
+  // The left sidebar's open share as Dash last put it on its rail; null once
+  // it opens again. The library's `collapse()` keeps the size to expand back
+  // to as the panel's size then, so a collapse of a width shown only in
+  // passing (the other set's) starts from this one.
+  let leftOpenPct: number | null = null;
+  const railLeft = (left: PanelImperativeHandle) => {
+    leftOpenPct = left.getSize().asPercentage;
+    left.collapse();
+  };
+
+  // The sidebars' least widths (px) in a shell `groupPx` wide.
+  const shellMins = (groupPx: number) => {
+    const inspectorMin = inspectorMinSize(get());
+    return {
+      leftMinPx: sidebarMinSize(get()),
+      inspectorMinPx:
+        typeof inspectorMin === 'number'
+          ? inspectorMin
+          : (parseFloat(inspectorMin) / 100) * groupPx,
+    };
+  };
 
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
     group: () => shellGroup.current,
     left: () => sidebarPanel.current,
     inspector: () => inspector,
-    mins: (groupPx) => {
-      const inspectorMin = inspectorMinSize(get());
-      return {
-        leftMinPx: sidebarMinSize(get()),
-        inspectorMinPx:
-          typeof inspectorMin === 'number'
-            ? inspectorMin
-            : (parseFloat(inspectorMin) / 100) * groupPx,
-      };
-    },
+    mins: shellMins,
     inspectorBackPct: () => {
       const widths = loadInspectorWidths();
       return get().expanded ? widths.expanded : widths.narrow;
@@ -490,7 +502,7 @@ export function createLayout() {
     const move = () => {
       if (inspector !== panel) return;
       if (collapseLeft) {
-        left.collapse();
+        railLeft(left);
         leftFreedByExpand = freedPct;
       }
       panel.resize(`${targetWidth}%`);
@@ -561,31 +573,39 @@ export function createLayout() {
    * this runs in a microtask of the same task, so they see only the final
    * width.
    */
-  const keepLeftAcrossSet = (was: LeftAsWas) => {
+  const keepLeftAcrossSet = (was: LeftAsWas, replanned: boolean) => {
     const left = sidebarPanel.current;
     const groupPx = groupWidthOf(sidebarBody.current);
-    if (!left) return;
-    // Only these cross the rail: the library keeps the width to expand back
-    // to from a collapse, and from no resize.
+    if (!left || !groupPx) return;
+    // The library's resize takes from the panels after this one, the centre
+    // first, each down to its least, and only then falls back to a change
+    // that may collapse one (`computeLayout`, its
+    // `getImperativeItemMethods.ts`); `expand()` takes the same way. So the
+    // sidebar opens by a resize, given what the centre has over its least,
+    // and the task sidebar's too only where an expanded landing sizes it
+    // straight after. Never under its own least, which would snap it shut.
+    const resizeLeft = (pct: number) => {
+      const shares = shellGroup.current?.getLayout() ?? {};
+      const { leftMinPx, inspectorMinPx } = shellMins(groupPx);
+      const nowPx = left.isCollapsed() ? RAIL_PX : laidOutPx(left, groupPx);
+      const centrePx = ((shares.main ?? 0) / 100) * groupPx;
+      const inspectorPx = inspector && !inspector.isCollapsed() ? laidOutPx(inspector, groupPx) : 0;
+      const mostPx =
+        nowPx +
+        Math.max(0, centrePx - MAIN_MIN_PX) +
+        (replanned ? Math.max(0, inspectorPx - inspectorMinPx) : 0);
+      const px = Math.max(leftMinPx, Math.min((pct / 100) * groupPx, mostPx));
+      if (left.isCollapsed() || Math.abs(px - nowPx) > 0.5) left.resize(px);
+    };
+    // Dash puts it on its rail by `collapse()`: the library keeps the size to
+    // expand back to from a collapse, and from no resize (its `collapse`).
     if (was.collapsed) {
-      if (!left.isCollapsed()) left.collapse();
+      if (left.isCollapsed()) return;
+      if (leftOpenPct !== null) resizeLeft(leftOpenPct);
+      left.collapse();
       return;
     }
-    if (left.isCollapsed()) left.expand();
-    if (!groupPx) return;
-    // A resize for more than the others can give at their least takes the
-    // library's fallback, which may fold the task sidebar.
-    const pctOf = (px: number) => (px / groupPx) * 100;
-    const inspectorMin = inspectorMinSize(get());
-    const inspectorLeastPct = !inspector
-      ? 0
-      : inspector.isCollapsed()
-        ? pctOf(RAIL_PX)
-        : typeof inspectorMin === 'number'
-          ? pctOf(inspectorMin)
-          : parseFloat(inspectorMin);
-    const pct = Math.min(was.pct, 100 - pctOf(MAIN_MIN_PX + SHELL_SLACK_PX) - inspectorLeastPct);
-    if (Math.abs(left.getSize().asPercentage - pct) > 0.01) left.resize(`${pct}%`);
+    resizeLeft(was.pct);
   };
 
   const actions = {
@@ -614,7 +634,7 @@ export function createLayout() {
           const leftBefore = panel.getSize().asPercentage;
           const inspectorBefore = inspector?.getSize().asPercentage ?? 0;
           if (panel.isCollapsed()) panel.expand();
-          else panel.collapse();
+          else railLeft(panel);
           if (!handOff || !inspector) return;
           inspector.resize(
             `${handOffWidth({
@@ -744,6 +764,7 @@ export function createLayout() {
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     sidebarExpanded() {
+      leftOpenPct = null;
       fitter.release('left');
       useSettings.getState().setSidebarCollapsed(false);
       clearAnimating('sidebarAnimating', motion.easeNow());
@@ -801,7 +822,10 @@ export function createLayout() {
       inspector = handle;
       const leftWas = leftBeforeSet;
       leftBeforeSet = null;
-      if (leftWas) queueMicrotask(() => keepLeftAcrossSet(leftWas));
+      // An expanded landing planned at the mount sizes the task sidebar after
+      // this, to the room the left sidebar leaves.
+      const replanned = !!handle && planOnMount && get().expanded;
+      if (leftWas) queueMicrotask(() => keepLeftAcrossSet(leftWas, replanned));
       // A taken task sidebar that mounts open is the fit's to give back.
       if (handle) fitter.schedule();
       if (!handle) {

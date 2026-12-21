@@ -98,6 +98,20 @@ const RAILS = [
 export async function railChecks({ send, inPage, check }) {
   const run = (body) => inPage(`async () => { ${PAGE_HELPERS} ${body} }`);
 
+  // What a check through the overview changes in storage beside the widths
+  // it drags back (`STORED`, below).
+  const keepStored = () =>
+    run(
+      `return Object.fromEntries(${JSON.stringify(STORED)}.map((k) => [k, localStorage.getItem(k)]));`,
+    );
+  const putStored = (kept) =>
+    run(`
+      for (const [k, v] of Object.entries(${JSON.stringify(kept)})) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    `);
+
   const openFile = async () =>
     check(
       // Through the store, so no row is left selected for the shots after.
@@ -131,7 +145,6 @@ export async function railChecks({ send, inPage, check }) {
   try {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
-    await run(restoreLayout);
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
@@ -203,6 +216,7 @@ export async function railChecks({ send, inPage, check }) {
    */
   async function expandedThroughOverview() {
     const before = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
+    const stored = await keepStored();
     if (!(await openFile())) return;
     const seen = await run(`
       const { selectActiveTask, useProjects } = window.__dashSmoke;
@@ -227,7 +241,7 @@ export async function railChecks({ send, inPage, check }) {
         sidebar.add(width('sidebar'));
         if (panel('changes')) changes.add(width('changes'));
       }
-      return { narrowBefore, narrowAfter: storedNarrow(), overview, onTask: width('sidebar'), sidebar: [...sidebar], changes: [...changes] };
+      return { narrowBefore, narrowAfter: storedNarrow(), overview, sidebar: [...sidebar], changes: [...changes] };
     `);
     await run(restoreLayout);
     // The restore closed the editor: back at the narrow width; the sidebar
@@ -236,13 +250,22 @@ export async function railChecks({ send, inPage, check }) {
       const closed = width('changes');
       const narrow = JSON.parse(localStorage.getItem('dash:inspector-widths') ?? '{}').narrow;
       await drag('sidebar', ${before.sidebar} - width('sidebar'));
+      // Through the overview and back: the overview's layout takes the width
+      // back, and the fit on the task sidebar's mount keeps it as the one a
+      // narrow window gives back.
+      const { selectActiveTask, useProjects } = window.__dashSmoke;
+      const task = selectActiveTask(useProjects.getState());
+      const { activeProjectId } = useProjects.getState();
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      useProjects.getState().selectTask(activeProjectId, task.id);
+      await wait(1500);
       return { sidebar: width('sidebar'), changes: closed, narrow };
     `);
+    await putStored(stored);
     const said = JSON.stringify({ before, ...seen, after });
     check(
-      seen.sidebar.length > 0 &&
-        seen.sidebar.every((w) => w > 56 + 100) &&
-        Math.abs(seen.onTask - seen.overview) <= 2,
+      seen.sidebar.length > 0 && seen.sidebar.every((w) => Math.abs(w - seen.overview) <= 2),
       `rails (overview): the left sidebar opened on the overview stays open, at its width, on a task that opens expanded (${said})`,
     );
     check(
@@ -319,6 +342,7 @@ export async function railChecks({ send, inPage, check }) {
    * Every frame is read, so an open-then-fold one fails too.
    */
   async function throughOverview() {
+    const stored = await keepStored();
     if (!(await openFile())) return;
     const seen = await run(`
       const { selectActiveTask, useEditors, useProjects, useSettings } = window.__dashSmoke;
@@ -356,10 +380,9 @@ export async function railChecks({ send, inPage, check }) {
       const toggleReacted = reacted.splice(0);
       const openedOverview = width('sidebar');
       const openedTask = await frames(toTask);
-      const openedTaskEnd = width('sidebar');
       const openedChanges = width('changes');
       unsubscribe();
-      return { lent, lentOverview, lentTask, lentChanges, openedOverview, openedTask, openedTaskEnd, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
+      return { lent, lentOverview, lentTask, lentChanges, openedOverview, openedTask, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
     `);
     const said = JSON.stringify(seen);
     const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
@@ -374,7 +397,7 @@ export async function railChecks({ send, inPage, check }) {
       `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
     );
     check(
-      Math.abs(seen.openedTaskEnd - seen.openedOverview) <= 2,
+      seen.openedTask.every((w) => Math.abs(w - seen.openedOverview) <= 2),
       `rails (overview): the left sidebar keeps its width on the task opened from the overview (${said})`,
     );
     check(
@@ -387,6 +410,8 @@ export async function railChecks({ send, inPage, check }) {
         seen.openedReacted.length === 0,
       `rails (overview): navigating sets nothing through the left sidebar's own collapse and expand (${said})`,
     );
+    await run(restoreLayout);
+    await putStored(stored);
   }
 }
 
