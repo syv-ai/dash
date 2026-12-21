@@ -221,32 +221,33 @@ export async function searchAdoWorkItems(
   const trimmed = query.trim();
 
   // A number (or "#123") is almost always a work-item id, which title CONTAINS
-  // won't match: try the id first, then the title search.
+  // won't match: try the id first, then the title search. Ids are the
+  // organization's, so the id query keeps to the project too.
   const idMatch = trimmed.match(/^#?(\d+)$/);
   if (idMatch) {
-    const id = parseInt(idMatch[1]!, 10);
-    try {
-      const byId = await getWorkItemsByIds(config, [id], { expand: true, inProject: true });
-      if (byId.length > 0) return byId;
-    } catch {
-      // Nonexistent id → 404; fall through to the title search below.
-    }
+    const ids = await projectWorkItemIds(config, `[System.Id] = ${parseInt(idMatch[1]!, 10)}`);
+    if (ids.length > 0) return getWorkItemsByIds(config, ids, { expand: true });
   }
 
-  // Without the project clause WIQL searches every project in the organization.
-  const where = trimmed
-    ? `[System.Title] CONTAINS ${wiqlString(trimmed)}`
-    : `[System.State] NOT IN (${ADO_CLOSED_STATES.map(wiqlString).join(', ')})`;
-  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [System.ChangedDate] DESC`;
+  const ids = await projectWorkItemIds(
+    config,
+    trimmed
+      ? `[System.Title] CONTAINS ${wiqlString(trimmed)}`
+      : `[System.State] NOT IN (${ADO_CLOSED_STATES.map(wiqlString).join(', ')})`,
+  );
+  return ids.length === 0 ? [] : getWorkItemsByIds(config, ids, { expand: true });
+}
 
-  const wiqlResult = (await adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/wiql`, {
+/** The ids of the project's work items `where` holds, most recently changed
+ *  first. `@project` is the route's project, named or by GUID; without it
+ *  WIQL searches every project in the organization. */
+async function projectWorkItemIds(config: AdoAccess, where: string): Promise<number[]> {
+  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [System.ChangedDate] DESC`;
+  const result = (await adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/wiql`, {
     method: 'POST',
     body: { query: wiql },
   })) as { workItems?: { id: number }[] };
-  const ids = wiqlResult.workItems?.map((w) => w.id).slice(0, ISSUE_LIST_LIMIT) ?? [];
-  if (ids.length === 0) return [];
-
-  return getWorkItemsByIds(config, ids, { expand: true });
+  return result.workItems?.map((w) => w.id).slice(0, ISSUE_LIST_LIMIT) ?? [];
 }
 
 /** `text` as a WIQL string literal, which escapes a quote by doubling it. */
@@ -393,7 +394,7 @@ export async function postAdoBranchComment(
 async function getWorkItemsByIds(
   config: AdoAccess,
   ids: number[],
-  options?: { expand?: boolean; inProject?: boolean },
+  options?: { expand?: boolean },
 ): Promise<AzureDevOpsWorkItem[]> {
   const idsParam = ids.join(',');
   // ADO API does not allow $expand and fields together; when expanding relations, omit fields
@@ -408,17 +409,10 @@ async function getWorkItemsByIds(
     value: Array<RawWorkItem>;
   };
 
-  // Ids are the organization's: the project's route answers another project's item too.
-  const project = normalizeAdoProject(config.project).toLowerCase();
-  const raws = options?.inProject
-    ? result.value.filter(
-        (item) => String(item.fields['System.TeamProject'] ?? '').toLowerCase() === project,
-      )
-    : result.value;
-  const items = raws.map((item) => mapWorkItem(item, config));
+  const items = result.value.map((item) => mapWorkItem(item, config));
 
   if (options?.expand) {
-    await resolveParents(config, raws, items);
+    await resolveParents(config, result.value, items);
   }
 
   return items;

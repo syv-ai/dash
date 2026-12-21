@@ -27,7 +27,8 @@ interface Seen {
 
 let seen: Seen[];
 
-/** Answers each request with the first route its path (past the organization) starts with; 404 otherwise. */
+/** Answers each request with the first route its path (past the organization) starts with,
+ *  or what a function route makes of its body; 404 otherwise. */
 function serve(routes: Record<string, unknown>) {
   vi.stubGlobal(
     'fetch',
@@ -44,7 +45,9 @@ function serve(routes: Record<string, unknown>) {
       });
       const key = Object.keys(routes).find((k) => path.startsWith(k));
       if (key === undefined) return new Response('', { status: 404 });
-      return new Response(JSON.stringify(routes[key]), {
+      const route = routes[key];
+      const answer = typeof route === 'function' ? route(seen.at(-1)!.body) : route;
+      return new Response(JSON.stringify(answer), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -79,8 +82,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Azure DevOps work items', () => {
-  it('tries a number as an id first, with its parents up the chain', async () => {
+  /** A WIQL route answering an id query in the project with `found`, any other with `others`. */
+  const wiqlById =
+    (found: number[], others: number[] = []) =>
+    (body: unknown) => ({
+      workItems: ((body as { query: string }).query.includes('[System.Id] =') ? found : others).map(
+        (id) => ({ id }),
+      ),
+    });
+
+  it('tries a number as an id in the project first, with its parents up the chain', async () => {
     serve({
+      'My%20Proj/_apis/wit/wiql': wiqlById([12]),
       'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
       'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
       'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
@@ -96,30 +109,39 @@ describe('Azure DevOps work items', () => {
       tags: ['a', 'b'],
     });
     expect(item!.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
-    expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
-  });
-
-  it("falls back to a title search in the project when the id doesn't exist", async () => {
-    serve({
-      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
-      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
-    });
-    expect((await searchAdoWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
-    expect(seen.find((s) => s.method === 'POST')!.body).toEqual({
+    expect(seen[0]!.body).toEqual({
       query:
-        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
+        'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 12 ORDER BY [System.ChangedDate] DESC',
     });
+    expect(seen[1]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
   });
 
-  it("searches by title when the id is another project's, ids being the organization's", async () => {
-    const elsewhere = workItem(42, 'Elsewhere');
-    elsewhere.fields['System.TeamProject'] = 'Other';
+  it('finds an id in a project saved by its GUID, which the route resolves', async () => {
+    const guid = '6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c';
     serve({
-      'My%20Proj/_apis/wit/workitems?ids=42&': { value: [elsewhere] },
-      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
+      [`${guid}/_apis/wit/wiql`]: wiqlById([12]),
+      [`${guid}/_apis/wit/workitems?ids=12&`]: { value: [workItem(12, 'Fix')] },
+    });
+    const found = await searchAdoWorkItems({ ...config, project: guid }, '12');
+    expect(found.map((i) => i.id)).toEqual([12]);
+  });
+
+  it("falls back to a title search in the project when the id isn't the project's", async () => {
+    serve({
+      'My%20Proj/_apis/wit/wiql': wiqlById([], [3]),
       'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
     });
     expect((await searchAdoWorkItems(config, '#42')).map((i) => i.id)).toEqual([3]);
+    expect(seen.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([
+      {
+        query:
+          'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 42 ORDER BY [System.ChangedDate] DESC',
+      },
+      {
+        query:
+          "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS '#42' ORDER BY [System.ChangedDate] DESC",
+      },
+    ]);
   });
 
   it('searches a title as typed, non-ASCII letters too, with a quote escaped', async () => {
