@@ -23,14 +23,16 @@ const FEEDBACK_MARKER = `${OWNED}: rewritten each time the session starts. -->`;
 export type DashSkillScope = 'task' | 'orchestrator';
 
 /** The lines of the skill that say what the session sees, by its scope (scope.ts). */
-const SCOPE_TEXT: Record<DashSkillScope, { sees: string; project: string }> = {
+const SCOPE_TEXT: Record<DashSkillScope, { runs: string; sees: string; project: string }> = {
   task: {
+    runs: 'You run inside a Dash task: a Claude Code session in its own checkout (often a git worktree), which the person watches in Dash.',
     sees: 'You see your own task and the tasks you created, in this project only.',
     project:
       "`--project` is your own project, by name or id (`dashctl tasks get` gives your task's `projectId`); your checkout's path isn't the project's when it is a worktree.",
   },
   orchestrator: {
-    sees: "You are Dash's orchestrator: you see every project and every task in this Dash.",
+    runs: "You are Dash's orchestrator: a Claude Code session in Dash's own scratch folder, which belongs to no project, and which the person opens from the foot of Dash's sidebar.",
+    sees: "You see every project in this Dash that isn't archived, and every task in them.",
     project:
       '`--project` names any project, by name, id or path (`dashctl projects list` gives them all).',
   },
@@ -55,7 +57,7 @@ ${MARKER}
 
 # Using Dash from a task
 
-You run inside a Dash task: a Claude Code session in its own checkout (often a git worktree), which the person watches in Dash. \`dashctl\` reaches Dash itself; it is on your \`PATH\`.${fallback} ${text.sees}
+${text.runs} \`dashctl\` reaches Dash itself; it is on your \`PATH\`.${fallback} ${text.sees}
 
 Run \`dashctl help\` for every command, and \`dashctl <namespace> <verb> --help\` for one command's flags. Results are JSON; a refusal goes to stderr with a non-zero exit. A command about your own task needs no \`--task-id\`.
 

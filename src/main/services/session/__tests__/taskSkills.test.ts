@@ -111,11 +111,15 @@ describe('dashSkill', () => {
     const task = dashSkill(null, 'task');
     const orchestrator = dashSkill(null, 'orchestrator');
     expect(task).toContain('in this project only');
+    expect(task).toContain('in its own checkout (often a git worktree)');
     expect(task).toContain('`--project` is your own project');
-    expect(orchestrator).toContain('you see every project and every task in this Dash');
+    expect(orchestrator).toContain(
+      "You see every project in this Dash that isn't archived, and every task in them.",
+    );
+    expect(orchestrator).toContain("in Dash's own scratch folder");
     expect(orchestrator).toContain('`--project` names any project');
     expect(orchestrator).toContain('`dashctl projects list`');
-    for (const line of ['in this project only', 'your own project']) {
+    for (const line of ['in this project only', 'your own project', 'its own checkout']) {
       expect(orchestrator).not.toContain(line);
     }
   });

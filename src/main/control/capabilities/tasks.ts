@@ -502,7 +502,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         projectId: z
           .string()
           .describe(
-            'From `dashctl projects list`; an agent in a task can only use its own project',
+            "From `dashctl projects list`; an agent in a task can only use its own project, Dash's orchestrator any it sees",
           ),
         name: z.string().trim().min(1).max(200),
         prompt: z
