@@ -34,6 +34,7 @@ export {
   getLinkedGithubIssue,
   getLinkedIssue,
   listIssues,
+  readLinkedItems,
   searchProjectAdoWorkItems,
   searchProjectGithubIssues,
 } from './issues';

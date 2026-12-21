@@ -52,6 +52,7 @@ import {
   updateTask,
 } from '../taskLifecycle';
 import { taskEvents, type TaskChangedEvent } from '../taskEvents';
+import { buildTaskContext } from '@shared/taskContext';
 
 const changed: string[] = [];
 taskEvents.on('task-changed', (e: TaskChangedEvent) => changed.push(e.projectId));
@@ -141,6 +142,28 @@ describe('linkTaskItems', () => {
     m.refreshSettings.mockClear();
     linkTaskItems(task.id, linkedItems);
     expect(m.refreshSettings).not.toHaveBeenCalled();
+  });
+
+  it('replaces an item linked without its text with the one read now, and its context with it', () => {
+    const listed = {
+      provider: 'ado' as const,
+      id: 9,
+      title: 'Old',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    const task = seedTask({ linkedItems: [{ ...listed, textUnread: true }, ...linkedItems] });
+    databaseService.setTaskContextPrompt(
+      task.id,
+      buildTaskContext(null, [{ ...listed, textUnread: true }, ...linkedItems]),
+    );
+    const read = { ...listed, title: 'Read', description: 'Why it matters' };
+    linkTaskItems(task.id, [read]);
+    const saved = databaseService.getTask(task.id)!;
+    expect(saved.linkedItems).toEqual([read, ...linkedItems]);
+    expect(saved.contextPrompt).toBe(buildTaskContext(null, [read, ...linkedItems]));
+    expect(m.refreshSettings).toHaveBeenCalledWith(task.id);
   });
 });
 

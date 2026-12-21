@@ -9,6 +9,7 @@ import {
   searchAdoWorkItems,
   testAdoConnection,
 } from '../adoApi';
+import { formatTaskContextPrompt, linkedAdoWorkItem } from '@shared/taskContext';
 
 const config = {
   organizationUrl: 'https://dev.azure.com/org/',
@@ -105,12 +106,10 @@ describe('Azure DevOps work items', () => {
       ),
     });
 
-  it('tries a number as an id in the project first, with its parents up the chain', async () => {
+  it('tries a number as an id in the project first', async () => {
     serve({
       'My%20Proj/_apis/wit/wiql': wiqlById([12]),
-      'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
-      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
-      'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
+      'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix')] },
     });
     const [item] = await searchAdoWorkItems(config, '#12');
     expect(item).toMatchObject({
@@ -122,12 +121,10 @@ describe('Azure DevOps work items', () => {
       assignedTo: 'Ada',
       tags: ['a', 'b'],
     });
-    expect(item!.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
     expect(seen[0]!.body).toEqual({
       query:
         'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 12 ORDER BY [System.ChangedDate] DESC',
     });
-    expect(seen[1]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
   });
 
   it('finds an id in a project saved by its GUID, which the route resolves', async () => {
@@ -176,13 +173,82 @@ describe('Azure DevOps work items', () => {
     });
   });
 
-  it('reads one work item, and refuses one that is missing', async () => {
+  it('reads one work item with its parents up the chain, and refuses one that is missing', async () => {
     serve({
-      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One')] },
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One', 5)] },
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
+      'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
       'My%20Proj/_apis/wit/workitems?ids=4&': { value: [] },
     });
-    expect((await getAdoWorkItem(config, 3)).title).toBe('One');
+    const item = await getAdoWorkItem(config, 3);
+    expect(item.title).toBe('One');
+    expect(item.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
+    expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=3&$expand=relations');
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
+  });
+
+  it("refuses another project's work item, though Azure DevOps answers any of the organization's", async () => {
+    const elsewhere = workItem(6, 'Secret');
+    elsewhere.fields['System.TeamProject'] = 'Other';
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=6&': { value: [elsewhere] },
+      'my%20proj/_apis/wit/workitems?ids=8&': { value: [workItem(8, 'Ours')] },
+    });
+    await expect(getAdoWorkItem(config, 6)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await getAdoWorkItem({ ...config, project: 'my%20proj' }, 8)).title).toBe('Ours');
+  });
+
+  it('answers a work item Azure DevOps has not as NOT_FOUND', async () => {
+    serve({});
+    await expect(getAdoWorkItem(config, 404)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('reads a work item for a connection that names its project by GUID', async () => {
+    const guid = '6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c';
+    serve({ [`${guid}/_apis/wit/workitems?ids=9&`]: { value: [workItem(9, 'By id')] } });
+    expect((await getAdoWorkItem({ ...config, project: guid }, 9)).title).toBe('By id');
+  });
+
+  it("puts a linked work item's text in the task's context as Markdown, never its HTML", async () => {
+    const item = workItem(7, 'Rich');
+    Object.assign(item.fields, {
+      'System.Description': `<div>Steps &amp; <b>notes</b></div>${'<div>More of it.</div>'.repeat(200)}`,
+      'Microsoft.VSTS.Common.AcceptanceCriteria':
+        '<ul><li><a href="https://x.test/a">spec</a></li></ul>',
+    });
+    serve({
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 7 }] },
+      'My%20Proj/_apis/wit/workitems?ids=7&': { value: [item] },
+    });
+    const context = formatTaskContextPrompt([linkedAdoWorkItem(await getAdoWorkItem(config, 7))])!;
+    expect(context).not.toMatch(/<\/?[a-z]/i);
+    expect(context).toContain('### Description\nSteps & **notes**\n\nMore of it.');
+    const [, description] = /### Description\n([^]*?)\n### Acceptance Criteria\n/.exec(context)!;
+    expect(description!.length).toBeLessThanOrEqual(2000);
+    expect(description).toMatch(/…$/);
+    expect(context).toMatch(/\n### Acceptance Criteria\n- {3}\[spec\]\(https:\/\/x\.test\/a\)$/);
+  });
+
+  it('lists work items without their text or parents, so a listing converts no HTML', async () => {
+    const item = workItem(7, 'Rich', 5);
+    Object.assign(item.fields, { 'System.Description': '<div>Steps</div>' });
+    serve({
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 7 }] },
+      'My%20Proj/_apis/wit/workitems?ids=7&': { value: [item] },
+    });
+    const [listed] = await searchAdoWorkItems(config, 'Rich');
+    expect(listed).toEqual({
+      id: 7,
+      title: 'Rich',
+      state: 'Active',
+      type: 'Task',
+      url: 'https://ado/wi/7',
+      assignedTo: 'Ada',
+      tags: ['a', 'b'],
+    });
+    expect(seen.at(-1)!.path).toBe(
+      'My%20Proj/_apis/wit/workitems?ids=7&fields=System.Id,System.Title,System.State,System.WorkItemType,System.AssignedTo,System.Tags',
+    );
   });
 
   it('lists a work item as open unless its state ends it', () => {
@@ -286,6 +352,16 @@ describe('Azure DevOps work items', () => {
         { id: '2', body: '**md** <x>' },
       ],
     });
+  });
+
+  it('drops the characters from text already in Markdown that it drops from converted HTML', async () => {
+    const item = {
+      ...workItem(5, 'Md'),
+      multilineFieldsFormat: { 'System.Description': 'markdown' },
+    };
+    Object.assign(item.fields, { 'System.Description': 'a\u202eb\u200bc\u0007d\u2060e' });
+    serve({ 'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] } });
+    expect((await getAdoWorkItem(config, 5)).description).toBe('abcde');
   });
 
   it('reads the item without comments when only its comments fail', async () => {

@@ -76,6 +76,7 @@ import {
   getGithubCheckoutRepoUrl,
   getLinkedAdoWorkItem,
   getLinkedGithubIssue,
+  readLinkedItems,
 } from '@main/services/forge';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
@@ -255,6 +256,11 @@ export function taskDeps(): TaskCapabilityDeps {
       const project = databaseService.getProject(projectId);
       const forge = project ? forgeAccessFor(project) : null;
       return forge?.provider === 'ado' ? getLinkedAdoWorkItem(forge.access, id) : null;
+    },
+    readLinkedItems: async (projectId, items) => {
+      const project = databaseService.getProject(projectId);
+      if (!project) throw new ControlError(404, 'project not found');
+      return readLinkedItems(project, items);
     },
     linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getPr: appPrNumbered,

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '../../schemas/task';
-import type { CreateTaskResult, StoredTask, Task, TaskMessageAddresses } from '../../types';
+import type {
+  CreateTaskResult,
+  LinkedItemsShortfall,
+  StoredTask,
+  Task,
+  TaskMessageAddresses,
+} from '../../types';
 import type { Orchestrator } from '../../orchestrator';
 import { invoke, returns, type DomainContract } from './define';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
@@ -32,8 +38,13 @@ const updateTaskInputSchema = z.strictObject({
 export const taskContract = {
   'task:list': invoke([z.string()], returns<StoredTask[]>()),
   'task:reorder': invoke([z.string(), z.array(z.string())]),
-  /** Create a task through main's createTask (worktree, row, ports, first prompt). */
-  'task:create': invoke([createTaskInputSchema], returns<CreateTaskResult>()),
+  /** Create a task through main's createTask (worktree, row, ports, first prompt). Main reads
+   *  each linked work item again by its id and links it as read, or as sent without its text
+   *  where the read fails, and leaves out one that isn't the project's; a GitHub issue links as sent. */
+  'task:create': invoke(
+    [createTaskInputSchema],
+    returns<CreateTaskResult & LinkedItemsShortfall>(),
+  ),
   'task:delete': invoke([z.string(), deleteTaskOptionsSchema.optional()]),
   'task:archive': invoke([z.string()]),
   'task:restore': invoke([z.string()]),

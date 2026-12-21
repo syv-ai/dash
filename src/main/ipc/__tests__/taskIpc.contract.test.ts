@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   sessionsLastActiveMs: vi.fn(),
   getTasks: vi.fn(),
   reorderTasks: vi.fn(),
+  readLinkedItems: vi.fn(),
 }));
 
 vi.mock('@main/services/tasks/taskLifecycle', () => ({
@@ -35,6 +36,7 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 const control = vi.hoisted(() => ({ supported: true }));
 vi.mock('@main/utils/controlSupport', () => ({ isControlSupported: () => control.supported }));
+vi.mock('@main/services/forge', () => ({ readLinkedItems: mocks.readLinkedItems }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
 }));
@@ -59,6 +61,7 @@ const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
 
 const validation = { success: false, code: 'VALIDATION' };
 const task = { id: 't1', projectId: 'p1', jobId: 'j1' };
+const created = { task, session: 'deferred' };
 
 const expectNoServiceCall = (): void => {
   for (const fn of Object.values(mocks)) expect(fn).not.toHaveBeenCalled();
@@ -108,9 +111,55 @@ describe('registerTaskIpc', () => {
       permissionMode: 'default',
       model: 'opus',
     };
-    mocks.create.mockResolvedValue(task);
-    expect(await invoke('task:create', input)).toEqual({ success: true, data: task });
+    mocks.create.mockResolvedValue(created);
+    expect(await invoke('task:create', input)).toEqual({
+      success: true,
+      data: { ...created, unread: [], refused: [] },
+    });
     expect(mocks.create).toHaveBeenCalledWith(input, { startSession: false, source: 'ui' });
+  });
+
+  it("task:create links the work items main reads again, not the renderer's copies, naming those it couldn't", async () => {
+    const project = { id: 'p1', path: '/r', gitRemote: 'https://dev.azure.com/o/p/_git/r' };
+    const sent = { provider: 'ado', id: 9, title: 'Story', url: 'u', type: 'Task', state: 'New' };
+    const read = { ...sent, description: '**Why**' };
+    const input = {
+      kind: 'in-place-no-git',
+      projectId: 'p1',
+      name: 'Fix it',
+      permissionMode: 'default',
+      model: 'opus',
+      linkedItems: [sent],
+    };
+    mocks.getProject.mockReturnValue(project);
+    mocks.readLinkedItems.mockResolvedValue({ items: [read], unread: [3], refused: [4] });
+    mocks.create.mockResolvedValue(created);
+    expect(await invoke('task:create', input)).toEqual({
+      success: true,
+      data: { ...created, unread: [3], refused: [4] },
+    });
+    expect(mocks.readLinkedItems).toHaveBeenCalledWith(project, [sent]);
+    expect(mocks.create).toHaveBeenCalledWith(
+      { ...input, linkedItems: [read] },
+      { startSession: false, source: 'ui' },
+    );
+  });
+
+  it('task:create links nothing when main left out every work item', async () => {
+    const sent = { provider: 'ado', id: 9, title: 'Story', url: 'u', type: 'Task', state: 'New' };
+    const input = {
+      kind: 'in-place-no-git',
+      projectId: 'p1',
+      name: 'Fix it',
+      permissionMode: 'default',
+      model: 'opus',
+      linkedItems: [sent],
+    };
+    mocks.getProject.mockReturnValue({ id: 'p1', path: '/r', gitRemote: null });
+    mocks.readLinkedItems.mockResolvedValue({ items: [], unread: [], refused: [9] });
+    mocks.create.mockResolvedValue(created);
+    await invoke('task:create', input);
+    expect(mocks.create.mock.calls[0]![0].linkedItems).toBeUndefined();
   });
 
   it('task:delete rejects a malformed argument', async () => {

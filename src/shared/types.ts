@@ -34,9 +34,13 @@ export interface LinkedAdoWorkItem {
   type: string;
   state: string;
   tags?: string[];
+  /** Markdown, as is the acceptance criteria, in every link this Dash builds (main reads the
+   *  item to link it); a link an older Dash stored holds Azure DevOps' HTML. */
   description?: string;
   acceptanceCriteria?: string;
   parents?: AzureDevOpsWorkItemRef[];
+  /** Dash couldn't read it when the task was created: the link holds what its listing gave, no text. */
+  textUnread?: true;
 }
 
 export type LinkedItem = LinkedGithubIssue | LinkedAdoWorkItem;
@@ -255,6 +259,13 @@ export type CreateTaskResult = {
   task: StoredTask;
   session: 'deferred' | 'started' | 'needs-trust';
 };
+
+/** The ids of the linked work items main couldn't link as read: `unread` linked without their
+ *  text, `refused` (another project's, or sent for a project on another forge) left out. */
+export interface LinkedItemsShortfall {
+  unread: number[];
+  refused: number[];
+}
 
 /** What a task delete removes besides the task row. Branch deletes only apply
  *  to branches Dash created; a missing flag means "keep". */

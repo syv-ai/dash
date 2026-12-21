@@ -7,7 +7,9 @@ import {
   type LinkedAdoWorkItem,
   type LinkedGithubIssue,
   type LinkedItem,
+  type LinkedItemsShortfall,
 } from '@shared/types';
+import { connectionNeededFor } from '@shared/forgeConnection';
 import { githubCliHost } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import {
@@ -89,6 +91,55 @@ export function getLinkedIssue(project: ForgeProject, id: number): Promise<Linke
     github: (cwd) => getLinkedGithubIssue(cwd, id),
     ado: (access) => getLinkedAdoWorkItem(access, id),
   });
+}
+
+/** Refusals that say a work item isn't the project's: not there, of another project, or on a forge the project isn't. */
+const NOT_THE_PROJECTS: ReadonlySet<string> = new Set(['NOT_FOUND', 'UNAVAILABLE']);
+
+/** How a picked item links: as read (a GitHub issue as sent), as listed without its text, or not at all. */
+type Linking = { kind: 'read' | 'unread'; link: LinkedItem } | { kind: 'refused'; id: number };
+
+/**
+ * `items`, picked from a listing, as a task links them: each work item read
+ * again by its id, as a listing holds none of its text. So a work item links
+ * with its text as main read it, in Markdown, whatever the caller sent; one
+ * that can't be read (an outage, a timeout, another refusal) links as listed
+ * without its text, and one that isn't the project's is left out. A
+ * connection to fix (a token, a CLI login) rejects with it. A GitHub issue
+ * links as sent.
+ */
+export async function readLinkedItems(
+  project: ForgeProject,
+  items: LinkedItem[],
+): Promise<{ items: LinkedItem[] } & LinkedItemsShortfall> {
+  const outcomes = await Promise.all(items.map((item) => linking(project, item)));
+  return {
+    items: outcomes.flatMap((o) => (o.kind === 'refused' ? [] : [o.link])),
+    unread: outcomes.flatMap((o) => (o.kind === 'unread' ? [o.link.id] : [])),
+    refused: outcomes.flatMap((o) => (o.kind === 'refused' ? [o.id] : [])),
+  };
+}
+
+async function linking(project: ForgeProject, item: LinkedItem): Promise<Linking> {
+  if (item.provider !== 'ado') return { kind: 'read', link: item };
+  try {
+    const link = await readIssues<LinkedItem>(project, {
+      ado: (access) => getLinkedAdoWorkItem(access, item.id),
+    });
+    return { kind: 'read', link };
+  } catch (err) {
+    if (!(err instanceof IpcError)) return { kind: 'unread', link: unreadLink(item) };
+    // A connection to fix fails the whole link, so its caller can offer the fix.
+    if (connectionNeededFor(err.code)) throw err;
+    if (NOT_THE_PROJECTS.has(err.code)) return { kind: 'refused', id: item.id };
+    return { kind: 'unread', link: unreadLink(item) };
+  }
+}
+
+/** A work item as its listing gave it, with none of the text the caller sent: main read none of it. */
+function unreadLink(item: LinkedAdoWorkItem): LinkedAdoWorkItem {
+  const { id, title, url, type, state, tags } = item;
+  return { provider: 'ado', id, title, url, type, state, tags, textUnread: true };
 }
 
 /** GitHub issue `number` of the repository at `cwd` as a task links it. */

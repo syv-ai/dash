@@ -119,6 +119,7 @@
     }
   },
   "dependencies": {
+    "@mixmark-io/domino": "^2.3.0",
     "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-virtual": "^3.14.21",
     "@types/qrcode": "^1.5.6",

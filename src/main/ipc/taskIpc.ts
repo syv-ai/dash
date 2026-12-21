@@ -1,8 +1,9 @@
 import { taskContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { knownTask } from './known';
+import { knownProject, knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
 import { databaseService } from '@main/db';
+import { readLinkedItems } from '@main/services/forge';
 import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { isControlSupported } from '@main/utils/controlSupport';
@@ -15,7 +16,18 @@ export function registerTaskIpc(): void {
       databaseService.reorderTasks(projectId, orderedTaskIds),
     // The pane that mounts next starts the session (and runs the trust
     // prompt if the folder needs it).
-    'task:create': (_event, input) => createTask(input, { startSession: false, source: 'ui' }),
+    'task:create': async (_event, input) => {
+      const { projectId, linkedItems } = input;
+      const { items, unread, refused } = linkedItems
+        ? await readLinkedItems(knownProject({ id: projectId }), linkedItems)
+        : { items: undefined, unread: [], refused: [] };
+      // None left: stored as a task without links, not as an empty list.
+      const created = await createTask(
+        { ...input, linkedItems: items?.length ? items : undefined },
+        { startSession: false, source: 'ui' },
+      );
+      return { ...created, unread, refused };
+    },
     'task:delete': (_event, id, options) => deleteTask(id, options ?? {}),
     'task:archive': (_event, id) => archiveTask(id),
     'task:restore': (_event, id) => restoreTask(id),

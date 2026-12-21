@@ -85,6 +85,24 @@ describe('issueGroups', () => {
     expect(row).toMatchObject({ open: null, state: null, kind: 'Bug', labels: ['auth'] });
   });
 
+  it('counts a work item linked without its text as not linked yet, so it offers Link again', () => {
+    const item: LinkedItem = {
+      provider: 'ado',
+      id: 11,
+      title: 'Sign-in',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+      textUnread: true,
+    };
+    const fresh = { ...listed(11), provider: 'ado' as const };
+    expect(issueGroups('workItems', [item], []).linked).toMatchObject([{ id: 11, linked: false }]);
+    expect(issueGroups('workItems', [item], [fresh])).toMatchObject({
+      linked: [{ id: 11, linked: false }],
+      listed: [],
+    });
+  });
+
   it("leaves out a link of another forge: its id names another item on the project's", () => {
     const ado: LinkedItem = { ...linkedIssue(3), provider: 'ado', type: 'Bug', state: 'New' };
     expect(issueGroups('issues', [ado], [listed(3)])).toMatchObject({

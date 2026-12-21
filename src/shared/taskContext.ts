@@ -1,5 +1,6 @@
 import type { AzureDevOpsWorkItem } from './ado';
 import type { GithubIssue } from './github';
+import { clipMarkdown } from './markdownText';
 import type { LinkedItem, LinkedGithubIssue, LinkedAdoWorkItem } from './types';
 
 /** A fetched GitHub issue as a task stores it (the task dialog and dashctl). */
@@ -30,19 +31,19 @@ export function linkedAdoWorkItem(wi: AzureDevOpsWorkItem): LinkedAdoWorkItem {
   };
 }
 
-function truncate(s: string | undefined, max: number): string {
-  if (!s) return '';
-  return s.length > max ? s.slice(0, max) + '...' : s;
-}
-
 function formatGithubIssue(issue: LinkedGithubIssue): string {
   const labels =
     issue.labels && issue.labels.length > 0 ? `Labels: ${issue.labels.join(', ')}\n` : '';
-  const body = truncate(issue.body, 2000);
+  const body = clipMarkdown(issue.body ?? '', 2000);
   return `## Issue #${issue.id}: ${issue.title}\n${labels}${body}`;
 }
 
 function formatAdoWorkItem(wi: LinkedAdoWorkItem): string {
+  const heading = `## Work Item #${wi.id}: ${wi.title}`;
+  // Said, so the agent doesn't take an item whose text it lacks for one that has none.
+  if (wi.textUnread) {
+    return `${heading}\nDash couldn't read its text${wi.url ? `; it is at ${wi.url}` : ''}`;
+  }
   const meta = [
     `Type: ${wi.type}`,
     `State: ${wi.state}`,
@@ -53,10 +54,10 @@ function formatAdoWorkItem(wi: LinkedAdoWorkItem): string {
   ]
     .filter(Boolean)
     .join('\n');
-  const desc = truncate(wi.description, 2000);
-  const ac = truncate(wi.acceptanceCriteria, 1000);
+  const desc = clipMarkdown(wi.description ?? '', 2000);
+  const ac = clipMarkdown(wi.acceptanceCriteria ?? '', 1000);
   return [
-    `## Work Item #${wi.id}: ${wi.title}`,
+    heading,
     meta,
     `URL: ${wi.url}`,
     desc ? `### Description\n${desc}` : '',
@@ -114,8 +115,8 @@ export function buildTaskContext(
  * A task's persisted context after its linked items change from `before` to
  * `after`: the block `before` produced is replaced by the one `after` does.
  * A context that no longer ends with that block (edited since, or written by
- * an older Dash) keeps it as it is and gets a block of the added items only,
- * so no item is listed twice.
+ * an older Dash) keeps it as it is and gets a block of the added or changed
+ * items only, so no item is listed twice as it was.
  */
 export function relinkTaskContext(
   stored: string | null,
@@ -126,8 +127,8 @@ export function relinkTaskContext(
   const oldBlock = before.length > 0 ? formatTaskContextPrompt(before) : null;
   if (!oldBlock) return buildTaskContext(own, after);
   if (own.endsWith(oldBlock)) return buildTaskContext(own.slice(0, -oldBlock.length), after);
-  const added = after.filter(
-    (a) => !before.some((b) => b.provider === a.provider && b.id === a.id),
-  );
+  // An item read again since (one linked without its text) counts as added.
+  const block = (item: LinkedItem) => formatTaskContextPrompt([item]);
+  const added = after.filter((a) => !before.some((b) => block(b) === block(a)));
   return buildTaskContext(own, added);
 }

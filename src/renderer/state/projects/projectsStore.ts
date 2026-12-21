@@ -8,7 +8,9 @@ import type {
   TaskLaunchOptions,
   TaskPatch,
   CreateTaskOptions,
+  CreateTaskResult,
   LinkedItem,
+  LinkedItemsShortfall,
   StoredTask,
 } from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
@@ -29,15 +31,38 @@ import {
 } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
-/** Toast shown after a task is created with linked issues/work-items whose
- *  context will be injected by the SessionStart hook. The ids are plain text:
- *  the links already sit on the task. */
-function notifyContextInjected(linkedItems: LinkedItem[]) {
+/** The one toast after a task is created with linked issues/work items, whose
+ *  context the SessionStart hook injects: the ids linked, and the work items
+ *  main couldn't read or left out. The ids are plain text: the links already
+ *  sit on the task. */
+function notifyContextInjected(
+  linkedItems: LinkedItem[],
+  { unread, refused }: LinkedItemsShortfall,
+) {
+  const linked = linkedItems.filter((i) => !(i.provider === 'ado' && refused.includes(i.id)));
   const maxVisible = 3;
-  const ids = linkedItems.slice(0, maxVisible).map((item) => `#${item.id}`);
-  const overflow = linkedItems.length - maxVisible;
+  const ids = linked.slice(0, maxVisible).map((item) => `#${item.id}`);
+  const overflow = linked.length - maxVisible;
   if (overflow > 0) ids.push(`+${overflow} more`);
-  toast.info('Context injected', { meta: ids.join(' ') });
+  const meta = ids.join(' ');
+  const one = (ids: number[]) => ids.length === 1;
+  const description = [
+    unread.length > 0 &&
+      `Dash couldn't read the text of ${references(unread)}, so the task has only ${one(unread) ? 'its title' : 'their titles'}.`,
+    refused.length > 0 &&
+      `${references(refused)} ${one(refused) ? "isn't" : "aren't"} this project's, so ${one(refused) ? "it isn't" : "they aren't"} linked.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  if (!description) toast.info('Context injected', { meta });
+  else if (linked.length === 0) toast.warning('Nothing linked', { description });
+  else toast.warning('Context injected', { meta, description });
+}
+
+/** `#8`, `#8 and #9`, `#8, #9 and #10`. */
+function references(ids: number[]): string {
+  const refs = ids.map((id) => `#${id}`);
+  return refs.length < 2 ? refs.join('') : `${refs.slice(0, -1).join(', ')} and ${refs.at(-1)}`;
 }
 
 export interface ProjectsState {
@@ -572,18 +597,16 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     try {
       // Main does the work (worktree, row, ports, first prompt, reserve refill,
       // branch comments); what's left here is UI.
-      let created: Task;
+      let result: CreateTaskResult & LinkedItemsShortfall;
       try {
-        ({ task: created } = await request('task:create', {
-          ...options,
-          projectId: targetProjectId,
-        }));
+        result = await request('task:create', { ...options, projectId: targetProjectId });
       } catch (e) {
         toast.failure('Failed to create task', e);
         return false;
       }
+      const { task: created } = result;
       const { linkedItems } = options;
-      if (linkedItems && linkedItems.length > 0) notifyContextInjected(linkedItems);
+      if (linkedItems && linkedItems.length > 0) notifyContextInjected(linkedItems, result);
 
       // Reload here as well as on main's `task:changed` push: the push's
       // reload may land after the selection below, and the new task must be

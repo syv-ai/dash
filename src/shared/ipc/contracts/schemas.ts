@@ -25,7 +25,7 @@ export const projectCheckoutShape = { projectId: z.string(), cwd: z.string() };
 
 /** A single linked issue / work item (`LinkedItem`). Passthrough: the
  *  provider-specific extras are renderer-built and reflected back as-is. */
-const linkedItemCommon = { id: z.number(), title: z.string(), url: z.string() };
+const linkedItemCommon = { id: z.number().int().positive(), title: z.string(), url: z.string() };
 const linkedItemSchema = z.discriminatedUnion('provider', [
   z.looseObject({ ...linkedItemCommon, provider: z.literal('github') }),
   z.looseObject({

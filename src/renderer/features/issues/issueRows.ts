@@ -48,9 +48,12 @@ export interface IssueRow extends Omit<IssueSummary, 'open' | 'state'> {
   /** Null for a link the forge didn't list. */
   open: boolean | null;
   state: string | null;
-  /** Linked to the task. */
+  /** Linked to the task with its text: one Dash couldn't read when it linked it is offered to link again. */
   linked: boolean;
 }
+
+/** Whether `item` is linked with its text. */
+const withText = (item: LinkedItem): boolean => !(item.provider === 'ado' && item.textUnread);
 
 /** A task's linked item as a row, from the link alone. */
 function linkedRow(item: LinkedItem): IssueRow {
@@ -61,7 +64,7 @@ function linkedRow(item: LinkedItem): IssueRow {
     open: null,
     state: null,
     assignees: [],
-    linked: true,
+    linked: withText(item),
   };
   return item.provider === 'github'
     ? { ...common, provider: 'github', labels: item.labels ?? [] }
@@ -89,7 +92,7 @@ export function issueGroups(
     .filter((item) => FORGE_CAPABILITIES[item.provider].linkedItems === kind)
     .map((item) => {
       const fresh = byId.get(item.id);
-      return fresh ? { ...fresh, linked: true } : linkedRow(item);
+      return fresh ? { ...fresh, linked: withText(item) } : linkedRow(item);
     });
   const linkedIds = new Set(linked.map((row) => row.id));
   return {

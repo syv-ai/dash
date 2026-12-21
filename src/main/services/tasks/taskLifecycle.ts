@@ -293,16 +293,24 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
 /** Link issues / work items to a task as the dialog does at creation: stored,
  *  added to the persisted context (re-injected on /clear and /compact, never
  *  sent to the running session), its settings file rewritten for that, and
- *  the branch commented on each new item. */
+ *  the branch commented on each new item. One linked without its text
+ *  (`textUnread`) is replaced by the one given; one linked with it stays. */
 export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   const task = databaseService.getTask(id);
   if (!task) throw new Error(`Task not found: ${id}`);
   const before = task.linkedItems ?? [];
-  const added = items.filter(
-    (i) => !before.some((b) => b.provider === i.provider && b.id === i.id),
-  );
-  if (added.length === 0) return task;
-  const after = [...before, ...added];
+  const storedOf = (i: LinkedItem) =>
+    before.find((b) => b.provider === i.provider && b.id === i.id);
+  const taken = items.filter((i) => {
+    const stored = storedOf(i);
+    return !stored || (stored.provider === 'ado' && stored.textUnread);
+  });
+  if (taken.length === 0) return task;
+  const added = taken.filter((i) => !storedOf(i));
+  const after = [
+    ...before.map((b) => taken.find((i) => i.provider === b.provider && i.id === b.id) ?? b),
+    ...added,
+  ];
   databaseService.setTaskLinkedItems(id, after);
   databaseService.setTaskContextPrompt(id, relinkTaskContext(task.contextPrompt, before, after));
   // A running session re-injects the new context on a reset once it has read

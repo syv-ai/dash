@@ -6,9 +6,6 @@ export interface AzureDevOpsWorkItemRef {
   url: string;
 }
 
-/** A work item's text fields that Azure DevOps keeps as HTML or Markdown. */
-export type AdoTextField = 'description' | 'acceptanceCriteria' | 'reproSteps';
-
 export interface AzureDevOpsWorkItem {
   id: number;
   title: string;
@@ -17,12 +14,12 @@ export interface AzureDevOpsWorkItem {
   url: string;
   assignedTo?: string;
   tags?: string[];
+  /** Markdown, as are the text fields below, whichever way Azure DevOps keeps each; only a
+   *  single item's read has them (and `parents`), a search leaves them out. */
   description?: string;
   acceptanceCriteria?: string;
   /** A Bug's text in the Agile and CMMI processes, which leave its description empty. */
   reproSteps?: string;
-  /** Which of the text fields above are Markdown (Azure DevOps' `multilineFieldsFormat`); the rest are HTML. */
-  markdownFields?: AdoTextField[];
   parents?: AzureDevOpsWorkItemRef[];
 }
 

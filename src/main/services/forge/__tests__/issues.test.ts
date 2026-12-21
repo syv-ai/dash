@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
+import { IpcError } from '@main/utils/errors';
 import { AdoRequestError, type AdoAccess } from '../adoApi';
 import {
   getIssue,
   getLinkedIssue,
   listIssues,
+  readLinkedItems,
   searchProjectAdoWorkItems,
   searchProjectGithubIssues,
 } from '../issues';
@@ -17,6 +19,7 @@ const m = vi.hoisted(() => ({
   getGithubIssue: vi.fn(),
   searchAdoWorkItems: vi.fn(),
   getAdoWorkItemDetail: vi.fn(),
+  getAdoWorkItem: vi.fn(),
 }));
 
 vi.mock('../ConnectionConfigService', () => ({
@@ -32,6 +35,7 @@ vi.mock('../adoApi', async (actual) => ({
   ...(await actual<typeof import('../adoApi')>()),
   searchAdoWorkItems: m.searchAdoWorkItems,
   getAdoWorkItemDetail: m.getAdoWorkItemDetail,
+  getAdoWorkItem: m.getAdoWorkItem,
 }));
 
 const github = { id: 'p1', path: '/repo', gitRemote: 'https://github.com/o/r.git' };
@@ -57,6 +61,7 @@ const workItem: AzureDevOpsWorkItem = {
   type: 'User Story',
   url: 'u',
 };
+const issueLink = { provider: 'github' as const, id: 7, title: 'Bug', url: 'g' };
 /** gh exiting non-zero, as execFile rejects. */
 const ghExit = (stderr: string) => Object.assign(new Error('Command failed'), { code: 1, stderr });
 
@@ -192,5 +197,109 @@ describe('getLinkedIssue', () => {
       body: 'b',
     });
     expect(m.getGithubIssue).toHaveBeenCalledWith('/repo', 7);
+  });
+});
+
+describe('readLinkedItems', () => {
+  it('links each work item as main reads it by its id, not as it was sent', async () => {
+    const sent = {
+      provider: 'ado' as const,
+      id: 9,
+      title: 'Old title',
+      url: 'u',
+      type: 'User Story',
+      state: 'New',
+      description: '<b>stale</b>',
+    };
+    m.getAdoWorkItem.mockResolvedValue({ ...workItem, description: '**Why**' });
+    expect(await readLinkedItems(ado, [sent])).toEqual({
+      items: [
+        expect.objectContaining({ provider: 'ado', id: 9, title: 'Story', description: '**Why**' }),
+      ],
+      unread: [],
+      refused: [],
+    });
+    expect(m.getAdoWorkItem).toHaveBeenCalledWith(access, 9);
+  });
+
+  it("links a work item it can't read as it was listed, without its text, and reads the rest", async () => {
+    const listed = (id: number) => ({
+      provider: 'ado' as const,
+      id,
+      title: `Listed ${id}`,
+      url: `u${id}`,
+      type: 'Bug',
+      state: 'New',
+      tags: ['t'],
+      description: '<b>sent</b>',
+    });
+    m.getAdoWorkItem.mockImplementation(async (_access: AdoAccess, id: number) => {
+      if (id === 8) throw new AdoRequestError("Couldn't reach Azure DevOps");
+      return { ...workItem, id, description: '**Why**' };
+    });
+    expect(await readLinkedItems(ado, [listed(8), listed(9)])).toEqual({
+      items: [
+        {
+          provider: 'ado',
+          id: 8,
+          title: 'Listed 8',
+          url: 'u8',
+          type: 'Bug',
+          state: 'New',
+          tags: ['t'],
+          textUnread: true,
+        },
+        expect.objectContaining({ id: 9, title: 'Story', description: '**Why**' }),
+      ],
+      unread: [8],
+      refused: [],
+    });
+  });
+
+  it('fails on a credential to fix, with its reason, linking nothing', async () => {
+    const sent = {
+      provider: 'ado' as const,
+      id: 4,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    m.getAdoWorkItem.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
+    await expect(readLinkedItems(ado, [sent])).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    m.access.mockReturnValue(null);
+    await expect(readLinkedItems(ado, [sent])).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it("leaves out a work item that isn't the project's, linking the rest", async () => {
+    const sent = {
+      provider: 'ado' as const,
+      id: 4,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    m.getAdoWorkItem.mockRejectedValue(new IpcError('Work item 4 not found', 'NOT_FOUND'));
+    expect(await readLinkedItems(ado, [sent, { ...issueLink }])).toEqual({
+      items: [issueLink],
+      unread: [],
+      refused: [4],
+    });
+  });
+
+  it('leaves out a work item on a project whose issues are on GitHub, reading nothing', async () => {
+    m.cliStatus.mockResolvedValue('signed-out');
+    const sent = {
+      provider: 'ado' as const,
+      id: 7,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    expect(await readLinkedItems(github, [sent])).toEqual({ items: [], unread: [], refused: [7] });
+    expect(m.getGithubIssue).not.toHaveBeenCalled();
+    expect(m.cliStatus).not.toHaveBeenCalled();
   });
 });

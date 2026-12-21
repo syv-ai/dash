@@ -28,6 +28,18 @@ describe('issueReference', () => {
 });
 
 describe('issuePromptContext', () => {
+  it('closes a code block a part leaves open, so the next part is not read as code', () => {
+    const text = issuePromptContext(
+      issue({
+        comments: [
+          { id: 'c1', author: 'bob', createdAt: '2026-12-01', body: 'Log:\n~~~\nError' },
+          { id: 'c2', author: 'ada', createdAt: '2026-12-02', body: 'On it.' },
+        ],
+      }),
+    );
+    expect(text).toContain('Log:\n~~~\nError\n~~~\n\nada, 2026-12-02:');
+  });
+
   it('says whose words follow, then gives the heading, meta, URL, body and comments oldest first', () => {
     expect(issuePromptContext(issue())).toBe(
       [
