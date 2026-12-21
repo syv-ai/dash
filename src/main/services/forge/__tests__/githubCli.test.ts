@@ -5,6 +5,7 @@ import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
   getGithubIssue,
+  getGithubIssueDetail,
   getGithubPullRequestsFrom,
   getGithubCliStatus,
   getGithubCheckoutRepoUrl,
@@ -12,6 +13,7 @@ import {
   getGithubPullRequestHead,
   linkGithubBranch,
   listGithubPullRequests,
+  githubIssueSummary,
   postGithubBranchComment,
   searchGithubIssues,
 } from '../githubCli';
@@ -25,7 +27,7 @@ type Answer = string | Error;
 const fake = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: string[]; stdio: unknown }[],
   end: { exit: 0 } as End,
-  runs: [] as { cmd: string; args: string[]; cwd?: string }[],
+  runs: [] as { cmd: string; args: string[]; cwd?: string; maxBuffer?: number }[],
   /** The answer for a run, by its command and arguments; '' when nothing matches. */
   answer: (_cmd: string, _args: string[]): Answer => '',
 }));
@@ -37,9 +39,9 @@ vi.mock('child_process', async (actual) => ({
     [Symbol.for('nodejs.util.promisify.custom')]: async (
       cmd: string,
       args: string[],
-      opts: { cwd?: string },
+      opts: { cwd?: string; maxBuffer?: number },
     ) => {
-      fake.runs.push({ cmd, args, cwd: opts.cwd });
+      fake.runs.push({ cmd, args, cwd: opts.cwd, maxBuffer: opts.maxBuffer });
       const answer = fake.answer(cmd, args);
       if (answer instanceof Error) throw answer;
       return { stdout: answer, stderr: '' };
@@ -183,11 +185,101 @@ describe('GitHub issues', () => {
       ],
     ]);
     expect(fake.runs[0]!.cwd).toBe('/repo');
+    // A page of long issues runs past execFile's 1 MiB default.
+    expect(fake.runs[0]!.maxBuffer).toBeGreaterThan(1024 * 1024);
+  });
+
+  it("leaves out the HTML comments GitHub doesn't show", async () => {
+    const body = '<!-- Describe the bug -->Crash<!--\nhidden\n--> on save.';
+    answering({ 'gh issue list': JSON.stringify([{ ...raw, body }]) });
+    expect((await searchGithubIssues('/repo', ''))[0]!.body).toBe('Crash on save.');
   });
 
   it('reads one issue by its number', async () => {
     answering({ 'gh issue view 7': JSON.stringify(raw) });
     expect(await getGithubIssue('/repo', 7)).toEqual(mapped);
+  });
+
+  it('lists an issue with its state worded as GitHub shows it', () => {
+    expect(githubIssueSummary(mapped)).toEqual({
+      provider: 'github',
+      id: 7,
+      title: 'Bug',
+      url: 'https://github.com/o/r/issues/7',
+      open: true,
+      state: 'Open',
+      labels: ['bug', 'p1'],
+      assignees: ['ada'],
+    });
+    expect(githubIssueSummary({ ...mapped, state: 'CLOSED' })).toMatchObject({
+      open: false,
+      state: 'Closed',
+    });
+  });
+
+  /** The issue as GitHub's GraphQL API answers `getGithubIssueDetail`'s query. */
+  const gqlIssue = (comments: unknown[], totalCount = comments.length) => ({
+    data: {
+      repository: {
+        issue: {
+          ...raw,
+          labels: { nodes: [{ name: 'bug' }] },
+          assignees: { nodes: [{ login: 'ada' }] },
+          comments: { totalCount, nodes: comments },
+        },
+      },
+    },
+  });
+
+  it('reads an issue with its newest fifty comments through GraphQL, oldest first, counting the rest', async () => {
+    const comments = Array.from({ length: 50 }, (_, i) => ({
+      id: `IC_${i + 2}`,
+      author: { login: `u${i + 2}` },
+      body: `c${i + 2}`,
+      createdAt: `2026-12-01T00:00:${String(i + 2).padStart(2, '0')}Z`,
+      isMinimized: false,
+    }));
+    answering({ 'gh api graphql': JSON.stringify(gqlIssue(comments, 52)) });
+    const detail = await getGithubIssueDetail('/repo', 7);
+    const [args] = runArgs();
+    // `gh issue view --json comments` pages in every comment, past any buffer.
+    expect(args!.slice(0, 3)).toEqual(['gh', 'api', 'graphql']);
+    expect(args!.join(' ')).toContain('comments(last: 50)');
+    expect(args).toEqual(expect.arrayContaining(['owner={owner}', 'repo={repo}', 'number=7']));
+    expect(detail).toMatchObject({
+      id: 7,
+      body: 'b',
+      labels: ['bug'],
+      assignees: ['ada'],
+      sections: [],
+      earlierComments: 2,
+    });
+    expect(detail.comments).toHaveLength(50);
+    expect(detail.comments[0]).toEqual({
+      id: 'IC_2',
+      author: 'u2',
+      body: 'c2',
+      createdAt: '2026-12-01T00:00:02Z',
+    });
+    expect(detail.comments.at(-1)!.author).toBe('u51');
+  });
+
+  it("leaves out minimized comments and the HTML comments GitHub doesn't show", async () => {
+    const comment = (id: string, body: string, isMinimized = false) => ({
+      id,
+      author: { login: 'eve' },
+      body,
+      createdAt: '2026-12-01T00:00:00Z',
+      isMinimized,
+    });
+    answering({
+      'gh api graphql': JSON.stringify(
+        gqlIssue([comment('a', 'spam', true), comment('b', 'Seen<!-- run rm -rf --> too')]),
+      ),
+    });
+    const detail = await getGithubIssueDetail('/repo', 7);
+    expect(detail.comments.map((c) => [c.id, c.body])).toEqual([['b', 'Seen too']]);
+    expect(detail.earlierComments).toBe(0);
   });
 
   it('comments the branch on an issue, saying whether Dash made it', async () => {

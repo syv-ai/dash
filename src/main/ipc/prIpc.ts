@@ -3,12 +3,12 @@ import { implement } from './implement';
 import {
   prContextFor,
   prContextForProject,
-  UnsupportedForgeError,
   loadPrDetails,
   appPrsForTask,
   appUnlinkPr,
   writeCiReport,
 } from '@main/services/review';
+import { UnsupportedForgeError } from '@main/services/forge';
 import { getCheckedOutBranches } from '@main/services/git';
 import { declaredDefaultBranch } from '@main/services/projects';
 import { knownProject } from './known';

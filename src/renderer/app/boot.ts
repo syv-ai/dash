@@ -38,6 +38,7 @@ import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
 import { reviewCheckoutModule } from '@renderer/features/review/browser';
+import { issuesModule } from '@renderer/features/issues';
 import {
   platformModule,
   reportError,
@@ -69,6 +70,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   commentRangesModule,
   reviewModule,
   reviewCheckoutModule,
+  issuesModule,
   editorModule,
   linksModule,
   editorWorkspaceModule,

@@ -76,6 +76,7 @@ const ALL = [
   'Changes',
   'History',
   'Agent',
+  'Issues',
   'PRs',
   'Details',
   'Shell',
@@ -125,8 +126,8 @@ describe('Go to…’s Notes', () => {
 });
 
 describe('Go to… has available', () => {
-  it('every place of a task with git, PRs and a file open', () => {
-    sidebar({ tabs: ['files', 'history', 'agent', 'prs'] });
+  it('every place of a task with git, issues, PRs and a file open', () => {
+    sidebar({ tabs: ['files', 'history', 'agent', 'issues', 'prs'] });
     expect(labels()).toEqual([
       'Terminal',
       'Editor',
@@ -134,13 +135,14 @@ describe('Go to… has available', () => {
       'Changes',
       'History',
       'Agent',
+      'Issues',
       'PRs',
       'Details',
       'Shell',
     ]);
   });
 
-  it('no PRs while the branch has none, and no Editor with no file open', () => {
+  it('no Issues off a forge, no PRs while the branch has none, and no Editor with no file open', () => {
     editorOpen = false;
     sidebar({});
     expect(labels()).toEqual([

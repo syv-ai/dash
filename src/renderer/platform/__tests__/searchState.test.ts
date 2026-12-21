@@ -39,4 +39,15 @@ describe('searchState', () => {
       busy: true,
     });
   });
+
+  it('says why the typed query’s search failed, not that nothing matched', () => {
+    const failed = read({ status: 'error', error: new Error('offline') });
+    expect(searchState(failed, true, false)).toMatchObject({
+      data: undefined,
+      busy: false,
+      error: new Error('offline'),
+    });
+    // The next query is still settling: that one may yet answer.
+    expect(searchState(failed, true, true).error).toBeUndefined();
+  });
 });

@@ -3,13 +3,30 @@ import { marked, type Token, type Tokens } from 'marked';
 import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 
+/** Past this length the text shows as written, unparsed: marked's lexer is
+ *  quadratic on some input (a long run of `[](`), so text that long, from
+ *  anyone, would hold the window for seconds. */
+const MAX_PARSED_CHARS = 20_000;
+
+/** The text's tokens, or null where it shows as written: too long to parse
+ *  (`MAX_PARSED_CHARS`), or text the lexer throws on (deep `>` nesting
+ *  overflows its stack). */
+function tokensOf(text: string): Token[] | null {
+  if (text.length > MAX_PARSED_CHARS) return null;
+  try {
+    return marked.lexer(text, { gfm: true, breaks: true });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Markdown (GitHub-flavoured) rendered as React elements from marked's tokens,
  * never as an HTML string: text written by anyone (a PR's other reviewers, an
  * agent) can't inject markup. Raw HTML in the source is dropped, keeping its
  * text. Long lines and code wrap rather than scroll sideways: at spaces, and
  * inside a word only when it can't fit a line on its own. Links open in the
- * browser.
+ * browser. Text it can't parse, or too long to, shows as written.
  */
 export const Markdown = memo(function Markdown({
   text,
@@ -18,9 +35,11 @@ export const Markdown = memo(function Markdown({
   text: string;
   className?: string;
 }) {
-  const tokens = useMemo(() => marked.lexer(text, { gfm: true, breaks: true }), [text]);
+  const tokens = useMemo(() => tokensOf(text), [text]);
   return (
-    <div className={cn('min-w-0 wrap-break-word [&>*+*]:mt-1.5', className)}>{blocks(tokens)}</div>
+    <div className={cn('min-w-0 wrap-break-word [&>*+*]:mt-1.5', className)}>
+      {tokens ? blocks(tokens) : <p className="whitespace-pre-wrap">{text}</p>}
+    </div>
   );
 });
 
@@ -31,8 +50,38 @@ function decode(s: string): string {
   return new DOMParser().parseFromString(s, 'text/html').documentElement.textContent ?? s;
 }
 
-const stripTags = (html: string) =>
-  decode(html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ''));
+/** Raw HTML's text: its comments and tags dropped, a `<` that never closes
+ *  kept. One forward scan: a pattern's search for each `<` would be quadratic
+ *  on text holding many and no `>`. */
+function stripTags(html: string): string {
+  let text = '';
+  let from = 0;
+  // Once a search finds no closer, none after it will either.
+  let commentsClose = true;
+  let tagsClose = true;
+  const tagEnd = (at: number): number => {
+    if (commentsClose && html.startsWith('<!--', at)) {
+      const close = html.indexOf('-->', at + 4);
+      if (close !== -1) return close + 3;
+      commentsClose = false;
+    }
+    if (!tagsClose) return -1;
+    const close = html.indexOf('>', at + 1);
+    if (close === -1) tagsClose = false;
+    return close === -1 ? -1 : close + 1;
+  };
+  for (let at = html.indexOf('<'); at !== -1; ) {
+    const end = tagEnd(at);
+    if (end === -1) {
+      at = html.indexOf('<', at + 1);
+      continue;
+    }
+    text += html.slice(from, at);
+    from = end;
+    at = html.indexOf('<', end);
+  }
+  return decode(text + html.slice(from));
+}
 
 function blocks(tokens: Token[]): ReactNode[] {
   return tokens.map((t, i) => block(t, i));

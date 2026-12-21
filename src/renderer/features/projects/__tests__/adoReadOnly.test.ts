@@ -6,7 +6,7 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 /* A dev run on the installed app's data (`--real-data`) can't change its
  * connections, so the form offers no save and says where to change them. */
 
-vi.mock('@renderer/features/review', () => ({ forgeConnectionChanged: vi.fn() }));
+vi.mock('@renderer/state/projects', () => ({ forgeConnectionChanged: vi.fn() }));
 // Server rendering has no external-store snapshot: read the resource as it stands.
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),

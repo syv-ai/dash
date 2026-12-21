@@ -75,6 +75,9 @@ export interface SearchState<T> {
    *  settling or running): a view refines it to the typed query, never shows it as is. */
   placeholder: boolean;
   busy: boolean;
+  /** Why the search for the typed query failed, so a failure never reads as
+   *  no matches; undefined otherwise. */
+  error: unknown;
 }
 
 /**
@@ -87,12 +90,13 @@ export function searchState<T>(
   asked: boolean,
   waiting: boolean,
 ): SearchState<T> {
-  if (!asked) return { data: undefined, placeholder: false, busy: waiting };
+  if (!asked) return { data: undefined, placeholder: false, busy: waiting, error: undefined };
   const running = read.status === 'loading' || read.placeholder;
   return {
     data: read.data,
     placeholder: read.data !== undefined && (waiting || read.placeholder),
     busy: waiting || running,
+    error: read.status === 'error' && !waiting ? read.error : undefined,
   };
 }
 

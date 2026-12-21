@@ -1,0 +1,46 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { tags } from '@renderer/ui/__tests__/helpers/markup';
+import { Markdown } from '../Markdown';
+
+// Text written by anyone (an issue's comment) reaches the lexer: what it
+// can't parse, or shouldn't try to, shows as written rather than failing.
+const element = (text: string) => createElement(Markdown, { text });
+const html = (text: string) => renderToStaticMarkup(element(text));
+const escaped = (text: string) => text.replace(/</g, '&lt;');
+
+/** The element names the text renders to, in document order. */
+const names = (text: string) => tags(element(text)).map((t) => t.name);
+
+describe('Markdown', () => {
+  it('renders Markdown', () => {
+    expect(names('**bold** and *more*')).toEqual(['div', 'p', 'strong', 'em']);
+    expect(html('**bold**')).toContain('>bold</strong>');
+  });
+
+  it('shows text the lexer throws on as written, in one paragraph', () => {
+    const quotes = '>'.repeat(3000);
+    expect(names(quotes)).toEqual(['div', 'p']);
+    expect(html(quotes)).toContain(`>${'&gt;'.repeat(3000)}</p>`);
+  });
+
+  it('shows text past the cap as written, its Markdown unrendered', () => {
+    const long = '**bold** '.repeat(2500);
+    expect(names(long)).toEqual(['div', 'p']);
+    expect(html(long)).toContain(`>${long}</p>`);
+  });
+
+  it('drops raw HTML, its comments and tags, and keeps its text as one paragraph', () => {
+    const text = '<div>\n<!-- hidden <b> -->Shown <b>bold</b> and <!-- more\n-->kept\n</div>';
+    expect(tags(element(text)).map((t) => t.name)).toEqual(['div', 'p']);
+    expect(html(text)).toContain('>Shown bold and kept</p>');
+  });
+
+  it('keeps a raw HTML block of unclosed tags and comments as its text', () => {
+    const open = '<a '.repeat(3000);
+    const text = `<div>${open}<!--${open}`;
+    expect(tags(element(text)).map((t) => t.name)).toEqual(['div', 'p']);
+    expect(html(text)).toContain(`>${escaped(`${open}<!--${open}`.trim())}</p>`);
+  });
+});

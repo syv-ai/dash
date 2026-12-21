@@ -1,10 +1,7 @@
 import { IpcError } from '@main/utils/errors';
-import {
-  AdoRequestError,
-  AzSignedOutError,
-  isAdoAuthRefusal,
-  type GhCliStatus,
-} from '@main/services/forge';
+import { AdoRequestError } from './adoApi';
+import { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
+import type { GhCliStatus } from './githubCli';
 
 /** Azure DevOps refused the project's PAT (`isAdoAuthRefusal`: expired,
  *  revoked, or without access to the repository). `UNAUTHORIZED` over IPC, so the renderer can offer
@@ -64,7 +61,7 @@ export class GithubCliMissingError extends IpcError {
 
 /** gh's first line of stderr when `err` is gh exiting non-zero (an exec
  *  error, whose `code` is the exit status), what a gh killed at its timeout
- *  means, else null. */
+ *  or printing more than Dash reads means, else null. */
 function ghExitLine(err: unknown): string | null {
   const { code, stderr, killed } = (err ?? {}) as {
     code?: unknown;
@@ -72,6 +69,8 @@ function ghExitLine(err: unknown): string | null {
     killed?: unknown;
   };
   if (killed === true) return "GitHub didn't respond in time. Try again in a moment.";
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+    return 'GitHub answered with more than Dash reads.';
   if (typeof code !== 'number') return null;
   const line = typeof stderr === 'string' ? stderr.trim().split('\n')[0] : '';
   return line || `gh exited with status ${code}`;

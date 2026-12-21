@@ -13,18 +13,19 @@ import {
   makeGithubProvider,
   restCommentFrom,
   type GithubGit,
-  type Gql,
-  type Rest,
 } from '../github';
 import {
   getGithubPullRequestsFrom,
+  GithubCliMissingError,
+  GithubSignedOutError,
   listGithubPullRequests,
   type GhCliStatus,
+  type Gql,
+  type Rest,
 } from '@main/services/forge';
 import { ensureCommits, type RunGit } from '@main/services/git';
 import { errorResponse } from '@main/utils/errors';
 import { loadPrReview } from '../loadReview';
-import { GithubCliMissingError, GithubSignedOutError } from '../forgeErrors';
 
 // gh's PR listings, faked: only the tests of a failing gh read them.
 vi.mock('@main/services/forge', async (importOriginal) => ({

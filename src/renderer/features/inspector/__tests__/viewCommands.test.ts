@@ -66,6 +66,14 @@ describe('the view commands', () => {
     expect(shell.select).toHaveBeenCalledWith('prs');
   });
 
+  it('view.issues is inert without its tab, and shows Issues with it', () => {
+    expect(commands.run('view.issues', null)).toBe(false);
+    teardowns.splice(1).forEach((t) => t());
+    const shell = sidebar({ tabs: [...NORMAL, 'issues'] });
+    expect(commands.run('view.issues', null)).toBe(true);
+    expect(shell.select).toHaveBeenCalledWith('issues');
+  });
+
   it('view.agent is inert in review mode, where view.files shows review mode’s Files', () => {
     const shell = sidebar({ tabs: REVIEW, view: 'overview' });
     expect(commands.run('view.agent', null)).toBe(false);

@@ -12,7 +12,6 @@ vi.mock('../known', () => ({ knownProject: () => ({ id: 'p1', path: '/r' }) }));
 vi.mock('@main/services/review', () => ({
   prContextFor: vi.fn(),
   prContextForProject: vi.fn(),
-  UnsupportedForgeError: class extends Error {},
   loadPrDetails: vi.fn(),
   appPrsForTask: m.appPrsForTask,
   appUnlinkPr: m.appUnlinkPr,

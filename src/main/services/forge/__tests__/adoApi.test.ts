@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  adoIssueSummary,
   getAdoPullRequestChecks,
   getAdoWorkItem,
+  getAdoWorkItemDetail,
   hasAdoCredential,
   postAdoBranchComment,
   searchAdoWorkItems,
@@ -33,7 +35,8 @@ class Refused {
   ) {}
 }
 
-/** Answers each request with the first route its path (past the organization) starts with; 404 otherwise. */
+/** Answers each request with the first route its path (past the organization) starts with,
+ *  or what a function route makes of its body; 404 otherwise. */
 function serve(routes: Record<string, unknown>) {
   vi.stubGlobal(
     'fetch',
@@ -50,14 +53,15 @@ function serve(routes: Record<string, unknown>) {
       });
       const key = Object.keys(routes).find((k) => path.startsWith(k));
       if (key === undefined) return new Response('', { status: 404 });
-      const answer = routes[key];
-      if (answer instanceof Refused) {
+      const route = routes[key];
+      if (route instanceof Refused) {
         return new Response('{"message":"refused"}', {
-          status: answer.status,
-          headers: { 'content-type': answer.contentType },
+          status: route.status,
+          headers: { 'content-type': route.contentType },
         });
       }
-      return new Response(JSON.stringify(routes[key]), {
+      const answer = typeof route === 'function' ? route(seen.at(-1)!.body) : route;
+      return new Response(JSON.stringify(answer), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -68,6 +72,7 @@ function serve(routes: Record<string, unknown>) {
 const workItem = (id: number, title: string, parent?: number) => ({
   id,
   fields: {
+    'System.TeamProject': 'My Proj',
     'System.Title': title,
     'System.State': 'Active',
     'System.WorkItemType': 'Task',
@@ -91,8 +96,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Azure DevOps work items', () => {
-  it('tries a number as an id first, with its parents up the chain', async () => {
+  /** A WIQL route answering an id query in the project with `found`, any other with `others`. */
+  const wiqlById =
+    (found: number[], others: number[] = []) =>
+    (body: unknown) => ({
+      workItems: ((body as { query: string }).query.includes('[System.Id] =') ? found : others).map(
+        (id) => ({ id }),
+      ),
+    });
+
+  it('tries a number as an id in the project first, with its parents up the chain', async () => {
     serve({
+      'My%20Proj/_apis/wit/wiql': wiqlById([12]),
       'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
       'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
       'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
@@ -108,35 +123,56 @@ describe('Azure DevOps work items', () => {
       tags: ['a', 'b'],
     });
     expect(item!.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
-    expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
+    expect(seen[0]!.body).toEqual({
+      query:
+        'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 12 ORDER BY [System.ChangedDate] DESC',
+    });
+    expect(seen[1]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
   });
 
-  it("falls back to a title search when the id doesn't exist, keeping only safe characters", async () => {
+  it('finds an id in a project saved by its GUID, which the route resolves', async () => {
+    const guid = '6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c';
     serve({
-      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
+      [`${guid}/_apis/wit/wiql`]: wiqlById([12]),
+      [`${guid}/_apis/wit/workitems?ids=12&`]: { value: [workItem(12, 'Fix')] },
+    });
+    const found = await searchAdoWorkItems({ ...config, project: guid }, '12');
+    expect(found.map((i) => i.id)).toEqual([12]);
+  });
+
+  it("falls back to a title search in the project when the id isn't the project's", async () => {
+    serve({
+      'My%20Proj/_apis/wit/wiql': wiqlById([], [3]),
       'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
     });
-    expect((await searchAdoWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
-    await searchAdoWorkItems(config, "it's <bad>");
-    const queries = seen.filter((s) => s.method === 'POST').map((s) => s.body);
-    expect(queries).toEqual([
+    expect((await searchAdoWorkItems(config, '#42')).map((i) => i.id)).toEqual([3]);
+    expect(seen.filter((s) => s.method === 'POST').map((s) => s.body)).toEqual([
       {
         query:
-          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
+          'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 42 ORDER BY [System.ChangedDate] DESC',
       },
       {
         query:
-          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS 'its bad' ORDER BY [System.ChangedDate] DESC",
+          "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS '#42' ORDER BY [System.ChangedDate] DESC",
       },
     ]);
   });
 
-  it('lists open items for an empty query, and none when nothing matches', async () => {
+  it('searches a title as typed, non-ASCII letters too, with a quote escaped', async () => {
+    serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
+    await searchAdoWorkItems(config, "Kør Åses <rapport> it's");
+    expect(seen[0]!.body).toEqual({
+      query:
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS 'Kør Åses <rapport> it''s' ORDER BY [System.ChangedDate] DESC",
+    });
+  });
+
+  it("lists the project's open items for an empty query, Done ones left out", async () => {
     serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
     expect(await searchAdoWorkItems(config, ' ')).toEqual([]);
     expect(seen[0]!.body).toEqual({
       query:
-        "SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC",
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] NOT IN ('Closed', 'Removed', 'Done') ORDER BY [System.ChangedDate] DESC",
     });
   });
 
@@ -147,6 +183,134 @@ describe('Azure DevOps work items', () => {
     });
     expect((await getAdoWorkItem(config, 3)).title).toBe('One');
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
+  });
+
+  it('lists a work item as open unless its state ends it', () => {
+    const wi = { id: 3, title: 'T', state: 'Active', type: 'Bug', url: 'u', assignedTo: 'Ada' };
+    expect(adoIssueSummary({ ...wi, tags: ['x'] })).toEqual({
+      provider: 'ado',
+      id: 3,
+      title: 'T',
+      url: 'u',
+      open: true,
+      state: 'Active',
+      kind: 'Bug',
+      labels: ['x'],
+      assignees: ['Ada'],
+    });
+    for (const state of ['Closed', 'Removed', 'Done']) {
+      expect(adoIssueSummary({ ...wi, state }).open).toBe(false);
+    }
+  });
+
+  it('reads a work item with its text in Markdown and its newest comments, oldest first', async () => {
+    const item = workItem(3, 'One');
+    Object.assign(item.fields, {
+      'System.Description': '<div>Why</div><div><br></div><div>It &amp; it</div>',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<ul><li>works</li></ul>',
+      'Microsoft.VSTS.TCM.ReproSteps': '',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/3/comments': {
+        totalCount: 53,
+        count: 3,
+        comments: [
+          {
+            id: 30,
+            text: '<p>newest</p>',
+            createdBy: { displayName: 'Bo' },
+            createdDate: '2026-12-03',
+          },
+          {
+            text: 'gone',
+            createdBy: { displayName: 'Cy' },
+            createdDate: '2026-12-02',
+            isDeleted: true,
+          },
+          {
+            id: 10,
+            text: '<b>older</b>',
+            createdBy: { displayName: 'Ada' },
+            createdDate: '2026-12-01',
+          },
+        ],
+      },
+    });
+    const detail = await getAdoWorkItemDetail(config, 3);
+    expect(detail).toMatchObject({
+      provider: 'ado',
+      id: 3,
+      kind: 'Task',
+      body: 'Why\n\nIt & it',
+      sections: [{ heading: 'Acceptance criteria', body: '-   works' }],
+      comments: [
+        { id: '10', author: 'Ada', createdAt: '2026-12-01', body: '**older**' },
+        { id: '30', author: 'Bo', createdAt: '2026-12-03', body: 'newest' },
+      ],
+      earlierComments: 50,
+    });
+    const comments = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((url) => url.includes('/comments'));
+    expect(comments).toBe(
+      `${PROJECT}/_apis/wit/workItems/3/comments?$top=50&order=desc&api-version=7.1-preview.4`,
+    );
+  });
+
+  it('keeps text already in Markdown as written, converting only HTML', async () => {
+    const item = {
+      ...workItem(5, 'Md'),
+      multilineFieldsFormat: { 'System.Description': 'markdown' },
+    };
+    Object.assign(item.fields, {
+      'System.Description': '# Why\n\nUse `List<string>` *here*',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<b>done</b>',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/5/comments': {
+        totalCount: 2,
+        comments: [
+          { id: 2, text: '**md** <x>', format: 'markdown', createdDate: '2026-12-02' },
+          { id: 1, text: '<i>html</i>', format: 'html', createdDate: '2026-12-01' },
+        ],
+      },
+    });
+    expect(await getAdoWorkItemDetail(config, 5)).toMatchObject({
+      body: '# Why\n\nUse `List<string>` *here*',
+      sections: [{ heading: 'Acceptance criteria', body: '**done**' }],
+      comments: [
+        { id: '1', body: '_html_' },
+        { id: '2', body: '**md** <x>' },
+      ],
+    });
+  });
+
+  it('reads the item without comments when only its comments fail', async () => {
+    serve({ 'My%20Proj/_apis/wit/workitems?ids=6&': { value: [workItem(6, 'Quiet')] } });
+    expect(await getAdoWorkItemDetail(config, 6)).toMatchObject({
+      id: 6,
+      title: 'Quiet',
+      comments: [],
+      earlierComments: 0,
+    });
+  });
+
+  it("gives a Bug's repro steps as a section", async () => {
+    const item = workItem(4, 'Crash');
+    Object.assign(item.fields, { 'Microsoft.VSTS.TCM.ReproSteps': '<div>Click it</div>' });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=4&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/4/comments': { totalCount: 0, comments: [] },
+    });
+    expect(await getAdoWorkItemDetail(config, 4)).toMatchObject({
+      body: '',
+      sections: [{ heading: 'Repro steps', body: 'Click it' }],
+      comments: [],
+      earlierComments: 0,
+    });
   });
 
   it("comments the branch in the item's history as a JSON patch", async () => {

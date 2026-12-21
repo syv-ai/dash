@@ -7,7 +7,7 @@ import {
 } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { IpcError } from '@main/utils/errors';
-import { UnsupportedForgeError } from './resolve';
+import { UnsupportedForgeError } from '@main/services/forge';
 
 /** What review mode takes: where it is kept, and the task's relevant PRs. */
 export interface ReviewModeDeps {

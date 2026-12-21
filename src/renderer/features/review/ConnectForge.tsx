@@ -19,9 +19,10 @@ import {
 import { IconButton } from '@renderer/ui/components';
 import { CopyButton } from '@renderer/ui/blocks';
 import { useUi } from '@renderer/state/ui';
+import { checkForgeAgain, checkingForge, onCheckingForge } from '@renderer/state/projects';
 import { cn } from '@renderer/lib';
 import { useResource } from '@renderer/platform';
-import { adoAzTenants, checkForgeAgain, checkingForge, onCheckingForge } from './prStore';
+import { adoAzTenants } from './prStore';
 
 /**
  * How the person makes the fix: a saved PAT's in the Azure DevOps connect
@@ -48,25 +49,30 @@ type Act =
 interface Offer {
   /** The action's name: the header button's, the link's. */
   label: string;
-  /** Why there are no PRs, as a tooltip, a popover or an empty state says it. */
-  why: string;
+  /** Why there are no `listed` (pull requests, issues…) to show, as a
+   *  tooltip, a popover or an empty state says it. */
+  why: (listed: string) => string;
   /** The same, as the start of a sentence the offer ends. */
-  note: string;
+  note: (listed: string) => string;
   act: Act;
 }
+
+const PRS = 'pull requests';
 
 /** Each reason's offer: the one place the offers differ by forge. */
 const OFFERS: Record<ConnectionNeeded, Offer> = {
   reconnect: {
     label: 'Reconnect Azure DevOps',
-    why: "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), or Dash can't read the one it saved, so Dash can't show its pull requests.",
-    note: "This project's token doesn't work, so no pull requests to show.",
+    why: (listed) =>
+      `Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), or Dash can't read the one it saved, so Dash can't show its ${listed}.`,
+    note: (listed) => `This project's token doesn't work, so no ${listed} to show.`,
     act: { kind: 'ado-dialog' },
   },
   'az-signed-out': {
     label: 'Sign in to Azure DevOps',
-    why: "Dash reads Azure DevOps through the Azure CLI, which isn't signed in to this organization (or its login can't read this repository), so Dash can't show this project's pull requests. Signing in signs the Azure CLI in to the organization's tenant.",
-    note: "The Azure CLI isn't signed in, so no pull requests to show.",
+    why: (listed) =>
+      `Dash reads Azure DevOps through the Azure CLI, which isn't signed in to this organization (or its login can't read this repository), so Dash can't show this project's ${listed}. Signing in signs the Azure CLI in to the organization's tenant.`,
+    note: (listed) => `The Azure CLI isn't signed in, so no ${listed} to show.`,
     act: {
       kind: 'cli-terminal',
       command: 'az login',
@@ -78,8 +84,9 @@ const OFFERS: Record<ConnectionNeeded, Offer> = {
   },
   'az-missing': {
     label: 'Install the Azure CLI',
-    why: "Dash reads Azure DevOps through the Azure CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests. Signing in signs the Azure CLI in to the organization's tenant.",
-    note: "The Azure CLI isn't installed, so no pull requests to show.",
+    why: (listed) =>
+      `Dash reads Azure DevOps through the Azure CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's ${listed}. Signing in signs the Azure CLI in to the organization's tenant.`,
+    note: (listed) => `The Azure CLI isn't installed, so no ${listed} to show.`,
     act: {
       kind: 'cli-terminal',
       command: 'az login',
@@ -95,14 +102,16 @@ const OFFERS: Record<ConnectionNeeded, Offer> = {
   },
   'gh-signed-out': {
     label: 'Sign in to GitHub',
-    why: "Dash reads GitHub through the GitHub CLI, which isn't signed in, so Dash can't show this project's pull requests.",
-    note: "The GitHub CLI isn't signed in, so no pull requests to show.",
+    why: (listed) =>
+      `Dash reads GitHub through the GitHub CLI, which isn't signed in, so Dash can't show this project's ${listed}.`,
+    note: (listed) => `The GitHub CLI isn't signed in, so no ${listed} to show.`,
     act: { kind: 'cli-terminal', command: 'gh auth login', still: 'Still not signed in.' },
   },
   'gh-missing': {
     label: 'Install the GitHub CLI',
-    why: "Dash reads GitHub through the GitHub CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests.",
-    note: "The GitHub CLI isn't installed, so no pull requests to show.",
+    why: (listed) =>
+      `Dash reads GitHub through the GitHub CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's ${listed}.`,
+    note: (listed) => `The GitHub CLI isn't installed, so no ${listed} to show.`,
     act: {
       kind: 'cli-terminal',
       command: 'gh auth login',
@@ -118,8 +127,10 @@ type Place = 'button' | 'note' | 'action';
 
 interface ConnectForgeProps {
   projectId: string;
-  /** Why the PRs can't be listed. */
+  /** Why the list can't be listed. */
   unreachable: ConnectionNeeded;
+  /** What the place lists, in running text; pull requests unless named. */
+  listed?: string;
 }
 
 interface ConnectForgeButtonProps extends ConnectForgeProps {
@@ -128,8 +139,9 @@ interface ConnectForgeButtonProps extends ConnectForgeProps {
   returnFocus?: RefObject<HTMLButtonElement | null>;
 }
 
-/** Why the project's PRs can't be listed, as an empty state's description. */
-export const connectForgeWhy = (unreachable: ConnectionNeeded): string => OFFERS[unreachable].why;
+/** Why the project's `listed` can't be listed, as an empty state's description. */
+export const connectForgeWhy = (unreachable: ConnectionNeeded, listed = PRS): string =>
+  OFFERS[unreachable].why(listed);
 
 /** Where a PR's icon button would be (the task header): the offer, on the same 30px square. */
 export const ConnectForgeButton = (props: ConnectForgeButtonProps) => (
@@ -149,19 +161,21 @@ export const ConnectForgeAction = (props: ConnectForgeProps) => (
 function ForgeOffer({
   projectId,
   unreachable,
+  listed = PRS,
   place,
   returnFocus,
 }: ConnectForgeButtonProps & { place: Place }) {
   const offer = OFFERS[unreachable];
   const { act } = offer;
   return act.kind === 'ado-dialog' ? (
-    <DialogOffer projectId={projectId} offer={offer} place={place} />
+    <DialogOffer projectId={projectId} offer={offer} listed={listed} place={place} />
   ) : (
     <TerminalOffer
       projectId={projectId}
       unreachable={unreachable}
       offer={offer}
       act={act}
+      listed={listed}
       place={place}
       returnFocus={returnFocus}
     />
@@ -177,16 +191,18 @@ const connectAdo = (projectId: string) => useUi.getState().offerAdoSetup(project
 function DialogOffer({
   projectId,
   offer,
+  listed,
   place,
 }: {
   projectId: string;
   offer: Offer;
+  listed: string;
   place: Place;
 }) {
   const connect = () => connectAdo(projectId);
   if (place === 'button') {
     return (
-      <IconButton title={offer.label} description={offer.why} onClick={connect}>
+      <IconButton title={offer.label} description={offer.why(listed)} onClick={connect}>
         {icon}
       </IconButton>
     );
@@ -194,7 +210,7 @@ function DialogOffer({
   if (place === 'note') {
     return (
       <p className="type-caption">
-        {offer.note} <TextLink onClick={connect}>{offer.label}</TextLink>
+        {offer.note(listed)} <TextLink onClick={connect}>{offer.label}</TextLink>
       </p>
     );
   }
@@ -289,6 +305,7 @@ function TerminalOffer({
   unreachable,
   offer,
   act,
+  listed,
   place,
   returnFocus,
 }: {
@@ -296,6 +313,7 @@ function TerminalOffer({
   unreachable: ConnectionNeeded;
   offer: Offer;
   act: Extract<Act, { kind: 'cli-terminal' }>;
+  listed: string;
   place: Place;
   returnFocus?: RefObject<HTMLButtonElement | null>;
 }) {
@@ -338,7 +356,7 @@ function TerminalOffer({
     return (
       <Popover>
         <PopoverTrigger asChild>
-          <IconButton ref={trigger} title={offer.label} description={offer.why}>
+          <IconButton ref={trigger} title={offer.label} description={offer.why(listed)}>
             {icon}
           </IconButton>
         </PopoverTrigger>
@@ -357,7 +375,7 @@ function TerminalOffer({
           }}
         >
           <div className="grid gap-2.5 p-3.5 type-body">
-            <p id={whyId}>{offer.why}</p>
+            <p id={whyId}>{offer.why(listed)}</p>
             <p>{steps}</p>
             <div className="flex items-center gap-2.5">{checkAgain('button')}</div>
           </div>
@@ -368,7 +386,7 @@ function TerminalOffer({
   if (place === 'note') {
     return (
       <p className="type-caption">
-        {offer.note} {steps}, then {checkAgain('link')} {insteadLink}
+        {offer.note(listed)} {steps}, then {checkAgain('link')} {insteadLink}
       </p>
     );
   }

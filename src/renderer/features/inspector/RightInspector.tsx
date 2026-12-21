@@ -45,6 +45,8 @@ import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
+import { IssuesView } from '@renderer/features/issues/views';
+import { ISSUE_WORDS, selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
@@ -301,7 +303,12 @@ export function RightInspector({
   // folder has no git (`sidebarModule`).
   const prCount = taskPrList(review.relevant).length;
   const prsShown = prsTabShown(review.relevant);
-  const available = useMemo(() => ({ git: hasGit, prs: prsShown }), [hasGit, prsShown]);
+  // Issues: normal mode's tab on a forge whose items a task links, named as that forge names them.
+  const issueKind = useProjects((s) => selectIssueKind(s, task.projectId));
+  const available = useMemo(
+    () => ({ git: hasGit, issues: issueKind !== null, prs: prsShown }),
+    [hasGit, issueKind, prsShown],
+  );
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
   // Normal mode's tabs, by view (`normalViews` picks and orders them).
@@ -315,6 +322,11 @@ export function RightInspector({
     },
     history: { value: 'history', label: 'History', shortcut: viewChords.history },
     agent: { value: 'agent', label: 'Agent', shortcut: viewChords.agent },
+    issues: {
+      value: 'issues',
+      label: ISSUE_WORDS[issueKind ?? 'issues'].view,
+      shortcut: viewChords.issues,
+    },
     prs: {
       value: 'prs',
       label: 'PRs',
@@ -496,8 +508,12 @@ export function RightInspector({
 
   // Review mode's column: the PR's header over the picked view; its Files
   // list every file at the PR's head (the editor's view) on "All files".
-  // Agent, PRs and Details are no review mode's.
-  const reviewTab = sidebarView !== 'details' && sidebarView !== 'agent' && sidebarView !== 'prs';
+  // Agent, Issues, PRs and Details are no review mode's.
+  const reviewTab =
+    sidebarView !== 'details' &&
+    sidebarView !== 'agent' &&
+    sidebarView !== 'issues' &&
+    sidebarView !== 'prs';
   const reviewColumn = mode && reviewTab && (
     <ReviewView
       task={task}
@@ -532,15 +548,26 @@ export function RightInspector({
     />
   );
 
+  const issuesView = issueKind && (
+    <IssuesView
+      task={task}
+      kind={issueKind}
+      query={search.issues}
+      onQuery={(text) => taskSidebar.setSearch('issues', text)}
+    />
+  );
+
   const tree =
     reviewColumn ||
     (sidebarView === 'history'
       ? history
       : sidebarView === 'agent'
         ? agentView
-        : sidebarView === 'prs'
-          ? prsView
-          : filesView);
+        : sidebarView === 'issues' && issuesView
+          ? issuesView
+          : sidebarView === 'prs'
+            ? prsView
+            : filesView);
 
   const list = sidebarView === 'details' ? details : tree;
 

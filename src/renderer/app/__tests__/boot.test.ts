@@ -214,6 +214,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'commentRanges',
       'review',
       'reviewCheckout',
+      'issues',
       'editor',
       'links',
       'editorWorkspace',

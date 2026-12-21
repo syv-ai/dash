@@ -25,6 +25,7 @@ const TARGETS: readonly GoToTarget[] = [
   { label: 'Changes', letter: 'c', command: 'view.changes' },
   { label: 'History', letter: 'h', command: 'view.history' },
   { label: 'Agent', letter: 'a', command: 'view.agent' },
+  { label: 'Issues', letter: 'i', command: 'view.issues' },
   { label: 'PRs', letter: 'p', command: 'view.prs' },
   { label: 'Details', letter: 'd', command: 'view.details' },
   { label: 'Shell', letter: 's', command: 'pane.shell' },

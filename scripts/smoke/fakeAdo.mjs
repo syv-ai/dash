@@ -4,7 +4,8 @@
 // the `az` stub's token goes nowhere real. Every answer names the tenant, as
 // Azure DevOps' do; a request without the stub's token is refused, as an
 // anonymous one is. With it, the pull-request listing has PR #9 from the
-// task's `feature` branch, and every other read is empty.
+// task's `feature` branch, a work-item query finds `FAKE_ADO_WORK_ITEMS`, each
+// readable with its comments, and every other read is empty.
 
 import { createServer } from 'node:http';
 import { FAKE_ADO_TOKEN } from '../instance/fixture.mjs';
@@ -25,6 +26,46 @@ const PR = {
   repository: { project: { id: 'smoke-project-id' } },
 };
 
+/** The work items every query finds; the first has a comment. */
+export const FAKE_ADO_WORK_ITEMS = [
+  {
+    id: 11,
+    title: 'Smoke work item',
+    type: 'User Story',
+    state: 'Active',
+    description: '<div>The smoke work item body.</div>',
+    acceptanceCriteria: '<ul><li>It smokes</li></ul>',
+    comments: [
+      { author: 'Smoke', createdDate: '2026-12-01T10:00:00Z', text: '<p>A smoke comment.</p>' },
+    ],
+  },
+  {
+    id: 12,
+    title: 'Second smoke work item',
+    type: 'Bug',
+    state: 'New',
+    description: '',
+    acceptanceCriteria: '',
+    comments: [],
+  },
+];
+
+/** A work item as `_apis/wit/workitems` answers it. */
+const rawWorkItem = (item, origin) => ({
+  id: item.id,
+  fields: {
+    // The fixture's project: main keeps an id search's item only in it.
+    'System.TeamProject': 'smoke-3',
+    'System.Title': item.title,
+    'System.WorkItemType': item.type,
+    'System.State': item.state,
+    'System.Description': item.description,
+    'Microsoft.VSTS.Common.AcceptanceCriteria': item.acceptanceCriteria,
+  },
+  _links: { html: { href: `${origin}/dash-smoke/smoke-3/_workitems/edit/${item.id}` } },
+  relations: [],
+});
+
 /** Start the stand-in on a free local port; resolves with its origin and `close`. */
 export function startFakeAdo() {
   const server = createServer((req, res) => {
@@ -39,11 +80,29 @@ export function startFakeAdo() {
       json(401, { message: 'TF400813: The user is not authorized to access this resource.' });
       return;
     }
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const origin = `http://${req.headers.host}`;
+    const url = new URL(req.url ?? '/', origin);
+    const path = url.pathname;
+    const comments = path.match(/\/_apis\/wit\/workitems\/(\d+)\/comments$/i);
     if (path.endsWith('/_apis/connectionData')) {
       json(200, { authenticatedUser: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f60718293' } });
     } else if (/\/pullrequests$/i.test(path)) {
       json(200, { count: 1, value: [PR] });
+    } else if (/\/_apis\/wit\/wiql$/i.test(path)) {
+      json(200, { workItems: FAKE_ADO_WORK_ITEMS.map(({ id }) => ({ id })) });
+    } else if (/\/_apis\/wit\/workitems$/i.test(path)) {
+      const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
+      const items = FAKE_ADO_WORK_ITEMS.filter((item) => ids.includes(item.id));
+      json(200, { count: items.length, value: items.map((item) => rawWorkItem(item, origin)) });
+    } else if (comments) {
+      const item = FAKE_ADO_WORK_ITEMS.find(({ id }) => id === Number(comments[1]));
+      const list = (item?.comments ?? []).map((c, i) => ({
+        id: i + 1,
+        text: c.text,
+        createdBy: { displayName: c.author },
+        createdDate: c.createdDate,
+      }));
+      json(200, { totalCount: list.length, count: list.length, comments: [...list].reverse() });
     } else {
       json(200, { count: 0, value: [] });
     }

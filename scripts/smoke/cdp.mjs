@@ -54,7 +54,8 @@
 // label in taskHeader.mjs; creating a task and starting its session in
 // newTask.mjs; Dash's orchestrator in the app and through the control API in
 // orchestrator.mjs; a toast's link
-// through main's link opener in links.mjs; the gallery's folds in
+// through main's link opener in links.mjs; the task sidebar's Issues view in
+// issues.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
 // context, `ctx` below.
 
@@ -79,6 +80,7 @@ import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
 import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
+import { issuesChecks } from './issues.mjs';
 import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -165,6 +167,7 @@ const GROUPS = [
   'links',
   'azureCli',
   'github',
+  'issues',
 ];
 
 /** The command line: `{ fresh, port, shotsDir, galleryShots, only }`; exits 2 on a wrong one. */
@@ -549,6 +552,8 @@ async function run() {
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
   if (wants('github')) await appSignedOutGithubChecks({ ...ctx, signIn });
+  // After github's: it signs gh in, which that group expects signed out.
+  if (wants('issues')) await issuesChecks({ ...ctx, signIn, signInAz });
 }
 
 /** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */

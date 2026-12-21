@@ -1,7 +1,15 @@
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
+import {
+  ISSUE_LIST_LIMIT,
+  type IssueComment,
+  type IssueDetail,
+  type IssueSummary,
+} from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
+import { IpcError } from '@main/utils/errors';
+import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
   actionsJobId,
@@ -22,6 +30,30 @@ import {
 const execFileAsync = promisify(execFile);
 
 const TIMEOUT_MS = 15_000;
+
+/** What gh's issue reads ask for (`mapIssue`'s fields). */
+const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
+
+/** How many of an issue's comments a detail carries: the newest. */
+const COMMENTS_SHOWN = 50;
+
+/** Room for what gh prints of a page of issues or a PR, past execFile's 1 MiB default. */
+const GH_MAX_BUFFER = 16 * 1024 * 1024;
+
+/** An issue with its labels, assignees and newest comments, as `getGithubIssueDetail` reads it. */
+const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      number title state body url
+      labels(first: 100) { nodes { name } }
+      assignees(first: 100) { nodes { login } }
+      comments(last: ${COMMENTS_SHOWN}) {
+        totalCount
+        nodes { id author { login } body createdAt isMinimized }
+      }
+    }
+  }
+}`;
 
 /** Whether `gh` can act for the person (see `getGithubCliStatus`). */
 export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
@@ -161,17 +193,89 @@ export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promis
   return url.startsWith('https://') ? url : null;
 }
 
+/** What a GraphQL call answers: its `data`, unchecked. */
+export type GqlData = Record<string, unknown>;
+
+/** Runs a GraphQL call through `gh` in `cwd` and returns its `data`. Strings go
+ *  as raw fields (`-f`); numbers, booleans and the `{owner}` / `{repo}`
+ *  placeholders as typed ones (`-F`), which gh fills from the checkout's repo. */
+export type Gql = (
+  cwd: string,
+  query: string,
+  vars: Record<string, string | number | boolean>,
+) => Promise<GqlData>;
+
+/** Runs `gh` in `cwd` and returns its parsed JSON output; a failure throws with gh's message. */
+async function gh(cwd: string, args: string[]): Promise<unknown> {
+  let stdout: string;
+  try {
+    ({ stdout } = await execFileAsync('gh', args, {
+      cwd,
+      timeout: TIMEOUT_MS,
+      env: process.env as Record<string, string>,
+      maxBuffer: GH_MAX_BUFFER,
+    }));
+  } catch (err) {
+    const e = err as {
+      code?: unknown;
+      killed?: unknown;
+      stderr?: string;
+      stdout?: string;
+      message?: string;
+    };
+    const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
+    // The exit status, stderr and a kill at the timeout stay, for `githubCliFailure` to tell gh's
+    // refusal; stdout for a GraphQL answer gh printed beside its errors.
+    throw Object.assign(new Error(message), {
+      code: e.code,
+      killed: e.killed,
+      stderr: e.stderr,
+      stdout: e.stdout,
+    });
+  }
+  return JSON.parse(stdout) as unknown;
+}
+
+export const ghGql: Gql = async (cwd, query, vars) => {
+  const args = ['api', 'graphql', '-f', `query=${query}`];
+  for (const [k, v] of Object.entries(vars)) {
+    const typed = typeof v !== 'string' || /^\{(owner|repo)\}$/.test(v);
+    args.push(typed ? '-F' : '-f', `${k}=${v}`);
+  }
+  return ((await gh(cwd, args)) as { data?: GqlData } | null)?.data ?? {};
+};
+
+/** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
+ *  fills `{owner}` / `{repo}` in the path from the checkout's repo; `fields`
+ *  go as raw strings (`-f`). */
+export type Rest = (
+  cwd: string,
+  method: 'POST',
+  path: string,
+  fields: Record<string, string>,
+) => Promise<unknown>;
+
+export const ghRest: Rest = (cwd, method, path, fields) =>
+  gh(cwd, [
+    'api',
+    '-X',
+    method,
+    path,
+    ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]),
+  ]);
+
 export async function searchGithubIssues(cwd: string, query: string): Promise<GithubIssue[]> {
   const args = ['issue', 'list'];
   if (query.trim()) {
     args.push('--search', query);
   }
-  args.push('--json', 'number,title,labels,state,body,url,assignees', '--limit', '20');
+  args.push('--json', ISSUE_FIELDS, '--limit', String(ISSUE_LIST_LIMIT));
 
   const { stdout } = await execFileAsync('gh', args, {
     cwd,
     timeout: TIMEOUT_MS,
     env: process.env as Record<string, string>,
+    maxBuffer: GH_MAX_BUFFER,
   });
 
   const raw = JSON.parse(stdout);
@@ -181,11 +285,71 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
 export async function getGithubIssue(cwd: string, number: number): Promise<GithubIssue> {
   const { stdout } = await execFileAsync(
     'gh',
-    ['issue', 'view', String(number), '--json', 'number,title,labels,state,body,url,assignees'],
+    ['issue', 'view', String(number), '--json', ISSUE_FIELDS],
     { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
 
   return mapIssue(JSON.parse(stdout));
+}
+
+/** An issue as a list shows it. */
+export function githubIssueSummary(issue: GithubIssue): IssueSummary {
+  const state = issue.state.toLowerCase();
+  return {
+    provider: 'github',
+    id: issue.number,
+    title: issue.title,
+    url: issue.url,
+    open: state === 'open',
+    state: state.charAt(0).toUpperCase() + state.slice(1),
+    labels: issue.labels,
+    assignees: issue.assignees ?? [],
+  };
+}
+
+/** An issue with its body and newest comments, oldest first, minimized ones left out. */
+export async function getGithubIssueDetail(cwd: string, number: number): Promise<IssueDetail> {
+  // GraphQL, not `gh issue view --json comments`, which pages in every comment
+  // of a long thread, past any buffer.
+  const data = await ghGql(cwd, ISSUE_DETAIL_QUERY, { owner: '{owner}', repo: '{repo}', number });
+  const raw = (data.repository as { issue?: RawGqlIssue | null } | null | undefined)?.issue;
+  if (!raw) throw new IpcError(`Issue #${number} not found`, 'NOT_FOUND');
+  const issue = mapIssue({
+    ...raw,
+    labels: (raw.labels?.nodes ?? []).filter(Boolean),
+    assignees: (raw.assignees?.nodes ?? []).filter(Boolean),
+  });
+  const page = (raw.comments?.nodes ?? []).filter((c): c is RawGqlComment => !!c);
+  return {
+    ...githubIssueSummary(issue),
+    body: issue.body ?? '',
+    sections: [],
+    comments: page.filter((c) => !c.isMinimized).map(githubComment),
+    earlierComments: Math.max(0, (raw.comments?.totalCount ?? page.length) - page.length),
+  };
+}
+
+interface RawGqlComment {
+  id?: string;
+  author?: { login?: string } | null;
+  body?: string;
+  createdAt?: string;
+  isMinimized?: boolean;
+}
+
+interface RawGqlIssue extends Record<string, unknown> {
+  labels?: { nodes?: ({ name?: string } | null)[] };
+  assignees?: { nodes?: ({ login?: string } | null)[] };
+  comments?: { totalCount?: number; nodes?: (RawGqlComment | null)[] };
+}
+
+function githubComment(raw: RawGqlComment): IssueComment {
+  return {
+    id: raw.id ?? '',
+    author: raw.author?.login ?? '',
+    createdAt: raw.createdAt ?? '',
+    body: withoutHtmlComments(raw.body ?? ''),
+  };
 }
 
 /** Every PR from `branch`, in any state, with CI status on open ones. */
@@ -413,7 +577,7 @@ function mapIssue(raw: Record<string, unknown>): GithubIssue {
     title: raw.title as string,
     labels,
     state: raw.state as string,
-    body: raw.body as string,
+    body: withoutHtmlComments((raw.body as string | undefined) ?? ''),
     url: raw.url as string,
     assignees,
   };

@@ -9,13 +9,14 @@ import { modeOf } from '@renderer/features/review';
 import { sidebarViewOnMode, type TabView, type SidebarView } from './sidebarState';
 
 /** The views with a search box, each keeping its own query. */
-export type SearchScope = 'files' | 'history' | 'scratchpad' | 'memory' | 'prs';
+export type SearchScope = 'files' | 'history' | 'scratchpad' | 'memory' | 'issues' | 'prs';
 
 const NO_SEARCH: Readonly<Record<SearchScope, string>> = {
   files: '',
   history: '',
   scratchpad: '',
   memory: '',
+  issues: '',
   prs: '',
 };
 

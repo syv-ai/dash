@@ -33,6 +33,7 @@ const GO: Groups = [
     { id: 'view.changes', label: 'Changes' },
     { id: 'view.history', label: 'History' },
     { id: 'view.agent', label: 'Agent' },
+    { id: 'view.issues', label: 'Issues' },
     { id: 'view.prs', label: 'Pull Requests' },
   ],
   [

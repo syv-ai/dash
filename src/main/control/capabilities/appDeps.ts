@@ -72,12 +72,11 @@ import {
   loadPrReview,
 } from '@main/services/review';
 import {
-  connectionConfigService,
-  getAdoWorkItem,
+  forgeAccessFor,
   getGithubCheckoutRepoUrl,
-  getGithubIssue,
+  getLinkedAdoWorkItem,
+  getLinkedGithubIssue,
 } from '@main/services/forge';
-import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
 import type { IpcErrorCode } from '@shared/ipcResponse';
@@ -245,7 +244,7 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     getGithubIssue: async (projectPath, issueNumber) => {
       try {
-        return linkedGithubIssue(await getGithubIssue(projectPath, issueNumber));
+        return await getLinkedGithubIssue(projectPath, issueNumber);
       } catch (err) {
         // gh's own reason, not execFile's "Command failed: gh …".
         const stderr = (err as { stderr?: unknown }).stderr;
@@ -253,18 +252,11 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const remote = databaseService.getProject(projectId)?.gitRemote;
-      const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
-      if (!access) return null;
-      return linkedAdoWorkItem(await getAdoWorkItem(access, id));
+      const project = databaseService.getProject(projectId);
+      const forge = project ? forgeAccessFor(project) : null;
+      return forge?.provider === 'ado' ? getLinkedAdoWorkItem(forge.access, id) : null;
     },
-    linkItems: async (taskId, items) => {
-      const task = linkTaskItems(taskId, items);
-      // The new context is re-injected on a reset once the session has read
-      // the file again, at its next respawn.
-      taskSessionService.refreshSettings(taskId);
-      return task;
-    },
+    linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getPr: appPrNumbered,
     ghRepoUrl: getGithubCheckoutRepoUrl,
     linkedPrs: appLinkedPrs,

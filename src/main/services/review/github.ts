@@ -1,5 +1,3 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import type {
   ChecksRollup,
   PrCheck,
@@ -30,13 +28,16 @@ import {
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  githubCliFailure,
+  ghGql,
+  ghRest,
   listGithubPullRequests,
+  type Gql,
+  type Rest,
 } from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
-import { githubCliFailure } from './forgeErrors';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
 
-const execFileAsync = promisify(execFile);
 const TIMEOUT_MS = 15_000;
 
 /** A PR's review threads, general comments and review summaries, and the commits its diff spans. */
@@ -459,63 +460,6 @@ export function githubDetailsFrom(
     checks: checksFrom(p),
   };
 }
-
-/** Runs a GraphQL call through `gh` in `cwd` and returns its `data`. Strings go
- *  as raw fields (`-f`); numbers, booleans and the `{owner}` / `{repo}`
- *  placeholders as typed ones (`-F`), which gh fills from the checkout's repo. */
-export type Gql = (
-  cwd: string,
-  query: string,
-  vars: Record<string, string | number | boolean>,
-) => Promise<Node>;
-
-/** Runs `gh` in `cwd` and returns its parsed JSON output; a failure throws with gh's message. */
-async function gh(cwd: string, args: string[]): Promise<unknown> {
-  let stdout: string;
-  try {
-    ({ stdout } = await execFileAsync('gh', args, {
-      cwd,
-      timeout: TIMEOUT_MS,
-      env: process.env as Record<string, string>,
-      maxBuffer: 16 * 1024 * 1024,
-    }));
-  } catch (err) {
-    const e = err as { code?: unknown; stderr?: string; stdout?: string; message?: string };
-    const message = [e.stderr, e.stdout, e.message].filter(Boolean).join('\n').trim();
-    // The exit status and stderr stay, for `githubCliFailure` to tell gh's
-    // refusal; stdout for a GraphQL answer gh printed beside its errors.
-    throw Object.assign(new Error(message), { code: e.code, stderr: e.stderr, stdout: e.stdout });
-  }
-  return JSON.parse(stdout) as unknown;
-}
-
-export const ghGql: Gql = async (cwd, query, vars) => {
-  const args = ['api', 'graphql', '-f', `query=${query}`];
-  for (const [k, v] of Object.entries(vars)) {
-    const typed = typeof v !== 'string' || /^\{(owner|repo)\}$/.test(v);
-    args.push(typed ? '-F' : '-f', `${k}=${v}`);
-  }
-  return ((await gh(cwd, args)) as { data?: Node } | null)?.data ?? {};
-};
-
-/** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
- *  fills `{owner}` / `{repo}` in the path from the checkout's repo; `fields`
- *  go as raw strings (`-f`). */
-export type Rest = (
-  cwd: string,
-  method: 'POST',
-  path: string,
-  fields: Record<string, string>,
-) => Promise<unknown>;
-
-export const ghRest: Rest = (cwd, method, path, fields) =>
-  gh(cwd, [
-    'api',
-    '-X',
-    method,
-    path,
-    ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]),
-  ]);
 
 const repoVars = (number: number) => ({ owner: '{owner}', name: '{repo}', number });
 

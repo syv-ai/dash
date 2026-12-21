@@ -12,6 +12,7 @@ import { editorContract } from './editor';
 import { eventsContract } from './events';
 import { gitContract } from './git';
 import { githubContract } from './github';
+import { issueContract } from './issue';
 import { linksContract } from './links';
 import { lspContract } from './lsp';
 import { memoryContract } from './memory';
@@ -50,6 +51,7 @@ export const contract = {
   ...eventsContract,
   ...gitContract,
   ...githubContract,
+  ...issueContract,
   ...linksContract,
   ...lspContract,
   ...memoryContract,
@@ -95,6 +97,7 @@ export {
   eventsContract,
   gitContract,
   githubContract,
+  issueContract,
   linksContract,
   lspContract,
   memoryContract,

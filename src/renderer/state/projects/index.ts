@@ -18,4 +18,14 @@ export { activeTaskFolders, holdersOf, sameTaskFolders } from './taskFolders';
 export { onTaskCreated, onTaskFolderReleased, onTaskTerminalsReleased } from './projectsStore';
 export { PROTECTED_HINT } from './protectedTask';
 export { selectProjectTokenRollup, tokenRollup } from './tokenRollup';
-export { adoConfigured, ghLogin, knownBranches, recheckAdo, recheckGh } from './resources';
+export { adoConfigured, ghLogin, knownBranches } from './resources';
+export {
+  addForgeLists,
+  checkForgeAgain,
+  checkingForge,
+  forgeConnectionChanged,
+  heldList,
+  onCheckingForge,
+  standingOffer,
+} from './forgeLists';
+export type { ForgeLists } from './forgeLists';

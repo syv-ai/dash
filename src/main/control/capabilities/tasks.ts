@@ -102,7 +102,7 @@ export interface TaskCapabilityDeps {
   openTask(task: Task): void;
   /** `gh issue view` in the project folder; throws with gh's reason. */
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
-  /** Null when the project has no Azure DevOps connection. */
+  /** Null when the project isn't on Azure DevOps; throws when its connection can't be used. */
   getAdoWorkItem(projectId: string, id: number): Promise<LinkedAdoWorkItem | null>;
   /** linkTaskItems: store, add to the context, comment the branch. */
   linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;

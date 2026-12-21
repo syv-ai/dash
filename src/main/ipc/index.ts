@@ -10,6 +10,7 @@ import { registerTaskIpc } from './taskIpc';
 import { registerPtyIpc } from './ptyIpc';
 import { gitWatch, registerGitIpc } from './gitIpc';
 import { registerGithubIpc } from './githubIpc';
+import { registerIssueIpc } from './issueIpc';
 import { registerAutoUpdateIpc } from './autoUpdateIpc';
 import { registerClaudeUpdateIpc } from './claudeUpdateIpc';
 import { registerAdoIpc } from './adoIpc';
@@ -53,6 +54,7 @@ export function registerAllIpc(ports: {
   registerPtyIpc();
   registerGitIpc();
   registerGithubIpc();
+  registerIssueIpc();
   registerAutoUpdateIpc();
   registerClaudeUpdateIpc();
   registerAdoIpc();

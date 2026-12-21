@@ -30,18 +30,17 @@ vi.mock('@renderer/platform/sounds', () => ({
  * which the connection form's save and remove call): the PR lists are
  * forgotten and asked again, its PRs' details and reviews only go stale. */
 
-const { useProjects, ghLogin, adoConfigured } = await import('@renderer/state/projects');
 const {
-  branchPrs,
-  taskRelevant,
-  projectPrList,
-  prDetails,
-  prReviews,
+  useProjects,
+  ghLogin,
+  adoConfigured,
   forgeConnectionChanged,
   checkForgeAgain,
   checkingForge,
   onCheckingForge,
-} = await import('../prStore');
+} = await import('@renderer/state/projects');
+const { branchPrs, taskRelevant, projectPrList, prDetails, prReviews, installPrForgeLists } =
+  await import('../prStore');
 const proj = (id: string): Project =>
   ({ id, name: id, path: `/p/${id}`, isGitRepo: true, gitBranch: 'main' }) as Project;
 const task = (id: string, projectId: string): Task =>
@@ -54,6 +53,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 let api: ReturnType<typeof makeElectronApiMock>;
 let unsubscribe: (() => void)[];
+let stopForgeLists: () => void;
 
 /** Show t1's PRs and p1's list (as the header, the details and the tab do), each answering `code`. */
 const REASON = {
@@ -117,8 +117,10 @@ beforeEach(() => {
     tasksByProject: { p1: [task('t1', 'p1')], p2: [task('t2', 'p2')] },
   });
   for (const r of [branchPrs, taskRelevant, projectPrList, prDetails, prReviews]) r.clear();
+  stopForgeLists = installPrForgeLists();
 });
 afterEach(() => {
+  stopForgeLists();
   for (const u of unsubscribe) u();
   resetWindow();
 });
