@@ -17,7 +17,7 @@ import {
   TaskStateDot,
 } from '@renderer/features/tasks/views';
 import { TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
-import { type AgentState, HoverSwapSlot, RowMark } from '@renderer/ui/components';
+import { type AgentState, HoverSwapSlot, ListRow, RowMark } from '@renderer/ui/components';
 import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui/hooks';
@@ -36,8 +36,9 @@ import { cn } from '@renderer/lib';
 
 interface TaskCardProps {
   task: Task;
-  /** From `Tree`: the row's node, selection (the active task), tab stop. */
-  ctx: TreeRowContext;
+  /** From `Tree`: the row's node, selection (the active task), tab stop. A
+   *  row in no tree (the orchestrator's) has only its selection. */
+  ctx: TreeRowContext | { selected: boolean };
   /** The task's agent state (`agentState`), its dot. */
   state: AgentState;
   /** The second line (the Tasks view's project and why); none in Projects. */
@@ -49,6 +50,8 @@ interface TaskCardProps {
   /** Set the percent column apart from the name and its marks (the Tasks
    *  view, whose rows lead with the name). */
   spacedEnd?: boolean;
+  /** The keycaps of the command that opens it, for its tooltip. */
+  shortcut?: readonly string[];
 }
 
 /** The task's own folder, else its project's (a task that never got one). */
@@ -62,7 +65,8 @@ function openTaskInIde(task: Task): void {
 export const TASK_INDENT_PX = 10;
 
 /**
- * A task row, the same in the Tasks and Projects views: the state dot, the
+ * A task row, the same in the Tasks and Projects views and the orchestrator's
+ * at the sidebar's foot (a row of no tree, whose label is its button): the state dot, the
  * name with its marks (the main-checkout M, a favourite's star, its PR,
  * remote control: `RowMark`s, after the name), the second line if any; at
  * the end one column: the context percent at rest, the sleep button in its
@@ -77,6 +81,7 @@ export function TaskCard({
   indentStep,
   drag,
   spacedEnd = false,
+  shortcut,
 }: TaskCardProps) {
   // Its own entries, not the maps: one task's hook or status line re-renders its row only.
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
@@ -107,6 +112,69 @@ export function TaskCard({
     </>
   );
 
+  const open = () => selectTask(task.projectId, task.id);
+  const look = {
+    // Its project's rhythm (`dense`); a second line grows it.
+    size: 'dense',
+    className: 'group/swap',
+    pressable: true,
+    dimmed: isAtRest(state),
+    strong: ctx.selected,
+    // A little more room than the row's gap between the orb and the
+    // name and project. On a one-line row the orb sits a pixel
+    // low: it centres on the line box, which the 13px system font's
+    // caps (and the M, the star, the percent) share, but a name reads
+    // by its lowercase, whose x-height centres ~1px lower. A two-line
+    // row's orb centres on both lines and stays put.
+    leading: (
+      <span className={cn('flex pr-1', !description && 'translate-y-px')}>
+        <TaskStateDot state={state} info={activityInfo} />
+      </span>
+    ),
+    badges,
+    description,
+    // One column at the row's end: the percent at rest, the sleep button in
+    // its place on hover or keyboard focus. It is as wide as the wider of the
+    // two, so the name keeps its width and a short percent leaves no slack
+    // before it; right-aligned, the column lines up down the list. It is on
+    // every row, sleeping ones too, at least a two-digit percent wide, so no
+    // name moves as a percent comes or changes.
+    trailing: (
+      <span className={cn('flex', spacedEnd && 'pl-2')}>
+        <HoverSwapSlot
+          reserve
+          rest={<ContextLevel usage={usage} />}
+          actions={
+            <SleepTaskButton
+              activityState={activityInfo?.state}
+              onClose={() => closeTask(task.id)}
+              variant="ink"
+            />
+          }
+        />
+      </span>
+    ),
+    // The row cuts a long name short: its tip has all of it.
+    children: (
+      <Tooltip
+        content={taskTooltip({
+          name: task.name,
+          reason: stateReason(state, activityInfo),
+          projectName,
+          branch,
+          stateLabel: STATE_LABELS[state],
+          contextPct: context?.pct,
+          shortcut,
+          // A sample lags a sleep by up to a cadence: an asleep session holds nothing.
+          memory:
+            memoryBytes !== undefined && state !== 'asleep' ? formatMemory(memoryBytes) : undefined,
+        })}
+      >
+        <span>{task.name}</span>
+      </Tooltip>
+    ),
+  } as const;
+
   return (
     <TaskContextMenu
       taskId={task.id}
@@ -116,77 +184,19 @@ export function TaskCard({
       onArchive={() => archiveTask(task.id)}
       onDelete={() => askDeleteTask(task.id)}
     >
-      <TreeRow
-        ctx={ctx}
-        indentStep={indentStep}
-        // Its project's rhythm (`dense`); a second line grows it.
-        size="dense"
-        draggable={!!drag}
-        {...drag?.handlers}
-        className="group/swap"
-        dragging={drag?.isDragging}
-        pressable
-        dimmed={isAtRest(state)}
-        strong={ctx.selected}
-        onActivate={() => selectTask(task.projectId, task.id)}
-        leading={
-          // A little more room than the row's gap between the orb and the
-          // name and project. On a one-line row the orb sits a pixel
-          // low: it centres on the line box, which the 13px system font's
-          // caps (and the M, the star, the percent) share, but a name reads
-          // by its lowercase, whose x-height centres ~1px lower. A two-line
-          // row's orb centres on both lines and stays put.
-          <span className={cn('flex pr-1', !description && 'translate-y-px')}>
-            <TaskStateDot state={state} info={activityInfo} />
-          </span>
-        }
-        badges={badges}
-        description={description}
-        trailing={
-          <>
-            {/* One column at the row's end: the
-                percent at rest, the sleep button in its place on hover or
-                keyboard focus. It is as wide as the wider of the two, so the
-                name keeps its width and a short percent leaves no slack
-                before it; right-aligned, the column lines up down the
-                list. It is on every row, sleeping ones too, at least a
-                two-digit percent wide, so no name moves as a percent comes
-                or changes. */}
-            <span className={cn('flex', spacedEnd && 'pl-2')}>
-              <HoverSwapSlot
-                reserve
-                rest={<ContextLevel usage={usage} />}
-                actions={
-                  <SleepTaskButton
-                    activityState={activityInfo?.state}
-                    onClose={() => closeTask(task.id)}
-                    variant="ink"
-                  />
-                }
-              />
-            </span>
-          </>
-        }
-      >
-        {/* The row cuts a long name short: its tip has all of it. */}
-        <Tooltip
-          content={taskTooltip({
-            name: task.name,
-            reason: stateReason(state, activityInfo),
-            projectName,
-            branch,
-            stateLabel: STATE_LABELS[state],
-            contextPct: context?.pct,
-            // A sample lags a sleep by up to a cadence: an asleep session holds nothing.
-            memory:
-              memoryBytes !== undefined && state !== 'asleep'
-                ? formatMemory(memoryBytes)
-                : undefined,
-          })}
-        >
-          <span>{task.name}</span>
-        </Tooltip>
-      </TreeRow>
+      {'node' in ctx ? (
+        <TreeRow
+          ctx={ctx}
+          indentStep={indentStep}
+          draggable={!!drag}
+          {...drag?.handlers}
+          dragging={drag?.isDragging}
+          onActivate={open}
+          {...look}
+        />
+      ) : (
+        <ListRow selected={ctx.selected} labelButton={{ onClick: open }} {...look} />
+      )}
     </TaskContextMenu>
   );
 }

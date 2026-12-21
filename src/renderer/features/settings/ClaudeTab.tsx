@@ -33,6 +33,8 @@ export function ClaudeTab() {
   const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
   const stopSessionsOnQuit = useSettings((s) => s.stopSessionsOnQuit);
   const setStopSessionsOnQuit = useSettings((s) => s.setStopSessionsOnQuit);
+  const orchestratorTask = useSettings((s) => s.orchestratorTask);
+  const setOrchestratorTask = useSettings((s) => s.setOrchestratorTask);
 
   return (
     <>
@@ -62,6 +64,12 @@ export function ClaudeTab() {
           }
           checked={stopSessionsOnQuit}
           onCheckedChange={setStopSessionsOnQuit}
+        />
+        <SwitchField
+          label="Orchestrator"
+          hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
+          checked={orchestratorTask}
+          onCheckedChange={setOrchestratorTask}
         />
       </FormSection>
 

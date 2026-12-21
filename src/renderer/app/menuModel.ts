@@ -38,6 +38,7 @@ const GO: Groups = [
   [
     { id: 'task.next', label: 'Next Task' },
     { id: 'task.prev', label: 'Previous Task' },
+    { id: 'orchestrator.open', label: 'Orchestrator' },
     { id: 'palette.tasks', label: 'Find Task…' },
     { id: 'palette.files', label: 'Open File…' },
   ],

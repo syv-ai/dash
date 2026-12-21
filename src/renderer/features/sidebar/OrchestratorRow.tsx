@@ -1,0 +1,48 @@
+import { agentState, selectTask } from '@renderer/features/tasks';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
+import { useChordKeys } from '@renderer/state/keyboard';
+import { SessionRailItem } from './SessionRail';
+import { TaskCard } from './TaskCard';
+import { stateReason, type TaskStateRow } from './taskStates';
+
+/** The orchestrator's row as the task lists would make it; none while it is off. */
+function useOrchestratorRow(): TaskStateRow | null {
+  const task = useProjects((s) => s.orchestrator?.task);
+  const info = useRuntime((s) => (task ? s.taskActivity[task.id] : undefined));
+  const unseen = useSettings((s) => !!task && s.unseenTaskIds.has(task.id));
+  if (!task) return null;
+  const state = agentState(info, unseen);
+  const reason = stateReason(state, info);
+  return { task, state, ...(reason && { reason }) };
+}
+
+/**
+ * Dash's orchestrator at the foot of the app sidebar, above its buttons: a
+ * task row as the lists show one, its reason on the second line where it has
+ * one (it belongs to no project to name); collapsed, its session on the rail.
+ * A click opens it as a task.
+ */
+export function OrchestratorRow({ rail = false }: { rail?: boolean }) {
+  const row = useOrchestratorRow();
+  const selected = useProjects((s) => !!row && s.activeTaskId === row.task.id);
+  const shortcut = useChordKeys('orchestrator.open');
+  if (!row) return null;
+  if (rail) {
+    return (
+      <SessionRailItem row={row} shortcut={shortcut} pressed={selected} onSelectTask={selectTask} />
+    );
+  }
+  return (
+    <div className="shrink-0 px-2">
+      <TaskCard
+        task={row.task}
+        ctx={{ selected }}
+        state={row.state}
+        description={row.reason}
+        shortcut={shortcut}
+      />
+    </div>
+  );
+}

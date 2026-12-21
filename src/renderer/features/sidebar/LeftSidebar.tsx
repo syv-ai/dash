@@ -7,6 +7,7 @@ import { SystemHealthButton } from '@renderer/features/systemHealth/views';
 import { cn, os } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
+import { OrchestratorRow } from './OrchestratorRow';
 import { ProjectsSection } from './ProjectsSection';
 import { SessionRail } from './SessionRail';
 import { TaskStateList } from './TaskStateList';
@@ -29,8 +30,8 @@ const isMac = os === 'darwin';
 
 /**
  * The app sidebar: Projects | Tasks view tabs over the project tree or the
- * task list, settings at the foot. Collapsed, it is a rail of
- * the tasks with a live session (`SessionRail`).
+ * task list, the orchestrator and settings at the foot. Collapsed, it is a rail of
+ * the tasks with a live session (`SessionRail`), the orchestrator's below them.
  */
 export function LeftSidebar(props: LeftSidebarProps) {
   const { collapsed } = props;
@@ -62,6 +63,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
       >
         <div className={isMac ? 'titlebar-drag h-11 w-full shrink-0' : 'h-2 w-full shrink-0'} />
         <SessionRail rows={liveRows(rows)} activeTaskId={activeTaskId} onSelectTask={selectTask} />
+        <OrchestratorRow rail />
         <ClaudeUpdateButton />
         <SystemHealthButton rail onSelectTask={selectTask} />
         {settingsButton}
@@ -138,6 +140,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
       </ViewPanel>
 
       <UpdateBanner />
+      <OrchestratorRow />
       <div className="flex shrink-0 items-center gap-0.5 px-2 pt-1 pb-3">
         {settingsButton}
         <SystemHealthButton onSelectTask={selectTask} />

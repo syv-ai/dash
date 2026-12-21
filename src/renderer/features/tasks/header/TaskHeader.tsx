@@ -2,6 +2,7 @@ import { ChevronRight, GitBranch, GitGraph, Globe, MoreHorizontal, PanelRight } 
 import type { ReactNode } from 'react';
 import type { Project, Task } from '@shared/types';
 import { upstreamBranchUrl } from '@shared/urls';
+import { isOrchestratorProject } from '@shared/orchestrator';
 import { useGitStatus, useTaskBranch } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
@@ -154,8 +155,9 @@ export function TaskHeader({
       <div className="titlebar-no-drag flex shrink-0 items-center">{labels[name]}</div>
     );
   // The breadcrumb: the project, then the task. The project gives way three
-  // times as fast as the name, which is what the row is about.
-  const crumb = (
+  // times as fast as the name, which is what the row is about. The
+  // orchestrator's built-in project is none of the person's: no crumb.
+  const crumb = !isOrchestratorProject(project.id) && (
     <>
       <span className="min-w-0 max-w-40 shrink-3 truncate">{project.name}</span>
       <ChevronRight size={12} strokeWidth={1.8} className="-mx-1 shrink-0 text-icon" />

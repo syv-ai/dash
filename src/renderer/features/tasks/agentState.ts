@@ -1,4 +1,4 @@
-import type { ActivityError, ActivityInfo } from '@shared/activity';
+import type { ActivityError, ActivityInfo, ActivityState } from '@shared/activity';
 import type { AgentState } from '@renderer/ui/components';
 
 /**
@@ -21,6 +21,11 @@ export function agentState(info: ActivityInfo | undefined, unseen: boolean): Age
     default:
       return 'asleep';
   }
+}
+
+/** A session that can be put to sleep: present and not already asleep. */
+export function hasLiveSession(state: ActivityState | undefined): boolean {
+  return !!state && state !== 'stopped';
 }
 
 /** Every state, most urgent first: the order lists and counts show them in. */

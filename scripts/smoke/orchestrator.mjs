@@ -1,14 +1,22 @@
-// Dash's orchestrator through the control API, as its session's dashctl calls
-// it: it lists every fixture project and their tasks and names any of them by
-// --project, while a fixture task with Dash access (the third) still lists only
-// its own. Each call is signed as the fixture's control folder signs a task's token. cdp.mjs calls
-// this with --fresh, which knows the fixture's plan; without one it says so.
+// Dash's orchestrator, in the app and through the control API. In the app: its
+// row sits at the app sidebar's foot, below the project tree and above the icon
+// buttons (on the rail, its orb above them); a click shows its header, with no
+// project crumb and no Archive or Delete, and its terminal; it is in neither the
+// project tree, the Tasks list nor the palette's tasks; a reload keeps it
+// selected; its setting off takes the row away and deselects it. Through the
+// control API, as its session's dashctl calls it: it lists every fixture project
+// and their tasks and names any of them by --project, while a fixture task with
+// Dash access (the third) still lists only its own. Each call is signed as the
+// fixture's control folder signs a task's token. cdp.mjs calls these with
+// --fresh, which knows the fixture's plan; without one the control checks say so.
+// The app checks leave the first listed task selected.
 
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ROOT } from '../instance/process.mjs';
+import { listedTasks, select } from './nav.mjs';
 
 /** The fixed ids, from main as the fixture compiled it (after this module loads). */
 const orchestratorIds = () =>
@@ -99,4 +107,146 @@ export async function orchestratorControlChecks({ check, plan }) {
   );
   const reach = await callAs(plan.userData, own.id, 'tasks.get', { taskId: ORCHESTRATOR_TASK_ID });
   check(reach.status === 404, `a fixture task can't see the orchestrator (${reach.status})`);
+}
+
+/** Where the orchestrator's row and the sidebar's foot are, expanded or on the rail: null while it has none. */
+const sidebarFoot = ({ until }, want) =>
+  until((wanted) => {
+    // Plain numbers: a DOMRect comes back over CDP as an empty object.
+    const rect = (el) => {
+      const r = el?.getBoundingClientRect();
+      return r && { top: r.top, bottom: r.bottom };
+    };
+    const settings = rect(document.querySelector('[aria-label=Settings]'));
+    if (wanted === 'rail') {
+      const item = [...document.querySelectorAll('button[aria-label^="Orchestrator:"]')][0];
+      if (!item) return null;
+      return {
+        item: rect(item),
+        settings,
+        inScroller: !!item.closest('.overflow-y-auto'),
+      };
+    }
+    const label = [...document.querySelectorAll('[data-row-label]')].find(
+      (b) => b.innerText.trim() === 'Orchestrator',
+    );
+    const row = label?.parentElement?.closest('[data-selected]');
+    if (!row) return null;
+    const tree = document.querySelector('[role=tree][aria-label=Projects]');
+    return {
+      row: rect(row),
+      tree: rect(tree),
+      settings,
+      inTree: !!row.closest('[role=tree]'),
+      selected: row.dataset.selected === 'true',
+    };
+  }, want);
+
+/** The orchestrator in the app. */
+export async function orchestratorUiChecks(ctx) {
+  const { check, inPage, until, navigate } = ctx;
+  const taskId = orchestratorIds().ORCHESTRATOR_TASK_ID;
+  const [firstTask] = (await listedTasks(ctx, 1)) ?? [];
+
+  const foot = await sidebarFoot(ctx, 'row');
+  check(foot, "orchestrator: its row is at the app sidebar's foot");
+  if (foot) {
+    check(
+      !foot.inTree && foot.row.top >= foot.tree.bottom - 1,
+      `orchestrator: the row is below the project tree, in none (row ${foot.row.top}, tree ends ${foot.tree.bottom})`,
+    );
+    check(
+      foot.row.bottom <= foot.settings.top + 1,
+      `orchestrator: the row is above the icon buttons (row ends ${foot.row.bottom}, Settings at ${foot.settings.top})`,
+    );
+  }
+
+  const notListed = () =>
+    inPage((id) => !document.querySelector(`[role=treeitem][data-key="t:${id}"]`), taskId);
+  check(await notListed(), 'orchestrator: not in the project tree');
+  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarView('tasks'));
+  const tasksView = await until(() => !!document.querySelector('[role=tree][aria-label=Tasks]'));
+  check(tasksView && (await notListed()), 'orchestrator: not in the Tasks list');
+  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarView('projects'));
+
+  await inPage(() => window.__dashSmoke.useUi.getState().openPalette('tasks'));
+  const palette = await until((id) => {
+    const items = [...document.querySelectorAll('[cmdk-item]')];
+    return items.length > 0 && { listsIt: items.some((i) => i.dataset.value === id) };
+  }, taskId);
+  check(palette && !palette.listsIt, "orchestrator: not in the palette's tasks");
+  await inPage(() => window.__dashSmoke.useUi.getState().closePalette());
+
+  // Its row's label is the row's button.
+  await inPage(() =>
+    [...document.querySelectorAll('[data-row-label]')]
+      .find((b) => b.innerText.trim() === 'Orchestrator')
+      ?.click(),
+  );
+  const opened = await until((id) => {
+    const { useProjects } = window.__dashSmoke;
+    const heading = document.querySelector('h1');
+    const screen = document.querySelector('.xterm .xterm-screen');
+    return (
+      useProjects.getState().activeTaskId === id &&
+      heading?.innerText.trim() === 'Orchestrator' &&
+      screen?.clientHeight > 0 && {
+        crumb: heading.previousElementSibling !== null,
+      }
+    );
+  }, taskId);
+  check(opened, 'orchestrator: a click shows its header and terminal');
+  check(opened && !opened.crumb, 'orchestrator: its header names no project');
+  check((await sidebarFoot(ctx, 'row'))?.selected, 'orchestrator: its row shows it selected');
+
+  const menu = await inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const row = document.querySelector('h1')?.closest('.titlebar-drag');
+    const o = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerType: 'mouse' };
+    row
+      ?.querySelector('button[aria-label=More]')
+      ?.dispatchEvent(new PointerEvent('pointerdown', o));
+    for (let i = 0; i < 20 && !document.querySelector('[role=menu]'); i++) await wait(100);
+    const items = [...document.querySelectorAll('[role=menuitem]')].map((i) => i.innerText.trim());
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    for (let i = 0; i < 20 && document.querySelector('[role=menu]'); i++) await wait(100);
+    return items;
+  });
+  check(
+    menu.length > 0 && !menu.some((item) => /^(Archive|Delete)/.test(item)),
+    `orchestrator: its More menu offers no Archive or Delete (${menu.join(', ')})`,
+  );
+
+  await navigate(null);
+  const kept = await until(
+    (id) =>
+      window.__dashSmoke?.useProjects.getState().activeTaskId === id &&
+      document.querySelector('h1')?.innerText.trim() === 'Orchestrator',
+    taskId,
+  );
+  check(kept, 'orchestrator: a reload keeps it selected');
+
+  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(true));
+  const rail = await sidebarFoot(ctx, 'rail');
+  check(
+    rail && !rail.inScroller && rail.item.bottom <= rail.settings.top + 1,
+    `orchestrator: on the rail, its orb is below the sessions and above the icon buttons (${rail ? `ends ${rail.item.bottom}, Settings at ${rail.settings.top}` : 'none'})`,
+  );
+  await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(false));
+
+  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorTask(false));
+  const gone = await until(
+    () =>
+      !window.__dashSmoke.useProjects.getState().activeTaskId &&
+      ![...document.querySelectorAll('[data-row-label]')].some(
+        (b) => b.innerText.trim() === 'Orchestrator',
+      ),
+  );
+  check(gone, 'orchestrator: its setting off takes its row away and deselects it');
+  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorTask(true));
+  check(await sidebarFoot(ctx, 'row'), 'orchestrator: its setting on brings its row back');
+
+  if (firstTask) await select(ctx, firstTask);
 }

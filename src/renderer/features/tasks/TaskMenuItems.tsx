@@ -17,6 +17,7 @@ import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import type { Task } from '@shared/types';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { useProjects, selectTaskById } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useTaskBranch } from '@renderer/features/git';
@@ -129,9 +130,11 @@ export function TaskMenuItems({
   const bypass = useBypassAvailability(task?.path);
   const canSwitchToYolo =
     !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
+  // Dash's own task: no list to favour it in, and it can't be archived or deleted.
+  const builtin = isOrchestratorTask(taskId);
   return (
     <>
-      {task && (
+      {task && !builtin && (
         <>
           <Item onSelect={() => void setFavorite(task, !task.favorite)}>
             <Star size={13} strokeWidth={1.8} />
@@ -195,16 +198,20 @@ export function TaskMenuItems({
           Memories
         </Item>
       )}
-      <Separator />
-      <Item onSelect={onArchive} disabled={archiving}>
-        <Archive size={13} strokeWidth={1.8} />
-        {archiving ? 'Archiving…' : 'Archive'}
-      </Item>
-      <Separator />
-      <Item onSelect={onDelete} variant="destructive">
-        <Trash2 size={13} strokeWidth={1.8} />
-        Delete
-      </Item>
+      {!builtin && (
+        <>
+          <Separator />
+          <Item onSelect={onArchive} disabled={archiving}>
+            <Archive size={13} strokeWidth={1.8} />
+            {archiving ? 'Archiving…' : 'Archive'}
+          </Item>
+          <Separator />
+          <Item onSelect={onDelete} variant="destructive">
+            <Trash2 size={13} strokeWidth={1.8} />
+            Delete
+          </Item>
+        </>
+      )}
     </>
   );
 }

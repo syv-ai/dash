@@ -4,6 +4,7 @@ import type { ActivityState } from '@shared/activity';
 import { IconButton } from '@renderer/ui/components';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@renderer/ui/primitives';
 import { TaskMenuItems, useTaskMenuFocus } from './TaskMenuItems';
+import { hasLiveSession } from './agentState';
 
 interface TaskActionsProps {
   taskId: string;
@@ -16,11 +17,6 @@ interface TaskActionsProps {
   onDelete: () => void;
   /** So a hover-revealed parent stays visible while the menu is up. */
   onMenuOpenChange?: (open: boolean) => void;
-}
-
-/** A session the power button can put to sleep: present and not already asleep. */
-export function hasLiveSession(state: ActivityState | undefined): boolean {
-  return !!state && state !== 'stopped';
 }
 
 /** The one-click "Put to sleep" button, shown only while the session is live.

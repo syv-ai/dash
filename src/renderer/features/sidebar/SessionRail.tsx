@@ -35,53 +35,73 @@ export function SessionRail({
   activeTaskId: string | null;
   onSelectTask: (projectId: string, taskId: string) => void;
 }) {
-  const showSession = useSettings((s) => s.showUsageInline);
-  const contextUsage = useRuntime((s) => s.contextUsage);
-  const memory = useSessionMemory();
   const initials = railInitials(rows.map((r) => r.task));
   return (
     // The thin scrollbar's 3px gutter is always kept on the right; the same
     // on the left keeps the sessions centred under the foot's buttons.
     <div className="scrollbar-thin-hover flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto pr-0.5 pl-1.25">
-      {rows.map(({ task, state, reason, projectName }) => {
-        const [cell] = levelCells({
-          contextUsage: contextUsage[task.id],
-          showSession,
-          showLimits: false,
-          now: 0,
-        });
-        const pct = cell?.pct ?? null;
-        const label = STATE_LABELS[state];
-        const bytes = memory.get(task.id);
-        return (
-          <RailItem
-            key={task.id}
-            side="right"
-            aria-label={`${task.name}: ${label}`}
-            pressed={task.id === activeTaskId}
-            onClick={() => onSelectTask(task.projectId, task.id)}
-            tooltip={taskTooltip({
-              name: task.name,
-              reason,
-              projectName,
-              stateLabel: label,
-              contextPct: pct,
-              memory: bytes === undefined ? undefined : formatMemory(bytes),
-            })}
-          >
-            <ProgressRing
-              value={pct}
-              size={RING_PX}
-              stroke={RING_STROKE_PX}
-              color={pct === null ? undefined : usageColor(pct)}
-              aria-label={cell?.aria ?? 'Session context used'}
-            >
-              <StatusDot state={state} className="block" />
-            </ProgressRing>
-            <span className="type-caption">{initials.get(task.id)}</span>
-          </RailItem>
-        );
-      })}
+      {rows.map((row) => (
+        <SessionRailItem
+          key={row.task.id}
+          row={row}
+          caption={initials.get(row.task.id)}
+          pressed={row.task.id === activeTaskId}
+          onSelectTask={onSelectTask}
+        />
+      ))}
     </div>
+  );
+}
+
+/** One session on the rail: its state dot in its context ring, its caption
+ *  (the rail's initials) under them; the orchestrator's has none. */
+export function SessionRailItem({
+  row: { task, state, reason, projectName },
+  caption,
+  shortcut,
+  pressed,
+  onSelectTask,
+}: {
+  row: TaskStateRow;
+  caption?: string;
+  /** The keycaps of the command that opens it, for its tooltip. */
+  shortcut?: readonly string[];
+  pressed: boolean;
+  onSelectTask: (projectId: string, taskId: string) => void;
+}) {
+  const showSession = useSettings((s) => s.showUsageInline);
+  const usage = useRuntime((s) => s.contextUsage[task.id]);
+  const bytes = useSessionMemory().get(task.id);
+  const [cell] = levelCells({ contextUsage: usage, showSession, showLimits: false, now: 0 });
+  const pct = cell?.pct ?? null;
+  const label = STATE_LABELS[state];
+  return (
+    <RailItem
+      side="right"
+      aria-label={`${task.name}: ${label}`}
+      pressed={pressed}
+      onClick={() => onSelectTask(task.projectId, task.id)}
+      tooltip={taskTooltip({
+        name: task.name,
+        reason,
+        projectName,
+        stateLabel: label,
+        contextPct: pct,
+        shortcut,
+        // A sample lags a sleep by up to a cadence: an asleep session holds nothing.
+        memory: bytes === undefined || state === 'asleep' ? undefined : formatMemory(bytes),
+      })}
+    >
+      <ProgressRing
+        value={pct}
+        size={RING_PX}
+        stroke={RING_STROKE_PX}
+        color={pct === null ? undefined : usageColor(pct)}
+        aria-label={cell?.aria ?? 'Session context used'}
+      >
+        <StatusDot state={state} className="block" />
+      </ProgressRing>
+      {caption && <span className="type-caption">{caption}</span>}
+    </RailItem>
   );
 }

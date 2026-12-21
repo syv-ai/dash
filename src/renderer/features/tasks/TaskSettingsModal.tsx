@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { Task } from '@shared/types';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import {
   Dialog,
   DialogBody,
@@ -58,6 +59,8 @@ export function TaskSettingsModal({
   // Saved on its own (no restart), so the switch follows the save, not the
   // task it was opened with.
   const [isProtected, setIsProtected] = useDraft(task.protected);
+  // Dash's own task keeps both on, whoever asks: no switch to turn them off.
+  const builtin = isOrchestratorTask(task);
   async function handleProtected(to: boolean) {
     setIsProtected(to);
     const saved = await useProjects.getState().setProtected(task, to);
@@ -107,7 +110,7 @@ export function TaskSettingsModal({
             value={task.effort}
             onChange={(to) => onSessionSettingChange({ setting: 'effort', to })}
           />
-          {controlSupported && (
+          {controlSupported && !builtin && (
             <SwitchField
               label="Dash access"
               hint="The agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds a dash skill to the checkout (.claude/skills/dash, kept out of git) that explains dashctl."
@@ -115,12 +118,14 @@ export function TaskSettingsModal({
               onCheckedChange={(to) => onSessionSettingChange({ setting: 'dashAccess', to })}
             />
           )}
-          <SwitchField
-            label="Protected"
-            hint={PROTECTED_HINT}
-            checked={isProtected}
-            onCheckedChange={(to) => void handleProtected(to)}
-          />
+          {!builtin && (
+            <SwitchField
+              label="Protected"
+              hint={PROTECTED_HINT}
+              checked={isProtected}
+              onCheckedChange={(to) => void handleProtected(to)}
+            />
+          )}
           <SwitchField
             label="Deny instead of prompting"
             hint="A tool call that would wait on a permission prompt is denied, and the turn goes on: for a session nobody watches. Needs Claude Code 2.1.319 or later."
