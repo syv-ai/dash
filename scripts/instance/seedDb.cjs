@@ -7,6 +7,7 @@
 //   electron scripts/instance/seedDb.cjs '<the fixture's plan as JSON>'
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { app } = require('electron');
 const { requireMain } = require('./mainModules.cjs');
 

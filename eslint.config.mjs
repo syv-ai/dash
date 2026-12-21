@@ -43,11 +43,35 @@ export default tseslint.config(
   {
     ignores: ['*', '!src/', '!scripts/', '**/*.config.{js,cjs,mjs,ts}'],
   },
-  // The JS scripts take only the regex rule below: the general sets would ask
-  // for a sweep of them first.
   {
     ignores: ['scripts/**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
+  },
+  // An omitted key is a rest sibling's: `const { t: _t, ...rest } = sample`.
+  {
+    files: ['scripts/**/*.{js,mjs,cjs}'],
+    extends: [js.configs.recommended],
+    rules: { 'no-unused-vars': ['error', { ignoreRestSiblings: true }] },
+  },
+  {
+    files: ['scripts/**/*.{js,mjs,cjs}'],
+    ignores: ['scripts/perf/page/**'],
+    languageOptions: { globals: globals.node },
+  },
+  // Smoke's files hold functions it runs in the page (`inPage(() => …)`)
+  // beside their Node code, so both sets of globals hold there.
+  {
+    files: ['scripts/smoke/**/*.{js,mjs,cjs}'],
+    languageOptions: { globals: globals.browser },
+  },
+  // Each runs in the page as a plain script, and perf's CDP client calls the
+  // `run` it declares.
+  {
+    files: ['scripts/perf/page/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
+    rules: {
+      'no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^run$' }],
+    },
   },
   // A regex that backtracks super-linearly can stall a thread for minutes on
   // hostile text (a hook payload, forge text, a file, terminal output).
