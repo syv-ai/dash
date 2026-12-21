@@ -131,15 +131,19 @@ case "$1" in
     session=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen | tr 'A-F' 'a-f')
     mkdir -p "$jobs"
     # With a pid, Dash reads the job as running, as a fresh one is (the seeded
-    # ones have none: asleep). Renamed into place: a listing never reads half a row.
+    # ones have none: asleep). Dash never signals a listed pid but reads its
+    # executable for the session's version, so it is 1, never a real Claude's.
+    # Renamed into place: a listing never reads half a row.
     printf '{"id":"%s","sessionId":"%s","name":%s,"cwd":%s,"kind":"background","startedAt":%s000,"status":"idle","pid":%s}' \\
-      "$id" "$session" "$(json_string "$3")" "$(json_string "$(pwd -P)")" "$(date +%s)" $$ > "$jobs/$id.tmp"
+      "$id" "$session" "$(json_string "$3")" "$(json_string "$(pwd -P)")" "$(date +%s)" 1 > "$jobs/$id.tmp"
     mv "$jobs/$id.tmp" "$jobs/$id.json"
     echo "backgrounded · $id · $(printf '%s' "$3" | tr -d '\\000-\\037')" ;;
   agents)
     rows=${shellQuote(seededRows)}
     for job in "$jobs"/*.json; do
-      [ -f "$job" ] && rows="$rows\${rows:+,}$(cat "$job")"
+      # A job removed between the glob and the read is left out, not a hole in the array.
+      row=$(cat "$job" 2>/dev/null) && [ -n "$row" ] || continue
+      rows="$rows\${rows:+,}$row"
     done
     echo "[$rows]" ;;
   auth)
