@@ -33,7 +33,11 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import {
+  isOrchestratorProject,
+  isOrchestratorTask,
+  orchestratorRefusal,
+} from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import {
   taskSessionService,
@@ -58,23 +62,6 @@ export type CreateTaskRunOptions = {
   source: 'ui' | 'api' | 'builtin';
   id?: string;
 };
-
-/**
- * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
- * Dash access and its protection, and it never skips permission prompts,
- * since its tools reach every project.
- */
-function orchestratorRefusal(
-  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
-): string | null {
-  if (settings.dashAccess === false || settings.protected === false) {
-    return "Dash's orchestrator keeps Dash access and its protection";
-  }
-  if (settings.permissionMode === 'bypassPermissions') {
-    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
-  }
-  return null;
-}
 
 /**
  * The orchestrator and its project stay as long as Dash does: an archive or a

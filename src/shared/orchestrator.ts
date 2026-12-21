@@ -1,4 +1,4 @@
-import type { Project, StoredTask, Task } from './types';
+import type { Project, StoredTask, Task, TaskPatch } from './types';
 
 /*
  * Dash's orchestrator: one task that belongs to no project the person added,
@@ -21,6 +21,23 @@ export function isOrchestratorProject(projectId: string): boolean {
 
 export function isOrchestratorTask(taskOrId: string | { id: string }): boolean {
   return (typeof taskOrId === 'string' ? taskOrId : taskOrId.id) === ORCHESTRATOR_TASK_ID;
+}
+
+/**
+ * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
+ * Dash access and its protection, and it never skips permission prompts,
+ * since its tools reach every project. Null for settings it may take.
+ */
+export function orchestratorRefusal(
+  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
+): string | null {
+  if (settings.dashAccess === false || settings.protected === false) {
+    return "Dash's orchestrator keeps Dash access and its protection";
+  }
+  if (settings.permissionMode === 'bypassPermissions') {
+    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
+  }
+  return null;
 }
 
 /** The orchestrator's rows: as `task:orchestrator` answers them, its task
