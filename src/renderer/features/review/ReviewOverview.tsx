@@ -259,20 +259,17 @@ function CountLink({
   );
 }
 
-/** The PR's checks as a band that folds, each a row opening its run; folded,
- *  their rollup (Overview's, and each PR's in the PRs view, by `sectionId`). */
-export function Checks({
+/** Overview's checks as a band that folds, each a row opening its run; folded,
+ *  their rollup. */
+function Checks({
   checks,
   incomplete,
-  sectionId = 'overview.checks',
 }: {
   checks: PrCheck[];
   /** Some of them couldn't be read. */
   incomplete: boolean;
-  /** Where its fold is kept (`useSectionOpen`). */
-  sectionId?: string;
 }) {
-  const section = useSectionOpen(sectionId, false);
+  const section = useSectionOpen('overview.checks', false);
   const ci = ciOfRead(checks, incomplete);
   const unread = unreadChecksNote(checks, incomplete);
   if (!ci) return null;
