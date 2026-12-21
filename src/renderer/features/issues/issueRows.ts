@@ -12,15 +12,17 @@ export type IssueKind = ForgeCapabilities['linkedItems'];
 /** The view's name, the same on every forge: its tab, and what it lists taken together. */
 export const ISSUES_VIEW = 'Tasks';
 
-/** The words the view uses for one of what it lists, by forge. */
+/** The forge's own words for what the view lists, where a sentence is about the forge or one item. */
 export interface IssueWords {
   /** One of them, in running text. */
   one: string;
+  /** Several, in running text. */
+  many: string;
 }
 
 export const ISSUE_WORDS: Record<IssueKind, IssueWords> = {
-  issues: { one: 'issue' },
-  workItems: { one: 'work item' },
+  issues: { one: 'issue', many: 'issues' },
+  workItems: { one: 'work item', many: 'work items' },
 };
 
 /**

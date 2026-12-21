@@ -21,6 +21,7 @@ import {
   type IssueKind,
   type IssueListing,
   type IssueRow,
+  type IssueWords,
 } from './issueRows';
 import {
   addingIssues,
@@ -130,7 +131,13 @@ export function IssuesView({
         >
           {headed && <Group title="Linked to this task">{groups.linked.map(card)}</Group>}
           <Group title={headed ? (searching ? 'Matches' : `Open ${many}`) : undefined}>
-            <Listed listing={listing} projectId={projectId} searching={searching} onRetry={refresh}>
+            <Listed
+              listing={listing}
+              projectId={projectId}
+              words={words}
+              searching={searching}
+              onRetry={refresh}
+            >
               {groups.listed.map(card)}
             </Listed>
           </Group>
@@ -157,12 +164,14 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
 function Listed({
   listing,
   projectId,
+  words,
   searching,
   onRetry,
   children,
 }: {
   listing: IssueListing;
   projectId: string;
+  words: IssueWords;
   searching: boolean;
   onRetry: () => void;
   children: ReactNode[];
@@ -175,12 +184,13 @@ function Listed({
         <EmptyState
           illustration={CircleDot}
           title={`No ${many} to list`}
-          description={connectForgeWhy(listing.unreachable, many)}
+          // A sentence about the forge, so in its words.
+          description={connectForgeWhy(listing.unreachable, words.many)}
           action={
             <ConnectForgeAction
               projectId={projectId}
               unreachable={listing.unreachable}
-              listed={many}
+              listed={words.many}
             />
           }
         />
