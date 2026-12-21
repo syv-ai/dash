@@ -110,6 +110,16 @@ describe('ensureOrchestratorTask', () => {
     });
   });
 
+  it('puts a stored bypass permission mode back to the default', async () => {
+    seedRows(folder(), { permissionMode: 'bypassPermissions' });
+    await ensureOrchestratorTask(userData);
+    expect(m.updateTask).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID, {
+      dashAccess: true,
+      protected: true,
+      permissionMode: 'default',
+    });
+  });
+
   it('brings both rows back from the archive', async () => {
     seedRows(folder(), { archivedAt: '2026-12-01T00:00:00.000Z' });
     db.project = { ...db.project!, archivedAt: '2026-12-01T00:00:00.000Z' };
