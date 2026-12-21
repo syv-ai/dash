@@ -177,7 +177,13 @@ function Listed({
           illustration={CircleDot}
           title={`No ${many} to list`}
           description={connectForgeWhy(listing.unreachable, many)}
-          action={<ConnectForgeAction projectId={projectId} unreachable={listing.unreachable} />}
+          action={
+            <ConnectForgeAction
+              projectId={projectId}
+              unreachable={listing.unreachable}
+              listed={many}
+            />
+          }
         />
       );
     case 'failed':
