@@ -73,6 +73,14 @@ function isServerCallPrompt(p: OpenPrompt, ask: HookElicitation): boolean {
     : isServerTool(p.call.toolName, ask.server);
 }
 
+/** Whether a prompt is an elicitation from the call's MCP server, in the same agent. */
+function isCallElicitation(p: OpenPrompt, call: HookToolCall): boolean {
+  if (p.kind !== 'elicitation' || p.ask.agentId !== call.agentId) return false;
+  return call.mcpServer !== undefined
+    ? call.mcpServer === p.ask.server
+    : isServerTool(call.toolName, p.ask.server);
+}
+
 interface PtyActivity {
   pid: number;
   state: ActivityState;
@@ -477,16 +485,21 @@ class ActivityMonitorImpl {
   ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    if (!answersReported) {
-      this.openWait(a, undefined);
-      return;
-    }
     // The elicitation runs inside its server's call, so that call's prompt,
     // if it had one, was approved: no hook says so at the approval (live,
-    // 2.1.354), and the call's end comes only after the elicitation's.
+    // 2.1.354), and the call's end comes only after the elicitation's. A job
+    // on settings whose Elicitation hook doesn't report answers may still
+    // hold that prompt. Known limit: an elicitation names its server, not
+    // its call, so with two concurrent calls of one server (one prompted,
+    // one allow-listed that elicits) the prompted call's entry goes early.
     const approved = heldByPrompts(a)
       ? a.prompts.find((p) => isServerCallPrompt(p, ask))
       : undefined;
+    if (approved) a.prompts = a.prompts.filter((p) => p !== approved);
+    if (!answersReported) {
+      this.openWait(a, approved?.tool);
+      return;
+    }
     // The elicitation names no call: its label is the server's call's when
     // known, else the server.
     const tool =
@@ -494,7 +507,6 @@ class ActivityMonitorImpl {
       (a.tool && isServerTool(a.tool.toolName, ask.server)
         ? a.tool
         : { toolName: `mcp__${ask.server}`, label: ask.server });
-    if (approved) a.prompts = a.prompts.filter((p) => p !== approved);
     this.openWait(a, tool);
     a.prompts.push({ kind: 'elicitation', ask, tool });
   }
@@ -694,11 +706,14 @@ class ActivityMonitorImpl {
     if (!a) return;
     this.noteHook(a, call.agentId);
     if (heldByPrompts(a)) {
+      // An MCP call's end also ends its server's elicitations, should their
+      // results have gone missing.
       const p = a.prompts.find((q) => endsPrompt(q, call));
-      if (p)
+      const ended = a.prompts.filter((q) => q === p || isCallElicitation(q, call));
+      if (ended.length > 0)
         this.answerPrompts(
           a,
-          a.prompts.filter((q) => q !== p),
+          a.prompts.filter((q) => !ended.includes(q)),
         );
       return;
     }

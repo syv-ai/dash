@@ -984,6 +984,24 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
   });
 
+  // A job on settings whose PermissionRequest reports answers and whose
+  // Elicitation doesn't, through a-mcp-prompt's sequence.
+  it("an elicitation that doesn't report its answer still ends its approved call's prompt", () => {
+    startAsk();
+    activityMonitor.openPermissionPrompt('t1', ask, reported);
+    activityMonitor.openElicitation('t1', probe, { answersReported: false });
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('busy');
+  });
+
+  it("an MCP call's end ends its server's elicitation whose result went missing", () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setToolEnd('t1', ask);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
   it('on a session whose hooks do not report answers, an elicitation waits as before', () => {
     startAsk();
     activityMonitor.openElicitation('t1', probe, { answersReported: false });
