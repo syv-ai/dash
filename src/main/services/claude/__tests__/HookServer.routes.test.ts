@@ -92,8 +92,10 @@ describe('HookServer routes', () => {
     ['tool-end', { tool_name: 'Bash', ...subagent }, ['noteToolEnd', 'activity.setToolEnd']],
     ['tool-failure', { tool_name: 'Bash', error: 'Exit code 1' }, ['activity.setToolEnd']],
     ['tool-failure', { tool_name: 'AskUserQuestion' }, ['activity.setBusy']],
+    ['tool-failure', { tool_name: 'AskUserQuestion', is_interrupt: true }, []],
     ['tool-batch', { tool_calls: [] }, ['activity.endToolBatch']],
     ['interrupt', { source: 'user', reason: 'permission_denied' }, ['activity.interruptTurn']],
+    ['interrupt', { source: 'user', reason: 'stop', ...subagent }, ['activity.noteSubagentHook']],
     [
       'stop-failure',
       { error: 'rate_limit' },

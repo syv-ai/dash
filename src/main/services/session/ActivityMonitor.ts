@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'util';
 import { broadcast } from '@main/utils/broadcast';
 import type { ActivityState, ActivityInfo, ToolActivity, ActivityError } from '@shared/activity';
 import type { SessionPermissionMode } from '@shared/types';
+import type { HookToolCall } from '@main/services/claude';
 import type { SupervisorActivity } from './supervisorSession';
 
 /** When a task's session last spoke, and since when it waits; epoch ms, null when not known. */
@@ -13,15 +14,8 @@ export interface ActivityTiming {
   waitingSince: number | null;
 }
 
-/** A tool call as a hook names it; `agentId` for a subagent's. */
-interface ToolCall {
-  toolName: string;
-  toolInput?: Record<string, unknown>;
-  agentId?: string;
-}
-
 /** A permission prompt up on the task, with the label it shows while it waits. */
-interface OpenPrompt extends ToolCall {
+interface OpenPrompt extends HookToolCall {
   tool: ToolActivity;
 }
 
@@ -30,7 +24,7 @@ interface OpenPrompt extends ToolCall {
  * `tool_use_id`, so the call is known by its tool, input and agent: two
  * identical calls in one batch are one prompt each, and either end answers one.
  */
-function sameCall(a: ToolCall, b: ToolCall): boolean {
+function sameCall(a: HookToolCall, b: HookToolCall): boolean {
   return (
     a.toolName === b.toolName &&
     a.agentId === b.agentId &&
@@ -442,7 +436,7 @@ class ActivityMonitorImpl {
    */
   openPermissionPrompt(
     ptyId: string,
-    call: ToolCall,
+    call: HookToolCall,
     { answersReported }: { answersReported: boolean },
   ): void {
     const a = this.activities.get(ptyId);
@@ -594,7 +588,7 @@ class ActivityMonitorImpl {
    * approved and ran. Another call's end (a parallel one, live) leaves the
    * wait and its label.
    */
-  setToolEnd(ptyId: string, call: ToolCall): void {
+  setToolEnd(ptyId: string, call: HookToolCall): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
     this.noteHook(a, call.agentId);

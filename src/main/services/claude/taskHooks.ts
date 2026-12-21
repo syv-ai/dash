@@ -113,7 +113,9 @@ export function buildTaskHooks(taskId: string): TaskHooks {
   // PostToolBatch is the only hook a deny with feedback fires, so only a
   // session with it may hold a wait through another call's start. Its
   // PermissionRequest says so itself: a running job keeps the settings it
-  // started on through a Dash upgrade or a Claude Code update.
+  // started on through a Dash upgrade or a Claude Code update. 2.1.328 is
+  // the first changelog entry that names the hook, not the release that
+  // added it, so the gate errs late.
   const answersReported = isClaudeVersionAtLeast(2, 1, 328);
 
   return {
@@ -135,7 +137,7 @@ export function buildTaskHooks(taskId: string): TaskHooks {
         ? { PostToolBatch: [{ matcher: '', hooks: [hook('tool-batch', true)] }] }
         : {}),
       // The main turn ended on an interrupt, a denied prompt among them
-      // (no Stop follows). Claude Code runs it in step whatever `async` says.
+      // (no Stop follows). The next prompt can be sent while it runs.
       ...(isClaudeVersionAtLeast(2, 1, 335)
         ? { Interrupt: [{ matcher: '', hooks: [hook('interrupt')] }] }
         : {}),

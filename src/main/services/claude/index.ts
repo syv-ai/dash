@@ -39,6 +39,7 @@ export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
+export type { HookToolCall } from './hookPorts';
 export { removeLegacyFolderHooks } from './legacyFolderHooks';
 export { preGrantsProjectMcp } from './projectMcpGrant';
 export { buildTaskHooks, taskContextHook } from './taskHooks';

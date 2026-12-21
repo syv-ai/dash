@@ -179,11 +179,14 @@ class HookServerImpl {
     );
   }
 
-  /** A call ended, done or failed: an AskUserQuestion's end is its answer. */
+  /**
+   * A call ended, done or failed: an AskUserQuestion's end is its answer,
+   * unless an interrupt failed it, which ends the turn rather than answers.
+   */
   private endTool(ptyId: string, payload: Record<string, unknown>): void {
     const call = toolCallOf(payload);
-    if (call.toolName === 'AskUserQuestion') this.ports.activity.setBusy(ptyId);
-    else this.ports.activity.setToolEnd(ptyId, call);
+    if (call.toolName !== 'AskUserQuestion') this.ports.activity.setToolEnd(ptyId, call);
+    else if (payload.is_interrupt !== true) this.ports.activity.setBusy(ptyId);
   }
 
   /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */
@@ -291,9 +294,11 @@ class HookServerImpl {
     'tool-failure': ({ ptyId, payload }) => this.endTool(ptyId, payload),
     'tool-batch': ({ ptyId, payload }) =>
       this.ports.activity.endToolBatch(ptyId, hookAgentId(payload)),
-    // `user` also stands for a request that doesn't say who sent it.
-    interrupt: ({ ptyId, payload }) =>
-      this.ports.activity.interruptTurn(ptyId, { byUser: payload.source === 'user' }),
+    interrupt: ({ ptyId, payload }) => {
+      if (isSubagentHook(payload)) this.ports.activity.noteSubagentHook(ptyId);
+      // `user` also stands for a request that doesn't say who sent it.
+      else this.ports.activity.interruptTurn(ptyId, { byUser: payload.source === 'user' });
+    },
     'stop-failure': ({ ptyId, payload }) => {
       this.logLimitEvent(ptyId, payload);
       const error = stopFailureError(payload);
