@@ -88,6 +88,16 @@ function assertNotOrchestrator(what: { taskId: string } | { projectId: string })
   }
 }
 
+/**
+ * The orchestrator's project holds its one task, made at boot
+ * (ensureOrchestratorTask): it takes no other, created or adopted.
+ */
+function assertTakesTasks(projectId: string): void {
+  if (isOrchestratorProject(projectId)) {
+    throw new IpcError("Dash's orchestrator's project holds only the orchestrator", 'VALIDATION');
+  }
+}
+
 /** The line an API-created task's first message starts with. */
 export const UNATTENDED_INSTRUCTION =
   "You were started by an orchestrator and may be running unattended. Don't use AskUserQuestion; state your assumptions and continue. Messages may reach you from an orchestrator through Dash, headed [Message from … via Dash …]: your last message of the turn one starts is read as your reply, so answer there; no need to SendMessage.";
@@ -113,11 +123,8 @@ export async function createTask(
 ): Promise<CreateTaskResult> {
   const project = databaseService.getProject(input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
+  if (opts.source !== 'builtin') assertTakesTasks(project.id);
   if (isOrchestratorProject(project.id)) {
-    // Its one task is made at boot (ensureOrchestratorTask); the project takes no other.
-    if (opts.source !== 'builtin') {
-      throw new IpcError("Dash's orchestrator's project holds only the orchestrator", 'VALIDATION');
-    }
     const refusal = orchestratorRefusal(input);
     if (refusal) throw new IpcError(refusal, 'VALIDATION');
   }
@@ -402,6 +409,7 @@ export function restoreProject(projectId: string): void {
  * a linked worktree of its repository (its git dir isn't the common one).
  */
 export async function adoptSession(projectId: string, jobId: string): Promise<StoredTask> {
+  assertTakesTasks(projectId);
   const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
   if (databaseService.getTaskByJobId(jobId)) {
