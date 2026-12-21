@@ -159,6 +159,7 @@ describe("the new-task dialog's searches", () => {
   });
 
   it('refuse a project on the other forge as UNAVAILABLE, searching neither', async () => {
+    m.cliStatus.mockResolvedValue('signed-out');
     await expect(searchProjectGithubIssues(ado, '')).rejects.toMatchObject({
       code: 'UNAVAILABLE',
     });
@@ -167,6 +168,7 @@ describe("the new-task dialog's searches", () => {
       code: 'UNAVAILABLE',
     });
     expect(m.searchGithubIssues).not.toHaveBeenCalled();
+    expect(m.cliStatus).not.toHaveBeenCalled();
   });
 });
 
