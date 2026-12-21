@@ -1,5 +1,10 @@
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
-import type { IssueComment, IssueDetail, IssueSummary } from '@shared/issues';
+import {
+  ADO_CLOSED_STATES,
+  type IssueComment,
+  type IssueDetail,
+  type IssueSummary,
+} from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
@@ -16,9 +21,6 @@ import { adoChecks } from './prRelevance';
 
 const TIMEOUT_MS = 15_000;
 const API_VERSION = '7.1';
-
-/** The states that end a work item in Azure DevOps' default processes; any other is open. */
-const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
 
 /** How Dash signs its requests to Azure DevOps: the PAT the person saved for
  *  the project, or a token from the Azure CLI's login, asked per request. */

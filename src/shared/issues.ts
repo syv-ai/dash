@@ -4,6 +4,9 @@ export interface IssueRef {
   id: number;
 }
 
+/** The states that end a work item in Azure DevOps' default processes; any other is open. */
+export const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
+
 /** An issue or work item as a list shows it. */
 export interface IssueSummary extends IssueRef {
   title: string;
