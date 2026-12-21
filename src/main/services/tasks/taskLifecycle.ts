@@ -257,6 +257,9 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
+  if (isOrchestratorTask(id) && (patch.dashAccess === false || patch.protected === false)) {
+    throw new IpcError("Dash's orchestrator keeps Dash access and its protection", 'VALIDATION');
+  }
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');
   databaseService.updateTask(id, patch);

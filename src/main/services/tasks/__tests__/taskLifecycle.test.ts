@@ -44,6 +44,9 @@ vi.mock('@main/db/DatabaseService', () => ({
     restoreTask: (id: string) => {
       db.tasks.find((t) => t.id === id)!.archivedAt = null;
     },
+    updateTask: (id: string, patch: Partial<Task>) => {
+      Object.assign(db.tasks.find((t) => t.id === id)!, patch);
+    },
     findFolderOccupant: (projectId: string, path: string, branch: string) =>
       db.tasks.find(
         (t) =>
@@ -169,6 +172,7 @@ import {
   deleteTask,
   restoreTask,
   UNATTENDED_INSTRUCTION,
+  updateTask,
 } from '../taskLifecycle';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
@@ -768,6 +772,13 @@ describe("the orchestrator's rows", () => {
     expect(removeTaskSession).not.toHaveBeenCalled();
     expect(db.tasks.find((t) => t.id === ORCHESTRATOR_TASK_ID)?.archivedAt).toBeNull();
     expect(db.projects.some((p) => p.id === ORCHESTRATOR_PROJECT_ID)).toBe(true);
+  });
+
+  it('refuses to turn its Dash access or protection off, and takes any other change', () => {
+    const kept = "Dash's orchestrator keeps Dash access and its protection";
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { dashAccess: false })).toThrow(kept);
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { protected: false })).toThrow(kept);
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { model: 'opus' })).not.toThrow();
   });
 });
 
