@@ -10,11 +10,11 @@ import { ciLabel, ciSentence } from './labels';
  *  (Overview's folded Checks band, Finish review's Checks row). */
 export function ChecksRollupIcon({
   ci,
-  someRead = false,
+  someRead,
 }: {
   ci: CiState;
   /** Of `unknown`: some checks were read (`ciLabel`). */
-  someRead?: boolean;
+  someRead: boolean;
 }) {
   const { icon } = checkLook(ci);
   const label = ciLabel(ci, someRead);

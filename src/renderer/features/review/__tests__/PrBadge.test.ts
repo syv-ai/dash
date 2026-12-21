@@ -26,7 +26,7 @@ const badge = (ci: PullRequestInfo['ci'], variant?: 'pill' | 'icon' | 'button') 
 describe('a PR whose checks couldn’t be read', () => {
   it('says so in words, in no state’s colour, with no Fix CI', () => {
     const html = row('unknown');
-    expect(html).toContain('open, checks couldn&#x27;t be read');
+    expect(html).toContain('open, checks couldn&#x27;t all be read');
     expect(html).not.toMatch(/state-fail|state-work/);
     expect(html).not.toContain('Fix CI');
   });
@@ -106,7 +106,7 @@ describe('the PR badge’s list', () => {
 
   it('says a PR’s state in words on its card', () => {
     const { html } = cards([listed(4, { ci: 'unknown' })], [listed(4, { ci: 'unknown' })]);
-    expect(html).toContain('open, checks couldn&#x27;t be read');
+    expect(html).toContain('open, checks couldn&#x27;t all be read');
     expect(html).not.toContain('Fix CI');
   });
 });

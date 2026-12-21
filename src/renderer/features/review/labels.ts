@@ -119,8 +119,9 @@ export const mergeVerb = (state: PrState, you = false): string =>
         ? 'want to merge'
         : 'wants to merge';
 
-/** A PR's rolled-up checks, in words; `someRead`: of `unknown`, whether some were read. */
-export function ciLabel(ci: CiState, someRead = false): string {
+/** A PR's rolled-up checks, in words; `someRead`: of `unknown`, whether some were read,
+ *  left out where the rollup alone can't say (a listing's `ci`). */
+export function ciLabel(ci: CiState, someRead?: boolean): string {
   switch (ci) {
     case 'failing':
       return 'checks failing';
@@ -129,12 +130,13 @@ export function ciLabel(ci: CiState, someRead = false): string {
     case 'passing':
       return 'checks passing';
     case 'unknown':
+      if (someRead === undefined) return "checks couldn't all be read";
       return someRead ? "some checks couldn't be read" : "checks couldn't be read";
   }
 }
 
 /** `ciLabel` as a sentence on its own (a tooltip's body, a row of its own). */
-export function ciSentence(ci: CiState, someRead = false): string {
+export function ciSentence(ci: CiState, someRead?: boolean): string {
   const label = ciLabel(ci, someRead);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
