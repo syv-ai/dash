@@ -5,7 +5,9 @@
 // and its terminal; its More menu offers no Archive, Delete or Yolo, Task
 // settings no Yolo, and its Memories shows its memory pane; it is in neither the
 // project tree, the Tasks list nor the palette's tasks; a reload keeps it
-// selected; its setting off takes the row away and deselects it. Through the
+// selected; a project jump from it selects that project's own task, and Open
+// orchestrator selects it again; on the rail its item carries its initials;
+// its setting off takes the row away and deselects it. Through the
 // control API, as its session's dashctl calls it: it lists every fixture project
 // and their tasks and names any of them by --project, while a fixture task with
 // Dash access (the third) still lists only its own. Each call carries the task's
@@ -130,6 +132,7 @@ const sidebarFoot = ({ until }, want) =>
         item: rect(item),
         settings,
         inScroller: !!item.closest('.overflow-y-auto'),
+        caption: item.innerText.trim(),
       };
     }
     const label = [...document.querySelectorAll('[data-row-label]')].find(
@@ -296,11 +299,34 @@ export async function orchestratorUiChecks(ctx) {
   );
   check(kept, 'orchestrator: a reload keeps it selected');
 
+  // A project jump leaves it: the project's task shows under its own project,
+  // never the orchestrator's task under another.
+  await inPage(() => window.__dashSmoke.runCommand('project.jump.2'));
+  const jumped = await until((id) => {
+    const s = window.__dashSmoke.useProjects.getState();
+    const owner = s.tasksByProject[s.activeProjectId]?.find((t) => t.id === s.activeTaskId);
+    return s.activeProjectId && s.activeTaskId !== id && { owned: !!owner };
+  }, taskId);
+  check(
+    jumped?.owned,
+    "orchestrator: a project jump from it selects that project's own task, not it",
+  );
+  await inPage(() => window.__dashSmoke.runCommand('orchestrator.open'));
+  const reopened = await until(
+    (id) => window.__dashSmoke.useProjects.getState().activeTaskId === id,
+    taskId,
+  );
+  check(reopened, 'orchestrator: Open orchestrator selects it again');
+
   await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(true));
   const rail = await sidebarFoot(ctx, 'rail');
   check(
     rail && !rail.inScroller && rail.item.bottom <= rail.settings.top + 1,
     `orchestrator: on the rail, its orb is below the sessions and above the icon buttons (${rail ? `ends ${rail.item.bottom}, Settings at ${rail.settings.top}` : 'none'})`,
+  );
+  check(
+    rail?.caption === 'or',
+    `orchestrator: on the rail, its item carries its initials (${rail?.caption})`,
   );
   await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(false));
 
