@@ -24,9 +24,15 @@ const promptText = (text: string): string => text.replace(/\r\n?/g, '\n').replac
  * bracketed paste on, and a pane that just attached may not have. False (with
  * an error toast) when the session can't be reached, and (with a toast saying
  * so) while it waits on an answer: at a permission prompt the typed keys
- * would answer it, a digit picking an option.
+ * would answer it, a digit picking an option. That toast's "Type anyway"
+ * types it after all, since the waiting state can outlive a prompt already
+ * answered.
  */
-export async function typeIntoTask(taskId: string, text: string): Promise<boolean> {
+export function typeIntoTask(taskId: string, text: string): Promise<boolean> {
+  return type(taskId, text, false);
+}
+
+async function type(taskId: string, text: string, anyway: boolean): Promise<boolean> {
   const task = selectTaskById(useProjects.getState(), taskId);
   useProjects.getState().setActiveTask(taskId);
   const session = await sessionRegistry.whenLive(taskId, SESSION_WAIT_MS);
@@ -35,9 +41,10 @@ export async function typeIntoTask(taskId: string, text: string): Promise<boolea
     return false;
   }
   await new Promise<void>((settle) => clock.after(SETTLE_MS, settle));
-  if (useRuntime.getState().taskActivity[taskId]?.state === 'waiting') {
+  if (!anyway && useRuntime.getState().taskActivity[taskId]?.state === 'waiting') {
     toast.info(`${task?.name ?? 'The task'} is waiting for your answer`, {
       description: 'Answer it in the terminal, then try again.',
+      action: { label: 'Type anyway', onClick: () => void type(taskId, text, true) },
     });
     return false;
   }

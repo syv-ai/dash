@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * A session waiting on an answer gets none of it.
  */
 
+type ToastAction = { label: string; onClick: () => void };
+
 const h = vi.hoisted(() => ({
   writeInput: vi.fn((_text: string) => {}),
   info: vi.fn(),
@@ -73,5 +75,17 @@ describe('typeIntoTask', () => {
     expect(await done).toBe(false);
     expect(h.writeInput).not.toHaveBeenCalled();
     expect(h.info).toHaveBeenCalledWith('The task is waiting for your answer', expect.anything());
+  });
+
+  it('types it anyway from the toast, as the waiting may be over unnoticed', async () => {
+    useRuntime.setState({ taskActivity: { t1: { state: 'waiting', detail: 'Approve Bash' } } });
+    const done = typeIntoTask('t1', 'one\ntwo\x07');
+    await vi.runAllTimersAsync();
+    expect(await done).toBe(false);
+    const [, { action }] = h.info.mock.calls.at(-1)! as [string, { action: ToastAction }];
+    expect(action.label).toBe('Type anyway');
+    action.onClick();
+    await vi.runAllTimersAsync();
+    expect(h.writeInput).toHaveBeenCalledExactlyOnceWith('\x1b[200~one\ntwo\x1b[201~');
   });
 });
