@@ -1,10 +1,9 @@
 import type { PrProvider } from '@shared/pr';
 import type { Project } from '@shared/types';
-import type { AdoAccess } from '@main/services/forge';
+import { AdoTokenUnreadableError, type AdoAccess } from '@main/services/forge';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
-import { AdoTokenUnreadableError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Lookups the resolver needs; `appDeps` binds the app's (databaseService,

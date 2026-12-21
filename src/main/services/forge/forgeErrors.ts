@@ -1,10 +1,7 @@
 import { IpcError } from '@main/utils/errors';
-import {
-  AdoRequestError,
-  AzSignedOutError,
-  isAdoAuthRefusal,
-  type GhCliStatus,
-} from '@main/services/forge';
+import { AdoRequestError } from './adoApi';
+import { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
+import type { GhCliStatus } from './githubCli';
 
 /** Azure DevOps refused the project's PAT (`isAdoAuthRefusal`: expired,
  *  revoked, or without access to the repository). `UNAUTHORIZED` over IPC, so the renderer can offer

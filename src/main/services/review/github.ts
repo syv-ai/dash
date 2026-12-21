@@ -30,10 +30,10 @@ import {
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  githubCliFailure,
   listGithubPullRequests,
 } from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
-import { githubCliFailure } from './forgeErrors';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
 
 const execFileAsync = promisify(execFile);

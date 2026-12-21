@@ -31,6 +31,7 @@ import {
   adoTimelineFailure,
   ciOf,
   isAdoAuthRefusal,
+  adoAuthFailure,
 } from '@main/services/forge';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import type { FailedCheck } from '@main/services/forge';
@@ -43,7 +44,6 @@ import {
   runGit,
 } from '@main/services/git';
 import { adoForkBranchUrl, adoForkHead, fetchAdoForkHead } from './adoFork';
-import { adoAuthFailure } from './forgeErrors';
 import { reviewVerdict } from '@shared/prVerdict';
 import {
   isFileComment,

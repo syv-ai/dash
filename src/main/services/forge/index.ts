@@ -16,7 +16,12 @@ export {
   testAdoConnection,
 } from './adoApi';
 export type { AdoAccess } from './adoApi';
-export { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
+export { isAdoAuthRefusal } from './adoErrors';
+/** @internal Test seam: review's tests tell which refusal a listing read became. */
+export { AzSignedOutError } from './adoErrors';
+export { adoAuthFailure, AdoTokenUnreadableError, githubCliFailure } from './forgeErrors';
+/** @internal Test seam: review's tests tell which refusal a listing read became. */
+export { AdoUnauthorizedError, GithubCliMissingError, GithubSignedOutError } from './forgeErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';
 export { connectionConfigService } from './ConnectionConfigService';

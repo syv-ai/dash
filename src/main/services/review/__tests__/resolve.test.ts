@@ -7,7 +7,7 @@ import {
   UnsupportedForgeError,
   type PrContextDeps,
 } from '../resolve';
-import { AdoTokenUnreadableError } from '../forgeErrors';
+import { AdoTokenUnreadableError } from '@main/services/forge';
 
 const project = (gitRemote: string | null): Project => ({
   id: 'p1',

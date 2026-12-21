@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { PrCheck } from '@shared/pr';
 import timeline from '@main/services/forge/__tests__/fixtures/ado-build-timeline.json';
-import { AdoRequestError } from '@main/services/forge';
+import { AdoRequestError, AdoUnauthorizedError } from '@main/services/forge';
 import { adoBranchPrFrom, adoRowFacts, makeAdoProvider, type AdoDeps } from '../ado';
-import { AdoUnauthorizedError } from '../forgeErrors';
 
 const repo = { organizationUrl: 'https://dev.azure.com/org', project: 'Proj', repository: 'repo' };
 const ctx = {
