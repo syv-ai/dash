@@ -211,11 +211,14 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
 
-- Show Files, History, Agent, Tasks and PRs, Files' scope switch and Split
-  editor are in the palette, with no default chord.
+- Show Overview, Files, Changes, Threads, History, Agent, Tasks, PRs and
+  Details, Files' scope switch and Split editor are in the palette, with no
+  default chord.
 - A view's command shows a collapsed task sidebar narrow, as a click on its
   rail does; none ever expands it. A view with no tab (PRs with no PR, Tasks
-  off GitHub and Azure DevOps, Agent in review mode) leaves the key alone.
+  off GitHub and Azure DevOps, Agent in review mode, Overview and Threads out
+  of it) and Changes without Files' switch (no git, or review mode) leave the
+  key alone.
 - A command a view on screen answers from any pane (the task sidebar's
   views, review mode's) is offered with `useCommandHandlers`, on an element
   the view keeps mounted; a pane's own answer wins over a view's.

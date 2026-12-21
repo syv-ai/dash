@@ -7,7 +7,7 @@ import type { Teardown } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
 import { inspectorCommands } from '../commands';
-import { REVIEW_VIEWS, SIDEBAR_VIEWS, viewOf } from '../sidebarViews';
+import { REVIEW_VIEWS, viewOf } from '../sidebarViews';
 import { useViewKeys } from '../useViewKeys';
 
 describe("review mode's tab row", () => {
@@ -18,12 +18,6 @@ describe("review mode's tab row", () => {
       'Threads',
       'History',
     ]);
-  });
-});
-
-describe('every view', () => {
-  it('has a command, so the app menu and Go to… list it whichever mode shows it', () => {
-    expect(SIDEBAR_VIEWS.filter((v) => !v.place).map((v) => v.id)).toEqual([]);
   });
 });
 

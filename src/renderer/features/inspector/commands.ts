@@ -25,7 +25,6 @@ const CHANGES_PLACE: SidebarPlace = {
 
 /** The views' places, in order, Changes right after Files. */
 const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
-  if (!place) return [];
   const own: SidebarPlace = { label, ...place };
   return id === 'files' ? [own, CHANGES_PLACE] : [own];
 });
@@ -103,8 +102,8 @@ export function viewHandlers(shell: ViewShell): Handlers {
         }
       : undefined;
   const { scope } = shell;
-  const views = SIDEBAR_VIEWS.flatMap(({ id, place }) =>
-    place ? [[place.command, show(id, id === 'files' ? 'all' : undefined)] as const] : [],
+  const views = SIDEBAR_VIEWS.map(
+    ({ id, place }) => [place.command, show(id, id === 'files' ? 'all' : undefined)] as const,
   );
   return {
     ...Object.fromEntries(views),

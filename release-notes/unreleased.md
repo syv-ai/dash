@@ -13,5 +13,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Task sidebar:** Each view has one name in its tab, the Go menu, Go to… and the palette, and is in all of them.
-- **Go to…:** K picks Tasks, each place now taking a letter of its own name.
+- **Task sidebar:** Overview, Threads and Details are in the Go menu and Go to… (O, R, D); the menu says PRs.
+- **Go to…:** K picks Tasks; I no longer does.

@@ -32,7 +32,7 @@ export interface ViewDescriptor {
   /** Whether re-picking it narrow has a first file to expand on; absent: it lists none. */
   firstFile?: (facts: FirstFileFacts) => boolean;
   /** Its command, and the letter that picks it in Go to…. */
-  place?: { command: string; letter: string };
+  place: { command: string; letter: string };
 }
 
 const always = () => true;

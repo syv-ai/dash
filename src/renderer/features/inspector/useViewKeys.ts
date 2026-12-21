@@ -3,9 +3,7 @@ import { DETAILS_PLACE } from './commands';
 import { SIDEBAR_VIEWS, type SidebarView } from './sidebarViews';
 
 const KEYED = [
-  ...SIDEBAR_VIEWS.flatMap(({ id, place }) =>
-    place ? [{ view: id, command: place.command }] : [],
-  ),
+  ...SIDEBAR_VIEWS.map(({ id, place }) => ({ view: id, command: place.command })),
   { view: 'details' as const, command: DETAILS_PLACE.command },
 ];
 const COMMANDS = KEYED.map((k) => k.command);

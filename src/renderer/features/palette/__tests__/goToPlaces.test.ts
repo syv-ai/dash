@@ -116,6 +116,10 @@ describe('Go to…’s places', () => {
     expect(new Set(letters).size).toBe(letters.length);
   });
 
+  it('each have a name that starts with a capital', () => {
+    for (const { label } of goToRows(null)) expect(label[0], label).toMatch(/\p{Lu}/u);
+  });
+
   it('each take the first letter of their name no other place has', () => {
     const rows = goToRows(null);
     for (const { label, letter } of rows) {
