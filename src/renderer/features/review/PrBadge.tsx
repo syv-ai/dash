@@ -47,7 +47,7 @@ interface PrBadgeProps {
 const MUTED = 'text-ink-3';
 
 function stateText(pr: PullRequestInfo): string {
-  return pr.state === 'open' && pr.ci ? `open, ${ciLabel(pr.ci)}` : pr.state;
+  return pr.state === 'open' && pr.ci ? `open, ${ciLabel(pr.ci, null)}` : pr.state;
 }
 
 /** A PR's tooltip: its number and title, then its state and checks, and
@@ -60,7 +60,7 @@ function prTip({ pr, isCurrent, isLinked, fromBranch, linked }: BadgePr): RichTo
     body: pr.title,
     lines: [
       { label: 'State', value: pr.state },
-      ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci) }] : []),
+      ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci, null) }] : []),
       ...(isLinked ? [{ label: 'Linked', value: 'Linked to this task, not from its branch' }] : []),
       ...(count > 1
         ? [

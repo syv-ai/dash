@@ -73,7 +73,7 @@ export async function prsForTask(
   const linked = await linkedPrInfos(links, prs, {
     read: async (numbers) => {
       const { adapter, ctx } = forge();
-      return adapter.list(ctx, { numbers });
+      return adapter.list(ctx, { numbers, checks: true });
     },
     note,
   });

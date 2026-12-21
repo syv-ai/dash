@@ -291,7 +291,7 @@ export interface RelevantPr extends PullRequest {
   deletions: number | null;
   /** Its review threads: unresolved, and all. */
   threads: { open: number; total: number } | null;
-  /** On ADO only in a read by number (`numbers`), its full listing leaving it null. */
+  /** On ADO only where the listing asked for checks (`PrListFilter.checks`), else null. */
   ci: CiState | null;
   /** Where you stand on it; null when the forge couldn't say who you are. */
   viewer: PrViewerInvolvement | null;

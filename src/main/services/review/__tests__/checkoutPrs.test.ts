@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { PullRequestInfo, RelevantPr } from '@shared/pr';
+import type { PrListFilter } from '@main/services/forge';
 import { prsForCheckout, prsForTask, type CheckoutGit } from '../checkoutPrs';
 import type { PrSnapshot, TaskPrLink } from '../taskPrsRepo';
 import type { ForgeProvider } from '../types';
@@ -87,11 +88,14 @@ describe('prsForTask', () => {
   const snap = (state: PrSnapshot['state']): PrSnapshot => ({ title: 'then', url: 'u', state });
   const link = (number: number, snapshot: PrSnapshot | null = null, provider = 'github') =>
     ({ provider, number, snapshot }) as TaskPrLink;
-  /** A forge with these PRs from the branch, and these by number (or failing so). */
+  /** A forge with these PRs from the branch, and these by number (or failing so),
+   *  their checks only when asked for, as ADO's. */
   const taskForge = (from: PullRequestInfo[], byNumber: RelevantPr[] | Error) => {
-    const list = vi.fn(async (_c: unknown, f?: { numbers?: readonly number[] }) => {
+    const list = vi.fn(async (_c: unknown, f?: PrListFilter) => {
       if (byNumber instanceof Error) throw byNumber;
-      return byNumber.filter((p) => f?.numbers?.includes(p.number));
+      return byNumber
+        .filter((p) => f?.numbers?.includes(p.number))
+        .map((p) => (f?.checks ? p : { ...p, ci: null }));
     });
     const prsFrom = vi.fn(async () => from);
     return { forge: vi.fn(() => ({ adapter: { prsFrom, list }, ctx })), list };
@@ -103,7 +107,7 @@ describe('prsForTask', () => {
     const { forge, list } = taskForge([], [listed(4, 'closed'), listed(12, 'open')]);
     const note = vi.fn();
     const got = await prsForTask(ctx.cwd, 'main', [link(4), link(12)], forge, note, git('main'));
-    expect(list).toHaveBeenCalledWith(ctx, { numbers: [4, 12] });
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [4, 12], checks: true });
     expect(got.prs).toEqual([]);
     expect(shown(got.linked)).toEqual([
       [12, 'open', 'PR 12 now', 'passing'],
@@ -174,7 +178,10 @@ describe('prsForTask', () => {
       vi.fn(),
       git('main'),
     );
-    expect(list).toHaveBeenCalledWith(ctx, { numbers: [20, 19, 18, 17, 16, 15, 14, 13, 12, 11] });
+    expect(list).toHaveBeenCalledWith(ctx, {
+      numbers: [20, 19, 18, 17, 16, 15, 14, 13, 12, 11],
+      checks: true,
+    });
     // The oldest open link, past the ten asked, still shows.
     expect(got.linked?.map((p) => p.number)).toContain(10);
     expect(got.linked).toHaveLength(21);
@@ -184,7 +191,10 @@ describe('prsForTask', () => {
     const { forge, list } = taskForge([], []);
     const read = Array.from({ length: 10 }, (_, i) => link(20 - i, snap('open')));
     await prsForTask(ctx.cwd, 'main', [...read, link(3)], forge, vi.fn(), git('main'));
-    expect(list).toHaveBeenCalledWith(ctx, { numbers: [3, 20, 19, 18, 17, 16, 15, 14, 13, 12] });
+    expect(list).toHaveBeenCalledWith(ctx, {
+      numbers: [3, 20, 19, 18, 17, 16, 15, 14, 13, 12],
+      checks: true,
+    });
   });
 
   it("answers a link the forge doesn't know from its snapshot, or leaves it out with none", async () => {
@@ -233,7 +243,7 @@ describe('prsForTask', () => {
   it("lists the branch's own first and never asks about a link among them", async () => {
     const { forge, list } = taskForge([pr(5, 'open')], [listed(8, 'open')]);
     const got = await prsForTask(ctx.cwd, 'main', [link(5), link(8)], forge, vi.fn(), git('f'));
-    expect(list).toHaveBeenCalledWith(ctx, { numbers: [8] });
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [8], checks: true });
     expect(got.prs.map((p) => p.number)).toEqual([5]);
     expect(got.linked?.map((p) => p.number)).toEqual([8]);
   });

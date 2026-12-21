@@ -952,9 +952,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const rowFactsCache = new Map<string, { at: number; facts: Promise<Partial<RelevantPr>> }>();
 
   /** What ADO's PR list leaves out of a row, a few calls per PR; whatever
-   *  can't be read stays null. Its checks only `withChecks`: they cost a read
-   *  of their own that only a linked PR's badge shows. Reused for a minute per
-   *  PR and head. */
+   *  can't be read stays null. Its checks only `withChecks` (the caller's
+   *  `PrListFilter.checks`), as they cost a read of their own. Reused for a
+   *  minute per PR and head; a row read with its checks answers one without. */
   const rowFacts = (
     ctx: PrContext,
     pr: RawPr,
@@ -963,9 +963,14 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     const ado = adoOf(ctx);
     const id = pr.pullRequestId ?? 0;
     const head = pr.lastMergeSourceCommit?.commitId ?? '';
-    const key = `${ado.organizationUrl}|${ado.repository}|${id}|${head}|${withChecks}`;
-    const hit = rowFactsCache.get(key);
-    if (hit && Date.now() - hit.at < ROW_FACTS_TTL_MS) return hit.facts;
+    const row = `${ado.organizationUrl}|${ado.repository}|${id}|${head}`;
+    const cached = (k: string) => {
+      const hit = rowFactsCache.get(k);
+      return hit && Date.now() - hit.at < ROW_FACTS_TTL_MS ? hit.facts : null;
+    };
+    const key = withChecks ? `${row}|checks` : row;
+    const hit = cached(`${row}|checks`) ?? cached(key);
+    if (hit) return hit;
     const facts = (async (): Promise<Partial<RelevantPr>> => {
       const at = `${repoPath(ado)}/pullRequests/${id}`;
       const [threads, checks, issues, lines, commits] = await Promise.allSettled([
@@ -1073,8 +1078,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     commitAuthorUrl: async () => null,
 
     /** The listing (or the PRs `filter.numbers` names), with the row facts
-     *  ADO's list leaves out (see `rowFacts`) filled in for its newest PRs;
-     *  checks only for PRs by number. */
+     *  ADO's list leaves out (see `rowFacts`) filled in for its newest PRs. */
     async list(ctx, filter) {
       const ado = adoOf(ctx);
       const [raw, me] = await Promise.all([
@@ -1098,7 +1102,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const facts = new Map<number, Partial<RelevantPr>>();
       for (let i = 0; i < newest.length; i += ROW_FACTS_CONCURRENCY) {
         const batch = newest.slice(i, i + ROW_FACTS_CONCURRENCY);
-        const got = await Promise.all(batch.map((n) => rowFacts(ctx, n.raw, !!filter?.numbers)));
+        const got = await Promise.all(batch.map((n) => rowFacts(ctx, n.raw, !!filter?.checks)));
         batch.forEach((n, j) => facts.set(n.row.number, got[j]!));
       }
       return rows.map((row) => ({ ...row, ...facts.get(row.number) }));
