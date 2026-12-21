@@ -16,8 +16,11 @@ export type CreatedPr = { pr: PrRef } | { url: string };
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
 /** Where a command starts: the line's start, or after `&&`, `||`, `;`, `|`,
- *  a newline or `(`, then any `NAME=value` env assignments. */
-const SEGMENT_START = String.raw`(?:^|&&|\|\||[;|\n(])\s*(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)*`;
+ *  a newline or `(`, then any `NAME=value` env assignments on its line. A
+ *  value's three forms exclude each other, so a long run of assignments (a
+ *  heredoc writing a `.env`) is matched one way only: with a quoted value
+ *  also matching as a bare one, the search backtracked exponentially. */
+const SEGMENT_START = String.raw`(?:^|&&|\|\||[;|\n(])\s*(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|[^\s'"]\S*)?[ \t]+)*`;
 
 /** Global flags between a CLI and its command (`gh -R o/r`, `az --only-show-errors`). */
 const flags = (next: string) =>
@@ -39,7 +42,9 @@ function openers(call: ToolCall): Set<'gh' | 'az'> {
   const found = new Set<'gh' | 'az'>();
   if (!SHELL_TOOLS.has(call.name) || typeof command !== 'string') return found;
   for (const [, opener, rest] of command.matchAll(OPENS_PR)) {
-    if (!/(?:^|\s)--dry-run\b/.test(rest ?? '')) found.add(opener!.startsWith('gh') ? 'gh' : 'az');
+    // Its own flag, not the words in a quoted title or body.
+    const unquoted = (rest ?? '').replace(/'[^']*'|"[^"]*"/g, '');
+    if (!/(?:^|\s)--dry-run\b/.test(unquoted)) found.add(opener!.startsWith('gh') ? 'gh' : 'az');
   }
   return found;
 }

@@ -113,6 +113,41 @@ describe('prsForTask', () => {
     expect(note.mock.calls[0]![0].map((p: RelevantPr) => p.number)).toEqual([4, 12]);
   });
 
+  it('writes only the snapshots the forge moved', async () => {
+    const { forge } = taskForge([], [listed(4, 'open'), listed(12, 'open')]);
+    const note = vi.fn();
+    const same: PrSnapshot = { title: 'PR 4 now', url: 'u4', state: 'open' };
+    await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(4, same), link(12, snap('open'))],
+      forge,
+      note,
+      git('main'),
+    );
+    expect(note.mock.calls.map(([prs]) => prs.map((p: RelevantPr) => p.number))).toEqual([[12]]);
+    note.mockClear();
+    await prsForTask(ctx.cwd, 'main', [link(4, same)], forge, note, git('main'));
+    expect(note).not.toHaveBeenCalled();
+  });
+
+  it("answers the branch's PRs and the last-read links when a snapshot can't be written", async () => {
+    const { forge } = taskForge([pr(5, 'open')], [listed(4, 'closed')]);
+    const note = vi.fn(() => {
+      throw new Error('SQLITE_BUSY');
+    });
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(4, snap('open'))],
+      forge,
+      note,
+      git('feature'),
+    );
+    expect(got.prs.map((p) => p.number)).toEqual([5]);
+    expect(shown(got.linked)).toEqual([[4, 'open', 'then', null]]);
+  });
+
   it('answers a merged link from its snapshot without asking the forge', async () => {
     const { forge, list } = taskForge([], [listed(4, 'merged')]);
     const got = await prsForTask(

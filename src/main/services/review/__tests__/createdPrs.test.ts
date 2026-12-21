@@ -221,6 +221,19 @@ describe('createdPrs', () => {
     expect(createdPrs(call, remote || null).map((c) => ('pr' in c ? c.pr : c.url))).toEqual(want);
   });
 
+  it('reads a long run of quoted assignments in linear time', () => {
+    const env = Array.from({ length: 400 }, (_, i) => `VAR_${i}="value ${i}"`).join('\n');
+    const started = performance.now();
+    expect(opensPr(bash(`cat > .env <<'EOF'\n${env}\nEOF`, ''))).toBe(false);
+    expect(opensPr(bash(`${env.split('\n').join(' ')} gh pr create --fill`, ''))).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('takes --dry-run as the flag only, not as words in a quoted title', () => {
+    expect(opensPr(bash('gh pr create --title "try --dry-run later" --fill', ''))).toBe(true);
+    expect(opensPr(bash("gh pr create --title 'x' --dry-run", ''))).toBe(false);
+  });
+
   it('tells a call that opens a PR, cheaply, before anything is looked up', () => {
     expect(opensPr(bash('cd x; gh pr create', ''))).toBe(true);
     expect(opensPr(bash('(az repos pr create -s feat)', ''))).toBe(true);

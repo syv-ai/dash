@@ -27,18 +27,24 @@ function linksToAsk(links: readonly TaskPrLink[], own: readonly PrRef[]): TaskPr
   return [...neverRead, ...unmerged.filter((l) => l.snapshot)].slice(0, LINKS_ASKED);
 }
 
-/** The forge's answer for `asked`, its snapshots kept; null when it failed. */
+const sameSnapshot = (link: TaskPrLink, pr: RelevantPr) =>
+  !!link.snapshot &&
+  link.snapshot.title === pr.title &&
+  link.snapshot.url === pr.url &&
+  link.snapshot.state === pr.state;
+
+/** The forge's answer for `asked`, the snapshots it moved kept; null when it
+ *  failed. A snapshot that can't be written is only a read to make again. */
 async function freshPrs(asked: readonly TaskPrLink[], reads: LinkedPrReads) {
   if (asked.length === 0) return [];
-  let found: RelevantPr[];
   try {
-    found = await reads.read(asked.map((l) => l.number));
+    const fresh = (await reads.read(asked.map((l) => l.number))).filter((p) => among(asked, p));
+    const moved = fresh.filter((p) => !asked.some((l) => samePr(l, p) && sameSnapshot(l, p)));
+    if (moved.length > 0) reads.note(moved);
+    return fresh;
   } catch {
     return null;
   }
-  const fresh = found.filter((p) => among(asked, p));
-  reads.note(fresh);
-  return fresh;
 }
 
 /** A forge's PR as the badge's PR. */
