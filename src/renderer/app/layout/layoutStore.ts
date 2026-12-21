@@ -846,10 +846,12 @@ export function createLayout() {
       // `AppShell` mounts the task sidebar on exactly this condition (`shown`).
       // Flipped back before React rendered the first flip, the set doesn't
       // change: a note kept would be applied, stale, at a later one. A flip
-      // with the same selection is its task's list arriving (a launch renders
-      // the shell before main hands over the tasks of the task it restores):
-      // the library's layout for the set is the person's own, and the one
-      // shown till then was never theirs this run.
+      // with the same selection is its task's list arriving. At launch, the
+      // case this is for, the shell renders before main hands over the tasks
+      // of the task it restores: the library's layout for the set is the
+      // person's own, and the one shown till then was none of theirs. (A task
+      // selected before its project's list loads lands the same way, and its
+      // set keeps the library's layout too.)
       add(
         onSelect(
           useProjects,

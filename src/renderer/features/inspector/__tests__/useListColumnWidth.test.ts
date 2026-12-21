@@ -110,12 +110,16 @@ async function splitColumn(mode: Mode = 'normal') {
   await vi.advanceTimersByTimeAsync(20);
   return {
     panel,
-    /** The mode changes: React hands the element to the mode's callback. */
+    /** The mode changes: React hands the element over again only to a
+     *  callback that changed. */
     async enter(next: Mode) {
       mode = next;
-      rendered.columnRef(null);
+      const before = rendered.columnRef;
       rendered = column.render(props());
-      rendered.columnRef({} as HTMLDivElement);
+      if (rendered.columnRef !== before) {
+        before(null);
+        rendered.columnRef({} as HTMLDivElement);
+      }
       await vi.advanceTimersByTimeAsync(20);
     },
     rerender: () => (rendered = column.render(props())),

@@ -52,6 +52,11 @@ export function useListColumnWidth({
   // it another. The motion's width arrives with the render that splits and wins.
   const plannedPctRef = useRef(plannedPct);
   plannedPctRef.current = plannedPct;
+  // Read in the column's frame, not a dependency of its callback: a caller's
+  // inline function would hand React a new ref each render, and each would
+  // resize the column again, over a drag in progress.
+  const plannedOverRef = useRef(onPlannedWidthOver);
+  plannedOverRef.current = onPlannedWidthOver;
   const [splitAt, setSplitAt] = useState<number | null>(null);
   const width = plannedPct ?? splitAt ?? loadListWidth(mode);
   if (!split && splitAt !== null) setSplitAt(null);
@@ -72,10 +77,10 @@ export function useListColumnWidth({
         const planned = plannedPctRef.current;
         const pct = planned ?? loadListWidth(mode);
         if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
-        if (planned !== undefined) onPlannedWidthOver?.();
+        if (planned !== undefined) plannedOverRef.current?.();
       });
     },
-    [mode, panelRef, onPlannedWidthOver],
+    [mode, panelRef],
   );
 
   return {

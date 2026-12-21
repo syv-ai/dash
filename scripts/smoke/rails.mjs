@@ -123,6 +123,11 @@ export async function railChecks({ send, inPage, check }) {
   const stored = await run(
     `return Object.fromEntries(${JSON.stringify(STORED)}.map((k) => [k, localStorage.getItem(k)]));`,
   );
+  // The task the walk is on: the checks through the overview leave it.
+  const onTask = await run(`
+    const { activeProjectId: projectId, activeTaskId: taskId } = window.__dashSmoke.useProjects.getState();
+    return { projectId, taskId };
+  `);
   try {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
@@ -131,7 +136,14 @@ export async function railChecks({ send, inPage, check }) {
     await foldedByWidthThroughOverview();
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
-    // Whatever failed above, the walk after gets the layout it had.
+    // Whatever failed above, the walk after gets the task and the layout it had.
+    await run(`
+      const { useProjects } = window.__dashSmoke;
+      if (!useProjects.getState().activeTaskId) {
+        useProjects.getState().selectTask(${JSON.stringify(onTask.projectId)}, ${JSON.stringify(onTask.taskId)});
+        await wait(1500);
+      }
+    `);
     await run(restoreLayout);
     await run(`
       for (const [k, v] of Object.entries(${JSON.stringify(stored)})) {
