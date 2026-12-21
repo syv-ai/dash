@@ -267,7 +267,13 @@ export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<Azu
   const result = (await adoRequest(
     config,
     `${adoProjectSegment(config)}/_apis/wit/workitems?ids=${id}&$expand=relations`,
-  )) as { value: RawWorkItem[] };
+  ).catch((err: unknown) => {
+    // Its answer for an id it has no item for.
+    if (err instanceof AdoRequestError && err.status === 404) {
+      throw new IpcError(`Work item ${id} not found`, 'NOT_FOUND');
+    }
+    throw err;
+  })) as { value: RawWorkItem[] };
   const raw = result.value[0];
   // An id is the organization's, whatever project the route names: one of
   // another project's items is no more this project's than a missing one.

@@ -142,6 +142,23 @@ describe('registerTaskIpc', () => {
     );
   });
 
+  it('task:create links nothing when main left out every work item', async () => {
+    const sent = { provider: 'ado', id: 9, title: 'Story', url: 'u', type: 'Task', state: 'New' };
+    const input = {
+      kind: 'in-place-no-git',
+      projectId: 'p1',
+      name: 'Fix it',
+      permissionMode: 'default',
+      model: 'opus',
+      linkedItems: [sent],
+    };
+    mocks.getProjects.mockReturnValue([{ id: 'p1', path: '/r', gitRemote: null }]);
+    mocks.readLinkedItems.mockResolvedValue({ items: [], unread: [], refused: [9] });
+    mocks.create.mockResolvedValue(created);
+    await invoke('task:create', input);
+    expect(mocks.create.mock.calls[0]![0].linkedItems).toBeUndefined();
+  });
+
   it('task:delete rejects a malformed argument', async () => {
     expect(await invoke('task:delete', 42)).toMatchObject(validation);
     expect(await invoke('task:delete', 't1', { deleteWorktreeDir: 'yes' })).toMatchObject(

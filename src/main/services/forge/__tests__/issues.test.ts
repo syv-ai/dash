@@ -205,6 +205,21 @@ describe('readLinkedItems', () => {
     });
   });
 
+  it('fails on a credential to fix, with its reason, linking nothing', async () => {
+    const sent = {
+      provider: 'ado' as const,
+      id: 4,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    m.getAdoWorkItem.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
+    await expect(readLinkedItems(ado, [sent])).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    m.access.mockReturnValue(null);
+    await expect(readLinkedItems(ado, [sent])).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
   it("leaves out a work item that isn't the project's, linking the rest", async () => {
     const sent = {
       provider: 'ado' as const,

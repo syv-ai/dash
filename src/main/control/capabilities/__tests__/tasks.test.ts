@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
-import type { CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
+import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -141,6 +141,11 @@ beforeEach(() => {
       url: `https://dev.azure.com/acme/app/_workitems/edit/${id}`,
       type: 'Bug',
       state: 'New',
+    })),
+    readLinkedItems: vi.fn(async (_projectId: string, items: LinkedItem[]) => ({
+      items: items.map((i) => (i.provider === 'ado' ? { ...i, title: `Item ${i.id}` } : i)),
+      unread: [],
+      refused: [],
     })),
     linkItems: vi.fn(async (taskId: string) => tasks.find((t) => t.id === taskId)!),
     updateTask: vi.fn((id: string, patch: TaskPatch) => {
@@ -974,19 +979,45 @@ describe('tasks.wake', () => {
 });
 
 describe('linking issues and work items', () => {
-  it('tasks.create passes the fetched issue and work item through as linkedItems', async () => {
-    await registry.call(orch, 'tasks.create', {
+  it('tasks.create links the fetched issue and the work item as the dialog does', async () => {
+    const result = await registry.call(orch, 'tasks.create', {
       projectId: 'pA',
       name: 'x',
       issue: '#12',
       workItem: 7,
     });
     expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 12);
-    expect(deps.getAdoWorkItem).toHaveBeenCalledWith('pA', 7);
-    expect(deps.createTask.mock.calls[0]![0].linkedItems).toEqual([
+    expect(deps.readLinkedItems).toHaveBeenCalledWith('pA', [
       expect.objectContaining({ provider: 'github', id: 12 }),
       expect.objectContaining({ provider: 'ado', id: 7 }),
     ]);
+    expect(deps.createTask.mock.calls[0]![0].linkedItems).toEqual([
+      expect.objectContaining({ provider: 'github', id: 12 }),
+      expect.objectContaining({ provider: 'ado', id: 7, title: 'Item 7' }),
+    ]);
+    expect(result).toMatchObject({ unreadWorkItems: [], leftOutWorkItems: [] });
+  });
+
+  it("tasks.create names the work item it couldn't read, and the one it left out, linking none of the latter", async () => {
+    deps.readLinkedItems.mockResolvedValueOnce({ items: [], unread: [], refused: [7] });
+    expect(
+      await registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', workItem: 7 }),
+    ).toMatchObject({ unreadWorkItems: [], leftOutWorkItems: [7] });
+    expect(deps.createTask.mock.calls[0]![0].linkedItems).toBeUndefined();
+    const unread = { provider: 'ado', id: 8, title: 'Work item 8', url: '', textUnread: true };
+    deps.readLinkedItems.mockResolvedValueOnce({ items: [unread], unread: [8], refused: [] });
+    expect(
+      await registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'y', workItem: 8 }),
+    ).toMatchObject({ unreadWorkItems: [8], leftOutWorkItems: [] });
+    expect(deps.createTask.mock.calls[1]![0].linkedItems).toEqual([unread]);
+  });
+
+  it('tasks.create fails on a connection to fix, with its reason, creating nothing', async () => {
+    deps.readLinkedItems.mockRejectedValueOnce(new IpcError('token refused', 'UNAUTHORIZED'));
+    await expect(
+      registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', workItem: 7 }),
+    ).rejects.toMatchObject({ message: 'work item 7: token refused' });
+    expect(deps.createTask).not.toHaveBeenCalled();
   });
 
   it('tasks.create without links passes no linkedItems', async () => {

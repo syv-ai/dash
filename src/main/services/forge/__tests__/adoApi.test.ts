@@ -184,6 +184,11 @@ describe('Azure DevOps work items', () => {
     expect((await getAdoWorkItem({ ...config, project: 'my%20proj' }, 8)).title).toBe('Ours');
   });
 
+  it('answers a work item Azure DevOps has not as NOT_FOUND', async () => {
+    serve({});
+    await expect(getAdoWorkItem(config, 404)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('reads a work item for a connection that names its project by GUID', async () => {
     const guid = '6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c';
     serve({ [`${guid}/_apis/wit/workitems?ids=9&`]: { value: [workItem(9, 'By id')] } });
@@ -340,7 +345,7 @@ describe('Azure DevOps work items', () => {
       ...workItem(5, 'Md'),
       multilineFieldsFormat: { 'System.Description': 'markdown' },
     };
-    Object.assign(item.fields, { 'System.Description': 'a\u202eb\u200bc\u0007d\u{E0041}e' });
+    Object.assign(item.fields, { 'System.Description': 'a\u202eb\u200bc\u0007d\u2060e' });
     serve({ 'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] } });
     expect((await getAdoWorkItem(config, 5)).description).toBe('abcde');
   });

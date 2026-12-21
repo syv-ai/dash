@@ -40,7 +40,7 @@ const icon = { size: 14, strokeWidth: 1.8 } as const;
 export interface IssueCardActions {
   reference: () => void;
   addToPrompt: () => void;
-  /** Absent once the item is linked. */
+  /** Absent once the item is linked with its text. */
   link?: () => void;
 }
 

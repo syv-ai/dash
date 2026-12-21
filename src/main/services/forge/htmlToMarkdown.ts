@@ -47,12 +47,13 @@ const BLOCK =
 
 /**
  * Bidi embeddings, overrides and isolates, the Arabic letter mark, the
- * zero-width space, the word joiner and invisible operators, the BOM and the
- * tag characters: each can make text read as other than it is. The zero-width
- * joiners and the direction marks (U+200C–200F) stay, as emoji sequences,
- * Persian, Indic scripts and mixed-direction text need them.
+ * zero-width space, the word joiner and invisible operators, and the BOM:
+ * each can make text read as other than it is. The zero-width joiners and the
+ * direction marks (U+200C–200F) stay, as emoji sequences, Persian, Indic
+ * scripts and mixed-direction text need them, and so do the tag characters,
+ * which a subdivision's flag is made of.
  */
-const UNSEEN = /[\u061c\u200b\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+const UNSEEN = /[\u061c\u200b\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 
 /**
  * Azure DevOps' rich text (a work item's fields, its comments) as Markdown:

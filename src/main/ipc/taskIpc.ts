@@ -19,8 +19,9 @@ export function registerTaskIpc(): void {
       const { items, unread, refused } = linkedItems
         ? await readLinkedItems(knownProject({ id: projectId }), linkedItems)
         : { items: undefined, unread: [], refused: [] };
+      // None left: stored as a task without links, not as an empty list.
       const created = await createTask(
-        { ...input, linkedItems: items },
+        { ...input, linkedItems: items?.length ? items : undefined },
         { startSession: false, source: 'ui' },
       );
       return { ...created, unread, refused };

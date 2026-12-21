@@ -62,9 +62,14 @@ describe('adoTextAsMarkdown on HTML', () => {
     expect(htmlToMarkdown('<div><br></div>')).toBe('');
   });
 
-  it('drops control, bidi, zero-width, invisible and tag characters', () => {
+  it('drops control, bidi, zero-width and invisible characters', () => {
     expect(htmlToMarkdown('<p>a\u202eb\u200bc&#7;d\u2066e\ufeff</p>')).toBe('abcde');
-    expect(htmlToMarkdown('<p>a\u061cb\u2060c\u2064d&#xE0041;e\u{E007F}</p>')).toBe('abcde');
+    expect(htmlToMarkdown('<p>a\u061cb\u2060c\u2064de</p>')).toBe('abcde');
+  });
+
+  it('keeps the tag characters a subdivision flag is made of', () => {
+    const scotland = '🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+    expect(htmlToMarkdown(`<p>${scotland}</p>`)).toBe(scotland);
   });
 
   it('keeps the joiners and direction marks emoji, Persian, Indic and mixed-direction text need', () => {

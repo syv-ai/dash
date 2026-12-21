@@ -8,6 +8,7 @@ import type {
   LinkedAdoWorkItem,
   LinkedGithubIssue,
   LinkedItem,
+  LinkedItemsShortfall,
   PermissionMode,
   Project,
   StoredTask,
@@ -23,7 +24,7 @@ import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
-import { githubSlug } from '@shared/urls';
+import { githubSlug, parseAdoRemote } from '@shared/urls';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import type { LiveSession, messageAddress } from '@main/services/claude';
 import type {
@@ -96,6 +97,13 @@ export interface TaskCapabilityDeps {
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
   /** Null when the project isn't on Azure DevOps; throws when its connection can't be used. */
   getAdoWorkItem(projectId: string, id: number): Promise<LinkedAdoWorkItem | null>;
+  /** `items` as the New Task dialog links them (readLinkedItems): each work item read again,
+   *  linked without its text where that fails, left out where it isn't the project's;
+   *  rejects on a connection to fix. */
+  readLinkedItems(
+    projectId: string,
+    items: LinkedItem[],
+  ): Promise<{ items: LinkedItem[] } & LinkedItemsShortfall>;
   /** linkTaskItems: store, add to the context, comment the branch. */
   linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;
   /** The inbox a session in the task's folder reported on that socket (taskInbox.ts); undefined when none did. */
@@ -390,6 +398,15 @@ const linkInputs = {
     ),
 };
 
+/** A work item by its id alone, as `--work-item` names it: what links when Azure DevOps can't answer for it. */
+function workItemRef(project: Project, id: number): LinkedAdoWorkItem {
+  const ado = project.gitRemote ? parseAdoRemote(project.gitRemote) : null;
+  const url = ado
+    ? `${ado.organizationUrl}/${encodeURIComponent(ado.project)}/_workitems/edit/${id}`
+    : '';
+  return { provider: 'ado', id, title: `Work item ${id}`, url, type: '', state: '' };
+}
+
 /** `123`, `#123` or the issue's github.com URL, which must be the project's repository. */
 export function issueNumber(ref: string | number, project: Project): number {
   const s = String(ref).trim();
@@ -453,20 +470,22 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     if (!task) throw new ControlError(404, 'task not found');
     return task;
   };
+  /** The GitHub issue `--issue` names, as the task dialog stores it. */
+  const fetchIssue = async (project: Project, issue: string | number): Promise<LinkedItem> => {
+    const n = issueNumber(issue, project);
+    try {
+      return await deps.getGithubIssue(project.path, n);
+    } catch (err) {
+      throw new ControlError(404, `issue #${n}: ${reasonOf(err)}`);
+    }
+  };
   /** Fetch what `--issue` / `--work-item` name, as the task dialog stores them. */
   const fetchLinkedItems = async (
     project: Project,
     input: { issue?: string | number; workItem?: number },
   ): Promise<LinkedItem[]> => {
     const items: LinkedItem[] = [];
-    if (input.issue !== undefined) {
-      const n = issueNumber(input.issue, project);
-      try {
-        items.push(await deps.getGithubIssue(project.path, n));
-      } catch (err) {
-        throw new ControlError(404, `issue #${n}: ${reasonOf(err)}`);
-      }
-    }
+    if (input.issue !== undefined) items.push(await fetchIssue(project, input.issue));
     if (input.workItem !== undefined) {
       let wi: LinkedAdoWorkItem | null;
       try {
@@ -521,7 +540,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.create',
       summary:
-        "Create a Dash task (by default a new git worktree on a new branch) and start its Claude Code session with the prompt. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. Returns the task and session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first. bypassPermissions is not allowed.",
+        "Create a Dash task (by default a new git worktree on a new branch) and start its Claude Code session with the prompt. A linked issue or work item goes into the task's context and gets a comment naming the task's branch, as in Dash's New Task dialog; a new branch pushed with pushRemote is also linked on the GitHub issue. A work item Azure DevOps can't answer for (an outage, a timeout) is linked by its id alone, without its text, and one that isn't the project's is left out; a connection to fix (a token, an az login) fails the create. Returns the task, session: 'started', or 'needs-trust' when a person must accept Claude Code's trust prompt for the folder in Dash first, and the ids of the work items linked without their text (unreadWorkItems) and left out (leftOutWorkItems); `dashctl tasks link` links one again once Azure DevOps answers. bypassPermissions is not allowed.",
       input: z.object({
         projectId: z
           .string()
@@ -661,10 +680,29 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           }
         }
 
-        const linkedItems = await fetchLinkedItems(project, input);
-        if (linkedItems.length > 0) createInput = { ...createInput, linkedItems };
+        const picked: LinkedItem[] = [];
+        if (input.issue !== undefined) picked.push(await fetchIssue(project, input.issue));
+        if (input.workItem !== undefined) picked.push(workItemRef(project, input.workItem));
+        let linking: { items: LinkedItem[] } & LinkedItemsShortfall = {
+          items: [],
+          unread: [],
+          refused: [],
+        };
+        if (picked.length > 0) {
+          try {
+            linking = await deps.readLinkedItems(project.id, picked);
+          } catch (err) {
+            throw new ControlError(404, `work item ${input.workItem}: ${reasonOf(err)}`);
+          }
+        }
+        if (linking.items.length > 0) createInput = { ...createInput, linkedItems: linking.items };
         const result = await deps.createTask(createInput, { startSession: true, source: 'api' });
-        return { task: view(result.task), session: result.session };
+        return {
+          task: view(result.task),
+          session: result.session,
+          unreadWorkItems: linking.unread,
+          leftOutWorkItems: linking.refused,
+        };
       },
     }),
   );
