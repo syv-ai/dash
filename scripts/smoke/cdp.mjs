@@ -538,7 +538,7 @@ async function run() {
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
   if (wants('github')) await appSignedOutGithubChecks({ ...ctx, signIn });
   // After github's: it signs gh in, which that group expects signed out.
-  if (wants('issues')) await issuesChecks({ ...ctx, signIn });
+  if (wants('issues')) await issuesChecks({ ...ctx, signIn, signInAz });
 }
 
 /** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */

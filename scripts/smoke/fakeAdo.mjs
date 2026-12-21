@@ -54,6 +54,8 @@ export const FAKE_ADO_WORK_ITEMS = [
 const rawWorkItem = (item, origin) => ({
   id: item.id,
   fields: {
+    // The fixture's project: main keeps an id search's item only in it.
+    'System.TeamProject': 'smoke-3',
     'System.Title': item.title,
     'System.WorkItemType': item.type,
     'System.State': item.state,
