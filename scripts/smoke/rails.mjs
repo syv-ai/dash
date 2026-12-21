@@ -172,12 +172,14 @@ export async function railChecks({ send, inPage, check }) {
   async function foldedByWidthThroughOverview() {
     const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
     // Too narrow for the app sidebar beside the task sidebar (`narrowWindow`).
-    await send('Emulation.setDeviceMetricsOverride', {
-      width: Math.ceil(500 * zoom),
-      height: 900,
-      deviceScaleFactor: 0,
-      mobile: false,
-    });
+    const narrow = () =>
+      send('Emulation.setDeviceMetricsOverride', {
+        width: Math.ceil(500 * zoom),
+        height: 900,
+        deviceScaleFactor: 0,
+        mobile: false,
+      });
+    await narrow();
     const folded = await run(`await wait(1500); return railed('sidebar');`);
     const { projectId, taskId } = await run(`
       const { useProjects } = window.__dashSmoke;
@@ -200,6 +202,13 @@ export async function railChecks({ send, inPage, check }) {
       seen.widened > 56 + 100 && seen.onTask > 56 + 100,
       `rails (overview): widened on the overview, the window gives back the left sidebar it took (${said})`,
     );
+    // Reopened from the overview, the task sidebar the width took is back at
+    // its least width, not the one it had (#384); narrowed and widened on the
+    // task it gets that one, which the walk after this expects.
+    await narrow();
+    await run(`await wait(1500);`);
+    await send('Emulation.clearDeviceMetricsOverride');
+    await run(`await wait(1500);`);
   }
 
   /**
@@ -237,6 +246,7 @@ export async function railChecks({ send, inPage, check }) {
       const lentOverview = await frames(toOverview);
       useEditors.getState().hide(task.path);
       const lentTask = await frames(toTask);
+      const lentChanges = width('changes');
       await frames(toOverview);
       const lentReacted = reacted.splice(0);
       toggleLeft();
@@ -245,8 +255,9 @@ export async function railChecks({ send, inPage, check }) {
       const toggleReacted = reacted.splice(0);
       const openedOverview = width('sidebar');
       const openedTask = await frames(toTask);
+      const openedChanges = width('changes');
       unsubscribe();
-      return { lent, lentOverview, lentTask, openedOverview, openedTask, lentReacted, openedReacted: reacted, toggleReacted };
+      return { lent, lentOverview, lentTask, lentChanges, openedOverview, openedTask, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
     `);
     const said = JSON.stringify(seen);
     const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
@@ -259,6 +270,10 @@ export async function railChecks({ send, inPage, check }) {
     check(
       seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
       `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
+    );
+    check(
+      Math.abs(seen.openedChanges - seen.lentChanges) <= 2,
+      `rails (overview): the left sidebar opened on the overview takes its room from the centre, not the task sidebar (${said})`,
     );
     check(
       seen.toggleReacted.join() === 'false' &&
