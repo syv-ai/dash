@@ -14,8 +14,6 @@ export interface SidebarPlace {
   label: string;
   /** The letter that picks it in Go to…. */
   letter: string;
-  /** Its command's label in the palette. */
-  commandLabel: string;
 }
 
 // Files on the changes side of its switch: a place of its own, not a view.
@@ -23,19 +21,13 @@ const CHANGES_PLACE: SidebarPlace = {
   command: VIEW_CHANGES,
   label: 'Changes',
   letter: 'c',
-  commandLabel: 'Show changes',
 };
 
 /** The views' places, in order, Changes right after Files. */
 export const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(
   ({ id, label, place }) => {
     if (!place) return [];
-    const own: SidebarPlace = {
-      command: place.command,
-      label,
-      letter: place.letter,
-      commandLabel: `Show ${label}`,
-    };
+    const own: SidebarPlace = { label, ...place };
     return id === 'files' ? [own, CHANGES_PLACE] : [own];
   },
 );
@@ -45,12 +37,11 @@ export const DETAILS_PLACE: SidebarPlace = {
   command: VIEW_DETAILS,
   label: 'Details',
   letter: 'd',
-  commandLabel: 'Show details',
 };
 
-const command = ({ command: id, commandLabel }: SidebarPlace): Command => ({
+const command = ({ command: id, label }: SidebarPlace): Command => ({
   id,
-  label: commandLabel,
+  label: `Show ${label}`,
   category: 'Task sidebar',
 });
 
