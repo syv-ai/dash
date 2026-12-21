@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { HookEvent } from '@shared/git';
 import { createParser } from '../preCommitParser';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 function feed(lines: string[]): HookEvent[] {
   const p = createParser();
@@ -16,6 +17,13 @@ describe('preCommitParser', () => {
     expect(out).toEqual([
       { type: 'hookResult', name: 'Trim trailing whitespace', status: 'Passed' },
     ]);
+  });
+
+  it('reads a long run of dots in linear time', () => {
+    expectLinear(
+      (n) => `a${'.'.repeat(n)}X`,
+      (line) => createParser().feed(line),
+    );
   });
 
   it('emits hookResult for failed and skipped', () => {

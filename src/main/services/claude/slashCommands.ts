@@ -46,7 +46,7 @@ export function parseFrontmatter(text: string): Frontmatter {
     parts = [];
   };
   for (const line of lines.slice(1, end)) {
-    const top = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(line);
+    const top = /^([A-Za-z_][\w-]*):(?:\s+(\S.*)?)?$/.exec(line);
     if (top) {
       flush();
       key = top[1]!;

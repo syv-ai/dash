@@ -15,7 +15,7 @@ export interface ProcRow {
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s+(.*?))?\s*$/.exec(line);
+    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S.*))?$/.exec(line.trim());
     if (!m) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;

@@ -32,7 +32,7 @@ const PATTERNS = [
   // A run of tags: S2/S3/H2/H3.
   [/\b[A-Z]\d{1,2}(?:\/[A-Z]\d{1,2})+\b/g, 'a run of plan tags'],
   // A tag opening a comment line: "H4: a language server …".
-  [/^\s*(?:\/\/|\/?\*+)?\s*[A-Z]{1,2}\d{1,3}[a-z]?:\s/g, 'a plan tag'],
+  [/^\s*(?:(?:\/\/|\/?\*+)\s*)?[A-Z]{1,2}\d{1,3}[a-z]?:\s/g, 'a plan tag'],
   // A provisional marker left from a plan.
   [/\[provisional\b/g, 'a [provisional] marker'],
 ];
@@ -134,7 +134,7 @@ function shippedFiles() {
 
 /** A script line's comment text: after `//` or `#`, or inside a block comment's line. */
 const scriptComment = (line) => {
-  const m = line.match(/(?:^|\s)(?:\/\/|#)\s?(.*)$|^\s*\/?\*+\s?(.*)$/);
+  const m = line.match(/(?:^|\s)(?:\/\/|#)\s?(.*)$|^\s*\/?\*+(?!\*)\s?(.*)$/);
   return m ? (m[1] ?? m[2] ?? '') : null;
 };
 

@@ -8,6 +8,7 @@ import {
   toMemoryType,
   withoutIndexLinks,
 } from '../memoryFiles';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parseMemoryFile', () => {
   it('reads the current shape (type under metadata:)', () => {
@@ -58,6 +59,17 @@ describe('parseMemoryFile', () => {
   it('handles CRLF line endings', () => {
     const md = '---\r\nname: a\r\ntype: user\r\n---\r\nbody';
     expect(parseMemoryFile(md)).toMatchObject({ name: 'a', type: 'user', body: 'body' });
+  });
+
+  it('reads an unclosed frontmatter and a long line of spaces in linear time', () => {
+    expectLinear(
+      (n) => `---${'\n'.repeat(n)}x`,
+      (md) => parseMemoryFile(md),
+    );
+    expectLinear(
+      (n) => `---\nname:${' '.repeat(n)}a\rb\n---\n`,
+      (md) => parseMemoryFile(md),
+    );
   });
 
   it("reads YAML's doubled single quote", () => {

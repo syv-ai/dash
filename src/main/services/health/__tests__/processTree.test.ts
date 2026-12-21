@@ -11,6 +11,7 @@ import {
   subtreePids,
   type ProcRow,
 } from '../processTree';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parsePs', () => {
   it('reads pid, ppid and rss, skipping lines that are not three integers', () => {
@@ -37,6 +38,13 @@ describe('parsePs', () => {
       { pid: 9, ppid: 1, rssKb: 2048, command: '/Applications/Dash Helper (GPU).app/x --type=gpu' },
       { pid: 8, ppid: 1, rssKb: 10 },
     ]);
+  });
+
+  it('reads a command with a long run of spaces in linear time', () => {
+    expectLinear(
+      (n) => `1 2 3 a${' '.repeat(n)}b\rc`,
+      (out) => parsePs(out),
+    );
   });
 });
 

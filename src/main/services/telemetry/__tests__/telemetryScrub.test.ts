@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scrubText } from '../telemetryScrub';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 const home = '/Users/alice';
 
@@ -59,6 +60,29 @@ describe('scrubText', () => {
         '    at genericNodeError (node:internal/errors:985:15)',
         '    at ChildProcess.exithandler (node:child_process:417:12)',
       ].join('\n'),
+    );
+  });
+
+  it('keeps the blank line a newline-terminated stderr leaves above the stack', () => {
+    const stack = [
+      'Error: Command failed: git switch secret-plan',
+      "fatal: invalid reference: 'secret-plan'",
+      '',
+      '    at genericNodeError (node:internal/errors:985:15)',
+    ].join('\n');
+    expect(scrubText(stack, { home })).toBe(
+      [
+        'Error: Command failed: git',
+        '',
+        '    at genericNodeError (node:internal/errors:985:15)',
+      ].join('\n'),
+    );
+  });
+
+  it('scrubs a failed command with a long run of blank lines in linear time', () => {
+    expectLinear(
+      (n) => `Command failed: git x${'\n'.repeat(n)}y`,
+      (text) => scrubText(text, { home }),
     );
   });
 

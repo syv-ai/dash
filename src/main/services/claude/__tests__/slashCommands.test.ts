@@ -9,6 +9,7 @@ import {
   listAgents,
   parseFrontmatter,
 } from '../slashCommands';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parseFrontmatter', () => {
   it('reads scalars, quoted values, continued and block scalars', () => {
@@ -41,6 +42,13 @@ describe('parseFrontmatter', () => {
 
   it('has none unless --- is the first line', () => {
     expect(parseFrontmatter('\n---\nname: x\n---\n').fields).toEqual({});
+  });
+
+  it('reads a long line of spaces in linear time', () => {
+    expectLinear(
+      (n) => `---\nname:${' '.repeat(n)}a\rb\n---\n`,
+      (text) => parseFrontmatter(text),
+    );
   });
 });
 
