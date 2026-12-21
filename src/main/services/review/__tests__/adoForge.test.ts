@@ -148,6 +148,8 @@ describe('the ADO forge', () => {
             { id: 1, sourceRefCommit: { commitId: 'h' }, commonRefCommit: { commitId: 'b' } },
           ],
         },
+        // Last: the PR's own reads (its iterations) end in more than its number.
+        'pullRequests/7': listed(),
       });
       d.checks = async () => ({
         checks: read,
@@ -164,13 +166,15 @@ describe('the ADO forge', () => {
       });
     });
 
-    it('rolls a list row up from what was read: a failure read fails it', async () => {
-      expect((await partly().list(ctx))[0]?.ci).toBe('failing');
+    const byNumber = { numbers: [7] };
+
+    it('rolls a PR read by number up from what was read: a failure read fails it', async () => {
+      expect((await partly().list(ctx, byNumber))[0]?.ci).toBe('failing');
     });
 
-    it('rolls a list row up as unknown when what was read passes, or nothing was', async () => {
-      expect((await partly(500, [build]).list(ctx))[0]?.ci).toBe('unknown');
-      expect((await partly(500, []).list(ctx))[0]?.ci).toBe('unknown');
+    it('rolls a PR read by number up as unknown when what was read passes, or nothing was', async () => {
+      expect((await partly(500, [build]).list(ctx, byNumber))[0]?.ci).toBe('unknown');
+      expect((await partly(500, []).list(ctx, byNumber))[0]?.ci).toBe('unknown');
     });
 
     it("rolls its branch's listing up the same way", async () => {
@@ -364,7 +368,7 @@ describe('the ADO forge', () => {
     expect(check?.notice).toMatch(/timeline could not be fetched/);
   });
 
-  it("fills a listing's rows with threads, activity, CI and line counts, a minute at a time", async () => {
+  it("fills a listing's rows with threads, activity and line counts, a minute at a time", async () => {
     const threads = {
       value: [
         {
@@ -397,7 +401,6 @@ describe('the ADO forge', () => {
       number: 7,
       updatedAt: '2026-11-26T09:00:00Z',
       threads: { open: 1, total: 2 },
-      ci: 'pending',
       issues: [
         { number: 42, title: 'Wire it', url: 'https://dev.azure.com/org/Proj/_workitems/edit/42' },
       ],
@@ -406,6 +409,25 @@ describe('the ADO forge', () => {
     });
     await forge.list(ctx, { head: 'feature/x' });
     expect(asked.filter((p) => p.endsWith('/threads'))).toHaveLength(1);
+  });
+
+  it("reads checks only for PRs read by number, never for a listing's rows", async () => {
+    const { d } = deps({ pullrequests: { value: [listed()] }, 'pullRequests/7': listed() }, [
+      { name: 'Build', state: 'pending', url: null },
+    ]);
+    const read: number[] = [];
+    const checks = d.checks;
+    d.checks = async (ado, number, projectId) => {
+      read.push(number);
+      return checks(ado, number, projectId);
+    };
+    const forge = makeAdoProvider(d);
+    for (const filter of [undefined, { head: 'feature/x' }, { base: 'main' }]) {
+      expect((await forge.list(ctx, filter))[0]?.ci).toBeNull();
+    }
+    expect(read).toEqual([]);
+    expect((await forge.list(ctx, { numbers: [7] }))[0]?.ci).toBe('pending');
+    expect(read).toEqual([7]);
   });
 
   it('fills only the newest rows of a long listing', async () => {
