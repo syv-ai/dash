@@ -103,11 +103,4 @@ describe('ensureOrchestratorTask', () => {
       protected: true,
     });
   });
-
-  it('marks its project no repository again, even when the folder seems one', async () => {
-    seedRows(folder());
-    db.project = { ...db.project!, isGitRepo: true };
-    await ensureOrchestratorTask(userData);
-    expect(m.saveProject).toHaveBeenCalledWith(expect.objectContaining({ isGitRepo: false }));
-  });
 });

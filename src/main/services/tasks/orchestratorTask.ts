@@ -21,7 +21,7 @@ export async function ensureOrchestratorTask(userDataDir: string): Promise<void>
   fs.mkdirSync(folder, { recursive: true });
 
   const project = databaseService.getProject(ORCHESTRATOR_PROJECT_ID);
-  if (!project || project.path !== folder || project.isGitRepo) {
+  if (!project || project.path !== folder) {
     databaseService.saveProject({
       id: ORCHESTRATOR_PROJECT_ID,
       name: NAME,
