@@ -125,11 +125,36 @@ describe('HookServer routes', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await post('/hook/stop', 'not json')).status).toBe(400);
     expect((await post('/hook/stop', '[]')).status).toBe(400);
-    const big = await post('/hook/stop', JSON.stringify({ pad: 'x'.repeat(70_000) })).catch(
-      () => null,
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('HookServer with a large body', () => {
+  const toolEnd = (stdout: string) =>
+    JSON.stringify({ tool_name: 'Bash', tool_input: {}, tool_response: { stdout } });
+  // Past the server's 8 MiB limit.
+  const overLimit = 'x'.repeat(9 * 1024 * 1024);
+
+  it('ends the tool of a PostToolUse with long output', async () => {
+    const res = await post('/hook/tool-end', toolEnd('x'.repeat(200_000)));
+    expect(res.status).toBe(200);
+    expect(calls).toEqual(['activity.setToolEnd']);
+  });
+
+  it('still ends the tool, and answers, when the post is over the limit', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await post('/hook/tool-end', toolEnd(overLimit));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('');
+    expect(calls).toEqual(['activity.setToolEnd']);
+  });
+
+  it('refuses a post over the limit on a route that needs its payload', async () => {
+    const res = await post(
+      '/hook/permission-request',
+      JSON.stringify({ tool_name: 'Write', tool_input: { content: overLimit } }),
     );
-    // The server destroys the request at the limit: a 413, or the connection reset under it.
-    if (big) expect(big.status).toBe(413);
+    expect(res.status).toBe(413);
     expect(calls).toEqual([]);
   });
 });

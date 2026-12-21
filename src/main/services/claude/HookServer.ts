@@ -74,7 +74,27 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
-const MAX_HOOK_BODY_BYTES = 65_536;
+/**
+ * The largest hook body Dash reads. A PostToolUse carries the tool's whole
+ * response: Claude Code caps Bash output and Read in the tens to low hundreds
+ * of KB, but a Write carries the whole file it wrote, JSON-escaped. Parsing
+ * this much on loopback takes milliseconds, far inside the hook's 2 s curl.
+ */
+const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The routes that still act on a post over the cap, with an empty payload:
+ * the event alone is right for them. The others act on what the payload says
+ * (a tool, an error, a subagent, the session's transcript), so they refuse it.
+ */
+const PAYLOAD_OPTIONAL: ReadonlySet<DashHookEndpoint> = new Set<DashHookEndpoint>([
+  'tool-end',
+  'stop',
+  'session-end',
+  'session-start',
+  'elicitation',
+  'elicitation-result',
+]);
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
 function toolOf(payload: Record<string, unknown>): {
@@ -358,23 +378,30 @@ class HookServerImpl {
   /**
    * Read and parse a hook's JSON body, within the size limit, and record the
    * session it names as `ptyId`'s: every hook and statusLine passes here, so
-   * no endpoint can miss one.
+   * no endpoint can miss one. A body over the limit reaches the callback
+   * empty when `payloadOptional`, and is refused otherwise.
    */
   private readJsonBody(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     ptyId: string,
+    payloadOptional: boolean,
     callback: (data: Record<string, unknown>) => void,
   ): void {
-    const maxBytes = MAX_HOOK_BODY_BYTES;
-    let body = '';
+    const chunks: Buffer[] = [];
+    let size = 0;
     let overflow = false;
     req.on('data', (chunk: Buffer) => {
-      body += chunk.toString();
-      if (body.length > maxBytes) {
-        overflow = true;
-        req.destroy();
+      if (overflow) return;
+      size += chunk.length;
+      if (size <= MAX_HOOK_BODY_BYTES) {
+        chunks.push(chunk);
+        return;
       }
+      // Drop the bytes but keep draining, so curl's post completes and reads
+      // the answer instead of a reset socket.
+      overflow = true;
+      chunks.length = 0;
     });
     req.on('error', () => {
       if (!res.headersSent) {
@@ -384,14 +411,28 @@ class HookServerImpl {
     });
     req.on('end', () => {
       if (res.headersSent) return;
+      const run = (payload: Record<string, unknown>) => {
+        try {
+          callback(payload);
+        } catch (err) {
+          console.error('[HookServer] Callback error:', err);
+          res.writeHead(500);
+          res.end();
+        }
+      };
       if (overflow) {
-        res.writeHead(413);
-        res.end('payload too large');
+        if (!payloadOptional) {
+          res.writeHead(413);
+          res.end('payload too large');
+          return;
+        }
+        console.warn(`[HookServer] body over the limit on ${req.url}: handled without its payload`);
+        run({});
         return;
       }
       let parsed: Record<string, unknown>;
       try {
-        parsed = JSON.parse(body);
+        parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch (err) {
         console.error('[HookServer] Failed to parse JSON body:', err);
         res.writeHead(400);
@@ -408,13 +449,7 @@ class HookServerImpl {
       const mode = sessionPermissionMode(parsed);
       if (mode) this.ports.activity.notePermissionMode(ptyId, mode);
       this.ports.noteHookSession(ptyId, parsed);
-      try {
-        callback(parsed);
-      } catch (err) {
-        console.error('[HookServer] Callback error:', err);
-        res.writeHead(500);
-        res.end();
-      }
+      run(parsed);
     });
   }
 
@@ -472,8 +507,9 @@ class HookServerImpl {
       res.end();
       return;
     }
-    const route = this.routes[name as DashHookEndpoint];
-    this.readJsonBody(req, res, ptyId, (payload) => {
+    const endpoint = name as DashHookEndpoint;
+    const route = this.routes[endpoint];
+    this.readJsonBody(req, res, ptyId, PAYLOAD_OPTIONAL.has(endpoint), (payload) => {
       route({ ptyId, payload, headers: req.headers });
       // An empty body (not 'ok'): text would be injected into Claude's
       // conversation context.

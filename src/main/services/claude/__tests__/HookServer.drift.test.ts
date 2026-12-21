@@ -69,6 +69,16 @@ describe('HookServer contract drift', () => {
     ]);
   });
 
+  it('reports no drift for a post over the size limit, which it handles without a payload', async () => {
+    const res = await post('stop', {
+      ...stop,
+      last_assistant_message: 'x'.repeat(9 * 1024 * 1024),
+    });
+    await settle();
+    expect(res.status).toBe(200);
+    expect(sent).toEqual([]);
+  });
+
   it('reports nothing for a payload that matches', async () => {
     await post('stop', stop);
     await settle();
