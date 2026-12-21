@@ -843,19 +843,25 @@ export function createLayout() {
           equals: shallowEqual,
         }),
       );
-      // `AppShell` mounts the task sidebar on exactly this condition. Flipped back
-      // before React rendered the first flip, the set doesn't change: a note
-      // kept would be applied, stale, at a later one.
+      // `AppShell` mounts the task sidebar on exactly this condition (`shown`).
+      // Flipped back before React rendered the first flip, the set doesn't
+      // change: a note kept would be applied, stale, at a later one. A flip
+      // with the same selection is its task's list arriving (a launch renders
+      // the shell before main hands over the tasks of the task it restores):
+      // the library's layout for the set is the person's own, and the one
+      // shown till then was never theirs this run.
       add(
         onSelect(
           useProjects,
-          (s) => selectActiveTask(s) !== null,
-          () => {
+          (s) => ({ shown: selectActiveTask(s) !== null, taskId: s.activeTaskId }),
+          (next, prev) => {
+            if (next.shown === prev?.shown || next.taskId === prev?.taskId) return;
             leftCollapsedBeforeSet =
               leftCollapsedBeforeSet === null
                 ? (sidebarPanel.current?.isCollapsed() ?? null)
                 : null;
           },
+          { equals: shallowEqual },
         ),
       );
       add(

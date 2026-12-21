@@ -673,6 +673,20 @@ describe('leaving the task', () => {
     await settle();
     expect(left.collapsed).toBe(false);
   });
+
+  it('a launch leaves the app sidebar as the restored task had it, not as the shell shown while its tasks load', async () => {
+    stop();
+    useProjects.setState({ tasksByProject: {}, activeTaskId: 't1' });
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    // The shell without a task sidebar, its layout with the sidebar open.
+    mount({ inspectorMounted: false });
+    // The task's tasks arrive; its layout has the sidebar on its rail.
+    useProjects.setState({ tasksByProject: { p1: [task] } });
+    changeSet(new FakePanel(26), true);
+    await Promise.resolve();
+    expect(left.collapsed).toBe(true);
+  });
 });
 
 describe('a task switch', () => {
