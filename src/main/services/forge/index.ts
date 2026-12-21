@@ -8,6 +8,7 @@ export {
   getAdoTenant,
   forgetAdoCliAnswers,
   getAdoPullRequestChecks,
+  readAdoPullRequestChecks,
   getMyAdoId,
   hasAdoCredential,
   postAdoBranchComment,
@@ -56,4 +57,4 @@ export {
   postGithubBranchComment,
 } from './githubCli';
 export type { GhCliStatus, Gql, Rest } from './githubCli';
-export { ciOf, githubChecks, relevantPrs } from './prRelevance';
+export { githubChecks, relevantPrs } from './prRelevance';

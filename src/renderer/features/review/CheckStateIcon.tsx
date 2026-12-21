@@ -11,7 +11,7 @@ export function CheckStateIcon({
   state,
   label,
 }: {
-  state: PrCheck['state'];
+  state: PrCheck['state'] | 'unknown';
   /** Accessible name; omitted, the icon is decorative (a word beside it says it). */
   label?: string;
 }) {

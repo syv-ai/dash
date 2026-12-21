@@ -458,6 +458,7 @@ export function githubDetailsFrom(
     assignees,
     issues: issuesFrom(p),
     checks: checksFrom(p),
+    checksIncomplete: false,
   };
 }
 

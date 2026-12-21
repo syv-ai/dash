@@ -1,4 +1,4 @@
-import type { ChecksRollup, PrCheck, PullRequestInfo } from '@shared/pr';
+import { ciOf, type ChecksRollup, type PrCheck, type PullRequestInfo } from '@shared/pr';
 
 /** Every PR from a branch, newest first, `current` on those that stand for it:
  *  every open one, else the newest merged or closed until the branch has a commit
@@ -41,13 +41,6 @@ const FAILED = new Set([
 ]);
 const RUNNING = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED']);
 const SKIPPED = new Set(['SKIPPED', 'NEUTRAL']);
-
-/** Checks as one state: any failure fails it, then any still running; null without checks. */
-export function ciOf(checks: readonly PrCheck[]): ChecksRollup | null {
-  if (checks.length === 0) return null;
-  if (checks.some((c) => c.state === 'failing')) return 'failing';
-  return checks.some((c) => c.state === 'pending') ? 'pending' : 'passing';
-}
 
 function githubCheckState(e: RollupEntry): PrCheck['state'] {
   const outcome = e.conclusion || e.state || '';

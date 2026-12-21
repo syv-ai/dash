@@ -1,6 +1,7 @@
 import {
   CircleCheck,
   CircleEllipsis,
+  CircleHelp,
   CircleMinus,
   CircleX,
   GitMerge,
@@ -93,13 +94,15 @@ export function ciText(ci: CiState): string {
 }
 
 /** How one check state (or the rollup) looks: a circle icon coloured as `ciText` colours
- *  the rollup (skipped stays neutral), pulsing while it runs. `CheckStateIcon` draws it. */
-export function checkLook(state: PrCheck['state']): {
+ *  the rollup (skipped and unread stay neutral), pulsing while it runs. `CheckStateIcon`
+ *  draws it. */
+export function checkLook(state: PrCheck['state'] | 'unknown'): {
   icon: LucideIcon;
   tone: string;
   pulse: string;
 } {
   if (state === 'skipped') return { icon: CircleMinus, tone: 'text-icon', pulse: '' };
+  if (state === 'unknown') return { icon: CircleHelp, tone: ciText(state), pulse: '' };
   const icon = state === 'failing' ? CircleX : state === 'pending' ? CircleEllipsis : CircleCheck;
   return { icon, tone: ciText(state), pulse: ciPulse(state) };
 }

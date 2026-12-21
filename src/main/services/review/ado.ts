@@ -14,6 +14,7 @@ import type {
   PrWriteError,
   RelevantPr,
 } from '@shared/pr';
+import { ciOf, ciOfRead } from '@shared/pr';
 import type { PrReaction, PrReactionContent } from '@shared/prReactions';
 import type { PrReviewer } from '@shared/prVerdict';
 import {
@@ -21,6 +22,7 @@ import {
   adoProjectSegment,
   adoRequest,
   getAdoPullRequestChecks,
+  readAdoPullRequestChecks,
   getMyAdoId,
   adoPrListQuery,
   mapAdoPrList,
@@ -29,7 +31,6 @@ import {
   adoLogExcerpt,
   adoLogStartLine,
   adoTimelineFailure,
-  ciOf,
   isAdoAuthRefusal,
   adoAuthFailure,
 } from '@main/services/forge';
@@ -449,6 +450,8 @@ export interface AdoRawPr {
   threads: unknown;
   me: string;
   checks: PrCheck[];
+  /** Some of its checks couldn't be read; false when not given. */
+  checksIncomplete?: boolean;
   /** Its linked work items; none when not given. */
   issues?: PrIssue[];
 }
@@ -535,6 +538,7 @@ export function adoDetailsFrom(raw: AdoRawPr, ctx: AdoRepoContext): ForgeDetails
     assignees: [],
     issues: raw.issues ?? [],
     checks: raw.checks,
+    checksIncomplete: raw.checksIncomplete ?? false,
   };
 }
 
@@ -677,13 +681,19 @@ export interface AdoDeps {
   ensureCommits: typeof ensureCommits;
   filesAtCommit: typeof filesAtCommit;
   showFile: (cwd: string, sha: string, path: string) => Promise<string>;
-  /** The PR's CI checks; `projectId` is the ADO project's id, which policy evaluations need. */
+  /** The PR's CI checks, read whole (`getAdoPullRequestChecks`); `projectId` is the
+   *  ADO project's id, which policy evaluations need. */
   checks: (
     ado: NonNullable<PrContext['ado']>,
     number: number,
     projectId: string | undefined,
-    read: AdoChecksRead,
   ) => Promise<PrCheck[]>;
+  /** The PR's CI checks as far as they read (`readAdoPullRequestChecks`). */
+  checksRead: (
+    ado: NonNullable<PrContext['ado']>,
+    number: number,
+    projectId: string | undefined,
+  ) => Promise<AdoChecksRead>;
   /** Put origin's `branch` on its local branch, tracking it (see `fetchOriginBranch`). */
   fetchBranch: (cwd: string, branch: string) => Promise<void>;
   /** Put a fork PR's head on local branch `branch` (see `fetchAdoForkHead`). */
@@ -709,8 +719,10 @@ const defaultDeps: AdoDeps = {
         maxBuffer: 32 * 1024 * 1024,
       })
     ).stdout,
-  checks: (ado, number, projectId, read) =>
-    getAdoPullRequestChecks(ado, ado.repository, number, projectId, read),
+  checks: (ado, number, projectId) =>
+    getAdoPullRequestChecks(ado, ado.repository, number, projectId),
+  checksRead: (ado, number, projectId) =>
+    readAdoPullRequestChecks(ado, ado.repository, number, projectId),
   fetchBranch: (cwd, branch) => fetchOriginBranch(cwd, branch),
   fetchForkHead: fetchAdoForkHead,
   diffStat: localDiffStat,
@@ -825,7 +837,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const adoFailedChecks = async (ctx: PrContext, number: number): Promise<FailedCheck[]> => {
     const ado = adoOf(ctx);
     const pr = (await deps.request(ado, prPath(ctx, number))) as RawPr | null;
-    const checks = await deps.checks(ado, number, pr?.repository?.project?.id, 'whole');
+    const checks = await deps.checks(ado, number, pr?.repository?.project?.id);
     return Promise.all(
       checks
         .filter((c) => c.state === 'failing')
@@ -922,13 +934,21 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       }),
     ]);
     const { id } = latestIteration(iterations);
-    const [threads, checks, issues] = await Promise.all([
+    const [threads, read, issues] = await Promise.all([
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
-      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id, 'partial'),
+      deps.checksRead(ado, number, (pr as RawPr | null)?.repository?.project?.id),
       // Never fails the read: none when ADO won't say.
       workItems(ado, at).catch((): PrIssue[] => []),
     ]);
-    return { pr, iterations, threads, me, checks, issues };
+    return {
+      pr,
+      iterations,
+      threads,
+      me,
+      checks: read.checks,
+      checksIncomplete: read.incomplete,
+      issues,
+    };
   };
 
   const rowFactsCache = new Map<string, { at: number; facts: Promise<Partial<RelevantPr>> }>();
@@ -946,7 +966,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const at = `${repoPath(ado)}/pullRequests/${id}`;
       const [threads, checks, issues, lines, commits] = await Promise.allSettled([
         deps.request(ado, `${at}/threads`),
-        deps.checks(ado, id, pr.repository?.project?.id, 'partial'),
+        deps.checksRead(ado, id, pr.repository?.project?.id),
         workItems(ado, at),
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
@@ -954,7 +974,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const stat = lines.status === 'fulfilled' ? lines.value : null;
       return {
         ...(threads.status === 'fulfilled' ? adoRowFacts(pr, threads.value) : {}),
-        ...(checks.status === 'fulfilled' ? { ci: ciOf(checks.value) } : {}),
+        ...(checks.status === 'fulfilled'
+          ? { ci: ciOfRead(checks.value.checks, checks.value.incomplete) }
+          : {}),
         ...(issues.status === 'fulfilled' ? { issues: issues.value } : {}),
         ...(stat ? stat : {}),
         ...(commits.status === 'fulfilled' ? { commits: adoCommitCount(commits.value) } : {}),
@@ -1014,7 +1036,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           const open = pr.status !== 'completed' && pr.status !== 'abandoned';
           const ci = open
             ? await deps
-                .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id, 'whole')
+                .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id)
                 .then(ciOf, unreadChecks)
             : null;
           return adoBranchPrFrom(pr, repoContext(ado), ci);

@@ -468,6 +468,7 @@ function fakeDeps(failOnCall?: number) {
     filesAtCommit: async () => filesAtHead,
     showFile: async () => 'one\ntwo\nthree four\n',
     checks: async () => checks,
+    checksRead: async () => ({ checks, incomplete: false }),
     fetchBranch: async () => {},
     fetchForkHead: async () => {},
     diffStat: async () => null,

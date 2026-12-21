@@ -117,7 +117,7 @@ dashctl show docs/plan.md                         # a plan for the person to rev
 
 ### Read before you write
 
-- \`dashctl review pr\`: title, description, branches, reviewers, checks and changed files. \`viewerIsAuthor\` is true on the person's own PR. Add \`--conversation\` for its general comments and review summaries.
+- \`dashctl review pr\`: title, description, branches, reviewers, checks and changed files. \`viewerIsAuthor\` is true on the person's own PR. \`checksIncomplete\` is true when some of its checks couldn't be read: \`checks\` may be missing one, failing or not. Add \`--conversation\` for its general comments and review summaries.
 - \`dashctl review threads\`: the unresolved review threads, each with its id, file, lines and comments (\`--state resolved\` or \`all\` for the rest).
 - \`dashctl review drafts-list\` and \`summary-get\`: what the person and you have already drafted, so you don't repeat it.
 

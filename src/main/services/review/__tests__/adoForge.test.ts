@@ -41,6 +41,7 @@ function deps(answers: Record<string, unknown>, checks: PrCheck[] = []) {
     filesAtCommit: async () => new Set(),
     showFile: async () => '',
     checks: async () => checks,
+    checksRead: async () => ({ checks, incomplete: false }),
     fetchBranch: async (_cwd, branch) => {
       fetched.push(branch);
     },
@@ -132,8 +133,9 @@ describe('the ADO forge', () => {
 
   describe('with checks only partly readable', () => {
     const lint: PrCheck = { name: 'ci/lint', state: 'failing', url: 'https://ci' };
-    /** A checks read whose evaluations fail with `status` while its statuses list a failing lint. */
-    const partly = (status = 500) => {
+    const build: PrCheck = { name: 'Build', state: 'passing', url: null };
+    /** A checks read with a part that fails with `status`, the other listing `read`. */
+    const partly = (status = 500, read: PrCheck[] = [lint]) => {
       const { d } = deps({
         pullrequests: { value: [listed()] },
         '/iterations': {
@@ -142,17 +144,27 @@ describe('the ADO forge', () => {
           ],
         },
       });
-      d.checks = async (_ado, _n, _project, read) => {
-        if (read === 'whole')
-          throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
-        return [lint];
+      d.checks = async () => {
+        throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
       };
+      d.checksRead = async () => ({ checks: read, incomplete: true });
       return makeAdoProvider(d);
     };
 
-    it("lists what could be read in a PR's details and its list row", async () => {
-      expect((await partly().details(ctx, 7)).checks).toEqual([lint]);
+    it("lists what could be read in a PR's details, saying some couldn't be", async () => {
+      expect(await partly().details(ctx, 7)).toMatchObject({
+        checks: [lint],
+        checksIncomplete: true,
+      });
+    });
+
+    it('rolls a list row up from what was read: a failure read fails it', async () => {
       expect((await partly().list(ctx))[0]?.ci).toBe('failing');
+    });
+
+    it('rolls a list row up as unknown when what was read passes, or nothing was', async () => {
+      expect((await partly(500, [build]).list(ctx))[0]?.ci).toBe('unknown');
+      expect((await partly(500, []).list(ctx))[0]?.ci).toBe('unknown');
     });
 
     it("says the CI is unknown in its branch's listing", async () => {

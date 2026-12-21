@@ -104,6 +104,7 @@ const review = (pr: PrRef): PrReview => ({
   issues: [],
   viewerReview: null,
   checks: [{ name: 'ci', state: 'passing', url: 'https://ci' }],
+  checksIncomplete: true,
   files: [
     { path: 'src/a.ts', status: 'modified', additions: 3, deletions: 1, blob: 'x' },
     {
@@ -447,6 +448,7 @@ describe('review.pr', () => {
       headRef: 'fix',
       behindBase: 1,
       checks: [{ name: 'ci', state: 'passing' }],
+      checksIncomplete: true,
       files: [
         { path: 'src/a.ts', status: 'modified', additions: 3, deletions: 1 },
         { path: 'src/c.ts', oldPath: 'src/b.ts', status: 'renamed', additions: 0, deletions: 0 },
