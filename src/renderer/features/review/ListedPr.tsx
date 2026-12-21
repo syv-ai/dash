@@ -4,7 +4,7 @@ import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
 import { Badge, Button, Card, Skeleton, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
-import { providerName } from './labels';
+import { providerName } from '@shared/types';
 import { prHead, yourStanding } from './prList';
 import { PrMergeLine } from './ReviewHeader';
 import { Highlight, Markdown } from '@renderer/ui/components';

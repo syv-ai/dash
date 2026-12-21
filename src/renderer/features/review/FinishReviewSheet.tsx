@@ -39,7 +39,8 @@ import {
   threadsLineShort,
   VERDICT_LABELS,
 } from './finishReview';
-import { diffTotals, providerName, writeErrorText } from './labels';
+import { providerName } from '@shared/types';
+import { diffTotals, writeErrorText } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
 import { toast } from '@renderer/platform';

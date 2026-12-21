@@ -25,7 +25,7 @@ import {
 } from '@renderer/ui/primitives';
 import { IconButton, Markdown } from '@renderer/ui/components';
 import type { RovingRow } from '@renderer/ui/hooks';
-import { providerName } from '@renderer/features/review';
+import { providerName } from '@shared/types';
 import type { IssueRow, IssueWords } from './issueRows';
 import { issueDetail } from './issueStore';
 

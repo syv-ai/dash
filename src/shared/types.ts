@@ -41,6 +41,10 @@ export interface LinkedAdoWorkItem {
 
 export type LinkedItem = LinkedGithubIssue | LinkedAdoWorkItem;
 
+/** The forge's name, as people say it. */
+export const providerName = (p: LinkedItem['provider']): string =>
+  p === 'ado' ? 'Azure DevOps' : 'GitHub';
+
 /**
  * Permission strategy passed to Claude CLI when a task PTY is spawned.
  * - `default`: prompt for every tool use (--permission-mode default)

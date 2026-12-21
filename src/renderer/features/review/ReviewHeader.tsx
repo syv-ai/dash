@@ -4,7 +4,8 @@ import type { Problem } from '@renderer/platform';
 import { ProblemText } from '@renderer/ui/components';
 import { TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
-import { mergeVerb, providerName } from './labels';
+import { providerName } from '@shared/types';
+import { mergeVerb } from './labels';
 import type { PrHead } from './prList';
 import { plural } from '@renderer/lib';
 

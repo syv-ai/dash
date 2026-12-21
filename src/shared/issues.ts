@@ -1,6 +1,8 @@
+import type { LinkedItem } from './types';
+
 /** A GitHub issue or an Azure DevOps work item, by the forge it is on and its number there. */
 export interface IssueRef {
-  provider: 'github' | 'ado';
+  provider: LinkedItem['provider'];
   id: number;
 }
 

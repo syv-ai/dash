@@ -1,17 +1,6 @@
-import type {
-  CiState,
-  PrCheck,
-  PrFile,
-  PrProvider,
-  PrReviewThread,
-  PrState,
-  PrWriteError,
-} from '@shared/pr';
+import type { CiState, PrCheck, PrFile, PrReviewThread, PrState, PrWriteError } from '@shared/pr';
 import type { PrReviewer } from '@shared/prVerdict';
 import { dateTime, type ClockOptions } from '@shared/time';
-
-/** The forge's name, as people say it. */
-export const providerName = (p: PrProvider): string => (p === 'ado' ? 'Azure DevOps' : 'GitHub');
 
 /** Why a write to the PR failed, as the clause after "Could not …: ", with no
  *  stop of its own. The token's fix is left out (`withFix: false`) where it
