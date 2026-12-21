@@ -343,7 +343,9 @@ function TaskModalBody({
   const ahead = selectedBranch?.upstream?.ahead ?? 0;
   // A picked branch the task can start from: its notes on the remote show.
   const branchUsable = !!selectedBranch && !branchError && !branchInUse;
-  const offersPrs = showGithub || showAdo;
+  // The remote's forge is one Dash can reach here: it offers PRs to start
+  // from and items to link alike.
+  const forgeConnected = showGithub || showAdo;
   const canSubmit =
     !!name.trim() &&
     !isCreating &&
@@ -425,7 +427,7 @@ function TaskModalBody({
                 {useWorktree && (
                   <SwitchField
                     label="New branch"
-                    hint={offersPrs ? 'From a base branch or PR.' : 'From a base branch.'}
+                    hint={forgeConnected ? 'From a base branch or PR.' : 'From a base branch.'}
                     checked={createNewBranch}
                     // Keep the current selection across the toggle: it carries
                     // over as the base branch (and an in-use branch, blocked
@@ -449,7 +451,7 @@ function TaskModalBody({
                 group
                 label={
                   useWorktree && createNewBranch
-                    ? offersPrs
+                    ? forgeConnected
                       ? 'Base branch or PR'
                       : 'Base branch'
                     : 'Branch'
@@ -464,7 +466,7 @@ function TaskModalBody({
                   onRetry={() => {
                     void branchList.refresh(projectPath);
                   }}
-                  showPrs={offersPrs}
+                  showPrs={forgeConnected}
                   markInUse={!createNewBranch}
                   showUpstream={directCheckout}
                   projectPath={projectPath}
@@ -580,18 +582,8 @@ function TaskModalBody({
               </SuggestionMenu>
             </Expandable>
 
-            {offersPrs && (
-              <Field
-                group
-                label={
-                  showGithub && showAdo
-                    ? 'Issues and work items'
-                    : showAdo
-                      ? 'Work items'
-                      : 'Issues'
-                }
-                trailing="optional"
-              >
+            {forgeConnected && (
+              <Field group label={showAdo ? 'Work items' : 'Issues'} trailing="optional">
                 {showGithub && (
                   <Combobox<GithubIssue>
                     search={searchGithubIssues}
