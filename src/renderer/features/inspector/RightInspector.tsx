@@ -46,7 +46,7 @@ import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import { IssuesView } from '@renderer/features/issues/views';
-import { ISSUE_WORDS, selectIssueKind } from '@renderer/features/issues';
+import { ISSUES_VIEW, selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
@@ -303,7 +303,7 @@ export function RightInspector({
   // folder has no git (`sidebarModule`).
   const prCount = taskPrList(review.relevant).length;
   const prsShown = prsTabShown(review.relevant);
-  // Issues: normal mode's tab on a forge whose items a task links, named as that forge names them.
+  // Issues: normal mode's tab on a forge whose items a task links.
   const issueKind = useProjects((s) => selectIssueKind(s, task.projectId));
   const available = useMemo(
     () => ({ git: hasGit, issues: issueKind !== null, prs: prsShown }),
@@ -324,7 +324,7 @@ export function RightInspector({
     agent: { value: 'agent', label: 'Agent', shortcut: viewChords.agent },
     issues: {
       value: 'issues',
-      label: ISSUE_WORDS[issueKind ?? 'issues'].view,
+      label: ISSUES_VIEW,
       shortcut: viewChords.issues,
     },
     prs: {

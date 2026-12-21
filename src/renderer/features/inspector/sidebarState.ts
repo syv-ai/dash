@@ -3,7 +3,7 @@
  *
  * Normal mode's views are Files, History and Agent (spec Revision 5; Agent,
  * the session's scratchpad and the project's memory, `agentTab`), Issues
- * (Work items on Azure DevOps) on a forge whose items a task links
+ * (its tab says Tasks) on a forge whose items a task links
  * (`selectIssueKind`), and PRs while the branch has PRs from or into it
  * (`prsTabShown`). Files
  * is one tree scoped by its "All files" switch (`filesScope`): the

@@ -1,10 +1,10 @@
-// The task sidebar's Issues view (features/issues) on the fixture's GitHub
+// The task sidebar's Tasks view (features/issues) on the fixture's GitHub
 // project, whose `gh` stub lists SMOKE_ISSUES once signed in
 // (scripts/instance/fixture.mjs): its tab after Agent, the offer to sign gh
 // in while it is signed out and its "Check again", which lists them once it
 // is; the cards, one expanding to its body and comment; "Reference in
 // prompt" typing `#3 ` into the task's session; and the Azure DevOps
-// project's tab named "Work items", listing the stand-in's work items
+// project's tab, named "Tasks" as on GitHub, listing the stand-in's work items
 // (fakeAdo.mjs), one expanding to its text and comment. cdp.mjs calls this
 // with its page helpers.
 
@@ -101,10 +101,10 @@ const expandCard = (until, title, texts) =>
   );
 
 export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
-  const shown = await openTab(until, 'p2', 't2', 'Issues');
+  const shown = await openTab(until, 'p2', 't2', 'Tasks');
   check(
-    shown && shown.slice(0, 4).join() === 'Files,History,Agent,Issues',
-    `issues: the GitHub task's sidebar has an Issues tab after Agent (${JSON.stringify(shown)})`,
+    shown && shown.slice(0, 4).join() === 'Files,History,Agent,Tasks',
+    `issues: the GitHub task's sidebar has a Tasks tab after Agent (${JSON.stringify(shown)})`,
   );
   if (!shown) return;
 
@@ -162,10 +162,10 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
     `issues: "Reference in prompt" types \`#${FIRST.number} \` into the task's session (${JSON.stringify(typed)})`,
   );
 
-  const ado = await openTab(until, 'p3', 't3', 'Work items');
+  const ado = await openTab(until, 'p3', 't3', 'Tasks');
   check(
-    ado && ado.slice(0, 4).join() === 'Files,History,Agent,Work items',
-    `issues: the Azure DevOps task's tab says "Work items" (${JSON.stringify(ado)})`,
+    ado && ado.slice(0, 4).join() === 'Files,History,Agent,Tasks',
+    `issues: the Azure DevOps task's tab says "Tasks" (${JSON.stringify(ado)})`,
   );
   if (!ado) return;
 

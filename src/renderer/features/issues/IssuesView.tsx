@@ -14,13 +14,13 @@ import { addIssueToPrompt, linkIssue, referenceIssue } from './issueActions';
 import { IssueCard } from './IssueCard';
 import {
   ISSUE_WORDS,
+  ISSUES_VIEW,
   issueGroups,
   listedCount,
   shownListing,
   type IssueKind,
   type IssueListing,
   type IssueRow,
-  type IssueWords,
 } from './issueRows';
 import {
   addingIssues,
@@ -33,8 +33,11 @@ import {
 
 const rowKey = (row: Pick<IssueRow, 'id'>) => String(row.id);
 
+/** What the view lists, taken together, in running text. */
+const many = ISSUES_VIEW.toLowerCase();
+
 /**
- * The task sidebar's Issues view (Work items on Azure DevOps): the items
+ * The task sidebar's Tasks view, on GitHub and Azure DevOps alike: the items
  * linked to the task, from the task itself so they show without the forge,
  * then the project's open ones, or with a search the forge's matches. A list
  * like any other: Space, Enter and a press show an item's text in its card.
@@ -52,7 +55,6 @@ export function IssuesView({
   onQuery: (text: string) => void;
 }) {
   const words = ISSUE_WORDS[kind];
-  const many = words.view.toLowerCase();
   const { projectId } = task;
   const open = useResource(issueList, { projectId, query: '' });
   const found = useSearch(issueList, query, (q) => ({ projectId, query: q }));
@@ -102,7 +104,7 @@ export function IssuesView({
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col">
       <TopRow
-        start={!searching && listed && listedCount(words, listed.length, false)}
+        start={!searching && listed && listedCount(listed.length, false)}
         tools={
           <>
             <IconButton size="sm" title={`Refresh ${many}`} onClick={refresh}>
@@ -118,7 +120,7 @@ export function IssuesView({
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? listedCount(words, listed.length, true) : undefined}
+        count={searching && listed ? listedCount(listed.length, true) : undefined}
       />
       <div ref={listRef} className="contents">
         <div
@@ -128,13 +130,7 @@ export function IssuesView({
         >
           {headed && <Group title="Linked to this task">{groups.linked.map(card)}</Group>}
           <Group title={headed ? (searching ? 'Matches' : `Open ${many}`) : undefined}>
-            <Listed
-              listing={listing}
-              projectId={projectId}
-              words={words}
-              searching={searching}
-              onRetry={refresh}
-            >
+            <Listed listing={listing} projectId={projectId} searching={searching} onRetry={refresh}>
               {groups.listed.map(card)}
             </Listed>
           </Group>
@@ -161,19 +157,16 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
 function Listed({
   listing,
   projectId,
-  words,
   searching,
   onRetry,
   children,
 }: {
   listing: IssueListing;
   projectId: string;
-  words: IssueWords;
   searching: boolean;
   onRetry: () => void;
   children: ReactNode[];
 }) {
-  const many = words.view.toLowerCase();
   switch (listing.kind) {
     case 'loading':
       return <LoadingCards label={`Listing ${many}`} />;
