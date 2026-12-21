@@ -96,32 +96,33 @@ describe('Azure DevOps work items', () => {
     expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
   });
 
-  it("falls back to a title search when the id doesn't exist, keeping only safe characters", async () => {
+  it("falls back to a title search in the project when the id doesn't exist", async () => {
     serve({
       'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 3 }] },
       'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'Found')] },
     });
     expect((await searchAdoWorkItems(config, '42')).map((i) => i.id)).toEqual([3]);
-    await searchAdoWorkItems(config, "it's <bad>");
-    const queries = seen.filter((s) => s.method === 'POST').map((s) => s.body);
-    expect(queries).toEqual([
-      {
-        query:
-          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
-      },
-      {
-        query:
-          "SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS 'its bad' ORDER BY [System.ChangedDate] DESC",
-      },
-    ]);
+    expect(seen.find((s) => s.method === 'POST')!.body).toEqual({
+      query:
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS '42' ORDER BY [System.ChangedDate] DESC",
+    });
   });
 
-  it('lists open items for an empty query, and none when nothing matches', async () => {
+  it('searches a title as typed, non-ASCII letters too, with a quote escaped', async () => {
+    serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
+    await searchAdoWorkItems(config, "Kør Åses <rapport> it's");
+    expect(seen[0]!.body).toEqual({
+      query:
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Title] CONTAINS 'Kør Åses <rapport> it''s' ORDER BY [System.ChangedDate] DESC",
+    });
+  });
+
+  it("lists the project's open items for an empty query, Done ones left out", async () => {
     serve({ 'My%20Proj/_apis/wit/wiql': { workItems: [] } });
     expect(await searchAdoWorkItems(config, ' ')).toEqual([]);
     expect(seen[0]!.body).toEqual({
       query:
-        "SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC",
+        "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] NOT IN ('Closed', 'Removed', 'Done') ORDER BY [System.ChangedDate] DESC",
     });
   });
 

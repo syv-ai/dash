@@ -6,6 +6,9 @@ export interface AzureDevOpsWorkItemRef {
   url: string;
 }
 
+/** The states that end a work item in Azure DevOps' default processes; any other is open. */
+export const ADO_CLOSED_STATES = ['Closed', 'Removed', 'Done'] as const;
+
 export interface AzureDevOpsWorkItem {
   id: number;
   title: string;

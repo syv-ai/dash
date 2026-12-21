@@ -1,4 +1,8 @@
-import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
+import {
+  ADO_CLOSED_STATES,
+  type AzureDevOpsWorkItem,
+  type AzureDevOpsWorkItemRef,
+} from '@shared/ado';
 import type { PrCheck } from '@shared/pr';
 import { normalizeAdoProject } from '@shared/urls';
 import {
@@ -224,10 +228,11 @@ export async function searchAdoWorkItems(
     }
   }
 
-  const sanitized = trimmed.replace(/[^a-zA-Z0-9\s\-_]/g, '');
-  const wiql = sanitized
-    ? `SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS '${sanitized}' ORDER BY [System.ChangedDate] DESC`
-    : `SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC`;
+  // Without the project clause WIQL searches every project in the organization.
+  const where = trimmed
+    ? `[System.Title] CONTAINS ${wiqlString(trimmed)}`
+    : `[System.State] NOT IN (${ADO_CLOSED_STATES.map(wiqlString).join(', ')})`;
+  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [System.ChangedDate] DESC`;
 
   const wiqlResult = (await adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/wiql`, {
     method: 'POST',
@@ -237,6 +242,11 @@ export async function searchAdoWorkItems(
   if (ids.length === 0) return [];
 
   return getWorkItemsByIds(config, ids, { expand: true });
+}
+
+/** `text` as a WIQL string literal, which escapes a quote by doubling it. */
+function wiqlString(text: string): string {
+  return `'${text.replace(/'/g, "''")}'`;
 }
 
 export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<AzureDevOpsWorkItem> {
