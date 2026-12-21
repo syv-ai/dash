@@ -14,6 +14,8 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   const isGitRepo = hasGit(project.path);
   if (isGitRepo === project.isGitRepo) return;
   const detected = isGitRepo ? await detectRepo(project.path) : null;
+  // Deleted while `detectRepo` ran: nothing is left to record it on.
+  if (!databaseService.getProject(projectId)) return;
   // Only the git fields: a rename while `detectRepo` ran must stay.
   databaseService.saveProject({
     id: projectId,
@@ -24,12 +26,27 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   broadcastProjectChanged(projectId);
 }
 
+/** `redetectProjectGit`, its failure logged: never rejects. */
+function redetect(projectId: string): Promise<void> {
+  return redetectProjectGit(projectId).catch((err) =>
+    console.error('[projectGit] redetect failed', err),
+  );
+}
+
+/**
+ * Re-detect the listed project whose folder is `folder`, once Dash has run
+ * `git init` there: the watcher may not be watching it (an inotify limit, a
+ * network mount), and it waits out its debounce. Never rejects.
+ */
+export async function redetectProjectGitAt(folder: string): Promise<void> {
+  const project = databaseService.getListedProjects().find((p) => p.path === folder);
+  if (project) await redetect(project.id);
+}
+
 // Built here rather than in git: what a change means (the project's git state) is projects'.
 /** Each project folder's `.git` coming or going, watched; each change re-detects the project. */
 export const gitPresenceWatcher = new GitPresenceWatcher({
-  onChange: (id) => {
-    redetectProjectGit(id).catch((err) => console.error('[projectGit] redetect failed', err));
-  },
+  onChange: (id) => void redetect(id),
 });
 
 /** At startup: follow every project's git presence live. */

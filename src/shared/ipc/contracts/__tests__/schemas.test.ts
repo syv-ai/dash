@@ -16,6 +16,7 @@ describe('domain schemas', () => {
     expect(projectInputSchema.safeParse({ path: '/p' }).success).toBe(false);
     expect(projectInputSchema.safeParse({ id: 'p1', name: 'q' }).success).toBe(true);
     expect(projectInputSchema.safeParse({ id: 'p1', isGitRepo: true }).success).toBe(true);
+    expect(projectInputSchema.safeParse({ id: '', name: 'q' }).success).toBe(false);
   });
 
   it('projectInputSchema passes through unknown keys (no silent drop)', () => {

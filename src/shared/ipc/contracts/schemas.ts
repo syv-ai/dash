@@ -36,22 +36,30 @@ const linkedItemSchema = z.discriminatedUnion('provider', [
   }),
 ]);
 
-/** `project:save`. The refinement makes it a `ProjectInput`, which zod can't infer from it. */
-export const projectInputSchema = z
-  .looseObject({
-    id: z.string().optional(),
+const projectFields = {
+  isGitRepo: z.boolean().optional(),
+  gitRemote: z.string().nullable().optional(),
+  gitBranch: z.string().nullable().optional(),
+  baseRef: z.string().nullable().optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+};
+
+/** `project:save`: a new project, or an update by id. */
+export const projectInputSchema: z.ZodType<ProjectInput, ProjectInput> = z.union([
+  z.looseObject({
+    id: z.undefined().optional(),
+    name: z.string(),
+    path: z.string(),
+    ...projectFields,
+  }),
+  z.looseObject({
+    id: z.string().min(1),
     name: z.string().optional(),
     path: z.string().optional(),
-    isGitRepo: z.boolean().optional(),
-    gitRemote: z.string().nullable().optional(),
-    gitBranch: z.string().nullable().optional(),
-    baseRef: z.string().nullable().optional(),
-    createdAt: z.string().optional(),
-    updatedAt: z.string().optional(),
-  })
-  .refine((p) => p.id !== undefined || (p.name !== undefined && p.path !== undefined), {
-    message: 'A new project needs a name and a path',
-  }) as z.ZodType<ProjectInput, ProjectInput>;
+    ...projectFields,
+  }),
+]);
 
 const createTaskCommon = {
   projectId: z.string(),

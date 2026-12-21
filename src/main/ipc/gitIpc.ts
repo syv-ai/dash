@@ -26,7 +26,7 @@ import {
 } from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
-import { projectDefaultBranch } from '@main/services/projects';
+import { projectDefaultBranch, redetectProjectGitAt } from '@main/services/projects';
 import type { HookEvent } from '@shared/git';
 
 const activeCommits = new Map<string, { cancel: () => void }>();
@@ -46,7 +46,10 @@ export const gitWatch: WatchTopicDef<'git'> = {
 export function registerGitIpc(): void {
   implement(gitContract, {
     'git:detect': (_event, folderPath) => detectRepo(folderPath),
-    'git:init': (_event, folderPath) => initGitRepo(folderPath),
+    'git:init': async (_event, folderPath) => {
+      await initGitRepo(folderPath);
+      await redetectProjectGitAt(folderPath);
+    },
     'git:getStatus': (_event, cwd) => getGitStatus(cwd),
     'git:getUpstreamCommits': (_event, cwd) => getUpstreamCommits(cwd),
     'git:index': async (_event, { cwd, op, paths }) => {
