@@ -132,8 +132,9 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
       const listing = run('agents', '--json', '--all');
       expect(checkAgentsJson(listing)).toEqual([]);
       const rows = parseAgentsJson(listing);
-      const { tasks, orchestrator } = fixturePlan("/it's here");
-      expect(rows).toHaveLength([...tasks, orchestrator].length + 1);
+      const { tasks } = fixturePlan("/it's here");
+      // The plan's tasks, the orchestrator's job and the one just dispatched.
+      expect(rows).toHaveLength(tasks.length + 2);
       const row = rows.find((r) => r.id === jobId);
       expect(row).toMatchObject({ name: 'Fix "the" \\ bughere', cwd, kind: 'background' });
       expect(row?.sessionId).toMatch(/^[0-9a-f-]{36}$/);
