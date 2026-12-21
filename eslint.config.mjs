@@ -47,7 +47,7 @@ export default tseslint.config(
     ignores: ['scripts/**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
   },
-  // An omitted key is a rest sibling's: `const { t: _t, ...rest } = sample`.
+  // A key destructured only to leave it out of `...rest` is not unused: `const { t: _t, ...rest } = sample`.
   {
     files: ['scripts/**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended],
