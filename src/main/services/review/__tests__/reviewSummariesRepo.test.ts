@@ -1,8 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 
 let db: Database.Database;
-vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import { createReviewSummariesRepo, SummaryConflictError } from '../reviewSummariesRepo';
@@ -10,7 +9,7 @@ import { createReviewSummariesRepo, SummaryConflictError } from '../reviewSummar
 describe('reviewSummariesRepo', () => {
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,

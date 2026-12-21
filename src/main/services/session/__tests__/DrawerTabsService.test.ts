@@ -1,8 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 
 let db: Database.Database;
-vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import { DrawerTabsService } from '../DrawerTabsService';
@@ -10,7 +9,7 @@ import { DrawerTabsService } from '../DrawerTabsService';
 /** A migrated in-memory database (the one schema, foreign keys on) with tasks t1 and t2. */
 function makeDb() {
   db = new Database(':memory:');
-  runMigrations({ hasGit: () => false });
+  runMigrations({ hasGit: () => false }, db);
   db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
   const task = db.prepare(
     `INSERT INTO tasks (id, project_id, name, branch, path) VALUES (?, 'p1', ?, 'b', '/repo')`,

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import type { DiffComment } from '@shared/diffComments';
 import type { PrRef, PrReview, PrReviewThread } from '@shared/pr';
@@ -8,7 +8,6 @@ import { registerReviewCapabilities } from '../review';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 
 let db: Database.Database;
-vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import {
@@ -176,7 +175,7 @@ function put(c: DiffComment) {
 
 beforeEach(() => {
   db = new Database(':memory:');
-  runMigrations({ hasGit: () => false });
+  runMigrations({ hasGit: () => false }, db);
   db.prepare(`INSERT INTO projects (id, name, path) VALUES ('pA', 'p', '/repo')`).run();
   for (const t of tasks) {
     db.prepare(

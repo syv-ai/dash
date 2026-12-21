@@ -73,7 +73,7 @@ function seedTask(over: Partial<Parameters<typeof databaseService.saveTask>[0]> 
 beforeEach(() => {
   raw = new Database(':memory:');
   db = drizzle(raw);
-  runMigrations({ hasGit: () => false });
+  runMigrations({ hasGit: () => false }, raw);
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'app', '/repo')`).run();
   changed.length = 0;
   m.sessions = [];

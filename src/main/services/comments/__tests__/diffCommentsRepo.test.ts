@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import type { DiffCommentInput, DiffCommentLines } from '@shared/diffComments';
 
 let db: Database.Database;
-vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import {
@@ -39,7 +38,7 @@ describe('diffCommentsRepo', () => {
   let repo: DiffCommentsRepo;
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
@@ -364,7 +363,7 @@ describe('diffCommentsRepo', () => {
 describe('migration to notes and comments', () => {
   it('makes the PR drafts written before it comments, and everything else notes', () => {
     db = new Database(':memory:');
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
@@ -377,7 +376,7 @@ describe('migration to notes and comments', () => {
     );
     insert.run('pr', 'pr:github:4');
     insert.run('live', 'live');
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     const kinds = createDiffCommentsRepo(db)
       .listByTask('t1')
       .map((c) => [c.id, c.kind]);

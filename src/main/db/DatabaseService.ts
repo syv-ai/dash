@@ -176,13 +176,11 @@ export class DatabaseService {
   }: MigrationPorts & { watches: ProjectWatchPort; shared?: SharedMigration }): void {
     if (this.initialized) return;
     initDb();
-    if (shared) {
-      const rawDb = getRawDb();
-      if (!rawDb) throw new Error('Raw database not available');
-      guardSharedMigration(rawDb, shared, migration);
-    }
+    const rawDb = getRawDb();
+    if (!rawDb) throw new Error('Raw database not available');
+    if (shared) guardSharedMigration(rawDb, shared, migration);
     this.watches = watches;
-    runMigrations(migration);
+    runMigrations(migration, rawDb);
     this.initialized = true;
   }
 

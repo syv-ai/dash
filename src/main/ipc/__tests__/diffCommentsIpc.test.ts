@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 
 let db: Database.Database;
-vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
 
 import { runMigrations } from '@main/db';
@@ -26,7 +25,7 @@ describe('diffComments:move', () => {
 
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     for (const id of ['t1', 't2']) {
       db.prepare(

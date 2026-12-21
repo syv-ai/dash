@@ -16,7 +16,7 @@ beforeEach(() => {
   database = new DatabaseService();
   raw = new Database(':memory:');
   db = drizzle(raw, { schema });
-  runMigrations({ hasGit: () => false });
+  runMigrations({ hasGit: () => false }, raw);
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 });
 

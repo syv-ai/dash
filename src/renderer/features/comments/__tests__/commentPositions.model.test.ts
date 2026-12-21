@@ -1205,8 +1205,9 @@ const MS_PER_STEP = 2;
 
 describe('diff comment positions, over random sessions', () => {
   beforeAll(() => {
-    mainSide.db = new Database(':memory:');
-    runMigrations({ hasGit: () => false });
+    const db = new Database(':memory:');
+    mainSide.db = db;
+    runMigrations({ hasGit: () => false }, db);
     registerDiffCommentsIpc();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   });
