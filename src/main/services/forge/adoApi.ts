@@ -250,6 +250,8 @@ async function projectWorkItemIds(config: AdoAccess, where: string): Promise<num
   return result.workItems?.map((w) => w.id).slice(0, ISSUE_LIST_LIMIT) ?? [];
 }
 
+const PROJECT_GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** `text` as a WIQL string literal, which escapes a quote by doubling it. */
 function wiqlString(text: string): string {
   return `'${text.replace(/'/g, "''")}'`;
@@ -269,12 +271,14 @@ export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<Azu
   const raw = result.value[0];
   // An id is the organization's, whatever project the route names: one of
   // another project's items is no more this project's than a missing one.
+  // Azure DevOps gives the item's project by name, so a connection that names
+  // its project by GUID has nothing to compare and takes what the route answers.
+  const named = normalizeAdoProject(config.project);
   const project = raw?.fields['System.TeamProject'];
-  if (
-    !raw ||
-    typeof project !== 'string' ||
-    project.toLowerCase() !== normalizeAdoProject(config.project).toLowerCase()
-  ) {
+  const elsewhere =
+    !PROJECT_GUID.test(named) &&
+    (typeof project !== 'string' || project.toLowerCase() !== named.toLowerCase());
+  if (!raw || elsewhere) {
     throw new IpcError(`Work item ${id} not found`, 'NOT_FOUND');
   }
   const formats = raw.multilineFieldsFormat ?? {};

@@ -184,6 +184,12 @@ describe('Azure DevOps work items', () => {
     expect((await getAdoWorkItem({ ...config, project: 'my%20proj' }, 8)).title).toBe('Ours');
   });
 
+  it('reads a work item for a connection that names its project by GUID', async () => {
+    const guid = '6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c';
+    serve({ [`${guid}/_apis/wit/workitems?ids=9&`]: { value: [workItem(9, 'By id')] } });
+    expect((await getAdoWorkItem({ ...config, project: guid }, 9)).title).toBe('By id');
+  });
+
   it("puts a linked work item's text in the task's context as Markdown, never its HTML", async () => {
     const item = workItem(7, 'Rich');
     Object.assign(item.fields, {
