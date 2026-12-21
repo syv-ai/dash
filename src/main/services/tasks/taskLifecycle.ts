@@ -251,7 +251,8 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
 
 /** Link issues / work items to a task as the dialog does at creation: stored,
  *  added to the persisted context (re-injected on /clear and /compact, never
- *  sent to the running session), and the branch commented on each new item. */
+ *  sent to the running session), its settings file rewritten for that, and
+ *  the branch commented on each new item. */
 export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   const task = databaseService.getTask(id);
   if (!task) throw new Error(`Task not found: ${id}`);
@@ -263,6 +264,9 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   const after = [...before, ...added];
   databaseService.setTaskLinkedItems(id, after);
   databaseService.setTaskContextPrompt(id, relinkTaskContext(task.contextPrompt, before, after));
+  // A running session re-injects the new context on a reset once it has read
+  // the file again, at its next respawn.
+  taskSessionService.refreshSettings(id);
 
   const project = databaseService.getProjects().find((p) => p.id === task.projectId);
   if (project) {

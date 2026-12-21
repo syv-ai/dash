@@ -17,11 +17,12 @@ const m = vi.hoisted(() => ({
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
   capture: vi.fn(),
+  refreshSettings: vi.fn(),
   portsWatcher: { followTask: vi.fn(), unwatch: vi.fn() },
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions },
-  taskSessionService: { stop: m.stopTaskSession },
+  taskSessionService: { stop: m.stopTaskSession, refreshSettings: m.refreshSettings },
   ptyRegistry: { kill: m.killPtyAwait },
 }));
 vi.mock('@main/services/git', () => ({
@@ -91,6 +92,15 @@ describe('updateTask', () => {
     });
     expect(databaseService.getTask(task.id)).toMatchObject({ name: 'renamed', linkedItems });
     expect(changed).toEqual(['p1']);
+  });
+
+  it('rewrites the settings file for an item newly linked, and only then', () => {
+    const task = seedTask({ linkedItems: null });
+    linkTaskItems(task.id, linkedItems);
+    expect(m.refreshSettings).toHaveBeenCalledWith(task.id);
+    m.refreshSettings.mockClear();
+    linkTaskItems(task.id, linkedItems);
+    expect(m.refreshSettings).not.toHaveBeenCalled();
   });
 
   it('keeps an item dashctl linked after the renderer loaded the task', () => {

@@ -247,13 +247,7 @@ export function taskDeps(): TaskCapabilityDeps {
       if (!access) return null;
       return linkedAdoWorkItem(await getAdoWorkItem(access, id));
     },
-    linkItems: async (taskId, items) => {
-      const task = linkTaskItems(taskId, items);
-      // The new context is re-injected on a reset once the session has read
-      // the file again, at its next respawn.
-      taskSessionService.refreshSettings(taskId);
-      return task;
-    },
+    linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,
     postToInbox: (inbox, text) => postToInbox(inbox, text),
