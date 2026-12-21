@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Orchestrator:** A session at the sidebar's foot sees and steers every task; turn it off in Settings → Claude.
 - **Projects:** Opening another project no longer leaves the task you were in on screen; its overview shows.
+- **Tasks:** A task whose project Dash can no longer find stops showing git's views and polling git.

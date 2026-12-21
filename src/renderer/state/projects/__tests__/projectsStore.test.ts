@@ -156,14 +156,26 @@ describe('projectsStore state + selectors', () => {
     expect(store.selectTaskByPath(s, '/plain', null)?.id).toBe('a');
   });
 
-  it("selectProjectHasGit reads the project's isGitRepo; an unknown project counts as git", async () => {
+  it("selectProjectHasGit reads the project's isGitRepo, archived ones too; an unknown project is git only before the list loads", async () => {
     const useProjects = await freshStore();
-    useProjects.setState({ projects: [proj('git'), proj('plain', { isGitRepo: false })] });
+    expect(store.selectProjectHasGit(useProjects.getState(), 'unknown')).toBe(true);
+    expect(store.selectProjectHasGit(useProjects.getState(), undefined)).toBe(true);
+
+    api['project:list'].mockResolvedValue({
+      success: true,
+      data: [
+        proj('git'),
+        proj('plain', { isGitRepo: false }),
+        proj('archived', { archivedAt: '2026-10-12' }),
+      ],
+    });
+    await useProjects.getState().loadProjects();
     const s = useProjects.getState();
     expect(store.selectProjectHasGit(s, 'git')).toBe(true);
     expect(store.selectProjectHasGit(s, 'plain')).toBe(false);
-    expect(store.selectProjectHasGit(s, 'unknown')).toBe(true);
-    expect(store.selectProjectHasGit(s, undefined)).toBe(true);
+    expect(store.selectProjectHasGit(s, 'archived')).toBe(true);
+    expect(store.selectProjectHasGit(s, 'unknown')).toBe(false);
+    expect(store.selectProjectHasGit(s, undefined)).toBe(false);
   });
 
   // App subscribes via useProjects(useShallow(selectActiveProjectTasks)). The raw selector
