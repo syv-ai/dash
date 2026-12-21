@@ -165,8 +165,8 @@ describe('readLinkedItems', () => {
     expect(m.getAdoWorkItem).toHaveBeenCalledWith(access, 9);
   });
 
-  it('refuses a work item on a project whose issues are on GitHub', async () => {
-    m.getGithubIssue.mockResolvedValue(issue);
+  it('refuses a work item on a project whose issues are on GitHub, reading nothing', async () => {
+    m.cliStatus.mockResolvedValue('signed-out');
     const sent = {
       provider: 'ado' as const,
       id: 7,
@@ -175,6 +175,8 @@ describe('readLinkedItems', () => {
       type: 'Bug',
       state: 'New',
     };
-    await expect(readLinkedItems(github, [sent])).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(readLinkedItems(github, [sent])).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(m.getGithubIssue).not.toHaveBeenCalled();
+    expect(m.cliStatus).not.toHaveBeenCalled();
   });
 });

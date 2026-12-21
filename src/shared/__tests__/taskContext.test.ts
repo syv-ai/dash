@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { marked, type Tokens } from 'marked';
 import type { LinkedItem } from '../types';
 import { buildTaskContext, formatTaskContextPrompt, relinkTaskContext } from '../taskContext';
 
@@ -93,6 +94,20 @@ describe('a code block a linked item leaves open', () => {
   it('is closed though the text fits whole, so the next item is not read as code', () => {
     const block = formatTaskContextPrompt([withBody('Repro:\n```\nsave()'), issue(2)])!;
     expect(block).toContain('Repro:\n```\nsave()\n```\n\n## Issue #2');
+  });
+
+  it('is closed as far in as it opened, so a block in a list item ends in the item', () => {
+    const headings = (block: string) =>
+      marked
+        .lexer(block)
+        .filter((token): token is Tokens.Heading => token.type === 'heading')
+        .map((heading) => heading.text);
+    const whole = formatTaskContextPrompt([withBody('- step\n\n  ```\n  save()'), issue(2)])!;
+    expect(headings(whole)).toContain('Issue #2: Issue 2');
+    const cut = formatTaskContextPrompt([
+      workItem(`- step\n\n  ~~~\n${'  call();\n'.repeat(400)}`),
+    ])!;
+    expect(headings(cut)).toContain('Acceptance Criteria');
   });
 
   it("is cut before when its fence is too long to repeat in the room, and never to ''", () => {

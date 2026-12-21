@@ -1,5 +1,6 @@
+import { createDocument } from '@mixmark-io/domino';
 import TurndownService from 'turndown';
-import { htmlNestingDepth, stripHtmlTags } from '@shared/htmlText';
+import { withoutControlChars } from '@shared/controlText';
 import { closesFence, openingFence } from '@shared/markdownText';
 
 const turndown = new TurndownService({
@@ -29,20 +30,31 @@ turndown.addRule('imageAsLink', {
   },
 });
 
-/** Turndown's walk costs about the text's length times its nesting (an
- *  element's blank check walks all it holds), on the main process: past
- *  either bound, a few hundred milliseconds, the text reads as plain text. */
-const MAX_NESTING = 40;
-const MAX_CONVERTED_CHARS = 100_000;
+/** Past this, only the text's start is read: the parser itself is quadratic
+ *  on some markup (thousands of formatting elements left open, each later
+ *  tag searching them all), about a second and a half at this length. */
+const MAX_PARSED_CHARS = 100_000;
+
+/** Turndown checks each element against all it holds (its blank and spacing
+ *  checks read its text and search it for void elements), so its walk costs
+ *  about the sum of every node's depth; past this bound, a few hundred
+ *  milliseconds on the main process, the text reads as plain text. */
+const MAX_CONVERSION_COST = 100_000;
 
 /** Elements that start a line of their own, where plain text keeps a break. */
 const BLOCK =
-  /^(?:address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)$/;
+  /^(?:address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)$/i;
+
+/** Bidi embeddings, overrides and isolates, zero-width spaces and marks, and the BOM: each can make text read as other than it is. */
+const UNSEEN = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 /** Azure DevOps' rich text (a work item's fields, its comments) as Markdown. */
 export function htmlToMarkdown(html: string): string {
-  const affordable = html.length <= MAX_CONVERTED_CHARS && htmlNestingDepth(html) <= MAX_NESTING;
-  const markdown = affordable ? turndown.turndown(html) : plainText(html);
+  const cut = html.length > MAX_PARSED_CHARS;
+  // `<body>` first, so what would go in the head (a `<style>`, a `<meta>`) stays in the text's place.
+  const body = createDocument(`<body>${cut ? html.slice(0, MAX_PARSED_CHARS) : html}`).body;
+  const markdown =
+    conversionCost(body) <= MAX_CONVERSION_COST ? turndown.turndown(body) : plainText(body);
   const lines: string[] = [];
   let fence: string | undefined;
   // Its editor writes &nbsp; for many a plain space.
@@ -59,39 +71,45 @@ export function htmlToMarkdown(html: string): string {
     if (line.trim()) lines.push(line);
     else if (lines.length && lines.at(-1) !== '') lines.push('');
   }
-  return lines.join('\n').trim();
+  const text = withoutControlChars(lines.join('\n').trim()).replace(UNSEEN, '');
+  return cut ? `${text}\n\n…` : text;
 }
 
-/** `html`'s text, escaped as turndown escapes text, a line break where a block was: no DOM walk. */
-function plainText(html: string): string {
-  const text = stripHtmlTags(html, (name) => (BLOCK.test(name) ? '\n' : ''));
+/** The sum of the depth of each node `root` holds, counted only until it passes `MAX_CONVERSION_COST`. */
+function conversionCost(root: Node): number {
+  let cost = 0;
+  // A stack, not recursion: a tree may nest deeper than the call stack goes.
+  const stack: Array<[Node, number]> = [[root, 0]];
+  for (let next = stack.pop(); next && cost <= MAX_CONVERSION_COST; next = stack.pop()) {
+    const [node, depth] = next;
+    cost += depth;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      stack.push([child, depth + 1]);
+    }
+  }
+  return cost;
+}
+
+/** `root`'s text, escaped as turndown escapes text, a line break where a block was. */
+function plainText(root: Node): string {
+  const parts: string[] = [];
+  // A stack, not recursion, as in `conversionCost`; a string on it is a block's closing break.
+  const stack: Array<Node | string> = [root];
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    if (typeof next === 'string') parts.push(next);
+    else if (next.nodeType === next.TEXT_NODE) parts.push(next.textContent ?? '');
+    else if (next.nodeType === next.ELEMENT_NODE && !/^(?:script|style)$/i.test(next.nodeName)) {
+      if (BLOCK.test(next.nodeName)) {
+        parts.push('\n');
+        stack.push('\n');
+      }
+      for (let child = next.lastChild; child; child = child.previousSibling) stack.push(child);
+    }
+  }
   // Escaped line by line: what turndown escapes at a text's start (`1. `, `#`) matters at each line's.
-  return decodeEntities(text)
+  return parts
+    .join('')
     .split('\n')
     .map((line) => turndown.escape(line))
     .join('\n');
-}
-
-const NAMED: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: '\u00a0',
-};
-
-/** `text` with its common named entities and its numeric ones decoded; a
- *  control character one names is dropped, an entity it doesn't know kept. */
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (entity, name: string) => {
-    if (name[0] !== '#') return NAMED[name.toLowerCase()] ?? entity;
-    const code =
-      name[1] === 'x' || name[1] === 'X'
-        ? parseInt(name.slice(2), 16)
-        : parseInt(name.slice(1), 10);
-    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return entity;
-    if ((code < 0x20 && code !== 9 && code !== 10) || (code >= 0x7f && code < 0xa0)) return '';
-    return String.fromCodePoint(code);
-  });
 }

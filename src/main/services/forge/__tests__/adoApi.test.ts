@@ -173,6 +173,17 @@ describe('Azure DevOps work items', () => {
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
   });
 
+  it("refuses another project's work item, though Azure DevOps answers any of the organization's", async () => {
+    const elsewhere = workItem(6, 'Secret');
+    elsewhere.fields['System.TeamProject'] = 'Other';
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=6&': { value: [elsewhere] },
+      'my%20proj/_apis/wit/workitems?ids=8&': { value: [workItem(8, 'Ours')] },
+    });
+    await expect(getAdoWorkItem(config, 6)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await getAdoWorkItem({ ...config, project: 'my%20proj' }, 8)).title).toBe('Ours');
+  });
+
   it("puts a linked work item's text in the task's context as Markdown, never its HTML", async () => {
     const item = workItem(7, 'Rich');
     Object.assign(item.fields, {

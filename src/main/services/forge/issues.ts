@@ -1,6 +1,11 @@
 import type { IssueDetail, IssueSummary } from '@shared/issues';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
-import type { LinkedAdoWorkItem, LinkedGithubIssue, LinkedItem } from '@shared/types';
+import {
+  providerName,
+  type LinkedAdoWorkItem,
+  type LinkedGithubIssue,
+  type LinkedItem,
+} from '@shared/types';
 import { githubCliHost } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import {
@@ -21,16 +26,22 @@ import {
 } from './githubCli';
 
 /** A read on the project's forge, its failure as the PR listings word it: a
- *  login to fix or the forge's own refusal, coded, rather than an exception. */
+ *  login to fix or the forge's own refusal, coded, rather than an exception.
+ *  A project on a forge `read` has no read for is refused before any read. */
 async function readIssues<T>(
   project: ForgeProject,
-  read: { github(cwd: string): Promise<T>; ado(access: AdoAccess): Promise<T> },
+  read: { github?(cwd: string): Promise<T>; ado?(access: AdoAccess): Promise<T> },
 ): Promise<T> {
   const forge = forgeAccessFor(project);
+  const reading = forge.provider === 'github' ? read.github?.(forge.cwd) : read.ado?.(forge.access);
+  if (!reading) {
+    throw new IpcError(
+      `This project's issues are on ${providerName(forge.provider)}`,
+      'UNAVAILABLE',
+    );
+  }
   try {
-    return forge.provider === 'github'
-      ? await read.github(forge.cwd)
-      : await read.ado(forge.access);
+    return await reading;
   } catch (err) {
     throw forge.provider === 'github'
       ? await githubCliFailure(err, () => getGithubCliStatus(githubCliHost(forge.remote)))
@@ -69,14 +80,13 @@ export function getLinkedIssue(project: ForgeProject, id: number): Promise<Linke
  */
 export function readLinkedItems(project: ForgeProject, items: LinkedItem[]): Promise<LinkedItem[]> {
   return Promise.all(
-    items.map(async (item) => {
-      if (item.provider !== 'ado') return item;
-      const read = await getLinkedIssue(project, item.id);
-      if (read.provider !== 'ado') {
-        throw new IpcError("This project's work items aren't on Azure DevOps", 'VALIDATION');
-      }
-      return read;
-    }),
+    items.map(async (item) =>
+      item.provider === 'ado'
+        ? readIssues<LinkedItem>(project, {
+            ado: (access) => getLinkedAdoWorkItem(access, item.id),
+          })
+        : item,
+    ),
   );
 }
 

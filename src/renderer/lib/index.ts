@@ -11,7 +11,6 @@ export { rankMatches, replaceToken } from './completion';
 export { describeHitCount, listFiles, searchFiles } from './fileSearch';
 export { includeMatcher, isGlobQuery } from './fileGlob';
 export type { FileHit, FileSearchResult } from './fileSearch';
-export { stripHtmlTags } from '@shared/htmlText';
 export { matchRanges, snippetAround } from '@shared/textMatch';
 export type { MatchRange, Snippet } from '@shared/textMatch';
 export { EASE, MOTION_MS, reducedMotion } from './motion';

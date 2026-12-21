@@ -37,6 +37,11 @@ describe('domain schemas', () => {
     expect(
       createTaskInputSchema.safeParse({ ...task, linkedItems: [adoWithoutType] }).success,
     ).toBe(false);
+    for (const id of [0, -2, 2.5]) {
+      expect(
+        createTaskInputSchema.safeParse({ ...task, linkedItems: [{ ...ado, id }] }).success,
+      ).toBe(false);
+    }
   });
 
   it('permissionModeSchema accepts the three valid modes', () => {

@@ -2,19 +2,11 @@ import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { clock, toast } from '@renderer/platform';
+import { withoutControlChars } from '@shared/controlText';
 
 const SESSION_WAIT_MS = 15_000;
 // After connecting, the pane fits and redraws; let that settle before typing.
 const SETTLE_MS = 500;
-
-// C0 controls but tab and newline, DEL, and C1: text from outside (an issue's
-// body) holding ESC[201~ would end the bracketed paste early and let its next
-// newline submit the prompt; any other control would drive the terminal.
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
-
-/** `text` as a prompt may hold it: line breaks as `\n`, no control characters. */
-const promptText = (text: string): string => text.replace(/\r\n?/g, '\n').replace(CONTROL, '');
 
 /**
  * Open the task and put `text` in its session's prompt, unsent, for the user
@@ -48,7 +40,7 @@ async function type(taskId: string, text: string, anyway: boolean): Promise<bool
     });
     return false;
   }
-  const typed = promptText(text);
+  const typed = withoutControlChars(text);
   session.writeInput(typed.includes('\n') ? `\x1b[200~${typed}\x1b[201~` : typed);
   session.focus();
   return true;

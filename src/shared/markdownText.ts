@@ -1,25 +1,28 @@
 /** A fenced code block's opening or closing fence (CommonMark: up to three spaces in). */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE = /^( {0,3})(`{3,}|~{3,})/;
 
-/** The fence `line` starts with (its run of backticks or tildes), if any. */
-function fenceMarker(line: string): string | undefined {
-  return FENCE.exec(line)?.[1];
-}
-
-/** The fence a code block opens with on `line`, if one opens there. */
+/**
+ * The fence a code block opens with on `line`, with the spaces before it, if
+ * one opens there: a fence that closes it has to stand as far in, or inside
+ * a list item it ends the list and opens a block of its own.
+ */
 export function openingFence(line: string): string | undefined {
-  const open = fenceMarker(line);
+  const match = FENCE.exec(line);
   // A backtick in a backtick fence's info string makes the line a code span instead.
-  if (!open || (open[0] === '`' && line.slice(line.indexOf(open) + open.length).includes('`')))
+  if (!match || (match[2]![0] === '`' && line.slice(match[0].length).includes('`')))
     return undefined;
-  return open;
+  return match[0];
 }
 
-/** Whether `line` closes the code block that `open` opened. */
+/** Whether `line` closes the code block that `open` (`openingFence`'s) opened. */
 export function closesFence(line: string, open: string): boolean {
-  const close = fenceMarker(line);
+  const close = FENCE.exec(line)?.[2];
+  const marker = open.trimStart();
   return (
-    !!close && close.startsWith(open[0]!) && close.length >= open.length && line.trim() === close
+    !!close &&
+    close.startsWith(marker[0]!) &&
+    close.length >= marker.length &&
+    line.trim() === close
   );
 }
 
