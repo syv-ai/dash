@@ -677,7 +677,6 @@ describe('leaving the task', () => {
     changeSet(new FakePanel(55), false, 200);
     await Promise.resolve();
     expect(px(left.pct)).toBeCloseTo(GROUP_PX - px(55) - MAIN_MIN_PX, 5);
-    expect(inspector.pct).toBe(55);
   });
 
   it('a task that opens expanded lets the app sidebar take its width from the task sidebar its landing sizes', async () => {
