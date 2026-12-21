@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
 import { AdoRequestError, type AdoAccess } from '../adoApi';
-import { getIssue, getLinkedIssue, listIssues } from '../issues';
+import {
+  getIssue,
+  getLinkedIssue,
+  listIssues,
+  searchProjectAdoWorkItems,
+  searchProjectGithubIssues,
+} from '../issues';
 
 const m = vi.hoisted(() => ({
   access: vi.fn((): unknown => null),
@@ -119,6 +125,48 @@ describe('listIssues', () => {
     await expect(listIssues({ ...github, gitRemote: null }, '')).rejects.toMatchObject({
       code: 'UNAVAILABLE',
     });
+  });
+});
+
+describe("the new-task dialog's searches", () => {
+  it("answer gh's missing login as GH_SIGNED_OUT and a refused PAT as UNAUTHORIZED", async () => {
+    m.searchGithubIssues.mockRejectedValue(ghExit('gh auth login'));
+    m.cliStatus.mockResolvedValue('signed-out');
+    await expect(searchProjectGithubIssues(github, 'crash')).rejects.toMatchObject({
+      code: 'GH_SIGNED_OUT',
+    });
+    m.searchAdoWorkItems.mockRejectedValue(new AdoRequestError('rejected', 401));
+    await expect(searchProjectAdoWorkItems(ado, 'crash')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+  });
+
+  it('give the items as the forge has them, to link as they are', async () => {
+    m.searchGithubIssues.mockResolvedValue([issue]);
+    m.searchAdoWorkItems.mockResolvedValue([workItem]);
+    expect(await searchProjectGithubIssues(github, 'crash')).toEqual([issue]);
+    expect(m.searchGithubIssues).toHaveBeenCalledWith('/repo', 'crash');
+    expect(await searchProjectAdoWorkItems(ado, 'crash')).toEqual([workItem]);
+    expect(m.searchAdoWorkItems).toHaveBeenCalledWith(access, 'crash');
+  });
+
+  it('let a failure that is no forge refusal through as it is, to be reported', async () => {
+    const bug = new TypeError('cannot read title');
+    m.searchGithubIssues.mockRejectedValue(bug);
+    await expect(searchProjectGithubIssues(github, '')).rejects.toBe(bug);
+    m.searchAdoWorkItems.mockRejectedValue(bug);
+    await expect(searchProjectAdoWorkItems(ado, '')).rejects.toBe(bug);
+  });
+
+  it('refuse a project on the other forge as UNAVAILABLE, searching neither', async () => {
+    await expect(searchProjectGithubIssues(ado, '')).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+    });
+    expect(m.searchAdoWorkItems).not.toHaveBeenCalled();
+    await expect(searchProjectAdoWorkItems(github, '')).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+    });
+    expect(m.searchGithubIssues).not.toHaveBeenCalled();
   });
 });
 

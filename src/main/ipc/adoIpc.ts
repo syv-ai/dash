@@ -1,13 +1,13 @@
 import { adoContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { IpcError } from './validate';
+import { knownProject } from './known';
 import { databaseService } from '@main/db';
 import {
   connectionConfigService,
   getAdoTenant,
   forgetAdoCliAnswers,
   hasAdoCredential,
-  searchAdoWorkItems,
+  searchProjectAdoWorkItems,
   testAdoConnection,
 } from '@main/services/forge';
 
@@ -51,10 +51,7 @@ export function registerAdoIpc(): void {
     'ado:getConfig': (_event, projectId) => connectionConfigService.getAdoConnection(projectId),
     'ado:removeConfig': (_event, projectId) => connectionConfigService.removeAdoConfig(projectId),
 
-    'ado:searchWorkItems': (_event, query, projectId) => {
-      const access = accessOf(projectId);
-      if (!access) throw new IpcError('Azure DevOps not configured', 'UNAVAILABLE');
-      return searchAdoWorkItems(access, query);
-    },
+    'ado:searchWorkItems': (_event, query, projectId) =>
+      searchProjectAdoWorkItems(knownProject({ id: projectId }), query),
   });
 }

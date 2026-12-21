@@ -11,7 +11,6 @@ export {
   getMyAdoId,
   hasAdoCredential,
   postAdoBranchComment,
-  searchAdoWorkItems,
   testAdoConnection,
 } from './adoApi';
 export type { AdoAccess } from './adoApi';
@@ -35,6 +34,8 @@ export {
   getLinkedGithubIssue,
   getLinkedIssue,
   listIssues,
+  searchProjectAdoWorkItems,
+  searchProjectGithubIssues,
 } from './issues';
 export type { FailedCheck } from './ciReport';
 export { connectionConfigService } from './ConnectionConfigService';
@@ -51,7 +52,6 @@ export {
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,
-  searchGithubIssues,
 } from './githubCli';
 export type { GhCliStatus, Gql, Rest } from './githubCli';
 export { ciOf, githubChecks, relevantPrs } from './prRelevance';

@@ -1,7 +1,10 @@
+import type { AzureDevOpsWorkItem } from '@shared/ado';
+import type { GithubIssue } from '@shared/github';
 import type { IssueDetail, IssueSummary } from '@shared/issues';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import type { LinkedAdoWorkItem, LinkedGithubIssue, LinkedItem } from '@shared/types';
 import { githubCliHost } from '@shared/urls';
+import { IpcError } from '@main/utils/errors';
 import {
   adoIssueSummary,
   getAdoWorkItem,
@@ -42,6 +45,33 @@ export function listIssues(project: ForgeProject, query: string): Promise<IssueS
   return readIssues(project, {
     github: async (cwd) => (await searchGithubIssues(cwd, query)).map(githubIssueSummary),
     ado: async (access) => (await searchAdoWorkItems(access, query)).map(adoIssueSummary),
+  });
+}
+
+/** The read for a forge the project isn't on, where a caller names one forge. */
+function notOn(forge: string): () => Promise<never> {
+  return () => Promise.reject(new IpcError(`This project isn't on ${forge}`, 'UNAVAILABLE'));
+}
+
+/** The GitHub issues matching `query` (the recent open ones for `''`), as the new-task dialog picks them. */
+export function searchProjectGithubIssues(
+  project: ForgeProject,
+  query: string,
+): Promise<GithubIssue[]> {
+  return readIssues(project, {
+    github: (cwd) => searchGithubIssues(cwd, query),
+    ado: notOn('GitHub'),
+  });
+}
+
+/** The work items matching `query` (the open ones for `''`), as the new-task dialog picks them. */
+export function searchProjectAdoWorkItems(
+  project: ForgeProject,
+  query: string,
+): Promise<AzureDevOpsWorkItem[]> {
+  return readIssues(project, {
+    github: notOn('Azure DevOps'),
+    ado: (access) => searchAdoWorkItems(access, query),
   });
 }
 
