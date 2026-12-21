@@ -3,9 +3,8 @@ import {
   adoOrganizationKey,
   githubCliHost,
   githubIssueRef,
-  githubRepo,
   githubRepoUrl,
-  isGithubRepoOf,
+  isGithubIssueOf,
   linkedItemUrl,
   parseAdoRemote,
   isAdoRemote,
@@ -171,55 +170,62 @@ describe('githubCliHost', () => {
   });
 });
 
-describe('githubRepo', () => {
-  it.each([
-    ['git@github.com:o/r.git', 'github.com'],
-    ['git@github.com:o/r', 'github.com'],
-    ['ssh://git@github.com/o/r.git', 'github.com'],
-    ['https://github.com/o/r.git', 'github.com'],
-    ['https://github.com/o/r/', 'github.com'],
-    ['https://GHE.corp.example/o/r', 'ghe.corp.example'],
-    ['https://ghe.corp.example/o/r.git/', 'ghe.corp.example'],
-    ['git@ghe.corp.example:o/r.git', null],
-    ['ssh://git@ghe.corp.example/o/r', null],
-    ['git@github-work:o/r.git', null],
-  ])('reads %s as o/r on %s', (remote, host) => {
-    expect(githubRepo(remote)).toEqual({ host, slug: 'o/r' });
-  });
+describe('githubRepoUrl and linkedItemUrl', () => {
+  const issue = { provider: 'github' as const, id: 7, url: '' };
 
-  it("is null for a remote that isn't GitHub's or names no owner/repo", () => {
+  it("give a github.com repository's page, never a remote's credentials", () => {
     for (const remote of [
-      null,
-      'git@gitlab.com:o/r.git',
-      'https://org@dev.azure.com/org/Proj/_git/repo',
-      'https://ghe.corp.example/o',
-      'https://ghe.corp.example/o/r/extra',
-      'not a remote',
+      'git@github.com:o/r.git',
+      'ssh://git@github.com/o/r',
+      'https://user:token@github.com/o/r.git/',
+      'https://www.github.com/o/r',
     ]) {
-      expect(githubRepo(remote)).toBeNull();
+      expect(githubRepoUrl(remote)).toBe('https://github.com/o/r');
+      expect(linkedItemUrl(issue, remote)).toBe('https://github.com/o/r/issues/7');
     }
   });
 
-  it("gives the repository's page on its own host, never a remote's credentials", () => {
-    expect(githubRepoUrl('https://user:token@ghe.corp.example/o/r.git')).toBe(
-      'https://ghe.corp.example/o/r',
-    );
-    expect(githubRepoUrl('git@github.com:o/r.git')).toBe('https://github.com/o/r');
-    expect(githubRepoUrl('git@ghe.corp.example:o/r.git')).toBeNull();
+  it('give nothing for a host only gh could confirm is GitHub, or no GitHub at all', () => {
+    for (const remote of [
+      'https://gitea.example/o/r.git',
+      'git://git.example/o/r.git',
+      'https://ghe.corp.example/o/r.git',
+      'git@ghe.corp.example:o/r.git',
+      'git@github-work:o/r.git',
+      'https://gitlab.com/o/r',
+      null,
+    ]) {
+      expect(githubRepoUrl(remote)).toBeNull();
+      expect(linkedItemUrl(issue, remote)).toBeNull();
+    }
   });
 
+  // Timed against itself at a tenth of the input, not in ms: a loaded
+  // machine slows both alike, and the best of five leaves out a preempted
+  // run. Linear grows about 10x; the quadratic trim it replaced, about 100x.
   it('reads a long hostile remote or URL in linear time', () => {
-    const slashes = '/'.repeat(100_000);
-    const started = performance.now();
-    expect(githubRepo(`${slashes}x`)).toBeNull();
-    expect(githubRepo(`https://ghe.corp.example/o${slashes}x`)).toBeNull();
-    expect(githubRepo(`git@ghe.corp.example:o${slashes}x`)).toBeNull();
-    expect(githubIssueRef(`https://ghe.corp.example/o/r/issues/1${slashes}x`)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(500);
+    const run = (n: number) => {
+      const slashes = '/'.repeat(n);
+      githubRepoUrl(`${slashes}x`);
+      githubRepoUrl(`https://github.com/o${slashes}x`);
+      githubRepoUrl(`git@github.com:o${slashes}x`);
+      githubIssueRef(`https://github.com/o/r/issues/1${slashes}x`);
+    };
+    const best = (n: number) => {
+      let t = Infinity;
+      for (let i = 0; i < 5; i++) {
+        const start = performance.now();
+        run(n);
+        t = Math.min(t, performance.now() - start);
+      }
+      return t;
+    };
+    const small = best(10_000);
+    expect(best(100_000)).toBeLessThan(Math.max(small, 0.5) * 30);
   });
 });
 
-describe('githubIssueRef and isGithubRepoOf', () => {
+describe('githubIssueRef and isGithubIssueOf', () => {
   it('reads an issue URL on any host, an anchor or query after it too', () => {
     const issue = { host: 'ghe.corp.example', slug: 'o/r', number: 7 };
     expect(githubIssueRef('https://ghe.corp.example/o/r/issues/7')).toEqual(issue);
@@ -233,22 +239,11 @@ describe('githubIssueRef and isGithubRepoOf', () => {
     expect(githubIssueRef('ftp://ghe.corp.example/o/r/issues/7')).toBeNull();
   });
 
-  it("matches the remote's host and owner/repo, any host for an SSH one that may be an alias", () => {
-    const at = (host: string, slug = 'O/R') => ({ host, slug });
-    expect(isGithubRepoOf(at('ghe.corp.example'), 'https://ghe.corp.example/o/r.git')).toBe(true);
-    expect(isGithubRepoOf(at('github.com'), 'https://ghe.corp.example/o/r.git')).toBe(false);
-    expect(isGithubRepoOf(at('ghe.corp.example', 'o/x'), 'https://ghe.corp.example/o/r')).toBe(
-      false,
-    );
-    expect(isGithubRepoOf(at('ghe.corp.example'), 'git@ghe.corp.example:o/r.git')).toBe(true);
-  });
-
-  it("links a stored issue on the project's own host", () => {
-    const item = { provider: 'github' as const, id: 7, url: '' };
-    expect(linkedItemUrl(item, 'https://u:t@ghe.corp.example/o/r.git')).toBe(
-      'https://ghe.corp.example/o/r/issues/7',
-    );
-    expect(linkedItemUrl(item, 'git@github.com:o/r.git')).toBe('https://github.com/o/r/issues/7');
+  it("matches the repository page's host and owner/repo, the latter without case", () => {
+    const repo = 'https://ghe.corp.example/o/r';
+    expect(isGithubIssueOf({ host: 'ghe.corp.example', slug: 'O/R' }, repo)).toBe(true);
+    expect(isGithubIssueOf({ host: 'github.com', slug: 'o/r' }, repo)).toBe(false);
+    expect(isGithubIssueOf({ host: 'ghe.corp.example', slug: 'o/x' }, repo)).toBe(false);
   });
 });
 

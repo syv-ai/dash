@@ -154,6 +154,7 @@ beforeEach(() => {
     prOfUrl: vi.fn((_taskId: string, url: string) =>
       prOfCheckout(url, 'git@github.com:acme/app.git', async () => null),
     ),
+    ghRepoUrl: vi.fn(async (): Promise<string | null> => null),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
     unlinkPr: vi.fn(() => true),
@@ -1036,28 +1037,46 @@ describe('linking issues and work items', () => {
   });
 
   it.each(['https://ghe.corp.example/acme/app.git', 'git@ghe.corp.example:acme/app.git'])(
-    "reads an issue URL on a GitHub Enterprise project's host (%s)",
+    'reads an issue URL of the Enterprise repository gh resolves for the project (%s)',
     async (gitRemote) => {
       projects[0]!.gitRemote = gitRemote;
+      deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');
       const issue = 'https://ghe.corp.example/Acme/App/issues/7';
       await registry.call(orch, 'tasks.link', { taskId: 'sibling', issue });
+      expect(deps.ghRepoUrl).toHaveBeenCalledWith('/repos/pA');
       expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
     },
   );
 
-  it("400s an issue on another host or repository than an Enterprise project's", async () => {
-    projects[0]!.gitRemote = 'https://ghe.corp.example/acme/app.git';
-    for (const [issue, shown] of [
-      ['https://github.com/acme/app/issues/1', 'github.com/acme/app'],
-      ['https://ghe.corp.example/other/app/issues/1', 'ghe.corp.example/other/app'],
-    ]) {
+  it("400s an issue of the same owner/repo on another host than gh's repository", async () => {
+    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
+    deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');
+    for (const host of ['github.com', 'evil.example']) {
       await expect(
-        registry.call(orch, 'tasks.link', { taskId: 'sibling', issue }),
+        registry.call(orch, 'tasks.link', {
+          taskId: 'sibling',
+          issue: `https://${host}/acme/app/issues/7`,
+        }),
       ).rejects.toMatchObject({
         status: 400,
-        message: `${shown} is not pA's repository (ghe.corp.example/acme/app)`,
+        message: `${host}/acme/app is not pA's repository (https://ghe.corp.example/acme/app)`,
       });
     }
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
+  it("400s an issue URL when gh can't tell a non-github.com project's repository", async () => {
+    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
+    await expect(
+      registry.call(orch, 'tasks.link', {
+        taskId: 'sibling',
+        issue: 'https://ghe.corp.example/acme/app/issues/7',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message:
+        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+    });
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
 

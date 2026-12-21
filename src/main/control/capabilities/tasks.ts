@@ -23,7 +23,7 @@ import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
-import { githubIssueRef, githubRepo, isGithubRepoOf, providerForRemote } from '@shared/urls';
+import { githubIssueRef, githubRepoUrl, isGithubIssueOf, providerForRemote } from '@shared/urls';
 import type { PrRef, PullRequestInfo } from '@shared/pr';
 import type { PrSnapshot } from '@main/services/review';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -105,6 +105,8 @@ export interface TaskCapabilityDeps {
   /** The PR a web URL names when it is of the task's checkout's repository
    *  (origin's, or upstream's in a fork checkout); null for any other. */
   prOfUrl(taskId: string, url: string): Promise<PrRef | null>;
+  /** The web URL of the repository gh resolves for checkout `cwd`; null when gh can't say. */
+  ghRepoUrl(cwd: string): Promise<string | null>;
   /** The PRs linked to the task beyond its branch's own, newest link first. */
   linkedPrs(taskId: string): PrRef[];
   /** Link a PR by hand, with the PR as the forge just told it, and tell the
@@ -404,20 +406,36 @@ const linkInputs = {
     ),
 };
 
-/** `123`, `#123` or the issue's URL, which must be of the project's GitHub repository. */
-export function issueNumber(ref: string | number, project: Project): number {
+/**
+ * `123`, `#123` or the issue's URL, which must be of the repository gh
+ * resolves for the project's checkout (upstream's in a fork, where gh looks
+ * the number up). Without gh's answer only a github.com remote names its
+ * repository: any other host may not be GitHub at all.
+ */
+export async function issueNumber(
+  ref: string | number,
+  project: Project,
+  deps: Pick<TaskCapabilityDeps, 'ghRepoUrl'>,
+): Promise<number> {
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
   if (plain) return Number(plain[1]);
   const issue = githubIssueRef(s);
   if (!issue) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
-  const repo = githubRepo(project.gitRemote);
-  if (!repo) throw new ControlError(400, `${project.name} has no GitHub remote`);
-  if (!isGithubRepoOf(issue, project.gitRemote)) {
-    const own = repo.host ? `${repo.host}/${repo.slug}` : repo.slug;
+  if (providerForRemote(project.gitRemote) !== 'github') {
+    throw new ControlError(400, `${project.name} has no GitHub remote`);
+  }
+  const repo = (await deps.ghRepoUrl(project.path)) ?? githubRepoUrl(project.gitRemote);
+  if (!repo) {
     throw new ControlError(
       400,
-      `${issue.host}/${issue.slug} is not ${project.name}'s repository (${own})`,
+      `Dash couldn't tell ${project.name}'s GitHub repository: check gh is signed in for its host (gh auth status)`,
+    );
+  }
+  if (!isGithubIssueOf(issue, repo)) {
+    throw new ControlError(
+      400,
+      `${issue.host}/${issue.slug} is not ${project.name}'s repository (${repo})`,
     );
   }
   return issue.number;
@@ -510,7 +528,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
   ): Promise<LinkedItem[]> => {
     const items: LinkedItem[] = [];
     if (input.issue !== undefined) {
-      const n = issueNumber(input.issue, project);
+      const n = await issueNumber(input.issue, project, deps);
       try {
         items.push(await deps.getGithubIssue(project.path, n));
       } catch (err) {

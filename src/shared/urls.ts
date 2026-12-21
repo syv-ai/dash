@@ -135,10 +135,13 @@ export function parseForgeRepo(remote: string | null): ForgeRepo | null {
       webUrl: `${ado.organizationUrl}/${enc(ado.project)}/_git/${enc(ado.repository)}`,
     };
   }
+  const github = githubRepo(remote);
+  if (github?.host === 'github.com') {
+    return { kind: 'github', webUrl: `https://github.com/${github.slug}` };
+  }
   const loc = remoteLocation(remote);
   if (!loc) return null;
   const host = loc.host.toLowerCase();
-  if (host === 'github.com') return { kind: 'github', webUrl: `https://github.com/${loc.path}` };
   if (host === 'gitlab.com' || host.startsWith('gitlab.')) {
     return { kind: 'gitlab', webUrl: `https://${host}/${loc.path}` };
   }
@@ -190,7 +193,7 @@ const same = (a: string | undefined, b: string | undefined) =>
 
 /** A GitHub repository: its `owner/repo`, and the host its pages are on,
  *  null for an SSH host that may be an alias (see `githubCliHost`). */
-export interface GithubRepo {
+interface GithubRepo {
   host: string | null;
   slug: string;
 }
@@ -200,7 +203,7 @@ export interface GithubRepo {
  * host, or null for a remote that isn't GitHub's (see `providerForRemote`)
  * or names no `owner/repo`.
  */
-export function githubRepo(remote: string | null): GithubRepo | null {
+function githubRepo(remote: string | null): GithubRepo | null {
   if (providerForRemote(remote) !== 'github') return null;
   const loc = remoteLocation(remote!);
   const [owner, name, ...rest] = loc?.path.split('/') ?? [];
@@ -208,11 +211,12 @@ export function githubRepo(remote: string | null): GithubRepo | null {
   return { host: cliHost(loc), slug: `${owner}/${name}` };
 }
 
-/** The web page of the GitHub repository a remote points at; null where its
- *  host is unknown (an SSH alias) or it isn't GitHub. */
+/** The page of the github.com repository a remote points at; null for any
+ *  other host, whose being GitHub only gh can confirm (an Enterprise host,
+ *  or a Gitea, cgit or plain git server Dash can't tell apart). */
 export function githubRepoUrl(remote: string | null): string | null {
-  const repo = githubRepo(remote);
-  return repo?.host ? `https://${repo.host}/${repo.slug}` : null;
+  const repo = parseForgeRepo(remote);
+  return repo?.kind === 'github' ? repo.webUrl : null;
 }
 
 /** A GitHub web page: its repository, and the path under it (`pull/12/files`). */
@@ -237,16 +241,13 @@ function githubPage(url: string): GithubPage | null {
 }
 
 /**
- * Whether `repo` (a web page's) is the GitHub repository `remote` points at:
- * its `owner/repo` without case, as GitHub compares them, and its host
- * unless the remote's is an SSH alias, which names none to compare.
+ * Whether a web page is of the GitHub repository `remote` points at: its
+ * `owner/repo` without case, as GitHub compares them, and its host unless
+ * the remote's is an SSH alias, which names none to compare.
  */
-export function isGithubRepoOf(
-  repo: { host: string; slug: string },
-  remote: string | null,
-): boolean {
+function isGithubRepoOf(page: GithubPage, remote: string): boolean {
   const own = githubRepo(remote);
-  return !!own && same(own.slug, repo.slug) && (!own.host || own.host === repo.host);
+  return !!own && same(own.slug, page.slug) && (!own.host || own.host === page.host);
 }
 
 /** A GitHub issue's web URL (`https://<host>/<owner>/<repo>/issues/<n>`,
@@ -256,6 +257,13 @@ export function githubIssueRef(url: string): { host: string; slug: string; numbe
   const page = githubPage(url);
   const m = page?.rest.match(/^issues\/([1-9]\d*)\/?$/);
   return page && m ? { host: page.host, slug: page.slug, number: Number(m[1]) } : null;
+}
+
+/** Whether an issue (`githubIssueRef`) is of the repository whose web page
+ *  is `repoUrl`: its host, and its `owner/repo` without case. */
+export function isGithubIssueOf(issue: { host: string; slug: string }, repoUrl: string): boolean {
+  const repo = githubPage(repoUrl);
+  return !!repo && repo.host === issue.host && same(repo.slug, issue.slug);
 }
 
 /** A branch name in a URL path: each segment encoded, its slashes kept. */

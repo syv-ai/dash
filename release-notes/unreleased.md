@@ -14,4 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Pull requests:** A PR a task opens on another branch or worktree shows with the task; unlink it in Details.
-- **Tasks:** On a GitHub Enterprise project, `dashctl --issue <url>`, issue links and commit links use your Enterprise host.
+- **Tasks:** `dashctl tasks create` and `tasks link` take `--issue <url>` on a GitHub Enterprise project too.
