@@ -29,6 +29,7 @@ import type { RovingRow } from '@renderer/ui/hooks';
 import { providerName } from '@shared/types';
 import type { IssueRow, IssueWords } from './issueRows';
 import { issueDetail } from './issueStore';
+import { shownComments } from './shownComments';
 
 /** The most labels a card shows: past that they crowd its title out. */
 const MAX_LABELS = 3;
@@ -186,10 +187,12 @@ function IssueMenu({
   );
 }
 
-/** The item's body, its further sections, then its comments, oldest first. */
+/** The item's body, its further sections, then its comments, oldest first,
+ *  as many as `shownComments` lets one commit render. */
 function IssueText({ detail, forge }: { detail: IssueDetail; forge: string }) {
   const now = useMinuteClock();
   const sections = detail.sections.filter((s) => s.body.trim());
+  const { comments, earlier } = shownComments(detail);
   return (
     <>
       {detail.body.trim() ? (
@@ -203,17 +206,17 @@ function IssueText({ detail, forge }: { detail: IssueDetail; forge: string }) {
           <Markdown text={section.body} />
         </section>
       ))}
-      {(detail.comments.length > 0 || detail.earlierComments > 0) && (
+      {(comments.length > 0 || earlier > 0) && (
         <section className="grid gap-2">
           <h4 className="type-subheading">Comments</h4>
-          {detail.earlierComments > 0 && (
+          {earlier > 0 && (
             <p className="type-caption">
               <TextLink href={detail.url}>
-                {plural(detail.earlierComments, 'earlier comment')} on {forge}
+                {plural(earlier, 'earlier comment')} on {forge}
               </TextLink>
             </p>
           )}
-          {detail.comments.map((comment) => (
+          {comments.map((comment) => (
             <div key={comment.id} className="grid gap-0.5">
               <p className="type-caption">
                 {comment.author} · {ago(comment.createdAt, now, 'long')}

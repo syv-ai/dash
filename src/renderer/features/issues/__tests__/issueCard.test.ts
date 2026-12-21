@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { IssueDetail } from '@shared/issues';
 import type { ResourceState } from '@renderer/platform';
+import { find } from '@renderer/ui/__tests__/helpers/markup';
 import type { IssueRow } from '../issueRows';
 
 /*
- * A card as static markup: its head is the row a press toggles, and the
- * text it shows under it sits outside that head, to select and copy. Its
- * toggle and menu are pressed over CDP (scripts/smoke/issues.mjs).
+ * A card as static markup: its head is the row a press toggles, and it
+ * opens to the item's text. That the text sits outside what a press
+ * toggles, to select and copy, and its toggle and menu, are checked over
+ * CDP (scripts/smoke/issues.mjs).
  */
 
 const read = vi.hoisted(() => ({ state: null as ResourceState<unknown> | null }));
@@ -45,49 +47,46 @@ const detail: IssueDetail = {
   earlierComments: 0,
 };
 
-const card = (expanded: boolean) => {
-  read.state = { data: detail, error: undefined, status: 'ready', stale: false };
-  return renderToStaticMarkup(
-    createElement(IssueCard, {
-      issue: row,
-      projectId: 'p1',
-      words: ISSUE_WORDS.issues,
-      row: {} as never,
-      expanded,
-      adding: false,
-      onToggle: () => {},
-      actions: { reference: () => {}, addToPrompt: () => {} },
-    }),
-  );
+const card = (expanded: boolean, text: IssueDetail = detail) => {
+  read.state = { data: text, error: undefined, status: 'ready', stale: false };
+  return createElement(IssueCard, {
+    issue: row,
+    projectId: 'p1',
+    words: ISSUE_WORDS.issues,
+    row: {} as never,
+    expanded,
+    adding: false,
+    onToggle: () => {},
+    actions: { reference: () => {}, addToPrompt: () => {} },
+  });
 };
-
-/** The markup of the element whose opening tag carries `marker`, to its closing tag. */
-function element(html: string, marker: string): string {
-  const start = html.lastIndexOf('<', html.indexOf(marker));
-  const tag = /^<(\w+)/.exec(html.slice(start))![1]!;
-  let depth = 0;
-  const pattern = new RegExp(`<(/?)${tag}\\b`, 'g');
-  pattern.lastIndex = start;
-  for (let m = pattern.exec(html); m; m = pattern.exec(html)) {
-    depth += m[1] ? -1 : 1;
-    if (depth === 0) return html.slice(start, html.indexOf('>', m.index) + 1);
-  }
-  throw new Error(`unclosed <${tag}>`);
-}
+const html = (expanded: boolean, text?: IssueDetail) => renderToStaticMarkup(card(expanded, text));
+const toggle = (expanded: boolean) => find(card(expanded), (t) => 'aria-expanded' in t.attrs);
 
 describe('IssueCard', () => {
-  it('shows its text under its head, outside what a press on the head toggles', () => {
-    const html = card(true);
-    const head = element(html, 'stretch-host');
-    expect(head).toContain('Crash on start');
-    expect(head).toContain('aria-expanded="true"');
-    expect(html).toContain('It crashes on start.');
-    expect(html).toContain('Same here.');
-    expect(head).not.toContain('It crashes on start.');
-    expect(head).not.toContain('Same here.');
+  it('opens to its text and comments under a head named by its title alone', () => {
+    expect(toggle(false).attrs['aria-expanded']).toBe('false');
+    expect(html(false)).not.toContain('It crashes on start.');
+    expect(toggle(true).attrs['aria-expanded']).toBe('true');
+    expect(html(true)).toContain('>Crash on start</button>');
+    expect(html(true)).toContain('It crashes on start.');
+    expect(html(true)).toContain('Same here.');
   });
 
   it('heads with the state its row has: the text read is no fresher word on it', () => {
-    expect(card(true)).toContain('aria-label="Open issue"');
+    const mark = find(card(true), (t) => t.attrs['aria-label']?.endsWith(' issue') ?? false);
+    expect(mark.attrs['aria-label']).toBe('Open issue');
+  });
+
+  it('points to the forge for the comments past what it renders at once', () => {
+    const long = { ...detail.comments[0]!, id: 'c0', body: `Long ${'x'.repeat(60_000)}` };
+    const shown = html(true, {
+      ...detail,
+      comments: [long, ...detail.comments],
+      earlierComments: 2,
+    });
+    expect(shown).not.toContain('Long ');
+    expect(shown).toContain('Same here.');
+    expect(shown).toContain('3 earlier comments on GitHub');
   });
 });
