@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { execFile } from 'child_process';
 
 // Real HTTP path through HookServer: the request a session's statusLine makes.
-// Only electron and the DB are faked. (Harness adapted from #191.)
+// Only electron is faked. (Harness adapted from #191.)
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/dash-hookserver-test' },
   BrowserWindow: { getAllWindows: () => [] },

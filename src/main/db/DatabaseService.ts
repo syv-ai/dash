@@ -205,7 +205,8 @@ export class DatabaseService {
     return this.opened().raw;
   }
 
-  /** Close the connection and forget what this run learned; `initialize` opens it afresh. */
+  /** Close the connection and forget what this run learned. For the end of a run: a repo
+   *  built over this connection keeps it, so nothing reads through one after a reopen. */
   close(): void {
     if (!this.connection) return;
     this.connection.raw.close();
