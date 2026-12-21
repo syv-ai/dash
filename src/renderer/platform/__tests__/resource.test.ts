@@ -496,4 +496,21 @@ describe('createResource', () => {
     resource.set('a', '4');
     expect(heard).toHaveLength(4);
   });
+
+  it('keys names the keys it holds, by match; subscribed says which have a subscriber', async () => {
+    const { resource } = held();
+    resource.set('a', '1');
+    resource.set('b', '2');
+    const stop = resource.subscribe('c', () => {});
+    expect(resource.keys()).toEqual(['a', 'b', 'c']);
+    expect(resource.keys((key) => key !== 'b')).toEqual(['a', 'c']);
+    expect(resource.subscribed('c')).toBe(true);
+    expect(resource.subscribed('a')).toBe(false);
+    expect(resource.subscribed('unknown')).toBe(false);
+    stop();
+    await settled();
+    expect(resource.subscribed('c')).toBe(false);
+    resource.clear('a');
+    expect(resource.keys()).toEqual(['b', 'c']);
+  });
 });

@@ -70,6 +70,10 @@ export interface Resource<K, T extends Loaded> {
   id(key: K): string;
   /** Forget the data (and supersede any fetch); keys that have subscribers load again from nothing. */
   clear(match?: Match<K>): void;
+  /** The keys it holds (subscribed to, or kept since), matching `match`. For a store's own rules across keys; asks nothing. */
+  keys(match?: Match<K>): K[];
+  /** Whether anything subscribes to the key now. */
+  subscribed(key: K): boolean;
   /**
    * Hear every key's state change, with the state before it. Unlike
    * `subscribe` it holds no key: it fetches nothing and keeps nothing from
@@ -326,6 +330,9 @@ export function createResource<K, T extends Loaded>(
       watchers.add(mine);
       return () => void watchers.delete(mine);
     },
+
+    keys: (match) => matching(match).map((entry) => entry.key),
+    subscribed: (key) => (entries.get(options.key(key))?.listeners.size ?? 0) > 0,
 
     clear(match) {
       for (const entry of matching(match)) {
