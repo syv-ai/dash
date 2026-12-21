@@ -34,7 +34,8 @@ export interface LinkedAdoWorkItem {
   type: string;
   state: string;
   tags?: string[];
-  /** Markdown, as is the acceptance criteria; a link an older Dash stored holds Azure DevOps' HTML. */
+  /** Markdown, as is the acceptance criteria, in every link this Dash builds (main reads the
+   *  item to link it); a link an older Dash stored holds Azure DevOps' HTML. */
   description?: string;
   acceptanceCriteria?: string;
   parents?: AzureDevOpsWorkItemRef[];

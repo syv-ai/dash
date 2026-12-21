@@ -35,6 +35,7 @@ export {
   getLinkedGithubIssue,
   getLinkedIssue,
   listIssues,
+  readLinkedItems,
 } from './issues';
 export type { FailedCheck } from './ciReport';
 export { connectionConfigService } from './ConnectionConfigService';

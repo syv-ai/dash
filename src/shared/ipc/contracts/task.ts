@@ -31,7 +31,8 @@ const updateTaskInputSchema = z.strictObject({
 export const taskContract = {
   'task:list': invoke([z.string()], returns<StoredTask[]>()),
   'task:reorder': invoke([z.string(), z.array(z.string())]),
-  /** Create a task through main's createTask (worktree, row, ports, first prompt). */
+  /** Create a task through main's createTask (worktree, row, ports, first prompt). Main reads
+   *  each linked work item again by its id, so only its id need be right. */
   'task:create': invoke([createTaskInputSchema], returns<CreateTaskResult>()),
   'task:delete': invoke([z.string(), deleteTaskOptionsSchema.optional()]),
   'task:archive': invoke([z.string()]),

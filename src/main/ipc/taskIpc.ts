@@ -1,8 +1,9 @@
 import { taskContract } from '@shared/ipc/contracts';
 import { implement } from './implement';
-import { knownTask } from './known';
+import { knownProject, knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
 import { databaseService } from '@main/db';
+import { readLinkedItems } from '@main/services/forge';
 import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
@@ -13,7 +14,14 @@ export function registerTaskIpc(): void {
       databaseService.reorderTasks(projectId, orderedTaskIds),
     // The pane that mounts next starts the session (and runs the trust
     // prompt if the folder needs it).
-    'task:create': (_event, input) => createTask(input, { startSession: false, source: 'ui' }),
+    'task:create': async (_event, input) => {
+      const { projectId, linkedItems } = input;
+      const read = linkedItems && {
+        ...input,
+        linkedItems: await readLinkedItems(knownProject({ id: projectId }), linkedItems),
+      };
+      return createTask(read || input, { startSession: false, source: 'ui' });
+    },
     'task:delete': (_event, id, options) => deleteTask(id, options ?? {}),
     'task:archive': (_event, id) => archiveTask(id),
     'task:restore': (_event, id) => restoreTask(id),

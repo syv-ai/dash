@@ -59,4 +59,30 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('')).toBe('');
     expect(htmlToMarkdown('<div><br></div>')).toBe('');
   });
+
+  it('reads text nested deeper than it can afford to walk as plain text, its blocks as lines', () => {
+    const deep = `${'<div>'.repeat(60)}<p>Tom &amp; *Jerry*&#27;</p><p>2. &lt;b&gt;</p>${'</div>'.repeat(60)}`;
+    expect(htmlToMarkdown(deep)).toBe('Tom & \\*Jerry\\*\n\n2\\. \\<b>');
+  });
+
+  it('stays fast on deep nesting, growing near linearly with it', () => {
+    // 5 KB and 50 KB of opening tags, holding nothing: turndown's blank check walks each one's descendants.
+    const nested = (chars: number) => {
+      const depth = chars / '<div>'.length;
+      return `${'<div>'.repeat(depth)}${'</div>'.repeat(depth)}`;
+    };
+    // The fastest of a few runs, so a pause elsewhere doesn't count.
+    const time = (html: string) =>
+      Math.min(
+        ...Array.from({ length: 3 }, () => {
+          const start = performance.now();
+          htmlToMarkdown(html);
+          return performance.now() - start;
+        }),
+      );
+    const small = Math.max(time(nested(5_000)), 1);
+    const large = time(nested(50_000));
+    expect(large).toBeLessThan(small * 10 * 3);
+    expect(large).toBeLessThan(500);
+  });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
 import { AdoRequestError, type AdoAccess } from '../adoApi';
-import { getIssue, getLinkedIssue, listIssues } from '../issues';
+import { getIssue, getLinkedIssue, listIssues, readLinkedItems } from '../issues';
 
 const m = vi.hoisted(() => ({
   access: vi.fn((): unknown => null),
@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   getGithubIssue: vi.fn(),
   searchAdoWorkItems: vi.fn(),
   getAdoWorkItemDetail: vi.fn(),
+  getAdoWorkItem: vi.fn(),
 }));
 
 vi.mock('../ConnectionConfigService', () => ({
@@ -26,6 +27,7 @@ vi.mock('../adoApi', async (actual) => ({
   ...(await actual<typeof import('../adoApi')>()),
   searchAdoWorkItems: m.searchAdoWorkItems,
   getAdoWorkItemDetail: m.getAdoWorkItemDetail,
+  getAdoWorkItem: m.getAdoWorkItem,
 }));
 
 const github = { id: 'p1', path: '/repo', gitRemote: 'https://github.com/o/r.git' };
@@ -142,5 +144,37 @@ describe('getLinkedIssue', () => {
       body: 'b',
     });
     expect(m.getGithubIssue).toHaveBeenCalledWith('/repo', 7);
+  });
+});
+
+describe('readLinkedItems', () => {
+  it('links each work item as main reads it by its id, not as it was sent', async () => {
+    const sent = {
+      provider: 'ado' as const,
+      id: 9,
+      title: 'Old title',
+      url: 'u',
+      type: 'User Story',
+      state: 'New',
+      description: '<b>stale</b>',
+    };
+    m.getAdoWorkItem.mockResolvedValue({ ...workItem, description: '**Why**' });
+    expect(await readLinkedItems(ado, [sent])).toEqual([
+      expect.objectContaining({ provider: 'ado', id: 9, title: 'Story', description: '**Why**' }),
+    ]);
+    expect(m.getAdoWorkItem).toHaveBeenCalledWith(access, 9);
+  });
+
+  it('refuses a work item on a project whose issues are on GitHub', async () => {
+    m.getGithubIssue.mockResolvedValue(issue);
+    const sent = {
+      provider: 'ado' as const,
+      id: 7,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    };
+    await expect(readLinkedItems(github, [sent])).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

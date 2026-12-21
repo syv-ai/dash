@@ -74,3 +74,33 @@ describe("a work item's text in the context block", () => {
     expect(description!.length).toBeLessThanOrEqual(2000);
   });
 });
+
+describe('a code block a linked item leaves open', () => {
+  const withBody = (body: string): LinkedItem => ({ ...issue(1), body }) as LinkedItem;
+  const descriptionOf = (block: string) =>
+    /### Description\n([^]*)\n### Acceptance Criteria/.exec(block)![1]!;
+  const workItem = (description: string): LinkedItem => ({
+    provider: 'ado',
+    id: 5,
+    title: 'Story',
+    url: 'u',
+    type: 'Bug',
+    state: 'New',
+    description,
+    acceptanceCriteria: 'It saves.',
+  });
+
+  it('is closed though the text fits whole, so the next item is not read as code', () => {
+    const block = formatTaskContextPrompt([withBody('Repro:\n```\nsave()'), issue(2)])!;
+    expect(block).toContain('Repro:\n```\nsave()\n```\n\n## Issue #2');
+  });
+
+  it("is cut before when its fence is too long to repeat in the room, and never to ''", () => {
+    const backticks = descriptionOf(formatTaskContextPrompt([workItem('`'.repeat(3000))])!);
+    expect(backticks).toBe('…');
+    const tildes = descriptionOf(
+      formatTaskContextPrompt([workItem(`Intro.\n${'~'.repeat(1500)}\n${'code\n'.repeat(200)}`)])!,
+    );
+    expect(tildes).toBe('Intro.…');
+  });
+});

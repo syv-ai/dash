@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   sessionsLastActiveMs: vi.fn(),
   getTasks: vi.fn(),
   reorderTasks: vi.fn(),
+  getProjects: vi.fn(),
+  readLinkedItems: vi.fn(),
 }));
 
 vi.mock('@main/services/tasks/taskLifecycle', () => ({
@@ -29,8 +31,10 @@ vi.mock('@main/db/DatabaseService', () => ({
     getTask: mocks.getTask,
     getTasks: mocks.getTasks,
     reorderTasks: mocks.reorderTasks,
+    getProjects: mocks.getProjects,
   },
 }));
+vi.mock('@main/services/forge', () => ({ readLinkedItems: mocks.readLinkedItems }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
 }));
@@ -106,6 +110,29 @@ describe('registerTaskIpc', () => {
     mocks.create.mockResolvedValue(task);
     expect(await invoke('task:create', input)).toEqual({ success: true, data: task });
     expect(mocks.create).toHaveBeenCalledWith(input, { startSession: false, source: 'ui' });
+  });
+
+  it("task:create links the work items main reads again, not the renderer's copies", async () => {
+    const project = { id: 'p1', path: '/r', gitRemote: 'https://dev.azure.com/o/p/_git/r' };
+    const sent = { provider: 'ado', id: 9, title: 'Story', url: 'u', type: 'Task', state: 'New' };
+    const read = { ...sent, description: '**Why**' };
+    const input = {
+      kind: 'in-place-no-git',
+      projectId: 'p1',
+      name: 'Fix it',
+      permissionMode: 'default',
+      model: 'opus',
+      linkedItems: [sent],
+    };
+    mocks.getProjects.mockReturnValue([project]);
+    mocks.readLinkedItems.mockResolvedValue([read]);
+    mocks.create.mockResolvedValue(task);
+    expect(await invoke('task:create', input)).toEqual({ success: true, data: task });
+    expect(mocks.readLinkedItems).toHaveBeenCalledWith(project, [sent]);
+    expect(mocks.create).toHaveBeenCalledWith(
+      { ...input, linkedItems: [read] },
+      { startSession: false, source: 'ui' },
+    );
   });
 
   it('task:delete rejects a malformed argument', async () => {

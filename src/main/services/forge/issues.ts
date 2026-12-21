@@ -2,6 +2,7 @@ import type { IssueDetail, IssueSummary } from '@shared/issues';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import type { LinkedAdoWorkItem, LinkedGithubIssue, LinkedItem } from '@shared/types';
 import { githubCliHost } from '@shared/urls';
+import { IpcError } from '@main/utils/errors';
 import {
   adoIssueSummary,
   getAdoWorkItem,
@@ -59,6 +60,24 @@ export function getLinkedIssue(project: ForgeProject, id: number): Promise<Linke
     github: (cwd) => getLinkedGithubIssue(cwd, id),
     ado: (access) => getLinkedAdoWorkItem(access, id),
   });
+}
+
+/**
+ * `items`, picked from a listing, as a task links them: each work item read
+ * again by its id, as a listing holds none of its text. So a work item links
+ * with its text as main read it, in Markdown, whatever the caller sent.
+ */
+export function readLinkedItems(project: ForgeProject, items: LinkedItem[]): Promise<LinkedItem[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.provider !== 'ado') return item;
+      const read = await getLinkedIssue(project, item.id);
+      if (read.provider !== 'ado') {
+        throw new IpcError("This project's work items aren't on Azure DevOps", 'VALIDATION');
+      }
+      return read;
+    }),
+  );
 }
 
 /** GitHub issue `number` of the repository at `cwd` as a task links it. */

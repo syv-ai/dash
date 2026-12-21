@@ -14,7 +14,8 @@ export interface AzureDevOpsWorkItem {
   url: string;
   assignedTo?: string;
   tags?: string[];
-  /** Markdown, as are the text fields below, whichever way Azure DevOps keeps each. */
+  /** Markdown, as are the text fields below, whichever way Azure DevOps keeps each; only a
+   *  single item's read has them (and `parents`), a search leaves them out. */
   description?: string;
   acceptanceCriteria?: string;
   /** A Bug's text in the Agile and CMMI processes, which leave its description empty. */

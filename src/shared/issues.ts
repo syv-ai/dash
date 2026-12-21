@@ -1,4 +1,4 @@
-import { clipMarkdown } from './markdownText';
+import { clipMarkdown, closedMarkdown } from './markdownText';
 import { providerName, type LinkedItem } from './types';
 
 /** A GitHub issue or an Azure DevOps work item, by the forge it is on and its number there. */
@@ -80,12 +80,13 @@ export function issuePromptContext(
   const head = [frameOf(detail), headingOf(detail), metaOf(detail), `URL: ${detail.url}`]
     .filter(Boolean)
     .join('\n');
-  const body = detail.body.trim();
+  // Each part closed, so a code block one leaves open doesn't take in the next.
+  const body = closedMarkdown(detail.body.trim());
   const sections = detail.sections
-    .map((s) => ({ heading: s.heading, body: s.body.trim() }))
+    .map((s) => ({ heading: s.heading, body: closedMarkdown(s.body.trim()) }))
     .filter((s) => s.body);
   const comments = detail.comments.map(
-    (c) => `${c.author}, ${c.createdAt.slice(0, 10)}:\n${c.body.trim()}`,
+    (c) => `${c.author}, ${c.createdAt.slice(0, 10)}:\n${closedMarkdown(c.body.trim())}`,
   );
   const note = `Some of it was left out here; the full text is at ${detail.url}`;
 

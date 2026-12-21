@@ -2,7 +2,7 @@
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 /** The fence `line` starts with (its run of backticks or tildes), if any. */
-export function fenceMarker(line: string): string | undefined {
+function fenceMarker(line: string): string | undefined {
   return FENCE.exec(line)?.[1];
 }
 
@@ -23,31 +23,46 @@ export function closesFence(line: string, open: string): boolean {
   );
 }
 
-/** The fence of a code block still open at `text`'s end, if one is. */
-function unclosedFence(text: string): string | undefined {
-  let open: string | undefined;
+/** The code block still open at `text`'s end, if one is: its fence and where its line starts. */
+function openFence(text: string): { marker: string; start: number } | undefined {
+  let open: { marker: string; start: number } | undefined;
+  let start = 0;
   for (const line of text.split('\n')) {
-    if (!open) open = openingFence(line);
-    else if (closesFence(line, open)) open = undefined;
+    if (!open) {
+      const marker = openingFence(line);
+      if (marker) open = { marker, start };
+    } else if (closesFence(line, open.marker)) open = undefined;
+    start += line.length + 1;
   }
   return open;
 }
 
+/** Markdown `text` with a code block left open at its end closed, so what follows it isn't read as code. */
+export function closedMarkdown(text: string): string {
+  const open = openFence(text);
+  return open ? `${text}\n${open.marker}` : text;
+}
+
 /**
- * Markdown `text` in at most `length` characters, ending in `…` when cut,
- * with a code block the cut lands in closed, so what follows it isn't read
- * as code; '' when no room is left for any.
+ * Markdown `text` in at most `length` characters, closed (`closedMarkdown`),
+ * ending in `…` when cut; '' when no room is left for any. A cut inside a
+ * code block closes it, or, when its fence is too long to repeat in the
+ * room, falls before the line that opened it.
  */
 export function clipMarkdown(text: string, length: number): string {
-  if (text.length <= length) return text;
-  for (let room = length - 1; room > 0; ) {
+  const whole = closedMarkdown(text);
+  if (whole.length <= length) return whole;
+  if (length < 2) return '';
+  for (let room = length - 1; ; ) {
     const cut = `${cutText(text, room).trimEnd()}…`;
-    const fence = unclosedFence(cut);
-    const clipped = fence ? `${cut}\n${fence}` : cut;
-    if (clipped.length <= length) return clipped;
-    room -= clipped.length - length;
+    const open = openFence(cut);
+    if (!open) return cut;
+    const closed = `${cut}\n${open.marker}`;
+    if (closed.length <= length) return closed;
+    // Shorter, still inside the block, until that would cut into its fence's line.
+    const shorter = room - (closed.length - length);
+    room = shorter > open.start + open.marker.length ? shorter : open.start;
   }
-  return '';
 }
 
 /** `text`'s first `length` code units, one fewer when that would split a surrogate pair. */

@@ -92,12 +92,10 @@ describe('Azure DevOps work items', () => {
       ),
     });
 
-  it('tries a number as an id in the project first, with its parents up the chain', async () => {
+  it('tries a number as an id in the project first', async () => {
     serve({
       'My%20Proj/_apis/wit/wiql': wiqlById([12]),
-      'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix', 5)] },
-      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
-      'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
+      'My%20Proj/_apis/wit/workitems?ids=12&': { value: [workItem(12, 'Fix')] },
     });
     const [item] = await searchAdoWorkItems(config, '#12');
     expect(item).toMatchObject({
@@ -109,12 +107,10 @@ describe('Azure DevOps work items', () => {
       assignedTo: 'Ada',
       tags: ['a', 'b'],
     });
-    expect(item!.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
     expect(seen[0]!.body).toEqual({
       query:
         'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] = 12 ORDER BY [System.ChangedDate] DESC',
     });
-    expect(seen[1]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=12&$expand=relations');
   });
 
   it('finds an id in a project saved by its GUID, which the route resolves', async () => {
@@ -163,12 +159,17 @@ describe('Azure DevOps work items', () => {
     });
   });
 
-  it('reads one work item, and refuses one that is missing', async () => {
+  it('reads one work item with its parents up the chain, and refuses one that is missing', async () => {
     serve({
-      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One')] },
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [workItem(3, 'One', 5)] },
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [workItem(5, 'Story', 1)] },
+      'My%20Proj/_apis/wit/workitems?ids=1&': { value: [workItem(1, 'Epic')] },
       'My%20Proj/_apis/wit/workitems?ids=4&': { value: [] },
     });
-    expect((await getAdoWorkItem(config, 3)).title).toBe('One');
+    const item = await getAdoWorkItem(config, 3);
+    expect(item.title).toBe('One');
+    expect(item.parents!.map((p) => p.title)).toEqual(['Story', 'Epic']);
+    expect(seen[0]!.path).toBe('My%20Proj/_apis/wit/workitems?ids=3&$expand=relations');
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
   });
 
@@ -183,18 +184,35 @@ describe('Azure DevOps work items', () => {
       'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 7 }] },
       'My%20Proj/_apis/wit/workitems?ids=7&': { value: [item] },
     });
-    for (const wi of [
-      await getAdoWorkItem(config, 7),
-      ...(await searchAdoWorkItems(config, '7')),
-    ]) {
-      const context = formatTaskContextPrompt([linkedAdoWorkItem(wi)])!;
-      expect(context).not.toMatch(/<\/?[a-z]/i);
-      expect(context).toContain('### Description\nSteps & **notes**\n\nMore of it.');
-      const [, description] = /### Description\n([^]*?)\n### Acceptance Criteria\n/.exec(context)!;
-      expect(description!.length).toBeLessThanOrEqual(2000);
-      expect(description).toMatch(/…$/);
-      expect(context).toMatch(/\n### Acceptance Criteria\n- {3}\[spec\]\(https:\/\/x\.test\/a\)$/);
-    }
+    const context = formatTaskContextPrompt([linkedAdoWorkItem(await getAdoWorkItem(config, 7))])!;
+    expect(context).not.toMatch(/<\/?[a-z]/i);
+    expect(context).toContain('### Description\nSteps & **notes**\n\nMore of it.');
+    const [, description] = /### Description\n([^]*?)\n### Acceptance Criteria\n/.exec(context)!;
+    expect(description!.length).toBeLessThanOrEqual(2000);
+    expect(description).toMatch(/…$/);
+    expect(context).toMatch(/\n### Acceptance Criteria\n- {3}\[spec\]\(https:\/\/x\.test\/a\)$/);
+  });
+
+  it('lists work items without their text or parents, so a listing converts no HTML', async () => {
+    const item = workItem(7, 'Rich', 5);
+    Object.assign(item.fields, { 'System.Description': '<div>Steps</div>' });
+    serve({
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 7 }] },
+      'My%20Proj/_apis/wit/workitems?ids=7&': { value: [item] },
+    });
+    const [listed] = await searchAdoWorkItems(config, 'Rich');
+    expect(listed).toEqual({
+      id: 7,
+      title: 'Rich',
+      state: 'Active',
+      type: 'Task',
+      url: 'https://ado/wi/7',
+      assignedTo: 'Ada',
+      tags: ['a', 'b'],
+    });
+    expect(seen.at(-1)!.path).toBe(
+      'My%20Proj/_apis/wit/workitems?ids=7&fields=System.Id,System.Title,System.State,System.WorkItemType,System.AssignedTo,System.Tags',
+    );
   });
 
   it('lists a work item as open unless its state ends it', () => {

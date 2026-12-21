@@ -1,6 +1,6 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
-import { cn } from '@renderer/lib';
+import { cn, stripHtmlTags } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 
 /** Past this length the text shows as written, unparsed: marked's lexer is
@@ -50,37 +50,9 @@ function decode(s: string): string {
   return new DOMParser().parseFromString(s, 'text/html').documentElement.textContent ?? s;
 }
 
-/** Raw HTML's text: its comments and tags dropped, a `<` that never closes
- *  kept. One forward scan: a pattern's search for each `<` would be quadratic
- *  on text holding many and no `>`. */
+/** Raw HTML's text: its comments and tags dropped, a `<` that never closes kept. */
 function stripTags(html: string): string {
-  let text = '';
-  let from = 0;
-  // Once a search finds no closer, none after it will either.
-  let commentsClose = true;
-  let tagsClose = true;
-  const tagEnd = (at: number): number => {
-    if (commentsClose && html.startsWith('<!--', at)) {
-      const close = html.indexOf('-->', at + 4);
-      if (close !== -1) return close + 3;
-      commentsClose = false;
-    }
-    if (!tagsClose) return -1;
-    const close = html.indexOf('>', at + 1);
-    if (close === -1) tagsClose = false;
-    return close === -1 ? -1 : close + 1;
-  };
-  for (let at = html.indexOf('<'); at !== -1; ) {
-    const end = tagEnd(at);
-    if (end === -1) {
-      at = html.indexOf('<', at + 1);
-      continue;
-    }
-    text += html.slice(from, at);
-    from = end;
-    at = html.indexOf('<', end);
-  }
-  return decode(text + html.slice(from));
+  return decode(stripHtmlTags(html));
 }
 
 function blocks(tokens: Token[]): ReactNode[] {
