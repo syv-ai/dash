@@ -45,6 +45,9 @@ export interface ProjectsState {
    *  only, so everything that walks `projects` skips them. */
   projects: Project[];
   archivedProjects: Project[];
+  /** A project list has landed from main: until then a project missing from
+   *  both lists may only be not loaded yet. */
+  projectsLoaded: boolean;
   tasksByProject: Record<string, Task[]>;
   /** Each task's token totals by task id, kept off its Task so a recompute
    *  re-renders only the views that show them. */
@@ -336,6 +339,7 @@ async function landProjects(token: Token): Promise<void> {
     return {
       projects: applyProjectOrder(projects),
       archivedProjects,
+      projectsLoaded: true,
       tasksByProject,
       tokenTotals,
       justCreatedProjectId,
@@ -374,6 +378,7 @@ async function landTasks(projectId: string, token: Token): Promise<void> {
 export const useProjects = create<ProjectsStore>((set, get) => ({
   projects: [],
   archivedProjects: [],
+  projectsLoaded: false,
   tasksByProject: {},
   tokenTotals: {},
   orchestrator: null,
@@ -628,12 +633,19 @@ export const selectActiveProject = (s: ProjectsState): Project | null =>
 /**
  * Whether the project is a git checkout (main keeps `isGitRepo` in step with
  * its `.git`): the one test of whether its tasks get git's views and polling.
- * A project not (yet) loaded counts as git.
+ * An archived project answers for itself. Before the list has loaded, a
+ * project not in it counts as git, so boot shows no plain-folder views
+ * first; once it has, one in neither list is no project to poll.
  */
 export const selectProjectHasGit = (
-  s: ProjectLookupState,
+  s: ProjectLookupState & Pick<ProjectsState, 'archivedProjects' | 'projectsLoaded'>,
   projectId: string | null | undefined,
-): boolean => (projectId ? selectProjectById(s, projectId)?.isGitRepo : undefined) ?? true;
+): boolean => {
+  const project = projectId
+    ? (selectProjectById(s, projectId) ?? s.archivedProjects.find((p) => p.id === projectId))
+    : undefined;
+  return project?.isGitRepo ?? !s.projectsLoaded;
+};
 
 type TaskLookupState = Pick<ProjectsState, 'tasksByProject' | 'orchestrator'>;
 type TaskListState = Pick<ProjectsState, 'tasksByProject'>;
