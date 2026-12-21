@@ -35,6 +35,9 @@ export function ClaudeTab() {
   const setStopSessionsOnQuit = useSettings((s) => s.setStopSessionsOnQuit);
   const orchestratorEnabled = useSettings((s) => s.orchestratorEnabled);
   const setOrchestratorEnabled = useSettings((s) => s.setOrchestratorEnabled);
+  // The orchestrator reaches Dash through the control API: where that doesn't
+  // run, main makes none, so there is nothing to switch.
+  const controlSupported = useControlInfo()?.supported ?? false;
 
   return (
     <>
@@ -65,12 +68,14 @@ export function ClaudeTab() {
           checked={stopSessionsOnQuit}
           onCheckedChange={setStopSessionsOnQuit}
         />
-        <SwitchField
-          label="Orchestrator"
-          hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
-          checked={orchestratorEnabled}
-          onCheckedChange={setOrchestratorEnabled}
-        />
+        {controlSupported && (
+          <SwitchField
+            label="Orchestrator"
+            hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
+            checked={orchestratorEnabled}
+            onCheckedChange={setOrchestratorEnabled}
+          />
+        )}
       </FormSection>
 
       <CommitsSection activeProjectPath={activeProjectPath} />
