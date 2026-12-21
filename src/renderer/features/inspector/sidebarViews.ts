@@ -102,7 +102,7 @@ const TABLE = [
     mode: 'normal',
     needs: ['git', 'issues'],
     search: ['issues'],
-    place: { command: 'view.issues', letter: 'i' },
+    place: { command: 'view.issues', letter: 'k' },
   },
   {
     id: 'prs',

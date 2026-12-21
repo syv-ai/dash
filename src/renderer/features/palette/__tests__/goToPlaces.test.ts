@@ -104,7 +104,7 @@ describe('Go to…’s places', () => {
       ['Threads', 'r', 'view.threads'],
       ['History', 'h', 'view.history'],
       ['Agent', 'a', 'view.agent'],
-      ['Tasks', 'i', 'view.issues'],
+      ['Tasks', 'k', 'view.issues'],
       ['PRs', 'p', 'view.prs'],
       ['Details', 'd', 'view.details'],
       ['Shell', 's', 'pane.shell'],
@@ -114,6 +114,18 @@ describe('Go to…’s places', () => {
   it('never share a letter', () => {
     const letters = goToRows(null).map((r) => r.letter);
     expect(new Set(letters).size).toBe(letters.length);
+  });
+
+  it('each take the first letter of their name no other place has', () => {
+    const rows = goToRows(null);
+    for (const { label, letter } of rows) {
+      const name = label.toLowerCase();
+      const taken = rows.filter((r) => r.label !== label).map((r) => r.letter);
+      expect(name, `${label}'s ${letter}`).toContain(letter);
+      expect([...name.slice(0, name.indexOf(letter))].filter((l) => !taken.includes(l))).toEqual(
+        [],
+      );
+    }
   });
 });
 
