@@ -805,7 +805,7 @@ export function createLayout() {
           equals: shallowEqual,
         }),
       );
-      // `App` mounts the task sidebar on exactly this condition. Flipped back
+      // `AppShell` mounts the task sidebar on exactly this condition. Flipped back
       // before React rendered the first flip, the set doesn't change: a note
       // kept would be applied, stale, at a later one.
       add(

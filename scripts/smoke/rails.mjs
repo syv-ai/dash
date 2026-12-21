@@ -166,12 +166,6 @@ export async function railChecks({ send, inPage, check }) {
   }
 
   /**
-   * The left sidebar through the project overview: navigation never moves it.
-   * Lent to an expand, it stays on its rail on the overview and on the task
-   * (narrow) opened from it; opened there by ⌘B, it stays open on the task.
-   * Every frame is read, so an open-then-fold one fails too.
-   */
-  /**
    * The left sidebar a narrow window put on its rail is the width's through
    * the project overview: widened there, the window gives it back.
    */
@@ -208,6 +202,12 @@ export async function railChecks({ send, inPage, check }) {
     );
   }
 
+  /**
+   * The left sidebar through the project overview: navigation never moves it.
+   * Lent to an expand, it stays on its rail on the overview and on the task
+   * (narrow) opened from it; opened there by ⌘B, it stays open on the task.
+   * Every frame is read, so an open-then-fold one fails too.
+   */
   async function throughOverview() {
     if (!(await openFile())) return;
     const seen = await run(`
