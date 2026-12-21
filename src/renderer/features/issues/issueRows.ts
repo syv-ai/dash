@@ -1,4 +1,4 @@
-import { ADO_CLOSED_STATES, type IssueSummary } from '@shared/issues';
+import type { IssueSummary } from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
@@ -37,11 +37,11 @@ export function selectIssueKind(
 
 /**
  * An issue as its row shows it: what the forge listed of it, or else what the
- * task's link kept, which leaves out what a link doesn't hold (a GitHub
- * issue's state, its assignees).
+ * task's link kept, which leaves out its state (a work item's link holds the
+ * one it had when linked, long gone by now) and its assignees.
  */
 export interface IssueRow extends Omit<IssueSummary, 'open' | 'state'> {
-  /** Null where the link doesn't say. */
+  /** Null for a link the forge didn't list. */
   open: boolean | null;
   state: string | null;
   /** Linked to the task. */
@@ -50,17 +50,18 @@ export interface IssueRow extends Omit<IssueSummary, 'open' | 'state'> {
 
 /** A task's linked item as a row, from the link alone. */
 function linkedRow(item: LinkedItem): IssueRow {
-  const common = { id: item.id, title: item.title, url: item.url, assignees: [], linked: true };
+  const common = {
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    open: null,
+    state: null,
+    assignees: [],
+    linked: true,
+  };
   return item.provider === 'github'
-    ? { ...common, provider: 'github', open: null, state: null, labels: item.labels ?? [] }
-    : {
-        ...common,
-        provider: 'ado',
-        open: !ADO_CLOSED_STATES.includes(item.state),
-        state: item.state,
-        kind: item.type || undefined,
-        labels: item.tags ?? [],
-      };
+    ? { ...common, provider: 'github', labels: item.labels ?? [] }
+    : { ...common, provider: 'ado', kind: item.type || undefined, labels: item.tags ?? [] };
 }
 
 /** The view's two groups: the task's linked items, then the rest listed. */

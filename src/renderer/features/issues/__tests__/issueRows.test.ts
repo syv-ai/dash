@@ -62,7 +62,7 @@ describe('issueGroups', () => {
     expect(row).toMatchObject({ title: 'Linked 9', open: null, state: null, labels: ['bug'] });
   });
 
-  it("reads an unlisted work item's state, type and tags from its link", () => {
+  it("reads an unlisted work item's type and tags from its link, and no state: the link's is as old as it", () => {
     const item: LinkedItem = {
       provider: 'ado',
       id: 11,
@@ -73,7 +73,7 @@ describe('issueGroups', () => {
       tags: ['auth'],
     };
     const [row] = issueGroups('workItems', [item], []).linked;
-    expect(row).toMatchObject({ open: false, state: 'Done', kind: 'Bug', labels: ['auth'] });
+    expect(row).toMatchObject({ open: null, state: null, kind: 'Bug', labels: ['auth'] });
   });
 
   it("leaves out a link of another forge: its id names another item on the project's", () => {

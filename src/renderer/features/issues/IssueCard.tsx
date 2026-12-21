@@ -72,7 +72,7 @@ export function IssueCard({
   const text = useResource(issueDetail, expanded ? { projectId, id: issue.id } : null);
   const forge = providerName(issue.provider);
   const meta = [
-    issue.kind && issue.state ? `${issue.kind} · ${issue.state}` : null,
+    issue.kind ? [issue.kind, issue.state].filter(Boolean).join(' · ') : null,
     issue.assignees.length > 0 ? `Assigned to ${issue.assignees.join(', ')}` : null,
   ].filter(Boolean);
   return (
@@ -130,7 +130,7 @@ export function IssueCard({
   );
 }
 
-/** Open or closed, as a neutral mark (colour means agent state); none where the link doesn't say. */
+/** Open or closed, as a neutral mark (colour means agent state); none for a link the forge didn't list. */
 function StateMark({ issue, words }: { issue: IssueRow; words: IssueWords }) {
   if (issue.open === null) return <span aria-hidden className="w-3.5 shrink-0" />;
   const Icon = issue.open ? CircleDot : CircleCheck;
