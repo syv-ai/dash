@@ -1,6 +1,7 @@
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
+  ISSUE_LIST_LIMIT,
   type IssueComment,
   type IssueDetail,
   type IssueSummary,
@@ -242,7 +243,7 @@ export async function searchAdoWorkItems(
     method: 'POST',
     body: { query: wiql },
   })) as { workItems?: { id: number }[] };
-  const ids = wiqlResult.workItems?.map((w) => w.id).slice(0, 20) ?? [];
+  const ids = wiqlResult.workItems?.map((w) => w.id).slice(0, ISSUE_LIST_LIMIT) ?? [];
   if (ids.length === 0) return [];
 
   return getWorkItemsByIds(config, ids, { expand: true });

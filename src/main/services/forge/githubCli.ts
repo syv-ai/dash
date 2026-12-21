@@ -1,7 +1,12 @@
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
-import type { IssueComment, IssueDetail, IssueSummary } from '@shared/issues';
+import {
+  ISSUE_LIST_LIMIT,
+  type IssueComment,
+  type IssueDetail,
+  type IssueSummary,
+} from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -174,7 +179,7 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
   if (query.trim()) {
     args.push('--search', query);
   }
-  args.push('--json', ISSUE_FIELDS, '--limit', '20');
+  args.push('--json', ISSUE_FIELDS, '--limit', String(ISSUE_LIST_LIMIT));
 
   const { stdout } = await execFileAsync('gh', args, {
     cwd,
