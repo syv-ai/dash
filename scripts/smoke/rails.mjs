@@ -95,7 +95,7 @@ const RAILS = [
   },
 ];
 
-export async function railChecks({ inPage, check }) {
+export async function railChecks({ send, inPage, check }) {
   const run = (body) => inPage(`async () => { ${PAGE_HELPERS} ${body} }`);
 
   const openFile = async () =>
@@ -115,7 +115,10 @@ export async function railChecks({ inPage, check }) {
   try {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
+    await run(restoreLayout);
+    await foldedByWidthThroughOverview();
   } finally {
+    await send('Emulation.clearDeviceMetricsOverride');
     // Whatever failed above, the walk after gets the layout it had.
     await run(restoreLayout);
   }
@@ -168,12 +171,55 @@ export async function railChecks({ inPage, check }) {
    * (narrow) opened from it; opened there by ⌘B, it stays open on the task.
    * Every frame is read, so an open-then-fold one fails too.
    */
+  /**
+   * The left sidebar a narrow window put on its rail is the width's through
+   * the project overview: widened there, the window gives it back.
+   */
+  async function foldedByWidthThroughOverview() {
+    const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
+    // Too narrow for the app sidebar beside the task sidebar (`narrowWindow`).
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: Math.ceil(500 * zoom),
+      height: 900,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    const folded = await run(`await wait(1500); return railed('sidebar');`);
+    const { projectId, taskId } = await run(`
+      const { useProjects } = window.__dashSmoke;
+      const { activeProjectId: projectId, activeTaskId: taskId } = useProjects.getState();
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      return { projectId, taskId };
+    `);
+    await send('Emulation.clearDeviceMetricsOverride');
+    const seen = await run(`
+      await wait(1500);
+      const widened = width('sidebar');
+      window.__dashSmoke.useProjects.getState().selectTask(${JSON.stringify(projectId)}, ${JSON.stringify(taskId)});
+      await wait(1500);
+      return { widened, onTask: width('sidebar') };
+    `);
+    const said = JSON.stringify({ folded, ...seen });
+    check(folded, `rails (overview): a narrow window puts the left sidebar on its rail (${said})`);
+    check(
+      seen.widened > 56 + 100 && seen.onTask > 56 + 100,
+      `rails (overview): widened on the overview, the window gives back the left sidebar it took (${said})`,
+    );
+  }
+
   async function throughOverview() {
     if (!(await openFile())) return;
     const seen = await run(`
-      const { selectActiveTask, useEditors, useProjects } = window.__dashSmoke;
+      const { selectActiveTask, useEditors, useProjects, useSettings } = window.__dashSmoke;
       const task = selectActiveTask(useProjects.getState());
       const { activeProjectId } = useProjects.getState();
+      // Every \`sidebarCollapsed\` the panel's own collapse and expand reactions
+      // set while navigating: a navigation sets none.
+      const reacted = [];
+      const unsubscribe = useSettings.subscribe((s, prev) => {
+        if (s.sidebarCollapsed !== prev.sidebarCollapsed) reacted.push(s.sidebarCollapsed);
+      });
       // The left sidebar's width in every frame while \`go\` runs and settles.
       const frames = async (go) => {
         const seen = new Set();
@@ -192,11 +238,15 @@ export async function railChecks({ inPage, check }) {
       useEditors.getState().hide(task.path);
       const lentTask = await frames(toTask);
       await frames(toOverview);
+      const lentReacted = reacted.splice(0);
       toggleLeft();
       await wait(1500);
+      // The person's own toggle does set it: what shows the trace is live.
+      const toggleReacted = reacted.splice(0);
       const openedOverview = width('sidebar');
       const openedTask = await frames(toTask);
-      return { lent, lentOverview, lentTask, openedOverview, openedTask };
+      unsubscribe();
+      return { lent, lentOverview, lentTask, openedOverview, openedTask, lentReacted, openedReacted: reacted, toggleReacted };
     `);
     const said = JSON.stringify(seen);
     const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
@@ -209,6 +259,12 @@ export async function railChecks({ inPage, check }) {
     check(
       seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
       `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
+    );
+    check(
+      seen.toggleReacted.join() === 'false' &&
+        seen.lentReacted.length === 0 &&
+        seen.openedReacted.length === 0,
+      `rails (overview): navigating sets nothing through the left sidebar's own collapse and expand (${said})`,
     );
   }
 }

@@ -538,7 +538,10 @@ describe('leaving the task', () => {
   /**
    * React renders the shell's other set of panels, the task sidebar mounted
    * (`next`) or not, and the library lays that set out as it last was
-   * (`leftCollapsed`): it keeps a layout per set.
+   * (`leftCollapsed`): it keeps a layout per set. No panel's collapse or
+   * expand reaction runs: the library reports a resize only from its
+   * ResizeObserver, a frame later, by when the layout has put the left
+   * sidebar back.
    */
   const changeSet = (next: FakePanel | null, leftCollapsed: boolean) => {
     if (next) {
@@ -574,6 +577,20 @@ describe('leaving the task', () => {
     layout.actions.narrowEditor();
     await settle();
     expect(left.collapsed).toBe(false);
+  });
+
+  it('keeps no note of the app sidebar for a set change taken back before a render', async () => {
+    mount();
+    useProjects.setState({ activeTaskId: null });
+    useProjects.setState({ activeTaskId: 't1' });
+    layout.actions.toggleSidebar();
+    await settle();
+    expect(left.collapsed).toBe(true);
+    // The task sidebar mounted again with no set change (a remount).
+    layout.refs.inspectorPanel(null);
+    changeSet(new FakePanel(26), true);
+    await Promise.resolve();
+    expect(left.collapsed).toBe(true);
   });
 
   it('an app sidebar the person opens on the project page stays open on the task opened from it', async () => {

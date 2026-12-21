@@ -177,8 +177,9 @@ export function createLayout() {
   let cancelExpandPlan: () => boolean = () => false;
   // Whether the left sidebar was on its rail as the task sidebar was about
   // to mount or unmount: read before React renders, as the panel library
-  // then lays the new set of panels out as that set last was, its own saved
-  // layout per set.
+  // then lays the new set of panels out as that set last was, from a cache
+  // per set it gives no way to set or clear. Taken by the mount or unmount;
+  // null while no set change waits for a render.
   let leftCollapsedBeforeSet: boolean | null = null;
 
   // The sidebars to the window's width (`shellFitter`).
@@ -514,7 +515,12 @@ export function createLayout() {
   /**
    * The left sidebar across the task sidebar's mount or unmount: as it was.
    * Navigation never moves it (it is the app's); only the person's own acts
-   * do, and the library's saved layout for the new set is neither.
+   * do, and the library's saved layout for the new set is neither. Its own
+   * collapse and expand reactions never see the library's layout: the library
+   * reports a panel's resize only from its ResizeObserver, in the frame's
+   * rendering step; it lays the set out in the group's layout effect and
+   * this runs in a microtask of the same task, so they see only the final
+   * width.
    */
   const keepLeftAcrossSet = (collapsed: boolean) => {
     const left = sidebarPanel.current;
@@ -799,13 +805,18 @@ export function createLayout() {
           equals: shallowEqual,
         }),
       );
-      // `App` mounts the task sidebar on exactly this condition.
+      // `App` mounts the task sidebar on exactly this condition. Flipped back
+      // before React rendered the first flip, the set doesn't change: a note
+      // kept would be applied, stale, at a later one.
       add(
         onSelect(
           useProjects,
           (s) => selectActiveTask(s) !== null,
           () => {
-            leftCollapsedBeforeSet = sidebarPanel.current?.isCollapsed() ?? null;
+            leftCollapsedBeforeSet =
+              leftCollapsedBeforeSet === null
+                ? (sidebarPanel.current?.isCollapsed() ?? null)
+                : null;
           },
         ),
       );
