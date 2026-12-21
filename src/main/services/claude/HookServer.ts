@@ -75,26 +75,19 @@ export function inboxFromHeaders(
 }
 
 /**
- * The largest hook body Dash reads. A PostToolUse carries the tool's whole
- * response: Claude Code caps Bash output and Read in the tens to low hundreds
- * of KB, but a Write carries the whole file it wrote, JSON-escaped. Parsing
+ * The largest hook body Dash reads. Claude Code bounds a Bash or Read result,
+ * but a Write's PreToolUse and PostToolUse carry the whole file it writes,
+ * JSON-escaped: a post refused for its size is a tool that never ends. Parsing
  * this much on loopback takes milliseconds, far inside the hook's 2 s curl.
  */
 const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
 
 /**
- * The routes that still act on a post over the cap, with an empty payload:
- * the event alone is right for them. The others act on what the payload says
- * (a tool, an error, a subagent, the session's transcript), so they refuse it.
+ * How long a hook's request may take to arrive, headers and body. Hook posts
+ * give up after 2 s, and a request held open past that is no hook's; it bounds
+ * only the request, never how long an answer takes.
  */
-const PAYLOAD_OPTIONAL: ReadonlySet<DashHookEndpoint> = new Set<DashHookEndpoint>([
-  'tool-end',
-  'stop',
-  'session-end',
-  'session-start',
-  'elicitation',
-  'elicitation-result',
-]);
+const HOOK_REQUEST_TIMEOUT_MS = 5_000;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
 function toolOf(payload: Record<string, unknown>): {
@@ -378,30 +371,31 @@ class HookServerImpl {
   /**
    * Read and parse a hook's JSON body, within the size limit, and record the
    * session it names as `ptyId`'s: every hook and statusLine passes here, so
-   * no endpoint can miss one. A body over the limit reaches the callback
-   * empty when `payloadOptional`, and is refused otherwise.
+   * no endpoint can miss one.
    */
   private readJsonBody(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     ptyId: string,
-    payloadOptional: boolean,
     callback: (data: Record<string, unknown>) => void,
   ): void {
     const chunks: Buffer[] = [];
     let size = 0;
-    let overflow = false;
+    // Refused without reading the rest: the hook's curl reads no answer, so
+    // draining would only keep a stranger's post open.
+    const refuseTooLarge = () => {
+      res.writeHead(413, { Connection: 'close' });
+      res.end('payload too large', () => req.destroy());
+    };
+    if (Number(req.headers['content-length']) > MAX_HOOK_BODY_BYTES) {
+      refuseTooLarge();
+      return;
+    }
     req.on('data', (chunk: Buffer) => {
-      if (overflow) return;
+      if (res.headersSent) return;
       size += chunk.length;
-      if (size <= MAX_HOOK_BODY_BYTES) {
-        chunks.push(chunk);
-        return;
-      }
-      // Drop the bytes but keep draining, so curl's post completes and reads
-      // the answer instead of a reset socket.
-      overflow = true;
-      chunks.length = 0;
+      if (size > MAX_HOOK_BODY_BYTES) refuseTooLarge();
+      else chunks.push(chunk);
     });
     req.on('error', () => {
       if (!res.headersSent) {
@@ -411,25 +405,6 @@ class HookServerImpl {
     });
     req.on('end', () => {
       if (res.headersSent) return;
-      const run = (payload: Record<string, unknown>) => {
-        try {
-          callback(payload);
-        } catch (err) {
-          console.error('[HookServer] Callback error:', err);
-          res.writeHead(500);
-          res.end();
-        }
-      };
-      if (overflow) {
-        if (!payloadOptional) {
-          res.writeHead(413);
-          res.end('payload too large');
-          return;
-        }
-        console.warn(`[HookServer] body over the limit on ${req.url}: handled without its payload`);
-        run({});
-        return;
-      }
       let parsed: Record<string, unknown>;
       try {
         parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -449,7 +424,13 @@ class HookServerImpl {
       const mode = sessionPermissionMode(parsed);
       if (mode) this.ports.activity.notePermissionMode(ptyId, mode);
       this.ports.noteHookSession(ptyId, parsed);
-      run(parsed);
+      try {
+        callback(parsed);
+      } catch (err) {
+        console.error('[HookServer] Callback error:', err);
+        res.writeHead(500);
+        res.end();
+      }
     });
   }
 
@@ -457,7 +438,13 @@ class HookServerImpl {
     if (this.server) return this._port;
 
     return new Promise((resolve, reject) => {
-      this.server = http.createServer((req, res) => {
+      const timeouts = {
+        requestTimeout: HOOK_REQUEST_TIMEOUT_MS,
+        headersTimeout: HOOK_REQUEST_TIMEOUT_MS,
+        // Node checks the two timeouts only this often (30 s by default).
+        connectionsCheckingInterval: 1_000,
+      };
+      this.server = http.createServer(timeouts, (req, res) => {
         try {
           this.handle(req, res);
         } catch (err) {
@@ -507,9 +494,8 @@ class HookServerImpl {
       res.end();
       return;
     }
-    const endpoint = name as DashHookEndpoint;
-    const route = this.routes[endpoint];
-    this.readJsonBody(req, res, ptyId, PAYLOAD_OPTIONAL.has(endpoint), (payload) => {
+    const route = this.routes[name as DashHookEndpoint];
+    this.readJsonBody(req, res, ptyId, (payload) => {
       route({ ptyId, payload, headers: req.headers });
       // An empty body (not 'ok'): text would be injected into Claude's
       // conversation context.

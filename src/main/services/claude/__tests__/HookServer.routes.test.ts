@@ -1,3 +1,4 @@
+import * as net from 'net';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 
 // Every endpoint over the real HTTP path: its answer and the calls it makes to the ports.
@@ -130,31 +131,44 @@ describe('HookServer routes', () => {
 });
 
 describe('HookServer with a large body', () => {
-  const toolEnd = (stdout: string) =>
-    JSON.stringify({ tool_name: 'Bash', tool_input: {}, tool_response: { stdout } });
-  // Past the server's 8 MiB limit.
-  const overLimit = 'x'.repeat(9 * 1024 * 1024);
-
   it('ends the tool of a PostToolUse with long output', async () => {
-    const res = await post('/hook/tool-end', toolEnd('x'.repeat(200_000)));
+    const body = JSON.stringify({
+      tool_name: 'Write',
+      tool_input: {},
+      tool_response: { content: 'x'.repeat(200_000) },
+    });
+    const res = await post('/hook/tool-end', body);
     expect(res.status).toBe(200);
     expect(calls).toEqual(['activity.setToolEnd']);
   });
 
-  it('still ends the tool, and answers, when the post is over the limit', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const res = await post('/hook/tool-end', toolEnd(overLimit));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe('');
-    expect(calls).toEqual(['activity.setToolEnd']);
-  });
+  /** What the server answers a raw request, read until it closes the connection. */
+  const rawAnswer = (head: string, body: string | Buffer) =>
+    new Promise<string>((resolve) => {
+      const socket = net.connect(port, '127.0.0.1');
+      let answer = '';
+      socket.on('data', (d: Buffer) => (answer += d.toString()));
+      socket.on('error', () => {});
+      socket.on('close', () => resolve(answer));
+      socket.write(`POST /hook/tool-end?ptyId=t1 HTTP/1.1\r\nHost: x\r\n${head}\r\n`);
+      socket.write(body);
+    });
 
-  it('refuses a post over the limit on a route that needs its payload', async () => {
-    const res = await post(
-      '/hook/permission-request',
-      JSON.stringify({ tool_name: 'Write', tool_input: { content: overLimit } }),
-    );
-    expect(res.status).toBe(413);
+  it('refuses a body declared over the limit at once, closing without reading the rest', async () => {
+    const answer = await rawAnswer(`Content-Length: ${100 * 1024 * 1024}\r\n`, '{');
+    expect(answer).toMatch(/^HTTP\/1\.1 413 /);
+    expect(answer).toMatch(/\r\nConnection: close\r\n/i);
     expect(calls).toEqual([]);
-  });
+  }, 2_000);
+
+  it('closes a chunked body once it passes the limit, running no route', async () => {
+    const chunk = Buffer.alloc(9 * 1024 * 1024, 'x');
+    // The 413 is written, but closing on bytes still unread resets the
+    // connection, which can discard it before the client reads it.
+    await rawAnswer(
+      'Transfer-Encoding: chunked\r\n',
+      Buffer.concat([Buffer.from(`${chunk.length.toString(16)}\r\n`), chunk]),
+    );
+    expect(calls).toEqual([]);
+  }, 2_000);
 });
