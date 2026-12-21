@@ -52,7 +52,7 @@ interface ReviewViewProps {
 }
 
 /**
- * The task sidebar's list column in review mode (spec Revision 4): the PR's header, then
+ * The task sidebar's list column in review mode: the PR's header, then
  * the picked view; Finish review… is its sticky footer on every view, the one way to it.
  */
 export function ReviewView(props: ReviewViewProps) {

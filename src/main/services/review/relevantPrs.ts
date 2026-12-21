@@ -4,7 +4,7 @@ import type { RelevantPr, RelevantPrs } from '@shared/pr';
 const newestFirst = (a: RelevantPr, b: RelevantPr) => b.number - a.number;
 
 /**
- * The open PRs a branch can review (spec Revision 3): `from` it (its head)
+ * The open PRs a branch can review: `from` it (its head)
  * and `into` it (its base), newest first. The forge already filtered by
  * branch name; this keeps exact, open matches only. A head filter matches a
  * fork's same-named branch too, which isn't this branch: such a PR is never

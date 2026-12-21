@@ -102,9 +102,10 @@ a shortcut shows it, as keycaps just below it; let go and they go.
 ## Few chords, popovers of actions
 
 Dash keeps a few simple ⌘ chords that open a box of actions (the palette, Go
-to…) rather than one chord per action, and uses no ⌘⌥ chord by default.
-Monaco's own commands don't constrain Dash's chords. Every command without a
-chord is still in the palette (`>`), and Settings can bind one.
+to…) rather than one chord per action, and uses no ⌘⌥ chord by default but
+one: ⌘⌥B (Ctrl+Alt+B) shows or hides the task sidebar, as ⌘B does the app
+sidebar. Monaco's own commands don't constrain Dash's chords. Every command
+without a chord is still in the palette (`>`), and Settings can bind one.
 
 ## Go to…
 

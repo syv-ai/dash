@@ -2,7 +2,7 @@ import type { CheckoutVsHead } from '@shared/pr';
 import { plural } from '@renderer/lib';
 
 /** What the diff's right side is in review mode, and why it isn't the
- *  checkout when it isn't (spec Revision 3). */
+ *  checkout when it isn't. */
 export interface ReviewCheckout {
   /** The right side is the working-tree file: editable, with language
    *  servers. Otherwise it is the PR's head, read-only. */

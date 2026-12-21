@@ -23,6 +23,9 @@ const PATTERNS = [
   // A log by name: "PR-review log", "refactor plan", "UI-overhaul log", "UI plan U2a".
   [/\b(?:PR-review|refactor|UI-overhaul|UI|perf|races?|fix)[ -](?:plan|log)\b/gi, 'a planning log'],
   [/\bdocs\/plans\b|\bdesign-decisions\b/g, 'the planning logs'],
+  // A planning spec's revision: "spec Revision 3", "spec rev. 4". A public spec is
+  // cited by its name and version (the LSP spec 3.17), which this leaves alone.
+  [/\bspec(?:ification)?[\s*]+rev(?:ision|\.)?\s*\d+\b/gi, "a planning spec's revision"],
   // A batch or finding tag in brackets or after a comma: (B1), (H4), [provisional, C5],
   // (S2/S3), (T1–T5).
   [
