@@ -39,6 +39,9 @@ function formatGithubIssue(issue: LinkedGithubIssue): string {
 }
 
 function formatAdoWorkItem(wi: LinkedAdoWorkItem): string {
+  const heading = `## Work Item #${wi.id}: ${wi.title}`;
+  // Said, so the agent doesn't take an item whose text it lacks for one that has none.
+  if (wi.textUnread) return `${heading}\nDash couldn't read its text; it is at ${wi.url}`;
   const meta = [
     `Type: ${wi.type}`,
     `State: ${wi.state}`,
@@ -52,7 +55,7 @@ function formatAdoWorkItem(wi: LinkedAdoWorkItem): string {
   const desc = clipMarkdown(wi.description ?? '', 2000);
   const ac = clipMarkdown(wi.acceptanceCriteria ?? '', 1000);
   return [
-    `## Work Item #${wi.id}: ${wi.title}`,
+    heading,
     meta,
     `URL: ${wi.url}`,
     desc ? `### Description\n${desc}` : '',

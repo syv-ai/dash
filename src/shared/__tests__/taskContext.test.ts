@@ -59,6 +59,15 @@ describe("a work item's text in the context block", () => {
     acceptanceCriteria: 'It saves.',
   });
 
+  it("says only its title, and that it couldn't be read, where Dash couldn't read it", () => {
+    const unread = { ...workItem('stale'), tags: ['t'], textUnread: true } as LinkedItem;
+    expect(formatTaskContextPrompt([unread])).toBe(
+      "I'm working on the following Azure DevOps work item(s):\n\n" +
+        '## Work Item #5: Story\n' +
+        "Dash couldn't read its text; it is at https://dev.azure.com/o/p/_workitems/edit/5",
+    );
+  });
+
   it('is cut to its share with an ellipsis', () => {
     const block = formatTaskContextPrompt([workItem('word '.repeat(1000))])!;
     const [, description] = /### Description\n([^]*)\n### Acceptance Criteria/.exec(block)!;

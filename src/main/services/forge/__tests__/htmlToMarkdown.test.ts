@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { htmlToMarkdown } from '../htmlToMarkdown';
+import { adoTextAsMarkdown } from '../htmlToMarkdown';
 
-describe('htmlToMarkdown', () => {
+const htmlToMarkdown = (html: string) => adoTextAsMarkdown(html, false);
+
+describe('adoTextAsMarkdown on HTML', () => {
   it("makes Azure DevOps' div and br lines into paragraphs and line breaks", () => {
     expect(
       htmlToMarkdown('<div>First line</div><div><br></div><div><br></div><div>a<br>b</div>'),
@@ -60,8 +62,20 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<div><br></div>')).toBe('');
   });
 
-  it('drops control, bidi and zero-width characters', () => {
+  it('drops control, bidi, zero-width, invisible and tag characters', () => {
     expect(htmlToMarkdown('<p>a\u202eb\u200bc&#7;d\u2066e\ufeff</p>')).toBe('abcde');
+    expect(htmlToMarkdown('<p>a\u061cb\u2060c\u2064d&#xE0041;e\u{E007F}</p>')).toBe('abcde');
+  });
+
+  it('keeps the joiners and direction marks emoji, Persian, Indic and mixed-direction text need', () => {
+    const text = '👩\u200d💻 می\u200cخواهم क्\u200dष a\u200eb\u200fc';
+    expect(htmlToMarkdown(`<p>${text}</p>`)).toBe(text);
+  });
+
+  it('drops a line of only unseen characters before it counts as text', () => {
+    expect(htmlToMarkdown('<div>a</div><div>\u200b</div><div><br></div><div>b</div>')).toBe(
+      'a\n\nb',
+    );
   });
 
   it('keeps a list whose items are left open as a list', () => {
@@ -79,6 +93,14 @@ describe('htmlToMarkdown', () => {
     expect(text.startsWith('word\n\nword')).toBe(true);
     expect(text.endsWith('\n\n…')).toBe(true);
     expect(text.length).toBeLessThan(60_000);
+  });
+
+  it('cuts text too long to parse between the halves of a character, never inside it', () => {
+    expect(htmlToMarkdown(`${'a'.repeat(99_999)}😀 more`)).toBe(`${'a'.repeat(99_999)}\n\n…`);
+  });
+
+  it('answers nothing for markup alone too long to parse, not a lone mark of the cut', () => {
+    expect(htmlToMarkdown('<br>'.repeat(30_000))).toBe('');
   });
 
   // 1.25 KB and 25 KB of each: a run that grows with the square of its length takes about a second on the larger.

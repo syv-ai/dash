@@ -16,11 +16,14 @@ export function registerTaskIpc(): void {
     // prompt if the folder needs it).
     'task:create': async (_event, input) => {
       const { projectId, linkedItems } = input;
-      const read = linkedItems && {
-        ...input,
-        linkedItems: await readLinkedItems(knownProject({ id: projectId }), linkedItems),
-      };
-      return createTask(read || input, { startSession: false, source: 'ui' });
+      const { items, unread, refused } = linkedItems
+        ? await readLinkedItems(knownProject({ id: projectId }), linkedItems)
+        : { items: undefined, unread: [], refused: [] };
+      const created = await createTask(
+        { ...input, linkedItems: items },
+        { startSession: false, source: 'ui' },
+      );
+      return { ...created, unread, refused };
     },
     'task:delete': (_event, id, options) => deleteTask(id, options ?? {}),
     'task:archive': (_event, id) => archiveTask(id),

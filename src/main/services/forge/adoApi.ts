@@ -17,7 +17,7 @@ import {
 } from './adoErrors';
 import { azToken, forgetAzAnswer, forgetAzAnswers } from './azCli';
 import { forgetMissingTenants, orgTenant } from './adoTenant';
-import { htmlToMarkdown } from './htmlToMarkdown';
+import { adoTextAsMarkdown } from './htmlToMarkdown';
 import { adoChecks } from './prRelevance';
 
 const TIMEOUT_MS = 15_000;
@@ -562,12 +562,6 @@ const TEXT_FIELDS: Record<AdoTextField, string> = {
 /** Whether Azure DevOps says a text is Markdown (`markdown`), not HTML (`html`, or nothing said). */
 function isMarkdown(format: string | undefined): boolean {
   return format?.toLowerCase() === 'markdown';
-}
-
-/** Azure DevOps text as Markdown: converted from HTML, or as written when it is Markdown already. */
-function adoTextAsMarkdown(text: string | undefined, markdown: boolean): string {
-  if (!text) return '';
-  return markdown ? text.trim() : htmlToMarkdown(text);
 }
 
 interface RawWorkItem {

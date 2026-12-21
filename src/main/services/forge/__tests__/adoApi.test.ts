@@ -335,6 +335,16 @@ describe('Azure DevOps work items', () => {
     });
   });
 
+  it('drops the characters from text already in Markdown that it drops from converted HTML', async () => {
+    const item = {
+      ...workItem(5, 'Md'),
+      multilineFieldsFormat: { 'System.Description': 'markdown' },
+    };
+    Object.assign(item.fields, { 'System.Description': 'a\u202eb\u200bc\u0007d\u{E0041}e' });
+    serve({ 'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] } });
+    expect((await getAdoWorkItem(config, 5)).description).toBe('abcde');
+  });
+
   it('reads the item without comments when only its comments fail', async () => {
     serve({ 'My%20Proj/_apis/wit/workitems?ids=6&': { value: [workItem(6, 'Quiet')] } });
     expect(await getAdoWorkItemDetail(config, 6)).toMatchObject({

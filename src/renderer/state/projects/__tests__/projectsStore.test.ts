@@ -802,6 +802,40 @@ describe('projectsStore createTask', () => {
     expect(listedWhenSelected).toEqual(['t9']);
   });
 
+  it("says once which linked work items main couldn't read, and which it left out", async () => {
+    const useProjects = await freshStore();
+    const { toast } = await import('@renderer/platform');
+    vi.mocked(toast.info).mockClear();
+    vi.mocked(toast.warning).mockClear();
+    useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });
+    api['task:create'].mockResolvedValue({
+      success: true,
+      data: { task: task('t9', 'p1'), session: 'deferred', unread: [8], refused: [4] },
+    });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t9', 'p1')] });
+    const item = (id: number) => ({
+      provider: 'ado',
+      id,
+      title: 'x',
+      url: 'u',
+      type: 'Bug',
+      state: 'New',
+    });
+    await useProjects.getState().createTask({
+      kind: 'in-place-no-git',
+      name: 'x',
+      permissionMode: 'default',
+      linkedItems: [item(8), item(4), item(9)],
+    } as CreateTaskOptions);
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith('Context injected', {
+      meta: '#8 #9',
+      description:
+        "Dash couldn't read the text of #8, so the task has only its title. #4 isn't this project's, so it isn't linked.",
+    });
+  });
+
   it("passes the dialog's dashAccess choice through to main", async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });

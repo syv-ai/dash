@@ -59,6 +59,7 @@ const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
 
 const validation = { success: false, code: 'VALIDATION' };
 const task = { id: 't1', projectId: 'p1', jobId: 'j1' };
+const created = { task, session: 'deferred' };
 
 const expectNoServiceCall = (): void => {
   for (const fn of Object.values(mocks)) expect(fn).not.toHaveBeenCalled();
@@ -107,12 +108,15 @@ describe('registerTaskIpc', () => {
       permissionMode: 'default',
       model: 'opus',
     };
-    mocks.create.mockResolvedValue(task);
-    expect(await invoke('task:create', input)).toEqual({ success: true, data: task });
+    mocks.create.mockResolvedValue(created);
+    expect(await invoke('task:create', input)).toEqual({
+      success: true,
+      data: { ...created, unread: [], refused: [] },
+    });
     expect(mocks.create).toHaveBeenCalledWith(input, { startSession: false, source: 'ui' });
   });
 
-  it("task:create links the work items main reads again, not the renderer's copies", async () => {
+  it("task:create links the work items main reads again, not the renderer's copies, naming those it couldn't", async () => {
     const project = { id: 'p1', path: '/r', gitRemote: 'https://dev.azure.com/o/p/_git/r' };
     const sent = { provider: 'ado', id: 9, title: 'Story', url: 'u', type: 'Task', state: 'New' };
     const read = { ...sent, description: '**Why**' };
@@ -125,9 +129,12 @@ describe('registerTaskIpc', () => {
       linkedItems: [sent],
     };
     mocks.getProjects.mockReturnValue([project]);
-    mocks.readLinkedItems.mockResolvedValue([read]);
-    mocks.create.mockResolvedValue(task);
-    expect(await invoke('task:create', input)).toEqual({ success: true, data: task });
+    mocks.readLinkedItems.mockResolvedValue({ items: [read], unread: [3], refused: [4] });
+    mocks.create.mockResolvedValue(created);
+    expect(await invoke('task:create', input)).toEqual({
+      success: true,
+      data: { ...created, unread: [3], refused: [4] },
+    });
     expect(mocks.readLinkedItems).toHaveBeenCalledWith(project, [sent]);
     expect(mocks.create).toHaveBeenCalledWith(
       { ...input, linkedItems: [read] },

@@ -69,7 +69,7 @@ export function clipMarkdown(text: string, length: number): string {
 }
 
 /** `text`'s first `length` code units, one fewer when that would split a surrogate pair. */
-function cutText(text: string, length: number): string {
+export function cutText(text: string, length: number): string {
   if (text.length <= length) return text;
   const last = text.charCodeAt(length - 1);
   return text.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length);

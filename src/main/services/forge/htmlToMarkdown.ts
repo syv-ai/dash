@@ -1,7 +1,7 @@
 import { createDocument } from '@mixmark-io/domino';
 import TurndownService from 'turndown';
 import { withoutControlChars } from '@shared/controlText';
-import { closesFence, openingFence } from '@shared/markdownText';
+import { closesFence, cutText, openingFence } from '@shared/markdownText';
 
 const turndown = new TurndownService({
   headingStyle: 'atx',
@@ -45,16 +45,40 @@ const MAX_CONVERSION_COST = 100_000;
 const BLOCK =
   /^(?:address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)$/i;
 
-/** Bidi embeddings, overrides and isolates, zero-width spaces and marks, and the BOM: each can make text read as other than it is. */
-const UNSEEN = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+/**
+ * Bidi embeddings, overrides and isolates, the Arabic letter mark, the
+ * zero-width space, the word joiner and invisible operators, the BOM and the
+ * tag characters: each can make text read as other than it is. The zero-width
+ * joiners and the direction marks (U+200C–200F) stay, as emoji sequences,
+ * Persian, Indic scripts and mixed-direction text need them.
+ */
+const UNSEEN = /[\u061c\u200b\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
 
-/** Azure DevOps' rich text (a work item's fields, its comments) as Markdown. */
-export function htmlToMarkdown(html: string): string {
-  const cut = html.length > MAX_PARSED_CHARS;
+/**
+ * Azure DevOps' rich text (a work item's fields, its comments) as Markdown:
+ * its HTML converted, or its Markdown (`markdown`) as written; either way
+ * without control characters or any in `UNSEEN`.
+ */
+export function adoTextAsMarkdown(text: string | undefined, markdown: boolean): string {
+  if (!text) return '';
+  const cut = !markdown && text.length > MAX_PARSED_CHARS;
+  const written = markdown ? text : htmlToMarkdown(cut ? cutText(text, MAX_PARSED_CHARS) : text);
+  // Before the lines are read, so a character no one sees can't make a line count as text.
+  const shown = withoutControlChars(written).replace(UNSEEN, '');
+  if (markdown) return shown.trim();
+  const tidy = tidyLines(shown);
+  return cut && tidy ? `${tidy}\n\n…` : tidy;
+}
+
+/** `html` as turndown makes it Markdown, or as plain text when its tree costs too much to convert. */
+function htmlToMarkdown(html: string): string {
   // `<body>` first, so what would go in the head (a `<style>`, a `<meta>`) stays in the text's place.
-  const body = createDocument(`<body>${cut ? html.slice(0, MAX_PARSED_CHARS) : html}`).body;
-  const markdown =
-    conversionCost(body) <= MAX_CONVERSION_COST ? turndown.turndown(body) : plainText(body);
+  const body = createDocument(`<body>${html}`).body;
+  return conversionCost(body) <= MAX_CONVERSION_COST ? turndown.turndown(body) : plainText(body);
+}
+
+/** Converted `markdown` with its editor's spacing undone, its code blocks as they are. */
+function tidyLines(markdown: string): string {
   const lines: string[] = [];
   let fence: string | undefined;
   // Its editor writes &nbsp; for many a plain space.
@@ -71,8 +95,7 @@ export function htmlToMarkdown(html: string): string {
     if (line.trim()) lines.push(line);
     else if (lines.length && lines.at(-1) !== '') lines.push('');
   }
-  const text = withoutControlChars(lines.join('\n').trim()).replace(UNSEEN, '');
-  return cut ? `${text}\n\n…` : text;
+  return lines.join('\n').trim();
 }
 
 /** The sum of the depth of each node `root` holds, counted only until it passes `MAX_CONVERSION_COST`. */
