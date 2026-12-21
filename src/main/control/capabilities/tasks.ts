@@ -516,7 +516,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           .enum(['new-branch', 'existing-branch', 'in-place'])
           .optional()
           .describe(
-            'new-branch (default in a git project): a worktree on a new branch. existing-branch: a worktree on `--branch`. in-place (default in a project without git): run in the project folder, checking out `--branch` (default: the one checked out now).',
+            'new-branch (default in a git project): a worktree on a new branch. existing-branch: a worktree on `--branch`. in-place (default in a project without git): run in the project folder, checking out `--branch` (default: the one checked out now; without git, as it is).',
           ),
         baseRef: z
           .string()
