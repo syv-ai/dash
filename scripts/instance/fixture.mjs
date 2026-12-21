@@ -126,11 +126,44 @@ esac
 /** The file beside the `gh` stub that signs it in (smoke's connectForge.mjs). */
 export const GH_SIGNED_IN_FLAG = 'signed-in';
 
+/** The open issues the `gh` stub lists, as `gh issue view --json …,comments` answers each. */
+export const SMOKE_ISSUES = [
+  {
+    number: 3,
+    title: 'Smoke issue',
+    state: 'OPEN',
+    body: 'The smoke issue body.',
+    url: 'https://github.com/dash-smoke/smoke-2/issues/3',
+    labels: [{ name: 'bug' }],
+    assignees: [{ login: 'smoke' }],
+    comments: [
+      { author: { login: 'smoke' }, createdAt: '2026-12-01T10:00:00Z', body: 'A smoke comment.' },
+    ],
+  },
+  {
+    number: 5,
+    title: 'Second smoke issue',
+    state: 'OPEN',
+    body: '',
+    url: 'https://github.com/dash-smoke/smoke-2/issues/5',
+    labels: [],
+    assignees: [],
+    comments: [],
+  },
+];
+
+/** `gh issue view <n>`'s answers, one case arm per issue. */
+const issueViewCases = SMOKE_ISSUES.map(
+  (issue) => `      ${issue.number}) echo ${shellQuote(JSON.stringify(issue))} ;;`,
+).join('\n');
+
 /**
  * The GitHub CLI as Dash meets it. With no login (no `signed-in` file beside
  * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
  * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
- * checkout's HEAD, a GraphQL listing finds none, and the rest exits 0.
+ * checkout's HEAD, a GraphQL listing finds none, `gh issue list` lists
+ * `SMOKE_ISSUES` whatever the search, `gh issue view` reads one of them, and
+ * the rest exits 0.
  */
 export const GH_STUB = `#!/bin/bash
 # The GitHub CLI for a Dash fixture (scripts/instance/fixture.mjs).
@@ -143,6 +176,15 @@ case "$1 $2" in
     printf '[{"number":7,"title":"Smoke PR","url":"https://github.com/dash-smoke/smoke-2/pull/7","state":"OPEN","headRefOid":"%s","statusCheckRollup":[]}]\\n' "$(git rev-parse HEAD 2>/dev/null)" ;;
   'api graphql')
     echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+  'issue list')
+    echo ${shellQuote(JSON.stringify(SMOKE_ISSUES))} ;;
+  'issue view')
+    case "$3" in
+${issueViewCases}
+      *)
+        echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2
+        exit 1 ;;
+    esac ;;
   *) exit 0 ;;
 esac
 `;
