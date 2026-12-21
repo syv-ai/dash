@@ -6,6 +6,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Locally the suite shares the machine with dev Dash and other agents' runs,
+    // where an uncapped pool starves them and trips timing tests; a CI runner is the job's own.
+    maxWorkers: process.env.CI ? undefined : 4,
     // Only run TS sources, never the compiled copies in dist/ that `build:main`
     // emits (Vitest 4 would otherwise pick up dist/**/*.test.js as duplicates).
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
