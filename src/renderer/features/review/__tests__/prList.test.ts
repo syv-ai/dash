@@ -30,6 +30,7 @@ const listed = (number: number): RelevantPr => ({
   verdict: null,
   headUrl: null,
   commits: null,
+  headSha: null,
 });
 
 describe('taskPrList', () => {

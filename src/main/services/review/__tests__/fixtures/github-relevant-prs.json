@@ -11,6 +11,7 @@
           "isDraft": false,
           "isCrossRepository": false,
           "headRefName": "feat/tabs",
+          "headRefOid": "a1b2c3",
           "baseRefName": "main",
           "updatedAt": "2026-11-24T09:00:00Z",
           "additions": 120,

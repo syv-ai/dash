@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { InvokeChannel } from '@shared/ipc/contracts';
 
-const m = vi.hoisted(() => ({
-  prsForTask: vi.fn(),
-  appLinkedPrs: vi.fn(() => [{ provider: 'github', number: 12 }]),
-  appUnlinkPr: vi.fn(),
-}));
+const m = vi.hoisted(() => ({ appPrsForTask: vi.fn(), appUnlinkPr: vi.fn() }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git', () => ({ getCheckedOutBranches: vi.fn() }));
@@ -18,8 +14,7 @@ vi.mock('@main/services/review', () => ({
   prContextForProject: vi.fn(),
   UnsupportedForgeError: class extends Error {},
   loadPrDetails: vi.fn(),
-  prsForTask: m.prsForTask,
-  appLinkedPrs: m.appLinkedPrs,
+  appPrsForTask: m.appPrsForTask,
   appUnlinkPr: m.appUnlinkPr,
   writeCiReport: vi.fn(),
 }));
@@ -33,30 +28,21 @@ const handlers = new Map(
 );
 const invoke = (channel: InvokeChannel, ...args: unknown[]) => handlers.get(channel)!({}, ...args);
 
-const where = { projectId: 'p1', cwd: '/r' };
+const where = { projectId: 'p1', cwd: '/r', taskId: 't1' };
 
 describe('pr:forCheckout', () => {
-  it("finds none on the project's default branch, as main resolves it", async () => {
-    m.prsForTask.mockResolvedValue([]);
-    await invoke('pr:forCheckout', where);
-    expect(m.prsForTask).toHaveBeenCalledWith('/r', 'main', [], expect.any(Function));
-  });
-
-  it("adds the task's linked PRs when it names the task", async () => {
-    m.prsForTask.mockResolvedValue([]);
-    await invoke('pr:forCheckout', { ...where, taskId: 't1' });
-    expect(m.appLinkedPrs).toHaveBeenCalledWith('t1');
-    expect(m.prsForTask).toHaveBeenCalledWith(
-      '/r',
-      'main',
-      [{ provider: 'github', number: 12 }],
-      expect.any(Function),
-    );
+  it("finds the task's PRs, none from the project's default branch, as main resolves it", async () => {
+    m.appPrsForTask.mockResolvedValue({ prs: [], linked: [] });
+    expect(await invoke('pr:forCheckout', where)).toEqual({
+      success: true,
+      data: { prs: [], linked: [] },
+    });
+    expect(m.appPrsForTask).toHaveBeenCalledWith('t1', 'p1', '/r', 'main');
   });
 
   it("passes a failure's code through, so the renderer can tell no connection from no PRs", async () => {
     const { IpcError } = await import('@main/utils/errors');
-    m.prsForTask.mockRejectedValue(
+    m.appPrsForTask.mockRejectedValue(
       new IpcError("The Azure CLI isn't signed in (az login)", 'AZ_SIGNED_OUT'),
     );
     expect(await invoke('pr:forCheckout', where)).toEqual({

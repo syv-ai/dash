@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PrDetails, PullRequest, PullRequestInfo, RelevantPr } from '../../pr';
+import type { CheckoutPrs, PrDetails, PullRequest, RelevantPr } from '../../pr';
 import { invoke, returns, type DomainContract } from './define';
 import { projectCheckoutShape } from './schemas';
 
@@ -7,12 +7,12 @@ const checkout = z.object(projectCheckoutShape);
 
 /** A project's PRs on its forge (GitHub or Azure DevOps): listing them, and starting or fixing a task on one. */
 export const prContract = {
-  /** The PRs from the branch checked out at `cwd`, newest first, current ones
-   *  flagged (none on the project's default branch), then those linked to
-   *  task `taskId` that aren't among them, flagged `linked`. */
+  /** Task `taskId`'s PRs (`CheckoutPrs`): those from the branch checked out
+   *  at `cwd`, newest first, current ones flagged (none on the project's
+   *  default branch), and those linked to the task. */
   'pr:forCheckout': invoke(
-    [z.object({ ...projectCheckoutShape, taskId: z.string().optional() })],
-    returns<PullRequestInfo[]>(),
+    [z.object({ ...projectCheckoutShape, taskId: z.string() })],
+    returns<CheckoutPrs>(),
   ),
   /** The repo's open PRs, newest first, to start a task on. */
   'pr:listOpen': invoke([checkout], returns<PullRequest[]>()),

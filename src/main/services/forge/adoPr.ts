@@ -1,4 +1,4 @@
-import type { PullRequest, RelevantPr } from '@shared/pr';
+import type { PullRequest, PullRequestState, RelevantPr } from '@shared/pr';
 import type { PrListFilter } from './prList';
 
 /** Raw entry from the ADO `git/pullrequests` REST `value[]`. */
@@ -12,6 +12,7 @@ interface RawAdoPr {
   /** Set when the source branch is in a fork. */
   forkSource?: { name?: string } | null;
   isDraft?: boolean;
+  lastMergeSourceCommit?: { commitId?: string } | null;
 }
 
 interface AdoPrContext {
@@ -25,6 +26,12 @@ export function adoSourceBranchName(sourceRefName: string): string {
   return sourceRefName.replace(/^refs\/heads\//, '');
 }
 
+/** ADO's PR status as a PR's state; a draft is open. */
+function adoPrState(status: string | undefined): PullRequestState {
+  if (status === 'completed') return 'merged';
+  return status === 'abandoned' ? 'closed' : 'open';
+}
+
 export function mapAdoPrList(raw: unknown, ctx: AdoPrContext): PullRequest[] {
   if (!Array.isArray(raw)) return [];
   const baseUrl = ctx.organizationUrl.replace(/\/+$/, '');
@@ -35,8 +42,7 @@ export function mapAdoPrList(raw: unknown, ctx: AdoPrContext): PullRequest[] {
       number: id,
       title: r.title ?? '',
       url: `${baseUrl}/${ctx.project}/_git/${ctx.repository}/pullrequest/${id}`,
-      // The list query filters to status=active, so everything here is open.
-      state: 'open' as const,
+      state: adoPrState(r.status),
       author: r.createdBy?.displayName ?? '',
       headRefName: r.sourceRefName ? adoSourceBranchName(r.sourceRefName) : '',
       baseRefName: r.targetRefName ? adoSourceBranchName(r.targetRefName) : '',
@@ -67,6 +73,7 @@ export function mapAdoRelevantPrs(raw: unknown, ctx: AdoPrContext): RelevantPr[]
     verdict: null,
     headUrl: null,
     commits: null,
+    headSha: entries[i]?.lastMergeSourceCommit?.commitId ?? null,
   }));
 }
 

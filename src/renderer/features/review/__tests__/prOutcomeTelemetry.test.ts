@@ -60,9 +60,9 @@ describe('PR outcome telemetry, from the PR cache', () => {
   it("says nothing of a branch's first lookup, then a PR new to it was opened and one now merged was merged", async () => {
     api['pr:forCheckout'] = vi
       .fn()
-      .mockResolvedValueOnce(ok([pr(1)]))
-      .mockResolvedValueOnce(ok([pr(2), pr(1)]))
-      .mockResolvedValue(ok([pr(2, 'merged'), pr(1)]));
+      .mockResolvedValueOnce(ok({ prs: [pr(1)], linked: [] }))
+      .mockResolvedValueOnce(ok({ prs: [pr(2), pr(1)], linked: [] }))
+      .mockResolvedValue(ok({ prs: [pr(2, 'merged'), pr(1)], linked: [] }));
     const { branchPrs, stop } = await start();
     await branchPrs.refresh('t1');
     expect(track).not.toHaveBeenCalled();
@@ -76,9 +76,9 @@ describe('PR outcome telemetry, from the PR cache', () => {
   it('a lookup that finds the same PRs says nothing, and nothing is said once stopped', async () => {
     api['pr:forCheckout'] = vi
       .fn()
-      .mockResolvedValueOnce(ok([pr(1)]))
-      .mockResolvedValueOnce(ok([pr(1)]))
-      .mockResolvedValue(ok([pr(2), pr(1)]));
+      .mockResolvedValueOnce(ok({ prs: [pr(1)], linked: [] }))
+      .mockResolvedValueOnce(ok({ prs: [pr(1)], linked: [] }))
+      .mockResolvedValue(ok({ prs: [pr(2), pr(1)], linked: [] }));
     const { branchPrs, stop } = await start();
     await branchPrs.refresh('t1');
     await branchPrs.refresh('t1');
@@ -88,12 +88,12 @@ describe('PR outcome telemetry, from the PR cache', () => {
   });
 
   it('what it saw is kept across launches', async () => {
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(1)])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok({ prs: [pr(1)], linked: [] })));
     const first = await start();
     await first.branchPrs.refresh('t1');
     first.stop();
     // The next launch: the branch is known, so a new PR counts as opened.
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(2), pr(1)])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok({ prs: [pr(2), pr(1)], linked: [] })));
     const second = await start();
     await second.branchPrs.refresh('t1');
     expect(track.mock.calls).toEqual([['pr_opened', { provider: 'github' }]]);
@@ -102,7 +102,7 @@ describe('PR outcome telemetry, from the PR cache', () => {
 
   it('reads what an earlier build stored under prOutcomesSeen', async () => {
     storage.setItem('prOutcomesSeen', JSON.stringify({ 't1@feature': { 1: 'open' } }));
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(2), pr(1)])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok({ prs: [pr(2), pr(1)], linked: [] })));
     const { branchPrs, stop } = await start();
     await branchPrs.refresh('t1');
     expect(track.mock.calls).toEqual([['pr_opened', { provider: 'github' }]]);

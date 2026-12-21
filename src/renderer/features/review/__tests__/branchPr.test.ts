@@ -23,6 +23,7 @@ const listed = (number: number): RelevantPr => ({
   verdict: null,
   headUrl: null,
   commits: null,
+  headSha: null,
 });
 const detected = (number: number, state: PullRequestInfo['state'] = 'open'): PullRequestInfo => ({
   number,

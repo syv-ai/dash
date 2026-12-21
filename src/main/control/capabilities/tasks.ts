@@ -23,8 +23,9 @@ import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
 import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
-import { githubSlug, prOfRemote, providerForRemote } from '@shared/urls';
+import { githubSlug, providerForRemote } from '@shared/urls';
 import type { PrRef, PullRequestInfo } from '@shared/pr';
+import type { PrSnapshot } from '@main/services/review';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import type { LiveSession, messageAddress } from '@main/services/claude';
 import type {
@@ -101,10 +102,14 @@ export interface TaskCapabilityDeps {
   linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;
   /** PR `number` of the project as its forge tells it; null when it has none. */
   getPr(projectId: string, number: number): Promise<PullRequestInfo | null>;
+  /** The PR a web URL names when it is of the task's checkout's repository
+   *  (origin's, or upstream's in a fork checkout); null for any other. */
+  prOfUrl(taskId: string, url: string): Promise<PrRef | null>;
   /** The PRs linked to the task beyond its branch's own, newest link first. */
   linkedPrs(taskId: string): PrRef[];
-  /** Link a PR by hand and tell the renderer; false when it already was. */
-  linkPr(taskId: string, pr: PrRef): boolean;
+  /** Link a PR by hand, with the PR as the forge just told it, and tell the
+   *  renderer; false when it already was. */
+  linkPr(taskId: string, pr: PrRef, snapshot: PrSnapshot): boolean;
   /** Unlink a PR and tell the renderer; false when it wasn't linked. */
   unlinkPr(taskId: string, pr: PrRef): boolean;
   /** The inbox a session in the task's folder reported on that socket (taskInbox.ts); undefined when none did. */
@@ -421,8 +426,13 @@ const prInput = z
   .union([z.string(), z.number()])
   .describe("A PR of the project's repository: its number, #number or URL");
 
-/** `123`, `#123` or the PR's URL, which must be of the project's repository. */
-function prRefOf(ref: string | number, project: Project): PrRef {
+/** `123`, `#123` or the PR's URL, which must be of the task's checkout's repository. */
+async function prRefOf(
+  ref: string | number,
+  project: Project,
+  task: StoredTask,
+  deps: Pick<TaskCapabilityDeps, 'prOfUrl'>,
+): Promise<PrRef> {
   const provider = providerForRemote(project.gitRemote);
   if (!provider) {
     throw new ControlError(400, `${project.name} has no GitHub or Azure DevOps remote`);
@@ -430,7 +440,7 @@ function prRefOf(ref: string | number, project: Project): PrRef {
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
   if (plain) return { provider, number: Number(plain[1]) };
-  const pr = prOfRemote(s, project.gitRemote);
+  const pr = await deps.prOfUrl(task.id, s);
   if (!pr) {
     throw new ControlError(
       400,
@@ -518,9 +528,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     return items;
   };
 
-  /** What `--pr` names, once its forge says it exists. */
-  const existingPr = async (project: Project, ref: string | number): Promise<PrRef> => {
-    const pr = prRefOf(ref, project);
+  /** What `--pr` names, as its forge tells it (so it exists). */
+  const existingPr = async (project: Project, task: StoredTask, ref: string | number) => {
+    const pr = await prRefOf(ref, project, task, deps);
     let found: PullRequestInfo | null;
     try {
       found = await deps.getPr(project.id, pr.number);
@@ -528,7 +538,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       throw new ControlError(404, `PR #${pr.number}: ${reasonOf(err)}`);
     }
     if (!found) throw new ControlError(404, `PR #${pr.number}: ${project.name} has no such PR`);
-    return pr;
+    const { title, url, state } = found;
+    return { pr, snapshot: { title, url, state } };
   };
 
   registry.register(
@@ -724,7 +735,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.link',
       summary:
-        "Link a GitHub issue or Azure DevOps work item to a task, as Dash's New Task dialog does: its content joins the task's context (re-injected on /clear and /compact, a running session's too: Dash rewrites its hook settings, which Claude Code picks up as they change; nothing is sent to the session now), and the item gets a comment naming the task's branch. The branch isn't linked on the GitHub issue, since that would push it. --pr links a PR of the project's repository, which Dash then shows with the task beside its branch's own (a PR the task's session opens with gh pr create or az repos pr create is linked by itself). An item already linked is left as it is. Returns the task.",
+        "Link a GitHub issue or Azure DevOps work item to a task, as Dash's New Task dialog does: its content joins the task's context (re-injected on /clear and /compact, a running session's too: Dash rewrites its hook settings, which Claude Code picks up as they change; nothing is sent to the session now), and the item gets a comment naming the task's branch. The branch isn't linked on the GitHub issue, since that would push it. --pr links a PR of the project's repository, which Dash then shows with the task beside its branch's own (a PR the task's session opens with gh pr create or az repos pr create is linked by itself, once that command succeeds). An item already linked is left as it is. Returns the task.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         ...linkInputs,
@@ -742,9 +753,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         }
         const project = deps.getProjects().find((p) => p.id === task.projectId);
         if (!project) throw new ControlError(404, 'project not found');
-        const pr = input.pr === undefined ? null : await existingPr(project, input.pr);
+        const pr = input.pr === undefined ? null : await existingPr(project, task, input.pr);
         const items = await fetchLinkedItems(project, input);
-        if (pr) deps.linkPr(task.id, pr);
+        if (pr) deps.linkPr(task.id, pr.pr, pr.snapshot);
         return fullView(items.length > 0 ? await deps.linkItems(task.id, items) : task);
       },
     }),
@@ -754,7 +765,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.unlink',
       summary:
-        'Unlink a PR from a task (one its session opened, or one linked with tasks link --pr): Dash no longer shows it with the task. Returns the task.',
+        "Unlink a PR from a task (one its session opened, or one linked with tasks link --pr): Dash no longer shows it with the task. It takes only --pr: a linked issue or work item can't be unlinked. Returns the task.",
       input: z.object({ taskId: z.string().describe('The task id'), pr: prInput }),
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -764,7 +775,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const task = taskOrThrow(input.taskId);
         const project = deps.getProjects().find((p) => p.id === task.projectId);
         if (!project) throw new ControlError(404, 'project not found');
-        const pr = prRefOf(input.pr, project);
+        const pr = await prRefOf(input.pr, project, task, deps);
         if (!deps.unlinkPr(task.id, pr)) {
           throw new ControlError(404, `PR #${pr.number} isn't linked to ${task.name}`);
         }

@@ -13,7 +13,7 @@ export const shownPrState = (pr: { state: PrState; draft?: boolean }): PrState =
  * the forge listed them. Empty until listed.
  */
 export function taskPrList(relevant: RelevantPrs | null): RelevantPr[] {
-  return relevant ? [...relevant.from, ...relevant.into, ...relevant.linked] : [];
+  return relevant ? [...relevant.from, ...relevant.into, ...(relevant.linked ?? [])] : [];
 }
 
 /**

@@ -274,6 +274,25 @@ const same = (a: string | undefined, b: string | undefined) =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 /**
+ * Whether `repo` is the Azure DevOps repository `remote` points at: its
+ * organization, project and name, each compared without case as ADO does.
+ * An organization `repo` doesn't name (az's answer names its project by id,
+ * so only its name places it) isn't compared.
+ */
+export function isAdoRepoOf(
+  repo: { organizationUrl?: string; project?: string; repository?: string },
+  remote: string,
+): boolean {
+  const own = parseAdoRemote(remote);
+  return (
+    !!own &&
+    same(repo.project, own.project) &&
+    same(repo.repository, own.repository) &&
+    (repo.organizationUrl === undefined || same(repo.organizationUrl, own.organizationUrl))
+  );
+}
+
+/**
  * The PR a web URL names, when it is a PR of the repository `remote` points
  * at; null for any other URL or repository. GitHub's
  * `https://<host>/<owner>/<repo>/pull/<n>` (a tab after it, `/files`, too)
@@ -295,14 +314,7 @@ export function prOfRemote(url: string, remote: string | null): PrRef | null {
   if (provider === 'ado') {
     const m = u.pathname.match(/^(.+\/_git\/[^/]+)\/pullrequest\/([1-9]\d*)(?:\/|$)/i);
     const pr = m ? parseAdoRemote(`${u.origin}${m[1]}`) : null;
-    const own = parseAdoRemote(remote);
-    const ours =
-      !!pr &&
-      !!own &&
-      same(pr.organizationUrl, own.organizationUrl) &&
-      same(pr.project, own.project) &&
-      same(pr.repository, own.repository);
-    return ours ? { provider, number: Number(m![2]) } : null;
+    return pr && isAdoRepoOf(pr, remote) ? { provider, number: Number(m![2]) } : null;
   }
   const m = u.pathname.match(/^\/([^/]+\/[^/]+)\/pull\/([1-9]\d*)(?:\/|$)/);
   const own = remoteLocation(remote);
@@ -310,6 +322,22 @@ export function prOfRemote(url: string, remote: string | null): PrRef | null {
   const host = githubCliHost(remote);
   const urlHost = u.hostname.toLowerCase().replace(/^www\./, '');
   return !host || host === urlHost ? { provider, number: Number(m[2]) } : null;
+}
+
+/**
+ * The PR a web URL names when it is of the repository a checkout's PRs are
+ * on: the one `remote` (origin) points at, or on GitHub the one gh resolves
+ * for the checkout (`ghRepoUrl`, asked only then), which in a fork checkout
+ * is upstream: the repository gh opens its PRs on and Dash reads them from.
+ */
+export async function prOfCheckout(
+  url: string,
+  remote: string | null,
+  ghRepoUrl: () => Promise<string | null>,
+): Promise<PrRef | null> {
+  const pr = prOfRemote(url, remote);
+  if (pr || providerForRemote(remote) !== 'github') return pr;
+  return prOfRemote(url, await ghRepoUrl());
 }
 
 /** Get the display URL for a linked item */

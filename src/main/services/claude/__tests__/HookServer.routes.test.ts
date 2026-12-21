@@ -137,6 +137,23 @@ describe('HookServer routes', () => {
     expect(calls).toEqual(['activity.noteSubagentHook']);
   });
 
+  it('a port that fails later costs nothing either', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    hookServer.connect({
+      ...recordingPorts(),
+      noteToolEnd: () => Promise.reject(new Error('later')),
+    });
+    const res = await post('/hook/tool-end', JSON.stringify({ tool_name: 'Bash' }));
+    await settle();
+    process.off('unhandledRejection', unhandled);
+    expect(res.status).toBe(200);
+    expect(calls).toEqual(['activity.setToolEnd']);
+    expect(warn).toHaveBeenCalledWith('[HookServer] noteToolEnd failed:', expect.any(Error));
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('refuses what is not a hook', async () => {
     const get = await fetch(`http://127.0.0.1:${port}/hook/stop?ptyId=t1`);
     expect(get.status).toBe(405);

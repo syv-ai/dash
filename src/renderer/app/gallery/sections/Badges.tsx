@@ -39,8 +39,15 @@ const PR_MERGED: PullRequestInfo = {
 
 const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
-/** A PR the task opened on another branch: linked, not from its branch. */
-const PR_LINKED: PullRequestInfo = { ...PR_PASSING, number: 451, title: 'Docs', linked: true };
+/** A PR linked to the task, not from its branch. */
+const PR_LINKED: PullRequestInfo = {
+  number: 451,
+  title: 'Docs',
+  url: '#',
+  state: 'open',
+  provider: 'github',
+  ci: 'passing',
+};
 
 export function Badges() {
   return (
@@ -91,7 +98,7 @@ export function Badges() {
         <PrBadge prs={[PR_FAILING]} allPrs={PRS} size="sm" taskId="gallery" />
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
-        {/* The branch's PR merged, one the task opened elsewhere still open. */}
+        {/* The branch's PR merged, one linked to the task still open. */}
         <PrBadge prs={[]} allPrs={[PR_MERGED]} linkedPrs={[PR_LINKED]} taskId="gallery" />
       </Line>
       {/* Where the PR label and the details' PRs show, for each fix the

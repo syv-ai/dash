@@ -17,19 +17,28 @@ export interface ReviewModeDeps {
   /** The open PRs from and into the task's live branch, and linked to it. Rejects when the
    *  forge can't be asked (no remote, ADO not configured, gh offline). */
   relevantPrs(taskId: string): Promise<RelevantPrs>;
+  /** The PRs linked to the task (`task_prs`). */
+  linkedPrs(taskId: string): PrRef[];
 }
 
 /** Review mode for `mode` holds while the PR is open and from or into the
  *  task's branch, or linked to the task: merged, closed, or the branch moved
- *  off it (or the link gone), it ends. */
-export function reviewModeHolds(mode: PrRef, relevant: RelevantPrs): boolean {
-  return [...relevant.from, ...relevant.into, ...relevant.linked].some((p) => samePr(p, mode));
+ *  off it (or the link gone), it ends. While the linked PRs couldn't be read
+ *  (`linked` null), a mode on one of the task's `links` holds: a failed read
+ *  says nothing about the PR. */
+export function reviewModeHolds(
+  mode: PrRef,
+  relevant: RelevantPrs,
+  links: readonly PrRef[],
+): boolean {
+  const linked = relevant.linked ?? links;
+  return [...relevant.from, ...relevant.into, ...linked].some((p) => samePr(p, mode));
 }
 
 /** The stored mode, ended (and cleared) when it no longer holds. */
 function liveMode(taskId: string, relevant: RelevantPrs, deps: ReviewModeDeps): PrRef | null {
   const stored = deps.storedMode(taskId);
-  if (!stored || reviewModeHolds(stored, relevant)) return stored;
+  if (!stored || reviewModeHolds(stored, relevant, deps.linkedPrs(taskId))) return stored;
   deps.storeMode(taskId, null);
   return null;
 }

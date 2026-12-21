@@ -515,6 +515,7 @@ describe('githubRelevantPrsFrom', () => {
       verdict: 'pending',
       headUrl: null,
       commits: 4,
+      headSha: 'a1b2c3',
     });
     expect(draft).toMatchObject({
       state: 'open',
@@ -608,6 +609,53 @@ describe('githubProvider.list', () => {
     const prs = await makeGithubProvider(gql).list(ctx, { base: 'feat/tabs' });
     expect(prs.map((p) => p.number)).toEqual([215, 210]);
     expect(calls).toEqual([{ owner: '{owner}', name: '{repo}', base: 'feat/tabs' }]);
+  });
+
+  describe('by number', () => {
+    const [open, other] = relevantFixture.repository.pullRequests.nodes;
+    /** gh's printed answer for PRs 215 and 99, which the repository hasn't got. */
+    const partial = (type = 'NOT_FOUND') =>
+      JSON.stringify({
+        data: { viewer: { login: 'me' }, repository: { pr215: open, pr99: null } },
+        errors: [{ type, path: ['repository', 'pr99'], message: 'Could not resolve' }],
+      });
+
+    it('reads them in one call of the listing fields, in any state', async () => {
+      const queries: string[] = [];
+      const gql: Gql = async (_cwd, query) => {
+        queries.push(query);
+        return {
+          viewer: { login: 'me' },
+          repository: { pr215: open, pr210: { ...other, state: 'MERGED' } },
+        };
+      };
+      const prs = await makeGithubProvider(gql).list(ctx, { numbers: [215, 210] });
+      expect(prs.map((p) => [p.number, p.state])).toEqual([
+        [215, 'open'],
+        [210, 'merged'],
+      ]);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain('pr215: pullRequest(number: 215) { ...RelevantPrFields }');
+      expect(queries[0]).toContain('pr210: pullRequest(number: 210) { ...RelevantPrFields }');
+    });
+
+    it("leaves out a number the repository hasn't got, though gh fails the call", async () => {
+      const failed = Object.assign(new Error('gh: Could not resolve'), { stdout: partial() });
+      const prs = await makeGithubProvider(() => Promise.reject(failed)).list(ctx, {
+        numbers: [215, 99],
+      });
+      expect(prs.map((p) => p.number)).toEqual([215]);
+    });
+
+    it('fails on any other error, and asks nothing for no numbers', async () => {
+      const failed = Object.assign(new Error('gh: forbidden'), { stdout: partial('FORBIDDEN') });
+      const gql = vi.fn<Gql>(() => Promise.reject(failed));
+      const forge = makeGithubProvider(gql, undefined, undefined, async () => 'signed-in');
+      await expect(forge.list(ctx, { numbers: [215, 99] })).rejects.toBe(failed);
+      gql.mockClear();
+      expect(await forge.list(ctx, { numbers: [] })).toEqual([]);
+      expect(gql).not.toHaveBeenCalled();
+    });
   });
 });
 

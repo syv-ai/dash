@@ -92,6 +92,44 @@ export function getGithubCliStatus(host: string | null = null): Promise<GhCliSta
   return status;
 }
 
+/** How long the repository gh resolves for a checkout answers for it: it
+ *  moves only on `gh repo set-default` or a change of remotes. */
+const CHECKOUT_REPO_TTL_MS = 5 * 60_000;
+
+/** Per checkout, the repository gh last resolved for it: joined while in flight, reused within the TTL. */
+const checkoutRepos = new Map<string, { at: number; url: Promise<string | null> }>();
+
+/**
+ * The web URL of the repository gh works on in the checkout at `cwd` (its
+ * `gh pr` and `gh api {owner}/{repo}` calls): origin's, or in a fork checkout
+ * upstream's. Null when gh can't say; one answer per checkout per
+ * `CHECKOUT_REPO_TTL_MS`.
+ */
+export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
+  const held = checkoutRepos.get(cwd);
+  if (held && Date.now() - held.at < CHECKOUT_REPO_TTL_MS) return held.url;
+  for (const [k, v] of checkoutRepos) {
+    if (Date.now() - v.at >= CHECKOUT_REPO_TTL_MS) checkoutRepos.delete(k);
+  }
+  const entry = {
+    at: Date.now(),
+    url: execFileAsync('gh', ['repo', 'view', '--json', 'url', '--jq', '.url'], {
+      cwd,
+      timeout: TIMEOUT_MS,
+      env: process.env as Record<string, string>,
+    }).then(
+      ({ stdout }) => stdout.trim() || null,
+      () => null,
+    ),
+  };
+  checkoutRepos.set(cwd, entry);
+  // No answer (gh offline, signed out) isn't kept: the next ask tries again.
+  void entry.url.then((url) => {
+    if (!url && checkoutRepos.get(cwd) === entry) checkoutRepos.delete(cwd);
+  });
+  return entry.url;
+}
+
 /** A commit author's GitHub profile as GitHub matched it from the email, or null. */
 export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
   const { stdout } = await execFileAsync(
@@ -152,33 +190,6 @@ export async function getGithubPullRequestsFrom(
     { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
   return githubBranchPrsFrom(JSON.parse(stdout));
-}
-
-/** What gh says on stderr for a PR number the repository doesn't have. */
-const NO_SUCH_PR = /Could not resolve to a PullRequest/i;
-
-/** The PRs with these numbers, in any state, with CI status on open ones; a
- *  number the repository doesn't have is left out. */
-export async function getGithubPullRequestsNumbered(
-  cwd: string,
-  numbers: readonly number[],
-): Promise<PullRequestInfo[]> {
-  const found = await Promise.all(
-    numbers.map((n) =>
-      execFileAsync(
-        'gh',
-        ['pr', 'view', String(n), '--json', 'number,title,url,state,headRefOid,statusCheckRollup'],
-        { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-      ).then(
-        ({ stdout }) => githubBranchPrsFrom([JSON.parse(stdout)]),
-        (err: { stderr?: unknown }) => {
-          if (typeof err.stderr === 'string' && NO_SUCH_PR.test(err.stderr)) return [];
-          throw err;
-        },
-      ),
-    ),
-  );
-  return found.flat();
 }
 
 /** A PR's failed checks; for Actions jobs the failed steps, annotations and the

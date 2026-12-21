@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
+import { prOfCheckout } from '@shared/urls';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -150,6 +151,10 @@ beforeEach(() => {
       state: 'open' as const,
       provider: 'github' as const,
     })),
+    // The project's origin, and the upstream gh resolves for a fork checkout.
+    prOfUrl: vi.fn((_taskId: string, url: string) =>
+      prOfCheckout(url, 'git@github.com:acme/app.git', async () => 'https://github.com/up/app'),
+    ),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
     unlinkPr: vi.fn(() => true),
@@ -1075,10 +1080,15 @@ describe('linking PRs', () => {
     [12, 12],
     ['https://github.com/acme/app/pull/12', 12],
     ['https://github.com/Acme/App/pull/12/files', 12],
+    ['https://github.com/up/app/pull/12', 12],
   ])('tasks.link --pr reads %s as #%s, checks the forge has it and links it', async (pr, n) => {
     const result = await registry.call(orch, 'tasks.link', { taskId: 'sibling', pr });
     expect(deps.getPr).toHaveBeenCalledWith('pA', n);
-    expect(deps.linkPr).toHaveBeenCalledWith('sibling', gh(n));
+    expect(deps.linkPr).toHaveBeenCalledWith('sibling', gh(n), {
+      title: `PR ${n}`,
+      url: `https://github.com/acme/app/pull/${n}`,
+      state: 'open',
+    });
     expect(deps.linkItems).not.toHaveBeenCalled();
     expect(result).toMatchObject({ id: 'sibling' });
   });

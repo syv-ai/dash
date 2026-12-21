@@ -1,5 +1,7 @@
 import type { PrListFilter } from '@main/services/forge';
-import { samePr, type PrRef, type RelevantPr, type RelevantPrs } from '@shared/pr';
+import type { RelevantPr, RelevantPrs } from '@shared/pr';
+import { linkedRelevantPrs, type LinkedPrReads } from './linkedPrs';
+import type { TaskPrLink } from './taskPrsRepo';
 
 const newestFirst = (a: RelevantPr, b: RelevantPr) => b.number - a.number;
 
@@ -27,35 +29,28 @@ export function groupRelevantPrs(
   };
 }
 
-/** The open PRs among `open` that are linked to the task, newest first, but
- *  those the branch's own already list. */
-function linkedRelevantPrs(
-  open: readonly RelevantPr[],
-  linked: readonly PrRef[],
-  own: BranchRelevantPrs,
-): RelevantPr[] {
-  const listed = [...own.from, ...own.into];
-  const has = (prs: readonly PrRef[], p: RelevantPr) => prs.some((r) => samePr(r, p));
-  return open
-    .filter((p) => p.state === 'open' && has(linked, p) && !has(listed, p))
-    .sort(newestFirst);
-}
-
-/** The open PRs from and into `branch`, asked of the forge as two listings
- *  (none on a detached HEAD, null), and those of `linked` still open, from
- *  the unfiltered listing, asked only when there are links. Rejects when the
- *  forge can't be asked. */
+/**
+ * The open PRs from and into `branch`, asked of the forge as two listings
+ * (none on a detached HEAD, null), then the task's `links` open now that
+ * are neither (`linkedRelevantPrs`, its fresh answers kept with `note`;
+ * null when that read failed). Rejects when the forge can't be asked for
+ * the branch's.
+ */
 export async function listRelevantPrs(
-  list: (filter?: PrListFilter) => Promise<RelevantPr[]>,
+  list: (filter: PrListFilter) => Promise<RelevantPr[]>,
   branch: string | null,
-  linked: readonly PrRef[] = [],
+  links: readonly TaskPrLink[] = [],
+  note: LinkedPrReads['note'] = () => {},
 ): Promise<RelevantPrs> {
-  const none = Promise.resolve([]);
-  const [from, into, open] = await Promise.all([
-    branch ? list({ head: branch }) : none,
-    branch ? list({ base: branch }) : none,
-    linked.length > 0 ? list() : none,
-  ]);
-  const own = branch ? groupRelevantPrs(branch, from, into) : { branch: null, from: [], into: [] };
-  return { ...own, linked: linkedRelevantPrs(open, linked, own) };
+  const own: BranchRelevantPrs = branch
+    ? groupRelevantPrs(
+        branch,
+        ...(await Promise.all([list({ head: branch }), list({ base: branch })])),
+      )
+    : { branch: null, from: [], into: [] };
+  const linked = await linkedRelevantPrs(links, [...own.from, ...own.into], {
+    read: (numbers) => list({ numbers }),
+    note,
+  });
+  return { ...own, linked };
 }

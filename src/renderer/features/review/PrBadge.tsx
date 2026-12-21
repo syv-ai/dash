@@ -53,9 +53,9 @@ function stateText(pr: PullRequestInfo): string {
 }
 
 /** A PR's tooltip: its number and title, then its state and checks, and
- *  whether the task opened it on another branch; with more than one PR from
- *  the branch (or the task), that a click lists them. */
-function prTip({ pr, isCurrent, fromBranch, linked }: BadgePr): RichTooltip {
+ *  whether it is linked to the task rather than from its branch; with more
+ *  than one PR from the branch (or the task), that a click lists them. */
+function prTip({ pr, isCurrent, isLinked, fromBranch, linked }: BadgePr): RichTooltip {
   const count = fromBranch.length + linked.length;
   return {
     title: `${isCurrent ? 'PR' : 'Past PR'} #${pr.number}`,
@@ -63,9 +63,7 @@ function prTip({ pr, isCurrent, fromBranch, linked }: BadgePr): RichTooltip {
     lines: [
       { label: 'State', value: pr.state },
       ...(pr.state === 'open' && pr.ci ? [{ label: 'Checks', value: ciLabel(pr.ci) }] : []),
-      ...(pr.linked
-        ? [{ label: 'Linked', value: 'Opened by this task, not from its branch' }]
-        : []),
+      ...(isLinked ? [{ label: 'Linked', value: 'Linked to this task, not from its branch' }] : []),
       ...(count > 1
         ? [
             {
@@ -195,7 +193,7 @@ function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
 function PrList({ shown, taskId }: { shown: BadgePr; taskId?: string }) {
   const groups = [
     { label: 'PRs from this branch', prs: shown.fromBranch },
-    { label: 'PRs opened by this task', prs: shown.linked },
+    { label: 'PRs linked to this task', prs: shown.linked },
   ].filter((g) => g.prs.length > 0);
   return (
     <DropdownMenuContent

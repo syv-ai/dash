@@ -43,6 +43,14 @@ describe('mapAdoPrList', () => {
     ]);
   });
 
+  it('reads a completed PR as merged and an abandoned one as closed', () => {
+    const value = ['completed', 'abandoned', 'active'].map((status, i) => ({
+      pullRequestId: i + 1,
+      status,
+    }));
+    expect(mapAdoPrList(value, ctx).map((p) => p.state)).toEqual(['merged', 'closed', 'open']);
+  });
+
   it('marks a PR whose source branch is in a fork', () => {
     const value = [
       { pullRequestId: 3, sourceRefName: 'refs/heads/b', forkSource: { name: 'refs/heads/b' } },
@@ -84,11 +92,13 @@ describe('mapAdoRelevantPrs', () => {
         targetRefName: 'refs/heads/main',
         createdBy: { displayName: 'Bob' },
         isDraft: true,
+        lastMergeSourceCommit: { commitId: 'head7' },
       },
     ];
     expect(mapAdoRelevantPrs(value, ctx)).toEqual([
       {
         ...mapAdoPrList(value, ctx)[0],
+        headSha: 'head7',
         draft: true,
         updatedAt: null,
         additions: null,

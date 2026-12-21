@@ -76,10 +76,10 @@ beforeEach(() => {
 afterEach(() => resetWindow());
 
 describe('branchPrs', () => {
-  it("looks a task's PRs up at its checkout, split into the current ones, all and the linked ones", async () => {
-    const linked = [pr(12, { linked: true }), pr(5, { linked: true, current: false })];
+  it("looks a task's PRs up at its checkout: the current ones, all, and the linked ones", async () => {
+    const linked = [pr(12, { current: undefined }), pr(5, { current: undefined })];
     api['pr:forCheckout'] = vi.fn(() =>
-      Promise.resolve(ok([pr(7), pr(3, { current: false }), ...linked])),
+      Promise.resolve(ok({ prs: [pr(7), pr(3, { current: false })], linked })),
     );
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     expect(await branchPrs.refresh('t1')).toEqual({
@@ -91,6 +91,20 @@ describe('branchPrs', () => {
       projectId: 'p1',
       cwd: '/wt/t1',
       taskId: 't1',
+    });
+  });
+
+  it("keeps the linked PRs last found when main couldn't read them this time", async () => {
+    api['pr:forCheckout'] = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ prs: [pr(7)], linked: [pr(12, { current: undefined })] }))
+      .mockResolvedValueOnce(ok({ prs: [pr(8)], linked: null }));
+    const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
+    await branchPrs.refresh('t1');
+    expect(await branchPrs.refresh('t1')).toEqual({
+      current: [pr(8)],
+      all: [pr(8)],
+      linked: [pr(12, { current: undefined })],
     });
   });
 
@@ -115,12 +129,12 @@ describe('branchPrs', () => {
     api['pr:forCheckout'] = vi
       .fn()
       .mockImplementationOnce(() => older.promise)
-      .mockResolvedValueOnce(ok([pr(7, { state: 'merged' })]))
+      .mockResolvedValueOnce(ok({ prs: [pr(7, { state: 'merged' })], linked: [] }))
       .mockResolvedValue({ success: false, error: 'offline' });
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     const first = branchPrs.refresh('t1');
     await branchPrs.refresh('t1');
-    older.resolve(ok([pr(7)]));
+    older.resolve(ok({ prs: [pr(7)], linked: [] }));
     await first.catch(() => undefined);
     expect(branchPrs.get('t1').data?.current).toEqual([pr(7, { state: 'merged' })]);
     await branchPrs.refresh('t1').catch(() => undefined);
@@ -284,6 +298,19 @@ describe('taskRelevant and the review mode', () => {
     expect(await taskRelevant.refresh('t1')).toBeNull();
   });
 
+  it("keeps the linked PRs last listed when main couldn't read them this time", async () => {
+    const withLinked = { ...relevant(4), linked: [listed(12)] };
+    api['prReview:relevant'] = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ relevant: withLinked, unreachable: null, mode: null }))
+      .mockResolvedValueOnce(
+        ok({ relevant: { ...relevant(5), linked: null }, unreachable: null, mode: null }),
+      );
+    const { taskRelevant } = await fresh();
+    await taskRelevant.refresh('t1');
+    expect(await taskRelevant.refresh('t1')).toEqual({ ...relevant(5), linked: [listed(12)] });
+  });
+
   it('an older listing does not overwrite a newer one', async () => {
     const older = deferred<unknown>();
     api['prReview:relevant'] = vi
@@ -410,9 +437,9 @@ describe('what the cache tells and keeps', () => {
   it("onBranchPrs hears a task's PRs when a lookup finds them changed, with those before; never an unchanged poll", async () => {
     api['pr:forCheckout'] = vi
       .fn()
-      .mockResolvedValueOnce(ok([pr(7)]))
-      .mockResolvedValueOnce(ok([pr(7)]))
-      .mockResolvedValue(ok([pr(7, { state: 'merged' })]));
+      .mockResolvedValueOnce(ok({ prs: [pr(7)], linked: [] }))
+      .mockResolvedValueOnce(ok({ prs: [pr(7)], linked: [] }))
+      .mockResolvedValue(ok({ prs: [pr(7, { state: 'merged' })], linked: [] }));
     const { branchPrs, onBranchPrs } = await fresh([proj('p1')], [task('t1', 'p1')]);
     const heard: unknown[] = [];
     const stop = onBranchPrs((taskId, prs, before) =>
@@ -471,7 +498,7 @@ describe('what the cache tells and keeps', () => {
 
   it('a task that left the project list keeps its PRs out of the way of a task with the same folder', async () => {
     api['pr:forCheckout'] = vi.fn(({ cwd }: { cwd: string }) =>
-      Promise.resolve(ok(cwd === '/wt/t1' ? [pr(1)] : [pr(2)])),
+      Promise.resolve(ok({ prs: cwd === '/wt/t1' ? [pr(1)] : [pr(2)], linked: [] })),
     ) as unknown as (typeof api)['pr:forCheckout'];
     const { branchPrs } = await fresh([proj('p1')], [task('t1', 'p1'), task('t2', 'p1')]);
     await Promise.all([branchPrs.refresh('t1'), branchPrs.refresh('t2')]);

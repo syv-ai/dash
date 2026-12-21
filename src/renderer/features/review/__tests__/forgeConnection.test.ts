@@ -66,7 +66,9 @@ const REASON = {
 
 /** What main answers once the forge can be asked: PR 7 from t1's branch. */
 function answerPrs() {
-  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
+  api['pr:forCheckout'] = vi.fn(() =>
+    Promise.resolve(ok({ prs: [pr as PullRequestInfo], linked: [] })),
+  );
   api['pr:listProject'] = vi.fn(() => Promise.resolve(ok([listed])));
   api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(
@@ -81,7 +83,9 @@ function answerPrs() {
 
 async function shownFailing(code: keyof typeof REASON | null) {
   const reason = code && REASON[code];
-  api['pr:forCheckout'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([pr])));
+  api['pr:forCheckout'] = vi.fn(() =>
+    Promise.resolve(code ? fail(code) : ok({ prs: [pr], linked: [] })),
+  );
   api['pr:listProject'] = vi.fn(() => Promise.resolve(code ? fail(code) : ok([listed])));
   api['prReview:relevant'] = vi.fn(() =>
     Promise.resolve(

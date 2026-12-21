@@ -1,11 +1,22 @@
-import type { PrProvider, PrRef, PullRequestInfo, RelevantPrs, TaskPrs } from '@shared/pr';
+import type {
+  CheckoutPrs,
+  PrProvider,
+  PrRef,
+  PullRequestInfo,
+  RelevantPrs,
+  TaskPrs,
+} from '@shared/pr';
+import { prOfCheckout } from '@shared/urls';
 import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
-import { connectionConfigService } from '@main/services/forge';
+import { connectionConfigService, getGithubCheckoutRepoUrl } from '@main/services/forge';
 import { getCurrentBranch, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
-import { taskPrsRepo, type TaskPrSource } from './taskPrsRepo';
-import { createdPrs, opensPr, type ToolCall } from './createdPrs';
+import { taskPrsRepo, type PrSnapshot } from './taskPrsRepo';
+import type { ToolCall } from './createdPrs';
+import { linkCreatedPrs, linkPr, unlinkPr, type CreatedPrDeps } from './prLinks';
+import { prsForTask } from './checkoutPrs';
+import { prInfoOf } from './linkedPrs';
 import { broadcast } from '@main/utils/broadcast';
 import {
   prContextForProjectWith,
@@ -36,6 +47,25 @@ export function prProviderForProject(projectId: string): PrProvider | null {
   return prProviderFor(appPrContextDeps.getProject(projectId) ?? { gitRemote: null });
 }
 
+/** The app's PR links: `task_prs`, and `pr:linkedChanged` to the renderer. */
+const appLinkDeps: CreatedPrDeps = {
+  repo: taskPrsRepo,
+  changed: (taskId) => broadcast('pr:linkedChanged', { taskId }),
+  checkout(taskId) {
+    const task = databaseService.getTask(taskId);
+    if (!task) return null;
+    const project = appPrContextDeps.getProject(task.projectId);
+    return { cwd: task.path, remote: project?.gitRemote ?? null };
+  },
+  ghRepoUrl: getGithubCheckoutRepoUrl,
+};
+
+/** Keep what the forge just answered for task `taskId`'s links as their snapshots. */
+const noteLinked =
+  (taskId: string) =>
+  (prs: readonly (PrRef & PrSnapshot)[]): void =>
+    taskPrsRepo().update(taskId, prs);
+
 /** The open PRs from and into the branch task `taskId`'s checkout is on now,
  *  and those linked to the task (see `listRelevantPrs`); none from a branch,
  *  with no forge asked for them, in a plain folder. */
@@ -44,14 +74,36 @@ async function appRelevantPrs(taskId: string): Promise<RelevantPrs> {
   if (!task) throw new Error('Unknown task');
   const branch = hasGit(task.path) ? ((await getCurrentBranch(task.path)) ?? task.branch) : null;
   const { adapter, ctx } = prContextFor(task.projectId, task.path);
-  const linked = taskPrsRepo().list(taskId);
-  return listRelevantPrs((filter) => adapter.list(ctx, filter), branch, linked);
+  return listRelevantPrs(
+    (filter) => adapter.list(ctx, filter),
+    branch,
+    taskPrsRepo().list(taskId),
+    noteLinked(taskId),
+  );
+}
+
+/** Task `taskId`'s PRs from the branch checked out at `cwd` of project
+ *  `projectId`, and those linked to the task (see `prsForTask`). */
+export function appPrsForTask(
+  taskId: string,
+  projectId: string,
+  cwd: string,
+  defaultBranch: string | null,
+): Promise<CheckoutPrs> {
+  return prsForTask(
+    cwd,
+    defaultBranch,
+    taskPrsRepo().list(taskId),
+    () => prContextFor(projectId, cwd),
+    noteLinked(taskId),
+  );
 }
 
 const reviewModeDeps: ReviewModeDeps = {
   storedMode: (id) => taskReviewModesRepo().get(id),
   storeMode: (id, pr) => taskReviewModesRepo().set(id, pr),
   relevantPrs: appRelevantPrs,
+  linkedPrs: appLinkedPrs,
 };
 
 /** The task's relevant PRs and review mode, over the app's database and forge
@@ -76,44 +128,42 @@ export function appDefaultReviewPr(taskId: string): Promise<PrRef | null> {
 
 /** The PRs linked to task `taskId` (`task_prs`), newest link first. */
 export function appLinkedPrs(taskId: string): PrRef[] {
-  return taskPrsRepo().list(taskId);
+  return taskPrsRepo()
+    .list(taskId)
+    .map(({ provider, number }) => ({ provider, number }));
 }
 
-/** Link `pr` to the task and tell the renderer; false when it already was. */
-export function appLinkPr(taskId: string, pr: PrRef, source: TaskPrSource): boolean {
-  const added = taskPrsRepo().add(taskId, pr, source);
-  if (added) broadcast('pr:linkedChanged', { taskId });
-  return added;
+/** Link `pr` to the task (see `linkPr`); false when it already was. */
+export function appLinkPr(taskId: string, pr: PrRef, snapshot: PrSnapshot | null): boolean {
+  return linkPr(taskId, pr, snapshot, appLinkDeps);
 }
 
-/** Unlink `pr` from the task and tell the renderer; false when it wasn't linked. */
+/** Unlink `pr` from the task (see `unlinkPr`); false when it wasn't linked. */
 export function appUnlinkPr(taskId: string, pr: PrRef): boolean {
-  const removed = taskPrsRepo().remove(taskId, pr);
-  if (removed) broadcast('pr:linkedChanged', { taskId });
-  return removed;
+  return unlinkPr(taskId, pr, appLinkDeps);
 }
 
-/** PR `number` of project `projectId` as its forge tells it; null when the forge has none. */
+/** PR `number` of project `projectId` as its forge tells it, in any state;
+ *  null when the forge has none. */
 export async function appPrNumbered(
   projectId: string,
   number: number,
 ): Promise<PullRequestInfo | null> {
   const { adapter, ctx } = prContextForProject(projectId);
-  return (await adapter.prsNumbered(ctx, [number]))[0] ?? null;
+  const [pr] = await adapter.list(ctx, { numbers: [number] });
+  return pr ? prInfoOf(pr) : null;
 }
 
-/**
- * Link to task `taskId` the PRs of its project's repository that a finished
- * tool call of its session (or a subagent's) opened (`createdPrs`). On the
- * hook path, so it never throws.
- */
-export function appLinkCreatedPrs(taskId: string, call: ToolCall): void {
-  if (!opensPr(call)) return;
-  try {
-    const task = databaseService.getTask(taskId);
-    const project = task && databaseService.getProjects().find((p) => p.id === task.projectId);
-    for (const pr of createdPrs(call, project?.gitRemote ?? null)) appLinkPr(taskId, pr, 'session');
-  } catch (err) {
-    console.warn('[review] linking an opened PR failed:', err);
-  }
+/** The PR a web URL names when it is of task `taskId`'s checkout's
+ *  repository (`prOfCheckout`); null for any other. */
+export function appPrOfTaskUrl(taskId: string, url: string): Promise<PrRef | null> {
+  const checkout = appLinkDeps.checkout(taskId);
+  if (!checkout) return Promise.resolve(null);
+  return prOfCheckout(url, checkout.remote, () => appLinkDeps.ghRepoUrl(checkout.cwd));
+}
+
+/** Link to task `taskId` the PRs a finished tool call of its session opened
+ *  (see `linkCreatedPrs`). */
+export function appLinkCreatedPrs(taskId: string, call: ToolCall): Promise<void> {
+  return linkCreatedPrs(taskId, call, appLinkDeps);
 }

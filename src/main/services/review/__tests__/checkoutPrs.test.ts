@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { PullRequestInfo } from '@shared/pr';
+import type { PullRequestInfo, RelevantPr } from '@shared/pr';
 import { prsForCheckout, prsForTask, type CheckoutGit } from '../checkoutPrs';
+import type { PrSnapshot, TaskPrLink } from '../taskPrsRepo';
 import type { ForgeProvider } from '../types';
 
 const ctx = { cwd: '/wt', projectId: 'p1', remote: null };
@@ -72,61 +73,142 @@ describe('prsForCheckout', () => {
 });
 
 describe('prsForTask', () => {
-  const gh = (number: number) => ({ provider: 'github' as const, number });
-  /** A forge with these PRs from the branch and these by number. */
-  const taskForge = (from: PullRequestInfo[], byNumber: PullRequestInfo[]) => {
-    const prsNumbered = vi.fn(async (_c: unknown, ns: readonly number[]) =>
-      byNumber.filter((p) => ns.includes(p.number)),
-    );
+  /** A forge's PR as a by-number listing answers it. */
+  const listed = (number: number, state: RelevantPr['state'], provider = 'github') =>
+    ({
+      number,
+      title: `PR ${number} now`,
+      url: `u${number}`,
+      state,
+      provider,
+      ci: 'passing',
+      headSha: `h${number}`,
+    }) as RelevantPr;
+  const snap = (state: PrSnapshot['state']): PrSnapshot => ({ title: 'then', url: 'u', state });
+  const link = (number: number, snapshot: PrSnapshot | null = null, provider = 'github') =>
+    ({ provider, number, snapshot }) as TaskPrLink;
+  /** A forge with these PRs from the branch, and these by number (or failing so). */
+  const taskForge = (from: PullRequestInfo[], byNumber: RelevantPr[] | Error) => {
+    const list = vi.fn(async (_c: unknown, f?: { numbers?: readonly number[] }) => {
+      if (byNumber instanceof Error) throw byNumber;
+      return byNumber.filter((p) => f?.numbers?.includes(p.number));
+    });
     const prsFrom = vi.fn(async () => from);
-    return { forge: vi.fn(() => ({ adapter: { prsFrom, prsNumbered }, ctx })), prsNumbered };
+    return { forge: vi.fn(() => ({ adapter: { prsFrom, list }, ctx })), list };
   };
+  const shown = (prs: PullRequestInfo[] | null) =>
+    prs?.map((p) => [p.number, p.state, p.title, p.ci ?? null]);
 
-  it("answers the task's links on the default branch, current while open", async () => {
-    const { forge } = taskForge([], [pr(4, 'merged'), pr(12, 'open')]);
-    const prs = await prsForTask(ctx.cwd, 'main', [gh(4), gh(12), gh(99)], forge, git('main'));
-    expect(prs.map((p) => [p.number, p.linked, p.current])).toEqual([
-      [12, true, true],
-      [4, true, false],
+  it("answers the task's links on the default branch, fresh, and keeps their snapshots", async () => {
+    const { forge, list } = taskForge([], [listed(4, 'closed'), listed(12, 'open')]);
+    const note = vi.fn();
+    const got = await prsForTask(ctx.cwd, 'main', [link(4), link(12)], forge, note, git('main'));
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [4, 12] });
+    expect(got.prs).toEqual([]);
+    expect(shown(got.linked)).toEqual([
+      [12, 'open', 'PR 12 now', 'passing'],
+      [4, 'closed', 'PR 4 now', null],
+    ]);
+    expect(got.linked?.[0]).toMatchObject({ headSha: 'h12' });
+    expect(note.mock.calls[0]![0].map((p: RelevantPr) => p.number)).toEqual([4, 12]);
+  });
+
+  it('answers a merged link from its snapshot without asking the forge', async () => {
+    const { forge, list } = taskForge([], [listed(4, 'merged')]);
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(4, snap('merged'))],
+      forge,
+      vi.fn(),
+      git('main'),
+    );
+    expect(list).not.toHaveBeenCalled();
+    expect(shown(got.linked)).toEqual([[4, 'merged', 'then', null]]);
+  });
+
+  it('asks the 10 newest links not merged, answering the rest from their snapshots', async () => {
+    const { forge, list } = taskForge([], []);
+    const merged = Array.from({ length: 10 }, (_, i) => link(100 + i, snap('merged')));
+    const open = Array.from({ length: 11 }, (_, i) => link(20 - i, snap('open')));
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [...merged, ...open],
+      forge,
+      vi.fn(),
+      git('main'),
+    );
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [20, 19, 18, 17, 16, 15, 14, 13, 12, 11] });
+    // The oldest open link, past the ten asked, still shows.
+    expect(got.linked?.map((p) => p.number)).toContain(10);
+    expect(got.linked).toHaveLength(21);
+  });
+
+  it('asks a link never read before those with a snapshot, so each gets one', async () => {
+    const { forge, list } = taskForge([], []);
+    const read = Array.from({ length: 10 }, (_, i) => link(20 - i, snap('open')));
+    await prsForTask(ctx.cwd, 'main', [...read, link(3)], forge, vi.fn(), git('main'));
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [3, 20, 19, 18, 17, 16, 15, 14, 13, 12] });
+  });
+
+  it("answers a link the forge doesn't know from its snapshot, or leaves it out with none", async () => {
+    const { forge } = taskForge([], [listed(12, 'open')]);
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(12), link(7, snap('open')), link(99), link(12, null, 'ado')],
+      forge,
+      vi.fn(),
+      git('main'),
+    );
+    expect(shown(got.linked)).toEqual([
+      [12, 'open', 'PR 12 now', 'passing'],
+      [7, 'open', 'then', null],
     ]);
   });
 
-  it('answers them on a detached HEAD too', async () => {
-    const { forge } = taskForge([], [pr(12, 'open')]);
-    expect(await prsForTask(ctx.cwd, 'main', [gh(12)], forge, git(null))).toMatchObject([
-      { number: 12, linked: true },
-    ]);
+  it("answers from the snapshots when the forge can't be asked, never failing the branch's own", async () => {
+    const { forge } = taskForge([pr(5, 'open')], new Error('offline'));
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(7, snap('open'))],
+      forge,
+      vi.fn(),
+      git('feature'),
+    );
+    expect(got.prs.map((p) => p.number)).toEqual([5]);
+    expect(shown(got.linked)).toEqual([[7, 'open', 'then', null]]);
+  });
+
+  it('answers null rather than drop a link never read that the forge can’t be asked about', async () => {
+    const { forge } = taskForge([], new Error('offline'));
+    const got = await prsForTask(
+      ctx.cwd,
+      'main',
+      [link(7, snap('open')), link(8)],
+      forge,
+      vi.fn(),
+      git('main'),
+    );
+    expect(got.linked).toBeNull();
   });
 
   it("lists the branch's own first and never asks about a link among them", async () => {
-    const { forge, prsNumbered } = taskForge([pr(5, 'open')], [pr(5, 'open'), pr(8, 'open')]);
-    const prs = await prsForTask(ctx.cwd, 'main', [gh(5), gh(8)], forge, git('feature'));
-    expect(prsNumbered).toHaveBeenCalledWith(ctx, [8]);
-    expect(prs.map((p) => [p.number, p.linked ?? false])).toEqual([
-      [5, false],
-      [8, true],
-    ]);
+    const { forge, list } = taskForge([pr(5, 'open')], [listed(8, 'open')]);
+    const got = await prsForTask(ctx.cwd, 'main', [link(5), link(8)], forge, vi.fn(), git('f'));
+    expect(list).toHaveBeenCalledWith(ctx, { numbers: [8] });
+    expect(got.prs.map((p) => p.number)).toEqual([5]);
+    expect(got.linked?.map((p) => p.number)).toEqual([8]);
   });
 
-  it('asks about the 10 newest links only, and nothing without links', async () => {
-    const { forge, prsNumbered } = taskForge([], []);
-    const links = Array.from({ length: 12 }, (_, i) => gh(20 - i));
-    await prsForTask(ctx.cwd, 'main', links, forge, git('main'));
-    expect(prsNumbered).toHaveBeenCalledWith(ctx, [20, 19, 18, 17, 16, 15, 14, 13, 12, 11]);
-    prsNumbered.mockClear();
-    expect(await prsForTask(ctx.cwd, 'main', [], forge, git('main'))).toEqual([]);
-    expect(prsNumbered).not.toHaveBeenCalled();
-  });
-
-  it("drops a PR the forge answers for another provider's link", async () => {
-    const { forge } = taskForge([], [pr(12, 'open')]);
-    const prs = await prsForTask(
-      ctx.cwd,
-      'main',
-      [{ provider: 'ado', number: 12 }],
-      forge,
-      git('main'),
-    );
-    expect(prs).toEqual([]);
+  it('asks nothing without links', async () => {
+    const { forge, list } = taskForge([], []);
+    expect(await prsForTask(ctx.cwd, 'main', [], forge, vi.fn(), git('main'))).toEqual({
+      prs: [],
+      linked: [],
+    });
+    expect(list).not.toHaveBeenCalled();
   });
 });

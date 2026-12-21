@@ -153,18 +153,14 @@ class HookServerImpl {
     this._desktopNotificationEnabled = opts.enabled;
   }
 
-  /** Tell the packages above a tool call finished. Theirs to fail: it must
-   *  never cost the activity update that follows. */
+  /** Tell the packages above a tool call finished. Theirs to fail, at once
+   *  or later: it must never cost the activity update that follows. */
   private noteToolEnd(ptyId: string, name: string, payload: Record<string, unknown>): void {
-    try {
-      this.ports.noteToolEnd(ptyId, {
-        name,
-        input: payload.tool_input,
-        response: payload.tool_response,
-      });
-    } catch (err) {
-      console.warn('[HookServer] noteToolEnd failed:', err);
-    }
+    const call = { name, input: payload.tool_input, response: payload.tool_response };
+    // The executor runs now and turns a throw into the rejection caught here.
+    new Promise<void>((resolve) => resolve(this.ports.noteToolEnd(ptyId, call))).catch(
+      (err: unknown) => console.warn('[HookServer] noteToolEnd failed:', err),
+    );
   }
 
   /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */

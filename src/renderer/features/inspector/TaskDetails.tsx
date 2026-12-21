@@ -209,7 +209,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
       )}
 
       {linkedPrs && linkedPrs.length > 0 && (
-        <DetailSection title="PRs opened by this task">
+        <DetailSection title="PRs linked to this task">
           <div className="-mx-1 grid">
             {linkedPrs.map((pr) => (
               <PrRow

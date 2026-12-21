@@ -29,7 +29,7 @@ export function prTargetOf(
 export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
-  /** Flagged `linked`, current while open; never in `current` or `all`. */
+  /** Never in `current` or `all`; one stands for the task while open. */
   linked: PullRequestInfo[];
   /** Set, with no PRs, when the project's forge can't be asked for a reason
    *  the person can fix (`ConnectionNeeded`): a standing fact, not a failed

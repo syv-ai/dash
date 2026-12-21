@@ -963,19 +963,19 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     };
   };
 
-  /** A PR as a branch's PR (`adoBranchPrFrom`), with its checks when open;
-   *  checks ADO won't give leave its CI unknown rather than fail the PR. */
-  const branchPr = async (
-    ado: NonNullable<PrContext['ado']>,
-    pr: RawPr,
-  ): Promise<PullRequestInfo> => {
-    const open = pr.status !== 'completed' && pr.status !== 'abandoned';
-    const ci = open
-      ? ciOf(
-          await deps.checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id).catch(() => []),
-        )
-      : null;
-    return adoBranchPrFrom(pr, repoContext(ado), ci);
+  /** The PRs `numbers` names, one GET each, in any state; one ADO hasn't got is left out. */
+  const prsNumbered = async (ctx: PrContext, numbers: readonly number[]): Promise<RawPr[]> => {
+    const found = await Promise.all(
+      numbers.map((n) =>
+        listingRead(
+          deps.request(adoOf(ctx), prPath(ctx, n)).catch((err: unknown) => {
+            if (err instanceof AdoRequestError && err.status === 404) return null;
+            throw err;
+          }),
+        ),
+      ),
+    );
+    return found.filter((pr): pr is RawPr => !!pr && typeof pr === 'object');
   };
 
   return {
@@ -991,23 +991,19 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           )}&searchCriteria.status=all&$top=10`,
         ),
       );
-      return Promise.all(list<RawPr>(res).map((pr) => branchPr(ado, pr)));
-    },
-
-    async prsNumbered(ctx, numbers) {
-      const ado = adoOf(ctx);
-      const found = await Promise.all(
-        numbers.map(async (n) => {
-          const pr = await listingRead(
-            deps.request(ado, prPath(ctx, n)).catch((err: unknown) => {
-              if (err instanceof AdoRequestError && err.status === 404) return null;
-              throw err;
-            }),
-          );
-          return pr ? branchPr(ado, pr as RawPr) : null;
+      return Promise.all(
+        list<RawPr>(res).map(async (pr) => {
+          const open = pr.status !== 'completed' && pr.status !== 'abandoned';
+          const ci = open
+            ? ciOf(
+                await deps
+                  .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id)
+                  .catch(() => []),
+              )
+            : null;
+          return adoBranchPrFrom(pr, repoContext(ado), ci);
         }),
       );
-      return found.filter((pr) => pr !== null);
     },
 
     async listOpen(ctx) {
@@ -1036,15 +1032,18 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     // ADO doesn't match a commit's author to a profile page.
     commitAuthorUrl: async () => null,
 
-    /** The listing, with the row facts ADO's list leaves out (see
-     *  `rowFacts`) filled in for its newest PRs. */
+    /** The listing (or the PRs `filter.numbers` names), with the row facts
+     *  ADO's list leaves out (see `rowFacts`) filled in for its newest PRs. */
     async list(ctx, filter) {
       const ado = adoOf(ctx);
-      const [res, me] = await Promise.all([
-        listingRead(deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`)),
+      const [raw, me] = await Promise.all([
+        filter?.numbers
+          ? prsNumbered(ctx, filter.numbers)
+          : listingRead(
+              deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`),
+            ).then((res) => list<RawPr>(res)),
         deps.getMyId(ado).catch(() => ''),
       ]);
-      const raw = list<RawPr>(res);
       const rows = mapAdoRelevantPrs(raw, repoContext(ado)).map((row, i) => ({
         ...row,
         viewer: adoViewerOn(raw[i], me),

@@ -222,8 +222,15 @@ export interface PullRequestInfo {
   ci?: CiState | null;
   /** Stands for its branch now (see relevantPrs); the others are its history. */
   current?: boolean;
-  /** Linked to the task (`task_prs`) rather than from its branch; current while open. */
-  linked?: boolean;
+}
+
+/** A task's PRs as its badge shows them: those from its checkout's branch
+ *  (`current` flagged), and those linked to the task (`task_prs`) that
+ *  aren't among them, newest first; `linked` is null when they couldn't be
+ *  read this time, for the renderer to keep the ones it had. */
+export interface CheckoutPrs {
+  prs: PullRequestInfo[];
+  linked: PullRequestInfo[] | null;
 }
 
 /**
@@ -273,6 +280,8 @@ export interface RelevantPr extends PullRequest {
   /** How many commits it would merge; null where the listing didn't count
    *  them (ADO, past its newest rows). */
   commits: number | null;
+  /** Its head commit; null where the forge didn't say. */
+  headSha: string | null;
 }
 
 /** Where you stand on a listed PR. */
@@ -292,7 +301,8 @@ export interface RelevantPrs {
   branch: string | null;
   from: RelevantPr[];
   into: RelevantPr[];
-  linked: RelevantPr[];
+  /** Null when the task's linked PRs couldn't be read this time. */
+  linked: RelevantPr[] | null;
 }
 
 /** Where a checkout stands against a PR's head: HEAD is it, and the commits

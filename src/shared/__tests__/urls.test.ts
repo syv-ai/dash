@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   adoOrganizationKey,
   githubCliHost,
   parseAdoRemote,
   isAdoRemote,
   normalizeAdoProject,
+  isAdoRepoOf,
+  prOfCheckout,
   prOfRemote,
   providerForRemote,
 } from '../urls';
@@ -210,5 +212,60 @@ describe('prOfRemote', () => {
     expect(
       prOfRemote('https://dev.azure.com/acme/My%20Proj/_git/repo/pullrequest/41', remote),
     ).toBeNull();
+  });
+});
+
+describe('isAdoRepoOf', () => {
+  const remote = 'https://org@dev.azure.com/org/Proj/_git/repo';
+
+  it("matches the remote's organization, project and name, without case", () => {
+    const repo = {
+      organizationUrl: 'https://dev.azure.com/ORG',
+      project: 'proj',
+      repository: 'Repo',
+    };
+    expect(isAdoRepoOf(repo, remote)).toBe(true);
+    expect(isAdoRepoOf({ ...repo, repository: 'other' }, remote)).toBe(false);
+    expect(isAdoRepoOf({ ...repo, project: 'P2' }, remote)).toBe(false);
+    expect(isAdoRepoOf({ ...repo, organizationUrl: 'https://dev.azure.com/acme' }, remote)).toBe(
+      false,
+    );
+  });
+
+  it('leaves an organization the repository names none of uncompared', () => {
+    expect(isAdoRepoOf({ project: 'Proj', repository: 'repo' }, remote)).toBe(true);
+    expect(isAdoRepoOf({ project: 'Proj' }, remote)).toBe(false);
+  });
+});
+
+describe('prOfCheckout', () => {
+  const origin = 'git@github.com:me/r.git';
+
+  it("answers origin's PR without asking gh", async () => {
+    const ghRepoUrl = vi.fn(async () => 'https://github.com/up/r');
+    expect(await prOfCheckout('https://github.com/me/r/pull/4', origin, ghRepoUrl)).toEqual({
+      provider: 'github',
+      number: 4,
+    });
+    expect(ghRepoUrl).not.toHaveBeenCalled();
+  });
+
+  it("answers the PR of the repository gh resolves for a fork checkout, and no other's", async () => {
+    const ghRepoUrl = async () => 'https://github.com/up/r';
+    expect(await prOfCheckout('https://github.com/up/r/pull/30', origin, ghRepoUrl)).toEqual({
+      provider: 'github',
+      number: 30,
+    });
+    expect(await prOfCheckout('https://github.com/else/r/pull/30', origin, ghRepoUrl)).toBeNull();
+    expect(
+      await prOfCheckout('https://github.com/up/r/pull/30', origin, async () => null),
+    ).toBeNull();
+  });
+
+  it('asks gh nothing on Azure DevOps', async () => {
+    const ghRepoUrl = vi.fn(async () => 'https://github.com/up/r');
+    const remote = 'https://dev.azure.com/org/Proj/_git/repo';
+    expect(await prOfCheckout('https://github.com/up/r/pull/30', remote, ghRepoUrl)).toBeNull();
+    expect(ghRepoUrl).not.toHaveBeenCalled();
   });
 });

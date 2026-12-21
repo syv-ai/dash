@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RelevantPr } from '@shared/pr';
+import type { PrListFilter } from '@main/services/forge';
+import type { PrSnapshot, TaskPrLink } from '../taskPrsRepo';
 import { groupRelevantPrs, listRelevantPrs } from '../relevantPrs';
 
 const pr = (
@@ -9,7 +11,11 @@ const pr = (
   state = 'open',
   fromFork = false,
 ) => ({ number, headRefName, baseRefName, state, fromFork, provider: 'github' }) as RelevantPr;
-const ref = (number: number) => ({ provider: 'github' as const, number });
+const link = (number: number, state?: PrSnapshot['state']): TaskPrLink => ({
+  provider: 'github',
+  number,
+  snapshot: state ? { title: 't', url: 'u', state } : null,
+});
 
 describe('groupRelevantPrs', () => {
   it('keeps open PRs whose head or base is the branch, newest first', () => {
@@ -40,8 +46,8 @@ describe('groupRelevantPrs', () => {
 
 describe('listRelevantPrs', () => {
   it('asks the forge for both directions', async () => {
-    const list = vi.fn(async (f?: { head?: string; base?: string }) =>
-      f?.head ? [pr(2, 'feat', 'main')] : [pr(5, 'x', 'feat')],
+    const list = vi.fn(async (f: { head?: string; base?: string }) =>
+      f.head ? [pr(2, 'feat', 'main')] : [pr(5, 'x', 'feat')],
     );
     const got = await listRelevantPrs(list, 'feat');
     expect(list).toHaveBeenCalledWith({ head: 'feat' });
@@ -61,32 +67,46 @@ describe('listRelevantPrs', () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("lists the task's open links from the unfiltered listing, but the branch's own", async () => {
-    const open = [
-      pr(12, 'other', 'main'),
-      pr(2, 'feat', 'main'),
-      pr(11, 'x', 'y'),
-      pr(5, 'z', 'y'),
-    ];
-    const list = vi.fn(async (f?: { head?: string; base?: string }) =>
-      !f ? [...open, pr(13, 'gone', 'main', 'merged')] : f.head ? [pr(2, 'feat', 'main')] : [],
+  /** A forge listing its branches' PRs, and these PRs by number (or failing so). */
+  const forge = (byNumber: RelevantPr[] | Error, own: RelevantPr[] = []) =>
+    vi.fn(async (f: PrListFilter) => {
+      if (!f.numbers) return f.head ? own : [];
+      if (byNumber instanceof Error) throw byNumber;
+      return byNumber.filter((p) => f.numbers!.includes(p.number));
+    });
+
+  it("lists the task's links open now, by number, but the branch's own and merged ones", async () => {
+    const list = forge(
+      [pr(12, 'o', 'main'), pr(11, 'x', 'y'), pr(13, 'g', 'main', 'closed')],
+      [pr(2, 'feat', 'main')],
     );
-    const got = await listRelevantPrs(list, 'feat', [ref(11), ref(2), ref(12), ref(13), ref(40)]);
-    expect(list).toHaveBeenCalledWith();
+    const note = vi.fn();
+    const links = [link(11), link(2), link(12), link(13), link(40, 'merged')];
+    const got = await listRelevantPrs(list, 'feat', links, note);
+    expect(list).toHaveBeenCalledWith({ numbers: [11, 12, 13] });
     expect(got.from.map((p) => p.number)).toEqual([2]);
-    expect(got.linked.map((p) => p.number)).toEqual([12, 11]);
+    expect(got.linked?.map((p) => p.number)).toEqual([12, 11]);
+    // A closed one is read too, and kept as last read.
+    expect(note.mock.calls[0]![0].map((p: RelevantPr) => p.number)).toEqual([12, 11, 13]);
   });
 
   it('lists links on a detached HEAD, and never matches another forge’s number', async () => {
-    const list = vi.fn(async () => [pr(3, 'a', 'main'), pr(4, 'b', 'main')]);
-    const got = await listRelevantPrs(list, null, [ref(3), { provider: 'ado', number: 4 }]);
+    const list = forge([pr(3, 'a', 'main'), pr(4, 'b', 'main')]);
+    const got = await listRelevantPrs(list, null, [link(3), { ...link(4), provider: 'ado' }]);
     expect(list).toHaveBeenCalledTimes(1);
-    expect(got.linked.map((p) => p.number)).toEqual([3]);
+    expect(got.linked?.map((p) => p.number)).toEqual([3]);
   });
 
-  it('asks for no unfiltered listing without links', async () => {
-    const list = vi.fn(async () => []);
-    await listRelevantPrs(list, 'feat', []);
-    expect(list).not.toHaveBeenCalledWith();
+  it("answers null for the links when they can't be read, the branch's own still", async () => {
+    const list = forge(new Error('offline'), [pr(2, 'feat', 'main')]);
+    const got = await listRelevantPrs(list, 'feat', [link(9)]);
+    expect(got.from.map((p) => p.number)).toEqual([2]);
+    expect(got.linked).toBeNull();
+  });
+
+  it('asks nothing by number without a link to ask about', async () => {
+    const list = forge([]);
+    await listRelevantPrs(list, 'feat', [link(40, 'merged')]);
+    expect(list).not.toHaveBeenCalledWith(expect.objectContaining({ numbers: expect.anything() }));
   });
 });

@@ -228,7 +228,7 @@ describe('the one PR poller', () => {
     expect(branchPrs.get('t1').data?.unreachable).toBe('gh-signed-out');
     // Signed in in a terminal, away from Dash.
     win.focused = false;
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(7)])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok({ prs: [pr(7)], linked: [] })));
     await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
     expect(lookups()).toEqual([]);
     comeBack();
@@ -348,14 +348,18 @@ describe('what refetches on a change', () => {
     // Another task's branch: not this one's listing.
     useGit.setState({ branchByTask: { t1: 'renamed', t2: 'other' } });
     expect(listings()).toEqual(['t1']);
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(4)])));
+    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok({ prs: [pr(4)], linked: [] })));
     await vi.advanceTimersByTimeAsync(PR_POLL_MS);
     expect(listings()).toEqual(['t1', 't1']);
     // The same PRs with new checks: no relisting.
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(4, { ci: 'passing' })])));
+    api['pr:forCheckout'] = vi.fn(() =>
+      Promise.resolve(ok({ prs: [pr(4, { ci: 'passing' })], linked: [] })),
+    );
     await vi.advanceTimersByTimeAsync(PR_POLL_MS);
     expect(listings()).toEqual(['t1', 't1']);
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));
+    api['pr:forCheckout'] = vi.fn(() =>
+      Promise.resolve(ok({ prs: [pr(4, { state: 'merged' })], linked: [] })),
+    );
     await vi.advanceTimersByTimeAsync(PR_POLL_MS);
     expect(listings()).toEqual(['t1', 't1', 't1']);
     await vi.advanceTimersByTimeAsync(PR_POLL_MS * 20);
@@ -378,10 +382,10 @@ describe('what refetches on a change', () => {
     at({ headSha: 'c' });
     at({ headSha: 'd', ahead: 1 });
     expect(lookups()).toEqual(['/wt/t1']);
-    answers[0]!(ok([]));
+    answers[0]!(ok({ prs: [], linked: [] }));
     await vi.advanceTimersByTimeAsync(0);
     expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
-    answers[1]!(ok([]));
+    answers[1]!(ok({ prs: [], linked: [] }));
     await vi.advanceTimersByTimeAsync(0);
     expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
     // Another folder's status (the task just switched from) moves nothing.
@@ -403,7 +407,7 @@ describe('what refetches on a change', () => {
     expect(lookups()).toEqual(['/wt/t1']);
     stop?.();
     stop = null;
-    answers[0]!(ok([]));
+    answers[0]!(ok({ prs: [], linked: [] }));
     await vi.advanceTimersByTimeAsync(0);
     expect(lookups()).toEqual(['/wt/t1']);
   });
@@ -413,12 +417,14 @@ describe('what refetches on a change', () => {
     useReviewModes.getState().setMode('t1', mode);
     await vi.advanceTimersByTimeAsync(0);
     expect(loads()).toBe(1);
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(4, { headSha: 'h2' })])));
+    api['pr:forCheckout'] = vi.fn(() =>
+      Promise.resolve(ok({ prs: [pr(4, { headSha: 'h2' })], linked: [] })),
+    );
     await vi.advanceTimersByTimeAsync(PR_POLL_MS);
     expect(loads()).toBe(2);
     // The forge still answering the old head doesn't retry for the same detected head.
     api['pr:forCheckout'] = vi.fn(() =>
-      Promise.resolve(ok([pr(4, { headSha: 'h2', ci: 'passing' })])),
+      Promise.resolve(ok({ prs: [pr(4, { headSha: 'h2', ci: 'passing' })], linked: [] })),
     );
     await vi.advanceTimersByTimeAsync(PR_POLL_MS * 3);
     // The 60 s reloads only (at 60 s and 120 s).
@@ -532,7 +538,9 @@ describe('what refetches on a change', () => {
 
   it("another task's lookups and reviews move nothing for the active one", async () => {
     const { branchPrs, reloadPrReview } = await start();
-    api['pr:forCheckout'] = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));
+    api['pr:forCheckout'] = vi.fn(() =>
+      Promise.resolve(ok({ prs: [pr(4, { state: 'merged' })], linked: [] })),
+    );
     await branchPrs.refresh('t2');
     await reloadPrReview({ projectId: 'p1', cwd: '/wt/t2', number: 4 });
     await vi.advanceTimersByTimeAsync(0);

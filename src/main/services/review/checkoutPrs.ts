@@ -1,8 +1,10 @@
-import { samePr, type PrRef, type PullRequestInfo } from '@shared/pr';
+import type { CheckoutPrs, PullRequestInfo } from '@shared/pr';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { getCurrentBranch, headHasMovedPast } from '@main/services/git';
 import { relevantPrs } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
+import { linkedPrInfos, type LinkedPrReads } from './linkedPrs';
+import type { TaskPrLink } from './taskPrsRepo';
 
 /** The git reads `prsForCheckout` makes; the app's by default. */
 export interface CheckoutGit {
@@ -46,42 +48,34 @@ export async function prsForCheckout(
   return relevantPrs(prs, (sha) => git.headHasMovedPast(cwd, sha));
 }
 
-/** How many of a task's links `prsForTask` asks about: each is a forge call
- *  on every poll. */
-const LINKED_PRS_ASKED = 10;
-
 /** {@link CheckoutForge}, able to read PRs by number too. */
 export type TaskForge = () => {
-  adapter: Pick<ForgeProvider, 'prsFrom' | 'prsNumbered'>;
+  adapter: Pick<ForgeProvider, 'prsFrom' | 'list'>;
   ctx: PrContext;
 };
 
 /**
- * The checkout's PRs (`prsForCheckout`), then the PRs linked to its task
- * (`linked`, newest link first; the first `LINKED_PRS_ASKED` of them) that
- * aren't among those, newest first, each flagged `linked` and current while
- * open. Linked PRs are asked on the default branch and a detached HEAD too,
+ * The checkout's PRs (`prsForCheckout`), and the PRs linked to its task
+ * (`linkedPrInfos` over `links`, its fresh answers kept with `note`).
+ * Linked PRs are answered on the default branch and a detached HEAD too,
  * where the checkout has none of its own: an agent in the project's own
  * checkout opens its PRs from branches it never checks out there.
  */
 export async function prsForTask(
   cwd: string,
   defaultBranch: string | null,
-  linked: readonly PrRef[],
+  links: readonly TaskPrLink[],
   forge: TaskForge,
+  note: LinkedPrReads['note'],
   git: CheckoutGit = appGit,
-): Promise<PullRequestInfo[]> {
-  const own = await prsForCheckout(cwd, defaultBranch, forge, git);
-  const asked = linked.slice(0, LINKED_PRS_ASKED).filter((r) => !own.some((p) => samePr(p, r)));
-  if (asked.length === 0) return own;
-  const { adapter, ctx } = forge();
-  const found = await adapter.prsNumbered(
-    ctx,
-    asked.map((r) => r.number),
-  );
-  const linkedPrs = found
-    .filter((p) => asked.some((r) => samePr(p, r)))
-    .sort((a, b) => b.number - a.number)
-    .map((p) => ({ ...p, linked: true, current: p.state === 'open' }));
-  return [...own, ...linkedPrs];
+): Promise<CheckoutPrs> {
+  const prs = await prsForCheckout(cwd, defaultBranch, forge, git);
+  const linked = await linkedPrInfos(links, prs, {
+    read: async (numbers) => {
+      const { adapter, ctx } = forge();
+      return adapter.list(ctx, { numbers });
+    },
+    note,
+  });
+  return { prs, linked };
 }

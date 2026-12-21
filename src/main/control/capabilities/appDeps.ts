@@ -68,6 +68,7 @@ import {
   appLinkedPrs,
   appLinkPr,
   appPrNumbered,
+  appPrOfTaskUrl,
   appUnlinkPr,
   loadPrReview,
 } from '@main/services/review';
@@ -259,8 +260,9 @@ export function taskDeps(): TaskCapabilityDeps {
       return task;
     },
     getPr: appPrNumbered,
+    prOfUrl: appPrOfTaskUrl,
     linkedPrs: appLinkedPrs,
-    linkPr: (taskId, pr) => appLinkPr(taskId, pr, 'manual'),
+    linkPr: appLinkPr,
     unlinkPr: appUnlinkPr,
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,

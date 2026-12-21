@@ -86,11 +86,13 @@ async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   });
   const unreachable = connectionNeeded(reply);
   if (unreachable) return { ...NO_PRS, unreachable };
-  const prs = unwrap(reply);
-  // The branch's own only: what compares polls (merged notices, `branchPr`,
-  // outcome telemetry) is about the branch.
-  const all = prs.filter((p) => !p.linked);
-  return { current: all.filter((p) => p.current), all, linked: prs.filter((p) => p.linked) };
+  const { prs, linked } = unwrap(reply);
+  return {
+    current: prs.filter((p) => p.current),
+    all: prs,
+    // Not read this time: the ones last found stay.
+    linked: linked ?? branchPrs.get(target.taskId).data?.linked ?? [],
+  };
 }
 
 /**
@@ -215,10 +217,14 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     const asked = useReviewModes.getState().ask(taskId);
     const reply = await request('prReview:relevant', { taskId });
     if (!reply) throw new Error('unknown error');
+    const last = taskRelevant.get(taskId).data ?? null;
     // No listing: a failed ask keeps the last one; with no connection, or a
-    // refused one, there are none to show.
-    const last = reply.unreachable === 'failed' ? taskRelevant.get(taskId).data : null;
-    const relevant = reply.relevant ?? last ?? null;
+    // refused one, there are none to show. Linked PRs not read this time
+    // keep the ones last listed.
+    let relevant = reply.unreachable === 'failed' ? last : null;
+    if (reply.relevant) {
+      relevant = { ...reply.relevant, linked: reply.relevant.linked ?? last?.linked ?? [] };
+    }
     if (signal.aborted) return relevant;
     useReviewModes.getState().settle(taskId, reply.mode, asked);
     const projectId = selectTaskById(useProjects.getState(), taskId)?.projectId;

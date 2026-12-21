@@ -175,7 +175,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     `pr rows: Fix CI is a neutral button, not red on hover (${said(fixCi)})`,
   );
 
-  // A PR the task opened on another branch: the badge shows it as current
+  // A PR linked to the task, not from its branch: the badge shows it as current
   // and its menu lists it apart from the branch's own; its row unlinks.
   const linkedFocused = await inPage((name) => {
     const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
@@ -188,7 +188,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   const linked = await inPage(prMenu, LINKED_TRIGGER);
   check(
     linked.open &&
-      said(linked.labels) === said(['PRs from this branch', 'PRs opened by this task']) &&
+      said(linked.labels) === said(['PRs from this branch', 'PRs linked to this task']) &&
       said(linked.items.map((i) => i.text.split(' ')[0])) === said(['#377', '#451']),
     `pr menu: a linked PR is listed under its own label, after the branch's (${said(linked)})`,
   );

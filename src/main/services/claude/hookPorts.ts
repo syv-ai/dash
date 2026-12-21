@@ -58,7 +58,10 @@ export interface HookPorts {
   usage: HookUsage;
   /** A tool call of the session, or of a subagent, finished (PostToolUse):
    *  review links a PR it opened (review's appLinkCreatedPrs). */
-  noteToolEnd(taskId: string, call: { name: string; input: unknown; response: unknown }): void;
+  noteToolEnd(
+    taskId: string,
+    call: { name: string; input: unknown; response: unknown },
+  ): void | Promise<void>;
   /** Whether a hook posted for `id` is one of Dash's task sessions; a post for none is refused. */
   isHookTarget(id: string): boolean;
 }

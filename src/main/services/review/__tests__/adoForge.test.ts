@@ -90,7 +90,7 @@ describe('the ADO forge', () => {
     ]);
   });
 
-  it('reads PRs by number, with CI on the open ones, leaving out one ADO has not got', async () => {
+  it('lists PRs by number in any state, with their head, leaving out one ADO has not got', async () => {
     const { d } = deps(
       {
         'pullRequests/7': listed(),
@@ -103,10 +103,10 @@ describe('the ADO forge', () => {
       if (path.endsWith('pullRequests/99')) throw new AdoRequestError('HTTP 404', 404);
       return request(c, path, opts);
     };
-    const prs = await makeAdoProvider(d).prsNumbered(ctx, [7, 3, 99]);
-    expect(prs.map((p) => [p.number, p.state, p.ci])).toEqual([
-      [7, 'open', 'passing'],
-      [3, 'merged', null],
+    const prs = await makeAdoProvider(d).list(ctx, { numbers: [7, 3, 99] });
+    expect(prs.map((p) => [p.number, p.state, p.ci, p.headSha])).toEqual([
+      [7, 'open', 'passing', 'head7'],
+      [3, 'merged', 'passing', 'head7'],
     ]);
   });
 
@@ -127,7 +127,7 @@ describe('the ADO forge', () => {
       const forge = failing(status);
       for (const read of [
         forge.prsFrom(ctx, 'feature/x'),
-        forge.prsNumbered(ctx, [7]),
+        forge.list(ctx, { numbers: [7] }),
         forge.list(ctx),
         forge.listOpen(ctx),
       ]) {
