@@ -105,6 +105,11 @@ export interface LayoutState {
   /** The view tabs' least width (px), once measured. */
   sidebarTabsPx: number | undefined;
   inspectorTabsPx: number | undefined;
+  /** The list column's share of the split (%) an expanded landing planned,
+   *  as wide as the narrow column was: a landing has no motion to carry it
+   *  (`SidebarMotion.listPct`). Null once the person sets the column, the
+   *  next plan runs, or the task sidebar goes. */
+  landedListPct: number | null;
 }
 
 /** The app sidebar's least width: its view row's, once measured, never
@@ -155,6 +160,7 @@ const INITIAL: LayoutState = {
   taskSidebarAnimating: false,
   sidebarTabsPx: undefined,
   inspectorTabsPx: undefined,
+  landedListPct: null,
 };
 
 /** A layout: its store, its actions, the refs its panels fill in and the
@@ -247,6 +253,9 @@ export function createLayout() {
       }),
   });
   const runMotion = (plan: MotionPlan) => motion.run(plan);
+  const releaseLandedList = () => {
+    if (get().landedListPct !== null) set({ landedListPct: null });
+  };
   const inspectorGroupPx = () => groupWidthOf(inspectorBody.current) ?? window.innerWidth;
   // Cancelled on teardown, so a clear can't land on the next init's store.
   const pendingClears = new Set<() => void>();
@@ -350,6 +359,7 @@ export function createLayout() {
     // layout it was leaving, which is this plan's own: not the one to keep.
     const unmoved = cancelExpandPlan();
     cancelExpandPlan = () => false;
+    releaseLandedList();
     const panel = inspector;
     const left = sidebarPanel.current;
     // No task: its sidebar unmounts with this render; nothing to plan on it.
@@ -480,6 +490,7 @@ export function createLayout() {
       if (restoreLeft) left.expand();
     };
     if (lands) {
+      if (expanded && listPct !== undefined) set({ landedListPct: listPct });
       motion.land({ move, done: settleClose });
       return;
     }
@@ -552,6 +563,8 @@ export function createLayout() {
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
+    /** The person set the list column's width: the landing's is no longer it. */
+    releaseLandedList,
 
     /**
      * ⌘B and the left sidebar's own toggle, through the planned motion:
@@ -767,6 +780,7 @@ export function createLayout() {
         cancelExpandPlan();
         cancelExpandPlan = () => false;
         motion.stop();
+        releaseLandedList();
         return;
       }
       if (!planOnMount) return;

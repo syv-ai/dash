@@ -17,13 +17,17 @@ export function useListColumnWidth({
   motionPct,
   mode,
   panelRef,
+  onUserWidth,
 }: {
   /** The list column is mounted beside the editor. */
   split: boolean;
-  /** Mid-motion, the width the layout store planned (`SidebarMotion.listPct`). */
+  /** Mid-motion or after a landing, the width the layout store planned
+   *  (`SidebarMotion.listPct`, `landedListPct`). */
   motionPct: number | undefined;
   mode: ListMode;
   panelRef: RefObject<PanelImperativeHandle | null>;
+  /** The user set the width (a drag, the reset): what was planned is over. */
+  onUserWidth?: () => void;
 }) {
   const dragged = useRef(false);
   // A press that moved nothing makes no change to claim, so the claim lapses
@@ -85,6 +89,7 @@ export function useListColumnWidth({
       if (!dragged.current || layout.list === undefined || !panel) return;
       dragged.current = false;
       saveListWidth(mode, panel);
+      onUserWidth?.();
     },
     /** Back to the mode's default, kept as the user's choice. */
     reset: () => {

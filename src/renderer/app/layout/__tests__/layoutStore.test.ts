@@ -522,6 +522,29 @@ describe('narrow ⇄ expanded', () => {
     expect(left.collapsed).toBe(false);
   });
 
+  it('a task that opens expanded gives back the narrow width it had as its editor closes', async () => {
+    // The person's own list column width beside an editor, kept from before.
+    storage.set('dash:inspector-widths', JSON.stringify({ narrow: 26, list: 40 }));
+    useProjects.setState({ activeTaskId: null });
+    mount({ inspectorMounted: false });
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    useProjects.setState({ activeTaskId: 't1' });
+    inspector = new FakePanel(60);
+    inspector.phase = 'stub';
+    layout.refs.inspectorPanel(inspector.handle);
+    inspector.phase = 'live';
+    await Promise.resolve();
+    await settle();
+    // The split's list column: what the layout planned for it, else its own.
+    const listShare = state().landedListPct ?? 40;
+    listPx = (listShare / 100) * (px(inspector.pct) - 8);
+    layout.actions.narrowEditor();
+    await settle();
+    expect(inspector.pct).toBeCloseTo(26, 1);
+    expect(stored().narrow).toBe(26);
+    expect(state().landedListPct).toBeNull();
+  });
+
   it('a panel unmounted before its deferred plan runs is not planned', async () => {
     useProjects.setState({ activeTaskId: null });
     mount({ inspectorMounted: false });

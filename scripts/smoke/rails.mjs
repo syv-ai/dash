@@ -112,6 +112,17 @@ export async function railChecks({ send, inPage, check }) {
 
   // Narrow, the left sidebar shown: the walk may come with the editor open.
   await run(restoreLayout);
+  // What these checks change in storage besides the panels: the task
+  // sidebar's stored widths, and each panel set's saved layout, which the
+  // panel library reads as that set mounts.
+  const STORED = [
+    'dash:inspector-widths',
+    'react-resizable-panels:shell:sidebar:main',
+    'react-resizable-panels:shell:sidebar:main:changes',
+  ];
+  const stored = await run(
+    `return Object.fromEntries(${JSON.stringify(STORED)}.map((k) => [k, localStorage.getItem(k)]));`,
+  );
   try {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
@@ -122,6 +133,12 @@ export async function railChecks({ send, inPage, check }) {
     await send('Emulation.clearDeviceMetricsOverride');
     // Whatever failed above, the walk after gets the layout it had.
     await run(restoreLayout);
+    await run(`
+      for (const [k, v] of Object.entries(${JSON.stringify(stored)})) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+    `);
   }
 
   async function checkRail(rail) {
@@ -170,8 +187,7 @@ export async function railChecks({ send, inPage, check }) {
    * A task that opens with its editor shown, from the overview where the
    * person opened the left sidebar: the sidebar stays open in every frame,
    * the task sidebar stays at the width it landed at, and its stored narrow
-   * width is kept. Then the walk gets
-   * the layout it had.
+   * width is kept; closing its editor gives that width back.
    */
   async function expandedThroughOverview() {
     const before = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
@@ -199,7 +215,12 @@ export async function railChecks({ send, inPage, check }) {
       return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
     `);
     await run(restoreLayout);
-    const after = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
+    // The restore closed the editor: back at the narrow width.
+    const after = await run(`return {
+      sidebar: width('sidebar'),
+      changes: width('changes'),
+      narrow: JSON.parse(localStorage.getItem('dash:inspector-widths') ?? '{}').narrow,
+    };`);
     const said = JSON.stringify({ before, ...seen, after });
     check(
       seen.sidebar.length > 0 && seen.sidebar.every((w) => w > 56 + 100),
@@ -212,6 +233,10 @@ export async function railChecks({ send, inPage, check }) {
     check(
       seen.narrowAfter === seen.narrowBefore,
       `rails (overview): a task that opens expanded keeps the task sidebar's narrow width (${said})`,
+    );
+    check(
+      Math.abs(after.changes - before.changes) <= 2 && after.narrow === seen.narrowBefore,
+      `rails (overview): closing the editor of a task that opened expanded gives back its narrow width (${said})`,
     );
     check(
       Math.abs(after.sidebar - before.sidebar) <= 2 &&
