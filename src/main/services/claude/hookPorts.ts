@@ -3,6 +3,13 @@ import type { RateLimits, UsageLimitHit } from '@shared/rateLimits';
 import type { SessionPermissionMode } from '@shared/types';
 import { unwiredPort } from '@main/utils/unwiredPort';
 
+/** A tool call as a hook names it; `agentId` for a subagent's. */
+export interface HookToolCall {
+  toolName: string;
+  toolInput?: Record<string, unknown>;
+  agentId?: string;
+}
+
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
@@ -12,11 +19,19 @@ export interface HookActivity {
     ptyId: string,
     tool?: { toolName: string; toolInput?: Record<string, unknown> },
   ): void;
+  /** A call asks permission (PermissionRequest); `answersReported`: the
+   *  session's hooks report the answer (hookEndpoints.answersReported). */
+  openPermissionPrompt(ptyId: string, call: HookToolCall, opts: { answersReported: boolean }): void;
   resumeFromWait(ptyId: string): void;
   /** True when the turn just ended (the desktop notification's cue). */
   endTurn(ptyId: string, running?: readonly string[]): boolean;
   setToolStart(ptyId: string, toolName: string, toolInput?: Record<string, unknown>): void;
-  setToolEnd(ptyId: string): void;
+  /** A call ended, done or failed (PostToolUse, PostToolUseFailure). */
+  setToolEnd(ptyId: string, call: HookToolCall): void;
+  /** Every call of a batch resolved (PostToolBatch). */
+  endToolBatch(ptyId: string, agentId?: string): void;
+  /** An interrupt ended the main turn (Interrupt); `byUser`: a person stopped it. */
+  interruptTurn(ptyId: string, opts: { byUser: boolean }): void;
   setError(ptyId: string, error: ActivityError): void;
   subagentStart(ptyId: string, agentId: string): void;
   subagentStop(ptyId: string, agentId: string, running?: readonly string[]): void;
@@ -75,10 +90,13 @@ export const noopHookPorts = (): HookPorts => ({
     setBusy: none,
     setIdle: none,
     setWaitingForPermission: none,
+    openPermissionPrompt: none,
     resumeFromWait: none,
     endTurn: () => false,
     setToolStart: none,
     setToolEnd: none,
+    endToolBatch: none,
+    interruptTurn: none,
     setError: none,
     subagentStart: none,
     subagentStop: none,

@@ -1,5 +1,6 @@
 import { getHookPortFilePath } from './HookServer';
-import type { DashHookEndpoint } from './hookEndpoints';
+import { isClaudeVersionAtLeast } from './claudeCli';
+import { ANSWERS_REPORTED_QUERY, type DashHookEndpoint } from './hookEndpoints';
 import { WAIT_NOTIFICATIONS } from './hookPayload';
 
 /**
@@ -33,6 +34,9 @@ type DashHookEvent =
   | 'Notification'
   | 'PreToolUse'
   | 'PostToolUse'
+  | 'PostToolUseFailure'
+  | 'PostToolBatch'
+  | 'Interrupt'
   | 'StopFailure'
   | 'PreCompact'
   | 'PostCompact'
@@ -44,8 +48,14 @@ type DashHookEvent =
   | 'Elicitation'
   | 'ElicitationResult';
 
-/** A hook's command for an endpoint; `inbox` adds the session's inbox headers. */
-type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;
+/**
+ * A hook's command for an endpoint; `inbox` adds the session's inbox headers,
+ * `query` a parameter after the task's id.
+ */
+type HookCommand = (
+  endpoint: DashHookEndpoint,
+  opts?: { inbox?: boolean; query?: string },
+) => string;
 
 /**
  * A command that posts its stdin to `/hook/<endpoint>` as `taskId`.
@@ -65,9 +75,9 @@ type HookCommand = (endpoint: DashHookEndpoint, inbox?: boolean) => string;
  */
 function postCommand(taskId: string): HookCommand {
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
-  return (endpoint, inbox = false) =>
+  return (endpoint, { inbox = false, query } = {}) =>
     `P=$(cat "${portFile}" 2>/dev/null) || exit 0; [ -n "$P" ] || exit 0; ` +
-    `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${inbox ? ' -H @/dev/fd/3' : ''} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}" >/dev/null 2>&1` +
+    `curl -s --max-time 2 -X POST -H 'Content-Type: application/json'${inbox ? ' -H @/dev/fd/3' : ''} -d @- "http://127.0.0.1:$P/hook/${endpoint}?ptyId=${taskId}${query ? `&${query}` : ''}" >/dev/null 2>&1` +
     (inbox ? INBOX_HEADERS_HEREDOC : '; ') +
     'exit 0';
 }
@@ -87,14 +97,24 @@ export interface TaskHooks {
  */
 export function buildTaskHooks(taskId: string): TaskHooks {
   const command = postCommand(encodeURIComponent(taskId));
-  const hook = (endpoint: DashHookEndpoint, async?: boolean, inbox?: boolean): CommandHook => ({
+  const hook = (
+    endpoint: DashHookEndpoint,
+    async?: boolean,
+    opts?: { inbox?: boolean; query?: string },
+  ): CommandHook => ({
     type: 'command',
-    command: command(endpoint, inbox),
+    command: command(endpoint, opts),
     ...(async ? { async: true } : {}),
   });
   /** Also reports the session's inbox (taskInbox.ts). Claude Code exports
    *  both variables to hooks before SessionStart. */
-  const inboxHook = (endpoint: DashHookEndpoint, async?: boolean) => hook(endpoint, async, true);
+  const inboxHook = (endpoint: DashHookEndpoint, async?: boolean) =>
+    hook(endpoint, async, { inbox: true });
+  // PostToolBatch is the only hook a deny with feedback fires, so only a
+  // session with it may hold a wait through another call's start. Its
+  // PermissionRequest says so itself: a running job keeps the settings it
+  // started on through a Dash upgrade or a Claude Code update.
+  const answersReported = isClaudeVersionAtLeast(2, 1, 328);
 
   return {
     hooks: {
@@ -107,6 +127,18 @@ export function buildTaskHooks(taskId: string): TaskHooks {
       })),
       PreToolUse: [{ matcher: '*', hooks: [hook('tool-start', true)] }],
       PostToolUse: [{ matcher: '*', hooks: [hook('tool-end', true)] }],
+      // A call that ran and failed fires this instead of PostToolUse.
+      PostToolUseFailure: [{ matcher: '*', hooks: [hook('tool-failure', true)] }],
+      // Every call of a batch resolved: none of its prompts is still up. Async,
+      // so the next model call never waits on Dash.
+      ...(answersReported
+        ? { PostToolBatch: [{ matcher: '', hooks: [hook('tool-batch', true)] }] }
+        : {}),
+      // The main turn ended on an interrupt, a denied prompt among them
+      // (no Stop follows). Claude Code runs it in step whatever `async` says.
+      ...(isClaudeVersionAtLeast(2, 1, 335)
+        ? { Interrupt: [{ matcher: '', hooks: [hook('interrupt')] }] }
+        : {}),
       PreCompact: [{ matcher: '*', hooks: [hook('compact-start', true)] }],
       PostCompact: [{ matcher: '*', hooks: [hook('compact-end', true)] }],
       StopFailure: [{ matcher: '*', hooks: [hook('stop-failure')] }],
@@ -124,7 +156,16 @@ export function buildTaskHooks(taskId: string): TaskHooks {
       // permission_prompt notification only comes ~6 s later. Async, so
       // Claude Code reads no decision from it and the user's prompt decides.
       // It doesn't fire for calls a rule or mode allows (verified live).
-      PermissionRequest: [{ matcher: '', hooks: [hook('permission-request', true)] }],
+      PermissionRequest: [
+        {
+          matcher: '',
+          hooks: [
+            hook('permission-request', true, {
+              query: answersReported ? ANSWERS_REPORTED_QUERY : undefined,
+            }),
+          ],
+        },
+      ],
       ElicitationResult: [{ matcher: '', hooks: [hook('elicitation-result', true)] }],
       // clear and compact reset the session, so a busy state from before is
       // stale. Resume isn't wired: the next UserPromptSubmit or PreToolUse

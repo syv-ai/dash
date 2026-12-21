@@ -139,6 +139,28 @@ export const HOOK_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
     tool_response: z.unknown(),
     duration_ms: opt(z.number()),
   }),
+  PostToolUseFailure: event({
+    ...toolFields,
+    tool_use_id: str,
+    error: str,
+    is_interrupt: opt(z.boolean()),
+    duration_ms: opt(z.number()),
+  }),
+  PostToolBatch: event({
+    tool_calls: z.array(
+      z.strictObject({
+        tool_name: str,
+        tool_input: z.record(str, z.unknown()),
+        tool_use_id: str,
+        tool_response: z.unknown(),
+      }),
+    ),
+  }),
+  Interrupt: event({
+    source: z.enum(['user', 'session', 'system']),
+    reason: z.enum(['stop', 'permission_denied', 'rewind', 'other']),
+    via: opt(z.enum(['terminal', 'client'])),
+  }),
   Notification: event({
     message: str,
     title: opt(str),
@@ -189,6 +211,9 @@ export const ENDPOINT_EVENTS: Readonly<Record<string, string>> = {
   '/hook/elicitation-result': 'ElicitationResult',
   '/hook/tool-start': 'PreToolUse',
   '/hook/tool-end': 'PostToolUse',
+  '/hook/tool-failure': 'PostToolUseFailure',
+  '/hook/tool-batch': 'PostToolBatch',
+  '/hook/interrupt': 'Interrupt',
   '/hook/stop-failure': 'StopFailure',
   '/hook/subagent-start': 'SubagentStart',
   '/hook/subagent-stop': 'SubagentStop',

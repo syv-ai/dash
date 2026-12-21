@@ -80,7 +80,7 @@ describe('HookServer routes', () => {
       { notification_type: 'quota_auto_resume_fired' },
       ['usage.logLimitEvent', 'usage.noteLimitOver', 'activity.setBusy'],
     ],
-    ['permission-request', { tool_name: 'Bash' }, ['activity.setWaitingForPermission']],
+    ['permission-request', { tool_name: 'Bash' }, ['activity.openPermissionPrompt']],
     ['elicitation', {}, ['activity.setWaitingForPermission']],
     ['elicitation-result', {}, ['activity.resumeFromWait']],
     ['context', {}, []],
@@ -89,7 +89,11 @@ describe('HookServer routes', () => {
     ['tool-start', { tool_name: 'Bash', ...subagent }, ['activity.noteSubagentHook']],
     ['tool-end', { tool_name: 'Bash' }, ['noteToolEnd', 'activity.setToolEnd']],
     ['tool-end', { tool_name: 'AskUserQuestion' }, ['noteToolEnd', 'activity.setBusy']],
-    ['tool-end', { tool_name: 'Bash', ...subagent }, ['noteToolEnd', 'activity.noteSubagentHook']],
+    ['tool-end', { tool_name: 'Bash', ...subagent }, ['noteToolEnd', 'activity.setToolEnd']],
+    ['tool-failure', { tool_name: 'Bash', error: 'Exit code 1' }, ['activity.setToolEnd']],
+    ['tool-failure', { tool_name: 'AskUserQuestion' }, ['activity.setBusy']],
+    ['tool-batch', { tool_calls: [] }, ['activity.endToolBatch']],
+    ['interrupt', { source: 'user', reason: 'permission_denied' }, ['activity.interruptTurn']],
     [
       'stop-failure',
       { error: 'rate_limit' },
@@ -135,7 +139,37 @@ describe('HookServer routes', () => {
       input: call.tool_input,
       response: call.tool_response,
     });
-    expect(calls).toEqual(['activity.noteSubagentHook']);
+    expect(calls).toEqual(['activity.setToolEnd']);
+  });
+
+  it('tells the activity which call a prompt, an end and a batch are, and who interrupted', async () => {
+    const activity = noopHookPorts().activity;
+    const spies = {
+      openPermissionPrompt: vi.spyOn(activity, 'openPermissionPrompt'),
+      setToolEnd: vi.spyOn(activity, 'setToolEnd'),
+      endToolBatch: vi.spyOn(activity, 'endToolBatch'),
+      interruptTurn: vi.spyOn(activity, 'interruptTurn'),
+    };
+    hookServer.connect({ ...recordingPorts(), activity });
+    const touch = { tool_name: 'Bash', tool_input: { command: 'touch x' } };
+    await post('/hook/permission-request', JSON.stringify(touch), '?ptyId=t1&answers=1');
+    await post('/hook/permission-request', JSON.stringify({ ...touch, ...subagent }));
+    await post('/hook/tool-failure', JSON.stringify({ ...touch, error: 'Exit code 1\nno' }));
+    await post('/hook/tool-batch', JSON.stringify({ tool_calls: [], ...subagent }));
+    await post('/hook/interrupt', JSON.stringify({ source: 'user', reason: 'permission_denied' }));
+    await post('/hook/interrupt', JSON.stringify({ source: 'system', reason: 'other' }));
+    await settle();
+    const call = { toolName: 'Bash', toolInput: { command: 'touch x' } };
+    expect(spies.openPermissionPrompt.mock.calls).toEqual([
+      ['t1', call, { answersReported: true }],
+      ['t1', { ...call, agentId: 'a1' }, { answersReported: false }],
+    ]);
+    expect(spies.setToolEnd.mock.calls).toEqual([['t1', call]]);
+    expect(spies.endToolBatch.mock.calls).toEqual([['t1', 'a1']]);
+    expect(spies.interruptTurn.mock.calls).toEqual([
+      ['t1', { byUser: true }],
+      ['t1', { byUser: false }],
+    ]);
   });
 
   it('a port that fails later costs nothing either', async () => {

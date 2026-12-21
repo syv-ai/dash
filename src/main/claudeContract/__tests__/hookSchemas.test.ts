@@ -50,6 +50,24 @@ const documented: Record<string, unknown>[] = [
     content: { a: 1 },
     mode: 'form',
   },
+  {
+    ...base,
+    hook_event_name: 'PostToolUseFailure',
+    tool_name: 'Bash',
+    tool_input: { command: 'npm test' },
+    tool_use_id: 't',
+    error: 'Exit code 1\nx',
+    is_interrupt: false,
+    duration_ms: 1,
+  },
+  {
+    ...base,
+    hook_event_name: 'Interrupt',
+    source: 'user',
+    reason: 'permission_denied',
+    via: 'terminal',
+  },
+  { ...base, hook_event_name: 'Interrupt', source: 'system', reason: 'stop' },
   { ...base, hook_event_name: 'PreCompact', trigger: 'manual', custom_instructions: null },
   { ...base, hook_event_name: 'PostCompact', trigger: 'auto', compact_summary: 'x' },
   {
@@ -90,11 +108,11 @@ describe('hook schemas against real 2.1.332 payloads', () => {
     expect(checkHookPayload(p).findings).toEqual([]);
   });
 
-  it('reports PostToolBatch, which Dash never registers, as an unknown event', () => {
-    const batch = fixtures.payloads.find((p) => p.hook_event_name === 'PostToolBatch');
-    expect(checkHookPayload(batch)).toEqual({
+  it('reports an event Dash never registers as an unknown event', () => {
+    const idle = { ...base, hook_event_name: 'TeammateIdle', teammate_name: 't' };
+    expect(checkHookPayload(idle)).toEqual({
       source: 'hook',
-      findings: [{ kind: 'unknown-event', path: 'hook_event_name', value: 'PostToolBatch' }],
+      findings: [{ kind: 'unknown-event', path: 'hook_event_name', value: 'TeammateIdle' }],
     });
   });
 });
