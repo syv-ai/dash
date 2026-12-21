@@ -116,6 +116,7 @@ export async function railChecks({ send, inPage, check }) {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
     await run(restoreLayout);
+    await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
@@ -162,6 +163,53 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.end - seen.open) <= 2,
       `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
+  }
+
+  /**
+   * A task that opens with its editor shown, from the overview where the
+   * person opened the left sidebar: the sidebar stays open in every frame,
+   * and the task sidebar's stored narrow width is kept. Then the walk gets
+   * the layout it had.
+   */
+  async function expandedThroughOverview() {
+    const before = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
+    if (!(await openFile())) return;
+    const seen = await run(`
+      const { selectActiveTask, useProjects } = window.__dashSmoke;
+      const task = selectActiveTask(useProjects.getState());
+      const { activeProjectId } = useProjects.getState();
+      const storedNarrow = () =>
+        JSON.parse(localStorage.getItem('dash:inspector-widths') ?? '{}').narrow;
+      await wait(1500);
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      if (railed('sidebar')) toggleLeft();
+      await wait(1500);
+      const narrowBefore = storedNarrow();
+      const sidebar = new Set();
+      useProjects.getState().selectTask(activeProjectId, task.id);
+      for (let t = performance.now(); performance.now() - t < 1500; ) {
+        await frame();
+        sidebar.add(width('sidebar'));
+      }
+      return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar] };
+    `);
+    await run(restoreLayout);
+    const after = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
+    const said = JSON.stringify({ before, ...seen, after });
+    check(
+      seen.sidebar.length > 0 && seen.sidebar.every((w) => w > 56 + 100),
+      `rails (overview): the left sidebar opened on the overview stays open on a task that opens expanded (${said})`,
+    );
+    check(
+      seen.narrowAfter === seen.narrowBefore,
+      `rails (overview): a task that opens expanded keeps the task sidebar's narrow width (${said})`,
+    );
+    check(
+      Math.abs(after.sidebar - before.sidebar) <= 2 &&
+        Math.abs(after.changes - before.changes) <= 2,
+      `rails (overview): the expanded task's check leaves both sidebars at the widths it found (${said})`,
     );
   }
 

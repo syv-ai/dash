@@ -131,6 +131,17 @@ interface Slot<T> {
 const groupWidthOf = (el: Element | null | undefined): number | undefined =>
   el?.closest('[data-slot="resizable-panel-group"]')?.clientWidth;
 
+/** A panel's width (px) in its layout. Its `inPixels` is its element's
+ *  width, which lags the layout until the next render: mid-ease, and as a
+ *  set of panels mounts, when it still shows the layout the library restored. */
+const laidOutPx = (panel: PanelImperativeHandle, groupPx: number): number =>
+  (panel.getSize().asPercentage / 100) * groupPx;
+
+/** Who asked for a narrow ⇄ expanded plan: the person's own move, a switch
+ *  between tasks, or the task sidebar's mount (a task opened from the
+ *  project page). */
+type PlanFrom = 'person' | 'switch' | 'mount';
+
 const INITIAL: LayoutState = {
   expanded: false,
   motion: null,
@@ -207,14 +218,13 @@ export function createLayout() {
     },
   });
 
-  // The left sidebar's extent: the motion reads its panel's end layout in px
-  // from the shell's width (the panel's own px is mid-transition).
+  // The left sidebar's extent: its end layout, not its eased element.
   const measureLeft = (): PanelExtent | null => {
     const panel = sidebarPanel.current;
     const groupPx = groupWidthOf(sidebarBody.current);
     if (!panel || !groupPx) return null;
     return {
-      px: (panel.getSize().asPercentage / 100) * groupPx,
+      px: laidOutPx(panel, groupPx),
       collapsed: panel.isCollapsed(),
     };
   };
@@ -318,7 +328,7 @@ export function createLayout() {
   // render (the editor never shows for a frame before it clears), and going
   // narrow measures the split's list while it is still there.
   //
-  // A task switch, or a task arriving from the project page (`lands`), lands
+  // A task switch, or a task arriving from the project page (a mount), lands
   // at once: switching is frequent, and an ease per switch is a lot of
   // movement and a relayout of the terminal and editor on every frame. No
   // hold, and going narrow measures no list (it would be the outgoing
@@ -326,7 +336,12 @@ export function createLayout() {
   // left sidebar: it is the app's, not the task's, so it looks the same
   // whichever task is open; only the user's own expand lends it and their
   // own narrowing gives it back.
-  const planExpanded = (expanded: boolean, lands = false) => {
+  //
+  // At a mount the panel holds the layout the library restored for the new
+  // set of panels, not one being left: the plan keeps none of it.
+  const planExpanded = (expanded: boolean, from: PlanFrom) => {
+    const lands = from !== 'person';
+    const mounted = from === 'mount';
     // A plan dropped before its move leaves the panel at the width of the
     // layout it was leaving, which is this plan's own: not the one to keep.
     const unmoved = cancelExpandPlan();
@@ -352,7 +367,7 @@ export function createLayout() {
     const freedPct = collapseLeft
       ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100
       : lentPct;
-    if (!collapsed && !unmoved) {
+    if (!collapsed && !unmoved && !mounted) {
       // The expanded width is kept without the room the left sidebar lent it.
       saveInspectorWidth(
         expanded ? 'narrow' : 'expanded',
@@ -391,8 +406,9 @@ export function createLayout() {
     let listPct: number | undefined;
     if (width !== null && expanded) {
       // The narrow column's width, which the split's list keeps.
-      const listPx = collapsed ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
-      const leftAfterPx = collapseLeft ? RAIL_PX : left.getSize().inPixels;
+      const listPx =
+        collapsed || mounted ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
+      const leftAfterPx = collapseLeft ? RAIL_PX : laidOutPx(left, groupPx);
       const plan = planExpand({
         groupPx,
         listPx,
@@ -509,7 +525,7 @@ export function createLayout() {
     // No task sidebar yet: one mounts with this render if a task is active,
     // and plans then (`inspectorPanel`).
     planOnMount = !inspector && !!taskId;
-    planExpanded(expanded, switched);
+    planExpanded(expanded, switched ? 'switch' : 'person');
   };
 
   /**
@@ -749,7 +765,7 @@ export function createLayout() {
       if (!planOnMount) return;
       planOnMount = false;
       queueMicrotask(() => {
-        if (inspector === handle) planExpanded(get().expanded, true);
+        if (inspector === handle) planExpanded(get().expanded, 'mount');
       });
     },
   };

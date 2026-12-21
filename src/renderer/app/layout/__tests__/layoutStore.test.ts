@@ -37,11 +37,14 @@ const pctOf = (width: number) => (width / GROUP_PX) * 100;
  * A panel as the layout drives it, and as react-resizable-panels (4.24)
  * hands it over: its ref fires with a stub (`stub`: no size, never
  * collapsed, moves ignored) whose methods go live in a later layout effect
- * of the same commit; unmounted (`dead`), every call throws.
+ * of the same commit; unmounted (`dead`), every call throws. `domPx`: its
+ * element's width while that lags its layout (until the next render), which
+ * `getSize().inPixels` reads.
  */
 class FakePanel {
   collapsed: boolean;
   pct: number;
+  domPx: number | undefined;
   resizes: string[] = [];
   phase: 'stub' | 'live' | 'dead' = 'live';
   constructor(pct: number, collapsed = false) {
@@ -55,7 +58,7 @@ class FakePanel {
   getSize() {
     if (!this.check()) return { asPercentage: 0, inPixels: 0 };
     const asPercentage = this.collapsed ? pctOf(RAIL_PX) : this.pct;
-    return { asPercentage, inPixels: px(asPercentage) };
+    return { asPercentage, inPixels: this.domPx ?? px(asPercentage) };
   }
   isCollapsed = () => this.check() && this.collapsed;
   collapse = () => void (this.check() && (this.collapsed = true));
@@ -562,7 +565,8 @@ describe('leaving the task', () => {
    * (`leftCollapsed`): it keeps a layout per set. No panel's collapse or
    * expand reaction runs: the library reports a resize only from its
    * ResizeObserver, a frame later, by when the layout has put the left
-   * sidebar back.
+   * sidebar back. Till that frame's render the left sidebar's element shows
+   * the restored layout.
    */
   const changeSet = (next: FakePanel | null, leftCollapsed: boolean) => {
     if (next) {
@@ -575,6 +579,9 @@ describe('leaving the task', () => {
       inspector.phase = 'dead';
     }
     left.collapsed = leftCollapsed;
+    const shown = left;
+    shown.domPx = px(shown.getSize().asPercentage);
+    setTimeout(() => (shown.domPx = undefined), 16);
   };
 
   it('an app sidebar an expand lent stays on its rail on the project page and on the task opened from it', async () => {
@@ -618,13 +625,21 @@ describe('leaving the task', () => {
     mount();
     openFile();
     await settle();
+    const { narrow } = stored();
     useProjects.setState({ activeTaskId: null });
     changeSet(null, true);
     layout.actions.toggleSidebar();
     await settle();
     expect(left.collapsed).toBe(false);
     useProjects.setState({ activeTaskId: 't1' });
+    // The task opens expanded, in the layout the library kept for it.
     changeSet(new FakePanel(60), true);
+    await Promise.resolve();
+    // The editor takes the room the open sidebar leaves: no more, or the
+    // library folds the sidebar to make it.
+    const landedPx = px(parseFloat(inspector.resizes.at(-1)!));
+    expect(landedPx).toBeLessThanOrEqual(GROUP_PX - px(left.pct) - MAIN_MIN_PX - 8 + 0.5);
+    expect(stored().narrow).toBe(narrow);
     await settle();
     expect(left.collapsed).toBe(false);
     // The loan is over: narrowing leaves it as it is.
