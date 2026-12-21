@@ -257,7 +257,7 @@ const rendererSource = (): string =>
 
 // Channels the renderer never names today. Listed, not ignored: a new
 // one has to be added here on purpose.
-const UNUSED: string[] = ['task:orchestrator'];
+const UNUSED: string[] = [];
 
 const sorted = (s: Set<string>) => [...s].sort();
 

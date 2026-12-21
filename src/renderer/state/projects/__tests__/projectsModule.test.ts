@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
@@ -33,6 +34,7 @@ type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 let api: Record<
   | 'project:list'
   | 'task:list'
+  | 'task:orchestrator'
   | 'ado:checkConfigured'
   | 'git:listBranches'
   | 'git:listKnownBranches'
@@ -228,6 +230,61 @@ describe('projectsModule', () => {
     bus.emit('tokenStats:totals', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tokenTotals.t2).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tasksByProject.p1).toBe(before);
+  });
+
+  describe('the orchestrator', () => {
+    const builtin = proj(ORCHESTRATOR_PROJECT_ID, { isGitRepo: false });
+    const own = (over: Partial<Task> = {}) =>
+      task(ORCHESTRATOR_TASK_ID, ORCHESTRATOR_PROJECT_ID, over);
+    beforeEach(() => {
+      api['task:orchestrator'] = vi.fn(() =>
+        Promise.resolve({ success: true, data: { project: builtin, task: own() } }),
+      );
+    });
+
+    it('a reload comes back on it, though no project list holds it', async () => {
+      window.localStorage.setItem('activeProjectId', ORCHESTRATOR_PROJECT_ID);
+      window.localStorage.setItem('activeTaskId', ORCHESTRATOR_TASK_ID);
+      const { useProjects } = await boot();
+      const s = useProjects.getState();
+      expect(s.activeProjectId).toBe(ORCHESTRATOR_PROJECT_ID);
+      expect(s.activeTaskId).toBe(ORCHESTRATOR_TASK_ID);
+      expect(s.projects.map((p) => p.id)).toEqual(['p1', 'p2']);
+      expect(Object.keys(s.tasksByProject).sort()).toEqual(['p1', 'p2']);
+      expect(api['task:list']).not.toHaveBeenCalledWith(ORCHESTRATOR_PROJECT_ID);
+    });
+
+    it('task:changed for it reads it again, never a task list', async () => {
+      const { bus, useProjects } = await boot();
+      api['task:list'].mockClear();
+      api['task:orchestrator'].mockResolvedValue({
+        success: true,
+        data: { project: builtin, task: own({ name: 'renamed' }) },
+      });
+      bus.emit('task:changed', { projectId: ORCHESTRATOR_PROJECT_ID });
+      await vi.waitFor(() =>
+        expect(useProjects.getState().orchestrator?.task.name).toBe('renamed'),
+      );
+      expect(api['task:list']).not.toHaveBeenCalled();
+    });
+
+    it('put to sleep while open, the first project shows, not an overview of its own', async () => {
+      const { useProjects } = await boot();
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      useProjects.getState().setActiveTask(null);
+      expect(useProjects.getState().activeProjectId).toBe('p1');
+    });
+
+    it('its setting turned off takes it away and deselects it; on, it comes back', async () => {
+      const { useProjects, useSettings } = await boot();
+      useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+      useSettings.getState().setOrchestratorTask(false);
+      await vi.waitFor(() => expect(useProjects.getState().orchestrator).toBeNull());
+      expect(useProjects.getState().activeProjectId).toBe('p1');
+      expect(useProjects.getState().activeTaskId).toBeNull();
+      useSettings.getState().setOrchestratorTask(true);
+      await vi.waitFor(() => expect(useProjects.getState().orchestrator).not.toBeNull());
+    });
   });
 
   it('teardown stops listening', async () => {
