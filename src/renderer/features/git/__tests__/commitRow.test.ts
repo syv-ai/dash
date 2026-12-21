@@ -27,7 +27,7 @@ const row = (tabStop: boolean) =>
     selected: false,
     taskBranches: new Map([['feature', { id: 't1', name: 'Task 1', useWorktree: true }]]),
     refColors: new Map([['feature', 0]]),
-    githubSlug: 'acme/app',
+    githubRepoUrl: 'https://github.com/acme/app',
     tabStop,
     rowRef: noop,
     onFocusRow: noop,

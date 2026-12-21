@@ -68,11 +68,15 @@ import {
   appLinkedPrs,
   appLinkPr,
   appPrNumbered,
-  appPrOfTaskUrl,
   appUnlinkPr,
   loadPrReview,
 } from '@main/services/review';
-import { connectionConfigService, getAdoWorkItem, getGithubIssue } from '@main/services/forge';
+import {
+  connectionConfigService,
+  getAdoWorkItem,
+  getGithubCheckoutRepoUrl,
+  getGithubIssue,
+} from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { broadcast } from '@main/utils/broadcast';
 import type { HeldTaskNotice } from '@shared/types';
@@ -260,7 +264,7 @@ export function taskDeps(): TaskCapabilityDeps {
       return task;
     },
     getPr: appPrNumbered,
-    prOfUrl: appPrOfTaskUrl,
+    ghRepoUrl: getGithubCheckoutRepoUrl,
     linkedPrs: appLinkedPrs,
     linkPr: appLinkPr,
     unlinkPr: appUnlinkPr,

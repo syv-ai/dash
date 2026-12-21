@@ -19,6 +19,38 @@ describe('parseForgeRepo', () => {
     expect(parseForgeRepo(remote)).toEqual({ kind: 'github', webUrl });
   });
 
+  // Every github.com form keeps the page it always had, and a host Dash can't
+  // confirm is GitHub (Enterprise, an SSH alias, Gitea, plain git) gets none.
+  it.each([
+    ['git@github.com:o/r.git', 'https://github.com/o/r'],
+    ['git@github.com:O/R.git', 'https://github.com/O/R'],
+    ['github.com:o/r.git', 'https://github.com/o/r'],
+    ['ssh://git@github.com:22/o/r.git', 'https://github.com/o/r'],
+    ['https://github.com/o/r.git/', 'https://github.com/o/r'],
+    ['https://user:tok@github.com/o/r.git', 'https://github.com/o/r'],
+    ['http://github.com/o/r', 'https://github.com/o/r'],
+    ['git://github.com/o/r.git', 'https://github.com/o/r'],
+    ['https://GitHub.com/o/r', 'https://github.com/o/r'],
+    [' https://github.com/o/r.git ', 'https://github.com/o/r'],
+    ['git@github-work:o/r.git', null],
+    ['https://ghe.corp.example/o/r.git', null],
+    ['git@ghe.corp.example:o/r.git', null],
+    ['https://gitea.example/o/r.git', null],
+    ['git://git.example/o/r.git', null],
+    ['https://codeberg.org/o/r', null],
+  ])('reads %s as it always did', (remote, webUrl) => {
+    expect(parseForgeRepo(remote)?.webUrl ?? null).toBe(webUrl);
+  });
+
+  it("reads github.com's own subdomains as github.com, and no page for a path that isn't owner/repo", () => {
+    expect(parseForgeRepo('https://www.github.com/o/r')?.webUrl).toBe('https://github.com/o/r');
+    expect(parseForgeRepo('ssh://git@ssh.github.com:443/o/r.git')?.webUrl).toBe(
+      'https://github.com/o/r',
+    );
+    expect(parseForgeRepo('https://github.com/o/r/extra')).toBeNull();
+    expect(parseForgeRepo('https://github.com/o')).toBeNull();
+  });
+
   it.each([
     ['git@gitlab.com:group/sub/proj.git', 'https://gitlab.com/group/sub/proj'],
     ['https://gitlab.com/group/proj.git', 'https://gitlab.com/group/proj'],

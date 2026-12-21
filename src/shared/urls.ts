@@ -4,25 +4,6 @@ import type { PrProvider, PrRef } from './pr';
 /** Dash's own repository: its source, releases, issues and docs. */
 export const DASH_REPO_URL = 'https://github.com/syv-ai/dash';
 
-/** Extract the `owner/repo` slug from a GitHub remote URL (SSH or HTTPS), or null. */
-export function githubSlug(remote: string | null): string | null {
-  if (!remote) return null;
-  const ssh = remote.match(/git@github\.com:(.+?)(?:\.git)?$/);
-  if (ssh) return ssh[1]!;
-  const https = remote.match(/https:\/\/github\.com\/(.+?)(?:\.git)?$/);
-  if (https) return https[1]!;
-  return null;
-}
-
-/** Convert a git remote URL (SSH or HTTPS) to a GitHub issue URL */
-function githubIssueUrl(remote: string, num: number): string | null {
-  const ssh = remote.match(/git@github\.com:(.+?)(?:\.git)?$/);
-  if (ssh) return `https://github.com/${ssh[1]}/issues/${num}`;
-  const https = remote.match(/https:\/\/github\.com\/(.+?)(?:\.git)?$/);
-  if (https) return `https://github.com/${https[1]}/issues/${num}`;
-  return null;
-}
-
 /**
  * Parse ADO org URL, project name, and (when present) repo name from a git remote.
  * Returns null for non-ADO remotes.
@@ -38,10 +19,7 @@ function githubIssueUrl(remote: string, num: number): string | null {
 export function parseAdoRemote(
   remote: string,
 ): { organizationUrl: string; project: string; repository?: string } | null {
-  const trimmed = remote
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\.git$/, '');
+  const trimmed = bareRemote(remote);
 
   // SSH form: git@ssh.dev.azure.com:v3/{org}/{project}[/{repo}] — not a URL.
   const ssh = trimmed.match(/^git@ssh\.dev\.azure\.com:v3\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/);
@@ -115,6 +93,16 @@ export function normalizeAdoProject(project: string): string {
   return safeDecode(project.trim());
 }
 
+/** A remote without surrounding space, trailing slashes or `.git`. A loop,
+ *  not `/\/+$/`, which a long run of slashes not at the end makes quadratic. */
+function bareRemote(remote: string): string {
+  let s = remote.trim();
+  let end = s.length;
+  while (end > 0 && s[end - 1] === '/') end--;
+  s = s.slice(0, end);
+  return s.endsWith('.git') ? s.slice(0, -4) : s;
+}
+
 function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -147,10 +135,13 @@ export function parseForgeRepo(remote: string | null): ForgeRepo | null {
       webUrl: `${ado.organizationUrl}/${enc(ado.project)}/_git/${enc(ado.repository)}`,
     };
   }
+  const github = githubRepo(remote);
+  if (github?.host === 'github.com') {
+    return { kind: 'github', webUrl: `https://github.com/${github.slug}` };
+  }
   const loc = remoteLocation(remote);
   if (!loc) return null;
   const host = loc.host.toLowerCase();
-  if (host === 'github.com') return { kind: 'github', webUrl: `https://github.com/${loc.path}` };
   if (host === 'gitlab.com' || host.startsWith('gitlab.')) {
     return { kind: 'gitlab', webUrl: `https://${host}/${loc.path}` };
   }
@@ -161,10 +152,7 @@ export function parseForgeRepo(remote: string | null): ForgeRepo | null {
  *  whether git reaches it over SSH (scp-like or `ssh://`), where the host may
  *  be an alias from the SSH config rather than a real name. */
 function remoteLocation(remote: string): { host: string; path: string; ssh: boolean } | null {
-  const trimmed = remote
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\.git$/, '');
+  const trimmed = bareRemote(remote);
   const scp = trimmed.match(/^(?:[^@/]+@)?([^:/]+):(?!\/)(.+)$/);
   if (scp) return { host: scp[1]!, path: scp[2]!.replace(/^\/+/, ''), ssh: true };
   let url: URL;
@@ -191,10 +179,85 @@ function remoteLocation(remote: string): { host: string; path: string; ssh: bool
  */
 export function githubCliHost(remote: string | null): string | null {
   const loc = remote ? remoteLocation(remote) : null;
-  if (!loc) return null;
+  return loc ? cliHost(loc) : null;
+}
+
+function cliHost(loc: { host: string; ssh: boolean }): string | null {
   const host = loc.host.toLowerCase();
   if (host === 'github.com' || host.endsWith('.github.com')) return 'github.com';
   return loc.ssh ? null : host;
+}
+
+const same = (a: string | undefined, b: string | undefined) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** A GitHub repository: its `owner/repo`, and the host its pages are on,
+ *  null for an SSH host that may be an alias (see `githubCliHost`). */
+interface GithubRepo {
+  host: string | null;
+  slug: string;
+}
+
+/**
+ * The GitHub repository a remote points at, on github.com or an Enterprise
+ * host, or null for a remote that isn't GitHub's (see `providerForRemote`)
+ * or names no `owner/repo`.
+ */
+function githubRepo(remote: string | null): GithubRepo | null {
+  if (providerForRemote(remote) !== 'github') return null;
+  const loc = remoteLocation(remote!);
+  const [owner, name, ...rest] = loc?.path.split('/') ?? [];
+  if (!loc || !owner || !name || rest.length) return null;
+  return { host: cliHost(loc), slug: `${owner}/${name}` };
+}
+
+/** The page of the github.com repository a remote points at; null for any
+ *  other host, whose being GitHub only gh can confirm (an Enterprise host,
+ *  or a Gitea, cgit or plain git server Dash can't tell apart). */
+export function githubRepoUrl(remote: string | null): string | null {
+  const repo = parseForgeRepo(remote);
+  return repo?.kind === 'github' ? repo.webUrl : null;
+}
+
+/** A GitHub web page: its repository, and the path under it (`pull/12/files`). */
+interface GithubPage {
+  host: string;
+  slug: string;
+  rest: string;
+}
+
+function githubPage(url: string): GithubPage | null {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const [, owner, name, ...rest] = u.pathname.split('/');
+  if (!owner || !name) return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  return { host, slug: `${owner}/${name}`, rest: rest.join('/') };
+}
+
+/**
+ * Whether a GitHub web page (`githubIssueRef`'s, a PR's) is of the
+ * repository `repo` points at, a remote or the repository's own page: its
+ * `owner/repo` without case, as GitHub compares them, and its host unless
+ * `repo` is an SSH remote whose host may be an alias, which names none.
+ */
+export function isGithubRepoOf(page: { host: string; slug: string }, repo: string): boolean {
+  const own = githubRepo(repo);
+  return !!own && same(own.slug, page.slug) && (!own.host || own.host === page.host);
+}
+
+/** A GitHub issue's web URL (`https://<host>/<owner>/<repo>/issues/<n>`,
+ *  a comment's anchor or a query after it too), on any host; null for any
+ *  other URL. */
+export function githubIssueRef(url: string): { host: string; slug: string; number: number } | null {
+  const page = githubPage(url);
+  const m = page?.rest.match(/^issues\/([1-9]\d*)\/?$/);
+  return page && m ? { host: page.host, slug: page.slug, number: Number(m[1]) } : null;
 }
 
 /** A branch name in a URL path: each segment encoded, its slashes kept. */
@@ -270,9 +333,6 @@ export function providerForRemote(remote: string | null): PrProvider | null {
   return host && UNSUPPORTED_FORGE_HOST.test(host) ? null : 'github';
 }
 
-const same = (a: string | undefined, b: string | undefined) =>
-  !!a && !!b && a.toLowerCase() === b.toLowerCase();
-
 /**
  * Whether `repo` is the Azure DevOps repository `remote` points at: its
  * organization, project and name, each compared without case as ADO does.
@@ -304,6 +364,13 @@ export function isAdoRepoOf(
 export function prOfRemote(url: string, remote: string | null): PrRef | null {
   const provider = providerForRemote(remote);
   if (!remote || !provider) return null;
+  if (provider === 'ado') return adoPrOfRemote(url, remote);
+  const page = githubPage(url);
+  const m = page?.rest.match(/^pull\/([1-9]\d*)(?:\/|$)/);
+  return page && m && isGithubRepoOf(page, remote) ? { provider, number: Number(m[1]) } : null;
+}
+
+function adoPrOfRemote(url: string, remote: string): PrRef | null {
   let u: URL;
   try {
     u = new URL(url.trim());
@@ -311,17 +378,9 @@ export function prOfRemote(url: string, remote: string | null): PrRef | null {
     return null;
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  if (provider === 'ado') {
-    const m = u.pathname.match(/^(.+\/_git\/[^/]+)\/pullrequest\/([1-9]\d*)(?:\/|$)/i);
-    const pr = m ? parseAdoRemote(`${u.origin}${m[1]}`) : null;
-    return pr && isAdoRepoOf(pr, remote) ? { provider, number: Number(m![2]) } : null;
-  }
-  const m = u.pathname.match(/^\/([^/]+\/[^/]+)\/pull\/([1-9]\d*)(?:\/|$)/);
-  const own = remoteLocation(remote);
-  if (!m || !own || !same(own.path, m[1])) return null;
-  const host = githubCliHost(remote);
-  const urlHost = u.hostname.toLowerCase().replace(/^www\./, '');
-  return !host || host === urlHost ? { provider, number: Number(m[2]) } : null;
+  const m = u.pathname.match(/^(.+\/_git\/[^/]+)\/pullrequest\/([1-9]\d*)(?:\/|$)/i);
+  const pr = m ? parseAdoRemote(`${u.origin}${m[1]}`) : null;
+  return pr && isAdoRepoOf(pr, remote) ? { provider: 'ado', number: Number(m![2]) } : null;
 }
 
 /**
@@ -347,6 +406,6 @@ export function linkedItemUrl(
   remote: string | null,
 ): string | null {
   if (item.url) return item.url;
-  if (item.provider === 'github' && remote) return githubIssueUrl(remote, item.id);
-  return null;
+  const repo = item.provider === 'github' ? githubRepoUrl(remote) : null;
+  return repo ? `${repo}/issues/${item.id}` : null;
 }

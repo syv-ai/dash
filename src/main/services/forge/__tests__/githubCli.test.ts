@@ -7,6 +7,7 @@ import {
   getGithubIssue,
   getGithubPullRequestsFrom,
   getGithubCliStatus,
+  getGithubCheckoutRepoUrl,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
   linkGithubBranch,
@@ -329,6 +330,23 @@ describe('getGithubFailedChecks', () => {
       '--json',
       'name,state,bucket,link,workflow,description',
     ]);
+  });
+});
+
+describe('getGithubCheckoutRepoUrl', () => {
+  const ghAsks = () => runArgs().filter(([cmd]) => cmd === 'gh').length;
+
+  it('asks gh once per checkout while its remotes stay, and again once they change', async () => {
+    let remotes = 'remote.origin.url git@ghe.corp.example:acme/app.git\n';
+    let repo = 'https://ghe.corp.example/acme/app';
+    fake.answer = (cmd) => (cmd === 'git' ? remotes : `${repo}\n`);
+    expect(await getGithubCheckoutRepoUrl('/remotes-change')).toBe(repo);
+    expect(await getGithubCheckoutRepoUrl('/remotes-change')).toBe(repo);
+    expect(ghAsks()).toBe(1);
+    remotes = 'remote.origin.url git@ghe.corp.example:acme/other.git\n';
+    repo = 'https://ghe.corp.example/acme/other';
+    expect(await getGithubCheckoutRepoUrl('/remotes-change')).toBe(repo);
+    expect(ghAsks()).toBe(2);
   });
 });
 

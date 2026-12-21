@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
-import { prOfCheckout } from '@shared/urls';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -151,9 +150,7 @@ beforeEach(() => {
       state: 'open' as const,
       provider: 'github' as const,
     })),
-    prOfUrl: vi.fn((_taskId: string, url: string) =>
-      prOfCheckout(url, 'git@github.com:acme/app.git', async () => null),
-    ),
+    ghRepoUrl: vi.fn(async (): Promise<string | null> => null),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
     unlinkPr: vi.fn(() => true),
@@ -1035,6 +1032,69 @@ describe('linking issues and work items', () => {
     expect(deps.linkItems).not.toHaveBeenCalled();
   });
 
+  it.each(['https://ghe.corp.example/acme/app.git', 'git@ghe.corp.example:acme/app.git'])(
+    'reads an issue URL of the Enterprise repository gh resolves for the project (%s)',
+    async (gitRemote) => {
+      projects[0]!.gitRemote = gitRemote;
+      deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');
+      const issue = 'https://ghe.corp.example/Acme/App/issues/7';
+      await registry.call(orch, 'tasks.link', { taskId: 'sibling', issue });
+      expect(deps.ghRepoUrl).toHaveBeenCalledWith('/repos/pA');
+      expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
+    },
+  );
+
+  it("reads a fork's issue URL as upstream's, which gh resolves and looks the number up in", async () => {
+    deps.ghRepoUrl.mockResolvedValue('https://github.com/up/app');
+    await registry.call(orch, 'tasks.link', {
+      taskId: 'sibling',
+      issue: 'https://github.com/up/app/issues/7',
+    });
+    expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
+    await expect(
+      registry.call(orch, 'tasks.link', {
+        taskId: 'sibling',
+        issue: 'https://github.com/acme/app/issues/8',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "github.com/acme/app is not pA's repository (https://github.com/up/app)",
+    });
+    expect(deps.getGithubIssue).toHaveBeenCalledTimes(1);
+  });
+
+  it("400s an issue of the same owner/repo on another host than gh's repository", async () => {
+    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
+    deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');
+    for (const host of ['github.com', 'evil.example']) {
+      await expect(
+        registry.call(orch, 'tasks.link', {
+          taskId: 'sibling',
+          issue: `https://${host}/acme/app/issues/7`,
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: `${host}/acme/app is not pA's repository (https://ghe.corp.example/acme/app)`,
+      });
+    }
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
+  it("400s an issue URL when gh can't tell a non-github.com project's repository", async () => {
+    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
+    await expect(
+      registry.call(orch, 'tasks.link', {
+        taskId: 'sibling',
+        issue: 'https://ghe.corp.example/acme/app/issues/7',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message:
+        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+    });
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
   it('404s an issue gh cannot find, with its reason', async () => {
     deps.getGithubIssue.mockRejectedValue(new Error('Could not resolve to an issue'));
     await expect(
@@ -1101,6 +1161,22 @@ describe('linking PRs', () => {
     }
     expect(deps.getPr).not.toHaveBeenCalled();
     expect(deps.linkPr).not.toHaveBeenCalled();
+  });
+
+  it('takes a PR URL on an SSH-alias project only on the host of the repository gh resolves for the task', async () => {
+    projects[0]!.gitRemote = 'git@github-work:acme/app.git';
+    const pr = (host: string) => ({ taskId: 'sibling', pr: `https://${host}/acme/app/pull/5` });
+    await expect(registry.call(orch, 'tasks.link', pr('evil.example'))).rejects.toMatchObject({
+      status: 400,
+      message:
+        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+    });
+    deps.ghRepoUrl.mockResolvedValue('https://github.com/acme/app');
+    expect(await status(registry.call(orch, 'tasks.link', pr('evil.example')))).toBe(400);
+    expect(deps.linkPr).not.toHaveBeenCalled();
+    await registry.call(orch, 'tasks.link', pr('github.com'));
+    expect(deps.ghRepoUrl).toHaveBeenCalledWith('/tmp/sibling');
+    expect(deps.getPr).toHaveBeenCalledWith('pA', 5);
   });
 
   it('404s a PR the forge has not got, and links nothing else in the call', async () => {

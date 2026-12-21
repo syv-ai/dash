@@ -8,7 +8,7 @@ import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
 import { ROW_HEIGHT } from './graphLayout';
-import { githubSlug as parseGithubSlug } from '@shared/urls';
+import { githubRepoUrl } from '@shared/urls';
 import { commitDetail, commitGraph, loadMoreCommits } from '../resources';
 
 import type { TaskBranchInfo } from './types';
@@ -45,7 +45,7 @@ export function CommitGraphView({
   const [picked, setPicked] = useState<string | null>();
   const [detailClosing, setDetailClosing] = useState(false);
 
-  const githubSlug = useMemo(() => parseGithubSlug(gitRemote), [gitRemote]);
+  const repoUrl = useMemo(() => githubRepoUrl(gitRemote), [gitRemote]);
 
   const focusRow = useMemo(
     () =>
@@ -197,7 +197,7 @@ export function CommitGraphView({
                     onSelectTask={onSelectTask}
                     refColors={refColors}
                     rowIndex={row}
-                    githubSlug={githubSlug}
+                    githubRepoUrl={repoUrl}
                     tabStop={key === roving.tabStop}
                     rowRef={roving.rowRef(key)}
                     onFocusRow={() => roving.focused(key)}

@@ -14,7 +14,8 @@ interface CommitRowProps {
   taskBranches: Map<string, TaskBranchInfo>;
   refColors: Map<string, number>;
   rowIndex?: number;
-  githubSlug?: string | null;
+  /** The repository's GitHub page, for the commit and author links. */
+  githubRepoUrl?: string | null;
   /** The list's one Tab stop (roving): the row's subject, then its badges
    *  and links. */
   tabStop: boolean;
@@ -103,7 +104,7 @@ export function CommitRow({
   taskBranches,
   refColors,
   rowIndex = 0,
-  githubSlug,
+  githubRepoUrl,
   tabStop,
   rowRef,
   onFocusRow,
@@ -116,9 +117,9 @@ export function CommitRow({
   // the list once and leaves it after that row's own controls.
   const inner = tabStop ? undefined : -1;
 
-  const commitUrl = githubSlug ? `https://github.com/${githubSlug}/commit/${commit.hash}` : null;
-  const authorUrl = githubSlug
-    ? `https://github.com/${githubSlug}/commits?author=${encodeURIComponent(commit.authorName)}`
+  const commitUrl = githubRepoUrl ? `${githubRepoUrl}/commit/${commit.hash}` : null;
+  const authorUrl = githubRepoUrl
+    ? `${githubRepoUrl}/commits?author=${encodeURIComponent(commit.authorName)}`
     : null;
 
   return (

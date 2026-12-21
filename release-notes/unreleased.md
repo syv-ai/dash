@@ -17,3 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** A tool call that writes a large file no longer leaves the task looking busy.
 - **Azure DevOps:** A PR whose checks can't be read says so on its badge and in Fix CI, rather than showing none.
 - **Pull requests:** A PR a task opens on another branch or worktree shows with the task; unlink it in Details.
+- **Tasks:** `dashctl tasks create` and `tasks link` take `--issue <url>` on a GitHub Enterprise project too.

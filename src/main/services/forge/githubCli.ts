@@ -92,27 +92,47 @@ export function getGithubCliStatus(host: string | null = null): Promise<GhCliSta
   return status;
 }
 
-/** How long the repository gh resolves for a checkout answers for it: it
- *  moves only on `gh repo set-default` or a change of remotes. */
+/** How long the repository gh resolves for a checkout answers for it while
+ *  its remotes stay as they were (a `gh repo set-default` is one of them). */
 const CHECKOUT_REPO_TTL_MS = 5 * 60_000;
 
-/** Per checkout, the repository gh last resolved for it: joined while in flight, reused within the TTL. */
-const checkoutRepos = new Map<string, { at: number; url: Promise<string | null> }>();
+/** Per checkout, the repository gh last resolved for it and the remotes it
+ *  resolved it from: joined while in flight, reused within the TTL. */
+const checkoutRepos = new Map<
+  string,
+  { at: number; remotes: string; url: Promise<string | null> }
+>();
+
+/** A checkout's remotes as its git config holds them: each URL, and gh's
+ *  `gh-resolved` default, which is what gh resolves the repository from. */
+function checkoutRemotes(cwd: string): Promise<string> {
+  return execFileAsync('git', ['config', '--get-regexp', '^remote\\.'], {
+    cwd,
+    timeout: TIMEOUT_MS,
+  }).then(
+    ({ stdout }) => stdout,
+    () => '',
+  );
+}
 
 /**
  * The web URL of the repository gh works on in the checkout at `cwd` (its
  * `gh pr` and `gh api {owner}/{repo}` calls): origin's, or in a fork checkout
- * upstream's. Null when gh can't say; one answer per checkout per
- * `CHECKOUT_REPO_TTL_MS`.
+ * upstream's. Null when gh can't say; one answer per checkout and its
+ * remotes per `CHECKOUT_REPO_TTL_MS`.
  */
-export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
+export async function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
+  const remotes = await checkoutRemotes(cwd);
   const held = checkoutRepos.get(cwd);
-  if (held && Date.now() - held.at < CHECKOUT_REPO_TTL_MS) return held.url;
+  if (held && held.remotes === remotes && Date.now() - held.at < CHECKOUT_REPO_TTL_MS) {
+    return held.url;
+  }
   for (const [k, v] of checkoutRepos) {
     if (Date.now() - v.at >= CHECKOUT_REPO_TTL_MS) checkoutRepos.delete(k);
   }
   const entry = {
     at: Date.now(),
+    remotes,
     url: execFileAsync('gh', ['repo', 'view', '--json', 'url', '--jq', '.url'], {
       cwd,
       timeout: TIMEOUT_MS,

@@ -6,7 +6,6 @@ import type {
   RelevantPrs,
   TaskPrs,
 } from '@shared/pr';
-import { prOfCheckout } from '@shared/urls';
 import { databaseService } from '@main/db';
 import { telemetryService } from '@main/services/telemetry';
 import { connectionConfigService, getGithubCheckoutRepoUrl } from '@main/services/forge';
@@ -152,14 +151,6 @@ export async function appPrNumbered(
   const { adapter, ctx } = prContextForProject(projectId);
   const [pr] = await adapter.list(ctx, { numbers: [number] });
   return pr ? prInfoOf(pr) : null;
-}
-
-/** The PR a web URL names when it is of task `taskId`'s checkout's
- *  repository (`prOfCheckout`); null for any other. */
-export function appPrOfTaskUrl(taskId: string, url: string): Promise<PrRef | null> {
-  const checkout = appLinkDeps.checkout(taskId);
-  if (!checkout) return Promise.resolve(null);
-  return prOfCheckout(url, checkout.remote, () => appLinkDeps.ghRepoUrl(checkout.cwd));
 }
 
 /** Link to task `taskId` the PRs a finished tool call of its session opened
