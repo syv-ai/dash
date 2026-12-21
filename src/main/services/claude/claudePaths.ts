@@ -10,6 +10,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import { withinGitRepo } from '@main/services/git';
+import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
+import { reportFindings } from '@main/claudeContract/driftReporter';
+import { checkClaudeState } from '@main/claudeContract/internalSchemas';
 
 const execFileAsync = promisify(execFile);
 
@@ -94,16 +97,19 @@ export async function mainRepoRoot(dir: string): Promise<string | null> {
  * Whether the user accepted Claude Code's workspace trust prompt for `root`.
  * Read-only. For a linked worktree Claude Code records the acceptance on the
  * repo's main checkout, which then covers its worktrees; folders above the
- * repo don't count.
+ * repo don't count. A file of another shape is reported as drift and reads
+ * as not trusted.
  */
 export async function isWorkspaceTrusted(root: string): Promise<boolean> {
-  let projects: Record<string, { hasTrustDialogAccepted?: unknown }> | undefined;
+  let state: unknown;
   try {
-    const state: unknown = JSON.parse(await fs.promises.readFile(claudeStateFile(), 'utf8'));
-    projects = (state as { projects?: typeof projects })?.projects;
+    state = JSON.parse(await fs.promises.readFile(claudeStateFile(), 'utf8'));
   } catch {
     return false;
   }
+  reportFindings('claude-state', checkClaudeState(state), claudeVersionFor());
+  const projects = (state as { projects?: Record<string, { hasTrustDialogAccepted?: unknown }> })
+    ?.projects;
   const trusted = (dir: string | null) => !!dir && projects?.[dir]?.hasTrustDialogAccepted === true;
   return trusted(root) || trusted(await mainRepoRoot(root));
 }

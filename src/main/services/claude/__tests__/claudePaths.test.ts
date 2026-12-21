@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,6 +11,8 @@ import {
   isWorkspaceTrusted,
   encodeProjectPath,
 } from '../claudePaths';
+import { installDriftReporter } from '@main/claudeContract/driftReporter';
+import type { DriftReport } from '@main/claudeContract/types';
 
 describe('encodeProjectPath', () => {
   // Real directory names Claude Code 2.1.282 created under ~/.claude/projects.
@@ -110,6 +112,12 @@ describe('claudeConfigDir / claudeProjectDir', () => {
 
 describe('isWorkspaceTrusted', () => {
   const original = process.env.CLAUDE_CONFIG_DIR;
+  const drift: DriftReport[] = [];
+  beforeEach(() => {
+    drift.length = 0;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    installDriftReporter({ dir: null, send: (r) => (drift.push(r), true) });
+  });
   afterEach(() => {
     if (original === undefined) delete process.env.CLAUDE_CONFIG_DIR;
     else process.env.CLAUDE_CONFIG_DIR = original;
@@ -127,6 +135,25 @@ describe('isWorkspaceTrusted', () => {
     expect(await isWorkspaceTrusted('/repo/a')).toBe(true);
     expect(await isWorkspaceTrusted('/repo/b')).toBe(false);
     expect(await isWorkspaceTrusted('/repo/c')).toBe(false);
+    expect(drift).toEqual([]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reports a state file of another shape as drift, and reads its folder as not trusted', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    fs.writeFileSync(
+      path.join(dir, '.claude.json'),
+      JSON.stringify({ projects: { '/repo/a': { hasTrustDialogAccepted: 'yes' } } }),
+    );
+    expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
+    expect(drift).toEqual([
+      expect.objectContaining({
+        source: 'claude-state',
+        kind: 'wrong-type',
+        path: 'projects.*.hasTrustDialogAccepted',
+      }),
+    ]);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -153,12 +180,13 @@ describe('isWorkspaceTrusted', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is false when the state file is missing or unreadable', async () => {
+  it('is false, and reports nothing, when the state file is missing or unreadable', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
     process.env.CLAUDE_CONFIG_DIR = dir;
     expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
     fs.writeFileSync(path.join(dir, '.claude.json'), '{not json');
     expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
+    expect(drift).toEqual([]);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
