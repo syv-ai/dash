@@ -25,6 +25,14 @@ interface Seen {
 
 let seen: Seen[];
 
+/** A route's answer of an HTTP error, with a JSON body as Azure DevOps sends one. */
+class Refused {
+  constructor(
+    readonly status: number,
+    readonly contentType = 'application/json',
+  ) {}
+}
+
 /** Answers each request with the first route its path (past the organization) starts with; 404 otherwise. */
 function serve(routes: Record<string, unknown>) {
   vi.stubGlobal(
@@ -42,6 +50,13 @@ function serve(routes: Record<string, unknown>) {
       });
       const key = Object.keys(routes).find((k) => path.startsWith(k));
       if (key === undefined) return new Response('', { status: 404 });
+      const answer = routes[key];
+      if (answer instanceof Refused) {
+        return new Response('{"message":"refused"}', {
+          status: answer.status,
+          headers: { 'content-type': answer.contentType },
+        });
+      }
       return new Response(JSON.stringify(routes[key]), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -185,21 +200,24 @@ describe('Azure DevOps connection', () => {
 });
 
 describe('getAdoPullRequestChecks', () => {
-  it("reads the PR's policy evaluations and statuses, leaving out what can't be read", async () => {
-    serve({
-      'My%20Proj/_apis/policy/evaluations': {
-        value: [
-          {
-            configuration: {
-              type: { id: 'cbdc66da-9728-4af8-aada-9a5a32e4a226', displayName: 'Status' },
-            },
-            status: 'rejected',
-            context: { buildId: 77 },
-          },
-        ],
+  const evaluations = {
+    value: [
+      {
+        configuration: {
+          type: { id: 'cbdc66da-9728-4af8-aada-9a5a32e4a226', displayName: 'Status' },
+        },
+        status: 'rejected',
+        context: { buildId: 77 },
       },
+    ],
+  };
+
+  it("reads the PR's policy evaluations and statuses", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': evaluations,
+      'My%20Proj/_apis/git/repositories': { value: [] },
     });
-    const checks = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1');
+    const checks = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1', 'whole');
     expect(seen.map((s) => s.path)).toEqual([
       `My%20Proj/_apis/policy/evaluations?artifactId=${encodeURIComponent('vstfs:///CodeReview/CodeReviewId/P1/8')}`,
       'My%20Proj/_apis/git/repositories/my%20repo/pullRequests/8/statuses',
@@ -208,9 +226,95 @@ describe('getAdoPullRequestChecks', () => {
     expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
   });
 
+  const status = {
+    state: 'failed',
+    context: { genre: 'ci', name: 'lint' },
+    targetUrl: 'https://ci',
+  };
+
+  it.each([403, 404])(
+    'reads the statuses alone when the evaluations are refused with a %i',
+    async (refusal) => {
+      serve({
+        'My%20Proj/_apis/policy/evaluations': new Refused(refusal),
+        'My%20Proj/_apis/git/repositories': { value: [status] },
+      });
+      expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).toEqual([
+        { name: 'ci/lint', state: 'failing', url: 'https://ci' },
+      ]);
+    },
+  );
+
+  it("fails when its evaluations can't be read, though its statuses list none", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(500),
+      'My%20Proj/_apis/git/repositories': { value: [] },
+    });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
+  });
+
+  it('fails when the evaluations answer the sign-in page, a refused token, not a refusal of them', async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(403, 'text/html; charset=utf-8'),
+      'My%20Proj/_apis/git/repositories': { value: [status] },
+    });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
+  });
+
+  it('read partially, answers what could be read, whichever part failed', async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(500),
+      'My%20Proj/_apis/git/repositories': { value: [status] },
+    });
+    const lint = { name: 'ci/lint', state: 'failing', url: 'https://ci' };
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'partial')).toEqual([lint]);
+    serve({
+      'My%20Proj/_apis/policy/evaluations': evaluations,
+      'My%20Proj/_apis/git/repositories': new Refused(500),
+    });
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'partial')).toMatchObject([
+      { url: `${PROJECT}/_build/results?buildId=77` },
+    ]);
+  });
+
+  it('fails as a refused token when both reads are refused', async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': new Refused(401),
+      'My%20Proj/_apis/git/repositories': new Refused(401),
+    });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toMatchObject({
+      name: 'AdoRequestError',
+      status: 401,
+    });
+  });
+
+  it("fails as a refused token when one part is refused, over the other's outage", async () => {
+    for (const [evaluated, statused] of [
+      [new Refused(401), new Refused(500)],
+      [new Refused(500), new Refused(401)],
+    ]) {
+      serve({
+        'My%20Proj/_apis/policy/evaluations': evaluated,
+        'My%20Proj/_apis/git/repositories': statused,
+      });
+      await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toMatchObject({
+        status: 401,
+      });
+    }
+  });
+
+  it("fails when its statuses can't be read, even refused, though its evaluations could", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': evaluations,
+      'My%20Proj/_apis/git/repositories': new Refused(403),
+    });
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
+    await expect(getAdoPullRequestChecks(config, 'r', 8, undefined, 'whole')).rejects.toThrow();
+  });
+
   it('asks for no evaluations without the project id', async () => {
     serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
-    await getAdoPullRequestChecks(config, 'r', 8, undefined);
+    await getAdoPullRequestChecks(config, 'r', 8, undefined, 'whole');
     expect(seen.map((s) => s.path)).toEqual([
       'My%20Proj/_apis/git/repositories/r/pullRequests/8/statuses',
     ]);

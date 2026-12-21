@@ -1,7 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type {
-  CiState,
+  ChecksRollup,
   PrCheck,
   PrIssue,
   PrReviewComment,
@@ -196,7 +196,7 @@ function stateFrom(p: Node): PrState {
 }
 
 /** A status check rollup's state as one CI state; null without checks. */
-const ROLLUP_CI: Record<string, CiState> = {
+const ROLLUP_CI: Record<string, ChecksRollup> = {
   SUCCESS: 'passing',
   FAILURE: 'failing',
   ERROR: 'failing',

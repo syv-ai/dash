@@ -33,7 +33,9 @@ import {
   isAdoAuthRefusal,
 } from '@main/services/forge';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import type { FailedCheck } from '@main/services/forge';
+import { connectionNeededFor } from '@shared/forgeConnection';
+import { IpcError } from '@main/utils/errors';
+import type { AdoChecksRead, FailedCheck } from '@main/services/forge';
 import {
   ensureCommits,
   fetchOriginBranch,
@@ -680,6 +682,7 @@ export interface AdoDeps {
     ado: NonNullable<PrContext['ado']>,
     number: number,
     projectId: string | undefined,
+    read: AdoChecksRead,
   ) => Promise<PrCheck[]>;
   /** Put origin's `branch` on its local branch, tracking it (see `fetchOriginBranch`). */
   fetchBranch: (cwd: string, branch: string) => Promise<void>;
@@ -706,8 +709,8 @@ const defaultDeps: AdoDeps = {
         maxBuffer: 32 * 1024 * 1024,
       })
     ).stdout,
-  checks: (ado, number, projectId) =>
-    getAdoPullRequestChecks(ado, ado.repository, number, projectId),
+  checks: (ado, number, projectId, read) =>
+    getAdoPullRequestChecks(ado, ado.repository, number, projectId, read),
   fetchBranch: (cwd, branch) => fetchOriginBranch(cwd, branch),
   fetchForkHead: fetchAdoForkHead,
   diffStat: localDiffStat,
@@ -734,13 +737,28 @@ const repoContext = (ado: NonNullable<PrContext['ado']>): AdoRepoContext => ({
   repository: ado.repository,
 });
 
-/** A listing's request, with ADO refusing the PAT thrown as `AdoUnauthorizedError`:
+/** A listing's (or Fix CI's) read, with ADO refusing the PAT thrown as `AdoUnauthorizedError`:
  *  what the PR views offer to reconnect on. Writes keep `AdoRequestError`
  *  for `adoWriteError`'s scope fix. */
 const listingRead = <T>(read: Promise<T>): Promise<T> =>
   read.catch((err: unknown) => {
     throw adoAuthFailure(err);
   });
+
+/** The credential refused outright: a 401, the sign-in page (a 203 or HTML), or an Azure
+ *  CLI with no login to give. A JSON 403 is not: it is about the one resource read. */
+const credentialRefused = (err: unknown): boolean =>
+  err instanceof AdoRequestError
+    ? err.status === 401 || err.status === 203 || /text\/html/i.test(err.contentType ?? '')
+    : err instanceof IpcError && connectionNeededFor(err.code) !== null;
+
+/** A listing's answer to an open PR's checks that can't be read: `unknown`, so the
+ *  branch's other PRs still show. A refused credential fails the listing instead, as it
+ *  fails the listing's own read (`listingRead`): what the PR views offer to reconnect on. */
+const unreadChecks = (err: unknown): 'unknown' => {
+  if (credentialRefused(err)) throw adoAuthFailure(err);
+  return 'unknown';
+};
 
 const repoPath = (ado: NonNullable<PrContext['ado']>) =>
   `${adoProjectSegment(ado)}/_apis/git/repositories/${encodeURIComponent(ado.repository)}`;
@@ -807,7 +825,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const adoFailedChecks = async (ctx: PrContext, number: number): Promise<FailedCheck[]> => {
     const ado = adoOf(ctx);
     const pr = (await deps.request(ado, prPath(ctx, number))) as RawPr | null;
-    const checks = await deps.checks(ado, number, pr?.repository?.project?.id);
+    const checks = await deps.checks(ado, number, pr?.repository?.project?.id, 'whole');
     return Promise.all(
       checks
         .filter((c) => c.state === 'failing')
@@ -906,7 +924,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     const { id } = latestIteration(iterations);
     const [threads, checks, issues] = await Promise.all([
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
-      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id),
+      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id, 'partial'),
       // Never fails the read: none when ADO won't say.
       workItems(ado, at).catch((): PrIssue[] => []),
     ]);
@@ -928,7 +946,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const at = `${repoPath(ado)}/pullRequests/${id}`;
       const [threads, checks, issues, lines, commits] = await Promise.allSettled([
         deps.request(ado, `${at}/threads`),
-        deps.checks(ado, id, pr.repository?.project?.id),
+        deps.checks(ado, id, pr.repository?.project?.id, 'partial'),
         workItems(ado, at),
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
@@ -980,11 +998,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         list<RawPr>(res).map(async (pr) => {
           const open = pr.status !== 'completed' && pr.status !== 'abandoned';
           const ci = open
-            ? ciOf(
-                await deps
-                  .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id)
-                  .catch(() => []),
-              )
+            ? await deps
+                .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id, 'whole')
+                .then(ciOf, unreadChecks)
             : null;
           return adoBranchPrFrom(pr, repoContext(ado), ci);
         }),
@@ -1012,7 +1028,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       );
     },
 
-    failedChecks: async (ctx, number) => adoFailedChecks(ctx, number),
+    failedChecks: (ctx, number) => listingRead(adoFailedChecks(ctx, number)),
 
     // ADO doesn't match a commit's author to a profile page.
     commitAuthorUrl: async () => null,

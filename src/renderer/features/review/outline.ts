@@ -1,6 +1,6 @@
 import { isPrComment, sortLine } from '@shared/diffComments';
 import { commentPlace } from '@renderer/features/comments';
-import type { CiState, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
+import type { ChecksRollup, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
 import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { FileChange } from '@shared/git';
 import type { TextRange } from '@renderer/lib';
@@ -321,7 +321,7 @@ export function checksSummary(checks: readonly PrCheck[]): string | null {
 /** The checks as one state, as a PR's CI is rolled up: failing if any fails,
  *  else pending if any still runs, else passing (skipped ones pass); null with
  *  no checks. */
-export function checksRollup(checks: readonly Pick<PrCheck, 'state'>[]): CiState | null {
+export function checksRollup(checks: readonly Pick<PrCheck, 'state'>[]): ChecksRollup | null {
   if (checks.length === 0) return null;
   if (checks.some((c) => c.state === 'failing')) return 'failing';
   if (checks.some((c) => c.state === 'pending')) return 'pending';

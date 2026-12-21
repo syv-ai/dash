@@ -29,6 +29,14 @@ const PR_PASSING: PullRequestInfo = {
 
 const PR_FAILING: PullRequestInfo = { ...PR_PASSING, number: 398, title: 'Shell', ci: 'failing' };
 
+const PR_UNREAD: PullRequestInfo = {
+  ...PR_PASSING,
+  number: 405,
+  title: 'Checks',
+  provider: 'ado',
+  ci: 'unknown',
+};
+
 const PR_MERGED: PullRequestInfo = {
   ...PR_PASSING,
   number: 377,
@@ -88,6 +96,8 @@ export function Badges() {
         <PrBadge prs={[PR_FAILING]} allPrs={PRS} size="sm" taskId="gallery" />
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
+        <PrBadge prs={[PR_UNREAD]} />
+        <PrBadge prs={[PR_UNREAD]} variant="icon" />
       </Line>
       {/* Where the PR label and the details' PRs show, for each fix the
           person can make (`BranchPrLabel`): an Azure DevOps project with a

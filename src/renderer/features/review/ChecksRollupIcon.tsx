@@ -1,4 +1,4 @@
-import type { CiState } from '@shared/pr';
+import type { ChecksRollup } from '@shared/pr';
 import { Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import { checkLook } from './prStatus';
@@ -7,7 +7,7 @@ import { ciLabel } from './labels';
 /** A PR's checks rolled up into one solid icon (`checkLook`): a tick when all
  *  pass (or skip), a cross when any fails, an amber pulse while any runs
  *  (Overview's folded Checks band, the PRs view's folded drawers). */
-export function ChecksRollupIcon({ ci }: { ci: CiState }) {
+export function ChecksRollupIcon({ ci }: { ci: ChecksRollup }) {
   const { icon } = checkLook(ci);
   const label = ciLabel(ci);
   return (

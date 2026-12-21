@@ -132,9 +132,14 @@ export const mergeVerb = (state: PrState, you = false): string =>
 
 /** A PR's rolled-up checks, in words. */
 export function ciLabel(ci: CiState): string {
-  return ci === 'failing'
-    ? 'checks failing'
-    : ci === 'pending'
-      ? 'checks running'
-      : 'checks passing';
+  switch (ci) {
+    case 'failing':
+      return 'checks failing';
+    case 'pending':
+      return 'checks running';
+    case 'passing':
+      return 'checks passing';
+    case 'unknown':
+      return "checks couldn't be read";
+  }
 }

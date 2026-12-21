@@ -15,7 +15,7 @@ export {
   searchAdoWorkItems,
   testAdoConnection,
 } from './adoApi';
-export type { AdoAccess } from './adoApi';
+export type { AdoAccess, AdoChecksRead } from './adoApi';
 export { AzSignedOutError, isAdoAuthRefusal } from './adoErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';

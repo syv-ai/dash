@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Wrench } from 'lucide-react';
+import { CircleQuestionMark, Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
@@ -61,9 +61,9 @@ function prTip(pr: PullRequestInfo, isCurrent: boolean, count: number): RichTool
 }
 
 /** The icon's colour: an open PR's red while its checks fail, amber while they
- *  run, else its state's. */
+ *  run, else its state's (checks that couldn't be read leave it to the words). */
 function iconColor(pr: PullRequestInfo): string {
-  if (pr.state === 'open' && pr.ci && pr.ci !== 'passing') return ciText(pr.ci);
+  if (pr.state === 'open' && (pr.ci === 'failing' || pr.ci === 'pending')) return ciText(pr.ci);
   return prStatusText(pr.state);
 }
 
@@ -101,6 +101,15 @@ function StateIcon({
       className={cn('text-inherit', !still && pulse(pr), className)}
       aria-hidden={hidden}
     />
+  );
+}
+
+/** Where no words say it (a row's mark, the header's button, the pill): an open PR's checks
+ *  couldn't be read. A quiet question in ink, as that is no outcome to colour. */
+function UnreadChecksMark({ pr, size }: { pr: PullRequestInfo; size: number }) {
+  if (pr.state !== 'open' || pr.ci !== 'unknown') return null;
+  return (
+    <CircleQuestionMark size={size} strokeWidth={1.8} className="shrink-0 text-ink-3" aria-hidden />
   );
 }
 
@@ -231,8 +240,9 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <RowMarkButton tip={tooltip} label={`PR #${pr.number}`}>
-            <span className={cn('flex', tint)}>
+            <span className={cn('flex items-center gap-0.5', tint)}>
               <StateIcon pr={pr} size={11} still={!isCurrent} />
+              <UnreadChecksMark pr={pr} size={9} />
             </span>
           </RowMarkButton>
         </DropdownMenuTrigger>
@@ -252,8 +262,9 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
               onClick={(e) => e.stopPropagation()}
               aria-label={`PR #${pr.number}`}
             >
-              <span className={cn('flex', tint)}>
+              <span className={cn('flex items-center gap-0.5', tint)}>
                 <StateIcon pr={pr} size={14} still={!isCurrent} />
+                <UnreadChecksMark pr={pr} size={11} />
               </span>
             </Button>
           </DropdownMenuTrigger>
@@ -275,6 +286,7 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, re
               <span className={cn('contents', tint)}>
                 <StateIcon pr={pr} size={iconSize} still={!isCurrent} />
                 PR #{pr.number}
+                <UnreadChecksMark pr={pr} size={iconSize} />
               </span>
             </BadgeButton>
           </DropdownMenuTrigger>
