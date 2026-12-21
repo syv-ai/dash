@@ -9,6 +9,7 @@ import {
 } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
+import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
   actionsJobId,
@@ -285,22 +286,6 @@ function githubComment(raw: RawGqlComment): IssueComment {
     createdAt: raw.createdAt ?? '',
     body: withoutHtmlComments(raw.body ?? ''),
   };
-}
-
-/** `text` without its HTML comments, which GitHub shows as nothing (an issue
- *  template's guidance, a hidden note), so a prompt never carries text the
- *  person couldn't see. An unclosed one hides the rest, as it can on GitHub. */
-function withoutHtmlComments(text: string): string {
-  let kept = '';
-  let from = 0;
-  for (;;) {
-    const open = text.indexOf('<!--', from);
-    if (open === -1) return kept + text.slice(from);
-    kept += text.slice(from, open);
-    const close = text.indexOf('-->', open + 4);
-    if (close === -1) return kept;
-    from = close + 3;
-  }
 }
 
 /** Every PR from `branch`, in any state, with CI status on open ones. */

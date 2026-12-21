@@ -1,4 +1,5 @@
 import TurndownService from 'turndown';
+import { fenceMarker } from './markdownScan';
 
 const turndown = new TurndownService({
   headingStyle: 'atx',
@@ -27,9 +28,6 @@ turndown.addRule('imageAsLink', {
   },
 });
 
-/** A fenced code block's opening or closing fence (CommonMark: up to three spaces in). */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-
 /** Azure DevOps' rich text (a work item's fields, its comments) as Markdown. */
 export function htmlToMarkdown(html: string): string {
   const lines: string[] = [];
@@ -39,7 +37,7 @@ export function htmlToMarkdown(html: string): string {
     .turndown(html)
     .replace(/\u00a0/g, ' ')
     .split('\n')) {
-    const marker = FENCE.exec(line)?.[1];
+    const marker = fenceMarker(line);
     if (fence) {
       // A code block keeps its lines as they are, blank ones too.
       lines.push(line);

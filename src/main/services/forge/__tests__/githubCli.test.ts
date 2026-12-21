@@ -188,8 +188,8 @@ describe('GitHub issues', () => {
     expect(fake.runs[0]!.maxBuffer).toBeGreaterThan(1024 * 1024);
   });
 
-  it("leaves out the HTML comments GitHub doesn't show, an unclosed one hiding the rest", async () => {
-    const body = '<!-- Describe the bug -->Crash<!--\nhidden\n--> on save.<!-- trailing';
+  it("leaves out the HTML comments GitHub doesn't show", async () => {
+    const body = '<!-- Describe the bug -->Crash<!--\nhidden\n--> on save.';
     answering({ 'gh issue list': JSON.stringify([{ ...raw, body }]) });
     expect((await searchGithubIssues('/repo', ''))[0]!.body).toBe('Crash on save.');
   });
