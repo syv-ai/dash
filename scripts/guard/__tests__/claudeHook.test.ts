@@ -184,7 +184,14 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
     expect(runHook(file).status).toBe(0);
   });
 
-  it('passes a file outside src/ without running the check', () => {
+  it('passes a file that is not code without running the check', () => {
     expect(runHook(put('docs/notes.md', '# notes\n')).status).toBe(0);
+  });
+
+  it('passes a code file outside the roots eslint lints', () => {
+    const file = put('heredoc.mjs', 'export const line = /^(\\w+)=\\s*(.*)\\s*$/;\n');
+    const r = runHook(file);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
   });
 });

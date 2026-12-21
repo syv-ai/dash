@@ -1,4 +1,5 @@
-// What the pre-commit check (preCommit.mjs) and `pnpm fix` (fix.mjs) share:
+// What the pre-commit check (preCommit.mjs) and `pnpm fix` (fix.mjs) share,
+// and the agent hook (guard/claude-hook.mjs) for which files eslint takes:
 // which files each tool takes, how to read git's file lists, and how to run a
 // tool without a shell on macOS, Linux and Windows alike.
 
