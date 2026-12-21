@@ -5,7 +5,7 @@ import path from 'path';
 import type { Project, StoredTask } from '@shared/types';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
-// The rows as the database holds them; the lifecycle and the trust record are spies.
+// The rows as the database holds them; the lifecycle is a spy.
 const db = vi.hoisted(() => ({
   project: undefined as Project | undefined,
   task: undefined as StoredTask | undefined,
@@ -15,7 +15,6 @@ const m = vi.hoisted(() => ({
   moveTaskFolder: vi.fn(),
   createTask: vi.fn(async () => ({})),
   updateTask: vi.fn(),
-  recordWorkspaceTrust: vi.fn(async (_dir: string) => {}),
 }));
 vi.mock('@main/db', () => ({
   databaseService: {
@@ -25,7 +24,6 @@ vi.mock('@main/db', () => ({
     moveTaskFolder: m.moveTaskFolder,
   },
 }));
-vi.mock('@main/services/claude', () => ({ recordWorkspaceTrust: m.recordWorkspaceTrust }));
 vi.mock('../taskLifecycle', () => ({ createTask: m.createTask, updateTask: m.updateTask }));
 
 import { ensureOrchestratorTask } from '../orchestratorTask';
@@ -54,10 +52,9 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
 
 describe('ensureOrchestratorTask', () => {
-  it('makes its folder, trusts it, and makes the project and task as any task is made', async () => {
+  it('makes its folder and makes the project and task as any task is made', async () => {
     await ensureOrchestratorTask(userData);
     expect(fs.statSync(folder()).isDirectory()).toBe(true);
-    expect(m.recordWorkspaceTrust).toHaveBeenCalledWith(folder());
     expect(m.saveProject).toHaveBeenCalledWith(
       expect.objectContaining({
         id: ORCHESTRATOR_PROJECT_ID,
@@ -112,12 +109,5 @@ describe('ensureOrchestratorTask', () => {
     db.project = { ...db.project!, isGitRepo: true };
     await ensureOrchestratorTask(userData);
     expect(m.saveProject).toHaveBeenCalledWith(expect.objectContaining({ isGitRepo: false }));
-  });
-
-  it('still makes the rows when the trust record fails', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    m.recordWorkspaceTrust.mockRejectedValueOnce(new Error('EACCES'));
-    await ensureOrchestratorTask(userData);
-    expect(m.createTask).toHaveBeenCalledOnce();
   });
 });
