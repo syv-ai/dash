@@ -1,8 +1,9 @@
-import { trimEnd } from '@shared/trimChars';
 /**
  * Pure helpers for `.git/info/exclude`, the repository-private ignore file,
  * where Dash hides its entries instead of editing the tracked `.gitignore`.
  */
+
+import { trimEnd } from '@shared/trimChars';
 
 /** Entry Dash adds so the main checkout never lists task worktrees as untracked. */
 export const WORKTREES_EXCLUDE_ENTRY = '.claude/worktrees/';

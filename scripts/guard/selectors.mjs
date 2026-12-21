@@ -340,8 +340,7 @@ export const linkDoorRule = (door) => {
  * `platform/only`, the link doors (`links/<door>`), main's
  * `imports/through-alias` (relativeImports.mjs) and eslint-plugin-regexp's
  * `regexp/no-super-linear-backtracking` and `regexp/no-super-linear-move`. The
- * agent hook runs exactly these, on
- * an edit under `src/`, not under `scripts/`.
+ * agent hook runs exactly these, on an edit under `src/`, not under `scripts/`.
  */
 export const GUARDED_PLUGINS = /** @type {const} */ ([
   'guard',
