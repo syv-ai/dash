@@ -19,7 +19,13 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
-export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
+export {
+  claudeConfigDir,
+  claudeProjectDir,
+  isWorkspaceTrusted,
+  mainRepoRoot,
+  recordWorkspaceTrust,
+} from './claudePaths';
 export { messageAddress, messageAddresses, readLiveSessions } from './claudeSessionRegistry';
 export {
   folderTranscripts,

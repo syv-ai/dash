@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,6 +10,7 @@ import {
   claudeUserSettingsFile,
   isWorkspaceTrusted,
   encodeProjectPath,
+  recordWorkspaceTrust,
 } from '../claudePaths';
 
 describe('encodeProjectPath', () => {
@@ -160,5 +161,51 @@ describe('isWorkspaceTrusted', () => {
     fs.writeFileSync(path.join(dir, '.claude.json'), '{not json');
     expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('recordWorkspaceTrust', () => {
+  const original = process.env.CLAUDE_CONFIG_DIR;
+  let dir: string;
+  const stateFile = () => path.join(dir, '.claude.json');
+  const read = () => JSON.parse(fs.readFileSync(stateFile(), 'utf8')) as Record<string, unknown>;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
+    process.env.CLAUDE_CONFIG_DIR = dir;
+  });
+  afterEach(() => {
+    if (original === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = original;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("trusts the folder as Claude Code's prompt would, keeping everything else in the file", async () => {
+    fs.writeFileSync(
+      stateFile(),
+      JSON.stringify({ numStartups: 3, projects: { '/data/dash': { allowedTools: ['x'] } } }),
+      { mode: 0o600 },
+    );
+    await recordWorkspaceTrust('/data/dash');
+    expect(await isWorkspaceTrusted('/data/dash')).toBe(true);
+    expect(read()).toEqual({
+      numStartups: 3,
+      projects: { '/data/dash': { allowedTools: ['x'], hasTrustDialogAccepted: true } },
+    });
+    expect(fs.statSync(stateFile()).mode & 0o777).toBe(0o600);
+  });
+
+  it('leaves a missing or unreadable state file alone: the trust prompt still covers it', async () => {
+    await recordWorkspaceTrust('/data/dash');
+    expect(fs.existsSync(stateFile())).toBe(false);
+    fs.writeFileSync(stateFile(), '{not json');
+    await recordWorkspaceTrust('/data/dash');
+    expect(fs.readFileSync(stateFile(), 'utf8')).toBe('{not json');
+  });
+
+  it('writes nothing for a folder already trusted', async () => {
+    const state = JSON.stringify({ projects: { '/data/dash': { hasTrustDialogAccepted: true } } });
+    fs.writeFileSync(stateFile(), state);
+    await recordWorkspaceTrust('/data/dash');
+    expect(fs.readFileSync(stateFile(), 'utf8')).toBe(state);
   });
 });

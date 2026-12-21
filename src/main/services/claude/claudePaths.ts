@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { withinGitRepo } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
@@ -106,4 +107,33 @@ export async function isWorkspaceTrusted(root: string): Promise<boolean> {
   }
   const trusted = (dir: string | null) => !!dir && projects?.[dir]?.hasTrustDialogAccepted === true;
   return trusted(root) || trusted(await mainRepoRoot(root));
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Record `dir` as trusted, as accepting Claude Code's trust prompt there would
+ * (`projects[dir].hasTrustDialogAccepted`, the alternative Claude Code's own
+ * refusal names). Only for a folder Dash made for itself, never one the person
+ * chose. Read and written in one synchronous step, so a Claude Code process
+ * writing the file meanwhile has the least room to cross it. A missing or
+ * unreadable state file is left alone: the trust prompt still covers the folder.
+ */
+export async function recordWorkspaceTrust(dir: string): Promise<void> {
+  if (await isWorkspaceTrusted(dir)) return;
+  const file = claudeStateFile();
+  let state: unknown;
+  let mode: number;
+  try {
+    mode = fs.statSync(file).mode & 0o777;
+    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return;
+  }
+  if (!isRecord(state)) return;
+  const projects = isRecord(state.projects) ? state.projects : {};
+  const entry = isRecord(projects[dir]) ? projects[dir] : {};
+  projects[dir] = { ...entry, hasTrustDialogAccepted: true };
+  writeFileAtomic(file, JSON.stringify({ ...state, projects }, null, 2), { mode });
 }
