@@ -230,9 +230,10 @@ chord is still in the palette (`>`), and Settings can bind one.
   row.
 - `features/sidebar/taskSwitcher.ts` owns the walk and its recency order.
 - The orchestrator is in no walk or project, so neither Ctrl+Tab nor Next
-  task and Jump to task reach it, and those two are inert while it is open:
-  ⌘⇧O (Ctrl+Alt+O; Ctrl+Shift+O is the file palette's there) opens it
-  (`orchestrator.open`), as its row at the app sidebar's foot does.
+  task and Jump to task reach it, and those two are inert while it is open.
+  Open orchestrator (`orchestrator.open`) has no default chord: its row at
+  the app sidebar's foot, the palette and the app menu open it, and Settings
+  can bind one.
 
 ## The palette
 

@@ -67,7 +67,6 @@ export const sidebarCommands: readonly Command[] = [
     id: 'orchestrator.open',
     label: 'Open orchestrator',
     category: 'Tasks',
-    keys: { darwin: ['Meta+Shift+o'], other: ['Ctrl+Alt+o'] },
     enabled: () => !!projects().orchestrator,
     run: openOrchestrator,
   },
