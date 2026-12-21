@@ -47,9 +47,10 @@ let tokensReady = false;
 let capabilitiesRegistered = false;
 // Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
 let orchestratorAccess = false;
-// On until the renderer pushes it: the orchestrator task is Dash's own, and
-// its session starts only once the person opens it, after that push.
-let orchestratorTaskEnabled = true;
+// Off until the renderer pushes the saved setting at boot too: the
+// orchestrator's session can outlive the last quit, holding its token, and
+// call before the person's choice is known here.
+let orchestratorTaskEnabled = false;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),
  *  so the token file is there when `dashctl` looks again. */

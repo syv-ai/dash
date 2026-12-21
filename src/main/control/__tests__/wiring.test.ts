@@ -1,9 +1,24 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { sessionAccessPort } from '../index';
+import { registry, sessionAccessPort, setOrchestratorTaskEnabled } from '../index';
+import { ORCHESTRATOR_TASK_OFF } from '../scope';
+import { makeTask } from './fixtures';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+
+const orchestratorTask = makeTask({
+  id: ORCHESTRATOR_TASK_ID,
+  projectId: ORCHESTRATOR_PROJECT_ID,
+  dashAccess: true,
+});
+vi.mock('@main/db', () => ({
+  databaseService: {
+    getListedProjects: () => [],
+    getTask: (id: string) => (id === orchestratorTask.id ? orchestratorTask : undefined),
+  },
+}));
 import { dashSessionAccess } from '../taskAccess';
 import { cliDeps } from '../capabilities/appDeps';
 
@@ -28,5 +43,12 @@ describe('control wiring', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("refuses the orchestrator task until the renderer pushes its switch, as it does the outside orchestrator's", () => {
+    const caller = { kind: 'task', taskId: ORCHESTRATOR_TASK_ID } as const;
+    expect(() => registry.listFor(caller)).toThrow(ORCHESTRATOR_TASK_OFF);
+    setOrchestratorTaskEnabled(true);
+    expect(() => registry.listFor(caller)).not.toThrow();
   });
 });
