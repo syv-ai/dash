@@ -3,18 +3,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import * as schema from '../schema';
-
-let raw: Database.Database;
-vi.mock('../client', () => ({
-  getRawDb: () => raw,
-  getDb: () => drizzle(raw, { schema }),
-  initDb: () => drizzle(raw, { schema }),
-}));
-
 import { runMigrations, USER_VERSION } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
+
+let raw: Database.Database;
 
 const ports = { hasGit: () => false };
 let dir: string;
@@ -34,7 +26,7 @@ const columns = (db: Database.Database, table: string) =>
 
 /** Open the app's database as a run that shares it with another build. */
 function start(shared: 'refuse' | 'backup'): void {
-  new DatabaseService().initialize({
+  new DatabaseService({ open: () => raw }).initialize({
     ...ports,
     shared,
     watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },

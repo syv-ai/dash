@@ -1,5 +1,5 @@
 import type { Database, Statement } from 'better-sqlite3';
-import { getRawDb } from '@main/db';
+import { databaseService } from '@main/db';
 import type { PrRef } from '@shared/pr';
 
 /** The PR a task is in review mode for (the sidebar's PR button), until the
@@ -40,8 +40,6 @@ let repo: TaskReviewModesRepo | null = null;
 /** The app's repo over its database. */
 export function taskReviewModesRepo(): TaskReviewModesRepo {
   if (repo) return repo;
-  const db = getRawDb();
-  if (!db) throw new Error('db unavailable');
-  repo = createTaskReviewModesRepo(db);
+  repo = createTaskReviewModesRepo(databaseService.sqlite());
   return repo;
 }

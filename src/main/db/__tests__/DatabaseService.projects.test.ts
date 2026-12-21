@@ -1,13 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import * as schema from '../schema';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 let raw: Database.Database;
-let db: ReturnType<typeof drizzle<typeof schema>>;
-const opened = vi.hoisted(() => vi.fn(() => db));
-vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: opened }));
+const opened = vi.fn(() => raw);
 
 const { calls, memory, presence } = vi.hoisted(() => {
   const calls: string[] = [];
@@ -28,9 +24,8 @@ let database: DatabaseService;
 
 beforeEach(() => {
   raw = new Database(':memory:');
-  db = drizzle(raw, { schema });
   opened.mockClear();
-  database = new DatabaseService();
+  database = new DatabaseService({ open: opened });
   database.initialize({
     hasGit: () => false,
     watches: { syncMemoryWatches: memory, syncGitPresenceWatches: presence },
@@ -90,17 +85,10 @@ describe('DatabaseService keeps the project watches in step with the projects', 
   });
 });
 
-describe('before initialize wires the watches', () => {
-  it('a project change syncs no watch, as the real watches do before they start, and says so once', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const unwired = new DatabaseService();
-    unwired.saveProject({ id: 'p1', name: 'p', path: '/repo' });
-    unwired.deleteProject('p1');
-    expect(memory).not.toHaveBeenCalled();
-    expect(presence).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('projectWatches is not wired'));
-    error.mockRestore();
+describe('before initialize', () => {
+  it('a read throws that the database is not initialized', () => {
+    const unopened = new DatabaseService({ open: opened });
+    expect(() => unopened.getAllProjects()).toThrow('Database not initialized');
   });
 });
 
@@ -172,6 +160,43 @@ describe('DatabaseService.initialize', () => {
     database.saveProject({ id: 'p2', name: 'q', path: '/other' });
     expect(other.syncMemoryWatches).not.toHaveBeenCalled();
     expect(memory).toHaveBeenCalledTimes(1);
+  });
+
+  /** A service whose every open is a new in-memory database. */
+  function ownService() {
+    const open = vi.fn(() => new Database(':memory:'));
+    const service = new DatabaseService({ open });
+    const start = () =>
+      service.initialize({
+        hasGit: () => false,
+        watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+      });
+    start();
+    return { service, open, start, connection: () => open.mock.results.at(-1)!.value };
+  }
+
+  it('opens and migrates each service its own database', () => {
+    const a = ownService();
+    const b = ownService();
+    a.service.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    expect(a.service.getAllProjects().map((p) => p.id)).toEqual(['p1']);
+    expect(b.service.getAllProjects()).toEqual([]);
+    expect(a.open).toHaveBeenCalledTimes(1);
+    expect(b.open).toHaveBeenCalledTimes(1);
+  });
+
+  it("close closes that service's connection only, and initialize then opens a fresh one", () => {
+    const a = ownService();
+    const b = ownService();
+    a.service.saveProject({ id: 'p1', name: 'p', path: '/repo' });
+    const first = a.connection();
+    a.service.close();
+    expect(first.open).toBe(false);
+    expect(() => a.service.getAllProjects()).toThrow('Database not initialized');
+    expect(b.service.getAllProjects()).toEqual([]);
+    a.start();
+    expect(a.open).toHaveBeenCalledTimes(2);
+    expect(a.service.getAllProjects()).toEqual([]);
   });
 });
 

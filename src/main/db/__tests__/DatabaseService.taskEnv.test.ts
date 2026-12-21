@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import * as schema from '../schema';
 
 /* A keychain as safeStorage presents it: a `v10` blob under this machine's
  * key, which another key (another build's or machine's keychain) can't open. */
@@ -32,16 +30,23 @@ vi.mock('electron', () => {
   };
 });
 
-let raw: Database.Database;
-let db: ReturnType<typeof drizzle<typeof schema>>;
-vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
-
 /** `--real-data`: a dev run on the installed app's data. */
 const run = vi.hoisted(() => ({ realData: 'off' }));
 vi.mock('@main/utils/realData', () => ({ realData: () => run.realData }));
 
-import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
+
+let raw: Database.Database;
+
+/** A run of Dash on this test's database: each call is a restart on the same data. */
+function started(): DatabaseService {
+  const database = new DatabaseService({ open: () => raw });
+  database.initialize({
+    hasGit: () => false,
+    watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+  });
+  return database;
+}
 
 const base = { projectId: 'p1', branch: 'b', path: '/repo/wt', name: 't' };
 const column = (id: string) =>
@@ -51,14 +56,12 @@ beforeEach(() => {
   Object.assign(keychain, { available: true, backend: 'gnome_libsecret', key: 0x5a });
   run.realData = 'off';
   raw = new Database(':memory:');
-  db = drizzle(raw, { schema });
-  runMigrations({ hasGit: () => false }, raw);
-  raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+  started().saveProject({ id: 'p1', name: 'p', path: '/repo' });
 });
 
 describe('DatabaseService task env, encrypted with the keychain', () => {
   it('keeps values encrypted under a keychain: the task shows names only, the session start reads them', () => {
-    const database = new DatabaseService();
+    const database = started();
     const t = database.saveTask({ ...base, env: { API_URL: 'https://secret@host' } });
     expect(column(t.id)).not.toContain('secret');
     expect(t.env).toEqual({ API_URL: 'saved' });
@@ -73,9 +76,9 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'linux' });
     try {
-      const t = new DatabaseService().saveTask({ ...base, env: { SEAT: 'lead' } });
+      const t = started().saveTask({ ...base, env: { SEAT: 'lead' } });
       expect(column(t.id)).toContain('lead');
-      expect(new DatabaseService().readTaskEnv(t.id)).toEqual({
+      expect(started().readTaskEnv(t.id)).toEqual({
         env: { SEAT: 'lead' },
         unreadable: [],
       });
@@ -85,9 +88,9 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it('learns at a session start which values another keychain saved, and keeps one it cannot read as it is', () => {
-    const t = new DatabaseService().saveTask({ ...base, env: { SEAT: 'lead', API_URL: 'x' } });
+    const t = started().saveTask({ ...base, env: { SEAT: 'lead', API_URL: 'x' } });
     keychain.key = 0x33;
-    const other = new DatabaseService();
+    const other = started();
     // A list read never decrypts: the blobs read as saved until a start tries them.
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'saved' });
     expect(other.readTaskEnv(t.id).unreadable).toEqual(['SEAT', 'API_URL']);
@@ -96,15 +99,15 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     other.updateTask(t.id, { launchOptions: { env: { SEAT: null, API_URL: 'y' } } });
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'saved' });
     keychain.key = 0x5a;
-    const back = new DatabaseService();
+    const back = started();
     expect(back.readTaskEnv(t.id)).toEqual({ env: { SEAT: 'lead' }, unreadable: ['API_URL'] });
     expect(back.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'unreadable' });
   });
 
   it('shows the vars a session start could not read on every read of the task', () => {
-    const t = new DatabaseService().saveTask({ ...base, env: { SEAT: 'lead' } });
+    const t = started().saveTask({ ...base, env: { SEAT: 'lead' } });
     keychain.key = 0x33;
-    const other = new DatabaseService();
+    const other = started();
     other.setTaskSession(t.id, { jobId: 'j1', sessionId: 's1' });
     other.readTaskEnv(t.id);
     const unreadable = { SEAT: 'unreadable' };
@@ -117,9 +120,9 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it("forgets a task's unreadable vars once it, or its project, is deleted", () => {
-    const t = new DatabaseService().saveTask({ ...base, env: { SEAT: 'lead' } });
+    const t = started().saveTask({ ...base, env: { SEAT: 'lead' } });
     keychain.key = 0x33;
-    const other = new DatabaseService();
+    const other = started();
     other.readTaskEnv(t.id);
     other.deleteTask(t.id);
     expect(other.saveTask({ ...base, id: t.id, env: { SEAT: 'x' } }).env).toEqual({
@@ -135,10 +138,10 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it("refuses every env write on a dev run on the installed app's data, and leaves the row", () => {
-    const t = new DatabaseService().saveTask({ ...base, env: { SEAT: 'lead' } });
+    const t = started().saveTask({ ...base, env: { SEAT: 'lead' } });
     const before = column(t.id);
     run.realData = 'on';
-    const database = new DatabaseService();
+    const database = started();
     const refused = expect.objectContaining({
       code: 'VALIDATION',
       message: expect.stringMatching(/Change them in the installed Dash\.$/),
@@ -157,7 +160,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it('reads a value stored before encryption as saved and in plain text', () => {
-    const database = new DatabaseService();
+    const database = started();
     const t = database.saveTask(base);
     raw.prepare('UPDATE tasks SET env = ? WHERE id = ?').run('{"SEAT":"lead"}', t.id);
     expect(database.getTask(t.id)?.env).toEqual({ SEAT: 'saved' });
@@ -165,7 +168,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it('applies a change naming every var: a value replaces, null keeps, a var left out goes', () => {
-    const database = new DatabaseService();
+    const database = started();
     const t = database.saveTask({ ...base, env: { A: '1', B: '2', C: '3' } });
     database.updateTask(t.id, { launchOptions: { env: { A: null, B: 'two' } } });
     expect(database.readTaskEnv(t.id).env).toEqual({ A: '1', B: 'two' });
@@ -175,7 +178,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   });
 
   it('refuses to keep a value the task has no saved var for', () => {
-    const database = new DatabaseService();
+    const database = started();
     const t = database.saveTask({ ...base, env: { A: '1' } });
     expect(() => database.updateTask(t.id, { launchOptions: { env: { B: null } } })).toThrow(
       expect.objectContaining({ message: 'B has no saved value to keep.', code: 'VALIDATION' }),
@@ -191,7 +194,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     };
 
     it('encrypts plain values and leaves an encrypted row as it is', () => {
-      const database = new DatabaseService();
+      const database = started();
       const legacy = plainRow(database, '{"SEAT":"lead"}');
       const marked = plainRow(database, '{"NOTE":{"plain":"hi"}}');
       const sealed = database.saveTask({ ...base, path: '/repo/s', env: { A: '1' } }).id;
@@ -205,7 +208,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     });
 
     it("goes on past a row it can't encrypt", () => {
-      const database = new DatabaseService();
+      const database = started();
       const failing = plainRow(database, '{"A":"boom"}');
       const next = plainRow(database, '{"B":"fine"}');
       vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -215,7 +218,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     });
 
     it('changes nothing without a keychain, or when told to skip', () => {
-      const database = new DatabaseService();
+      const database = started();
       const id = plainRow(database, '{"SEAT":"lead"}');
       database.sealPlainTaskEnvs({ skip: true });
       keychain.available = false;

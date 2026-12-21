@@ -20,24 +20,6 @@ const TASKS = [
   { id: 'plain-c', path: '/plain' },
 ];
 
-// `where(eq(column, value))` → the tasks whose path or id is `value`.
-vi.mock('drizzle-orm', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('drizzle-orm')>()),
-  eq: (_column: unknown, value: unknown) => ({ value }),
-}));
-vi.mock('@main/db/client', () => ({
-  getDb: () => ({
-    select: () => ({
-      from: () => ({
-        where: ({ value }: { value: string }) => ({
-          get: () => TASKS.find((t) => t.path === value || t.id === value),
-          all: () => TASKS.filter((t) => t.path === value || t.id === value),
-        }),
-      }),
-    }),
-  }),
-}));
-
 import { hookServer } from '../HookServer';
 import { noopHookPorts } from '../hookPorts';
 import { contextUsageService } from '../ContextUsageService';

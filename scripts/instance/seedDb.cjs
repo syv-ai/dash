@@ -15,7 +15,6 @@ app.dock?.hide();
 app.setPath('userData', plan.userData);
 
 const { databaseService } = requireMain('db/DatabaseService.js');
-const { getRawDb } = requireMain('db/client.js');
 const { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } = requireMain('../shared/orchestrator.js');
 
 /** Dash's orchestrator, bound to the plan's job for it. */
@@ -53,7 +52,7 @@ try {
     databaseService.setTaskSession(task.id, { jobId, sessionId });
   }
   if (plan.orchestrator) seedOrchestrator(plan.orchestrator);
-  getRawDb()?.close();
+  databaseService.close();
   app.exit(0);
 } catch (error) {
   console.error('seedDb:', error);

@@ -39,7 +39,7 @@ const mainSide = vi.hoisted(() => ({
   db: null as unknown,
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
 }));
-vi.mock('@main/db/client', () => ({ getRawDb: () => mainSide.db }));
+vi.mock('@main/db/appDatabase', () => ({ openAppDatabase: () => mainSide.db }));
 vi.mock('electron', () => ({
   ipcMain: {
     handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) =>
@@ -47,7 +47,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { runMigrations } from '@main/db';
+import { databaseService } from '@main/db';
 import { registerDiffCommentsIpc } from '@main/ipc/diffCommentsIpc';
 import { diffCommentsRepo } from '@main/services/comments';
 
@@ -1205,15 +1205,17 @@ const MS_PER_STEP = 2;
 
 describe('diff comment positions, over random sessions', () => {
   beforeAll(() => {
-    const db = new Database(':memory:');
-    mainSide.db = db;
-    runMigrations({ hasGit: () => false }, db);
+    mainSide.db = new Database(':memory:');
+    databaseService.initialize({
+      hasGit: () => false,
+      watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+    });
     registerDiffCommentsIpc();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   });
   afterAll(() => {
     vi.useRealTimers();
-    (mainSide.db as Database.Database).close();
+    databaseService.close();
   });
 
   it(

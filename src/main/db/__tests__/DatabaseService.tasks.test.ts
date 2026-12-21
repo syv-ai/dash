@@ -1,23 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import * as schema from '../schema';
-
-let raw: Database.Database;
-let db: ReturnType<typeof drizzle<typeof schema>>;
-vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
-
-import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
-
-let database: DatabaseService;
 import { FolderOccupiedError } from '../FolderOccupiedError';
 
+let raw: Database.Database;
+let database: DatabaseService;
+
 beforeEach(() => {
-  database = new DatabaseService();
   raw = new Database(':memory:');
-  db = drizzle(raw, { schema });
-  runMigrations({ hasGit: () => false }, raw);
+  database = new DatabaseService({ open: () => raw });
+  database.initialize({
+    hasGit: () => false,
+    watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+  });
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 });
 

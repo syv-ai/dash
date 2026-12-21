@@ -1,5 +1,5 @@
 import type { Database, Statement } from 'better-sqlite3';
-import { getRawDb } from '@main/db';
+import { databaseService } from '@main/db';
 import type { PrRef, PullRequestInfo, PullRequestState } from '@shared/pr';
 
 /** A linked PR as last read from its forge. */
@@ -96,8 +96,6 @@ let repo: TaskPrsRepo | null = null;
 /** The app's repo over its database. */
 export function taskPrsRepo(): TaskPrsRepo {
   if (repo) return repo;
-  const db = getRawDb();
-  if (!db) throw new Error('db unavailable');
-  repo = createTaskPrsRepo(db);
+  repo = createTaskPrsRepo(databaseService.sqlite());
   return repo;
 }
