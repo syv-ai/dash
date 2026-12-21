@@ -1,9 +1,7 @@
-import {
-  ADO_CLOSED_STATES,
-  type AzureDevOpsWorkItem,
-  type AzureDevOpsWorkItemRef,
-} from '@shared/ado';
+import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
+import type { IssueComment, IssueDetail, IssueSummary } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
+import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
 import {
   AzCliMissingError,
@@ -13,10 +11,14 @@ import {
 } from './adoErrors';
 import { azToken, forgetAzAnswer, forgetAzAnswers } from './azCli';
 import { forgetMissingTenants, orgTenant } from './adoTenant';
+import { htmlToMarkdown } from './htmlToMarkdown';
 import { adoChecks } from './prRelevance';
 
 const TIMEOUT_MS = 15_000;
 const API_VERSION = '7.1';
+
+/** The states that end a work item in Azure DevOps' default processes; any other is open. */
+const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
 
 /** How Dash signs its requests to Azure DevOps: the PAT the person saved for
  *  the project, or a token from the Azure CLI's login, asked per request. */
@@ -251,8 +253,70 @@ function wiqlString(text: string): string {
 
 export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<AzureDevOpsWorkItem> {
   const items = await getWorkItemsByIds(config, [id], { expand: true });
-  if (items.length === 0) throw new Error(`Work item ${id} not found`);
+  if (items.length === 0) throw new IpcError(`Work item ${id} not found`, 'NOT_FOUND');
   return items[0]!;
+}
+
+/** How many of a work item's comments a detail carries: the newest. */
+const COMMENTS_SHOWN = 50;
+
+/** A work item as a list shows it. */
+export function adoIssueSummary(wi: AzureDevOpsWorkItem): IssueSummary {
+  return {
+    provider: 'ado',
+    id: wi.id,
+    title: wi.title,
+    url: wi.url,
+    open: !ADO_CLOSED_STATES.includes(wi.state),
+    state: wi.state,
+    kind: wi.type || undefined,
+    labels: wi.tags ?? [],
+    assignees: wi.assignedTo ? [wi.assignedTo] : [],
+  };
+}
+
+/** A work item with its text in Markdown and its newest comments, oldest first. */
+export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promise<IssueDetail> {
+  const [wi, page] = await Promise.all([
+    getAdoWorkItem(config, id),
+    adoRequest(
+      config,
+      `${adoProjectSegment(config)}/_apis/wit/workItems/${id}/comments?$top=${COMMENTS_SHOWN}&order=desc`,
+      // Work item comments exist only as a preview API.
+      { apiVersion: `${API_VERSION}-preview.4` },
+    ) as Promise<RawCommentPage | null>,
+  ]);
+  const raw = page?.comments ?? [];
+  const sections = [
+    { heading: 'Repro steps', body: htmlToMarkdown(wi.reproSteps ?? '') },
+    { heading: 'Acceptance criteria', body: htmlToMarkdown(wi.acceptanceCriteria ?? '') },
+  ].filter((section) => section.body);
+  return {
+    ...adoIssueSummary(wi),
+    body: htmlToMarkdown(wi.description ?? ''),
+    sections,
+    comments: raw
+      .filter((c) => !c.isDeleted)
+      .map(
+        (c): IssueComment => ({
+          author: c.createdBy?.displayName ?? '',
+          createdAt: c.createdDate ?? '',
+          body: htmlToMarkdown(c.text ?? ''),
+        }),
+      )
+      .reverse(),
+    earlierComments: Math.max(0, (page?.totalCount ?? raw.length) - raw.length),
+  };
+}
+
+interface RawCommentPage {
+  totalCount?: number;
+  comments?: Array<{
+    text?: string;
+    createdBy?: { displayName?: string };
+    createdDate?: string;
+    isDeleted?: boolean;
+  }>;
 }
 
 /** A PR's checks (see adoChecks) from its policy evaluations and statuses; what can't be read is left out. */
@@ -443,6 +507,7 @@ function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
       : undefined,
     description: fields['System.Description'] as string | undefined,
     acceptanceCriteria: fields['Microsoft.VSTS.Common.AcceptanceCriteria'] as string | undefined,
+    reproSteps: fields['Microsoft.VSTS.TCM.ReproSteps'] as string | undefined,
   };
 }
 

@@ -6,9 +6,6 @@ export interface AzureDevOpsWorkItemRef {
   url: string;
 }
 
-/** The states that end a work item in Azure DevOps' default processes; any other is open. */
-export const ADO_CLOSED_STATES = ['Closed', 'Removed', 'Done'] as const;
-
 export interface AzureDevOpsWorkItem {
   id: number;
   title: string;
@@ -19,6 +16,8 @@ export interface AzureDevOpsWorkItem {
   tags?: string[];
   description?: string;
   acceptanceCriteria?: string;
+  /** A Bug's text in the Agile and CMMI processes, which leave its description empty. */
+  reproSteps?: string;
   parents?: AzureDevOpsWorkItemRef[];
 }
 

@@ -5,12 +5,14 @@ import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
   getGithubIssue,
+  getGithubIssueDetail,
   getGithubPullRequestsFrom,
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
   linkGithubBranch,
   listGithubPullRequests,
+  githubIssueSummary,
   postGithubBranchComment,
   searchGithubIssues,
 } from '../githubCli';
@@ -187,6 +189,51 @@ describe('GitHub issues', () => {
   it('reads one issue by its number', async () => {
     answering({ 'gh issue view 7': JSON.stringify(raw) });
     expect(await getGithubIssue('/repo', 7)).toEqual(mapped);
+  });
+
+  it('lists an issue with its state worded as GitHub shows it', () => {
+    expect(githubIssueSummary(mapped)).toEqual({
+      provider: 'github',
+      id: 7,
+      title: 'Bug',
+      url: 'https://github.com/o/r/issues/7',
+      open: true,
+      state: 'Open',
+      labels: ['bug', 'p1'],
+      assignees: ['ada'],
+    });
+    expect(githubIssueSummary({ ...mapped, state: 'CLOSED' })).toMatchObject({
+      open: false,
+      state: 'Closed',
+    });
+  });
+
+  it('reads an issue with its newest fifty comments, oldest first, counting the rest', async () => {
+    const comments = Array.from({ length: 52 }, (_, i) => ({
+      author: { login: `u${i}` },
+      body: `c${i}`,
+      createdAt: `2026-12-01T00:00:${String(i).padStart(2, '0')}Z`,
+    }));
+    answering({ 'gh issue view 7': JSON.stringify({ ...raw, comments }) });
+    const detail = await getGithubIssueDetail('/repo', 7);
+    expect(runArgs()).toEqual([
+      [
+        'gh',
+        'issue',
+        'view',
+        '7',
+        '--json',
+        'number,title,labels,state,body,url,assignees,comments',
+      ],
+    ]);
+    expect(detail).toMatchObject({ id: 7, body: 'b', sections: [], earlierComments: 2 });
+    expect(detail.comments).toHaveLength(50);
+    expect(detail.comments[0]).toEqual({
+      author: 'u2',
+      body: 'c2',
+      createdAt: '2026-12-01T00:00:02Z',
+    });
+    expect(detail.comments.at(-1)!.author).toBe('u51');
   });
 
   it('comments the branch on an issue, saying whether Dash made it', async () => {

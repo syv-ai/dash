@@ -8,7 +8,6 @@ export {
   getAdoTenant,
   forgetAdoCliAnswers,
   getAdoPullRequestChecks,
-  getAdoWorkItem,
   getMyAdoId,
   hasAdoCredential,
   postAdoBranchComment,
@@ -23,13 +22,19 @@ export { adoAuthFailure, AdoTokenUnreadableError, githubCliFailure } from './for
 /** @internal Test seam: review's tests tell which refusal a listing read became. */
 export { AdoUnauthorizedError, GithubCliMissingError, GithubSignedOutError } from './forgeErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
+export {
+  getIssue,
+  getLinkedAdoWorkItem,
+  getLinkedGithubIssue,
+  getLinkedIssue,
+  listIssues,
+} from './issues';
 export type { FailedCheck } from './ciReport';
 export { connectionConfigService } from './ConnectionConfigService';
 export {
   checkGithubAvailableAfresh,
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
-  getGithubIssue,
   getGithubPullRequestsFrom,
   getGithubCliStatus,
   getGithubCommitAuthorUrl,

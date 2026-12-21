@@ -169,6 +169,7 @@ const DOMAINS = [
   'events',
   'git',
   'github',
+  'issue',
   'links',
   'lsp',
   'memory',
@@ -256,7 +257,7 @@ const rendererSource = (): string =>
 
 // Channels the renderer never names today. Listed, not ignored: a new
 // one has to be added here on purpose.
-const UNUSED: string[] = [];
+const UNUSED: string[] = ['issue:get', 'issue:link', 'issue:list'];
 
 const sorted = (s: Set<string>) => [...s].sort();
 
@@ -442,6 +443,9 @@ describe('IPC channel set', () => {
           "git:remoteBranchExists",
           "github:checkAvailable",
           "github:searchIssues",
+          "issue:get",
+          "issue:link",
+          "issue:list",
           "links:confirm",
           "links:open",
           "lsp:open",

@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
+import type { IssueComment, IssueDetail, IssueSummary } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -22,6 +23,12 @@ import {
 const execFileAsync = promisify(execFile);
 
 const TIMEOUT_MS = 15_000;
+
+/** What gh's issue reads ask for (`mapIssue`'s fields). */
+const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
+
+/** How many of an issue's comments a detail carries: the newest. */
+const COMMENTS_SHOWN = 50;
 
 /** Whether `gh` can act for the person (see `getGithubCliStatus`). */
 export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
@@ -108,7 +115,7 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
   if (query.trim()) {
     args.push('--search', query);
   }
-  args.push('--json', 'number,title,labels,state,body,url,assignees', '--limit', '20');
+  args.push('--json', ISSUE_FIELDS, '--limit', '20');
 
   const { stdout } = await execFileAsync('gh', args, {
     cwd,
@@ -123,11 +130,54 @@ export async function searchGithubIssues(cwd: string, query: string): Promise<Gi
 export async function getGithubIssue(cwd: string, number: number): Promise<GithubIssue> {
   const { stdout } = await execFileAsync(
     'gh',
-    ['issue', 'view', String(number), '--json', 'number,title,labels,state,body,url,assignees'],
+    ['issue', 'view', String(number), '--json', ISSUE_FIELDS],
     { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
 
   return mapIssue(JSON.parse(stdout));
+}
+
+/** An issue as a list shows it. */
+export function githubIssueSummary(issue: GithubIssue): IssueSummary {
+  const state = issue.state.toLowerCase();
+  return {
+    provider: 'github',
+    id: issue.number,
+    title: issue.title,
+    url: issue.url,
+    open: state === 'open',
+    state: state.charAt(0).toUpperCase() + state.slice(1),
+    labels: issue.labels,
+    assignees: issue.assignees ?? [],
+  };
+}
+
+/** An issue with its body and newest comments, oldest first. */
+export async function getGithubIssueDetail(cwd: string, number: number): Promise<IssueDetail> {
+  const { stdout } = await execFileAsync(
+    'gh',
+    ['issue', 'view', String(number), '--json', `${ISSUE_FIELDS},comments`],
+    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
+  );
+  const raw = JSON.parse(stdout) as Record<string, unknown>;
+  const issue = mapIssue(raw);
+  const comments = Array.isArray(raw.comments) ? raw.comments.map(githubComment) : [];
+  const shown = comments.slice(-COMMENTS_SHOWN);
+  return {
+    ...githubIssueSummary(issue),
+    body: issue.body ?? '',
+    sections: [],
+    comments: shown,
+    earlierComments: comments.length - shown.length,
+  };
+}
+
+function githubComment(raw: {
+  author?: { login?: string };
+  createdAt?: string;
+  body?: string;
+}): IssueComment {
+  return { author: raw.author?.login ?? '', createdAt: raw.createdAt ?? '', body: raw.body ?? '' };
 }
 
 /** Every PR from `branch`, in any state, with CI status on open ones. */

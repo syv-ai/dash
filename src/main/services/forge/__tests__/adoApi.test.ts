@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  adoIssueSummary,
   getAdoPullRequestChecks,
   getAdoWorkItem,
+  getAdoWorkItemDetail,
   hasAdoCredential,
   postAdoBranchComment,
   searchAdoWorkItems,
@@ -133,6 +135,85 @@ describe('Azure DevOps work items', () => {
     });
     expect((await getAdoWorkItem(config, 3)).title).toBe('One');
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
+  });
+
+  it('lists a work item as open unless its state ends it', () => {
+    const wi = { id: 3, title: 'T', state: 'Active', type: 'Bug', url: 'u', assignedTo: 'Ada' };
+    expect(adoIssueSummary({ ...wi, tags: ['x'] })).toEqual({
+      provider: 'ado',
+      id: 3,
+      title: 'T',
+      url: 'u',
+      open: true,
+      state: 'Active',
+      kind: 'Bug',
+      labels: ['x'],
+      assignees: ['Ada'],
+    });
+    for (const state of ['Closed', 'Removed', 'Done']) {
+      expect(adoIssueSummary({ ...wi, state }).open).toBe(false);
+    }
+  });
+
+  it('reads a work item with its text in Markdown and its newest comments, oldest first', async () => {
+    const item = workItem(3, 'One');
+    Object.assign(item.fields, {
+      'System.Description': '<div>Why</div><div><br></div><div>It &amp; it</div>',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<ul><li>works</li></ul>',
+      'Microsoft.VSTS.TCM.ReproSteps': '',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/3/comments': {
+        totalCount: 53,
+        count: 3,
+        comments: [
+          { text: '<p>newest</p>', createdBy: { displayName: 'Bo' }, createdDate: '2026-12-03' },
+          {
+            text: 'gone',
+            createdBy: { displayName: 'Cy' },
+            createdDate: '2026-12-02',
+            isDeleted: true,
+          },
+          { text: '<b>older</b>', createdBy: { displayName: 'Ada' }, createdDate: '2026-12-01' },
+        ],
+      },
+    });
+    const detail = await getAdoWorkItemDetail(config, 3);
+    expect(detail).toMatchObject({
+      provider: 'ado',
+      id: 3,
+      kind: 'Task',
+      body: 'Why\n\nIt & it',
+      sections: [{ heading: 'Acceptance criteria', body: '-   works' }],
+      comments: [
+        { author: 'Ada', createdAt: '2026-12-01', body: '**older**' },
+        { author: 'Bo', createdAt: '2026-12-03', body: 'newest' },
+      ],
+      earlierComments: 50,
+    });
+    const comments = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((url) => url.includes('/comments'));
+    expect(comments).toBe(
+      `${PROJECT}/_apis/wit/workItems/3/comments?$top=50&order=desc&api-version=7.1-preview.4`,
+    );
+  });
+
+  it("gives a Bug's repro steps as a section", async () => {
+    const item = workItem(4, 'Crash');
+    Object.assign(item.fields, { 'Microsoft.VSTS.TCM.ReproSteps': '<div>Click it</div>' });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=4&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/4/comments': { totalCount: 0, comments: [] },
+    });
+    expect(await getAdoWorkItemDetail(config, 4)).toMatchObject({
+      body: '',
+      sections: [{ heading: 'Repro steps', body: 'Click it' }],
+      comments: [],
+      earlierComments: 0,
+    });
   });
 
   it("comments the branch in the item's history as a JSON patch", async () => {
