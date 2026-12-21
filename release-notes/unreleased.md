@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Projects:** Renaming a project no longer undoes a git repository Dash just found in its folder. Nothing to do.
+- **Projects:** Setting up git from New task no longer undoes a rename made in Settings while the dialog was open. Nothing to do.

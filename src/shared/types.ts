@@ -17,6 +17,14 @@ export interface Project {
   updatedAt: string;
 }
 
+/**
+ * What `project:save` takes: a new project (no `id`) needs its name and path;
+ * an update by `id` carries only what it changes, so it never writes back a
+ * field another writer changed since the caller read it.
+ */
+export type ProjectInput = Omit<Partial<Project>, 'id'> &
+  ({ id?: undefined; name: string; path: string } | { id: string });
+
 export interface LinkedGithubIssue {
   provider: 'github';
   id: number;

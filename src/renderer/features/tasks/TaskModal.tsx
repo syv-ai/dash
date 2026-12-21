@@ -77,7 +77,6 @@ interface TaskModalProps {
   taskDefaults?: TaskModalDefaults | null;
   onClose: () => void;
   onCreate: (options: CreateTaskOptions) => Promise<boolean>;
-  onGitInit?: () => void;
 }
 
 export function TaskModal({ onClose, ...body }: TaskModalProps) {
@@ -127,7 +126,6 @@ function TaskModalBody({
   defaultRef,
   taskDefaults,
   onCreate,
-  onGitInit,
 }: TaskModalBodyProps) {
   const close = useModalClose();
   const [gitReady, setGitReady] = useState(isGitRepo);
@@ -232,7 +230,6 @@ function TaskModalBody({
       await initGitRepo(projectPath);
       setGitReady(true);
       dispatch({ type: 'gitInitialized' });
-      onGitInit?.();
     } catch (err) {
       // The button stays; a second press tries again.
       toast.error(errorText(err, 'git init failed'));

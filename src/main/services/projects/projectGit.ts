@@ -14,8 +14,9 @@ async function redetectProjectGit(projectId: string): Promise<void> {
   const isGitRepo = hasGit(project.path);
   if (isGitRepo === project.isGitRepo) return;
   const detected = isGitRepo ? await detectRepo(project.path) : null;
+  // Only the git fields: a rename while `detectRepo` ran must stay.
   databaseService.saveProject({
-    ...project,
+    id: projectId,
     isGitRepo,
     gitRemote: detected?.remote ?? null,
     gitBranch: detected?.branch ?? null,

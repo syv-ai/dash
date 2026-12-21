@@ -10,9 +10,12 @@ import { MAX_DIFF_COMMENT_MOVES } from '../../../diffComments';
 import { permissionModeSchema } from '../../../schemas/task';
 
 describe('domain schemas', () => {
-  it('projectInputSchema requires name and path', () => {
+  it('projectInputSchema requires name and path of a new project only', () => {
     expect(projectInputSchema.safeParse({ name: 'p', path: '/p' }).success).toBe(true);
     expect(projectInputSchema.safeParse({ name: 'p' }).success).toBe(false);
+    expect(projectInputSchema.safeParse({ path: '/p' }).success).toBe(false);
+    expect(projectInputSchema.safeParse({ id: 'p1', name: 'q' }).success).toBe(true);
+    expect(projectInputSchema.safeParse({ id: 'p1', isGitRepo: true }).success).toBe(true);
   });
 
   it('projectInputSchema passes through unknown keys (no silent drop)', () => {

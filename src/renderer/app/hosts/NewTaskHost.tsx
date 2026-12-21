@@ -1,7 +1,6 @@
 import type { CreateTaskOptions } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
 import { TaskModal } from '@renderer/features/tasks/views';
-import { refreshProjectGit } from '@renderer/features/projects';
 import { useReviewModes } from '@renderer/features/review';
 import { useResource } from '@renderer/platform';
 import { adoConfigured, ghLogin, knownBranches, useProjects } from '@renderer/state/projects';
@@ -59,9 +58,6 @@ function NewTask({ projectId }: { projectId: string | null }) {
       taskDefaults={defaults}
       onClose={() => setOpen(false)}
       onCreate={create}
-      onGitInit={() => {
-        if (project) void refreshProjectGit(project);
-      }}
     />
   );
 }

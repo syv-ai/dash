@@ -7,7 +7,7 @@ import {
 } from '../../schemas/task';
 import { MAX_DIFF_COMMENT_MOVES, type DiffCommentInput } from '../../diffComments';
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../search';
-import type { CreateTaskInput, Project } from '../../types';
+import type { CreateTaskInput, ProjectInput } from '../../types';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
@@ -36,20 +36,22 @@ const linkedItemSchema = z.discriminatedUnion('provider', [
   }),
 ]);
 
-type ProjectInput = Partial<Project> & { name: string; path: string };
-
-/** `project:save`. */
-export const projectInputSchema: z.ZodType<ProjectInput, ProjectInput> = z.looseObject({
-  id: z.string().optional(),
-  name: z.string(),
-  path: z.string(),
-  isGitRepo: z.boolean().optional(),
-  gitRemote: z.string().nullable().optional(),
-  gitBranch: z.string().nullable().optional(),
-  baseRef: z.string().nullable().optional(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-});
+/** `project:save`. The refinement makes it a `ProjectInput`, which zod can't infer from it. */
+export const projectInputSchema = z
+  .looseObject({
+    id: z.string().optional(),
+    name: z.string().optional(),
+    path: z.string().optional(),
+    isGitRepo: z.boolean().optional(),
+    gitRemote: z.string().nullable().optional(),
+    gitBranch: z.string().nullable().optional(),
+    baseRef: z.string().nullable().optional(),
+    createdAt: z.string().optional(),
+    updatedAt: z.string().optional(),
+  })
+  .refine((p) => p.id !== undefined || (p.name !== undefined && p.path !== undefined), {
+    message: 'A new project needs a name and a path',
+  }) as z.ZodType<ProjectInput, ProjectInput>;
 
 const createTaskCommon = {
   projectId: z.string(),
