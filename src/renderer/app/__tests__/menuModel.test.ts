@@ -86,6 +86,7 @@ describe('menuModel', () => {
         'view.changes',
         'view.history',
         'view.agent',
+        'view.issues',
         'view.prs',
         '-',
         'task.next',

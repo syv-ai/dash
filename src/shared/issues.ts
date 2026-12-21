@@ -54,7 +54,6 @@ const PROMPT_CONTEXT_MAX_CHARS = 16_000;
  * assignees, its URL, body, sections and comments. Over `maxChars`, whole
  * comments go first, oldest first, then the body is cut; a closing line then
  * says where the full text is, as it does when the forge held back older comments.
- * @public
  */
 export function issuePromptContext(
   detail: IssueDetail,

@@ -6,6 +6,7 @@ import {
   prsTabShown,
   useReviewModes,
 } from '@renderer/features/review';
+import { selectIssueKind } from '@renderer/features/issues';
 import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
@@ -105,14 +106,17 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
     );
 
     // ── PRs is normal mode's view while the branch has PRs from or into
-    // it, History and PRs while the folder has git: once that goes, the view
-    // leaves for Files. ──
+    // it, Issues while the project's remote is on a forge whose items a task
+    // links, History, Issues and PRs while the folder has git: once that
+    // goes, the view leaves for Files. ──
     const keepAvailable = () => {
       const task = activeTask();
       const { taskId, view } = useTaskSidebar.getState();
       if (!task || task.id !== taskId) return;
+      const projects = useProjects.getState();
       const available = {
-        git: selectProjectHasGit(useProjects.getState(), task.projectId),
+        git: selectProjectHasGit(projects, task.projectId),
+        issues: selectIssueKind(projects, task.projectId) !== null,
         prs: prsTabShown(heldRelevant(task.id)),
       };
       if (sidebarViewAvailable(view, available) !== view) taskSidebar.show('files');

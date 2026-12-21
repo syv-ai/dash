@@ -52,6 +52,8 @@ const FEATURE_TIERS = [
   ['git'],
   ['review'],
   ['tasks'],
+  // A task's issues: its prompt (terminal), its forge's sign-in offers (review).
+  ['issues'],
   ['projects'],
   ['inspector', 'sidebar', 'notifications', 'settings'],
   // ⌘K: finds the sidebar's tasks, every feature's commands and the editor's files.

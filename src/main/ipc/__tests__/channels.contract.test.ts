@@ -257,7 +257,7 @@ const rendererSource = (): string =>
 
 // Channels the renderer never names today. Listed, not ignored: a new
 // one has to be added here on purpose.
-const UNUSED: string[] = ['issue:get', 'issue:link', 'issue:list'];
+const UNUSED: string[] = [];
 
 const sorted = (s: Set<string>) => [...s].sort();
 

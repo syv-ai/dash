@@ -2,8 +2,10 @@
  * What the view switch does to the task sidebar's states (see CLAUDE.md).
  *
  * Normal mode's views are Files, History and Agent (spec Revision 5; Agent,
- * the session's scratchpad and the project's memory, `agentTab`), and
- * PRs while the branch has PRs from or into it (`prsTabShown`). Files
+ * the session's scratchpad and the project's memory, `agentTab`), Issues
+ * (Work items on Azure DevOps) on a forge whose items a task links
+ * (`selectIssueKind`), and PRs while the branch has PRs from or into it
+ * (`prsTabShown`). Files
  * is one tree scoped by its "All files" switch (`filesScope`): the
  * changes (Staged / Unstaged, the commit footer) or the whole repo with them.
  * A plain folder's task (no git) has Files, on all files alone, and Agent
@@ -18,9 +20,9 @@
 import { treeOrder } from '@renderer/features/files';
 import type { ReviewLanding } from '@renderer/features/review';
 
-/** The view switch's views: normal mode's Files, History, Agent and PRs;
- *  review mode's Overview, Files, Threads and History. */
-export type TabView = 'overview' | 'files' | 'threads' | 'history' | 'agent' | 'prs';
+/** The view switch's views: normal mode's Files, History, Agent, Issues and
+ *  PRs; review mode's Overview, Files, Threads and History. */
+export type TabView = 'overview' | 'files' | 'threads' | 'history' | 'agent' | 'issues' | 'prs';
 
 /** What the sidebar's list shows: a view, or the task's details (an icon
  *  toggle at the view row's end, read least often). */
@@ -38,8 +40,8 @@ export type ViewPick =
   | 'select'
   /** Nothing: a single click on the current view, or re-picking a narrow
    *  view with no first file (Files on its changes with none, Threads with
-   *  no open thread on the code, Agent and PRs, which have no first file of
-   *  their own). */
+   *  no open thread on the code, Agent, Issues and PRs, which have no first
+   *  file of their own). */
   | 'none';
 
 /** What picking a view does: only a double click on the current one (`reselect`)
@@ -73,6 +75,7 @@ export function pickView({
     (next === 'files' && changesOnly && listedChanges === 0) ||
     (next === 'threads' && !openThread) ||
     next === 'agent' ||
+    next === 'issues' ||
     next === 'prs';
   return empty ? 'none' : 'expand';
 }
@@ -113,8 +116,8 @@ export function firstChangedTreeFile(paths: readonly string[]): string | null {
  * `undefined` until main has said): a task found in review mode, opened or
  * just entered, shows Overview, or the view it was entered on
  * (`landOn`); Overview and Threads are the mode's
- * alone, so ending it on either shows Files; Agent and PRs are normal mode's
- * alone, so reaching either in review mode shows Overview.
+ * alone, so ending it on either shows Files; Agent, Issues and PRs are normal
+ * mode's alone, so reaching one in review mode shows Overview.
  */
 export function sidebarViewOnMode<S extends TabView | 'details', L extends ReviewLanding = never>({
   view,
@@ -129,36 +132,45 @@ export function sidebarViewOnMode<S extends TabView | 'details', L extends Revie
   landOn?: L | null;
 }): S | 'overview' | 'files' | L {
   if (now && !was && landOn) return landOn;
-  if (now && (!was || view === 'agent' || view === 'prs')) return 'overview';
+  if (now && (!was || view === 'agent' || view === 'issues' || view === 'prs')) return 'overview';
   const reviewOnly = view === 'overview' || view === 'threads';
   return reviewOnly && !now ? 'files' : view;
 }
 
 /** What the task has views for: git (a plain folder has none: no History,
- *  no PRs, Files on all files alone), and PRs from or into its branch. */
+ *  no Issues, no PRs, Files on all files alone), its project's issues (a
+ *  forge whose items a task links), and PRs from or into its branch. */
 export interface ViewsAvailable {
   git: boolean;
+  issues: boolean;
   prs: boolean;
 }
 
 /** The views normal mode can show. */
-export type NormalView = Extract<TabView, 'files' | 'history' | 'agent' | 'prs'>;
+export type NormalView = Extract<TabView, 'files' | 'history' | 'agent' | 'issues' | 'prs'>;
 
-/** Normal mode's views, in order: Files, History, Agent, then PRs while
- *  the branch has any; a plain folder's task has Files and Agent. */
-export function normalViews({ git, prs }: ViewsAvailable): NormalView[] {
+/** Normal mode's views, in order: Files, History, Agent, then Issues and
+ *  PRs where the task has them; a plain folder's task has Files and Agent. */
+export function normalViews({ git, issues, prs }: ViewsAvailable): NormalView[] {
   if (!git) return ['files', 'agent'];
-  return prs ? ['files', 'history', 'agent', 'prs'] : ['files', 'history', 'agent'];
+  const views: NormalView[] = ['files', 'history', 'agent'];
+  if (issues) views.push('issues');
+  if (prs) views.push('prs');
+  return views;
 }
 
 /** The view to show once the one shown goes (PRs once the branch's last PR
- *  from or into it merged or closed; History and PRs once the folder has no
- *  git): Files. Any other view stays. */
+ *  from or into it merged or closed; Issues once the project's remote is on
+ *  no forge whose items a task links; History, Issues and PRs once the folder
+ *  has no git): Files. Any other view stays. */
 export function sidebarViewAvailable<S extends TabView | 'details'>(
   view: S,
   has: ViewsAvailable,
 ): S | 'files' {
-  const gone = (view === 'prs' && !(has.git && has.prs)) || (view === 'history' && !has.git);
+  const gone =
+    (view === 'prs' && !(has.git && has.prs)) ||
+    (view === 'issues' && !(has.git && has.issues)) ||
+    (view === 'history' && !has.git);
   return gone ? 'files' : view;
 }
 

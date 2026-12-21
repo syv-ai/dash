@@ -241,7 +241,8 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
  * a failed fetch, and an offer to connect kept that way would outlive a
  * connection whose first ask fails (a bad PAT, the network). Its PRs'
  * details and reviews hold no such offer, only marked stale: an open review
- * keeps its threads and heads while it is asked again.
+ * keeps its threads and heads while it is asked again. Other features' lists
+ * of the forge hear of it too (`ForgeLists`).
  */
 export function forgeConnectionChanged(projectId: string): void {
   const ofProject = (taskId: string) =>
@@ -251,23 +252,53 @@ export function forgeConnectionChanged(projectId: string): void {
   projectPrList.clear(projectId);
   prDetails.invalidate((pr) => pr.projectId === projectId);
   prReviews.invalidate((pr) => pr.projectId === projectId);
+  for (const lists of otherForgeLists) lists.connectionChanged(projectId);
 }
 
 /** The offer a PR list holds in place of its PRs (`connectionNeeded`), if any. */
 const standingOffer = (data: unknown): ConnectionNeeded | null =>
   (data as { unreachable?: ConnectionNeeded } | null | undefined)?.unreachable ?? null;
 
-/** A held PR list of the project, as `askForgeAgain` handles each. */
-interface HeldList {
+/** A held list of the project's forge, as `askForgeAgain` handles each. */
+export interface HeldList {
   refresh: () => Promise<unknown>;
   data: () => unknown;
   clear: () => void;
 }
 
+/** A resource's key as a `HeldList`. */
+export const heldList = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({
+  refresh: () => resource.refresh(key),
+  data: () => resource.get(key).data,
+  clear: () => resource.clear(key),
+});
+
+/**
+ * Another feature's lists of a project's forge (the Issues view's), which
+ * hold the same offer to connect in place of what they list: a saved or
+ * removed connection reaches them as it does the PR lists
+ * (`forgeConnectionChanged`), and a check asks them again with the PR lists
+ * (`checkForgeAgain`), so an offer never outlives the fix in one view only.
+ */
+export interface ForgeLists {
+  /** The project's lists held now (shown, or kept since). */
+  held(projectId: string): HeldList[];
+  /** The project's forge connection was saved or removed. */
+  connectionChanged(projectId: string): void;
+}
+
+const otherForgeLists = new Set<ForgeLists>();
+
+/** Keep `lists` in step with the PR lists (`ForgeLists`) until the returned call. */
+export function addForgeLists(lists: ForgeLists): Unsubscribe {
+  otherForgeLists.add(lists);
+  return () => otherForgeLists.delete(lists);
+}
+
 /**
  * Ask the project's forge CLI again, afresh: az's login for an Azure DevOps
  * remote, gh's otherwise (the New-task dialog reads either). Then the
- * project's PR lists Dash holds. Unlike a saved connection's clear
+ * project's PR lists Dash holds, and other features' (`ForgeLists`). Unlike a saved connection's clear
  * (`forgeConnectionChanged`) they keep what they show while asked, so the
  * offer the person pressed stays put (the header's popover open, its focus
  * inside). A list whose ask failed for another reason (offline, SSO, a rate
@@ -281,14 +312,10 @@ async function askForgeAgain(projectId: string): Promise<void> {
   else await recheckGh();
   const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
   const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
-  const listOf = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({
-    refresh: () => resource.refresh(key),
-    data: () => resource.get(key).data,
-    clear: () => resource.clear(key),
-  });
   const lists = [
-    ...tasks.filter((id) => held(branchPrs, id)).map((id) => listOf(branchPrs, id)),
-    ...(held(projectPrList, projectId) ? [listOf(projectPrList, projectId)] : []),
+    ...tasks.filter((id) => held(branchPrs, id)).map((id) => heldList(branchPrs, id)),
+    ...(held(projectPrList, projectId) ? [heldList(projectPrList, projectId)] : []),
+    ...[...otherForgeLists].flatMap((other) => other.held(projectId)),
   ];
   // The relevant PRs hold no offer (a failed ask keeps the last listing): asked again beside.
   const relevant = tasks

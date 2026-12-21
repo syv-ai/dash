@@ -33,7 +33,7 @@ command id, and only the ones they changed.
 ## Lists
 
 Every list takes the same keys: the file trees, Changes, History, the PRs,
-Threads, the commit graph and the app sidebar's projects and tasks. The
+the issues, Threads, the commit graph and the app sidebar's projects and tasks. The
 grammar has one owner, `lib/treeNav.ts` (`treeKey`), applied by
 `useRovingList` (`ui/hooks`), which `Tree` (`ui/blocks`) is built on. A new
 list uses `Tree` or `useRovingList` and says what its rows show and open;
@@ -56,7 +56,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   key counts as the list's only on the row itself.
 - A list with nothing to show opens on Space.
 - ⌘F is a pane command of the sidebar's list, answered by the view on screen
-  (Files, History, Agent's scratchpad and memory, PRs) while it shows its
+  (Files, History, Agent's scratchpad and memory, Issues, PRs) while it shows its
   search box (`useListSearch`, `state/keyboard`). In the box, Escape clears
   the text, and with none goes to the list's row, as ↓ and Enter do; Home and
   End stay the caret's, and a key ending an IME composition is the IME's. The
@@ -69,6 +69,9 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - The PRs list has no overview outside review mode, which checks the PR
   out; Space on a PR shows its description inside its card instead, and on
   History's PR row in its hover card.
+- The Issues list (Work items on Azure DevOps) opens nothing beside it:
+  Space, Enter and a press each show or hide an item's text and comments
+  inside its card; its actions are in its card's menu.
 - A thread on a line is somewhere to go and a card that folds: Space shows
   its place, Enter keeps its file open there and goes in, → and ← fold its
   card. A thread with no line only folds.
@@ -113,11 +116,11 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
 - It always lists Terminal, Editor, Notes, Files, Changes, History, Agent,
-  PRs, Details and Shell, each with the plain letter that picks it (↑↓ and
-  Enter too). A place with nothing to act on now is greyed (Notes with none
-  in the view on screen; Changes without Files' switch: no git, or review
-  mode; Agent in review mode; PRs while the branch has none; Editor with no
-  file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
+  Issues, PRs, Details and Shell, each with the plain letter that picks it
+  (↑↓ and Enter too). A place with nothing to act on now is greyed (Notes
+  with none in the view on screen; Changes without Files' switch: no git, or
+  review mode; Agent and Issues in review mode; Issues off GitHub and Azure
+  DevOps; PRs while the branch has none; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
   through and in its order (`scopeNotes`, `features/comments/notesOnScreen.ts`):
@@ -206,11 +209,11 @@ chord is still in the palette (`>`), and Settings can bind one.
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
 
-- Show Files, History, Agent and PRs, Files' scope switch and Split editor
-  are in the palette, with no default chord.
+- Show Files, History, Agent, Issues and PRs, Files' scope switch and Split
+  editor are in the palette, with no default chord.
 - A view's command shows a collapsed task sidebar narrow, as a click on its
-  rail does; none ever expands it. A view with no tab (PRs with no PR, Agent
-  in review mode) leaves the key alone.
+  rail does; none ever expands it. A view with no tab (PRs with no PR, Issues
+  off GitHub and Azure DevOps, Agent in review mode) leaves the key alone.
 - A command a view on screen answers from any pane (the task sidebar's
   views, review mode's) is offered with `useCommandHandlers`, on an element
   the view keeps mounted; a pane's own answer wins over a view's.

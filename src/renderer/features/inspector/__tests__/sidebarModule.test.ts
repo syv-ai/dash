@@ -175,4 +175,15 @@ describe('the task sidebar module', () => {
     listed('t1', { branch: 'feat', from: [], into: [] } as RelevantPrs);
     expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
   });
+
+  it('Issues gives way to Files once the remote is on no forge whose items a task links', async () => {
+    const { useProjects, taskSidebar, view } = await start();
+    const on = (gitRemote: string | null) =>
+      useProjects.setState({ projects: [{ ...project, gitRemote }] });
+    on('https://github.com/acme/app.git');
+    taskSidebar.show('issues');
+    expect(view().view).toBe('issues');
+    on('https://gitlab.com/acme/app.git');
+    expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
+  });
 });

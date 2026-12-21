@@ -42,10 +42,12 @@ describe('pickView', () => {
     expect(pick('files', 'agent', true)).toBe('select');
   });
 
-  it("doesn't expand on PRs, which lists no files", () => {
-    expect(pick('prs', 'prs', false)).toBe('none');
-    expect(pick('prs', 'prs', true)).toBe('narrow');
-    expect(pick('files', 'prs', false)).toBe('select');
+  it("doesn't expand on Issues or PRs, which list no files", () => {
+    for (const view of ['issues', 'prs'] as const) {
+      expect(pick(view, view, false)).toBe('none');
+      expect(pick(view, view, true)).toBe('narrow');
+      expect(pick('files', view, false)).toBe('select');
+    }
   });
 
   it('goes narrow when the expanded view is picked again', () => {
@@ -171,10 +173,12 @@ describe('sidebarViewOnMode', () => {
     expect(on('agent', undefined, undefined)).toBe('agent');
   });
 
-  it("leaves PRs for Overview on entering review mode; it is normal mode's alone", () => {
-    expect(on('prs', false, true)).toBe('overview');
-    expect(on('prs', true, true)).toBe('overview');
-    expect(on('prs', undefined, false)).toBe('prs');
+  it("leaves Issues and PRs for Overview on entering review mode; they are normal mode's alone", () => {
+    for (const view of ['issues', 'prs'] as const) {
+      expect(on(view, false, true)).toBe('overview');
+      expect(on(view, true, true)).toBe('overview');
+      expect(on(view, undefined, false)).toBe(view);
+    }
   });
 
   it('leaves Overview and Threads for Files once review mode ends; they are its alone', () => {
@@ -186,19 +190,23 @@ describe('sidebarViewOnMode', () => {
 });
 
 describe('normalViews', () => {
-  it('lists PRs only while the branch has any', () => {
-    expect(normalViews({ git: true, prs: false })).toEqual(['files', 'history', 'agent']);
-    expect(normalViews({ git: true, prs: true })).toEqual(['files', 'history', 'agent', 'prs']);
+  const views = (git: boolean, issues: boolean, prs: boolean) => normalViews({ git, issues, prs });
+
+  it('lists Issues on a forge that has them and PRs while the branch has any, in that order', () => {
+    expect(views(true, false, false)).toEqual(['files', 'history', 'agent']);
+    expect(views(true, true, false)).toEqual(['files', 'history', 'agent', 'issues']);
+    expect(views(true, false, true)).toEqual(['files', 'history', 'agent', 'prs']);
+    expect(views(true, true, true)).toEqual(['files', 'history', 'agent', 'issues', 'prs']);
   });
 
   it("gives a plain folder's task Files and Agent alone", () => {
-    expect(normalViews({ git: false, prs: false })).toEqual(['files', 'agent']);
-    expect(normalViews({ git: false, prs: true })).toEqual(['files', 'agent']);
+    expect(views(false, false, false)).toEqual(['files', 'agent']);
+    expect(views(false, true, true)).toEqual(['files', 'agent']);
   });
 });
 
 describe('sidebarViewAvailable', () => {
-  const git = { git: true, prs: true };
+  const git = { git: true, issues: true, prs: true };
   it('leaves PRs for Files once the tab goes, and keeps any other view', () => {
     expect(sidebarViewAvailable('prs', { ...git, prs: false })).toBe('files');
     expect(sidebarViewAvailable('prs', git)).toBe('prs');
@@ -206,9 +214,15 @@ describe('sidebarViewAvailable', () => {
     expect(sidebarViewAvailable('details', { ...git, prs: false })).toBe('details');
   });
 
+  it('leaves Issues for Files once the remote is on no forge that has them', () => {
+    expect(sidebarViewAvailable('issues', { ...git, issues: false })).toBe('files');
+    expect(sidebarViewAvailable('issues', { ...git, prs: false })).toBe('issues');
+  });
+
   it("leaves git's views for Files once the folder has no git", () => {
-    const plain = { git: false, prs: true };
+    const plain = { git: false, issues: true, prs: true };
     expect(sidebarViewAvailable('history', plain)).toBe('files');
+    expect(sidebarViewAvailable('issues', plain)).toBe('files');
     expect(sidebarViewAvailable('prs', plain)).toBe('files');
     expect(sidebarViewAvailable('agent', plain)).toBe('agent');
     expect(sidebarViewAvailable('details', plain)).toBe('details');

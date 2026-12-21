@@ -6,6 +6,7 @@ import type { SidebarView, TabView } from './sidebarState';
 export const VIEW_FILES = 'view.files';
 export const VIEW_HISTORY = 'view.history';
 export const VIEW_AGENT = 'view.agent';
+export const VIEW_ISSUES = 'view.issues';
 export const VIEW_PRS = 'view.prs';
 export const VIEW_CHANGES = 'view.changes';
 export const VIEW_FILES_SCOPE = 'view.filesScope';
@@ -17,6 +18,7 @@ export const inspectorCommands: readonly Command[] = [
   { id: VIEW_CHANGES, label: 'Show changes', category: 'Task sidebar' },
   { id: VIEW_HISTORY, label: 'Show History', category: 'Task sidebar' },
   { id: VIEW_AGENT, label: 'Show Agent', category: 'Task sidebar' },
+  { id: VIEW_ISSUES, label: 'Show Issues', category: 'Task sidebar' },
   { id: VIEW_PRS, label: 'Show PRs', category: 'Task sidebar' },
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
   { id: VIEW_DETAILS, label: 'Show details', category: 'Task sidebar' },
@@ -50,7 +52,7 @@ export interface ViewShell {
  * The view commands' answers. A view's command shows it and puts focus in
  * its list; a collapsed sidebar shows narrow, as its rail's click does, and
  * none ever expands the sidebar on its own. A view with no tab now (PRs with
- * no PR, Agent in review mode) leaves the command inert. Files and changes
+ * no PR, Issues off a forge, Agent in review mode) leaves the command inert. Files and changes
  * are the one view on either side of its switch.
  */
 export function viewHandlers(shell: ViewShell): Handlers {
@@ -76,6 +78,7 @@ export function viewHandlers(shell: ViewShell): Handlers {
     [VIEW_CHANGES]: scope === null ? undefined : show('files', 'changed'),
     [VIEW_HISTORY]: show('history'),
     [VIEW_AGENT]: show('agent'),
+    [VIEW_ISSUES]: show('issues'),
     [VIEW_PRS]: show('prs'),
     [VIEW_FILES_SCOPE]:
       scope !== null && shell.view === 'files'

@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import type { IssueDetail, IssueSummary } from '@shared/issues';
+import type { Project } from '@shared/types';
+
+/*
+ * The Issues view's store as its module wires it: listings that hold the
+ * PR lists' offer to connect, kept in step with the forge connection, and
+ * the card actions that type into the task's prompt or link the item.
+ */
+
+const h = vi.hoisted(() => ({
+  typeIntoTask: vi.fn((_taskId: string, _text: string) => Promise.resolve(true)),
+  failure: vi.fn(),
+}));
+vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: h.typeIntoTask }));
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
+  sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
+}));
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: h.failure },
+}));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
+
+const { useProjects } = await import('@renderer/state/projects');
+const { checkForgeAgain, forgeConnectionChanged } = await import('@renderer/features/review');
+const { runInit } = await import('@renderer/platform');
+const { issuesModule } = await import('../module');
+const { issueDetail, issueList, refreshIssues, toggleIssue, useIssueRows, expandedIssues } =
+  await import('../issueStore');
+const { addIssueToPrompt, linkIssue, referenceIssue } = await import('../issueActions');
+
+const ok = (data: unknown) => Promise.resolve({ success: true, data });
+const fail = (code: string) => Promise.resolve({ success: false, error: code, code });
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+const three: IssueSummary = {
+  provider: 'github',
+  id: 3,
+  title: 'Crash on start',
+  url: 'https://github.com/acme/app/issues/3',
+  open: true,
+  state: 'Open',
+  labels: [],
+  assignees: [],
+};
+const detail: IssueDetail = {
+  ...three,
+  body: 'It crashes.',
+  sections: [],
+  comments: [],
+  earlierComments: 0,
+};
+const task = { id: 't1', projectId: 'p1' };
+const openKey = { projectId: 'p1', query: '' };
+
+/** The bridge's mocks, with the issue channels each test answers. */
+type Api = ReturnType<typeof makeElectronApiMock> &
+  Partial<Record<'issue:list' | 'issue:get' | 'issue:link', Mock>>;
+
+let api: Api;
+let stops: (() => void)[] = [];
+
+beforeEach(() => {
+  api = makeElectronApiMock();
+  installWindow(api);
+  useProjects.setState({
+    projects: [{ id: 'p1', isGitRepo: true, gitRemote: 'git@github.com:acme/app.git' } as Project],
+    tasksByProject: {},
+  });
+  issueList.clear();
+  issueDetail.clear();
+  vi.clearAllMocks();
+  stops = [runInit(issuesModule.init)];
+});
+afterEach(() => {
+  for (const stop of stops) stop();
+  resetWindow();
+});
+
+/** Show p1's open list, main answering `reply`. */
+async function shown(reply: () => Promise<unknown>) {
+  api['issue:list'] = vi.fn(reply);
+  stops.push(issueList.subscribe(openKey, () => {}));
+  await settle();
+}
+
+describe('issueList', () => {
+  it("holds a forge CLI signed out as the PR lists' offer, any other failure as an error", async () => {
+    await shown(() => fail('GH_SIGNED_OUT'));
+    expect(issueList.get(openKey).data).toEqual({ unreachable: 'gh-signed-out' });
+    api['issue:list'] = vi.fn(() => fail('UNKNOWN'));
+    await issueList.refresh(openKey).catch(() => {});
+    expect(issueList.get(openKey).status).toBe('error');
+  });
+
+  it('a refresh lists again and reads the text of the items shown again', async () => {
+    await shown(() => ok([three]));
+    api['issue:get'] = vi.fn(() => ok(detail));
+    stops.push(issueDetail.subscribe({ projectId: 'p1', id: 3 }, () => {}));
+    await settle();
+    refreshIssues(openKey);
+    await settle();
+    expect(api['issue:list']).toHaveBeenCalledTimes(2);
+    expect(api['issue:get']).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('kept in step with the forge connection', () => {
+  it('once gh is signed in, the Check again of any view lists the issues', async () => {
+    await shown(() => fail('GH_SIGNED_OUT'));
+    api['github:checkAvailable'] = vi.fn(() => ok(true));
+    api['issue:list'] = vi.fn(() => ok([three]));
+    await checkForgeAgain('p1');
+    expect(issueList.get(openKey).data).toEqual([three]);
+  });
+
+  it('a saved connection forgets the listing and lists again from nothing', async () => {
+    await shown(() => fail('UNAUTHORIZED'));
+    let answer!: (v: unknown) => void;
+    api['issue:list'] = vi.fn(() => new Promise((r) => (answer = r)));
+    forgeConnectionChanged('p1');
+    // No offer kept meanwhile: it would outlive a connection that now works.
+    expect(issueList.get(openKey).data).toBeUndefined();
+    answer({ success: true, data: [three] });
+    await settle();
+    expect(issueList.get(openKey).data).toEqual([three]);
+  });
+
+  it('stops once its module does', async () => {
+    await shown(() => fail('GH_SIGNED_OUT'));
+    stops.shift()!();
+    api['github:checkAvailable'] = vi.fn(() => ok(true));
+    api['issue:list'] = vi.fn(() => ok([three]));
+    await checkForgeAgain('p1');
+    expect(api['issue:list']).not.toHaveBeenCalled();
+  });
+});
+
+describe('expanded rows', () => {
+  it('are kept per task, each toggled on its own', () => {
+    toggleIssue('t1', 3);
+    toggleIssue('t1', 5);
+    toggleIssue('t2', 3);
+    toggleIssue('t1', 3);
+    expect(expandedIssues(useIssueRows.getState(), 't1')).toEqual([5]);
+    expect(expandedIssues(useIssueRows.getState(), 't2')).toEqual([3]);
+    expect(expandedIssues(useIssueRows.getState(), 't3')).toEqual([]);
+  });
+});
+
+describe('card actions', () => {
+  it('Reference in prompt types the #id and a space', async () => {
+    await referenceIssue(task, three);
+    expect(h.typeIntoTask).toHaveBeenCalledWith('t1', '#3 ');
+  });
+
+  it('Add to prompt reads the text first when Dash has none, then types it', async () => {
+    api['issue:get'] = vi.fn(() => ok(detail));
+    await addIssueToPrompt(task, three);
+    expect(api['issue:get']).toHaveBeenCalledWith({ projectId: 'p1', id: 3 });
+    const [, text] = h.typeIntoTask.mock.calls[0]!;
+    expect(text).toContain('Issue #3: Crash on start');
+    expect(text).toContain('It crashes.');
+  });
+
+  it('Add to prompt types nothing and says why when the text cannot be read', async () => {
+    api['issue:get'] = vi.fn(() => fail('NOT_FOUND'));
+    await addIssueToPrompt(task, three);
+    expect(h.typeIntoTask).not.toHaveBeenCalled();
+    expect(h.failure).toHaveBeenCalledWith('Could not read #3', expect.anything());
+  });
+
+  it('Link to task asks main by id alone, and says why it failed', async () => {
+    api['issue:link'] = vi.fn(() => ok(undefined));
+    await linkIssue(task, three);
+    expect(api['issue:link']).toHaveBeenCalledWith({ taskId: 't1', id: 3 });
+    expect(h.failure).not.toHaveBeenCalled();
+    api['issue:link'] = vi.fn(() => fail('REMOTE'));
+    await linkIssue(task, three);
+    expect(h.failure).toHaveBeenCalledWith('Could not link #3 to the task', expect.anything());
+  });
+});

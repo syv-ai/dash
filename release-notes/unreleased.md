@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **New task:** Work item search stays in the project, finds titles with æ, ø, å or quotes, and leaves Done items out.
+- **Issues:** The task sidebar lists the project's GitHub issues or Azure DevOps work items, to read, link or prompt with.
