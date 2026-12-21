@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type ReactNode, type Ref } from 'react';
-import { CircleQuestionMark, Unlink, Wrench } from 'lucide-react';
+import { Unlink, Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
@@ -14,7 +14,7 @@ import {
 import { IconButton, ListRow, RowMarkButton } from '@renderer/ui/components';
 import { useRovingList, type RovingRow } from '@renderer/ui/hooks';
 import { openLink } from '@renderer/platform';
-import { ciPulse, ciText, prStatusText, prTone } from './prStatus';
+import { checkLook, ciPulse, ciText, prStatusText, prTone } from './prStatus';
 import { PrStateIcon } from './PrStateIcon';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
@@ -119,12 +119,11 @@ function StateIcon({
 }
 
 /** Where no words say it (a row's mark, the header's button, the pill): an open PR's checks
- *  couldn't be read. A quiet question in ink, as that is no outcome to colour. */
+ *  couldn't be read, in the checks rollup's own look for that. */
 function UnreadChecksMark({ pr, size }: { pr: PullRequestInfo; size: number }) {
   if (pr.state !== 'open' || pr.ci !== 'unknown') return null;
-  return (
-    <CircleQuestionMark size={size} strokeWidth={1.8} className="shrink-0 text-ink-3" aria-hidden />
-  );
+  const { icon: Icon, tone } = checkLook('unknown');
+  return <Icon size={size} strokeWidth={1.8} className={cn('shrink-0', tone)} aria-hidden />;
 }
 
 /** Whether "Fix CI" applies: an open PR whose checks fail, in a task. */
