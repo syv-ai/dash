@@ -174,6 +174,57 @@ describe('HookServer routes', () => {
     ]);
   });
 
+  it("tells the activity an MCP call's server, and the server an elicitation and its answers name", async () => {
+    const activity = noopHookPorts().activity;
+    const spies = {
+      openPermissionPrompt: vi.spyOn(activity, 'openPermissionPrompt'),
+      openElicitation: vi.spyOn(activity, 'openElicitation'),
+      answerElicitation: vi.spyOn(activity, 'answerElicitation'),
+      resumeFromWait: vi.spyOn(activity, 'resumeFromWait'),
+    };
+    hookServer.connect({ ...recordingPorts(), activity });
+    // The payloads' shapes as Claude Code 2.1.354 posted them.
+    const ask = {
+      tool_name: 'mcp__probe__ask',
+      tool_input: {},
+      mcp_server: { name: 'probe', source: 'dynamic' },
+    };
+    await post('/hook/permission-request', JSON.stringify(ask), '?ptyId=t1&answers=1');
+    await post(
+      '/hook/elicitation',
+      JSON.stringify({ mcp_server_name: 'probe', message: 'a name', mode: 'form' }),
+      '?ptyId=t1&answers=1',
+    );
+    await post('/hook/elicitation', JSON.stringify({ mcp_server_name: 'old', message: 'm' }));
+    await post(
+      '/hook/elicitation-result',
+      JSON.stringify({ mcp_server_name: 'probe', action: 'accept', ...subagent }),
+    );
+    await post(
+      '/hook/notification',
+      JSON.stringify({
+        notification_type: 'elicitation_response',
+        message: 'Elicitation response for server "probe": accept',
+      }),
+    );
+    await settle();
+    expect(spies.openPermissionPrompt.mock.calls).toEqual([
+      [
+        't1',
+        { toolName: 'mcp__probe__ask', toolInput: {}, mcpServer: 'probe' },
+        { answersReported: true },
+      ],
+    ]);
+    expect(spies.openElicitation.mock.calls).toEqual([
+      ['t1', { server: 'probe' }, { answersReported: true }],
+      ['t1', { server: 'old' }, { answersReported: false }],
+    ]);
+    expect(spies.answerElicitation.mock.calls).toEqual([
+      ['t1', { server: 'probe', agentId: 'a1' }],
+    ]);
+    expect(spies.resumeFromWait.mock.calls).toEqual([['t1', 'probe']]);
+  });
+
   it('a port that fails later costs nothing either', async () => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);

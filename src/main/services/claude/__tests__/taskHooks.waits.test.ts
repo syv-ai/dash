@@ -109,7 +109,7 @@ describe('hooks for a wait on the user', () => {
   it('an elicitation hook prints nothing and exits 0, whatever Dash answers', async () => {
     const { command } = hooks.Elicitation![0]!.hooks[0]!;
     const { got, out, code } = await run(command, '{"mcp_server_name":"s","message":"m"}');
-    expect(got).toEqual(['/hook/elicitation?ptyId=task-1']);
+    expect(got).toEqual(['/hook/elicitation?ptyId=task-1&answers=1']);
     expect(out).toBe('');
     expect(code).toBe(0);
   });
@@ -139,6 +139,9 @@ describe('hooks for how a permission prompt is answered', () => {
     expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain(
       '/hook/permission-request?ptyId=task-1&answers=1"',
     );
+    expect(hooks.Elicitation![0]!.hooks[0]!.command).toContain(
+      '/hook/elicitation?ptyId=task-1&answers=1"',
+    );
   });
 
   it('one with PostToolBatch but no Interrupt reports the answers, without the interrupt', () => {
@@ -157,5 +160,6 @@ describe('hooks for how a permission prompt is answered', () => {
     expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain(
       '/hook/permission-request?ptyId=task-1"',
     );
+    expect(hooks.Elicitation![0]!.hooks[0]!.command).toContain('/hook/elicitation?ptyId=task-1"');
   });
 });

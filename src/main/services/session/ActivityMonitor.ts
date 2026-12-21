@@ -20,33 +20,57 @@ export interface ActivityTiming {
  */
 type OpenPrompt =
   | { kind: 'permission'; call: HookToolCall; tool: ToolActivity }
-  | { kind: 'elicitation'; ask: HookElicitation; tool: ToolActivity | null };
+  | { kind: 'elicitation'; ask: HookElicitation; tool: ToolActivity };
 
 function promptAgent(p: OpenPrompt): string | undefined {
   return p.kind === 'permission' ? p.call.agentId : p.ask.agentId;
 }
 
+/** The keys Claude Code adds to a call's input when the person answers it. */
+const ANSWER_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The answered question's PostToolUse input carries them; its
+  // PermissionRequest's doesn't (live, 2.1.354).
+  AskUserQuestion: ['answers', 'annotations'],
+};
+
+/** A call's input as it was asked, without what its answer added. */
+function askedInput(call: HookToolCall): Record<string, unknown> {
+  const input = call.toolInput ?? {};
+  const added = ANSWER_KEYS[call.toolName];
+  if (!added) return input;
+  return Object.fromEntries(Object.entries(input).filter(([k]) => !added.includes(k)));
+}
+
 /**
  * Whether a call's end is the prompted call's. PermissionRequest carries no
  * `tool_use_id`, so the call is known by its tool, agent and input: two
- * identical calls in one batch are one prompt each, and either end answers
- * one. The end's input may hold more than was asked: a question's end adds
- * its `answers` (live, 2.1.354).
+ * identical calls in one batch are one prompt each, and either end answers one.
  */
 function endsPrompt(p: OpenPrompt, end: HookToolCall): boolean {
-  if (p.kind !== 'permission') return false;
-  const asked = p.call;
-  const ended = end.toolInput ?? {};
   return (
-    asked.toolName === end.toolName &&
-    asked.agentId === end.agentId &&
-    Object.entries(asked.toolInput ?? {}).every(([k, v]) => isDeepStrictEqual(ended[k], v))
+    p.kind === 'permission' &&
+    p.call.toolName === end.toolName &&
+    p.call.agentId === end.agentId &&
+    isDeepStrictEqual(askedInput(p.call), askedInput(end))
   );
 }
 
 /** Whether an elicitation's result answers this prompt: an elicitation names only its server. */
 function answersElicitation(p: OpenPrompt, ask: HookElicitation): boolean {
   return p.kind === 'elicitation' && p.ask.server === ask.server && p.ask.agentId === ask.agentId;
+}
+
+/** Whether a tool is one of the MCP server's (`mcp__<server>__<tool>`). */
+function isServerTool(toolName: string, server: string): boolean {
+  return toolName.startsWith(`mcp__${server}__`);
+}
+
+/** Whether a prompt asks about a call of the elicitation's server, in the same agent. */
+function isServerCallPrompt(p: OpenPrompt, ask: HookElicitation): boolean {
+  if (p.kind !== 'permission' || p.call.agentId !== ask.agentId) return false;
+  return p.call.mcpServer !== undefined
+    ? p.call.mcpServer === ask.server
+    : isServerTool(p.call.toolName, ask.server);
 }
 
 interface PtyActivity {
@@ -85,12 +109,13 @@ interface PtyActivity {
   waitUnheard: boolean;
   /** The mode the session's hooks last reported, or null before the first. */
   permissionMode: SessionPermissionMode | null;
-  /** What the current wait is on: permission prompts from a session whose
-   *  hooks report each answer (openPermissionPrompt), a question's among
-   *  them, and MCP elicitations, whose results always arrive. Only their own
-   *  answers, their batch's end or the turn's end lift the wait. Empty for a
-   *  wait no such hooks follow (an older Claude Code), which the next tool
-   *  start lifts. Read only while waiting; a new wait starts empty. */
+  /** What the current wait is on, from a session whose hooks report each
+   *  answer: permission prompts (openPermissionPrompt), a question's among
+   *  them, as a question asks through one, and MCP elicitations
+   *  (openElicitation). Only their own answers, their batch's end or the
+   *  turn's end lift the wait. Empty for a wait no such hooks follow (an
+   *  older Claude Code), which the next tool start lifts. Read only while
+   *  waiting; a new wait starts empty. */
   prompts: OpenPrompt[];
 }
 
@@ -206,9 +231,9 @@ function inMainTurn(a: PtyActivity): boolean {
 }
 
 /**
- * The wait is on prompts whose answers the session's hooks report: the one
- * place Dash tells a session with those hooks from one without, whose wait
- * the next tool start lifts as before.
+ * The wait is on asks whose answers the session's hooks report (permission
+ * prompts, questions, elicitations): the one place Dash tells a session with
+ * those hooks from one without, whose wait the next tool start lifts as before.
  */
 function heldByPrompts(a: PtyActivity): boolean {
   return a.state === 'waiting' && a.prompts.length > 0;
@@ -404,19 +429,9 @@ class ActivityMonitorImpl {
    * itself, with a background subagent's report; that doesn't undo an
    * interrupt the user made, so the end still counts as seen.
    */
-  setBusy(ptyId: string, { selfStarted = false }: { selfStarted?: boolean } = {}): void {
+  setBusy(ptyId: string, opts: { selfStarted?: boolean } = {}): void {
     const a = this.activities.get(ptyId);
-    if (!a) return;
-    a.lastHookTime = Date.now();
-    a.waitUnheard = false;
-    this.cancelSettle(a);
-    a.mainTurn = true;
-    if (!selfStarted) a.interrupted = false;
-    if (a.state === 'busy') return;
-    a.state = 'busy';
-    a.error = null;
-    a.detail = null;
-    this.emitAll();
+    if (a && this.markBusy(a, opts)) this.emitAll();
   }
 
   /**
@@ -429,21 +444,7 @@ class ActivityMonitorImpl {
     tool?: { toolName: string; toolInput?: Record<string, unknown> },
   ): void {
     const a = this.activities.get(ptyId);
-    if (!a) return;
-    a.lastHookTime = Date.now();
-    this.cancelSettle(a);
-    if (tool) a.tool = toolActivity(tool.toolName, tool.toolInput);
-    if (a.state === 'waiting') {
-      if (tool) this.emitAll();
-      return;
-    }
-    a.waitSince = a.lastHookTime;
-    a.waitUnheard = true;
-    a.prompts = [];
-    a.state = 'waiting';
-    a.detail = null;
-    a.interrupted = false;
-    this.emitAll();
+    if (a) this.openWait(a, tool && toolActivity(tool.toolName, tool.toolInput));
   }
 
   /**
@@ -458,27 +459,43 @@ class ActivityMonitorImpl {
   ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    this.setWaitingForPermission(ptyId, call);
-    if (answersReported)
-      a.prompts.push({
-        kind: 'permission',
-        call,
-        tool: toolActivity(call.toolName, call.toolInput),
-      });
+    const tool = toolActivity(call.toolName, call.toolInput);
+    this.openWait(a, tool);
+    if (answersReported) a.prompts.push({ kind: 'permission', call, tool });
   }
 
   /**
-   * An MCP server asks the person for input (Elicitation) inside its tool
-   * call. Its result, whatever the person chose, is the answer
-   * (answerElicitation).
+   * An MCP server asks the person for input (Elicitation) inside one of its
+   * calls. With `answersReported`, its result, whatever the person chose,
+   * answers it (answerElicitation); without, it waits as any other prompt of
+   * such a session, which the next tool start lifts.
    */
-  openElicitation(ptyId: string, ask: HookElicitation): void {
+  openElicitation(
+    ptyId: string,
+    ask: HookElicitation,
+    { answersReported }: { answersReported: boolean },
+  ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    // The elicitation names no call; the one that started last is its MCP
-    // call, unless a prompt already holds the label.
-    const tool = a.state === 'waiting' ? null : a.tool;
-    this.setWaitingForPermission(ptyId);
+    if (!answersReported) {
+      this.openWait(a, undefined);
+      return;
+    }
+    // The elicitation runs inside its server's call, so that call's prompt,
+    // if it had one, was approved: no hook says so at the approval (live,
+    // 2.1.354), and the call's end comes only after the elicitation's.
+    const approved = heldByPrompts(a)
+      ? a.prompts.find((p) => isServerCallPrompt(p, ask))
+      : undefined;
+    // The elicitation names no call: its label is the server's call's when
+    // known, else the server.
+    const tool =
+      approved?.tool ??
+      (a.tool && isServerTool(a.tool.toolName, ask.server)
+        ? a.tool
+        : { toolName: `mcp__${ask.server}`, label: ask.server });
+    if (approved) a.prompts = a.prompts.filter((p) => p !== approved);
+    this.openWait(a, tool);
     a.prompts.push({ kind: 'elicitation', ask, tool });
   }
 
@@ -506,31 +523,44 @@ class ActivityMonitorImpl {
   /**
    * A question was answered (AskUserQuestion's end). It asked through a
    * permission prompt when the session's hooks report answers, which its end
-   * answers as any prompted call's does; else it opened the wait alone, and
-   * its end lifts it. The question's label goes either way.
+   * answers as any prompted call's does; else its end starts the work again.
+   * The question's label goes either way.
    */
   answerQuestion(ptyId: string, call: HookToolCall): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    if (heldByPrompts(a) || a.state !== 'waiting') {
+    if (heldByPrompts(a)) {
       this.setToolEnd(ptyId, call);
       return;
     }
-    this.noteHook(a, call.agentId);
-    this.endWait(a, null);
+    const labelled = a.tool?.toolName === call.toolName;
+    if (labelled) a.tool = null;
+    if (this.markBusy(a, {}) || labelled) this.emitAll();
   }
 
   /**
    * The prompt a task waited on was answered and the work goes on (an MCP
-   * elicitation's answer, as a notification tells it). Only lifts `waiting`:
-   * an answer arriving after the turn moved on changes nothing, and one
-   * naming no prompt leaves a wait still held by another.
+   * elicitation's answer, as a notification tells it). `server`: the MCP
+   * server the notification names, whose elicitations it ends; one naming
+   * none leaves a wait still held by another ask. Only lifts `waiting`: an
+   * answer arriving after the turn moved on changes nothing.
    */
-  resumeFromWait(ptyId: string): void {
+  resumeFromWait(ptyId: string, server?: string): void {
     const a = this.activities.get(ptyId);
-    if (!a || a.state !== 'waiting' || heldByPrompts(a)) return;
+    if (!a || a.state !== 'waiting') return;
     a.lastHookTime = Date.now();
-    this.endWait(a, a.tool);
+    if (!heldByPrompts(a)) {
+      this.endWait(a, a.tool);
+      return;
+    }
+    const ended = a.prompts.filter((p) => p.kind === 'elicitation' && p.ask.server === server);
+    const last = ended[ended.length - 1];
+    if (last)
+      this.answerPrompts(
+        a,
+        a.prompts.filter((p) => !ended.includes(p)),
+        last.tool,
+      );
   }
 
   /**
@@ -834,6 +864,38 @@ class ActivityMonitorImpl {
       return;
     }
     a.tool = last.tool;
+    this.emitAll();
+  }
+
+  /** The turn runs (setBusy's effect); true when the state changed. */
+  private markBusy(a: PtyActivity, { selfStarted = false }: { selfStarted?: boolean }): boolean {
+    a.lastHookTime = Date.now();
+    a.waitUnheard = false;
+    this.cancelSettle(a);
+    a.mainTurn = true;
+    if (!selfStarted) a.interrupted = false;
+    if (a.state === 'busy') return false;
+    a.state = 'busy';
+    a.error = null;
+    a.detail = null;
+    return true;
+  }
+
+  /** A wait opens, or goes on labelled `tool` when one is given. */
+  private openWait(a: PtyActivity, tool: ToolActivity | undefined): void {
+    a.lastHookTime = Date.now();
+    this.cancelSettle(a);
+    if (tool) a.tool = tool;
+    if (a.state === 'waiting') {
+      if (tool) this.emitAll();
+      return;
+    }
+    a.waitSince = a.lastHookTime;
+    a.waitUnheard = true;
+    a.prompts = [];
+    a.state = 'waiting';
+    a.detail = null;
+    a.interrupted = false;
     this.emitAll();
   }
 

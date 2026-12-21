@@ -844,8 +844,9 @@ describe('ActivityMonitor — a permission prompt answered', () => {
 });
 
 // Claude Code 2.1.354's orders, recorded live: a question asks through a
-// PermissionRequest of its own, and its end adds `answers` to its input; an
-// elicitation names only its MCP server.
+// PermissionRequest of its own, and its end adds `answers` and `annotations`
+// to its input; an elicitation names only its MCP server, which the server's
+// calls name as `mcp_server`.
 describe('ActivityMonitor — a question or an elicitation beside a permission prompt', () => {
   const question = {
     toolName: 'AskUserQuestion',
@@ -856,8 +857,9 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     toolInput: { ...question.toolInput, answers: { 'Which colour?': 'Red' }, annotations: {} },
   };
   const read = { toolName: 'Read', toolInput: { file_path: '/docs/hooks.md', limit: 5 } };
-  const ask = { toolName: 'mcp__probe__ask', toolInput: {} };
+  const ask = { toolName: 'mcp__probe__ask', toolInput: {}, mcpServer: 'probe' };
   const probe = { server: 'probe' };
+  const reported = { answersReported: true };
   const info = () => activityMonitor.getAll()['t1']!;
 
   beforeEach(() => {
@@ -867,12 +869,16 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
 
   function askQuestion(): void {
     activityMonitor.setWaitingForPermission('t1', question);
-    activityMonitor.openPermissionPrompt('t1', question, { answersReported: true });
+    activityMonitor.openPermissionPrompt('t1', question, reported);
   }
 
   function promptRead(): void {
     activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
-    activityMonitor.openPermissionPrompt('t1', read, { answersReported: true });
+    activityMonitor.openPermissionPrompt('t1', read, reported);
+  }
+
+  function startAsk(): void {
+    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
   }
 
   it('the answer lifts a question alone and takes its label with it', () => {
@@ -906,33 +912,83 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     expect(info()).toEqual({ state: 'busy' });
   });
 
+  it('a question answered after the listing read the task idle starts the work again, unlabelled', () => {
+    askQuestion();
+    activityMonitor.applySupervisor('t1', { state: 'idle' }, 15_000);
+    vi.advanceTimersByTime(WAIT_LISTING_GRACE_MS);
+    activityMonitor.applySupervisor('t1', { state: 'idle' }, 15_000);
+    expect(info().state).toBe('idle');
+    activityMonitor.answerQuestion('t1', answered);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it("an end whose input holds the prompted call's and more is another call's", () => {
+    const narrow = { toolName: 'Read', toolInput: { file_path: '/docs/hooks.md' } };
+    activityMonitor.openPermissionPrompt('t1', narrow, reported);
+    activityMonitor.openPermissionPrompt('t1', read, reported);
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('waiting');
+    activityMonitor.setToolEnd('t1', narrow);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
   it("an elicitation's result lifts it and its MCP call runs on under its label", () => {
-    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
-    activityMonitor.openElicitation('t1', probe);
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
     activityMonitor.answerElicitation('t1', probe);
     expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
   });
 
-  it('a prompt answered while an elicitation is still up waits on the elicitation', () => {
-    promptRead();
-    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
-    activityMonitor.openElicitation('t1', probe);
-    activityMonitor.setToolEnd('t1', read);
-    expect(info().state).toBe('waiting');
+  // An MCP call that isn't allow-listed: Pre, PermissionRequest, Yes (no
+  // hook), Elicitation, ElicitationResult, then the call's own end.
+  it("an elicitation from an approved MCP call's server ends that call's prompt, so its answer lifts the wait", () => {
+    startAsk();
+    activityMonitor.openPermissionPrompt('t1', ask, reported);
+    activityMonitor.openElicitation('t1', probe, reported);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'mcp__probe__ask' } });
     activityMonitor.answerElicitation('t1', probe);
-    expect(info().state).toBe('busy');
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
+  });
+
+  // Read first: the MCP call's PreToolUse lands before the Read's
+  // PermissionRequest, the Elicitation after it.
+  it('a prompt answered while an elicitation is still up waits on the elicitation, under its label', () => {
+    activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
+    startAsk();
+    activityMonitor.openPermissionPrompt('t1', read, reported);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setToolEnd('t1', read);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { label: 'probe' } });
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info()).toMatchObject({ state: 'busy', tool: { label: 'probe' } });
   });
 
   it("an elicitation answered while a later call's prompt is still up waits on that prompt", () => {
-    activityMonitor.setToolStart('t1', ask.toolName, ask.toolInput);
-    activityMonitor.openElicitation('t1', probe);
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
     promptRead();
     expect(info().state).toBe('waiting');
     activityMonitor.answerElicitation('t1', probe);
-    activityMonitor.resumeFromWait('t1');
+    activityMonitor.resumeFromWait('t1', 'probe');
     expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
     activityMonitor.setToolEnd('t1', read);
     expect(info().state).toBe('busy');
+  });
+
+  it('the answered notification naming the server ends its elicitation when the result was lost', () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.resumeFromWait('t1', 'other');
+    expect(info().state).toBe('waiting');
+    activityMonitor.resumeFromWait('t1', 'probe');
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
+  });
+
+  it('on a session whose hooks do not report answers, an elicitation waits as before', () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, { answersReported: false });
+    activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'Read' } });
   });
 });
 

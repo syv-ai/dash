@@ -21,6 +21,7 @@ import {
   subagentId,
   WAIT_NOTIFICATIONS,
   type WaitKind,
+  notifiedServer,
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
 import { scratchpadWatcher } from './ScratchpadWatcher';
@@ -100,6 +101,7 @@ const HOOK_REQUEST_TIMEOUT_MS = 5_000;
 /** A tool hook's call: its name, input object and the subagent it runs in. */
 function toolCallOf(payload: Record<string, unknown>): HookToolCall {
   const agentId = hookAgentId(payload);
+  const mcpServer = mcpServerOf(payload);
   return {
     toolName: typeof payload.tool_name === 'string' ? payload.tool_name : 'unknown',
     toolInput:
@@ -107,7 +109,16 @@ function toolCallOf(payload: Record<string, unknown>): HookToolCall {
         ? (payload.tool_input as Record<string, unknown>)
         : undefined,
     ...(agentId ? { agentId } : {}),
+    ...(mcpServer ? { mcpServer } : {}),
   };
+}
+
+/** The MCP server a tool hook's call goes to (`mcp_server.name`), if any. */
+function mcpServerOf(payload: Record<string, unknown>): string | undefined {
+  const server = payload.mcp_server;
+  if (!server || typeof server !== 'object') return undefined;
+  const name = (server as Record<string, unknown>).name;
+  return typeof name === 'string' ? name : undefined;
 }
 
 /** An elicitation hook's ask: the MCP server it comes from and the subagent it runs in. */
@@ -252,7 +263,7 @@ class HookServerImpl {
           message ? `${taskName}: ${message}` : `${taskName} needs you`,
         );
       } else if (effect === 'answered') {
-        this.ports.activity.resumeFromWait(ptyId);
+        this.ports.activity.resumeFromWait(ptyId, notifiedServer(message));
       } else if (effect === 'idle') {
         this.ports.activity.setIdle(ptyId);
         this.showDesktopNotification(ptyId);
@@ -272,9 +283,11 @@ class HookServerImpl {
       });
     },
     // An MCP server asks the user for input.
-    elicitation: ({ ptyId, payload }) => {
+    elicitation: ({ ptyId, payload, query }) => {
       noteWait(ptyId, 'elicitation');
-      this.ports.activity.openElicitation(ptyId, elicitationOf(payload));
+      this.ports.activity.openElicitation(ptyId, elicitationOf(payload), {
+        answersReported: answersReported(query),
+      });
     },
     'elicitation-result': ({ ptyId, payload }) =>
       this.ports.activity.answerElicitation(ptyId, elicitationOf(payload)),
