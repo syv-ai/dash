@@ -6,7 +6,7 @@ import { bus, runInit, type Teardown } from '@renderer/platform';
 import { chordsOf, commands, paneCommands } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
 import { sidebarCommands } from '@renderer/features/sidebar';
-import { inspectorCommands } from '@renderer/features/inspector';
+import { inspectorCommands, VIEW_PLACES } from '@renderer/features/inspector';
 import { paletteCommands } from '@renderer/features/palette';
 import { menuModel, menuModule } from '../menuModel';
 import { shellCommandsModule } from '../commands';
@@ -97,12 +97,9 @@ describe('menuModel', () => {
       ]);
     });
 
-    it('names the views as the menu does', () => {
-      const views = model()
-        .go.filter(isCommand)
-        .filter((e) => e.id.startsWith('view.'))
-        .map((e) => e.label);
-      expect(views).toEqual(['Files', 'Changes', 'History', 'Agent', 'Tasks', 'Pull Requests']);
+    it('names each view as its tab and Go to… do', () => {
+      for (const place of VIEW_PLACES)
+        expect(item(model().go, place.command)?.label).toBe(place.label);
     });
 
     it("each item shows its command's first chord now", () => {

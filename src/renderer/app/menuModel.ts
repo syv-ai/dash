@@ -29,7 +29,7 @@ const GO: Groups = [
     { id: 'pane.up', label: 'Pane Above' },
     { id: 'pane.down', label: 'Pane Below' },
   ],
-  VIEW_PLACES.map((p) => ({ id: p.command, label: p.menuLabel })),
+  VIEW_PLACES.map((p) => ({ id: p.command, label: p.label })),
   [
     { id: 'task.next', label: 'Next Task' },
     { id: 'task.prev', label: 'Previous Task' },

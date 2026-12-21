@@ -10,6 +10,7 @@ export const VIEW_DETAILS = 'view.details';
 /** A place of the task sidebar's that a command shows: in the palette, Go to… and the app menu. */
 export interface SidebarPlace {
   command: string;
+  /** Its name in Go to… and the app menu's Go group. */
   label: string;
   /** The letter that picks it in Go to…. */
   letter: string;
@@ -17,33 +18,27 @@ export interface SidebarPlace {
   commandLabel: string;
 }
 
-/** A view's place, or Changes'. */
-export interface ViewPlace extends SidebarPlace {
-  /** Its label in the app menu's Go group. */
-  menuLabel: string;
-}
-
 // Files on the changes side of its switch: a place of its own, not a view.
-const CHANGES_PLACE: ViewPlace = {
+const CHANGES_PLACE: SidebarPlace = {
   command: VIEW_CHANGES,
   label: 'Changes',
   letter: 'c',
-  menuLabel: 'Changes',
   commandLabel: 'Show changes',
 };
 
 /** The views' places, in order, Changes right after Files. */
-export const VIEW_PLACES: readonly ViewPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
-  if (!place) return [];
-  const own: ViewPlace = {
-    command: place.command,
-    label,
-    letter: place.letter,
-    menuLabel: place.menuLabel ?? label,
-    commandLabel: `Show ${label}`,
-  };
-  return id === 'files' ? [own, CHANGES_PLACE] : [own];
-});
+export const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(
+  ({ id, label, place }) => {
+    if (!place) return [];
+    const own: SidebarPlace = {
+      command: place.command,
+      label,
+      letter: place.letter,
+      commandLabel: `Show ${label}`,
+    };
+    return id === 'files' ? [own, CHANGES_PLACE] : [own];
+  },
+);
 
 /** The task's details: in Go to… and the palette, not in the app menu. */
 export const DETAILS_PLACE: SidebarPlace = {
