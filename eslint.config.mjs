@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import checkFile from 'eslint-plugin-check-file';
+import regexp from 'eslint-plugin-regexp';
 import globals from 'globals';
 import { plugin as shadcn } from '@shadcn/lint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
@@ -17,7 +18,7 @@ import {
 import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
 import { noPlanRefsRule } from './scripts/guard/planRefs.mjs';
 
-const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP] = GUARDED_PLUGINS;
 
 // Motion is calm: every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -39,8 +40,19 @@ export default tseslint.config(
   {
     ignores: ['dist/**', 'release/**', 'node_modules/**', '**/*.config.{js,cjs,mjs,ts}'],
   },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
+  // The JS scripts take only the regex rule below: the general sets would ask
+  // for a sweep of them first.
+  {
+    ignores: ['scripts/**/*.{js,mjs,cjs}'],
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+  },
+  // A regex that backtracks super-linearly can stall a thread for minutes on
+  // hostile text (a hook payload, forge text, a file, terminal output).
+  {
+    files: ['src/**/*.{ts,tsx,js,mjs,cjs}', 'scripts/**/*.{ts,js,mjs,cjs}'],
+    plugins: { [REGEXP]: regexp },
+    rules: { [`${REGEXP}/no-super-linear-backtracking`]: 'error' },
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {

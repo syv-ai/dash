@@ -337,9 +337,9 @@ export const linkDoorRule = (door) => {
 /**
  * The eslint plugins eslint.config.mjs registers the guarded rules under: the
  * renderer rules below (`guard/<name>`), `bridge/method-value`,
- * `platform/only`, the link doors (`links/<door>`) and main's
- * `imports/through-alias` (relativeImports.mjs). The agent hook runs exactly
- * these.
+ * `platform/only`, the link doors (`links/<door>`), main's
+ * `imports/through-alias` (relativeImports.mjs) and eslint-plugin-regexp's
+ * `regexp/no-super-linear-backtracking`. The agent hook runs exactly these.
  */
 export const GUARDED_PLUGINS = /** @type {const} */ ([
   'guard',
@@ -348,6 +348,7 @@ export const GUARDED_PLUGINS = /** @type {const} */ ([
   'links',
   'imports',
   'comments',
+  'regexp',
 ]);
 
 const TESTS = ['src/renderer/**/__tests__/**'];
