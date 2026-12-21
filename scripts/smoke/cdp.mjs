@@ -57,7 +57,8 @@
 // through main's link opener in links.mjs; the task sidebar's Issues view in
 // issues.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
-// context, `ctx` below.
+// context, `ctx` below. After each group, layoutGuard.mjs checks it left the
+// shell's layout as it found it.
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -78,6 +79,7 @@ import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from 
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
+import { layoutGuard } from './layoutGuard.mjs';
 import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { issuesChecks } from './issues.mjs';
@@ -352,6 +354,8 @@ async function checkBoot(when) {
 
 /** What every check module gets: the page, the waits, the verdict and CDP. */
 const ctx = { send: cdp.send, inPage, until, within, check, navigate };
+/** Each check group, run if `--only` wants it, checked to leave the shell's layout as it found it. */
+const group = layoutGuard(ctx, wants);
 
 // ── The run ─────────────────────────────────────────────────────────────────
 
@@ -370,6 +374,22 @@ async function settingsChecks() {
   await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
   const closed = await until(() => !document.querySelector('[role=dialog]'));
   check(opened && closed, 'the settings dialog opens and closes');
+}
+
+/** Close the active task's editor and wait for the task sidebar to settle narrow. */
+async function closeEditor() {
+  await inPage(() => {
+    const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
+    const cwd = selectActiveTask(useProjects.getState())?.path;
+    if (cwd) layout.actions.closeEditor(cwd);
+  });
+  await until(() => {
+    const { selectActiveTask, useEditors, useLayout, useProjects } = window.__dashSmoke;
+    const task = selectActiveTask(useProjects.getState());
+    return (
+      !(task && useEditors.getState().byCwd[task.path]) && useLayout.getState().motionPhase === null
+    );
+  });
 }
 
 /** Switching tasks back and forth leaves no bus handler behind. */
@@ -437,38 +457,45 @@ async function run() {
     ));
   check(content, 'opening a file shows a Monaco editor with content');
   if (content) {
-    if (wants('taskSidebarTabs')) await taskSidebarTabChecks(ctx);
-    if (wants('editorTabs')) await editorTabChecks(ctx);
+    // The walk opened a file; these two close it, and the groups after run
+    // narrow. Without the first (`--only`), the editor closes here instead, so
+    // a group run alone finds the layout the walk gives it.
+    await group('taskSidebarTabs', () => taskSidebarTabChecks(ctx), {
+      leaves: ['editor', 'sidebar', 'changes'],
+    });
+    if (!wants('taskSidebarTabs')) await closeEditor();
+    await group('editorTabs', () => editorTabChecks(ctx), { leaves: ['editor'] });
   }
-  if (wants('terminalTabs')) await terminalTabChecks(ctx);
+  await group('terminalTabs', () => terminalTabChecks(ctx));
   if (content) {
-    if (wants('wheel')) await wheelChecks(ctx);
-    if (wants('tree')) await treeFocusChecks(ctx);
-    if (wants('search')) await searchChecks(ctx);
-    if (wants('keyboard')) await keyboardChecks(ctx);
-    if (wants('fileNotes')) await fileNoteChecks(ctx);
-    if (wants('swapAction')) await swapActionChecks(ctx);
-    if (wants('rail')) await railChecks(ctx);
+    await group('wheel', () => wheelChecks(ctx));
+    await group('tree', () => treeFocusChecks(ctx));
+    await group('search', () => searchChecks(ctx));
+    await group('keyboard', () => keyboardChecks(ctx));
+    await group('fileNotes', () => fileNoteChecks(ctx));
+    await group('swapAction', () => swapActionChecks(ctx));
+    await group('rail', () => railChecks(ctx));
   }
-  if (wants('viewRows')) await viewRowChecks(ctx);
-  if (wants('commitGraph')) await commitGraphChecks(ctx);
-  if (wants('handMade')) await noHandMadeControlChecks(ctx, 'a task open');
-  if (wants('taskCards')) await taskCardChecks(ctx);
-  if (wants('shortcutHints')) await shortcutHintChecks(ctx);
+  await group('viewRows', () => viewRowChecks(ctx));
+  await group('commitGraph', () => commitGraphChecks(ctx));
+  await group('handMade', () => noHandMadeControlChecks(ctx, 'a task open'));
+  await group('taskCards', () => taskCardChecks(ctx));
+  await group('shortcutHints', () => shortcutHintChecks(ctx));
 
-  if (wants('settings')) await settingsChecks();
+  await group('settings', settingsChecks);
 
-  if (wants('switching')) await switchingChecks(tasks);
-  if (wants('switcher')) await switcherChecks(ctx);
+  // Each ends on the other task.
+  await group('switching', () => switchingChecks(tasks), { leaves: ['task'] });
+  await group('switcher', () => switcherChecks(ctx), { leaves: ['task'] });
 
-  if (wants('reload')) {
+  await group('reload', async () => {
     await navigate(null);
     check(await appShown(ctx), 'the app is back after a reload');
     await checkBoot('after the reload');
     await checkBus('after the reload');
-  }
+  });
 
-  if (wants('gallery')) {
+  await group('gallery', async () => {
     await navigate('/?gallery');
     await checkBoot('in the gallery');
     const gallery = await until(
@@ -496,64 +523,90 @@ async function run() {
     await navigate('/');
     check(await appShown(ctx), 'the app is back after the gallery');
     await checkBus('after the gallery');
-  }
+  });
 
-  if (wants('dialogs')) {
+  await group('dialogs', async () => {
     await dialogChecks(ctx);
     check(await appShown(ctx), 'the app is back after the dialog checks');
-  }
+  });
 
-  if (wants('combobox')) {
+  await group('combobox', async () => {
     await comboboxChecks(ctx);
     await navigate('/');
     check(await appShown(ctx), 'the app is back after the combobox checks');
-  }
+  });
 
-  if (wants('optionPicker')) {
+  await group('optionPicker', async () => {
     await appOptionPickerChecks(ctx);
     check(await appShown(ctx), 'the app is back after the option picker checks');
-  }
-  if (wants('taskEnv')) {
+  });
+  await group('taskEnv', async () => {
     await taskEnvChecks(ctx);
     check(await appShown(ctx), 'the app is back after the task env checks');
-  }
-  if (wants('whatsNew')) {
+  });
+  await group('whatsNew', async () => {
     await whatsNewChecks(ctx);
     check(await appShown(ctx), "the app is back after the what's new checks");
-  }
-  if (wants('narrowWindow')) await narrowWindowChecks(ctx);
-  if (wants('taskHeader')) {
-    await taskHeaderChecks(ctx);
-    check(await appShown(ctx), 'the app is back after the task header checks');
-  }
-  if (wants('newTask')) {
+  });
+  await group('narrowWindow', () => narrowWindowChecks(ctx));
+  // Ends on the second task.
+  await group(
+    'taskHeader',
+    async () => {
+      await taskHeaderChecks(ctx);
+      check(await appShown(ctx), 'the app is back after the task header checks');
+    },
+    { leaves: ['task'] },
+  );
+  await group('newTask', async () => {
     await newTaskChecks(ctx, instance?.plan ?? null);
     check(await appShown(ctx), 'the app is back after the new task checks');
-  }
-  if (wants('suggestion')) {
-    await suggestionChecks(ctx);
-    check(await appShown(ctx), 'the app is back after the suggestion checks');
-  }
-  if (wants('orchestrator')) {
-    await orchestratorUiChecks(ctx);
-    check(await appShown(ctx), 'the app is back after the orchestrator checks');
-    await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
-  }
-  if (wants('links')) {
-    const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
-    if (linkTask) await select(ctx, linkTask);
-    await appLinkChecks(ctx);
-    check(await appShown(ctx), 'the app is back after the link checks');
-  }
+  });
+  // Ends with no task selected: its load back from the gallery comes to none.
+  await group(
+    'suggestion',
+    async () => {
+      await suggestionChecks(ctx);
+      check(await appShown(ctx), 'the app is back after the suggestion checks');
+    },
+    { leaves: ['task', 'changes'] },
+  );
+  // Ends on the first listed task, from none.
+  await group(
+    'orchestrator',
+    async () => {
+      await orchestratorUiChecks(ctx);
+      check(await appShown(ctx), 'the app is back after the orchestrator checks');
+      await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
+    },
+    { leaves: ['task', 'changes'] },
+  );
+  // Ends with the README a preview's editor link opened.
+  await group(
+    'links',
+    async () => {
+      const [linkTask] = (await listedTasks(ctx, 1)) ?? [];
+      if (linkTask) await select(ctx, linkTask);
+      await appLinkChecks(ctx);
+      check(await appShown(ctx), 'the app is back after the link checks');
+    },
+    { leaves: ['editor', 'changes'] },
+  );
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
-  if (wants('azureCli')) await appAzureCliChecks({ ...ctx, signIn: signInAz });
+  // Ends on a project's Pull requests tab, no task selected.
+  await group('azureCli', () => appAzureCliChecks({ ...ctx, signIn: signInAz }), {
+    leaves: ['task', 'changes', 'editor'],
+  });
   // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
-  if (wants('github')) await appSignedOutGithubChecks({ ...ctx, signIn });
-  // After github's: it signs gh in, which that group expects signed out.
-  if (wants('issues')) await issuesChecks({ ...ctx, signIn, signInAz });
+  await group('github', () => appSignedOutGithubChecks({ ...ctx, signIn }), {
+    leaves: ['task', 'changes'],
+  });
+  // After github's: it signs gh in, which that group expects signed out. Ends on
+  // the Azure DevOps task.
+  await group('issues', () => issuesChecks({ ...ctx, signIn, signInAz }), { leaves: ['task'] });
 }
 
 /** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */
