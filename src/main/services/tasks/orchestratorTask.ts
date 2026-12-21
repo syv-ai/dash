@@ -12,7 +12,8 @@ const NAME = 'Orchestrator';
 
 /**
  * Make Dash's orchestrator there at boot, or repair what must hold for it: its
- * folder exists (and moved with the data folder), and its task keeps Dash
+ * folder exists (and moved with the data folder), neither row is archived (an
+ * older build on the same data can archive them), and its task keeps Dash
  * access and stays protected. The task is made the way any task is (`createTask`); its
  * session starts only once the person opens it.
  */
@@ -32,6 +33,7 @@ export async function ensureOrchestratorTask(userDataDir: string): Promise<void>
       baseRef: null,
     });
   }
+  if (project?.archivedAt) databaseService.setProjectArchived(ORCHESTRATOR_PROJECT_ID, false);
 
   const task = databaseService.getTask(ORCHESTRATOR_TASK_ID);
   if (!task) {
@@ -51,6 +53,7 @@ export async function ensureOrchestratorTask(userDataDir: string): Promise<void>
     return;
   }
   databaseService.moveTaskFolder(task.id, folder);
+  if (task.archivedAt) databaseService.restoreTask(task.id);
   if (!task.dashAccess || !task.protected) {
     updateTask(task.id, { dashAccess: true, protected: true });
   }

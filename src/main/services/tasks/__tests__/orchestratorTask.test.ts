@@ -13,6 +13,8 @@ const db = vi.hoisted(() => ({
 const m = vi.hoisted(() => ({
   saveProject: vi.fn(),
   moveTaskFolder: vi.fn(),
+  setProjectArchived: vi.fn(),
+  restoreTask: vi.fn(),
   createTask: vi.fn(async () => ({})),
   updateTask: vi.fn(),
 }));
@@ -22,6 +24,8 @@ vi.mock('@main/db', () => ({
     getTask: () => db.task,
     saveProject: m.saveProject,
     moveTaskFolder: m.moveTaskFolder,
+    setProjectArchived: m.setProjectArchived,
+    restoreTask: m.restoreTask,
   },
 }));
 vi.mock('../taskLifecycle', () => ({ createTask: m.createTask, updateTask: m.updateTask }));
@@ -84,6 +88,8 @@ describe('ensureOrchestratorTask', () => {
     expect(m.saveProject).not.toHaveBeenCalled();
     expect(m.createTask).not.toHaveBeenCalled();
     expect(m.updateTask).not.toHaveBeenCalled();
+    expect(m.setProjectArchived).not.toHaveBeenCalled();
+    expect(m.restoreTask).not.toHaveBeenCalled();
     expect(m.moveTaskFolder).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID, folder());
   });
 
@@ -102,5 +108,13 @@ describe('ensureOrchestratorTask', () => {
       dashAccess: true,
       protected: true,
     });
+  });
+
+  it('brings both rows back from the archive', async () => {
+    seedRows(folder(), { archivedAt: '2026-12-01T00:00:00.000Z' });
+    db.project = { ...db.project!, archivedAt: '2026-12-01T00:00:00.000Z' };
+    await ensureOrchestratorTask(userData);
+    expect(m.setProjectArchived).toHaveBeenCalledWith(ORCHESTRATOR_PROJECT_ID, false);
+    expect(m.restoreTask).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID);
   });
 });
