@@ -117,6 +117,11 @@ function scopeOrThrow(caller: Caller, deps: ScopeLookups): ScopeView {
   return scope.view;
 }
 
+/** Whether the caller acts in a role the capability takes (the orchestrator task acts in two). */
+function mayUse(cap: AnyCapability, scope: ScopeView): boolean {
+  return cap.callers.some((kind) => scope.roles.has(kind));
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -139,9 +144,9 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
     },
 
     listFor(caller) {
-      scopeOrThrow(caller, deps);
+      const scope = scopeOrThrow(caller, deps);
       return [...caps.values()]
-        .filter((cap) => cap.callers.includes(caller.kind))
+        .filter((cap) => mayUse(cap, scope))
         .map((cap) => ({
           name: cap.name,
           summary: cap.summary,
@@ -162,9 +167,9 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
 
     /**
      * Checks, in order: the caller's scope exists (a task without Dash access
-     * is refused outright), the capability exists and allows this caller kind,
-     * the input parses, the target exists and is in scope (404 either way, so
-     * existence doesn't leak), `allowSelf`, that a `stream` capability has a
+     * is refused outright), the capability exists and allows one of the
+     * scope's roles, the input parses, the target exists and is in scope (404
+     * either way, so existence doesn't leak), `allowSelf`, that a `stream` capability has a
      * stream to answer on, then the handler.
      */
     async call(caller, name, rawInput, stream) {
@@ -172,7 +177,7 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
 
       const cap = caps.get(name);
       if (!cap) throw new ControlError(404, `unknown capability ${name}`);
-      if (!cap.callers.includes(caller.kind)) {
+      if (!mayUse(cap, scope)) {
         throw new ControlError(403, `${name} is not available to ${caller.kind} callers`);
       }
       try {

@@ -17,6 +17,7 @@ const KEYS = [
   'stopSessionsOnQuit',
   'themeSource',
   'orchestratorAccess',
+  'orchestratorTask',
   'claudeEnvVars',
   'systemHealth',
   'links',

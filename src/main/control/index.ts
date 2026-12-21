@@ -29,7 +29,11 @@ import type { TaskSessionPorts } from './capabilities/appDeps';
 /** The app's capability registry, scoped against the real DB. */
 const { lookups, hooks } = registryDeps();
 export const registry: Registry = createRegistry(
-  { ...lookups, isOrchestratorAllowed: () => orchestratorAccess },
+  {
+    ...lookups,
+    isOrchestratorAllowed: () => orchestratorAccess,
+    isOrchestratorTaskEnabled: () => orchestratorTaskEnabled,
+  },
   hooks,
 );
 
@@ -43,6 +47,9 @@ let tokensReady = false;
 let capabilitiesRegistered = false;
 // Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
 let orchestratorAccess = false;
+// On until the renderer pushes it: the orchestrator task is Dash's own, and
+// its session starts only once the person opens it, after that push.
+let orchestratorTaskEnabled = true;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),
  *  so the token file is there when `dashctl` looks again. */
@@ -116,6 +123,11 @@ export function setOrchestratorAccess(enabled: boolean): void {
   } catch (err) {
     console.error('[control] Failed to update the orchestrator token file:', err);
   }
+}
+
+/** The Settings switch for Dash's orchestrator task: off, its calls are refused (scope.ts). */
+export function setOrchestratorTaskEnabled(enabled: boolean): void {
+  orchestratorTaskEnabled = enabled;
 }
 
 /** For Settings: where dashctl is, and whether the API runs here. */

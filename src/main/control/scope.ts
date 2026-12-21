@@ -1,14 +1,20 @@
 import type { Project, Task } from '@shared/types';
-import type { Caller } from '@main/utils/callers';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import type { Caller, CallerKind } from '@main/utils/callers';
 
 /**
  * The only place scoping rules live, reached through `registry.call`. Pure: DB
  * lookups come in as parameters.
  *
- * - The orchestrator needs the Settings switch on. It sees every non-archived
- *   project and its tasks, and creates anywhere it sees.
+ * - The orchestrator (outside Dash) needs the Settings switch on. It sees every
+ *   non-archived project and its tasks, and creates anywhere it sees.
  * - A task caller needs `dashAccess`. It sees itself and the tasks it created
  *   (`parentTaskId`), and creates only in its own project.
+ * - Dash's orchestrator task needs its own Settings switch on and `dashAccess`.
+ *   It acts as a task and as the orchestrator both: it sees itself and every
+ *   task the orchestrator sees.
+ *
+ * The orchestrator's built-in project is in nobody's view.
  */
 
 export interface ScopeLookups {
@@ -16,9 +22,13 @@ export interface ScopeLookups {
   getTask(id: string): Task | undefined;
   /** The Settings switch "Let other agents control Dash"; absent → on. */
   isOrchestratorAllowed?(): boolean;
+  /** The Settings switch for Dash's orchestrator task; absent → on. */
+  isOrchestratorTaskEnabled?(): boolean;
 }
 
 export interface ScopeView {
+  /** The caller kinds whose capabilities the caller may use (`Capability.callers`). */
+  roles: ReadonlySet<CallerKind>;
   /** Projects the caller may list and create tasks in. */
   visibleProjectIds: ReadonlySet<string>;
   canSeeTask(task: Task): boolean;
@@ -28,30 +38,60 @@ export type ScopeResult = { ok: true; view: ScopeView } | { ok: false; reason: s
 
 export const DASH_ACCESS_OFF = 'dash access is off for this task';
 export const ORCHESTRATOR_ACCESS_OFF = 'orchestrator access is off in Dash settings';
+export const ORCHESTRATOR_TASK_OFF = 'the orchestrator is off in Dash settings';
+
+const ORCHESTRATOR_ROLES: ReadonlySet<CallerKind> = new Set(['orchestrator']);
+const TASK_ROLES: ReadonlySet<CallerKind> = new Set(['task']);
+const ORCHESTRATOR_TASK_ROLES: ReadonlySet<CallerKind> = new Set(['task', 'orchestrator']);
+
+/** Every listed, non-archived project: what the orchestrator sees. */
+function openProjectIds(deps: ScopeLookups): ReadonlySet<string> {
+  return new Set(
+    deps
+      .getProjects()
+      .filter((p) => p.archivedAt == null && !isOrchestratorProject(p.id))
+      .map((p) => p.id),
+  );
+}
 
 export function scopeFor(caller: Caller, deps: ScopeLookups): ScopeResult {
   if (caller.kind === 'orchestrator') {
     if (deps.isOrchestratorAllowed && !deps.isOrchestratorAllowed()) {
       return { ok: false, reason: ORCHESTRATOR_ACCESS_OFF };
     }
-    const visibleProjectIds = new Set(
-      deps
-        .getProjects()
-        .filter((p) => p.archivedAt == null)
-        .map((p) => p.id),
-    );
+    const visibleProjectIds = openProjectIds(deps);
     return {
       ok: true,
-      view: { visibleProjectIds, canSeeTask: (t) => visibleProjectIds.has(t.projectId) },
+      view: {
+        roles: ORCHESTRATOR_ROLES,
+        visibleProjectIds,
+        canSeeTask: (t) => visibleProjectIds.has(t.projectId),
+      },
     };
   }
 
   const self = deps.getTask(caller.taskId);
   if (!self) return { ok: false, reason: 'unknown task' };
+  if (isOrchestratorTask(self)) {
+    if (deps.isOrchestratorTaskEnabled && !deps.isOrchestratorTaskEnabled()) {
+      return { ok: false, reason: ORCHESTRATOR_TASK_OFF };
+    }
+    if (!self.dashAccess) return { ok: false, reason: DASH_ACCESS_OFF };
+    const visibleProjectIds = openProjectIds(deps);
+    return {
+      ok: true,
+      view: {
+        roles: ORCHESTRATOR_TASK_ROLES,
+        visibleProjectIds,
+        canSeeTask: (t) => t.id === self.id || visibleProjectIds.has(t.projectId),
+      },
+    };
+  }
   if (!self.dashAccess) return { ok: false, reason: DASH_ACCESS_OFF };
   return {
     ok: true,
     view: {
+      roles: TASK_ROLES,
       visibleProjectIds: new Set([self.projectId]),
       canSeeTask: (t) => t.id === self.id || t.parentTaskId === self.id,
     },

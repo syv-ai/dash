@@ -484,7 +484,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.list',
       summary:
-        'List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself and the tasks it created. Archived tasks are left out unless includeArchived is set.',
+        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set.",
       input: z.object({
         projectId: z.string().optional().describe('Only tasks of this project'),
         includeArchived: z.boolean().optional(),

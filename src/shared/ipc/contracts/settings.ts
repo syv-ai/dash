@@ -16,6 +16,7 @@ export const mainSettingSchemas = {
   isDark: z.boolean(),
   themeSource: z.enum(['system', 'light', 'dark']),
   orchestratorAccess: z.boolean(),
+  orchestratorTask: z.boolean(),
   systemHealth: z.object({
     alerts: z.boolean(),
     indicator: z.boolean(),
