@@ -9,6 +9,7 @@ import {
   searchAdoWorkItems,
   testAdoConnection,
 } from '../adoApi';
+import { formatTaskContextPrompt, linkedAdoWorkItem } from '@shared/taskContext';
 
 const config = {
   organizationUrl: 'https://dev.azure.com/org/',
@@ -169,6 +170,31 @@ describe('Azure DevOps work items', () => {
     });
     expect((await getAdoWorkItem(config, 3)).title).toBe('One');
     await expect(getAdoWorkItem(config, 4)).rejects.toThrow('Work item 4 not found');
+  });
+
+  it("puts a linked work item's text in the task's context as Markdown, never its HTML", async () => {
+    const item = workItem(7, 'Rich');
+    Object.assign(item.fields, {
+      'System.Description': `<div>Steps &amp; <b>notes</b></div>${'<div>More of it.</div>'.repeat(200)}`,
+      'Microsoft.VSTS.Common.AcceptanceCriteria':
+        '<ul><li><a href="https://x.test/a">spec</a></li></ul>',
+    });
+    serve({
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: 7 }] },
+      'My%20Proj/_apis/wit/workitems?ids=7&': { value: [item] },
+    });
+    for (const wi of [
+      await getAdoWorkItem(config, 7),
+      ...(await searchAdoWorkItems(config, '7')),
+    ]) {
+      const context = formatTaskContextPrompt([linkedAdoWorkItem(wi)])!;
+      expect(context).not.toMatch(/<\/?[a-z]/i);
+      expect(context).toContain('### Description\nSteps & **notes**\n\nMore of it.');
+      const [, description] = /### Description\n([^]*?)\n### Acceptance Criteria\n/.exec(context)!;
+      expect(description!.length).toBeLessThanOrEqual(2000);
+      expect(description).toMatch(/…$/);
+      expect(context).toMatch(/\n### Acceptance Criteria\n- {3}\[spec\]\(https:\/\/x\.test\/a\)$/);
+    }
   });
 
   it('lists a work item as open unless its state ends it', () => {

@@ -1,3 +1,4 @@
+import { clipMarkdown } from './markdownText';
 import { providerName, type LinkedItem } from './types';
 
 /** A GitHub issue or an Azure DevOps work item, by the forge it is on and its number there. */
@@ -111,10 +112,10 @@ export function issuePromptContext(
   if (room >= 0) return compose(body, shareOut(sections, room), [], true);
 
   const bodyRoom = maxChars - compose('', [], [], true).length - GAP.length;
-  const text = compose(clip(body, bodyRoom), [], [], true);
+  const text = compose(clipMarkdown(body, bodyRoom), [], [], true);
   if (text.length <= maxChars) return text;
   // Even the heading is over: it is cut, the closing line kept.
-  return `${clip(head, maxChars - GAP.length - note.length)}${GAP}${note}`;
+  return `${clipMarkdown(head, maxChars - GAP.length - note.length)}${GAP}${note}`;
 }
 
 /**
@@ -136,18 +137,11 @@ function shareOut(sections: Section[], room: number): Section[] {
       left -= cost(section);
       return;
     }
-    const cut = clip(section.body, share - (cost(section) - section.body.length));
+    const cut = clipMarkdown(section.body, share - (cost(section) - section.body.length));
     kept[i] = cut ? { ...section, body: cut } : null;
     if (cut) left -= cost(kept[i]!);
   });
   return kept.filter((s): s is Section => s !== null);
-}
-
-/** `text` in at most `length` characters, ending in `…` when cut; '' when no room is left for any. */
-function clip(text: string, length: number): string {
-  if (text.length <= length) return text;
-  if (length < 2) return '';
-  return `${cutText(text, length - 1).trimEnd()}…`;
 }
 
 /** The line that tells the reader whose words follow, and how to take them. */
@@ -169,11 +163,4 @@ function metaOf(detail: IssueDetail): string {
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-/** `text`'s first `length` code units, one fewer when that would split a surrogate pair. */
-function cutText(text: string, length: number): string {
-  if (text.length <= length) return text;
-  const last = text.charCodeAt(length - 1);
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length);
 }

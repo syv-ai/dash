@@ -1,5 +1,6 @@
 import type { AzureDevOpsWorkItem } from './ado';
 import type { GithubIssue } from './github';
+import { clipMarkdown } from './markdownText';
 import type { LinkedItem, LinkedGithubIssue, LinkedAdoWorkItem } from './types';
 
 /** A fetched GitHub issue as a task stores it (the task dialog and dashctl). */
@@ -30,15 +31,10 @@ export function linkedAdoWorkItem(wi: AzureDevOpsWorkItem): LinkedAdoWorkItem {
   };
 }
 
-function truncate(s: string | undefined, max: number): string {
-  if (!s) return '';
-  return s.length > max ? s.slice(0, max) + '...' : s;
-}
-
 function formatGithubIssue(issue: LinkedGithubIssue): string {
   const labels =
     issue.labels && issue.labels.length > 0 ? `Labels: ${issue.labels.join(', ')}\n` : '';
-  const body = truncate(issue.body, 2000);
+  const body = clipMarkdown(issue.body ?? '', 2000);
   return `## Issue #${issue.id}: ${issue.title}\n${labels}${body}`;
 }
 
@@ -53,8 +49,8 @@ function formatAdoWorkItem(wi: LinkedAdoWorkItem): string {
   ]
     .filter(Boolean)
     .join('\n');
-  const desc = truncate(wi.description, 2000);
-  const ac = truncate(wi.acceptanceCriteria, 1000);
+  const desc = clipMarkdown(wi.description ?? '', 2000);
+  const ac = clipMarkdown(wi.acceptanceCriteria ?? '', 1000);
   return [
     `## Work Item #${wi.id}: ${wi.title}`,
     meta,

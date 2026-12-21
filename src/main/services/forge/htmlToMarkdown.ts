@@ -1,5 +1,5 @@
 import TurndownService from 'turndown';
-import { fenceMarker } from './markdownScan';
+import { fenceMarker } from '@shared/markdownText';
 
 const turndown = new TurndownService({
   headingStyle: 'atx',

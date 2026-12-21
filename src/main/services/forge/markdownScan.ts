@@ -1,10 +1,4 @@
-/** A fenced code block's opening or closing fence (CommonMark: up to three spaces in). */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-
-/** The fence `line` starts with (its run of backticks or tildes), if any. */
-export function fenceMarker(line: string): string | undefined {
-  return FENCE.exec(line)?.[1];
-}
+import { closesFence, openingFence } from '@shared/markdownText';
 
 /** End of the line starting at `at`: its `\n`, or the text's end. */
 function lineEnd(text: string, at: number): number {
@@ -19,17 +13,11 @@ function lineEnd(text: string, at: number): number {
  */
 function fencedBlockEnd(text: string, at: number): number {
   const end = lineEnd(text, at);
-  const line = text.slice(at, end);
-  const open = fenceMarker(line);
-  // A backtick in a backtick fence's info string makes the line a code span instead.
-  if (!open || (open[0] === '`' && line.slice(line.indexOf(open) + open.length).includes('`')))
-    return -1;
+  const open = openingFence(text.slice(at, end));
+  if (!open) return -1;
   for (let from = end + 1; from < text.length; ) {
     const to = lineEnd(text, from);
-    const next = text.slice(from, to);
-    const close = fenceMarker(next);
-    if (close?.startsWith(open[0]!) && close.length >= open.length && next.trim() === close)
-      return Math.min(to + 1, text.length);
+    if (closesFence(text.slice(from, to), open)) return Math.min(to + 1, text.length);
     from = to + 1;
   }
   return text.length;

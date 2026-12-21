@@ -1,4 +1,4 @@
-import type { AdoTextField, AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
+import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
   ISSUE_LIST_LIMIT,
@@ -295,15 +295,13 @@ export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promi
   // The item still shows when only its comments can't be read, with none.
   const comments = page.status === 'fulfilled' ? page.value : null;
   const raw = comments?.comments ?? [];
-  const text = (field: AdoTextField) =>
-    adoTextAsMarkdown(wi[field], wi.markdownFields?.includes(field) ?? false);
   const sections = [
-    { heading: 'Repro steps', body: text('reproSteps') },
-    { heading: 'Acceptance criteria', body: text('acceptanceCriteria') },
+    { heading: 'Repro steps', body: wi.reproSteps ?? '' },
+    { heading: 'Acceptance criteria', body: wi.acceptanceCriteria ?? '' },
   ].filter((section) => section.body);
   return {
     ...adoIssueSummary(wi),
-    body: text('description'),
+    body: wi.description ?? '',
     sections,
     comments: raw
       .filter((c) => !c.isDeleted)
@@ -457,15 +455,8 @@ async function resolveParents(
       )) as { value: Array<RawWorkItem> };
 
       for (const raw of result.value) {
-        const item = mapWorkItem(raw, config);
-        fetched.set(item.id, {
-          id: item.id,
-          title: item.title,
-          type: item.type,
-          state: item.state,
-          url: item.url,
-        });
-        allParentIds.add(item.id);
+        fetched.set(raw.id, workItemRef(raw, config));
+        allParentIds.add(raw.id);
 
         const nextParent = raw.relations?.find((r) => r.rel === PARENT_REL);
         if (nextParent) {
@@ -497,14 +488,10 @@ function extractIdFromUrl(url: string): number | null {
   return match ? parseInt(match[1]!, 10) : null;
 }
 
-function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
+/** A work item as its parents' chain names it. */
+function workItemRef(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItemRef {
   const fields = raw.fields;
-  const assignedTo = fields['System.AssignedTo'] as
-    | { displayName?: string; uniqueName?: string }
-    | undefined;
-  const tags = fields['System.Tags'] as string | undefined;
   const baseUrl = config.organizationUrl.replace(/\/+$/, '');
-
   return {
     id: raw.id,
     title: (fields['System.Title'] as string) ?? '',
@@ -512,6 +499,25 @@ function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
     type: (fields['System.WorkItemType'] as string) ?? '',
     url:
       raw._links?.html?.href || `${baseUrl}/${adoProjectSegment(config)}/_workitems/edit/${raw.id}`,
+  };
+}
+
+/** A work item with its text fields in Markdown, whichever way Azure DevOps keeps each. */
+function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
+  const fields = raw.fields;
+  const assignedTo = fields['System.AssignedTo'] as
+    | { displayName?: string; uniqueName?: string }
+    | undefined;
+  const tags = fields['System.Tags'] as string | undefined;
+  const formats = raw.multilineFieldsFormat ?? {};
+  const text = (field: AdoTextField) =>
+    adoTextAsMarkdown(
+      fields[TEXT_FIELDS[field]] as string | undefined,
+      isMarkdown(formats[TEXT_FIELDS[field]]),
+    ) || undefined;
+
+  return {
+    ...workItemRef(raw, config),
     assignedTo: assignedTo?.displayName ?? assignedTo?.uniqueName,
     tags: tags
       ? tags
@@ -519,12 +525,14 @@ function mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
           .map((t) => t.trim())
           .filter(Boolean)
       : undefined,
-    description: fields[TEXT_FIELDS.description] as string | undefined,
-    acceptanceCriteria: fields[TEXT_FIELDS.acceptanceCriteria] as string | undefined,
-    reproSteps: fields[TEXT_FIELDS.reproSteps] as string | undefined,
-    markdownFields: markdownFieldsOf(raw),
+    description: text('description'),
+    acceptanceCriteria: text('acceptanceCriteria'),
+    reproSteps: text('reproSteps'),
   };
 }
+
+/** A work item's text fields that Azure DevOps keeps as HTML or Markdown. */
+type AdoTextField = 'description' | 'acceptanceCriteria' | 'reproSteps';
 
 /** Each text field Dash reads, by its reference name. */
 const TEXT_FIELDS: Record<AdoTextField, string> = {
@@ -532,15 +540,6 @@ const TEXT_FIELDS: Record<AdoTextField, string> = {
   acceptanceCriteria: 'Microsoft.VSTS.Common.AcceptanceCriteria',
   reproSteps: 'Microsoft.VSTS.TCM.ReproSteps',
 };
-
-/** The text fields the item keeps as Markdown, or undefined when all are HTML. */
-function markdownFieldsOf(raw: RawWorkItem): AdoTextField[] | undefined {
-  const formats = raw.multilineFieldsFormat ?? {};
-  const markdown = (Object.keys(TEXT_FIELDS) as AdoTextField[]).filter((field) =>
-    isMarkdown(formats[TEXT_FIELDS[field]]),
-  );
-  return markdown.length ? markdown : undefined;
-}
 
 /** Whether Azure DevOps says a text is Markdown (`markdown`), not HTML (`html`, or nothing said). */
 function isMarkdown(format: string | undefined): boolean {

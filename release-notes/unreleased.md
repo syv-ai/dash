@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **New task:** Work item search stays in the project, finds titles with æ, ø, å or quotes, and leaves Done items out.
 - **Issues:** The task sidebar lists the project's GitHub issues or Azure DevOps work items, to read, link or prompt with.
 - **Prompts:** Notes, review threads and issues wait while a session asks you something; its toast can type them anyway.
+- **Tasks:** A linked work item's text reaches Claude as Markdown, never cut inside a tag or code block. Nothing to do.

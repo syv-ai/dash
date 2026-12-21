@@ -45,3 +45,32 @@ describe('formatTaskContextPrompt', () => {
     expect(buildTaskContext('/review ', [issue(1)])).toMatch(/^\/review\n\n/);
   });
 });
+
+describe("a work item's text in the context block", () => {
+  const workItem = (description: string): LinkedItem => ({
+    provider: 'ado',
+    id: 5,
+    title: 'Story',
+    url: 'https://dev.azure.com/o/p/_workitems/edit/5',
+    type: 'User Story',
+    state: 'Active',
+    description,
+    acceptanceCriteria: 'It saves.',
+  });
+
+  it('is cut to its share with an ellipsis', () => {
+    const block = formatTaskContextPrompt([workItem('word '.repeat(1000))])!;
+    const [, description] = /### Description\n([^]*)\n### Acceptance Criteria/.exec(block)!;
+    expect(description!.length).toBeLessThanOrEqual(2000);
+    expect(description).toMatch(/word…$/);
+  });
+
+  it('closes a code block the cut lands in, so the rest is not read as code', () => {
+    const block = formatTaskContextPrompt([
+      workItem(`Repro:\n\n~~~~ts\n${'call();\n'.repeat(400)}~~~~\nThen it fails.`),
+    ])!;
+    expect(block).toMatch(/…\n~~~~\n### Acceptance Criteria\nIt saves\.$/);
+    const [, description] = /### Description\n([^]*)\n### Acceptance Criteria/.exec(block)!;
+    expect(description!.length).toBeLessThanOrEqual(2000);
+  });
+});
