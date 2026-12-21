@@ -45,8 +45,8 @@ const always = () => true;
  *   build fails until it is there); a review-mode view's in `features/review`'s
  *   `ReviewView`, typed by `ReviewLanding`;
  * - only if it has them, a count on its tab (`RightInspector`'s `counts`), or a new
- *   kind of need: a key on `ViewsAvailable` and its fact in `sidebarModule` and
- *   `RightInspector`, which each compute it;
+ *   kind of need: a key on `ViewsAvailable` and its fact in `sidebarState`'s
+ *   `viewsAvailable`;
  * - the words about it: `docs/keyboard.md`'s Go to… places, and the tests that list
  *   the menu's and Go to…'s rows.
  */

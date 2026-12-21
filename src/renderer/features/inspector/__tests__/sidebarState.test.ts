@@ -11,7 +11,7 @@ import {
   viewOnExit,
   editorViewOnPick,
 } from '../sidebarState';
-import type { TabView } from '../sidebarViews';
+import { SIDEBAR_VIEWS, viewOf, type TabView } from '../sidebarViews';
 
 describe('pickView', () => {
   const pick = (
@@ -208,6 +208,17 @@ describe('sidebarViewOnMode', () => {
     expect(on('threads', true, false)).toBe('files');
     expect(on('files', true, false)).toBe('files');
     expect(on('details', true, false)).toBe('details');
+  });
+
+  it('always shows a view the mode shown has a tab for, normal mode while it is unknown', () => {
+    const modes = [undefined, false, true];
+    for (const view of [...SIDEBAR_VIEWS.map((v) => v.id), 'details' as const])
+      for (const was of modes)
+        for (const now of modes) {
+          const shown = on(view, was, now);
+          const mode = shown === 'details' ? 'both' : viewOf(shown).mode;
+          expect(mode, `${view}: ${was} → ${now}`).not.toBe(now ? 'normal' : 'review');
+        }
   });
 });
 

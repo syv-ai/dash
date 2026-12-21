@@ -1,12 +1,6 @@
-import {
-  Suspense,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { Suspense, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
+import { useShallow } from 'zustand/react/shallow';
 import { Info, X } from 'lucide-react';
 import { WorkingFiles, type RepoView, CommitBar, HistoryList } from '@renderer/features/git/views';
 import {
@@ -59,7 +53,7 @@ import {
   useListFold,
   useTreePanel,
 } from '@renderer/features/editor';
-import { normalViews } from './sidebarState';
+import { normalViews, viewsAvailable } from './sidebarState';
 import {
   REVIEW_VIEWS,
   isNormalView,
@@ -82,7 +76,6 @@ import {
 } from '@renderer/features/review/views';
 import {
   useReviewCheckout,
-  prsTabShown,
   taskPrList,
   useReviewTally,
   showReviewNotes,
@@ -311,13 +304,12 @@ export function RightInspector({
   // the last goes, its view leaves for Files, as History's does once the
   // folder has no git (`sidebarModule`).
   const prCount = taskPrList(review.relevant).length;
-  const prsShown = prsTabShown(review.relevant);
+  const available = useProjects(
+    useShallow((s) => viewsAvailable(s, task.projectId, review.relevant)),
+  );
+  const prsShown = available.prs;
   // Issues: normal mode's tab on a forge whose items a task links.
   const issueKind = useProjects((s) => selectIssueKind(s, task.projectId));
-  const available = useMemo(
-    () => ({ git: hasGit, issues: issueKind !== null, prs: prsShown }),
-    [hasGit, issueKind, prsShown],
-  );
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
   const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
