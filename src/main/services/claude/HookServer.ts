@@ -77,8 +77,10 @@ export function inboxFromHeaders(
 /**
  * The largest hook body Dash reads. Claude Code bounds a Bash or Read result,
  * but a Write's PreToolUse and PostToolUse carry the whole file it writes,
- * JSON-escaped: a post refused for its size is a tool that never ends. Parsing
- * this much on loopback takes milliseconds, far inside the hook's 2 s curl.
+ * JSON-escaped. A post over this is refused and its route never runs, so its
+ * tool looks running until the task's next hook; this keeps that to files no
+ * one writes. Parsing this much on loopback takes milliseconds, far inside the
+ * hook's 2 s curl.
  */
 const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
 

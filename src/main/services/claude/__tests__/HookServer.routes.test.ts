@@ -161,7 +161,8 @@ describe('HookServer with a large body', () => {
     expect(calls).toEqual([]);
   }, 2_000);
 
-  it('closes a chunked body once it passes the limit, running no route', async () => {
+  // A guard on the streamed path, which a Content-Length never reaches.
+  it('cuts off a chunked body once it passes the limit, running no route', async () => {
     const chunk = Buffer.alloc(9 * 1024 * 1024, 'x');
     // The 413 is written, but closing on bytes still unread resets the
     // connection, which can discard it before the client reads it.
