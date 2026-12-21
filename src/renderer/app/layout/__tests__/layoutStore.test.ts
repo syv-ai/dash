@@ -585,13 +585,14 @@ describe('leaving the task', () => {
   /**
    * React renders the shell's other set of panels, the task sidebar mounted
    * (`next`) or not, and the library lays that set out as it last was
-   * (`leftCollapsed`): it keeps a layout per set. No panel's collapse or
+   * (the left sidebar on its rail or not, `leftCollapsed`, at `leftPx`
+   * open): it keeps a layout per set. No panel's collapse or
    * expand reaction runs: the library reports a resize only from its
    * ResizeObserver, a frame later, by when the layout has put the left
    * sidebar back. Till that frame's render the left sidebar's element shows
    * the restored layout.
    */
-  const changeSet = (next: FakePanel | null, leftCollapsed: boolean) => {
+  const changeSet = (next: FakePanel | null, leftCollapsed: boolean, leftPx: number) => {
     if (next) {
       next.phase = 'stub';
       layout.refs.inspectorPanel(next.handle);
@@ -602,6 +603,7 @@ describe('leaving the task', () => {
       inspector.phase = 'dead';
     }
     left.collapsed = leftCollapsed;
+    left.pct = pctOf(leftPx);
     const shown = left;
     shown.domPx = px(shown.getSize().asPercentage);
     setTimeout(() => (shown.domPx = undefined), 16);
@@ -613,13 +615,13 @@ describe('leaving the task', () => {
     await settle();
     expect(left.collapsed).toBe(true);
     useProjects.setState({ activeTaskId: null });
-    changeSet(null, false);
+    changeSet(null, false, 320);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
     // The task opens narrow.
     useEditors.getState().hide(task.path);
     useProjects.setState({ activeTaskId: 't1' });
-    changeSet(new FakePanel(26), false);
+    changeSet(new FakePanel(26), false, 320);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
     // Still lent: expanding and narrowing there gives it back.
@@ -639,25 +641,27 @@ describe('leaving the task', () => {
     expect(left.collapsed).toBe(true);
     // The task sidebar mounted again with no set change (a remount).
     layout.refs.inspectorPanel(null);
-    changeSet(new FakePanel(26), true);
+    changeSet(new FakePanel(26), true, 240);
     await Promise.resolve();
     expect(left.collapsed).toBe(true);
   });
 
-  it('an app sidebar the person opens on the project page stays open on the task opened from it', async () => {
+  it('an app sidebar the person opens on the project page stays open, at its width, on the task opened from it', async () => {
     mount();
     openFile();
     await settle();
     const { narrow } = stored();
     useProjects.setState({ activeTaskId: null });
-    changeSet(null, true);
+    changeSet(null, true, 240);
     layout.actions.toggleSidebar();
     await settle();
     expect(left.collapsed).toBe(false);
     useProjects.setState({ activeTaskId: 't1' });
-    // The task opens expanded, in the layout the library kept for it.
-    changeSet(new FakePanel(60), true);
+    // The task opens expanded, in the layout the library kept for it, the
+    // app sidebar there at another width.
+    changeSet(new FakePanel(60), true, 320);
     await Promise.resolve();
+    expect(px(left.pct)).toBeCloseTo(240, 5);
     // The editor takes the room the open sidebar leaves: no more, or the
     // library folds the sidebar to make it.
     const landedPx = px(parseFloat(inspector.resizes.at(-1)!));

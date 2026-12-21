@@ -147,6 +147,12 @@ const groupWidthOf = (el: Element | null | undefined): number | undefined =>
 const laidOutPx = (panel: PanelImperativeHandle, groupPx: number): number =>
   (panel.getSize().asPercentage / 100) * groupPx;
 
+/** The left sidebar as it was: on its rail or not, and its share (%). */
+interface LeftAsWas {
+  collapsed: boolean;
+  pct: number;
+}
+
 /** Who asked for a narrow ⇄ expanded plan: the person's own move, a switch
  *  between tasks, or the task sidebar's mount (a task opened from the
  *  project page). */
@@ -197,12 +203,12 @@ export function createLayout() {
   let planOnMount = false;
   // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
-  // Whether the left sidebar was on its rail as the task sidebar was about
-  // to mount or unmount: read before React renders, as the panel library
-  // then lays the new set of panels out as that set last was, from a cache
-  // per set it gives no way to set or clear. Taken by the mount or unmount;
-  // null while no set change waits for a render.
-  let leftCollapsedBeforeSet: boolean | null = null;
+  // The left sidebar as the task sidebar was about to mount or unmount: read
+  // before React renders, as the panel library then lays the new set of
+  // panels out as that set last was, from a cache per set it gives no way to
+  // set or clear. Taken by the mount or unmount; null while no set change
+  // waits for a render.
+  let leftBeforeSet: LeftAsWas | null = null;
 
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
@@ -545,7 +551,8 @@ export function createLayout() {
   };
 
   /**
-   * The left sidebar across the task sidebar's mount or unmount: as it was.
+   * The left sidebar across the task sidebar's mount or unmount: as it was,
+   * on its rail or at its width.
    * Navigation never moves it (it is the app's); only the person's own acts
    * do, and the library's saved layout for the new set is neither. Its own
    * collapse and expand reactions never see the library's layout: the library
@@ -554,11 +561,31 @@ export function createLayout() {
    * this runs in a microtask of the same task, so they see only the final
    * width.
    */
-  const keepLeftAcrossSet = (collapsed: boolean) => {
+  const keepLeftAcrossSet = (was: LeftAsWas) => {
     const left = sidebarPanel.current;
-    if (!left || left.isCollapsed() === collapsed) return;
-    if (collapsed) left.collapse();
-    else left.expand();
+    const groupPx = groupWidthOf(sidebarBody.current);
+    if (!left) return;
+    // Only these cross the rail: the library keeps the width to expand back
+    // to from a collapse, and from no resize.
+    if (was.collapsed) {
+      if (!left.isCollapsed()) left.collapse();
+      return;
+    }
+    if (left.isCollapsed()) left.expand();
+    if (!groupPx) return;
+    // A resize for more than the others can give at their least takes the
+    // library's fallback, which may fold the task sidebar.
+    const pctOf = (px: number) => (px / groupPx) * 100;
+    const inspectorMin = inspectorMinSize(get());
+    const inspectorLeastPct = !inspector
+      ? 0
+      : inspector.isCollapsed()
+        ? pctOf(RAIL_PX)
+        : typeof inspectorMin === 'number'
+          ? pctOf(inspectorMin)
+          : parseFloat(inspectorMin);
+    const pct = Math.min(was.pct, 100 - pctOf(MAIN_MIN_PX + SHELL_SLACK_PX) - inspectorLeastPct);
+    if (Math.abs(left.getSize().asPercentage - pct) > 0.01) left.resize(`${pct}%`);
   };
 
   const actions = {
@@ -772,9 +799,9 @@ export function createLayout() {
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
-      const leftCollapsed = leftCollapsedBeforeSet;
-      leftCollapsedBeforeSet = null;
-      if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
+      const leftWas = leftBeforeSet;
+      leftBeforeSet = null;
+      if (leftWas) queueMicrotask(() => keepLeftAcrossSet(leftWas));
       // A taken task sidebar that mounts open is the fit's to give back.
       if (handle) fitter.schedule();
       if (!handle) {
@@ -858,9 +885,10 @@ export function createLayout() {
           (s) => ({ shown: selectActiveTask(s) !== null, taskId: s.activeTaskId }),
           (next, prev) => {
             if (next.shown === prev?.shown || next.taskId === prev?.taskId) return;
-            leftCollapsedBeforeSet =
-              leftCollapsedBeforeSet === null
-                ? (sidebarPanel.current?.isCollapsed() ?? null)
+            const left = sidebarPanel.current;
+            leftBeforeSet =
+              leftBeforeSet === null && left
+                ? { collapsed: left.isCollapsed(), pct: left.getSize().asPercentage }
                 : null;
           },
           { equals: shallowEqual },

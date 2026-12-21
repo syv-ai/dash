@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** Going to a project overview and back no longer opens or folds the app sidebar; only you move it. Nothing to do.
 - **Task sidebar:** Put on its rail by a narrow window, it comes back at its own width on a task reopened from the overview. Nothing to do.
 - **Sidebar:** A task that opens with its editor shown no longer folds the app sidebar or resets the task sidebar's widths. Nothing to do.
+- **Sidebar:** The app sidebar keeps one width; a task opening with its editor open no longer folds it or resets its own widths. Nothing to do.
