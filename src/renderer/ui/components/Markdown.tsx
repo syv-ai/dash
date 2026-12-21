@@ -1,6 +1,24 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
+import { cn } from '@renderer/lib';
 import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
+
+/** Past this length the text shows as written, unparsed: marked's lexer is
+ *  quadratic on some input (a long run of `[](`), so text that long, from
+ *  anyone, would hold the window for seconds. */
+const MAX_PARSED_CHARS = 20_000;
+
+/** The text's tokens, or null where it shows as written: too long to parse
+ *  (`MAX_PARSED_CHARS`), or text the lexer throws on (deep `>` nesting
+ *  overflows its stack). */
+function tokensOf(text: string): Token[] | null {
+  if (text.length > MAX_PARSED_CHARS) return null;
+  try {
+    return marked.lexer(text, { gfm: true, breaks: true });
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Markdown (GitHub-flavoured) rendered as React elements from marked's tokens,
@@ -8,18 +26,20 @@ import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
  * agent) can't inject markup. Raw HTML in the source is dropped, keeping its
  * text. Long lines and code wrap rather than scroll sideways: at spaces, and
  * inside a word only when it can't fit a line on its own. Links open in the
- * browser.
+ * browser. Text it can't parse, or too long to, shows as written.
  */
 export const Markdown = memo(function Markdown({
   text,
-  className = '',
+  className,
 }: {
   text: string;
   className?: string;
 }) {
-  const tokens = useMemo(() => marked.lexer(text, { gfm: true, breaks: true }), [text]);
+  const tokens = useMemo(() => tokensOf(text), [text]);
   return (
-    <div className={`min-w-0 wrap-break-word [&>*+*]:mt-1.5 ${className}`}>{blocks(tokens)}</div>
+    <div className={cn('min-w-0 wrap-break-word [&>*+*]:mt-1.5', className)}>
+      {tokens ? blocks(tokens) : <p className="whitespace-pre-wrap">{text}</p>}
+    </div>
   );
 });
 
@@ -102,7 +122,10 @@ function block(t: Token, key: number): ReactNode {
         return (
           <Tag
             key={i}
-            className={`border border-edge/15 px-1.5 py-0.5 text-left align-top ${head ? 'font-semibold' : ''}`}
+            className={cn(
+              'border border-edge/15 px-1.5 py-0.5 text-left align-top',
+              head && 'font-semibold',
+            )}
           >
             {inline(c.tokens)}
           </Tag>
