@@ -208,6 +208,12 @@ describe('getAdoPullRequestChecks', () => {
     expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
   });
 
+  it('fails when none of its checks can be read, rather than answering none', async () => {
+    serve({});
+    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1')).rejects.toThrow();
+    await expect(getAdoPullRequestChecks(config, 'r', 8, undefined)).rejects.toThrow();
+  });
+
   it('asks for no evaluations without the project id', async () => {
     serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
     await getAdoPullRequestChecks(config, 'r', 8, undefined);

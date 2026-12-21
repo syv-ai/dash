@@ -906,7 +906,10 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     const { id } = latestIteration(iterations);
     const [threads, checks, issues] = await Promise.all([
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
-      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id),
+      // Never fails the read: a review opens without its checks when ADO won't give them.
+      deps
+        .checks(ado, number, (pr as RawPr | null)?.repository?.project?.id)
+        .catch((): PrCheck[] => []),
       // Never fails the read: none when ADO won't say.
       workItems(ado, at).catch((): PrIssue[] => []),
     ]);
@@ -981,9 +984,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
           const open = pr.status !== 'completed' && pr.status !== 'abandoned';
           const ci = open
             ? ciOf(
-                await deps
-                  .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id)
-                  .catch(() => []),
+                await listingRead(
+                  deps.checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id),
+                ),
               )
             : null;
           return adoBranchPrFrom(pr, repoContext(ado), ci);

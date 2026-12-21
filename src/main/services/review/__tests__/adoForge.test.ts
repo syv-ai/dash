@@ -90,6 +90,22 @@ describe('the ADO forge', () => {
     ]);
   });
 
+  it("fails a branch's listing whose open PR's checks can't be read, as UNAUTHORIZED or REMOTE", async () => {
+    const failingChecks = (status: number) => {
+      const { d } = deps({ pullrequests: { value: [listed()] } });
+      d.checks = async () => {
+        throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
+      };
+      return makeAdoProvider(d);
+    };
+    await expect(failingChecks(401).prsFrom(ctx, 'feature/x')).rejects.toThrow(
+      AdoUnauthorizedError,
+    );
+    await expect(failingChecks(503).prsFrom(ctx, 'feature/x')).rejects.toMatchObject({
+      code: 'REMOTE',
+    });
+  });
+
   it('says a refused PAT is UNAUTHORIZED on every listing, and any other refusal REMOTE', async () => {
     const failing = (status: number, contentType: string | null = 'application/json') => {
       const { d } = deps({});
