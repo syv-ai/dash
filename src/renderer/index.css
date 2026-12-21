@@ -968,7 +968,8 @@
    flips with the theme); the keyboard scene's ring is the `focus` role drawn
    as itself (docs/styling.md, What's-new scenes). Each plays once after the
    dialog's reveal and rests on its last frame; every length is a token
-   multiple, so reduced motion lands there at once. */
+   multiple, so reduced motion lands there at once. The orchestrator scene
+   loops instead, and reduced motion holds its resting styles. */
 :root {
   /* Resting keys, the orbit's track. */
   --scene-faint: 0.12;
@@ -1152,6 +1153,179 @@
   70%,
   100% {
     opacity: 1;
+  }
+}
+/* The orchestrator scene. Its resting styles are the frame reduced motion
+   holds: both lines drawn, the orchestrator and the second task working, the
+   first finished with its issue and PR. */
+.scene-dot {
+  fill: hsl(var(--state-idle));
+}
+.scene-orb,
+.scene-dot-second {
+  fill: hsl(var(--state-work));
+}
+.scene-dot-first {
+  fill: hsl(var(--state-done));
+}
+.scene-line {
+  fill: none;
+  stroke: hsl(var(--ink) / var(--scene-strong));
+  stroke-width: 1.25;
+  stroke-dasharray: 1;
+}
+.scene-chip-fill {
+  fill: hsl(var(--ink));
+  fill-opacity: var(--scene-faint);
+}
+.scene-icon {
+  color: hsl(var(--ink) / var(--scene-strong));
+}
+.scene-chip {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+/* One loop of 32 × duration-slow (15.4s), so each 3.125% is one `slow`:
+   the orchestrator wakes, reaches the first task (working), then the second;
+   the first gets its issue, finishes and shows its PR; the picture holds, the
+   lines fade, the orchestrator rests, and the first beat's state comes back.
+   Never more than two things move at once. Endless, so it runs only where
+   motion is welcome: a zeroed token would end it on its reset frame, not
+   the telling one above. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene-steer
+    :is(.scene-orb, .scene-dot-first, .scene-dot-second, .scene-line, .scene-chip, .scene-pr) {
+    animation-duration: calc(var(--motion-slow) * 32);
+    animation-delay: calc(var(--motion-slow) * 2.5);
+    animation-timing-function: var(--ease-calm);
+    animation-iteration-count: infinite;
+    animation-fill-mode: both;
+  }
+  .scene-steer .scene-orb {
+    animation-name: scene-orb;
+  }
+  .scene-steer .scene-dot-first {
+    animation-name: scene-dot-first;
+  }
+  .scene-steer .scene-dot-second {
+    animation-name: scene-dot-second;
+  }
+  .scene-steer .scene-line-first {
+    animation-name: scene-line-first;
+  }
+  .scene-steer .scene-line-second {
+    animation-name: scene-line-second;
+  }
+  .scene-steer .scene-chip {
+    animation-name: scene-chip;
+  }
+  .scene-steer .scene-pr {
+    animation-name: scene-pr;
+  }
+}
+@keyframes scene-orb {
+  0%,
+  6.25%,
+  78.125%,
+  100% {
+    fill: hsl(var(--state-idle));
+  }
+  9.375%,
+  75% {
+    fill: hsl(var(--state-work));
+  }
+}
+@keyframes scene-dot-first {
+  0%,
+  18.75%,
+  96.875%,
+  100% {
+    fill: hsl(var(--state-idle));
+  }
+  21.875%,
+  50% {
+    fill: hsl(var(--state-work));
+  }
+  53.125%,
+  93.75% {
+    fill: hsl(var(--state-done));
+  }
+}
+@keyframes scene-dot-second {
+  0%,
+  34.375%,
+  96.875%,
+  100% {
+    fill: hsl(var(--state-idle));
+  }
+  37.5%,
+  93.75% {
+    fill: hsl(var(--state-work));
+  }
+}
+@keyframes scene-line-first {
+  0%,
+  9.375% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  18.75%,
+  68.75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  75%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes scene-line-second {
+  0%,
+  25% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  34.375%,
+  68.75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  75%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes scene-chip {
+  0%,
+  40.625% {
+    opacity: 0;
+    scale: 0.9;
+  }
+  46.875%,
+  90.625% {
+    opacity: 1;
+    scale: 1;
+  }
+  93.75%,
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+@keyframes scene-pr {
+  0%,
+  53.125% {
+    opacity: 0;
+  }
+  59.375%,
+  90.625% {
+    opacity: 1;
+  }
+  93.75%,
+  100% {
+    opacity: 0;
   }
 }
 /* ── Former glass chrome ───────────────────────────────────

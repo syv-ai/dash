@@ -97,4 +97,4 @@ The What's-new dialog's hero drawings (`features/notifications/whatsNewScenes`, 
 - The keyboard scene's focus ring is `focus`: it draws a focus ring, which is that role's meaning. No other colour, and `state-*` only where a scene draws an agent's state.
 - Their SVG text (`.scene-keytext`, `.scene-version`) takes the type scale's sizes (`--text-base`, `--text-lg`), not a type role: it is in the drawing's own units and scales with it.
 
-A scene's motion plays once after the dialog's reveal and rests on its last frame; its lengths are motion-token multiples, so reduced motion lands there at once.
+A scene's motion plays once after the dialog's reveal and rests on its last frame; its lengths are motion-token multiples, so reduced motion lands there at once. A scene that loops (the orchestrator's) animates only where motion is welcome, and its resting styles are the frame reduced motion shows: its most telling moment, not its reset.

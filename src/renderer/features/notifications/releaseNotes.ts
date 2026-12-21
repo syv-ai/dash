@@ -5,7 +5,7 @@ import { marked, type Token, type Tokens } from 'marked';
 import { releaseUrl as tagUrl } from '@renderer/features/appUpdate';
 
 /** The scenes a note's `scene:` may name; `WhatsNewScene` draws one for each. */
-export const SCENES = ['keyboard'] as const;
+export const SCENES = ['keyboard', 'orchestrator'] as const;
 export type SceneName = (typeof SCENES)[number];
 
 /** One "What you do now" bullet, `- **Area:** text`. */
