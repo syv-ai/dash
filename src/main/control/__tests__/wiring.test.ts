@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { registry, sessionAccessPort, setOrchestratorEnabled } from '../index';
-import { ORCHESTRATOR_OFF } from '../scope';
+import { ORCHESTRATOR_OFF, SETTINGS_PENDING } from '../scope';
 import { makeTask } from './fixtures';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
@@ -45,10 +45,20 @@ describe('control wiring', () => {
     }
   });
 
-  it("refuses the orchestrator task until the renderer pushes its switch, as it does the outside orchestrator's", () => {
+  it('refuses the orchestrator task until the renderer pushes its switch, saying Dash is starting, not that it is off', () => {
     const caller = { kind: 'task', taskId: ORCHESTRATOR_TASK_ID } as const;
-    expect(() => registry.listFor(caller)).toThrow(ORCHESTRATOR_OFF);
+    const refusal = () => {
+      try {
+        registry.listFor(caller);
+        return null;
+      } catch (err) {
+        return (err as Error).message;
+      }
+    };
+    expect(refusal()).toBe(SETTINGS_PENDING);
     setOrchestratorEnabled(true);
-    expect(() => registry.listFor(caller)).not.toThrow();
+    expect(refusal()).toBeNull();
+    setOrchestratorEnabled(false);
+    expect(refusal()).toBe(ORCHESTRATOR_OFF);
   });
 });

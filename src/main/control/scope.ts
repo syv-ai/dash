@@ -24,8 +24,12 @@ export interface ScopeLookups {
   getTask(id: string): Task | undefined;
   /** The Settings switch "Let other agents control Dash"; absent → on. */
   isOrchestratorAllowed?(): boolean;
-  /** The Settings switch for Dash's orchestrator task; absent → on. */
-  isOrchestratorEnabled?(): boolean;
+  /**
+   * The Settings switch for Dash's orchestrator task; absent → on. Null until
+   * the renderer first pushes the saved settings: the switch is unknown then,
+   * not off.
+   */
+  isOrchestratorEnabled?(): boolean | null;
 }
 
 export interface ScopeView {
@@ -41,6 +45,7 @@ export type ScopeResult = { ok: true; view: ScopeView } | { ok: false; reason: s
 export const DASH_ACCESS_OFF = 'dash access is off for this task';
 export const ORCHESTRATOR_ACCESS_OFF = 'orchestrator access is off in Dash settings';
 export const ORCHESTRATOR_OFF = 'the orchestrator is off in Dash settings';
+export const SETTINGS_PENDING = 'Dash is still starting; try again';
 
 const ORCHESTRATOR_ROLES: ReadonlySet<CallerKind> = new Set(['orchestrator']);
 const TASK_ROLES: ReadonlySet<CallerKind> = new Set(['task']);
@@ -75,9 +80,9 @@ export function scopeFor(caller: Caller, deps: ScopeLookups): ScopeResult {
   const self = deps.getTask(caller.taskId);
   if (!self) return { ok: false, reason: 'unknown task' };
   if (isOrchestratorTask(self)) {
-    if (deps.isOrchestratorEnabled && !deps.isOrchestratorEnabled()) {
-      return { ok: false, reason: ORCHESTRATOR_OFF };
-    }
+    const enabled = deps.isOrchestratorEnabled ? deps.isOrchestratorEnabled() : true;
+    if (enabled === null) return { ok: false, reason: SETTINGS_PENDING };
+    if (!enabled) return { ok: false, reason: ORCHESTRATOR_OFF };
     if (!self.dashAccess) return { ok: false, reason: DASH_ACCESS_OFF };
     const visibleProjectIds = openProjectIds(deps);
     return {

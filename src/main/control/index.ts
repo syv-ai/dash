@@ -48,10 +48,10 @@ let tokensReady = false;
 let capabilitiesRegistered = false;
 // Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
 let orchestratorAccess = false;
-// Off until the renderer pushes the saved setting at boot too: the
+// Unknown (null) until the renderer pushes the saved setting at boot: the
 // orchestrator's session can outlive the last quit, holding its token, and
-// call before the person's choice is known here.
-let orchestratorEnabled = false;
+// call before the person's choice is known here. Its calls are refused then.
+let orchestratorEnabled: boolean | null = null;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),
  *  so the token file is there when `dashctl` looks again. */
