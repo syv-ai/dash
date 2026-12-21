@@ -182,11 +182,24 @@ export async function getGithubCheckoutRepoUrl(cwd: string): Promise<string | nu
   return entry.url;
 }
 
+/**
+ * `gh api` with `args` for the checkout at `cwd`, on the host of the
+ * repository gh resolves there. `gh api` goes to gh's default host whatever
+ * the checkout (only `gh pr`, `gh issue` and `gh repo` take the host from
+ * it), so an Enterprise repository's calls would reach github.com. Where gh
+ * names no repository, its default host.
+ */
+async function ghApiArgs(cwd: string, args: string[]): Promise<string[]> {
+  const repoUrl = await getGithubCheckoutRepoUrl(cwd);
+  const host = repoUrl ? URL.parse(repoUrl)?.hostname : undefined;
+  return ['api', ...args, ...(host ? ['--hostname', host] : [])];
+}
+
 /** A commit author's GitHub profile as GitHub matched it from the email, or null. */
 export async function getGithubCommitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
   const { stdout } = await execFileAsync(
     'gh',
-    ['api', `repos/{owner}/{repo}/commits/${sha}`, '--jq', '.author.html_url // ""'],
+    await ghApiArgs(cwd, [`repos/{owner}/{repo}/commits/${sha}`, '--jq', '.author.html_url // ""']),
     { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
   );
   const url = stdout.trim();
@@ -237,12 +250,12 @@ async function gh(cwd: string, args: string[]): Promise<unknown> {
 }
 
 export const ghGql: Gql = async (cwd, query, vars) => {
-  const args = ['api', 'graphql', '-f', `query=${query}`];
+  const args = ['graphql', '-f', `query=${query}`];
   for (const [k, v] of Object.entries(vars)) {
     const typed = typeof v !== 'string' || /^\{(owner|repo)\}$/.test(v);
     args.push(typed ? '-F' : '-f', `${k}=${v}`);
   }
-  return ((await gh(cwd, args)) as { data?: GqlData } | null)?.data ?? {};
+  return ((await gh(cwd, await ghApiArgs(cwd, args))) as { data?: GqlData } | null)?.data ?? {};
 };
 
 /** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
@@ -255,14 +268,16 @@ export type Rest = (
   fields: Record<string, string>,
 ) => Promise<unknown>;
 
-export const ghRest: Rest = (cwd, method, path, fields) =>
-  gh(cwd, [
-    'api',
-    '-X',
-    method,
-    path,
-    ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]),
-  ]);
+export const ghRest: Rest = async (cwd, method, path, fields) =>
+  gh(
+    cwd,
+    await ghApiArgs(cwd, [
+      '-X',
+      method,
+      path,
+      ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`]),
+    ]),
+  );
 
 export async function searchGithubIssues(cwd: string, query: string): Promise<GithubIssue[]> {
   const args = ['issue', 'list'];
@@ -386,13 +401,16 @@ export async function getGithubFailedChecks(cwd: string, prNumber: number): Prom
     opts,
   );
   const checks = failedChecksFrom(JSON.parse(stdout));
+  const api = (path: string) => ghApiArgs(cwd, [path]);
   return Promise.all(
     checks.map(async (check): Promise<FailedCheck> => {
       const jobId = actionsJobId(check.link);
       if (!jobId) return { ...check, notice: 'Not a GitHub Actions job; see the link.' };
       const [job, annotations, log] = await Promise.allSettled([
-        execFileAsync('gh', ['api', `repos/{owner}/{repo}/actions/jobs/${jobId}`], opts),
-        execFileAsync('gh', ['api', `repos/{owner}/{repo}/check-runs/${jobId}/annotations`], opts),
+        api(`repos/{owner}/{repo}/actions/jobs/${jobId}`).then((a) => execFileAsync('gh', a, opts)),
+        api(`repos/{owner}/{repo}/check-runs/${jobId}/annotations`).then((a) =>
+          execFileAsync('gh', a, opts),
+        ),
         execFileAsync('gh', ['run', 'view', '--job', jobId, '--log'], {
           ...opts,
           maxBuffer: 64 * 1024 * 1024,
@@ -476,49 +494,36 @@ export async function postGithubBranchComment(
   });
 }
 
+/** The ids `createLinkedBranch` takes: the repository's and its issue's. */
+const LINK_IDS_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) { id issue(number: $number) { id } }
+}`;
+
+const CREATE_LINKED_BRANCH = `mutation($repoId: ID!, $issueId: ID!, $oid: GitObjectID!, $branch: String!) {
+  createLinkedBranch(input: { repositoryId: $repoId, issueId: $issueId, oid: $oid, name: $branch }) {
+    linkedBranch { id }
+  }
+}`;
+
 /** Link a branch to an issue's "Development" section (GraphQL
  *  createLinkedBranch, which creates the branch on the remote, so it must run
- *  before the branch is pushed). Answers the issue URL. */
+ *  before the branch is pushed), in the repository gh resolves for the
+ *  checkout, on its host. Answers the issue URL. */
 export async function linkGithubBranch(
   cwd: string,
   issueNumber: number,
   branch: string,
 ): Promise<string> {
-  const { stdout: nwo } = await execFileAsync(
-    'gh',
-    ['repo', 'view', '--json', 'owner,name', '-q', '.owner.login + "/" + .name'],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
-  const [owner, repo] = nwo.trim().split('/');
-
-  const query = `
-    query($owner: String!, $repo: String!, $number: Int!) {
-      repository(owner: $owner, name: $repo) {
-        id
-        issue(number: $number) { id }
-      }
-    }
-  `;
-  const { stdout: idsRaw } = await execFileAsync(
-    'gh',
-    [
-      'api',
-      'graphql',
-      '-F',
-      `owner=${owner}`,
-      '-F',
-      `repo=${repo}`,
-      '-F',
-      `number=${issueNumber}`,
-      '-f',
-      `query=${query}`,
-    ],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
-
-  const ids = JSON.parse(idsRaw);
-  const repoId = ids.data?.repository?.id;
-  const issueId = ids.data?.repository?.issue?.id;
+  const repoUrl = await getGithubCheckoutRepoUrl(cwd);
+  if (!repoUrl) throw new Error('gh names no repository for this checkout');
+  const ids = await ghGql(cwd, LINK_IDS_QUERY, {
+    owner: '{owner}',
+    repo: '{repo}',
+    number: issueNumber,
+  });
+  const repository = ids.repository as { id?: string; issue?: { id?: string } | null } | null;
+  const repoId = repository?.id;
+  const issueId = repository?.issue?.id;
   if (!repoId || !issueId) {
     throw new Error('Could not resolve repository or issue ID');
   }
@@ -527,39 +532,8 @@ export async function linkGithubBranch(
     cwd,
     timeout: TIMEOUT_MS,
   });
-
-  const mutation = `
-    mutation($repoId: ID!, $issueId: ID!, $oid: GitObjectID!, $branch: String!) {
-      createLinkedBranch(input: {
-        repositoryId: $repoId,
-        issueId: $issueId,
-        oid: $oid,
-        name: $branch
-      }) {
-        linkedBranch { id }
-      }
-    }
-  `;
-  await execFileAsync(
-    'gh',
-    [
-      'api',
-      'graphql',
-      '-F',
-      `repoId=${repoId}`,
-      '-F',
-      `issueId=${issueId}`,
-      '-F',
-      `oid=${oid.trim()}`,
-      '-F',
-      `branch=${branch}`,
-      '-f',
-      `query=${mutation}`,
-    ],
-    { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> },
-  );
-
-  return `https://github.com/${owner}/${repo}/issues/${issueNumber}`;
+  await ghGql(cwd, CREATE_LINKED_BRANCH, { repoId, issueId, oid: oid.trim(), branch });
+  return `${repoUrl}/issues/${issueNumber}`;
 }
 
 function mapIssue(raw: Record<string, unknown>): GithubIssue {

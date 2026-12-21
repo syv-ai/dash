@@ -282,12 +282,13 @@ export function forgeCommitUrl(repo: ForgeRepo, sha: string): string {
   return repo.kind === 'gitlab' ? `${repo.webUrl}/-/commit/${sha}` : `${repo.webUrl}/commit/${sha}`;
 }
 
-/** A GitHub login's profile page, for a GitHub remote; null elsewhere (ADO
- *  and GitLab name people by display name or need an API lookup). */
+/** A GitHub login's profile page on the remote's host, github.com or an
+ *  Enterprise one; null for an SSH host that may be an alias (see
+ *  `githubCliHost`) and off GitHub (ADO and GitLab name people by display
+ *  name or need an API lookup). */
 export function githubProfileUrl(remote: string | null, login: string): string | null {
-  return parseForgeRepo(remote)?.kind === 'github' && login
-    ? `https://github.com/${encodeURIComponent(login)}`
-    : null;
+  const host = githubRepo(remote)?.host;
+  return host && login ? `https://${host}/${encodeURIComponent(login)}` : null;
 }
 
 /** Convert a git remote URL + branch name to a branch URL on the hosting provider */
