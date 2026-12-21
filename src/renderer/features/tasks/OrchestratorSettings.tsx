@@ -1,9 +1,9 @@
 import React from 'react';
 import type { Task } from '@shared/types';
-import { DEFAULT_ORCHESTRATOR_PROMPT } from '@shared/orchestrator';
+import { DEFAULT_ORCHESTRATOR_PROMPT, ORCHESTRATOR_PROMPT_MAX } from '@shared/orchestrator';
 import { validateExtraArgs } from '@shared/extraArgs';
 import { shellQuote } from '@shared/shellQuote';
-import { confirm, useResource, useSettled } from '@renderer/platform';
+import { useResource, useSettled } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
@@ -14,7 +14,7 @@ import { ModelPicker } from './ModelPicker';
 import { PermissionModePicker } from './PermissionModePicker';
 import { ExtraArgsField } from './ExtraArgsField';
 import { applySessionSetting } from './applySessionSetting';
-import { activityOf, hasSession, restartNow } from './restartSession';
+import { applyRolePrompt } from './rolePrompt';
 import { sessionModeNote, sessionModelNote } from './sessionSettingPlan';
 import { taskInvocation, useBypassAvailability } from './resources';
 import { useTaskModelName } from './modelName';
@@ -26,31 +26,13 @@ const EXTRA_ARGS_HINT =
   "Your own claude flags for the orchestrator's session, after Dash's (e.g. --chrome). Quote like a shell; nothing is expanded. Flags Dash sets itself, like its name, settings file, permissions and model, are refused and point to their place.";
 
 const KEEP_AWAKE_HINT =
-  'On, its session is never put to sleep for resting. Off, Settings → Performance → Sleep idle sessions puts it to sleep as it does a task.';
+  'On, its session is never put to sleep for resting. Off, Settings → Performance → Sleep idle sessions puts it to sleep as it does a task. Asleep, a dashctl tasks watch it runs in the background stops, and waking it does not start the watch again.';
 
 /** How long the role prompt and extra arguments hold still before the command is read again. */
 const PREVIEW_SETTLE_MS = 300;
 
-const RESTART_FOR_PROMPT = {
-  title: 'Restart with this role prompt?',
-  message:
-    'Changing it restarts the session, which resumes the same conversation. That conversation keeps the prompt it started with until its next compaction (/compact).',
-  confirmLabel: 'Restart session',
-};
-
 /** A word as a shell reads it: bare when it has nothing a shell would act on. */
 const shellWord = (word: string) => (/^[\w./=:@%+,-]+$/.test(word) ? word : shellQuote(word));
-
-/**
- * Save the role prompt (null: Dash's own); a session holding the old one asks
- * first and restarts, as a task's settings do (applySessionSetting).
- */
-async function applyRolePrompt(task: Task, to: string | null): Promise<void> {
-  const restart = hasSession(task, activityOf(task.id));
-  if (restart && !(await confirm(RESTART_FOR_PROMPT))) return;
-  useSettings.getState().setOrchestratorPrompt(to);
-  if (restart) restartNow(task.id);
-}
 
 /**
  * Settings' fields for Dash's orchestrator: the task settings Task settings
@@ -77,7 +59,9 @@ export function OrchestratorSettings({ task }: { task: Task }) {
     {
       taskId: task.id,
       // A line that can't be passed shows the saved one: its field says why.
-      extraArgs: validateExtraArgs(settledArgs).ok ? settledArgs.trim() || null : task.extraArgs,
+      extraArgs: validateExtraArgs(settledArgs, 'orchestrator').ok
+        ? settledArgs.trim() || null
+        : task.extraArgs,
       appendSystemPrompt: settledPrompt,
       saved: JSON.stringify([
         task.name,
@@ -120,6 +104,7 @@ export function OrchestratorSettings({ task }: { task: Task }) {
               value={promptDraft}
               onChange={(e) => setPromptDraft(e.target.value)}
               rows={8}
+              maxLength={ORCHESTRATOR_PROMPT_MAX}
               placeholder="No role prompt"
             />
             <span className="flex justify-end gap-1">
@@ -127,10 +112,13 @@ export function OrchestratorSettings({ task }: { task: Task }) {
                 variant="ghost"
                 size="sm"
                 disabled={savedPrompt === null && !promptEdited}
-                onClick={() => {
-                  setPromptDraft(DEFAULT_ORCHESTRATOR_PROMPT);
-                  if (savedPrompt !== null) void applyRolePrompt(task, null);
-                }}
+                // Saved, the draft follows the store back to the default; with
+                // Dash's own already saved, only the unsaved edits go.
+                onClick={() =>
+                  savedPrompt === null
+                    ? setPromptDraft(DEFAULT_ORCHESTRATOR_PROMPT)
+                    : void applyRolePrompt(task, null)
+                }
               >
                 Reset to default
               </Button>
@@ -155,6 +143,7 @@ export function OrchestratorSettings({ task }: { task: Task }) {
         value={extraArgs}
         onChange={setExtraArgs}
         hint={EXTRA_ARGS_HINT}
+        session="orchestrator"
         onCommit={(to) =>
           void applySessionSetting(task, { setting: 'extraArgs', to: to.trim() || null })
         }

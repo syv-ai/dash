@@ -287,9 +287,15 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
-  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
+  const orchestrator = isOrchestratorTask(id);
+  const refusal = orchestrator ? orchestratorRefusal(patch) : null;
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
-  const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
+  const problem =
+    patch.launchOptions &&
+    launchOptionsProblem({
+      ...patch.launchOptions,
+      session: orchestrator ? 'orchestrator' : 'task',
+    });
   if (problem) throw new IpcError(problem, 'VALIDATION');
   databaseService.updateTask(id, patch);
   taskEvents.emitChanged(task.projectId);

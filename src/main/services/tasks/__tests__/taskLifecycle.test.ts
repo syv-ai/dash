@@ -785,6 +785,15 @@ describe("the orchestrator's rows", () => {
     ).not.toThrow();
   });
 
+  it('refuses it extra arguments that append a system prompt, which a task may take', () => {
+    const launchOptions = { extraArgs: '--append-system-prompt=x' };
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { launchOptions })).toThrow(
+      "Extra arguments: --append-system-prompt is the orchestrator's Role prompt; change it there.",
+    );
+    db.tasks.push({ id: 'plain', projectId: 'p1', archivedAt: null } as Task);
+    expect(() => updateTask('plain', { launchOptions })).not.toThrow();
+  });
+
   it('makes no other task in its project, and none from the boot setup without Dash access', async () => {
     const input = {
       kind: 'in-place-no-git',

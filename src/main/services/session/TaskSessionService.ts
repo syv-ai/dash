@@ -176,6 +176,11 @@ type TaskSessionStart = {
   claudePath: string;
 };
 
+/** A prompt as `--append-system-prompt` takes it: trimmed, none when empty. */
+function promptArg(text: string): string | undefined {
+  return text.trim() || undefined;
+}
+
 /** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
 function projectAppendSystemPrompt(task: { projectId: string }): string | undefined {
   try {
@@ -353,7 +358,7 @@ export class TaskSessionService {
    *  person may clear, else its project's. */
   private appendSystemPromptFor(task: { id: string; projectId: string }): string | undefined {
     if (!isOrchestratorTask(task)) return projectAppendSystemPrompt(task);
-    return (this.orchestratorPrompt ?? DEFAULT_ORCHESTRATOR_PROMPT).trim() || undefined;
+    return promptArg(this.orchestratorPrompt ?? DEFAULT_ORCHESTRATOR_PROMPT);
   }
 
   private launchOf(task: StoredTask): TaskLaunch {
@@ -376,7 +381,7 @@ export class TaskSessionService {
    */
   async invocation(
     taskId: string,
-    draft: Partial<Pick<TaskLaunch, 'extraArgs' | 'appendSystemPrompt'>> = {},
+    draft: { extraArgs?: string | null; appendSystemPrompt?: string } = {},
   ): Promise<string[]> {
     const task = databaseService.getTask(taskId);
     if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
@@ -385,7 +390,10 @@ export class TaskSessionService {
       claudePath,
       ...buildDispatchArgs({
         ...this.launchOf(task),
-        ...draft,
+        ...(draft.extraArgs !== undefined && { extraArgs: draft.extraArgs }),
+        ...(draft.appendSystemPrompt !== undefined && {
+          appendSystemPrompt: promptArg(draft.appendSystemPrompt),
+        }),
         settingsPath: taskSettingsPath(task.id),
         resumeSessionId: task.sessionId,
       }),

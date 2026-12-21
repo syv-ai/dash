@@ -306,6 +306,19 @@ describe("the orchestrator's invocation, as Settings shows it", () => {
     expect(await service.invocation(ORCHESTRATOR_TASK_ID)).toContain(DEFAULT_ORCHESTRATOR_PROMPT);
   });
 
+  it.each([
+    ['a trailing newline', 'Be brief.\n', 'Be brief.'],
+    ['whitespace only', ' \n\t ', undefined],
+  ])('reads a drafted role prompt with %s as its start would', async (_, text, passed) => {
+    const service = load();
+    const drafted = await service.invocation(ORCHESTRATOR_TASK_ID, { appendSystemPrompt: text });
+    const flag = drafted.indexOf('--append-system-prompt');
+    expect(flag === -1 ? undefined : drafted[flag + 1]).toBe(passed);
+    service.setOrchestratorPrompt(text);
+    await service.start(ORCHESTRATOR_TASK_ID);
+    expect(drafted).toEqual(dispatched());
+  });
+
   it('refuses extra arguments that would override what Dash owns, naming them', async () => {
     const service = load();
     for (const owned of ['--bg', '--name Other', '--settings x.json', '--permission-mode plan']) {

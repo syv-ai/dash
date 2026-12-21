@@ -158,6 +158,7 @@ export function TaskSettingsModal({
             <ExtraArgsField
               value={extraArgs}
               onChange={setExtraArgs}
+              session={builtin ? 'orchestrator' : 'task'}
               onCommit={(to) =>
                 onSessionSettingChange({ setting: 'extraArgs', to: to.trim() || null })
               }

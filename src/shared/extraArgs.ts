@@ -145,6 +145,13 @@ const BLOCKED = new Map<string, Rule>([
   ),
 ]);
 
+/** Flags blocked for Dash's orchestrator alone: what its Settings section sets. */
+const ORCHESTRATOR_BLOCKED = new Map<string, Rule>(
+  rules(['--append-system-prompt'], {
+    reason: "is the orchestrator's Role prompt; change it there.",
+  }),
+);
+
 const RISKY = new Map<string, Rule>([
   ...rules(['--allowedTools', '--disallowedTools'], {
     reason: 'changes what Claude may do without asking you.',
@@ -203,9 +210,13 @@ export function extraArgsMessages(check: ExtraArgsCheck): ExtraArgsMessage[] {
  * background session can't use; risky ones pass with a warning. A first
  * word that isn't a flag, a bare `--` and combined short flags (`-pc`) are
  * refused: the first two would turn the rest into the prompt, and the CLI
- * itself refuses the last.
+ * itself refuses the last. The orchestrator's session also refuses what its
+ * own Settings fields set.
  */
-export function validateExtraArgs(input: string | null | undefined): ExtraArgsCheck {
+export function validateExtraArgs(
+  input: string | null | undefined,
+  session: 'task' | 'orchestrator' = 'task',
+): ExtraArgsCheck {
   const fail = (error: string): ExtraArgsCheck => ({
     ok: false,
     args: [],
@@ -241,7 +252,9 @@ export function validateExtraArgs(input: string | null | undefined): ExtraArgsCh
     const name = flagName(word);
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const block = BLOCKED.get(name);
+    const block =
+      BLOCKED.get(name) ??
+      (session === 'orchestrator' ? ORCHESTRATOR_BLOCKED.get(name) : undefined);
     if (block) blocked.push({ flag: word.split('=', 1)[0]!, name, ...block });
     const risk = RISKY.get(name);
     if (risk) risky.push({ flag: word.split('=', 1)[0]!, name, ...risk });

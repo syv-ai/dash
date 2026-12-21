@@ -57,6 +57,18 @@ describe('validateExtraArgs', () => {
     );
   });
 
+  it("refuses the orchestrator's session an appended system prompt, pointing to Role prompt; a task keeps it", () => {
+    for (const line of ['--append-system-prompt "Be brief."', '--append-system-prompt=x']) {
+      const check = validateExtraArgs(line, 'orchestrator');
+      expect(check.ok).toBe(false);
+      expect(check.blocked.map(flagNoteText)).toEqual([
+        "--append-system-prompt is the orchestrator's Role prompt; change it there.",
+      ]);
+      expect(validateExtraArgs(line).ok).toBe(true);
+      expect(validateExtraArgs(line, 'task').ok).toBe(true);
+    }
+  });
+
   it('routes the permission bypass flags to the Permissions picker', () => {
     for (const flag of ['--dangerously-skip-permissions', '--allow-dangerously-skip-permissions']) {
       expect(validateExtraArgs(flag).blocked[0]?.route).toBe('permissions');

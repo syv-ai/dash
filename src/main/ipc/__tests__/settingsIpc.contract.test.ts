@@ -187,6 +187,12 @@ describe('settings:push', () => {
     expect(m.setOrchestratorPrompt.mock.calls).toEqual([[null], ['']]);
   });
 
+  it('orchestratorPrompt takes 32,000 characters and drops a longer one', () => {
+    push({ orchestratorPrompt: 'x'.repeat(32_001) });
+    push({ orchestratorPrompt: 'x'.repeat(32_000) });
+    expect(m.setOrchestratorPrompt.mock.calls).toEqual([['x'.repeat(32_000)]]);
+  });
+
   it('themeSource sets nativeTheme, and a malformed one leaves it', () => {
     push({ themeSource: 'blue' });
     expect(m.nativeTheme.themeSource).toBe('system');
