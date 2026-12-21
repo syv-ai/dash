@@ -287,7 +287,7 @@ export type ProjectsStore = ProjectsState & ProjectsActions;
 async function landOrchestrator(token: Token): Promise<void> {
   const resp = await ipc().invoke('task:orchestrator');
   if (!token.current || !resp.success) return;
-  const rows = useSettings.getState().orchestratorTask ? resp.data : null;
+  const rows = useSettings.getState().orchestratorEnabled ? resp.data : null;
   useProjects.setState((s) => {
     if (!rows) return { orchestrator: null };
     const { tasks, tokenTotals } = splitTokenTotals([rows.task], s.tokenTotals, []);

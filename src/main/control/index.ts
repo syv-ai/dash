@@ -32,7 +32,7 @@ export const registry: Registry = createRegistry(
   {
     ...lookups,
     isOrchestratorAllowed: () => orchestratorAccess,
-    isOrchestratorTaskEnabled: () => orchestratorTaskEnabled,
+    isOrchestratorEnabled: () => orchestratorEnabled,
   },
   hooks,
 );
@@ -50,7 +50,7 @@ let orchestratorAccess = false;
 // Off until the renderer pushes the saved setting at boot too: the
 // orchestrator's session can outlive the last quit, holding its token, and
 // call before the person's choice is known here.
-let orchestratorTaskEnabled = false;
+let orchestratorEnabled = false;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),
  *  so the token file is there when `dashctl` looks again. */
@@ -127,8 +127,8 @@ export function setOrchestratorAccess(enabled: boolean): void {
 }
 
 /** The Settings switch for Dash's orchestrator task: off, its calls are refused (scope.ts). */
-export function setOrchestratorTaskEnabled(enabled: boolean): void {
-  orchestratorTaskEnabled = enabled;
+export function setOrchestratorEnabled(enabled: boolean): void {
+  orchestratorEnabled = enabled;
 }
 
 /** For Settings: where dashctl is, and whether the API runs here. */

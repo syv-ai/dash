@@ -25,7 +25,7 @@ export interface MainSettings {
   /** "Let other agents control Dash": gates orchestrator calls to the control API. */
   orchestratorAccess: boolean;
   /** Dash's own orchestrator task: off, its control-API calls are refused. */
-  orchestratorTask: boolean;
+  orchestratorEnabled: boolean;
   systemHealth: SystemHealthConfig;
   /** Settings › Links: the link types the person added or stopped being asked about. */
   links: LinkSettings;

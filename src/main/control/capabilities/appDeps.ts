@@ -117,7 +117,7 @@ function taskDefaults(projectPath: string) {
 
 /** The registry's scope lookups (the real DB) and its hooks; control/index.ts adds the Settings switches. */
 export function registryDeps(): {
-  lookups: Omit<ScopeLookups, 'isOrchestratorAllowed' | 'isOrchestratorTaskEnabled'>;
+  lookups: Omit<ScopeLookups, 'isOrchestratorAllowed' | 'isOrchestratorEnabled'>;
   hooks: RegistryHooks;
 } {
   return {

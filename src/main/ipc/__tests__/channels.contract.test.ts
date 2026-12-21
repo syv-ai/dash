@@ -141,7 +141,7 @@ async function registerMain() {
   registerAllIpc({
     control: {
       setOrchestratorAccess: async () => {},
-      setOrchestratorTaskEnabled: async () => {},
+      setOrchestratorEnabled: async () => {},
       controlInfo: () => new Promise(() => {}),
       answerOrchestratorAccess: async () => {},
     },

@@ -112,9 +112,12 @@ describe('registry.readOnlyNames', () => {
 });
 
 describe('registry.call', () => {
-  it('refuses a caller kind the capability does not allow with 403', async () => {
+  it('refuses a caller in no role the capability takes with 403, naming the roles it takes', async () => {
     const { registry, orchOnly } = setup();
-    expect(await status(registry.call(asTask('me'), 'projects.list', {}))).toBe(403);
+    await expect(registry.call(asTask('me'), 'projects.list', {})).rejects.toMatchObject({
+      status: 403,
+      message: 'projects.list is only for orchestrator callers',
+    });
     expect(orchOnly).not.toHaveBeenCalled();
   });
 

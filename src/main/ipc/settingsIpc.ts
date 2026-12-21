@@ -21,7 +21,7 @@ type SettingsTable = {
 
 /** What the settings reach beyond the services: ports main.ts sets. */
 interface SettingsPorts {
-  control: Pick<ControlPort, 'setOrchestratorAccess' | 'setOrchestratorTaskEnabled'>;
+  control: Pick<ControlPort, 'setOrchestratorAccess' | 'setOrchestratorEnabled'>;
   links: Pick<LinksPort, 'setSettings'>;
 }
 
@@ -42,7 +42,7 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
       nativeTheme.themeSource = source;
     },
     orchestratorAccess: (enabled) => control.setOrchestratorAccess(enabled),
-    orchestratorTask: (enabled) => control.setOrchestratorTaskEnabled(enabled),
+    orchestratorEnabled: (enabled) => control.setOrchestratorEnabled(enabled),
     systemHealth: (config) => systemHealthService.configure(config),
     links: (raw) => links.setSettings(raw),
   };

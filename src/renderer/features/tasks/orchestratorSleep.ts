@@ -10,7 +10,7 @@ import { hasLiveSession } from './agentState';
 export function sleepOrchestratorWhenOff(): Unsubscribe {
   return onSelect(
     useSettings,
-    (s) => s.orchestratorTask,
+    (s) => s.orchestratorEnabled,
     (on) => {
       const state = useRuntime.getState().taskActivity[ORCHESTRATOR_TASK_ID]?.state;
       if (!on && hasLiveSession(state)) void useProjects.getState().closeTask(ORCHESTRATOR_TASK_ID);

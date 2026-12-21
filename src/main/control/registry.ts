@@ -178,7 +178,7 @@ export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): R
       const cap = caps.get(name);
       if (!cap) throw new ControlError(404, `unknown capability ${name}`);
       if (!mayUse(cap, scope)) {
-        throw new ControlError(403, `${name} is not available to ${caller.kind} callers`);
+        throw new ControlError(403, `${name} is only for ${cap.callers.join(' and ')} callers`);
       }
       try {
         hooks.onCall?.(name, caller.kind);

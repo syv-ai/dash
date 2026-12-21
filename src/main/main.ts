@@ -169,8 +169,8 @@ const booted = app.whenReady().then(async () => {
     control: {
       setOrchestratorAccess: async (enabled) =>
         (await import('@main/control')).setOrchestratorAccess(enabled),
-      setOrchestratorTaskEnabled: async (enabled) =>
-        (await import('@main/control')).setOrchestratorTaskEnabled(enabled),
+      setOrchestratorEnabled: async (enabled) =>
+        (await import('@main/control')).setOrchestratorEnabled(enabled),
       controlInfo: async () => (await import('@main/control')).controlInfo(),
       // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>

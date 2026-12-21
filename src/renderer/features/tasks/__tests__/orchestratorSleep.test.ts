@@ -10,7 +10,7 @@ const s = await vi.hoisted(async () => {
     closeTask,
     useProjects: createStore(() => ({ closeTask })),
     useRuntime: createStore(() => ({ taskActivity: {} as Record<string, { state: string }> })),
-    useSettings: createStore(() => ({ orchestratorTask: true })),
+    useSettings: createStore(() => ({ orchestratorEnabled: true })),
   };
 });
 
@@ -23,7 +23,7 @@ const { sleepOrchestratorWhenOff } = await import('../orchestratorSleep');
 let stop: (() => void) | null = null;
 beforeEach(() => {
   s.closeTask.mockClear();
-  s.useSettings.setState({ orchestratorTask: true });
+  s.useSettings.setState({ orchestratorEnabled: true });
   stop = sleepOrchestratorWhenOff();
 });
 afterEach(() => stop?.());
@@ -31,15 +31,15 @@ afterEach(() => stop?.());
 describe('sleepOrchestratorWhenOff', () => {
   it('puts a live orchestrator to sleep as its switch turns off', () => {
     s.useRuntime.setState({ taskActivity: { [ORCHESTRATOR_TASK_ID]: { state: 'idle' } } });
-    s.useSettings.setState({ orchestratorTask: false });
+    s.useSettings.setState({ orchestratorEnabled: false });
     expect(s.closeTask).toHaveBeenCalledExactlyOnceWith(ORCHESTRATOR_TASK_ID);
   });
 
   it('leaves one already asleep alone, and does nothing as it turns on', () => {
     s.useRuntime.setState({ taskActivity: { [ORCHESTRATOR_TASK_ID]: { state: 'stopped' } } });
-    s.useSettings.setState({ orchestratorTask: false });
+    s.useSettings.setState({ orchestratorEnabled: false });
     s.useRuntime.setState({ taskActivity: { [ORCHESTRATOR_TASK_ID]: { state: 'idle' } } });
-    s.useSettings.setState({ orchestratorTask: true });
+    s.useSettings.setState({ orchestratorEnabled: true });
     expect(s.closeTask).not.toHaveBeenCalled();
   });
 });

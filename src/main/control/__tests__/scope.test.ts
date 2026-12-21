@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Caller } from '@main/utils/callers';
-import { ORCHESTRATOR_TASK_OFF, scopeFor } from '../scope';
+import { ORCHESTRATOR_OFF, scopeFor } from '../scope';
 import type { Task } from '@shared/types';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { fakeLookups, makeProject, makeTask } from './fixtures';
@@ -111,8 +111,8 @@ describe('scope', () => {
   });
 
   it('refuses the orchestrator task while its switch is off, or without Dash access, and only it', () => {
-    const off = { ...deps, isOrchestratorTaskEnabled: () => false };
-    expect(scopeFor(asOrchestratorTask, off)).toEqual({ ok: false, reason: ORCHESTRATOR_TASK_OFF });
+    const off = { ...deps, isOrchestratorEnabled: () => false };
+    expect(scopeFor(asOrchestratorTask, off)).toEqual({ ok: false, reason: ORCHESTRATOR_OFF });
     expect(rolesOf(asTask('me'), off)).toEqual(['task']);
     expect(rolesOf(orch, off)).toEqual(['orchestrator']);
     const withoutAccess = fakeLookups([pA], [{ ...orchestratorTask, dashAccess: false }]);

@@ -12,7 +12,7 @@ const m = vi.hoisted(() => ({
   setSyncShellEnv: vi.fn(),
   setDefaultEffort: vi.fn(),
   setOrchestratorAccess: vi.fn(),
-  setOrchestratorTaskEnabled: vi.fn(),
+  setOrchestratorEnabled: vi.fn(),
   healthConfigure: vi.fn(),
   setLinkSettings: vi.fn(),
 }));
@@ -70,7 +70,7 @@ const services = () => [
   m.setSyncShellEnv,
   m.setDefaultEffort,
   m.setOrchestratorAccess,
-  m.setOrchestratorTaskEnabled,
+  m.setOrchestratorEnabled,
   m.healthConfigure,
   m.setLinkSettings,
 ];
@@ -80,7 +80,7 @@ beforeAll(() => {
   registerSettingsIpc({
     control: {
       setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
-      setOrchestratorTaskEnabled: async (enabled) => m.setOrchestratorTaskEnabled(enabled),
+      setOrchestratorEnabled: async (enabled) => m.setOrchestratorEnabled(enabled),
     },
     links: { setSettings: m.setLinkSettings },
   });
@@ -107,7 +107,7 @@ const KEYS = [
   ['stopSessionsOnQuit', false, () => m.setStopSessionsOnQuit, [false], 'true'],
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
-  ['orchestratorTask', false, () => m.setOrchestratorTaskEnabled, [false], 'off'],
+  ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],
   ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
   ['links', links, () => m.setLinkSettings, [links], ['foo']],
 ] as const;

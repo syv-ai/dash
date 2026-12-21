@@ -236,7 +236,7 @@ export async function orchestratorUiChecks(ctx) {
   );
   await inPage(() => window.__dashSmoke.useSettings.getState().setSidebarCollapsed(false));
 
-  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorTask(false));
+  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorEnabled(false));
   const gone = await until(
     () =>
       !window.__dashSmoke.useProjects.getState().activeTaskId &&
@@ -245,7 +245,7 @@ export async function orchestratorUiChecks(ctx) {
       ),
   );
   check(gone, 'orchestrator: its setting off takes its row away and deselects it');
-  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorTask(true));
+  await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorEnabled(true));
   check(await sidebarFoot(ctx, 'row'), 'orchestrator: its setting on brings its row back');
 
   if (firstTask) await select(ctx, firstTask);

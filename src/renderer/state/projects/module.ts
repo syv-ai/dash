@@ -160,7 +160,7 @@ export const projectsModule: StoreModule = {
     add(
       onSelect(
         useSettings,
-        (s) => s.orchestratorTask,
+        (s) => s.orchestratorEnabled,
         () => void useProjects.getState().loadOrchestrator(),
       ),
     );

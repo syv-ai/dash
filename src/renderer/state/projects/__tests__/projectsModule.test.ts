@@ -278,11 +278,11 @@ describe('projectsModule', () => {
     it('its setting turned off takes it away and deselects it; on, it comes back', async () => {
       const { useProjects, useSettings } = await boot();
       useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
-      useSettings.getState().setOrchestratorTask(false);
+      useSettings.getState().setOrchestratorEnabled(false);
       await vi.waitFor(() => expect(useProjects.getState().orchestrator).toBeNull());
       expect(useProjects.getState().activeProjectId).toBe('p1');
       expect(useProjects.getState().activeTaskId).toBeNull();
-      useSettings.getState().setOrchestratorTask(true);
+      useSettings.getState().setOrchestratorEnabled(true);
       await vi.waitFor(() => expect(useProjects.getState().orchestrator).not.toBeNull());
     });
   });

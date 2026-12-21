@@ -1048,7 +1048,7 @@ describe('the orchestrator, which no list holds but every lookup finds', () => {
   it('lands none while its setting is off', async () => {
     const useProjects = await freshStore();
     const { useSettings } = await import('@renderer/state/settings');
-    useSettings.getState().setOrchestratorTask(false);
+    useSettings.getState().setOrchestratorEnabled(false);
     await useProjects.getState().loadOrchestrator();
     expect(useProjects.getState().orchestrator).toBeNull();
   });
