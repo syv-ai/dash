@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '@shared/types';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import {
   envRow,
   extraArgsRow,
@@ -86,6 +87,16 @@ describe('taskDetailSections', () => {
   it("leaves a plain folder's task without a Kind: it runs in the folder, as all do", () => {
     const s = taskDetailSections(input({ hasGit: false }, { useWorktree: false }));
     expect(labels(s.task)).toEqual(['Name', 'Project', 'Folder', 'Created']);
+  });
+
+  it('names no project for the orchestrator, which belongs to none', () => {
+    const s = taskDetailSections(
+      input(
+        { projectName: 'Orchestrator', hasGit: false },
+        { id: ORCHESTRATOR_TASK_ID, projectId: ORCHESTRATOR_PROJECT_ID, useWorktree: false },
+      ),
+    );
+    expect(labels(s.task)).toEqual(['Name', 'Folder', 'Created']);
   });
 
   it('adds what a running, used task has', () => {

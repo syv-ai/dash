@@ -281,8 +281,11 @@ export async function orchestratorUiChecks(ctx) {
   );
 
   await headerMenu(ctx, 'Memories');
-  const memories = await until(() => document.body.innerText.includes('Memory for Orchestrator'));
-  check(memories, 'orchestrator: More → Memories shows its memory pane');
+  const memories = await until(() => document.body.innerText.includes("The orchestrator's memory"));
+  check(
+    memories,
+    "orchestrator: More → Memories shows its memory pane, named as the orchestrator's",
+  );
 
   await navigate(null);
   const kept = await until(

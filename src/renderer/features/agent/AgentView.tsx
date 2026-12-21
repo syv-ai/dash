@@ -13,7 +13,12 @@ import {
 } from '@renderer/features/files';
 import { useListSearch, type ListSearchField } from '@renderer/state/keyboard';
 import { copyText, ipc, revealLabel } from '@renderer/platform';
-import { memorySearchable, revealMemoryFolder, useProjectMemory } from '@renderer/features/memory';
+import {
+  memoryScope,
+  memorySearchable,
+  revealMemoryFolder,
+  useProjectMemory,
+} from '@renderer/features/memory';
 import { MemoryPane } from '@renderer/features/memory/views';
 import { instructionFiles, scratchpadScope, type AgentPane } from './agentTab';
 import { useScratchpadSearch, useTaskScratchpad } from './store';
@@ -76,6 +81,7 @@ export function AgentView({
 }) {
   const { scratchpad, error: scratchpadError } = useTaskScratchpad(task.id);
   const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
+  const scope = project && memoryScope(project);
   // Read on either pane: the Memory tab counts the memories.
   const { memory, error } = useProjectMemory(project?.path ?? null);
   const instructions = useMemo(() => instructionFiles(repoPaths), [repoPaths]);
@@ -175,21 +181,18 @@ export function AgentView({
           </>
         ) : (
           <>
-            {project && (
-              <PaneScope
-                text={`Memory for ${project.name}`}
-                tooltip={`Claude Code's auto memory for ${project.name}, shared by all its tasks.`}
-              />
-            )}
+            {scope && <PaneScope text={scope.title} tooltip={scope.tooltip} />}
             {error ? (
               <EmptyState illustration={Brain} title="Could not read memory" description={error} />
             ) : (
               memory &&
-              project && (
+              project &&
+              scope && (
                 <MemoryPane
                   projectId={project.id}
                   projectPath={project.path}
                   memory={memory}
+                  emptyHint={scope.emptyHint}
                   instructions={instructions}
                   activePath={activePath}
                   onOpenFile={onOpenFile}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { MemoryEntry, ProjectMemory } from '@shared/memory';
 import type { Task } from '@shared/types';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 import {
   listMemories,
   memoryGroups,
@@ -8,6 +9,7 @@ import {
   memoryMatches,
   memoryMention,
   memoryNotices,
+  memoryScope,
   memorySearchRow,
   memoryTaskOf,
   newMemoriesLabel,
@@ -170,5 +172,14 @@ describe('memoryGroups', () => {
       ['project', ['p']],
       ['other', ['x']],
     ]);
+  });
+});
+
+describe('memoryScope', () => {
+  it("names a project's memory by the project, and the orchestrator's as its own, no project's", () => {
+    expect(memoryScope({ id: 'p1', name: 'dash' }).title).toBe('Memory for dash');
+    const own = memoryScope({ id: ORCHESTRATOR_PROJECT_ID, name: 'Orchestrator' });
+    expect(own.title).toBe("The orchestrator's memory");
+    expect(Object.values(own).join(' ')).not.toMatch(/Orchestrator|the project/);
   });
 });

@@ -5,7 +5,8 @@ import {
   MEMORY_TYPES,
 } from '@shared/memory';
 import type { MemoryEntry, MemoryType, ProjectMemory } from '@shared/memory';
-import type { Task } from '@shared/types';
+import type { Project, Task } from '@shared/types';
+import { isOrchestratorProject } from '@shared/orchestrator';
 import { matchRanges, plural, snippetAround, type Snippet } from '@renderer/lib';
 
 export const MEMORY_TYPE_LABELS: Record<MemoryType, string> = {
@@ -103,6 +104,32 @@ export function memoryNotices(memory: ProjectMemory): string[] {
     );
   }
   return notices;
+}
+
+/** How a memory folder is named where it shows, and what an empty one says. */
+export interface MemoryScope {
+  title: string;
+  tooltip: string;
+  emptyHint: string;
+}
+
+/**
+ * Whose memory the pane shows: a project's, shared by its tasks, or the
+ * orchestrator's, which is its folder's alone and about no one project.
+ */
+export function memoryScope(project: Pick<Project, 'id' | 'name'>): MemoryScope {
+  if (isOrchestratorProject(project.id)) {
+    return {
+      title: "The orchestrator's memory",
+      tooltip: "Claude Code's auto memory for the orchestrator's own folder, no project's.",
+      emptyHint: 'Claude writes memories here as it learns how you work across your projects.',
+    };
+  }
+  return {
+    title: `Memory for ${project.name}`,
+    tooltip: `Claude Code's auto memory for ${project.name}, shared by all its tasks.`,
+    emptyHint: 'Claude writes memories here as it learns about the project.',
+  };
 }
 
 /** The project row badge's tooltip. */

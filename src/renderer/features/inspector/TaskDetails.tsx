@@ -7,6 +7,7 @@ import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import {
+  selectProjectById,
   selectProjectHasGit,
   selectTaskById,
   selectTokenTotals,
@@ -85,7 +86,7 @@ function Rows({ rows }: { rows: DetailRow[] }) {
 
 /** The Details tab: the task in calm sections, each shown only when it has something to say. */
 export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: TaskDetailsProps) {
-  const project = useProjects((s) => s.projects.find((p) => p.id === task.projectId) ?? null);
+  const project = useProjects((s) => selectProjectById(s, task.projectId) ?? null);
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
   const parentName = useProjects((s) =>
     task.parentTaskId ? (selectTaskById(s, task.parentTaskId)?.name ?? null) : null,
