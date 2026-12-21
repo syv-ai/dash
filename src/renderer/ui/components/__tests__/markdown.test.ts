@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { marked } from 'marked';
+import { describe, expect, it } from 'vitest';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
 import { Markdown } from '../Markdown';
 
@@ -11,23 +10,25 @@ const element = (text: string) => createElement(Markdown, { text });
 const html = (text: string) => renderToStaticMarkup(element(text));
 const escaped = (text: string) => text.replace(/</g, '&lt;');
 
-afterEach(() => vi.restoreAllMocks());
+/** The element names the text renders to, in document order. */
+const names = (text: string) => tags(element(text)).map((t) => t.name);
 
 describe('Markdown', () => {
   it('renders Markdown', () => {
-    expect(html('**bold**')).toContain('<strong class="font-semibold">bold</strong>');
+    expect(names('**bold** and *more*')).toEqual(['div', 'p', 'strong', 'em']);
+    expect(html('**bold**')).toContain('>bold</strong>');
   });
 
-  it('shows text the lexer throws on as written', () => {
+  it('shows text the lexer throws on as written, in one paragraph', () => {
     const quotes = '>'.repeat(3000);
-    expect(html(quotes)).toContain(`<p class="whitespace-pre-wrap">${'&gt;'.repeat(3000)}</p>`);
+    expect(names(quotes)).toEqual(['div', 'p']);
+    expect(html(quotes)).toContain(`>${'&gt;'.repeat(3000)}</p>`);
   });
 
-  it('shows text past the cap as written, without lexing it', () => {
-    const lexer = vi.spyOn(marked, 'lexer');
-    const long = '[]('.repeat(10_000);
-    expect(html(long)).toContain(`<p class="whitespace-pre-wrap">${long}</p>`);
-    expect(lexer).not.toHaveBeenCalled();
+  it('shows text past the cap as written, its Markdown unrendered', () => {
+    const long = '**bold** '.repeat(2500);
+    expect(names(long)).toEqual(['div', 'p']);
+    expect(html(long)).toContain(`>${long}</p>`);
   });
 
   it('drops raw HTML, its comments and tags, and keeps its text as one paragraph', () => {
