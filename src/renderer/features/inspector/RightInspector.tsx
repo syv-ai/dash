@@ -548,7 +548,6 @@ export function RightInspector({
     />
   );
 
-  // Issues (normal mode's): the task's linked items, then the project's open ones.
   const issuesView = issueKind && (
     <IssuesView
       task={task}
