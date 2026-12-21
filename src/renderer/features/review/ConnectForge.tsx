@@ -19,9 +19,10 @@ import {
 import { IconButton } from '@renderer/ui/components';
 import { CopyButton } from '@renderer/ui/blocks';
 import { useUi } from '@renderer/state/ui';
+import { checkForgeAgain, checkingForge, onCheckingForge } from '@renderer/state/projects';
 import { cn } from '@renderer/lib';
 import { useResource } from '@renderer/platform';
-import { adoAzTenants, checkForgeAgain, checkingForge, onCheckingForge } from './prStore';
+import { adoAzTenants } from './prStore';
 
 /**
  * How the person makes the fix: a saved PAT's in the Azure DevOps connect

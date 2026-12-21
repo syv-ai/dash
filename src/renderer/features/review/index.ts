@@ -5,10 +5,7 @@ export { useBranchPrs, usePrDetails, usePrReview, useProjectPrList, useTaskPrs }
 export type { TaskPrsView } from './prHooks';
 export type { ProjectPrListing } from './prHooks';
 export {
-  addForgeLists,
   ensurePrReview,
-  forgeConnectionChanged,
-  heldList,
   heldPrReview,
   heldRelevant,
   onBranchPrs,
@@ -19,8 +16,6 @@ export {
 } from './prStore';
 /** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds. */
 export { taskRelevant } from './prStore';
-/** @internal Test seam: the issues store's test presses "Check again" as an offer would. */
-export { checkForgeAgain } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
 export { showReviewNotes } from './sendAllAsk';
 export type { ReviewSurface } from './reviewMode';

@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import type { IssueDetail, IssueSummary } from '@shared/issues';
 import type { ConnectionNeeded } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
-import { addForgeLists, heldList } from '@renderer/features/review';
+import { addForgeLists, heldList, standingOffer } from '@renderer/state/projects';
 import {
   createResource,
   ipc,
@@ -38,12 +38,10 @@ export interface IssueKey {
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
 export type IssuesListed = IssueSummary[] | { unreachable: ConnectionNeeded };
 
-const listId = ({ projectId, query }: IssueListKey): string => `${projectId}\0${query}`;
-
 /** Per project and query: its items (`IssuesListed`). */
 export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   name: 'issueList',
-  key: listId,
+  key: ({ projectId, query }) => `${projectId}\0${query}`,
   // Listed again each time the view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
   fetch: async (key) => {
@@ -77,28 +75,25 @@ export function refreshIssues(key: IssueListKey): void {
 }
 
 /**
- * Keep the listings in step with the PR lists (`addForgeLists`): a saved or
- * removed connection forgets them, and "Check again" asks each one held again.
- * The keys are learnt from the resource as they are asked, since it names none.
+ * Keep the listings in step with the project's forge connection
+ * (`addForgeLists`): a saved or removed connection forgets them, and "Check
+ * again" asks again each one shown, or kept with the offer to connect.
  */
-export function installIssueForgeLists(): Unsubscribe {
-  const asked = new Map<string, IssueListKey>();
-  const stopWatching = issueList.watch((key) => asked.set(listId(key), key));
-  const stopLists = addForgeLists({
+export const installIssueForgeLists = (): Unsubscribe =>
+  addForgeLists({
     held: (projectId) =>
-      [...asked.values()]
-        .filter((key) => key.projectId === projectId && issueList.get(key).status !== 'idle')
+      issueList
+        .keys(
+          (key) =>
+            key.projectId === projectId &&
+            (issueList.subscribed(key) || standingOffer(issueList.get(key).data) !== null),
+        )
         .map((key) => heldList(issueList, key)),
     connectionChanged: (projectId) => {
       issueList.clear((key) => key.projectId === projectId);
       issueDetail.invalidate((item) => item.projectId === projectId);
     },
   });
-  return () => {
-    stopWatching();
-    stopLists();
-  };
-}
 
 interface IssueRowsState {
   /** Per task, the items whose rows show their text, by id. The view's only

@@ -8,7 +8,7 @@
  */
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/ado';
 import { createResource, request, useResource, type ResourceState } from '@renderer/platform';
-import { forgeConnectionChanged } from '@renderer/features/review';
+import { forgeConnectionChanged } from '@renderer/state/projects';
 
 export const adoConfig = createResource<string, AdoConnection | null>({
   name: 'adoConfig',

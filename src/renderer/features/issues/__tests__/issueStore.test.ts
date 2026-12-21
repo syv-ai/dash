@@ -29,8 +29,8 @@ vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
 }));
 
-const { useProjects } = await import('@renderer/state/projects');
-const { checkForgeAgain, forgeConnectionChanged } = await import('@renderer/features/review');
+const { useProjects, checkForgeAgain, forgeConnectionChanged } =
+  await import('@renderer/state/projects');
 const { runInit } = await import('@renderer/platform');
 const { issuesModule } = await import('../module');
 const { issueDetail, issueList, refreshIssues, toggleIssue, useIssueRows, expandedIssues } =
@@ -132,6 +132,24 @@ describe('kept in step with the forge connection', () => {
     answer({ success: true, data: [three] });
     await settle();
     expect(issueList.get(openKey).data).toEqual([three]);
+  });
+
+  it('Check again asks the listings shown or holding the offer, not every one kept', async () => {
+    api['issue:list'] = vi.fn(({ query }: { query: string }) =>
+      query === 'gone' ? ok([three]) : fail('GH_SIGNED_OUT'),
+    );
+    const searched = { projectId: 'p1', query: 'gone' };
+    const offered = { projectId: 'p1', query: 'kept' };
+    // Each shown once, then left: kept, the one with its answer, the other with the offer.
+    for (const key of [searched, offered]) issueList.subscribe(key, () => {})();
+    await settle();
+    stops.push(issueList.subscribe(openKey, () => {}));
+    await settle();
+    api['github:checkAvailable'] = vi.fn(() => ok(true));
+    api['issue:list'].mockClear();
+    await checkForgeAgain('p1');
+    const asked = api['issue:list'].mock.calls.map(([key]) => (key as { query: string }).query);
+    expect(asked.sort()).toEqual(['', 'kept']);
   });
 
   it('stops once its module does', async () => {

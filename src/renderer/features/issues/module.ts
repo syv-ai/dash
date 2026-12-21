@@ -5,7 +5,7 @@ import { installIssueForgeLists } from './issueStore';
  *  project's forge connection, as the PR lists are. */
 export const issuesModule: StoreModule = {
   name: 'issues',
-  after: ['review'],
+  after: ['projects'],
   init({ add }) {
     add(installIssueForgeLists());
   },

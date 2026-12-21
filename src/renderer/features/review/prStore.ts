@@ -25,7 +25,6 @@ import type {
 import type { IpcResponse } from '@shared/ipcResponse';
 import type { FixPage } from '@shared/fixPages';
 import { connectionNeededFor } from '@shared/forgeConnection';
-import { providerForRemote } from '@shared/urls';
 import { useGit } from '@renderer/features/git';
 import {
   createResource,
@@ -38,11 +37,12 @@ import {
 } from '@renderer/platform';
 import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
 import {
-  recheckAdo,
-  recheckGh,
+  addForgeLists,
+  heldList,
   selectActiveTask,
   selectTaskById,
   useProjects,
+  type ForgeLists,
 } from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
 import type { CheckoutFacts } from './checkout';
@@ -234,131 +234,41 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
 });
 
 /**
- * A project's forge connection was saved or removed: what Dash asked its
- * forge is out of date.
- * The PR lists (its tasks' branch and relevant PRs, its PR list) are
- * forgotten and asked again from nothing: a stale key keeps its data through
- * a failed fetch, and an offer to connect kept that way would outlive a
- * connection whose first ask fails (a bad PAT, the network). Its PRs'
- * details and reviews hold no such offer, only marked stale: an open review
- * keeps its threads and heads while it is asked again. Other features' lists
- * of the forge hear of it too (`ForgeLists`).
+ * The PR lists as lists of a project's forge (`addForgeLists`): its tasks'
+ * branch PRs and its PR list, which hold the offer to connect in place of
+ * their PRs, and its tasks' relevant PRs, which hold none (a failed ask keeps
+ * the last listing) but are asked again with them.
+ *
+ * A saved or removed connection forgets the lists and asks them again from
+ * nothing: a stale key keeps its data through a failed fetch, and an offer to
+ * connect kept that way would outlive a connection whose first ask fails (a
+ * bad PAT, the network). Its PRs' details and reviews hold no such offer,
+ * only marked stale: an open review keeps its threads and heads while it is
+ * asked again.
  */
-export function forgeConnectionChanged(projectId: string): void {
-  const ofProject = (taskId: string) =>
-    selectTaskById(useProjects.getState(), taskId)?.projectId === projectId;
-  branchPrs.clear(ofProject);
-  taskRelevant.clear(ofProject);
-  projectPrList.clear(projectId);
-  prDetails.invalidate((pr) => pr.projectId === projectId);
-  prReviews.invalidate((pr) => pr.projectId === projectId);
-  for (const lists of otherForgeLists) lists.connectionChanged(projectId);
-}
-
-/** The offer a PR list holds in place of its PRs (`connectionNeeded`), if any. */
-const standingOffer = (data: unknown): ConnectionNeeded | null =>
-  (data as { unreachable?: ConnectionNeeded } | null | undefined)?.unreachable ?? null;
-
-/** A held list of the project's forge, as `askForgeAgain` handles each. */
-export interface HeldList {
-  refresh: () => Promise<unknown>;
-  data: () => unknown;
-  clear: () => void;
-}
-
-/** A resource's key as a `HeldList`. */
-export const heldList = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({
-  refresh: () => resource.refresh(key),
-  data: () => resource.get(key).data,
-  clear: () => resource.clear(key),
-});
-
-/**
- * Another feature's lists of a project's forge (the Issues view's), which
- * hold the same offer to connect in place of what they list: a saved or
- * removed connection reaches them as it does the PR lists
- * (`forgeConnectionChanged`), and a check asks them again with the PR lists
- * (`checkForgeAgain`), so an offer never outlives the fix in one view only.
- */
-export interface ForgeLists {
-  /** The project's lists held now (shown, or kept since). */
-  held(projectId: string): HeldList[];
-  /** The project's forge connection was saved or removed. */
-  connectionChanged(projectId: string): void;
-}
-
-const otherForgeLists = new Set<ForgeLists>();
-
-/** Keep `lists` in step with the PR lists (`ForgeLists`) until the returned call. */
-export function addForgeLists(lists: ForgeLists): Unsubscribe {
-  otherForgeLists.add(lists);
-  return () => otherForgeLists.delete(lists);
-}
-
-/**
- * Ask the project's forge CLI again, afresh: az's login for an Azure DevOps
- * remote, gh's otherwise (the New-task dialog reads either). Then the
- * project's PR lists Dash holds, and other features' (`ForgeLists`). Unlike a saved connection's clear
- * (`forgeConnectionChanged`) they keep what they show while asked, so the
- * offer the person pressed stays put (the header's popover open, its focus
- * inside). A list whose ask failed for another reason (offline, SSO, a rate
- * limit) is cleared if it still holds the offer: kept, it would say "not
- * signed in" of a CLI that now is. A superseded ask (the poll asked meanwhile)
- * is no failure: what superseded it answers.
- */
-async function askForgeAgain(projectId: string): Promise<void> {
-  const remote = useProjects.getState().projects.find((p) => p.id === projectId)?.gitRemote ?? null;
-  if (providerForRemote(remote) === 'ado') await recheckAdo(projectId);
-  else await recheckGh();
-  const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
-  const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
-  const lists = [
-    ...tasks.filter((id) => held(branchPrs, id)).map((id) => heldList(branchPrs, id)),
-    ...(held(projectPrList, projectId) ? [heldList(projectPrList, projectId)] : []),
-    ...[...otherForgeLists].flatMap((other) => other.held(projectId)),
-  ];
-  // The relevant PRs hold no offer (a failed ask keeps the last listing): asked again beside.
-  const relevant = tasks
-    .filter((id) => held(taskRelevant, id))
-    .map((id) => taskRelevant.refresh(id));
-  const answers = await Promise.allSettled(lists.map((list) => list.refresh()));
-  await Promise.allSettled(relevant);
-  answers.forEach((answer, i) => {
-    const list = lists[i]!;
-    const failed = answer.status === 'rejected' && !isAbortError(answer.reason);
-    if (failed && standingOffer(list.data())) list.clear();
-  });
-}
-
-const forgeChecks = singleFlight(askForgeAgain);
-const forgeCheckWatchers = new Set<() => void>();
-const tellForgeCheckWatchers = () => {
-  for (const watcher of forgeCheckWatchers) watcher();
+const prForgeLists: ForgeLists = {
+  held(projectId) {
+    const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
+    const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
+    return [
+      ...tasks.filter((id) => held(branchPrs, id)).map((id) => heldList(branchPrs, id)),
+      ...(held(projectPrList, projectId) ? [heldList(projectPrList, projectId)] : []),
+      ...tasks.filter((id) => held(taskRelevant, id)).map((id) => heldList(taskRelevant, id)),
+    ];
+  },
+  connectionChanged(projectId) {
+    const ofProject = (taskId: string) =>
+      selectTaskById(useProjects.getState(), taskId)?.projectId === projectId;
+    branchPrs.clear(ofProject);
+    taskRelevant.clear(ofProject);
+    projectPrList.clear(projectId);
+    prDetails.invalidate((pr) => pr.projectId === projectId);
+    prReviews.invalidate((pr) => pr.projectId === projectId);
+  },
 };
 
-/**
- * The person says they signed the forge's CLI in (or installed it) in a
- * terminal, which Dash can't watch: `askForgeAgain`, once per project at a
- * time, so presses in the header, the details and the tab share one check.
- */
-export function checkForgeAgain(projectId: string): Promise<void> {
-  const joined = forgeChecks.busy(projectId);
-  const flight = forgeChecks.run(projectId);
-  if (!joined) {
-    tellForgeCheckWatchers();
-    void flight.then(tellForgeCheckWatchers, tellForgeCheckWatchers);
-  }
-  return flight;
-}
-
-/** Whether the project's `checkForgeAgain` is under way. */
-export const checkingForge = (projectId: string): boolean => forgeChecks.busy(projectId);
-
-/** Hear of any project's `checkForgeAgain` starting or ending. */
-export function onCheckingForge(listener: () => void): Unsubscribe {
-  forgeCheckWatchers.add(listener);
-  return () => forgeCheckWatchers.delete(listener);
-}
+/** Keep the PR lists in step with the project's forge connection (`prForgeLists`). */
+export const installPrForgeLists = (): Unsubscribe => addForgeLists(prForgeLists);
 
 /** The Entra tenant of a project's Azure DevOps organization, when Dash
  *  reaches it through the Azure CLI: what its sign-in offer puts in `az login`. */
