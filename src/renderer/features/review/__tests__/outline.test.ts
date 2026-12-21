@@ -286,8 +286,8 @@ describe('checksSummary', () => {
     expect(checksSummary([], false)).toBeNull();
   });
   it("says some checks couldn't be read beside those that were, or that none could be", () => {
-    expect(checksSummary([c('passing')], true)).toBe('1 passing · some not read');
-    expect(checksSummary([], true)).toBe('none could be read');
+    expect(checksSummary([c('passing')], true)).toBe("1 passing · some couldn't be read");
+    expect(checksSummary([], true)).toBe("couldn't be read");
   });
 });
 
@@ -295,7 +295,7 @@ describe('unreadChecksNote', () => {
   const passing = { name: 'Build', state: 'passing' as const, url: null };
   it('says whether some or all checks went unread, and nothing when all were read', () => {
     expect(unreadChecksNote([passing], true)).toBe("Some checks couldn't be read");
-    expect(unreadChecksNote([], true)).toBe('No checks could be read');
+    expect(unreadChecksNote([], true)).toBe("Checks couldn't be read");
     expect(unreadChecksNote([passing], false)).toBeNull();
   });
 });

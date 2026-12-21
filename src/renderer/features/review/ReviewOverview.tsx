@@ -280,7 +280,7 @@ export function Checks({
     <DetailSection
       title="Checks"
       summary={checksSummary(checks, incomplete)}
-      closedHint={<ChecksRollupIcon ci={ci} />}
+      closedHint={<ChecksRollupIcon ci={ci} someRead={checks.length > 0} />}
       collapsible
       {...section}
     >

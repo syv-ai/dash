@@ -40,8 +40,7 @@ function deps(answers: Record<string, unknown>, checks: PrCheck[] = []) {
     ensureCommits: async () => {},
     filesAtCommit: async () => new Set(),
     showFile: async () => '',
-    checks: async () => checks,
-    checksRead: async () => ({ checks, incomplete: false }),
+    checks: async () => ({ checks, incomplete: false }),
     fetchBranch: async (_cwd, branch) => {
       fetched.push(branch);
     },
@@ -100,10 +99,14 @@ describe('the ADO forge', () => {
         ],
       },
     });
-    d.checks = async (_ado, number) => {
-      if (number === 8) throw new AdoRequestError('HTTP 503', 503, 'application/json');
-      return [{ name: 'Build', state: 'failing', url: null }];
-    };
+    d.checks = async (_ado, number) =>
+      number === 8
+        ? {
+            checks: [],
+            incomplete: true,
+            reason: new AdoRequestError('HTTP 503', 503, 'application/json'),
+          }
+        : { checks: [{ name: 'Build', state: 'failing', url: null }], incomplete: false };
     const prs = await makeAdoProvider(d).prsFrom(ctx, 'feature/x');
     expect(prs.map((p) => [p.number, p.state, p.ci])).toEqual([
       [7, 'open', 'failing'],
@@ -115,9 +118,11 @@ describe('the ADO forge', () => {
   describe("when an open PR's checks are refused", () => {
     const refusing = (status: number, contentType = 'application/json') => {
       const { d } = deps({ pullrequests: { value: [listed()] } });
-      d.checks = async () => {
-        throw new AdoRequestError(`HTTP ${status}`, status, contentType);
-      };
+      d.checks = async () => ({
+        checks: [],
+        incomplete: true,
+        reason: new AdoRequestError(`HTTP ${status}`, status, contentType),
+      });
       return makeAdoProvider(d).prsFrom(ctx, 'feature/x');
     };
 
@@ -144,10 +149,11 @@ describe('the ADO forge', () => {
           ],
         },
       });
-      d.checks = async () => {
-        throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
-      };
-      d.checksRead = async () => ({ checks: read, incomplete: true });
+      d.checks = async () => ({
+        checks: read,
+        incomplete: true,
+        reason: new AdoRequestError(`HTTP ${status}`, status, 'application/json'),
+      });
       return makeAdoProvider(d);
     };
 
@@ -167,13 +173,24 @@ describe('the ADO forge', () => {
       expect((await partly(500, []).list(ctx))[0]?.ci).toBe('unknown');
     });
 
-    it("says the CI is unknown in its branch's listing", async () => {
-      expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+    it("rolls its branch's listing up the same way", async () => {
+      expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('failing');
+      expect((await partly(500, [build]).prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+      expect((await partly(500, []).prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
     });
 
-    it('fails Fix CI, as UNAUTHORIZED on a refused PAT', async () => {
-      await expect(partly().failedChecks(ctx, 7)).rejects.toMatchObject({ code: 'REMOTE' });
-      await expect(partly(401).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
+    it('fixes the failures that were read in Fix CI, saying some checks went unread', async () => {
+      expect(await partly().failedChecks(ctx, 7)).toMatchObject({
+        checks: [{ name: 'ci/lint', link: 'https://ci' }],
+        incomplete: true,
+      });
+    });
+
+    it('fails Fix CI with no failure read, as UNAUTHORIZED on a refused PAT', async () => {
+      await expect(partly(500, [build]).failedChecks(ctx, 7)).rejects.toMatchObject({
+        code: 'REMOTE',
+      });
+      await expect(partly(401, []).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
     });
   });
 
@@ -302,8 +319,9 @@ describe('the ADO forge', () => {
         { name: 'Lint', state: 'passing', url: null },
       ],
     );
-    const checks = await makeAdoProvider(d).failedChecks(ctx, 7);
+    const { checks, incomplete } = await makeAdoProvider(d).failedChecks(ctx, 7);
     expect(asked).toContain(`${build}/logs/5?startLine=501`);
+    expect(incomplete).toBe(false);
     expect(checks).toEqual([
       {
         name: 'Build CI',
@@ -342,7 +360,7 @@ describe('the ADO forge', () => {
       if (path.endsWith('/timeline')) throw new Error('gone');
       return {};
     };
-    const [check] = await makeAdoProvider(d).failedChecks(ctx, 7);
+    const [check] = (await makeAdoProvider(d).failedChecks(ctx, 7)).checks;
     expect(check?.notice).toMatch(/timeline could not be fetched/);
   });
 

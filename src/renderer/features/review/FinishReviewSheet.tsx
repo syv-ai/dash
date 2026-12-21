@@ -42,7 +42,7 @@ import {
 import { providerName } from '@shared/types';
 import { ciOfRead } from '@shared/pr';
 import { diffTotals, writeErrorText } from './labels';
-import { checksSummary, unreadChecksNote } from './outline';
+import { checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
 import { toast } from '@renderer/platform';
 import { plural } from '@renderer/lib';
@@ -195,13 +195,10 @@ function Sheet({
               <Branch remote={remote} name={review.baseRef} /> ←{' '}
               <Branch remote={remote} name={review.headRef} />
             </DetailItem>
-            <DetailItem
-              label="Checks"
-              title={unreadChecksNote(review.checks, review.checksIncomplete) ?? undefined}
-            >
+            <DetailItem label="Checks">
               {ci ? (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <ChecksRollupIcon ci={ci} />
+                  <ChecksRollupIcon ci={ci} someRead={review.checks.length > 0} />
                   {checks}
                 </span>
               ) : (

@@ -436,7 +436,7 @@ export async function appAzureCliChecks({ inPage, until, check, signIn }) {
  * beside what was read, never "passing". Leaves review mode as it found it.
  */
 async function partlyReadChecks({ inPage, until, check }) {
-  const said = '1 passing · some not read';
+  const said = "1 passing · some couldn't be read";
   await inPage((title) => {
     [...document.querySelectorAll('h3 [data-stretched]')]
       .find((el) => el.textContent === `Review ${title}`)

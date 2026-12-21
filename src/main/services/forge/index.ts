@@ -8,7 +8,6 @@ export {
   getAdoTenant,
   forgetAdoCliAnswers,
   getAdoPullRequestChecks,
-  readAdoPullRequestChecks,
   getMyAdoId,
   hasAdoCredential,
   postAdoBranchComment,

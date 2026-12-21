@@ -24,6 +24,7 @@ export const prContract = {
   /**
    * "Fix CI": write PR `number`'s failed checks to a Markdown file in the
    * checkout at `cwd`; the prompt pointing at it, or null when none failed.
+   * `checksIncomplete`: some of its checks couldn't be read.
    */
   'pr:writeCiReport': invoke(
     [
@@ -34,7 +35,7 @@ export const prContract = {
         headSha: z.string().optional(),
       }),
     ],
-    returns<{ prompt: string; file: string } | null>(),
+    returns<{ prompt: string; file: string; checksIncomplete: boolean } | null>(),
   ),
   /** All the project's open PRs, newest first, with where you stand on each
    *  and the issues each closes; null on a forge Dash has no provider for. */

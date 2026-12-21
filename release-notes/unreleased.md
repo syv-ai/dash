@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Pull requests:** Review mode says when some of an Azure DevOps PR's checks couldn't be read, not that they pass.
+- **Pull requests:** Dash says when some of an Azure DevOps PR's checks couldn't be read, and Fix CI works on the failures it did read.

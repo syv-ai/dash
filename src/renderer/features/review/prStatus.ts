@@ -1,8 +1,8 @@
 import {
   CircleCheck,
   CircleEllipsis,
-  CircleHelp,
   CircleMinus,
+  CircleQuestionMark,
   CircleX,
   GitMerge,
   GitPullRequestArrow,
@@ -102,7 +102,7 @@ export function checkLook(state: PrCheck['state'] | 'unknown'): {
   pulse: string;
 } {
   if (state === 'skipped') return { icon: CircleMinus, tone: 'text-icon', pulse: '' };
-  if (state === 'unknown') return { icon: CircleHelp, tone: ciText(state), pulse: '' };
+  if (state === 'unknown') return { icon: CircleQuestionMark, tone: 'text-icon', pulse: '' };
   const icon = state === 'failing' ? CircleX : state === 'pending' ? CircleEllipsis : CircleCheck;
   return { icon, tone: ciText(state), pulse: ciPulse(state) };
 }

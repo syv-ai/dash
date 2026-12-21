@@ -9,6 +9,7 @@ import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
 import { placeOrder, treeOrder, type NavStop } from '@renderer/features/files';
 import { plural } from '@renderer/lib';
+import { ciSentence } from './labels';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with
@@ -316,12 +317,13 @@ export function checksSummary(checks: readonly PrCheck[], incomplete: boolean): 
   const n = { passing: 0, failing: 0, pending: 0, skipped: 0 };
   for (const c of checks) n[c.state]++;
   const parts = CHECK_ORDER.filter((k) => n[k] > 0).map((k) => `${n[k]} ${k}`);
-  if (incomplete) parts.push(parts.length > 0 ? 'some not read' : 'none could be read');
+  if (incomplete) parts.push(parts.length > 0 ? "some couldn't be read" : "couldn't be read");
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/** The line under a PR's checks for those that couldn't be read; null when all were. */
+/** The line under a PR's checks for those that couldn't be read, as the rollup's
+ *  `unknown` says it; null when all were. */
 export function unreadChecksNote(checks: readonly PrCheck[], incomplete: boolean): string | null {
   if (!incomplete) return null;
-  return checks.length > 0 ? "Some checks couldn't be read" : 'No checks could be read';
+  return ciSentence('unknown', checks.length > 0);
 }

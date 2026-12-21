@@ -389,21 +389,22 @@ function evaluationsRefused(err: unknown): boolean {
 const credentialRefused = (err: unknown): boolean =>
   err instanceof AzSignedOutError || (err instanceof AdoRequestError && isAdoAuthRefusal(err));
 
-/** A PR's checks as far as they could be read: `incomplete` when a part of them
- *  (its policy evaluations or its statuses) couldn't be, so a check there may be
- *  missing. Evaluations refused for good (`evaluationsRefused`) are none, not a gap. */
-export interface AdoChecksRead {
-  checks: PrCheck[];
-  incomplete: boolean;
-}
+/** A PR's checks as far as they could be read. `incomplete` when a part of them (its
+ *  policy evaluations or its statuses) couldn't be, so a check there may be missing;
+ *  `reason` is why, a refused credential first, as that is what the person can fix.
+ *  Evaluations refused for good (`evaluationsRefused`) are none, not a gap. */
+export type AdoChecksRead =
+  | { checks: PrCheck[]; incomplete: false }
+  | { checks: PrCheck[]; incomplete: true; reason: unknown };
 
-/** A PR's policy evaluations (with the project id) and statuses, each settled. */
-async function fetchPullRequestChecks(
+/** A PR's checks (see adoChecks) from its policy evaluations (with the project id)
+ *  and statuses, as far as each reads. */
+export async function getAdoPullRequestChecks(
   config: AdoAccess,
   repositoryName: string,
   prId: number,
   projectId: string | undefined,
-) {
+): Promise<AdoChecksRead> {
   const [evaluations, statuses] = await Promise.allSettled([
     projectId
       ? adoRequest(
@@ -425,6 +426,9 @@ async function fetchPullRequestChecks(
   if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
     failures.push(evaluations.reason);
   }
+  // Without the project id the evaluations can't be asked for: a part not read.
+  if (!projectId)
+    failures.push(new Error("The PR's project is unknown: its policy evaluations can't be read"));
   const values = (r: PromiseSettledResult<unknown>): unknown =>
     r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
   const projectUrl = `${config.organizationUrl.replace(/\/+$/, '')}/${adoProjectSegment(config)}`;
@@ -433,47 +437,8 @@ async function fetchPullRequestChecks(
     values(statuses),
     (buildId) => `${projectUrl}/_build/results?buildId=${buildId}`,
   );
-  return { checks, failures };
-}
-
-/**
- * A PR's checks (see adoChecks), read whole: it fails when a part does (but for the
- * evaluations alone refused), since a part left out could be the failing check; a
- * refused credential on either part is the failure it gives. For the checks as one
- * state (a PR listing's `ci`, `unknown` then) and Fix CI, which then says it couldn't
- * fetch them.
- */
-export async function getAdoPullRequestChecks(
-  config: AdoAccess,
-  repositoryName: string,
-  prId: number,
-  projectId: string | undefined,
-): Promise<PrCheck[]> {
-  const { checks, failures } = await fetchPullRequestChecks(
-    config,
-    repositoryName,
-    prId,
-    projectId,
-  );
-  if (failures.length > 0) throw failures.find(credentialRefused) ?? failures[0];
-  return checks;
-}
-
-/** A PR's checks as far as they read, and whether a part couldn't be: for a PR's
- *  details and a list row, which have no last state to fall back on. */
-export async function readAdoPullRequestChecks(
-  config: AdoAccess,
-  repositoryName: string,
-  prId: number,
-  projectId: string | undefined,
-): Promise<AdoChecksRead> {
-  const { checks, failures } = await fetchPullRequestChecks(
-    config,
-    repositoryName,
-    prId,
-    projectId,
-  );
-  return { checks, incomplete: failures.length > 0 };
+  if (failures.length === 0) return { checks, incomplete: false };
+  return { checks, incomplete: true, reason: failures.find(credentialRefused) ?? failures[0] };
 }
 
 export async function postAdoBranchComment(

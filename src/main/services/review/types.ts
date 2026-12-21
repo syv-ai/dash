@@ -61,8 +61,12 @@ export interface ForgeProvider {
   /** Fetch PR `pr`'s head into a local branch for a worktree; answers the branch's name. */
   prepareBranch(ctx: PrContext, pr: Pick<PullRequest, 'number' | 'headRefName'>): Promise<string>;
   /** The PR's failed checks, each with what the forge tells of it (steps,
-   *  annotations, the log up to the failure); a detail it can't read becomes a notice. */
-  failedChecks(ctx: PrContext, number: number): Promise<FailedCheck[]>;
+   *  annotations, the log up to the failure); a detail it can't read becomes a notice.
+   *  `incomplete`: some of the PR's checks couldn't be read, so one may be missing. */
+  failedChecks(
+    ctx: PrContext,
+    number: number,
+  ): Promise<{ checks: FailedCheck[]; incomplete: boolean }>;
   /** The forge profile of commit `sha`'s author in the checkout at `cwd`, as
    *  the forge matched it; null where it matches none (or can't). */
   commitAuthorUrl(cwd: string, sha: string): Promise<string | null>;

@@ -665,7 +665,10 @@ export function makeGithubProvider(
         ...(await getGithubPullRequestHead(ctx.cwd, pr.number)),
       }),
 
-    failedChecks: (ctx, number) => getGithubFailedChecks(ctx.cwd, number),
+    failedChecks: async (ctx, number) => ({
+      checks: await getGithubFailedChecks(ctx.cwd, number),
+      incomplete: false,
+    }),
 
     commitAuthorUrl: getGithubCommitAuthorUrl,
 
