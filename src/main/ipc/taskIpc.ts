@@ -6,6 +6,7 @@ import { databaseService } from '@main/db';
 import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { isControlSupported } from '@main/utils/controlSupport';
+import { taskSessionService } from '@main/services/session';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
 export function registerTaskIpc(): void {
@@ -32,5 +33,7 @@ export function registerTaskIpc(): void {
       const task = databaseService.getTask(ORCHESTRATOR_TASK_ID);
       return project && task ? { project, task } : null;
     },
+    'task:invocation': (_event, { taskId, ...draft }) =>
+      taskSessionService.invocation(knownTask(taskId).id, draft),
   });
 }

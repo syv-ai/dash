@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   setDefaultEffort: vi.fn(),
   setOrchestratorAccess: vi.fn(),
   setOrchestratorEnabled: vi.fn(),
+  setOrchestratorPrompt: vi.fn(),
   healthConfigure: vi.fn(),
   setLinkSettings: vi.fn(),
 }));
@@ -34,6 +35,7 @@ vi.mock('@main/services/session', () => ({
     setCommitAttribution: m.setCommitAttribution,
     setStopOnQuit: m.setStopSessionsOnQuit,
     setAppIsDark: m.setAppIsDark,
+    setOrchestratorPrompt: m.setOrchestratorPrompt,
   },
 }));
 vi.mock('@main/services/claude', () => ({
@@ -71,6 +73,7 @@ const services = () => [
   m.setDefaultEffort,
   m.setOrchestratorAccess,
   m.setOrchestratorEnabled,
+  m.setOrchestratorPrompt,
   m.healthConfigure,
   m.setLinkSettings,
 ];
@@ -108,6 +111,7 @@ const KEYS = [
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
   ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],
+  ['orchestratorPrompt', 'Be brief', () => m.setOrchestratorPrompt, ['Be brief'], 7],
   ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
   ['links', links, () => m.setLinkSettings, [links], ['foo']],
 ] as const;
@@ -175,6 +179,12 @@ describe('settings:push', () => {
   it('defaultEffort null crosses as is: Auto, Claude Code decides', () => {
     push({ defaultEffort: null });
     expect(m.setDefaultEffort).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it("orchestratorPrompt null (Dash's own role) and '' (none) cross as they are", () => {
+    push({ orchestratorPrompt: null });
+    push({ orchestratorPrompt: '' });
+    expect(m.setOrchestratorPrompt.mock.calls).toEqual([[null], ['']]);
   });
 
   it('themeSource sets nativeTheme, and a malformed one leaves it', () => {

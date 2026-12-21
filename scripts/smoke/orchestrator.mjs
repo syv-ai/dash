@@ -2,8 +2,9 @@
 // row sits at the app sidebar's foot, below the project tree and above the icon
 // buttons (on the rail, its orb above them); a click from a project's overview
 // selects it with its own project and shows its header, with no project crumb,
-// and its terminal; its More menu offers no Archive, Delete or Yolo, Task
-// settings no Yolo, and its Memories shows its memory pane; it is in neither the
+// and its terminal; its More menu offers no Archive or Delete, Task settings
+// offers Yolo, Settings → Claude shows the command its session runs, and its
+// Memories shows its memory pane; it is in neither the
 // project tree, the Tasks list nor the palette's tasks; a reload keeps it
 // selected; a project jump from it selects that project's own task, and Open
 // orchestrator selects it again; on the rail its item carries its initials;
@@ -272,16 +273,29 @@ export async function orchestratorUiChecks(ctx) {
 
   const menu = await headerMenu(ctx);
   check(
-    menu.length > 0 && !menu.some((item) => /^(Archive|Delete|Switch to Yolo)/.test(item)),
-    `orchestrator: its More menu offers no Archive, Delete or Yolo (${menu.join(', ')})`,
+    menu.length > 0 && !menu.some((item) => /^(Archive|Delete)/.test(item)),
+    `orchestrator: its More menu offers no Archive or Delete (${menu.join(', ')})`,
   );
 
   await openTaskSettings(ctx, taskId);
   const modes = await permissionModes(ctx);
   check(
-    modes?.length > 0 && !modes.some((mode) => mode.startsWith('Yolo')),
-    `orchestrator: Task settings offers no Yolo (${modes})`,
+    modes?.some((mode) => mode.startsWith('Yolo')),
+    `orchestrator: Task settings offers Yolo, as a task's do (${modes})`,
   );
+
+  await inPage(() => window.__dashSmoke.useUi.getState().openSettings('claude-code'));
+  const command = await until(
+    () =>
+      [...document.querySelectorAll('[role=dialog] code')]
+        .map((c) => c.innerText)
+        .find((text) => text.includes(' --bg --name Orchestrator ')) ?? false,
+  );
+  check(
+    command && command.includes('--append-system-prompt'),
+    `orchestrator: Settings → Claude shows the command its session runs (${command})`,
+  );
+  await inPage(() => window.__dashSmoke.useUi.getState().closeSettings());
 
   await headerMenu(ctx, 'Memories');
   const memories = await until(() => document.body.innerText.includes("The orchestrator's memory"));

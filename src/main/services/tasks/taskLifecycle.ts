@@ -60,20 +60,13 @@ export type CreateTaskRunOptions = {
 };
 
 /**
- * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
- * Dash access and its protection, and it never skips permission prompts,
- * since its tools reach every project.
+ * Why Dash's orchestrator can't take these settings, whoever asks: without
+ * Dash access it would be a task with no project. Its protection is only
+ * whether it may be auto-slept (archive and delete are refused it anyway),
+ * and its permission mode is the person's to choose.
  */
-function orchestratorRefusal(
-  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
-): string | null {
-  if (settings.dashAccess === false || settings.protected === false) {
-    return "Dash's orchestrator keeps Dash access and its protection";
-  }
-  if (settings.permissionMode === 'bypassPermissions') {
-    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
-  }
-  return null;
+function orchestratorRefusal(settings: Pick<TaskPatch, 'dashAccess'>): string | null {
+  return settings.dashAccess === false ? "Dash's orchestrator keeps Dash access" : null;
 }
 
 /**

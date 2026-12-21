@@ -506,6 +506,7 @@ describe('IPC channel set', () => {
           "task:archive",
           "task:create",
           "task:delete",
+          "task:invocation",
           "task:lastActive",
           "task:list",
           "task:messageAddresses",

@@ -35,6 +35,7 @@ import { createSessionOps, SupersededStartError } from './sessionOps';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 import {
   activityFromSupervisor,
+  buildDispatchArgs,
   buildSessionSettings,
   checkExtraArgs,
   ExtraArgsError,
@@ -44,12 +45,16 @@ import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { databaseService } from '@main/db';
-import { TASK_SETTINGS_GENERATION, writeTaskSettings } from './taskSettings';
+import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
-import { ORCHESTRATOR_PROMPT } from './orchestratorPrompt';
-import { isOrchestratorTask } from '@shared/orchestrator';
+import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
-import { isPermissionMode, type PermissionMode, type TaskModel } from '@shared/types';
+import {
+  isPermissionMode,
+  type PermissionMode,
+  type StoredTask,
+  type TaskModel,
+} from '@shared/types';
 import type { RendererSleepReason } from '@shared/pty';
 import { sessionPtyId } from '@shared/ptyIds';
 
@@ -147,6 +152,23 @@ interface TaskSettingsSource {
   denyInsteadOfPrompting: boolean;
 }
 
+/** What a task's dispatch takes from its row and Settings, read at the moment:
+ *  a start and Settings' preview of its command build from the same. */
+interface TaskLaunch {
+  /** → `--name`. */
+  name: string;
+  permissionMode: PermissionMode;
+  model: TaskModel;
+  /** The task's own, else Settings → Claude's default. */
+  effort: TaskEffort | null;
+  agent: string | null;
+  /** The orchestrator's role prompt, else the project's. */
+  appendSystemPrompt?: string;
+  addDirs: string[];
+  /** The person's own flags, as typed (buildDispatchArgs checks them). */
+  extraArgs: string | null;
+}
+
 type TaskSessionStart = {
   jobId: string;
   cwd: string;
@@ -154,13 +176,8 @@ type TaskSessionStart = {
   claudePath: string;
 };
 
-/**
- * The task's `--append-system-prompt`: the orchestrator's own, else its
- * project's `session.appendSystemPrompt`, read fresh at each start (none on a
- * read error).
- */
-function appendSystemPromptFor(task: { id: string; projectId: string }): string | undefined {
-  if (isOrchestratorTask(task)) return ORCHESTRATOR_PROMPT;
+/** The project's `session.appendSystemPrompt`, read fresh at each start; none on a read error. */
+function projectAppendSystemPrompt(task: { projectId: string }): string | undefined {
   try {
     const project = databaseService.getProject(task.projectId);
     return project ? loadWorkspaceConfig(project.path)?.session?.appendSystemPrompt : undefined;
@@ -254,6 +271,8 @@ export class TaskSessionService {
   /** `claude stop` every task session before quitting (setting `stopSessionsOnQuit`,
    *  default off: sessions outlive Dash by design). */
   private stopOnQuit = false;
+  /** Settings' role prompt for the orchestrator; null for Dash's default. */
+  private orchestratorPrompt: string | null = null;
   /**
    * Dash's resolved theme, as the renderer reports it at boot and on change (a
    * pane start's own isDark also lands here). A start with no pane (the control
@@ -323,6 +342,54 @@ export class TaskSessionService {
   /** The `stopSessionsOnQuit` setting. */
   setStopOnQuit(enabled: boolean): void {
     this.stopOnQuit = enabled;
+  }
+
+  /** Settings' role prompt for the orchestrator: its session takes it at its next start. */
+  setOrchestratorPrompt(text: string | null): void {
+    this.orchestratorPrompt = text;
+  }
+
+  /** The task's `--append-system-prompt`: the orchestrator's role, which the
+   *  person may clear, else its project's. */
+  private appendSystemPromptFor(task: { id: string; projectId: string }): string | undefined {
+    if (!isOrchestratorTask(task)) return projectAppendSystemPrompt(task);
+    return (this.orchestratorPrompt ?? DEFAULT_ORCHESTRATOR_PROMPT).trim() || undefined;
+  }
+
+  private launchOf(task: StoredTask): TaskLaunch {
+    return {
+      name: task.name,
+      permissionMode: task.permissionMode,
+      model: task.model,
+      effort: task.effort ?? getDefaultEffort(),
+      agent: task.agent,
+      appendSystemPrompt: this.appendSystemPromptFor(task),
+      addDirs: task.addDirs,
+      extraArgs: task.extraArgs,
+    };
+  }
+
+  /**
+   * The command the task's next start runs, as argv, for Settings to show:
+   * the start's own builder, with `draft` in place of what is saved. It names
+   * the session the start would resume as the task's last recorded one.
+   */
+  async invocation(
+    taskId: string,
+    draft: Partial<Pick<TaskLaunch, 'extraArgs' | 'appendSystemPrompt'>> = {},
+  ): Promise<string[]> {
+    const task = databaseService.getTask(taskId);
+    if (!task) throw new IpcError(`No Dash task ${taskId}`, 'NOT_FOUND');
+    const claudePath = (await findClaudePath()) ?? 'claude';
+    return [
+      claudePath,
+      ...buildDispatchArgs({
+        ...this.launchOf(task),
+        ...draft,
+        settingsPath: taskSettingsPath(task.id),
+        resumeSessionId: task.sessionId,
+      }),
+    ];
   }
 
   /** The commit attribution setting, rewritten into every live task's settings file. */
@@ -421,41 +488,32 @@ export class TaskSessionService {
    * which keeps its dispatch options (a pane start needs none: attach wakes it).
    * `reload`: respawn a running one too, if it is idle.
    */
-  private async ensureTaskSession(opts: {
-    id: string;
-    projectId: string;
-    cwd: string;
-    name: string;
-    permissionMode?: PermissionMode;
-    model?: TaskModel;
-    previousPath?: string | null;
-    jobId: string | null;
-    sessionId: string | null;
-    /** From the task row at this call, so a restart after toggling picks it up. */
-    dashAccess: boolean;
-    /** The person's own flags, as typed (buildDispatchArgs checks them). */
-    extraArgs: string | null;
-    addDirs: string[];
-    /** The task's own; null → Settings → Claude's default at this start. */
-    effort: TaskEffort | null;
-    agent: string | null;
-    /** appendSystemPromptFor's, read at this start. */
-    appendSystemPrompt?: string;
-    /** The task's own env vars, for its settings file. */
-    taskEnv: Record<string, string>;
-    /** Its vars Dash can't decrypt: no dispatch or respawn until they are entered again. */
-    unreadableEnv: string[];
-    /** The task's context, re-injected on clear and compact (taskContextHook). */
-    contextPrompt: string | null;
-    denyInsteadOfPrompting: boolean;
-    /** The dispatch process's env (buildClaudeEnv). */
-    env: Record<string, string>;
-    wakeStopped?: boolean;
-    /** Restart a running job in place when it is between turns, so it reads its settings file again. */
-    reload?: boolean;
-    /** The start's deadline (this.ops): aborts the CLI call in flight. */
-    signal: AbortSignal;
-  }): Promise<string> {
+  private async ensureTaskSession(
+    opts: TaskLaunch & {
+      id: string;
+      projectId: string;
+      cwd: string;
+      previousPath?: string | null;
+      jobId: string | null;
+      sessionId: string | null;
+      /** From the task row at this call, so a restart after toggling picks it up. */
+      dashAccess: boolean;
+      /** The task's own env vars, for its settings file. */
+      taskEnv: Record<string, string>;
+      /** Its vars Dash can't decrypt: no dispatch or respawn until they are entered again. */
+      unreadableEnv: string[];
+      /** The task's context, re-injected on clear and compact (taskContextHook). */
+      contextPrompt: string | null;
+      denyInsteadOfPrompting: boolean;
+      /** The dispatch process's env (buildClaudeEnv). */
+      env: Record<string, string>;
+      wakeStopped?: boolean;
+      /** Restart a running job in place when it is between turns, so it reads its settings file again. */
+      reload?: boolean;
+      /** The start's deadline (this.ops): aborts the CLI call in flight. */
+      signal: AbortSignal;
+    },
+  ): Promise<string> {
     opts.signal.throwIfAborted();
     const dash = this.ports.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess });
     // Before any respawn or dispatch: the job reads it on each. Not without
@@ -580,7 +638,7 @@ export class TaskSessionService {
     const keptMode = otherLaunch?.permissionMode ?? null;
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
-    const effort = opts.effort ?? getDefaultEffort();
+    const { effort } = opts;
     let dispatched;
     try {
       dispatched = await supervisorService.dispatch(
@@ -786,21 +844,14 @@ export class TaskSessionService {
 
     try {
       const jobId = await this.ensureTaskSession({
+        ...this.launchOf(task),
         id: taskId,
         projectId: task.projectId,
         cwd: task.path,
-        name: task.name,
-        permissionMode: task.permissionMode,
-        model: task.model,
         previousPath: task.previousPath,
         jobId: task.jobId,
         sessionId: task.sessionId,
         dashAccess: task.dashAccess,
-        extraArgs: task.extraArgs,
-        addDirs: task.addDirs,
-        effort: task.effort,
-        appendSystemPrompt: appendSystemPromptFor(task),
-        agent: task.agent,
         taskEnv: taskEnv.env,
         unreadableEnv: taskEnv.unreadable,
         contextPrompt: task.contextPrompt,

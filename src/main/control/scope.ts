@@ -15,7 +15,8 @@ import type { Caller, CallerKind } from '@main/utils/callers';
  *   task the orchestrator sees.
  *
  * The orchestrator's built-in project is in nobody's view: `getListedProjects`
- * leaves it out.
+ * leaves it out. With no parent either, the orchestrator's task is seen by
+ * itself alone, so no other caller reads or steers it by any capability.
  */
 
 export interface ScopeLookups {

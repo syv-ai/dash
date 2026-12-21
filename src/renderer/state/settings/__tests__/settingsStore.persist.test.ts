@@ -43,6 +43,15 @@ describe('settings persistence (fanOutStorage over the registry)', () => {
     });
   });
 
+  it("keeps the orchestrator's role prompt apart: Dash's own (null), none ('') and the person's", () => {
+    for (const orchestratorPrompt of [null, '', 'Be brief.\n- One line.']) {
+      const mem = createMemoryStorage();
+      fanOutStorage(mem).setItem(NAME, { state: { orchestratorPrompt } as never, version: 0 });
+      expect(read(mem).state.orchestratorPrompt).toBe(orchestratorPrompt);
+    }
+    expect(read(createMemoryStorage()).state.orchestratorPrompt).toBeNull();
+  });
+
   it('round-trips an external reader value untouched', () => {
     const mem = createMemoryStorage();
     mem.setItem('theme', 'light');
