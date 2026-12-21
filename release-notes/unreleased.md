@@ -21,5 +21,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Orchestrator:** A session at the sidebar's foot sees and steers every task; turn it off in Settings → Claude.
 - **Projects:** Opening another project no longer leaves the task you were in on screen; its overview shows.
 - **New task:** Work item search stays in the project, finds titles with æ, ø, å or quotes, and leaves Done items out.
-- **Issues:** The task sidebar lists the project's GitHub issues or Azure DevOps work items, to read, link or prompt with.
+- **Tasks:** The task sidebar's Tasks tab lists GitHub issues or Azure DevOps work items, to read, link or prompt with.
 - **Prompts:** Notes, review threads and issues wait while a session asks you something; its toast can type them anyway.

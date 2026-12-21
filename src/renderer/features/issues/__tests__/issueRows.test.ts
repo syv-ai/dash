@@ -4,7 +4,6 @@ import type { LinkedItem, Project } from '@shared/types';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { ResourceState, SearchState } from '@renderer/platform';
 import {
-  ISSUE_WORDS,
   issueGroups,
   issueListing,
   listedCount,
@@ -154,19 +153,13 @@ describe('shownListing', () => {
 });
 
 describe('listedCount', () => {
-  const words = ISSUE_WORDS.workItems;
-
   it('counts the open items, and at the cap says they are only the newest', () => {
-    expect(listedCount(words, 1, false)).toBe('1 open work item');
-    expect(listedCount(words, ISSUE_LIST_LIMIT - 1, false)).toBe(
-      `${ISSUE_LIST_LIMIT - 1} open work items`,
-    );
-    expect(listedCount(words, ISSUE_LIST_LIMIT, false)).toBe(
-      `Newest ${ISSUE_LIST_LIMIT} open work items`,
-    );
+    expect(listedCount(1, false)).toBe('1 open task');
+    expect(listedCount(ISSUE_LIST_LIMIT - 1, false)).toBe(`${ISSUE_LIST_LIMIT - 1} open tasks`);
+    expect(listedCount(ISSUE_LIST_LIMIT, false)).toBe(`Newest ${ISSUE_LIST_LIMIT} open tasks`);
   });
 
   it("counts a search's matches", () => {
-    expect(listedCount(words, 3, true)).toBe('3 work items');
+    expect(listedCount(3, true)).toBe('3 tasks');
   });
 });

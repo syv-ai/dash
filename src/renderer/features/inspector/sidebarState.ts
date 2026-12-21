@@ -2,9 +2,9 @@
  * What the view switch does to the task sidebar's states (see CLAUDE.md).
  *
  * Normal mode's views are Files, History and Agent (the session's
- * scratchpad and the project's memory, `agentTab`), Issues (Work items on
- * Azure DevOps) on a forge whose items a task links (`selectIssueKind`), and
- * PRs while the branch has PRs from or into it (`prsTabShown`). Files
+ * scratchpad and the project's memory, `agentTab`), Issues (its tab says
+ * Tasks) on a forge whose items a task links (`selectIssueKind`), and PRs
+ * while the branch has PRs from or into it (`prsTabShown`). Files
  * is one tree scoped by its "All files" switch (`filesScope`): the
  * changes (Staged / Unstaged, the commit footer) or the whole repo with them.
  * A plain folder's task (no git) has Files, on all files alone, and Agent

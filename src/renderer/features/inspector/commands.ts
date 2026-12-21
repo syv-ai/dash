@@ -18,7 +18,7 @@ export const inspectorCommands: readonly Command[] = [
   { id: VIEW_CHANGES, label: 'Show changes', category: 'Task sidebar' },
   { id: VIEW_HISTORY, label: 'Show History', category: 'Task sidebar' },
   { id: VIEW_AGENT, label: 'Show Agent', category: 'Task sidebar' },
-  { id: VIEW_ISSUES, label: 'Show Issues', category: 'Task sidebar' },
+  { id: VIEW_ISSUES, label: 'Show Tasks', category: 'Task sidebar' },
   { id: VIEW_PRS, label: 'Show PRs', category: 'Task sidebar' },
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
   { id: VIEW_DETAILS, label: 'Show details', category: 'Task sidebar' },
