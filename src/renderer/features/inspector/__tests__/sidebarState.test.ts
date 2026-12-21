@@ -74,6 +74,16 @@ describe('pickView', () => {
     );
   });
 
+  it('expands Overview narrow whatever Files lists', () => {
+    expect(
+      pick('overview', 'overview', false, {
+        changesOnly: true,
+        listedChanges: 0,
+        openThread: false,
+      }),
+    ).toBe('expand');
+  });
+
   it('does nothing when a narrow Threads without an open thread is picked again', () => {
     expect(pick('threads', 'threads', false, { openThread: false })).toBe('none');
     expect(pick('threads', 'threads', true, { openThread: false })).toBe('narrow');
@@ -166,6 +176,18 @@ describe('sidebarViewOnMode', () => {
     expect(on('history', undefined, false)).toBe('history');
   });
 
+  it('keeps Threads, History and Details while the mode holds, and History as it ends', () => {
+    expect(on('threads', true, true)).toBe('threads');
+    expect(on('history', true, true)).toBe('history');
+    expect(on('details', true, true)).toBe('details');
+    expect(on('history', true, false)).toBe('history');
+  });
+
+  it('leaves Overview and Threads for Files while the mode is unknown', () => {
+    expect(on('overview', undefined, undefined)).toBe('files');
+    expect(on('threads', undefined, undefined)).toBe('files');
+  });
+
   it("leaves Agent for Overview in review mode; it is normal mode's alone", () => {
     expect(on('agent', true, true)).toBe('overview');
     expect(on('agent', false, true)).toBe('overview');
@@ -225,6 +247,9 @@ describe('sidebarViewAvailable', () => {
     expect(sidebarViewAvailable('issues', plain)).toBe('files');
     expect(sidebarViewAvailable('prs', plain)).toBe('files');
     expect(sidebarViewAvailable('agent', plain)).toBe('agent');
+    expect(sidebarViewAvailable('overview', plain)).toBe('overview');
+    expect(sidebarViewAvailable('threads', plain)).toBe('threads');
+    expect(sidebarViewAvailable('files', plain)).toBe('files');
     expect(sidebarViewAvailable('details', plain)).toBe('details');
   });
 });

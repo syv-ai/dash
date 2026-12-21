@@ -97,6 +97,14 @@ describe('menuModel', () => {
       ]);
     });
 
+    it('names the views as the menu does', () => {
+      const views = model()
+        .go.filter(isCommand)
+        .filter((e) => e.id.startsWith('view.'))
+        .map((e) => e.label);
+      expect(views).toEqual(['Files', 'Changes', 'History', 'Agent', 'Tasks', 'Pull Requests']);
+    });
+
     it("each item shows its command's first chord now", () => {
       useSettings.setState({ keybindings: { 'view.files': ['Meta+Alt+e'] } });
       for (const entry of [...model().file, ...model().go].filter(isCommand))
