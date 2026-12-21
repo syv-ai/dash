@@ -10,8 +10,8 @@ import {
   viewForMode,
   viewOnExit,
   editorViewOnPick,
-  type TabView,
 } from '../sidebarState';
+import type { TabView } from '../sidebarViews';
 
 describe('pickView', () => {
   const pick = (

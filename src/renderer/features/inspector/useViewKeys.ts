@@ -1,22 +1,17 @@
-import { useChordKeys } from '@renderer/state/keyboard';
-import {
-  VIEW_AGENT,
-  VIEW_DETAILS,
-  VIEW_FILES,
-  VIEW_HISTORY,
-  VIEW_ISSUES,
-  VIEW_PRS,
-} from './commands';
-import type { SidebarView } from './sidebarState';
+import { useChordKeysOf } from '@renderer/state/keyboard';
+import { DETAILS_PLACE } from './commands';
+import { SIDEBAR_VIEWS, type SidebarView } from './sidebarViews';
+
+const KEYED = [
+  ...SIDEBAR_VIEWS.flatMap(({ id, place }) =>
+    place ? [{ view: id, command: place.command }] : [],
+  ),
+  { view: 'details' as const, command: DETAILS_PLACE.command },
+];
+const COMMANDS = KEYED.map((k) => k.command);
 
 /** Each view's chord as keycaps, for the tabs, Details and the rail that show it. */
 export function useViewKeys(): Partial<Record<SidebarView, readonly string[]>> {
-  return {
-    files: useChordKeys(VIEW_FILES),
-    history: useChordKeys(VIEW_HISTORY),
-    agent: useChordKeys(VIEW_AGENT),
-    issues: useChordKeys(VIEW_ISSUES),
-    prs: useChordKeys(VIEW_PRS),
-    details: useChordKeys(VIEW_DETAILS),
-  };
+  const keys = useChordKeysOf(COMMANDS);
+  return Object.fromEntries(KEYED.map(({ view }, i) => [view, keys[i]]));
 }

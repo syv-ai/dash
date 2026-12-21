@@ -46,7 +46,7 @@ import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import { IssuesView } from '@renderer/features/issues/views';
-import { ISSUES_VIEW, selectIssueKind } from '@renderer/features/issues';
+import { selectIssueKind } from '@renderer/features/issues';
 import { cn } from '@renderer/lib';
 import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useNotesOnScreen } from '@renderer/features/comments';
@@ -59,7 +59,16 @@ import {
   useListFold,
   useTreePanel,
 } from '@renderer/features/editor';
-import { normalViews, type NormalView, type SidebarView } from './sidebarState';
+import { normalViews } from './sidebarState';
+import {
+  REVIEW_VIEWS,
+  isNormalView,
+  isReviewView,
+  viewOf,
+  type NormalView,
+  type SidebarView,
+  type TabView,
+} from './sidebarViews';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
 import { VIEW_FILES_SCOPE, viewHandlers } from './commands';
@@ -311,52 +320,25 @@ export function RightInspector({
   );
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
-  // Normal mode's tabs, by view (`normalViews` picks and orders them).
-  const normalTabs: Record<NormalView, ViewTabsOption<SidebarView>> = {
+  // The counts on the tabs that have one.
+  const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
     files: {
-      value: 'files',
-      label: 'Files',
-      count: files.length || undefined,
+      count: (reviewing ? review.review?.files.length : files.length) || undefined,
       countLabel: 'Changed files',
-      shortcut: viewChords.files,
     },
-    history: { value: 'history', label: 'History', shortcut: viewChords.history },
-    agent: { value: 'agent', label: 'Agent', shortcut: viewChords.agent },
-    issues: {
-      value: 'issues',
-      label: ISSUES_VIEW,
-      shortcut: viewChords.issues,
-    },
-    prs: {
-      value: 'prs',
-      label: 'PRs',
-      count: prCount,
-      countLabel: 'Pull requests',
-      shortcut: viewChords.prs,
-    },
+    threads: { count: tally?.threads || undefined, countLabel: 'Unresolved' },
+    prs: { count: prCount, countLabel: 'Pull requests' },
   };
 
   // The views' tabs, in order (Details is the row's end button, not a tab).
-  // Review mode has no Agent: the PR is the subject, not the session.
-  const viewTabs: ViewTabsOption<SidebarView>[] = reviewing
-    ? [
-        { value: 'overview', label: 'Overview' },
-        {
-          value: 'files',
-          label: 'Files',
-          count: review.review?.files.length || undefined,
-          countLabel: 'Changed files',
-          shortcut: viewChords.files,
-        },
-        {
-          value: 'threads',
-          label: 'Threads',
-          count: tally?.threads || undefined,
-          countLabel: 'Unresolved',
-        },
-        { value: 'history', label: 'History', shortcut: viewChords.history },
-      ]
-    : normalViews(available).map((value) => normalTabs[value]);
+  const viewTabs: ViewTabsOption<SidebarView>[] = (
+    reviewing ? REVIEW_VIEWS : normalViews(available)
+  ).map((id) => ({
+    value: id,
+    label: viewOf(id).label,
+    shortcut: viewChords[id],
+    ...counts[id],
+  }));
 
   // The view commands and review mode's, from wherever focus is: a view shows
   // and focus goes to its sheet once it has rendered (the view picked
@@ -508,13 +490,7 @@ export function RightInspector({
 
   // Review mode's column: the PR's header over the picked view; its Files
   // list every file at the PR's head (the editor's view) on "All files".
-  // Agent, Issues, PRs and Details are no review mode's.
-  const reviewTab =
-    sidebarView !== 'details' &&
-    sidebarView !== 'agent' &&
-    sidebarView !== 'issues' &&
-    sidebarView !== 'prs';
-  const reviewColumn = mode && reviewTab && (
+  const reviewColumn = mode && isReviewView(sidebarView) && (
     <ReviewView
       task={task}
       mode={mode}
@@ -557,17 +533,15 @@ export function RightInspector({
     />
   );
 
-  const tree =
-    reviewColumn ||
-    (sidebarView === 'history'
-      ? history
-      : sidebarView === 'agent'
-        ? agentView
-        : sidebarView === 'issues' && issuesView
-          ? issuesView
-          : sidebarView === 'prs'
-            ? prsView
-            : filesView);
+  // Normal mode's views; Files stands in for Issues off a forge.
+  const normalContent: Record<NormalView, ReactNode> = {
+    files: filesView,
+    history,
+    agent: agentView,
+    issues: issuesView || filesView,
+    prs: prsView,
+  };
+  const tree = reviewColumn || (isNormalView(sidebarView) ? normalContent[sidebarView] : filesView);
 
   const list = sidebarView === 'details' ? details : tree;
 

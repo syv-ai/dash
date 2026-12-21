@@ -27,7 +27,8 @@ import { treeOrder, type OpenOptions } from '@renderer/features/files';
 import { activePath, openFileAt, useRangeCommits, WORKING_VIEW } from '@renderer/features/editor';
 import { cycleStep } from '@renderer/lib';
 import type { Handlers } from '@renderer/state/keyboard';
-import { firstChangedTreeFile, editorViewOnPick, type TabView } from './sidebarState';
+import { firstChangedTreeFile, editorViewOnPick } from './sidebarState';
+import type { TabView } from './sidebarViews';
 import type { ReviewLanding } from '@renderer/features/review';
 import { viewOfScope } from '@renderer/features/comments';
 

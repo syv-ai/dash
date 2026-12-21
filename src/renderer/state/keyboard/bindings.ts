@@ -1,5 +1,6 @@
 import { chord, type Chord } from '@shared/keyChord';
 import { chordKeys, os, type Os } from '@renderer/lib';
+import { useShallow } from 'zustand/react/shallow';
 import { useSettings } from '@renderer/state/settings';
 import { commands, useCommands, type Command } from './commands';
 
@@ -37,6 +38,18 @@ export function useChord(id: string): Chord | undefined {
 export function useChordKeys(id: string): readonly string[] | undefined {
   const first = useChord(id);
   return first && chordKeys(first);
+}
+
+/** Each command's first chord as keycaps, in `ids`' order; undefined for one that has none.
+ *  For a list of controls: hooks can't be called in a loop. */
+export function useChordKeysOf(ids: readonly string[]): readonly (readonly string[] | undefined)[] {
+  // Subscribed so a rebinding or a late registration redraws; chordsOf reads both.
+  useSettings(useShallow((s) => ids.map((id) => s.keybindings[id])));
+  useCommands();
+  return ids.map((id) => {
+    const first = chordsOf(id)[0];
+    return first && chordKeys(first);
+  });
 }
 
 /** Whether two commands can be active in one pane; no `panes` is every pane. */
