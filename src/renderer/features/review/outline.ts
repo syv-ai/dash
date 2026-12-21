@@ -311,13 +311,15 @@ export function navStops(
 const CHECK_ORDER = ['failing', 'pending', 'passing', 'skipped'] as const;
 
 /** "1 failing · 3 passing · 4 skipped": every state with checks in it, the
- *  ones that need a look first, then whether some couldn't be read
- *  (`incomplete`); null with no checks and none unread. */
+ *  ones that need a look first; ahead of them "some unread" when some
+ *  couldn't be read (`incomplete`); null with no checks and none unread. */
 export function checksSummary(checks: readonly PrCheck[], incomplete: boolean): string | null {
   const n = { passing: 0, failing: 0, pending: 0, skipped: 0 };
   for (const c of checks) n[c.state]++;
   const parts = CHECK_ORDER.filter((k) => n[k] > 0).map((k) => `${n[k]} ${k}`);
-  if (incomplete) parts.push(parts.length > 0 ? "some couldn't be read" : "couldn't be read");
+  // First and short: a narrow column cuts a summary's end, and this is the
+  // part that mustn't be the one cut.
+  if (incomplete) parts.unshift(parts.length > 0 ? 'some unread' : "couldn't be read");
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
