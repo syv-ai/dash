@@ -68,7 +68,6 @@ import {
   appLinkedPrs,
   appLinkPr,
   appPrNumbered,
-  appPrOfTaskUrl,
   appUnlinkPr,
   loadPrReview,
 } from '@main/services/review';
@@ -265,7 +264,6 @@ export function taskDeps(): TaskCapabilityDeps {
       return task;
     },
     getPr: appPrNumbered,
-    prOfUrl: appPrOfTaskUrl,
     ghRepoUrl: getGithubCheckoutRepoUrl,
     linkedPrs: appLinkedPrs,
     linkPr: appLinkPr,

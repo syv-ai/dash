@@ -4,7 +4,7 @@ import {
   githubCliHost,
   githubIssueRef,
   githubRepoUrl,
-  isGithubIssueOf,
+  isGithubRepoOf,
   linkedItemUrl,
   parseAdoRemote,
   isAdoRemote,
@@ -224,7 +224,7 @@ describe('githubRepoUrl and linkedItemUrl', () => {
   });
 });
 
-describe('githubIssueRef and isGithubIssueOf', () => {
+describe('githubIssueRef and isGithubRepoOf', () => {
   it('reads an issue URL on any host, an anchor or query after it too', () => {
     const issue = { host: 'ghe.corp.example', slug: 'o/r', number: 7 };
     expect(githubIssueRef('https://ghe.corp.example/o/r/issues/7')).toEqual(issue);
@@ -238,11 +238,14 @@ describe('githubIssueRef and isGithubIssueOf', () => {
     expect(githubIssueRef('ftp://ghe.corp.example/o/r/issues/7')).toBeNull();
   });
 
-  it("matches the repository page's host and owner/repo, the latter without case", () => {
+  it("matches the repository's host and owner/repo, the latter without case, and any host for an SSH alias", () => {
     const repo = 'https://ghe.corp.example/o/r';
-    expect(isGithubIssueOf({ host: 'ghe.corp.example', slug: 'O/R' }, repo)).toBe(true);
-    expect(isGithubIssueOf({ host: 'github.com', slug: 'o/r' }, repo)).toBe(false);
-    expect(isGithubIssueOf({ host: 'ghe.corp.example', slug: 'o/x' }, repo)).toBe(false);
+    expect(isGithubRepoOf({ host: 'ghe.corp.example', slug: 'O/R' }, repo)).toBe(true);
+    expect(isGithubRepoOf({ host: 'github.com', slug: 'o/r' }, repo)).toBe(false);
+    expect(isGithubRepoOf({ host: 'ghe.corp.example', slug: 'o/x' }, repo)).toBe(false);
+    expect(isGithubRepoOf({ host: 'evil.example', slug: 'o/r' }, 'git@github-work:o/r.git')).toBe(
+      true,
+    );
   });
 });
 

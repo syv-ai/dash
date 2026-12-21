@@ -4,7 +4,6 @@ export {
   appLinkedPrs,
   appLinkPr,
   appPrNumbered,
-  appPrOfTaskUrl,
   appPrsForTask,
   appSetReviewMode,
   appTaskPrs,

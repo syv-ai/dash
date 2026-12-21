@@ -12,7 +12,7 @@ const opened = (url: string): ToolCall => ({
 });
 
 /** The links a fake repo holds, and deps over it for task t1 in checkout /wt. */
-function linking(upstream: string | null = null) {
+function linking(upstream: string | null = null, remote = ORIGIN) {
   const links: PrRef[] = [];
   const repo: TaskPrsRepo = {
     list: () => links.map((l) => ({ ...l, snapshot: null })),
@@ -27,7 +27,7 @@ function linking(upstream: string | null = null) {
   const deps = {
     repo: () => repo,
     changed: vi.fn<(taskId: string) => void>(),
-    checkout: vi.fn((id: string) => (id === 't1' ? { cwd: '/wt', remote: ORIGIN } : null)),
+    checkout: vi.fn((id: string) => (id === 't1' ? { cwd: '/wt', remote } : null)),
     ghRepoUrl: vi.fn(async (_cwd: string) => upstream),
   } satisfies CreatedPrDeps;
   return { links, deps };
@@ -54,6 +54,12 @@ describe('linkCreatedPrs', () => {
     await linkCreatedPrs('t1', opened('https://github.com/up/r/pull/30'), deps);
     expect(deps.ghRepoUrl).toHaveBeenCalledWith('/wt');
     expect(links).toEqual([{ provider: 'github', number: 30 }]);
+  });
+
+  it('links what gh printed on an SSH-alias checkout when gh then cannot name its repository', async () => {
+    const { links, deps } = linking(null, 'git@github-work:me/r.git');
+    await linkCreatedPrs('t1', opened('https://github.com/me/r/pull/12'), deps);
+    expect(links).toEqual([{ provider: 'github', number: 12 }]);
   });
 
   it("links no other repository's PR, nor any for a task that's gone", async () => {

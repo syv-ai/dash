@@ -53,6 +53,10 @@ export async function linkCreatedPrs(
   const checkout = deps.checkout(taskId);
   if (!checkout) return;
   for (const created of createdPrs(call, checkout.remote)) {
+    // Origin answers when gh can't say here, unlike for a URL someone pastes:
+    // this URL is what gh itself just printed for this checkout, and a link
+    // dropped because the follow-up lookup failed for a moment is never asked
+    // for again.
     const pr =
       'pr' in created
         ? created.pr

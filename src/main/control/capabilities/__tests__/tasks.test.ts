@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, StoredTask, TaskPatch } from '@shared/types';
-import { prOfCheckout } from '@shared/urls';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -151,9 +150,6 @@ beforeEach(() => {
       state: 'open' as const,
       provider: 'github' as const,
     })),
-    prOfUrl: vi.fn((_taskId: string, url: string) =>
-      prOfCheckout(url, 'git@github.com:acme/app.git', async () => null),
-    ),
     ghRepoUrl: vi.fn(async (): Promise<string | null> => null),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
@@ -1165,6 +1161,22 @@ describe('linking PRs', () => {
     }
     expect(deps.getPr).not.toHaveBeenCalled();
     expect(deps.linkPr).not.toHaveBeenCalled();
+  });
+
+  it('takes a PR URL on an SSH-alias project only on the host of the repository gh resolves for the task', async () => {
+    projects[0]!.gitRemote = 'git@github-work:acme/app.git';
+    const pr = (host: string) => ({ taskId: 'sibling', pr: `https://${host}/acme/app/pull/5` });
+    await expect(registry.call(orch, 'tasks.link', pr('evil.example'))).rejects.toMatchObject({
+      status: 400,
+      message:
+        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+    });
+    deps.ghRepoUrl.mockResolvedValue('https://github.com/acme/app');
+    expect(await status(registry.call(orch, 'tasks.link', pr('evil.example')))).toBe(400);
+    expect(deps.linkPr).not.toHaveBeenCalled();
+    await registry.call(orch, 'tasks.link', pr('github.com'));
+    expect(deps.ghRepoUrl).toHaveBeenCalledWith('/tmp/sibling');
+    expect(deps.getPr).toHaveBeenCalledWith('pA', 5);
   });
 
   it('404s a PR the forge has not got, and links nothing else in the call', async () => {

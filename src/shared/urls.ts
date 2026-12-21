@@ -241,12 +241,13 @@ function githubPage(url: string): GithubPage | null {
 }
 
 /**
- * Whether a web page is of the GitHub repository `remote` points at: its
+ * Whether a GitHub web page (`githubIssueRef`'s, a PR's) is of the
+ * repository `repo` points at, a remote or the repository's own page: its
  * `owner/repo` without case, as GitHub compares them, and its host unless
- * the remote's is an SSH alias, which names none to compare.
+ * `repo` is an SSH remote whose host may be an alias, which names none.
  */
-function isGithubRepoOf(page: GithubPage, remote: string): boolean {
-  const own = githubRepo(remote);
+export function isGithubRepoOf(page: { host: string; slug: string }, repo: string): boolean {
+  const own = githubRepo(repo);
   return !!own && same(own.slug, page.slug) && (!own.host || own.host === page.host);
 }
 
@@ -257,13 +258,6 @@ export function githubIssueRef(url: string): { host: string; slug: string; numbe
   const page = githubPage(url);
   const m = page?.rest.match(/^issues\/([1-9]\d*)\/?$/);
   return page && m ? { host: page.host, slug: page.slug, number: Number(m[1]) } : null;
-}
-
-/** Whether an issue (`githubIssueRef`) is of the repository whose web page
- *  is `repoUrl`: its host, and its `owner/repo` without case. */
-export function isGithubIssueOf(issue: { host: string; slug: string }, repoUrl: string): boolean {
-  const repo = githubPage(repoUrl);
-  return !!repo && repo.host === issue.host && same(repo.slug, issue.slug);
 }
 
 /** A branch name in a URL path: each segment encoded, its slashes kept. */
