@@ -16,6 +16,7 @@ app.setPath('userData', plan.userData);
 
 const { databaseService } = requireMain('db/DatabaseService.js');
 const { getRawDb } = requireMain('db/client.js');
+const { hasGit } = requireMain('services/git/gitPresence.js');
 const { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } = requireMain('../shared/orchestrator.js');
 
 /** Dash's orchestrator, bound to the plan's job for it. */
@@ -42,7 +43,7 @@ function seedOrchestrator({ name, path: folder, jobId, sessionId }) {
 
 try {
   databaseService.initialize({
-    hasGit: (dir) => fs.existsSync(path.join(dir, '.git')),
+    hasGit,
     watches: { syncMemoryWatches() {}, syncGitPresenceWatches() {} },
   });
   for (const project of plan.projects) {
