@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
@@ -11,6 +11,7 @@ import {
   fixtureEnv,
   GH_SIGNED_IN_FLAG,
   GH_STUB,
+  STUB_JOBS_DIR,
 } from '../../instance/fixture.mjs';
 import { fixturePlan } from '../fixture.mjs';
 import { FAKE_ADO_PR, FAKE_ADO_TENANT, startFakeAdo } from '../fakeAdo.mjs';
@@ -23,7 +24,13 @@ import {
   mapAdoPrList,
 } from '@main/services/forge';
 import { githubBranchPrsFrom } from '@main/services/forge/githubPr';
-import { parseAgentsJson } from '@main/services/session/supervisorSession';
+import {
+  activityFromSupervisor,
+  buildDispatchArgs,
+  parseAgentsJson,
+} from '@main/services/session/supervisorSession';
+import { checkAgentsJson, checkDispatchOutput } from '@main/claudeContract/cliSchemas';
+import { parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
 
@@ -87,6 +94,60 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
 
   it('exits 0 for what it does not answer', () => {
     expect(run('stop', 'smokejob1')).toBe('');
+  });
+
+  it('lists its jobs in the shape Claude Code does', () => {
+    expect(checkAgentsJson(run('agents', '--json'))).toEqual([]);
+  });
+
+  describe('a dispatch', () => {
+    let cwd: string;
+    const name = 'Fix "the" \\ bug\there';
+    const dispatch = () =>
+      execFileSync(stub, buildDispatchArgs({ name, prompt: 'go' }), { cwd, encoding: 'utf8' });
+
+    beforeAll(() => {
+      cwd = realpathSync(mkdtempSync(join(tmpdir(), "task's-")));
+    });
+    afterAll(() => rmSync(cwd, { recursive: true, force: true }));
+
+    it('prints a job id Dash reads, lists the job beside the seeded ones, running, until it is removed', () => {
+      const output = dispatch();
+      expect(checkDispatchOutput(output)).toEqual([]);
+      const jobId = parseDispatchOutput(output);
+      expect(jobId).toMatch(/^[0-9a-f]{8}$/);
+
+      const listing = run('agents', '--json', '--all');
+      expect(checkAgentsJson(listing)).toEqual([]);
+      const rows = parseAgentsJson(listing);
+      expect(rows).toHaveLength(fixturePlan("/it's here").tasks.length + 1);
+      const row = rows.find((r) => r.id === jobId);
+      expect(row).toMatchObject({ name: 'Fix "the" \\ bughere', cwd, kind: 'background' });
+      expect(row?.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(activityFromSupervisor(row).state).toBe('idle');
+
+      run('rm', jobId!);
+      expect(parseAgentsJson(run('agents', '--json')).some((r) => r.id === jobId)).toBe(false);
+    });
+
+    it('gives each dispatch its own job', () => {
+      const first = parseDispatchOutput(dispatch());
+      const second = parseDispatchOutput(dispatch());
+      expect(first).not.toBe(second);
+      const ids = parseAgentsJson(run('agents', '--json')).map((r) => r.id);
+      expect(ids).toEqual(expect.arrayContaining([first, second]));
+      run('rm', first!);
+      run('rm', second!);
+    });
+
+    it('removes nothing for an id that is not one of its jobs', () => {
+      const jobId = parseDispatchOutput(dispatch())!;
+      run('rm', `../${STUB_JOBS_DIR}/${jobId}`);
+      run('rm', 'smokejob1');
+      const ids = parseAgentsJson(run('agents', '--json')).map((r) => r.id);
+      expect(ids).toEqual(expect.arrayContaining([jobId, 'smokejob1']));
+      run('rm', jobId);
+    });
   });
 });
 
