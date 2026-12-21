@@ -92,8 +92,9 @@ function PanelGroupBase({ className, ...props }: GroupProps) {
   );
 }
 
-/** A panel's collapse or expand report. `mount`: its first since it mounted,
- *  which says how it landed, not that anything moved it. */
+/** A panel's collapse or expand report. `mount`: the first ResizeObserver
+ *  report since the panel mounted, which says how it landed, not that
+ *  anything moved it. */
 export interface PanelReport {
   mount: boolean;
 }
