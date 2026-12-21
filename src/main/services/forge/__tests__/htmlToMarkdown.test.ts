@@ -27,8 +27,35 @@ describe('htmlToMarkdown', () => {
     );
   });
 
+  it('escapes a `<` so Markdown that drops inline HTML keeps it, but not in code', () => {
+    expect(htmlToMarkdown('<div>Return List&lt;string&gt; here</div>')).toBe(
+      'Return List\\<string> here',
+    );
+    expect(htmlToMarkdown('<code>List&lt;string&gt;</code>')).toBe('`List<string>`');
+  });
+
+  it('leaves out style and script elements', () => {
+    expect(
+      htmlToMarkdown('<style>p { color: red }</style><div>Kept</div><script>alert(1)</script>'),
+    ).toBe('Kept');
+  });
+
+  it("escapes an image's alt text and names one inlined as a data: URI without a link", () => {
+    expect(htmlToMarkdown('<img src="https://x.example/a.png" alt="a ] b">')).toBe(
+      '[a \\] b](https://x.example/a.png)',
+    );
+    expect(htmlToMarkdown('<img src="data:image/png;base64,AAAA" alt="shot">')).toBe('shot');
+    expect(htmlToMarkdown('<img src=" DATA:image/png;base64,AAAA">')).toBe('image');
+  });
+
+  it("keeps a code block's blank lines", () => {
+    expect(
+      htmlToMarkdown('<pre><code>a\n\n\n\nb</code></pre><div><br></div><div><br></div><p>c</p>'),
+    ).toBe('```\na\n\n\n\nb\n```\n\nc');
+  });
+
   it('decodes entities and answers nothing for empty input', () => {
-    expect(htmlToMarkdown('<p>Tom &amp; Jerry&nbsp;&lt;3</p>')).toBe('Tom & Jerry <3');
+    expect(htmlToMarkdown('<p>Tom &amp; Jerry&nbsp;&lt;3</p>')).toBe('Tom & Jerry \\<3');
     expect(htmlToMarkdown('')).toBe('');
     expect(htmlToMarkdown('<div><br></div>')).toBe('');
   });
