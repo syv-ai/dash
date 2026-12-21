@@ -54,7 +54,7 @@ export function SessionRail({
 }
 
 /** One session on the rail: its state dot in its context ring, its caption
- *  (the rail's initials) under them; the orchestrator's has none. */
+ *  (the rail's initials) under them. */
 export function SessionRailItem({
   row: { task, state, reason, projectName },
   caption,
