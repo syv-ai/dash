@@ -43,6 +43,7 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     },
     orchestratorAccess: (enabled) => control.setOrchestratorAccess(enabled),
     orchestratorEnabled: (enabled) => control.setOrchestratorEnabled(enabled),
+    orchestratorPrompt: (text) => taskSessionService.setOrchestratorPrompt(text),
     systemHealth: (config) => systemHealthService.configure(config),
     links: (raw) => links.setSettings(raw),
   };

@@ -60,4 +60,17 @@ export const taskContract = {
    *  when Dash has none (its boot-time setup failed, or a run on another
    *  build's data). A change to it is a `task:changed` naming its project. */
   'task:orchestrator': invoke([], returns<Orchestrator | null>()),
+  /** The command the task's next start runs, as argv (Settings shows the
+   *  orchestrator's), with drafts in place of the saved extra arguments and
+   *  appended system prompt. */
+  'task:invocation': invoke(
+    [
+      z.object({
+        taskId: z.string(),
+        extraArgs: z.string().nullable().optional(),
+        appendSystemPrompt: z.string().optional(),
+      }),
+    ],
+    returns<string[]>(),
+  ),
 } satisfies DomainContract<'task'>;

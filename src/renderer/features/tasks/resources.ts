@@ -102,3 +102,23 @@ export function preparePrBranch({ projectId, cwd, pr }: PrSource): Promise<Prepa
     headRefName: pr.headRefName,
   });
 }
+
+/** What `taskInvocation` builds a command from: the drafts it shows, and the
+ *  saved settings it was read for, so a change to them reads it again. */
+interface InvocationKey {
+  taskId: string;
+  /** The extra arguments as drafted; null for none. */
+  extraArgs: string | null;
+  /** The appended system prompt as drafted; '' for none. */
+  appendSystemPrompt: string;
+  /** The saved settings the command also takes, as one string. */
+  saved: string;
+}
+
+/** The command a task's next start runs, as argv (`task:invocation`). */
+export const taskInvocation = createResource<InvocationKey, string[]>({
+  name: 'taskInvocation',
+  key: (k) => JSON.stringify(k),
+  fetch: ({ taskId, extraArgs, appendSystemPrompt }) =>
+    request('task:invocation', { taskId, extraArgs, appendSystemPrompt }),
+});

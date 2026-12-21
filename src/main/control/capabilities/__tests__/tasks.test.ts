@@ -1709,6 +1709,102 @@ describe("Dash's orchestrator task", () => {
     expect(projectDeps.configure).toHaveBeenCalledTimes(1);
   });
 
+  describe('no other caller reaches it', () => {
+    const target = { taskId: ORCHESTRATOR_TASK_ID };
+    // The person's own agent outside Dash, an ordinary task with Dash access,
+    // and a task the orchestrator itself created.
+    const others = () => {
+      tasks.push(
+        makeTask({
+          id: 'orchChild',
+          projectId: 'pA',
+          dashAccess: true,
+          parentTaskId: ORCHESTRATOR_TASK_ID,
+        }),
+      );
+      return [orch, asTask('me'), asTask('orchChild')];
+    };
+    /** Every service port a call could reach: none is touched by a refused one. */
+    const touched = () =>
+      Object.entries(deps)
+        .filter(([name, fn]) => !name.startsWith('get') && vi.isMockFunction(fn))
+        .filter(([, fn]) => fn.mock.calls.length > 0)
+        .map(([name]) => name);
+
+    it('nor steers it: message, reply, restart, wake, configure, link, open, archive, restore, delete', async () => {
+      const steering: Array<[string, Record<string, unknown>]> = [
+        ['tasks.message', { ...target, text: 'stop' }],
+        ['tasks.reply', { ...target, messageId: 'm1' }],
+        ['tasks.restart', target],
+        ['tasks.wake', target],
+        ['tasks.configure', { ...target, model: 'opus' }],
+        ['tasks.link', { ...target, issue: '7' }],
+        ['tasks.open', target],
+        ['tasks.archive', target],
+        ['tasks.restore', target],
+        ['tasks.delete', target],
+      ];
+      for (const caller of others()) {
+        for (const [name, input] of steering) {
+          const refusal = await refusalOf(registry.call(caller, name, input)).catch(() => null);
+          // tasks.delete is the orchestrator's alone: a task is refused it by role first.
+          const expected =
+            name === 'tasks.delete' && caller.kind === 'task'
+              ? { status: 403, message: 'tasks.delete is only for orchestrator callers' }
+              : { status: 404, message: 'task not found' };
+          expect({ name, caller, refusal }).toEqual({ name, caller, refusal: expected });
+        }
+      }
+      expect(touched()).toEqual([]);
+    });
+
+    it('nor reads it: get, output, wait, a watch of it, and it is in no list', async () => {
+      for (const caller of others()) {
+        for (const [name, input] of [
+          ['tasks.get', target],
+          ['tasks.output', target],
+          ['tasks.wait', { ...target, until: 'idle' }],
+        ] as const) {
+          expect({ name, refusal: await refusalOf(registry.call(caller, name, input)) }).toEqual({
+            name,
+            refusal: { status: 404, message: 'task not found' },
+          });
+        }
+        const sink = { emit: vi.fn(), signal: new AbortController().signal };
+        expect(await refusalOf(registry.call(caller, 'tasks.watch', target, sink))).toEqual({
+          status: 404,
+          message: 'task not found',
+        });
+        expect(sink.emit).not.toHaveBeenCalled();
+        const listed = (await registry.call(caller, 'tasks.list', {})) as Array<{ id: string }>;
+        expect(listed.map((t) => t.id)).not.toContain(ORCHESTRATOR_TASK_ID);
+      }
+    });
+
+    it('nor addresses its project: list, watch, create or configure there', async () => {
+      const project = { projectId: ORCHESTRATOR_PROJECT_ID };
+      const sink = { emit: vi.fn(), signal: new AbortController().signal };
+      for (const caller of others()) {
+        for (const [name, input] of [
+          ['tasks.list', project],
+          ['tasks.watch', project],
+          ['tasks.create', { ...project, name: 'x' }],
+        ] as const) {
+          expect({
+            name,
+            refusal: await refusalOf(registry.call(caller, name, input, sink)),
+          }).toEqual({ name, refusal: { status: 404, message: 'project not found' } });
+        }
+      }
+      expect(
+        await refusalOf(
+          registry.call(orch, 'projects.configure', { ...project, appendSystemPrompt: 'x' }),
+        ),
+      ).toEqual({ status: 404, message: 'project not found' });
+      expect(touched()).toEqual([]);
+    });
+  });
+
   it('is refused archiving itself, and no other caller can reach it to archive or delete', async () => {
     const self = { taskId: ORCHESTRATOR_TASK_ID };
     expect(await refusalOf(registry.call(asOrchestratorTask, 'tasks.archive', self))).toEqual({

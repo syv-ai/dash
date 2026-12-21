@@ -9,9 +9,11 @@ import {
   type SessionSettingChange,
   type SessionSettingsOf,
 } from '../sessionSettingPlan';
+import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 const AVAILABLE = { available: true } as const;
 const TASK: SessionSettingsOf = {
+  id: 't1',
   permissionMode: 'auto',
   model: 'haiku',
   dashAccess: false,
@@ -94,6 +96,36 @@ describe('planSessionSettingChange', () => {
     expect(p.confirm?.message).toMatch(/skips every permission prompt/);
     expect(p.confirm?.message).toMatch(/restarts the session.*same conversation/);
     expect(p.confirm?.confirmLabel).toBe('Restart in Yolo');
+  });
+
+  it("tells the person what Yolo stops asking for in the orchestrator, every project's dashctl writes included", () => {
+    const yolo = { setting: 'permissionMode', to: 'bypassPermissions' } as const;
+    const confirmOf = (id: string) => {
+      const p = planSessionSettingChange({
+        task: { ...TASK, id },
+        change: yolo,
+        hasSession: true,
+        bypass: AVAILABLE,
+      });
+      if (p.kind !== 'apply') throw new Error('unreachable');
+      return p.confirm!;
+    };
+    const orchestrator = confirmOf(ORCHESTRATOR_TASK_ID);
+    expect(orchestrator.title).toBe('Switch the orchestrator to Yolo?');
+    for (const said of [
+      /dashctl write in every project/,
+      /deleting their branches/,
+      /adding and configuring projects/,
+      /files in Dash's data folder/,
+      /from a task, or a message from another Claude Code session .* acted on without asking/,
+      /restarts the session/,
+    ]) {
+      expect(orchestrator.message).toMatch(said);
+    }
+    const task = confirmOf('t1');
+    expect(task.title).toBe('Switch this task to Yolo?');
+    expect(task.message).toMatch(/^Yolo skips every permission prompt: Claude runs edits/);
+    expect(task.message).not.toMatch(/dashctl/);
   });
 
   it('still confirms Yolo for a task with no session, without a restart', () => {

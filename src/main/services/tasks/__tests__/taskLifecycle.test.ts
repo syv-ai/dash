@@ -774,23 +774,27 @@ describe("the orchestrator's rows", () => {
     expect(db.projects.some((p) => p.id === ORCHESTRATOR_PROJECT_ID)).toBe(true);
   });
 
-  it('refuses to turn its Dash access or protection off, and takes any other change', () => {
-    const kept = "Dash's orchestrator keeps Dash access and its protection";
-    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { dashAccess: false })).toThrow(kept);
-    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { protected: false })).toThrow(kept);
-    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { model: 'opus' })).not.toThrow();
-  });
-
-  it('refuses it the mode that skips permission prompts, which any other task may take', () => {
-    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { permissionMode: 'bypassPermissions' })).toThrow(
-      "Dash's orchestrator can't skip permission prompts",
+  it("refuses to turn its Dash access off, and takes the person's other settings, Yolo and auto-sleep included", () => {
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { dashAccess: false })).toThrow(
+      "Dash's orchestrator keeps Dash access",
     );
-    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { permissionMode: 'auto' })).not.toThrow();
-    db.tasks.push({ id: 'plain', projectId: 'p1', archivedAt: null } as Task);
-    expect(() => updateTask('plain', { permissionMode: 'bypassPermissions' })).not.toThrow();
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { model: 'opus' })).not.toThrow();
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { protected: false })).not.toThrow();
+    expect(() =>
+      updateTask(ORCHESTRATOR_TASK_ID, { permissionMode: 'bypassPermissions' }),
+    ).not.toThrow();
   });
 
-  it('makes no other task in its project, and none from the boot setup that skips prompts', async () => {
+  it('refuses it extra arguments that append a system prompt, which a task may take', () => {
+    const launchOptions = { extraArgs: '--append-system-prompt=x' };
+    expect(() => updateTask(ORCHESTRATOR_TASK_ID, { launchOptions })).toThrow(
+      "Extra arguments: --append-system-prompt is the orchestrator's Role prompt; change it there.",
+    );
+    db.tasks.push({ id: 'plain', projectId: 'p1', archivedAt: null } as Task);
+    expect(() => updateTask('plain', { launchOptions })).not.toThrow();
+  });
+
+  it('makes no other task in its project, and none from the boot setup without Dash access', async () => {
     const input = {
       kind: 'in-place-no-git',
       projectId: ORCHESTRATOR_PROJECT_ID,
@@ -805,10 +809,10 @@ describe("the orchestrator's rows", () => {
     }
     await expect(
       createTask(
-        { ...input, permissionMode: 'bypassPermissions' },
+        { ...input, dashAccess: false },
         { startSession: false, source: 'builtin', id: 'again' },
       ),
-    ).rejects.toThrow("Dash's orchestrator can't skip permission prompts");
+    ).rejects.toThrow("Dash's orchestrator keeps Dash access");
     expect(db.tasks.filter((t) => t.projectId === ORCHESTRATOR_PROJECT_ID)).toHaveLength(1);
   });
 });

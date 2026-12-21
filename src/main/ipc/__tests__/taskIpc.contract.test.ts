@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   getTasks: vi.fn(),
   reorderTasks: vi.fn(),
   readLinkedItems: vi.fn(),
+  invocation: vi.fn(),
 }));
 
 vi.mock('@main/services/tasks/taskLifecycle', () => ({
@@ -39,6 +40,9 @@ vi.mock('@main/utils/controlSupport', () => ({ isControlSupported: () => control
 vi.mock('@main/services/forge', () => ({ readLinkedItems: mocks.readLinkedItems }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
+}));
+vi.mock('@main/services/session', () => ({
+  taskSessionService: { invocation: mocks.invocation },
 }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionsLastActiveMs: mocks.sessionsLastActiveMs,
@@ -85,6 +89,7 @@ describe('registerTaskIpc', () => {
       'task:archive',
       'task:create',
       'task:delete',
+      'task:invocation',
       'task:lastActive',
       'task:list',
       'task:messageAddresses',
@@ -248,6 +253,26 @@ describe('registerTaskIpc', () => {
     });
     expect(mocks.getTask).toHaveBeenCalledWith('t1');
     expect(mocks.messageAddresses).toHaveBeenCalledWith('j1');
+  });
+
+  it("task:invocation reads a known task's command with the drafts given, and refuses another", async () => {
+    mocks.invocation.mockResolvedValue(['claude', '--bg']);
+    const draft = { extraArgs: '--chrome', appendSystemPrompt: 'Be brief.' };
+    expect(await invoke('task:invocation', { taskId: 't1', ...draft })).toEqual({
+      success: true,
+      data: ['claude', '--bg'],
+    });
+    expect(mocks.invocation).toHaveBeenCalledExactlyOnceWith('t1', draft);
+    mocks.invocation.mockClear();
+    mocks.getTask.mockReturnValue(undefined);
+    expect(await invoke('task:invocation', { taskId: 'nope' })).toMatchObject({
+      success: false,
+      code: 'NOT_FOUND',
+    });
+    expect(await invoke('task:invocation', { taskId: 't1', appendSystemPrompt: 7 })).toMatchObject(
+      validation,
+    );
+    expect(mocks.invocation).not.toHaveBeenCalled();
   });
 
   it('task:orchestrator answers its rows only where the control API runs', async () => {

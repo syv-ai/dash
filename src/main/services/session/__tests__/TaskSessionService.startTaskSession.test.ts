@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
-import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 // No windows under test (utils/__mocks__/broadcast.ts).
 vi.mock('@main/utils/broadcast');
@@ -369,21 +368,6 @@ describe('startTaskSession', () => {
       );
       expect(patches).toEqual([['t1', { permissionMode: 'auto' }]]);
       expect(listChanges).toEqual(['p1']);
-    });
-
-    it("runs the orchestrator's replacement in its own mode, not the job's bypass, which it never stores", async () => {
-      seed({ id: ORCHESTRATOR_TASK_ID, jobId: 'job-old', permissionMode: 'default' });
-      sup.launchOf.mockResolvedValueOnce({
-        settingsFile: null,
-        permissionMode: 'bypassPermissions',
-      });
-      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
-      await service.start(ORCHESTRATOR_TASK_ID);
-      activityMonitor.unregister(ORCHESTRATOR_TASK_ID);
-      expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
-        expect.objectContaining({ permissionMode: 'default' }),
-      );
-      expect(patches).toEqual([]);
     });
 
     it('is replaced, not woken, when asleep', async () => {

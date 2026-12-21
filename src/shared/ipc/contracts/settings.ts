@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { LinkSettings } from '../../links';
 import type { MainSettings, MainSettingsPatch } from '../../mainSettings';
 import { taskEffortSchema } from '../../schemas/task';
+import { ORCHESTRATOR_PROMPT_MAX } from '../../orchestrator';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '../../systemHealth';
 import { send, type DomainContract } from './define';
 
@@ -17,6 +18,7 @@ export const mainSettingSchemas = {
   themeSource: z.enum(['system', 'light', 'dark']),
   orchestratorAccess: z.boolean(),
   orchestratorEnabled: z.boolean(),
+  orchestratorPrompt: z.string().max(ORCHESTRATOR_PROMPT_MAX).nullable(),
   systemHealth: z.object({
     alerts: z.boolean(),
     indicator: z.boolean(),

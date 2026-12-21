@@ -24,6 +24,7 @@ export {
   usePassed,
   useResource,
   useSearch,
+  useSettled,
   useSettledTrack,
   useStartupWindow,
   useToastHost,

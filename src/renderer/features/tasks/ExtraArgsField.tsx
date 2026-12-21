@@ -17,14 +17,17 @@ export function ExtraArgsField({
   onCommit,
   label = 'Extra arguments',
   hint = HINT,
+  session = 'task',
 }: {
   value: string;
   onChange: (value: string) => void;
   onCommit?: (value: string) => void;
   label?: string;
   hint?: string;
+  /** Whose session they are for: the orchestrator's refuses more flags. */
+  session?: 'task' | 'orchestrator';
 }) {
-  const check = useMemo(() => validateExtraArgs(value), [value]);
+  const check = useMemo(() => validateExtraArgs(value, session), [value, session]);
   const messages = extraArgsMessages(check);
   const commit = () => {
     if (check.ok) onCommit?.(value);

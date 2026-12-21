@@ -14,7 +14,8 @@ const NAME = 'Orchestrator';
  * Make Dash's orchestrator there at boot, or repair what must hold for it: its
  * folder exists (and moved with the data folder), neither row is archived (an
  * older build on the same data can archive them), and its task keeps Dash
- * access, stays protected and never skips permission prompts. The task is made the way any task is (`createTask`); its
+ * access. It is made protected, so it isn't auto-slept until the person says
+ * so in Settings. The task is made the way any task is (`createTask`); its
  * session starts only once the person opens it.
  */
 export async function ensureOrchestratorTask(userDataDir: string): Promise<void> {
@@ -54,13 +55,5 @@ export async function ensureOrchestratorTask(userDataDir: string): Promise<void>
   }
   databaseService.moveTaskFolder(task.id, folder);
   if (task.archivedAt) databaseService.restoreTask(task.id);
-  // A bypass mode stored before the refusal of one existed goes back to the default.
-  const bypass = task.permissionMode === 'bypassPermissions';
-  if (!task.dashAccess || !task.protected || bypass) {
-    updateTask(task.id, {
-      dashAccess: true,
-      protected: true,
-      ...(bypass && { permissionMode: 'default' }),
-    });
-  }
+  if (!task.dashAccess) updateTask(task.id, { dashAccess: true });
 }

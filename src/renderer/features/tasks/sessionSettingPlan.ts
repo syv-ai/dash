@@ -8,6 +8,7 @@ import type {
 import type { TaskEnvChange, TaskEnvValue } from '@shared/taskEnv';
 import { normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
 import { EFFORT_LABELS, type TaskEffort } from '@shared/effort';
+import { isOrchestratorTask } from '@shared/orchestrator';
 
 /**
  * What changing a task's session settings takes.
@@ -43,6 +44,7 @@ export type SessionSettingChange =
 /** The task fields a session setting change reads. */
 export type SessionSettingsOf = Pick<
   Task,
+  | 'id'
   | 'permissionMode'
   | 'model'
   | 'dashAccess'
@@ -111,6 +113,10 @@ export type SessionSettingPlan =
 
 const BYPASS_RISK =
   'Yolo skips every permission prompt: Claude runs edits and shell commands without asking, with nothing to stop a prompt injection.';
+// The orchestrator's tools reach every project, so its prompts guard far more
+// than one checkout: the person is told what stops waiting on them.
+const ORCHESTRATOR_BYPASS_RISK =
+  "Yolo stops the orchestrator asking you before anything. Every dashctl write in every project goes ahead: creating, messaging, restarting, configuring and deleting tasks, deleting their branches, adding and configuring projects. So does reading and writing files in Dash's data folder. Text it reads from a task, or a message from another Claude Code session on this machine, is acted on without asking.";
 const RESTART = 'Switching restarts the session, which resumes the same conversation.';
 const RESTART_CHANGE = 'Changing them restarts the session, which resumes the same conversation.';
 const RESTART_LABEL = 'Restart session';
@@ -169,12 +175,14 @@ export function planSessionSettingChange(opts: {
   if (change.setting === 'permissionMode' && change.to === 'bypassPermissions') {
     const reason = bypassUnavailableReason(opts.bypass);
     if (reason) return { kind: 'blocked', reason };
+    const orchestrator = isOrchestratorTask(task);
+    const risk = orchestrator ? ORCHESTRATOR_BYPASS_RISK : BYPASS_RISK;
     return {
       kind: 'apply',
       restart: hasSession,
       confirm: {
-        title: 'Switch this task to Yolo?',
-        message: hasSession ? `${BYPASS_RISK} ${RESTART}` : BYPASS_RISK,
+        title: orchestrator ? 'Switch the orchestrator to Yolo?' : 'Switch this task to Yolo?',
+        message: hasSession ? `${risk} ${RESTART}` : risk,
         confirmLabel: hasSession ? 'Restart in Yolo' : 'Switch to Yolo',
       },
     };

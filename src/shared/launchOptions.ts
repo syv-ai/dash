@@ -12,9 +12,11 @@ export function launchOptionsProblem(opts: {
   addDirs?: readonly string[] | null;
   /** Checked as a person sets it; the control API adds a task caller's rules. */
   env?: Readonly<Record<string, string | null>> | null;
+  /** Whose session they are for: the orchestrator's refuses more flags. */
+  session?: 'task' | 'orchestrator';
 }): string | null {
   if (opts.extraArgs !== undefined) {
-    const check = validateExtraArgs(opts.extraArgs);
+    const check = validateExtraArgs(opts.extraArgs, opts.session);
     if (!check.ok) {
       return `Extra arguments: ${check.error ?? check.blocked.map(flagNoteText).join(' ')}`;
     }

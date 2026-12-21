@@ -18,6 +18,7 @@ const KEYS = [
   'themeSource',
   'orchestratorAccess',
   'orchestratorEnabled',
+  'orchestratorPrompt',
   'claudeEnvVars',
   'systemHealth',
   'links',
@@ -53,6 +54,22 @@ describe('syncSettings', () => {
   it('boot pushes each synced setting once, one key per push', () => {
     const stop = started(syncSettings());
     expect(pushedKeys()).toEqual(KEYS.map((key) => [key]));
+    stop();
+  });
+
+  it("pushes the orchestrator's role prompt as written, '' for none, null for Dash's own", () => {
+    const stop = started(syncSettings());
+    expect(api['settings:push']).toHaveBeenCalledWith({ orchestratorPrompt: null });
+    api['settings:push']!.mockClear();
+    const { setOrchestratorPrompt } = useSettings.getState();
+    setOrchestratorPrompt('Be brief.');
+    setOrchestratorPrompt('');
+    setOrchestratorPrompt(null);
+    expect(api['settings:push']!.mock.calls).toEqual([
+      [{ orchestratorPrompt: 'Be brief.' }],
+      [{ orchestratorPrompt: '' }],
+      [{ orchestratorPrompt: null }],
+    ]);
     stop();
   });
 

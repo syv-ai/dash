@@ -52,6 +52,9 @@ export interface SettingsState {
   orchestratorAccess: boolean;
   /** Dash's own orchestrator session, at the foot of the sidebar. On by default. */
   orchestratorEnabled: boolean;
+  /** The orchestrator's role, appended to its system prompt: null for Dash's
+   *  own (`DEFAULT_ORCHESTRATOR_PROMPT`), '' for none. */
+  orchestratorPrompt: string | null;
   notificationSound: NotificationSound;
   terminalTheme: TerminalThemeId;
   terminalFontFamily: string;
@@ -148,6 +151,11 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('stopSessionsOnQuit', 'stopSessionsOnQuit', boolDefaultFalse()),
   entry('orchestratorAccess', 'orchestratorAccess', boolDefaultFalse()),
   entry('orchestratorEnabled', 'orchestratorEnabled', boolDefaultTrue()),
+  entry(
+    'orchestratorPrompt',
+    'orchestratorPrompt',
+    json<string | null>(null, (v) => v === null || typeof v === 'string'),
+  ),
   entry('notificationSound', 'notificationSound', strEnum(NOTIFICATION_SOUNDS, 'off')),
   // A removed palette (e.g. the old 'legacy') falls back to the default.
   entry('terminalTheme', 'terminalTheme', strEnum(TERMINAL_THEME_IDS, 'default')),

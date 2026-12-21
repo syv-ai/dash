@@ -2,8 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
-import { ORCHESTRATOR_PROMPT } from '../orchestratorPrompt';
-import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+import { buildDispatchArgs } from '../supervisorSession';
+import {
+  DEFAULT_ORCHESTRATOR_PROMPT,
+  ORCHESTRATOR_PROJECT_ID,
+  ORCHESTRATOR_TASK_ID,
+} from '@shared/orchestrator';
 
 // The lifecycle reaches the control API's per-task access through a port main.ts
 // sets (setSessionAccess), never by importing control/; it syncs the skills itself.
@@ -61,13 +65,17 @@ vi.mock('@main/services/claude/claudeEnv', () => ({
   setDefaultEffort: () => {},
 }));
 const settingsWrites = vi.hoisted(() => [] as unknown[]);
-vi.mock('../taskSettings', () => ({
-  TASK_SETTINGS_GENERATION: 1,
-  writeTaskSettings: (_id: string, settings: unknown) => {
-    settingsWrites.push(settings);
-    return '/u/task-settings/t1.json';
-  },
-}));
+vi.mock('../taskSettings', () => {
+  const taskSettingsPath = (id: string) => `/u/task-settings/${id}.json`;
+  return {
+    TASK_SETTINGS_GENERATION: 1,
+    taskSettingsPath,
+    writeTaskSettings: (id: string, settings: unknown) => {
+      settingsWrites.push(settings);
+      return taskSettingsPath(id);
+    },
+  };
+});
 vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isWorkspaceTrusted: async () => true,
@@ -177,7 +185,10 @@ describe("the orchestrator's session", () => {
     service.connect({ sessionAccess: () => access, taskListChanged: noListChanges });
     await service.start(ORCHESTRATOR_TASK_ID);
     expect(sup.dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: '/u/orchestrator', appendSystemPrompt: ORCHESTRATOR_PROMPT }),
+      expect.objectContaining({
+        cwd: '/u/orchestrator',
+        appendSystemPrompt: DEFAULT_ORCHESTRATOR_PROMPT,
+      }),
       expect.anything(),
     );
     expect(syncTaskSkills).toHaveBeenCalledWith(
@@ -193,5 +204,131 @@ describe("the orchestrator's session", () => {
       expect.objectContaining({ appendSystemPrompt: undefined }),
       expect.anything(),
     );
+  });
+});
+
+describe("the orchestrator's invocation, as Settings shows it", () => {
+  const orchestrator = {
+    id: ORCHESTRATOR_TASK_ID,
+    projectId: ORCHESTRATOR_PROJECT_ID,
+    name: 'Orchestrator',
+    path: '/u/orchestrator',
+    permissionMode: 'default',
+    model: 'default',
+    jobId: null,
+    sessionId: null,
+    extraArgs: null,
+    addDirs: [],
+    effort: null,
+    agent: null,
+    env: {},
+    dashAccess: true,
+    denyInsteadOfPrompting: false,
+  } as unknown as Task;
+  const set = (over: Partial<Task>) =>
+    tasks.set(ORCHESTRATOR_TASK_ID, { ...orchestrator, ...over } as Task);
+  /** What the start dispatched, as the CLI gets it. */
+  const dispatched = () => [
+    '/usr/local/bin/claude',
+    ...buildDispatchArgs(sup.dispatch.mock.calls[0]![0] as never),
+  ];
+
+  beforeEach(() => set({}));
+
+  it('by default is the command Dash has always run for it, and what its start runs', async () => {
+    const service = load();
+    expect(await service.invocation(ORCHESTRATOR_TASK_ID)).toEqual([
+      '/usr/local/bin/claude',
+      '--bg',
+      '--name',
+      'Orchestrator',
+      '--permission-mode',
+      'default',
+      '--append-system-prompt',
+      DEFAULT_ORCHESTRATOR_PROMPT,
+      '--settings',
+      '/u/task-settings/dash-orchestrator.json',
+    ]);
+    await service.start(ORCHESTRATOR_TASK_ID);
+    expect(await service.invocation(ORCHESTRATOR_TASK_ID)).toEqual(dispatched());
+  });
+
+  it('takes each setting: model, Yolo, extra arguments and the role prompt', async () => {
+    const service = load();
+    set({
+      model: 'opus',
+      permissionMode: 'bypassPermissions',
+      extraArgs: "--chrome --mcp-config 'a b.json'",
+    });
+    service.setOrchestratorPrompt('Be brief.');
+    const argv = await service.invocation(ORCHESTRATOR_TASK_ID);
+    expect(argv).toEqual([
+      '/usr/local/bin/claude',
+      '--bg',
+      '--name',
+      'Orchestrator',
+      '--dangerously-skip-permissions',
+      '--model',
+      'opus',
+      '--append-system-prompt',
+      'Be brief.',
+      '--settings',
+      '/u/task-settings/dash-orchestrator.json',
+      '--chrome',
+      '--mcp-config',
+      'a b.json',
+    ]);
+    await service.start(ORCHESTRATOR_TASK_ID);
+    expect(argv).toEqual(dispatched());
+  });
+
+  it("passes no role prompt once the person clears it, and goes back to Dash's on reset", async () => {
+    const service = load();
+    service.setOrchestratorPrompt('');
+    expect(await service.invocation(ORCHESTRATOR_TASK_ID)).not.toContain('--append-system-prompt');
+    service.setOrchestratorPrompt(null);
+    expect(await service.invocation(ORCHESTRATOR_TASK_ID)).toContain(DEFAULT_ORCHESTRATOR_PROMPT);
+  });
+
+  it('shows drafts in place of what is saved, without saving them', async () => {
+    const service = load();
+    const argv = await service.invocation(ORCHESTRATOR_TASK_ID, {
+      extraArgs: '--chrome',
+      appendSystemPrompt: 'Draft.',
+    });
+    expect(argv.slice(-5)).toEqual([
+      '--append-system-prompt',
+      'Draft.',
+      '--settings',
+      '/u/task-settings/dash-orchestrator.json',
+      '--chrome',
+    ]);
+    expect(await service.invocation(ORCHESTRATOR_TASK_ID)).toContain(DEFAULT_ORCHESTRATOR_PROMPT);
+  });
+
+  it.each([
+    ['a trailing newline', 'Be brief.\n', 'Be brief.'],
+    ['whitespace only', ' \n\t ', undefined],
+  ])('reads a drafted role prompt with %s as its start would', async (_, text, passed) => {
+    const service = load();
+    const drafted = await service.invocation(ORCHESTRATOR_TASK_ID, { appendSystemPrompt: text });
+    const flag = drafted.indexOf('--append-system-prompt');
+    expect(flag === -1 ? undefined : drafted[flag + 1]).toBe(passed);
+    service.setOrchestratorPrompt(text);
+    await service.start(ORCHESTRATOR_TASK_ID);
+    expect(drafted).toEqual(dispatched());
+  });
+
+  it('refuses extra arguments that would override what Dash owns, naming them', async () => {
+    const service = load();
+    for (const owned of ['--bg', '--name Other', '--settings x.json', '--permission-mode plan']) {
+      await expect(service.invocation(ORCHESTRATOR_TASK_ID, { extraArgs: owned })).rejects.toThrow(
+        `Extra arguments: ${owned.split(' ')[0]} `,
+      );
+    }
+  });
+
+  it("refuses a task Dash doesn't have", async () => {
+    await expect(load().invocation('nope')).rejects.toThrow('No Dash task nope');
   });
 });

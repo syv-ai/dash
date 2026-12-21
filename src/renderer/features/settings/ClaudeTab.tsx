@@ -11,6 +11,7 @@ import { selectActiveProject, useProjects } from '@renderer/state/projects';
 import {
   DefaultEffortPicker,
   ModelPicker,
+  OrchestratorSettings,
   PermissionModePicker,
 } from '@renderer/features/tasks/views';
 import { Code, Notice, Textarea, TextLink } from '@renderer/ui/primitives';
@@ -33,11 +34,6 @@ export function ClaudeTab() {
   const setSyncShellEnv = useSettings((s) => s.setSyncShellEnv);
   const stopSessionsOnQuit = useSettings((s) => s.stopSessionsOnQuit);
   const setStopSessionsOnQuit = useSettings((s) => s.setStopSessionsOnQuit);
-  const orchestratorEnabled = useSettings((s) => s.orchestratorEnabled);
-  const setOrchestratorEnabled = useSettings((s) => s.setOrchestratorEnabled);
-  // The orchestrator reaches Dash through the control API: where that doesn't
-  // run, main makes none, so there is nothing to switch.
-  const controlSupported = useControlInfo()?.supported ?? false;
 
   return (
     <>
@@ -68,15 +64,9 @@ export function ClaudeTab() {
           checked={stopSessionsOnQuit}
           onCheckedChange={setStopSessionsOnQuit}
         />
-        {controlSupported && (
-          <SwitchField
-            label="Orchestrator"
-            hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
-            checked={orchestratorEnabled}
-            onCheckedChange={setOrchestratorEnabled}
-          />
-        )}
       </FormSection>
+
+      <OrchestratorSection />
 
       <CommitsSection activeProjectPath={activeProjectPath} />
 
@@ -190,6 +180,40 @@ function CliStatus({ info }: { info: ClaudeCliInfo | null }) {
         </Notice>
       )}
     </SettingRow>
+  );
+}
+
+/**
+ * Dash's orchestrator: on or off, and while there is one, how its session
+ * runs. It works through the control API, so where that doesn't run there is
+ * none, and the section says so.
+ */
+function OrchestratorSection() {
+  const info = useControlInfo();
+  const enabled = useSettings((s) => s.orchestratorEnabled);
+  const setEnabled = useSettings((s) => s.setOrchestratorEnabled);
+  const task = useProjects((s) => s.orchestrator?.task);
+  if (!info) return null;
+
+  return (
+    <FormSection title="Orchestrator">
+      {info.supported ? (
+        <>
+          <SwitchField
+            label="Orchestrator"
+            hint="A session of Dash's own at the foot of the sidebar that sees every project and task, and starts or steers tasks when you ask it to."
+            checked={enabled}
+            onCheckedChange={setEnabled}
+          />
+          {task && <OrchestratorSettings task={task} />}
+        </>
+      ) : (
+        <p className="type-body">
+          There is no orchestrator on Windows: it works through Dash&rsquo;s control API, which
+          doesn&rsquo;t run there.
+        </p>
+      )}
+    </FormSection>
   );
 }
 

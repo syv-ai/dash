@@ -26,6 +26,8 @@ export interface MainSettings {
   orchestratorAccess: boolean;
   /** Dash's own orchestrator task: off, its control-API calls are refused. */
   orchestratorEnabled: boolean;
+  /** The orchestrator's role, its `--append-system-prompt`: null for Dash's own, '' for none. */
+  orchestratorPrompt: string | null;
   systemHealth: SystemHealthConfig;
   /** Settings › Links: the link types the person added or stopped being asked about. */
   links: LinkSettings;

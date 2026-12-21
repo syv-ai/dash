@@ -18,3 +18,4 @@ export { TaskSettingsHost } from './TaskSettingsHost';
 export { DeleteTaskHost } from './DeleteTaskHost';
 export { FavoriteStar } from './FavoriteStar';
 export { SidebarToggle } from './SidebarToggle';
+export { OrchestratorSettings } from './OrchestratorSettings';

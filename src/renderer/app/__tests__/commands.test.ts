@@ -193,6 +193,19 @@ describe('commands: what each does', () => {
     expect(m.stageAll).toHaveBeenCalledOnce();
   });
 
+  it('Open orchestrator has no chord until the person binds one in Settings', () => {
+    const builtIn = project(ORCHESTRATOR_PROJECT_ID);
+    useProjects.setState({
+      orchestrator: { project: builtIn, task: task(ORCHESTRATOR_TASK_ID, builtIn.id) },
+    });
+    const chord = { metaKey: true, altKey: true, key: 'o', code: 'KeyO' };
+    press(chord);
+    expect(active()).toBe('a');
+    useSettings.setState({ keybindings: { 'orchestrator.open': ['Meta+Alt+o'] } });
+    press(chord);
+    expect(active()).toBe(ORCHESTRATOR_TASK_ID);
+  });
+
   it('an unbound command does nothing', () => {
     useSettings.setState({ keybindings: { 'git.stageAll': [] } });
     press({ metaKey: true, shiftKey: true, key: 'A', code: 'KeyA' });

@@ -33,11 +33,7 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
-import {
-  isOrchestratorProject,
-  isOrchestratorTask,
-  orchestratorRefusal,
-} from '@shared/orchestrator';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import {
   taskSessionService,
@@ -62,6 +58,16 @@ export type CreateTaskRunOptions = {
   source: 'ui' | 'api' | 'builtin';
   id?: string;
 };
+
+/**
+ * Why Dash's orchestrator can't take these settings, whoever asks: without
+ * Dash access it would be a task with no project. Its protection is only
+ * whether it may be auto-slept (archive and delete are refused it anyway),
+ * and its permission mode is the person's to choose.
+ */
+function orchestratorRefusal(settings: Pick<TaskPatch, 'dashAccess'>): string | null {
+  return settings.dashAccess === false ? "Dash's orchestrator keeps Dash access" : null;
+}
 
 /**
  * The orchestrator and its project stay as long as Dash does: an archive or a
@@ -281,9 +287,15 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
-  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
+  const orchestrator = isOrchestratorTask(id);
+  const refusal = orchestrator ? orchestratorRefusal(patch) : null;
   if (refusal) throw new IpcError(refusal, 'VALIDATION');
-  const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
+  const problem =
+    patch.launchOptions &&
+    launchOptionsProblem({
+      ...patch.launchOptions,
+      session: orchestrator ? 'orchestrator' : 'task',
+    });
   if (problem) throw new IpcError(problem, 'VALIDATION');
   databaseService.updateTask(id, patch);
   taskEvents.emitChanged(task.projectId);

@@ -101,23 +101,16 @@ describe('ensureOrchestratorTask', () => {
     expect(m.createTask).not.toHaveBeenCalled();
   });
 
-  it('turns Dash access and protection back on', async () => {
-    seedRows(folder(), { dashAccess: false, protected: false });
+  it('turns Dash access back on', async () => {
+    seedRows(folder(), { dashAccess: false });
     await ensureOrchestratorTask(userData);
-    expect(m.updateTask).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID, {
-      dashAccess: true,
-      protected: true,
-    });
+    expect(m.updateTask).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID, { dashAccess: true });
   });
 
-  it('puts a stored bypass permission mode back to the default', async () => {
-    seedRows(folder(), { permissionMode: 'bypassPermissions' });
+  it('keeps what the person chose in Settings: auto-sleep and Yolo', async () => {
+    seedRows(folder(), { protected: false, permissionMode: 'bypassPermissions' });
     await ensureOrchestratorTask(userData);
-    expect(m.updateTask).toHaveBeenCalledWith(ORCHESTRATOR_TASK_ID, {
-      dashAccess: true,
-      protected: true,
-      permissionMode: 'default',
-    });
+    expect(m.updateTask).not.toHaveBeenCalled();
   });
 
   it('brings both rows back from the archive', async () => {
