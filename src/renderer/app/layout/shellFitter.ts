@@ -53,11 +53,14 @@ export interface ShellFitterDeps {
  * sets one layout where it did, at once (a window being dragged takes no
  * ease), and leaves the library's otherwise, so a widening window gets back
  * the layout it had. A collapse between a resize and its fit is the width's,
- * whoever made it.
+ * whoever made it. An expand between the task sidebar's mount and its fit is
+ * the library's: it lays a set of panels out from its cache of that set,
+ * where its clamp can snap open a rail the width took.
  */
 export function createShellFitter(deps: ShellFitterDeps) {
   let taken: Taken = NOTHING_TAKEN;
   let resized = false;
+  let inspectorMounted = false;
   let frame = 0;
 
   const keep = (next: Taken) => {
@@ -120,6 +123,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         resized = false;
+        inspectorMounted = false;
         fit();
       });
     });
@@ -140,14 +144,20 @@ export function createShellFitter(deps: ShellFitterDeps) {
         cancelAnimationFrame(frame);
       };
     },
+    /** The task sidebar's panel mounted: fit, what the width took still its own. */
+    inspectorMounted() {
+      inspectorMounted = true;
+      schedule();
+    },
     /** A sidebar went to its rail: the width's doing if a resize is pending. */
     collapsed(side: Side) {
       if (resized) keep({ ...taken, [side]: true });
     },
     /** A sidebar opened, or the person toggled it: no longer the width's to
-     *  give back. One the library opens between a resize and its fit is the fit's. */
+     *  give back. One the library opens between a resize (or the task
+     *  sidebar's mount) and its fit is the fit's. */
     release(side: Side) {
-      if (resized) return;
+      if (resized || (side === 'inspector' && inspectorMounted)) return;
       keep({ ...taken, [side]: false });
     },
   };

@@ -72,10 +72,12 @@ class FakePanel {
 }
 
 /** The shell's group over the fake panels: its layout in % of the window, a
- *  sidebar set to its rail's share collapsed, the centre the rest. */
+ *  sidebar set to its rail's share collapsed, the centre the rest; an
+ *  unmounted task sidebar takes no share. */
 function fakeGroup() {
   const groupPx = () => (window as { innerWidth: number }).innerWidth;
-  const share = (panel: FakePanel) => (panel.getSize().inPixels / groupPx()) * 100;
+  const share = (panel: FakePanel) =>
+    panel.phase === 'dead' ? 0 : (panel.getSize().inPixels / groupPx()) * 100;
   const place = (panel: FakePanel, pct: number) => {
     panel.collapsed = Math.abs((pct / 100) * groupPx() - RAIL_PX) < 1;
     if (!panel.collapsed) panel.pct = pctOf((pct / 100) * groupPx());
@@ -86,9 +88,9 @@ function fakeGroup() {
       changes: share(inspector),
       main: 100 - share(left) - share(inspector),
     }),
-    setLayout: (layout: { sidebar: number; changes: number }) => {
+    setLayout: (layout: { sidebar: number; changes?: number }) => {
       place(left, layout.sidebar);
-      place(inspector, layout.changes);
+      if (layout.changes !== undefined) place(inspector, layout.changes);
       return layout;
     },
   } as unknown as GroupImperativeHandle;
@@ -349,6 +351,25 @@ describe('a window narrowed', () => {
     // The library's clamp, widening: the rail snaps open at its least.
     inspector.collapsed = false;
     inspector.pct = pctOf(viewRowMinPx(180));
+    layout.actions.inspectorExpanded();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(inspector.pct).toBeCloseTo(26);
+  });
+
+  it('a taken task sidebar the library snaps open as the task opens again comes back at its own width', async () => {
+    fitMount();
+    await resizeWindow(leftRailedPx() - 1);
+    useProjects.setState({ activeTaskId: null });
+    layout.refs.inspectorPanel(null);
+    inspector.phase = 'dead';
+    await resizeWindow(GROUP_PX);
+    useProjects.setState({ activeTaskId: 't1' });
+    // The library lays the set out from its cache of it, laid out narrow: its
+    // clamp snaps the rail open at its least, and the panel reports it.
+    inspector = new FakePanel(pctOf(viewRowMinPx(180)));
+    inspector.phase = 'stub';
+    layout.refs.inspectorPanel(inspector.handle);
+    inspector.phase = 'live';
     layout.actions.inspectorExpanded();
     await vi.advanceTimersByTimeAsync(40);
     expect(inspector.pct).toBeCloseTo(26);

@@ -739,7 +739,7 @@ export function createLayout() {
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;
       if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
-      if (handle) fitter.schedule();
+      if (handle) fitter.inspectorMounted();
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;

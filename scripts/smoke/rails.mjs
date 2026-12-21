@@ -166,10 +166,12 @@ export async function railChecks({ send, inPage, check }) {
   }
 
   /**
-   * The left sidebar a narrow window put on its rail is the width's through
-   * the project overview: widened there, the window gives it back.
+   * The sidebars a narrow window put on their rails are the width's through
+   * the project overview: widened there, the window gives back the left
+   * sidebar, and the task sidebar at the width it had once the task opens.
    */
   async function foldedByWidthThroughOverview() {
+    const before = await run(`return width('changes');`);
     const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
     // Too narrow for the app sidebar beside the task sidebar (`narrowWindow`).
     const narrow = () =>
@@ -194,21 +196,18 @@ export async function railChecks({ send, inPage, check }) {
       const widened = width('sidebar');
       window.__dashSmoke.useProjects.getState().selectTask(${JSON.stringify(projectId)}, ${JSON.stringify(taskId)});
       await wait(1500);
-      return { widened, onTask: width('sidebar') };
+      return { widened, onTask: width('sidebar'), changes: width('changes') };
     `);
-    const said = JSON.stringify({ folded, ...seen });
+    const said = JSON.stringify({ folded, before, ...seen });
     check(folded, `rails (overview): a narrow window puts the left sidebar on its rail (${said})`);
     check(
       seen.widened > 56 + 100 && seen.onTask > 56 + 100,
       `rails (overview): widened on the overview, the window gives back the left sidebar it took (${said})`,
     );
-    // Reopened from the overview, the task sidebar the width took is back at
-    // its least width, not the one it had (#384); narrowed and widened on the
-    // task it gets that one, which the walk after this expects.
-    await narrow();
-    await run(`await wait(1500);`);
-    await send('Emulation.clearDeviceMetricsOverride');
-    await run(`await wait(1500);`);
+    check(
+      Math.abs(seen.changes - before) <= 2,
+      `rails (overview): the task sidebar the window took is back at its width on the task opened from the overview (${said})`,
+    );
   }
 
   /**
