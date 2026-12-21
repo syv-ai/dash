@@ -38,7 +38,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => [],
+    getListedProjects: () => [],
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: () => {},

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
 // sees what the row keeps, not what a fake databaseService chose to.
@@ -142,14 +143,14 @@ describe('archiveProject and restoreProject', () => {
 
     await archiveProject('p1');
     expect(m.stopTaskSession.mock.calls).toEqual([[live.id, 'project_archived']]);
-    expect(databaseService.getProjects()[0]?.archivedAt).toBeTruthy();
+    expect(databaseService.getListedProjects()[0]?.archivedAt).toBeTruthy();
 
     // Its tasks' ports.json watches close with it, as at boot, and come back with it.
     const ids = [live.id, asleep.id, archived.id];
     expect(m.portsWatcher.unwatch.mock.calls.map(([id]) => id).sort()).toEqual([...ids].sort());
     restoreProject('p1');
     expect(m.portsWatcher.followTask.mock.calls.map(([t]) => t.id).sort()).toEqual([...ids].sort());
-    expect(databaseService.getProjects()[0]?.archivedAt).toBeNull();
+    expect(databaseService.getListedProjects()[0]?.archivedAt).toBeNull();
     expect(databaseService.getTask(archived.id)?.archivedAt).toBeTruthy();
     expect(m.capture.mock.calls.map(([event]) => event)).toEqual([
       'project_archived',
@@ -195,5 +196,17 @@ describe('adoptSession', () => {
     await adoptSession('p1', 'job-1');
     await expect(adoptSession('p1', 'job-1')).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(databaseService.getTasks('p1')).toHaveLength(1);
+  });
+
+  it("refuses a session into the orchestrator's project, which holds only the orchestrator", async () => {
+    raw
+      .prepare(`INSERT INTO projects (id, name, path) VALUES (?, 'Orchestrator', '/data')`)
+      .run(ORCHESTRATOR_PROJECT_ID);
+    m.sessions = [session];
+    await expect(adoptSession(ORCHESTRATOR_PROJECT_ID, 'job-1')).rejects.toThrow(
+      "Dash's orchestrator's project holds only the orchestrator",
+    );
+    expect(databaseService.getTasks(ORCHESTRATOR_PROJECT_ID)).toEqual([]);
+    expect(m.killPtyAwait).not.toHaveBeenCalled();
   });
 });

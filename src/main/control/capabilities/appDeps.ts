@@ -124,14 +124,14 @@ function taskDefaults(projectPath: string) {
   }
 }
 
-/** The registry's scope lookups (the real DB) and its hooks; control/index.ts adds the access switch. */
+/** The registry's scope lookups (the real DB) and its hooks; control/index.ts adds the Settings switches. */
 export function registryDeps(): {
-  lookups: Omit<ScopeLookups, 'isOrchestratorAllowed'>;
+  lookups: Omit<ScopeLookups, 'isOrchestratorAllowed' | 'isOrchestratorEnabled'>;
   hooks: RegistryHooks;
 } {
   return {
     lookups: {
-      getProjects: () => databaseService.getProjects(),
+      getListedProjects: () => databaseService.getListedProjects(),
       getTask: (id) => databaseService.getTask(id),
     },
     hooks: {
@@ -158,7 +158,8 @@ export function cliDeps(): CliDeps {
 
 export function projectDeps(): ProjectCapabilityDeps {
   return {
-    getProjects: () => databaseService.getProjects(),
+    getListedProjects: () => databaseService.getListedProjects(),
+    getProject: (id) => databaseService.getProject(id),
     taskDefaults,
     defaultBaseRef: async (projectPath) => (await projectDefaultBranch(projectPath))?.ref ?? null,
     sessionConfig: (projectPath) => {
@@ -200,7 +201,8 @@ export function projectDeps(): ProjectCapabilityDeps {
 
 export function taskDeps(): TaskCapabilityDeps {
   return {
-    getProjects: () => databaseService.getProjects(),
+    getListedProjects: () => databaseService.getListedProjects(),
+    getProject: (id) => databaseService.getProject(id),
     getTask: (id) => databaseService.getTask(id),
     getTasks: (projectId) => databaseService.getTasks(projectId),
     getActivity: () => activityMonitor.getAll(),
@@ -251,7 +253,7 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const remote = databaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
+      const remote = databaseService.getProject(projectId)?.gitRemote;
       const access = connectionConfigService.getAdoAccess(projectId, remote ?? null);
       if (!access) return null;
       return linkedAdoWorkItem(await getAdoWorkItem(access, id));

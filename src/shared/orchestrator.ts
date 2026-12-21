@@ -1,0 +1,31 @@
+import type { Project, StoredTask, Task } from './types';
+
+/*
+ * Dash's orchestrator: one task that belongs to no project the person added,
+ * kept in a built-in project whose folder is Dash's own, in its data folder.
+ * Its rows have fixed ids, so every part of Dash knows them without a lookup.
+ */
+
+/** The built-in project the orchestrator's task lives in; never listed. */
+export const ORCHESTRATOR_PROJECT_ID = 'dash-orchestrator-project';
+
+/** The orchestrator's folder, in Dash's data folder. */
+export const ORCHESTRATOR_FOLDER_NAME = 'orchestrator';
+
+/** The orchestrator's task. Id-safe, as a control-API caller header needs. */
+export const ORCHESTRATOR_TASK_ID = 'dash-orchestrator';
+
+export function isOrchestratorProject(projectId: string): boolean {
+  return projectId === ORCHESTRATOR_PROJECT_ID;
+}
+
+export function isOrchestratorTask(taskOrId: string | { id: string }): boolean {
+  return (typeof taskOrId === 'string' ? taskOrId : taskOrId.id) === ORCHESTRATOR_TASK_ID;
+}
+
+/** The orchestrator's rows: as `task:orchestrator` answers them, its task
+ *  with its token totals, or as a holder that keeps the totals apart has them. */
+export interface Orchestrator<T extends Task = StoredTask> {
+  project: Project;
+  task: T;
+}

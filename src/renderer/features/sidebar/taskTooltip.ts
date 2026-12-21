@@ -12,6 +12,8 @@ interface TaskTooltipInput {
   contextPct?: number | null;
   /** The live session's memory ("1.2 GB"), once the health icon has sampled it. */
   memory?: string;
+  /** The keycaps of the command that opens it (`useChordKeys`), if one does. */
+  shortcut?: readonly string[];
 }
 
 /** A task's tooltip wherever the sidebar lists it (a row, the rail): its whole
@@ -19,6 +21,7 @@ interface TaskTooltipInput {
 export function taskTooltip(t: TaskTooltipInput): RichTooltip {
   return {
     title: t.name,
+    ...(t.shortcut ? { shortcut: t.shortcut } : {}),
     ...(t.reason ? { body: t.reason } : {}),
     lines: [
       ...(t.projectName ? [{ label: 'Project', value: t.projectName }] : []),

@@ -22,6 +22,7 @@ import {
   taskDeps,
 } from './capabilities/appDeps';
 import type { ControlInfo } from '@shared/control';
+import { isControlSupported } from '@main/utils/controlSupport';
 import type { TaskSessionPorts } from './capabilities/appDeps';
 
 /** Started after the HookServer at boot, stopped after it at quit. */
@@ -29,7 +30,11 @@ import type { TaskSessionPorts } from './capabilities/appDeps';
 /** The app's capability registry, scoped against the real DB. */
 const { lookups, hooks } = registryDeps();
 export const registry: Registry = createRegistry(
-  { ...lookups, isOrchestratorAllowed: () => orchestratorAccess },
+  {
+    ...lookups,
+    isOrchestratorAllowed: () => orchestratorAccess,
+    isOrchestratorEnabled: () => orchestratorEnabled,
+  },
   hooks,
 );
 
@@ -43,6 +48,10 @@ let tokensReady = false;
 let capabilitiesRegistered = false;
 // Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
 let orchestratorAccess = false;
+// Unknown (null) until the renderer pushes the saved setting at boot: the
+// orchestrator's session can outlive the last quit, holding its token, and
+// call before the person's choice is known here. Its calls are refused then.
+let orchestratorEnabled: boolean | null = null;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),
  *  so the token file is there when `dashctl` looks again. */
@@ -72,8 +81,7 @@ function registerCapabilities(): void {
 
 export async function startControl(): Promise<void> {
   if (server) return;
-  if (process.platform === 'win32') {
-    // dashctl is a shell script, like the hook commands; no win32 path.
+  if (!isControlSupported()) {
     console.error('[control] Control API is not available on Windows; not starting');
     return;
   }
@@ -118,10 +126,15 @@ export function setOrchestratorAccess(enabled: boolean): void {
   }
 }
 
+/** The Settings switch for Dash's orchestrator task: off, its calls are refused (scope.ts). */
+export function setOrchestratorEnabled(enabled: boolean): void {
+  orchestratorEnabled = enabled;
+}
+
 /** For Settings: where dashctl is, and whether the API runs here. */
 export function controlInfo(): ControlInfo {
   return {
     dashctlPath: controlPaths(app.getPath('userData')).dashctl,
-    supported: process.platform !== 'win32',
+    supported: isControlSupported(),
   };
 }

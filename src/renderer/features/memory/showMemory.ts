@@ -1,4 +1,9 @@
-import { selectLiveTasks, selectTaskById, useProjects } from '@renderer/state/projects';
+import {
+  selectLiveTasks,
+  selectProjectById,
+  selectTaskById,
+  useProjects,
+} from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { memoryTaskOf } from './memoryView';
 import { toast } from '@renderer/platform';
@@ -26,6 +31,6 @@ export function showProjectMemory(projectId: string): void {
     showTaskMemory(task.id);
     return;
   }
-  const name = state.projects.find((p) => p.id === projectId)?.name ?? 'this project';
+  const name = selectProjectById(state, projectId)?.name ?? 'this project';
   toast.info(`Memory shows in a task's Agent tab. Start a task in ${name} to see it.`);
 }

@@ -97,7 +97,7 @@ async function handleMigrate(args: {
   signals: string[];
   guesses: string[];
 }): Promise<void> {
-  const project = databaseService.getProjects().find((p) => p.id === args.currentProjectId);
+  const project = databaseService.getProject(args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
 
   const { task } = await createTask(

@@ -23,12 +23,12 @@ export const memoryWatcher = new MemoryWatcher({ notify: notifyMemoryChanged });
 
 /** At startup: watch every project's memory, and push its count to the renderer on each change. */
 export function startMemoryBadges(): Promise<void> {
-  return memoryWatcher.start(databaseService.getProjects());
+  return memoryWatcher.start(databaseService.getAllProjects());
 }
 
 /** Every project's new-memory count, by project id. */
 export async function newMemoryCounts(): Promise<Record<string, number>> {
-  const projects = databaseService.getProjects();
+  const projects = databaseService.getAllProjects();
   const counts = await Promise.all(
     projects.map(async (p) => {
       const dir = memoryWatcher.watchedDir(p.id) ?? (await resolveMemoryDir(p.path));

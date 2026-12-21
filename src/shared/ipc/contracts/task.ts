@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '../../schemas/task';
 import type { CreateTaskResult, StoredTask, Task, TaskMessageAddresses } from '../../types';
+import type { Orchestrator } from '../../orchestrator';
 import { invoke, returns, type DomainContract } from './define';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
 
@@ -44,4 +45,8 @@ export const taskContract = {
   /** When each task's conversation last changed (epoch ms), by id: null before it
    *  has one; a task Dash doesn't have is left out. One read for a whole list. */
   'task:lastActive': invoke([z.array(z.string())], returns<Record<string, number | null>>()),
+  /** Dash's orchestrator and its built-in project, which no list holds; null
+   *  when Dash has none (its boot-time setup failed, or a run on another
+   *  build's data). A change to it is a `task:changed` naming its project. */
+  'task:orchestrator': invoke([], returns<Orchestrator | null>()),
 } satisfies DomainContract<'task'>;

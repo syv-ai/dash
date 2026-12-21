@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 vi.mock('@main/db/DatabaseService', () => ({
-  databaseService: { getProjects: () => [], getTasksByPath: () => [] },
+  databaseService: { getListedProjects: () => [], getTasksByPath: () => [] },
 }));
 
 import { readCommitFile, readWorking, writeWorking } from '@main/services/editor';

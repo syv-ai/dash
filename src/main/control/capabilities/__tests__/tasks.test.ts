@@ -21,6 +21,7 @@ import {
   type TaskViewSources,
 } from '../tasks';
 import { DASH_ACCESS_OFF, ORCHESTRATOR_ACCESS_OFF } from '../../scope';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
@@ -31,6 +32,11 @@ let projects = [
   makeProject({ id: 'pArch', archivedAt: '2026-01-02T00:00:00.000Z' }),
 ];
 let tasks: StoredTask[];
+const builtInProject = makeProject({
+  id: ORCHESTRATOR_PROJECT_ID,
+  name: 'Orchestrator',
+  isGitRepo: false,
+});
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
 let sessions: Map<string, LiveSession>;
@@ -78,7 +84,9 @@ beforeEach(() => {
   listeners = [];
   taskListeners = [];
   deps = {
-    getProjects: vi.fn(() => projects),
+    getListedProjects: vi.fn(() => projects),
+    // As the database answers: by id it finds the orchestrator's built-in project too.
+    getProject: vi.fn((id: string) => [...projects, builtInProject].find((p) => p.id === id)),
     getTask: vi.fn((id: string) => tasks.find((t) => t.id === id)),
     getTasks: vi.fn((projectId: string) => tasks.filter((t) => t.projectId === projectId)),
     getActivity: vi.fn(() => activity),
@@ -1080,6 +1088,19 @@ describe('linking issues and work items', () => {
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
 
+  it('says a project on another forge has no GitHub remote, for a number as for a URL', async () => {
+    projects.push(
+      makeProject({ id: 'pAdo', gitRemote: 'https://dev.azure.com/acme/app/_git/app' }),
+    );
+    tasks.push(makeTask({ id: 'onAdo', projectId: 'pAdo' }));
+    for (const issue of ['7', 'https://github.com/acme/app/issues/7']) {
+      expect(
+        await refusalOf(registry.call(orch, 'tasks.link', { taskId: 'onAdo', issue })),
+      ).toEqual({ status: 400, message: 'pAdo has no GitHub remote' });
+    }
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
   it("400s an issue URL when gh can't tell a non-github.com project's repository", async () => {
     projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
     await expect(
@@ -1588,5 +1609,86 @@ describe('projects.configure', () => {
         )
       ).message,
     ).toMatch(/^Extra arguments: -p works only with --print/);
+  });
+});
+
+describe("Dash's orchestrator task", () => {
+  const asOrchestratorTask = asTask(ORCHESTRATOR_TASK_ID);
+
+  beforeEach(() => {
+    tasks.push(
+      makeTask({
+        id: ORCHESTRATOR_TASK_ID,
+        projectId: ORCHESTRATOR_PROJECT_ID,
+        name: 'Orchestrator',
+        dashAccess: true,
+        protected: true,
+      }),
+    );
+  });
+
+  it("links to itself only what its folder has: it says there's no forge, not that its project is missing", async () => {
+    expect(
+      await refusalOf(
+        registry.call(asOrchestratorTask, 'tasks.link', {
+          taskId: ORCHESTRATOR_TASK_ID,
+          issue: '7',
+        }),
+      ),
+    ).toEqual({ status: 400, message: 'Orchestrator has no GitHub remote' });
+    deps.getAdoWorkItem.mockResolvedValue(null);
+    expect(
+      await refusalOf(
+        registry.call(asOrchestratorTask, 'tasks.link', {
+          taskId: ORCHESTRATOR_TASK_ID,
+          workItem: 3,
+        }),
+      ),
+    ).toEqual({ status: 400, message: 'Orchestrator has no Azure DevOps connection' });
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
+  it("is refused a project's launch defaults it may not give a task, as tasks.create refuses them", async () => {
+    const risky = '--mcp-config m.json';
+    const create = await refusalOf(
+      registry.call(asOrchestratorTask, 'tasks.create', {
+        projectId: 'pA',
+        name: 'x',
+        extraArgs: risky,
+      }),
+    );
+    const configure = await refusalOf(
+      registry.call(asOrchestratorTask, 'projects.configure', {
+        projectId: 'pA',
+        extraArgs: risky,
+      }),
+    );
+    expect(create).toMatchObject({
+      status: 403,
+      message: expect.stringMatching(/^a task can't give another task --mcp-config/),
+    });
+    expect(configure).toEqual({
+      status: 403,
+      message: create.message.replace('Task settings', 'Project settings'),
+    });
+    const projectDeps = deps as unknown as { configure: Mock };
+    expect(projectDeps.configure).not.toHaveBeenCalled();
+    // The orchestrator outside Dash, as a person's agent, keeps setting them.
+    await registry.call(orch, 'projects.configure', { projectId: 'pA', extraArgs: risky });
+    expect(projectDeps.configure).toHaveBeenCalledTimes(1);
+  });
+
+  it('is refused archiving itself, and no other caller can reach it to archive or delete', async () => {
+    const self = { taskId: ORCHESTRATOR_TASK_ID };
+    expect(await refusalOf(registry.call(asOrchestratorTask, 'tasks.archive', self))).toEqual({
+      status: 403,
+      message: 'a task cannot tasks.archive itself',
+    });
+    for (const caller of [orch, asTask('me')]) {
+      expect((await refusalOf(registry.call(caller, 'tasks.archive', self))).status).toBe(404);
+    }
+    expect((await refusalOf(registry.call(orch, 'tasks.delete', self))).status).toBe(404);
+    expect(deps.archiveTask).not.toHaveBeenCalled();
+    expect(deps.deleteTask).not.toHaveBeenCalled();
   });
 });

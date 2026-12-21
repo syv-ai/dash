@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { ControlError, createRegistry, defineCapability } from '../registry';
 import { fakeLookups, makeProject, makeTask } from './fixtures';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 const pA = makeProject({ id: 'pA' });
 const pB = makeProject({ id: 'pB' });
@@ -9,10 +10,16 @@ const me = makeTask({ id: 'me', projectId: 'pA', dashAccess: true });
 const child = makeTask({ id: 'child', projectId: 'pA', parentTaskId: 'me' });
 const sibling = makeTask({ id: 'sibling', projectId: 'pA' });
 const noAccess = makeTask({ id: 'noaccess', projectId: 'pA' });
-const tasks = [me, child, sibling, noAccess];
+const orchestratorTask = makeTask({
+  id: ORCHESTRATOR_TASK_ID,
+  projectId: ORCHESTRATOR_PROJECT_ID,
+  dashAccess: true,
+});
+const tasks = [me, child, sibling, noAccess, orchestratorTask];
 
 const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
+const asOrchestratorTask = asTask(ORCHESTRATOR_TASK_ID);
 
 function setup() {
   const registry = createRegistry(fakeLookups([pA, pB], tasks));
@@ -105,10 +112,34 @@ describe('registry.readOnlyNames', () => {
 });
 
 describe('registry.call', () => {
-  it('refuses a caller kind the capability does not allow with 403', async () => {
+  it('refuses a caller in no role the capability takes with 403, naming the roles it takes', async () => {
     const { registry, orchOnly } = setup();
-    expect(await status(registry.call(asTask('me'), 'projects.list', {}))).toBe(403);
+    await expect(registry.call(asTask('me'), 'projects.list', {})).rejects.toMatchObject({
+      status: 403,
+      message: 'projects.list is only for orchestrator callers',
+    });
     expect(orchOnly).not.toHaveBeenCalled();
+  });
+
+  it("lets the orchestrator task use the orchestrator's capabilities and its own as a task", async () => {
+    const { registry, orchOnly, svcHandler, archiveHandler } = setup();
+    expect(await registry.call(asOrchestratorTask, 'projects.list', {})).toEqual(['pA', 'pB']);
+    expect(orchOnly).toHaveBeenCalledTimes(1);
+    expect(registry.listFor(asOrchestratorTask).map((c) => c.name)).toContain('projects.list');
+    expect(registry.listFor(asTask('me')).map((c) => c.name)).not.toContain('projects.list');
+    // Still a task: a missing target is itself, and it can't archive itself.
+    expect(await registry.call(asOrchestratorTask, 'services.list', {})).toBe(ORCHESTRATOR_TASK_ID);
+    expect(svcHandler).toHaveBeenCalledTimes(1);
+    const self = { taskId: ORCHESTRATOR_TASK_ID };
+    expect(await status(registry.call(asOrchestratorTask, 'tasks.archive', self))).toBe(403);
+    await registry.call(asOrchestratorTask, 'tasks.archive', { taskId: 'sibling' });
+    expect(archiveHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves --project among every project for the orchestrator task, a task's own for a task", () => {
+    const { registry } = setup();
+    expect(registry.projectsFor(asOrchestratorTask).map((p) => p.id)).toEqual(['pA', 'pB']);
+    expect(registry.projectsFor(asTask('me')).map((p) => p.id)).toEqual(['pA']);
   });
 
   it('404s an unknown capability', async () => {

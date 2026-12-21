@@ -1,18 +1,7 @@
-import type { Task } from '@shared/types';
 import { useRuntime } from '@renderer/state/runtime';
-import { useProjects } from '@renderer/state/projects';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { anyOf, onSelect, shallowEqual, toast, type Unsubscribe } from '@renderer/platform';
-
-/** Task names by id, across projects.
- *  @internal Test seam: notificationRules.test.ts checks it alone. */
-export function taskNamesOf(tasksByProject: Record<string, Task[]>): Record<string, string> {
-  const names: Record<string, string> = {};
-  for (const tasks of Object.values(tasksByProject)) {
-    for (const t of tasks) names[t.id] = t.name;
-  }
-  return names;
-}
 
 /**
  * Toast once when a session's context or the account's limits cross their
@@ -25,7 +14,7 @@ export function alertThresholds(): Unsubscribe {
   const check = () => {
     const { contextUsage, rateLimits } = useRuntime.getState();
     const thresholds = useSettings.getState().usageThresholds;
-    const taskNames = taskNamesOf(useProjects.getState().tasksByProject);
+    const projects = useProjects.getState();
     // Forget fired context keys for tasks with no context reading any more.
     // Account-wide rate-limit keys ('global:*') are kept across task churn.
     for (const key of fired) {
@@ -48,7 +37,7 @@ export function alertThresholds(): Unsubscribe {
     // Context window is per session, so each task on its own.
     for (const [taskId, usage] of Object.entries(contextUsage)) {
       // Unnamed, the toast can't say which task: the key stays unfired until it is.
-      const taskName = taskNames[taskId];
+      const taskName = selectTaskById(projects, taskId)?.name;
       if (!taskName) continue;
       fire(
         `${taskId}:context`,
@@ -83,6 +72,7 @@ export function alertThresholds(): Unsubscribe {
       useRuntime.getState().rateLimits,
       useSettings.getState().usageThresholds,
       useProjects.getState().tasksByProject,
+      useProjects.getState().orchestrator,
     ],
     check,
     { immediate: true, equals: shallowEqual },

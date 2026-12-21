@@ -27,7 +27,7 @@ import { listRelevantPrs } from './relevantPrs';
 import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './reviewMode';
 
 const appPrContextDeps: PrContextDeps = {
-  getProject: (id) => databaseService.getProjects().find((p) => p.id === id),
+  getProject: (id) => databaseService.getProject(id),
   getAdoAccess: (projectId, remote) => connectionConfigService.getAdoAccess(projectId, remote),
 };
 

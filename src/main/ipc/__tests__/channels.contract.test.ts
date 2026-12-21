@@ -141,6 +141,7 @@ async function registerMain() {
   registerAllIpc({
     control: {
       setOrchestratorAccess: async () => {},
+      setOrchestratorEnabled: async () => {},
       controlInfo: () => new Promise(() => {}),
       answerOrchestratorAccess: async () => {},
     },
@@ -509,6 +510,7 @@ describe('IPC channel set', () => {
           "task:lastActive",
           "task:list",
           "task:messageAddresses",
+          "task:orchestrator",
           "task:reorder",
           "task:restore",
           "task:update",

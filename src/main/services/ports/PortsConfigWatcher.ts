@@ -3,6 +3,7 @@ import * as path from 'path';
 import { EventEmitter } from 'events';
 import type { Project, StoredTask } from '@shared/types';
 import { databaseService } from '@main/db';
+import { isOrchestratorProject } from '@shared/orchestrator';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
 import { setupTaskPorts } from './taskPorts';
@@ -26,7 +27,7 @@ const PORTS_FILE = 'ports.json';
 /** What the watcher needs outside itself. */
 export interface PortsConfigWatcherDeps {
   /** The projects and tasks whose worktrees are watched from startup. */
-  db?: Pick<typeof databaseService, 'getProjects' | 'getTasks'>;
+  db?: Pick<typeof databaseService, 'getListedProjects' | 'getProject' | 'getTasks'>;
   /** Re-applies a task's ports.json, pushing what's wrong with it onto `errors`. */
   setupTask?: (args: { taskId: string; worktreePath: string }, errors: string[]) => void;
   /** Tells the renderer the task's ports were re-read. */
@@ -79,25 +80,28 @@ export class PortsConfigWatcher {
 
   /** At startup: follow the ports config of every task, as the watches don't outlive a run. */
   start(): void {
-    for (const project of this.db.getProjects()) {
+    for (const project of this.db.getListedProjects()) {
       for (const task of this.db.getTasks(project.id)) this.follow(task, project);
     }
   }
 
   /**
    * Watch the task's ports config while it is a live worktree task in an
-   * unarchived project whose folder is there, and close its watch otherwise:
+   * unarchived project the person added, whose folder is there, and close its
+   * watch otherwise:
    * the one rule for the start, a restore and an adopt.
    */
   followTask(task: FollowedTask): void {
-    this.follow(
-      task,
-      this.db.getProjects().find((p) => p.id === task.projectId),
-    );
+    this.follow(task, this.db.getProject(task.projectId));
   }
 
-  private follow(task: FollowedTask, project: Pick<Project, 'archivedAt'> | undefined): void {
-    const live = project && !project.archivedAt && task.useWorktree && !task.archivedAt;
+  private follow(
+    task: FollowedTask,
+    project: Pick<Project, 'id' | 'archivedAt'> | undefined,
+  ): void {
+    // The orchestrator's folder is Dash's scratch folder: no ports.json there is a project's.
+    const listed = project && !isOrchestratorProject(project.id);
+    const live = listed && !project.archivedAt && task.useWorktree && !task.archivedAt;
     if (live && fs.existsSync(task.path)) this.watch(task.id, task.path);
     else this.unwatch(task.id);
   }

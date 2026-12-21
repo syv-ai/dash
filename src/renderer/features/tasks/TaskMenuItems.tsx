@@ -17,6 +17,7 @@ import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import type { Task } from '@shared/types';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { useProjects, selectTaskById } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useTaskBranch } from '@renderer/features/git';
@@ -124,14 +125,18 @@ export function TaskMenuItems({
   const setFavorite = useProjects((s) => s.setFavorite);
   const archiving = useProjects((s) => !!s.archivingTaskIds[taskId]);
   const activityState = useRuntime((s) => s.taskActivity[taskId]?.state);
-  // Read as the menu opens. While unknown, or when a setting turns it off,
-  // the item stays out: Task settings shows it off with the reason.
-  const bypass = useBypassAvailability(task?.path);
+  // Dash's own task: no list to favour it in, it can't be archived or
+  // deleted, and it never skips permission prompts.
+  const builtin = isOrchestratorTask(taskId);
+  // Read as the menu opens, for any task but the built-in one, which never
+  // offers it. While unknown, or when a setting turns it off, the item stays
+  // out: Task settings shows it off with the reason.
+  const bypass = useBypassAvailability(builtin ? undefined : task?.path);
   const canSwitchToYolo =
-    !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
+    !builtin && !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
   return (
     <>
-      {task && (
+      {task && !builtin && (
         <>
           <Item onSelect={() => void setFavorite(task, !task.favorite)}>
             <Star size={13} strokeWidth={1.8} />
@@ -195,16 +200,20 @@ export function TaskMenuItems({
           Memories
         </Item>
       )}
-      <Separator />
-      <Item onSelect={onArchive} disabled={archiving}>
-        <Archive size={13} strokeWidth={1.8} />
-        {archiving ? 'Archiving…' : 'Archive'}
-      </Item>
-      <Separator />
-      <Item onSelect={onDelete} variant="destructive">
-        <Trash2 size={13} strokeWidth={1.8} />
-        Delete
-      </Item>
+      {!builtin && (
+        <>
+          <Separator />
+          <Item onSelect={onArchive} disabled={archiving}>
+            <Archive size={13} strokeWidth={1.8} />
+            {archiving ? 'Archiving…' : 'Archive'}
+          </Item>
+          <Separator />
+          <Item onSelect={onDelete} variant="destructive">
+            <Trash2 size={13} strokeWidth={1.8} />
+            Delete
+          </Item>
+        </>
+      )}
     </>
   );
 }

@@ -8,7 +8,7 @@ import {
   ContextMenuTrigger,
 } from '@renderer/ui/primitives';
 import { useRuntime } from '@renderer/state/runtime';
-import { hasLiveSession } from './TaskActions';
+import { hasLiveSession } from './agentState';
 import { TaskMenuItems, useTaskMenuFocus, type MenuParts } from './TaskMenuItems';
 
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };

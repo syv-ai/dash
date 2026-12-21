@@ -57,6 +57,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
   return withChannels({
     'project:list': vi.fn(() => ok([])),
     'task:list': vi.fn(() => ok([])),
+    'task:orchestrator': vi.fn(() => ok(null)),
     'project:save': vi.fn(),
     'project:delete': vi.fn(() => ok(undefined)),
     'project:archive': vi.fn(() => ok(undefined)),

@@ -7,6 +7,7 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task, CreateTaskOptions } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
@@ -73,6 +74,27 @@ describe('projectsStore state + selectors', () => {
     expect(window.localStorage.getItem('activeProjectId')).toBeNull();
   });
 
+  it("setActiveProject deselects another project's task in the same write, and keeps its own or one not loaded yet", async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({
+      projects: [proj('p1'), proj('p2')],
+      tasksByProject: { p1: [task('t1', 'p1')], p2: [] },
+    });
+    useProjects.getState().setActiveTask('t1');
+    useProjects.getState().setActiveProject('p1');
+    expect(useProjects.getState().activeTaskId).toBe('t1');
+    const writes: Array<[string | null, string | null]> = [];
+    const off = useProjects.subscribe((s) => writes.push([s.activeProjectId, s.activeTaskId]));
+    useProjects.getState().setActiveProject('p2');
+    off();
+    expect(writes).toEqual([['p2', null]]);
+    expect(window.localStorage.getItem('activeTaskId')).toBeNull();
+    // A restored selection whose lists haven't landed yet: nothing tells its project.
+    useProjects.getState().setActiveTask('unloaded');
+    useProjects.getState().setActiveProject('p1');
+    expect(useProjects.getState().activeTaskId).toBe('unloaded');
+  });
+
   it('setActiveTask persists to the activeTaskId localStorage key', async () => {
     const useProjects = await freshStore();
     useProjects.getState().setActiveTask('t1');
@@ -112,8 +134,10 @@ describe('projectsStore state + selectors', () => {
     expect(store.selectTaskById(s, 'nope')).toBeUndefined();
     expect(store.selectTaskByPath(s, '/elsewhere/t3')).toBe(other);
     expect(store.selectTaskByPath(s, '/nowhere')).toBeUndefined();
-    // Works on a bare { tasksByProject } too (a component's own snapshot).
-    expect(store.selectTaskById({ tasksByProject: s.tasksByProject }, 't1')?.id).toBe('t1');
+    // Works on a component's own snapshot too.
+    expect(
+      store.selectTaskById({ tasksByProject: s.tasksByProject, orchestrator: null }, 't1')?.id,
+    ).toBe('t1');
   });
 
   it('selectTaskByPath picks the preferred task of several sharing a folder', async () => {
@@ -979,5 +1003,88 @@ describe('projectsStore → terminals', () => {
     const useProjects = await freshStore();
     await useProjects.getState().closeTask('t1');
     expect(released).toEqual([{ taskId: 't1', services: false }]);
+  });
+});
+
+describe('the orchestrator, which no list holds but every lookup finds', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  const capture = vi.fn((_event: string) => Promise.resolve({ success: true }));
+  const builtin = proj(ORCHESTRATOR_PROJECT_ID, { path: '/data/orchestrator', isGitRepo: false });
+  const own = task(ORCHESTRATOR_TASK_ID, ORCHESTRATOR_PROJECT_ID, {
+    path: '/data/orchestrator',
+    branch: '',
+    useWorktree: false,
+  });
+  beforeEach(() => {
+    api = makeElectronApiMock({
+      'task:orchestrator': vi.fn(() =>
+        Promise.resolve({
+          success: true,
+          data: { project: builtin, task: { ...own, totalTokens: 7, totalCostUsd: 0.5 } },
+        }),
+      ),
+      'telemetry:capture': capture,
+    });
+    capture.mockClear();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  it('lands with the project list, apart from it, its totals where every task keeps them', async () => {
+    const useProjects = await freshStore();
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1')] });
+    await useProjects.getState().loadProjects();
+    const s = useProjects.getState();
+    expect(s.projects.map((p) => p.id)).toEqual(['p1']);
+    expect(s.orchestrator).toEqual({ project: builtin, task: own });
+    expect(s.tokenTotals[ORCHESTRATOR_TASK_ID]).toEqual({ totalTokens: 7, totalCostUsd: 0.5 });
+  });
+
+  it('is found by id, by path and as the active selection, and has no git', async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({
+      projects: [proj('p1')],
+      tasksByProject: { p1: [task('t1', 'p1')] },
+      orchestrator: { project: builtin, task: own },
+      activeProjectId: ORCHESTRATOR_PROJECT_ID,
+      activeTaskId: ORCHESTRATOR_TASK_ID,
+    });
+    const s = useProjects.getState();
+    expect(store.selectTaskById(s, ORCHESTRATOR_TASK_ID)).toBe(own);
+    expect(store.selectTaskByPath(s, '/data/orchestrator')).toBe(own);
+    expect(store.selectActiveTask(s)).toBe(own);
+    expect(store.selectActiveProject(s)).toBe(builtin);
+    expect(store.selectProjectById(s, ORCHESTRATOR_PROJECT_ID)).toBe(builtin);
+    expect(store.selectProjectById(s, 'p1')?.id).toBe('p1');
+    expect(store.selectAllTasks(s).map((t) => t.id)).toEqual(['t1', ORCHESTRATOR_TASK_ID]);
+    expect(store.selectProjectHasGit(s, ORCHESTRATOR_PROJECT_ID)).toBe(false);
+    expect(store.selectLiveTasks(s, ORCHESTRATOR_PROJECT_ID)).toEqual([]);
+  });
+
+  it('keeps a selection of it when the project list lands', async () => {
+    const useProjects = await freshStore();
+    api['project:list'].mockResolvedValue({ success: true, data: [proj('p1')] });
+    useProjects.setState({ activeProjectId: ORCHESTRATOR_PROJECT_ID });
+    await useProjects.getState().loadProjects();
+    expect(useProjects.getState().activeProjectId).toBe(ORCHESTRATOR_PROJECT_ID);
+  });
+
+  it('lands none while its setting is off', async () => {
+    const useProjects = await freshStore();
+    const { useSettings } = await import('@renderer/state/settings');
+    useSettings.getState().setOrchestratorEnabled(false);
+    await useProjects.getState().loadOrchestrator();
+    expect(useProjects.getState().orchestrator).toBeNull();
+  });
+
+  it("moving to or from it is no switch between the person's projects", async () => {
+    const useProjects = await freshStore();
+    const switches = () => capture.mock.calls.filter(([event]) => event === 'project_switched');
+    useProjects.getState().setActiveProject('p1');
+    useProjects.getState().selectTask(ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID);
+    useProjects.getState().setActiveProject('p1');
+    expect(switches()).toHaveLength(0);
+    useProjects.getState().setActiveProject('p2');
+    expect(switches()).toHaveLength(1);
   });
 });

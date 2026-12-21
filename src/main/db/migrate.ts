@@ -1,6 +1,7 @@
 import * as path from 'path';
 import type Database from 'better-sqlite3';
 import { getRawDb } from './client';
+import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 /** What the migrations ask the services; main.ts passes it through databaseService.initialize. */
 export interface MigrationPorts {
@@ -147,8 +148,12 @@ export function runMigrations(
 
   // Sync is_git_repo with the disk on every start (a folder `git init`ed or
   // stripped of `.git` while Dash was closed); `gitPresenceWatcher` follows it live.
+  // Not the orchestrator's: Dash's own folder is never a repository to Dash, even
+  // when the data folder sits inside one.
   try {
-    const allProjects = rawDb.prepare(`SELECT id, path FROM projects`).all() as {
+    const allProjects = rawDb
+      .prepare(`SELECT id, path FROM projects WHERE id != ?`)
+      .all(ORCHESTRATOR_PROJECT_ID) as {
       id: string;
       path: string;
     }[];

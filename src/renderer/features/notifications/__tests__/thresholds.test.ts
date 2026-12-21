@@ -24,13 +24,17 @@ const s = await vi.hoisted(async () => {
     useSettings: createStore(() => ({ usageThresholds: {} as UsageThresholds })),
     useProjects: createStore(() => ({
       tasksByProject: {} as Record<string, Array<{ id: string; name: string }>>,
+      orchestrator: null as null | { task: { id: string; name: string } },
     })),
   };
 });
 
 vi.mock('@renderer/state/runtime', () => ({ useRuntime: s.useRuntime }));
 vi.mock('@renderer/state/settings', () => ({ useSettings: s.useSettings }));
-vi.mock('@renderer/state/projects', () => ({ useProjects: s.useProjects }));
+vi.mock('@renderer/state/projects', async (actual) => ({
+  ...(await actual<typeof import('@renderer/state/projects')>()),
+  useProjects: s.useProjects,
+}));
 vi.mock('@renderer/platform/toast', () => ({ toast: { warning: s.warning } }));
 
 const { alertThresholds } = await import('../thresholds');
@@ -111,6 +115,13 @@ describe('alertThresholds: context window', () => {
     expect(s.warning).not.toHaveBeenCalled();
     h.rerender({ t: thresholds(), n: names });
     expect(toasts()).toEqual([['Alpha: Context window at 90%', 'threshold:t1:context']]);
+  });
+
+  it("names the orchestrator's session, which no project list holds", () => {
+    mount();
+    s.useProjects.setState({ orchestrator: { task: { id: 'o', name: 'Orchestrator' } } });
+    ctx({ o: 90 });
+    expect(toasts()).toEqual([['Orchestrator: Context window at 90%', 'threshold:o:context']]);
   });
 
   it('a session that goes away forgets it fired, so a new one at the same id fires', () => {

@@ -50,6 +50,8 @@ export interface SettingsState {
   /** Let an orchestrator outside Dash (e.g. a Holi agent) use the control API
    *  through dashctl. Off by default. */
   orchestratorAccess: boolean;
+  /** Dash's own orchestrator session, at the foot of the sidebar. On by default. */
+  orchestratorEnabled: boolean;
   notificationSound: NotificationSound;
   terminalTheme: TerminalThemeId;
   terminalFontFamily: string;
@@ -145,6 +147,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('syncShellEnv', 'syncShellEnv', boolDefaultFalse()),
   entry('stopSessionsOnQuit', 'stopSessionsOnQuit', boolDefaultFalse()),
   entry('orchestratorAccess', 'orchestratorAccess', boolDefaultFalse()),
+  entry('orchestratorEnabled', 'orchestratorEnabled', boolDefaultTrue()),
   entry('notificationSound', 'notificationSound', strEnum(NOTIFICATION_SOUNDS, 'off')),
   // A removed palette (e.g. the old 'legacy') falls back to the default.
   entry('terminalTheme', 'terminalTheme', strEnum(TERMINAL_THEME_IDS, 'default')),

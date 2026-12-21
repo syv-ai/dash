@@ -13,7 +13,10 @@ const knownProjects = vi.hoisted(() => ({ paths: [] as string[] }));
 const setMemorySeenAt = vi.hoisted(() => vi.fn());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => knownProjects.paths.map((path) => ({ id: `id:${path}`, path })),
+    getProject: (id: string) =>
+      knownProjects.paths.map((path) => ({ id: `id:${path}`, path })).find((p) => p.id === id),
+    getProjectAt: (path: string) =>
+      knownProjects.paths.includes(path) ? { id: `id:${path}`, path } : undefined,
     setMemorySeenAt,
   },
 }));

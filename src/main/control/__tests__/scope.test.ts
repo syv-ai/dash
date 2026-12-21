@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { Caller } from '@main/utils/callers';
-import { scopeFor } from '../scope';
+import { ORCHESTRATOR_OFF, scopeFor } from '../scope';
 import type { Task } from '@shared/types';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { fakeLookups, makeProject, makeTask } from './fixtures';
 
 const pA = makeProject({ id: 'pA' });
@@ -14,13 +15,26 @@ const sibling = makeTask({ id: 'sibling', projectId: 'pA' });
 const otherProject = makeTask({ id: 'other', projectId: 'pB' });
 const inArchived = makeTask({ id: 'arch', projectId: 'pX' });
 const noAccess = makeTask({ id: 'noaccess', projectId: 'pA', dashAccess: false });
+const orchestratorTask = makeTask({
+  id: ORCHESTRATOR_TASK_ID,
+  projectId: ORCHESTRATOR_PROJECT_ID,
+  dashAccess: true,
+  protected: true,
+});
 
 const deps = fakeLookups(
   [pA, pB, pArchived],
-  [me, child, sibling, otherProject, inArchived, noAccess],
+  [me, child, sibling, otherProject, inArchived, noAccess, orchestratorTask],
 );
 const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
+const asOrchestratorTask = asTask(ORCHESTRATOR_TASK_ID);
+
+function rolesOf(caller: Caller, lookups = deps): string[] {
+  const scope = scopeFor(caller, lookups);
+  if (!scope.ok) throw new Error(scope.reason);
+  return [...scope.view.roles].sort();
+}
 
 function canSeeTask(caller: Caller, task: Task): boolean {
   const scope = scopeFor(caller, deps);
@@ -67,5 +81,50 @@ describe('scope', () => {
     expect(canCreateIn(orch, 'pB')).toBe(true);
     expect(canCreateIn(orch, 'pX')).toBe(false);
     expect(canCreateIn(orch, 'nope')).toBe(false);
+  });
+
+  it('names the roles each caller acts in', () => {
+    expect(rolesOf(orch)).toEqual(['orchestrator']);
+    expect(rolesOf(asTask('me'))).toEqual(['task']);
+    expect(rolesOf(asOrchestratorTask)).toEqual(['orchestrator', 'task']);
+  });
+
+  it('the orchestrator task sees itself and every open project, not the built-in one', () => {
+    const result = scopeFor(asOrchestratorTask, deps);
+    if (!result.ok) throw new Error('expected a view');
+    expect([...result.view.visibleProjectIds].sort()).toEqual(['pA', 'pB']);
+    expect(canSeeTask(asOrchestratorTask, orchestratorTask)).toBe(true);
+    expect(canSeeTask(asOrchestratorTask, sibling)).toBe(true);
+    expect(canSeeTask(asOrchestratorTask, otherProject)).toBe(true);
+    expect(canSeeTask(asOrchestratorTask, inArchived)).toBe(false);
+    expect(canCreateIn(asOrchestratorTask, 'pB')).toBe(true);
+    expect(canCreateIn(asOrchestratorTask, ORCHESTRATOR_PROJECT_ID)).toBe(false);
+  });
+
+  it('nobody else sees the orchestrator task or its project', () => {
+    for (const caller of [orch, asTask('me')]) {
+      expect(canSeeTask(caller, orchestratorTask)).toBe(false);
+      expect(canCreateIn(caller, ORCHESTRATOR_PROJECT_ID)).toBe(false);
+    }
+    // An ordinary task still sees nothing beyond its own and its children.
+    expect(canSeeTask(asTask('me'), otherProject)).toBe(false);
+  });
+
+  it('refuses the orchestrator task while its switch is off, or without Dash access, and only it', () => {
+    const off = { ...deps, isOrchestratorEnabled: () => false };
+    expect(scopeFor(asOrchestratorTask, off)).toEqual({ ok: false, reason: ORCHESTRATOR_OFF });
+    expect(rolesOf(asTask('me'), off)).toEqual(['task']);
+    expect(rolesOf(orch, off)).toEqual(['orchestrator']);
+    const withoutAccess = fakeLookups([pA], [{ ...orchestratorTask, dashAccess: false }]);
+    expect(scopeFor(asOrchestratorTask, withoutAccess)).toEqual({
+      ok: false,
+      reason: 'dash access is off for this task',
+    });
+  });
+
+  it("doesn't hang the orchestrator task on the outside orchestrator's switch", () => {
+    const outsideOff = { ...deps, isOrchestratorAllowed: () => false };
+    expect(scopeFor(orch, outsideOff).ok).toBe(false);
+    expect(rolesOf(asOrchestratorTask, outsideOff)).toEqual(['orchestrator', 'task']);
   });
 });

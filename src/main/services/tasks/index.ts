@@ -1,4 +1,5 @@
 export { focusTaskInWindow, openPrInWindow, showInWindow } from './focusTask';
+export { ensureOrchestratorTask } from './orchestratorTask';
 export { taskEvents } from './taskEvents';
 export { taskNoticeBoard } from './taskNotices';
 export type { TaskNotice, TaskNoticeBoard } from './taskNotices';

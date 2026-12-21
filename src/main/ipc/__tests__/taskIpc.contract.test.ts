@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   update: vi.fn(),
   getTask: vi.fn(),
+  getProject: vi.fn(),
   messageAddresses: vi.fn(),
   sessionsLastActiveMs: vi.fn(),
   getTasks: vi.fn(),
@@ -27,10 +28,13 @@ vi.mock('@main/services/tasks/taskLifecycle', () => ({
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTask: mocks.getTask,
+    getProject: mocks.getProject,
     getTasks: mocks.getTasks,
     reorderTasks: mocks.reorderTasks,
   },
 }));
+const control = vi.hoisted(() => ({ supported: true }));
+vi.mock('@main/utils/controlSupport', () => ({ isControlSupported: () => control.supported }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
 }));
@@ -81,6 +85,7 @@ describe('registerTaskIpc', () => {
       'task:lastActive',
       'task:list',
       'task:messageAddresses',
+      'task:orchestrator',
       'task:reorder',
       'task:restore',
       'task:update',
@@ -194,6 +199,18 @@ describe('registerTaskIpc', () => {
     });
     expect(mocks.getTask).toHaveBeenCalledWith('t1');
     expect(mocks.messageAddresses).toHaveBeenCalledWith('j1');
+  });
+
+  it('task:orchestrator answers its rows only where the control API runs', async () => {
+    const project = { id: 'dash-orchestrator-project' };
+    mocks.getProject.mockReturnValue(project);
+    expect(await invoke('task:orchestrator')).toEqual({ success: true, data: { project, task } });
+    control.supported = false;
+    try {
+      expect(await invoke('task:orchestrator')).toEqual({ success: true, data: null });
+    } finally {
+      control.supported = true;
+    }
   });
 
   describe('task:update', () => {

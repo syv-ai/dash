@@ -19,7 +19,7 @@ vi.mock('@main/services/worktree', () => ({
 }));
 vi.mock('@main/db', () => ({
   databaseService: {
-    getProjects: () => [{ id: 'proj-1', path: '/repo' }],
+    getProject: (id: string) => (id === 'proj-1' ? { id, path: '/repo' } : undefined),
     saveTask: mocks.saveTask,
     markFeatureDismissed: vi.fn(),
   },

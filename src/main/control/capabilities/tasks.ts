@@ -18,10 +18,9 @@ import type {
 import type { TaskEnvChange } from '@shared/taskEnv';
 import type { StatusLineData } from '@shared/statusLine';
 import { TASK_EFFORTS } from '@shared/effort';
-import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
-import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
+import { parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
 import {
   githubIssueRef,
@@ -48,15 +47,16 @@ import {
   taskModelSchema,
 } from '@shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { Caller } from '@main/utils/callers';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
+import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
 
 /** Everything the task capabilities touch outside `control/`; index.ts wires the real services. */
 export interface TaskCapabilityDeps {
-  getProjects(): Project[];
+  getListedProjects(): Project[];
+  getProject(id: string): Project | undefined;
   getTask(id: string): StoredTask | undefined;
   /** Every task of the project, archived ones included. */
   getTasks(projectId: string): StoredTask[];
@@ -318,33 +318,6 @@ function envChange(
   return change;
 }
 
-/** From a task caller, a risky flag or a code-running env var is a 403: one
- *  agent must not loosen another's checks; a person can, in Task settings.
- *  What nobody may set is the task lifecycle's refusal (a 400). */
-function assertLaunchOptions(
-  caller: Caller,
-  opts: { extraArgs?: string | null; env?: Record<string, string> },
-): void {
-  if (caller.kind !== 'task') return;
-  const args = validateExtraArgs(opts.extraArgs);
-  const risky = args.ok ? args.risky : [];
-  if (risky.length > 0) {
-    throw new ControlError(
-      403,
-      `a task can't give another task ${risky.map((r) => r.flag).join(', ')}: ${risky.map(flagNoteText).join(' ')} A person can set it in Task settings.`,
-    );
-  }
-  const env = envProblems(opts.env ?? {}, 'task').filter(
-    ({ key }) => envKeyProblem(key, 'person') === null,
-  );
-  if (env.length > 0) {
-    throw new ControlError(
-      403,
-      `a task can't give another task ${env.map((e) => e.key).join(', ')}: ${env.map((e) => e.problem).join(' ')} It would run outside that task's permission checks. A person can set it in Task settings.`,
-    );
-  }
-}
-
 /** `protected`: only true from the API. Lifting it would let the same agent archive next. */
 const protectedInput = z
   .boolean()
@@ -431,20 +404,25 @@ async function githubRepoOf(
   return repo;
 }
 
-/** `123`, `#123` or the issue's URL, which must be of the project's GitHub repository (`githubRepoOf`). */
+/**
+ * `123`, `#123` or the issue's URL, which must be of the project's GitHub
+ * repository (`githubRepoOf`). A project with no GitHub remote (a plain
+ * folder, the orchestrator's, one on another forge) has no issues, in either
+ * form.
+ */
 export async function issueNumber(
   ref: string | number,
   project: Project,
   deps: Pick<TaskCapabilityDeps, 'ghRepoUrl'>,
 ): Promise<number> {
+  if (providerForRemote(project.gitRemote) !== 'github') {
+    throw new ControlError(400, `${project.name} has no GitHub remote`);
+  }
   const s = String(ref).trim();
   const plain = s.match(/^#?([1-9]\d*)$/);
   if (plain) return Number(plain[1]);
   const issue = githubIssueRef(s);
   if (!issue) throw new ControlError(400, `${s} is not an issue number or GitHub issue URL`);
-  if (providerForRemote(project.gitRemote) !== 'github') {
-    throw new ControlError(400, `${project.name} has no GitHub remote`);
-  }
   const repo = await githubRepoOf(project, project.path, deps);
   if (!isGithubRepoOf(issue, repo)) {
     throw new ControlError(
@@ -583,7 +561,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.list',
       summary:
-        'List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself and the tasks it created. Archived tasks are left out unless includeArchived is set.',
+        "List Dash tasks with their state (idle, working, waiting, error, stopped or needs-trust). An agent inside a task sees itself and the tasks it created; Dash's orchestrator sees every project's. Archived tasks are left out unless includeArchived is set.",
       input: z.object({
         projectId: z.string().optional().describe('Only tasks of this project'),
         includeArchived: z.boolean().optional(),
@@ -625,7 +603,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         projectId: z
           .string()
           .describe(
-            'From `dashctl projects list`; an agent in a task can only use its own project',
+            "From `dashctl projects list`; an agent in a task can only use its own project, Dash's orchestrator any it sees",
           ),
         name: z.string().trim().min(1).max(200),
         prompt: z
@@ -674,12 +652,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       readOnly: false,
       target: { projectId: 'projectId' },
       handler: async (ctx, input) => {
-        const project = deps.getProjects().find((p) => p.id === input.projectId);
+        const project = deps.getProject(input.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
         const env = envOf(input.env)?.env;
-        assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env });
+        assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env }, 'Task settings');
         assertCanSetProtected(input.protected);
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
@@ -788,7 +766,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (input.issue === undefined && input.workItem === undefined && input.pr === undefined) {
           throw new ControlError(400, 'pass --issue, --work-item or --pr');
         }
-        const project = deps.getProjects().find((p) => p.id === task.projectId);
+        const project = deps.getProject(task.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const pr = input.pr === undefined ? null : await existingPr(project, task, input.pr);
         const items = await fetchLinkedItems(project, input);
@@ -810,7 +788,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       handler: async (_ctx, input) => {
         const task = taskOrThrow(input.taskId);
-        const project = deps.getProjects().find((p) => p.id === task.projectId);
+        const project = deps.getProject(task.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const pr = await prRefOf(input.pr, project, task, deps);
         if (!deps.unlinkPr(task.id, pr)) {
@@ -1431,7 +1409,11 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (input.denyInsteadOfPrompting !== undefined) {
           launchOptions.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
         }
-        assertLaunchOptions(ctx.caller, { extraArgs: launchOptions.extraArgs, env: given?.env });
+        assertLaunchOptions(
+          ctx.caller,
+          { extraArgs: launchOptions.extraArgs, env: given?.env },
+          'Task settings',
+        );
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(launchOptions).length > 0;
         if (!relaunch && input.protected === undefined) {

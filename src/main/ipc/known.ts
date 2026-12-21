@@ -6,11 +6,10 @@ import { IpcError } from './validate';
 // renderer can't point it at an arbitrary folder. NOT_FOUND, not VALIDATION:
 // the argument is well-formed and names nothing Dash has.
 
-/** One of Dash's projects, by id or path; else an IpcError NOT_FOUND. */
+/** One of Dash's projects (the orchestrator's too), by id or path; else an IpcError NOT_FOUND. */
 export function knownProject(by: { id: string } | { path: string }): Project {
-  const project = databaseService
-    .getProjects()
-    .find((p) => ('id' in by ? p.id === by.id : p.path === by.path));
+  const project =
+    'id' in by ? databaseService.getProject(by.id) : databaseService.getProjectAt(by.path);
   if (!project) {
     throw new IpcError(`No Dash project ${'id' in by ? by.id : by.path}`, 'NOT_FOUND');
   }

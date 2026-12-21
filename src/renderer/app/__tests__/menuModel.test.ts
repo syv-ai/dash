@@ -90,6 +90,7 @@ describe('menuModel', () => {
         '-',
         'task.next',
         'task.prev',
+        'orchestrator.open',
         'palette.tasks',
         'palette.files',
       ]);

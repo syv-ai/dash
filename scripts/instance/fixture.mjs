@@ -102,13 +102,14 @@ const JSON_STRING_FN = String.raw`json_string() { printf '"%s"' "$(printf '%s' "
 /**
  * A `claude` that answers what Dash asks of it: `--version`, `--bg` (a job
  * id in the `backgrounded · <id>` line, the job kept in STUB_JOBS_DIR),
- * `agents --json` (the plan's jobs, idle, then the dispatched ones, idle and
- * running), `auth status` (each task's sign-in, `authStatusCase`), `attach
- * <job>` (a prompt that waits, or streams while `plan.busyFile` exists),
- * `rm <job>` (forgets a dispatched one), and exit 0 for the rest (stop, respawn).
+ * `agents --json` (the plan's jobs, its orchestrator's among them, idle, then
+ * the dispatched ones, idle and running), `auth status` (each task's sign-in,
+ * `authStatusCase`), `attach <job>` (a prompt that waits, or streams while
+ * `plan.busyFile` exists), `rm <job>` (forgets a dispatched one), and exit 0
+ * for the rest (stop, respawn).
  */
 export function claudeStub(plan) {
-  const seeded = plan.tasks.map((task) => ({
+  const seeded = [...plan.tasks, ...(plan.orchestrator ? [plan.orchestrator] : [])].map((task) => ({
     id: task.jobId,
     sessionId: task.sessionId,
     name: task.name,

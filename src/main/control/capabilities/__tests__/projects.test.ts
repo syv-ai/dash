@@ -41,7 +41,8 @@ beforeEach(() => {
     makeProject({ id: 'pOld', name: 'old', path: dir('old'), archivedAt: '2026-01-02T00:00:00Z' }),
   ];
   deps = {
-    getProjects: () => projects,
+    getListedProjects: () => projects,
+    getProject: (id) => projects.find((p) => p.id === id),
     taskDefaults: () => undefined,
     defaultBaseRef: async () => null,
     sessionConfig: () => undefined,

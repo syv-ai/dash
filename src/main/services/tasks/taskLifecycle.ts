@@ -33,6 +33,7 @@ import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
 import {
   taskSessionService,
@@ -48,9 +49,54 @@ import { forgetTaskNotices } from './taskNotices';
 // dialog and the control API both come here, so the side effects happen the
 // same way whoever asked.
 
-/** How `createTask` runs: who asked, and whether it starts the session
- *  itself (the API) or leaves that to the pane that mounts next (the UI). */
-export type CreateTaskRunOptions = { startSession: boolean; source: 'ui' | 'api' };
+/** How `createTask` runs: who asked (`builtin`: Dash itself, for the
+ *  orchestrator), whether it starts the session itself (the API) or leaves
+ *  that to the pane that mounts next (the UI), and the task's id when it is
+ *  a fixed one. */
+export type CreateTaskRunOptions = {
+  startSession: boolean;
+  source: 'ui' | 'api' | 'builtin';
+  id?: string;
+};
+
+/**
+ * Why Dash's orchestrator can't take these settings, whoever asks: it keeps
+ * Dash access and its protection, and it never skips permission prompts,
+ * since its tools reach every project.
+ */
+function orchestratorRefusal(
+  settings: Pick<TaskPatch, 'dashAccess' | 'protected' | 'permissionMode'>,
+): string | null {
+  if (settings.dashAccess === false || settings.protected === false) {
+    return "Dash's orchestrator keeps Dash access and its protection";
+  }
+  if (settings.permissionMode === 'bypassPermissions') {
+    return "Dash's orchestrator can't skip permission prompts: it reaches every project";
+  }
+  return null;
+}
+
+/**
+ * The orchestrator and its project stay as long as Dash does: an archive or a
+ * delete of either is refused, from IPC and the control API alike. Checked
+ * before any other refusal (a task's protection among them), so the reason
+ * given is the one that holds.
+ */
+function assertNotOrchestrator(what: { taskId: string } | { projectId: string }): void {
+  if ('taskId' in what ? isOrchestratorTask(what.taskId) : isOrchestratorProject(what.projectId)) {
+    throw new IpcError("Dash's orchestrator can't be archived or deleted", 'VALIDATION');
+  }
+}
+
+/**
+ * The orchestrator's project holds its one task, made at boot
+ * (ensureOrchestratorTask): it takes no other, created or adopted.
+ */
+function assertTakesTasks(projectId: string): void {
+  if (isOrchestratorProject(projectId)) {
+    throw new IpcError("Dash's orchestrator's project holds only the orchestrator", 'VALIDATION');
+  }
+}
 
 /** The line an API-created task's first message starts with. */
 export const UNATTENDED_INSTRUCTION =
@@ -75,8 +121,13 @@ export async function createTask(
   input: CreateTaskInput,
   opts: CreateTaskRunOptions,
 ): Promise<CreateTaskResult> {
-  const project = databaseService.getProjects().find((p) => p.id === input.projectId);
+  const project = databaseService.getProject(input.projectId);
   if (!project) throw new Error(`Project not found: ${input.projectId}`);
+  if (opts.source !== 'builtin') assertTakesTasks(project.id);
+  if (isOrchestratorProject(project.id)) {
+    const refusal = orchestratorRefusal(input);
+    if (refusal) throw new IpcError(refusal, 'VALIDATION');
+  }
   const { name, linkedItems, contextPrompt } = input;
   const projectDefaults = readTaskDefaults(project.path);
   const extraArgs = input.extraArgs ?? projectDefaults?.extraArgs;
@@ -153,6 +204,7 @@ export async function createTask(
   let task: StoredTask | undefined;
   try {
     task = databaseService.saveTask({
+      id: opts.id,
       projectId: project.id,
       name,
       branch,
@@ -242,6 +294,8 @@ export function updateTask(id: string, patch: TaskPatch): StoredTask {
   if (Object.values(patch).every((value) => value === undefined)) {
     throw new IpcError('Nothing to update', 'VALIDATION');
   }
+  const refusal = isOrchestratorTask(id) ? orchestratorRefusal(patch) : null;
+  if (refusal) throw new IpcError(refusal, 'VALIDATION');
   const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
   if (problem) throw new IpcError(problem, 'VALIDATION');
   databaseService.updateTask(id, patch);
@@ -264,7 +318,7 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   databaseService.setTaskLinkedItems(id, after);
   databaseService.setTaskContextPrompt(id, relinkTaskContext(task.contextPrompt, before, after));
 
-  const project = databaseService.getProjects().find((p) => p.id === task.projectId);
+  const project = databaseService.getProject(task.projectId);
   if (project) {
     const ghIssueNumbers = added.filter((i) => i.provider === 'github').map((i) => i.id);
     const adoItems = added.filter((i): i is LinkedAdoWorkItem => i.provider === 'ado');
@@ -279,6 +333,7 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
 
 /** Put the task's session to sleep (`claude stop`) and archive the row. */
 export async function archiveTask(id: string): Promise<void> {
+  assertNotOrchestrator({ taskId: id });
   // Shells and services would otherwise keep running (and holding ports)
   // for a task nobody sees; restoring starts fresh ones.
   await stopTaskProcesses(id, 'archive');
@@ -306,6 +361,7 @@ export async function restoreTask(id: string): Promise<void> {
 /** Delete the task's worktree (as `options` asks), supervisor session and row.
  *  Branches go only when Dash created them; a missing flag means "keep". */
 export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<void> {
+  assertNotOrchestrator({ taskId: id });
   const task = databaseService.getTask(id);
   if (!task) return;
   const removed = await discardTask(task, {
@@ -324,6 +380,7 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
  * restoring the project brings it back as it was.
  */
 export async function archiveProject(projectId: string): Promise<void> {
+  assertNotOrchestrator({ projectId });
   const live = databaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
   await Promise.all(
     live.map((t) =>
@@ -352,6 +409,7 @@ export function restoreProject(projectId: string): void {
  * a linked worktree of its repository (its git dir isn't the common one).
  */
 export async function adoptSession(projectId: string, jobId: string): Promise<StoredTask> {
+  assertTakesTasks(projectId);
   const row = (await supervisorService.refresh('adopt')).find((r) => r.id === jobId);
   if (!row) throw new IpcError(`Session ${jobId} is no longer listed`, 'NOT_FOUND');
   if (databaseService.getTaskByJobId(jobId)) {
@@ -377,6 +435,7 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
 
 /** Delete a project: each task, archived ones too, through `delete`; then the row. */
 export async function deleteProject(projectId: string, options: DeleteTaskOptions): Promise<void> {
+  assertNotOrchestrator({ projectId });
   for (const task of databaseService.getTasks(projectId)) {
     await deleteTask(task.id, options);
   }
@@ -391,7 +450,7 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
  * each package holds for it. True when the worktree was removed.
  */
 async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Promise<boolean> {
-  const project = databaseService.getProjects().find((p) => p.id === task.projectId);
+  const project = databaseService.getProject(task.projectId);
   // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
   // its debounced re-read must not run in a folder being deleted; forgetting
   // it first also refuses a page's ports hold during the awaits below.

@@ -34,6 +34,8 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
   themeSource: (s) => s.theme,
   // Gates the control API's orchestrator caller.
   orchestratorAccess: (s) => s.orchestratorAccess,
+  // Gates the orchestrator task's control-API calls.
+  orchestratorEnabled: (s) => s.orchestratorEnabled,
   claudeEnvVars: (s) => s.customClaudeEnvVars,
   // Settings → System health, for main's SystemHealthService.
   systemHealth: (s) => ({

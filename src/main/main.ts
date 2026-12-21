@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { realData } from '@main/utils/realData';
+import { isControlSupported } from '@main/utils/controlSupport';
 import { disposeTelemetry, telemetryService } from '@main/services/telemetry';
 import { flushDriftLog, installDriftReporter } from '@main/claudeContract';
 import { databaseService, MigrationRefusedError } from '@main/db';
@@ -31,7 +32,7 @@ import {
 } from '@main/services/session';
 import type { TaskSessionPorts } from '@main/services/session';
 import { disposeUsage, limitNotice, logLimitEvent, usageLimitService } from '@main/services/usage';
-import { setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
+import { ensureOrchestratorTask, setTaskLifecyclePort, taskEvents } from '@main/services/tasks';
 import { appLinkCreatedPrs } from '@main/services/review';
 import {
   disposeProjects,
@@ -145,6 +146,15 @@ const booted = app.whenReady().then(async () => {
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
   });
 
+  // Dash's orchestrator, before IPC answers for it. Not on the installed app's
+  // data (--real-data): an installed Dash older than this build would list its
+  // rows as one more project. Never blocks boot.
+  if (realData() === 'off' && isControlSupported()) {
+    await ensureOrchestratorTask(app.getPath('userData')).catch((err: unknown) =>
+      console.error('[main] The orchestrator failed to set up:', err),
+    );
+  }
+
   // Control API for agents (dashctl). Never blocks boot.
   try {
     const control = await import('@main/control');
@@ -162,6 +172,8 @@ const booted = app.whenReady().then(async () => {
     control: {
       setOrchestratorAccess: async (enabled) =>
         (await import('@main/control')).setOrchestratorAccess(enabled),
+      setOrchestratorEnabled: async (enabled) =>
+        (await import('@main/control')).setOrchestratorEnabled(enabled),
       controlInfo: async () => (await import('@main/control')).controlInfo(),
       // Only a loaded control opens a prompt, so a failed import means a stray answer.
       answerOrchestratorAccess: async (answer) =>
@@ -195,7 +207,7 @@ const booted = app.whenReady().then(async () => {
   activityEvents.on('change', (all) => telemetryService.noteSessions(sessionCounts(all)));
   telemetryService.setUsageSource({
     counts: () => {
-      const open = databaseService.getProjects().filter((p) => !p.archivedAt);
+      const open = databaseService.getListedProjects().filter((p) => !p.archivedAt);
       const openTasks = open.reduce(
         (n, p) => n + databaseService.getTasks(p.id).filter((t) => !t.archivedAt).length,
         0,

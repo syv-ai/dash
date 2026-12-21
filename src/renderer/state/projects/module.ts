@@ -7,6 +7,7 @@ import {
   storage,
   type StoreModule,
 } from '@renderer/platform';
+import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { useSettings } from '@renderer/state/settings';
 import {
   ACTIVE_PROJECT_ID,
@@ -84,14 +85,32 @@ function reportToMemoryLog(): () => void {
 function deselectVanishedTask(): () => void {
   return onSelect(
     useProjects,
-    (s) => [s.tasksByProject, s.activeTaskId, s.projects] as const,
-    ([tasksByProject, activeTaskId, projects]) => {
-      const find = (id: string) => selectTaskById({ tasksByProject }, id);
+    (s) => [s.tasksByProject, s.activeTaskId, s.projects, s.orchestrator] as const,
+    ([tasksByProject, activeTaskId, projects, orchestrator]) => {
+      const find = (id: string) => selectTaskById({ tasksByProject, orchestrator }, id);
       if (shouldDeselectActiveTask(activeTaskId, projects, tasksByProject, find)) {
         useProjects.getState().setActiveTask(null);
       }
     },
     { immediate: true, equals: shallowEqual },
+  );
+}
+
+/**
+ * The orchestrator's project has nothing to show but its task: when the task
+ * is deselected (put to sleep, or its setting turned off), the first listed
+ * project is shown instead of an overview of none.
+ */
+function leaveOrchestratorProject(): () => void {
+  return onSelect(
+    useProjects,
+    (s) => s.activeTaskId,
+    (taskId, prev) => {
+      if (taskId || !prev || !isOrchestratorTask(prev)) return;
+      const { activeProjectId, projects, setActiveProject } = useProjects.getState();
+      if (activeProjectId && isOrchestratorProject(activeProjectId))
+        setActiveProject(projects[0]?.id ?? null);
+    },
   );
 }
 
@@ -129,12 +148,21 @@ export const projectsModule: StoreModule = {
     });
 
     // Main changed a project's tasks (possibly through the control API).
-    // Archived projects keep no task list.
+    // Archived projects keep no task list; the orchestrator's is no list.
     add(
       bus.on('task:changed', ({ projectId }) => {
-        const { projects, loadTasks } = useProjects.getState();
-        if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
+        const { projects, loadTasks, loadOrchestrator } = useProjects.getState();
+        if (isOrchestratorProject(projectId)) void loadOrchestrator();
+        else if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
       }),
+    );
+    // Its setting decides whether the orchestrator is there at all.
+    add(
+      onSelect(
+        useSettings,
+        (s) => s.orchestratorEnabled,
+        () => void useProjects.getState().loadOrchestrator(),
+      ),
     );
     // A task's tokens were recounted: its totals, leaving its Task alone.
     add(bus.on('tokenStats:totals', (update) => useProjects.getState().applyTokenStats(update)));
@@ -143,9 +171,9 @@ export const projectsModule: StoreModule = {
     // A notification click, or the control API's tasks.open: the task may live in another project.
     add(
       bus.on('app:focusTask', ({ taskId, projectId }) => {
-        const { setActiveProject, setActiveTask } = useProjects.getState();
-        if (projectId) setActiveProject(projectId);
-        setActiveTask(taskId);
+        const s = useProjects.getState();
+        const owner = projectId ?? selectTaskById(s, taskId)?.projectId;
+        if (owner) s.selectTask(owner, taskId);
       }),
     );
     // The ports setup wizard moved to a worktree task: show it, in the
@@ -165,6 +193,7 @@ export const projectsModule: StoreModule = {
     add(clearUnseenOnSelect());
     add(pruneRotationOrder());
     add(deselectVanishedTask());
+    add(leaveOrchestratorProject());
     add(prefetchForActiveProject());
     if (import.meta.env.DEV) add(reportToMemoryLog());
 

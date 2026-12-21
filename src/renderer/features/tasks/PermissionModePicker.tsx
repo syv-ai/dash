@@ -30,6 +30,7 @@ export function PermissionModePicker({
   helperText,
   width,
   bypass = null,
+  offersBypass = true,
 }: {
   value: PermissionMode;
   onChange: (mode: PermissionMode) => void;
@@ -38,13 +39,16 @@ export function PermissionModePicker({
   /** Claude Code's word on bypass for the session's folder: Yolo is off, with
    *  why, when it isn't available. Null while unknown. */
   bypass?: BypassAvailability | null;
+  /** False leaves Yolo out: a session that may never take it (the orchestrator). */
+  offersBypass?: boolean;
 }) {
   const offReason = bypassUnavailableReason(bypass);
   // Yolo picked already (a task's setting, a new task's last choice) stays
   // pickable, and the note says why it won't hold.
   const onYolo = value === 'bypassPermissions';
-  const options =
-    offReason && !onYolo
+  const options = !offersBypass
+    ? OPTIONS.filter((o) => o.value !== 'bypassPermissions')
+    : offReason && !onYolo
       ? OPTIONS.map((o) =>
           o.value === 'bypassPermissions' ? { ...o, disabled: true, disabledReason: offReason } : o,
         )

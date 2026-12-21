@@ -60,7 +60,7 @@ export function makeProject(over: Partial<Project> & { id: string }): Project {
 /** Lookup deps over fixed arrays, in the shape scope/registry take. */
 export function fakeLookups(projects: Project[], tasks: StoredTask[]) {
   return {
-    getProjects: () => projects,
+    getListedProjects: () => projects,
     getTask: (id: string) => tasks.find((t) => t.id === id),
   };
 }

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({ watch: vi.fn(), unwatch: vi.fn() }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
-vi.mock('@main/db/DatabaseService', () => ({ databaseService: { getProjects: () => [] } }));
+vi.mock('@main/db/DatabaseService', () => ({ databaseService: { getListedProjects: () => [] } }));
 vi.mock('@main/services/git/WorkingTreeWatcher', () => ({
   workingTreeWatcher: m,
 }));

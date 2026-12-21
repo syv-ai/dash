@@ -5,6 +5,7 @@ import type { LinkOpener } from '@main/utils/linkOpener';
 /** The control API (`control/index.ts`), which ipc may not import; main.ts passes it. */
 export interface ControlPort {
   setOrchestratorAccess(enabled: boolean): Promise<void>;
+  setOrchestratorEnabled(enabled: boolean): Promise<void>;
   controlInfo(): Promise<ControlInfo>;
   /** The person's Allow / Deny for the access prompt `id`. */
   answerOrchestratorAccess(answer: { id: string; allowed: boolean }): Promise<void>;

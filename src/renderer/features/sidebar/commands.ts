@@ -24,6 +24,12 @@ function cycleTask(direction: 1 | -1): void {
   if (next) projects().setActiveTask(next);
 }
 
+/** Dash's orchestrator, selected as any task is. */
+function openOrchestrator(): void {
+  const { orchestrator, selectTask } = projects();
+  if (orchestrator) selectTask(orchestrator.project.id, orchestrator.task.id);
+}
+
 /** Project `index` (0-based) and its first live task. */
 function jumpToProject(index: number): void {
   const { projects: list, tasksByProject, setActiveProject, setActiveTask } = projects();
@@ -56,6 +62,13 @@ export const sidebarCommands: readonly Command[] = [
     category: 'Tasks',
     keys: { darwin: ['Meta+Shift+j'], other: ['Ctrl+Shift+j'] },
     run: () => cycleTask(-1),
+  },
+  {
+    id: 'orchestrator.open',
+    label: 'Open orchestrator',
+    category: 'Tasks',
+    enabled: () => !!projects().orchestrator,
+    run: openOrchestrator,
   },
   {
     id: 'sidebar.showProjects',

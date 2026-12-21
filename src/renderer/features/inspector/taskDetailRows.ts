@@ -5,6 +5,7 @@ import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';
 import { unreadableEnvMessage } from '@shared/taskEnv';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import { agentState, liveModelDiffers, STATE_LABELS, stateLabel } from '@renderer/features/tasks';
 import { tildePath, formatCost, formatTokensPrecise } from '@renderer/lib';
 
@@ -148,7 +149,9 @@ export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections 
   return {
     task: present([
       { label: 'Name', value: task.name },
-      !!input.projectName && { label: 'Project', value: input.projectName },
+      // The orchestrator belongs to no project: its built-in one is none to name.
+      !!input.projectName &&
+        !isOrchestratorTask(task) && { label: 'Project', value: input.projectName },
       input.hasGit && {
         label: 'Kind',
         value: task.useWorktree ? 'Worktree' : 'Main checkout',

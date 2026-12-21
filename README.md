@@ -51,6 +51,10 @@ Every task, Dash access or not, also gets a `dash-feedback` skill (`.claude/skil
 
 The switch's default comes from the project's settings ("Dash access for new tasks"), which is stored as `taskDefaults.dashAccess` in `.dash/config.json`. To set a personal default without changing the shared file, put the same key in `.dash/config.local.json`.
 
+### Dash's orchestrator
+
+Dash has one session that belongs to no project: the **Orchestrator**, at the foot of the sidebar. Its `dashctl` is the orchestrator's and a task's both: it sees every project that isn't archived and their tasks, may run the orchestrator-only commands below, and names any project with `--project`. Its session starts the first time you open it, in a folder of Dash's own (`orchestrator` in Dash's data folder), with its own appended system prompt. It can't be archived or deleted, it keeps Dash access, and it never runs in `bypassPermissions` (Yolo), as its tools reach every project. There is none on Windows, where the control API doesn't run. Turning **Orchestrator** off in **Settings → Claude** takes its row away, puts its session to sleep and cuts its `dashctl` off on its next call; it doesn't depend on **Let other agents control Dash**.
+
 ### An orchestrator outside Dash
 
 In **Settings → Claude → Behavior**, turn on **Let other agents control Dash**. That's all: `dashctl` finds Dash's port and the orchestrator token by itself. Settings shows `dashctl`'s path to run it by; in a Holi vault, the Dash plugin (`syv-ai/holi-plugins`, folder `dash`) puts it on the agent's `PATH`.

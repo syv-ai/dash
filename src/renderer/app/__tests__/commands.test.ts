@@ -12,6 +12,7 @@ import { settingsCommands } from '@renderer/features/settings';
 import { paletteCommands } from '@renderer/features/palette';
 import type { Os } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
 import { shellCommandsModule } from '../commands';
 import { createLayout } from '../layout/layoutStore';
 
@@ -116,6 +117,7 @@ beforeEach(() => {
     tasksByProject: { p1: [task('a'), task('b'), task('c')], p2: [task('d', 'p2')] },
     activeProjectId: 'p1',
     activeTaskId: 'a',
+    orchestrator: null,
     isCreatingTask: false,
   });
   layout = createLayout();
@@ -343,6 +345,26 @@ describe('commands: digit jumps', () => {
     expect(useProjects.getState().activeProjectId).toBe('p2');
     expect(active()).toBe('d');
     expect(run('project.jump.3')).toBe(false);
+  });
+
+  it("project.jump.N to a project with no live task leaves an ordinary task's project for its overview", () => {
+    useProjects.setState({ projects: [project('p1'), project('p2'), project('p3')] });
+    run('project.jump.3');
+    expect(useProjects.getState().activeProjectId).toBe('p3');
+    expect(active()).toBeNull();
+  });
+
+  it('project.jump.N to a project with no live task leaves the orchestrator for its overview', () => {
+    const builtIn = project(ORCHESTRATOR_PROJECT_ID);
+    useProjects.setState({
+      projects: [project('p1'), project('p2'), project('p3')],
+      orchestrator: { project: builtIn, task: task(ORCHESTRATOR_TASK_ID, builtIn.id) },
+      activeProjectId: builtIn.id,
+      activeTaskId: ORCHESTRATOR_TASK_ID,
+    });
+    run('project.jump.3');
+    expect(useProjects.getState().activeProjectId).toBe('p3');
+    expect(active()).toBeNull();
   });
 
   it('⌘⇧ and a digit jump by the physical key, whatever Shift makes of it', () => {

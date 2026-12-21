@@ -22,7 +22,7 @@ const row = (over: Partial<SupervisorSession>): SupervisorSession => ({
 
 describe('foreignSessionsFor', () => {
   it('keeps rows inside the project that no task owns', () => {
-    const owned = taskOwnership({ p: [task({ jobId: 'aaaaaaaa' })] });
+    const owned = taskOwnership([task({ jobId: 'aaaaaaaa' })]);
     const rows = [
       row({ id: 'bbbbbbbb', cwd: '/repo' }),
       row({ id: 'cccccccc', cwd: '/repo/sub' }),
@@ -39,9 +39,10 @@ describe('foreignSessionsFor', () => {
   });
 
   it('drops rows a task owns by job id or by directory', () => {
-    const owned = taskOwnership({
-      p: [task({ jobId: 'aaaaaaaa' }), task({ id: 'u', path: '/repo/.claude/worktrees/u/' })],
-    });
+    const owned = taskOwnership([
+      task({ jobId: 'aaaaaaaa' }),
+      task({ id: 'u', path: '/repo/.claude/worktrees/u/' }),
+    ]);
     const rows = [
       row({ id: 'aaaaaaaa', cwd: '/repo/.claude/worktrees/t' }),
       // Fresh dispatch the renderer has not reloaded yet: same dir, new job id.
@@ -53,9 +54,9 @@ describe('foreignSessionsFor', () => {
   });
 
   it("also treats a task's pre-migration path as owned", () => {
-    const owned = taskOwnership({
-      p: [task({ path: '/repo/.claude/worktrees/t', previousPath: '/worktrees/t' })],
-    });
+    const owned = taskOwnership([
+      task({ path: '/repo/.claude/worktrees/t', previousPath: '/worktrees/t' }),
+    ]);
     const other = { ...project, path: '/' } as Project;
     expect(
       foreignSessionsFor(other, [row({ id: 'hhhhhhhh', cwd: '/worktrees/t' })], owned),

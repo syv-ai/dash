@@ -180,7 +180,7 @@ describe('HookServer with a large body', () => {
     });
     const res = await post('/hook/tool-end', body);
     expect(res.status).toBe(200);
-    expect(calls).toEqual(['activity.setToolEnd']);
+    expect(calls).toEqual(['noteToolEnd', 'activity.setToolEnd']);
   });
 
   /** What the server answers a raw request, read until it closes the connection. */

@@ -33,6 +33,7 @@ import { checkAgentsJson, checkDispatchOutput } from '@main/claudeContract/cliSc
 import { parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
+import { ORCHESTRATOR_FOLDER_NAME } from '@shared/orchestrator';
 
 const plan = fixturePlan('/fx');
 
@@ -66,6 +67,12 @@ describe('fixtureEnv', () => {
   });
 });
 
+describe('fixturePlan', () => {
+  it('seeds the orchestrator in the folder Dash gives it', () => {
+    expect(plan.orchestrator.path).toBe(join(plan.userData, ORCHESTRATOR_FOLDER_NAME));
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('claudeStub', () => {
   let dir: string;
   let stub: string;
@@ -85,10 +92,15 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
     expect(version && min && compareClaudeVersions(version, min)).toBeGreaterThanOrEqual(0);
   });
 
-  it("lists each task's job as Dash parses `agents --json`", () => {
-    const tasks = fixturePlan("/it's here").tasks;
+  it("lists each task's job, the orchestrator's last, as Dash parses `agents --json`", () => {
+    const { tasks, orchestrator } = fixturePlan("/it's here");
     expect(parseAgentsJson(run('agents', '--json'))).toMatchObject(
-      tasks.map((t) => ({ id: t.jobId, sessionId: t.sessionId, cwd: t.path, kind: 'background' })),
+      [...tasks, orchestrator].map((t) => ({
+        id: t.jobId,
+        sessionId: t.sessionId,
+        cwd: t.path,
+        kind: 'background',
+      })),
     );
   });
 
@@ -120,7 +132,8 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
       const listing = run('agents', '--json', '--all');
       expect(checkAgentsJson(listing)).toEqual([]);
       const rows = parseAgentsJson(listing);
-      expect(rows).toHaveLength(fixturePlan("/it's here").tasks.length + 1);
+      const { tasks, orchestrator } = fixturePlan("/it's here");
+      expect(rows).toHaveLength([...tasks, orchestrator].length + 1);
       const row = rows.find((r) => r.id === jobId);
       expect(row).toMatchObject({ name: 'Fix "the" \\ bughere', cwd, kind: 'background' });
       expect(row?.sessionId).toMatch(/^[0-9a-f-]{36}$/);

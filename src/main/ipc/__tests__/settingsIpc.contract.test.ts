@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   setSyncShellEnv: vi.fn(),
   setDefaultEffort: vi.fn(),
   setOrchestratorAccess: vi.fn(),
+  setOrchestratorEnabled: vi.fn(),
   healthConfigure: vi.fn(),
   setLinkSettings: vi.fn(),
 }));
@@ -69,6 +70,7 @@ const services = () => [
   m.setSyncShellEnv,
   m.setDefaultEffort,
   m.setOrchestratorAccess,
+  m.setOrchestratorEnabled,
   m.healthConfigure,
   m.setLinkSettings,
 ];
@@ -76,7 +78,10 @@ const services = () => [
 beforeAll(() => {
   // The ports main.ts passes: the control API and the link opener.
   registerSettingsIpc({
-    control: { setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled) },
+    control: {
+      setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
+      setOrchestratorEnabled: async (enabled) => m.setOrchestratorEnabled(enabled),
+    },
     links: { setSettings: m.setLinkSettings },
   });
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
@@ -102,6 +107,7 @@ const KEYS = [
   ['stopSessionsOnQuit', false, () => m.setStopSessionsOnQuit, [false], 'true'],
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
+  ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],
   ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
   ['links', links, () => m.setLinkSettings, [links], ['foo']],
 ] as const;

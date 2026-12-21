@@ -54,7 +54,7 @@ const patches: Array<[string, unknown]> = [];
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
-    getProjects: () => [],
+    getListedProjects: () => [],
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,

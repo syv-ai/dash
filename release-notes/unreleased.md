@@ -18,3 +18,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Azure DevOps:** A PR whose checks can't be read says so on its badge and in Fix CI, rather than showing none.
 - **Pull requests:** A PR a task opens on another branch or worktree shows with the task; unlink it in Details.
 - **Tasks:** `dashctl tasks create` and `tasks link` take `--issue <url>` on a GitHub Enterprise project too.
+- **Orchestrator:** A session at the sidebar's foot sees and steers every task; turn it off in Settings → Claude.
+- **Projects:** Opening another project no longer leaves the task you were in on screen; its overview shows.

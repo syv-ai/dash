@@ -71,7 +71,8 @@ beforeEach(() => {
   transcripts = {};
   inboxes = new Map();
   deps = {
-    getProjects: vi.fn(() => projects),
+    getListedProjects: vi.fn(() => projects),
+    getProject: vi.fn((id: string) => projects.find((p) => p.id === id)),
     getTask: vi.fn((id: string) => tasks.find((t) => t.id === id)),
     getTasks: vi.fn((projectId: string) => tasks.filter((t) => t.projectId === projectId)),
     getActivity: vi.fn(() => activity),

@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import type { Task } from '@shared/types';
+import { isOrchestratorTask } from '@shared/orchestrator';
 import {
   Dialog,
   DialogBody,
@@ -50,7 +51,10 @@ export function TaskSettingsModal({
   const branch = useTaskBranch(task);
   const controlSupported = useControlInfo()?.supported ?? false;
   const sessionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode);
-  const bypass = useBypassAvailability(task.path);
+  // Dash's own task keeps Dash access and protection on and never skips
+  // permission prompts, whoever asks: no control offers otherwise.
+  const builtin = isOrchestratorTask(task);
+  const bypass = useBypassAvailability(builtin ? undefined : task.path);
   // A saved change (or one made elsewhere) replaces the draft.
   const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
   const [addDirs, setAddDirs] = useDraft(task.addDirs);
@@ -97,6 +101,7 @@ export function TaskSettingsModal({
             onChange={(to) => onSessionSettingChange({ setting: 'permissionMode', to })}
             helperText={sessionModeNote(task.permissionMode, sessionMode)}
             bypass={bypass}
+            offersBypass={!builtin}
           />
           <ModelPicker
             value={task.model}
@@ -107,7 +112,7 @@ export function TaskSettingsModal({
             value={task.effort}
             onChange={(to) => onSessionSettingChange({ setting: 'effort', to })}
           />
-          {controlSupported && (
+          {controlSupported && !builtin && (
             <SwitchField
               label="Dash access"
               hint="The agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds a dash skill to the checkout (.claude/skills/dash, kept out of git) that explains dashctl."
@@ -115,12 +120,14 @@ export function TaskSettingsModal({
               onCheckedChange={(to) => onSessionSettingChange({ setting: 'dashAccess', to })}
             />
           )}
-          <SwitchField
-            label="Protected"
-            hint={PROTECTED_HINT}
-            checked={isProtected}
-            onCheckedChange={(to) => void handleProtected(to)}
-          />
+          {!builtin && (
+            <SwitchField
+              label="Protected"
+              hint={PROTECTED_HINT}
+              checked={isProtected}
+              onCheckedChange={(to) => void handleProtected(to)}
+            />
+          )}
           <SwitchField
             label="Deny instead of prompting"
             hint="A tool call that would wait on a permission prompt is denied, and the turn goes on: for a session nobody watches. Needs Claude Code 2.1.319 or later."

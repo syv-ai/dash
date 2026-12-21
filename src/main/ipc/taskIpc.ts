@@ -4,6 +4,8 @@ import { knownTask } from './known';
 import { archiveTask, createTask, deleteTask, restoreTask, updateTask } from '@main/services/tasks';
 import { databaseService } from '@main/db';
 import { messageAddresses, sessionsLastActiveMs } from '@main/services/claude';
+import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+import { isControlSupported } from '@main/utils/controlSupport';
 
 /** A project's tasks from the task dialog and sidebar; taskLifecycle does the lifecycle. */
 export function registerTaskIpc(): void {
@@ -23,5 +25,12 @@ export function registerTaskIpc(): void {
       sessionsLastActiveMs(ids.flatMap((id) => databaseService.getTask(id) ?? [])),
     // Read at the moment of copying: the socket changes whenever the session restarts.
     'task:messageAddresses': (_event, id) => messageAddresses(knownTask(id).jobId),
+    'task:orchestrator': () => {
+      // Rows an earlier run left on a platform without the control API stay, unserved.
+      if (!isControlSupported()) return null;
+      const project = databaseService.getProject(ORCHESTRATOR_PROJECT_ID);
+      const task = databaseService.getTask(ORCHESTRATOR_TASK_ID);
+      return project && task ? { project, task } : null;
+    },
   });
 }

@@ -20,6 +20,8 @@ import type { TaskPort, PortSource } from '@shared/ports';
 import { isPermissionMode, TASK_MODELS } from '@shared/types';
 import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
+import { isOrchestratorProject, ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
+import { projectAtPath } from '@main/utils/projectPaths';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
 import {
@@ -186,15 +188,51 @@ export class DatabaseService {
 
   // ── Projects ─────────────────────────────────────────────
 
-  getProjects(): Project[] {
+  /**
+   * The projects the person added, archived ones too: every project but the
+   * orchestrator's built-in one, which is left out here so that no list shows
+   * it, no git or ports watcher follows its folder, no count includes it and adding a
+   * project by path never finds it. A by-id or by-path read (`getProject`,
+   * `getProjectAt`) still finds it.
+   */
+  getListedProjects(): Project[] {
     const db = getDb();
-    const rows = db.select().from(projects).all();
+    const rows = db.select().from(projects).where(ne(projects.id, ORCHESTRATOR_PROJECT_ID)).all();
     return rows.map(mapProject);
   }
 
-  /** Add a project, or update one by `id`: a field left out keeps what is stored (or its
-   *  default on add), and a `null` clears it. */
+  /**
+   * Every project, the built-in one too: for what follows each folder Claude
+   * Code keeps memory for, the orchestrator's included. No list reads it.
+   */
+  getAllProjects(): Project[] {
+    return getDb().select().from(projects).all().map(mapProject);
+  }
+
+  /** Any project by id, the built-in one too. */
+  getProject(id: string): Project | undefined {
+    const row = getDb().select().from(projects).where(eq(projects.id, id)).get();
+    return row ? mapProject(row) : undefined;
+  }
+
+  /** The project whose folder is exactly `path`, the built-in one too. */
+  getProjectAt(path: string): Project | undefined {
+    const row = getDb().select().from(projects).where(eq(projects.path, path)).get();
+    return row ? mapProject(row) : undefined;
+  }
+
+  /**
+   * Add a project, or update one by `id`: a field left out keeps what is
+   * stored (or its default on add), and a `null` clears it. Refuses one in
+   * the orchestrator's folder, which is Dash's own.
+   */
   saveProject(data: Partial<Project> & { name: string; path: string }): Project {
+    const builtIn = isOrchestratorProject(data.id ?? '')
+      ? undefined
+      : this.getProject(ORCHESTRATOR_PROJECT_ID);
+    if (builtIn && projectAtPath([builtIn], data.path, () => null)) {
+      throw new IpcError(`${data.path} is Dash's own folder, not one for a project`, 'VALIDATION');
+    }
     const db = getDb();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
@@ -230,8 +268,8 @@ export class DatabaseService {
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.
-    this.watches.syncMemoryWatches(this.getProjects());
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getAllProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
     return mapProject(rows[0]!);
   }
 
@@ -245,8 +283,8 @@ export class DatabaseService {
       this.unreadableEnv.delete(row.id);
     }
     db.delete(projects).where(eq(projects.id, id)).run();
-    this.watches.syncMemoryWatches(this.getProjects());
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getAllProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   setProjectArchived(id: string, archived: boolean): void {
@@ -256,7 +294,7 @@ export class DatabaseService {
       .set({ archivedAt: archived ? now : null, updatedAt: now })
       .where(eq(projects.id, id))
       .run();
-    this.watches.syncGitPresenceWatches(this.getProjects());
+    this.watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   /** When the project's memory was last seen (epoch ms); null for an unknown project. */
@@ -420,6 +458,21 @@ export class DatabaseService {
 
     const rows = db.select().from(tasks).where(eq(tasks.id, id)).all();
     return mapTask(rows[0]!, this.unreadableEnv);
+  }
+
+  /**
+   * Point a task at the folder its old one moved to (Dash's own folder, once
+   * its data folder moved). The old one becomes `previousPath`, where its
+   * session's job and transcripts are still found.
+   */
+  moveTaskFolder(id: string, folder: string): void {
+    const task = this.getTask(id);
+    if (!task || task.path === folder) return;
+    getDb()
+      .update(tasks)
+      .set({ path: folder, previousPath: task.path, updatedAt: new Date().toISOString() })
+      .where(eq(tasks.id, id))
+      .run();
   }
 
   getTask(id: string): StoredTask | undefined {

@@ -49,6 +49,17 @@ export function stateReason(state: AgentState, info: ActivityInfo | undefined): 
   return undefined;
 }
 
+/** A task's row, its project aside: its state, and why it stopped if it did. */
+export function taskStateRow(
+  task: Task,
+  info: ActivityInfo | undefined,
+  unseen: boolean,
+): TaskStateRow {
+  const state = agentState(info, unseen);
+  const reason = stateReason(state, info);
+  return reason ? { task, state, reason } : { task, state };
+}
+
 /**
  * Every non-archived task across projects, in the Projects view's order: the
  * projects as listed, each one's tasks as it orders them, then the tasks of a
@@ -68,14 +79,9 @@ export function listTaskRows(
     .flatMap((id) => tasksByProject[id] ?? [])
     .filter((t) => !t.archivedAt)
     .map((task): TaskStateRow => {
-      const info = activity[task.id];
-      const state = agentState(info, unseen.has(task.id));
-      const row: TaskStateRow = { task, state };
-      const reason = stateReason(state, info);
-      if (reason) row.reason = reason;
+      const row = taskStateRow(task, activity[task.id], unseen.has(task.id));
       const projectName = projectNames.get(task.projectId);
-      if (projectName) row.projectName = projectName;
-      return row;
+      return projectName ? { ...row, projectName } : row;
     });
 }
 

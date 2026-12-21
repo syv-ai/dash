@@ -45,6 +45,7 @@ export function MemoryPane({
   projectId,
   projectPath,
   memory,
+  emptyHint,
   instructions,
   activePath,
   onOpenFile,
@@ -59,6 +60,8 @@ export function MemoryPane({
   projectId: string;
   projectPath: string;
   memory: ProjectMemory;
+  /** What the pane says when the folder holds no memory yet (`memoryScope`). */
+  emptyHint: string;
   /** The repo's CLAUDE.md files, as the editor opens them. */
   instructions: readonly string[];
   /** The file the editor shows, to mark its row. */
@@ -216,7 +219,7 @@ export function MemoryPane({
             <EmptyState
               illustration={Brain}
               title="No memories yet"
-              description="Claude writes memories here as it learns about the project."
+              description={emptyHint}
               className="flex-none"
             />
           ) : (

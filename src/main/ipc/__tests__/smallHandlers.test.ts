@@ -31,7 +31,7 @@ const m = vi.hoisted(() => {
     },
     db: {
       getTask: fn(),
-      getProjects: fn(),
+      getProject: fn(),
     },
     claude: {
       scratchpadWatcher: { read: fn(), watch: fn(), unwatch: fn() },
@@ -173,7 +173,7 @@ describe('what the handlers make of their arguments', () => {
   });
 
   it('ado:checkConfigured asks az afresh only when told to', async () => {
-    m.db.getProjects.mockReturnValue([{ id: 'p1', gitRemote: 'https://dev.azure.com/o/p/_git/r' }]);
+    m.db.getProject.mockReturnValue({ id: 'p1', gitRemote: 'https://dev.azure.com/o/p/_git/r' });
     m.connections.getAdoAccess.mockReturnValue({ auth: { kind: 'az' } });
     m.ado.hasAdoCredential.mockResolvedValue(true);
     expect(await invoke('ado:checkConfigured', 'p1')).toEqual(ok(true));
@@ -194,7 +194,7 @@ describe('what the handlers make of their arguments', () => {
   });
 
   it("ado:searchWorkItems searches with the project's access, and refuses one with none", async () => {
-    m.db.getProjects.mockReturnValue([]);
+    m.db.getProject.mockReturnValue(undefined);
     const access = { auth: { kind: 'pat' } };
     m.connections.getAdoAccess.mockReturnValue(access);
     m.ado.searchAdoWorkItems.mockResolvedValue([row]);

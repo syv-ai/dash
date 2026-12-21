@@ -14,6 +14,7 @@ import type {
 import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
   confirm,
   createGeneration,
@@ -48,6 +49,10 @@ export interface ProjectsState {
   /** Each task's token totals by task id, kept off its Task so a recompute
    *  re-renders only the views that show them. */
   tokenTotals: Record<string, TaskTokenTotals>;
+  /** Dash's orchestrator and its built-in project, while its setting is on.
+   *  No list holds either; the lookups by id and path find them, so a
+   *  selection of it works as any task's. */
+  orchestrator: Orchestrator<Task> | null;
   activeProjectId: string | null;
   activeTaskId: string | null;
   isCreatingTask: boolean;
@@ -86,6 +91,7 @@ const PROJECT_ORDER: StorageKey<string[]> = {
 };
 
 export interface ProjectsActions {
+  /** Select the project; an active task of another project is deselected with it. */
   setActiveProject: (id: string | null) => void;
   setActiveTask: (id: string | null) => void;
   /** A person picked this task: select it and its project, and bring it back
@@ -96,6 +102,8 @@ export interface ProjectsActions {
   loadProjects: () => Promise<void>;
   /** Latest wins per project, likewise. */
   loadTasks: (projectId: string) => Promise<void>;
+  /** Latest wins, likewise; lands none while its setting is off. */
+  loadOrchestrator: () => Promise<void>;
   /** A project the wizard just created: list it, select it and flag it for the sidebar's scroll. */
   openCreatedProject: (projectId: string) => Promise<void>;
   /** A task's token totals changed (main's push): update its entry, only on a change. */
@@ -196,6 +204,7 @@ function landingLoads(
 }
 const loadProjectList = landingLoads((_list, token) => landProjects(token));
 const loadProjectTasks = landingLoads(landTasks);
+const loadOrchestratorRows = landingLoads((_rows, token) => landOrchestrator(token));
 
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
 async function fetchProjectTasks(projectId: string): Promise<Task[]> {
@@ -275,9 +284,32 @@ function applyProjectOrder(projectList: Project[]): Project[] {
 
 export type ProjectsStore = ProjectsState & ProjectsActions;
 
-/** Fetch the project list and apply it, unless a later loadProjects call began meanwhile. */
+/** A move between the person's own projects: the orchestrator's is none. */
+function trackProjectSwitch(prev: string | null, id: string | null) {
+  if (id && prev && id !== prev && !isOrchestratorProject(id) && !isOrchestratorProject(prev))
+    track('project_switched');
+}
+
+/** Fetch the orchestrator's rows and apply them, unless a later load began meanwhile. */
+async function landOrchestrator(token: Token): Promise<void> {
+  const resp = await ipc().invoke('task:orchestrator');
+  if (!token.current || !resp.success) return;
+  const rows = useSettings.getState().orchestratorEnabled ? resp.data : null;
+  // Known gone here, where deselectVanishedTask can't tell an empty project
+  // list from one not loaded yet.
+  const { activeTaskId, setActiveTask } = useProjects.getState();
+  if (!rows && activeTaskId && isOrchestratorTask(activeTaskId)) setActiveTask(null);
+  useProjects.setState((s) => {
+    if (!rows) return { orchestrator: null };
+    const { tasks, tokenTotals } = splitTokenTotals([rows.task], s.tokenTotals, []);
+    return { orchestrator: { project: rows.project, task: tasks[0]! }, tokenTotals };
+  });
+}
+
+/** Fetch the project list and apply it, unless a later loadProjects call began
+ *  meanwhile. The orchestrator lands first, so a selection of it is kept. */
 async function landProjects(token: Token): Promise<void> {
-  const resp = await ipc().invoke('project:list');
+  const [resp] = await Promise.all([ipc().invoke('project:list'), loadOrchestratorRows('rows')]);
   if (!token.current || !resp.success) return;
   const all = resp.data;
   const projects = all.filter((p) => !p.archivedAt);
@@ -294,6 +326,7 @@ async function landProjects(token: Token): Promise<void> {
     // Their totals too, and any a push brought for a task never loaded:
     // loadTasks reads them afresh from main.
     const kept = new Set(Object.values(tasksByProject).flatMap((list) => list.map((t) => t.id)));
+    if (s.orchestrator) kept.add(s.orchestrator.task.id);
     const tokenTotals = Object.fromEntries(
       Object.entries(s.tokenTotals).filter(([id]) => kept.has(id)),
     );
@@ -309,9 +342,9 @@ async function landProjects(token: Token): Promise<void> {
     };
   });
   if (projects.length > 0) {
-    const prev = useProjects.getState().activeProjectId;
-    if (!prev || !projects.some((p) => p.id === prev)) {
-      useProjects.getState().setActiveProject(projects[0]!.id);
+    const s = useProjects.getState();
+    if (!s.activeProjectId || !selectProjectById(s, s.activeProjectId)) {
+      s.setActiveProject(projects[0]!.id);
     }
   }
 }
@@ -343,6 +376,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   archivedProjects: [],
   tasksByProject: {},
   tokenTotals: {},
+  orchestrator: null,
   // The stored selection comes in with `projectsModule`, not on import.
   activeProjectId: null,
   activeTaskId: null,
@@ -351,24 +385,38 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   justCreatedProjectId: null,
 
   setActiveProject: (id) => {
-    const prev = get().activeProjectId;
+    const s = get();
+    const prev = s.activeProjectId;
+    // The active task belongs to the active project: a switch leaves another
+    // project's task, in the same write, so nothing shows a task under a
+    // project not its own. A task not loaded yet (a restored selection) stays
+    // until the lists can tell (deselectVanishedTask).
+    const owner = s.activeTaskId ? selectTaskById(s, s.activeTaskId)?.projectId : undefined;
+    const leavesTask = owner !== undefined && owner !== id;
     persistActive(ACTIVE_PROJECT_ID, id);
-    set({ activeProjectId: id });
-    if (id && prev && id !== prev) track('project_switched');
+    if (leavesTask) persistActive(ACTIVE_TASK_ID, null);
+    set(leavesTask ? { activeProjectId: id, activeTaskId: null } : { activeProjectId: id });
+    trackProjectSwitch(prev, id);
   },
   setActiveTask: (id) => {
     persistActive(ACTIVE_TASK_ID, id);
     set({ activeTaskId: id });
   },
   selectTask: (projectId, taskId) => {
-    get().setActiveProject(projectId);
-    get().setActiveTask(taskId);
+    const from = get().activeProjectId;
+    persistActive(ACTIVE_PROJECT_ID, projectId);
+    persistActive(ACTIVE_TASK_ID, taskId);
+    // One write: a rule that follows the selection never sees the project
+    // without its task.
+    set({ activeProjectId: projectId, activeTaskId: taskId });
+    trackProjectSwitch(from, projectId);
     useSettings.getState().setRotationExclusions((prev) => withoutTask(prev, taskId));
   },
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
 
   loadProjects: () => loadProjectList('projects'),
   loadTasks: (projectId) => loadProjectTasks(projectId),
+  loadOrchestrator: () => loadOrchestratorRows('rows'),
   reorderProjects: (reordered) => {
     set({ projects: reordered });
     storage.set(
@@ -566,8 +614,16 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
 }));
 
 // ── Selectors ───────────────────────────────────────────────
+type ProjectLookupState = Pick<ProjectsState, 'projects' | 'orchestrator'>;
+
+/** A listed project by id, or the orchestrator's, which no list holds; the
+ *  stored object: no useShallow. */
+export const selectProjectById = (s: ProjectLookupState, id: string): Project | undefined =>
+  s.projects.find((p) => p.id === id) ??
+  (s.orchestrator?.project.id === id ? s.orchestrator.project : undefined);
+
 export const selectActiveProject = (s: ProjectsState): Project | null =>
-  s.projects.find((p) => p.id === s.activeProjectId) ?? null;
+  (s.activeProjectId && selectProjectById(s, s.activeProjectId)) || null;
 
 /**
  * Whether the project is a git checkout (main keeps `isGitRepo` in step with
@@ -575,21 +631,32 @@ export const selectActiveProject = (s: ProjectsState): Project | null =>
  * A project not (yet) loaded counts as git.
  */
 export const selectProjectHasGit = (
-  s: Pick<ProjectsState, 'projects'>,
+  s: ProjectLookupState,
   projectId: string | null | undefined,
-): boolean => s.projects.find((p) => p.id === projectId)?.isGitRepo ?? true;
+): boolean => (projectId ? selectProjectById(s, projectId)?.isGitRepo : undefined) ?? true;
 
-type TaskLookupState = Pick<ProjectsState, 'tasksByProject'>;
+type TaskLookupState = Pick<ProjectsState, 'tasksByProject' | 'orchestrator'>;
+type TaskListState = Pick<ProjectsState, 'tasksByProject'>;
 
+/** A listed project's task, else the orchestrator's, which no list holds. */
 function findTask(s: TaskLookupState, match: (t: Task) => boolean): Task | undefined {
   for (const tasks of Object.values(s.tasksByProject)) {
     const found = tasks.find(match);
     if (found) return found;
   }
-  return undefined;
+  const own = s.orchestrator?.task;
+  return own && match(own) ? own : undefined;
 }
 
-/** The task with this id, in any project (archived included); the stored object: no useShallow. */
+/** Every task: each listed project's (archived included) and the
+ *  orchestrator's; a fresh array: read it with useShallow. */
+export const selectAllTasks = (s: TaskLookupState): Task[] => {
+  const listed = Object.values(s.tasksByProject).flat();
+  return s.orchestrator ? [...listed, s.orchestrator.task] : listed;
+};
+
+/** The task with this id, in any project (archived included) or the
+ *  orchestrator's; the stored object: no useShallow. */
 export const selectTaskById = (s: TaskLookupState, id: string): Task | undefined =>
   findTask(s, (t) => t.id === id);
 
@@ -617,12 +684,12 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
   s.activeTaskId ? (selectTaskById(s, s.activeTaskId) ?? null) : null;
 
 /** A project's live tasks, in their order; a fresh array: read it with useShallow. */
-export const selectLiveTasks = (s: TaskLookupState, projectId: string | null | undefined): Task[] =>
+export const selectLiveTasks = (s: TaskListState, projectId: string | null | undefined): Task[] =>
   (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
 
 /** A project's archived tasks; a fresh array: read it with useShallow. */
 export const selectArchivedTasks = (
-  s: TaskLookupState,
+  s: TaskListState,
   projectId: string | null | undefined,
 ): Task[] => (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => t.archivedAt);
 
