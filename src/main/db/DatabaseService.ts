@@ -184,7 +184,7 @@ export class DatabaseService {
   /**
    * Open the database and migrate it; `watches` follow the project list from here on.
    * With `shared`, the database is another build's too: `guardSharedMigration`
-   * goes first.
+   * goes first. A start either stops leaves the database closed.
    */
   initialize({
     watches,
@@ -193,11 +193,16 @@ export class DatabaseService {
   }: MigrationPorts & { watches: ProjectWatchPort; shared?: SharedMigration }): void {
     if (this.connection) return;
     const raw = (this.deps.open ?? openAppDatabase)();
-    // Held before the guard and the migrations run: a start they stop leaves the
-    // connection with its owner, for `close`, not open and out of reach.
+    try {
+      if (shared) guardSharedMigration(raw, shared, migration);
+      runMigrations(migration, raw);
+    } catch (err) {
+      // Closed before the failure is reported: an open handle keeps Windows
+      // from replacing or removing the file, and SQLite from folding its WAL back in.
+      raw.close();
+      throw err;
+    }
     this.connection = { raw, db: drizzle(raw, { schema }), watches };
-    if (shared) guardSharedMigration(raw, shared, migration);
-    runMigrations(migration, raw);
   }
 
   /** The open connection, for the repos that keep their own tables. */
@@ -205,8 +210,8 @@ export class DatabaseService {
     return this.opened().raw;
   }
 
-  /** Close the connection and forget what this run learned. For the end of a run: a repo
-   *  built over this connection keeps it, so nothing reads through one after a reopen. */
+  /** Close the connection and forget what this run learned. Quit leaves it to the process's
+   *  exit; a repo built over this connection keeps it, so nothing reads through one after a reopen. */
   close(): void {
     if (!this.connection) return;
     this.connection.raw.close();

@@ -60,13 +60,16 @@ describe('DatabaseService.initialize on a shared database', () => {
     expect(backups()).toEqual([]);
   });
 
-  it('refuses to migrate an older database, naming what would change, and leaves it as it was', () => {
+  it('refuses to migrate an older database, naming what would change, and leaves it as it was, closed', () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
     expect(refusal('refuse')).toMatchObject({
       name: 'MigrationRefusedError',
       changes: ['table diff_editor_comments (changed)'],
     });
+    expect(raw.open).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'app.db-wal'))).toBe(false);
+    raw = new Database(path.join(dir, 'app.db'));
     expect(columns(raw, 'diff_editor_comments')).not.toContain('revision');
   });
 

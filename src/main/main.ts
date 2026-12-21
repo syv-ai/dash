@@ -280,7 +280,9 @@ app.on('activate', () => {
 
 /**
  * What quit disposes, in order: the hook server stops before the PTYs die, and
- * telemetry goes last, to send what the others reported.
+ * telemetry goes last, to send what the others reported. Nothing closes the
+ * database: the process's exit closes it and folds the WAL in, and a close
+ * before that would refuse a task start still landing in the exit window.
  */
 const QUIT_STEPS: readonly (readonly [name: string, run: () => unknown])[] = [
   ['appUpdate', disposeAppUpdate],
