@@ -51,7 +51,10 @@ export function TaskSettingsModal({
   const branch = useTaskBranch(task);
   const controlSupported = useControlInfo()?.supported ?? false;
   const sessionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode);
-  const bypass = useBypassAvailability(task.path);
+  // Dash's own task keeps Dash access and protection on and never skips
+  // permission prompts, whoever asks: no control offers otherwise.
+  const builtin = isOrchestratorTask(task);
+  const bypass = useBypassAvailability(builtin ? undefined : task.path);
   // A saved change (or one made elsewhere) replaces the draft.
   const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
   const [addDirs, setAddDirs] = useDraft(task.addDirs);
@@ -59,8 +62,6 @@ export function TaskSettingsModal({
   // Saved on its own (no restart), so the switch follows the save, not the
   // task it was opened with.
   const [isProtected, setIsProtected] = useDraft(task.protected);
-  // Dash's own task keeps both on, whoever asks: no switch to turn them off.
-  const builtin = isOrchestratorTask(task);
   async function handleProtected(to: boolean) {
     setIsProtected(to);
     const saved = await useProjects.getState().setProtected(task, to);
@@ -100,6 +101,7 @@ export function TaskSettingsModal({
             onChange={(to) => onSessionSettingChange({ setting: 'permissionMode', to })}
             helperText={sessionModeNote(task.permissionMode, sessionMode)}
             bypass={bypass}
+            offersBypass={!builtin}
           />
           <ModelPicker
             value={task.model}

@@ -125,13 +125,14 @@ export function TaskMenuItems({
   const setFavorite = useProjects((s) => s.setFavorite);
   const archiving = useProjects((s) => !!s.archivingTaskIds[taskId]);
   const activityState = useRuntime((s) => s.taskActivity[taskId]?.state);
+  // Dash's own task: no list to favour it in, it can't be archived or
+  // deleted, and it never skips permission prompts.
+  const builtin = isOrchestratorTask(taskId);
   // Read as the menu opens. While unknown, or when a setting turns it off,
   // the item stays out: Task settings shows it off with the reason.
-  const bypass = useBypassAvailability(task?.path);
+  const bypass = useBypassAvailability(builtin ? undefined : task?.path);
   const canSwitchToYolo =
     !!task && task.permissionMode !== 'bypassPermissions' && !!bypass?.available;
-  // Dash's own task: no list to favour it in, and it can't be archived or deleted.
-  const builtin = isOrchestratorTask(taskId);
   return (
     <>
       {task && !builtin && (
