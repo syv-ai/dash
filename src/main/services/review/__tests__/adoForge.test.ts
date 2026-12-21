@@ -106,6 +106,38 @@ describe('the ADO forge', () => {
     });
   });
 
+  describe('with checks only partly readable', () => {
+    const lint: PrCheck = { name: 'ci/lint', state: 'failing', url: 'https://ci' };
+    /** A checks read whose evaluations fail with `status` while its statuses list a failing lint. */
+    const partly = (status = 500) => {
+      const { d } = deps({
+        pullrequests: { value: [listed()] },
+        '/iterations': {
+          value: [
+            { id: 1, sourceRefCommit: { commitId: 'h' }, commonRefCommit: { commitId: 'b' } },
+          ],
+        },
+      });
+      d.checks = async (_ado, _n, _project, read) => {
+        if (read === 'whole')
+          throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
+        return [lint];
+      };
+      return makeAdoProvider(d);
+    };
+
+    it("shows what could be read in a PR's details and its list row", async () => {
+      expect((await partly().details(ctx, 7)).checks).toEqual([lint]);
+      expect((await partly().list(ctx))[0]?.ci).toBe('failing');
+    });
+
+    it("fails the branch's listing and Fix CI, Fix CI as UNAUTHORIZED on a refused PAT", async () => {
+      await expect(partly().prsFrom(ctx, 'feature/x')).rejects.toMatchObject({ code: 'REMOTE' });
+      await expect(partly().failedChecks(ctx, 7)).rejects.toMatchObject({ code: 'REMOTE' });
+      await expect(partly(401).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
+    });
+  });
+
   it('says a refused PAT is UNAUTHORIZED on every listing, and any other refusal REMOTE', async () => {
     const failing = (status: number, contentType: string | null = 'application/json') => {
       const { d } = deps({});

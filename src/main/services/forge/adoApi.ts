@@ -257,14 +257,24 @@ function evaluationsRefused(err: unknown): boolean {
   );
 }
 
+/**
+ * What a checks read answers when part of it fails.
+ * - `whole`: it fails, but for the evaluations alone refused (`evaluationsRefused`), since a
+ *   part left out could be the failing check. For a branch's PR listing, which keeps its last
+ *   state when it fails, and Fix CI, which then says it couldn't fetch them.
+ * - `partial`: what could be read, a failed part left out. For a PR's details and a list row,
+ *   which have no last state to fall back on.
+ */
+export type AdoChecksRead = 'whole' | 'partial';
+
 /** A PR's checks (see adoChecks) from its policy evaluations (with the project id) and
- *  statuses. Any other failure of either read fails it, since a part left out could be the
- *  failing check; the evaluations alone refused (`evaluationsRefused`) count as none. */
+ *  statuses, read as `read` says. */
 export async function getAdoPullRequestChecks(
   config: AdoAccess,
   repositoryName: string,
   prId: number,
   projectId: string | undefined,
+  read: AdoChecksRead,
 ): Promise<PrCheck[]> {
   const [evaluations, statuses] = await Promise.allSettled([
     projectId
@@ -282,9 +292,11 @@ export async function getAdoPullRequestChecks(
       `${adoProjectSegment(config)}/_apis/git/repositories/${encodeURIComponent(repositoryName)}/pullRequests/${prId}/statuses`,
     ),
   ]);
-  if (statuses.status === 'rejected') throw statuses.reason;
-  if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
-    throw evaluations.reason;
+  if (read === 'whole') {
+    if (statuses.status === 'rejected') throw statuses.reason;
+    if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
+      throw evaluations.reason;
+    }
   }
   const values = (r: PromiseSettledResult<unknown>): unknown =>
     r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
