@@ -1,7 +1,9 @@
 // Dash's orchestrator, in the app and through the control API. In the app: its
 // row sits at the app sidebar's foot, below the project tree and above the icon
-// buttons (on the rail, its orb above them); a click shows its header, with no
-// project crumb and no Archive or Delete, and its terminal; it is in neither the
+// buttons (on the rail, its orb above them); a click from a project's overview
+// selects it with its own project and shows its header, with no project crumb,
+// and its terminal; its More menu offers no Archive, Delete or Yolo, Task
+// settings no Yolo, and its Memories shows its memory pane; it is in neither the
 // project tree, the Tasks list nor the palette's tasks; a reload keeps it
 // selected; its setting off takes the row away and deselects it. Through the
 // control API, as its session's dashctl calls it: it lists every fixture project
@@ -14,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { listedTasks, select } from './nav.mjs';
+import { openTaskSettings } from './taskSettings.mjs';
 
 /** Main's own modules, as the fixture compiled them (after this module loads). */
 const { requireMain } = createRequire(import.meta.url)('../instance/mainModules.cjs');
@@ -144,10 +147,65 @@ const sidebarFoot = ({ until }, want) =>
     };
   }, want);
 
+/** The active task's header More menu: its items, and `pick` chosen, else the menu closed. */
+const headerMenu = ({ inPage }, pick = null) =>
+  inPage(async (pick) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const row = document.querySelector('h1')?.closest('.titlebar-drag');
+    const o = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerType: 'mouse' };
+    row
+      ?.querySelector('button[aria-label=More]')
+      ?.dispatchEvent(new PointerEvent('pointerdown', o));
+    for (let i = 0; i < 20 && !document.querySelector('[role=menu]'); i++) await wait(100);
+    const found = [...document.querySelectorAll('[role=menuitem]')];
+    const items = found.map((i) => i.innerText.trim());
+    const chosen = pick && found.find((i) => i.innerText.trim() === pick);
+    if (chosen) chosen.click();
+    else
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    for (let i = 0; i < 20 && document.querySelector('[role=menu]'); i++) await wait(100);
+    return items;
+  }, pick);
+
+/** The open Task settings' permission modes, read from its picker's list; the dialog is closed after. */
+const permissionModes = ({ inPage }) =>
+  inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const escape = () =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    const trigger = () => [...document.querySelectorAll('[aria-label="Permission mode"]')].at(-1);
+    for (let i = 0; i < 20 && !trigger(); i++) await wait(100);
+    const picker = trigger();
+    if (!picker) return null;
+    picker.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerType: 'mouse',
+      }),
+    );
+    const list = () => document.getElementById(picker.getAttribute('aria-controls') ?? '');
+    for (let i = 0; i < 20 && !list(); i++) await wait(100);
+    const modes = [...(list()?.querySelectorAll('[data-radix-collection-item]') ?? [])].map((r) =>
+      r.innerText.trim(),
+    );
+    // The list, then the dialog.
+    escape();
+    await wait(400);
+    escape();
+    for (let i = 0; i < 20 && document.querySelector('[role=dialog]'); i++) await wait(100);
+    return modes;
+  });
+
 /** The orchestrator in the app. */
 export async function orchestratorUiChecks(ctx) {
   const { check, inPage, until, navigate } = ctx;
-  const taskId = orchestratorIds().ORCHESTRATOR_TASK_ID;
+  const { ORCHESTRATOR_TASK_ID: taskId, ORCHESTRATOR_PROJECT_ID: projectId } = orchestratorIds();
   const [firstTask] = (await listedTasks(ctx, 1)) ?? [];
 
   const foot = await sidebarFoot(ctx, 'row');
@@ -179,6 +237,9 @@ export async function orchestratorUiChecks(ctx) {
   check(palette && !palette.listsIt, "orchestrator: not in the palette's tasks");
   await inPage(() => window.__dashSmoke.useUi.getState().closePalette());
 
+  // From a project's overview, no task selected: a click must land on it and
+  // its own project together, never the first project's crumb.
+  await inPage(() => window.__dashSmoke.useProjects.getState().setActiveTask(null));
   // Its row's label is the row's button.
   await inPage(() =>
     [...document.querySelectorAll('[data-row-label]')]
@@ -194,32 +255,34 @@ export async function orchestratorUiChecks(ctx) {
       heading?.innerText.trim() === 'Orchestrator' &&
       screen?.clientHeight > 0 && {
         crumb: heading.previousElementSibling !== null,
+        projectId: useProjects.getState().activeProjectId,
       }
     );
   }, taskId);
-  check(opened, 'orchestrator: a click shows its header and terminal');
+  check(opened, 'orchestrator: a click from a project overview shows its header and terminal');
   check(opened && !opened.crumb, 'orchestrator: its header names no project');
+  check(
+    opened?.projectId === projectId,
+    `orchestrator: its own project is the active one (${opened?.projectId})`,
+  );
   check((await sidebarFoot(ctx, 'row'))?.selected, 'orchestrator: its row shows it selected');
 
-  const menu = await inPage(async () => {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const row = document.querySelector('h1')?.closest('.titlebar-drag');
-    const o = { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerType: 'mouse' };
-    row
-      ?.querySelector('button[aria-label=More]')
-      ?.dispatchEvent(new PointerEvent('pointerdown', o));
-    for (let i = 0; i < 20 && !document.querySelector('[role=menu]'); i++) await wait(100);
-    const items = [...document.querySelectorAll('[role=menuitem]')].map((i) => i.innerText.trim());
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    );
-    for (let i = 0; i < 20 && document.querySelector('[role=menu]'); i++) await wait(100);
-    return items;
-  });
+  const menu = await headerMenu(ctx);
   check(
-    menu.length > 0 && !menu.some((item) => /^(Archive|Delete)/.test(item)),
-    `orchestrator: its More menu offers no Archive or Delete (${menu.join(', ')})`,
+    menu.length > 0 && !menu.some((item) => /^(Archive|Delete|Switch to Yolo)/.test(item)),
+    `orchestrator: its More menu offers no Archive, Delete or Yolo (${menu.join(', ')})`,
   );
+
+  await openTaskSettings(ctx, taskId);
+  const modes = await permissionModes(ctx);
+  check(
+    modes?.length > 0 && !modes.some((mode) => mode.startsWith('Yolo')),
+    `orchestrator: Task settings offers no Yolo (${modes})`,
+  );
+
+  await headerMenu(ctx, 'Memories');
+  const memories = await until(() => document.body.innerText.includes('Memory for Orchestrator'));
+  check(memories, 'orchestrator: More → Memories shows its memory pane');
 
   await navigate(null);
   const kept = await until(
