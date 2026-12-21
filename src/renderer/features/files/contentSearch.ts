@@ -7,8 +7,8 @@ import { useMemo } from 'react';
 import type { FileContentSearch } from '@shared/search';
 import {
   createResource,
-  problemOf,
   request,
+  searchFailure,
   useSearch,
   type SearchState,
 } from '@renderer/platform';
@@ -67,5 +67,5 @@ export function useTypedContent(
 
 /** Why a content search failed, as its list says it; null while it hasn't. */
 export function contentSearchFailure(state: SearchState<FileContentSearch>): SearchFailure | null {
-  return state.error === undefined ? null : { what: 'file contents', ...problemOf(state.error) };
+  return searchFailure(state, 'file contents');
 }

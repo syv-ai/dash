@@ -19,6 +19,7 @@ export type { Loaded, Resource, ResourceState, ShownState } from './resource';
 export { createWatch } from './watch';
 export type { Release } from './watch';
 export {
+  searchFailure,
   useMinuteClock,
   useNow,
   usePassed,

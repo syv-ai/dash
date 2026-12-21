@@ -5,7 +5,7 @@ import type { FileChange } from '@shared/git';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
-import { problemOf, useMinuteClock, useSearch } from '@renderer/platform';
+import { searchFailure, useMinuteClock, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
 import { Highlight, LIST_ROW_PX, Markdown } from '@renderer/ui/components';
@@ -257,13 +257,7 @@ export function HistoryList({
         )}
         {searching && (
           <SearchNote
-            failed={
-              found.error !== undefined
-                ? { what: 'commits', ...problemOf(found.error) }
-                : inChanges.error !== undefined
-                  ? { what: 'changes', ...problemOf(inChanges.error) }
-                  : null
-            }
+            failed={searchFailure(found, 'commits') ?? searchFailure(inChanges, 'changes')}
             empty={rows.length === 0 && 'No commits match'}
           />
         )}

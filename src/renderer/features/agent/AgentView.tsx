@@ -344,7 +344,7 @@ function ScratchpadPane({
             names={names}
             entryOf={plainEntry}
             content={content}
-            failed={textQuery ? contentSearchFailure(text) : null}
+            failed={contentSearchFailure(text)}
             cwd={dir}
             selectedPath={selected}
             onOpen={(row) => onOpenFile(`${dir}/${row.file.path}`)}

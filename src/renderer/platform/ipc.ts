@@ -16,7 +16,6 @@ import type {
   IpcResponse,
 } from '@shared/ipcResponse';
 import { createBus, type EventBus } from './bus';
-import { isAbortError } from './flight';
 
 /** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */
 export type ElectronAPI = Window['electronAPI'];
@@ -85,9 +84,9 @@ export interface Problem {
   link?: FixPage;
 }
 
-/** Whether `error` says a newer ask replaced this one (in main, or in a resource), not that it failed. */
+/** Whether main answered that a newer request of the same kind replaced this one, not that it failed. */
 export function isSuperseded(error: unknown): boolean {
-  return isAbortError(error) || (error instanceof IpcFailure && error.code === 'SUPERSEDED');
+  return error instanceof IpcFailure && error.code === 'SUPERSEDED';
 }
 
 /** A caught error as a `Problem`. */
