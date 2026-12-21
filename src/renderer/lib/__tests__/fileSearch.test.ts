@@ -197,31 +197,26 @@ describe('searchFiles over a repo listing (the ⌘P palette)', () => {
     ]);
   });
 
-  // Timed against a plain case-insensitive scan of the same paths, not in ms:
-  // a loaded machine slows both alike, and the best of five leaves out a run
-  // the scheduler preempted. A fuzzy match costs more than a substring scan
-  // (it aligns every path that holds the letters, about 20× the scan), so the bound is wide; it
-  // catches a ranking that went quadratic, not a few percent.
-  it('ranks 50 000 paths within a small multiple of a plain scan of them', () => {
-    const paths = Array.from({ length: 50_000 }, (_, i) => `src/dir${i % 97}/file${i}.ts`);
-    const timed = (run: () => unknown) => {
-      const start = performance.now();
-      run();
-      return performance.now() - start;
+  // Ranking is measured against itself on a quarter of the paths, not against
+  // a wall clock or another function: a loaded machine slows both runs alike,
+  // and the best of five leaves out a run the scheduler preempted. Linear work
+  // grows 4× here and quadratic 16×, so the bound sits between them.
+  it('ranks four times the paths in about four times the time', () => {
+    const pathsOf = (length: number) =>
+      Array.from({ length }, (_, i) => `src/dir${i % 97}/file${i}.ts`);
+    const quarter = pathsOf(12_500);
+    const all = pathsOf(50_000);
+    const best = (paths: string[]) => {
+      let fastest = Infinity;
+      for (let i = 0; i < 5; i++) {
+        const start = performance.now();
+        searchFiles(paths, 'file1', 50);
+        fastest = Math.min(fastest, performance.now() - start);
+      }
+      return fastest;
     };
-    let rank = Infinity;
-    let scan = Infinity;
-    for (let i = 0; i < 5; i++) {
-      scan = Math.min(
-        scan,
-        timed(() => paths.filter((p) => p.toLowerCase().includes('file1'))),
-      );
-      rank = Math.min(
-        rank,
-        timed(() => searchFiles(paths, 'file1', 50)),
-      );
-    }
-    expect(rank).toBeLessThan(scan * 40);
-    expect(searchFiles(paths, 'file1', 50).hits).toHaveLength(50);
+    best(quarter);
+    expect(best(all)).toBeLessThan(best(quarter) * 10);
+    expect(searchFiles(all, 'file1', 50).hits).toHaveLength(50);
   });
 });

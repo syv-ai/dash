@@ -7,3 +7,5 @@ What a reviewer checks by judgement. Lint, the type-check and the guard scripts 
 - **Users see it, the notes say it.** The CLAUDE.md release-notes rule holds: no line in `release-notes/unreleased.md`, not done.
 - **A data migration bumps `user_version`.** A one-time step in `migrate.ts` that rewrites rows must raise `user_version` (or ride a schema change): the `--real-data` dry run sees only those, so an unbumped data migration would rewrite the installed app's rows without consent or a backup.
 - **Closes means all of it.** A change closes an issue only when every ask and checklist item in it is met; otherwise it says "part of #n" and names what's left, on the issue or in the PR.
+- **Two fields that mean one thing change in one write.** A store action that writes related fields (a selection and its project, a mode and its target) does it in a single `set`: a subscriber that runs between two writes sees a state that never existed.
+- **A second "not ready" sends an issue fix back to design.** When a fresh review finds a fix not ready twice, the shape is wrong, not the details: stop, state the choice in the PR and decide it before a third round.
