@@ -515,7 +515,9 @@ export function createLayout() {
   /**
    * The left sidebar across the task sidebar's mount or unmount: as it was.
    * Navigation never moves it (it is the app's); only the person's own acts
-   * do, and the library's saved layout for the new set is neither. Its own
+   * do, and the library's saved layout for the new set is neither. A task
+   * that opens with its editor expanded still takes it: that is the expand's
+   * loan, the same as an expand made there. Its own
    * collapse and expand reactions never see the library's layout: the library
    * reports a panel's resize only from its ResizeObserver, in the frame's
    * rendering step; it lays the set out in the group's layout effect and
