@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type { PullRequest, PullRequestState, RelevantPr } from '@shared/pr';
 import type { PrListFilter } from './prList';
 
@@ -34,7 +35,7 @@ function adoPrState(status: string | undefined): PullRequestState {
 
 export function mapAdoPrList(raw: unknown, ctx: AdoPrContext): PullRequest[] {
   if (!Array.isArray(raw)) return [];
-  const baseUrl = ctx.organizationUrl.replace(/\/+$/, '');
+  const baseUrl = trimEnd(ctx.organizationUrl, '/');
   return raw.map((entry) => {
     const r = entry as RawAdoPr;
     const id = r.pullRequestId ?? 0;

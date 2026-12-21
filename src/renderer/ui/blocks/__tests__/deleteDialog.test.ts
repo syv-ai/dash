@@ -51,7 +51,7 @@ describe('DeleteDialog', () => {
     const labels = [...renderToStaticMarkup(content()).matchAll(/<label[^>]*>(.*?)<\/label>/g)].map(
       ([, inner = '']) => ({
         checkbox: /<button[^>]*role="checkbox"/.test(inner),
-        text: inner.replace(/<[^>]+>/g, ''),
+        text: inner.replace(/<[^<>]+>/g, ''),
       }),
     );
     expect(labels).toEqual([

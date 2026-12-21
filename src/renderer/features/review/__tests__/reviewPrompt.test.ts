@@ -101,6 +101,6 @@ describe('buildReviewPrompt', () => {
     });
     const text = buildReviewPrompt(review(4, []), { threads: big }, { maxChars: 5000 });
     expect(text.length).toBeLessThanOrEqual(5000);
-    expect(text).toMatch(/\d+ more threads or comments left out/);
+    expect(text).toMatch(/\d more threads or comments left out/);
   });
 });

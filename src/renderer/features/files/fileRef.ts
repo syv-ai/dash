@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { lineSpan, type LineRange } from '@shared/lineRange';
 import { isAbsolutePath } from '@shared/paths';
 
@@ -17,5 +18,5 @@ export function isOutsideWorktree(filePath: string): boolean {
 /** `filePath` resolved against the repo root `cwd`; an outside file's is its own. */
 export function absolutePath(cwd: string, filePath: string): string {
   if (isOutsideWorktree(filePath)) return filePath;
-  return `${cwd.replace(/[\\/]+$/, '')}/${filePath}`;
+  return `${trimEnd(cwd, '\\/')}/${filePath}`;
 }

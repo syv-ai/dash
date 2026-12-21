@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { parseForgeRepo } from '@shared/urls';
 
 /** An http(s) remote as a web page: no userinfo (a token can sit there), no `.git`. */
@@ -9,7 +10,7 @@ function webPage(remote: string): string | null {
   } catch {
     return null;
   }
-  const path = url.pathname.replace(/\/+$/, '').replace(/\.git$/i, '');
+  const path = trimEnd(url.pathname, '/').replace(/\.git$/i, '');
   return `${url.protocol}//${url.host}${path}`;
 }
 

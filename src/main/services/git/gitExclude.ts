@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 /**
  * Pure helpers for `.git/info/exclude`, the repository-private ignore file,
  * where Dash hides its entries instead of editing the tracked `.gitignore`.
@@ -17,7 +18,7 @@ const EXCLUDE_COMMENTS: Record<string, string> = {
 
 /** True when `content` already ignores `entry` (with or without the trailing slash). */
 export function hasExcludeEntry(content: string, entry: string): boolean {
-  const bare = entry.replace(/\/+$/, '');
+  const bare = trimEnd(entry, '/');
   return content.split(/\r?\n/).some((line) => {
     const t = line.trim();
     return t === entry || t === bare || t === `/${entry}` || t === `/${bare}`;

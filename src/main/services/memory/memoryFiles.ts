@@ -138,7 +138,7 @@ export function isMemoryFileName(name: string): boolean {
 }
 
 // `[text](x.md)` or `[text](./x.md)`; a target with spaces sits in angle brackets.
-const LINK_RE = /\[[^\]\n]*\]\((?:<(?:\.\/)?([^/\\:>\n]+\.md)>|(?:\.\/)?([^/\\:)\s]+\.md))\)/g;
+const LINK_RE = /\[[^[\]\n]*\]\((?:<(?:\.\/)?([^/\\:>\n]+\.md)>|(?:\.\/)?([^/\\:)\s]+\.md))\)/g;
 const FENCE_RE = /^[ \t]*(?:```|~~~)/;
 const INLINE_CODE_RE = /`[^`\n]+`/g;
 

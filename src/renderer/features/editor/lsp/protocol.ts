@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type {
   Definition,
   DefinitionLink,
@@ -17,7 +18,7 @@ import { pathIn } from '@shared/paths';
 export function worktreeFor(fsPath: string, roots: Iterable<string>): string | null {
   let best: string | null = null;
   for (const raw of roots) {
-    const root = raw.replace(/[\\/]+$/, '');
+    const root = trimEnd(raw, '\\/');
     if (!root || !pathIn(root, fsPath)) continue;
     if (!best || root.length > best.length) best = root;
   }

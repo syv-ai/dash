@@ -9,7 +9,7 @@ export function writeErrorText(error: PrWriteError, withFix = true): string {
   switch (error.kind) {
     case 'other':
       // A forge's message may end in its own stop.
-      return error.message.replace(/[.\s]+$/, '');
+      return withoutTrailingStops(error.message);
     case 'scope':
       return withFix
         ? `the token can't write to this PR (${error.fix})`
@@ -17,6 +17,12 @@ export function writeErrorText(error: PrWriteError, withFix = true): string {
     case 'pending-review':
       return 'you have a pending review on the PR; submit or discard it there, then try again';
   }
+}
+
+function withoutTrailingStops(message: string): string {
+  let end = message.length;
+  while (end > 0 && /[.\s]/.test(message[end - 1]!)) end--;
+  return message.slice(0, end);
 }
 
 /** A comment author's role badge: "Author" first, else "Reviewer", else nothing. Forge

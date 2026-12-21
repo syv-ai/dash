@@ -28,7 +28,7 @@ export function tags(element: React.ReactElement): Tag[] {
   return [...html.matchAll(/<([a-z][\w-]*)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*\/?>/g)].map(
     ([, name = '', rest = '']) => {
       const attrs: Record<string, string> = {};
-      for (const [, key = '', value = ''] of rest.matchAll(/\s+([^\s=>/]+)(?:="([^"]*)")?/g))
+      for (const [, key = '', value = ''] of rest.matchAll(/\s([^\s=>/]+)(?:="([^"]*)")?/g))
         attrs[key] = unescape(value);
       return { name, attrs, classes: new Set((attrs.class ?? '').split(/\s+/).filter(Boolean)) };
     },

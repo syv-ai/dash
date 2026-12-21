@@ -80,7 +80,7 @@ export async function getCommitDetail(cwd: string, hash: string): Promise<Commit
   try {
     const statOut = await git(cwd, ['diff', '--shortstat', `${hash}~1`, hash]);
     const match = statOut.match(
-      /(\d+) files? changed(?:, (\d+) insertions?\(\+\))?(?:, (\d+) deletions?\(-\))?/,
+      /(?<!\d)(\d+) files? changed(?:, (\d+) insertions?\(\+\))?(?:, (\d+) deletions?\(-\))?/,
     );
     if (match) {
       filesChanged = parseInt(match[1]!, 10) || 0;

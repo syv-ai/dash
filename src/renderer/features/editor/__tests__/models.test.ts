@@ -70,7 +70,7 @@ const { fake } = vi.hoisted(() => {
       parse: (s: string) => ({
         ...uri(s),
         scheme: s.slice(0, s.indexOf(':')),
-        fsPath: decodeURIComponent(s.replace(/^\w+:(\/\/)?/, '').replace(/\?.*$/, '')),
+        fsPath: decodeURIComponent(s.replace(/^\w+:(\/\/)?/, '').split('?', 1)[0]!),
       }),
     },
     editor: {

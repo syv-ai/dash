@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -240,7 +241,7 @@ export class ConnectionConfigService {
   private standInOrigin(organizationUrl: string): string {
     const origin = process.env.DASH_ADO_ORIGIN;
     if (!origin || this.isPackaged()) return organizationUrl;
-    return organizationUrl.replace(/^https:\/\/dev\.azure\.com/, origin.replace(/\/+$/, ''));
+    return organizationUrl.replace(/^https:\/\/dev\.azure\.com/, trimEnd(origin, '/'));
   }
 }
 

@@ -16,10 +16,23 @@ export function headerModelName(
 ): string | null {
   // Drop parenthesised qualifiers ("Opus 5.5 (1M context)" → "Opus 5.5") to
   // keep the header pill short.
-  const live = statusLineModel?.replace(/\s*\([^)]*\)/g, '').trim();
+  const live = statusLineModel && withoutParentheses(statusLineModel).trim();
   if (live) return live;
   if (!taskModel || taskModel === 'default') return null;
   return taskModel.charAt(0).toUpperCase() + taskModel.slice(1);
+}
+
+/** `text` without each closed `(…)` and the whitespace before it. */
+function withoutParentheses(text: string): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf('(', from);
+    const close = open < 0 ? -1 : text.indexOf(')', open);
+    if (close < 0) return out + text.slice(from);
+    out += text.slice(from, open).trimEnd();
+    from = close + 1;
+  }
 }
 
 /** The model name the header shows for `task`, re-rendering only when its session's model changes. */

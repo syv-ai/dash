@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { runInit } from '@renderer/platform';
@@ -24,7 +25,7 @@ vi.mock('@renderer/features/editor/browser', () => ({
   isDirty: () => false,
   onWorkingModel: () => () => {},
   workingPathIn: (dir: string, uri: string) => {
-    const prefix = `file://${dir.replace(/\/+$/, '')}/`;
+    const prefix = `file://${trimEnd(dir, '/')}/`;
     return uri.startsWith(prefix) ? uri.slice(prefix.length) : null;
   },
 }));

@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { errorText } from '@renderer/lib';
 import { useState } from 'react';
 import type { AdoTokenKept } from '@shared/ado';
@@ -6,7 +7,7 @@ import { ipc } from '@renderer/platform';
 import { saveAdoConfig } from './adoConfig';
 
 function normalizeUrl(url: string): string {
-  return url.replace(/\/+$/, '');
+  return trimEnd(url, '/');
 }
 
 /** A failed test carries main's message saying what to fix (PAT, project, network). */
