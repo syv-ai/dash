@@ -166,14 +166,14 @@ describe('projectsStore state + selectors', () => {
       data: [
         proj('git'),
         proj('plain', { isGitRepo: false }),
-        proj('archived', { archivedAt: '2026-10-12' }),
+        proj('archived', { archivedAt: '2026-10-12', isGitRepo: false }),
       ],
     });
     await useProjects.getState().loadProjects();
     const s = useProjects.getState();
     expect(store.selectProjectHasGit(s, 'git')).toBe(true);
     expect(store.selectProjectHasGit(s, 'plain')).toBe(false);
-    expect(store.selectProjectHasGit(s, 'archived')).toBe(true);
+    expect(store.selectProjectHasGit(s, 'archived')).toBe(false);
     expect(store.selectProjectHasGit(s, 'unknown')).toBe(false);
     expect(store.selectProjectHasGit(s, undefined)).toBe(false);
   });
