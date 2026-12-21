@@ -40,7 +40,6 @@ describe('linkCreatedPrs', () => {
     expect(deps.checkout).toHaveBeenCalledWith('t1');
     expect(links).toEqual([{ provider: 'github', number: 12 }]);
     expect(deps.changed).toHaveBeenCalledWith('t1');
-    expect(deps.ghRepoUrl).not.toHaveBeenCalled();
   });
 
   it('tells the renderer nothing for a PR already linked', async () => {

@@ -326,18 +326,19 @@ export function prOfRemote(url: string, remote: string | null): PrRef | null {
 
 /**
  * The PR a web URL names when it is of the repository a checkout's PRs are
- * on: the one `remote` (origin) points at, or on GitHub the one gh resolves
- * for the checkout (`ghRepoUrl`, asked only then), which in a fork checkout
- * is upstream: the repository gh opens its PRs on and Dash reads them from.
+ * on. On GitHub that is the one gh resolves for the checkout (`ghRepoUrl`),
+ * which in a fork checkout is upstream, not origin: gh opens its PRs there
+ * and Dash reads them from there, so origin's own PR of the same number
+ * would show as another PR. Origin (`remote`) answers only where gh can't
+ * say, and on Azure DevOps.
  */
 export async function prOfCheckout(
   url: string,
   remote: string | null,
   ghRepoUrl: () => Promise<string | null>,
 ): Promise<PrRef | null> {
-  const pr = prOfRemote(url, remote);
-  if (pr || providerForRemote(remote) !== 'github') return pr;
-  return prOfRemote(url, await ghRepoUrl());
+  if (providerForRemote(remote) !== 'github') return prOfRemote(url, remote);
+  return prOfRemote(url, (await ghRepoUrl()) ?? remote);
 }
 
 /** Get the display URL for a linked item */

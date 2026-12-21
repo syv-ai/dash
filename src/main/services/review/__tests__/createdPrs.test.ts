@@ -14,7 +14,7 @@ const out = (stdout: string, stderr = '') => ({
   interrupted: false,
   isImage: false,
 });
-const gh = (number: number) => ({ provider: 'github', number });
+const gh = (number: number) => `https://github.com/o/r/pull/${number}`;
 const ado = (number: number) => ({ provider: 'ado', number });
 
 /** `az repos pr create`'s answer (its documented fields, trimmed), printed as az does. */
@@ -218,7 +218,7 @@ describe('createdPrs', () => {
       [],
     ],
   ])('%s', (_name, call, remote, want) => {
-    expect(createdPrs(call, remote || null).map((c) => c.pr ?? c.url)).toEqual(want);
+    expect(createdPrs(call, remote || null).map((c) => ('pr' in c ? c.pr : c.url))).toEqual(want);
   });
 
   it('tells a call that opens a PR, cheaply, before anything is looked up', () => {

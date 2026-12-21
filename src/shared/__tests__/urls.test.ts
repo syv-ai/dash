@@ -241,13 +241,16 @@ describe('isAdoRepoOf', () => {
 describe('prOfCheckout', () => {
   const origin = 'git@github.com:me/r.git';
 
-  it("answers origin's PR without asking gh", async () => {
-    const ghRepoUrl = vi.fn(async () => 'https://github.com/up/r');
-    expect(await prOfCheckout('https://github.com/me/r/pull/4', origin, ghRepoUrl)).toEqual({
+  it("answers origin's PR where gh can't say which repository it resolves", async () => {
+    expect(await prOfCheckout('https://github.com/me/r/pull/4', origin, async () => null)).toEqual({
       provider: 'github',
       number: 4,
     });
-    expect(ghRepoUrl).not.toHaveBeenCalled();
+  });
+
+  it("answers none for origin's own PR in a fork checkout, whose PRs are read upstream", async () => {
+    const ghRepoUrl = async () => 'https://github.com/up/r';
+    expect(await prOfCheckout('https://github.com/me/r/pull/4', origin, ghRepoUrl)).toBeNull();
   });
 
   it("answers the PR of the repository gh resolves for a fork checkout, and no other's", async () => {
@@ -257,9 +260,6 @@ describe('prOfCheckout', () => {
       number: 30,
     });
     expect(await prOfCheckout('https://github.com/else/r/pull/30', origin, ghRepoUrl)).toBeNull();
-    expect(
-      await prOfCheckout('https://github.com/up/r/pull/30', origin, async () => null),
-    ).toBeNull();
   });
 
   it('asks gh nothing on Azure DevOps', async () => {

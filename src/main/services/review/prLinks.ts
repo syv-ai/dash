@@ -40,8 +40,8 @@ export function unlinkPr(taskId: string, pr: PrRef, deps: PrLinkDeps): boolean {
 
 /**
  * Link to task `taskId` the PRs of its checkout's repository that a finished
- * tool call of its session (or a subagent's) opened (`createdPrs`): origin's,
- * or the repository gh resolves for a fork checkout (`prOfCheckout`). No
+ * tool call of its session (or a subagent's) opened (`createdPrs`,
+ * `prOfCheckout`). No
  * snapshot: the next read of the task's PRs takes one.
  */
 export async function linkCreatedPrs(
@@ -53,9 +53,10 @@ export async function linkCreatedPrs(
   const checkout = deps.checkout(taskId);
   if (!checkout) return;
   for (const created of createdPrs(call, checkout.remote)) {
-    const pr = created.pr
-      ? created.pr
-      : await prOfCheckout(created.url, checkout.remote, () => deps.ghRepoUrl(checkout.cwd));
+    const pr =
+      'pr' in created
+        ? created.pr
+        : await prOfCheckout(created.url, checkout.remote, () => deps.ghRepoUrl(checkout.cwd));
     if (pr) linkPr(taskId, pr, null, deps);
   }
 }

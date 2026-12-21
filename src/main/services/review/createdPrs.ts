@@ -1,5 +1,5 @@
 import { samePr, type PrRef } from '@shared/pr';
-import { isAdoRepoOf, parseAdoRemote, prOfRemote } from '@shared/urls';
+import { isAdoRepoOf, parseAdoRemote } from '@shared/urls';
 
 /** A finished tool call, as a PostToolUse hook tells it. */
 export interface ToolCall {
@@ -8,10 +8,9 @@ export interface ToolCall {
   response: unknown;
 }
 
-/** A PR a call opened: `pr` when it is of the repository origin points at;
- *  else, for a GitHub PR URL, `url` with `pr` null, which may still be of the
- *  repository gh resolves for a fork checkout (`prOfCheckout`). */
-export type CreatedPr = { pr: PrRef; url: string | null } | { pr: null; url: string };
+/** A PR a call opened: az's answer names it (`pr`); gh prints its web URL
+ *  (`url`), whose repository the caller places (`prOfCheckout`). */
+export type CreatedPr = { pr: PrRef } | { url: string };
 
 /** The tools that run a shell command, each with it in `command`. */
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
@@ -109,39 +108,30 @@ function azPrOf(answer: Record<string, unknown>, remote: string): PrRef | null {
  * `az repos pr create` counts, and only its output is read, never the
  * command (a body naming another PR links nothing). gh prints the PR's URL
  * on a line of its own (also when the PR already exists), so only such a
- * line counts; one of origin's repository (`remote`) is its `pr`, another
- * repository's is left to the caller (see `CreatedPr`). az prints the PR as
- * a JSON object, whose own `pullRequestId` and `repository` count, never
- * the strings in it (its description can name other PRs); a PR of another
- * repository is none of the task's. Known limit: az's answer shaped by
+ * line counts, whatever its repository (see `CreatedPr`). az prints the PR
+ * as a JSON object, whose own `pullRequestId` and `repository` count, never
+ * the strings in it (its description can name other PRs), and only for the
+ * repository `remote` points at. Known limit: az's answer shaped by
  * `--query` or `-o table` names no repository and isn't read (a person or
  * agent links it with `dashctl tasks link --pr`).
  */
 export function createdPrs(call: ToolCall, remote: string | null): CreatedPr[] {
   const tools = openers(call);
   if (!remote || tools.size === 0) return [];
-  const found: CreatedPr[] = [];
-  const note = (created: CreatedPr) => {
-    const dup = found.some((f) =>
-      created.pr ? f.pr && samePr(f.pr, created.pr) : f.url === created.url,
-    );
-    if (!dup) found.push(created);
-  };
+  const urls = new Set<string>();
+  const prs: PrRef[] = [];
   for (const text of texts(call.response)) {
     if (tools.has('gh')) {
       for (const line of text.split('\n')) {
-        const url = line.trim();
-        if (!PR_URL_LINE.test(url)) continue;
-        const pr = prOfRemote(url, remote);
-        note(pr ? { pr, url } : { pr: null, url });
+        if (PR_URL_LINE.test(line.trim())) urls.add(line.trim());
       }
     }
     if (tools.has('az')) {
       for (const answer of jsonObjects(text)) {
         const pr = azPrOf(answer, remote);
-        if (pr) note({ pr, url: null });
+        if (pr && !prs.some((p) => samePr(p, pr))) prs.push(pr);
       }
     }
   }
-  return found;
+  return [...[...urls].map((url) => ({ url })), ...prs.map((pr) => ({ pr }))];
 }
