@@ -18,10 +18,9 @@ import type {
 import type { TaskEnvChange } from '@shared/taskEnv';
 import type { StatusLineData } from '@shared/statusLine';
 import { TASK_EFFORTS } from '@shared/effort';
-import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
-import { envKeyProblem, envProblems, parseEnvAssignments } from '@shared/taskEnv';
+import { parseEnvAssignments } from '@shared/taskEnv';
 import type { AgentDefinition } from '@shared/slashCommands';
 import { githubSlug } from '@shared/urls';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -40,8 +39,8 @@ import {
   taskModelSchema,
 } from '@shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { Caller } from '@main/utils/callers';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
+import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
@@ -300,33 +299,6 @@ function envChange(
   return change;
 }
 
-/** From a task caller, a risky flag or a code-running env var is a 403: one
- *  agent must not loosen another's checks; a person can, in Task settings.
- *  What nobody may set is the task lifecycle's refusal (a 400). */
-function assertLaunchOptions(
-  caller: Caller,
-  opts: { extraArgs?: string | null; env?: Record<string, string> },
-): void {
-  if (caller.kind !== 'task') return;
-  const args = validateExtraArgs(opts.extraArgs);
-  const risky = args.ok ? args.risky : [];
-  if (risky.length > 0) {
-    throw new ControlError(
-      403,
-      `a task can't give another task ${risky.map((r) => r.flag).join(', ')}: ${risky.map(flagNoteText).join(' ')} A person can set it in Task settings.`,
-    );
-  }
-  const env = envProblems(opts.env ?? {}, 'task').filter(
-    ({ key }) => envKeyProblem(key, 'person') === null,
-  );
-  if (env.length > 0) {
-    throw new ControlError(
-      403,
-      `a task can't give another task ${env.map((e) => e.key).join(', ')}: ${env.map((e) => e.problem).join(' ')} It would run outside that task's permission checks. A person can set it in Task settings.`,
-    );
-  }
-}
-
 /** `protected`: only true from the API. Lifting it would let the same agent archive next. */
 const protectedInput = z
   .boolean()
@@ -583,7 +555,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
         const env = envOf(input.env)?.env;
-        assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env });
+        assertLaunchOptions(ctx.caller, { extraArgs: input.extraArgs, env }, 'Task settings');
         assertCanSetProtected(input.protected);
         if (input.agent) {
           // The task's own --plugin-dir plugins count: its extra arguments, or
@@ -1306,7 +1278,11 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (input.denyInsteadOfPrompting !== undefined) {
           launchOptions.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
         }
-        assertLaunchOptions(ctx.caller, { extraArgs: launchOptions.extraArgs, env: given?.env });
+        assertLaunchOptions(
+          ctx.caller,
+          { extraArgs: launchOptions.extraArgs, env: given?.env },
+          'Task settings',
+        );
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(launchOptions).length > 0;
         if (!relaunch && input.protected === undefined) {

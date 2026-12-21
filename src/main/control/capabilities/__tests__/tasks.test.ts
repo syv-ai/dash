@@ -1482,4 +1482,34 @@ describe("Dash's orchestrator task", () => {
     ).toEqual({ status: 400, message: 'Orchestrator has no Azure DevOps connection' });
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
+
+  it("is refused a project's launch defaults it may not give a task, as tasks.create refuses them", async () => {
+    const risky = '--mcp-config m.json';
+    const create = await refusalOf(
+      registry.call(asOrchestratorTask, 'tasks.create', {
+        projectId: 'pA',
+        name: 'x',
+        extraArgs: risky,
+      }),
+    );
+    const configure = await refusalOf(
+      registry.call(asOrchestratorTask, 'projects.configure', {
+        projectId: 'pA',
+        extraArgs: risky,
+      }),
+    );
+    expect(create).toMatchObject({
+      status: 403,
+      message: expect.stringMatching(/^a task can't give another task --mcp-config/),
+    });
+    expect(configure).toEqual({
+      status: 403,
+      message: create.message.replace('Task settings', 'Project settings'),
+    });
+    const projectDeps = deps as unknown as { configure: Mock };
+    expect(projectDeps.configure).not.toHaveBeenCalled();
+    // The orchestrator outside Dash, as a person's agent, keeps setting them.
+    await registry.call(orch, 'projects.configure', { projectId: 'pA', extraArgs: risky });
+    expect(projectDeps.configure).toHaveBeenCalledTimes(1);
+  });
 });

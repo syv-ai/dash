@@ -15,6 +15,7 @@ export interface ProjectConfigPatch {
 import type { GitDetection } from '@main/services/git';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { projectAtPath, realPath } from '@main/utils/projectPaths';
+import { assertLaunchOptions } from './launchOptionsGate';
 
 export interface ProjectCapabilityDeps {
   getListedProjects(): Project[];
@@ -157,7 +158,7 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
       readOnly: false,
       cli: { args: [], paths: ['addDir'] },
       target: { projectId: 'projectId' },
-      handler: async (_ctx, input) => {
+      handler: async (ctx, input) => {
         const project = deps.getProject(input.projectId);
         if (!project) throw new ControlError(404, 'project not found');
         const patch: ProjectConfigPatch = {};
@@ -177,6 +178,9 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
           addDirs: patch.addDirs,
         });
         if (problem) throw new ControlError(400, problem);
+        // Every new task of the project would launch with them: what a task
+        // may not give a task, it may not give a project's tasks either.
+        assertLaunchOptions(ctx.caller, { extraArgs: patch.extraArgs }, 'Project settings');
         await deps.configure(project.path, patch);
         return projectEntry(project, deps);
       },
