@@ -26,12 +26,17 @@ const DESCRIPTIONS: Record<TaskEffort, string> = {
 
 const FALLS_BACK = 'A model without a level runs at the highest it has below it.';
 
-/** What a task's picker's ⓘ says for a choice. */
-function effortHint(value: Choice, def: TaskEffort | null): string {
+/** What a session's picker's ⓘ says for a choice. */
+function effortHint(
+  value: Choice,
+  def: TaskEffort | null,
+  session: 'task' | 'orchestrator',
+): string {
   if (value !== 'default') return `${DESCRIPTIONS[value]} ${FALLS_BACK}`;
+  const own = `Pick one to give ${session === 'orchestrator' ? 'the orchestrator' : 'this task'} its own.`;
   return def
-    ? `Settings → Claude's effort, ${EFFORT_LABELS[def]} now. Pick one to give this task its own.`
-    : "Settings → Claude's effort, Auto now: Claude Code decides. Pick one to give this task its own.";
+    ? `Settings → Claude's effort, ${EFFORT_LABELS[def]} now. ${own}`
+    : `Settings → Claude's effort, Auto now: Claude Code decides. ${own}`;
 }
 
 /**
@@ -42,10 +47,13 @@ export function EffortPicker({
   value,
   onChange,
   width,
+  session = 'task',
 }: {
   value: TaskEffort | null;
   onChange: (effort: TaskEffort | null) => void;
   width?: PickerWidth;
+  /** Whose effort it is, as its ⓘ names it. */
+  session?: 'task' | 'orchestrator';
 }) {
   const def = defaultEffortFrom(useSettings((s) => s.effortLevel));
   const options: SelectOption<Choice>[] = [
@@ -59,7 +67,7 @@ export function EffortPicker({
       width={width}
       value={value ?? 'default'}
       options={options}
-      hintFor={(v) => effortHint(v, def)}
+      hintFor={(v) => effortHint(v, def, session)}
       onChange={(v) => onChange(v === 'default' ? null : v)}
     />
   );
