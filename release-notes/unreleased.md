@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Orchestrator:** A session at the sidebar's foot sees and steers every task; turn it off in Settings → Claude.
+- **Projects:** Opening another project no longer leaves the task you were in on screen; its overview shows.

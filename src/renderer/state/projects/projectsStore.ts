@@ -91,6 +91,7 @@ const PROJECT_ORDER: StorageKey<string[]> = {
 };
 
 export interface ProjectsActions {
+  /** Select the project; an active task of another project is deselected with it. */
   setActiveProject: (id: string | null) => void;
   setActiveTask: (id: string | null) => void;
   /** A person picked this task: select it and its project, and bring it back
@@ -384,9 +385,17 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   justCreatedProjectId: null,
 
   setActiveProject: (id) => {
-    const prev = get().activeProjectId;
+    const s = get();
+    const prev = s.activeProjectId;
+    // The active task belongs to the active project: a switch leaves another
+    // project's task, in the same write, so nothing shows a task under a
+    // project not its own. A task not loaded yet (a restored selection) stays
+    // until the lists can tell (deselectVanishedTask).
+    const owner = s.activeTaskId ? selectTaskById(s, s.activeTaskId)?.projectId : undefined;
+    const leavesTask = owner !== undefined && owner !== id;
     persistActive(ACTIVE_PROJECT_ID, id);
-    set({ activeProjectId: id });
+    if (leavesTask) persistActive(ACTIVE_TASK_ID, null);
+    set(leavesTask ? { activeProjectId: id, activeTaskId: null } : { activeProjectId: id });
     trackProjectSwitch(prev, id);
   },
   setActiveTask: (id) => {

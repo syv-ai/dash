@@ -74,6 +74,27 @@ describe('projectsStore state + selectors', () => {
     expect(window.localStorage.getItem('activeProjectId')).toBeNull();
   });
 
+  it("setActiveProject deselects another project's task in the same write, and keeps its own or one not loaded yet", async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({
+      projects: [proj('p1'), proj('p2')],
+      tasksByProject: { p1: [task('t1', 'p1')], p2: [] },
+    });
+    useProjects.getState().setActiveTask('t1');
+    useProjects.getState().setActiveProject('p1');
+    expect(useProjects.getState().activeTaskId).toBe('t1');
+    const writes: Array<[string | null, string | null]> = [];
+    const off = useProjects.subscribe((s) => writes.push([s.activeProjectId, s.activeTaskId]));
+    useProjects.getState().setActiveProject('p2');
+    off();
+    expect(writes).toEqual([['p2', null]]);
+    expect(window.localStorage.getItem('activeTaskId')).toBeNull();
+    // A restored selection whose lists haven't landed yet: nothing tells its project.
+    useProjects.getState().setActiveTask('unloaded');
+    useProjects.getState().setActiveProject('p1');
+    expect(useProjects.getState().activeTaskId).toBe('unloaded');
+  });
+
   it('setActiveTask persists to the activeTaskId localStorage key', async () => {
     const useProjects = await freshStore();
     useProjects.getState().setActiveTask('t1');
