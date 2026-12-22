@@ -490,18 +490,10 @@ function createPostHogClient(): PostHog {
 
 const scrub = (s: string) => scrubText(s, { home: os.homedir() }).slice(0, MAX_EXCEPTION_LENGTH);
 
-/**
- * Errors whose message is a program's own output, by `name`, and what is sent
- * in its place: `scrubText` can't tell a branch or repository name in it. The
- * renderer's `IpcFailure` holds main's message, a `CommandError`'s included.
- */
-const WITHHELD_MESSAGES: ReadonlyMap<unknown, string> = new Map([
-  ['CommandError', 'Command failed'],
-  ['IpcFailure', 'IPC call failed'],
-]);
-
+/** An error's message as it is sent: a `CommandError`'s is a program's own output,
+ *  in which `scrubText` can't tell a branch or repository name. */
 const exceptionMessage = (name: unknown, message: string): string =>
-  WITHHELD_MESSAGES.get(name) ?? message;
+  name === 'CommandError' ? 'Command failed' : message;
 
 /**
  * Every string in an `$exception` event (message, stack frames, paths) scrubbed

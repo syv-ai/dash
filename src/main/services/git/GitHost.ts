@@ -80,7 +80,7 @@ export class GitHost {
     };
     const reply = await this.run(request);
     if (reply.failure?.superseded) throw new IpcError('A newer run replaced it', 'SUPERSEDED');
-    return gitReplyOutput(reply);
+    return gitReplyOutput(reply, args);
   }
 
   /** Stop the host; git runs in-process from here on. */

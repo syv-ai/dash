@@ -7,6 +7,7 @@ import { killTree } from '../../utils/killTree';
 import { latestPerKey } from '../../utils/latestPerKey';
 // eslint-disable-next-line imports/through-alias
 import { CommandError } from '../../utils/errors';
+import { gitReason } from './gitStderr';
 
 /** One git run: what `execFile` takes, as plain data that crosses to the git host. */
 export interface GitRequest {
@@ -67,18 +68,36 @@ export function runGitRequest(request: GitRequest): Promise<GitReply> {
   });
 }
 
+/** The git command in `args`, past the options before it (`-c <setting>` takes the next word). */
+const subcommand = (args: readonly string[]): string =>
+  `git ${args.find((arg, i) => !arg.startsWith('-') && args[i - 1] !== '-c') ?? ''}`.trim();
+
+/** The error for a failed run of `args`, its message for a person to read. */
+function failureError(args: readonly string[], stderr: string, failure: GitFailure): Error {
+  const { message, code, signal, killed } = failure;
+  // Node's own failure: git never started, or printed too much.
+  if (typeof code === 'string') return new Error(message);
+  // Whatever a stopped git had printed is progress, not why it stopped.
+  if (killed) return new Error(`${subcommand(args)} took too long, so Dash stopped it`);
+  if (signal) return new Error(`${subcommand(args)} was stopped (${signal})`);
+  const words = stderr.trim();
+  if (!words) return new Error(message);
+  return new CommandError(
+    gitReason(stderr) ?? `${subcommand(args)} failed (exit ${code}): ${words}`,
+  );
+}
+
 /**
- * The reply's output, or a thrown error with what `execFile`'s carries (`cmd`,
- * `code`, `stderr`…) whose message is git's own words, for a person to read.
- * Without any it is Node's, as it is for a failure of Node's own (a string
- * `code`: git never started, or printed too much), which stderr wouldn't explain.
+ * The output of a run of `args`, or a thrown error with what `execFile`'s
+ * carries (`cmd`, `code`, `stderr`…), its message git's reason in git's words.
  */
-export function gitReplyOutput(reply: GitReply): { stdout: string; stderr: string } {
+export function gitReplyOutput(
+  reply: GitReply,
+  args: readonly string[],
+): { stdout: string; stderr: string } {
   const { stdout, stderr, failure } = reply;
   if (!failure) return { stdout, stderr };
-  const { message, ...facts } = failure;
-  const words = stderr.trim();
-  const error =
-    words && typeof failure.code !== 'string' ? new CommandError(words) : new Error(message);
-  throw Object.assign(error, facts, { stdout, stderr });
+  const { cmd, code, signal, killed } = failure;
+  const facts = { cmd, code, signal, killed, stdout, stderr };
+  throw Object.assign(failureError(args, stderr, failure), facts);
 }

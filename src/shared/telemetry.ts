@@ -5,4 +5,6 @@ export interface RendererErrorReport {
   name: string;
   message: string;
   stack?: string;
+  /** An `IpcFailure`'s code. */
+  code?: string;
 }

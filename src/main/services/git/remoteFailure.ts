@@ -1,7 +1,7 @@
 import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
 import { trim } from '@shared/trimChars';
-import { gitStderr } from './gitStderr';
+import { gitReason, gitStderr } from './gitStderr';
 
 /** Why git couldn't reach or use a remote, as far as its stderr tells. */
 export type RemoteFailureKind =
@@ -113,7 +113,8 @@ function reasonLine(stderr: string, where: string): string | null {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !BOILERPLATE.test(l) && !/^remote:\s*$/.test(l));
-  const line = lines.find((l) => /^(remote|fatal|error|ssh):|^! /i.test(l)) ?? lines[0];
+  const reason = gitReason(lines.join('\n'), /^(remote|fatal|error|ssh):|^! /i);
+  const line = reason?.split('\n', 1)[0] ?? lines[0];
   if (!line) return null;
   const server = /^remote:/i.test(line);
   const text = maskCredentials(
@@ -227,8 +228,9 @@ function maskedCause(err: unknown): unknown {
   const copy = new Error(maskCredentials(err.message));
   copy.name = err.name;
   copy.stack = err.stack && maskCredentials(err.stack);
-  const { stderr, stdout } = err as { stderr?: unknown; stdout?: unknown };
+  const { cmd, stderr, stdout } = err as { cmd?: unknown; stderr?: unknown; stdout?: unknown };
   return Object.assign(copy, {
+    ...(typeof cmd === 'string' ? { cmd: maskCredentials(cmd) } : {}),
     ...(typeof stderr === 'string' ? { stderr: maskCredentials(stderr) } : {}),
     ...(typeof stdout === 'string' ? { stdout: maskCredentials(stdout) } : {}),
   });

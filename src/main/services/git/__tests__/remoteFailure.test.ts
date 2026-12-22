@@ -231,10 +231,14 @@ describe('RemoteError', () => {
       error: expect.stringMatching(/^Could not clone: Your Azure DevOps SSH key has expired/),
       link: 'https://aka.ms/ado-ssh-public-key-expired',
     });
-    const cause = (err as unknown as { cause: Error & { stderr: string; stdout: string } }).cause;
-    expect(`${cause.message}${cause.stack}${cause.stderr}${cause.stdout}`).not.toContain('s3cr3t');
+    const cause = (
+      err as unknown as { cause: Error & { cmd: string; stderr: string; stdout: string } }
+    ).cause;
+    expect(
+      `${cause.message}${cause.stack}${cause.stderr}${cause.stdout}${cause.cmd}`,
+    ).not.toContain('s3cr3t');
     expect(cause.stdout).toBe("Cloning into 'https://***@dev.azure.com/o/p'");
-    expect(cause).not.toHaveProperty('cmd');
+    expect(cause.cmd).toBe('git clone https://***@dev.azure.com/o/p');
   });
 
   it('takes no link but a fix page', () => {

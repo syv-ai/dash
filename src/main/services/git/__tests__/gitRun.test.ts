@@ -30,7 +30,7 @@ const request = (cwd: string, args: string[]): GitRequest => ({
 // The git host posts each reply across a process, so only what survives a
 // structured clone reaches the caller.
 const crossed = async (cwd: string, args: string[]) =>
-  gitReplyOutput(structuredClone(await runGitRequest(request(cwd, args))));
+  gitReplyOutput(structuredClone(await runGitRequest(request(cwd, args))), args);
 
 describe('a git run crossing to the git host and back', () => {
   it("answers git's output", async () => {
@@ -66,8 +66,60 @@ describe('a git run crossing to the git host and back', () => {
   it("keeps Node's reason when the failure is Node's, whatever git had printed", () => {
     const failure = { message: 'stdout maxBuffer length exceeded', code: 'ERR_MAXBUFFER' };
     expect(() =>
-      gitReplyOutput({ stdout: '', stderr: 'warning: LF will be replaced by CRLF\n', failure }),
+      gitReplyOutput({ stdout: '', stderr: 'warning: LF will be replaced by CRLF\n', failure }, [
+        'diff',
+      ]),
     ).toThrow('stdout maxBuffer length exceeded');
+  });
+
+  // A `git worktree add` or a checkout leads with progress; an alias prints the same on cue.
+  const printing = (script: string) => ['-c', `alias.slow=!${script}`, 'slow'];
+
+  it('says a git Dash stopped took too long, never the progress it had printed', async () => {
+    const args = printing("echo 'Preparing worktree' >&2; exec sleep 5");
+    const reply = await runGitRequest({ ...request(repo, args), timeout: 500 });
+    expect(reply.stderr).toBe('Preparing worktree\n');
+    expect(() => gitReplyOutput(reply, args)).toThrow(
+      /^git slow took too long, so Dash stopped it$/,
+    );
+  });
+
+  it('says a git something else killed was stopped', () => {
+    const failure = { message: 'Command failed: git gc', code: null, signal: 'SIGKILL' as const };
+    expect(() => gitReplyOutput({ stdout: '', stderr: 'Counting\n', failure }, ['gc'])).toThrow(
+      /^git gc was stopped \(SIGKILL\)$/,
+    );
+  });
+
+  it('starts at the line that says why, dropping progress before it and keeping what follows', async () => {
+    const failure = crossed(
+      repo,
+      printing("printf 'Preparing worktree\\nerror: no space\\nfatal: gave up\\n' >&2; exit 128 #"),
+    );
+    await expect(failure).rejects.toThrow(/^error: no space\nfatal: gave up$/);
+  });
+
+  it('leads with the failure when no line says why, as after a silent hook that fails', async () => {
+    const hooked = fs.mkdtempSync(path.join(os.tmpdir(), 'git-run-hook-'));
+    try {
+      const run = (...args: string[]) =>
+        execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+          cwd: hooked,
+          stdio: 'ignore',
+        });
+      run('init', '-q');
+      run('commit', '-q', '--allow-empty', '-m', 'one');
+      run('branch', 'feature');
+      fs.mkdirSync(path.join(hooked, '.git', 'hooks'), { recursive: true });
+      fs.writeFileSync(path.join(hooked, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n', {
+        mode: 0o755,
+      });
+      await expect(crossed(hooked, ['checkout', 'feature'])).rejects.toThrow(
+        /^git checkout failed \(exit 1\): Switched to branch 'feature'$/,
+      );
+    } finally {
+      fs.rmSync(hooked, { recursive: true, force: true });
+    }
   });
 });
 

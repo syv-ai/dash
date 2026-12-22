@@ -303,7 +303,7 @@ describe('error tracking', () => {
     expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
   });
 
-  it("sends no words of git's, from a failed run, a cause or main's answer in the renderer", () => {
+  it("sends no words of git's from a failed run, the error itself or a cause", () => {
     const value = "fatal: invalid reference: 'secret-plan'";
     const event = scrubExceptionEvent({
       event: '$exception',
@@ -312,7 +312,6 @@ describe('error tracking', () => {
         $exception_list: [
           { type: 'Error', value: 'Could not switch' },
           { type: 'CommandError', value },
-          { type: 'IpcFailure', value },
         ],
       },
     });
@@ -320,7 +319,6 @@ describe('error tracking', () => {
     expect(event?.properties?.$exception_list).toMatchObject([
       { value: 'Could not switch' },
       { type: 'CommandError' },
-      { type: 'IpcFailure' },
     ]);
   });
 

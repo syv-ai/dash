@@ -284,6 +284,29 @@ describe('boot', { timeout: 30_000 }, () => {
     expect(log.slice(2)).toEqual(['stop c', 'stop a']);
   });
 
+  it("reports a failed call in an init with its code, and no other error's", async () => {
+    const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
+    installWindow({}, { 'telemetry:exception': telemetryException });
+    const { boot } = await freshBoot();
+    const failing = (name: string, error: Error): StoreModule => ({
+      name,
+      init: () => {
+        throw error;
+      },
+    });
+    boot([
+      failing(
+        'call',
+        Object.assign(new Error('no such task'), { name: 'IpcFailure', code: 'NOT_FOUND' }),
+      ),
+      failing('other', Object.assign(new Error('x'), { code: 'ENOENT' })),
+    ]);
+    expect(telemetryException.mock.calls.map(([report]) => report)).toEqual([
+      expect.objectContaining({ name: 'IpcFailure', code: 'NOT_FOUND' }),
+      expect.objectContaining({ name: 'Error', code: undefined }),
+    ]);
+  });
+
   it('an init that throws half way leaves nothing behind', async () => {
     installWindow();
     const { boot, startedModules } = await freshBoot();

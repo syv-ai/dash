@@ -126,9 +126,11 @@ export function orderProblems(modules: readonly StoreModule[]): string[] {
 function reportInitFailure(module: string, error: unknown): void {
   console.error(`[boot] ${module} failed to start`, error);
   const cause = error instanceof Error ? error : new Error(String(error));
-  const failure = new Error(`${module}: ${cause.message}`);
-  failure.name = cause.name;
-  failure.stack = cause.stack;
+  const failure = Object.assign(new Error(`${module}: ${cause.message}`), {
+    name: cause.name,
+    stack: cause.stack,
+    code: (cause as { code?: unknown }).code,
+  });
   reportError('boot', failure);
 }
 
