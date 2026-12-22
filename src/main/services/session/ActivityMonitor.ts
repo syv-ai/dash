@@ -61,6 +61,11 @@ function endsPrompt(p: OpenPrompt, end: HookToolCall): boolean {
   );
 }
 
+/** What the main turn is on once an elicitation is answered: its call, unless a subagent's. */
+function labelAfter(p: OpenPrompt): ToolActivity | null {
+  return promptAgent(p) === undefined ? p.tool : null;
+}
+
 /** Whether an elicitation's result answers this prompt: an elicitation names only its server. */
 function answersElicitation(p: OpenPrompt, ask: HookElicitation): boolean {
   return p.kind === 'elicitation' && p.ask.server === ask.server && p.ask.agentId === ask.agentId;
@@ -595,8 +600,7 @@ class ActivityMonitorImpl {
       this.answerPrompts(
         a,
         a.prompts.filter((q) => q !== p),
-        // A subagent's call isn't what the main turn is on.
-        ask.agentId ? null : p.tool,
+        labelAfter(p),
       );
   }
 
@@ -639,7 +643,7 @@ class ActivityMonitorImpl {
       this.answerPrompts(
         a,
         a.prompts.filter((p) => !ended.includes(p)),
-        last.tool,
+        labelAfter(last),
       );
   }
 

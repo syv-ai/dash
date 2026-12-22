@@ -780,6 +780,8 @@ describe('ActivityMonitor — a permission prompt answered', () => {
   });
 
   // 2.1.354: Esc as a turn ends fires its Stop, then an Interrupt 20 ms later.
+  // This covers an Esc Dash didn't see, typed in another client: one in Dash's
+  // own pane came 60 ms before the Stop, and has marked the turn by then.
   describe('an Interrupt right after its own turn stopped', () => {
     const interrupt = () =>
       activityMonitor.interruptTurn('t1', { byUser: true, denied: false, turn: 'A' });
@@ -1185,6 +1187,7 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
   const ask = { toolName: 'mcp__probe__ask', toolInput: {}, mcpServer: 'probe' };
   const probe = { server: 'probe' };
   const reported = { answersReported: true };
+  const interruptible = { answersReported: true, interruptsReported: true };
   const info = () => activityMonitor.getAll()['t1']!;
 
   beforeEach(() => {
@@ -1340,9 +1343,46 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     });
   });
 
+  it("Esc at a subagent's permission prompt with an elicitation behind it drops the denied one at once", () => {
+    const denied = { toolName: 'Bash', toolInput: { command: 'rm build' }, agentId: 'a1' };
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', denied, interruptible);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toMatchObject({ state: 'waiting', tool: { label: 'probe' } });
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('busy');
+  });
+
+  it("Esc at the main turn's prompt with an elicitation behind it ends the turn at once where no Interrupt would", () => {
+    activityMonitor.openPermissionPrompt('t1', read, reported);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toEqual({ state: 'idle', interrupted: true });
+  });
+
+  it("Esc at the main turn's prompt with a subagent's question behind it keeps waiting on the question", () => {
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', read, interruptible);
+    activityMonitor.openPermissionPrompt('t1', { ...question, agentId: 'a1' }, interruptible);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: true });
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'AskUserQuestion' } });
+  });
+
+  it("the notification alone, a subagent's elicitation's result lost, leaves the subagent running", () => {
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openElicitation('t1', { ...probe, agentId: 'a1' }, reported);
+    activityMonitor.endTurn('t1', ['a1']);
+    activityMonitor.resumeFromWait('t1', 'probe');
+    expect(info()).toEqual({
+      state: 'busy',
+      tool: { toolName: 'Agent', label: '1 subagent running' },
+    });
+  });
+
   // The Read may be approved and still running, which no hook says.
   it('Esc with an elicitation behind a prompt leaves both to their own hooks', () => {
-    const interruptible = { answersReported: true, interruptsReported: true };
     activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
     startAsk();
     activityMonitor.openPermissionPrompt('t1', read, interruptible);
