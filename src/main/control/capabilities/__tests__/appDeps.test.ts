@@ -1,13 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { messageAddress } from '@main/services/claude';
 import { resolveEditorPath } from '@main/services/editor';
 import { SummaryConflictError } from '@main/services/review';
-import { getServiceRunner, taskMessageLog } from '@main/services/session';
+import { activityMonitor, getServiceRunner, taskMessageLog } from '@main/services/session';
 import { taskNoticeBoard } from '@main/services/tasks';
 import { FolderOccupiedError } from '@main/db';
 import { IpcError } from '@main/utils/errors';
 import type { IpcErrorCode } from '@shared/ipcResponse';
 import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
+
+vi.mock('@main/utils/broadcast', () => ({ broadcast: vi.fn() }));
 
 // The capabilities' tests run on fakes; these pin what appDeps hands them for real.
 describe('appDeps', () => {
@@ -41,6 +43,22 @@ describe('appDeps', () => {
     const sessions = new Map([['job-t', { pid: 7, messagingSocketPath: '/tmp/s.sock' }]]);
     expect(deps.messageAddress('job-t', sessions as never)).toBe('uds:/tmp/s.sock');
     expect(deps.messageAddress(null, sessions as never)).toBeNull();
+  });
+
+  it("knows a task's own turn runs beside a subagent's prompt, until its Stop", () => {
+    const { isTurnRunning } = taskDeps();
+    activityMonitor.register('turns', 1);
+    try {
+      activityMonitor.setBusy('turns');
+      activityMonitor.subagentStart('turns', 'a1');
+      const call = { toolName: 'Bash', toolInput: { command: 'ls' }, agentId: 'a1' };
+      activityMonitor.openPermissionPrompt('turns', call, { answersReported: true });
+      expect(isTurnRunning('turns')).toBe(true);
+      activityMonitor.endTurn('turns', ['a1']);
+      expect(isTurnRunning('turns')).toBe(false);
+    } finally {
+      activityMonitor.unregister('turns');
+    }
   });
 
   it('replays a session log into a real terminal for tasks.output', async () => {
