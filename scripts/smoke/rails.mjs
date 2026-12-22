@@ -132,6 +132,8 @@ export async function railChecks({ send, inPage, check }) {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
     await run(restoreLayout);
+    await leftWhileClosing();
+    await run(restoreLayout);
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
@@ -192,6 +194,46 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.end - seen.open) <= 2,
       `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
+  }
+
+  /**
+   * The task left the moment its editor starts closing, before the panels
+   * ease: the left sidebar the expand took is back on the overview, at its
+   * width, and on the task opened again.
+   */
+  async function leftWhileClosing() {
+    const before = await run(`return width('sidebar');`);
+    if (!(await openFile())) return;
+    const seen = await run(`
+      const { layout, selectActiveTask, useLayout, useProjects } = window.__dashSmoke;
+      const task = selectActiveTask(useProjects.getState());
+      const { activeProjectId } = useProjects.getState();
+      await wait(1500);
+      const lent = railed('sidebar');
+      // Right after the write that starts the motion: a frame later may be its ease.
+      const phase = await new Promise((resolve) => {
+        const off = useLayout.subscribe(() => {
+          off();
+          queueMicrotask(() => resolve(useLayout.getState().motionPhase));
+        });
+        layout.actions.closeEditor(task.path);
+        setTimeout(() => resolve(null), 4000);
+      });
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      const overview = width('sidebar');
+      useProjects.getState().selectTask(activeProjectId, task.id);
+      await wait(1500);
+      return { lent, phase, overview, onTask: width('sidebar') };
+    `);
+    const said = JSON.stringify({ before, ...seen });
+    check(
+      seen.lent &&
+        seen.phase === 'held' &&
+        Math.abs(seen.overview - before) <= 2 &&
+        Math.abs(seen.onTask - before) <= 2,
+      `rails (overview): leaving a task as its editor starts to close gives back the left sidebar (${said})`,
     );
   }
 

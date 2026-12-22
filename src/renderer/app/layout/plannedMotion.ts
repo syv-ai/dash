@@ -45,7 +45,7 @@ export interface PlannedMotion {
   stop(): void;
   /** Ends the running motion at once, its layout kept: a move it still owes
    *  lands, unheld and without the ease, and its `done` runs (a task switch
-   *  that keeps the shell's state), every `animate` flag
+   *  that keeps the shell's state, or the task left), every `animate` flag
    *  cleared. Nothing running: nothing to do. */
   finish(): void;
   /** The ease in force, for clearing panels' `animate` flags: the slower

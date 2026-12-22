@@ -533,8 +533,10 @@ export function createLayout() {
     if (expanded === prev?.expanded) {
       // A switch mid-way through the user's own move keeps that move's
       // layout, landed now: the next task's sidebar never mounts inside the
-      // last one's hold.
-      if (switched) motion.finish();
+      // last one's hold. Leaving the task lands it too, while its sidebar is
+      // still mounted: the unmount drops what a motion owes, the app
+      // sidebar's return among it.
+      if (switched || !taskId) motion.finish();
       return;
     }
     set({ expanded });

@@ -630,6 +630,27 @@ describe('leaving the task', () => {
     expect(left.collapsed).toBe(false);
   });
 
+  it.each([
+    ['before its ease', 0],
+    ['mid-ease', 300],
+  ])(
+    'while its editor closes, %s: the lent app sidebar is back and the editor closed',
+    async (_, ms) => {
+      mount();
+      openFile();
+      await settle();
+      expect(left.collapsed).toBe(true);
+      layout.actions.closeEditor(task.path);
+      await vi.advanceTimersByTimeAsync(ms);
+      expect(state().motionPhase).toBe(ms === 0 ? 'held' : 'easing');
+      useProjects.setState({ activeTaskId: null });
+      changeSet(null, true);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
+    },
+  );
+
   it('keeps no note of the app sidebar for a set change taken back before a render', async () => {
     mount();
     useProjects.setState({ activeTaskId: null });
