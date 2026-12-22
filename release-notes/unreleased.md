@@ -14,4 +14,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Task sidebar:** Overview, Threads and Details are in the Go menu and Go to… (O, R, D); the menu says PRs.
-- **Go to…:** K picks Tasks; I no longer does.
+- **Task sidebar:** The Tasks view is named Issues on GitHub and Azure DevOps, so Tasks means only Dash's own.
+- **Go to…:** I picks Issues, the view's new name.

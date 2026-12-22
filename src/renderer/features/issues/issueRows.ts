@@ -9,10 +9,10 @@ import type { IssuesListed } from './issueStore';
 /** What the project's forge calls what the view lists: GitHub's issues, Azure DevOps' work items. */
 export type IssueKind = ForgeCapabilities['linkedItems'];
 
-/** The view's name, the same on every forge: its tab, and what it lists taken together. */
-export const ISSUES_VIEW = 'Tasks';
+/** The view's one name on every forge, never "Tasks": that word is Dash's own tasks'. */
+export const ISSUES_VIEW = 'Issues';
 
-/** The forge's own words for what the view lists, where a sentence is about the forge or one item. */
+/** The forge's own words for what the view lists. */
 export interface IssueWords {
   /** One of them, in running text. */
   one: string;
@@ -26,7 +26,7 @@ export const ISSUE_WORDS: Record<IssueKind, IssueWords> = {
 };
 
 /**
- * What the project's Tasks view lists, or null when it has none: a folder
+ * What the project's Issues view lists, or null when it has none: a folder
  * with git on a forge whose items a task links (signed in or not: the view
  * itself offers the sign-in). The one rule the tab and the view's leaving read.
  */
@@ -150,7 +150,9 @@ export function shownListing(
  * open ones, which at the forge's cap are only its newest, so it says so
  * rather than read as all there are.
  */
-export function listedCount(count: number, searching: boolean): string {
-  if (searching) return plural(count, 'task');
-  return count >= ISSUE_LIST_LIMIT ? `Newest ${count} open tasks` : plural(count, 'open task');
+export function listedCount(words: IssueWords, count: number, searching: boolean): string {
+  if (searching) return plural(count, words.one, words.many);
+  return count >= ISSUE_LIST_LIMIT
+    ? `Newest ${count} open ${words.many}`
+    : plural(count, `open ${words.one}`, `open ${words.many}`);
 }

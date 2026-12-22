@@ -56,7 +56,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   key counts as the list's only on the row itself.
 - A list with nothing to show opens on Space.
 - ⌘F is a pane command of the sidebar's list, answered by the view on screen
-  (Files, History, Agent's scratchpad and memory, Tasks, PRs) while it shows its
+  (Files, History, Agent's scratchpad and memory, Issues, PRs) while it shows its
   search box (`useListSearch`, `state/keyboard`). In the box, Escape clears
   the text, and with none goes to the list's row, as ↓ and Enter do; Home and
   End stay the caret's, and a key ending an IME composition is the IME's. The
@@ -69,7 +69,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - The PRs list has no overview outside review mode, which checks the PR
   out; Space on a PR shows its description inside its card instead, and on
   History's PR row in its hover card.
-- The Tasks list (GitHub issues or Azure DevOps work items) opens nothing beside it:
+- The Issues list (GitHub issues or Azure DevOps work items) opens nothing beside it:
   Space, Enter and a press each show or hide an item's text and comments
   inside its card; its actions are in its card's menu.
 - A thread on a line is somewhere to go and a card that folds: Space shows
@@ -117,11 +117,11 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
 - It always lists Terminal, Editor, Notes, Overview, Files, Changes, Threads,
-  History, Agent, Tasks, PRs, Details and Shell, each with the plain letter that picks it
+  History, Agent, Issues, PRs, Details and Shell, each with the plain letter that picks it
   (↑↓ and Enter too). A place with nothing to act on now is greyed (Notes
   with none in the view on screen; Overview and Threads out of review mode;
   Changes without Files' switch: no git, or
-  review mode; Agent and Tasks in review mode; Tasks off GitHub and Azure
+  review mode; Agent and Issues in review mode; Issues off GitHub and Azure
   DevOps; PRs while the branch has none; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
@@ -211,11 +211,11 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
 
-- Show Overview, Files, Changes, Threads, History, Agent, Tasks, PRs and
+- Show Overview, Files, Changes, Threads, History, Agent, Issues, PRs and
   Details, Files' scope switch and Split editor are in the palette, with no
   default chord.
 - A view's command shows a collapsed task sidebar narrow, as a click on its
-  rail does; none ever expands it. A view with no tab (PRs with no PR, Tasks
+  rail does; none ever expands it. A view with no tab (PRs with no PR, Issues
   off GitHub and Azure DevOps, Agent in review mode, Overview and Threads out
   of it) and Changes without Files' switch (no git, or review mode) leave the
   key alone.
