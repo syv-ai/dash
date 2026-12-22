@@ -23,8 +23,10 @@ const ENTITIES: Record<string, string> = {
 const unescape = (s: string) => s.replace(/&(?:quot|#x27|lt|gt|amp);/g, (e) => ENTITIES[e] ?? e);
 
 /** Every opening tag in `element`'s markup, in document order. */
-export function tags(element: React.ReactElement): Tag[] {
-  const html = renderToStaticMarkup(element);
+export const tags = (element: React.ReactElement): Tag[] =>
+  parseTags(renderToStaticMarkup(element));
+
+function parseTags(html: string): Tag[] {
   return [...html.matchAll(/<([a-z][\w-]*)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*\/?>/g)].map(
     ([, name = '', rest = '']) => {
       const attrs: Record<string, string> = {};
@@ -33,6 +35,14 @@ export function tags(element: React.ReactElement): Tag[] {
       return { name, attrs, classes: new Set((attrs.class ?? '').split(/\s+/).filter(Boolean)) };
     },
   );
+}
+
+/** The tag right around `text`, which is all it holds before any child. */
+export function wrapping(element: React.ReactElement, text: string): Tag {
+  const html = renderToStaticMarkup(element);
+  const at = html.indexOf(`>${text}`);
+  if (at < 0) throw new Error(`no "${text}" right inside a tag in ${html}`);
+  return parseTags(html.slice(0, at + 1)).at(-1)!;
 }
 
 /** The outermost element's tag. */

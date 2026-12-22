@@ -119,9 +119,21 @@ describe('how a history search stands', () => {
     expect(describeHistorySearch(changes)).toBeUndefined();
   });
 
-  it('says the changes are still searched rather than a count that may grow', () => {
-    const running = outcome('parser', { log: answer([]), changes: { ...NONE, busy: true } });
-    expect(describeHistorySearch(running)).toBe('Searching changes…');
+  it('says what is still searched rather than a count that may grow', () => {
+    const running = { ...NONE, busy: true };
+    // Two characters: only the log is searched.
+    const log = outcome('no', { log: running });
+    expect(log).toEqual({ kind: 'searching', what: 'commits' });
+    expect(describeHistorySearch(log)).toBe('Searching…');
+    const changes = outcome('parser', { log: answer([]), changes: running });
+    expect(describeHistorySearch(changes)).toBe('Searching changes…');
+  });
+
+  it('gives no count when the search of changes gave up', () => {
+    const gaveUp = { ...NONE, data: { commits: [], truncated: false, stopped: true } };
+    const stopped = outcome('parser', { log: answer([]), changes: gaveUp });
+    expect(stopped).toEqual({ kind: 'stopped' });
+    expect(describeHistorySearch(stopped)).toBeUndefined();
   });
 });
 

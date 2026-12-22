@@ -636,16 +636,17 @@ export function makeGithubProvider(
   git: GithubGit = appGit,
   cliStatus: (host: string | null) => Promise<GhCliStatus> = getGithubCliStatus,
 ): ForgeProvider {
-  /** A listing's read, with gh lacking a login (or gh itself) thrown as the
-   *  error the PR views offer a fix on. Writes keep theirs for `githubWriteError`. */
-  const listingRead = <T>(ctx: PrContext, read: () => Promise<T>): Promise<T> =>
+  /** A listing's or a PR's read, failing in a line a person can read (gh's own
+   *  error goes on with the whole query), or as the error the PR views offer a
+   *  fix on. Writes keep theirs for `githubWriteError`. */
+  const ghRead = <T>(ctx: PrContext, read: () => Promise<T>): Promise<T> =>
     read().catch(async (err: unknown) => {
       throw await githubCliFailure(err, () => cliStatus(githubCliHost(ctx.remote)));
     });
 
   /** The PR's review as GitHub tells it, and its base branch's tip. */
   const fetchDetails = async (ctx: PrContext, number: number) => {
-    const data = await gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number));
+    const data = await ghRead(ctx, () => gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number)));
     const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
     if (!pr) throw new Error(`PR #${number} not found`);
     const viewer = str(pick(data, 'viewer', 'login'));
@@ -655,9 +656,9 @@ export function makeGithubProvider(
   return {
     capabilities: FORGE_CAPABILITIES.github,
 
-    prsFrom: (ctx, branch) => listingRead(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
+    prsFrom: (ctx, branch) => ghRead(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
 
-    listOpen: (ctx) => listingRead(ctx, () => listGithubPullRequests(ctx.cwd)),
+    listOpen: (ctx) => ghRead(ctx, () => listGithubPullRequests(ctx.cwd)),
 
     prepareBranch: async (ctx, pr) =>
       fetchGithubPullRequestBranch(ctx.cwd, {
@@ -678,7 +679,7 @@ export function makeGithubProvider(
       const read = numbers
         ? () => gql(ctx.cwd, relevantPrsNumberedQuery(numbers), listVars()).catch(withoutUnknownPrs)
         : () => gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter));
-      return githubRelevantPrsFrom(await listingRead(ctx, read));
+      return githubRelevantPrsFrom(await ghRead(ctx, read));
     },
 
     details: async (ctx, number) => (await fetchDetails(ctx, number)).details,

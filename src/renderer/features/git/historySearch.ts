@@ -7,10 +7,12 @@ import type { SearchFailure } from '@renderer/ui/blocks';
 /** A commit History lists while searching, with where it matched. */
 export type MatchedCommit = CommitSummary & { matched: readonly CommitMatch[] };
 
-/** How a search of the history stands: a count only where nothing it searched failed. */
+/** How a search of the history stands: a count only once all it searched has answered. */
 export type HistorySearchOutcome =
   | { kind: 'failed'; failure: SearchFailure }
-  | { kind: 'searchingChanges' }
+  | { kind: 'searching'; what: 'commits' | 'changes' }
+  /** The search of changes gave up, so what is listed may not be all. */
+  | { kind: 'stopped' }
   | { kind: 'listed'; count: number };
 
 export interface HistorySearch {
@@ -73,25 +75,34 @@ export function historySearch({
       had ? { ...had, matched: [...new Set([...had.matched, ...hit.matched])] } : hit,
     );
   }
-  const failure = searchFailure(log, 'commits') ?? searchFailure(changes, 'changes');
   return {
     commits: [...byHash.values()].sort((a, b) => b.authorDate - a.authorDate),
     pr: !!pr && (holds(pr.title, q) || holds(`#${pr.number}`, q)),
-    outcome: failure
-      ? { kind: 'failed', failure }
-      : changes.busy
-        ? { kind: 'searchingChanges' }
-        : { kind: 'listed', count: byHash.size },
+    outcome: outcomeOf(log, changes, byHash.size),
   };
 }
 
-/** What the search box says beside the query; nothing for a failed search, whose list says why. */
+function outcomeOf(
+  log: SearchState<CommitSearch>,
+  changes: SearchState<CommitSearch>,
+  count: number,
+): HistorySearchOutcome {
+  const failure = searchFailure(log, 'commits') ?? searchFailure(changes, 'changes');
+  if (failure) return { kind: 'failed', failure };
+  if (log.busy) return { kind: 'searching', what: 'commits' };
+  if (changes.busy) return { kind: 'searching', what: 'changes' };
+  if (changes.data?.stopped) return { kind: 'stopped' };
+  return { kind: 'listed', count };
+}
+
+/** What the search box says beside the query; nothing for a search that failed or gave up, whose list says so. */
 export function describeHistorySearch(outcome: HistorySearchOutcome): string | undefined {
   switch (outcome.kind) {
     case 'failed':
+    case 'stopped':
       return undefined;
-    case 'searchingChanges':
-      return 'Searching changes…';
+    case 'searching':
+      return outcome.what === 'changes' ? 'Searching changes…' : 'Searching…';
     case 'listed':
       return plural(outcome.count, 'commit');
   }

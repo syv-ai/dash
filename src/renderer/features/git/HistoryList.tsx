@@ -257,10 +257,10 @@ export function HistoryList({
         {matched && (
           <SearchNote
             failed={matched.outcome.kind === 'failed' ? matched.outcome.failure : null}
-            empty={rows.length === 0 && 'No commits match'}
+            empty={rows.length === 0 && matched.outcome.kind === 'listed' && 'No commits match'}
           />
         )}
-        {searching && inChanges.data?.stopped && (
+        {matched?.outcome.kind === 'stopped' && (
           <p className="type-caption px-3 py-2">Search of changes stopped: too slow</p>
         )}
       </div>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
 import type { Problem } from '@renderer/platform';
 import { ProblemText } from '@renderer/ui/components';
-import { TextLink, Tooltip } from '@renderer/ui/primitives';
+import { ErrorText, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { providerName } from '@shared/types';
 import { mergeVerb } from './labels';
@@ -56,9 +56,11 @@ export function ReviewHeader({
       <PrTitle review={review} action={action} />
       <PrMergeLine review={review} remote={remote} onShowCommits={onShowCommits} />
       {error && (
-        <p className="type-caption wrap-break-word" role="status">
-          Could not reload: <ProblemText {...error} />
-        </p>
+        <div className="type-caption" role="status">
+          <ErrorText>
+            Could not reload: <ProblemText {...error} />
+          </ErrorText>
+        </div>
       )}
     </section>
   );

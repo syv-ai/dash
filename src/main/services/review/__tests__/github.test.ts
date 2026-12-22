@@ -724,6 +724,27 @@ describe('the GitHub listings, when gh fails', () => {
     }
   });
 
+  it("says why a PR didn't load in gh's own first line, not the query it ran", async () => {
+    const refused = Object.assign(
+      new Error(
+        'gh: Could not resolve to a PullRequest\nCommand failed: gh api graphql -f query=query {\n}',
+      ),
+      { code: 1, stderr: 'gh: Could not resolve to a PullRequest\n' },
+    );
+    const forge = makeGithubProvider(
+      () => Promise.reject(refused),
+      undefined,
+      undefined,
+      () => Promise.resolve('signed-in'),
+    );
+    for (const read of [forge.details(ctx, 4), forge.load(ctx, 4)]) {
+      await expect(read).rejects.toMatchObject({
+        code: 'REMOTE',
+        message: 'gh: Could not resolve to a PullRequest',
+      });
+    }
+  });
+
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
     const { cliStatus, reads } = failingListings('signed-out');
     const at = (remote: string) => ({ ...ctx, remote });

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { tags } from '../../__tests__/helpers/markup';
-import { ErrorText } from '../alert';
+import { tags, wrapping } from '../../__tests__/helpers/markup';
+import { CautionText, ErrorText } from '../alert';
 
 describe('ErrorText', () => {
   it('colours only its CircleAlert, leaving the words in the ink around them', () => {
@@ -13,5 +13,12 @@ describe('ErrorText', () => {
     expect(all.some((t) => [...t.classes].some((c) => /^text-(ink|xs|sm|base)/.test(c)))).toBe(
       false,
     );
+  });
+
+  it('keeps the line breaks of what it says, as a caution does', () => {
+    for (const Text of [ErrorText, CautionText]) {
+      const element = createElement(Text, { children: 'error: one\nfatal: two' });
+      expect(wrapping(element, 'error: one\nfatal: two').classes).toContain('whitespace-pre-line');
+    }
   });
 });
