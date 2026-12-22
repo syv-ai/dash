@@ -48,19 +48,22 @@ export type SystemWatchEvent =
       above: boolean;
     };
 
-/** A byte count changes meaning (footprint to RSS) when one read fails, so the
- *  other metric is compared only once this many samples in a row carry it: then
- *  the machine can't measure the first any more. */
-const METRIC_CHANGE_SAMPLES = 3;
+/** One failed read turns footprint into RSS, or the pressure into null. Only once
+ *  this many samples in a row say so is it the machine that has changed. */
+const LASTING_SAMPLES = 3;
 
 export interface SystemWatchState {
   /** What the last `system` line said; null before the first. */
   machine: { metric: MemoryMetric; pressure: MemoryPressure | null; level: HealthLevel } | null;
   /** How many samples in a row carried another metric than `machine`'s. */
   otherMetric: number;
-  /** Dash's total reached the warning and hasn't come back; for that threshold. */
-  over: boolean;
+  /** How many samples in a row had no pressure, where `machine` has one. */
+  noPressure: number;
+  /** Dash's total in `machine`'s metric, and the threshold it was held to. */
+  dashBytes: number;
   thresholdBytes: number;
+  /** That total reached the threshold and hasn't come back. */
+  over: boolean;
   /** The tasks last reported above the line, by id. */
   above: ReadonlyMap<string, Pick<TaskUsage, 'taskId' | 'name'>>;
 }
@@ -68,8 +71,10 @@ export interface SystemWatchState {
 export const INITIAL_WATCH_STATE: SystemWatchState = {
   machine: null,
   otherMetric: 0,
-  over: false,
+  noPressure: 0,
+  dashBytes: 0,
   thresholdBytes: 0,
+  over: false,
   above: new Map(),
 };
 
@@ -86,16 +91,17 @@ export function stepSystemWatch(
 ): { state: SystemWatchState; lines: SystemWatchEvent[] } {
   const last = state.machine;
   const otherMetric = last && last.metric !== report.metric ? state.otherMetric + 1 : 0;
-  const comparable = otherMetric === 0 || otherMetric >= METRIC_CHANGE_SAMPLES;
+  const comparable = otherMetric === 0 || otherMetric >= LASTING_SAMPLES;
 
-  let { over, thresholdBytes } = state;
+  let { over, dashBytes, thresholdBytes } = state;
   if (comparable) {
     const was = over && thresholdBytes === report.thresholdBytes;
-    thresholdBytes = report.thresholdBytes;
-    over = isPast(report.dashBytes, thresholdBytes, was);
+    ({ dashBytes, thresholdBytes } = report);
+    over = isPast(dashBytes, thresholdBytes, was);
   }
-  // Null where the read failed, or where there is no such signal and never was.
-  const pressure = report.pressure ?? last?.pressure ?? null;
+  const known = last?.pressure ?? null;
+  const noPressure = known !== null && report.pressure === null ? state.noPressure + 1 : 0;
+  const pressure = report.pressure ?? (noPressure < LASTING_SAMPLES ? known : null);
   const level = healthLevel({ totalBytes: over ? thresholdBytes : 0, thresholdBytes, pressure });
   const machine = { metric: comparable ? report.metric : last!.metric, pressure, level };
 
@@ -105,7 +111,12 @@ export function stepSystemWatch(
     last.pressure !== machine.pressure ||
     last.level !== machine.level
   ) {
-    lines.push({ event: 'system', ...machineView({ ...report, pressure, level }) });
+    // In a sample of another metric the last total stands, so the level, the bytes
+    // and the metric of a line always belong together.
+    lines.push({
+      event: 'system',
+      ...machineView({ ...report, ...machine, dashBytes, thresholdBytes }),
+    });
   }
 
   const above = new Map(state.above);
@@ -132,8 +143,10 @@ export function stepSystemWatch(
     state: {
       machine,
       otherMetric: comparable ? 0 : otherMetric,
-      over,
+      noPressure,
+      dashBytes,
       thresholdBytes,
+      over,
       above,
     },
     lines,

@@ -324,6 +324,8 @@ describe('parseAgentsJson', () => {
     expect(rows[0]!.status).toBeUndefined();
     expect(parseAgentsJson('not json')).toBeNull();
     expect(parseAgentsJson('{}')).toBeNull();
+    expect(parseAgentsJson('[{"nope":true},7]')).toBeNull();
+    expect(parseAgentsJson('[]')).toEqual([]);
   });
 });
 

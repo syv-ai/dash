@@ -1,28 +1,44 @@
 /** Takes secrets out of text Dash shows or hands on. */
 
-/** A query parameter that may carry a secret: a token, a signature, a key. */
-const SECRET_PARAM =
-  /([?&][\w.-]*(?:token|sig|signature|secret|password|passwd|key|auth|credential)[\w.-]*=)[^&\s'"#]*/gi;
+/** What a flag or query parameter that carries a secret is named for. `pat` only
+ *  as a word of its own: it is inside `path` and `compat`. */
+const SECRET_NAME =
+  '(?:token|signature|sig|secret|password|passwd|key|auth|credentials?|(?<![a-z])pat(?![a-z]))';
 
-/**
- * `text` with the credentials of every URL in it masked: a URL's user info up
- * to the last `@` before its host (an unencoded `@` in a password included),
- * an scp-style `user@host:` the same way, and a token-like query parameter's
- * value.
- */
-export function maskCredentials(text: string): string {
-  return text
-    .replace(/(?<!\w)(\w+:\/\/)[^\s/]*@/g, '$1***@')
-    .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:')
-    .replace(SECRET_PARAM, '$1***');
+/** A query parameter that may carry a secret: a token, a signature, a key. */
+const SECRET_PARAM = new RegExp(`([?&][\\w.-]*${SECRET_NAME}[\\w.-]*=)[^&\\s'"#]*`, 'gi');
+
+/** `text` with its URLs' credentials masked: the user info up to the last `@`
+ *  before the host (an unencoded `@` in a password included), and a token-like
+ *  query parameter's value. */
+function maskUrlCredentials(text: string): string {
+  return text.replace(/(?<!\w)(\w+:\/\/)[^\s/]*@/g, '$1***@').replace(SECRET_PARAM, '$1***');
 }
 
-/** A flag named for a secret (`--api-key`, `--githubToken`) and its value, quoted or not. */
-const SECRET_FLAG =
-  /((?<![\w.-])--[\w.-]*(?:key|token|secret|password)(?:=|\s+(?!--)))(?:"[^"]*"|'[^']*'|\S+)/gi;
+/** Git's output with the credentials of every remote in it masked: its URLs', and
+ *  an scp-style `user@host:`'s user. */
+export function maskCredentials(text: string): string {
+  return maskUrlCredentials(text).replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:');
+}
 
-/** A command line with the value of every flag named for a secret masked, and
- *  the credentials of its URLs. */
+const HTTP_CREDENTIAL = /\b([Bb]earer|Basic)\s+[^\s'"]+/g;
+
+/** A flag whose name ends in a secret's (`--api-key`, `--githubToken`), but for
+ *  `--no-…`, and its value: a quoted one, or a word after an HTTP scheme or alone. */
+const SECRET_FLAG = new RegExp(
+  `((?<![\\w.-])--(?!no-)[\\w.-]*${SECRET_NAME}(?:=|\\s+(?!--)))` +
+    `(?:"[^"]*"|'[^']*'|(?:(?:bearer|basic)\\s+)?\\S+)`,
+  'gi',
+);
+
+/**
+ * A command line, as `ps` prints it, with the secrets it is known to carry
+ * masked: the value of a flag named for one, a Bearer or Basic credential, and
+ * its URLs' credentials. `ps` drops the quotes round an argument, so a value of
+ * several words is masked only to its first.
+ */
 export function maskCommandSecrets(command: string): string {
-  return maskCredentials(command.replace(SECRET_FLAG, '$1***'));
+  return maskUrlCredentials(
+    command.replace(HTTP_CREDENTIAL, '$1 ***').replace(SECRET_FLAG, '$1***'),
+  );
 }

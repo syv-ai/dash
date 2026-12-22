@@ -321,6 +321,17 @@ describe('taskProcesses', () => {
     expect(
       named(`psql ${'x'.repeat(170)} postgres://me:hunter2${'y'.repeat(40)}@db/app`),
     ).not.toMatch(/me|hunter2/);
+    // A long secret masked away brings the scan's own end into view.
+    expect(
+      named(`x --token ${'t'.repeat(4_000)} postgres://me:hunter2${'y'.repeat(200)}@db/app`),
+    ).toBe('x --token ***');
+  });
+
+  it('names a process with a huge argument quickly', () => {
+    const huge = `x ?${'key'.repeat(300_000)}`;
+    const started = performance.now();
+    taskProcesses([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map(), 1);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('is empty for a session that started nothing or has exited', () => {

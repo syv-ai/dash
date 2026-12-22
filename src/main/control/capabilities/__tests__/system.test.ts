@@ -168,6 +168,38 @@ describe('system.watch', () => {
     expect(w.sample({ pressure: 'normal' })).toMatchObject([{ memory: { level: 'ok' } }]);
   });
 
+  it('calls the pressure unknown, once, after three samples in a row without it', () => {
+    const w = start(orch);
+    w.sample({ pressure: 'critical' });
+    expect(w.sample({ pressure: null })).toEqual([]);
+    expect(w.sample({ pressure: null })).toEqual([]);
+    expect(w.sample({ pressure: null })).toMatchObject([
+      { event: 'system', memory: { pressure: null, level: 'ok' } },
+    ]);
+    expect(w.sample({ pressure: null })).toEqual([]);
+    expect(w.sample({ pressure: 'normal' })).toMatchObject([{ memory: { pressure: 'normal' } }]);
+  });
+
+  it('keeps a line’s metric, bytes and level together as the pressure changes in another metric', () => {
+    const rss: Partial<SystemReport> = { metric: 'rss', pressure: 'warn', dashBytes: 29 };
+    const inFootprint = {
+      event: 'system',
+      memory: { metric: 'footprint', dashBytes: 25, pressure: 'warn', level: 'warn' },
+    };
+
+    const lasting = start(orch);
+    lasting.sample();
+    expect(lasting.sample(rss)).toMatchObject([inFootprint]);
+    expect(lasting.sample(rss)).toEqual([]);
+    expect(lasting.sample(rss)).toMatchObject([{ memory: { metric: 'rss', dashBytes: 29 } }]);
+    expect(lasting.sample(rss)).toEqual([]);
+
+    const stray = start(orch);
+    stray.sample();
+    expect(stray.sample(rss)).toMatchObject([inFootprint]);
+    expect(stray.sample({ pressure: 'warn' })).toEqual([]);
+  });
+
   it('compares no bytes with a sample in another metric, until three in a row carry it', () => {
     const w = start(orch, { memoryAboveGb: 10 });
     const small = { dashBytes: 25, tasks: [usage('me', 5)] };

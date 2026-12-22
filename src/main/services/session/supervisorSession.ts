@@ -257,7 +257,8 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
  * Parse the JSON listing. Rows that fail the loose schema are skipped, unknown
  * enum values become `undefined`, so a field change in the research-preview
  * CLI degrades to "unknown" instead of taking Dash down. Null when the output
- * is no listing at all, which says nothing of the sessions.
+ * is no listing Dash can read (not one, or none of its rows parse), which says
+ * nothing of the sessions.
  */
 export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
   let raw: unknown;
@@ -286,7 +287,7 @@ export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
       detail: r.detail,
     });
   }
-  return rows;
+  return raw.length > 0 && rows.length === 0 ? null : rows;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SystemReport } from '@shared/systemHealth';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
@@ -11,7 +11,17 @@ const listing = vi.hoisted(() => ({
 }));
 const supervisor = vi.hoisted(() => ({ listed: true }));
 
-vi.mock('electron', () => ({ app: { on: vi.fn(), getAppMetrics: () => [] } }));
+const appEvents = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('electron', () => ({
+  app: {
+    on: (event: string, listener: () => void) => void appEvents.set(event, listener),
+    getAppMetrics: () => [],
+  },
+}));
+// Linux's `/proc/meminfo`: fake timers don't wait for a real read.
+vi.mock('fs/promises', () => ({
+  readFile: async () => 'MemTotal: 16000000 kB\nMemAvailable: 8000000 kB\n',
+}));
 vi.mock('@main/utils/appWindow', () => ({
   isAppOnScreen: () => window.onScreen,
   isAppFocused: () => window.onScreen,
@@ -80,9 +90,15 @@ const holdPs = () => {
   };
 };
 
-// A POSIX process table; Windows has none (and no control API to read it).
-describe.skipIf(process.platform === 'win32')('SystemHealthService', () => {
+const { platform } = process;
+const setPlatform = (value: NodeJS.Platform) =>
+  Object.defineProperty(process, 'platform', { value });
+
+// Each reads the machine its own way. Windows has no process table (and no control API to read it).
+describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) => {
+  afterAll(() => setPlatform(platform));
   beforeEach(() => {
+    setPlatform(os);
     vi.useFakeTimers();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -109,12 +125,13 @@ describe.skipIf(process.platform === 'win32')('SystemHealthService', () => {
     settings(true);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(snapshots()).toBe(1);
+    const points = systemHealthService.historyPoints().length;
 
     const reports = watch();
     await vi.advanceTimersByTimeAsync(HIDDEN_SAMPLE_MS - 10_000);
     expect(reports.length).toBeGreaterThanOrEqual(Math.floor(HIDDEN_SAMPLE_MS / SAMPLE_MS));
     expect(snapshots()).toBe(1);
-    expect(systemHealthService.historyPoints()).toHaveLength(1);
+    expect(systemHealthService.historyPoints()).toHaveLength(points);
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(snapshots()).toBe(2);
@@ -211,6 +228,20 @@ describe.skipIf(process.platform === 'win32')('SystemHealthService', () => {
       await letGo();
       expect(reports).toHaveLength(1);
       expect(snapshots()).toBe(sent + 1);
+    });
+
+    it('serves a window that comes back into focus from that sample', async () => {
+      window.onScreen = false;
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000 + SAMPLE_MS);
+      expect(snapshots()).toBe(1);
+      const letGo = holdPs();
+      watch();
+      await vi.advanceTimersByTimeAsync(0);
+      appEvents.get('browser-window-focus')!();
+      await vi.advanceTimersByTimeAsync(0);
+      await letGo();
+      expect(snapshots()).toBe(2);
     });
 
     it('takes a setting turned on meanwhile: its first sample still comes', async () => {

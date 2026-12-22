@@ -69,6 +69,11 @@ describe('buildSystemReport', () => {
     expect(report(rows, 601).level).toBe('warn');
   });
 
+  it('leaves out a session whose process is gone', () => {
+    const got = report(rows.filter((r) => r.pid !== 300));
+    expect(got.tasks.map((t) => t.taskId)).toEqual(['a']);
+  });
+
   it('is still a report where there is no ps: Dash alone, and no tasks', () => {
     // Only Electron's own processes are measured there.
     const dash = new Map([

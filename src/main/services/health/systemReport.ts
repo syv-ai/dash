@@ -64,6 +64,7 @@ export interface SystemReportInput {
 export function buildSystemReport(input: SystemReportInput): SystemReport {
   const { rows, bytesByPid, totalBytes, thresholdBytes, pressure } = input;
   const pids = new Map(input.sessions.map((s) => [s.taskId, s.pid]));
+  const running = new Set(rows.map((r) => r.pid));
   return {
     sampledAt: input.at,
     metric: input.metric,
@@ -73,15 +74,12 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     thresholdBytes,
     level: healthLevel({ totalBytes, thresholdBytes, pressure }),
     cpu: input.cpu,
-    // Without a process table a session's memory is unknown, not zero.
-    tasks:
-      rows.length === 0
-        ? []
-        : input.tasks.map((t) => ({
-            taskId: t.taskId,
-            name: t.name,
-            memoryBytes: t.bytes,
-            processes: taskProcesses(rows, pids.get(t.taskId)!, bytesByPid, PROCESSES_PER_TASK),
-          })),
+    // A session with no process (it just ended, or there is no `ps`) uses nothing known.
+    tasks: input.tasks.flatMap(({ taskId, name, bytes }) => {
+      const pid = pids.get(taskId);
+      if (pid === undefined || !running.has(pid)) return [];
+      const processes = taskProcesses(rows, pid, bytesByPid, PROCESSES_PER_TASK);
+      return [{ taskId, name, memoryBytes: bytes, processes }];
+    }),
   };
 }

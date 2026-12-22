@@ -178,6 +178,18 @@ export function isShellCommand(command: string): boolean {
 }
 
 const COMMAND_MAX_CHARS = 200;
+/** As much of a command line as is looked through for secrets: one can be a megabyte. */
+const COMMAND_SCAN_CHARS = 4_096;
+
+/** A command line to show: its secrets masked, then cut. */
+function shownCommand(command: string): string {
+  // The word at the scan's end goes too: half a secret isn't recognised as one.
+  const scanned =
+    command.length > COMMAND_SCAN_CHARS
+      ? command.slice(0, command.lastIndexOf(' ', COMMAND_SCAN_CHARS) + 1).trimEnd()
+      : command;
+  return maskCommandSecrets(scanned).slice(0, COMMAND_MAX_CHARS);
+}
 
 /**
  * What a session has started, heaviest first, at most `limit`: one entry per
@@ -205,10 +217,7 @@ export function taskProcesses(
     for (;;) {
       const command = byPid.get(pid)?.command ?? '';
       const below = children.get(pid) ?? [];
-      if (below.length === 0 || !isShellCommand(command)) {
-        // Masked before the cut, which could leave half a secret unrecognised.
-        return maskCommandSecrets(command).slice(0, COMMAND_MAX_CHARS);
-      }
+      if (below.length === 0 || !isShellCommand(command)) return shownCommand(command);
       const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
       pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
     }
