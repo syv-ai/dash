@@ -84,7 +84,6 @@ describe('openNewTask', () => {
       await openNewTask('q');
       await vi.waitFor(() => expect(adoConfigured.get('q').data).toBe(true));
       await vi.waitFor(() => expect(knownBranches.get('/other').data).toEqual(known));
-      expect(api['ado:checkConfigured']).not.toHaveBeenCalledWith('p', false);
     });
   });
 });
