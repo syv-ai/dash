@@ -96,7 +96,11 @@ export async function connect(port, match) {
 /** Evaluate `expression` in the page, awaited; its JSON-able value, or throws the page's exception. */
 export async function evaluate(session, expression) {
   const { result, exceptionDetails } = await session.send('Runtime.evaluate', {
-    expression,
+    // V8's inspector holds the promise it awaits only weakly: a garbage collection
+    // between that promise settling and the inspector's own callback (as when the
+    // call's last act queues a re-render) answers "Promise was collected" for a
+    // call that finished. Settling in a task of its own lets the callback run first.
+    expression: `(async () => { try { return await (${expression}); } finally { await new Promise((r) => setTimeout(r)); } })()`,
     awaitPromise: true,
     returnByValue: true,
   });
