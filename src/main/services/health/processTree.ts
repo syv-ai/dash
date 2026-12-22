@@ -1,16 +1,18 @@
-/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,etime=,args=]` listing;
+/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=,etime=,args=` listing;
  *  pure, so SystemHealthService's sampling stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
 import type { TaskProcess } from '@shared/systemHealth';
+import type { TaskOwned } from './taskOwnership';
+import { childIndex, descend } from './treeWalk';
 
 export interface ProcRow {
   pid: number;
   ppid: number;
   /** Resident set size in KiB, as `ps` prints it. */
   rssKb: number;
-  /** How long it has run, when the listing asked for `etime=`. */
+  /** How long it has run. */
   elapsedSec?: number;
-  /** The command line, when the listing asked for `args=`. */
+  /** The command line. */
   command?: string;
 }
 
@@ -22,7 +24,7 @@ function parseElapsed(etime: string): number | undefined {
   return ((days! * 24 + hours!) * 60 + minutes!) * 60 + seconds!;
 }
 
-/** Parse `ps -A -o pid=,ppid=,rss=[,etime=,args=]` output. Lines that don't start
+/** Parse `ps -A -o pid=,ppid=,rss=,etime=,args=` output. Lines that don't start
  *  with three whole numbers are skipped; what follows `etime` is the command. */
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
@@ -71,69 +73,10 @@ export function parseFootprints(stdout: string): Map<number, number> {
   return out;
 }
 
-function childIndex(rows: readonly ProcRow[]): Map<number, number[]> {
-  const children = new Map<number, number[]>();
-  for (const r of rows) {
-    // pid 0/1 parent everything orphaned; a self-parented row would loop.
-    if (r.ppid === r.pid) continue;
-    const list = children.get(r.ppid);
-    if (list) list.push(r.pid);
-    else children.set(r.ppid, [r.pid]);
-  }
-  return children;
-}
-
 /** Every pid in the subtrees of `rootPids`, the roots included: the processes
  *  worth measuring, so the footprint read never walks the whole system. */
 export function subtreePids(rows: readonly ProcRow[], rootPids: Iterable<number>): Set<number> {
   return descend(childIndex(rows), rootPids);
-}
-
-function descend(
-  children: ReadonlyMap<number, readonly number[]>,
-  rootPids: Iterable<number>,
-): Set<number> {
-  const out = new Set<number>();
-  const stack = [...rootPids];
-  while (stack.length > 0) {
-    const pid = stack.pop()!;
-    if (out.has(pid)) continue;
-    out.add(pid);
-    for (const child of children.get(pid) ?? []) stack.push(child);
-  }
-  return out;
-}
-
-export interface TreeRoot<K> {
-  key: K;
-  pid: number;
-}
-
-/** Bytes held by each root's subtree at `bytesByPid`. Each process counts once,
- *  for the first root that reaches it, so list narrow roots (task sessions)
- *  before the wide one (main). A root missing from the listing counts itself
- *  (Windows has no `ps`); an exited one gets 0. */
-export function subtreeBytes<K>(
-  rows: readonly ProcRow[],
-  roots: readonly TreeRoot<K>[],
-  bytesByPid: ReadonlyMap<number, number>,
-): Map<K, number> {
-  const children = childIndex(rows);
-  const taken = new Set<number>();
-  const out = new Map<K, number>();
-  for (const root of roots) {
-    let bytes = 0;
-    const stack = [root.pid];
-    while (stack.length > 0) {
-      const pid = stack.pop()!;
-      if (taken.has(pid)) continue;
-      taken.add(pid);
-      bytes += bytesByPid.get(pid) ?? 0;
-      for (const child of children.get(pid) ?? []) stack.push(child);
-    }
-    out.set(root.key, (out.get(root.key) ?? 0) + bytes);
-  }
-  return out;
 }
 
 /** Each row's RSS in bytes: the memory map where no footprint is to be had. */
@@ -193,19 +136,20 @@ function shownCommand(command: string): string {
 
 /**
  * What a session has started, heaviest first, at most `limit`: one entry per
- * direct child of `sessionPid`, with everything under it. Each is named after
+ * top of `owned`, with everything under it the task owns. Each is named after
  * the first program below its shells, down the heaviest branch: a Bash call's
  * direct child is a shell whose command line is Claude Code's setup, and what
  * it runs is below that. Only a shell with nothing under it gives its own name.
  */
 export function taskProcesses(
   rows: readonly ProcRow[],
-  sessionPid: number,
+  owned: Pick<TaskOwned, 'pids' | 'tops'>,
   bytesByPid: ReadonlyMap<number, number>,
   limit: number,
 ): TaskProcess[] {
-  const children = childIndex(rows);
-  const byPid = new Map(rows.map((r) => [r.pid, r]));
+  const held = rows.filter((r) => owned.pids.has(r.pid));
+  const children = childIndex(held);
+  const byPid = new Map(held.map((r) => [r.pid, r]));
 
   const bytesOf = (tree: Iterable<number>): number => {
     let bytes = 0;
@@ -223,7 +167,7 @@ export function taskProcesses(
     }
   };
 
-  return (children.get(sessionPid) ?? [])
+  return owned.tops
     .map((pid) => {
       const tree = descend(children, [pid]);
       return {

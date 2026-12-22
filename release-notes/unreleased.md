@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **dashctl:** `dashctl system get` reads memory, load and each task's heaviest processes; `system watch` reports changes. Nothing to do.
+- **System health:** A task's memory no longer counts other tasks' sessions after a Claude Code update. Nothing to do.

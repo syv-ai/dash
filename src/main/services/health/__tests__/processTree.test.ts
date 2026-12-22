@@ -6,12 +6,11 @@ import {
   footprintOrRss,
   parseFootprints,
   parsePs,
-  rssBytes,
-  subtreeBytes,
   subtreePids,
   taskProcesses,
   type ProcRow,
 } from '../processTree';
+import { processOwnership } from '../taskOwnership';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parsePs', () => {
@@ -99,8 +98,6 @@ const rows: ProcRow[] = [
 ];
 const KB = 1024;
 
-const rss = rssBytes(rows);
-
 describe('parseFootprints', () => {
   it('reads pid and bytes, skipping anything else', () => {
     const out = ['42 470369336', '7 6619136', '', 'Argument "x" isn\'t numeric', '9 x'].join('\n');
@@ -144,91 +141,6 @@ describe('subtreePids', () => {
   });
 });
 
-describe('subtreeBytes', () => {
-  it('sums each root with every descendant, in bytes', () => {
-    const got = subtreeBytes(
-      rows,
-      [
-        { key: 'a', pid: 200 },
-        { key: 'b', pid: 300 },
-        { key: 'dash', pid: 100 },
-      ],
-      rss,
-    );
-    expect(got.get('a')).toBe((400 + 30 + 3 + 9) * KB);
-    expect(got.get('b')).toBe(250 * KB);
-    expect(got.get('dash')).toBe((100 + 50 + 20 + 5 + 7) * KB);
-  });
-
-  it('counts a process once: an earlier, narrower root keeps its subtree', () => {
-    // A task session that happens to live under Dash's main process.
-    const got = subtreeBytes(
-      rows,
-      [
-        { key: 'shell', pid: 110 },
-        { key: 'dash', pid: 100 },
-      ],
-      rss,
-    );
-    expect(got.get('shell')).toBe((5 + 7) * KB);
-    expect(got.get('dash')).toBe((100 + 50 + 20) * KB);
-  });
-
-  it('counts each process at the given bytes, 0 where it has none', () => {
-    const got = subtreeBytes(
-      rows,
-      [{ key: 'a', pid: 200 }],
-      new Map([
-        [201, 5],
-        [203, 7],
-      ]),
-    );
-    expect(got.get('a')).toBe(12);
-  });
-
-  it('gives 0 to a root that has exited', () => {
-    expect(subtreeBytes(rows, [{ key: 'gone', pid: 999 }], rss).get('gone')).toBe(0);
-  });
-
-  it('counts a root missing from the listing at its own bytes (Windows: no ps)', () => {
-    const got = subtreeBytes(
-      [],
-      [
-        { key: 'dash', pid: 10 },
-        { key: 'dash', pid: 11 },
-        { key: 'dash', pid: 10 },
-      ],
-      new Map([
-        [10, 100],
-        [11, 50],
-      ]),
-    );
-    expect(got.get('dash')).toBe(150);
-  });
-
-  it('adds roots that share a key (a task with more than one process)', () => {
-    const got = subtreeBytes(
-      rows,
-      [
-        { key: 'a', pid: 201 },
-        { key: 'a', pid: 300 },
-      ],
-      rss,
-    );
-    expect(got.get('a')).toBe((30 + 250) * KB);
-  });
-
-  it('survives a cycle and a self-parented row', () => {
-    const odd: ProcRow[] = [
-      { pid: 5, ppid: 6, rssKb: 1 },
-      { pid: 6, ppid: 5, rssKb: 2 },
-      { pid: 7, ppid: 7, rssKb: 4 },
-    ];
-    expect(subtreeBytes(odd, [{ key: 'x', pid: 5 }], rssBytes(odd)).get('x')).toBe(3 * KB);
-    expect(subtreeBytes(odd, [{ key: 'y', pid: 7 }], rssBytes(odd)).get('y')).toBe(4 * KB);
-  });
-});
-
 describe('taskProcesses', () => {
   // 500 session ─┬─ 510 zsh ── 511 sh ── 512 electron ─┬─ 513 renderer
   //              │                                     └─ 514 GPU
@@ -243,6 +155,16 @@ describe('taskProcesses', () => {
     command,
     elapsedSec,
   });
+  const listed = (
+    processes: readonly ProcRow[],
+    sessionPid: number,
+    bytesByPid: ReadonlyMap<number, number>,
+    limit: number,
+  ) => {
+    const facts = { sessionPids: new Set([sessionPid]), dashPid: 1 };
+    const owned = processOwnership(processes, facts).task(sessionPid);
+    return taskProcesses(processes, owned, bytesByPid, limit);
+  };
   const WRAPPER = "/bin/zsh -c source /snapshots/x.sh && eval 'pnpm dev # langserver'";
   const tree = [
     row(500, 1, 'claude'),
@@ -272,7 +194,7 @@ describe('taskProcesses', () => {
   ]);
 
   it('sums each direct child with everything under it, heaviest first, without the session itself', () => {
-    expect(taskProcesses(tree, 500, bytes, 10)).toEqual([
+    expect(listed(tree, 500, bytes, 10)).toEqual([
       // Named past the lone shells, but the pid and age of what the session started.
       { pid: 510, command: 'electron .', ageSec: 133_200, memoryBytes: 852, processCount: 5 },
       // Of two things under one shell, the heavier.
@@ -284,7 +206,7 @@ describe('taskProcesses', () => {
 
   it('keeps the heaviest up to the limit, and cuts a long command', () => {
     const long = tree.map((r) => (r.pid === 512 ? { ...r, command: 'x'.repeat(500) } : r));
-    const got = taskProcesses(long, 500, bytes, 2);
+    const got = listed(long, 500, bytes, 2);
     expect(got.map((p) => p.pid)).toEqual([510, 530]);
     expect(got[0]!.command).toBe('x'.repeat(200));
   });
@@ -309,14 +231,14 @@ describe('taskProcesses', () => {
       [614, 500],
       [615, 30],
     ]);
-    expect(taskProcesses(pipeline, 600, weights, 5)).toMatchObject([
+    expect(listed(pipeline, 600, weights, 5)).toMatchObject([
       { pid: 610, command: 'node pnpm exec vitest run', memoryBytes: 561, processCount: 6 },
     ]);
   });
 
   it('masks the secrets of a command, one the cut would split too', () => {
     const named = (command: string) =>
-      taskProcesses([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map(), 1)[0]!.command;
+      listed([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map(), 1)[0]!.command;
     expect(named('npx x --api-key sk-123')).toBe('npx x --api-key ***');
     expect(
       named(`psql ${'x'.repeat(170)} postgres://me:hunter2${'y'.repeat(40)}@db/app`),
@@ -330,12 +252,20 @@ describe('taskProcesses', () => {
   it('names a process with a huge argument quickly', () => {
     const huge = `x ?${'key'.repeat(300_000)}`;
     const started = performance.now();
-    taskProcesses([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map(), 1);
+    listed([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map(), 1);
     expect(performance.now() - started).toBeLessThan(500);
   });
 
+  it('lists only what the task owns: another session under it is neither listed nor counted', () => {
+    const nested = [...tree, row(515, 512, 'claude -p x'), row(516, 515, 'node b.js')];
+    const facts = { sessionPids: new Set([500, 515]), dashPid: 1 };
+    const heavy = new Map([...bytes, [515, 5_000], [516, 5_000]]);
+    const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, 1);
+    expect(got).toMatchObject([{ pid: 510, memoryBytes: 852, processCount: 5 }]);
+  });
+
   it('is empty for a session that started nothing or has exited', () => {
-    expect(taskProcesses(tree, 520, bytes, 5)).toEqual([]);
-    expect(taskProcesses(tree, 999, bytes, 5)).toEqual([]);
+    expect(listed([row(500, 1, 'claude')], 500, bytes, 5)).toEqual([]);
+    expect(listed(tree, 999, bytes, 5)).toEqual([]);
   });
 });

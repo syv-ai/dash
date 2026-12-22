@@ -8,40 +8,45 @@ import {
   type SystemReport,
   type TaskMemory,
 } from '@shared/systemHealth';
-import { subtreeBytes, taskProcesses, type ProcRow, type TreeRoot } from './processTree';
-
-/** The key of Dash's own processes in the tree walk (task keys are task ids). */
-const DASH_ROOT = Symbol('dash');
+import { taskProcesses, type ProcRow } from './processTree';
+import type { ProcessOwnership } from './taskOwnership';
 
 const PROCESSES_PER_TASK = 5;
 
 interface HeldProcesses {
-  rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   /** Live task sessions, by their supervisor pid. */
   sessions: readonly { taskId: string; name: string; pid: number }[];
+  /** What each session, and Dash, holds of the listing. */
+  ownership: ProcessOwnership;
   /** Main, then Electron's other processes. */
   dashPids: readonly number[];
 }
 
-/** Dash and every session together, and each session's tree, heaviest first. */
+/** Dash and every session together, and what each task holds, heaviest first. Each process
+ *  counts once. A root counts itself even where the listing hasn't got it (Windows has no `ps`). */
 export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: TaskMemory[] } {
-  const roots: TreeRoot<string | typeof DASH_ROOT>[] = held.sessions.map((s) => ({
-    key: s.taskId,
-    pid: s.pid,
-  }));
-  // Last, so a session that runs under main still counts as its task. Electron's
-  // own processes are listed for any outside main's tree (all of them on
-  // Windows, where there is no tree).
-  for (const pid of held.dashPids) roots.push({ key: DASH_ROOT, pid });
-  const names = new Map(held.sessions.map((s) => [s.taskId, s.name]));
+  const counted = new Set<number>();
+  const take = (rootPid: number, below: Iterable<number>): number => {
+    let bytes = 0;
+    for (const pid of [rootPid, ...below]) {
+      if (counted.has(pid)) continue;
+      counted.add(pid);
+      bytes += held.bytesByPid.get(pid) ?? 0;
+    }
+    return bytes;
+  };
 
-  let totalBytes = 0;
-  const tasks: TaskMemory[] = [];
-  for (const [key, bytes] of subtreeBytes(held.rows, roots, held.bytesByPid)) {
-    totalBytes += bytes;
-    if (key !== DASH_ROOT) tasks.push({ taskId: key, name: names.get(key) ?? '', bytes });
-  }
+  const tasks = held.sessions.map(({ taskId, name, pid }) => ({
+    taskId,
+    name,
+    bytes: take(pid, held.ownership.task(pid).pids),
+  }));
+  let totalBytes = tasks.reduce((sum, t) => sum + t.bytes, 0);
+  // After the sessions, so what a task holds counts as its task when this Dash is part of it.
+  // Electron's own processes are listed for any outside main's tree (all of them on
+  // Windows, where there is no tree).
+  for (const pid of held.dashPids) totalBytes += take(pid, held.ownership.below(pid));
   tasks.sort((a, b) => b.bytes - a.bytes);
   return { totalBytes, tasks };
 }
@@ -49,10 +54,11 @@ export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: Tas
 export interface SystemReportInput {
   at: number;
   metric: MemoryMetric;
-  /** The `ps` listing with commands; empty where there is no `ps`. */
+  /** The `ps` listing; empty where there is no `ps`. */
   rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   sessions: HeldProcesses['sessions'];
+  ownership: ProcessOwnership;
   totalBytes: number;
   tasks: readonly TaskMemory[];
   machine: MachineMemory | null;
@@ -78,7 +84,12 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     tasks: input.tasks.flatMap(({ taskId, name, bytes }) => {
       const pid = pids.get(taskId);
       if (pid === undefined || !running.has(pid)) return [];
-      const processes = taskProcesses(rows, pid, bytesByPid, PROCESSES_PER_TASK);
+      const processes = taskProcesses(
+        rows,
+        input.ownership.task(pid),
+        bytesByPid,
+        PROCESSES_PER_TASK,
+      );
       return [{ taskId, name, memoryBytes: bytes, processes }];
     }),
   };

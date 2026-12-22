@@ -6,7 +6,8 @@
  * `ps` on Windows: no children, no sessions) is left out, not zeroed.
  */
 import type { MachineMemory, MemoryMetric, MemoryPressure } from '@shared/systemHealth';
-import { isShellCommand, subtreePids, type ProcRow } from './processTree';
+import { isShellCommand, type ProcRow } from './processTree';
+import type { ProcessOwnership } from './taskOwnership';
 
 /** What a process under main is, from its command line. */
 export type ChildKind = 'claudeAttach' | 'shell' | 'lsp' | 'other';
@@ -48,10 +49,12 @@ export interface MemoryRecordInput {
   version: string;
   metric: MemoryMetric;
   mainPid: number;
-  /** The `ps` listing with commands; empty where there is no `ps`. */
+  /** The `ps` listing; empty where there is no `ps`. */
   rows: readonly ProcRow[];
   electron: readonly { pid: number; type: string }[];
   sessions: readonly { taskId: string; pid: number; startedAt?: number }[];
+  /** What each session, and main, holds of the listing. */
+  ownership: ProcessOwnership;
   bytesByPid: ReadonlyMap<number, number>;
   machine: MachineMemory | null;
   pressure: MemoryPressure | null;
@@ -74,7 +77,7 @@ export interface MemoryRecord {
 
 /** The sample's record (see the module doc). */
 export function buildMemoryRecord(input: MemoryRecordInput): MemoryRecord {
-  const { rows, bytesByPid } = input;
+  const { rows, bytesByPid, ownership } = input;
   const bytesOf = (pids: Iterable<number>): number => {
     let sum = 0;
     for (const pid of pids) sum += bytesByPid.get(pid) ?? 0;
@@ -112,7 +115,7 @@ export function buildMemoryRecord(input: MemoryRecordInput): MemoryRecord {
     // Sessions first: a process in a session's tree is the session's.
     const taken = new Set(input.electron.map((p) => p.pid));
     record.sessions = input.sessions.map((s) => {
-      const pids = [...subtreePids(rows, [s.pid])].filter((pid) => !taken.has(pid));
+      const pids = [s.pid, ...ownership.task(s.pid).pids].filter((pid) => !taken.has(pid));
       for (const pid of pids) taken.add(pid);
       const ageS = s.startedAt ? Math.round((input.now - s.startedAt) / 1000) : undefined;
       return { taskId: s.taskId, mb: mb(bytesOf(pids)), ...(ageS !== undefined && { ageS }) };
@@ -126,11 +129,12 @@ export function buildMemoryRecord(input: MemoryRecordInput): MemoryRecord {
       lsp: { bytes: 0, count: 0 },
       other: { bytes: 0, count: 0 },
     };
+    const underMain = ownership.below(input.mainPid);
     for (const row of rows) {
-      if (row.ppid !== input.mainPid || taken.has(row.pid)) continue;
+      if (row.ppid !== input.mainPid || !underMain.has(row.pid) || taken.has(row.pid)) continue;
       const kind = children[classifyCommand(row.command ?? '')];
       kind.count += 1;
-      for (const pid of subtreePids(rows, [row.pid])) {
+      for (const pid of [row.pid, ...ownership.below(row.pid)]) {
         if (taken.has(pid)) continue;
         taken.add(pid);
         kind.bytes += bytesByPid.get(pid) ?? 0;

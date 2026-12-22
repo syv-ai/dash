@@ -25,8 +25,10 @@ import {
   type SystemReport,
   type TaskMemory,
 } from '@shared/systemHealth';
+import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
+import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
-import { supervisorService } from '@main/services/session';
+import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
@@ -52,6 +54,7 @@ import {
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory } from './systemReport';
+import { processOwnership, type OwnershipDoubt, type ProcessOwnership } from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
@@ -86,14 +89,12 @@ interface Sample {
   tasks: TaskMemory[];
 }
 
-/** Every process, with its age and command line when asked for: command lines
- *  double what the listing costs, so only a reader that shows them asks. */
-async function listProcesses(withCommands: boolean): Promise<ProcRow[]> {
+/** Every process, with its age and command line. */
+async function listProcesses(): Promise<ProcRow[]> {
   // No `ps` on Windows: there only Electron's own processes count.
   if (process.platform === 'win32') return [];
-  const columns = withCommands ? 'pid=,ppid=,rss=,etime=,args=' : 'pid=,ppid=,rss=';
   try {
-    const { stdout } = await execFileAsync('ps', ['-A', '-o', columns], {
+    const { stdout } = await execFileAsync('ps', ['-A', '-o', 'pid=,ppid=,rss=,etime=,args='], {
       timeout: EXEC_TIMEOUT_MS,
       maxBuffer: 16 * 1024 * 1024,
     });
@@ -143,9 +144,11 @@ interface Measurement extends SystemMemory {
   sessions: { taskId: string; name: string; pid: number; startedAt?: number }[];
   /** Whether Claude Code has told Dash its sessions yet: false makes `sessions` unknown, not empty. */
   sessionsListed: boolean;
+  /** What each session, and Dash, holds of `rows`. */
+  ownership: ProcessOwnership;
   /** Dash and every session together. */
   totalBytes: number;
-  /** Each session's tree, heaviest first. */
+  /** What each task holds, heaviest first. */
   tasks: TaskMemory[];
 }
 
@@ -181,6 +184,15 @@ async function readSystemMemory(): Promise<SystemMemory> {
   return { pressure: null, machine: { totalBytes: os.totalmem(), availableBytes: os.freemem() } };
 }
 
+/** Tells of a session whose processes Claude Code names otherwise than Dash knows them. */
+function reportDoubt(doubt: OwnershipDoubt): void {
+  const finding =
+    doubt.why === 'session-not-claude'
+      ? { kind: 'unparseable-output' as const, path: 'session' }
+      : { kind: 'unknown-enum-value' as const, path: doubt.at, value: doubt.value };
+  reportDrift({ ...finding, source: 'process-tree', claudeVersion: claudeVersionFor() });
+}
+
 function readCpu(): SystemReport['cpu'] {
   const [one = 0, five = 0, fifteen = 0] = os.loadavg();
   return { cores: os.availableParallelism(), load: [one, five, fifteen] };
@@ -195,7 +207,7 @@ export interface HealthWatcher {
 
 /**
  * Watches how much memory Dash holds: its Electron processes, everything under
- * main (terminals, services) and each task session's tree under the supervisor,
+ * main (terminals, services) and what each task's session holds under the supervisor,
  * from one `ps`. Physical footprint on macOS, RSS on Linux, Electron's working
  * set on Windows (no `ps`).
  *
@@ -302,7 +314,7 @@ class SystemHealthServiceImpl {
     if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
       return Promise.resolve(this.lastReport);
     }
-    this.reading ??= this.measure(true)
+    this.reading ??= this.measure()
       .then((m) => this.report(m))
       .finally(() => {
         this.reading = null;
@@ -340,7 +352,7 @@ class SystemHealthServiceImpl {
       const memoryUsage = process.memoryUsage();
       const mainCounts = counts();
       const [m, renderer] = await Promise.all([
-        this.measure(true),
+        this.measure(),
         devMemoryLog.requestRenderer(
           () => broadcast('devMemory:requestReport'),
           RENDERER_REPORT_TIMEOUT_MS,
@@ -356,6 +368,7 @@ class SystemHealthServiceImpl {
           rows: m.rows,
           electron: m.metrics,
           sessions: m.sessions,
+          ownership: m.ownership,
           bytesByPid: m.bytesByPid,
           machine: m.machine,
           pressure: m.pressure,
@@ -396,25 +409,23 @@ class SystemHealthServiceImpl {
     // The sample in flight serves whoever came due meanwhile.
     if (this.sampling) return;
     this.sampling = true;
-    const forWatchers = this.watchers.size > 0;
     try {
-      const m = await this.sample(forWatchers);
+      const m = await this.sample();
       if (this.rendererDue) this.feedRenderer(m);
-      if (forWatchers) {
+      if (this.watchers.size > 0) {
         const report = this.report(m);
         for (const watcher of [...this.watchers]) watcher.onReport(report);
       }
     } catch (err) {
       console.warn('[SystemHealth] sample failed:', err);
-      if (forWatchers) for (const watcher of [...this.watchers]) watcher.onFailure(err);
+      for (const watcher of [...this.watchers]) watcher.onFailure(err);
     } finally {
       this.sampling = false;
       if (this.rendererDue) {
         this.rendererDue = false;
         if (this.active && !this.timer) this.schedule(this.nextDelay());
       }
-      // One that joined during a sample without command lines is still owed its first.
-      this.scheduleWatch(forWatchers ? SAMPLE_MS : 0);
+      this.scheduleWatch(SAMPLE_MS);
     }
   }
 
@@ -484,23 +495,28 @@ class SystemHealthServiceImpl {
   }
 
   /** Every process Dash holds and its memory, read once and summed. */
-  private async measure(withCommands: boolean): Promise<Measurement> {
+  private async measure(): Promise<Measurement> {
     const metrics = app.getAppMetrics();
-    const [rows, { pressure, machine }] = await Promise.all([
-      listProcesses(withCommands),
-      readSystemMemory(),
-    ]);
+    const [rows, { pressure, machine }] = await Promise.all([listProcesses(), readSystemMemory()]);
 
     const sessionsListed = supervisorService.hasListed();
     const byJob = new Map<string, { pid: number; startedAt: number }>();
+    const sessionPids = new Set<number>();
     for (const s of supervisorService.getSessions()) {
-      if (s.id && s.pid !== undefined) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
+      if (s.pid === undefined || !isJobRunning(s)) continue;
+      sessionPids.add(s.pid);
+      if (s.id) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
     }
     const sessions: Measurement['sessions'] = [];
     for (const task of databaseService.getTasksWithSessions()) {
       const job = task.jobId ? byJob.get(task.jobId) : undefined;
       if (job === undefined || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
+    }
+    const ownership = processOwnership(rows, { sessionPids, dashPid: process.pid });
+    for (const { pid } of sessions) {
+      const { doubt } = ownership.task(pid);
+      if (doubt) reportDoubt(doubt);
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
@@ -515,13 +531,14 @@ class SystemHealthServiceImpl {
       machine,
       sessions,
       sessionsListed,
-      ...sumMemory({ rows, bytesByPid, sessions, dashPids }),
+      ownership,
+      ...sumMemory({ bytesByPid, sessions, ownership, dashPids }),
     };
   }
 
-  private async sample(withCommands: boolean): Promise<Measurement> {
+  private async sample(): Promise<Measurement> {
     const startedAt = performance.now();
-    const m = await this.measure(withCommands);
+    const m = await this.measure();
     if (!this.loggedSource) {
       this.loggedSource = true;
       const { metric, rows, totalBytes, tasks, pressure, machine } = m;
