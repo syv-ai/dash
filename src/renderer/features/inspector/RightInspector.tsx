@@ -37,6 +37,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  handleHeld,
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui/primitives';
@@ -664,6 +665,9 @@ export function RightInspector({
             defaultLayout={
               split ? { main: 100 - listColumn.width, list: listColumn.width } : undefined
             }
+            onPointerDown={(e) => {
+              if (handleHeld(e.currentTarget)) listColumn.press();
+            }}
             onLayoutChanged={(layout, change) => {
               listColumn.onLayoutChanged(layout);
               onTreeSettled(change);
@@ -717,10 +721,9 @@ export function RightInspector({
                 in the tree either way. */}
             {split && (
               <>
-                {/* A press (a drag, the double click that resets) or a key on
-                    it makes the width that follows the user's. */}
+                {/* A key on it makes the width that follows the user's, as a
+                    press does (the group's `onPointerDown`). */}
                 <ResizableHandle
-                  onPointerDown={listColumn.press}
                   onKeyDown={listColumn.gesture}
                   // Back to the mode's default, open, kept as the user's choice.
                   onDoubleClick={() => {

@@ -131,6 +131,7 @@ export async function railChecks({ send, inPage, check }) {
   try {
     for (const rail of RAILS) await checkRail(rail);
     await foldedOnDivider();
+    await openedFromDividerEdge();
     await throughOverview();
     await run(restoreLayout);
     await expandedThroughOverview();
@@ -229,6 +230,73 @@ export async function railChecks({ send, inPage, check }) {
         !seen.doubled.folded &&
         seen.doubled.stored === '0',
       `rails (list column): a double click on its divider opens it at the default width, remembered open (${said})`,
+    );
+  }
+
+  /**
+   * A drag from beside the list column's divider opens a column folded since
+   * before its task opened. The library takes a press a little outside the
+   * divider's own box, and drops the drag as the column first shows and its
+   * tabs are measured: the press has to be seen there, by trusted input, as
+   * the page's own events are handled before the divider reads as held.
+   */
+  async function openedFromDividerEdge() {
+    if (!(await openFile())) return;
+    // Wide enough that the column still opens once its tabs' least width is known.
+    const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: Math.ceil(2000 * zoom),
+      height: 900,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    const from = await run(`
+      const { useListFold, useProjects } = window.__dashSmoke;
+      const { activeProjectId, activeTaskId } = useProjects.getState();
+      useListFold.getState().setListFolded(true);
+      await wait(1500);
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      useProjects.getState().selectTask(activeProjectId, activeTaskId);
+      await until(() => panel('list'));
+      await wait(1500);
+      const r = panel('list').previousElementSibling.getBoundingClientRect();
+      return { x: r.left + r.width / 2 + 4, y: r.top + r.height / 2, list: width('list'), split: width('changes') };
+    `);
+    const mouse = (type, x, buttons) =>
+      send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y: from.y,
+        button: type === 'mouseMoved' && !buttons ? 'none' : 'left',
+        buttons,
+        clickCount: type === 'mouseMoved' ? 0 : 1,
+      });
+    await mouse('mouseMoved', from.x, 0);
+    await mouse('mousePressed', from.x, 1);
+    const held = await run(
+      `return panel('list').previousElementSibling.dataset.separator === 'active';`,
+    );
+    for (let i = 1; i <= 12; i++) {
+      await mouse('mouseMoved', from.x - 25 * i, 1);
+      await run('await frame();');
+    }
+    await mouse('mouseReleased', from.x - 300, 0);
+    const seen = await run(`
+      await wait(1500);
+      return { list: width('list'), folded: window.__dashSmoke.useListFold.getState().listFolded };
+    `);
+    await send('Emulation.clearDeviceMetricsOverride');
+    // Open whatever happened, for the checks after.
+    await run(`window.__dashSmoke.useListFold.getState().setListFolded(false); await wait(1500);`);
+    const said = JSON.stringify({ from, held, ...seen });
+    check(
+      Math.abs(from.list - 56) <= 1 && held,
+      `rails (list column): a press 4px beside its divider takes hold of it, folded as its task opens (${said})`,
+    );
+    check(
+      seen.list > 56 + 100 && !seen.folded,
+      `rails (list column): a drag from there opens it, remembered open (${said})`,
     );
   }
 

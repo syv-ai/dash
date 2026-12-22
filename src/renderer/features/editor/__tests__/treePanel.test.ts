@@ -269,6 +269,29 @@ describe('the remembered fold', () => {
     split.stop();
   });
 
+  it('a column the split opens before the ease begins keeps the width it opened at', () => {
+    const split = mounted();
+    split.squeeze(true);
+    openPct = 50;
+    useListFold.getState().setListFolded(false);
+    split.squeeze(false);
+    vi.advanceTimersByTime(1000);
+    expect(split.panel()).toMatchObject({ collapsed: false, pct: 30 });
+    expect(fold()).toEqual({ listFolded: false, listRailed: false });
+    split.stop();
+  });
+
+  it('a column squeezed before its fold begins opens again at its width, not the rail’s', () => {
+    const split = mounted();
+    useListFold.getState().setListFolded(true);
+    split.squeeze(true);
+    vi.advanceTimersByTime(1000);
+    useListFold.getState().setListFolded(false);
+    vi.advanceTimersByTime(1000);
+    expect(split.panel()).toMatchObject({ collapsed: false, pct: 36 });
+    split.stop();
+  });
+
   it('a column with no room to open stays on its rail, and says so', () => {
     const split = mounted();
     split.squeeze(true);

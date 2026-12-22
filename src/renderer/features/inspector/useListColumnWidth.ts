@@ -36,31 +36,40 @@ export function useListColumnWidth({
   onPlannedWidthOver?: () => void;
 }) {
   const dragged = useRef(false);
-  // A press that moved nothing makes no change to claim, so the claim lapses
-  // shortly after the pointer or key lets go.
-  const gesture = useMemo(() => {
+  // The pointer is down on the divider. Apart from the claim (`dragged`), which
+  // the first change takes and which outlasts the pointer: a close of the editor
+  // just after a press still squeezes the column, and that is nobody's fold.
+  const pressed = useRef(false);
+  const { gesture, press } = useMemo(() => {
+    const once = { once: true, capture: true };
+    // A press that moved nothing makes no change to claim, so the claim lapses
+    // shortly after the pointer or key lets go.
     let lapse: Unsubscribe | undefined;
     const end = () => {
       lapse?.();
       lapse = clock.after(GESTURE_LAPSE_MS, () => (dragged.current = false));
     };
-    return () => {
+    const release = () => {
+      pressed.current = false;
+    };
+    const claim = () => {
       lapse?.();
       dragged.current = true;
-      window.addEventListener('pointerup', end, { once: true, capture: true });
-      window.addEventListener('keyup', end, { once: true, capture: true });
+      for (const type of ['pointerup', 'pointercancel', 'keyup']) {
+        window.addEventListener(type, end, once);
+      }
+    };
+    return {
+      gesture: claim,
+      press: () => {
+        claim();
+        pressed.current = true;
+        for (const type of ['pointerup', 'pointercancel']) {
+          window.addEventListener(type, release, once);
+        }
+      },
     };
   }, []);
-  // The pointer is down on the divider. Apart from the claim above, which the
-  // first change takes and which outlasts the pointer: a close of the editor
-  // just after a press still squeezes the column, and that is nobody's fold.
-  const pressed = useRef(false);
-  const press = () => {
-    gesture();
-    pressed.current = true;
-    const release = () => (pressed.current = false);
-    window.addEventListener('pointerup', release, { once: true, capture: true });
-  };
 
   // The width (%) the column has while open: as it split, then the person's,
   // or the one the flag folded it from. The mode's: a change of mode takes

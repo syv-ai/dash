@@ -135,10 +135,14 @@ export function createTreePanel(
       moving = false;
       // Unmounted since, with its split.
       if (panelRef.current !== panel) return;
-      if (collapsed) {
-        onFold(panel.getSize().asPercentage);
-        panel.collapse();
-      } else panel.resize(`${openingOf(panel).pct}%`);
+      // The split may have taken it there since: at its rail there is no width
+      // to fold from, and open it has one.
+      if (panel.isCollapsed() !== collapsed) {
+        if (collapsed) {
+          onFold(panel.getSize().asPercentage);
+          panel.collapse();
+        } else panel.resize(`${openingOf(panel).pct}%`);
+      }
       // A split too narrow for the column leaves it on its rail.
       noteRail();
     });

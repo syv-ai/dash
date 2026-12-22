@@ -78,8 +78,12 @@ type Mode = 'normal' | 'review';
 
 let storage: Map<string, string>;
 const stored = () => JSON.parse(storage.get('dash:inspector-widths')!);
-/** What waits on the window for the pointer to let go. */
-let onPointerUp: (() => void)[];
+/** What waits on the window, by event. */
+let waiting: Map<string, (() => void)[]>;
+/** The window hears `type`. */
+const hear = (type: string) => {
+  for (const run of waiting.get(type) ?? []) run();
+};
 /** The layout store's planned share, as `ActiveTaskInspector` reads it. */
 let planned: number | undefined;
 const release = () => {
@@ -133,11 +137,11 @@ async function splitColumn(mode: Mode = 'normal', collapsed = false) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  onPointerUp = [];
+  waiting = new Map();
   storage = new Map([['dash:inspector-widths', JSON.stringify({ list: 40, reviewList: 55 })]]);
   vi.stubGlobal('window', {
     addEventListener: (type: string, run: () => void) => {
-      if (type === 'pointerup') onPointerUp.push(run);
+      waiting.set(type, [...(waiting.get(type) ?? []), run]);
     },
     removeEventListener: () => {},
     localStorage: {
@@ -230,12 +234,25 @@ describe('the divider', () => {
     expect(stored().reviewList).toBe(45);
   });
 
-  it('is pressed until the pointer lets go, past the first change under it', async () => {
+  it.each(['pointerup', 'pointercancel'])(
+    'is pressed until %s, past the first change under it',
+    async (ended) => {
+      const column = await splitColumn();
+      column.rendered().press();
+      column.rendered().onLayoutChanged({ main: 60, list: 40 });
+      expect(column.rendered().pressed()).toBe(true);
+      hear(ended);
+      expect(column.rendered().pressed()).toBe(false);
+    },
+  );
+
+  it("a cancelled press claims no later change as the person's", async () => {
     const column = await splitColumn();
     column.rendered().press();
-    column.rendered().onLayoutChanged({ main: 60, list: 40 });
-    expect(column.rendered().pressed()).toBe(true);
-    for (const run of onPointerUp) run();
-    expect(column.rendered().pressed()).toBe(false);
+    hear('pointercancel');
+    vi.advanceTimersByTime(1000);
+    column.panel.ref.current.resize('50%');
+    column.rendered().onLayoutChanged({ main: 50, list: 50 });
+    expect(stored().list).toBe(40);
   });
 });

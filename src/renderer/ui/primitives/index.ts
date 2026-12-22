@@ -62,6 +62,7 @@ export {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  handleHeld,
   panelEaseMs,
 } from './resizable';
 export type {
