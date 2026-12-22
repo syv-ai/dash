@@ -77,24 +77,25 @@ describe.runIf(platform.value === 'darwin').each([
   ['bash', '/bin/bash', '$BASH_EXECUTION_STRING', '.bash_profile'],
 ])('a command in a %s session with the hook', (_name, shell, ownText, profile) => {
   /** The command line Claude Code builds: what the hooks left in its env file, then the command. */
-  const lineOf = (command: string) => {
+  const lineOf = (command: string, before = '') => {
     const envFile = path.join(dir, 'env.sh');
     for (const hook of service.sessionStart()) {
       execFileSync('sh', ['-c', hook.command], {
         env: { ...process.env, CLAUDE_ENV_FILE: envFile },
       });
     }
-    return `${fs.readFileSync(envFile, 'utf8')}${command}`;
+    return `${before}${fs.readFileSync(envFile, 'utf8')}${command}`;
   };
   const run = (
     command: string,
     {
       bin = shell,
       flags = ['-c'],
-      marker,
-    }: { bin?: string; flags?: string[]; marker?: string } = {},
+      before,
+      env,
+    }: { bin?: string; flags?: string[]; before?: string; env?: Record<string, string> } = {},
   ) => {
-    const { stdout, stderr, status } = spawnSync(bin, [...flags, lineOf(command)], {
+    const { stdout, stderr, status } = spawnSync(bin, [...flags, lineOf(command, before)], {
       cwd: dir,
       encoding: 'utf8',
       // The person's own startup files stay out of it.
@@ -103,8 +104,9 @@ describe.runIf(platform.value === 'darwin').each([
         HOME: dir,
         ZDOTDIR: dir,
         BASH_ENV: undefined,
-        DASH_CLAMPED: marker,
+        DASH_CLAMPED: undefined,
         DASH_CLAMP_DEPTH: undefined,
+        ...env,
       },
       input: 'from stdin\n',
       timeout: 10_000,
@@ -133,7 +135,7 @@ describe.runIf(platform.value === 'darwin').each([
 
   it("is clamped with another shell's marker in its env", () => {
     service.set('low');
-    expect(run(CLAMPED, { marker: '1' }).stdout).toBe('clamped\n');
+    expect(run(CLAMPED, { env: { DASH_CLAMPED: '1' } }).stdout).toBe('clamped\n');
   });
 
   it('is clamped again in a session started from its own command', () => {
@@ -147,9 +149,19 @@ describe.runIf(platform.value === 'darwin').each([
     service.set('low');
     const fake = path.join(dir, 'taskpolicy');
     // Not its last command, so the shell can't exec it: a new pid each time.
-    fs.writeFileSync(fake, '#!/bin/sh\necho x >> launches\nshift 2\n"$@"\nexit $?\n', {
-      mode: 0o755,
-    });
+    fs.writeFileSync(
+      fake,
+      [
+        '#!/bin/sh',
+        'echo x >> launches',
+        // An unbounded re-launch must fail the test, not fill the machine.
+        '[ "$(wc -l < launches)" -gt 20 ] && exit 1',
+        'shift 2',
+        '"$@"',
+        'exit $?',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
     fs.writeFileSync(file, written().replace(/\/usr\/sbin\/taskpolicy/g, shellQuote(fake)));
     expect(run('echo ran; (exit 7)')).toEqual({ stdout: 'ran\n', stderr: '', status: 7 });
     expect(fs.readFileSync(path.join(dir, 'launches'), 'utf8')).toBe('x\n'.repeat(8));
@@ -160,6 +172,31 @@ describe.runIf(platform.value === 'darwin').each([
     fs.writeFileSync(path.join(dir, profile), 'from_profile() { echo found; }\n');
     expect(run(`from_profile; ${CLAMPED}`, { flags: ['-c', '-l'] })).toEqual({
       stdout: 'found\nclamped\n',
+      stderr: '',
+      status: 0,
+    });
+  });
+
+  it("runs none of the profile when only Claude Code's shell snapshot says login", () => {
+    service.set('low');
+    fs.writeFileSync(path.join(dir, profile), 'echo noise; export TASK_VAR=from-profile\n');
+    const snapshot = path.join(dir, 'shell-snapshots', 'snapshot.sh');
+    fs.mkdirSync(path.dirname(snapshot));
+    fs.writeFileSync(snapshot, 'setopt login 2>/dev/null || true\n');
+    const before = `source ${shellQuote(snapshot)} 2>/dev/null || true && `;
+    expect(run(`echo "$TASK_VAR"; ${CLAMPED}`, { before, env: { TASK_VAR: 'task' } })).toEqual({
+      stdout: 'task\nclamped\n',
+      stderr: '',
+      status: 0,
+    });
+  });
+
+  it('runs plainly with DYLD variables, which the clamp would lose', () => {
+    service.set('low');
+    // Set by the command line itself: macOS strips it on the way into /bin/zsh too.
+    const before = 'export DYLD_PROBE=1 DYLD_OTHER=2\n';
+    expect(run(`echo $DYLD_PROBE; ${CLAMPED}`, { before })).toEqual({
+      stdout: '1\nplain []\n',
       stderr: '',
       status: 0,
     });

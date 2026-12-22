@@ -19,15 +19,24 @@ const MAX_RELAUNCHES = 8;
  * which sources the file too, from doing the same. It is the shell's pid, which
  * the exec keeps: an app opened from a command inherits the marker without the
  * clamp, and its own shells must not take it for theirs. Without `taskpolicy`,
- * or in a shell that can't say what it runs, the command goes on as it is.
+ * or in a shell that can't say what it runs, the command goes on as it is; so
+ * does one with a `DYLD_*` variable, which macOS strips from what `taskpolicy`
+ * launches.
+ *
+ * `-o login` alone can't tell a login zsh: Claude Code runs a plain `zsh -c`
+ * whose text begins by sourcing its snapshot of the person's shell, and that
+ * sets the option. Such a command stays a plain one, or their profile would
+ * print into its output and overwrite the task's variables. This rests on how
+ * Claude Code words its commands today; worded otherwise, they'd run as login
+ * shells again.
  */
 export function commandPriorityScript(priority: CommandPriority): string {
   if (priority === 'normal') return HEADER;
   return `${HEADER}if [ "\${DASH_CLAMPED-}" != "$$" ] && [ "\${DASH_CLAMP_DEPTH:-0}" -lt ${MAX_RELAUNCHES} ] && [ -x /usr/sbin/taskpolicy ]; then
-  if [ -n "\${ZSH_EXECUTION_STRING-}" ] && [ -x "\${ZSH_ARGZERO-}" ]; then
+  if [ -n "\${ZSH_EXECUTION_STRING-}" ] && [ -x "\${ZSH_ARGZERO-}" ] && [ -z "\${(j::)\${(@M)\${(@k)parameters}:#DYLD_*}}" ]; then
     export DASH_CLAMPED=$$ DASH_CLAMP_DEPTH=$((\${DASH_CLAMP_DEPTH:-0} + 1))
-    exec /usr/sbin/taskpolicy -c utility "$ZSH_ARGZERO" $([[ -o login ]] && echo -l) -c "$ZSH_EXECUTION_STRING"
-  elif [ -n "\${BASH_EXECUTION_STRING-}" ] && [ -x "\${BASH-}" ]; then
+    exec /usr/sbin/taskpolicy -c utility "$ZSH_ARGZERO" $([[ -o login && $ZSH_EXECUTION_STRING != "source "*/shell-snapshots/* ]] && echo -l) -c "$ZSH_EXECUTION_STRING"
+  elif [ -n "\${BASH_EXECUTION_STRING-}" ] && [ -x "\${BASH-}" ] && [ -z "\${!DYLD_*}" ]; then
     export DASH_CLAMPED=$$ DASH_CLAMP_DEPTH=$((\${DASH_CLAMP_DEPTH:-0} + 1))
     exec /usr/sbin/taskpolicy -c utility "$BASH" $(shopt -q login_shell && echo -l) -c "$BASH_EXECUTION_STRING"
   fi
