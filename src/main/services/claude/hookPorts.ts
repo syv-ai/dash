@@ -48,8 +48,9 @@ export interface HookActivity {
   answerQuestion(ptyId: string, call: HookToolCall): void;
   /** A notification says a prompt was answered; `server`: the MCP server it names. */
   resumeFromWait(ptyId: string, server?: string): void;
-  /** True when the turn just ended (the desktop notification's cue). */
-  endTurn(ptyId: string, running?: readonly string[]): boolean;
+  /** True when the turn just ended (the desktop notification's cue); `turn`:
+   *  the one a Stop names (hookTurnId). */
+  endTurn(ptyId: string, running?: readonly string[], turn?: string): boolean;
   setToolStart(ptyId: string, toolName: string, toolInput?: Record<string, unknown>): void;
   /** A call ended, done or failed (PostToolUse, PostToolUseFailure). */
   setToolEnd(ptyId: string, call: HookToolCall): void;

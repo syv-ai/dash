@@ -154,11 +154,14 @@ describe('HookServer routes', () => {
       setToolEnd: vi.spyOn(activity, 'setToolEnd'),
       endToolBatch: vi.spyOn(activity, 'endToolBatch'),
       setBusy: vi.spyOn(activity, 'setBusy'),
+      endTurn: vi.spyOn(activity, 'endTurn'),
       interruptTurn: vi.spyOn(activity, 'interruptTurn'),
     };
     hookServer.connect({ ...recordingPorts(), activity });
     const touch = { tool_name: 'Bash', tool_input: { command: 'touch x' } };
     await post('/hook/busy', JSON.stringify({ prompt: 'go', prompt_id: 'p1' }));
+    await post('/hook/stop', JSON.stringify({ background_tasks: [], prompt_id: 'p1' }));
+    await post('/hook/session-start', JSON.stringify({ source: 'compact', prompt_id: 'p1' }));
     const report = '<task-notification>\n<task-id>a1</task-id>';
     await post('/hook/busy', JSON.stringify({ prompt: report, prompt_id: 'p2' }));
     await post(
@@ -186,6 +189,8 @@ describe('HookServer routes', () => {
       ['t1', { selfStarted: false, turn: 'p1', reported: [] }],
       ['t1', { selfStarted: true, turn: 'p2', reported: ['a1'] }],
     ]);
+    // A reset's turn may run on, so only a Stop names the turn it ended.
+    expect(spies.endTurn.mock.calls).toEqual([['t1', [], 'p1'], ['t1']]);
     expect(spies.interruptTurn.mock.calls).toEqual([
       ['t1', { byUser: true, denied: true, turn: 'p1' }],
       ['t1', { byUser: false, denied: false }],

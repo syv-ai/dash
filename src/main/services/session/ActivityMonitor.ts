@@ -114,7 +114,8 @@ interface PtyActivity {
    *  older Claude Code). No other hook sets it: a subagent's name the turn that
    *  launched it, which may be over. */
   turn: string | null;
-  /** The turn the last Stop ended, or null when that was unknown. */
+  /** The turn the last Stop named, or null when it named none or the session
+   *  was reset since. */
   stoppedTurn: string | null;
   /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
@@ -541,6 +542,8 @@ class ActivityMonitorImpl {
     const a = this.activities.get(ptyId);
     if (!a) return;
     const tool = toolActivity(call.toolName, call.toolInput);
+    // A question has no tool start to say so.
+    if (!call.agentId) a.mainTurn = true;
     this.openWait(
       a,
       tool,
@@ -603,7 +606,8 @@ class ActivityMonitorImpl {
       this.answerPrompts(
         a,
         a.prompts.filter((q) => q !== p),
-        p.tool,
+        // A subagent's call isn't what the main turn is on.
+        ask.agentId ? null : p.tool,
       );
   }
 
@@ -662,15 +666,9 @@ class ActivityMonitorImpl {
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
     const first = frontPrompt(a);
-    // Escape cancels an elicitation and its turn goes on (live, 2.1.354).
-    if (first?.kind === 'elicitation') {
-      this.answerPrompts(
-        a,
-        a.prompts.filter((p) => p !== first),
-        first.tool,
-      );
-      return;
-    }
+    // Escape cancels an elicitation and its turn goes on; the ElicitationResult
+    // 60-70 ms later answers it (live, 2.1.354).
+    if (first?.kind === 'elicitation') return;
     if (first?.kind === 'permission' && first.interruptsReported) {
       // Escape at a subagent's prompt denies that call alone and leaves the
       // main turn running (live, 2.1.354). Asked first, it is either the one
@@ -682,10 +680,9 @@ class ActivityMonitorImpl {
         );
         return;
       }
-      // The main turn's may be approved and running, with a subagent's or an
-      // elicitation in front: only the Interrupt that follows a main deny tells
-      // them apart.
-      if (a.prompts.some((p) => p.kind === 'elicitation' || promptAgent(p) !== undefined)) return;
+      // The main turn's may be approved and running, with a subagent's in
+      // front: only the Interrupt that follows a main deny tells the two apart.
+      if (a.prompts.some((p) => promptAgent(p) !== undefined)) return;
     }
     if (isParked(a) && key === 'ctrl-c') {
       // Ctrl+C at the prompt stops the background agents, and no
@@ -725,16 +722,18 @@ class ActivityMonitorImpl {
   /**
    * The main agent finished responding (Stop). `running`: the subagents Claude
    * Code still lists, the truth when present; with any the task stays busy,
-   * else it settles idle. True when nothing runs on.
+   * else it settles idle. `turn`: the one a Stop names; a session's reset names
+   * none, as its turn may run on (a compaction mid-turn). True when nothing
+   * runs on.
    */
-  endTurn(ptyId: string, running?: readonly string[]): boolean {
+  endTurn(ptyId: string, running?: readonly string[], turn?: string): boolean {
     const a = this.activities.get(ptyId);
     if (!a) return false;
     a.lastHookTime = Date.now();
     a.waitUnheard = false;
     const cleared = a.tool !== null || a.compacting;
     a.mainTurn = false;
-    a.stoppedTurn = a.turn;
+    a.stoppedTurn = turn ?? null;
     a.turn = null;
     a.tool = null;
     a.compacting = false;

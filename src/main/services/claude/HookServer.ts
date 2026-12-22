@@ -232,7 +232,11 @@ class HookServerImpl {
     stop: ({ ptyId, payload }) => {
       // Background subagents still running keep the task working;
       // "finished" waits for the last of them.
-      const over = this.ports.activity.endTurn(ptyId, runningSubagentIds(payload));
+      const over = this.ports.activity.endTurn(
+        ptyId,
+        runningSubagentIds(payload),
+        hookTurnId(payload),
+      );
       // A turn got through: the account isn't at its limit.
       this.ports.usage.noteLimitOver();
       if (over) this.showDesktopNotification(ptyId);
