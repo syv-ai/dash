@@ -24,6 +24,7 @@ import {
   ESLINT_BIN,
   PRETTIER,
   PRETTIER_BIN,
+  TYPESCRIPT,
   batches,
   git,
   gitPaths,
@@ -50,7 +51,7 @@ export function planChecks(staged, unstaged) {
 
 /** Whether the whole-project checks apply: any TypeScript change, deletions included. */
 export function needsProjectChecks(changed) {
-  return changed.some((f) => ESLINT.test(f));
+  return changed.some((f) => TYPESCRIPT.test(f));
 }
 
 /** `pnpm <args>` through the pnpm that launched this script (a JS entry or a native binary). */

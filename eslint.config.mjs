@@ -37,14 +37,41 @@ const adHocMotion = [
 }));
 
 export default tseslint.config(
+  // Only src/ and scripts/ are linted. The roots live here, not on the command
+  // line, so `pnpm lint`, `pnpm fix` and both hooks, which hand eslint whatever
+  // changed, give a file the same verdict.
   {
-    ignores: ['dist/**', 'release/**', 'node_modules/**', '**/*.config.{js,cjs,mjs,ts}'],
+    ignores: ['*', '!src/', '!scripts/', '**/*.config.{js,cjs,mjs,ts}'],
   },
-  // The JS scripts take only the regex rule below: the general sets would ask
-  // for a sweep of them first.
   {
     ignores: ['scripts/**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
+  },
+  // A key destructured only to leave it out of `...rest` is not unused: `const { t: _t, ...rest } = sample`.
+  {
+    files: ['scripts/**/*.{js,mjs,cjs}'],
+    extends: [js.configs.recommended],
+    rules: { 'no-unused-vars': ['error', { ignoreRestSiblings: true }] },
+  },
+  {
+    files: ['scripts/**/*.{js,mjs,cjs}'],
+    ignores: ['scripts/perf/page/**'],
+    languageOptions: { globals: globals.node },
+  },
+  // Smoke's files hold functions it runs in the page (`inPage(() => …)`)
+  // beside their Node code, so both sets of globals hold there.
+  {
+    files: ['scripts/smoke/**/*.{js,mjs,cjs}'],
+    languageOptions: { globals: globals.browser },
+  },
+  // Each runs in the page as a plain script, and perf's CDP client calls the
+  // `run` it declares.
+  {
+    files: ['scripts/perf/page/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
+    rules: {
+      'no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^run$' }],
+    },
   },
   // A regex whose time grows super-linearly with its input (by backtracking,
   // or by retrying a long run from each of its characters) can stall a thread

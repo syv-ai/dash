@@ -14,10 +14,10 @@ import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ESLINT } from '../hooks/files.mjs';
 import { GUARDED_PLUGINS } from './selectors.mjs';
 
 const CONFIG = '.dependency-cruiser.cjs';
-const CODE = /\.[cm]?[jt]sx?$/;
 const OWN_TREE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // The lint rules an edit is checked against: the guarded ones (selectors.mjs).
@@ -99,17 +99,22 @@ function cruiseFile(root, rel) {
 /** Checks one edited file: its imports against the layers, its code against the guarded rules. */
 async function checkFile(file) {
   const root = findRoot(file);
-  if (!root || !CODE.test(file)) return null;
+  if (!root || !ESLINT.test(file) || !existsSync(file)) return null;
   const rel = relative(root, file).split(sep).join('/');
-  if (!rel.startsWith('src/') || !existsSync(file)) return null;
+  // The layers are src/'s (`pnpm lint:boundaries` cruises src alone); which
+  // files eslint takes is its config's call, as in `pnpm lint`.
+  const checks = [
+    ...(rel.startsWith('src/') ? [['Boundary', cruiseFile(root, rel)]] : []),
+    ['Lint', lintFile(root, rel)],
+  ];
   // In parallel: dependency-cruiser is a child process, eslint runs here. A
   // checker that crashes (a tree without node_modules, a broken config) is one
   // line, and the other's report still prints.
-  const settled = await Promise.allSettled([cruiseFile(root, rel), lintFile(root, rel)]);
+  const settled = await Promise.allSettled(checks.map(([, check]) => check));
   const reports = settled.map((s, i) =>
     s.status === 'fulfilled'
       ? s.value
-      : `${['Boundary', 'Lint'][i]} hook could not run: ${s.reason?.message ?? s.reason}`,
+      : `${checks[i][0]} hook could not run: ${s.reason?.message ?? s.reason}`,
   );
   return reports.filter(Boolean).join('\n\n') || null;
 }

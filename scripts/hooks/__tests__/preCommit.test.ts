@@ -29,7 +29,7 @@ describe('planChecks', () => {
     'logo.svg',
   ];
 
-  it('checks fully staged files at their paths: prettier on ts/tsx/js/mjs/cjs/json/md/css, eslint on ts/tsx', () => {
+  it('checks fully staged files at their paths: prettier on ts/tsx/js/mjs/cjs/json/md/css, eslint on ts/tsx/js/mjs/cjs', () => {
     expect(planChecks(staged, [])).toEqual({
       prettier: {
         paths: [
@@ -44,7 +44,10 @@ describe('planChecks', () => {
         ],
         stdin: [],
       },
-      eslint: { paths: ['src/a.ts', 'src/b.tsx'], stdin: [] },
+      eslint: {
+        paths: ['src/a.ts', 'src/b.tsx', 'scripts/c.mjs', 'scripts/d.cjs', 'e.config.js'],
+        stdin: [],
+      },
     });
   });
 
@@ -61,7 +64,10 @@ describe('planChecks', () => {
         ],
         stdin: ['src/a.ts', 'README.md'],
       },
-      eslint: { paths: ['src/b.tsx'], stdin: ['src/a.ts'] },
+      eslint: {
+        paths: ['src/b.tsx', 'scripts/c.mjs', 'scripts/d.cjs', 'e.config.js'],
+        stdin: ['src/a.ts'],
+      },
     });
   });
 });
@@ -69,7 +75,7 @@ describe('planChecks', () => {
 describe('needsProjectChecks', () => {
   it('runs the whole-project checks on any TypeScript change, and only then', () => {
     expect(needsProjectChecks(['README.md', 'src/gone.ts'])).toBe(true);
-    expect(needsProjectChecks(['README.md', 'package.json'])).toBe(false);
+    expect(needsProjectChecks(['README.md', 'package.json', 'scripts/c.mjs'])).toBe(false);
   });
 });
 

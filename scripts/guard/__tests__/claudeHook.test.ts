@@ -132,6 +132,13 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
     expect(r.stderr).toContain('ipc/heredoc.ts:1:29 regexp/no-super-linear-backtracking');
   });
 
+  it('reports a regex that backtracks super-linearly in a script', () => {
+    const file = put('scripts/heredoc.mjs', 'export const line = /^(\\w+)=\\s*(.*)\\s*$/;\n');
+    const r = runHook(file);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('scripts/heredoc.mjs:1:29 regexp/no-super-linear-backtracking');
+  });
+
   it('passes a file eslint ignores', () => {
     const file = put(
       'src/renderer/scratch.config.ts',
@@ -177,7 +184,14 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
     expect(runHook(file).status).toBe(0);
   });
 
-  it('passes a file outside src/ without running the check', () => {
+  it('passes a file that is not code without running the check', () => {
     expect(runHook(put('docs/notes.md', '# notes\n')).status).toBe(0);
+  });
+
+  it('passes a code file outside the roots eslint lints', () => {
+    const file = put('heredoc.mjs', 'export const line = /^(\\w+)=\\s*(.*)\\s*$/;\n');
+    const r = runHook(file);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
   });
 });

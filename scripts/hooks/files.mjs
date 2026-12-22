@@ -1,4 +1,5 @@
-// What the pre-commit check (preCommit.mjs) and `pnpm fix` (fix.mjs) share:
+// What the pre-commit check (preCommit.mjs) and `pnpm fix` (fix.mjs) share,
+// and the agent hook (guard/claude-hook.mjs) for which files eslint takes:
 // which files each tool takes, how to read git's file lists, and how to run a
 // tool without a shell on macOS, Linux and Windows alike.
 
@@ -7,8 +8,13 @@ import { join } from 'node:path';
 
 /** The files prettier formats. */
 export const PRETTIER = /\.(ts|tsx|js|mjs|cjs|json|md|css)$/;
-/** The files eslint lints. */
-export const ESLINT = /\.(ts|tsx)$/;
+/**
+ * The files handed to eslint, which lints those its config doesn't ignore
+ * (eslint.config.mjs owns the roots and kinds; `--no-warn-ignored` skips the rest).
+ */
+export const ESLINT = /\.[cm]?[jt]sx?$/;
+/** TypeScript files: a change to one runs the whole-project checks. */
+export const TYPESCRIPT = /\.tsx?$/;
 
 /** The paths in git's `-z` output (NUL-terminated). */
 export function splitZ(out) {
