@@ -55,7 +55,7 @@ export interface ShellFitterDeps {
    *  narrower window may have clamped, or the one a drag has it at. */
   leftOpenPct(): number;
   /** The share (%) the task sidebar is owed in a shell `groupPx` wide: the
-   *  last ask's (null: none yet) if it was for the mode it is in, or that
+   *  last ask's (null: none that holds) if it was for the mode it is in, or that
    *  mode's own width there. */
   inspectorOwedPct(asked: InspectorAsk | null, groupPx: number): number;
   /** A planned motion or an ease owns the panels. */
@@ -221,8 +221,9 @@ export function createShellFitter(deps: ShellFitterDeps) {
       inspectorGivenBack = false;
       return byFit;
     },
-    /** Dash asked for the task sidebar. */
-    inspectorAsked(ask: InspectorAsk) {
+    /** Dash asked for the task sidebar (null: at a width that is no ask, which
+     *  ends the last one). */
+    inspectorAsked(ask: InspectorAsk | null) {
       inspectorAsk = ask;
     },
     /** The group laid the task sidebar out. A drag changes its share both as

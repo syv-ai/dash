@@ -378,9 +378,10 @@ export function createLayout() {
 
   /** Every width Dash asks of the task sidebar, which the fitter notes: a
    *  narrow window may not have the room to show it. `capped`: the window's
-   *  room made the width, so it is none to come back to. */
+   *  room made the width, so there is no ask to come back to. The last one goes
+   *  too: it may count room the app sidebar has taken back since. */
   const resizeInspector = (ask: InspectorAsk, capped = false) => {
-    if (!capped) fitter.inspectorAsked(ask);
+    fitter.inspectorAsked(capped ? null : ask);
     inspector?.resize(`${ask.pct}%`);
   };
 

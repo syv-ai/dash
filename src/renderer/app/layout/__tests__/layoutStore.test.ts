@@ -680,6 +680,63 @@ describe('a window narrowed', () => {
         expectPx(left);
       });
 
+      it('expanded, on a task whose editor was to show before the first task sidebar mounted', async () => {
+        stop();
+        layout = createLayout();
+        useProjects.setState({ activeTaskId: null });
+        stop = runInit(layout.module(deps()).init);
+        mount({ inspectorMounted: false });
+        layout.actions.setInspectorTabsPx(180);
+        await settle();
+        await dragWindowTo(1000);
+        useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+        // The layout an earlier run saved for the task's set: a narrow sidebar.
+        const saved = new FakePanel(pctOf(0.26 * 1000));
+        taskSetAsked = { sidebar: 24, main: 50, changes: 26 };
+        await openTask('t1', saved);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(2 * px(26) + 8);
+      });
+
+      it('expanded, without the room of an app sidebar opened again on the project page', async () => {
+        openFile();
+        await settle();
+        leaveTask();
+        await settle();
+        layout.actions.toggleSidebar();
+        await settle();
+        expect(left.collapsed).toBe(false);
+        await dragWindowTo(1000);
+        await openTask('t1', new FakePanel(pctOf(400)));
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(2 * px(26) + 8);
+      });
+
+      it('expanded, at the width the person dragged it to', async () => {
+        openFile();
+        await settle();
+        dragInspector(600);
+        await dragWindowTo(900);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(600);
+      });
+
+      it('narrow, at the width a too wide show was brought back to', async () => {
+        dragShut();
+        inspector.collapsed = false;
+        dragInspector(640);
+        layout.actions.inspectorExpanded({ mount: false });
+        await settle();
+        expectPx(px(26));
+        await dragWindowTo(900);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(px(26));
+      });
+
       it('and a wide show after it is a show again', async () => {
         await dragWindowTo(500);
         await dragWindowTo(GROUP_PX);
