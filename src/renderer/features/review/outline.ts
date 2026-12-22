@@ -1,6 +1,6 @@
 import { isPrComment, sortLine } from '@shared/diffComments';
 import { commentPlace } from '@renderer/features/comments';
-import type { ChecksRollup, PrCheck, PrFile, PrReviewThread } from '@shared/pr';
+import type { PrCheck, PrFile, PrReviewThread } from '@shared/pr';
 import type { DiffComment, DiffCommentAnchor } from '@shared/diffComments';
 import type { FileChange } from '@shared/git';
 import type { TextRange } from '@renderer/lib';
@@ -9,6 +9,7 @@ import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
 import { placeOrder, treeOrder, type NavStop } from '@renderer/features/files';
 import { plural } from '@renderer/lib';
+import { ciSentence } from './labels';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with
@@ -307,23 +308,25 @@ export function navStops(
 
 // ── Header ──
 
-const CHECK_ORDER = ['failing', 'pending', 'passing', 'skipped'] as const;
-
 /** "1 failing · 3 passing · 4 skipped": every state with checks in it, the
- *  ones that need a look first; null with no checks. */
-export function checksSummary(checks: readonly PrCheck[]): string | null {
+ *  ones that need a look first; "some unread" after failing and pending and
+ *  before passing when some couldn't be read (`incomplete`), "couldn't be
+ *  read" when none could; null with no checks and none unread. */
+export function checksSummary(checks: readonly PrCheck[], incomplete: boolean): string | null {
   const n = { passing: 0, failing: 0, pending: 0, skipped: 0 };
   for (const c of checks) n[c.state]++;
-  const parts = CHECK_ORDER.filter((k) => n[k] > 0).map((k) => `${n[k]} ${k}`);
+  const count = (states: readonly (keyof typeof n)[]) =>
+    states.filter((k) => n[k] > 0).map((k) => `${n[k]} ${k}`);
+  // A failure read outranks the unread ones (`ciOfRead`), and the unread ones
+  // outrank a pass: a narrow column cuts a summary's end, so it goes in that order.
+  const unread = incomplete ? [checks.length > 0 ? 'some unread' : "couldn't be read"] : [];
+  const parts = [...count(['failing', 'pending']), ...unread, ...count(['passing', 'skipped'])];
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/** The checks as one state, as a PR's CI is rolled up: failing if any fails,
- *  else pending if any still runs, else passing (skipped ones pass); null with
- *  no checks. */
-export function checksRollup(checks: readonly Pick<PrCheck, 'state'>[]): ChecksRollup | null {
-  if (checks.length === 0) return null;
-  if (checks.some((c) => c.state === 'failing')) return 'failing';
-  if (checks.some((c) => c.state === 'pending')) return 'pending';
-  return 'passing';
+/** The line under a PR's checks for those that couldn't be read, as the rollup's
+ *  `unknown` says it; null when all were. */
+export function unreadChecksNote(checks: readonly PrCheck[], incomplete: boolean): string | null {
+  if (!incomplete) return null;
+  return ciSentence('unknown', checks.length > 0);
 }

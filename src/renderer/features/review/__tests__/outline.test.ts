@@ -4,8 +4,8 @@ import type { DiffComment } from '@shared/diffComments';
 import type { PrFile, PrReviewThread } from '@shared/pr';
 import {
   DELETED_BLOB,
-  checksRollup,
   checksSummary,
+  unreadChecksNote,
   threadGroups,
   draftPlace,
   firstOpenThread,
@@ -278,25 +278,28 @@ describe('checksSummary', () => {
   });
   it('counts every state, the ones that need a look first', () => {
     expect(
-      checksSummary([c('passing'), c('skipped'), c('passing'), c('failing'), c('skipped')]),
+      checksSummary([c('passing'), c('skipped'), c('passing'), c('failing'), c('skipped')], false),
     ).toBe('1 failing · 2 passing · 2 skipped');
-    expect(checksSummary([c('passing'), c('skipped')])).toBe('1 passing · 1 skipped');
+    expect(checksSummary([c('passing'), c('skipped')], false)).toBe('1 passing · 1 skipped');
   });
   it('is null without checks', () => {
-    expect(checksSummary([])).toBeNull();
+    expect(checksSummary([], false)).toBeNull();
+  });
+  it("says some checks couldn't be read beside those that were, or that none could be", () => {
+    expect(checksSummary([c('passing')], true)).toBe('some unread · 1 passing');
+    expect(checksSummary([c('passing'), c('failing'), c('pending')], true)).toBe(
+      '1 failing · 1 pending · some unread · 1 passing',
+    );
+    expect(checksSummary([], true)).toBe("couldn't be read");
   });
 });
 
-describe('checksRollup', () => {
-  const c = (state: 'passing' | 'failing' | 'pending' | 'skipped') => ({ state });
-  it('fails on any failure, then runs while any runs, else passes', () => {
-    expect(checksRollup([c('passing'), c('pending'), c('failing')])).toBe('failing');
-    expect(checksRollup([c('passing'), c('pending'), c('skipped')])).toBe('pending');
-    expect(checksRollup([c('passing'), c('skipped')])).toBe('passing');
-    expect(checksRollup([c('skipped')])).toBe('passing');
-  });
-  it('is null without checks', () => {
-    expect(checksRollup([])).toBeNull();
+describe('unreadChecksNote', () => {
+  const passing = { name: 'Build', state: 'passing' as const, url: null };
+  it('says whether some or all checks went unread, and nothing when all were read', () => {
+    expect(unreadChecksNote([passing], true)).toBe("Some checks couldn't be read");
+    expect(unreadChecksNote([], true)).toBe("Checks couldn't be read");
+    expect(unreadChecksNote([passing], false)).toBeNull();
   });
 });
 

@@ -390,26 +390,22 @@ function evaluationsRefused(err: unknown): boolean {
 const credentialRefused = (err: unknown): boolean =>
   err instanceof AzSignedOutError || (err instanceof AdoRequestError && isAdoAuthRefusal(err));
 
-/**
- * What a checks read answers when part of it fails.
- * - `whole`: it fails, but for the evaluations alone refused (`evaluationsRefused`), since a
- *   part left out could be the failing check; a refused credential on either part is the
- *   failure it gives. For the checks as one state (a PR listing's `ci`, `unknown` then) and
- *   Fix CI, which then says it couldn't fetch them.
- * - `partial`: what could be read, a failed part left out. For a PR's details and a list row,
- *   which have no last state to fall back on.
- */
-export type AdoChecksRead = 'whole' | 'partial';
+/** A PR's checks as far as they could be read. `incomplete` when a part of them (its
+ *  policy evaluations or its statuses) couldn't be, so a check there may be missing;
+ *  `reason` is why, a refused credential first, as that is what the person can fix.
+ *  Evaluations refused for good (`evaluationsRefused`) are none, not a gap. */
+export type AdoChecksRead =
+  | { checks: PrCheck[]; incomplete: false }
+  | { checks: PrCheck[]; incomplete: true; reason: unknown };
 
-/** A PR's checks (see adoChecks) from its policy evaluations (with the project id) and
- *  statuses, read as `read` says. */
+/** A PR's checks (see adoChecks) from its policy evaluations (with the project id)
+ *  and statuses, as far as each reads. */
 export async function getAdoPullRequestChecks(
   config: AdoAccess,
   repositoryName: string,
   prId: number,
   projectId: string | undefined,
-  read: AdoChecksRead,
-): Promise<PrCheck[]> {
+): Promise<AdoChecksRead> {
   const [evaluations, statuses] = await Promise.allSettled([
     projectId
       ? adoRequest(
@@ -426,22 +422,24 @@ export async function getAdoPullRequestChecks(
       `${adoProjectSegment(config)}/_apis/git/repositories/${encodeURIComponent(repositoryName)}/pullRequests/${prId}/statuses`,
     ),
   ]);
-  if (read === 'whole') {
-    const failures: unknown[] = [];
-    if (statuses.status === 'rejected') failures.push(statuses.reason);
-    if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
-      failures.push(evaluations.reason);
-    }
-    if (failures.length > 0) throw failures.find(credentialRefused) ?? failures[0];
+  const failures: unknown[] = [];
+  if (statuses.status === 'rejected') failures.push(statuses.reason);
+  if (evaluations.status === 'rejected' && !evaluationsRefused(evaluations.reason)) {
+    failures.push(evaluations.reason);
   }
+  // Without the project id the evaluations can't be asked for: a part not read.
+  if (!projectId)
+    failures.push(new Error("The PR's project is unknown: its policy evaluations can't be read"));
   const values = (r: PromiseSettledResult<unknown>): unknown =>
     r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
   const projectUrl = `${trimEnd(config.organizationUrl, '/')}/${adoProjectSegment(config)}`;
-  return adoChecks(
+  const checks = adoChecks(
     values(evaluations),
     values(statuses),
     (buildId) => `${projectUrl}/_build/results?buildId=${buildId}`,
   );
+  if (failures.length === 0) return { checks, incomplete: false };
+  return { checks, incomplete: true, reason: failures.find(credentialRefused) ?? failures[0] };
 }
 
 export async function postAdoBranchComment(

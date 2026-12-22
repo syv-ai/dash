@@ -37,9 +37,11 @@ const listRowVariants = cva(
       dragging: { true: 'opacity-40', false: '' },
       // `duration-quick` is a logged motion exception: direct manipulation
       // answers at once. `scale` takes no layout, so nothing beside it moves.
-      // Tailwind's `transition` covers `scale` (which v4's scale-* sets).
+      // Tailwind's `transition` covers `scale` (which v4's scale-* sets). A
+      // press on one of the row's own buttons isn't the row's, but a press on
+      // its label button (`data-row-label`) is.
       pressable: {
-        true: 'transition duration-quick motion-safe:active:not-has-[button:active]:scale-98',
+        true: 'transition duration-quick motion-safe:active:not-has-[button:not([data-row-label]):active]:scale-98',
         false: '',
       },
     },

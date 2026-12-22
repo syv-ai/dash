@@ -41,6 +41,7 @@ const review = (n: number, provider: PrProvider = 'github'): PrReview => ({
   issues: [],
   viewerReview: null,
   checks: [],
+  checksIncomplete: false,
   files: [],
 });
 

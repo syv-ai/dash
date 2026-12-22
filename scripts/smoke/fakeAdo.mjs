@@ -4,9 +4,13 @@
 // the `az` stub's token goes nowhere real. Every answer names the tenant, as
 // Azure DevOps' do; a request without the stub's token is refused, as an
 // anonymous one is. With it, the pull-request listing has PR #9 from the
-// task's `feature` branch, a work-item query finds `FAKE_ADO_WORK_ITEMS`, each
+// task's `feature` branch, its one iteration naming that checkout's commits
+// (so review mode opens on it) and its checks only partly read: a build policy
+// that passed, and a statuses read that fails (connectForge.mjs checks how
+// review mode says so). A work-item query finds `FAKE_ADO_WORK_ITEMS`, each
 // readable with its comments, and every other read is empty.
 
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { FAKE_ADO_TOKEN } from '../instance/fixture.mjs';
 
@@ -14,6 +18,16 @@ import { FAKE_ADO_TOKEN } from '../instance/fixture.mjs';
 export const FAKE_ADO_TENANT = '5d1e2f3a-4b5c-4d6e-8f70-81920a1b2c3d';
 /** The PR the listing has. */
 export const FAKE_ADO_PR = { number: 9, title: 'Smoke ADO PR' };
+
+/** A build policy that passed, as `_apis/policy/evaluations` answers it. */
+const PASSING_BUILD = {
+  configuration: {
+    type: { id: '0609b952-1397-4640-95ec-e00a01b2c241', displayName: 'Build' },
+    settings: { displayName: 'Smoke build' },
+  },
+  status: 'approved',
+  context: { buildId: 1 },
+};
 
 const PR = {
   pullRequestId: FAKE_ADO_PR.number,
@@ -66,8 +80,20 @@ const rawWorkItem = (item, origin) => ({
   relations: [],
 });
 
-/** Start the stand-in on a free local port; resolves with its origin and `close`. */
-export function startFakeAdo() {
+/**
+ * Start the stand-in on a free local port; resolves with its origin and `close`.
+ * `checkout`: the git folder of the PR's branch, whose `feature` and `main` tips
+ * its iteration names.
+ */
+export function startFakeAdo({ checkout }) {
+  const tip = (ref) =>
+    execFileSync('git', ['rev-parse', ref], { cwd: checkout, encoding: 'utf8' }).trim();
+  // Read when asked: the checkout's tips are the ones it has then.
+  const iteration = () => ({
+    id: 1,
+    sourceRefCommit: { commitId: tip('feature') },
+    commonRefCommit: { commitId: tip('main') },
+  });
   const server = createServer((req, res) => {
     const json = (status, body) => {
       res.writeHead(status, {
@@ -88,6 +114,14 @@ export function startFakeAdo() {
       json(200, { authenticatedUser: { id: '6a7b8c9d-0e1f-4a2b-8c3d-4e5f60718293' } });
     } else if (/\/pullrequests$/i.test(path)) {
       json(200, { count: 1, value: [PR] });
+    } else if (/\/pullrequests\/\d+$/i.test(path)) {
+      json(200, PR);
+    } else if (/\/pullrequests\/\d+\/iterations$/i.test(path)) {
+      json(200, { count: 1, value: [iteration()] });
+    } else if (/\/_apis\/policy\/evaluations$/i.test(path)) {
+      json(200, { count: 1, value: [PASSING_BUILD] });
+    } else if (/\/pullrequests\/\d+\/statuses$/i.test(path)) {
+      json(500, { message: 'The smoke stand-in fails this read.' });
     } else if (/\/_apis\/wit\/wiql$/i.test(path)) {
       json(200, { workItems: FAKE_ADO_WORK_ITEMS.map(({ id }) => ({ id })) });
     } else if (/\/_apis\/wit\/workitems$/i.test(path)) {

@@ -47,6 +47,8 @@ export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> 
 
   if (!(await typeIntoTask(taskId, report.prompt))) return;
   toast.success(`Fix CI prompt typed into ${task.name}`, {
-    description: 'Review it, then press Enter to send.',
+    description: report.checksIncomplete
+      ? "Some checks couldn't be read, so a failure may be missing. Review it, then press Enter to send."
+      : 'Review it, then press Enter to send.',
   });
 }

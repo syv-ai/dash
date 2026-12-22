@@ -58,6 +58,7 @@ const review = (number: number, threads: PrReviewThread[]): PrReview => ({
   issues: [],
   viewerReview: null,
   checks: [],
+  checksIncomplete: false,
   files: [],
 });
 

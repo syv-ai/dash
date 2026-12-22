@@ -23,3 +23,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Task sidebar:** Overview, Threads and Details are in the Go menu and Go to… (O, R, D); the menu says PRs.
 - **Task sidebar:** The Tasks view is named Issues on GitHub and Azure DevOps, so Tasks means only Dash's own.
 - **Go to…:** I picks Issues, the view's new name.
+- **Pull requests:** Dash says when some of an Azure DevOps PR's checks couldn't be read, and Fix CI works on the failures it did read.
+- **Pull requests:** A PR badge's list shows each PR as a card with its state, and a Fix CI label on one whose checks fail.
+- **Pull requests:** A PR badge whose checks went unread says they couldn't all be read, true whether some or none were.

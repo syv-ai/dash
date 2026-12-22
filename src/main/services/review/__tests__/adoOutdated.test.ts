@@ -114,7 +114,7 @@ describe('the ADO review, outdated threads', () => {
       },
       filesAtCommit: async () => new Set(['src/a.ts']),
       showFile: async () => '',
-      checks: async () => [],
+      checks: async () => ({ checks: [], incomplete: false }),
       fetchBranch: async () => {},
       fetchForkHead: async () => {},
       diffStat: async () => null,

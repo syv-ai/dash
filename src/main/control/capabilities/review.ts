@@ -174,6 +174,7 @@ function prView(r: PrReview, conversation: boolean) {
     reviewers: r.reviewers,
     assignees: r.assignees,
     checks: r.checks.map(({ name, state }) => ({ name, state })),
+    checksIncomplete: r.checksIncomplete,
     files: r.files.map(({ path, oldPath, status, additions, deletions }) => ({
       path,
       ...(oldPath ? { oldPath } : {}),
@@ -345,7 +346,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     defineCapability({
       name: 'review.pr',
       summary:
-        "Read a PR's overview, without its threads. It has the title, description, author, branches, state, reviewers, checks and changed files; `viewerIsAuthor` says whether it is the person's own PR.",
+        "Read a PR's overview, without its threads. It has the title, description, author, branches, state, reviewers, checks and changed files; `viewerIsAuthor` says whether it is the person's own PR, `checksIncomplete` whether some checks couldn't be read.",
       input: z.object({
         ...PR_FIELDS,
         conversation: z

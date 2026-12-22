@@ -201,7 +201,7 @@ describe.skipIf(process.platform === 'win32')('the az stub and the stand-in Azur
     writeFileSync(join(dir, 'az'), AZ_STUB);
     chmodSync(join(dir, 'az'), 0o755);
     process.env.PATH = `${dir}${delimiter}${path}`;
-    ado = await startFakeAdo();
+    ado = await startFakeAdo({ checkout: dir });
   });
   afterAll(async () => {
     process.env.PATH = path;

@@ -427,4 +427,51 @@ export async function appAzureCliChecks({ inPage, until, check, signIn }) {
     listed,
     `connect forge (az): signed in, Check again lists the project's PR through az's token (${FAKE_ADO_PR.title})`,
   );
+  if (listed) await partlyReadChecks({ inPage, until, check });
+}
+
+/**
+ * The stand-in's PR has checks only partly read (a passing build policy, a
+ * statuses read that fails): review mode's Overview and Finish review say so
+ * beside what was read, never "passing". Leaves review mode as it found it.
+ */
+async function partlyReadChecks({ inPage, until, check }) {
+  const said = 'some unread · 1 passing';
+  await inPage((title) => {
+    [...document.querySelectorAll('h3 [data-stretched]')]
+      .find((el) => el.textContent === `Review ${title}`)
+      ?.click();
+  }, FAKE_ADO_PR.title);
+  const overview = await until(
+    () =>
+      [...document.querySelectorAll('[role=region][aria-label=Overview] section h3')]
+        .map((h) => h.innerText)
+        .find((text) => text.startsWith('Checks')) ?? null,
+  );
+  check(
+    overview?.includes(said),
+    `connect forge (az): review mode's Checks say some couldn't be read (${overview})`,
+  );
+  await inPage(() =>
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent.trim().startsWith('Review…'))
+      ?.click(),
+  );
+  const row = await until(() => {
+    const label = [...document.querySelectorAll('[role=dialog] dt')].find(
+      (dt) => dt.innerText === 'Checks',
+    );
+    return label?.nextElementSibling?.innerText ?? null;
+  });
+  check(
+    row === said,
+    `connect forge (az): Finish review's Checks row says some couldn't be read (${row})`,
+  );
+  await inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await wait(600);
+    document.querySelector('[aria-label="Exit review"]')?.click();
+    await wait(600);
+  });
 }

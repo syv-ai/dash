@@ -118,7 +118,7 @@ export async function launchFresh({ dir } = {}) {
 
   try {
     const plan = buildFixture(join(root, 'fixture'));
-    const ado = await startFakeAdo();
+    const ado = await startFakeAdo({ checkout: plan.projects[2].path });
     children.push({ stop: ado.close });
     const [vitePort, cdpPort] = [await freePort(), await freePort()];
     const devUrl = `http://localhost:${vitePort}`;

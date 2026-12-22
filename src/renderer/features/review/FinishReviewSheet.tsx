@@ -40,8 +40,9 @@ import {
   VERDICT_LABELS,
 } from './finishReview';
 import { providerName } from '@shared/types';
+import { ciOfRead } from '@shared/pr';
 import { diffTotals, writeErrorText } from './labels';
-import { checksRollup, checksSummary } from './outline';
+import { checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
 import { toast } from '@renderer/platform';
 import { plural } from '@renderer/lib';
@@ -158,7 +159,8 @@ function Sheet({
   }
 
   const totals = diffTotals(review.files);
-  const checks = checksSummary(review.checks);
+  const ci = ciOfRead(review.checks, review.checksIncomplete);
+  const checks = checksSummary(review.checks, review.checksIncomplete);
 
   return (
     <>
@@ -193,10 +195,10 @@ function Sheet({
               <Branch remote={remote} name={review.baseRef} /> ←{' '}
               <Branch remote={remote} name={review.headRef} />
             </DetailItem>
-            <DetailItem label="Checks">
-              {checks ? (
+            <DetailItem label="Checks" text={checks ?? undefined}>
+              {ci ? (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <ChecksRollupIcon ci={checksRollup(review.checks)!} />
+                  <ChecksRollupIcon ci={ci} someRead={review.checks.length > 0} />
                   {checks}
                 </span>
               ) : (

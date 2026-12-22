@@ -140,6 +140,11 @@ describe('buildCiReport', () => {
     expect(report).toContain('```text\noops\n```');
   });
 
+  it("says when some of the PR's checks couldn't be read, so a failure may be missing", () => {
+    expect(buildCiReport(pr, [check()], { incomplete: true })).toMatch(/couldn't be read/);
+    expect(buildCiReport(pr, [check()])).not.toMatch(/couldn't be read/);
+  });
+
   it('fences a log longer than any backtick run inside it', () => {
     const report = buildCiReport(pr, [check({ log: 'a ``` b ```` c' })]);
     expect(report).toContain('`````text\na ``` b ```` c\n`````');

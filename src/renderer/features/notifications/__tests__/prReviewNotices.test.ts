@@ -66,6 +66,7 @@ const review = (
   issues: [],
   viewerReview: null,
   checks: [],
+  checksIncomplete: false,
   files: [],
 });
 

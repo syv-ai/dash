@@ -88,6 +88,25 @@ export interface PrCheck {
   url: string | null;
 }
 
+/** Checks as one state: any failure fails it, then any still running, else they
+ *  pass (skipped ones too); null without checks. */
+export function ciOf(checks: readonly Pick<PrCheck, 'state'>[]): ChecksRollup | null {
+  if (checks.length === 0) return null;
+  if (checks.some((c) => c.state === 'failing')) return 'failing';
+  return checks.some((c) => c.state === 'pending') ? 'pending' : 'passing';
+}
+
+/** Checks as one state where a part of them may not have been read (`incomplete`):
+ *  a failure or a run still going that was read stands, as either already says
+ *  "not green"; else `unknown`, never passing nor none: an unread check could fail. */
+export function ciOfRead(
+  checks: readonly Pick<PrCheck, 'state'>[],
+  incomplete: boolean,
+): CiState | null {
+  const ci = ciOf(checks);
+  return incomplete && ci !== 'failing' && ci !== 'pending' ? 'unknown' : ci;
+}
+
 /** A file the PR changes (base..head), from local git. */
 export interface PrFile {
   path: string;
@@ -174,6 +193,9 @@ export interface PrReview {
   /** The issues it closes (GitHub) or its linked work items (ADO). */
   issues: PrIssue[];
   checks: PrCheck[];
+  /** Some of its checks couldn't be read: `checks` may be missing one (ADO, whose
+   *  checks are two reads); false on GitHub. */
+  checksIncomplete: boolean;
   files: PrFile[];
 }
 
@@ -269,6 +291,7 @@ export interface RelevantPr extends PullRequest {
   deletions: number | null;
   /** Its review threads: unresolved, and all. */
   threads: { open: number; total: number } | null;
+  /** On ADO only where the listing asked for checks (`PrListFilter.checks`), else null. */
   ci: CiState | null;
   /** Where you stand on it; null when the forge couldn't say who you are. */
   viewer: PrViewerInvolvement | null;

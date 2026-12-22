@@ -451,84 +451,91 @@ describe('getAdoPullRequestChecks', () => {
       },
     ],
   };
-
-  it("reads the PR's policy evaluations and statuses", async () => {
-    serve({
-      'My%20Proj/_apis/policy/evaluations': evaluations,
-      'My%20Proj/_apis/git/repositories': { value: [] },
-    });
-    const checks = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1', 'whole');
-    expect(seen.map((s) => s.path)).toEqual([
-      `My%20Proj/_apis/policy/evaluations?artifactId=${encodeURIComponent('vstfs:///CodeReview/CodeReviewId/P1/8')}`,
-      'My%20Proj/_apis/git/repositories/my%20repo/pullRequests/8/statuses',
-    ]);
-    expect(checks).not.toEqual([]);
-    expect(JSON.stringify(checks)).toContain(`${PROJECT}/_build/results?buildId=77`);
-  });
-
+  const passingBuild = {
+    value: [
+      {
+        configuration: {
+          type: { id: '0609b952-1397-4640-95ec-e00a01b2c241', displayName: 'Build' },
+        },
+        status: 'approved',
+        context: { buildId: 77 },
+      },
+    ],
+  };
   const status = {
     state: 'failed',
     context: { genre: 'ci', name: 'lint' },
     targetUrl: 'https://ci',
   };
+  const lint = { state: 'succeeded', context: { genre: 'ci', name: 'lint' }, targetUrl: null };
+
+  it("reads the PR's policy evaluations and statuses, complete when both read", async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': passingBuild,
+      'My%20Proj/_apis/git/repositories': { value: [lint] },
+    });
+    const read = await getAdoPullRequestChecks(config, 'my repo', 8, 'P1');
+    expect(seen.map((s) => s.path)).toEqual([
+      `My%20Proj/_apis/policy/evaluations?artifactId=${encodeURIComponent('vstfs:///CodeReview/CodeReviewId/P1/8')}`,
+      'My%20Proj/_apis/git/repositories/my%20repo/pullRequests/8/statuses',
+    ]);
+    expect(read.incomplete).toBe(false);
+    expect(read.checks).toMatchObject([
+      { state: 'passing', url: `${PROJECT}/_build/results?buildId=77` },
+      { name: 'ci/lint', state: 'passing' },
+    ]);
+  });
 
   it.each([403, 404])(
-    'reads the statuses alone when the evaluations are refused with a %i',
+    'is complete with the statuses alone when the evaluations are refused with a %i: that project has none',
     async (refusal) => {
       serve({
         'My%20Proj/_apis/policy/evaluations': new Refused(refusal),
         'My%20Proj/_apis/git/repositories': { value: [status] },
       });
-      expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).toEqual([
-        { name: 'ci/lint', state: 'failing', url: 'https://ci' },
-      ]);
+      expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toEqual({
+        checks: [{ name: 'ci/lint', state: 'failing', url: 'https://ci' }],
+        incomplete: false,
+      });
     },
   );
 
-  it("fails when its evaluations can't be read, though its statuses list none", async () => {
+  it('answers the evaluations, incomplete, when the statuses fail', async () => {
+    serve({
+      'My%20Proj/_apis/policy/evaluations': passingBuild,
+      'My%20Proj/_apis/git/repositories': new Refused(500),
+    });
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toMatchObject({
+      checks: [{ state: 'passing', url: `${PROJECT}/_build/results?buildId=77` }],
+      incomplete: true,
+      reason: { status: 500 },
+    });
+  });
+
+  it("is incomplete when the evaluations can't be read, though the statuses list none", async () => {
     serve({
       'My%20Proj/_apis/policy/evaluations': new Refused(500),
       'My%20Proj/_apis/git/repositories': { value: [] },
     });
-    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toMatchObject({
+      checks: [],
+      incomplete: true,
+    });
   });
 
-  it('fails when the evaluations answer the sign-in page, a refused token, not a refusal of them', async () => {
+  it('is incomplete when the evaluations answer the sign-in page, a refused token, not a refusal of them', async () => {
     serve({
       'My%20Proj/_apis/policy/evaluations': new Refused(403, 'text/html; charset=utf-8'),
       'My%20Proj/_apis/git/repositories': { value: [status] },
     });
-    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
-  });
-
-  it('read partially, answers what could be read, whichever part failed', async () => {
-    serve({
-      'My%20Proj/_apis/policy/evaluations': new Refused(500),
-      'My%20Proj/_apis/git/repositories': { value: [status] },
-    });
-    const lint = { name: 'ci/lint', state: 'failing', url: 'https://ci' };
-    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'partial')).toEqual([lint]);
-    serve({
-      'My%20Proj/_apis/policy/evaluations': evaluations,
-      'My%20Proj/_apis/git/repositories': new Refused(500),
-    });
-    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1', 'partial')).toMatchObject([
-      { url: `${PROJECT}/_build/results?buildId=77` },
-    ]);
-  });
-
-  it('fails as a refused token when both reads are refused', async () => {
-    serve({
-      'My%20Proj/_apis/policy/evaluations': new Refused(401),
-      'My%20Proj/_apis/git/repositories': new Refused(401),
-    });
-    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toMatchObject({
-      name: 'AdoRequestError',
-      status: 401,
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toMatchObject({
+      checks: [{ name: 'ci/lint' }],
+      incomplete: true,
+      reason: { status: 403 },
     });
   });
 
-  it("fails as a refused token when one part is refused, over the other's outage", async () => {
+  it("gives a refused token as the reason over the other part's outage", async () => {
     for (const [evaluated, statused] of [
       [new Refused(401), new Refused(500)],
       [new Refused(500), new Refused(401)],
@@ -537,24 +544,30 @@ describe('getAdoPullRequestChecks', () => {
         'My%20Proj/_apis/policy/evaluations': evaluated,
         'My%20Proj/_apis/git/repositories': statused,
       });
-      await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toMatchObject({
-        status: 401,
+      expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toMatchObject({
+        checks: [],
+        incomplete: true,
+        reason: { name: 'AdoRequestError', status: 401 },
       });
     }
   });
 
-  it("fails when its statuses can't be read, even refused, though its evaluations could", async () => {
+  it("is incomplete when the statuses can't be read, even refused, though the evaluations could", async () => {
     serve({
       'My%20Proj/_apis/policy/evaluations': evaluations,
       'My%20Proj/_apis/git/repositories': new Refused(403),
     });
-    await expect(getAdoPullRequestChecks(config, 'r', 8, 'P1', 'whole')).rejects.toThrow();
-    await expect(getAdoPullRequestChecks(config, 'r', 8, undefined, 'whole')).rejects.toThrow();
+    expect(await getAdoPullRequestChecks(config, 'r', 8, 'P1')).toMatchObject({
+      incomplete: true,
+    });
   });
 
-  it('asks for no evaluations without the project id', async () => {
-    serve({ 'My%20Proj/_apis/git/repositories': { value: [] } });
-    await getAdoPullRequestChecks(config, 'r', 8, undefined, 'whole');
+  it('asks for no evaluations without the project id, and counts them as not read', async () => {
+    serve({ 'My%20Proj/_apis/git/repositories': { value: [lint] } });
+    expect(await getAdoPullRequestChecks(config, 'r', 8, undefined)).toMatchObject({
+      checks: [{ name: 'ci/lint', state: 'passing' }],
+      incomplete: true,
+    });
     expect(seen.map((s) => s.path)).toEqual([
       'My%20Proj/_apis/git/repositories/r/pullRequests/8/statuses',
     ]);

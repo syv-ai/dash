@@ -9,7 +9,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { PrCheck, PrIssue, PrReview } from '@shared/pr';
+import { ciOfRead, type PrCheck, type PrIssue, type PrReview } from '@shared/pr';
 import type { PrReviewer } from '@shared/prVerdict';
 import { githubProfileUrl } from '@shared/urls';
 import { DetailSection, LineStats } from '@renderer/ui/blocks';
@@ -25,7 +25,7 @@ import {
   threadsResolved,
 } from './labels';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
-import { checksRollup, checksSummary } from './outline';
+import { checksSummary, unreadChecksNote } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
 import { cn, plural } from '@renderer/lib';
 import type { PrCardReview } from './prList';
@@ -144,7 +144,7 @@ export function ReviewOverview({
           onShowThreads={onShowThreads}
         />
       </DetailSection>
-      <Checks checks={review.checks} />
+      <Checks checks={review.checks} incomplete={review.checksIncomplete} />
       <DetailSection title="Description" collapsible {...description}>
         <div className="type-body">
           {review.body.trim() ? (
@@ -259,24 +259,25 @@ function CountLink({
   );
 }
 
-/** The PR's checks as a band that folds, each a row opening its run; folded,
- *  their rollup (Overview's, and each PR's in the PRs view, by `sectionId`). */
-export function Checks({
+/** Overview's checks as a band that folds, each a row opening its run; folded,
+ *  their rollup. */
+function Checks({
   checks,
-  sectionId = 'overview.checks',
+  incomplete,
 }: {
   checks: PrCheck[];
-  /** Where its fold is kept (`useSectionOpen`). */
-  sectionId?: string;
+  /** Some of them couldn't be read. */
+  incomplete: boolean;
 }) {
-  const section = useSectionOpen(sectionId, false);
-  const ci = checksRollup(checks);
+  const section = useSectionOpen('overview.checks', false);
+  const ci = ciOfRead(checks, incomplete);
+  const unread = unreadChecksNote(checks, incomplete);
   if (!ci) return null;
   return (
     <DetailSection
       title="Checks"
-      summary={checksSummary(checks)}
-      closedHint={<ChecksRollupIcon ci={ci} />}
+      summary={checksSummary(checks, incomplete)}
+      closedHint={<ChecksRollupIcon ci={ci} someRead={checks.length > 0} />}
       collapsible
       {...section}
     >
@@ -302,6 +303,11 @@ export function Checks({
             </Tooltip>
           );
         })}
+        {unread && (
+          <ListRow size="sm" leading={<CheckStateIcon state="unknown" />}>
+            {unread}
+          </ListRow>
+        )}
       </div>
     </DetailSection>
   );

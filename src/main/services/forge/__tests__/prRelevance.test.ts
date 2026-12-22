@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PullRequestInfo } from '@shared/pr';
-import { adoChecks, ciFromRollup, ciOf, githubChecks, relevantPrs } from '../prRelevance';
+import { ciOf } from '@shared/pr';
+import { adoChecks, ciFromRollup, githubChecks, relevantPrs } from '../prRelevance';
 
 const pr = (
   number: number,

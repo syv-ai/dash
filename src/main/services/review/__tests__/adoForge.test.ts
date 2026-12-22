@@ -40,7 +40,7 @@ function deps(answers: Record<string, unknown>, checks: PrCheck[] = []) {
     ensureCommits: async () => {},
     filesAtCommit: async () => new Set(),
     showFile: async () => '',
-    checks: async () => checks,
+    checks: async () => ({ checks, incomplete: false }),
     fetchBranch: async (_cwd, branch) => {
       fetched.push(branch);
     },
@@ -99,10 +99,14 @@ describe('the ADO forge', () => {
         ],
       },
     });
-    d.checks = async (_ado, number) => {
-      if (number === 8) throw new AdoRequestError('HTTP 503', 503, 'application/json');
-      return [{ name: 'Build', state: 'failing', url: null }];
-    };
+    d.checks = async (_ado, number) =>
+      number === 8
+        ? {
+            checks: [],
+            incomplete: true,
+            reason: new AdoRequestError('HTTP 503', 503, 'application/json'),
+          }
+        : { checks: [{ name: 'Build', state: 'failing', url: null }], incomplete: false };
     const prs = await makeAdoProvider(d).prsFrom(ctx, 'feature/x');
     expect(prs.map((p) => [p.number, p.state, p.ci])).toEqual([
       [7, 'open', 'failing'],
@@ -114,9 +118,11 @@ describe('the ADO forge', () => {
   describe("when an open PR's checks are refused", () => {
     const refusing = (status: number, contentType = 'application/json') => {
       const { d } = deps({ pullrequests: { value: [listed()] } });
-      d.checks = async () => {
-        throw new AdoRequestError(`HTTP ${status}`, status, contentType);
-      };
+      d.checks = async () => ({
+        checks: [],
+        incomplete: true,
+        reason: new AdoRequestError(`HTTP ${status}`, status, contentType),
+      });
       return makeAdoProvider(d).prsFrom(ctx, 'feature/x');
     };
 
@@ -132,8 +138,9 @@ describe('the ADO forge', () => {
 
   describe('with checks only partly readable', () => {
     const lint: PrCheck = { name: 'ci/lint', state: 'failing', url: 'https://ci' };
-    /** A checks read whose evaluations fail with `status` while its statuses list a failing lint. */
-    const partly = (status = 500) => {
+    const build: PrCheck = { name: 'Build', state: 'passing', url: null };
+    /** A checks read with a part that fails with `status`, the other listing `read`. */
+    const partly = (status = 500, read: PrCheck[] = [lint]) => {
       const { d } = deps({
         pullrequests: { value: [listed()] },
         '/iterations': {
@@ -141,27 +148,54 @@ describe('the ADO forge', () => {
             { id: 1, sourceRefCommit: { commitId: 'h' }, commonRefCommit: { commitId: 'b' } },
           ],
         },
+        // The fake answers a path with the first key it contains, so the PR's own
+        // route goes after its sub-paths (`pullRequests/7/iterations`).
+        'pullRequests/7': listed(),
       });
-      d.checks = async (_ado, _n, _project, read) => {
-        if (read === 'whole')
-          throw new AdoRequestError(`HTTP ${status}`, status, 'application/json');
-        return [lint];
-      };
+      d.checks = async () => ({
+        checks: read,
+        incomplete: true,
+        reason: new AdoRequestError(`HTTP ${status}`, status, 'application/json'),
+      });
       return makeAdoProvider(d);
     };
 
-    it("lists what could be read in a PR's details and its list row", async () => {
-      expect((await partly().details(ctx, 7)).checks).toEqual([lint]);
-      expect((await partly().list(ctx))[0]?.ci).toBe('failing');
+    it("lists what could be read in a PR's details, saying some couldn't be", async () => {
+      expect(await partly().details(ctx, 7)).toMatchObject({
+        checks: [lint],
+        checksIncomplete: true,
+      });
     });
 
-    it("says the CI is unknown in its branch's listing", async () => {
-      expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+    const withChecks = { numbers: [7], checks: true };
+
+    it('rolls a PR read with its checks up from what was read: a failure read fails it', async () => {
+      expect((await partly().list(ctx, withChecks))[0]?.ci).toBe('failing');
     });
 
-    it('fails Fix CI, as UNAUTHORIZED on a refused PAT', async () => {
-      await expect(partly().failedChecks(ctx, 7)).rejects.toMatchObject({ code: 'REMOTE' });
-      await expect(partly(401).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
+    it('rolls a PR read with its checks up as unknown when what was read passes, or nothing was', async () => {
+      expect((await partly(500, [build]).list(ctx, withChecks))[0]?.ci).toBe('unknown');
+      expect((await partly(500, []).list(ctx, withChecks))[0]?.ci).toBe('unknown');
+    });
+
+    it("rolls its branch's listing up the same way", async () => {
+      expect((await partly().prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('failing');
+      expect((await partly(500, [build]).prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+      expect((await partly(500, []).prsFrom(ctx, 'feature/x'))[0]?.ci).toBe('unknown');
+    });
+
+    it('fixes the failures that were read in Fix CI, saying some checks went unread', async () => {
+      expect(await partly().failedChecks(ctx, 7)).toMatchObject({
+        checks: [{ name: 'ci/lint', link: 'https://ci' }],
+        incomplete: true,
+      });
+    });
+
+    it('fails Fix CI with no failure read, as UNAUTHORIZED on a refused PAT', async () => {
+      await expect(partly(500, [build]).failedChecks(ctx, 7)).rejects.toMatchObject({
+        code: 'REMOTE',
+      });
+      await expect(partly(401, []).failedChecks(ctx, 7)).rejects.toThrow(AdoUnauthorizedError);
     });
   });
 
@@ -178,7 +212,7 @@ describe('the ADO forge', () => {
       if (path.endsWith('pullRequests/99')) throw new AdoRequestError('HTTP 404', 404);
       return request(c, path, opts);
     };
-    const prs = await makeAdoProvider(d).list(ctx, { numbers: [7, 3, 99] });
+    const prs = await makeAdoProvider(d).list(ctx, { numbers: [7, 3, 99], checks: true });
     expect(prs.map((p) => [p.number, p.state, p.ci, p.headSha])).toEqual([
       [7, 'open', 'passing', 'head7'],
       [3, 'merged', 'passing', 'head7'],
@@ -290,8 +324,9 @@ describe('the ADO forge', () => {
         { name: 'Lint', state: 'passing', url: null },
       ],
     );
-    const checks = await makeAdoProvider(d).failedChecks(ctx, 7);
+    const { checks, incomplete } = await makeAdoProvider(d).failedChecks(ctx, 7);
     expect(asked).toContain(`${build}/logs/5?startLine=501`);
+    expect(incomplete).toBe(false);
     expect(checks).toEqual([
       {
         name: 'Build CI',
@@ -330,11 +365,11 @@ describe('the ADO forge', () => {
       if (path.endsWith('/timeline')) throw new Error('gone');
       return {};
     };
-    const [check] = await makeAdoProvider(d).failedChecks(ctx, 7);
+    const [check] = (await makeAdoProvider(d).failedChecks(ctx, 7)).checks;
     expect(check?.notice).toMatch(/timeline could not be fetched/);
   });
 
-  it("fills a listing's rows with threads, activity, CI and line counts, a minute at a time", async () => {
+  it("fills a listing's rows with threads, activity and line counts, a minute at a time", async () => {
     const threads = {
       value: [
         {
@@ -367,7 +402,6 @@ describe('the ADO forge', () => {
       number: 7,
       updatedAt: '2026-11-26T09:00:00Z',
       threads: { open: 1, total: 2 },
-      ci: 'pending',
       issues: [
         { number: 42, title: 'Wire it', url: 'https://dev.azure.com/org/Proj/_workitems/edit/42' },
       ],
@@ -376,6 +410,39 @@ describe('the ADO forge', () => {
     });
     await forge.list(ctx, { head: 'feature/x' });
     expect(asked.filter((p) => p.endsWith('/threads'))).toHaveLength(1);
+  });
+
+  /** A forge whose PR 7 has a running check, counting its checks reads and its rows' reads. */
+  const counting = () => {
+    const { d, asked } = deps({ pullrequests: { value: [listed()] }, 'pullRequests/7': listed() }, [
+      { name: 'Build', state: 'pending', url: null },
+    ]);
+    const read: number[] = [];
+    const checks = d.checks;
+    d.checks = async (ado, number, projectId) => {
+      read.push(number);
+      return checks(ado, number, projectId);
+    };
+    const rowReads = () => asked.filter((p) => p.endsWith('/threads')).length;
+    return { forge: makeAdoProvider(d), read, rowReads };
+  };
+
+  it('reads checks only for a listing that asks for them', async () => {
+    const { forge, read } = counting();
+    for (const filter of [undefined, { head: 'feature/x' }, { base: 'main' }, { numbers: [7] }]) {
+      expect((await forge.list(ctx, filter))[0]?.ci).toBeNull();
+    }
+    expect(read).toEqual([]);
+    expect((await forge.list(ctx, { numbers: [7], checks: true }))[0]?.ci).toBe('pending');
+    expect(read).toEqual([7]);
+  });
+
+  it('answers a listing from a row read with its checks within the minute', async () => {
+    const { forge, read, rowReads } = counting();
+    await forge.list(ctx, { numbers: [7], checks: true });
+    await forge.list(ctx);
+    expect(rowReads()).toBe(1);
+    expect(read).toEqual([7]);
   });
 
   it('fills only the newest rows of a long listing', async () => {

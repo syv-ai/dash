@@ -2,6 +2,7 @@ import { trimEnd } from '@shared/trimChars';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type {
+  CiState,
   PrCheck,
   PullRequestInfo,
   PrIssue,
@@ -15,6 +16,7 @@ import type {
   PrWriteError,
   RelevantPr,
 } from '@shared/pr';
+import { ciOfRead } from '@shared/pr';
 import type { PrReaction, PrReactionContent } from '@shared/prReactions';
 import type { PrReviewer } from '@shared/prVerdict';
 import {
@@ -30,7 +32,6 @@ import {
   adoLogExcerpt,
   adoLogStartLine,
   adoTimelineFailure,
-  ciOf,
   isAdoAuthRefusal,
   adoAuthFailure,
 } from '@main/services/forge';
@@ -450,6 +451,8 @@ export interface AdoRawPr {
   threads: unknown;
   me: string;
   checks: PrCheck[];
+  /** Some of its checks couldn't be read; false when not given. */
+  checksIncomplete?: boolean;
   /** Its linked work items; none when not given. */
   issues?: PrIssue[];
 }
@@ -536,6 +539,7 @@ export function adoDetailsFrom(raw: AdoRawPr, ctx: AdoRepoContext): ForgeDetails
     assignees: [],
     issues: raw.issues ?? [],
     checks: raw.checks,
+    checksIncomplete: raw.checksIncomplete ?? false,
   };
 }
 
@@ -678,13 +682,13 @@ export interface AdoDeps {
   ensureCommits: typeof ensureCommits;
   filesAtCommit: typeof filesAtCommit;
   showFile: (cwd: string, sha: string, path: string) => Promise<string>;
-  /** The PR's CI checks; `projectId` is the ADO project's id, which policy evaluations need. */
+  /** The PR's CI checks as far as they read (`getAdoPullRequestChecks`); `projectId`
+   *  is the ADO project's id, which policy evaluations need. */
   checks: (
     ado: NonNullable<PrContext['ado']>,
     number: number,
     projectId: string | undefined,
-    read: AdoChecksRead,
-  ) => Promise<PrCheck[]>;
+  ) => Promise<AdoChecksRead>;
   /** Put origin's `branch` on its local branch, tracking it (see `fetchOriginBranch`). */
   fetchBranch: (cwd: string, branch: string) => Promise<void>;
   /** Put a fork PR's head on local branch `branch` (see `fetchAdoForkHead`). */
@@ -710,8 +714,8 @@ const defaultDeps: AdoDeps = {
         maxBuffer: 32 * 1024 * 1024,
       })
     ).stdout,
-  checks: (ado, number, projectId, read) =>
-    getAdoPullRequestChecks(ado, ado.repository, number, projectId, read),
+  checks: (ado, number, projectId) =>
+    getAdoPullRequestChecks(ado, ado.repository, number, projectId),
   fetchBranch: (cwd, branch) => fetchOriginBranch(cwd, branch),
   fetchForkHead: fetchAdoForkHead,
   diffStat: localDiffStat,
@@ -753,12 +757,13 @@ const credentialRefused = (err: unknown): boolean =>
     ? err.status === 401 || err.status === 203 || /text\/html/i.test(err.contentType ?? '')
     : err instanceof IpcError && connectionNeededFor(err.code) !== null;
 
-/** A listing's answer to an open PR's checks that can't be read: `unknown`, so the
- *  branch's other PRs still show. A refused credential fails the listing instead, as it
- *  fails the listing's own read (`listingRead`): what the PR views offer to reconnect on. */
-const unreadChecks = (err: unknown): 'unknown' => {
-  if (credentialRefused(err)) throw adoAuthFailure(err);
-  return 'unknown';
+/** A listing's answer to an open PR's checks: what was read rolled up (`ciOfRead`), so
+ *  the branch's other PRs still show when a part couldn't be. A refused credential fails
+ *  the listing instead, as it fails the listing's own read (`listingRead`): what the PR
+ *  views offer to reconnect on. */
+const listedCi = (read: AdoChecksRead): CiState | null => {
+  if (read.incomplete && credentialRefused(read.reason)) throw adoAuthFailure(read.reason);
+  return ciOfRead(read.checks, read.incomplete);
 };
 
 const repoPath = (ado: NonNullable<PrContext['ado']>) =>
@@ -822,29 +827,34 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
 
   /** The PR's failing checks: each build policy's build with what its
    *  timeline and log tell (see `buildFailure`); a status another service
-   *  posted, with its link. */
-  const adoFailedChecks = async (ctx: PrContext, number: number): Promise<FailedCheck[]> => {
+   *  posted, with its link. A read that couldn't be completed and showed no
+   *  failure fails: there is nothing to work on, and an unread check may be failing. */
+  const adoFailedChecks = async (
+    ctx: PrContext,
+    number: number,
+  ): Promise<{ checks: FailedCheck[]; incomplete: boolean }> => {
     const ado = adoOf(ctx);
     const pr = (await deps.request(ado, prPath(ctx, number))) as RawPr | null;
-    const checks = await deps.checks(ado, number, pr?.repository?.project?.id, 'whole');
-    return Promise.all(
-      checks
-        .filter((c) => c.state === 'failing')
-        .map(async (c): Promise<FailedCheck> => {
-          const check = {
-            name: c.name,
-            state: 'failed',
-            workflow: '',
-            link: c.url ?? '',
-            description: '',
-          };
-          const buildId = adoBuildIdOf(c.url);
-          if (buildId === null) {
-            return { ...check, notice: 'Not an Azure Pipelines build; see the link.' };
-          }
-          return { ...check, ...(await buildFailure(ado, buildId)) };
-        }),
+    const read = await deps.checks(ado, number, pr?.repository?.project?.id);
+    const failing = read.checks.filter((c) => c.state === 'failing');
+    if (read.incomplete && failing.length === 0) throw read.reason;
+    const checks = await Promise.all(
+      failing.map(async (c): Promise<FailedCheck> => {
+        const check = {
+          name: c.name,
+          state: 'failed',
+          workflow: '',
+          link: c.url ?? '',
+          description: '',
+        };
+        const buildId = adoBuildIdOf(c.url);
+        if (buildId === null) {
+          return { ...check, notice: 'Not an Azure Pipelines build; see the link.' };
+        }
+        return { ...check, ...(await buildFailure(ado, buildId)) };
+      }),
     );
+    return { checks, incomplete: read.incomplete };
   };
 
   /** The threads whose lines changed between their commit and `head`. A commit
@@ -923,31 +933,50 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       }),
     ]);
     const { id } = latestIteration(iterations);
-    const [threads, checks, issues] = await Promise.all([
+    const [threads, read, issues] = await Promise.all([
       deps.request(ado, `${at}/threads?$iteration=${id}&$baseIteration=0`),
-      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id, 'partial'),
+      deps.checks(ado, number, (pr as RawPr | null)?.repository?.project?.id),
       // Never fails the read: none when ADO won't say.
       workItems(ado, at).catch((): PrIssue[] => []),
     ]);
-    return { pr, iterations, threads, me, checks, issues };
+    return {
+      pr,
+      iterations,
+      threads,
+      me,
+      checks: read.checks,
+      checksIncomplete: read.incomplete,
+      issues,
+    };
   };
 
   const rowFactsCache = new Map<string, { at: number; facts: Promise<Partial<RelevantPr>> }>();
 
   /** What ADO's PR list leaves out of a row, a few calls per PR; whatever
-   *  can't be read stays null. Reused for a minute per PR and head. */
-  const rowFacts = (ctx: PrContext, pr: RawPr): Promise<Partial<RelevantPr>> => {
+   *  can't be read stays null. Its checks only `withChecks` (the caller's
+   *  `PrListFilter.checks`), as they cost a read of their own. Reused for a
+   *  minute per PR and head; a row read with its checks answers one without. */
+  const rowFacts = (
+    ctx: PrContext,
+    pr: RawPr,
+    withChecks: boolean,
+  ): Promise<Partial<RelevantPr>> => {
     const ado = adoOf(ctx);
     const id = pr.pullRequestId ?? 0;
     const head = pr.lastMergeSourceCommit?.commitId ?? '';
-    const key = `${ado.organizationUrl}|${ado.repository}|${id}|${head}`;
-    const hit = rowFactsCache.get(key);
-    if (hit && Date.now() - hit.at < ROW_FACTS_TTL_MS) return hit.facts;
+    const row = `${ado.organizationUrl}|${ado.repository}|${id}|${head}`;
+    const cached = (k: string) => {
+      const hit = rowFactsCache.get(k);
+      return hit && Date.now() - hit.at < ROW_FACTS_TTL_MS ? hit.facts : null;
+    };
+    const key = withChecks ? `${row}|checks` : row;
+    const hit = cached(`${row}|checks`) ?? cached(key);
+    if (hit) return hit;
     const facts = (async (): Promise<Partial<RelevantPr>> => {
       const at = `${repoPath(ado)}/pullRequests/${id}`;
       const [threads, checks, issues, lines, commits] = await Promise.allSettled([
         deps.request(ado, `${at}/threads`),
-        deps.checks(ado, id, pr.repository?.project?.id, 'partial'),
+        withChecks ? deps.checks(ado, id, pr.repository?.project?.id) : null,
         workItems(ado, at),
         deps.diffStat(ctx.cwd, pr.lastMergeTargetCommit?.commitId ?? '', head),
         deps.request(ado, `${at}/commits?$top=1000`),
@@ -955,7 +984,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const stat = lines.status === 'fulfilled' ? lines.value : null;
       return {
         ...(threads.status === 'fulfilled' ? adoRowFacts(pr, threads.value) : {}),
-        ...(checks.status === 'fulfilled' ? { ci: ciOf(checks.value) } : {}),
+        ...(checks.status === 'fulfilled' && checks.value
+          ? { ci: ciOfRead(checks.value.checks, checks.value.incomplete) }
+          : {}),
         ...(issues.status === 'fulfilled' ? { issues: issues.value } : {}),
         ...(stat ? stat : {}),
         ...(commits.status === 'fulfilled' ? { commits: adoCommitCount(commits.value) } : {}),
@@ -1014,9 +1045,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
         list<RawPr>(res).map(async (pr) => {
           const open = pr.status !== 'completed' && pr.status !== 'abandoned';
           const ci = open
-            ? await deps
-                .checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id, 'whole')
-                .then(ciOf, unreadChecks)
+            ? listedCi(await deps.checks(ado, pr.pullRequestId ?? 0, pr.repository?.project?.id))
             : null;
           return adoBranchPrFrom(pr, repoContext(ado), ci);
         }),
@@ -1074,7 +1103,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       const facts = new Map<number, Partial<RelevantPr>>();
       for (let i = 0; i < newest.length; i += ROW_FACTS_CONCURRENCY) {
         const batch = newest.slice(i, i + ROW_FACTS_CONCURRENCY);
-        const got = await Promise.all(batch.map((n) => rowFacts(ctx, n.raw)));
+        const got = await Promise.all(batch.map((n) => rowFacts(ctx, n.raw, !!filter?.checks)));
         batch.forEach((n, j) => facts.set(n.row.number, got[j]!));
       }
       return rows.map((row) => ({ ...row, ...facts.get(row.number) }));
