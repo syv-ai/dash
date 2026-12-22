@@ -61,7 +61,7 @@ function rules(names: string[], rule: Rule): [string, Rule][] {
 
 const BLOCKED = new Map<string, Rule>([
   ...rules(['--permission-mode', '--dangerously-skip-permissions'], {
-    reason: "is set by the task's Permissions picker; use that instead.",
+    reason: 'is set by the Permissions picker; use that instead.',
     route: 'permissions',
   }),
   ...rules(['--allow-dangerously-skip-permissions'], {
@@ -70,11 +70,11 @@ const BLOCKED = new Map<string, Rule>([
     route: 'permissions',
   }),
   ...rules(['--model'], {
-    reason: "is set by the task's Model picker; use that instead.",
+    reason: 'is set by the Model picker; use that instead.',
     route: 'model',
   }),
   ...rules(['--effort'], {
-    reason: "is set by the task's Effort picker; use that instead.",
+    reason: 'is set by the Effort picker; use that instead.',
     route: 'effort',
   }),
   ...rules(['--agent'], {

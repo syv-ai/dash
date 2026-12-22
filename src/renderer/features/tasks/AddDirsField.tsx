@@ -5,9 +5,10 @@ import { pickFolder } from '@renderer/platform';
 import { Button } from '@renderer/ui/primitives';
 import { Field, NoteLine, PathInput } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
+import { SESSION_SUBJECT, type SessionOwner } from './sessionSettingPlan';
 
-const HINT =
-  "More folders Claude may read and edit in this task's session (claude --add-dir), each a full path. Claude Code must trust each one: if it doesn't yet, the task asks you to accept its trust prompt for that folder.";
+const hintFor = (session: SessionOwner) =>
+  `More folders Claude may read and edit in ${SESSION_SUBJECT[session]}'s session (claude --add-dir), each a full path. Claude Code must trust each one: if it doesn't yet, ${SESSION_SUBJECT[session]} asks you to accept its trust prompt for that folder.`;
 
 /**
  * A task's extra folders (`--add-dir`). With `saved` and `onApply` an Apply
@@ -19,12 +20,15 @@ export function AddDirsField({
   onChange,
   saved,
   onApply,
-  hint = HINT,
+  session = 'task',
+  hint = hintFor(session),
 }: {
   value: string[];
   onChange: (value: string[]) => void;
   saved?: string[];
   onApply?: (folders: string[]) => void;
+  /** Whose session they are for, as the ⓘ names it. */
+  session?: SessionOwner;
   hint?: string;
 }) {
   const problems = value.map(addDirProblem).filter((p): p is string => !!p);

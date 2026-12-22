@@ -53,7 +53,7 @@ describe('validateExtraArgs', () => {
       ['--permission-mode', '--permission-mode', 'permissions'],
     ]);
     expect(flagNoteText(r.blocked[0]!)).toBe(
-      "--model is set by the task's Model picker; use that instead.",
+      '--model is set by the Model picker; use that instead.',
     );
   });
 
@@ -154,7 +154,7 @@ describe('extraArgsMessages', () => {
       { text: 'Start with a flag: "oops" would be sent to Claude as the prompt.', tone: 'fail' },
     ]);
     expect(extraArgsMessages(validateExtraArgs('--tools Read --model x'))).toEqual([
-      { text: "--model is set by the task's Model picker; use that instead.", tone: 'fail' },
+      { text: '--model is set by the Model picker; use that instead.', tone: 'fail' },
       {
         text: '--tools limits the built-in tools; an empty list also stops dashctl.',
         tone: 'warn',

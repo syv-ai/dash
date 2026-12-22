@@ -4,11 +4,11 @@ import { ENV_KEY, envProblems, unreadableEnvMessage } from '@shared/taskEnv';
 import { Button } from '@renderer/ui/primitives';
 import { EnvVarList, Field, NoteLine } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
-import { sameEnv } from './sessionSettingPlan';
+import { sameEnv, SESSION_SUBJECT, type SessionOwner } from './sessionSettingPlan';
 import { secretStorage } from './resources';
 
-const HINT =
-  "Environment variables for this task's session only, over Settings → Claude's. Dash's own, ANTHROPIC_*, CLAUDE_CODE_* and credentials aren't taken. Saved values aren't shown: add a variable again under its name to replace its value.";
+const hintFor = (session: SessionOwner) =>
+  `Environment variables for ${SESSION_SUBJECT[session]}'s session only, over Settings → Claude's. Dash's own, ANTHROPIC_*, CLAUDE_CODE_* and credentials aren't taken. Saved values aren't shown: add a variable again under its name to replace its value.`;
 
 /**
  * Task settings' Environment: the task's env vars as a draft, with Apply while
@@ -20,11 +20,14 @@ export function EnvVarsField({
   onChange,
   saved,
   onApply,
+  session,
 }: {
   value: TaskEnvChange;
   onChange: (value: TaskEnvChange) => void;
   saved: Readonly<Record<string, TaskEnvValue>>;
   onApply: (env: TaskEnvChange) => void;
+  /** Whose session they are for, as the ⓘ names it. */
+  session: SessionOwner;
 }) {
   const storage = useResource(secretStorage, 'app');
   // A failed answer reads as read-only: a write could reach the installed app's values.
@@ -64,7 +67,12 @@ export function EnvVarsField({
       : []),
   ];
   return (
-    <Field group label="Environment" hint={HINT} note={notes.length > 0 ? notes : undefined}>
+    <Field
+      group
+      label="Environment"
+      hint={hintFor(session)}
+      note={notes.length > 0 ? notes : undefined}
+    >
       <EnvVarList<string | null>
         value={value}
         onChange={onChange}

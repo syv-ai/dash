@@ -516,7 +516,7 @@ describe('tasks.create', () => {
     expect(await refusalOf(create({ extraArgs: '--dangerously-skip-permissions' }))).toEqual({
       status: 400,
       message:
-        "Extra arguments: --dangerously-skip-permissions is set by the task's Permissions picker; use that instead.",
+        'Extra arguments: --dangerously-skip-permissions is set by the Permissions picker; use that instead.',
     });
     expect((await refusalOf(create({ addDir: ['lib'] }))).message).toMatch(/^Folders: lib/);
     expect((await refusalOf(create({ agent: 'ghost' }))).message).toBe(

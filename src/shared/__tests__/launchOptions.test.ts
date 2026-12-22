@@ -10,7 +10,7 @@ describe('launchOptionsProblem', () => {
 
   it('names the blocked flag or the folder, under its field', () => {
     expect(launchOptionsProblem({ extraArgs: '--model opus' })).toBe(
-      "Extra arguments: --model is set by the task's Model picker; use that instead.",
+      'Extra arguments: --model is set by the Model picker; use that instead.',
     );
     expect(launchOptionsProblem({ addDirs: ['lib'] })).toBe(
       "Folders: lib isn't a full path; ~ and relative paths aren't expanded.",
