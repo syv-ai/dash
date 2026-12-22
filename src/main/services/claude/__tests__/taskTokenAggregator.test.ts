@@ -36,7 +36,9 @@ function sessionsIn(taskPaths: string[]): Set<string> {
   const ids = new Set<string>();
   for (const p of taskPaths) {
     try {
-      for (const name of fs.readdirSync(claudeProjectDir(p))) ids.add(name.replace(/\.jsonl$/, ''));
+      for (const name of fs.readdirSync(claudeProjectDir(p))) {
+        if (name.endsWith('.jsonl')) ids.add(name.slice(0, -'.jsonl'.length));
+      }
     } catch {
       // No transcript dir yet.
     }
@@ -224,13 +226,15 @@ describe('aggregateTokenStats', () => {
     expect(own.totalTokens).toBe(2100);
   });
 
-  it('skips non-jsonl files in the project dir', async () => {
+  it("skips a session's files that are no transcripts", async () => {
     const taskPath = '/tmp/test-task-d';
     writeSession(taskPath, 'session-1', [
       asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 }),
     ]);
-    const dir = claudeProjectDir(taskPath);
-    fs.writeFileSync(path.join(dir, 'notes.txt'), 'should be ignored');
+    const own = path.join(claudeProjectDir(taskPath), 'session-1');
+    fs.mkdirSync(own);
+    const line = asstLine({ uuid: 'b', requestId: 'r2', input: 1, output: 1 });
+    fs.writeFileSync(path.join(own, 'notes.txt'), JSON.stringify(line) + '\n');
 
     const result = await aggregateAll(taskPath);
     expect(result.totalTokens).toBe(1500);

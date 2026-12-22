@@ -164,7 +164,8 @@ export interface Task {
   /** Agents can't archive or delete it (dashctl); a person can, after a confirm. */
   protected: boolean;
   sortOrder: number;
-  /** When the transcript read behind its token total started; null before the first. */
+  /** When the transcript read behind its token total started; null when none covers
+   *  every session and transcript path recorded for it. */
   tokensBackfilledAt: string | null;
   createdAt: string;
   updatedAt: string;

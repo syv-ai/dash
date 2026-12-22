@@ -717,21 +717,29 @@ export class DatabaseService {
   /**
    * Record that `sessionId` is one of the task's sessions (schema.taskSessions),
    * and where its transcript is when the caller knows; a path already
-   * recorded stays when it doesn't.
+   * recorded stays when it doesn't. True when that is news: the task's token
+   * total was read without that transcript, so its stamp goes too.
    */
-  noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
-    const insert = this.db()
-      .insert(taskSessions)
-      .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null });
-    if (transcriptPath === undefined) insert.onConflictDoNothing().run();
-    else {
-      insert
+  noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): boolean {
+    return this.db().transaction((tx) => {
+      const known = tx
+        .select({ transcriptPath: taskSessions.transcriptPath })
+        .from(taskSessions)
+        .where(and(eq(taskSessions.taskId, taskId), eq(taskSessions.sessionId, sessionId)))
+        .get();
+      if (known && (transcriptPath === undefined || known.transcriptPath === transcriptPath)) {
+        return false;
+      }
+      tx.insert(taskSessions)
+        .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null })
         .onConflictDoUpdate({
           target: [taskSessions.taskId, taskSessions.sessionId],
-          set: { transcriptPath },
+          set: { transcriptPath: transcriptPath ?? null },
         })
         .run();
-    }
+      tx.update(tasks).set({ tokensBackfilledAt: null }).where(eq(tasks.id, taskId)).run();
+      return true;
+    });
   }
 
   /** Every session the task ran, as far as Dash saw them. */

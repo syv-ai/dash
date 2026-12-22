@@ -1,18 +1,22 @@
 import { databaseService } from '@main/db';
+import { tokenStatsService } from '@main/services/claude';
 
 /** Each pair recorded this run and the transcript path it has, so a hook per turn costs no write. */
 const noted = new Map<string, string | undefined>();
 
 /**
  * Record a session as one of the task's (schema.taskSessions), and where its
- * transcript is when the caller knows. Never throws into its caller.
+ * transcript is when the caller knows; a session or path new to the task has
+ * its token total read again, as its turns may have ended unseen by any hook.
+ * Never throws into its caller.
  */
 export function noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
   const key = `${taskId}\0${sessionId}`;
   if (noted.has(key) && (transcriptPath === undefined || noted.get(key) === transcriptPath)) return;
   try {
-    databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
+    const isNew = databaseService.noteTaskSession(taskId, sessionId, transcriptPath);
     noted.set(key, transcriptPath ?? noted.get(key));
+    if (isNew) void tokenStatsService.recomputeForTask(taskId);
   } catch (err) {
     console.warn('[taskSessions] recording the session failed:', err);
   }

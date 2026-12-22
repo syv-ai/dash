@@ -12,6 +12,10 @@ import { readLiveSessions, type LiveSession } from './claudeSessionRegistry';
  * with its subagents' under `<session id>/` beside it.
  */
 
+/** Whether a file system call failed because nothing is there. */
+export const isMissing = (err: unknown): boolean =>
+  (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+
 type TaskFolders = Pick<Task, 'id' | 'path' | 'previousPath'>;
 
 /**
@@ -35,7 +39,8 @@ export function taskTranscriptDirs(
  * Every transcript `sessions` may have in `dir` (one of taskTranscriptDirs):
  * each session's own, there or not, and its subagents' and workflows', written
  * to `<session id>/subagents/**`. Only the sessions' own folders are listed: a
- * dir can hold other tasks' sessions and the person's own.
+ * dir can hold other tasks' sessions and the person's own. Rejects when a
+ * session's folder is there but can't be listed.
  */
 export async function sessionTranscriptsIn(
   dir: string,
@@ -45,7 +50,10 @@ export async function sessionTranscriptsIn(
   for (const sessionId of sessions) {
     files.push(path.join(dir, `${sessionId}.jsonl`));
     const own = path.join(dir, sessionId);
-    const nested = await fs.promises.readdir(own, { recursive: true }).catch(() => []);
+    const nested = await fs.promises.readdir(own, { recursive: true }).catch((err) => {
+      if (isMissing(err)) return [];
+      throw err;
+    });
     for (const entry of nested) if (entry.endsWith('.jsonl')) files.push(path.join(own, entry));
   }
   return files;

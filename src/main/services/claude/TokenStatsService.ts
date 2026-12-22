@@ -6,12 +6,14 @@ import { sessionTranscriptsIn, taskTranscriptDirs } from './taskTranscripts';
 import type { TokenStatsRollup } from '@shared/tokenStats';
 
 /**
- * How far a file's mtime may lag the clock a read is stamped with: Linux
- * stamps a write with the last timer tick, and some file systems keep whole
- * seconds, FAT two. A write this close before a read counts as after it, which
- * costs one more read; the other way round its tokens would be lost.
+ * How far a file's mtime may lag the clock a read is stamped with: Linux and
+ * Windows stamp a write with the last timer tick (at most 16 ms ago), and a
+ * file system that keeps whole seconds rounds down by up to two (FAT). A write
+ * that may be later than the read counts as later: at worst one read too many.
+ * Kept to the tick where it can be, as a turn's last line lands some 30 ms
+ * before the Stop hook that reads it.
  */
-const MTIME_LAG_MS = 2_000;
+const mtimeLagMs = (mtimeMs: number) => (mtimeMs % 1000 === 0 ? 2_000 : 20);
 
 class TokenStatsServiceImpl {
   private running = new Set<string>();
@@ -49,8 +51,10 @@ class TokenStatsServiceImpl {
     try {
       for (const task of databaseService.listTokenStatsReads()) {
         if (this.stopped) return;
-        const readAt = task.tokensBackfilledAt;
-        if (!readAt || (await this.changedSince(task, readAt))) {
+        const readAt = task.tokensBackfilledAt ? Date.parse(task.tokensBackfilledAt) : null;
+        // A stamp ahead of the clock (since set back) would hide every change until then.
+        const usable = readAt !== null && readAt <= Date.now();
+        if (!usable || (await this.changedSince(task, readAt))) {
           await this.recomputeForTask(task.id);
         }
         await new Promise<void>((resolve) => setImmediate(resolve));
@@ -69,21 +73,25 @@ class TokenStatsServiceImpl {
     return databaseService.getGlobalTokenStats();
   }
 
-  /** Whether one of the task's transcripts changed since a read that started at `readAt`. */
-  private async changedSince(task: TokenStatsRead, readAt: string): Promise<boolean> {
-    const since = Date.parse(readAt) - MTIME_LAG_MS;
+  /** Whether one of the task's transcripts changed since a read that started at `readAt` (epoch ms). */
+  private async changedSince(task: TokenStatsRead, readAt: number): Promise<boolean> {
     const sessions = databaseService.getTaskSessions(task.id);
     const ids = sessions.map((s) => s.sessionId);
     for (const dir of taskTranscriptDirs(task, sessions)) {
-      for (const file of await sessionTranscriptsIn(dir, ids)) {
-        if (this.stopped) return false;
+      // A folder that can't be listed now is looked at again next boot.
+      for (const file of await sessionTranscriptsIn(dir, ids).catch(() => [])) {
         const stat = await fs.promises.stat(file).catch(() => null);
-        if (stat && stat.mtimeMs >= since) return true;
+        if (stat && stat.mtimeMs + mtimeLagMs(stat.mtimeMs) >= readAt) return true;
       }
     }
     return false;
   }
 
+  /**
+   * Claude Code deletes old transcripts, so a read can find less than an
+   * earlier one counted: the total never goes down, tokens and cost kept as
+   * the pair one read gave. A read that fails leaves total and stamp alone.
+   */
   private async recomputeOnce(taskId: string): Promise<void> {
     try {
       const task = databaseService.getTask(taskId);
@@ -91,11 +99,15 @@ class TokenStatsServiceImpl {
       // Before the read, not after: a line appended during it may not be in the total.
       const readAt = new Date();
       const sessions = databaseService.getTaskSessions(taskId);
-      const stats = await aggregateTokenStats(
+      const read = await aggregateTokenStats(
         taskTranscriptDirs(task, sessions),
         new Set(sessions.map((s) => s.sessionId)),
       );
-      if (this.stopped) return;
+      // Asked for again: the next run's read stands in for this one, whose stamp
+      // would vouch for a session recorded since.
+      if (this.stopped || this.dirty.has(taskId)) return;
+      const { totalTokens, totalCostUsd } = read.totalTokens < task.totalTokens ? task : read;
+      const stats = { totalTokens, totalCostUsd };
       databaseService.updateTaskTokenStats(taskId, stats, readAt);
       broadcast('tokenStats:totals', { taskId, ...stats });
     } catch (err) {

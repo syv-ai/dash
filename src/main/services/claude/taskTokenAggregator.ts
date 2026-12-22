@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { parseJsonlLine } from './jsonlParser';
 import { computeCostUsd } from './claudePricing';
-import { sessionTranscriptsIn } from './taskTranscripts';
+import { isMissing, sessionTranscriptsIn } from './taskTranscripts';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -59,6 +59,8 @@ export class TokenStatsAggregator {
   /**
    * The totals over `sessions`' transcripts in `dirs` (taskTranscriptDirs):
    * a dir holds other tasks' sessions and the person's own, which don't count.
+   * Rejects when a transcript is there but can't be read (EMFILE, a sharing
+   * lock on Windows): a total without it would pass for a full one.
    */
   aggregate(dirs: readonly string[], sessions: ReadonlySet<string>): Promise<TaskTokenStats> {
     const run = this.queue.then(() => this.run(dirs, sessions));
@@ -90,13 +92,14 @@ export class TokenStatsAggregator {
     return sum(tallies);
   }
 
-  /** `prev` brought up to the file's end, or a fresh tally; null when unreadable. */
+  /** `prev` brought up to the file's end, or a fresh tally; null when there is no such file. */
   private async read(file: string, prev: Tally | undefined): Promise<Tally | null> {
     let handle: fs.promises.FileHandle;
     try {
       handle = await fs.promises.open(file, 'r');
-    } catch {
-      return null;
+    } catch (err) {
+      if (isMissing(err)) return null;
+      throw err;
     }
     try {
       const { ino, size } = await handle.stat();
@@ -140,8 +143,6 @@ export class TokenStatsAggregator {
       tally.offset += end;
       tally.tail = this.parse(chunk.subarray(end).toString('utf8'));
       return tally;
-    } catch {
-      return null;
     } finally {
       await handle.close().catch(() => {});
     }

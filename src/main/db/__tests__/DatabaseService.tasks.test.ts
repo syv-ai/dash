@@ -185,6 +185,25 @@ describe('DatabaseService tasks: sessions', () => {
     ]);
   });
 
+  it("drops the token total's stamp for a session or transcript path new to the task, only then", () => {
+    const a = database.saveTask({ ...inPlace, name: 'a' });
+    const readAt = new Date('2026-01-02T03:04:05.678Z');
+    /** Whether the note was news, and whether the stamp of a read before it survived. */
+    const note = (...session: [string, string?]) => {
+      database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
+      const isNew = database.noteTaskSession(a.id, ...session);
+      return { isNew, stamped: database.getTask(a.id)!.tokensBackfilledAt !== null };
+    };
+    const news = { isNew: true, stamped: false };
+    const known = { isNew: false, stamped: true };
+    expect(note('s1')).toEqual(news);
+    expect(note('s1')).toEqual(known);
+    expect(note('s1', '/c/projects/-repo-wt/s1.jsonl')).toEqual(news);
+    expect(note('s1', '/c/projects/-repo-wt/s1.jsonl')).toEqual(known);
+    expect(note('s1')).toEqual(known);
+    expect(database.getTask(a.id)?.totalTokens).toBe(100);
+  });
+
   it('tells a folder other tasks share, archived ones included, from a task of its own', () => {
     const a = database.saveTask({ ...inPlace, name: 'a' });
     const wt = database.saveTask({ ...base, name: 'wt' });

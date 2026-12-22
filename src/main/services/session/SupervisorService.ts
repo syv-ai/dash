@@ -488,11 +488,12 @@ class SupervisorServiceImpl extends EventEmitter {
       }
       const row = byId.get(task.jobId!);
       if (row?.sessionId) {
+        // A session whose hooks Dash missed (it ran while Dash was closed).
+        // Before setTaskSession, which records it too but has no total read.
+        noteTaskSession(task.id, row.sessionId);
         if (!task.sessionId) {
           databaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
         }
-        // A session whose hooks Dash missed (it ran while Dash was closed).
-        noteTaskSession(task.id, row.sessionId);
       }
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
       if (isJobRunning(row)) running.set(task.id, task.jobId!);

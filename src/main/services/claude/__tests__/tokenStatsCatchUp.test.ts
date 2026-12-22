@@ -153,11 +153,14 @@ describe("a task's token total at boot", () => {
   it.each([
     ['at the very moment the read started', 0],
     ['a tick before it, as a coarse file clock stamps a later write', -10],
+    ['in the same whole second, on a file system that keeps no finer', -650],
   ])('takes in a transcript changed %s', async (_, offset) => {
     const before = await startDash();
     const task = await currentTask(before, 'a');
     append(task.transcript, 20);
-    setMtime(task.transcript, readAt(before, task.id) + offset);
+    const read = Math.floor(Date.now() / 1000) * 1000 - HOUR + 650;
+    before.db.updateTaskTokenStats(task.id, { totalTokens: 100, totalCostUsd: 0 }, new Date(read));
+    setMtime(task.transcript, read + offset);
 
     const dash = await startDash();
     await dash.tokenStatsService.backfillPending();
@@ -189,6 +192,106 @@ describe("a task's token total at boot", () => {
 
     expect([unchanged, gone].map((t) => total(dash, t.id))).toEqual([100, 100]);
     expect([unchanged, gone].map((t) => readAt(dash, t.id))).toEqual(stamps);
+  });
+
+  /** The task's earlier session, cleaned up by Claude Code: 1000 tokens only the stored total has. */
+  async function withCleanedUpSession(dash: Dash) {
+    const task = addTask(dash, 'a');
+    const old = path.join(path.dirname(task.transcript), 'session-old.jsonl');
+    dash.db.noteTaskSession(task.id, 'session-old');
+    append(old, 1000);
+    append(task.transcript, 100);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    fs.rmSync(old);
+    append(task.transcript, 20);
+    const { totalTokens, totalCostUsd } = dash.db.getTask(task.id)!;
+    expect(totalTokens).toBe(1100);
+    return { ...task, stored: { totalTokens, totalCostUsd } };
+  }
+
+  it('is kept when a cleaned-up session leaves less to read, and read once, not at every boot', async () => {
+    const task = await withCleanedUpSession(await startDash());
+    const later = Date.now() + HOUR;
+    vi.useFakeTimers({ toFake: ['Date'], now: later });
+
+    const dash = await startDash();
+    // Changed after the first read, whose stamp is an hour old.
+    setMtime(task.transcript, later - HOUR / 2);
+    await dash.tokenStatsService.backfillPending();
+
+    expect(dash.db.getTask(task.id)).toMatchObject(task.stored);
+    expect(readAt(dash, task.id)).toBe(later);
+  });
+
+  it("is kept by a hook's recompute too", async () => {
+    const dash = await startDash();
+    const task = await withCleanedUpSession(dash);
+
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(dash.db.getTask(task.id)).toMatchObject(task.stored);
+  });
+
+  it.each(['transcript', 'subagent'] as const)(
+    'waits for a %s that is there but cannot be read, and takes it in at the next boot',
+    async (which) => {
+      const task = await currentTask(await startDash(), 'a');
+      append(task.transcript, 20);
+      append(task.subagent, 7);
+      const unreadable = which === 'transcript' ? task.transcript : path.dirname(task.subagent);
+      const original = which === 'transcript' ? fs.promises.open : fs.promises.readdir;
+      const failing = vi
+        .spyOn(fs.promises, which === 'transcript' ? 'open' : 'readdir')
+        .mockImplementation(((file: string, ...rest: unknown[]) =>
+          unreadable.startsWith(file)
+            ? Promise.reject(Object.assign(new Error('EMFILE'), { code: 'EMFILE' }))
+            : (original as (...args: unknown[]) => unknown)(file, ...rest)) as never);
+
+      let dash = await startDash();
+      const stamp = readAt(dash, task.id);
+      await dash.tokenStatsService.backfillPending();
+      await dash.tokenStatsService.recomputeForTask(task.id);
+      expect(total(dash, task.id)).toBe(100);
+      expect(readAt(dash, task.id)).toBe(stamp);
+      failing.mockRestore();
+
+      dash = await startDash();
+      await dash.tokenStatsService.backfillPending();
+      expect(total(dash, task.id)).toBe(127);
+    },
+  );
+
+  it('takes in a change its stamp hides, made while the clock was ahead', async () => {
+    const before = await startDash();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 24 * HOUR });
+    const task = addTask(before, 'a');
+    append(task.transcript, 100);
+    await before.tokenStatsService.recomputeForTask(task.id);
+    vi.useRealTimers();
+    append(task.transcript, 20);
+
+    const dash = await startDash();
+    await dash.tokenStatsService.backfillPending();
+
+    expect(total(dash, task.id)).toBe(120);
+  });
+
+  it("is not read again for a turn whose last line landed just before its hook's read", async () => {
+    const before = await startDash();
+    const task = await currentTask(before, 'a');
+    const stamp = readAt(before, task.id);
+    setMtime(task.transcript, Math.floor(stamp / 1000) * 1000 - 970);
+    before.db.updateTaskTokenStats(
+      task.id,
+      { totalTokens: 100, totalCostUsd: 0 },
+      new Date(Math.floor(stamp / 1000) * 1000 - 935),
+    );
+    const read = readAt(before, task.id);
+
+    const dash = await startDash();
+    await dash.tokenStatsService.backfillPending();
+
+    expect(readAt(dash, task.id)).toBe(read);
   });
 
   it('is not written when the quit comes while its transcripts are checked', async () => {
