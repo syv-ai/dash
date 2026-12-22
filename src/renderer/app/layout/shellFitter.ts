@@ -39,9 +39,12 @@ export interface ShellFitterDeps {
   mins(groupPx: number): { leftMinPx: number; inspectorMinPx: number };
   /** Where the task sidebar comes back: its mode's remembered width, %. */
   inspectorBackPct(): number;
-  /** The panels aren't the fit's to set: a planned motion or an ease owns
-   *  them, or the shell still awaits the selected task's list. */
+  /** A planned motion or an ease owns the panels. */
   busy(): boolean;
+  /** The selected task's list is still to load: the shell shows no task
+   *  sidebar yet, and the task's own set of panels, once it mounts, comes
+   *  with a layout of its own. */
+  awaitsTask(): boolean;
 }
 
 /**
@@ -55,9 +58,15 @@ export interface ShellFitterDeps {
  * ease), and leaves the library's otherwise, so a widening window gets back
  * the layout it had. A collapse between a resize and its fit is the width's,
  * whoever made it.
+ *
+ * While the shell awaits its task, an app sidebar the width took is given back
+ * only for now: the note stays, as the task's own set may come with it on its
+ * rail, until a fit after the wait or the person's own move settles it.
  */
 export function createShellFitter(deps: ShellFitterDeps) {
   let taken: Taken = NOTHING_TAKEN;
+  // The app sidebar, `taken` still, was given back while the shell awaits its task.
+  let leftGivenForNow = false;
   let resized = false;
   let frame = 0;
 
@@ -81,17 +90,23 @@ export function createShellFitter(deps: ShellFitterDeps) {
     // The shell fills the window.
     const groupPx = window.innerWidth;
     const room = { groupPx, ...deps.mins(groupPx) };
+    const awaiting = deps.awaitsTask();
+    const leftTaken = taken.left && !(awaiting && leftGivenForNow);
     // A sidebar the width took counts as on its rail whatever the library did
     // since: widening, its clamp snaps a rail open at its least.
-    const leftOpen = !left.isCollapsed() && !taken.left;
+    const leftOpen = !left.isCollapsed() && !leftTaken;
     const inspectorOpen = inspector ? !inspector.isCollapsed() && !taken.inspector : null;
     const leftPx = left.getSize().inPixels;
     const leftOpenPx = leftOpen && leftPx >= room.leftMinPx ? leftPx : taken.leftOpenPx;
     const next: ShellFit = fitShell(
-      { open: { left: leftOpen, inspector: inspectorOpen }, taken },
+      {
+        open: { left: leftOpen, inspector: inspectorOpen },
+        taken: { left: leftTaken, inspector: taken.inspector },
+      },
       room,
     );
-    keep({ ...next.taken, leftOpenPx });
+    leftGivenForNow = awaiting && taken.left && !next.taken.left;
+    keep({ ...next.taken, left: next.taken.left || leftGivenForNow, leftOpenPx });
     const want = shellWidths(next.open, room, {
       left: leftOpen ? leftPx : leftOpenPx,
       inspector:
@@ -126,6 +141,14 @@ export function createShellFitter(deps: ShellFitterDeps) {
     });
   };
 
+  /** A sidebar opened, or the person toggled it: no longer the width's to
+   *  give back. One the library opens between a resize and its fit is the
+   *  fit's. */
+  const release = (side: Side) => {
+    if (resized) return;
+    keep({ ...taken, [side]: false });
+  };
+
   return {
     schedule,
     /** Read what an earlier run's width took and fit on every resize; returns the teardown. */
@@ -143,14 +166,20 @@ export function createShellFitter(deps: ShellFitterDeps) {
     },
     /** A sidebar went to its rail: the width's doing if a resize is pending. */
     collapsed(side: Side) {
-      if (resized) keep({ ...taken, [side]: true });
+      if (!resized) return;
+      if (side === 'left') leftGivenForNow = false;
+      keep({ ...taken, [side]: true });
     },
-    /** A sidebar opened, or the person toggled it: no longer the width's to
-     *  give back. One the library opens between a resize and its fit is the
-     *  fit's. */
-    release(side: Side) {
-      if (resized) return;
-      keep({ ...taken, [side]: false });
+    release,
+    /** The app sidebar's panel opened: released, unless a fit opened it for now. */
+    leftOpened() {
+      if (!leftGivenForNow) release('left');
+    },
+    /** The person dragged a handle of the shell. One given back for now is
+     *  theirs from then on, shut or open: awaiting its task, the shell has
+     *  no handle but the app sidebar's. */
+    dragged() {
+      if (leftGivenForNow) release('left');
     },
   };
 }

@@ -204,8 +204,7 @@ export function createLayout() {
   // null while no set change waits for a render.
   let leftCollapsedBeforeSet: boolean | null = null;
 
-  // A task is selected and its list is still to load (a launch): the shell
-  // shows no task sidebar yet, and its layout is not the one the task gets.
+  // A task is selected and its list is still to load (a launch).
   const awaitsTask = () => {
     const projects = useProjects.getState();
     return projects.activeTaskId !== null && selectActiveTask(projects) === null;
@@ -232,8 +231,9 @@ export function createLayout() {
     },
     busy: () => {
       const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
-      return !!motionPhase || sidebarAnimating || taskSidebarAnimating || awaitsTask();
+      return !!motionPhase || sidebarAnimating || taskSidebarAnimating;
     },
+    awaitsTask,
   });
 
   // The left sidebar's extent: its end layout, not its eased element.
@@ -717,6 +717,12 @@ export function createLayout() {
      *  seen. */
     editorShown: () => get().expanded && inspector?.isCollapsed() === false,
 
+    /** The shell's layout changed; by the person's hand only when they dragged
+     *  a handle or moved it by keyboard. */
+    shellLayoutChanged(_layout: unknown, { isUserInteraction }: { isUserInteraction: boolean }) {
+      if (isUserInteraction) fitter.dragged();
+    },
+
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
       fitter.collapsed('left');
@@ -724,7 +730,7 @@ export function createLayout() {
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
     sidebarExpanded({ mount }: PanelReport) {
-      if (!mount) fitter.release('left');
+      if (!mount) fitter.leftOpened();
       useSettings.getState().setSidebarCollapsed(false);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
@@ -883,8 +889,6 @@ export function createLayout() {
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
       add(fitter.start());
-      // Its list came, or the task is gone from it: the fit that waited.
-      add(onSelect(useProjects, awaitsTask, (awaits) => !awaits && fitter.schedule()));
       add(() => {
         cancelExpandPlan();
         motion.stop();

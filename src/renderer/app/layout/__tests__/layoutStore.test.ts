@@ -321,12 +321,9 @@ describe('a window narrowed', () => {
     expect(railed()).toEqual([false, false]);
   });
 
-  it.each([
-    ['at once', 0],
-    ['after the launch would have fitted', 200],
-  ])(
-    'a quit while narrow on a task gives its sidebars back though the shell shows without it first, its list landing %s',
-    async (_, ms) => {
+  describe('quit while narrow on a task, relaunched wide, the shell showing without the task until its list lands', () => {
+    /** `leftRailed`: how the set without a task sidebar was saved. */
+    const relaunch = async ({ leftRailed = false } = {}) => {
       fitMount();
       await resizeWindow(leftRailedPx() - 1);
       expect(railed()).toEqual([true, true]);
@@ -335,21 +332,73 @@ describe('a window narrowed', () => {
       useProjects.setState({ tasksByProject: {} });
       layout = createLayout();
       stop = runInit(layout.module(deps()).init);
-      // The set without a task sidebar was saved with the app sidebar open.
       mount({ inspectorMounted: false });
       inspector.phase = 'dead';
-      layout.actions.sidebarExpanded({ mount: true });
-      await vi.advanceTimersByTimeAsync(ms);
-      // The task's own set was saved narrow, both on their rails.
+      left.collapsed = leftRailed;
+      if (leftRailed) layout.actions.sidebarCollapsed();
+      else layout.actions.sidebarExpanded({ mount: true });
+    };
+    /** The list lands with the task: its own set, saved narrow, has both on their rails. */
+    const landTask = async () => {
       useProjects.setState({ tasksByProject: { p1: [task] } });
       inspector = new FakePanel(26, true);
       layout.refs.inspectorPanel(inspector.handle);
       left.collapsed = true;
       layout.actions.sidebarCollapsed();
       await settle();
+    };
+
+    it.each([
+      ['at once', 0],
+      ['after the launch has fitted', 200],
+    ])('gives both sidebars back, the list landing %s', async (_, ms) => {
+      await relaunch();
+      await vi.advanceTimersByTimeAsync(ms);
+      await landTask();
       expect(railed()).toEqual([false, false]);
-    },
-  );
+    });
+
+    it('gives both back when the shell without the task had the app sidebar on its rail too', async () => {
+      await relaunch({ leftRailed: true });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(left.collapsed).toBe(false);
+      // The panel's own report of the fit opening it.
+      layout.actions.sidebarExpanded({ mount: false });
+      await landTask();
+      expect(railed()).toEqual([false, false]);
+    });
+
+    it('still folds the app sidebar as the window narrows, and gives it back, the list never landing', async () => {
+      await relaunch();
+      await vi.advanceTimersByTimeAsync(200);
+      await resizeWindow(400);
+      expect(left.collapsed).toBe(true);
+      await resizeWindow(GROUP_PX);
+      expect(left.collapsed).toBe(false);
+    });
+
+    it('leaves on its rail an app sidebar the person drags shut meanwhile', async () => {
+      await relaunch();
+      await vi.advanceTimersByTimeAsync(200);
+      left.collapsed = true;
+      layout.actions.sidebarCollapsed();
+      // Held there past the fit its collapse asks for, then let go.
+      await settle();
+      expect(left.collapsed).toBe(true);
+      layout.actions.shellLayoutChanged({}, { isUserInteraction: true });
+      await landTask();
+      expect(railed()).toEqual([true, false]);
+    });
+
+    it('gives the app sidebar back when the list lands without the task, long after the launch', async () => {
+      await relaunch({ leftRailed: true });
+      await settle();
+      // Every project's tasks are in and it is in none: deselected.
+      useProjects.setState({ tasksByProject: { p1: [] }, activeTaskId: null });
+      await settle();
+      expect(left.collapsed).toBe(false);
+    });
+  });
 
   it('a sidebar the person put on its rail stays there on the next launch', async () => {
     fitMount();

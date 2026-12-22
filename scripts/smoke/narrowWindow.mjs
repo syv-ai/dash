@@ -100,6 +100,16 @@ export async function narrowWindowChecks({ send, inPage, until, check, navigate 
     `narrow window: widened again, the sidebars come back as they were (${JSON.stringify({ before, after })})`,
   );
 
+  // The launch shows the shell without the task first, laid out as that set of
+  // panels was saved: open, its app sidebar's mount is what the launch must
+  // not take for the person's own opening.
+  const withoutTask = await inPage(() =>
+    JSON.parse(localStorage.getItem('react-resizable-panels:shell:sidebar:main')),
+  );
+  check(
+    ((withoutTask?.sidebar ?? 0) / 100) * before.inner > RAIL_PX + 100,
+    `narrow window: the shell without a task is saved with the app sidebar open, as the relaunch needs (${JSON.stringify(withoutTask)})`,
+  );
   let relaunched;
   try {
     const folded = await emulate(500);
