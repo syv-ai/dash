@@ -656,8 +656,10 @@ export async function terminalTabChecks({ inPage, check, send }) {
       const item = document.querySelector('[role=menuitem]');
       const name = item?.textContent.trim() ?? null;
       item?.click();
-      await wait(800);
-      const now = tabs(label).find((t) => t.getAttribute('aria-selected') === 'true');
+      const current = () => tabs(label).find((t) => t.getAttribute('aria-selected') === 'true');
+      // The strip scrolls the tab in and the indicator moves to it over time.
+      await until(() => current()?.innerText.trim() === name && covers(strip.firstElementChild, current()).ok);
+      const now = current();
       return { name, selected: now?.innerText.trim() ?? null, ...covers(strip.firstElementChild, now) };
     `);
     check(
