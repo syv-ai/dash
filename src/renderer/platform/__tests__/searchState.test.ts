@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_SHOWN, type ShownState } from '../resource';
+import { IpcFailure } from '../ipc';
+import { createResource, IDLE_SHOWN, shown, type ShownState } from '../resource';
 import { searchState } from '../react';
 
 const read = (over: Partial<ShownState<string>>): ShownState<string> => ({
@@ -49,5 +50,17 @@ describe('searchState', () => {
     });
     // The next query is still settling: that one may yet answer.
     expect(searchState(failed, true, true).error).toBeUndefined();
+  });
+});
+
+describe('a search main answers', () => {
+  it('never shows one a newer search replaced as failed', async () => {
+    const search = createResource<string, string>({
+      name: 'search',
+      key: (query) => query,
+      fetch: () => Promise.reject(new IpcFailure('A newer search replaced it', 'SUPERSEDED')),
+    });
+    await search.refresh('needle').catch(() => {});
+    expect(searchState(shown(search.get('needle'), 'needle'), true, false).error).toBeUndefined();
   });
 });

@@ -1,7 +1,8 @@
 import type { ReviewSurface } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import { WORKING_VIEW } from '@renderer/features/editor';
-import { sidebarViewOnMode, viewForMode, type TabView } from './sidebarState';
+import { sidebarViewOnMode, viewForMode } from './sidebarState';
+import type { TabView } from './sidebarViews';
 
 /** The editor's view as review mode's surface moves it: read back at once. */
 export type SurfaceWorkspace = Pick<EditorWorkspace, 'currentView' | 'selectView' | 'showPr'>;

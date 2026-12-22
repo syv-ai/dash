@@ -1,27 +1,69 @@
 import type { FilesScope } from '@renderer/features/git';
 import type { Command, Handlers } from '@renderer/state/keyboard';
 import { NOTES_SEND } from '@renderer/features/comments';
-import type { SidebarView, TabView } from './sidebarState';
+import { SIDEBAR_VIEWS, type SidebarView, type TabView } from './sidebarViews';
 
-export const VIEW_FILES = 'view.files';
-export const VIEW_HISTORY = 'view.history';
-export const VIEW_AGENT = 'view.agent';
-export const VIEW_ISSUES = 'view.issues';
-export const VIEW_PRS = 'view.prs';
 export const VIEW_CHANGES = 'view.changes';
 export const VIEW_FILES_SCOPE = 'view.filesScope';
 export const VIEW_DETAILS = 'view.details';
 
+/** A place of the task sidebar's that a command shows: in the palette, Go to… and the app menu. */
+export interface SidebarPlace {
+  command: string;
+  label: string;
+  /** The letter that picks it in Go to…. */
+  letter: string;
+  /** Its command's label in the palette. */
+  commandLabel: string;
+}
+
+/** A view's place, or Changes'. */
+export interface ViewPlace extends SidebarPlace {
+  /** Its label in the app menu's Go group. */
+  menuLabel: string;
+}
+
+// Files on the changes side of its switch: a place of its own, not a view.
+const CHANGES_PLACE: ViewPlace = {
+  command: VIEW_CHANGES,
+  label: 'Changes',
+  letter: 'c',
+  menuLabel: 'Changes',
+  commandLabel: 'Show changes',
+};
+
+/** The views' places, in order, Changes right after Files. */
+export const VIEW_PLACES: readonly ViewPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
+  if (!place) return [];
+  const own: ViewPlace = {
+    command: place.command,
+    label,
+    letter: place.letter,
+    menuLabel: place.menuLabel ?? label,
+    commandLabel: `Show ${label}`,
+  };
+  return id === 'files' ? [own, CHANGES_PLACE] : [own];
+});
+
+/** The task's details: in Go to… and the palette, not in the app menu. */
+export const DETAILS_PLACE: SidebarPlace = {
+  command: VIEW_DETAILS,
+  label: 'Details',
+  letter: 'd',
+  commandLabel: 'Show details',
+};
+
+const command = ({ command: id, commandLabel }: SidebarPlace): Command => ({
+  id,
+  label: commandLabel,
+  category: 'Task sidebar',
+});
+
 /** The task sidebar's views, palette-only: the mounted sidebar answers each (`viewHandlers`). */
 export const inspectorCommands: readonly Command[] = [
-  { id: VIEW_FILES, label: 'Show Files', category: 'Task sidebar' },
-  { id: VIEW_CHANGES, label: 'Show changes', category: 'Task sidebar' },
-  { id: VIEW_HISTORY, label: 'Show History', category: 'Task sidebar' },
-  { id: VIEW_AGENT, label: 'Show Agent', category: 'Task sidebar' },
-  { id: VIEW_ISSUES, label: 'Show Tasks', category: 'Task sidebar' },
-  { id: VIEW_PRS, label: 'Show PRs', category: 'Task sidebar' },
+  ...VIEW_PLACES.map(command),
   { id: VIEW_FILES_SCOPE, label: 'Files: all files or changes', category: 'Task sidebar' },
-  { id: VIEW_DETAILS, label: 'Show details', category: 'Task sidebar' },
+  command(DETAILS_PLACE),
 ];
 
 /** The task sidebar's state: on its rail, one column, or the editor beside the list. */
@@ -73,13 +115,12 @@ export function viewHandlers(shell: ViewShell): Handlers {
         }
       : undefined;
   const { scope } = shell;
+  const views = SIDEBAR_VIEWS.flatMap(({ id, place }) =>
+    place ? [[place.command, show(id, id === 'files' ? 'all' : undefined)] as const] : [],
+  );
   return {
-    [VIEW_FILES]: show('files', 'all'),
+    ...Object.fromEntries(views),
     [VIEW_CHANGES]: scope === null ? undefined : show('files', 'changed'),
-    [VIEW_HISTORY]: show('history'),
-    [VIEW_AGENT]: show('agent'),
-    [VIEW_ISSUES]: show('issues'),
-    [VIEW_PRS]: show('prs'),
     [VIEW_FILES_SCOPE]:
       scope !== null && shell.view === 'files'
         ? () => {

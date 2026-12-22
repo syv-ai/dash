@@ -14,13 +14,8 @@ import type { OpenOptions } from '@renderer/features/files';
 import { firstOpenThread } from '@renderer/features/review';
 import { focus } from '@renderer/state/keyboard';
 import type { RailShow } from './rail';
-import {
-  firstListedChange,
-  firstTreeFile,
-  pickView,
-  type SidebarView,
-  type TabView,
-} from './sidebarState';
+import { firstListedChange, firstTreeFile, pickView } from './sidebarState';
+import type { SidebarView, TabView } from './sidebarViews';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { useReviewMode } from './useReviewMode';
 

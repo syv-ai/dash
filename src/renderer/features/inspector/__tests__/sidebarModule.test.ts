@@ -108,6 +108,18 @@ describe('the task sidebar module', () => {
     expect(view().search).toMatchObject({ files: '', history: '' });
   });
 
+  it('a task opens with every search box empty', async () => {
+    const { view } = await start();
+    expect(view().search).toEqual({
+      files: '',
+      history: '',
+      scratchpad: '',
+      memory: '',
+      issues: '',
+      prs: '',
+    });
+  });
+
   it("review mode moves the open task's views without a component: entering shows Overview and the PR", async () => {
     const { useReviewModes, view, settle } = await start();
     settle('t1', null);

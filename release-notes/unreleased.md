@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **GitHub Enterprise:** Linking a task's branch to an issue and PR review calls reach your Enterprise host, not github.com.
 - **Tasks:** A task no longer says it needs you after you answer No, nor turns to working under an open prompt.
 - **Pull requests:** A PR a task opens is linked even when a later command in the same chain fails.
+- **Search:** A failed search in History, Agent or Files now says why where its results would be, not "no matches".

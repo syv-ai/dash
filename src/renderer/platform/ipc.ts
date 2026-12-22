@@ -84,6 +84,11 @@ export interface Problem {
   link?: FixPage;
 }
 
+/** Whether main answered that a newer request of the same kind replaced this one, not that it failed. */
+export function isSuperseded(error: unknown): boolean {
+  return error instanceof IpcFailure && error.code === 'SUPERSEDED';
+}
+
 /** A caught error as a `Problem`. */
 export function problemOf(error: unknown): Problem {
   const message = errorText(error);

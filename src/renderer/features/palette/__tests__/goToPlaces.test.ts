@@ -90,6 +90,29 @@ describe('Go to…', () => {
   });
 });
 
+describe('Go to…’s places', () => {
+  it('each have their letter and command, in order', () => {
+    expect(goToRows(null).map(({ label, letter, command }) => [label, letter, command])).toEqual([
+      ['Terminal', 't', 'pane.agent'],
+      ['Editor', 'e', 'editor.focus'],
+      ['Notes', 'n', 'notes.goTo'],
+      ['Files', 'f', 'view.files'],
+      ['Changes', 'c', 'view.changes'],
+      ['History', 'h', 'view.history'],
+      ['Agent', 'a', 'view.agent'],
+      ['Tasks', 'i', 'view.issues'],
+      ['PRs', 'p', 'view.prs'],
+      ['Details', 'd', 'view.details'],
+      ['Shell', 's', 'pane.shell'],
+    ]);
+  });
+
+  it('never share a letter', () => {
+    const letters = goToRows(null).map((r) => r.letter);
+    expect(new Set(letters).size).toBe(letters.length);
+  });
+});
+
 describe('Go to…’s Notes', () => {
   const note = (id: string, viewScope: string) =>
     ({ id, filePath: 'a.ts', startLine: 1, endLine: 1, viewScope, replyTo: null }) as DiffComment;

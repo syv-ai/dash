@@ -128,6 +128,21 @@ describe('the view commands', () => {
   });
 });
 
+describe("the palette's view commands", () => {
+  it('are listed in order, each by its label', () => {
+    expect(inspectorCommands.map(({ id, label }) => [id, label])).toEqual([
+      ['view.files', 'Show Files'],
+      ['view.changes', 'Show changes'],
+      ['view.history', 'Show History'],
+      ['view.agent', 'Show Agent'],
+      ['view.issues', 'Show Tasks'],
+      ['view.prs', 'Show PRs'],
+      ['view.filesScope', 'Files: all files or changes'],
+      ['view.details', 'Show details'],
+    ]);
+  });
+});
+
 describe('Send notes', () => {
   it('in review mode shows Threads on its notes, a collapsed sidebar narrow, with no landing in the list', () => {
     const shell = sidebar({ tabs: REVIEW, view: 'overview', scope: null, layout: 'collapsed' });

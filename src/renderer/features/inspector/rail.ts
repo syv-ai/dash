@@ -2,7 +2,7 @@
 
 import type { GitStatus } from '@shared/git';
 import { isOutOfSync } from '@renderer/features/git';
-import type { SidebarView } from './sidebarState';
+import type { SidebarView } from './sidebarViews';
 
 type Status = Pick<GitStatus, 'hasUpstream' | 'ahead' | 'behind' | 'files'>;
 

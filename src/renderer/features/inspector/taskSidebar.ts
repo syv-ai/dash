@@ -6,19 +6,12 @@
 import { create } from 'zustand';
 import type { AgentPane } from '@renderer/features/agent';
 import { modeOf } from '@renderer/features/review';
-import { sidebarViewOnMode, type TabView, type SidebarView } from './sidebarState';
+import { sidebarViewOnMode } from './sidebarState';
+import { SEARCH_SCOPES, type SearchScope, type SidebarView, type TabView } from './sidebarViews';
 
-/** The views with a search box, each keeping its own query. */
-export type SearchScope = 'files' | 'history' | 'scratchpad' | 'memory' | 'issues' | 'prs';
-
-const NO_SEARCH: Readonly<Record<SearchScope, string>> = {
-  files: '',
-  history: '',
-  scratchpad: '',
-  memory: '',
-  issues: '',
-  prs: '',
-};
+const NO_SEARCH = Object.fromEntries(SEARCH_SCOPES.map((scope) => [scope, ''])) as Readonly<
+  Record<SearchScope, string>
+>;
 
 interface TaskSidebarState {
   /** The task the views are of; null with no task open. */

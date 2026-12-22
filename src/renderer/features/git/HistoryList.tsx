@@ -5,7 +5,7 @@ import type { FileChange } from '@shared/git';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
-import { useMinuteClock, useSearch } from '@renderer/platform';
+import { searchFailure, useMinuteClock, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
 import { Highlight, LIST_ROW_PX, Markdown } from '@renderer/ui/components';
@@ -13,6 +13,7 @@ import {
   LineStats,
   lineStatsWidth,
   SearchField,
+  SearchNote,
   SearchToggle,
   TopRow,
   Tree,
@@ -176,9 +177,6 @@ export function HistoryList({
         />
       )}
       <div ref={listRef} className="contents">
-        {searching && rows.length === 0 && (
-          <p className="type-caption px-3 py-2">No commits match</p>
-        )}
         {rows.length > 0 && (
           <Tree
             aria-label="History"
@@ -255,6 +253,12 @@ export function HistoryList({
                 </TreeRow>
               );
             }}
+          />
+        )}
+        {searching && (
+          <SearchNote
+            failed={searchFailure(found, 'commits') ?? searchFailure(inChanges, 'changes')}
+            empty={rows.length === 0 && 'No commits match'}
           />
         )}
         {searching && inChanges.data?.stopped && (

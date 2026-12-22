@@ -3,6 +3,7 @@ import type { Chord } from '@shared/keyChord';
 import { bus, ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { chordsOf, commands, TAB_CLOSE, type Command } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
+import { VIEW_PLACES } from '@renderer/features/inspector';
 
 /** A menu's items in groups, each by its command and the menu's own label. */
 type Groups = readonly (readonly { id: string; label: string }[])[];
@@ -28,14 +29,7 @@ const GO: Groups = [
     { id: 'pane.up', label: 'Pane Above' },
     { id: 'pane.down', label: 'Pane Below' },
   ],
-  [
-    { id: 'view.files', label: 'Files' },
-    { id: 'view.changes', label: 'Changes' },
-    { id: 'view.history', label: 'History' },
-    { id: 'view.agent', label: 'Agent' },
-    { id: 'view.issues', label: 'Tasks' },
-    { id: 'view.prs', label: 'Pull Requests' },
-  ],
+  VIEW_PLACES.map((p) => ({ id: p.command, label: p.menuLabel })),
   [
     { id: 'task.next', label: 'Next Task' },
     { id: 'task.prev', label: 'Previous Task' },
