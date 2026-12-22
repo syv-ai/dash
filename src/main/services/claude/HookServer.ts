@@ -9,6 +9,7 @@ import { sendTo } from '@main/utils/broadcast';
 import { contextUsageService } from './ContextUsageService';
 import { tokenStatsService } from './TokenStatsService';
 import {
+  hookAgentId,
   isSelfStartedPrompt,
   isSubagentHook,
   LIMIT_OVER_NOTIFICATIONS,
@@ -23,8 +24,8 @@ import {
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
 import { scratchpadWatcher } from './ScratchpadWatcher';
-import { NO_HOOK_PORTS, type HookPorts } from './hookPorts';
-import type { DashHookEndpoint } from './hookEndpoints';
+import { NO_HOOK_PORTS, type HookPorts, type HookToolCall } from './hookPorts';
+import { answersReported, type DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -91,17 +92,16 @@ const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
  */
 const HOOK_REQUEST_TIMEOUT_MS = 5_000;
 
-/** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
-function toolOf(payload: Record<string, unknown>): {
-  toolName: string;
-  toolInput: Record<string, unknown> | undefined;
-} {
+/** A tool hook's call: its name, input object and the subagent it runs in. */
+function toolCallOf(payload: Record<string, unknown>): HookToolCall {
+  const agentId = hookAgentId(payload);
   return {
     toolName: typeof payload.tool_name === 'string' ? payload.tool_name : 'unknown',
     toolInput:
       payload.tool_input && typeof payload.tool_input === 'object'
         ? (payload.tool_input as Record<string, unknown>)
         : undefined,
+    ...(agentId ? { agentId } : {}),
   };
 }
 
@@ -150,6 +150,7 @@ interface HookCall {
   ptyId: string;
   payload: Record<string, unknown>;
   headers: http.IncomingHttpHeaders;
+  query: URLSearchParams;
 }
 
 const HOOK_PATH = '/hook/';
@@ -168,14 +169,26 @@ class HookServerImpl {
     this._desktopNotificationEnabled = opts.enabled;
   }
 
-  /** Tell the packages above a tool call finished. Theirs to fail, at once
-   *  or later: it must never cost the activity update that follows. */
-  private noteToolEnd(ptyId: string, name: string, payload: Record<string, unknown>): void {
-    const call = { name, input: payload.tool_input, response: payload.tool_response };
+  /** Tell the packages above a tool call finished, with what it printed
+   *  (`output`). Theirs to fail, at once or later: it must never cost the
+   *  activity update that follows. */
+  private noteToolEnd(ptyId: string, payload: Record<string, unknown>, output: unknown): void {
+    const name = typeof payload.tool_name === 'string' ? payload.tool_name : '';
+    const call = { name, input: payload.tool_input, response: output };
     // The executor runs now and turns a throw into the rejection caught here.
     new Promise<void>((resolve) => resolve(this.ports.noteToolEnd(ptyId, call))).catch(
       (err: unknown) => console.warn('[HookServer] noteToolEnd failed:', err),
     );
+  }
+
+  /**
+   * A call ended, done or failed: an AskUserQuestion's end is its answer,
+   * unless an interrupt failed it, which ends the turn rather than answers.
+   */
+  private endTool(ptyId: string, payload: Record<string, unknown>): void {
+    const call = toolCallOf(payload);
+    if (call.toolName !== 'AskUserQuestion') this.ports.activity.setToolEnd(ptyId, call);
+    else if (payload.is_interrupt !== true) this.ports.activity.setBusy(ptyId);
   }
 
   /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */
@@ -239,10 +252,12 @@ class HookServerImpl {
     // A permission prompt opened. The desktop alert waits for the
     // permission_prompt notification: Claude Code sends it only once the user
     // seems away.
-    'permission-request': ({ ptyId, payload }) => {
+    'permission-request': ({ ptyId, payload, query }) => {
       noteWait(ptyId, 'permission');
-      // The call it asks about, so the control API can name it.
-      this.ports.activity.setWaitingForPermission(ptyId, toolOf(payload));
+      // The call it asks about: the control API names it, and its end answers it.
+      this.ports.activity.openPermissionPrompt(ptyId, toolCallOf(payload), {
+        answersReported: answersReported(query),
+      });
     },
     // An MCP server asks the user for input.
     elicitation: ({ ptyId }) => {
@@ -258,7 +273,7 @@ class HookServerImpl {
       if (typeof payload.version === 'string') noteTaskClaudeVersion(ptyId, payload.version);
     },
     'tool-start': ({ ptyId, payload }) => {
-      const { toolName, toolInput } = toolOf(payload);
+      const { toolName, toolInput } = toolCallOf(payload);
       hookEvents.emit('tool-called', { ptyId });
       // AskUserQuestion is "user attention required", not "Claude is
       // working" — mirror the Notification(permission_prompt) path.
@@ -274,15 +289,22 @@ class HookServerImpl {
       }
     },
     'tool-end': ({ ptyId, payload }) => {
-      const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
-      this.noteToolEnd(ptyId, toolName, payload);
-      if (toolName === 'AskUserQuestion') {
-        this.ports.activity.setBusy(ptyId);
-      } else if (isSubagentHook(payload)) {
-        this.ports.activity.noteSubagentHook(ptyId);
-      } else {
-        this.ports.activity.setToolEnd(ptyId);
-      }
+      this.noteToolEnd(ptyId, payload, payload.tool_response);
+      this.endTool(ptyId, payload);
+    },
+    // A failure has no tool_response: a shell command's output is in
+    // `error`, after its `Exit code N` line (a PR opened before a later
+    // command of the chain failed).
+    'tool-failure': ({ ptyId, payload }) => {
+      this.noteToolEnd(ptyId, payload, payload.error);
+      this.endTool(ptyId, payload);
+    },
+    'tool-batch': ({ ptyId, payload }) =>
+      this.ports.activity.endToolBatch(ptyId, hookAgentId(payload)),
+    interrupt: ({ ptyId, payload }) => {
+      if (isSubagentHook(payload)) this.ports.activity.noteSubagentHook(ptyId);
+      // `user` also stands for a request that doesn't say who sent it.
+      else this.ports.activity.interruptTurn(ptyId, { byUser: payload.source === 'user' });
     },
     'stop-failure': ({ ptyId, payload }) => {
       this.logLimitEvent(ptyId, payload);
@@ -509,7 +531,7 @@ class HookServerImpl {
     }
     const route = this.routes[name as DashHookEndpoint];
     this.readJsonBody(req, res, ptyId, (payload) => {
-      route({ ptyId, payload, headers: req.headers });
+      route({ ptyId, payload, headers: req.headers, query: url.searchParams });
       // An empty body (not 'ok'): text would be injected into Claude's
       // conversation context.
       res.writeHead(200);

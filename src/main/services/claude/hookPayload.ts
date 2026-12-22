@@ -75,7 +75,13 @@ export const NOTIFICATION_WAIT_KINDS: Readonly<Partial<Record<NotificationType, 
  * track the subagents themselves.
  */
 export function isSubagentHook(payload: Record<string, unknown>): boolean {
-  return typeof payload.agent_id === 'string' && payload.agent_id !== '';
+  return hookAgentId(payload) !== undefined;
+}
+
+/** The subagent a hook fired inside (`agent_id`), or undefined for the main turn's own. */
+export function hookAgentId(payload: Record<string, unknown>): string | undefined {
+  const id = payload.agent_id;
+  return typeof id === 'string' && id !== '' ? id : undefined;
 }
 
 /**

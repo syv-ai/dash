@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('child_process', () => ({ execFile: vi.fn() }));
-vi.mock('util', () => ({ promisify: () => vi.fn().mockResolvedValue({ stdout: '' }) }));
 vi.mock('electron', () => ({ default: {} }));
 const broadcast = vi.hoisted(() => vi.fn());
 vi.mock('@main/utils/broadcast', () => ({ broadcast }));
@@ -150,7 +148,7 @@ describe('ActivityMonitor — tool tracking', () => {
   it('setToolEnd clears the tool but keeps state busy', () => {
     activityMonitor.register('pty1', 12345);
     activityMonitor.setToolStart('pty1', 'Bash', { command: 'ls' });
-    activityMonitor.setToolEnd('pty1');
+    activityMonitor.setToolEnd('pty1', { toolName: 'Bash', toolInput: { command: 'ls' } });
     const info = activityMonitor.getAll()['pty1']!;
     expect(info.state).toBe('busy');
     expect(info.tool).toBeUndefined();
@@ -516,7 +514,10 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     it('an approved prompt whose tool ran ends as a finished turn', () => {
       prompted();
       activityMonitor.applySupervisor('t1', { state: 'busy' }, POLL);
-      activityMonitor.setToolEnd('t1');
+      activityMonitor.setToolEnd('t1', {
+        toolName: 'Bash',
+        toolInput: { command: 'date > /tmp/x' },
+      });
       vi.advanceTimersByTime(POLL + 1);
       activityMonitor.applySupervisor('t1', { state: 'idle' }, POLL);
       expect(activityMonitor.getAll()['t1']!.interrupted).toBeUndefined();
@@ -524,7 +525,10 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
 
     it('an approved quick tool whose Stop lands before the listing is not interrupted', () => {
       prompted();
-      activityMonitor.setToolEnd('t1');
+      activityMonitor.setToolEnd('t1', {
+        toolName: 'Bash',
+        toolInput: { command: 'date > /tmp/x' },
+      });
       activityMonitor.endTurn('t1');
       activityMonitor.applySupervisor('t1', { state: 'idle' }, POLL);
       expect(activityMonitor.getAll()['t1']!.interrupted).toBeUndefined();
@@ -702,6 +706,140 @@ describe('ActivityMonitor — Escape interrupt (setInterrupted)', () => {
     activityMonitor.setBusy('t1');
     activityMonitor.setIdle('t1');
     expect(activityMonitor.getAll()['t1']!.interrupted).toBeUndefined();
+  });
+});
+
+// The hook orders below are Claude Code 2.1.353's, recorded live: each
+// prompt's PermissionRequest comes ~30 ms after its own PreToolUse.
+describe('ActivityMonitor — a permission prompt answered', () => {
+  const touch = { toolName: 'Bash', toolInput: { command: 'touch denied-file.txt' } };
+  const read = { toolName: 'Read', toolInput: { file_path: '/docs/hooks.md', limit: 5 } };
+  const sleep = { toolName: 'Bash', toolInput: { command: 'sleep 8 && echo slow-readonly' } };
+  const info = () => activityMonitor.getAll()['t1']!;
+
+  /** The session's turn reaches `call`'s prompt; `answersReported`: its hooks report the answer. */
+  function prompt(
+    call: { toolName: string; toolInput: Record<string, unknown> },
+    answersReported = true,
+  ): void {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+    activityMonitor.setToolStart('t1', call.toolName, call.toolInput);
+    activityMonitor.openPermissionPrompt('t1', call, { answersReported });
+  }
+
+  // No, and Esc alike: an Interrupt ~20 ms later, and no Stop ever.
+  it('No ends the turn on its Interrupt: idle, as the person stopped it', () => {
+    prompt(touch);
+    activityMonitor.interruptTurn('t1', { byUser: true });
+    expect(info()).toEqual({ state: 'idle', interrupted: true });
+  });
+
+  it('an interrupt nobody typed (another session, the system) ends the turn as a finished one', () => {
+    prompt(touch);
+    activityMonitor.interruptTurn('t1', { byUser: false });
+    expect(info()).toEqual({ state: 'idle' });
+  });
+
+  it('an Interrupt after the Esc watch already ended the turn changes nothing', () => {
+    prompt(touch);
+    activityMonitor.setInterrupted('t1');
+    broadcast.mockClear();
+    activityMonitor.interruptTurn('t1', { byUser: true });
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  // No with feedback: PostToolBatch at once, and the turn goes on to Stop.
+  it('No with feedback lifts the wait on its PostToolBatch and the turn goes on', () => {
+    prompt(touch);
+    activityMonitor.endToolBatch('t1');
+    expect(info()).toEqual({ state: 'busy' });
+    activityMonitor.endTurn('t1');
+    vi.advanceTimersByTime(TURN_SETTLE_MS);
+    expect(info()).toEqual({ state: 'idle' });
+  });
+
+  // Yes: nothing fires at the approval; the call's own PostToolUse at its end.
+  it("Yes holds the wait until the approved call's own end, then the work goes on", () => {
+    prompt(touch);
+    expect(info().state).toBe('waiting');
+    activityMonitor.setToolEnd('t1', touch);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  // c5: a concurrent call's PreToolUse ~90 ms after the PermissionRequest.
+  it("a parallel call's start leaves the task waiting on the prompt", () => {
+    prompt(read);
+    activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+  });
+
+  // c4/c5: the other call's PostToolUse 8 s into the prompt.
+  it("a parallel call's end leaves the wait and its label", () => {
+    prompt(read);
+    activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+    activityMonitor.setToolEnd('t1', sleep);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it('a call ending with the same tool but other input is not the prompted one', () => {
+    prompt(touch);
+    activityMonitor.setToolEnd('t1', { toolName: 'Bash', toolInput: { command: 'ls' } });
+    expect(info().state).toBe('waiting');
+  });
+
+  it('two prompts up hold the wait until both are answered', () => {
+    prompt(read);
+    activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+    activityMonitor.setToolEnd('t1', touch);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('busy');
+  });
+
+  it('the batch ending answers every prompt of it', () => {
+    prompt(read);
+    activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+    activityMonitor.endToolBatch('t1');
+    expect(info()).toEqual({ state: 'busy' });
+  });
+
+  it("a subagent's batch ending leaves the main turn's prompt up", () => {
+    prompt(touch);
+    activityMonitor.endToolBatch('t1', 'a1');
+    expect(info().state).toBe('waiting');
+  });
+
+  it("a subagent's prompt is answered by its own call's end, not the main turn's", () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt(
+      't1',
+      { ...touch, agentId: 'a1' },
+      { answersReported: true },
+    );
+    activityMonitor.setToolEnd('t1', touch);
+    expect(info().state).toBe('waiting');
+    activityMonitor.setToolEnd('t1', { ...touch, agentId: 'a1' });
+    expect(info().state).toBe('busy');
+  });
+
+  // A Claude Code without PostToolBatch couldn't report a deny with feedback.
+  describe('on a session whose hooks do not report the answer', () => {
+    it("a parallel call's start lifts the wait, as before", () => {
+      prompt(read, false);
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'Bash' } });
+    });
+
+    it("the approved call's end clears the label and keeps the wait", () => {
+      prompt(touch, false);
+      activityMonitor.setToolEnd('t1', touch);
+      expect(info()).toEqual({ state: 'waiting' });
+    });
   });
 });
 

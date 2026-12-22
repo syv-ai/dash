@@ -11,6 +11,14 @@ vi.mock('../HookServer', () => ({
   hookServer: { port: 1234 },
   getHookPortFilePath: () => '/tmp/dash-hook-port',
 }));
+/** The installed Claude Code's version, as [major, minor, patch]. */
+const installed = vi.hoisted(() => ({ version: [2, 1, 353] }));
+vi.mock('../claudeCli', () => ({
+  isClaudeVersionAtLeast: (...min: number[]) => {
+    const at = installed.version.findIndex((n, i) => n !== min[i]);
+    return at < 0 || installed.version[at]! > min[at]!;
+  },
+}));
 
 import { buildTaskHooks } from '../taskHooks';
 import { WAIT_NOTIFICATIONS } from '../hookPayload';
@@ -93,7 +101,7 @@ describe('hooks for a wait on the user', () => {
   it('a permission request hook prints nothing and exits 0, whatever Dash answers', async () => {
     const { command } = hooks.PermissionRequest![0]!.hooks[0]!;
     const { got, out, code } = await run(command, '{"tool_name":"Bash","tool_input":{}}');
-    expect(got).toEqual(['/hook/permission-request?ptyId=task-1']);
+    expect(got).toEqual(['/hook/permission-request?ptyId=task-1&answers=1']);
     expect(out).toBe('');
     expect(code).toBe(0);
   });
@@ -104,5 +112,50 @@ describe('hooks for a wait on the user', () => {
     expect(got).toEqual(['/hook/elicitation?ptyId=task-1']);
     expect(out).toBe('');
     expect(code).toBe(0);
+  });
+});
+
+describe('hooks for how a permission prompt is answered', () => {
+  const at = (version: number[]) => {
+    installed.version = version;
+    return taskHooks();
+  };
+  afterAll(() => {
+    installed.version = [2, 1, 353];
+  });
+
+  it('a Claude Code with Interrupt reports a failed call, a batch end and an interrupt', () => {
+    const hooks = at([2, 1, 335]);
+    for (const [event, endpoint, async] of [
+      ['PostToolUseFailure', 'tool-failure', true],
+      ['PostToolBatch', 'tool-batch', true],
+      ['Interrupt', 'interrupt', undefined],
+    ] as const) {
+      expect(hooks[event], event).toHaveLength(1);
+      const [hook] = hooks[event]![0]!.hooks;
+      expect(hook!.command).toContain(`/hook/${endpoint}?ptyId=task-1"`);
+      expect(hook!.async).toBe(async);
+    }
+    expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain(
+      '/hook/permission-request?ptyId=task-1&answers=1"',
+    );
+  });
+
+  it('one with PostToolBatch but no Interrupt reports the answers, without the interrupt', () => {
+    const hooks = at([2, 1, 334]);
+    expect(Object.keys(hooks)).toContain('PostToolBatch');
+    expect(Object.keys(hooks)).not.toContain('Interrupt');
+    expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain('&answers=1"');
+  });
+
+  // An unknown hook key makes Claude Code drop the whole settings file.
+  it('an older one gets neither key, and its prompts say their answers go unreported', () => {
+    const hooks = at([2, 1, 327]);
+    expect(Object.keys(hooks)).toContain('PostToolUseFailure');
+    expect(Object.keys(hooks)).not.toContain('PostToolBatch');
+    expect(Object.keys(hooks)).not.toContain('Interrupt');
+    expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain(
+      '/hook/permission-request?ptyId=task-1"',
+    );
   });
 });

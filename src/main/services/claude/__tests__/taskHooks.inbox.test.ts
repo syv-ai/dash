@@ -54,6 +54,7 @@ describe('the inbox hooks', () => {
       'Notification',
       'PreToolUse',
       'PostToolUse',
+      'PostToolUseFailure',
       'PreCompact',
       'PostCompact',
       'StopFailure',

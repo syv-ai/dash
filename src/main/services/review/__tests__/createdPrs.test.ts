@@ -57,6 +57,32 @@ describe('createdPrs', () => {
       GH,
       [gh(12)],
     ],
+    // The shape of a failed call's response, its error text: `Exit code N`,
+    // then the command's output, stdout and stderr mixed (PostToolUseFailure, live).
+    [
+      "a failed call's error text with the PR its chain opened before failing",
+      bash(
+        'gh pr create --fill && gh pr checks --watch',
+        'Exit code 1\nhttps://github.com/o/r/pull/12\nci\tfail\t1m\thttps://github.com/o/r/actions/runs/9',
+      ),
+      GH,
+      [gh(12)],
+    ],
+    [
+      "a failed call's error text with no PR in it",
+      bash('gh pr create --fill', 'Exit code 1\nno commits between main and feat'),
+      GH,
+      [],
+    ],
+    [
+      "a failed call's error text naming the branch's existing PR",
+      bash(
+        'gh pr create --fill',
+        'Exit code 1\na pull request for branch "feat" into branch "main" already exists:\nhttps://github.com/o/r/pull/12',
+      ),
+      GH,
+      [gh(12)],
+    ],
     [
       'a URL line in another response shape (a plain string)',
       bash('gh pr create --fill', 'Warning: 1 uncommitted change\nhttps://github.com/o/r/pull/12'),

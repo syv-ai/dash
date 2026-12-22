@@ -9,6 +9,9 @@ export type DashHookEndpoint =
   | 'context'
   | 'tool-start'
   | 'tool-end'
+  | 'tool-failure'
+  | 'tool-batch'
+  | 'interrupt'
   | 'stop-failure'
   | 'compact-start'
   | 'compact-end'
@@ -17,3 +20,17 @@ export type DashHookEndpoint =
   | 'subagent-stop'
   | 'elicitation'
   | 'elicitation-result';
+
+const ANSWERS_PARAM = 'answers';
+
+/**
+ * The query a PermissionRequest hook adds when its session also reports how
+ * each prompt is answered (PostToolBatch): only then may Dash hold the wait
+ * through another call's start.
+ */
+export const ANSWERS_REPORTED_QUERY = `${ANSWERS_PARAM}=1`;
+
+/** Whether a hook's query carries ANSWERS_REPORTED_QUERY. */
+export function answersReported(query: URLSearchParams): boolean {
+  return query.get(ANSWERS_PARAM) === '1';
+}

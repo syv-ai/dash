@@ -1,7 +1,9 @@
 import { EventEmitter } from 'events';
+import { isDeepStrictEqual } from 'util';
 import { broadcast } from '@main/utils/broadcast';
 import type { ActivityState, ActivityInfo, ToolActivity, ActivityError } from '@shared/activity';
 import type { SessionPermissionMode } from '@shared/types';
+import type { HookToolCall } from '@main/services/claude';
 import type { SupervisorActivity } from './supervisorSession';
 
 /** When a task's session last spoke, and since when it waits; epoch ms, null when not known. */
@@ -10,6 +12,24 @@ export interface ActivityTiming {
   lastActiveAt: number | null;
   /** When the current wait began; null unless the task waits. */
   waitingSince: number | null;
+}
+
+/** A permission prompt up on the task, with the label it shows while it waits. */
+interface OpenPrompt extends HookToolCall {
+  tool: ToolActivity;
+}
+
+/**
+ * Whether a call's end is the prompted call's. PermissionRequest carries no
+ * `tool_use_id`, so the call is known by its tool, input and agent: two
+ * identical calls in one batch are one prompt each, and either end answers one.
+ */
+function sameCall(a: HookToolCall, b: HookToolCall): boolean {
+  return (
+    a.toolName === b.toolName &&
+    a.agentId === b.agentId &&
+    isDeepStrictEqual(a.toolInput ?? {}, b.toolInput ?? {})
+  );
 }
 
 interface PtyActivity {
@@ -43,11 +63,18 @@ interface PtyActivity {
   /** When the current `waiting` began. */
   waitSince: number;
   /** A hook opened a wait and no main-turn hook has spoken since. Denying a
-   *  permission prompt fires none, so an idle the listing then reports is
-   *  the user's deny: `interrupted`. */
+   *  permission prompt fires none before Claude Code's Interrupt hook, so an
+   *  idle the listing then reports is the user's deny: `interrupted`. */
   waitUnheard: boolean;
   /** The mode the session's hooks last reported, or null before the first. */
   permissionMode: SessionPermissionMode | null;
+  /** The permission prompts the current wait is on, from a session whose
+   *  hooks report each answer (openPermissionPrompt): only their own calls'
+   *  ends, their batch's end or the turn's end lift the wait. Empty for a
+   *  wait no such hooks follow (an older Claude Code, a question, an MCP
+   *  elicitation), which the next tool start lifts. Read only while waiting;
+   *  a new wait starts empty. */
+  prompts: OpenPrompt[];
 }
 
 /** How long a turn's end waits before the task shows idle. A finished
@@ -151,6 +178,25 @@ function subagentsLabel(a: PtyActivity): ToolActivity | null {
   return { toolName: 'Agent', label: n === 1 ? '1 subagent running' : `${n} subagents running` };
 }
 
+/** Busy on subagents alone: Claude sits at its prompt. */
+function isParked(a: PtyActivity): boolean {
+  return a.state === 'busy' && !a.mainTurn && a.subagents.size > 0;
+}
+
+/** The main turn runs: waiting on the user, or busy with more than subagents. */
+function inMainTurn(a: PtyActivity): boolean {
+  return a.state === 'waiting' || (a.state === 'busy' && !isParked(a));
+}
+
+/**
+ * The wait is on prompts whose answers the session's hooks report: the one
+ * place Dash tells a session with those hooks from one without, whose wait
+ * the next tool start lifts as before.
+ */
+function heldByPrompts(a: PtyActivity): boolean {
+  return a.state === 'waiting' && a.prompts.length > 0;
+}
+
 /** What `activityEvents` carries, by event name. */
 export interface ActivityEventMap {
   change: [all: Record<string, ActivityInfo>];
@@ -189,6 +235,7 @@ class ActivityMonitorImpl {
       waitSince: 0,
       waitUnheard: false,
       permissionMode: null,
+      prompts: [],
     };
   }
 
@@ -234,9 +281,10 @@ class ActivityMonitorImpl {
     }
     const now = Date.now();
     a.lastSupervisorTime = now;
-    // No hook says a wait ended when the user denies the prompt (an
-    // interrupt) or approves it (nothing until the tool finishes), so for a
-    // wait only its first moments keep the listing out.
+    // No hook says a wait ended when the user approves the prompt (nothing
+    // until the tool finishes), nor, before Claude Code's Interrupt hook,
+    // when they deny it, so for a wait only its first moments keep the
+    // listing out.
     const hooksFresh =
       a.state === 'waiting'
         ? now - a.waitSince < WAIT_LISTING_GRACE_MS
@@ -277,7 +325,10 @@ class ActivityMonitorImpl {
     this.cancelSettle(a);
     // A waiting reading can be a subagent's permission prompt: they run on.
     if (next !== 'busy' && next !== 'waiting') this.endWork(a);
-    if (next === 'waiting' && a.state !== 'waiting') a.waitSince = now;
+    if (next === 'waiting' && a.state !== 'waiting') {
+      a.waitSince = now;
+      a.prompts = [];
+    }
     a.state = next;
     a.error = nextError;
     a.detail = nextDetail;
@@ -371,10 +422,28 @@ class ActivityMonitorImpl {
     }
     a.waitSince = a.lastHookTime;
     a.waitUnheard = true;
+    a.prompts = [];
     a.state = 'waiting';
     a.detail = null;
     a.interrupted = false;
     this.emitAll();
+  }
+
+  /**
+   * A call asks permission (PermissionRequest): the task waits on it. With
+   * `answersReported`, the session's hooks say when it is answered, so the
+   * wait is the call's own; without, the next tool start lifts it.
+   */
+  openPermissionPrompt(
+    ptyId: string,
+    call: HookToolCall,
+    { answersReported }: { answersReported: boolean },
+  ): void {
+    const a = this.activities.get(ptyId);
+    if (!a) return;
+    this.setWaitingForPermission(ptyId, call);
+    if (answersReported)
+      a.prompts.push({ ...call, tool: toolActivity(call.toolName, call.toolInput) });
   }
 
   /**
@@ -404,28 +473,26 @@ class ActivityMonitorImpl {
     if (!a) return;
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
-    // Busy on subagents alone means Claude sits at its prompt.
-    const parked = a.state === 'busy' && !a.mainTurn && a.subagents.size > 0;
-    if (a.state === 'waiting' || (a.state === 'busy' && !parked)) {
-      // The main turn ends; background subagents run on (live: neither Esc
-      // nor Ctrl+C mid-turn stops them), so they keep the task busy.
-      a.mainTurn = false;
-    } else if (parked && key === 'ctrl-c') {
+    if (isParked(a) && key === 'ctrl-c') {
       // Ctrl+C at the prompt stops the background agents, and no
       // SubagentStop follows (live, 2.1.332).
       a.subagents.clear();
-    } else {
+    } else if (!inMainTurn(a)) {
       return;
     }
-    a.lastHookTime = Date.now();
-    a.waitUnheard = false;
-    this.cancelSettle(a);
-    a.state = a.subagents.size > 0 ? 'busy' : 'idle';
-    a.tool = null;
-    a.compacting = false;
-    a.detail = null;
-    a.interrupted = true;
-    this.emitAll();
+    this.endTurnOnInterrupt(a, true);
+  }
+
+  /**
+   * An interrupt ended the main turn (Interrupt): Esc, a denied permission
+   * prompt, a rewind, or a stop another session or the system sent. No Stop
+   * follows. `byUser`: a person stopped it, so the idle it leaves is seen.
+   */
+  interruptTurn(ptyId: string, { byUser }: { byUser: boolean }): void {
+    const a = this.activities.get(ptyId);
+    // The Esc watch may have ended the turn already.
+    if (!a || !inMainTurn(a)) return;
+    this.endTurnOnInterrupt(a, byUser);
   }
 
   /**
@@ -500,9 +567,12 @@ class ActivityMonitorImpl {
     const a = this.activities.get(ptyId);
     if (!a) return;
     a.lastHookTime = Date.now();
-    a.waitUnheard = false;
     this.cancelSettle(a);
     a.mainTurn = true;
+    // Another call of the batch starts while a prompt is up (live, 2.1.353:
+    // ~90 ms after the PermissionRequest): the prompt still waits.
+    if (heldByPrompts(a)) return;
+    a.waitUnheard = false;
     a.tool = toolActivity(toolName, toolInput);
     if (a.state !== 'busy') {
       a.state = 'busy';
@@ -512,13 +582,43 @@ class ActivityMonitorImpl {
     this.emitAll();
   }
 
-  setToolEnd(ptyId: string): void {
+  /**
+   * A call ended, done or failed (PostToolUse, PostToolUseFailure). While
+   * prompts hold the wait, only a prompted call's own end counts: it was
+   * approved and ran. Another call's end (a parallel one, live) leaves the
+   * wait and its label.
+   */
+  setToolEnd(ptyId: string, call: HookToolCall): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    a.lastHookTime = Date.now();
+    this.noteHook(a, call.agentId);
+    if (heldByPrompts(a)) {
+      const i = a.prompts.findIndex((p) => sameCall(p, call));
+      if (i >= 0)
+        this.answerPrompts(
+          a,
+          a.prompts.filter((_, j) => j !== i),
+        );
+      return;
+    }
+    if (call.agentId) return;
     a.waitUnheard = false;
     a.tool = null;
     this.emitAll();
+  }
+
+  /**
+   * Every call of a batch resolved (PostToolBatch), the main turn's or the
+   * subagent `agentId`'s: none of that batch's prompts is up any more, as
+   * after a deny with feedback, which fires nothing else.
+   */
+  endToolBatch(ptyId: string, agentId?: string): void {
+    const a = this.activities.get(ptyId);
+    if (!a) return;
+    this.noteHook(a, agentId);
+    if (!heldByPrompts(a)) return;
+    const left = a.prompts.filter((p) => p.agentId !== agentId);
+    if (left.length < a.prompts.length) this.answerPrompts(a, left);
   }
 
   /** The turn ended on an API error (StopFailure). */
@@ -638,6 +738,42 @@ class ActivityMonitorImpl {
       }
     }
     if (changed) this.emitAll();
+  }
+
+  /** A hook spoke, from the main turn or from the subagent `agentId`. */
+  private noteHook(a: PtyActivity, agentId: string | undefined): void {
+    if (agentId) a.lastSubagentTime = Date.now();
+    else a.lastHookTime = Date.now();
+  }
+
+  /** Some of the wait's prompts were answered: `left` still wait; with none left the work goes on. */
+  private answerPrompts(a: PtyActivity, left: OpenPrompt[]): void {
+    a.prompts = left;
+    const last = left[left.length - 1];
+    if (last) {
+      a.tool = last.tool;
+    } else {
+      a.waitUnheard = false;
+      a.state = 'busy';
+      a.tool = null;
+      a.detail = null;
+    }
+    this.emitAll();
+  }
+
+  /** The main turn ended on an interrupt. Background subagents run on (live:
+   *  neither Esc nor Ctrl+C mid-turn stops them), so they keep the task busy. */
+  private endTurnOnInterrupt(a: PtyActivity, byUser: boolean): void {
+    a.mainTurn = false;
+    a.lastHookTime = Date.now();
+    a.waitUnheard = false;
+    this.cancelSettle(a);
+    a.state = a.subagents.size > 0 ? 'busy' : 'idle';
+    a.tool = null;
+    a.compacting = false;
+    a.detail = null;
+    a.interrupted = byUser;
+    this.emitAll();
   }
 
   /** Nothing runs any more: no main turn, no subagents. */
