@@ -310,14 +310,14 @@ describe('HookServer with a large body', () => {
   });
 
   /** What the server answers a raw request, read until it closes the connection. */
-  const rawAnswer = (head: string, body: string | Buffer) =>
+  const rawAnswer = (head: string, body: string | Buffer, endpoint = 'tool-end') =>
     new Promise<string>((resolve) => {
       const socket = net.connect(port, '127.0.0.1');
       let answer = '';
       socket.on('data', (d: Buffer) => (answer += d.toString()));
       socket.on('error', () => {});
       socket.on('close', () => resolve(answer));
-      socket.write(`POST /hook/tool-end?ptyId=t1 HTTP/1.1\r\nHost: x\r\n${head}\r\n`);
+      socket.write(`POST /hook/${endpoint}?ptyId=t1 HTTP/1.1\r\nHost: x\r\n${head}\r\n`);
       socket.write(body);
     });
 
@@ -325,6 +325,12 @@ describe('HookServer with a large body', () => {
     const answer = await rawAnswer(`Content-Length: ${100 * 1024 * 1024}\r\n`, '{');
     expect(answer).toMatch(/^HTTP\/1\.1 413 /);
     expect(answer).toMatch(/\r\nConnection: close\r\n/i);
+    expect(calls).toEqual([]);
+  }, 2_000);
+
+  it('refuses a batch declared over its own, larger limit', async () => {
+    const answer = await rawAnswer(`Content-Length: ${33 * 1024 * 1024}\r\n`, '{', 'tool-batch');
+    expect(answer).toMatch(/^HTTP\/1\.1 413 /);
     expect(calls).toEqual([]);
   }, 2_000);
 

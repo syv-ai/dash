@@ -94,12 +94,13 @@ const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
 /**
  * The largest PostToolBatch body Dash reads. It carries every call's input and
  * result as the model gets them, images in base64, so a batch of image Reads
- * passes the limit above; refused, a denied prompt of that batch would keep its
- * task waiting. All of it goes into the next Messages API request, which the
- * API caps at 128 MB (platform.claude.com/docs/en/api/errors). Parsing that
- * much takes up to about 0.4 s.
+ * passes the limit above; refused, a prompt denied in that batch keeps its task
+ * waiting until the supervisor listing corrects it. That listing is why the
+ * limit isn't higher: Dash needs only the envelope, and reading a body costs
+ * several times its size in memory and holds main while it parses, about 0.1 s
+ * at this size.
  */
-const MAX_BATCH_BODY_BYTES = 128 * 1024 * 1024;
+const MAX_BATCH_BODY_BYTES = 32 * 1024 * 1024;
 
 /** The largest body Dash reads for an endpoint. */
 function maxBodyBytes(endpoint: DashHookEndpoint): number {
