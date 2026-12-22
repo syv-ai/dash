@@ -731,13 +731,13 @@ describe('ActivityMonitor — a permission prompt answered', () => {
   // No, and Esc alike: an Interrupt ~20 ms later, and no Stop ever.
   it('No ends the turn on its Interrupt: idle, as the person stopped it', () => {
     prompt(touch);
-    activityMonitor.interruptTurn('t1', { byUser: true });
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: true });
     expect(info()).toEqual({ state: 'idle', interrupted: true });
   });
 
   it('an interrupt nobody typed (another session, the system) ends the turn as a finished one', () => {
     prompt(touch);
-    activityMonitor.interruptTurn('t1', { byUser: false });
+    activityMonitor.interruptTurn('t1', { byUser: false, denied: false });
     expect(info()).toEqual({ state: 'idle' });
   });
 
@@ -745,7 +745,7 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     prompt(touch);
     activityMonitor.setInterrupted('t1');
     broadcast.mockClear();
-    activityMonitor.interruptTurn('t1', { byUser: true });
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: true });
     expect(broadcast).not.toHaveBeenCalled();
   });
 
@@ -843,7 +843,7 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     });
 
     it.each([
-      ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true })],
+      ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: true })],
       ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
     ])("%s leaves the task waiting on the subagent's, whose end lifts it", (_, deny) => {
       deny();
@@ -852,6 +852,41 @@ describe('ActivityMonitor — a permission prompt answered', () => {
         tool: { input: subTouch.toolInput.command },
       });
       activityMonitor.setToolEnd('t1', subTouch);
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
+    });
+  });
+
+  // No hook says a prompt was approved: its call's end is the next one.
+  describe("a subagent's approved call still running", () => {
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1');
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.openPermissionPrompt(
+        't1',
+        { ...sleep, agentId: 'a1' },
+        { answersReported: true },
+      );
+    });
+
+    it.each([
+      ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: true })],
+      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+    ])("leaves nothing to wait on once the main turn's later prompt is denied (%s)", (_, deny) => {
+      activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
+      activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+      deny();
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
+    });
+
+    it("leaves nothing to wait on once Esc stops the main turn's running call", () => {
+      activityMonitor.interruptTurn('t1', { byUser: true, denied: false });
       expect(info()).toEqual({
         state: 'busy',
         tool: { toolName: 'Agent', label: '1 subagent running' },

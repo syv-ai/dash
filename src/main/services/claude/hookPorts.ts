@@ -45,8 +45,9 @@ export interface HookActivity {
   setToolEnd(ptyId: string, call: HookToolCall): void;
   /** Every call of a batch resolved (PostToolBatch). */
   endToolBatch(ptyId: string, agentId?: string): void;
-  /** An interrupt ended the main turn (Interrupt); `byUser`: a person stopped it. */
-  interruptTurn(ptyId: string, opts: { byUser: boolean }): void;
+  /** An interrupt ended the main turn (Interrupt); `byUser`: a person stopped
+   *  it; `denied`: by denying a permission prompt of it. */
+  interruptTurn(ptyId: string, opts: { byUser: boolean; denied: boolean }): void;
   setError(ptyId: string, error: ActivityError): void;
   subagentStart(ptyId: string, agentId: string): void;
   subagentStop(ptyId: string, agentId: string, running?: readonly string[]): void;
