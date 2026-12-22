@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { CommitStreamEvent } from '@shared/git';
-import { commitRunReducer, initialRunningState } from '../commitRunReducer';
+import {
+  commitRunReducer,
+  failedRunHint,
+  failedRunTitle,
+  initialRunningState,
+} from '../commitRunReducer';
 
 const REQ = 'req-1';
 
@@ -79,6 +84,20 @@ describe('commitRunReducer', () => {
     expect(s.status).toBe('failed');
     if (s.status === 'failed') {
       expect(s.hooks).toHaveLength(1);
+    }
+  });
+
+  it('says git was stopped, not that there are errors to fix, when a signal ended it', () => {
+    for (const hooks of [[], [{ type: 'hookResult', name: 'ruff', status: 'Failed' }]] as const) {
+      const s = reduce([
+        ...hooks,
+        { type: 'close', exitCode: null, signal: 'SIGKILL', cancelled: false },
+      ]);
+      if (s.status !== 'failed') throw new Error('expected failed');
+      expect(failedRunTitle(s)).toBe('Commit stopped');
+      expect(failedRunHint(s, 2)).toBe(
+        'Git was stopped (SIGKILL). If your changes are still staged, commit again.',
+      );
     }
   });
 
