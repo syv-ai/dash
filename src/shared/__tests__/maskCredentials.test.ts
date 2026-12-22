@@ -51,6 +51,21 @@ describe('maskCommandSecrets', () => {
     ],
     ['sh -c a --token "two words" b', 'sh -c a --token *** b'],
     ['psql postgres://me:pw@db:5432/app', 'psql postgres://***@db:5432/app'],
+    [
+      'my title    HOME=/Users/me GITHUB_TOKEN=ghp_1 PATH=/bin:/usr/bin DASH_TOKEN=abc TERM=xterm',
+      'my title    HOME=/Users/me GITHUB_TOKEN=*** PATH=/bin:/usr/bin DASH_TOKEN=*** TERM=xterm',
+    ],
+    [
+      'AWS_ACCESS_KEY_ID=AKIA1 SECRET_KEY_BASE=f00 run',
+      'AWS_ACCESS_KEY_ID=*** SECRET_KEY_BASE=*** run',
+    ],
+    [
+      'docker run -e API_KEY=k --env=DB_PASSWORD=p img',
+      'docker run -e API_KEY=*** --env=DB_PASSWORD=*** img',
+    ],
+    ['java -Dapi.token=x -jar a.jar', 'java -Dapi.token=*** -jar a.jar'],
+    [`sh -c TOKEN="two words" AUTH=Bearer eyJ.a run`, 'sh -c TOKEN=*** AUTH=*** run'],
+    ['curl https://h/x?private_token=abc&ref=main', 'curl https://h/x?private_token=***&ref=main'],
     // Named for a secret, whatever they mean to their program: masked to be safe.
     ['node --use-token server.js', 'node --use-token ***'],
     ['ls --sort-key name', 'ls --sort-key ***'],
@@ -60,6 +75,8 @@ describe('maskCommandSecrets', () => {
 
   it.each([
     'cp --token --verbose',
+    'NODE_ENV=production PATH=/bin:/opt/key TOKEN= node app.js',
+    'x --token-file=/run/token',
     'vite --no-token build',
     'x --token-file /run/token --key-id 7',
     'git log --author me --path src --compat 1',

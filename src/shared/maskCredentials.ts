@@ -31,14 +31,27 @@ const SECRET_FLAG = new RegExp(
   'gi',
 );
 
+/** An assignment to a name that holds a secret's: a variable of a shell's script (`TOKEN=x run`),
+ *  one of the environment, or `-Dapi.token=x`. A `--flag=` and a URL's parameter have their own rules. */
+const SECRET_ASSIGNMENT = new RegExp(
+  `((?<![\\w.?&-])-?(?!-)[\\w.-]*${SECRET_NAME}[\\w.-]*=)` +
+    `(?:"[^"]*"|'[^']*'|(?:(?:bearer|basic)\\s+)?\\S+)`,
+  'gi',
+);
+
 /**
  * A command line, as `ps` prints it, with the secrets it is known to carry
- * masked: the value of a flag named for one, a Bearer or Basic credential, and
- * its URLs' credentials. `ps` drops the quotes round an argument, so a value of
+ * masked: the value of a flag or an assignment named for one, a Bearer or Basic
+ * credential, and its URLs' credentials. macOS's `ps` prints the environment after the
+ * command of a process that rewrote its title, so a line can hold every variable
+ * it was started with. `ps` drops the quotes round an argument, so a value of
  * several words is masked only to its first.
  */
 export function maskCommandSecrets(command: string): string {
   return maskUrlCredentials(
-    command.replace(HTTP_CREDENTIAL, '$1 ***').replace(SECRET_FLAG, '$1***'),
+    command
+      .replace(HTTP_CREDENTIAL, '$1 ***')
+      .replace(SECRET_FLAG, '$1***')
+      .replace(SECRET_ASSIGNMENT, '$1***'),
   );
 }

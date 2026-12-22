@@ -30,7 +30,7 @@ export function registerSystemCapabilities(registry: Registry, deps: SystemCapab
   registry.register(
     defineCapability({
       name: 'system.get',
-      summary: `Read the machine's memory, pressure and load, and what each running task you can see uses, heaviest first. ${MEMORY_FIELDS} Each entry of a task's processes (its five heaviest) is one thing its session started, such as a Bash call or an MCP server, with everything running under it: pid is its topmost process, command the program it runs (values of flags named for a secret, Bearer and Basic credentials and URL passwords are masked; a secret given any other way still shows), ageSec how long it has run. A task without a running session is not listed.`,
+      summary: `Read the machine's memory, pressure and load, and what each running task you can see uses, heaviest first. ${MEMORY_FIELDS} Each entry of a task's processes (its five heaviest) is one thing its session started, such as a Bash call or an MCP server, with everything running under it: pid is its topmost process, command the program it runs (values of flags and NAME=value assignments named for a secret, Bearer and Basic credentials and URL passwords are masked; a secret given any other way still shows), ageSec how long it has run. A task without a running session is not listed.`,
       input: z.object({}),
       callers: ['orchestrator', 'task'],
       readOnly: true,
