@@ -9,6 +9,7 @@ import {
   openWhatsNew,
   useWhatsNew,
 } from '@renderer/features/notifications';
+import { useSystemHealthStore } from '@renderer/features/systemHealth';
 import { openNewTask, openTaskSettings } from '@renderer/features/tasks';
 import { useCommentsStore } from '@renderer/features/comments';
 import { commandRows } from '@renderer/features/palette';
@@ -63,6 +64,7 @@ export const dashSmoke = {
   useProjects,
   useRuntime,
   useSettings,
+  useSystemHealthStore,
   useUi,
   useWhatsNew,
 };
