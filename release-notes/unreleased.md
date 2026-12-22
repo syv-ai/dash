@@ -14,4 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Sidebar:** Leaving a task right as its editor closes no longer strands the app sidebar on its rail. Nothing to do.
-- **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar on its rail. Nothing to do.
+- **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.

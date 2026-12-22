@@ -260,6 +260,13 @@ export function createLayout() {
     if (get().landedListPct !== null) set({ landedListPct: null });
   };
   const inspectorGroupPx = () => groupWidthOf(inspectorBody.current) ?? window.innerWidth;
+  /** The split's list panel's width (px): none without a split, nor folded,
+   *  when the panel is at its rail. */
+  const splitListPx = (): number | undefined => {
+    if (useListFold.getState().listFolded) return undefined;
+    const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
+    return list?.getBoundingClientRect().width || undefined;
+  };
   // Cancelled on teardown, so a clear can't land on the next init's store.
   const pendingClears = new Set<() => void>();
   const clearAnimating = (flag: 'sidebarAnimating' | 'taskSidebarAnimating', ms: number) => {
@@ -428,9 +435,13 @@ export function createLayout() {
     let width = widthOnExpandedToggle({ expanded, collapsed, widths });
     let listPct: number | undefined;
     if (width !== null && expanded) {
-      // The narrow column's width, which the split's list keeps.
-      const listPx =
-        collapsed || mounted ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
+      // The narrow column's width, which the split's list keeps. Unmoved, the
+      // panel is still expanded, and the split's own list has the width; on a
+      // landing that list is the outgoing task's.
+      const narrowPx = (widths.narrow / 100) * groupPx;
+      let listPx = panel.getSize().inPixels;
+      if (collapsed || mounted) listPx = narrowPx;
+      else if (unmoved) listPx = (lands ? undefined : splitListPx()) ?? narrowPx;
       const leftAfterPx = collapseLeft ? RAIL_PX : laidOutPx(left, groupPx);
       const plan = planExpand({
         groupPx,
@@ -454,8 +465,7 @@ export function createLayout() {
       listPct = plan.listPct;
     } else if (width !== null && !lands) {
       // The list panel, which the narrow column keeps.
-      const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
-      const listPx = list?.getBoundingClientRect().width;
+      const listPx = splitListPx();
       if (listPx) {
         width = narrowFromList({
           groupPx,
