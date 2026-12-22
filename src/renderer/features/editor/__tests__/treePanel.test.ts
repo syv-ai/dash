@@ -15,14 +15,35 @@ const RAIL = 40;
 const MOUNTED = { mount: true };
 const MOVED = { mount: false };
 
+/** How the column opens, as its host says: at 36 % unless it folded from
+ *  another width, in a split with room for it. */
+let fits = true;
+function treePanel(folded: boolean) {
+  const panelRef: { current: PanelImperativeHandle | null } = { current: null };
+  const tree = createTreePanel(
+    {
+      panelRef,
+      collapsedSize: RAIL,
+      opening: (_, foldedFromPct) => ({ pct: foldedFromPct ?? 36, fits }),
+    },
+    folded,
+  );
+  return { ...tree, panelRef };
+}
+
 function fakePanel(collapsed = false) {
   const panel = {
     collapsed,
     isCollapsed: () => panel.collapsed,
     collapse: vi.fn(() => void (panel.collapsed = true)),
-    expand: vi.fn(() => void (panel.collapsed = false)),
+    // The library's own opens at its least where it knows no earlier width.
+    expand: vi.fn(() => void ((panel.collapsed = false), (panel.pct = 15))),
+    resize: vi.fn(
+      (size: string) => void ((panel.collapsed = false), (panel.pct = parseFloat(size))),
+    ),
+    pct: 30,
     getSize: () => ({
-      asPercentage: panel.collapsed ? 4 : 30,
+      asPercentage: panel.collapsed ? 4 : panel.pct,
       inPixels: panel.collapsed ? 40 : 300,
     }),
   };
@@ -30,6 +51,7 @@ function fakePanel(collapsed = false) {
 }
 
 beforeEach(() => {
+  fits = true;
   vi.useFakeTimers();
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), localStorage: undefined });
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
@@ -46,7 +68,7 @@ afterEach(() => {
 
 describe('tree panel', () => {
   it('the flag eases the panel there while followed, animating for the ease', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -60,7 +82,7 @@ describe('tree panel', () => {
   });
 
   it('stopped, the flag moves nothing and no timer is left', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -70,11 +92,11 @@ describe('tree panel', () => {
     useListFold.getState().setListFolded(false);
     vi.advanceTimersByTime(1000);
     expect(panel.collapse).not.toHaveBeenCalled();
-    expect(panel.expand).not.toHaveBeenCalled();
+    expect(panel.resize).not.toHaveBeenCalled();
   });
 
   it('a crossing with no ease (a drag) holds nothing', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -94,7 +116,7 @@ describe('tree panel', () => {
   });
 
   it('toggling crosses the rail with the held frame', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -116,16 +138,16 @@ describe('tree panel', () => {
     stop();
   });
 
-  it('a panel that mounts after the flag moved is eased to the flag', () => {
-    const tree = createTreePanel(RAIL, false);
+  it('a panel that mounts after the flag moved lands as the flag asks, with no ease', () => {
+    const tree = treePanel(false);
     const stop = tree.follow();
     // The flag folds while the split has still to commit: no handle yet.
     useListFold.getState().setListFolded(true);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     tree.resized({ inPixels: 300, asPercentage: 30 });
-    vi.advanceTimersByTime(16);
     expect(panel.collapse).toHaveBeenCalledOnce();
+    expect(tree.shown.get().animate).toBe(false);
     // Only its first size lines it up.
     tree.resized({ inPixels: 40, asPercentage: 4 });
     vi.advanceTimersByTime(1000);
@@ -134,7 +156,7 @@ describe('tree panel', () => {
   });
 
   it('the flag back before the ease begins leaves it not easing', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -147,7 +169,7 @@ describe('tree panel', () => {
   });
 
   it('a crossing renders once, and a change of nothing not at all', () => {
-    const tree = createTreePanel(RAIL, false);
+    const tree = treePanel(false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
     const stop = tree.follow();
@@ -179,7 +201,7 @@ describe('the remembered fold', () => {
 
   /** A split with its list column mounted, `collapsed` or open. */
   function mounted(collapsed = false) {
-    const tree = createTreePanel(RAIL, useListFold.getState().listFolded);
+    const tree = treePanel(useListFold.getState().listFolded);
     const stop = tree.follow();
     let panel = fakePanel(collapsed);
     const report = (mount: boolean) => {
@@ -243,7 +265,7 @@ describe('the remembered fold', () => {
   it('a column with no room to open stays on its rail, and says so', () => {
     const split = mounted();
     split.squeeze(true);
-    split.panel().expand.mockImplementation(() => {});
+    split.panel().resize.mockImplementation(() => {});
     useListFold.getState().setListFolded(false);
     vi.advanceTimersByTime(1000);
     expect(fold()).toEqual({ listFolded: false, listRailed: true });
@@ -263,14 +285,6 @@ describe('the remembered fold', () => {
     split.stop();
   });
 
-  it('a press on the divider of a squeezed column makes no fold', () => {
-    const split = mounted();
-    split.squeeze(true);
-    split.settled(DRAGGED);
-    expect(fold().listFolded).toBe(false);
-    split.stop();
-  });
-
   it('hiding the column and showing it again at once ends open', () => {
     const split = mounted();
     useListFold.getState().setListFolded(true);
@@ -281,6 +295,67 @@ describe('the remembered fold', () => {
     vi.advanceTimersByTime(1000);
     expect(split.panel().collapsed).toBe(false);
     expect(fold()).toEqual({ listFolded: false, listRailed: false });
+    split.stop();
+  });
+
+  it('a fold asked of a squeezed column holds as the split widens', async () => {
+    const split = mounted();
+    split.squeeze(true);
+    useListFold.getState().setListFolded(true);
+    split.squeeze(false);
+    await Promise.resolve();
+    expect(split.panel().collapsed).toBe(true);
+    expect(fold()).toEqual({ listFolded: true, listRailed: true });
+    split.stop();
+  });
+
+  it('a column the split opened under its fold opens again at the width it folded from', async () => {
+    const split = mounted();
+    split.panel().pct = 42;
+    useListFold.getState().setListFolded(true);
+    vi.advanceTimersByTime(1000);
+    split.report();
+    split.panel().pct = 15;
+    split.squeeze(false);
+    await Promise.resolve();
+    useListFold.getState().setListFolded(false);
+    vi.advanceTimersByTime(1000);
+    expect(split.panel()).toMatchObject({ collapsed: false, pct: 42 });
+    split.stop();
+  });
+
+  it('a drag holding the column open is not folded under the pointer', async () => {
+    const split = mounted();
+    await Promise.resolve();
+    useListFold.getState().setListFolded(true);
+    vi.advanceTimersByTime(1000);
+    split.panel().collapsed = false;
+    split.report();
+    await Promise.resolve();
+    expect(split.panel().collapsed).toBe(false);
+    split.settled(DRAGGED);
+    await Promise.resolve();
+    expect(split.panel().collapsed).toBe(false);
+    split.stop();
+  });
+
+  it('a split mounted on a rail nobody asks for opens at the width it is known by, at once', () => {
+    const split = mounted();
+    split.mount(true);
+    expect(split.panel()).toMatchObject({ collapsed: false, pct: 36 });
+    split.stop();
+  });
+
+  it('a split mounted with no room for its column leaves it on its rail', () => {
+    fits = false;
+    const split = mounted(true);
+    vi.advanceTimersByTime(1000);
+    expect(split.panel().collapsed).toBe(true);
+    expect(fold()).toEqual({ listFolded: false, listRailed: true });
+    // Asked for from its rail, it opens in what room there is.
+    useListFold.getState().setListFolded(false);
+    vi.advanceTimersByTime(1000);
+    expect(split.panel().collapsed).toBe(false);
     split.stop();
   });
 });

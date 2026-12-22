@@ -50,6 +50,8 @@ export function useListColumnWidth({
   // where it was, so it doesn't move. Kept while split (`splitAt`): the library
   // re-sizes a panel whose default changes, so the motion's end must not hand
   // it another. The motion's width arrives with the render that splits and wins.
+  // The width (%) the column has while open: as it split, then the person's.
+  const openPct = useRef(LIST_DEFAULTS[mode]);
   const plannedPctRef = useRef(plannedPct);
   plannedPctRef.current = plannedPct;
   // Read in the column's frame, not a dependency of its callback: a caller's
@@ -72,11 +74,12 @@ export function useListColumnWidth({
       cancelAnimationFrame(frame.current);
       if (!element) return;
       dragged.current = false;
+      openPct.current = plannedPctRef.current ?? loadListWidth(mode);
       frame.current = requestAnimationFrame(() => {
         const panel = panelRef.current;
         const planned = plannedPctRef.current;
-        const pct = planned ?? loadListWidth(mode);
-        if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
+        openPct.current = planned ?? loadListWidth(mode);
+        if (panel && !panel.isCollapsed()) panel.resize(`${openPct.current}%`);
         if (planned !== undefined) plannedOverRef.current?.();
       });
     },
@@ -86,6 +89,8 @@ export function useListColumnWidth({
   return {
     /** Where the list splits, as a percentage of the row. */
     width,
+    /** The width (%) to open the column at from its rail. */
+    openPct: () => openPct.current,
     /** The column's content: sizes the column as it splits or the mode changes. */
     columnRef,
     /** A press or key on the divider: the layout change it makes is the user's. */
@@ -96,12 +101,16 @@ export function useListColumnWidth({
       if (!dragged.current || layout.list === undefined || !panel) return;
       dragged.current = false;
       saveListWidth(mode, panel);
+      if (!panel.isCollapsed()) openPct.current = loadListWidth(mode);
       onPlannedWidthOver?.();
     },
     /** Back to the mode's default, kept as the user's choice. */
     reset: () => {
       dragged.current = true;
       panelRef.current?.resize(`${LIST_DEFAULTS[mode]}%`);
+      // A squeezed column can't take it: the claim would pass to whatever
+      // moves the column next. (The library reports the change within the call.)
+      dragged.current = false;
     },
   };
 }

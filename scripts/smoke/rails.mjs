@@ -130,6 +130,7 @@ export async function railChecks({ send, inPage, check }) {
   `);
   try {
     for (const rail of RAILS) await checkRail(rail);
+    await foldedOnDivider();
     await throughOverview();
     await run(restoreLayout);
     await expandedThroughOverview();
@@ -192,6 +193,42 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.end - seen.open) <= 2,
       `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
+  }
+
+  /**
+   * The list column's divider sets its remembered fold: a drag to the rail
+   * folds it, a double click opens it at the default width and unfolds it.
+   */
+  async function foldedOnDivider() {
+    if (!(await openFile())) return;
+    const seen = await run(`
+      const { useListFold } = window.__dashSmoke;
+      const state = () => ({
+        list: width('list'),
+        folded: useListFold.getState().listFolded,
+        stored: localStorage.getItem('dash:editor-tree-collapsed'),
+      });
+      await wait(1500);
+      await drag('list', width('list') + 40);
+      const dragged = state();
+      const sep = panel('list').previousElementSibling;
+      const r = sep.getBoundingClientRect();
+      const at = { ...o, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      sep.dispatchEvent(new MouseEvent('dblclick', { ...at, detail: 2 }));
+      await wait(1500);
+      return { dragged, doubled: state(), split: width('changes') };
+    `);
+    const said = JSON.stringify(seen);
+    check(
+      Math.abs(seen.dragged.list - 56) <= 1 && seen.dragged.folded && seen.dragged.stored === '1',
+      `rails (list column): dragged to its rail, it is remembered folded (${said})`,
+    );
+    check(
+      Math.abs(seen.doubled.list - seen.split * 0.3) <= 5 &&
+        !seen.doubled.folded &&
+        seen.doubled.stored === '0',
+      `rails (list column): a double click on its divider opens it at the default width, remembered open (${said})`,
     );
   }
 

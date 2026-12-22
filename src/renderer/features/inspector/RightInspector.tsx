@@ -1,4 +1,11 @@
-import { Suspense, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import {
+  Suspense,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { useShallow } from 'zustand/react/shallow';
 import { Info, X } from 'lucide-react';
@@ -63,6 +70,7 @@ import {
   type SidebarView,
   type TabView,
 } from './sidebarViews';
+import { listOpening } from './inspectorWidths';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
 import { VIEW_FILES_SCOPE, viewHandlers } from './commands';
@@ -237,15 +245,6 @@ export function RightInspector({
   const agentPane = useTaskSidebar((s) => s.agentPane);
   const search = useTaskSidebar((s) => s.search);
   const include = useTaskSidebar((s) => s.include);
-  // Expanded, the list column folds to the collapsed sidebar's rail, never to
-  // nothing, so a click on it always brings the column back.
-  const {
-    held: treeHeld,
-    railed: treeRailed,
-    onSettled: onTreeSettled,
-    ...treePanel
-  } = useTreePanel(RAIL_PX);
-
   const nav = useSidebarNavigation({
     task,
     ws,
@@ -295,7 +294,7 @@ export function RightInspector({
     scope === 'changed' &&
     files.length > 0 && <CommitBar cwd={task.path} run={run} />;
 
-  const listPanelRef = treePanel.panelRef;
+  const listPanelRef = useRef<PanelImperativeHandle>(null);
   const listColumn = useListColumnWidth({
     split,
     plannedPct: plannedListPct ?? undefined,
@@ -308,6 +307,30 @@ export function RightInspector({
   // never goes narrower than they and the row's chrome need.
   const [tabsMinPx, setTabsMinPx] = useState<number>();
   const listMinPx = tabsMinPx === undefined ? undefined : viewRowMinPx(tabsMinPx);
+  // Review mode's header and rows need room for their counts and actions beside
+  // their text (the tree and commits do with less), and the view tabs need
+  // theirs in full.
+  const listLeastPx = Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0);
+  // Review mode's wider default needs more room.
+  const listMostPct = reviewing ? 60 : 50;
+  // Expanded, the list column folds to the collapsed sidebar's rail, never to
+  // nothing, so a click on it always brings the column back.
+  const {
+    held: treeHeld,
+    railed: treeRailed,
+    onSettled: onTreeSettled,
+    ...treePanel
+  } = useTreePanel({
+    panelRef: listPanelRef,
+    collapsedSize: RAIL_PX,
+    opening: (groupPx, foldedFromPct) =>
+      listOpening({
+        openPct: foldedFromPct ?? listColumn.openPct(),
+        leastPx: listLeastPx,
+        mostPct: listMostPct,
+        groupPx,
+      }),
+  });
   const onTabsMeasured = (px: number) => {
     setTabsMinPx(px);
     onTabsMinWidth?.(px);
@@ -700,7 +723,10 @@ export function RightInspector({
                   // Back to the mode's default, open, kept as the user's choice.
                   onDoubleClick={() => {
                     listColumn.reset();
-                    useListFold.getState().setListFolded(false);
+                    // One with no room to open stays on its rail, its fold as it was.
+                    if (listPanelRef.current?.isCollapsed() === false) {
+                      useListFold.getState().setListFolded(false);
+                    }
                   }}
                 />
                 <ResizablePanel
@@ -708,12 +734,8 @@ export function RightInspector({
                   // Where it splits (`listColumn.width`); the divider's double click
                   // goes back to the mode's default.
                   defaultSize={`${listColumn.width}%`}
-                  // Review mode's header and rows need room for their counts and
-                  // actions beside their text (the tree and commits do with less),
-                  // and the view tabs need theirs in full.
-                  minSize={Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0) || '15%'}
-                  // Review mode's wider default needs more room.
-                  maxSize={reviewing ? '60%' : '50%'}
+                  minSize={listLeastPx || '15%'}
+                  maxSize={`${listMostPct}%`}
                   {...treePanel}
                 >
                   {/* Folded, the rail; the column (its terminals too) stays

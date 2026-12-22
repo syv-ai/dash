@@ -87,6 +87,26 @@ export function loadListWidth(mode: ListMode): number {
   return listWidthFrom(mode, readStored());
 }
 
+/**
+ * How the list column opens from its rail in a split `groupPx` wide: at `pct`,
+ * its known width, never under its least; `fits`, whether its widest share
+ * (`mostPct`) has room for that least.
+ */
+export function listOpening({
+  openPct,
+  leastPx,
+  mostPct,
+  groupPx,
+}: {
+  openPct: number;
+  leastPx: number;
+  mostPct: number;
+  groupPx: number;
+}): { pct: number; fits: boolean } {
+  const leastPct = (leastPx / groupPx) * 100;
+  return { pct: Math.min(mostPct, Math.max(openPct, leastPct)), fits: leastPct <= mostPct };
+}
+
 /** The list column's panel as the store reads it (`PanelImperativeHandle`). */
 export interface ListPanel {
   isCollapsed(): boolean;

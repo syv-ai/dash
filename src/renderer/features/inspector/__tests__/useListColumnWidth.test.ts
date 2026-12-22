@@ -84,10 +84,10 @@ const release = () => {
 };
 
 /** The list column's panel: the widths it was resized to. */
-function listPanel() {
+function listPanel(collapsed = false) {
   const resizes: string[] = [];
   const handle = {
-    isCollapsed: () => false,
+    isCollapsed: () => collapsed,
     resize: (size: string) => void resizes.push(size),
     getSize: () => ({ asPercentage: parseFloat(resizes.at(-1) ?? '0'), inPixels: 0 }),
   } as unknown as PanelImperativeHandle;
@@ -95,8 +95,8 @@ function listPanel() {
 }
 
 /** A task's sidebar split beside its editor: the column mounts, and its frame runs. */
-async function splitColumn(mode: Mode = 'normal') {
-  const panel = listPanel();
+async function splitColumn(mode: Mode = 'normal', collapsed = false) {
+  const panel = listPanel(collapsed);
   const column = hooks.mount(useListColumnWidth);
   const props = () => ({
     split: true,
@@ -124,6 +124,7 @@ async function splitColumn(mode: Mode = 'normal') {
     },
     rerender: () => (rendered = column.render(props())),
     width: () => rendered.width,
+    rendered: () => rendered,
   };
 }
 
@@ -174,5 +175,27 @@ describe('a planned list share', () => {
     await splitColumn();
     const next = await splitColumn();
     expect(next.panel.resizes).toEqual(['40%']);
+  });
+});
+
+describe('a column on its rail', () => {
+  it("opens at the planned share it split at, else the mode's own", async () => {
+    planned = 22;
+    const column = await splitColumn('normal', true);
+    expect(column.panel.resizes).toEqual([]);
+    expect(column.rendered().openPct()).toBe(22);
+    column.rerender();
+    await column.enter('review');
+    expect(column.rendered().openPct()).toBe(55);
+  });
+
+  it("a reset it has no room to take claims no later change as the person's", async () => {
+    const column = await splitColumn('normal', true);
+    column.rendered().reset();
+    // Opened since, by the split.
+    column.panel.ref.current.isCollapsed = () => false;
+    column.panel.ref.current.resize('50%');
+    column.rendered().onLayoutChanged({ main: 50, list: 50 });
+    expect(JSON.parse(storage.get('dash:inspector-widths')!).list).toBe(40);
   });
 });

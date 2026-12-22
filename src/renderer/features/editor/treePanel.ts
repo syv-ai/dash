@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { clock, createWatch, onSelect, useWatch, type Unsubscribe } from '@renderer/platform';
 import { heldAcrossRail, type Held } from '@renderer/lib';
 import {
@@ -24,8 +24,29 @@ import { useListFold } from './listFoldStore';
  *
  * Only the person's drag of the divider writes the fold from here (`settled`).
  * The panel's own reports say where it rests, not who moved it there: a
- * squeeze by the shell's motion and a mount cross the rail too.
+ * squeeze by the shell's motion and a mount cross the rail too. A fold asked
+ * for holds: a column the split opens under it folds again.
  */
+
+/** How the column opens in the split as it is now. */
+export interface TreeOpening {
+  /** Its width there, a share (%) of the split. */
+  pct: number;
+  /** The split has room for its least width. */
+  fits: boolean;
+}
+
+/** What a tree panel is made for. */
+interface TreePanelHost {
+  panelRef: { current: PanelImperativeHandle | null };
+  /** The rail's width (px). */
+  collapsedSize: number;
+  /** How the column opens in a split `groupPx` wide, by the widths Dash knows:
+   *  the library has none for a panel it mounted on its rail or snapped
+   *  there, and its `expand()` then opens at the least. `foldedFromPct`: the
+   *  share it had when the flag folded it in this split, null if it didn't. */
+  opening(groupPx: number, foldedFromPct: number | null): TreeOpening;
+}
 
 export interface TreePanelShown {
   /** The panel eases its size changes (the toggle drove it). */
@@ -38,7 +59,6 @@ export interface TreePanelShown {
 
 export interface TreePanel {
   readonly id: number;
-  readonly panelRef: { current: PanelImperativeHandle | null };
   readonly shown: Signal<TreePanelShown>;
   /** The panel crossed to (`folded`) or from its rail, or mounted there. */
   cross(folded: boolean, report: PanelReport): void;
@@ -54,9 +74,11 @@ export interface TreePanel {
 
 let nextId = 0;
 
-/** A tree panel whose rail is `collapsedSize` px, starting folded or not. */
-export function createTreePanel(collapsedSize: number, folded: boolean): TreePanel {
-  const panelRef: TreePanel['panelRef'] = { current: null };
+/** A tree panel in its host, starting folded or not. */
+export function createTreePanel(
+  { panelRef, collapsedSize, opening }: TreePanelHost,
+  folded: boolean,
+): TreePanel {
   const shown = createSignal<TreePanelShown>({ animate: false, held: null, folded });
   // A patch that changes nothing keeps the value, so its readers don't
   // render again.
@@ -68,9 +90,8 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
   };
   // The open width (px) and the split's (px), as the panel last reported them.
   const extent = { openPx: 0, groupPx: 0 };
-  // Whether the panel was on its rail when the layout last settled. The library
-  // settles nothing during a drag, so at its end this is from before it.
-  let settledFolded = folded;
+  // The share (%) the column had as the flag folded it, to open at again.
+  let foldedFromPct: number | null = null;
   let stopEase: Unsubscribe = () => {};
   let stopHold: Unsubscribe = () => {};
   let following = false;
@@ -87,6 +108,11 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
     if (panel && !moving) useListFold.getState().setListRailed(panel.isCollapsed());
   };
 
+  /** How a panel on its rail opens; the split's width is by its layout, as
+   *  the panel reports no size while the rail's stays the same. */
+  const openingOf = (panel: PanelImperativeHandle): TreeOpening =>
+    opening((collapsedSize * 100) / panel.getSize().asPercentage, foldedFromPct);
+
   /** Ease the panel to `collapsed`, if it isn't there already. */
   const drive = (collapsed: boolean) => {
     stopEase();
@@ -101,8 +127,15 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
     // Let the ease attribute land before the size changes.
     const frame = requestAnimationFrame(() => {
       moving = false;
-      if (collapsed) panel.collapse();
-      else panel.expand();
+      // Unmounted since, with its split.
+      if (panelRef.current !== panel) return;
+      if (collapsed) {
+        foldedFromPct = panel.getSize().asPercentage;
+        panel.collapse();
+      } else {
+        panel.resize(`${openingOf(panel).pct}%`);
+        foldedFromPct = null;
+      }
       // A split too narrow for the column leaves it on its rail.
       noteRail();
     });
@@ -114,18 +147,37 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
     };
   };
 
-  /** The panel to the fold asked for, whatever moved it since. */
+  /** The mounted panel to the fold asked for, at once: it lands with its
+   *  split. One with no room to open in is left on its rail. */
   const lineUp = () => {
-    const { listFolded, setListRailed } = useListFold.getState();
-    setListRailed(listFolded);
-    drive(listFolded);
+    const { listFolded } = useListFold.getState();
+    const panel = panelRef.current;
+    stopEase();
+    patch({ animate: false });
+    foldedFromPct = null;
+    if (listFolded) panel?.collapse();
+    else if (panel?.isCollapsed()) {
+      const { pct, fits } = openingOf(panel);
+      if (fits) panel.resize(`${pct}%`);
+    }
+    noteRail();
   };
+
+  /** Fold a column the split opened under the fold asked for. A microtask
+   *  later: the library reports a mount's layout from the effect that makes it,
+   *  before the panel can move. */
+  const holdFold = () =>
+    queueMicrotask(() => {
+      const panel = panelRef.current;
+      if (moving || !panel || panel.isCollapsed() || !useListFold.getState().listFolded) return;
+      panel.collapse();
+      noteRail();
+    });
 
   const id = ++nextId;
   return {
     id,
     toJSON: () => id,
-    panelRef,
     shown,
     cross(next, { mount }) {
       noteRail();
@@ -154,10 +206,10 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
     settled({ isUserInteraction }) {
       const panel = panelRef.current;
       if (!panel) return;
-      const now = panel.isCollapsed();
-      // A press that moved nothing settles too, and made no fold.
-      if (isUserInteraction && now !== settledFolded) useListFold.getState().setListFolded(now);
-      settledFolded = now;
+      if (isUserInteraction) {
+        foldedFromPct = null;
+        useListFold.getState().setListFolded(panel.isCollapsed());
+      } else holdFold();
     },
     resized(size) {
       if (size.asPercentage > 0) extent.groupPx = (size.inPixels * 100) / size.asPercentage;
@@ -169,13 +221,18 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
       // flag was; line it up.
       if (panelRef.current && panelRef.current !== attached) {
         attached = panelRef.current;
-        settledFolded = attached.isCollapsed();
         if (following) lineUp();
       }
     },
     follow() {
       following = true;
-      lineUp();
+      if (panelRef.current && panelRef.current === attached) lineUp();
+      else {
+        // It lines up with its first size; till then, where it was is another
+        // split's.
+        const { listFolded, setListRailed } = useListFold.getState();
+        setListRailed(listFolded);
+      }
       const off = onSelect(useListFold, (s) => s.listRailed, drive);
       return () => {
         following = false;
@@ -198,10 +255,17 @@ export const treePanelFollows = createWatch<TreePanel>({
  *  and kept in step with the remembered fold. `held`: its content's hold
  *  while it crosses to or from the rail (`ui/HeldFrame`). `onSettled`: for the
  *  split's `onLayoutChanged`. */
-export function useTreePanel(collapsedSize: number) {
+export function useTreePanel({ panelRef, collapsedSize, opening }: TreePanelHost) {
+  const latestOpening = useRef(opening);
+  latestOpening.current = opening;
   // At mount the panel takes the flag without easing; after, the flag eases
   // it there, while mounted.
-  const [tree] = useState(() => createTreePanel(collapsedSize, useListFold.getState().listFolded));
+  const [tree] = useState(() =>
+    createTreePanel(
+      { panelRef, collapsedSize, opening: (...at) => latestOpening.current(...at) },
+      useListFold.getState().listFolded,
+    ),
+  );
   const [startFolded] = useState(() => tree.shown.get().folded);
   useWatch(treePanelFollows, tree);
   const { animate, held, folded } = useSignal(tree.shown);
@@ -211,7 +275,7 @@ export function useTreePanel(collapsedSize: number) {
     onSettled: tree.settled,
     // Its rail shows once it has folded and until it unfolds.
     railed: folded && !held,
-    panelRef: tree.panelRef,
+    panelRef,
     animate,
     collapsible: true,
     collapsedSize,
