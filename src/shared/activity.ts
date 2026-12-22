@@ -4,6 +4,11 @@ import type { SessionPermissionMode } from './types';
  *  machine restart); attaching resumes it. */
 export type ActivityState = 'busy' | 'idle' | 'waiting' | 'error' | 'stopped';
 
+/** Whether a task in this state isn't done: it works, or waits on the person to go on. */
+export function isActive(state: ActivityState): boolean {
+  return state === 'busy' || state === 'waiting';
+}
+
 /** Human-readable label for the current tool, derived from PreToolUse hook data. */
 export interface ToolActivity {
   /** Raw tool name from Claude Code (e.g. "Bash", "Edit", "Grep", "Agent"). */
