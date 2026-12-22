@@ -33,6 +33,22 @@ describe('searchState', () => {
     });
   });
 
+  it('is busy from the first render of a new query, before its fetch begins, keeping the earlier answer', () => {
+    const search = createResource<string, string>({
+      name: 'search',
+      key: (query) => query,
+      fetch: () => new Promise(() => {}),
+    });
+    const first = (previous?: { id: string; data: string }) =>
+      searchState(shown(search.get('needle'), 'needle', previous), true, false);
+    expect(first()).toMatchObject({ data: undefined, busy: true });
+    expect(first({ id: 'need', data: 'old' })).toMatchObject({
+      data: 'old',
+      placeholder: true,
+      busy: true,
+    });
+  });
+
   it('shows nothing while no search is asked', () => {
     expect(searchState(read({ data: 'x' }), false, true)).toEqual({
       data: undefined,

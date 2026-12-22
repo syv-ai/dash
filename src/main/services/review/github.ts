@@ -718,7 +718,7 @@ export function makeGithubProvider(
     },
 
     async head(ctx, number) {
-      const data = await gql(ctx.cwd, HEAD_QUERY, repoVars(number));
+      const data = await ghRead(ctx, () => gql(ctx.cwd, HEAD_QUERY, repoVars(number)));
       const head = str(pick(data, 'repository', 'pullRequest', 'headRefOid'));
       if (!head) throw new Error(`PR #${number} not found`);
       return head;
@@ -728,7 +728,7 @@ export function makeGithubProvider(
       // Page through: a PR can have more threads than one page holds.
       for (let after = ''; ; ) {
         const vars = { ...repoVars(number), ...(after ? { after } : {}) };
-        const data = await gql(ctx.cwd, THREAD_IDS_QUERY, vars);
+        const data = await ghRead(ctx, () => gql(ctx.cwd, THREAD_IDS_QUERY, vars));
         const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
         if (!pr) throw new Error(`PR #${number} not found`);
         const thread = nodes(pr.reviewThreads).find((t) => threadMatches(t, ref));

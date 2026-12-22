@@ -100,7 +100,8 @@ export function searchState<T>(
   waiting: boolean,
 ): SearchState<T> {
   if (!asked) return { data: undefined, placeholder: false, busy: waiting, error: undefined };
-  const running = read.status === 'loading' || read.placeholder;
+  // `idle`: asked in this render, its fetch begun once the component has subscribed.
+  const running = read.status === 'idle' || read.status === 'loading' || read.placeholder;
   return {
     data: read.data,
     placeholder: read.data !== undefined && (waiting || read.placeholder),

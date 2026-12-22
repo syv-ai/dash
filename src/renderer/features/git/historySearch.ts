@@ -108,6 +108,24 @@ export function describeHistorySearch(outcome: HistorySearchOutcome): string | u
   }
 }
 
+/** What History's list ends with under a search: why it failed, or the line that
+ *  says it gave up or found nothing (`listed`: any row shows, the PR's included). */
+export function historySearchNote(
+  outcome: HistorySearchOutcome,
+  listed: boolean,
+): { failed: SearchFailure | null; empty: string | false } {
+  switch (outcome.kind) {
+    case 'failed':
+      return { failed: outcome.failure, empty: false };
+    case 'stopped':
+      return { failed: null, empty: 'Search of changes stopped: too slow' };
+    case 'searching':
+      return { failed: null, empty: false };
+    case 'listed':
+      return { failed: null, empty: !listed && 'No commits match' };
+  }
+}
+
 /** Why a commit is listed, where its row doesn't show it: null when its subject holds the query. */
 export function matchReason(
   commit: CommitSummary & { matched?: readonly CommitMatch[] },

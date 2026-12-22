@@ -11,8 +11,8 @@ export interface SearchFailure {
 
 /**
  * The line a search's list ends with: why the search failed (what is listed
- * is then only what was found without it), else `empty` when nothing is
- * listed. A failed search never reads as no matches.
+ * is then only what was found without it), else `empty`. A failed search
+ * never reads as no matches.
  */
 export function SearchNote({
   failed,
@@ -20,7 +20,7 @@ export function SearchNote({
   className,
 }: {
   failed: SearchFailure | null;
-  /** What to say when nothing is listed; false while something is. */
+  /** What to say of a search that didn't fail (nothing matched); false for nothing to say. */
   empty: string | false;
   /** Layout only. */
   className?: string;

@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Git:** A failed git action says why in git's own words, without the command line. Nothing to do.
 - **History:** A search that failed or gave up no longer shows a commit count. Nothing to do.
 - **Errors:** Error messages and toasts keep git's line breaks. Nothing to do.
+- **Errors:** A failed update check or GitHub PR load says why in one line. Nothing to do.

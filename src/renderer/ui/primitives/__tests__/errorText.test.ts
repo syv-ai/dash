@@ -15,10 +15,12 @@ describe('ErrorText', () => {
     );
   });
 
-  it('keeps the line breaks of what it says, as a caution does', () => {
+  it('keeps the line breaks of what it says, its lines starting beside the mark, as a caution does', () => {
     for (const Text of [ErrorText, CautionText]) {
       const element = createElement(Text, { children: 'error: one\nfatal: two' });
-      expect(wrapping(element, 'error: one\nfatal: two').classes).toContain('whitespace-pre-line');
+      const { classes } = wrapping(element, 'error: one\nfatal: two');
+      expect(classes).toContain('whitespace-pre-line');
+      expect(classes).toContain('text-left');
     }
   });
 });

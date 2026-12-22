@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CommitSummary } from '@renderer/features/editor';
 import type { CommitSearchHit } from '@shared/search';
-import { describeHistorySearch, historySearch, matchReason } from '../historySearch';
+import {
+  describeHistorySearch,
+  historySearch,
+  historySearchNote,
+  matchReason,
+} from '../historySearch';
 
 const commit = (hash: string, authorDate: number, more: Partial<CommitSummary> = {}) => ({
   hash,
@@ -134,6 +139,29 @@ describe('how a history search stands', () => {
     const stopped = outcome('parser', { log: answer([]), changes: gaveUp });
     expect(stopped).toEqual({ kind: 'stopped' });
     expect(describeHistorySearch(stopped)).toBeUndefined();
+  });
+});
+
+describe('historySearchNote', () => {
+  const said = (outcome: Parameters<typeof historySearchNote>[0], listed = false) =>
+    historySearchNote(outcome, listed);
+
+  it('says nothing matched only once every search has answered and nothing is listed', () => {
+    expect(said({ kind: 'listed', count: 0 }).empty).toBe('No commits match');
+    expect(said({ kind: 'listed', count: 0 }, true).empty).toBe(false);
+    expect(said({ kind: 'searching', what: 'commits' }).empty).toBe(false);
+    expect(said({ kind: 'searching', what: 'changes' }).empty).toBe(false);
+  });
+
+  it('says a search gave up or failed whatever is listed, never that nothing matched', () => {
+    const failure = { what: 'commits', message: 'offline' };
+    for (const listed of [true, false]) {
+      expect(said({ kind: 'stopped' }, listed)).toEqual({
+        failed: null,
+        empty: 'Search of changes stopped: too slow',
+      });
+      expect(said({ kind: 'failed', failure }, listed)).toEqual({ failed: failure, empty: false });
+    }
   });
 });
 
