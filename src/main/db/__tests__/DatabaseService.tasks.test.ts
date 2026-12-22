@@ -285,7 +285,7 @@ describe('DatabaseService tasks: the supervisor job', () => {
 });
 
 describe('DatabaseService tasks: token stats', () => {
-  it('sums every task, archived ones too, and lists only the tasks never backfilled', () => {
+  it('sums every task, archived ones too, and lists each with when its transcripts were read', () => {
     const a = database.saveTask({ ...base, name: 'a', path: '/repo/a' });
     const b = database.saveTask({ ...base, name: 'b', path: '/repo/b' });
     expect(database.getGlobalTokenStats()).toEqual({
@@ -293,8 +293,9 @@ describe('DatabaseService tasks: token stats', () => {
       totalCostUsd: 0,
       taskCount: 2,
     });
-    database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 });
-    database.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 });
+    const readAt = new Date('2026-01-02T03:04:05.678Z');
+    database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
+    database.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 }, readAt);
     database.archiveTask(b.id);
     expect(database.getGlobalTokenStats()).toEqual({
       totalTokens: 120,
@@ -304,11 +305,14 @@ describe('DatabaseService tasks: token stats', () => {
     expect(database.getTask(a.id)).toMatchObject({
       totalTokens: 100,
       totalCostUsd: 1.5,
-      tokensBackfilledAt: expect.any(String),
+      tokensBackfilledAt: readAt.toISOString(),
     });
     const c = database.saveTask({ ...base, name: 'c', path: '/repo/c' });
-    expect(database.listTasksNeedingBackfill()).toEqual([
-      { id: c.id, path: '/repo/c', previousPath: null },
+    const read = { previousPath: null, tokensBackfilledAt: readAt.toISOString() };
+    expect(database.listTokenStatsReads()).toEqual([
+      { id: a.id, path: '/repo/a', ...read },
+      { id: b.id, path: '/repo/b', ...read },
+      { id: c.id, path: '/repo/c', previousPath: null, tokensBackfilledAt: null },
     ]);
   });
 });

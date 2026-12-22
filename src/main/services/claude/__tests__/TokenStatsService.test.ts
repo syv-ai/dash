@@ -18,7 +18,7 @@ vi.mock('@main/db', () => ({
     getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     updateTaskTokenStats: m.update,
-    listTasksNeedingBackfill: m.pending,
+    listTokenStatsReads: m.pending,
   },
 }));
 vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
@@ -66,7 +66,10 @@ describe('after disposeClaude (quit)', () => {
   it('the task being read is not written, and the next pending one is never read', async () => {
     const { tokenStatsService, disposeClaude } = await load();
     const first = deferred<{ inputTokens: number }>();
-    m.pending.mockReturnValue([{ id: 't1' }, { id: 't2' }]);
+    m.pending.mockReturnValue([
+      { id: 't1', tokensBackfilledAt: null },
+      { id: 't2', tokensBackfilledAt: null },
+    ]);
     m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue({ inputTokens: 2 });
 
     const backfill = tokenStatsService.backfillPending();
@@ -95,7 +98,7 @@ describe('after disposeClaude (quit)', () => {
 
   it('a quit during boot leaves the backfill unstarted', async () => {
     const { tokenStatsService, disposeClaude } = await load();
-    m.pending.mockReturnValue([{ id: 't1' }]);
+    m.pending.mockReturnValue([{ id: 't1', tokensBackfilledAt: null }]);
 
     disposeClaude();
     await tokenStatsService.backfillPending();

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
-import * as path from 'path';
 import { parseJsonlLine } from './jsonlParser';
 import { computeCostUsd } from './claudePricing';
+import { sessionTranscriptsIn } from './taskTranscripts';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -72,33 +72,18 @@ export class TokenStatsAggregator {
   ): Promise<TaskTokenStats> {
     const tallies: Tally[] = [];
     for (const projectDir of new Set(dirs)) {
-      // Recursive: subagent and workflow transcripts are written to
-      // <sessionId>/subagents/**/agent-*.jsonl, not next to the session file.
-      let entries: string[];
-      try {
-        entries = await fs.promises.readdir(projectDir, { recursive: true });
-      } catch {
-        continue;
-      }
-
       const known = this.folders.get(projectDir) ?? new Map<string, Tally>();
-      const seen = new Map<string, Tally>();
-      for (const entry of entries) {
-        if (!entry.endsWith('.jsonl')) continue;
-        const full = path.join(projectDir, entry);
-        if (!sessions.has(transcriptSession(entry))) {
-          // Not this task's: not counted, but its tally is kept for its own.
-          const other = known.get(full);
-          if (other) seen.set(full, other);
+      for (const file of await sessionTranscriptsIn(projectDir, sessions)) {
+        const tally = await this.read(file, known.get(file));
+        if (!tally) {
+          known.delete(file);
           continue;
         }
-        const tally = await this.read(full, known.get(full));
-        if (!tally) continue;
-        seen.set(full, tally);
+        known.set(file, tally);
         tallies.push(tally);
       }
       this.folders.delete(projectDir);
-      this.folders.set(projectDir, seen);
+      if (known.size > 0) this.folders.set(projectDir, known);
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
     }
 
@@ -188,15 +173,6 @@ export class TokenStatsAggregator {
     const version = parseClaudeVersion(msg.version)?.join('.') ?? 'unknown';
     reportFindings('transcript', checkTranscriptUsage(msg.usage, msg.model), version);
   }
-}
-
-/**
- * The session a transcript belongs to, from its path in the transcript dir:
- * `<session>.jsonl`, or a subagent's under `<session>/subagents/`.
- */
-function transcriptSession(entry: string): string {
-  const first = entry.split(/[\\/]/)[0]!;
-  return first.endsWith('.jsonl') ? first.slice(0, -'.jsonl'.length) : first;
 }
 
 /** Whether the file still holds, at its start and just before `offset`, the bytes the tally read there. */

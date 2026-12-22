@@ -168,6 +168,12 @@ interface OpenDatabase {
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
 
+/** Where a task's transcripts are, and when the read behind its token total started. */
+export type TokenStatsRead = Pick<
+  typeof tasks.$inferSelect,
+  'id' | 'path' | 'previousPath' | 'tokensBackfilledAt'
+>;
+
 /**
  * The app's SQLite database: projects, tasks, their ports and sessions, and
  * the env vars a session start found unreadable, which only this run knows.
@@ -774,13 +780,18 @@ export class DatabaseService {
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  updateTaskTokenStats(id: string, stats: { totalTokens: number; totalCostUsd: number }): void {
+  /** `readAt`: when the read of the transcripts behind `stats` started. */
+  updateTaskTokenStats(
+    id: string,
+    stats: { totalTokens: number; totalCostUsd: number },
+    readAt: Date,
+  ): void {
     const db = this.db();
     db.update(tasks)
       .set({
         totalTokens: stats.totalTokens,
         totalCostUsd: stats.totalCostUsd,
-        tokensBackfilledAt: new Date().toISOString(),
+        tokensBackfilledAt: readAt.toISOString(),
       })
       .where(eq(tasks.id, id))
       .run();
@@ -803,16 +814,16 @@ export class DatabaseService {
     };
   }
 
-  listTasksNeedingBackfill(): Array<{
-    id: string;
-    path: string;
-    previousPath: string | null;
-  }> {
-    const db = this.db();
-    return db
-      .select({ id: tasks.id, path: tasks.path, previousPath: tasks.previousPath })
+  /** Every task, archived ones too, with when its token total was last read. */
+  listTokenStatsReads(): TokenStatsRead[] {
+    return this.db()
+      .select({
+        id: tasks.id,
+        path: tasks.path,
+        previousPath: tasks.previousPath,
+        tokensBackfilledAt: tasks.tokensBackfilledAt,
+      })
       .from(tasks)
-      .where(isNull(tasks.tokensBackfilledAt))
       .all();
   }
 

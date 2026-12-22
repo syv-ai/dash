@@ -31,6 +31,26 @@ export function taskTranscriptDirs(
   return [...new Set(dirs)];
 }
 
+/**
+ * Every transcript `sessions` may have in `dir` (one of taskTranscriptDirs):
+ * each session's own, there or not, and its subagents' and workflows', written
+ * to `<session id>/subagents/**`. Only the sessions' own folders are listed: a
+ * dir can hold other tasks' sessions and the person's own.
+ */
+export async function sessionTranscriptsIn(
+  dir: string,
+  sessions: Iterable<string>,
+): Promise<string[]> {
+  const files: string[] = [];
+  for (const sessionId of sessions) {
+    files.push(path.join(dir, `${sessionId}.jsonl`));
+    const own = path.join(dir, sessionId);
+    const nested = await fs.promises.readdir(own, { recursive: true }).catch(() => []);
+    for (const entry of nested) if (entry.endsWith('.jsonl')) files.push(path.join(own, entry));
+  }
+  return files;
+}
+
 /** Where `sessionId`'s transcript may be, one file per dir, in `dirs`' order. */
 function transcriptFiles(dirs: readonly string[], sessionId: string): string[] {
   return dirs.map((dir) => path.join(dir, `${sessionId}.jsonl`));
