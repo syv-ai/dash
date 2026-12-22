@@ -1331,12 +1331,13 @@ describe('a task switch', () => {
   describe('to a task whose view row needs a wider task sidebar', () => {
     const NEED_PX = 366;
     /** The need measured, and the library fitting the shell to it: the task
-     *  sidebar up to its least, the app sidebar down by as much. */
-    const needMore = async () => {
+     *  sidebar up to its least, the app sidebar down by as much or `folded`. */
+    const needMore = async ({ folded = false } = {}) => {
       const before = px(inspector.pct);
       layout.actions.setInspectorTabsPx(NEED_PX - viewRowMinPx(0));
       inspector.pct = pctOf(NEED_PX);
       if (!left.collapsed) left.pct -= pctOf(NEED_PX - before);
+      if (folded) left.collapsed = true;
       reportShell(asked);
       await Promise.resolve();
     };
@@ -1348,6 +1349,15 @@ describe('a task switch', () => {
       await needMore();
       expect(px(left.pct)).toBeCloseTo(300, 1);
       expect(px(inspector.pct)).toBeCloseTo(NEED_PX, 1);
+    });
+
+    it('an app sidebar the library folds to make the room is back at its width', async () => {
+      mount();
+      await settle();
+      dragLeft(300);
+      await needMore({ folded: true });
+      expect(left.collapsed).toBe(false);
+      expect(px(left.pct)).toBeCloseTo(300, 1);
     });
 
     it('an app sidebar on its rail stays there', async () => {

@@ -675,8 +675,10 @@ export function createLayout() {
      *  the shell out for it, in one queued before. */
     setInspectorTabsPx(px: number) {
       if (px === get().inspectorTabsPx) return;
+      // Read first: making the room, the library may fold the app sidebar.
+      const collapsed = leftCollapsedBeforeSet ?? sidebarPanel.current?.isCollapsed() ?? null;
       set({ inspectorTabsPx: px });
-      queueMicrotask(() => keepLeftAcrossSet(null));
+      queueMicrotask(() => keepLeftAcrossSet(collapsed));
     },
     /** The list column took the landing's share, or the person set another. */
     releaseLandedList,
