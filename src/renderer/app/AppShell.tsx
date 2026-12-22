@@ -13,6 +13,7 @@ import { ToastHost } from './hosts/ToastHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
 import { SettingsHost } from './hosts/SettingsHost';
 import { ShortcutHintsHost } from './hosts/ShortcutHintsHost';
+import { LEFT_SIDEBAR_DEFAULT_PCT } from '@renderer/features/sidebar';
 import { LeftSidebar, TaskSwitcherOverlay } from '@renderer/features/sidebar/views';
 import { GoToHost, PaletteHost } from '@renderer/features/palette/views';
 import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
@@ -97,13 +98,14 @@ export function App() {
         autoSaveId="shell"
         groupRef={refs.shellGroup}
         storage={storage.byName}
+        onLayoutChanged={actions.shellLayoutChanged}
         panelIds={activeTaskId ? SHELL_PANELS_TASK : SHELL_PANELS}
       >
         <ResizablePanel
           id="sidebar"
           panelRef={refs.sidebarPanel}
           animate={sidebarAnimating}
-          defaultSize={startedCollapsed.sidebar ? RAIL_PX : '18%'}
+          defaultSize={startedCollapsed.sidebar ? RAIL_PX : `${LEFT_SIDEBAR_DEFAULT_PCT}%`}
           minSize={sidebarMinPx}
           maxSize={`${LEFT_SIDEBAR_MAX_PCT}%`}
           collapsible

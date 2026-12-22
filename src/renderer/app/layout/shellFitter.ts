@@ -6,26 +6,21 @@ type Side = 'left' | 'inspector';
 
 /** What the window's width took, kept across runs: a quit while narrow
  *  relaunches wide with the sidebars given back, not left on their rails as
- *  if the person had put them there. `leftOpenPx`: where the app sidebar comes back. */
+ *  if the person had put them there. */
 interface Taken {
   left: boolean;
   inspector: boolean;
-  leftOpenPx: number;
 }
 
-const NOTHING_TAKEN: Taken = { left: false, inspector: false, leftOpenPx: 0 };
+const NOTHING_TAKEN: Taken = { left: false, inspector: false };
 
 const TAKEN: StorageKey<Taken> = {
   name: 'dash:shell-taken',
   decode: (raw) => {
     const saved: unknown = raw === null ? null : JSON.parse(raw);
     if (!saved || typeof saved !== 'object') return NOTHING_TAKEN;
-    const { left, inspector, leftOpenPx } = saved as Partial<Taken>;
-    return {
-      left: left === true,
-      inspector: inspector === true,
-      leftOpenPx: typeof leftOpenPx === 'number' && leftOpenPx > 0 ? leftOpenPx : 0,
-    };
+    const { left, inspector } = saved as Partial<Taken>;
+    return { left: left === true, inspector: inspector === true };
   },
   encode: (value) => JSON.stringify(value),
 };
@@ -37,6 +32,8 @@ export interface ShellFitterDeps {
   inspector(): PanelImperativeHandle | null;
   /** The sidebars' least widths, px, in a shell `groupPx` wide. */
   mins(groupPx: number): { leftMinPx: number; inspectorMinPx: number };
+  /** Where the app sidebar comes back: its kept width, %. */
+  leftBackPct(): number;
   /** Where the task sidebar comes back: its mode's remembered width, %. */
   inspectorBackPct(): number;
   /** A planned motion or an ease owns the panels. */
@@ -71,13 +68,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
   let frame = 0;
 
   const keep = (next: Taken) => {
-    if (
-      next.left === taken.left &&
-      next.inspector === taken.inspector &&
-      next.leftOpenPx === taken.leftOpenPx
-    ) {
-      return;
-    }
+    if (next.left === taken.left && next.inspector === taken.inspector) return;
     taken = next;
     storage.set(TAKEN, next);
   };
@@ -96,8 +87,6 @@ export function createShellFitter(deps: ShellFitterDeps) {
     // since: widening, its clamp snaps a rail open at its least.
     const leftOpen = !left.isCollapsed() && !leftTaken;
     const inspectorOpen = inspector ? !inspector.isCollapsed() && !taken.inspector : null;
-    const leftPx = left.getSize().inPixels;
-    const leftOpenPx = leftOpen && leftPx >= room.leftMinPx ? leftPx : taken.leftOpenPx;
     const next: ShellFit = fitShell(
       {
         open: { left: leftOpen, inspector: inspectorOpen },
@@ -106,9 +95,9 @@ export function createShellFitter(deps: ShellFitterDeps) {
       room,
     );
     leftGivenForNow = awaiting && taken.left && !next.taken.left;
-    keep({ ...next.taken, left: next.taken.left || leftGivenForNow, leftOpenPx });
+    keep({ ...next.taken, left: next.taken.left || leftGivenForNow });
     const want = shellWidths(next.open, room, {
-      left: leftOpen ? leftPx : leftOpenPx,
+      left: leftOpen ? left.getSize().inPixels : (deps.leftBackPct() / 100) * groupPx,
       inspector:
         inspector && inspectorOpen
           ? inspector.getSize().inPixels

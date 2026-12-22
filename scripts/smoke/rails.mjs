@@ -68,6 +68,16 @@ const PAGE_HELPERS = `
     at(x + dx).dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, clientX: x + dx, clientY: y }));
     await wait(1500);
   };
+  // The left sidebar's width in every frame while \`go\` runs and settles.
+  const frames = async (go) => {
+    const seen = new Set();
+    go();
+    for (let t = performance.now(); performance.now() - t < 1500; ) {
+      await frame();
+      seen.add(width('sidebar'));
+    }
+    return [...seen];
+  };
   const toggleLeft = () =>
     window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'b', code: 'KeyB', metaKey: true }));
   const clickOn = (selector) => () => document.querySelector(selector)?.click();
@@ -112,11 +122,12 @@ export async function railChecks({ send, inPage, check }) {
 
   // Narrow, the left sidebar shown: the walk may come with the editor open.
   await run(restoreLayout);
-  // What these checks change in storage besides the panels: the task
-  // sidebar's stored widths, and each panel set's saved layout, which the
-  // panel library reads as that set mounts.
+  // What these checks change in storage besides the panels: the sidebars'
+  // stored widths, and each panel set's saved layout, which the panel library
+  // reads as that set mounts.
   const STORED = [
     'dash:inspector-widths',
+    'dash:sidebar-width',
     'react-resizable-panels:shell:sidebar:main',
     'react-resizable-panels:shell:sidebar:main:changes',
   ];
@@ -132,6 +143,7 @@ export async function railChecks({ send, inPage, check }) {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
     await run(restoreLayout);
+    await widthThroughOverview();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
@@ -197,8 +209,8 @@ export async function railChecks({ send, inPage, check }) {
 
   /**
    * A task that opens with its editor shown, from the overview where the
-   * person opened the left sidebar: the sidebar stays open in every frame,
-   * the task sidebar stays at the width it landed at, and its stored narrow
+   * person opened and widened the left sidebar: it stays at that width in every
+   * frame, the task sidebar stays at the width it landed at, and its stored narrow
    * width is kept; closing its editor gives that width back.
    */
   async function expandedThroughOverview() {
@@ -215,6 +227,9 @@ export async function railChecks({ send, inPage, check }) {
       await wait(1500);
       if (railed('sidebar')) toggleLeft();
       await wait(1500);
+      // Wider than the task's own layout keeps it.
+      await drag('sidebar', 60);
+      const overview = width('sidebar');
       const narrowBefore = storedNarrow();
       const sidebar = new Set();
       const changes = new Set();
@@ -224,19 +239,23 @@ export async function railChecks({ send, inPage, check }) {
         sidebar.add(width('sidebar'));
         if (panel('changes')) changes.add(width('changes'));
       }
-      return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
+      return { overview, narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
     `);
     await run(restoreLayout);
-    // The restore closed the editor: back at the narrow width.
-    const after = await run(`return {
-      sidebar: width('sidebar'),
-      changes: width('changes'),
-      narrow: JSON.parse(localStorage.getItem('dash:inspector-widths') ?? '{}').narrow,
-    };`);
+    // The restore closed the editor: back at the narrow width. The left
+    // sidebar goes back by the width this check gave it.
+    const after = await run(`
+      await drag('sidebar', ${before.sidebar} - width('sidebar'));
+      return {
+        sidebar: width('sidebar'),
+        changes: width('changes'),
+        narrow: JSON.parse(localStorage.getItem('dash:inspector-widths') ?? '{}').narrow,
+      };
+    `);
     const said = JSON.stringify({ before, ...seen, after });
     check(
-      seen.sidebar.length > 0 && seen.sidebar.every((w) => w > 56 + 100),
-      `rails (overview): the left sidebar opened on the overview stays open on a task that opens expanded (${said})`,
+      seen.sidebar.length > 0 && seen.sidebar.every((w) => Math.abs(w - seen.overview) <= 2),
+      `rails (overview): the left sidebar widened on the overview keeps its width on a task that opens expanded (${said})`,
     );
     check(
       seen.changes.length > 0 && seen.changes.every((w) => Math.abs(w - seen.changes[0]) <= 2),
@@ -263,7 +282,7 @@ export async function railChecks({ send, inPage, check }) {
    * sidebar, and the task sidebar at the width it had once the task opens.
    */
   async function foldedByWidthThroughOverview() {
-    const before = await run(`return width('changes');`);
+    const before = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
     const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
     // Too narrow for either sidebar open (`narrowWindow`).
     const narrow = () =>
@@ -296,12 +315,67 @@ export async function railChecks({ send, inPage, check }) {
       `rails (overview): a narrow window puts the left sidebar and the task sidebar on their rails (${said})`,
     );
     check(
-      seen.widened > 56 + 100 && seen.onTask > 56 + 100,
-      `rails (overview): widened on the overview, the window gives back the left sidebar it took (${said})`,
+      Math.abs(seen.widened - before.sidebar) <= 2 && Math.abs(seen.onTask - before.sidebar) <= 2,
+      `rails (overview): widened on the overview, the window gives back the left sidebar it took, at its width (${said})`,
     );
     check(
-      Math.abs(seen.changes - before) <= 2,
+      Math.abs(seen.changes - before.changes) <= 2,
       `rails (overview): the task sidebar the window took is back at its width on the task opened from the overview (${said})`,
+    );
+  }
+
+  /**
+   * The left sidebar's one width: dragged on the task, the overview shows it,
+   * and dragged there, the task does, in every frame; dragged onto its rail on
+   * the task, ⌘B on the overview opens it at the width it had.
+   */
+  async function widthThroughOverview() {
+    const seen = await run(`
+      const { useProjects } = window.__dashSmoke;
+      const { activeProjectId, activeTaskId } = useProjects.getState();
+      const toOverview = () => useProjects.getState().setActiveTask(null);
+      const toTask = () => useProjects.getState().selectTask(activeProjectId, activeTaskId);
+      const before = width('sidebar');
+      await drag('sidebar', 60);
+      const onTask = width('sidebar');
+      const overview = await frames(toOverview);
+      await drag('sidebar', -30);
+      const onOverview = width('sidebar');
+      const task = await frames(toTask);
+      await drag('sidebar', -onOverview);
+      const shut = railed('sidebar');
+      const kept = () => localStorage.getItem('dash:sidebar-width');
+      const keptShut = kept();
+      const shutOverview = await frames(toOverview);
+      toggleLeft();
+      await wait(1500);
+      const reopened = width('sidebar');
+      const keptReopened = kept();
+      await frames(toTask);
+      await drag('sidebar', before - width('sidebar'));
+      return { before, onTask, overview, onOverview, task, shut, shutOverview, reopened, keptShut, keptReopened, after: width('sidebar') };
+    `);
+    const said = JSON.stringify(seen);
+    const all = (ws, at) => ws.length > 0 && ws.every((w) => Math.abs(w - at) <= 2);
+    check(
+      seen.onTask > seen.before + 30 && all(seen.overview, seen.onTask),
+      `rails (overview): the left sidebar dragged on the task has that width on the overview (${said})`,
+    );
+    check(
+      seen.onOverview < seen.onTask - 10 && all(seen.task, seen.onOverview),
+      `rails (overview): the left sidebar dragged on the overview has that width on the task (${said})`,
+    );
+    check(
+      seen.shut && all(seen.shutOverview, 56) && Math.abs(seen.reopened - seen.onOverview) <= 2,
+      `rails (overview): the left sidebar dragged onto its rail on the task opens on the overview at the width it had (${said})`,
+    );
+    check(
+      seen.keptShut !== null && seen.keptReopened === seen.keptShut,
+      `rails (overview): opening the left sidebar at its width leaves the kept width as it was (${said})`,
+    );
+    check(
+      Math.abs(seen.after - seen.before) <= 2,
+      `rails (overview): the width check leaves the left sidebar at the width it found (${said})`,
     );
   }
 
@@ -323,16 +397,6 @@ export async function railChecks({ send, inPage, check }) {
       const unsubscribe = useSettings.subscribe((s, prev) => {
         if (s.sidebarCollapsed !== prev.sidebarCollapsed) reacted.push(s.sidebarCollapsed);
       });
-      // The left sidebar's width in every frame while \`go\` runs and settles.
-      const frames = async (go) => {
-        const seen = new Set();
-        go();
-        for (let t = performance.now(); performance.now() - t < 1500; ) {
-          await frame();
-          seen.add(width('sidebar'));
-        }
-        return [...seen];
-      };
       const toOverview = () => useProjects.getState().setActiveTask(null);
       const toTask = () => useProjects.getState().selectTask(activeProjectId, task.id);
       await wait(1500);
@@ -364,6 +428,10 @@ export async function railChecks({ send, inPage, check }) {
     check(
       seen.openedOverview > 56 + 100 && openAll(seen.openedTask),
       `rails (overview): the left sidebar opened on the overview stays open on the task opened from it (${said})`,
+    );
+    check(
+      seen.openedTask.every((w) => Math.abs(w - seen.openedOverview) <= 2),
+      `rails (overview): the left sidebar keeps its width on the task opened from the overview (${said})`,
     );
     check(
       Math.abs(seen.openedChanges - seen.lentChanges) <= 2,
