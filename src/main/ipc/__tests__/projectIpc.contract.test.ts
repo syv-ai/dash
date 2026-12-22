@@ -72,10 +72,9 @@ describe('projectIpc contract', () => {
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-projsrc-')));
     for (const fn of [...Object.values(mocks), ...Object.values(sink)]) fn.mockReset();
     mocks.expandUserPath.mockImplementation((p: string) => p);
-    // promisify(execFile) on a plain fn resolves with the callback's single value.
     mocks.execFile.mockImplementation((...args: unknown[]) => {
-      const cb = args[args.length - 1] as (err: Error | null, out: object) => void;
-      cb(null, { stdout: '', stderr: '' });
+      const cb = args[args.length - 1] as (err: null, stdout: string, stderr: string) => void;
+      cb(null, '', '');
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -122,7 +121,7 @@ describe('projectIpc contract', () => {
     expect(mocks.execFile).toHaveBeenCalledWith(
       'git',
       ['clone', url, 'dest'],
-      { timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
+      expect.objectContaining({ cwd: tmp, timeout: 120_000 }),
       expect.any(Function),
     );
   });
@@ -132,8 +131,9 @@ describe('projectIpc contract', () => {
     mocks.buildSourceCommand.mockReturnValue({ command: ['git', 'clone', url, 'dest'] });
     const stderr = `Cloning into 'dest'...\nfatal: Authentication failed for '${url}/'\n`;
     mocks.execFile.mockImplementation((...args: unknown[]) => {
-      const cb = args[args.length - 1] as (err: Error) => void;
-      cb(Object.assign(new Error(`Command failed: git clone ${url} dest\n${stderr}`), { stderr }));
+      const cb = args[args.length - 1] as (err: Error, stdout: string, stderr: string) => void;
+      const message = `Command failed: git clone ${url} dest\n${stderr}`;
+      queueMicrotask(() => cb(Object.assign(new Error(message), { code: 128 }), '', stderr));
     });
     const answer = await invoke('project:clone', { url, parentDir: tmp });
     expect(answer).toEqual({

@@ -144,6 +144,15 @@ describe('remoteFailure', () => {
     expect(remoteFailure(new Error('git push failed (exit 1)'))).toBeNull();
   });
 
+  it('says something else stopped git, never a line it had printed', () => {
+    const stopped = failed('From github.com:o/r\nfatal: early EOF\n', { signal: 'SIGKILL' });
+    expect(RemoteError.of('Could not fetch from origin', stopped).message).toBe(
+      'Could not fetch from origin: Git was stopped (SIGKILL).',
+    );
+    const timedOut = failed('From github.com:o/r\n', { signal: 'SIGTERM', killed: true });
+    expect(remoteFailure(timedOut)?.kind).toBe('timeout');
+  });
+
   it('says git took too long, killed or timed out', () => {
     expect(
       remoteFailure(failed('', { killed: true }), { remote: 'https://github.com/o/r' }),

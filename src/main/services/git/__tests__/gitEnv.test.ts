@@ -1,0 +1,56 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { HookEvent } from '@shared/git';
+import { runGit } from '../gitCommand';
+import { streamGitCommit } from '../gitCommit';
+
+/** Real git, started by a Dash whose person set another language every way there is. */
+let repo: string;
+const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+
+beforeAll(() => {
+  repo = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-env-'));
+  git('init', '-q');
+  git('config', 'user.name', 't');
+  git('config', 'user.email', 't@t');
+  // What the system makes of the environment git hands on, whatever languages this git has.
+  git('config', 'alias.locale', '!locale; echo "LANGUAGE=$LANGUAGE"');
+  fs.writeFileSync(path.join(repo, 'blåbær.txt'), 'x\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'Tilføj blåbær');
+});
+beforeEach(() => {
+  vi.stubEnv('LC_ALL', 'da_DK.UTF-8');
+  vi.stubEnv('LANGUAGE', 'da');
+});
+afterEach(() => vi.unstubAllEnvs());
+afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+describe("Dash's own git", () => {
+  it("speaks English and keeps the person's character type", async () => {
+    const locale = (await runGit(repo, ['locale'], 5000)).replace(/"/g, '');
+    expect(locale).toMatch(/^LC_MESSAGES=C$/m);
+    expect(locale).toMatch(/^LC_CTYPE=da_DK\.UTF-8$/m);
+    expect(locale).toMatch(/^LANGUAGE=$/m);
+  });
+
+  it('speaks English on a commit too', async () => {
+    const hook = path.join(repo, '.git', 'hooks', 'pre-commit');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, '#!/bin/sh\nlocale\nexit 1\n', { mode: 0o755 });
+    const lines: string[] = [];
+    const onEvent = (e: HookEvent) => void (e.type === 'rawOutput' && lines.push(e.text));
+    await new Promise((resolve) =>
+      streamGitCommit(repo, 'm', { allowEmpty: true }, onEvent, resolve),
+    );
+    expect(lines.map((line) => line.replace(/"/g, ''))).toContain('LC_MESSAGES=C');
+  });
+
+  it('reads a non-ASCII file name and commit subject back as written', async () => {
+    expect(await runGit(repo, ['ls-files', '-z'], 5000)).toBe('blåbær.txt\0');
+    expect(await runGit(repo, ['log', '-1', '--format=%s'], 5000)).toBe('Tilføj blåbær\n');
+  });
+});

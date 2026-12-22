@@ -296,6 +296,8 @@ export async function updateBranchToRemote(cwd: string, branch: string): Promise
       try {
         await git(cwd, ['merge', '--ff-only', `origin/${branch}`]);
       } catch (mergeError: unknown) {
+        // Anything else (local edits in the way, a merge under way) git words itself.
+        if (!/not possible to fast-forward/i.test(gitStderr(mergeError))) throw mergeError;
         throw wrapGitError(
           `Cannot update '${branch}' from remote — it has diverged from origin/${branch}.`,
           mergeError,

@@ -1,17 +1,20 @@
 import { z } from 'zod';
 import { invoke, returns, type DomainContract } from './define';
 
+/** Free text cut at `max`: a long one shortens the report, where a `.max()` would refuse it whole. */
+const cutAt = (max: number) => z.string().transform((text) => text.slice(0, max));
+
 /** What the renderer reports of an error (`RendererErrorReport`), bounded so one report can't be huge. */
 const rendererErrorSchema = z.object({
   source: z.enum(['window', 'unhandledrejection', 'react-uncaught', 'react-caught', 'boot']),
-  name: z.string().max(200),
-  message: z.string().max(2_000),
-  stack: z.string().max(16_000).optional(),
+  name: cutAt(200),
+  message: cutAt(2_000),
+  stack: cutAt(16_000).optional(),
   code: z
     .string()
     .regex(/^[A-Z_]{1,40}$/)
     .optional(),
-  module: z.string().max(100).optional(),
+  module: cutAt(100).optional(),
 });
 
 /** PostHog telemetry: capture, and opting in or out. */

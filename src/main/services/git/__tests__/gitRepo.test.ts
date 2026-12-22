@@ -177,6 +177,26 @@ describe('updateBranchToRemote', () => {
     );
   });
 
+  it("says in git's words why it can't update, where the branch hasn't diverged", async () => {
+    git(other, 'fetch', '-q');
+    git(other, 'checkout', '-q', '-B', 'main', 'origin/main');
+    fs.writeFileSync(path.join(other, 'mine.txt'), 'theirs\n');
+    git(other, 'add', 'mine.txt');
+    commit(other, 'theirs');
+    git(other, 'push', '-q', 'origin', 'main');
+    const mine = path.join(repo, 'mine.txt');
+    fs.writeFileSync(mine, 'mine\n');
+    try {
+      const failure = await updateBranchToRemote(repo, 'main').catch((e: unknown) => e as Error);
+      expect(failure).toMatchObject({
+        message: expect.stringMatching(/^error: .* would be overwritten by merge:\n\s+mine\.txt/),
+      });
+      expect((failure as Error).message).not.toContain('diverged');
+    } finally {
+      fs.rmSync(mine);
+    }
+  });
+
   it('throws a RemoteError for a branch origin lacks', async () => {
     await expect(updateBranchToRemote(repo, 'nope')).rejects.toMatchObject({
       name: 'RemoteError',
