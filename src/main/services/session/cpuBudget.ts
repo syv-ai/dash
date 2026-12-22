@@ -1,9 +1,20 @@
+import type { ActivityInfo } from '@shared/activity';
+
 /** Below this a heavy run crawls, so many tasks may share a core between them. */
 const MIN_BUDGET = 2;
 
-/** One task's share of `cores` while `workingTasks` of them work. */
-export function cpuBudget(cores: number, workingTasks: number): number {
-  const share = Math.floor(cores / Math.max(1, workingTasks));
+/**
+ * The tasks in the middle of a turn. One waiting on the person's answer (a
+ * permission prompt, a question, an elicitation) is among them: no hook reports
+ * an approval, so the command it lets through starts before Dash hears of it.
+ */
+export function tasksMidTurn(all: Readonly<Record<string, ActivityInfo>>): number {
+  return Object.values(all).filter(({ state }) => state === 'busy' || state === 'waiting').length;
+}
+
+/** One task's share of `cores` while `midTurn` tasks are in a turn. */
+export function cpuBudget(cores: number, midTurn: number): number {
+  const share = Math.floor(cores / Math.max(1, midTurn));
   return Math.min(cores, Math.max(MIN_BUDGET, share));
 }
 
