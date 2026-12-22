@@ -18,4 +18,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** Leaving a task right as its editor closes no longer strands the app sidebar on its rail. Nothing to do.
 - **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.
 - **Sidebar:** Switching tasks right after clicking the task sidebar's rail no longer strands the app sidebar. Nothing to do.
-- **Sidebar:** Double-clicking the app sidebar's edge resets its width, also if Dash started with it hidden. Nothing to do.
+- **Sidebar:** Double-clicking a sidebar's or the terminal drawer's edge resets it, also if Dash started with it hidden. Nothing to do.

@@ -18,6 +18,8 @@ const PAGE_HELPERS = `
   const panel = (id) => document.getElementById(id);
   const width = (id) => Math.round(panel(id)?.getBoundingClientRect().width ?? -1);
   const railed = (id) => Math.abs(width(id) - RAIL_PX) <= 1;
+  const height = (id) => Math.round(panel(id)?.getBoundingClientRect().height ?? -1);
+  const drawerShut = () => height('task-terminal') < 60;
   // The panel's own HeldFrame: the first in it (the list column's sits
   // further in the task sidebar's).
   const heldWidth = (id) => {
@@ -51,9 +53,20 @@ const PAGE_HELPERS = `
       for (const type of PERSON) window.removeEventListener(type, shutOut, true);
     }
   };
-  const dragSteps = async (id, dx) => {
+  const handleOf = (id) => {
     const p = panel(id);
-    const sep = p.nextElementSibling?.matches('[data-separator]') ? p.nextElementSibling : p.previousElementSibling;
+    return p.nextElementSibling?.matches('[data-separator]') ? p.nextElementSibling : p.previousElementSibling;
+  };
+  const doubleClickHandle = async (id) => {
+    const sep = handleOf(id);
+    const r = sep.getBoundingClientRect();
+    sep.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
+    );
+    await wait(1500);
+  };
+  const dragSteps = async (id, dx) => {
+    const sep = handleOf(id);
     const r = sep.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
@@ -130,6 +143,7 @@ export async function railChecks({ send, inPage, until, check, navigate }) {
     'dash:sidebar-width',
     'react-resizable-panels:shell:sidebar:main',
     'react-resizable-panels:shell:sidebar:main:changes',
+    'react-resizable-panels:task-terminal',
   ];
   const stored = await run(
     `return Object.fromEntries(${JSON.stringify(STORED)}.map((k) => [k, localStorage.getItem(k)]));`,
@@ -147,7 +161,7 @@ export async function railChecks({ send, inPage, until, check, navigate }) {
     await leftWhileClosing();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
-    await handleResetAfterRailedLaunch();
+    await launchedOnRails();
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
     // Whatever failed above, the walk after gets the task and the layout it had.
@@ -428,45 +442,92 @@ export async function railChecks({ send, inPage, until, check, navigate }) {
   }
 
   /**
-   * A double-click on the left sidebar's handle gives it its default width,
-   * also when Dash launched with it on its rail: the panel library resets a
-   * panel to the default size it mounted with.
+   * Launched with both sidebars on their rails and the terminal drawer shut:
+   * each stays so, with a saved layout or none, and once opened a double-click
+   * on its handle gives it its default size: the panel library resets a panel
+   * to the default size it mounted with.
    */
-  async function handleResetAfterRailedLaunch() {
-    const before = await run(`
-      const before = width('sidebar');
-      toggleLeft();
-      await wait(1500);
-      return before;
-    `);
-    await navigate('/');
-    await until(() => !!document.getElementById('changes'));
-    const seen = await run(`
-      await wait(1500);
-      const launched = railed('sidebar');
-      toggleLeft();
-      await wait(1500);
-      const opened = width('sidebar');
-      await drag('sidebar', 60);
-      const dragged = width('sidebar');
-      const handle = panel('sidebar').nextElementSibling;
-      const r = handle.getBoundingClientRect();
-      handle.dispatchEvent(
-        new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
+  async function launchedOnRails() {
+    const relaunch = async (before = '') => {
+      await run(`
+        const { layout } = window.__dashSmoke;
+        if (!drawerShut()) layout.actions.toggleShellDrawer();
+        await wait(1500);
+        if (!railed('changes')) layout.actions.toggleInspector();
+        await wait(1500);
+        if (!railed('sidebar')) toggleLeft();
+        await wait(1500);
+        ${before}
+      `);
+      await navigate('/');
+      await until(() => !!document.getElementById('changes'));
+      return run(
+        `await wait(1500); return { sidebar: railed('sidebar'), changes: railed('changes') };`,
       );
+    };
+    const open = `
+      const { layout } = window.__dashSmoke;
+      toggleLeft();
       await wait(1500);
-      const reset = width('sidebar');
-      await drag('sidebar', ${before} - reset);
-      return { launched, opened, dragged, reset };
+      layout.actions.showInspectorNarrow({ terminal: false });
+      await wait(1500);
+      const shut = drawerShut();
+      layout.actions.toggleShellDrawer();
+      await wait(1500);
+    `;
+    const before = await run(`
+      return { sidebar: width('sidebar'), changes: width('changes'), drawerShut: drawerShut() };
     `);
-    const said = JSON.stringify(seen);
+    const launched = await relaunch();
+    const seen = await run(`
+      ${open}
+      const reset = async (id, dx) => {
+        const opened = width(id);
+        await drag(id, dx);
+        const dragged = width(id);
+        await doubleClickHandle(id);
+        return { opened, dragged, reset: width(id) };
+      };
+      const drawer = { launchedShut: shut, opened: height('task-terminal') };
+      await doubleClickHandle('task-terminal');
+      drawer.reset = height('task-terminal');
+      const sidebar = await reset('sidebar', 60);
+      const changes = await reset('changes', -60);
+      await drag('sidebar', ${before.sidebar} - width('sidebar'));
+      await drag('changes', width('changes') - ${before.changes});
+      return { sidebar, changes, drawer };
+    `);
+    const said = JSON.stringify({ launched, ...seen });
+    for (const [name, id] of [
+      ['left', 'sidebar'],
+      ['task', 'changes'],
+    ]) {
+      check(
+        launched[id] && seen[id].dragged > seen[id].opened + 30,
+        `rails (launch): launched on its rail, the ${name} sidebar opens and drags wider (${said})`,
+      );
+      check(
+        seen[id].reset > 56 + 100 && seen[id].reset < seen[id].dragged - 10,
+        `rails (launch): a double-click on its handle then puts the ${name} sidebar at its default width, not on its rail (${said})`,
+      );
+    }
     check(
-      seen.launched && seen.dragged > seen.opened + 30,
-      `rails (launch): launched on its rail, the left sidebar opens and drags wider (${said})`,
+      seen.drawer.launchedShut && seen.drawer.opened > 100 && seen.drawer.reset > 100,
+      `rails (launch): launched shut and opened, a double-click on its handle leaves the terminal drawer open (${said})`,
+    );
+
+    // As a set of panels first shown has none.
+    const unsaved = await relaunch(`
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('react-resizable-panels:')) localStorage.removeItem(key);
+      }
+    `);
+    const drawer = await run(
+      `${open} if (${before.drawerShut} !== drawerShut()) layout.actions.toggleShellDrawer(); await wait(1500); return shut;`,
     );
     check(
-      seen.reset > 56 + 100 && seen.reset < seen.dragged - 10,
-      `rails (launch): a double-click on its handle then puts the left sidebar at its default width, not on its rail (${said})`,
+      unsaved.sidebar && unsaved.changes && drawer,
+      `rails (launch): with no saved layout both sidebars stay on their rails and the terminal drawer shut (${JSON.stringify({ ...unsaved, drawer })})`,
     );
   }
 
