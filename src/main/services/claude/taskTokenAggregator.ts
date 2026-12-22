@@ -12,6 +12,13 @@ export interface TaskTokenStats {
   totalCostUsd: number;
 }
 
+/** A read of a task's transcripts: its totals, and whether it saw all of them. */
+export interface TaskTokenRead extends TaskTokenStats {
+  /** False when a transcript is there but couldn't be opened or read, for a
+   *  reason that can pass (EMFILE, a sharing lock on Windows). */
+  complete: boolean;
+}
+
 interface Counted {
   requestId: string | undefined;
   tokens: number;
@@ -59,11 +66,14 @@ export class TokenStatsAggregator {
   /**
    * The totals over `sessions`' transcripts in `dirs` (taskTranscriptDirs):
    * a dir holds other tasks' sessions and the person's own, which don't count.
-   * Rejects when a transcript is there but can't be read (EMFILE, a sharing
-   * lock on Windows): a total without it would pass for a full one.
+   * Rejects once `signal` aborts, before it opens another transcript.
    */
-  aggregate(dirs: readonly string[], sessions: ReadonlySet<string>): Promise<TaskTokenStats> {
-    const run = this.queue.then(() => this.run(dirs, sessions));
+  aggregate(
+    dirs: readonly string[],
+    sessions: ReadonlySet<string>,
+    signal?: AbortSignal,
+  ): Promise<TaskTokenRead> {
+    const run = this.queue.then(() => this.run(dirs, sessions, signal));
     this.queue = run.catch(() => {});
     return run;
   }
@@ -71,36 +81,39 @@ export class TokenStatsAggregator {
   private async run(
     dirs: readonly string[],
     sessions: ReadonlySet<string>,
-  ): Promise<TaskTokenStats> {
+    signal: AbortSignal | undefined,
+  ): Promise<TaskTokenRead> {
     const tallies: Tally[] = [];
+    let complete = true;
     for (const projectDir of new Set(dirs)) {
       const known = this.folders.get(projectDir) ?? new Map<string, Tally>();
-      for (const file of await sessionTranscriptsIn(projectDir, sessions)) {
-        const tally = await this.read(file, known.get(file));
-        if (!tally) {
+      const listed = await sessionTranscriptsIn(projectDir, sessions);
+      if (!listed.complete) complete = false;
+      for (const file of listed.files) {
+        signal?.throwIfAborted();
+        try {
+          const tally = await this.read(file, known.get(file));
+          known.set(file, tally);
+          tallies.push(tally);
+        } catch (err) {
           known.delete(file);
-          continue;
+          if (isMissing(err)) continue;
+          if (isSystemError(err)) complete = false;
+          // Its content, or its size: the next read would fail the same way.
+          else console.warn('[taskTokenAggregator] transcript left out of the total:', file, err);
         }
-        known.set(file, tally);
-        tallies.push(tally);
       }
       this.folders.delete(projectDir);
       if (known.size > 0) this.folders.set(projectDir, known);
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
     }
 
-    return sum(tallies);
+    return { ...sum(tallies), complete };
   }
 
-  /** `prev` brought up to the file's end, or a fresh tally; null when there is no such file. */
-  private async read(file: string, prev: Tally | undefined): Promise<Tally | null> {
-    let handle: fs.promises.FileHandle;
-    try {
-      handle = await fs.promises.open(file, 'r');
-    } catch (err) {
-      if (isMissing(err)) return null;
-      throw err;
-    }
+  /** `prev` brought up to the file's end, or a fresh tally. */
+  private async read(file: string, prev: Tally | undefined): Promise<Tally> {
+    const handle = await fs.promises.open(file, 'r');
     try {
       const { ino, size } = await handle.stat();
       let tally = prev;
@@ -176,6 +189,11 @@ export class TokenStatsAggregator {
   }
 }
 
+/** Whether the operating system failed the call, as against what the file holds. */
+function isSystemError(err: unknown): boolean {
+  return typeof (err as NodeJS.ErrnoException | null)?.syscall === 'string';
+}
+
 /** Whether the file still holds, at its start and just before `offset`, the bytes the tally read there. */
 async function unchanged(handle: fs.promises.FileHandle, tally: Tally): Promise<boolean> {
   const holds = async (expected: Buffer, at: number) => {
@@ -226,6 +244,7 @@ const aggregator = new TokenStatsAggregator();
 export function aggregateTokenStats(
   dirs: readonly string[],
   sessions: ReadonlySet<string>,
-): Promise<TaskTokenStats> {
-  return aggregator.aggregate(dirs, sessions);
+  signal?: AbortSignal,
+): Promise<TaskTokenRead> {
+  return aggregator.aggregate(dirs, sessions, signal);
 }

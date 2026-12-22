@@ -696,11 +696,13 @@ export class DatabaseService {
   }
 
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
-   *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it). */
+   *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
+   *  True when the session is new to the task (noteTaskSession): call it
+   *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
     id: string,
     session: { jobId: string | null; sessionId: string | null } | null,
-  ): void {
+  ): boolean {
     const db = this.db();
     db.update(tasks)
       .set({
@@ -711,7 +713,7 @@ export class DatabaseService {
       })
       .where(eq(tasks.id, id))
       .run();
-    if (session?.sessionId) this.noteTaskSession(id, session.sessionId);
+    return session?.sessionId ? this.noteTaskSession(id, session.sessionId) : false;
   }
 
   /**
@@ -788,18 +790,19 @@ export class DatabaseService {
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  /** `readAt`: when the read of the transcripts behind `stats` started. */
+  /** `readAt`: when the read of the transcripts behind `stats` started; null
+   *  keeps the stamp there is, for a read that didn't see them all. */
   updateTaskTokenStats(
     id: string,
     stats: { totalTokens: number; totalCostUsd: number },
-    readAt: Date,
+    readAt: Date | null,
   ): void {
     const db = this.db();
     db.update(tasks)
       .set({
         totalTokens: stats.totalTokens,
         totalCostUsd: stats.totalCostUsd,
-        tokensBackfilledAt: readAt.toISOString(),
+        ...(readAt && { tokensBackfilledAt: readAt.toISOString() }),
       })
       .where(eq(tasks.id, id))
       .run();

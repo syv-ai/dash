@@ -91,7 +91,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
 
-  let entry: ChatHistoryEntry;
+  let entry: ChatHistoryEntry | null;
   try {
     entry = JSON.parse(trimmed);
   } catch (err) {
@@ -102,7 +102,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     return null;
   }
 
-  if (!entry.uuid) return null;
+  if (!entry?.uuid) return null;
 
   const type = entry.type as MessageType;
   if (!READ_TYPES.has(type)) {

@@ -20,7 +20,11 @@ class TokenStatsServiceImpl {
   /** Tasks asked for again while their recompute ran: its read may predate the new turn. */
   private dirty = new Set<string>();
   private backfillRunning = false;
-  private stopped = false;
+  private readonly quit = new AbortController();
+
+  private get stopped(): boolean {
+    return this.quit.signal.aborted;
+  }
 
   /** Re-read a task's transcripts; a call during a run queues one more run, never a second at once. */
   async recomputeForTask(taskId: string): Promise<void> {
@@ -64,9 +68,9 @@ class TokenStatsServiceImpl {
     }
   }
 
-  /** For good (quit): no transcript read starts and no total is written after it. */
+  /** For good (quit): no transcript is opened and no total is written after it. */
   stop(): void {
-    this.stopped = true;
+    this.quit.abort();
   }
 
   getGlobalStats(): TokenStatsRollup {
@@ -78,8 +82,7 @@ class TokenStatsServiceImpl {
     const sessions = databaseService.getTaskSessions(task.id);
     const ids = sessions.map((s) => s.sessionId);
     for (const dir of taskTranscriptDirs(task, sessions)) {
-      // A folder that can't be listed now is looked at again next boot.
-      for (const file of await sessionTranscriptsIn(dir, ids).catch(() => [])) {
+      for (const file of (await sessionTranscriptsIn(dir, ids)).files) {
         const stat = await fs.promises.stat(file).catch(() => null);
         if (stat && stat.mtimeMs + mtimeLagMs(stat.mtimeMs) >= readAt) return true;
       }
@@ -88,9 +91,10 @@ class TokenStatsServiceImpl {
   }
 
   /**
+   * Total every transcript of the task, and write it only upward in tokens:
    * Claude Code deletes old transcripts, so a read can find less than an
-   * earlier one counted: the total never goes down, tokens and cost kept as
-   * the pair one read gave. A read that fails leaves total and stamp alone.
+   * earlier one counted. Tokens and cost stay the pair one read gave. A read
+   * that couldn't finish leaves the stamp alone, so the next boot tries again.
    */
   private async recomputeOnce(taskId: string): Promise<void> {
     try {
@@ -102,15 +106,17 @@ class TokenStatsServiceImpl {
       const read = await aggregateTokenStats(
         taskTranscriptDirs(task, sessions),
         new Set(sessions.map((s) => s.sessionId)),
+        this.quit.signal,
       );
       // Asked for again: the next run's read stands in for this one, whose stamp
       // would vouch for a session recorded since.
       if (this.stopped || this.dirty.has(taskId)) return;
       const { totalTokens, totalCostUsd } = read.totalTokens < task.totalTokens ? task : read;
       const stats = { totalTokens, totalCostUsd };
-      databaseService.updateTaskTokenStats(taskId, stats, readAt);
+      databaseService.updateTaskTokenStats(taskId, stats, read.complete ? readAt : null);
       broadcast('tokenStats:totals', { taskId, ...stats });
     } catch (err) {
+      if (this.stopped) return;
       console.warn('[TokenStatsService] recomputeForTask failed', { taskId, err });
     }
   }

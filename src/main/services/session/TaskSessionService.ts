@@ -49,6 +49,7 @@ import { TASK_SETTINGS_GENERATION, taskSettingsPath, writeTaskSettings } from '.
 import { syncTaskSkills } from './taskSkills';
 import { DEFAULT_ORCHESTRATOR_PROMPT, isOrchestratorTask } from '@shared/orchestrator';
 import { dropTaskInbox } from './taskInbox';
+import { setTaskSession } from './taskSessions';
 import {
   isPermissionMode,
   type PermissionMode,
@@ -622,7 +623,7 @@ export class TaskSessionService {
         // longer exists") and queue the prompt. Drop it.
         resumeSessionId = row.sessionId ?? resumeSessionId;
         // Recorded first, so a dispatch that fails resumes its newest session.
-        databaseService.setTaskSession(opts.id, { jobId: null, sessionId: resumeSessionId });
+        setTaskSession(opts.id, { jobId: null, sessionId: resumeSessionId });
         await supervisorService.stop(opts.jobId, { signal: opts.signal }).catch(() => {});
         await supervisorService.remove(opts.jobId, { signal: opts.signal }).catch(() => {});
         opts.signal.throwIfAborted();
@@ -720,7 +721,7 @@ export class TaskSessionService {
     // Dash, or after the trust prompt).
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
-    databaseService.setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });
@@ -1106,7 +1107,7 @@ export class TaskSessionService {
       if (!task?.jobId) return;
       await supervisorService.stop(task.jobId).catch(() => {});
       await supervisorService.remove(task.jobId);
-      databaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+      setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
     } finally {
       // Last: a listing during the stop or rm can make the entry again.
       activityMonitor.unregister(taskId);
@@ -1159,7 +1160,7 @@ export class TaskSessionService {
       // the folder's newest) conversation.
       if (opts.fresh) {
         this.freshStarts.add(taskId);
-        databaseService.setTaskSession(taskId, { jobId: null, sessionId: null });
+        setTaskSession(taskId, { jobId: null, sessionId: null });
       }
       return;
     }
@@ -1183,7 +1184,7 @@ export class TaskSessionService {
     await supervisorService.stop(task.jobId, call).catch(() => {});
     await supervisorService.remove(task.jobId, call).catch(() => {});
     opts.signal?.throwIfAborted();
-    databaseService.setTaskSession(taskId, { jobId: null, sessionId });
+    setTaskSession(taskId, { jobId: null, sessionId });
     telemetryService.capture('session_restarted');
   }
 

@@ -81,7 +81,7 @@ function asstLine(opts: {
 describe('aggregateTokenStats', () => {
   it('returns zeros when project dir does not exist', async () => {
     const result = await aggregateAll('/nonexistent/path');
-    expect(result).toEqual({ totalTokens: 0, totalCostUsd: 0 });
+    expect(result).toEqual({ totalTokens: 0, totalCostUsd: 0, complete: true });
   });
 
   it('sums tokens and cost from a single session file', async () => {
@@ -202,6 +202,7 @@ describe('aggregateTokenStats', () => {
     expect(await agg.aggregate([claudeProjectDir(plain)], new Set())).toEqual({
       totalTokens: 0,
       totalCostUsd: 0,
+      complete: true,
     });
     // Every session, after the narrower reads kept every tally.
     expect((await readAll(agg, [plain])).totalTokens).toBe(32110);
@@ -263,7 +264,7 @@ async function fullRead(paths: string[]) {
       }
     }
   }
-  if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0 };
+  if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0, complete: true };
   // Claude Code streams several entries per request, one requestId on each;
   // only the last has the final counts.
   const last = new Map(all.map((m, i) => [m.requestId, i]));
@@ -276,7 +277,7 @@ async function fullRead(paths: string[]) {
       (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.output_tokens ?? 0);
     totalCostUsd += computeCostUsd(usage, model);
   }
-  return { totalTokens, totalCostUsd };
+  return { totalTokens, totalCostUsd, complete: true };
 }
 
 describe('TokenStatsAggregator, read on as transcripts grow', () => {

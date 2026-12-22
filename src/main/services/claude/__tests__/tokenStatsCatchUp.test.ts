@@ -22,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   db?.close();
   db = undefined;
   vi.unstubAllEnvs();
@@ -135,7 +136,8 @@ describe("a task's token total at boot", () => {
     const task = addTask(before, 'a');
     append(task.transcript, 100);
     // The clock moves on a minute during the read, and the line lands within it.
-    const started = Date.now();
+    // An hour ago, so a stamp taken after the read is no future one to the next boot.
+    const started = Date.now() - HOUR;
     vi.useFakeTimers({ toFake: ['Date'], now: started });
     const reading = before.tokenStatsService.recomputeForTask(task.id);
     vi.setSystemTime(started + 60_000);
@@ -232,34 +234,95 @@ describe("a task's token total at boot", () => {
     expect(dash.db.getTask(task.id)).toMatchObject(task.stored);
   });
 
-  it.each(['transcript', 'subagent'] as const)(
-    'waits for a %s that is there but cannot be read, and takes it in at the next boot',
-    async (which) => {
-      const task = await currentTask(await startDash(), 'a');
-      append(task.transcript, 20);
-      append(task.subagent, 7);
-      const unreadable = which === 'transcript' ? task.transcript : path.dirname(task.subagent);
-      const original = which === 'transcript' ? fs.promises.open : fs.promises.readdir;
-      const failing = vi
-        .spyOn(fs.promises, which === 'transcript' ? 'open' : 'readdir')
-        .mockImplementation(((file: string, ...rest: unknown[]) =>
-          unreadable.startsWith(file)
-            ? Promise.reject(Object.assign(new Error('EMFILE'), { code: 'EMFILE' }))
-            : (original as (...args: unknown[]) => unknown)(file, ...rest)) as never);
+  /** The operating system failing a call on a file that is there. */
+  const systemError = (code: string) =>
+    Object.assign(new Error(code), { code, errno: -1, syscall: 'test' });
 
+  /** A second session of the task's, its transcript as given beside the first. */
+  function addSession(dash: Dash, task: { id: string; transcript: string }, text = '') {
+    dash.db.noteTaskSession(task.id, 'session-second');
+    const file = path.join(path.dirname(task.transcript), 'session-second.jsonl');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  }
+
+  /** Fails the calls on `file` as each kind of passing failure does. */
+  const passing = {
+    'cannot be opened': (file: string) => {
+      const open = fs.promises.open;
+      return vi.spyOn(fs.promises, 'open').mockImplementation((async (f: string) => {
+        if (f === file) throw systemError('EMFILE');
+        return open(f, 'r');
+      }) as never);
+    },
+    'opens but cannot be read': (file: string) => {
+      const open = fs.promises.open;
+      return vi.spyOn(fs.promises, 'open').mockImplementation((async (f: string) => {
+        const handle = await open(f, 'r');
+        if (f === file) handle.read = () => Promise.reject(systemError('EIO'));
+        return handle;
+      }) as never);
+    },
+    'is in a folder that cannot be listed': (file: string) => {
+      const readdir = fs.promises.readdir;
+      const own = file.replace(/\.jsonl$/, '');
+      return vi.spyOn(fs.promises, 'readdir').mockImplementation((async (f: string) => {
+        if (f === own) throw systemError('EACCES');
+        return readdir(f, { recursive: true });
+      }) as never);
+    },
+  };
+
+  it.each(Object.keys(passing) as (keyof typeof passing)[])(
+    'counts the rest beside a transcript that %s, and that one at the next boot',
+    async (failure) => {
       let dash = await startDash();
-      const stamp = readAt(dash, task.id);
+      const task = addTask(dash, 'a');
+      append(task.transcript, 100);
+      const second = addSession(dash, task);
+      const inFolder = failure === 'is in a folder that cannot be listed';
+      append(inFolder ? second.replace(/\.jsonl$/, '/subagents/agent-b.jsonl') : second, 20);
+      const failing = passing[failure](second);
       await dash.tokenStatsService.backfillPending();
-      await dash.tokenStatsService.recomputeForTask(task.id);
-      expect(total(dash, task.id)).toBe(100);
-      expect(readAt(dash, task.id)).toBe(stamp);
+      expect(dash.db.getTask(task.id)).toMatchObject({
+        totalTokens: 100,
+        tokensBackfilledAt: null,
+      });
       failing.mockRestore();
 
       dash = await startDash();
       await dash.tokenStatsService.backfillPending();
-      expect(total(dash, task.id)).toBe(127);
+      expect(total(dash, task.id)).toBe(120);
     },
   );
+
+  it('keeps its earlier stamp when a read could not finish', async () => {
+    const dash = await startDash();
+    const task = await currentTask(dash, 'a');
+    const stamp = readAt(dash, task.id);
+    append(task.transcript, 20);
+    const failing = passing['cannot be opened'](task.transcript);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    failing.mockRestore();
+    expect(total(dash, task.id)).toBe(100);
+    expect(readAt(dash, task.id)).toBe(stamp);
+  });
+
+  it('is current without a transcript whose content cannot be parsed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    const broken = { uuid: 'u', type: 'user', message: { role: 'user', content: {} } };
+    const file = addSession(dash, task, JSON.stringify(broken) + '\n');
+    await dash.tokenStatsService.backfillPending();
+
+    expect(total(dash, task.id)).toBe(100);
+    expect(readAt(dash, task.id)).toBeGreaterThan(0);
+    expect(warn).toHaveBeenCalledWith(expect.any(String), file, expect.any(TypeError));
+  });
 
   it('takes in a change its stamp hides, made while the clock was ahead', async () => {
     const before = await startDash();
@@ -304,5 +367,30 @@ describe("a task's token total at boot", () => {
     await backfill;
 
     expect(total(dash, task.id)).toBe(100);
+  });
+
+  it("has no further transcript opened once the quit comes, its own or a queued task's", async () => {
+    const dash = await startDash();
+    const first = addTask(dash, 'a');
+    const second = addTask(dash, 'b');
+    append(first.transcript, 100);
+    append(first.subagent, 7);
+    append(second.transcript, 100);
+    const open = fs.promises.open;
+    const opened: string[] = [];
+    let letThrough = () => {};
+    const gated = vi.spyOn(fs.promises, 'open').mockImplementation((async (file: string) => {
+      opened.push(file);
+      await new Promise<void>((resolve) => (letThrough = resolve));
+      return open(file, 'r');
+    }) as never);
+    const reads = [first, second].map((t) => dash.tokenStatsService.recomputeForTask(t.id));
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    dash.disposeClaude();
+    letThrough();
+    await Promise.race([Promise.all(reads), vi.waitFor(() => expect(opened.length).toBe(2))]);
+    gated.mockRestore();
+
+    expect(opened).toEqual([first.transcript]);
   });
 });

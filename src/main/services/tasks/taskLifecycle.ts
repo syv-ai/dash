@@ -39,6 +39,7 @@ import {
   taskSessionService,
   ptyRegistry,
   forgetSessionTask,
+  setTaskSession,
   supervisorService,
 } from '@main/services/session';
 import { taskEvents } from './taskEvents';
@@ -437,7 +438,7 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
     path: row.cwd,
     useWorktree: !!dirs && dirs.gitDir !== dirs.commonDir,
   });
-  databaseService.setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
+  setTaskSession(task.id, { jobId, sessionId: row.sessionId ?? null });
   portsConfigWatcher.followTask(task);
   telemetryService.capture('session_adopted');
   taskEvents.emitChanged(projectId);

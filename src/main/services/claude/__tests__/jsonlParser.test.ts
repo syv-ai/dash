@@ -22,6 +22,10 @@ describe('parseJsonlLine', () => {
     expect(parseJsonlLine('{"unterminated')).toBeNull();
   });
 
+  it('returns null for JSON that is no object', () => {
+    for (const line of ['null', '1', '"text"', '[]']) expect(parseJsonlLine(line)).toBeNull();
+  });
+
   it('returns null for entries without a uuid', () => {
     expect(parseJsonlLine(JSON.stringify({ type: 'assistant', timestamp: 'now' }))).toBeNull();
   });

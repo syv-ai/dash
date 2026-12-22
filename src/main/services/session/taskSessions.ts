@@ -23,6 +23,19 @@ export function noteTaskSession(taskId: string, sessionId: string, transcriptPat
 }
 
 /**
+ * Set the task's job and current session (DatabaseService.setTaskSession);
+ * a session new to the task has its token total read again.
+ */
+export function setTaskSession(
+  taskId: string,
+  session: { jobId: string | null; sessionId: string | null },
+): void {
+  if (databaseService.setTaskSession(taskId, session)) {
+    void tokenStatsService.recomputeForTask(taskId);
+  }
+}
+
+/**
  * Record the session a hook or statusLine payload names (`session_id` and
  * `transcript_path`, on every one): a /clear or a fresh restart starts a new
  * session, and entering another worktree moves its transcript.

@@ -13,4 +13,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Token totals:** A task's total now catches up at launch with turns that ended while Dash was closed. Nothing to do.
+- **Token totals:** Totals catch up at launch with turns Dash missed; costs computed at older prices are corrected.

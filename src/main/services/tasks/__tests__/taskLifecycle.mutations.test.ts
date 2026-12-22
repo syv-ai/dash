@@ -21,6 +21,8 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions },
+  setTaskSession: (id: string, s: { jobId: string; sessionId: string | null }) =>
+    databaseService.setTaskSession(id, s),
   taskSessionService: { stop: m.stopTaskSession, refreshSettings: m.refreshSettings },
   ptyRegistry: { kill: m.killPtyAwait },
 }));

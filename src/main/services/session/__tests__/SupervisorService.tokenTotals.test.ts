@@ -68,7 +68,7 @@ function transcript(file: string, tokens: number) {
  * A task whose session A Dash knew, and whose job went on to session B (/clear)
  * while Dash was closed: this boot's pass has read A, and only the listing names B.
  */
-async function bootWithUnknownSession() {
+async function bootWithUnknownSession({ current = 'a' as string | null } = {}) {
   const dash = await startDash();
   const folder = path.join(root, 'wt');
   dash.db
@@ -77,6 +77,7 @@ async function bootWithUnknownSession() {
     .run();
   const { id } = dash.db.saveTask({ projectId: 'p1', branch: 'b', name: 'a', path: folder });
   dash.db.setTaskSession(id, { jobId: 'j1', sessionId: 'a' });
+  if (current === null) dash.db.setTaskSession(id, { jobId: 'j1', sessionId: null });
   transcript(path.join(dash.claudeProjectDir(folder), 'a.jsonl'), 120);
   transcript(path.join(dash.claudeProjectDir(folder), 'b.jsonl'), 500);
   m.listing = JSON.stringify([{ id: 'j1', sessionId: 'b', cwd: folder, kind: 'background' }]);
@@ -86,8 +87,11 @@ async function bootWithUnknownSession() {
 }
 
 describe('a session the listing names first', () => {
-  it("is counted in its task's token total at once, though the boot pass came before", async () => {
-    const { dash, id } = await bootWithUnknownSession();
+  it.each([
+    ['', 'a'],
+    [', in a task with no current session', null],
+  ])("is counted in its task's token total at once, after the boot pass%s", async (_, current) => {
+    const { dash, id } = await bootWithUnknownSession({ current });
     await dash.supervisorService.refresh('test');
     await vi.waitFor(() => expect(dash.db.getTask(id)!.totalTokens).toBe(620));
   });
