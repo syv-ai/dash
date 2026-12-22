@@ -1,7 +1,23 @@
-import { createElement } from 'react';
+import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BYTES_PER_GB, type SystemHealthSnapshot, type TaskHealth } from '@shared/systemHealth';
+import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import type { IconButton } from '@renderer/ui/components';
+
+/** The icon buttons a render made: static markup has no clicks. */
+const buttons = vi.hoisted(() => [] as Array<ComponentProps<typeof IconButton>>);
+vi.mock('@renderer/ui/components', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@renderer/ui/components')>();
+  return {
+    ...real,
+    IconButton: (props: ComponentProps<typeof IconButton>) => {
+      buttons.push(props);
+      return createElement(real.IconButton, props);
+    },
+  };
+});
+
 import { HealthPanel } from '../SystemHealthButton';
 
 const task = (name: string, gb: number, leftRunning: TaskHealth['leftRunning'] = []) => ({
@@ -49,6 +65,25 @@ describe('HealthPanel, what tasks left running', () => {
     expect(row).toContain('13 GB');
     expect(row).toContain('aria-label="Stop"');
     expect(html.slice(html.indexOf('>two<'))).not.toContain('aria-label="Stop"');
+  });
+
+  describe('its Stop', () => {
+    afterEach(() => {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    });
+
+    it('asks main to stop that process of that task', async () => {
+      const stopProcess = vi.fn(async () => ({ success: true, data: 'stopped' }));
+      (globalThis as unknown as { window: unknown }).window = {
+        electronAPI: withChannels({ 'systemHealth:stopProcess': stopProcess }),
+      };
+      buttons.length = 0;
+      markup([task('one', 23, [{ ...electron, pid: 6 }, electron]), task('two', 1)]);
+      const stops = buttons.filter((b) => b.title === 'Stop');
+      expect(stops).toHaveLength(2);
+      stops[1]!.onClick!({} as never);
+      await vi.waitFor(() => expect(stopProcess.mock.calls).toEqual([[{ taskId: 'one', pid: 7 }]]));
+    });
   });
 
   it('shows a task with one below the heaviest, and no other task there', () => {

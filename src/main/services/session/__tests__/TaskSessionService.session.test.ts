@@ -464,6 +464,28 @@ describe('a session lifecycle op during a session start', () => {
     expect(stoppedRows).toEqual(['t1']);
   });
 
+  it.each([
+    ['archive', (before: () => Promise<void>) => service.stop('t1', 'task_archived', before)],
+    ['delete', (before: () => Promise<void>) => service.remove('t1', before)],
+  ])(
+    '%s during a start asks what runs once the job is recorded, before it stops',
+    async (_what, end) => {
+      const dispatched = holdDispatch();
+      const start = service.start('t1');
+      await flush();
+      const before = vi.fn(async () => {
+        expect(jobsOf(sup.stop)).not.toContain('job-a');
+      });
+      const ended = end(before);
+      await flush();
+      expect(before).not.toHaveBeenCalled();
+      dispatched('job-a');
+      await Promise.all([start, ended]);
+      expect(before).toHaveBeenCalledOnce();
+      expect(jobsOf(sup.stop)).toContain('job-a');
+    },
+  );
+
   it('delete while the pane attaches leaves no attach client', async () => {
     const dispatched = holdDispatch();
     const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });

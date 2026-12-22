@@ -5,7 +5,9 @@ import {
   SYSTEM_PERL,
   footprintOrRss,
   parseFootprints,
+  isClaudeCommand,
   parsePs,
+  parsePsStarts,
   rssBytes,
   subtreeBytes,
   sessionDescendants,
@@ -14,6 +16,7 @@ import {
   survivors,
   taskProcesses,
   type ProcRow,
+  type StartedProc,
 } from '../processTree';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
@@ -103,6 +106,54 @@ const rows: ProcRow[] = [
 const KB = 1024;
 
 const rss = rssBytes(rows);
+
+describe('parsePsStarts', () => {
+  it('reads each start time once, as UTC, with the parent and the command', () => {
+    const out = [
+      '    1     0 Sun Dec 13 13:47:02 2026     /sbin/launchd',
+      '  313     1 Tue Dec  1 03:28:25 2026     node -e "a  b"  ',
+      ' 2411     1 Tue Dec  1 03:28:25 2026 [kthreadd]',
+      '    7     1 garbage',
+      '',
+    ].join('\n');
+    expect(parsePsStarts(out)).toEqual([
+      { pid: 1, ppid: 0, startedAt: Date.UTC(2026, 11, 13, 13, 47, 2), command: '/sbin/launchd' },
+      { pid: 313, ppid: 1, startedAt: Date.UTC(2026, 11, 1, 3, 28, 25), command: 'node -e "a  b"' },
+      { pid: 2411, ppid: 1, startedAt: Date.UTC(2026, 11, 1, 3, 28, 25), command: '[kthreadd]' },
+    ]);
+  });
+});
+
+describe('isClaudeCommand', () => {
+  it.each([
+    'claude',
+    'claude bg-spare --bg-spare /tmp/cc-daemon-501/920ed229/spare/12.claim.sock',
+    '/Users/me/.local/bin/claude --resume x',
+    '/Users/Jo Smith/.local/bin/claude --resume x',
+    '/Users/me/.local/share/claude/versions/2.1.353 --bg-spare /tmp/x',
+    '/Users/me/.local/share/claude/versions/bundles/2.1@b8/claude.app/Contents/MacOS/claude --resume x',
+    'node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --resume x',
+  ])('takes %s for Claude Code', (command) => {
+    expect(isClaudeCommand(command)).toBe(true);
+  });
+
+  it.each([
+    undefined,
+    '',
+    'vim claude',
+    '/usr/bin/vim /Users/me/claude',
+    '/bin/zsh -c /Users/me/.local/bin/claude',
+    'claudette',
+    '/Users/me/claude/build.sh',
+    'node server.js',
+  ])('and not %s', (command) => {
+    expect(isClaudeCommand(command)).toBe(false);
+  });
+
+  it('reads a long command line in linear time', () => {
+    expectLinear((n) => `/${'a/ b'.repeat(n)}`, isClaudeCommand);
+  });
+});
 
 describe('parseFootprints', () => {
   it('reads pid and bytes, skipping anything else', () => {
@@ -367,13 +418,12 @@ describe('ending what a session started', () => {
   // 800 session ─┬─ 810 zsh ─┬─ 811 electron ── 812 renderer
   //              │           └─ 813 tee
   //              └─ 820 MCP server
-  // 900 another program
-  const row = (pid: number, ppid: number, elapsedSec = 100, command = `run ${pid}`): ProcRow => ({
+  // 900 another program ── 901 Dash
+  const row = (pid: number, ppid: number, startedAt = 100_000): StartedProc => ({
     pid,
     ppid,
-    rssKb: 0,
-    elapsedSec,
-    command,
+    startedAt,
+    command: `run ${pid}`,
   });
   const listing = [
     row(1, 0),
@@ -384,43 +434,65 @@ describe('ending what a session started', () => {
     row(813, 810),
     row(820, 800),
     row(900, 1),
+    row(901, 900),
   ];
-  const pidsOf = (found: ProcRow[] | null) => found?.map((r) => r.pid) ?? null;
+  const DASH = 901;
+  const targetsOf = (pid: number, dashPid = DASH) => {
+    const targets = stopTargets(listing, 800, pid, dashPid);
+    return typeof targets === 'string' ? targets : targets.map((r) => r.pid);
+  };
   /** Every process comes before its parent. */
-  const expectChildrenFirst = (found: ProcRow[]) => {
+  const expectChildrenFirst = (found: StartedProc[]) => {
     const at = new Map(found.map((r, i) => [r.pid, i]));
     for (const r of found) expect(at.get(r.ppid) ?? Infinity).toBeGreaterThan(at.get(r.pid)!);
   };
 
   it('stops a direct child with everything under it, each process before its parent', () => {
-    const targets = stopTargets(listing, 800, 810)!;
-    expect(new Set(pidsOf(targets))).toEqual(new Set([810, 811, 812, 813]));
+    const targets = stopTargets(listing, 800, 810, DASH) as StartedProc[];
+    expect(new Set(targets.map((r) => r.pid))).toEqual(new Set([810, 811, 812, 813]));
     expectChildrenFirst(targets);
   });
 
   it.each([
-    ['a grandchild', 811],
-    ['the session itself', 800],
-    ['a process outside the session', 900],
-    ['a pid that is gone', 999],
-  ])('refuses %s', (_what, pid) => {
-    expect(stopTargets(listing, 800, pid)).toBeNull();
+    ['a grandchild', 811, 'not-the-sessions'],
+    ['the session itself', 800, 'not-the-sessions'],
+    ['a process outside the session', 900, 'not-the-sessions'],
+    ['a pid that is gone', 999, 'gone'],
+  ])('refuses %s', (_what, pid, why) => {
+    expect(targetsOf(pid)).toBe(why);
+  });
+
+  it('refuses a process Dash runs under, and Dash itself', () => {
+    expect(targetsOf(810, 811)).toBe('runs-dash');
+    expect(targetsOf(820, 820)).toBe('runs-dash');
+    expect(targetsOf(820, 811)).toEqual([820]);
   });
 
   it('reads everything under a session, without the session', () => {
-    const started = sessionDescendants(listing, 800);
-    expect(new Set(pidsOf(started))).toEqual(new Set([810, 811, 812, 813, 820]));
+    const started = sessionDescendants(listing, 800, DASH);
+    expect(new Set(started.map((r) => r.pid))).toEqual(new Set([810, 811, 812, 813, 820]));
     expectChildrenFirst(started);
-    expect(sessionDescendants(listing, 999)).toEqual([]);
+    expect(sessionDescendants(listing, 999, DASH)).toEqual([]);
+  });
+
+  it('leaves out what a Dash in the session runs under, beside and above', () => {
+    expect(sessionDescendants(listing, 800, 811).map((r) => r.pid)).toEqual([820]);
+  });
+
+  it('keeps what a session under Dash started', () => {
+    expect(sessionDescendants(listing, 811, 800).map((r) => r.pid)).toEqual([812]);
   });
 
   it.each([
     ['gone', [], []],
-    ['still running, its parent gone', [row(811, 1, 105)], [811]],
-    ['another command on its pid', [row(811, 1, 105, 'vim')], []],
-    ['its pid taken by a younger process', [row(811, 1, 3)], []],
-    ['running with something it started since', [row(811, 1, 105), row(850, 811, 2)], [850, 811]],
+    ['still running, its parent gone', [row(811, 1)], [811]],
+    ['running with a rewritten command', [{ ...row(811, 1), command: 'renamed' }], [811]],
+    ['its start read a second off', [row(811, 1, 101_000)], [811]],
+    ['its pid taken by a later process', [row(811, 1, 103_000)], []],
+    ['running with something it started since', [row(811, 1), row(850, 811, 200_000)], [850, 811]],
+    ['running with a Dash it started since', [row(811, 1), row(DASH, 811, 200_000)], []],
   ])('counts as a survivor or not: %s', (_what, after, expected) => {
-    expect(pidsOf(survivors([row(811, 810, 100)], [row(900, 1), ...after]))).toEqual(expected);
+    const left = survivors([row(811, 810)], [row(900, 1), ...after], DASH);
+    expect(left.map((r) => r.pid)).toEqual(expected);
   });
 });

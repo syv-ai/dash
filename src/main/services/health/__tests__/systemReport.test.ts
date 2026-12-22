@@ -27,7 +27,7 @@ const sessions = [
 ];
 
 function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
-  const held = { rows: listing, bytesByPid: bytes, sessions };
+  const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: true };
   return buildSystemReport({
     ...held,
     ...sumMemory({ ...held, dashPids: [100, 101] }),
@@ -123,12 +123,23 @@ describe('a process left running', () => {
   });
 
   it("is on its task in the icon's snapshot, and nothing else is", () => {
-    const held = { rows: listing, bytesByPid: bytes, sessions };
+    const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: true };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     const got = withLeftRunning(tasks, held);
     expect(got.map((t) => [t.taskId, t.leftRunning.map((p) => p.pid)])).toEqual([
       ['a', [201]],
       ['b', []],
     ]);
+  });
+
+  it('is nothing while the metric may be a stray one', () => {
+    const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: false };
+    const { tasks } = sumMemory({ ...held, dashPids: [] });
+    expect(withLeftRunning(tasks, held).flatMap((t) => t.leftRunning)).toEqual([]);
+  });
+
+  it("is nothing under a session whose pid is another program's by now", () => {
+    const taken = listing.map((r) => (r.pid === 200 ? { ...r, command: 'vim' } : r));
+    expect(report(taken, 1_000, bytes).tasks[0]!.processes).toEqual([]);
   });
 });

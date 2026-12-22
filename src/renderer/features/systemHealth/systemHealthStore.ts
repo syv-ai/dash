@@ -100,8 +100,11 @@ export function sleepTaskFromHealth(taskId: string): void {
  *  again after, so the row goes with the next snapshot. */
 export async function stopLeftRunning(taskId: string, pid: number): Promise<void> {
   try {
-    const stopped = await request('systemHealth:stopProcess', { taskId, pid });
-    if (!stopped) toast.info('It had already ended');
+    const outcome = await request('systemHealth:stopProcess', { taskId, pid });
+    if (outcome === 'already-ended') toast.info('It had already ended');
+    if (outcome === 'no-session') {
+      toast.info("The task's session isn't running, so nothing was stopped");
+    }
   } catch (e) {
     toast.failure('Failed to stop the process', e);
   }

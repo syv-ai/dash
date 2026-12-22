@@ -74,7 +74,7 @@ export interface SystemWatchState {
   over: boolean;
   /** The tasks last reported above the line, by id. */
   above: ReadonlyMap<string, Pick<TaskUsage, 'taskId' | 'name'>>;
-  /** The processes reported as left running that haven't ended, by `processKey`. */
+  /** The processes reported as left running that are still under their session, by `processKey`. */
   leftRunning: ReadonlyMap<string, { taskId: string; pid: number }>;
 }
 
@@ -97,7 +97,7 @@ const isPast = (bytes: number, line: number, was: boolean): boolean =>
 
 /** One report's lines: `system` first and when the pressure, level or metric changes,
  *  `task-memory` as one of the report's tasks reaches `aboveBytes` or comes back, and
- *  `left-running` for a process that has become so, until it ends. */
+ *  `left-running` for a process that has become so, until it is no longer under its session. */
 export function stepSystemWatch(
   state: SystemWatchState,
   report: SystemReport,
@@ -154,14 +154,14 @@ export function stepSystemWatch(
     }
   }
 
-  // One already reported stays so until it ends, whatever its size does meanwhile.
+  // One already reported stays so, whatever its size does meanwhile.
   const leftRunning = new Map(state.leftRunning);
   const running = new Set<string>();
   for (const { taskId, name, processes } of report.tasks) {
     for (const { leftRunning: left, ...process } of processes) {
       const key = processKey(taskId, process.pid);
       running.add(key);
-      if (!left || !comparable || leftRunning.has(key)) continue;
+      if (!left || leftRunning.has(key)) continue;
       leftRunning.set(key, { taskId, pid: process.pid });
       lines.push({ event: 'left-running', taskId, name, process });
     }

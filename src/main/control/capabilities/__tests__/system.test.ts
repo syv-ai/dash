@@ -295,14 +295,6 @@ describe('system.watch', () => {
     expect(w.sample({ tasks: [] })).toEqual([ended]);
   });
 
-  it('calls no process left running by a stray sample in another metric', () => {
-    const w = start(orch);
-    w.sample();
-    const tasks = [{ ...usage('me', 5), processes: [proc(7, { leftRunning: true })] }];
-    expect(w.sample({ metric: 'rss', tasks })).toEqual([]);
-    expect(w.sample({ tasks })).toMatchObject([{ event: 'left-running', process: { pid: 7 } }]);
-  });
-
   it('says nothing of a task the caller cannot see, nor of any without the flag', () => {
     const task = start(asTask('me'), { memoryAboveGb: 8 });
     expect(task.sample().map((l) => l.event)).toEqual(['system']);

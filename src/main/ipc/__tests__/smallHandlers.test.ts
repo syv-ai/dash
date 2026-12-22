@@ -224,10 +224,10 @@ describe('what the handlers make of their arguments', () => {
     expect(await invoke('systemHealth:history')).toEqual({ success: true, data: [{ id: 'x' }] });
   });
 
-  it('systemHealth:stopProcess answers whether there was one to stop, and refuses a pid that is none', async () => {
-    m.health.stopProcess.mockResolvedValue(false);
+  it('systemHealth:stopProcess answers what came of it, and refuses a pid that is none', async () => {
+    m.health.stopProcess.mockResolvedValue('already-ended');
     const of = (pid: number) => invoke('systemHealth:stopProcess', { taskId: 't1', pid });
-    expect(await of(42)).toEqual({ success: true, data: false });
+    expect(await of(42)).toEqual({ success: true, data: 'already-ended' });
     expect(m.health.stopProcess).toHaveBeenCalledWith('t1', 42);
     m.health.stopProcess.mockClear();
     expect(await of(-1)).toMatchObject({ success: false });

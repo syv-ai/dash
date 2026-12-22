@@ -19,12 +19,17 @@ interface HeldProcesses {
   bytesByPid: ReadonlyMap<number, number>;
   /** Live task sessions, by their supervisor pid. */
   sessions: readonly { taskId: string; name: string; pid: number }[];
+  /** Whether `bytesByPid` is in a metric to flag a process by (`Measurement.flagsProcesses`). */
+  flagsProcesses: boolean;
   /** Main, then Electron's other processes. */
   dashPids: readonly number[];
 }
 
 /** Dash and every session together, and each session's tree, heaviest first. */
-export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: TaskMemory[] } {
+export function sumMemory(held: Omit<HeldProcesses, 'flagsProcesses'>): {
+  totalBytes: number;
+  tasks: TaskMemory[];
+} {
   const roots: TreeRoot<string | typeof DASH_ROOT>[] = held.sessions.map((s) => ({
     key: s.taskId,
     pid: s.pid,
@@ -48,12 +53,12 @@ export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: Tas
 /** `tasks` for the health icon's snapshot, each with its processes left running. */
 export function withLeftRunning(
   tasks: readonly TaskMemory[],
-  { rows, bytesByPid, sessions }: Omit<HeldProcesses, 'dashPids'>,
+  { rows, bytesByPid, sessions, flagsProcesses }: Omit<HeldProcesses, 'dashPids'>,
 ): TaskHealth[] {
   const pids = new Map(sessions.map((s) => [s.taskId, s.pid]));
   return tasks.map((task) => {
     const pid = pids.get(task.taskId);
-    const processes = pid === undefined ? [] : taskProcesses(rows, pid, bytesByPid);
+    const processes = pid === undefined ? [] : taskProcesses(rows, pid, bytesByPid, flagsProcesses);
     return { ...task, leftRunning: processes.filter((p) => p.leftRunning) };
   });
 }
@@ -65,6 +70,7 @@ export interface SystemReportInput {
   rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   sessions: HeldProcesses['sessions'];
+  flagsProcesses: boolean;
   totalBytes: number;
   tasks: readonly TaskMemory[];
   machine: MachineMemory | null;
@@ -74,7 +80,7 @@ export interface SystemReportInput {
 }
 
 export function buildSystemReport(input: SystemReportInput): SystemReport {
-  const { rows, bytesByPid, totalBytes, thresholdBytes, pressure } = input;
+  const { rows, bytesByPid, totalBytes, thresholdBytes, pressure, flagsProcesses } = input;
   const pids = new Map(input.sessions.map((s) => [s.taskId, s.pid]));
   const running = new Set(rows.map((r) => r.pid));
   return {
@@ -91,7 +97,12 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
       const pid = pids.get(taskId);
       if (pid === undefined || !running.has(pid)) return [];
       return [
-        { taskId, name, memoryBytes: bytes, processes: taskProcesses(rows, pid, bytesByPid) },
+        {
+          taskId,
+          name,
+          memoryBytes: bytes,
+          processes: taskProcesses(rows, pid, bytesByPid, flagsProcesses),
+        },
       ];
     }),
   };

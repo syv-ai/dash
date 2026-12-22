@@ -200,6 +200,9 @@ export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): b
   return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
 }
 
+/** What came of asking to stop a process a task's session started. */
+export type StopProcessOutcome = 'stopped' | 'already-ended' | 'no-session';
+
 export interface TaskUsage {
   taskId: string;
   name: string;

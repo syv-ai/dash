@@ -12,6 +12,8 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 const m = vi.hoisted(() => ({
   sessions: [] as Array<Partial<SupervisorSession>>,
   stopTaskSession: vi.fn(async (_id: string, _reason: string) => {}),
+  sessionProcesses: vi.fn(async (_id: string): Promise<object[]> => []),
+  endSurvivors: vi.fn(async (_before: object[]) => {}),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -21,7 +23,13 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions },
-  taskSessionService: { stop: m.stopTaskSession, refreshSettings: m.refreshSettings },
+  taskSessionService: {
+    stop: async (id: string, reason: string, beforeStop?: () => Promise<void>) => {
+      await beforeStop?.();
+      await m.stopTaskSession(id, reason);
+    },
+    refreshSettings: m.refreshSettings,
+  },
   ptyRegistry: { kill: m.killPtyAwait },
 }));
 vi.mock('@main/services/git', () => ({
@@ -30,7 +38,9 @@ vi.mock('@main/services/git', () => ({
 }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: m.capture } }));
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
-vi.mock('@main/services/health', () => ({ systemHealthService: {} }));
+vi.mock('@main/services/health', () => ({
+  systemHealthService: { sessionProcesses: m.sessionProcesses, endSurvivors: m.endSurvivors },
+}));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),
@@ -170,6 +180,21 @@ describe('linkTaskItems', () => {
 });
 
 describe('archiveProject and restoreProject', () => {
+  it('ends what each live session left running, once the project is archived', async () => {
+    const live = seedTask({ name: 'live', path: '/repo/a' });
+    databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
+    const started = [{ pid: 7 }];
+    m.sessionProcesses.mockResolvedValueOnce(started);
+    let archivedAt: unknown = null;
+    m.endSurvivors.mockImplementationOnce(async () => {
+      archivedAt = databaseService.getListedProjects()[0]?.archivedAt;
+    });
+    await archiveProject('p1');
+    expect(m.sessionProcesses).toHaveBeenCalledWith(live.id);
+    expect(m.endSurvivors).toHaveBeenCalledWith(started);
+    expect(archivedAt).toBeTruthy();
+  });
+
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });

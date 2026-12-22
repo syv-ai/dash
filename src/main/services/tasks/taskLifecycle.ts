@@ -112,22 +112,39 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
 }
 
 /**
- * Run `end`, which stops the task's session for good, then end what the session started and
- * left behind: `claude stop` leaves a background command running, `claude rm` one that
- * ignores SIGTERM. A failed `end` may have left the session running, so its processes stay too.
+ * Run `end`, which stops the task's session for good, and return the step that ends what the
+ * session started and left behind: `claude stop` leaves a background command running, `claude rm`
+ * one that ignores SIGTERM. `end` calls the function it is given once the session's start or
+ * restart in flight is done and before it stops it: after, nothing ties them to it. When a
+ * `stop` fails the session may still run, so its processes stay too; a `remove` that fails has
+ * mostly ended it, and the task goes either way.
  */
-async function endSession(taskId: string, why: string, end: () => Promise<void>): Promise<void> {
-  // Before the stop: once the session is gone, nothing ties them to it.
-  const started = await systemHealthService.sessionProcesses(taskId).catch((err: unknown) => {
-    console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
-    return [];
-  });
+async function endSession(
+  taskId: string,
+  why: string,
+  end: { kind: 'stop' | 'remove'; run: (beforeStop: () => Promise<void>) => Promise<void> },
+): Promise<() => Promise<void>> {
+  type Started = Awaited<ReturnType<typeof systemHealthService.sessionProcesses>>;
+  let started: Started = [];
   try {
-    await end();
-    await systemHealthService.endSurvivors(started);
+    await end.run(async () => {
+      try {
+        started = await systemHealthService.sessionProcesses(taskId);
+      } catch (err) {
+        console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
+      }
+    });
   } catch (err) {
-    console.warn(`[taskLifecycle] ${why}: session end failed:`, err);
+    console.warn(`[taskLifecycle] ${why}: session end failed for ${taskId}:`, err);
+    if (end.kind === 'stop') started = [];
   }
+  return async () => {
+    try {
+      await systemHealthService.endSurvivors(started);
+    } catch (err) {
+      console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
+    }
+  };
 }
 
 export async function createTask(
@@ -369,13 +386,18 @@ export async function archiveTask(id: string): Promise<void> {
   // for a task nobody sees; restoring starts fresh ones.
   await stopTaskProcesses(id, 'archive');
   // Restoring and opening the task attaches, which wakes the session.
-  await endSession(id, 'archive', () => taskSessionService.stop(id, 'task_archived'));
+  const endLeftRunning = await endSession(id, 'archive', {
+    kind: 'stop',
+    run: (beforeStop) => taskSessionService.stop(id, 'task_archived', beforeStop),
+  });
+  // At once: a session woken before the row is archived would stay awake.
   const task = databaseService.getTask(id);
   databaseService.archiveTask(id);
   // As at boot: an archived task's ports.json isn't followed.
   portsConfigWatcher.unwatch(id);
   telemetryService.capture('task_archived');
   if (task) taskEvents.emitChanged(task.projectId);
+  await endLeftRunning();
 }
 
 export async function restoreTask(id: string): Promise<void> {
@@ -404,26 +426,26 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
 }
 
 /**
- * Archive a project: every live session in it sleeps (`claude stop`), as
- * with an archived task. Its tasks keep their own archived state, so
+ * Archive a project: every live session in it sleeps (`claude stop`), and what
+ * it left running ends, as with an archived task. Its tasks keep their own archived state, so
  * restoring the project brings it back as it was.
  */
 export async function archiveProject(projectId: string): Promise<void> {
   assertNotOrchestrator({ projectId });
   const live = databaseService.getTasks(projectId).filter((t) => t.jobId && !t.archivedAt);
-  await Promise.all(
+  const leftRunning = await Promise.all(
     live.map((t) =>
-      taskSessionService
-        .stop(t.id, 'project_archived')
-        .catch((err) =>
-          console.warn(`[taskLifecycle] archiveProject: session stop failed for ${t.name}:`, err),
-        ),
+      endSession(t.id, 'archiveProject', {
+        kind: 'stop',
+        run: (beforeStop) => taskSessionService.stop(t.id, 'project_archived', beforeStop),
+      }),
     ),
   );
   databaseService.setProjectArchived(projectId, true);
   // As at boot: an archived project's tasks' ports.json aren't followed.
   for (const t of databaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
   telemetryService.capture('project_archived');
+  await Promise.all(leftRunning.map((end) => end()));
 }
 
 export function restoreProject(projectId: string): void {
@@ -491,7 +513,11 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   // still carries the job id, and before the worktree goes: the removal
   // waits for a session start in flight, which must not run in a folder
   // being deleted. The agent PTY goes with it.
-  await endSession(task.id, 'delete', () => taskSessionService.remove(task.id));
+  const endLeftRunning = await endSession(task.id, 'delete', {
+    kind: 'remove',
+    run: (beforeStop) => taskSessionService.remove(task.id, beforeStop),
+  });
+  await endLeftRunning();
   let removed = false;
   if (task.useWorktree && project) {
     try {

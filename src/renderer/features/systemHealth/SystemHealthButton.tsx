@@ -169,7 +169,7 @@ export function HealthPanel({
             {snapshot.tasks.length === 0 ? (
               <p className="type-caption">No task sessions are running.</p>
             ) : (
-              <div className="-mx-2.5 grid">
+              <div className="scrollbar-thin-hover -mx-2.5 grid max-h-65 overflow-y-auto">
                 {listedTasks(snapshot.tasks).map((t) => {
                   const task = selectTaskById(tasks, t.taskId);
                   return (

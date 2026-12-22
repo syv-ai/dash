@@ -1071,10 +1071,13 @@ export class TaskSessionService {
   /**
    * Stop the task's session (`claude stop`); the attach client goes with it. A
    * start in flight is waited for first (the op queue), so the job it is about to
-   * record is the one stopped.
+   * record is the one stopped. `beforeStop` runs after that wait, while the session still does.
    */
-  stop(taskId: string, reason: SleepReason): Promise<void> {
-    return this.ops.run(taskId, 'stop', () => this.stopNow(taskId, reason));
+  stop(taskId: string, reason: SleepReason, beforeStop?: () => Promise<void>): Promise<void> {
+    return this.ops.run(taskId, 'stop', async () => {
+      await beforeStop?.();
+      await this.stopNow(taskId, reason);
+    });
   }
 
   private async stopNow(taskId: string, reason: SleepReason): Promise<void> {
@@ -1092,10 +1095,13 @@ export class TaskSessionService {
    * Forget the task's session (`claude stop` + `claude rm`; the transcript is
    * kept). Task delete uses this; the next open of an archived-then-restored
    * task starts a fresh job that resumes the recorded session id. Waits for a
-   * start in flight first, as stop does.
+   * start in flight first, and runs `beforeStop` then, as stop does.
    */
-  remove(taskId: string): Promise<void> {
-    return this.ops.run(taskId, 'remove', () => this.removeNow(taskId));
+  remove(taskId: string, beforeStop?: () => Promise<void>): Promise<void> {
+    return this.ops.run(taskId, 'remove', async () => {
+      await beforeStop?.();
+      await this.removeNow(taskId);
+    });
   }
 
   private async removeNow(taskId: string): Promise<void> {
