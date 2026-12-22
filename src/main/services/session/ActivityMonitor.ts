@@ -605,7 +605,11 @@ class ActivityMonitorImpl {
     } else if (!inMainTurn(a)) {
       return;
     }
-    this.endTurnOnInterrupt(a, { byUser: true, denied: a.state === 'waiting' });
+    // With a subagent's prompt asked first, the key isn't known to have denied
+    // the main turn's: the subagent's call may be approved and running.
+    const first = heldByPrompts(a) ? a.prompts[0] : undefined;
+    const denied = first !== undefined && promptAgent(first) === undefined;
+    this.endTurnOnInterrupt(a, { byUser: true, denied });
   }
 
   /**

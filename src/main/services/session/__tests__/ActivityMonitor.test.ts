@@ -885,12 +885,18 @@ describe('ActivityMonitor — a permission prompt answered', () => {
       });
     });
 
-    it("leaves nothing to wait on once Esc stops the main turn's running call", () => {
-      activityMonitor.interruptTurn('t1', { byUser: true, denied: false });
+    it.each([
+      ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: false })],
+      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+    ])("leaves nothing to wait on once Esc stops the main turn's running call (%s)", (_, stop) => {
+      stop();
       expect(info()).toEqual({
         state: 'busy',
         tool: { toolName: 'Agent', label: '1 subagent running' },
       });
+      activityMonitor.subagentStop('t1', 'a1');
+      vi.advanceTimersByTime(TURN_SETTLE_MS);
+      expect(info()).toEqual({ state: 'idle', interrupted: true });
     });
   });
 
