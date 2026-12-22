@@ -24,7 +24,7 @@ export type DashHookEndpoint =
 const ANSWERS_PARAM = 'answers';
 
 /**
- * The query a PermissionRequest hook adds when its session also reports how
+ * The query a PermissionRequest or Elicitation hook adds when its session also reports how
  * each prompt is answered (PostToolBatch): only then may Dash hold the wait
  * through another call's start.
  */

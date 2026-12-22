@@ -112,7 +112,7 @@ export function buildTaskHooks(taskId: string): TaskHooks {
     hook(endpoint, async, { inbox: true });
   // PostToolBatch is the only hook a deny with feedback fires, so only a
   // session with it may hold a wait through another call's start. Its
-  // PermissionRequest says so itself: a running job keeps the settings it
+  // PermissionRequest and Elicitation say so themselves: a running job keeps the settings it
   // started on through a Dash upgrade or a Claude Code update. 2.1.328 is
   // the first changelog entry that names the hook, not the release that
   // added it, so the gate errs late.
@@ -153,7 +153,16 @@ export function buildTaskHooks(taskId: string): TaskHooks {
       // elicitation_dialog notification waits ~6 s) and back when answered.
       // Async, so Claude Code ignores whatever the hook prints: it can
       // never answer, decline or rewrite the elicitation for the user.
-      Elicitation: [{ matcher: '', hooks: [hook('elicitation', true)] }],
+      Elicitation: [
+        {
+          matcher: '',
+          hooks: [
+            hook('elicitation', true, {
+              query: answersReported ? ANSWERS_REPORTED_QUERY : undefined,
+            }),
+          ],
+        },
+      ],
       // A permission prompt turns the task to needs the moment it opens; the
       // permission_prompt notification only comes ~6 s later. Async, so
       // Claude Code reads no decision from it and the user's prompt decides.

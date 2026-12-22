@@ -21,10 +21,16 @@ import {
   subagentId,
   WAIT_NOTIFICATIONS,
   type WaitKind,
+  notifiedServer,
 } from './hookPayload';
 import { toastRenderer } from '@main/utils/toast';
 import { scratchpadWatcher } from './ScratchpadWatcher';
-import { NO_HOOK_PORTS, type HookPorts, type HookToolCall } from './hookPorts';
+import {
+  NO_HOOK_PORTS,
+  type HookElicitation,
+  type HookPorts,
+  type HookToolCall,
+} from './hookPorts';
 import { answersReported, type DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
@@ -95,12 +101,31 @@ const HOOK_REQUEST_TIMEOUT_MS = 5_000;
 /** A tool hook's call: its name, input object and the subagent it runs in. */
 function toolCallOf(payload: Record<string, unknown>): HookToolCall {
   const agentId = hookAgentId(payload);
+  const mcpServer = mcpServerOf(payload);
   return {
     toolName: typeof payload.tool_name === 'string' ? payload.tool_name : 'unknown',
     toolInput:
       payload.tool_input && typeof payload.tool_input === 'object'
         ? (payload.tool_input as Record<string, unknown>)
         : undefined,
+    ...(agentId ? { agentId } : {}),
+    ...(mcpServer ? { mcpServer } : {}),
+  };
+}
+
+/** The MCP server a tool hook's call goes to (`mcp_server.name`), if any. */
+function mcpServerOf(payload: Record<string, unknown>): string | undefined {
+  const server = payload.mcp_server;
+  if (!server || typeof server !== 'object') return undefined;
+  const name = (server as Record<string, unknown>).name;
+  return typeof name === 'string' ? name : undefined;
+}
+
+/** An elicitation hook's ask: the MCP server it comes from and the subagent it runs in. */
+function elicitationOf(payload: Record<string, unknown>): HookElicitation {
+  const agentId = hookAgentId(payload);
+  return {
+    server: typeof payload.mcp_server_name === 'string' ? payload.mcp_server_name : '',
     ...(agentId ? { agentId } : {}),
   };
 }
@@ -188,7 +213,7 @@ class HookServerImpl {
   private endTool(ptyId: string, payload: Record<string, unknown>): void {
     const call = toolCallOf(payload);
     if (call.toolName !== 'AskUserQuestion') this.ports.activity.setToolEnd(ptyId, call);
-    else if (payload.is_interrupt !== true) this.ports.activity.setBusy(ptyId);
+    else if (payload.is_interrupt !== true) this.ports.activity.answerQuestion(ptyId, call);
   }
 
   /** The session and usage packages the hooks report to, and which posts are theirs (main.ts, before start). */
@@ -240,7 +265,7 @@ class HookServerImpl {
           message ? `${taskName}: ${message}` : `${taskName} needs you`,
         );
       } else if (effect === 'answered') {
-        this.ports.activity.resumeFromWait(ptyId);
+        this.ports.activity.resumeFromWait(ptyId, notifiedServer(message));
       } else if (effect === 'idle') {
         this.ports.activity.setIdle(ptyId);
         this.showDesktopNotification(ptyId);
@@ -260,11 +285,14 @@ class HookServerImpl {
       });
     },
     // An MCP server asks the user for input.
-    elicitation: ({ ptyId }) => {
+    elicitation: ({ ptyId, payload, query }) => {
       noteWait(ptyId, 'elicitation');
-      this.ports.activity.setWaitingForPermission(ptyId);
+      this.ports.activity.openElicitation(ptyId, elicitationOf(payload), {
+        answersReported: answersReported(query),
+      });
     },
-    'elicitation-result': ({ ptyId }) => this.ports.activity.resumeFromWait(ptyId),
+    'elicitation-result': ({ ptyId, payload }) =>
+      this.ports.activity.answerElicitation(ptyId, elicitationOf(payload)),
     // The statusLine (context usage): a command hook, as http isn't supported there.
     context: ({ ptyId, payload }) => {
       contextUsageService.updateFromStatusLine(ptyId, payload);
