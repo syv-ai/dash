@@ -87,9 +87,12 @@ export class TokenStatsAggregator {
     let complete = true;
     for (const projectDir of new Set(dirs)) {
       const known = this.folders.get(projectDir) ?? new Map<string, Tally>();
-      const listed = await sessionTranscriptsIn(projectDir, sessions);
-      if (!listed.complete) complete = false;
-      for (const file of listed.files) {
+      const { files, unlisted } = await sessionTranscriptsIn(projectDir, sessions);
+      for (const { folder, err } of unlisted) {
+        complete = false;
+        console.warn('[taskTokenAggregator] folder left out of the total for now:', folder, err);
+      }
+      for (const file of files) {
         signal?.throwIfAborted();
         try {
           const tally = await this.read(file, known.get(file));
@@ -98,9 +101,16 @@ export class TokenStatsAggregator {
         } catch (err) {
           known.delete(file);
           if (isMissing(err)) continue;
-          if (isSystemError(err)) complete = false;
-          // Its content, or its size: the next read would fail the same way.
-          else console.warn('[taskTokenAggregator] transcript left out of the total:', file, err);
+          // Anything else is the file's own (too large for a string): the next
+          // read would fail the same way, so it doesn't wait for one.
+          const passing = isSystemError(err);
+          if (passing) complete = false;
+          const until = passing ? ' for now' : '';
+          console.warn(
+            `[taskTokenAggregator] transcript left out of the total${until}:`,
+            file,
+            err,
+          );
         }
       }
       this.folders.delete(projectDir);

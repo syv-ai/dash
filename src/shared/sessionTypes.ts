@@ -49,18 +49,6 @@ export type MessageType =
   | 'file-history-snapshot'
   | 'queue-operation';
 
-export interface ToolCallInfo {
-  id: string;
-  name: string;
-  input: Record<string, unknown>;
-}
-
-export interface ToolResultInfo {
-  toolUseId: string;
-  content: string | ContentBlock[];
-  isError: boolean;
-}
-
 export interface ParsedSessionMessage {
   uuid: string;
   parentUuid: string | null;
@@ -75,8 +63,6 @@ export interface ParsedSessionMessage {
   agentId?: string;
   isSidechain: boolean;
   isMeta: boolean;
-  toolCalls: ToolCallInfo[];
-  toolResults: ToolResultInfo[];
   requestId?: string;
   /** The Claude Code version that wrote the line. */
   version?: string;

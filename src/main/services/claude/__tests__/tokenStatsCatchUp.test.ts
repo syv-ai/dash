@@ -247,6 +247,16 @@ describe("a task's token total at boot", () => {
     return file;
   }
 
+  /** `file` opens, and every read of it fails with `err`. */
+  function failReads(file: string, err: Error) {
+    const open = fs.promises.open;
+    return vi.spyOn(fs.promises, 'open').mockImplementation((async (f: string) => {
+      const handle = await open(f, 'r');
+      if (f === file) handle.read = () => Promise.reject(err);
+      return handle;
+    }) as never);
+  }
+
   /** Fails the calls on `file` as each kind of passing failure does. */
   const passing = {
     'cannot be opened': (file: string) => {
@@ -256,14 +266,7 @@ describe("a task's token total at boot", () => {
         return open(f, 'r');
       }) as never);
     },
-    'opens but cannot be read': (file: string) => {
-      const open = fs.promises.open;
-      return vi.spyOn(fs.promises, 'open').mockImplementation((async (f: string) => {
-        const handle = await open(f, 'r');
-        if (f === file) handle.read = () => Promise.reject(systemError('EIO'));
-        return handle;
-      }) as never);
-    },
+    'opens but cannot be read': (file: string) => failReads(file, systemError('EIO')),
     'is in a folder that cannot be listed': (file: string) => {
       const readdir = fs.promises.readdir;
       const own = file.replace(/\.jsonl$/, '');
@@ -284,7 +287,12 @@ describe("a task's token total at boot", () => {
       const inFolder = failure === 'is in a folder that cannot be listed';
       append(inFolder ? second.replace(/\.jsonl$/, '/subagents/agent-b.jsonl') : second, 20);
       const failing = passing[failure](second);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await dash.tokenStatsService.backfillPending();
+      const left = inFolder ? second.replace(/\.jsonl$/, '') : second;
+      expect(warn.mock.calls.map((call) => call.slice(1))).toEqual([
+        [left, expect.objectContaining({ syscall: 'test' })],
+      ]);
       expect(dash.db.getTask(task.id)).toMatchObject({
         totalTokens: 100,
         tokensBackfilledAt: null,
@@ -303,6 +311,7 @@ describe("a task's token total at boot", () => {
     const stamp = readAt(dash, task.id);
     append(task.transcript, 20);
     const failing = passing['cannot be opened'](task.transcript);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     await new Promise((resolve) => setTimeout(resolve, 5));
     await dash.tokenStatsService.recomputeForTask(task.id);
     failing.mockRestore();
@@ -310,18 +319,39 @@ describe("a task's token total at boot", () => {
     expect(readAt(dash, task.id)).toBe(stamp);
   });
 
-  it('is current without a transcript whose content cannot be parsed', async () => {
+  it('is current without a transcript too large to read', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const dash = await startDash();
     const task = addTask(dash, 'a');
     append(task.transcript, 100);
-    const broken = { uuid: 'u', type: 'user', message: { role: 'user', content: {} } };
-    const file = addSession(dash, task, JSON.stringify(broken) + '\n');
+    const file = addSession(dash, task);
+    append(file, 20);
+    // As `buffer.toString()` fails past V8's longest string: no system call to blame.
+    const tooLong = Object.assign(new Error('too long'), { code: 'ERR_STRING_TOO_LONG' });
+    failReads(file, tooLong);
     await dash.tokenStatsService.backfillPending();
 
     expect(total(dash, task.id)).toBe(100);
     expect(readAt(dash, task.id)).toBeGreaterThan(0);
-    expect(warn).toHaveBeenCalledWith(expect.any(String), file, expect.any(TypeError));
+    expect(warn.mock.calls.map((call) => call.slice(1))).toEqual([[file, tooLong]]);
+  });
+
+  it.each([
+    ['content that is an object', { content: {} }],
+    ['content that holds null', { content: [null] }],
+    ['a model that is no string', { content: [], model: 5, usage: { input_tokens: 0 } }],
+  ])('counts the turns before and after a line with %s', async (_, message) => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    const odd = { uuid: 'odd', type: 'assistant', requestId: 'odd', message };
+    fs.appendFileSync(task.transcript, JSON.stringify(odd) + '\n');
+    append(task.transcript, 50);
+    append(task.transcript, 70);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(220);
   });
 
   it('takes in a change its stamp hides, made while the clock was ahead', async () => {
