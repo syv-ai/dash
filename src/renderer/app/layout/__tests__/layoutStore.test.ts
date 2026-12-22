@@ -437,6 +437,8 @@ describe('a window narrowed', () => {
         await vi.advanceTimersByTimeAsync(400);
       }
     };
+    /** `pct` of `GROUP_PX`, as a share of a window `width` wide. */
+    const asPctOfWindow = (pct: number, width: number) => (px(pct) / width) * 100;
     const expectWidth = (width: number) => {
       expect(railed()).toEqual([false, false]);
       expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
@@ -458,13 +460,85 @@ describe('a window narrowed', () => {
       }
     });
 
-    it('the one the person dragged it to', async () => {
+    // The second is over the share a show brings a narrow sidebar back at.
+    it.each([450, 640])('the one the person dragged it to (%i px)', async (width) => {
+      fitMount();
+      await settle();
+      dragInspector(width);
+      await dragWindowTo(500);
+      expect(railed()).toEqual([true, true]);
+      await dragWindowTo(GROUP_PX);
+      expectWidth(width);
+    });
+
+    it('and a show after it is a show again, where the library opened it before the fit', async () => {
       fitMount();
       await settle();
       dragInspector(450);
       await dragWindowTo(500);
-      await dragWindowTo(GROUP_PX);
+      // Widened at once, the rail's share is wide enough for the library to open it.
+      (window as { innerWidth: number }).innerWidth = GROUP_PX;
+      for (const fn of resizeListeners) fn();
+      inspector.collapsed = false;
+      inspector.pct = pctOf(viewRowMinPx(180));
+      reportShell(asked);
+      layout.actions.inspectorExpanded({ mount: false });
+      await settle();
       expectWidth(450);
+      dragShut();
+      inspector.collapsed = false;
+      dragInspector(640);
+      layout.actions.inspectorExpanded({ mount: false });
+      await settle();
+      expect(px(inspector.pct)).toBeCloseTo(px(26), 0);
+    });
+
+    it('the one Dash last asked for, not an earlier drag', async () => {
+      fitMount();
+      await settle();
+      const narrow = px(26);
+      dragInspector(450);
+      openFile();
+      await settle();
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expectWidth(narrow);
+      await dragWindowTo(500);
+      await dragWindowTo(GROUP_PX);
+      expectWidth(narrow);
+    });
+
+    it('its own, with the app sidebar dragged while the window clamps it', async () => {
+      fitMount();
+      await settle();
+      const width = px(inspector.pct);
+      await dragWindowTo(bothOpenPx() + 5);
+      expect(px(inspector.pct)).toBeCloseTo(viewRowMinPx(180), 0);
+      dragLeft(LEFT_SIDEBAR_MIN_PX + 3);
+      await dragWindowTo(GROUP_PX);
+      expectWidth(width);
+    });
+
+    it('on a task opened after the window was widened on the project page', async () => {
+      fitMount();
+      await settle();
+      const width = px(inspector.pct);
+      await dragWindowTo(leftRailedPx() + 10);
+      const share = inspector.pct;
+      useProjects.setState({ activeTaskId: null });
+      layout.refs.inspectorPanel(null);
+      inspector.phase = 'dead';
+      reportShell();
+      await dragWindowTo(GROUP_PX);
+      useProjects.setState({ activeTaskId: 't1' });
+      // The library lays the task's set out as it last was.
+      inspector = new FakePanel(
+        pctOf((asPctOfWindow(share, leftRailedPx() + 10) / 100) * GROUP_PX),
+      );
+      layout.refs.inspectorPanel(inspector.handle);
+      reportShell();
+      await settle();
+      expectWidth(width);
     });
 
     it('once a motion the window was widened in ends', async () => {

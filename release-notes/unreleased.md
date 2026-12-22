@@ -17,4 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** The app sidebar keeps one width on a project's page and its tasks, and after a restart. Nothing to do.
 - **Sidebar:** Leaving a task right as its editor closes no longer strands the app sidebar on its rail. Nothing to do.
 - **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.
-- **Sidebar:** The task sidebar comes back at the width it had after the window was narrow. Nothing to do.
+- **Sidebar:** After a narrow window, the task sidebar comes back at the width it had. Nothing to do.

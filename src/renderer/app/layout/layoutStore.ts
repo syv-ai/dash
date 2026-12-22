@@ -201,10 +201,7 @@ export function createLayout() {
   // same handle again as it mounts, and what was planned on it still holds.
   const dashPanels = new WeakMap<PanelImperativeHandle, PanelImperativeHandle>();
   // The library fills a handle's methods in after it hands it over, so they are read per call.
-  const dashPanel = (
-    handle: PanelImperativeHandle,
-    onResize?: (size: number | string) => void,
-  ): PanelImperativeHandle => {
+  const dashPanel = (handle: PanelImperativeHandle): PanelImperativeHandle => {
     const known = dashPanels.get(handle);
     if (known) return known;
     const panel: PanelImperativeHandle = {
@@ -212,10 +209,7 @@ export function createLayout() {
       isCollapsed: () => handle.isCollapsed(),
       collapse: asDash(() => handle.collapse()),
       expand: asDash(() => handle.expand()),
-      resize: asDash((size) => {
-        onResize?.(size);
-        handle.resize(size);
-      }),
+      resize: asDash((size) => handle.resize(size)),
     };
     dashPanels.set(handle, panel);
     return panel;
@@ -343,6 +337,13 @@ export function createLayout() {
     awaitsTask,
   });
 
+  /** Every width Dash asks of the task sidebar (%), which the fitter notes: a
+   *  narrow window may not have the room to show it. */
+  const resizeInspector = (pct: number) => {
+    fitter.inspectorAsked(pct);
+    inspector?.resize(`${pct}%`);
+  };
+
   // The left sidebar's extent: its end layout, not its eased element.
   const measureLeft = (): PanelExtent | null => {
     const panel = sidebarPanel.current;
@@ -431,7 +432,7 @@ export function createLayout() {
       move: () => {
         if (inspector !== panel) return;
         if (restoreLeft) openLeft();
-        panel.resize(`${pct}%`);
+        resizeInspector(pct);
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
       },
       done: withTerminal
@@ -615,7 +616,7 @@ export function createLayout() {
         left.collapse();
         leftFreedByExpand = freedPct;
       }
-      panel.resize(`${targetWidth}%`);
+      resizeInspector(targetWidth);
       if (!expanded) returnLeft();
     };
     if (lands) {
@@ -720,14 +721,14 @@ export function createLayout() {
           if (panel.isCollapsed()) openLeft();
           else panel.collapse();
           if (!handOff || !inspector) return;
-          inspector.resize(
-            `${handOffWidth({
+          resizeInspector(
+            handOffWidth({
               inspector: inspectorBefore,
               leftBefore,
               leftAfter: panel.getSize().asPercentage,
               min: INSPECTOR_MIN_PCT,
               max: INSPECTOR_MAX_PCT,
-            })}%`,
+            }),
           );
         },
       });
@@ -882,30 +883,29 @@ export function createLayout() {
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
      *  quit with the editor shown). A mount's report is how the panel landed
      *  (a plan's width, or the width's to give back), not a show: it came
-     *  from no collapse, and the person opened nothing. */
+     *  from no collapse, and the person opened nothing. One a fit gave
+     *  back is at the share the fit chose, whatever that is. */
     inspectorExpanded({ mount }: PanelReport) {
+      const byFit = fitter.inspectorOpened();
       if (!mount) fitter.release('inspector');
       useSettings.getState().setTaskSidebarCollapsed(false);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
-      if (!panel) return;
-      // Half a pixel over, for the library's rounding.
-      const groupPx = window.innerWidth;
-      const leastPct = ((shellMins(groupPx).inspectorMinPx + 0.5) / groupPx) * 100;
+      if (!panel || byFit) return;
       const width = widthOnShow({
         expandedAtCollapse: mount ? get().expanded : expandedAtCollapse,
         expanded: get().expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
-        // At its least it is as narrow as it goes, whatever share of a narrow
-        // window that is: no other width to ask for.
-        narrowMax: Math.max(INSPECTOR_NARROW_MAX_PCT, leastPct),
+        narrowMax: INSPECTOR_NARROW_MAX_PCT,
       });
       if (width === null) return;
       // A microtask later: the library calls this from its ResizeObserver, and
       // holds the reports of what is asked there back until that ends, by when
       // the ask is no longer told as Dash's.
-      queueMicrotask(() => inspector === panel && panel.resize(`${width}%`));
+      queueMicrotask(() => {
+        if (inspector === panel) resizeInspector(width);
+      });
     },
   };
 
@@ -935,8 +935,7 @@ export function createLayout() {
      * reads the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
-      const mounted =
-        handle && dashPanel(handle, (size) => fitter.inspectorAsked(parseFloat(String(size))));
+      const mounted = handle && dashPanel(handle);
       inspector = mounted;
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;

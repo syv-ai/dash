@@ -89,6 +89,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
   // The task sidebar's share (%) as last asked for by anyone but a fit.
   let inspectorAskedPct: number | null = null;
   let lastInspector: InspectorReport | null = null;
+  // A fit opened the task sidebar, and its panel is still to say so.
+  let inspectorGivenBack = false;
 
   const keep = (next: Taken) => {
     if (next.left === taken.left && next.inspector === taken.inspector) return;
@@ -100,9 +102,10 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const left = deps.left();
     const group = deps.group();
     if (!left || !group || deps.busy()) return;
-    const afterResize = unfitted;
-    unfitted = false;
     const inspector = deps.inspector();
+    const afterResize = unfitted;
+    // On the project page there is no task sidebar to fit: the next task's is owed it.
+    if (inspector) unfitted = false;
     // The shell fills the window.
     const groupPx = window.innerWidth;
     const room = { groupPx, ...deps.mins(groupPx) };
@@ -126,6 +129,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const leftPx = (deps.leftOpenPct() / 100) * groupPx;
     const spare = Math.max(0, laidOut('main') - MAIN_MIN_PX);
     if (next.open.inspector && !inspectorOpen) {
+      // Open already where the library widened its rail before the fit, and told.
+      inspectorGivenBack = inspector?.isCollapsed() ?? false;
       inspectorAskedPct = deps.inspectorBackPct(inspectorAskedPct);
     }
     // With no window change it stays where a move of the person's or Dash's
@@ -197,6 +202,13 @@ export function createShellFitter(deps: ShellFitterDeps) {
       keep({ ...taken, [side]: true });
     },
     release,
+    /** The task sidebar's panel opened: whether a fit gave it back, at the
+     *  share it chose, and it is no show the person or Dash asked for. */
+    inspectorOpened(): boolean {
+      const byFit = inspectorGivenBack;
+      inspectorGivenBack = false;
+      return byFit;
+    },
     /** Dash asked for the task sidebar at `pct`: that share, whatever a narrow
      *  window made of it. */
     inspectorAsked(pct: number) {
