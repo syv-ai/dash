@@ -5,8 +5,7 @@ import { taskTranscriptDirs } from './taskTranscripts';
 import type { TokenStatsRollup } from '@shared/tokenStats';
 
 class TokenStatsServiceImpl {
-  /** The recompute under way per task, a rerun it owes included. */
-  private running = new Map<string, Promise<void>>();
+  private running = new Set<string>();
   /** Tasks asked for again while their recompute ran: its read may predate the new turn. */
   private dirty = new Set<string>();
   private backfillRunning = false;
@@ -19,9 +18,15 @@ class TokenStatsServiceImpl {
       this.dirty.add(taskId);
       return;
     }
-    const run = this.recomputeUntilClean(taskId);
-    this.running.set(taskId, run);
-    await run;
+    this.running.add(taskId);
+    try {
+      do {
+        this.dirty.delete(taskId);
+        await this.recomputeOnce(taskId);
+      } while (!this.stopped && this.dirty.has(taskId));
+    } finally {
+      this.running.delete(taskId);
+    }
   }
 
   async backfillPending(): Promise<void> {
@@ -39,25 +44,13 @@ class TokenStatsServiceImpl {
     }
   }
 
-  /** Start no more recomputes, the backfill's included; resolves once those under way are done. */
-  async stop(): Promise<void> {
+  /** For good (quit): no transcript read starts and no total is written after it. */
+  stop(): void {
     this.stopped = true;
-    await Promise.all(this.running.values());
   }
 
   getGlobalStats(): TokenStatsRollup {
     return databaseService.getGlobalTokenStats();
-  }
-
-  private async recomputeUntilClean(taskId: string): Promise<void> {
-    try {
-      do {
-        this.dirty.delete(taskId);
-        await this.recomputeOnce(taskId);
-      } while (this.dirty.has(taskId));
-    } finally {
-      this.running.delete(taskId);
-    }
   }
 
   private async recomputeOnce(taskId: string): Promise<void> {
@@ -69,6 +62,7 @@ class TokenStatsServiceImpl {
         taskTranscriptDirs(task, sessions),
         new Set(sessions.map((s) => s.sessionId)),
       );
+      if (this.stopped) return;
       databaseService.updateTaskTokenStats(taskId, stats);
       broadcast('tokenStats:totals', { taskId, ...stats });
     } catch (err) {

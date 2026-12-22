@@ -52,9 +52,9 @@ export { listAgents, listSlashCommands } from './slashCommands';
 export { tokenStatsService } from './TokenStatsService';
 
 /** Stop the hook server, the watches and the token-stats recomputes (quit). */
-export async function disposeClaude(): Promise<void> {
+export function disposeClaude(): void {
   hookServer.stop();
   contextUsageService.stop();
   scratchpadWatcher.dispose();
-  await tokenStatsService.stop();
+  tokenStatsService.stop();
 }
