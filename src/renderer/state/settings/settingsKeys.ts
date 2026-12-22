@@ -10,6 +10,11 @@ import {
   strOrUndefined,
 } from './settingsCodecs';
 import {
+  COMMAND_PRIORITIES,
+  DEFAULT_COMMAND_PRIORITY,
+  type CommandPriority,
+} from '@shared/commandPriority';
+import {
   AUTO_SLEEP_CHOICES,
   TERMINAL_THEME_IDS,
   clampKeptReady,
@@ -97,6 +102,8 @@ export interface SettingsState {
   systemHealthIcon: boolean;
   /** Put a session to sleep once it has rested, seen, this long (autoSleep.ts). Off by default. */
   autoSleepAfter: AutoSleepAfter;
+  /** Whether tasks' Bash commands give way to the person's own apps (main's CommandPriorityService, macOS). */
+  commandPriority: CommandPriority;
   /** Added link schemes and what opens without asking; change it through `setLinks`. */
   links: LinkSettings;
 }
@@ -208,6 +215,11 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   }),
   entry('systemHealthIcon', 'systemHealthIcon', boolDefaultTrue()),
   entry('autoSleepAfter', 'autoSleepAfter', strEnum(AUTO_SLEEP_CHOICES, 'off')),
+  entry(
+    'commandPriority',
+    'commandPriority',
+    strEnum(COMMAND_PRIORITIES, DEFAULT_COMMAND_PRIORITY),
+  ),
   // A hand-edited value is cut to what Dash would itself have saved.
   entry('links', 'links', jsonParsed(sanitizeLinkSettings)),
 ];

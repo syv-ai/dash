@@ -1,3 +1,4 @@
+import type { CommandPriority } from './commandPriority';
 import type { TaskEffort } from './effort';
 import type { LinkSettings } from './links';
 import type { SystemHealthConfig } from './systemHealth';
@@ -29,6 +30,8 @@ export interface MainSettings {
   /** The orchestrator's role, its `--append-system-prompt`: null for Dash's own, '' for none. */
   orchestratorPrompt: string | null;
   systemHealth: SystemHealthConfig;
+  /** Settings → Performance: whether tasks' Bash commands give way to the person's apps (macOS). */
+  commandPriority: CommandPriority;
   /** Settings › Links: the link types the person added or stopped being asked about. */
   links: LinkSettings;
 }

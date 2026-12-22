@@ -4,10 +4,11 @@ import * as path from 'path';
 import { app } from 'electron';
 import type { EventEmitter } from 'events';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
+import { sourceFileHook } from '@main/utils/envFileHook';
 import type { ActivityInfo } from '@shared/activity';
 import { activityEvents, activityMonitor, type ActivityEventMap } from './ActivityMonitor';
 import { sessionCounts } from './activityTelemetry';
-import { cpuBudget, cpuBudgetHook, cpuBudgetScript } from './cpuBudget';
+import { cpuBudget, cpuBudgetScript } from './cpuBudget';
 import { supervisorService } from './SupervisorService';
 
 /** A turn's hooks arrive in bursts; one write covers them. */
@@ -65,7 +66,7 @@ export class CpuBudgetService {
 
   /** The SessionStart hooks that give a task's commands the budget. */
   sessionStart(): { type: 'command'; command: string }[] {
-    return this.supported() ? [cpuBudgetHook(this.deps.file())] : [];
+    return this.supported() ? [sourceFileHook(this.deps.file())] : [];
   }
 
   private supported(): boolean {

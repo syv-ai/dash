@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Tasks:** Each task's Bash commands see `DASH_CPU_BUDGET`, its share of the cores; cap test workers with it.
   - In `vitest.config.ts`: `maxWorkers: Number(process.env.DASH_CPU_BUDGET) || undefined`.
+- **Performance:** On macOS, tasks' commands give way to your apps; change it in Settings → Performance.

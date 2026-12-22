@@ -9,6 +9,7 @@ import { removeTaskSettings } from './taskSettings';
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export type { ActivityTiming } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
+export { commandPriorityService } from './CommandPriorityService';
 export { cpuBudgetService } from './CpuBudgetService';
 export { ptyRegistry } from './PtyRegistry';
 export { startCommandPty, startPty } from './shellPty';

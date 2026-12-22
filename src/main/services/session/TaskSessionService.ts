@@ -28,6 +28,7 @@ import { IpcError } from '@main/utils/errors';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
+import { commandPriorityService } from './CommandPriorityService';
 import { cpuBudgetService } from './CpuBudgetService';
 import { remoteControlService } from './RemoteControlService';
 import { ptyRegistry, type PtyRegistry } from './PtyRegistry';
@@ -416,7 +417,7 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its CPU budget, its context on a reset, commit attribution). Throws
+   * it, its CPU budget and command priority, its context on a reset, commit attribution). Throws
    * when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
@@ -430,7 +431,11 @@ export class TaskSessionService {
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
-        sessionStart: [...(dash?.sessionStart ?? []), ...cpuBudgetService.sessionStart()],
+        sessionStart: [
+          ...(dash?.sessionStart ?? []),
+          ...cpuBudgetService.sessionStart(),
+          ...commandPriorityService.sessionStart(),
+        ],
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
       }),
