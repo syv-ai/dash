@@ -1628,6 +1628,60 @@ describe('collapsed', () => {
     expect(inspector.collapsed).toBe(false);
     expect(inspector.pct).toBeCloseTo(26, 5);
     expect(left.collapsed).toBe(false);
+    // The loan is over: folded by its handle, it stays through the next open and close.
+    left.collapse();
+    layout.actions.sidebarCollapsed();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(left.collapsed).toBe(true);
+  });
+
+  describe("the rail clicked with the app sidebar lent, before the show's panels move", () => {
+    const other = { id: 't2', projectId: 'p1', name: 't2', path: '/w/t2' } as Task;
+    let expandedPct: number;
+    beforeEach(async () => {
+      useProjects.setState({ tasksByProject: { p1: [task, other] } });
+      useEditors.getState().open({ cwd: other.path, filePath: 'b.ts' });
+      mount();
+      openFile();
+      await settle();
+      expandedPct = inspector.pct;
+      dragShut();
+      await settle();
+      layout.actions.showInspectorNarrow({ terminal: false });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state().motion).toMatchObject({ to: 'shown', phase: 'held' });
+      expect(left.collapsed).toBe(true);
+    });
+
+    it("a switch to an expanded task leaves it lent until that one's editor closes", async () => {
+      useProjects.setState({ activeTaskId: 't2' });
+      await settle();
+      expect(left.collapsed).toBe(true);
+      expect(inspector.pct).toBeCloseTo(expandedPct, 5);
+      layout.actions.closeEditor(other.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(left.pct).toBeCloseTo(pctOf(240), 5);
+    });
+
+    it('a file opened expands at the width it had, the app sidebar lent until the last close', async () => {
+      openFile();
+      await settle();
+      expect(left.collapsed).toBe(true);
+      expect(inspector.pct).toBeCloseTo(expandedPct, 5);
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(inspector.pct).toBeCloseTo(26, 5);
+    });
+
+    it('leaving the task gives it back', async () => {
+      useProjects.setState({ activeTaskId: null });
+      expect(left.collapsed).toBe(false);
+    });
   });
 
   it('an ask to show something shows a railed sidebar narrow, but never mid-motion', async () => {
