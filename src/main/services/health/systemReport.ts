@@ -1,0 +1,87 @@
+/** What `dashctl system` reads, built from one health measurement. Pure, so the
+ *  figures are tested without a process table. */
+import {
+  healthLevel,
+  type MachineMemory,
+  type MemoryMetric,
+  type MemoryPressure,
+  type SystemReport,
+  type TaskMemory,
+} from '@shared/systemHealth';
+import { subtreeBytes, taskProcesses, type ProcRow, type TreeRoot } from './processTree';
+
+/** The key of Dash's own processes in the tree walk (task keys are task ids). */
+const DASH_ROOT = Symbol('dash');
+
+const PROCESSES_PER_TASK = 5;
+
+interface HeldProcesses {
+  rows: readonly ProcRow[];
+  bytesByPid: ReadonlyMap<number, number>;
+  /** Live task sessions, by their supervisor pid. */
+  sessions: readonly { taskId: string; name: string; pid: number }[];
+  /** Main, then Electron's other processes. */
+  dashPids: readonly number[];
+}
+
+/** Dash and every session together, and each session's tree, heaviest first. */
+export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: TaskMemory[] } {
+  const roots: TreeRoot<string | typeof DASH_ROOT>[] = held.sessions.map((s) => ({
+    key: s.taskId,
+    pid: s.pid,
+  }));
+  // Last, so a session that runs under main still counts as its task. Electron's
+  // own processes are listed for any outside main's tree (all of them on
+  // Windows, where there is no tree).
+  for (const pid of held.dashPids) roots.push({ key: DASH_ROOT, pid });
+  const names = new Map(held.sessions.map((s) => [s.taskId, s.name]));
+
+  let totalBytes = 0;
+  const tasks: TaskMemory[] = [];
+  for (const [key, bytes] of subtreeBytes(held.rows, roots, held.bytesByPid)) {
+    totalBytes += bytes;
+    if (key !== DASH_ROOT) tasks.push({ taskId: key, name: names.get(key) ?? '', bytes });
+  }
+  tasks.sort((a, b) => b.bytes - a.bytes);
+  return { totalBytes, tasks };
+}
+
+export interface SystemReportInput {
+  at: number;
+  metric: MemoryMetric;
+  /** The `ps` listing with commands; empty where there is no `ps`. */
+  rows: readonly ProcRow[];
+  bytesByPid: ReadonlyMap<number, number>;
+  sessions: HeldProcesses['sessions'];
+  totalBytes: number;
+  tasks: readonly TaskMemory[];
+  machine: MachineMemory | null;
+  pressure: MemoryPressure | null;
+  thresholdBytes: number;
+  cpu: SystemReport['cpu'];
+}
+
+export function buildSystemReport(input: SystemReportInput): SystemReport {
+  const { rows, bytesByPid, totalBytes, thresholdBytes, pressure } = input;
+  const pids = new Map(input.sessions.map((s) => [s.taskId, s.pid]));
+  return {
+    sampledAt: input.at,
+    metric: input.metric,
+    machine: input.machine,
+    pressure,
+    dashBytes: totalBytes,
+    thresholdBytes,
+    level: healthLevel({ totalBytes, thresholdBytes, pressure }),
+    cpu: input.cpu,
+    // Without a process table a session's memory is unknown, not zero.
+    tasks:
+      rows.length === 0
+        ? []
+        : input.tasks.map((t) => ({
+            taskId: t.taskId,
+            name: t.name,
+            memoryBytes: t.bytes,
+            processes: taskProcesses(rows, pids.get(t.taskId)!, bytesByPid, PROCESSES_PER_TASK),
+          })),
+  };
+}

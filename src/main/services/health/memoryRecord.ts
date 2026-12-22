@@ -5,11 +5,8 @@
  * process table. Every figure is whole MB; what a platform can't know (no
  * `ps` on Windows: no children, no sessions) is left out, not zeroed.
  */
-import type { MachineMemory, MemoryPressure } from '@shared/systemHealth';
-import { subtreePids, type ProcRow } from './processTree';
-
-/** What a byte count means: macOS footprint, else RSS, Windows' working set. */
-export type MemoryMetric = 'footprint' | 'rss' | 'working_set';
+import type { MachineMemory, MemoryMetric, MemoryPressure } from '@shared/systemHealth';
+import { isShellCommand, subtreePids, type ProcRow } from './processTree';
 
 /** What a process under main is, from its command line. */
 export type ChildKind = 'claudeAttach' | 'shell' | 'lsp' | 'other';
@@ -26,31 +23,12 @@ const ATTACH =
 // `langserver.index.js`, gopls, rust-analyzer.
 const LSP =
   /\s--lsp(?:\s|$)|langserver|language-server|(?:^|[\s/\\])gopls(?:\.exe)?(?:\s|$)|rust-analyzer/i;
-const SHELLS = new Set([
-  'sh',
-  'bash',
-  'zsh',
-  'fish',
-  'dash',
-  'ksh',
-  'tcsh',
-  'csh',
-  'nu',
-  'pwsh',
-  'powershell',
-  'cmd',
-]);
 
 /** Classify a process under main by its command line. */
 export function classifyCommand(command: string): ChildKind {
   if (ATTACH.test(command)) return 'claudeAttach';
   if (LSP.test(command)) return 'lsp';
-  const program = command.trim().split(/\s+/)[0] ?? '';
-  const name = (program.split(/[/\\]/).pop() ?? '')
-    .replace(/^-/, '') // a login shell's argv[0]
-    .replace(/\.exe$/i, '')
-    .toLowerCase();
-  return SHELLS.has(name) ? 'shell' : 'other';
+  return isShellCommand(command) ? 'shell' : 'other';
 }
 
 /** Electron's process type (`app.getAppMetrics()`) as the log's kind. */

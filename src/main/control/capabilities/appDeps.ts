@@ -34,6 +34,7 @@ import {
   listAgents,
 } from '@main/services/claude';
 import { worktreeService } from '@main/services/worktree';
+import { systemHealthService } from '@main/services/health';
 import {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
@@ -59,6 +60,7 @@ import type { ServiceCapabilityDeps } from './services';
 import type { TaskCapabilityDeps } from './tasks';
 import type { ReviewCapabilityDeps } from './review';
 import type { ShowCapabilityDeps } from './show';
+import type { SystemCapabilityDeps } from './system';
 import {
   SummaryConflictError,
   taskReviews,
@@ -339,5 +341,13 @@ export function showDeps(): ShowCapabilityDeps {
     outsideRoots,
     resolveEditorPath,
     show: showInWindow,
+  };
+}
+
+export function systemDeps(): SystemCapabilityDeps {
+  return {
+    read: () => systemHealthService.read(),
+    watch: (listener) => systemHealthService.watch(listener),
+    getTask: (id) => databaseService.getTask(id),
   };
 }

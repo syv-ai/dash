@@ -16,10 +16,12 @@ import {
   type HealthPoint,
   type MachineMemory,
   type MemoryAlert,
+  type MemoryMetric,
   type MemoryPressure,
   memoryWarningDefaultGb,
   type SystemHealthConfig,
   type SystemHealthSnapshot,
+  type SystemReport,
   type TaskMemory,
 } from '@shared/systemHealth';
 import { databaseService } from '@main/db';
@@ -32,10 +34,8 @@ import {
   parseFootprints,
   parsePs,
   rssBytes,
-  subtreeBytes,
   subtreePids,
   type ProcRow,
-  type TreeRoot,
 } from './processTree';
 import {
   DARWIN_SYSCTL_NAMES,
@@ -49,7 +49,8 @@ import {
   stepAlert,
   type AlertState,
 } from './memoryAlertState';
-import { buildMemoryRecord, type MainCounts, type MemoryMetric } from './memoryRecord';
+import { buildMemoryRecord, type MainCounts } from './memoryRecord';
+import { buildSystemReport, sumMemory } from './systemReport';
 
 const execFileAsync = promisify(execFile);
 
@@ -72,8 +73,8 @@ const MEMORY_LOG_MS = 60_000;
 /** How long a sample waits for the renderer's report before it goes without. */
 const RENDERER_REPORT_TIMEOUT_MS = 5_000;
 
-/** The key of Dash's main process in the tree walk (task keys are task ids). */
-const DASH_ROOT = Symbol('dash');
+/** `read()`'s answer serves the calls that come this soon after it. */
+const REPORT_FRESH_MS = 2_000;
 
 interface Sample {
   at: number;
@@ -84,11 +85,12 @@ interface Sample {
   tasks: TaskMemory[];
 }
 
-/** Every process, with its command line when the memory log asks for it. */
+/** Every process, with its age and command line when asked for: command lines
+ *  double what the listing costs, so only a reader that shows them asks. */
 async function listProcesses(withCommands: boolean): Promise<ProcRow[]> {
   // No `ps` on Windows: there only Electron's own processes count.
   if (process.platform === 'win32') return [];
-  const columns = withCommands ? 'pid=,ppid=,rss=,args=' : 'pid=,ppid=,rss=';
+  const columns = withCommands ? 'pid=,ppid=,rss=,etime=,args=' : 'pid=,ppid=,rss=';
   try {
     const { stdout } = await execFileAsync('ps', ['-A', '-o', columns], {
       timeout: EXEC_TIMEOUT_MS,
@@ -129,14 +131,19 @@ interface SystemMemory {
   machine: MachineMemory | null;
 }
 
-/** One reading of every process Dash holds, before it is summed. */
+/** One reading of every process Dash holds. */
 interface Measurement extends SystemMemory {
+  at: number;
   metric: MemoryMetric;
   rows: ProcRow[];
   metrics: Electron.ProcessMetric[];
   bytesByPid: Map<number, number>;
   /** Live task sessions, by their supervisor pid. */
   sessions: { taskId: string; name: string; pid: number; startedAt?: number }[];
+  /** Dash and every session together. */
+  totalBytes: number;
+  /** Each session's tree, heaviest first. */
+  tasks: TaskMemory[];
 }
 
 /** The OS's memory pressure (macOS only: `kern.memorystatus_vm_pressure_level`,
@@ -171,16 +178,23 @@ async function readSystemMemory(): Promise<SystemMemory> {
   return { pressure: null, machine: { totalBytes: os.totalmem(), availableBytes: os.freemem() } };
 }
 
+function readCpu(): SystemReport['cpu'] {
+  const [one = 0, five = 0, fifteen = 0] = os.loadavg();
+  return { cores: os.availableParallelism(), load: [one, five, fifteen] };
+}
+
 /**
  * Watches how much memory Dash holds: its Electron processes, everything under
  * main (terminals, services) and each task session's tree under the supervisor,
  * from one `ps`. Physical footprint on macOS, RSS on Linux, Electron's working
  * set on Windows (no `ps`).
  *
- * It samples only while one of its two renderer settings is on: the warning
- * (one `systemHealth:alert`, memoryAlertState decides when, plus a desktop
- * notification in the background) and the sidebar's health icon (a snapshot
- * per sample). Both read the same `healthLevel`.
+ * It samples for two readers. The renderer, while one of its two settings is on:
+ * the warning (one `systemHealth:alert`, memoryAlertState decides when, plus a
+ * desktop notification in the background) and the sidebar's health icon (a
+ * snapshot per sample), both on the same `healthLevel`. And `watch`'s listeners,
+ * while there are any. Each has its own timer, as the renderer's cadence follows
+ * the window and a watch's doesn't; one sample serves whichever is due.
  */
 class SystemHealthServiceImpl {
   private config: SystemHealthConfig = {
@@ -190,8 +204,15 @@ class SystemHealthServiceImpl {
   };
   private live = false;
   private state: AlertState = INITIAL_ALERT_STATE;
+  /** The renderer's next sample. */
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** The renderer's sample came due: the one in flight, or the next, is for it. */
+  private rendererDue = false;
   private sampling = false;
+  private readonly watchers = new Set<(report: SystemReport) => void>();
+  private watchTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastReport: SystemReport | null = null;
+  private reading: Promise<SystemReport> | null = null;
   private last: Sample | null = null;
   /** The popover's timeline: every sample, two hours back, at most one per
    *  LIVE_SAMPLE_MS's worth (1,440 points, ~60 KB). */
@@ -223,7 +244,7 @@ class SystemHealthServiceImpl {
       this.state = INITIAL_ALERT_STATE;
     }
     this.clearTimer();
-    if (this.active && !this.sampling) this.schedule(FIRST_SAMPLE_MS);
+    if (this.active && !this.rendererDue) this.schedule(FIRST_SAMPLE_MS);
     this.watchFocus();
   }
 
@@ -233,7 +254,7 @@ class SystemHealthServiceImpl {
     if (this.watchingFocus) return;
     this.watchingFocus = true;
     app.on('browser-window-focus', () => {
-      if (!this.active || this.sampling || !this.timer) return;
+      if (!this.active || this.rendererDue || !this.timer) return;
       if (this.last && Date.now() - this.last.at < SAMPLE_MS) return;
       this.clearTimer();
       this.schedule(0);
@@ -244,7 +265,7 @@ class SystemHealthServiceImpl {
   setLive(live: boolean): void {
     if (live === this.live) return;
     this.live = live;
-    if (!live || !this.config.indicator || this.sampling) return;
+    if (!live || !this.config.indicator || this.rendererDue) return;
     this.clearTimer();
     this.schedule(0);
   }
@@ -258,8 +279,39 @@ class SystemHealthServiceImpl {
   stop(): void {
     this.config = { ...this.config, alerts: false, indicator: false };
     this.clearTimer();
+    this.watchers.clear();
+    this.scheduleWatch(0);
     if (this.logTimer) clearInterval(this.logTimer);
     this.logTimer = null;
+  }
+
+  /** A fresh report; calls in flight, and those just after one, share it. */
+  read(): Promise<SystemReport> {
+    const age = this.lastReport ? Date.now() - this.lastReport.sampledAt : Infinity;
+    // A negative age is a clock set back, not a report from the future.
+    if (this.lastReport && age >= 0 && age < REPORT_FRESH_MS) {
+      return Promise.resolve(this.lastReport);
+    }
+    this.reading ??= this.measure(true)
+      .then((m) => this.report(m))
+      .finally(() => {
+        this.reading = null;
+      });
+    return this.reading;
+  }
+
+  /**
+   * Hands `listener` the report of every sample, one now and then at least one
+   * per SAMPLE_MS, whatever the renderer's settings and the window; never before
+   * this returns. Returns the unsubscribe.
+   */
+  watch(listener: (report: SystemReport) => void): () => void {
+    this.watchers.add(listener);
+    this.scheduleWatch(0);
+    return () => {
+      this.watchers.delete(listener);
+      if (this.watchers.size === 0) this.scheduleWatch(0);
+    };
   }
 
   /** Dev runs only, as the log is a tool for finding causes: a sample to `devMemoryLog` every minute, with
@@ -313,25 +365,67 @@ class SystemHealthServiceImpl {
   }
 
   private schedule(ms: number): void {
-    this.timer = setTimeout(() => void this.tick(), ms);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.rendererDue = true;
+      void this.tick();
+    }, ms);
     this.timer.unref?.();
   }
 
+  /** The watchers' next sample in `ms`; none without watchers. */
+  private scheduleWatch(ms: number): void {
+    if (this.watchTimer) clearTimeout(this.watchTimer);
+    this.watchTimer = null;
+    if (this.watchers.size === 0) return;
+    this.watchTimer = setTimeout(() => void this.tick(), ms);
+    this.watchTimer.unref?.();
+  }
+
   private async tick(): Promise<void> {
-    this.timer = null;
+    // The sample in flight serves whoever came due meanwhile.
+    if (this.sampling) return;
     this.sampling = true;
+    const forWatchers = this.watchers.size > 0;
     try {
-      const sample = await this.sample();
-      this.last = sample;
-      this.history.push({ at: sample.at, totalBytes: sample.totalBytes });
-      if (this.config.indicator) this.sendSnapshot(sample);
-      if (this.config.alerts) this.checkAlert(sample);
+      const m = await this.sample(forWatchers);
+      if (this.rendererDue) this.feedRenderer(m);
+      if (forWatchers) {
+        const report = this.report(m);
+        for (const listener of [...this.watchers]) listener(report);
+      }
     } catch (err) {
       console.warn('[SystemHealth] sample failed:', err);
     } finally {
       this.sampling = false;
-      if (this.active && !this.timer) this.schedule(this.nextDelay());
+      if (this.rendererDue) {
+        this.rendererDue = false;
+        if (this.active && !this.timer) this.schedule(this.nextDelay());
+      }
+      // One that joined during a sample without command lines is still owed its first.
+      this.scheduleWatch(forWatchers ? SAMPLE_MS : 0);
     }
+  }
+
+  private feedRenderer({ at, metric, totalBytes, pressure, machine, tasks }: Measurement): void {
+    const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks };
+    this.last = sample;
+    this.history.push({ at, totalBytes });
+    if (this.config.indicator) this.sendSnapshot(sample);
+    if (this.config.alerts) this.checkAlert(sample);
+  }
+
+  private report(m: Measurement): SystemReport {
+    // An empty listing would read as every session having ended.
+    if (m.rows.length === 0 && process.platform !== 'win32') {
+      throw new Error('could not list the processes');
+    }
+    this.lastReport = buildSystemReport({
+      ...m,
+      thresholdBytes: this.thresholdBytes,
+      cpu: readCpu(),
+    });
+    return this.lastReport;
   }
 
   private nextDelay(): number {
@@ -375,7 +469,7 @@ class SystemHealthServiceImpl {
     broadcast('systemHealth:snapshot', snapshot);
   }
 
-  /** Every process Dash holds and its memory, read once. */
+  /** Every process Dash holds and its memory, read once and summed. */
   private async measure(withCommands: boolean): Promise<Measurement> {
     const metrics = app.getAppMetrics();
     const [rows, { pressure, machine }] = await Promise.all([
@@ -395,35 +489,26 @@ class SystemHealthServiceImpl {
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
-    return { metric, rows, metrics, bytesByPid, pressure, machine, sessions };
+    const dashPids = [process.pid, ...metrics.map((m) => m.pid)];
+    return {
+      at: Date.now(),
+      metric,
+      rows,
+      metrics,
+      bytesByPid,
+      pressure,
+      machine,
+      sessions,
+      ...sumMemory({ rows, bytesByPid, sessions, dashPids }),
+    };
   }
 
-  private async sample(): Promise<Sample> {
+  private async sample(withCommands: boolean): Promise<Measurement> {
     const startedAt = performance.now();
-    const { metric, rows, metrics, bytesByPid, pressure, machine, sessions } =
-      await this.measure(false);
-    const roots: TreeRoot<string | typeof DASH_ROOT>[] = sessions.map((s) => ({
-      key: s.taskId,
-      pid: s.pid,
-    }));
-    // Last, so a session that runs under main still counts as its task. Then
-    // Electron's own processes, for any outside main's tree (all of them on
-    // Windows, where there is no tree).
-    roots.push({ key: DASH_ROOT, pid: process.pid });
-    for (const m of metrics) roots.push({ key: DASH_ROOT, pid: m.pid });
-    const names = new Map(sessions.map((s) => [s.taskId, s.name]));
-
-    const bytes = subtreeBytes(rows, roots, bytesByPid);
-    let totalBytes = 0;
-    const tasks: TaskMemory[] = [];
-    for (const [key, b] of bytes) {
-      totalBytes += b;
-      if (key !== DASH_ROOT) tasks.push({ taskId: key, name: names.get(key) ?? '', bytes: b });
-    }
-    tasks.sort((a, b) => b.bytes - a.bytes);
-
+    const m = await this.measure(withCommands);
     if (!this.loggedSource) {
       this.loggedSource = true;
+      const { metric, rows, totalBytes, tasks, pressure, machine } = m;
       console.log(
         `[SystemHealth] sampling every ${SAMPLE_MS / 1000}s: ${metric}, ` +
           `${rows.length ? 'ps tree' : 'no ps'}, pressure ${
@@ -435,7 +520,7 @@ class SystemHealthServiceImpl {
           }, in ${Math.round(performance.now() - startedAt)} ms`,
       );
     }
-    return { at: Date.now(), metric, totalBytes, pressure, machine, tasks };
+    return m;
   }
 
   /** Each process's memory (see the class doc), RSS when the footprint read fails. */
