@@ -6,6 +6,7 @@ import {
   HealthHistory,
   type HealthPoint,
   type SystemHealthSnapshot,
+  type TaskProcess,
 } from '@shared/systemHealth';
 import { createWatch, ipc, request, toast, track } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
@@ -98,9 +99,12 @@ export function sleepTaskFromHealth(taskId: string): void {
 
 /** End a process a task left running, from its row in the health popover. Main samples
  *  again after, so the row goes with the next snapshot. */
-export async function stopLeftRunning(taskId: string, pid: number): Promise<void> {
+export async function stopLeftRunning(
+  taskId: string,
+  { pid, startedAt }: Pick<TaskProcess, 'pid' | 'startedAt'>,
+): Promise<void> {
   try {
-    const outcome = await request('systemHealth:stopProcess', { taskId, pid });
+    const outcome = await request('systemHealth:stopProcess', { taskId, pid, startedAt });
     if (outcome === 'already-ended') toast.info('It had already ended');
     if (outcome === 'no-session') {
       toast.info("The task's session isn't running, so nothing was stopped");

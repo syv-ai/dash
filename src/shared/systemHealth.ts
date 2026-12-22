@@ -179,6 +179,8 @@ export interface SystemHealthSnapshot extends HealthReading {
 export interface TaskProcess {
   /** The direct child's pid. */
   pid: number;
+  /** When it started (ms): with the pid, which process it is. */
+  startedAt: number;
   /** The command line of the first program below its shells, down the heaviest branch:
    *  secrets masked, cut to 200 characters. */
   command: string;

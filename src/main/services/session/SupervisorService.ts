@@ -231,6 +231,14 @@ class SupervisorServiceImpl extends EventEmitter {
     return (await this.readListing(opts, call)) ?? [];
   }
 
+  /** Every job, running or not. Rejects also when the output is no listing, so an empty answer
+   *  means there are none. */
+  async listAll(): Promise<SupervisorSession[]> {
+    const rows = await this.readListing({ all: true });
+    if (!rows) throw new Error('claude agents printed no listing');
+    return rows;
+  }
+
   /** The listing's rows; null when its output is no listing. */
   private async readListing(
     opts: { cwd?: string; all?: boolean },

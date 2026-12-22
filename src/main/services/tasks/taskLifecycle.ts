@@ -29,7 +29,7 @@ import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { scratchpadWatcher } from '@main/services/claude';
-import { systemHealthService } from '@main/services/health';
+import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
@@ -124,8 +124,7 @@ async function endSession(
   why: string,
   end: { kind: 'stop' | 'remove'; run: (beforeStop: () => Promise<void>) => Promise<void> },
 ): Promise<() => Promise<void>> {
-  type Started = Awaited<ReturnType<typeof systemHealthService.sessionProcesses>>;
-  let started: Started = [];
+  let started: StartedProcesses | null = null;
   try {
     await end.run(async () => {
       try {
@@ -136,9 +135,10 @@ async function endSession(
     });
   } catch (err) {
     console.warn(`[taskLifecycle] ${why}: session end failed for ${taskId}:`, err);
-    if (end.kind === 'stop') started = [];
+    if (end.kind === 'stop') started = null;
   }
   return async () => {
+    if (!started) return;
     try {
       await systemHealthService.endSurvivors(started);
     } catch (err) {

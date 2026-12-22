@@ -238,7 +238,7 @@ function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProc
 
   async function stop() {
     setStopping(true);
-    await stopLeftRunning(taskId, process.pid);
+    await stopLeftRunning(taskId, process);
     setStopping(false);
   }
 

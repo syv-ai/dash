@@ -52,7 +52,7 @@ export type SystemWatchEvent =
       event: 'left-running';
       taskId: string;
       name: string;
-      process: Omit<TaskProcess, 'leftRunning'>;
+      process: Omit<TaskProcess, 'leftRunning' | 'startedAt'>;
     }
   | { event: 'left-running-ended'; taskId: string; pid: number };
 
@@ -158,11 +158,19 @@ export function stepSystemWatch(
   const leftRunning = new Map(state.leftRunning);
   const running = new Set<string>();
   for (const { taskId, name, processes } of report.tasks) {
-    for (const { leftRunning: left, ...process } of processes) {
-      const key = processKey(taskId, process.pid);
+    for (const {
+      leftRunning: left,
+      pid,
+      command,
+      ageSec,
+      memoryBytes,
+      processCount,
+    } of processes) {
+      const key = processKey(taskId, pid);
       running.add(key);
       if (!left || leftRunning.has(key)) continue;
-      leftRunning.set(key, { taskId, pid: process.pid });
+      leftRunning.set(key, { taskId, pid });
+      const process = { pid, command, ageSec, memoryBytes, processCount };
       lines.push({ event: 'left-running', taskId, name, process });
     }
   }

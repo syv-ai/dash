@@ -4,16 +4,19 @@ import { buildSystemReport, sumMemory, withLeftRunning } from '../systemReport';
 import { processOwnership } from '../taskOwnership';
 import { RESTART_SESSION_PIDS, restartTree } from './helpers/restartTree';
 
+/** When the listings were read. */
+const NOW = 10_000_000;
+
 // 100 Dash ── 101 renderer
 // 200 session a ── 201 zsh ── 202 dev app
 // 300 session b
 const rows: ProcRow[] = [
-  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash', elapsedSec: 900 },
-  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper', elapsedSec: 900 },
-  { pid: 200, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: 800 },
-  { pid: 201, ppid: 200, rssKb: 0, command: '/bin/zsh -c dev', elapsedSec: 700 },
-  { pid: 202, ppid: 201, rssKb: 0, command: 'electron .', elapsedSec: 699 },
-  { pid: 300, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: 10 },
+  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash', startedAt: NOW - 900 * 1000 },
+  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper', startedAt: NOW - 900 * 1000 },
+  { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 800 * 1000 },
+  { pid: 201, ppid: 200, rssKb: 0, command: '/bin/zsh -c dev', startedAt: NOW - 700 * 1000 },
+  { pid: 202, ppid: 201, rssKb: 0, command: 'electron .', startedAt: NOW - 699 * 1000 },
+  { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 10 * 1000 },
 ];
 const bytesByPid = new Map([
   [100, 10],
@@ -39,7 +42,7 @@ function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) 
     ...held,
     rows: listing,
     ...sumMemory({ ...held, dashPids: [100, 101] }),
-    at: 5_000,
+    at: NOW,
     metric: 'footprint',
     machine: { totalBytes: 16_000, availableBytes: 4_000 },
     pressure: 'normal',
@@ -51,7 +54,7 @@ function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) 
 describe('buildSystemReport', () => {
   it('gives the machine, Dash with every session, and each session heaviest first with what it started', () => {
     expect(report(rows)).toEqual({
-      sampledAt: 5_000,
+      sampledAt: NOW,
       metric: 'footprint',
       machine: { totalBytes: 16_000, availableBytes: 4_000 },
       pressure: 'normal',
@@ -67,6 +70,7 @@ describe('buildSystemReport', () => {
           processes: [
             {
               pid: 201,
+              startedAt: NOW - 700 * 1000,
               command: 'electron .',
               ageSec: 700,
               memoryBytes: 501,
@@ -110,12 +114,12 @@ describe('a process left running', () => {
   const old = 3_600;
   const GIB = 1024 ** 3;
   const listing: ProcRow[] = [
-    { pid: 200, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: old },
-    { pid: 201, ppid: 200, rssKb: 0, command: 'electron .', elapsedSec: old },
-    { pid: 202, ppid: 201, rssKb: 0, command: 'renderer', elapsedSec: old },
-    { pid: 203, ppid: 200, rssKb: 0, command: 'node mcp.js', elapsedSec: old },
-    { pid: 204, ppid: 200, rssKb: 0, command: 'tsc', elapsedSec: old - 1 },
-    { pid: 300, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: old },
+    { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
+    { pid: 201, ppid: 200, rssKb: 0, command: 'electron .', startedAt: NOW - old * 1000 },
+    { pid: 202, ppid: 201, rssKb: 0, command: 'renderer', startedAt: NOW - old * 1000 },
+    { pid: 203, ppid: 200, rssKb: 0, command: 'node mcp.js', startedAt: NOW - old * 1000 },
+    { pid: 204, ppid: 200, rssKb: 0, command: 'tsc', startedAt: NOW - (old - 1) * 1000 },
+    { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
   ];
   const bytes = new Map([
     [201, 1],
@@ -132,6 +136,7 @@ describe('a process left running', () => {
 
   it("is on its task in the icon's snapshot, and nothing else is", () => {
     const held = {
+      at: NOW,
       rows: listing,
       bytesByPid: bytes,
       sessions,
@@ -148,6 +153,7 @@ describe('a process left running', () => {
 
   it('is nothing while the metric may be a stray one', () => {
     const held = {
+      at: NOW,
       rows: listing,
       bytesByPid: bytes,
       sessions,
@@ -165,7 +171,7 @@ describe('a process left running', () => {
 });
 
 describe("after Claude Code's supervisor came to hang under a task", () => {
-  const tree: ProcRow[] = restartTree.map((r) => ({ ...r, rssKb: 0, elapsedSec: 60 }));
+  const tree: ProcRow[] = restartTree.map((r) => ({ ...r, rssKb: 0, startedAt: 0 }));
   /** Every process holds as many bytes as its pid. */
   const byPid = new Map(tree.map((r) => [r.pid, r.pid]));
   const total = (...pids: number[]) => pids.reduce((sum, pid) => sum + pid, 0);
@@ -230,12 +236,19 @@ describe('sumMemory', () => {
     [200, 7],
     [201, 3],
   ]);
+  const row = (pid: number, ppid: number, command = ''): ProcRow => ({
+    pid,
+    ppid,
+    rssKb: 0,
+    startedAt: 0,
+    command,
+  });
   const listing = (sessionParent: number, dashParent = 1): ProcRow[] => [
-    { pid: 100, ppid: dashParent, rssKb: 0 },
-    { pid: 101, ppid: 100, rssKb: 0 },
-    { pid: 110, ppid: 101, rssKb: 0 },
-    { pid: 200, ppid: sessionParent, rssKb: 0, command: 'claude' },
-    { pid: 201, ppid: 200, rssKb: 0 },
+    row(100, dashParent),
+    row(101, 100),
+    row(110, 101),
+    row(200, sessionParent, 'claude'),
+    row(201, 200),
   ];
   const sum = (rows: ProcRow[]) =>
     sumMemory({

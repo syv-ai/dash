@@ -3,80 +3,80 @@ import { describe, expect, it } from 'vitest';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
+  childrenFirst,
   footprintOrRss,
   parseFootprints,
   parsePs,
-  parsePsStarts,
-  sessionDescendants,
-  stopTargets,
+  stillRunning,
   subtreePids,
-  survivors,
   taskProcesses,
   type ProcRow,
-  type StartedProc,
 } from '../processTree';
 import { processOwnership } from '../taskOwnership';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parsePs', () => {
-  it('reads pid, ppid and rss, skipping lines that are not three integers', () => {
-    const out = [
-      '    1     0  1200',
-      '  42     1 3000',
-      '',
-      'garbage line',
-      '  7  1  x',
-      ' 0 0 5',
-    ].join('\n');
-    expect(parsePs(out)).toEqual([
-      { pid: 1, ppid: 0, rssKb: 1200 },
-      { pid: 42, ppid: 1, rssKb: 3000 },
-    ]);
-  });
+  const at = Date.UTC(2026, 11, 1, 3, 28, 25);
 
-  it("reads macOS's age in its three forms, and the rest of a line as the command", () => {
+  it("reads macOS's lines, start times as UTC", () => {
     const out = [
-      '  9  1  2048    01:52 /Applications/Dash Helper (GPU).app/x --type=gpu  ',
-      ' 10  1  1024 14:29:27 node -e "a  b"',
-      ' 11  1    64 08-14:10:50 /sbin/launchd',
-      '  8  1  10',
+      '    1     0 Ss    11904 Sun Dec 13 13:47:02 2026     /sbin/launchd',
+      '  313     1 S+     2048 Tue Dec  1 03:28:25 2026     node -e "a  b"  ',
+      '  314     1 R        64 Tue Dec  1 03:28:25 2026     /Applications/Dash Helper (GPU).app/x',
+      '  315     1 S         0 Tue Dec  1 03:28:25 2026',
+      '    7     1 S         0 garbage',
+      '    8     1  2048 Tue Dec  1 03:28:25 2026     no state',
+      '',
     ].join('\n');
     expect(parsePs(out)).toEqual([
       {
-        pid: 9,
-        ppid: 1,
-        rssKb: 2048,
-        elapsedSec: 112,
-        command: '/Applications/Dash Helper (GPU).app/x --type=gpu',
+        pid: 1,
+        ppid: 0,
+        rssKb: 11904,
+        startedAt: Date.UTC(2026, 11, 13, 13, 47, 2),
+        command: '/sbin/launchd',
       },
-      { pid: 10, ppid: 1, rssKb: 1024, elapsedSec: 52_167, command: 'node -e "a  b"' },
-      { pid: 11, ppid: 1, rssKb: 64, elapsedSec: 742_250, command: '/sbin/launchd' },
-      { pid: 8, ppid: 1, rssKb: 10 },
+      { pid: 313, ppid: 1, rssKb: 2048, startedAt: at, command: 'node -e "a  b"' },
+      {
+        pid: 314,
+        ppid: 1,
+        rssKb: 64,
+        startedAt: at,
+        command: '/Applications/Dash Helper (GPU).app/x',
+      },
+      { pid: 315, ppid: 1, rssKb: 0, startedAt: at, command: '' },
     ]);
   });
 
   it("reads procps's lines", () => {
     const out = [
-      '      1       0 11904  3-02:11:09 /sbin/init splash',
-      '      2       0     0  3-02:11:09 [kthreadd]',
-      ' 184213    2411 91500       00:07 /usr/bin/node /srv/my app/server.js',
+      '      2       0 I<       0 Tue Dec  1 03:28:25 2026 [kworker/0:0H]',
+      ' 184213    2411 Sl+  91500 Tue Dec  1 03:28:25 2026 /usr/bin/node /srv/my app/server.js',
     ].join('\n');
     expect(parsePs(out)).toEqual([
-      { pid: 1, ppid: 0, rssKb: 11904, elapsedSec: 267_069, command: '/sbin/init splash' },
-      { pid: 2, ppid: 0, rssKb: 0, elapsedSec: 267_069, command: '[kthreadd]' },
+      { pid: 2, ppid: 0, rssKb: 0, startedAt: at, command: '[kworker/0:0H]' },
       {
         pid: 184213,
         ppid: 2411,
         rssKb: 91500,
-        elapsedSec: 7,
+        startedAt: at,
         command: '/usr/bin/node /srv/my app/server.js',
       },
     ]);
   });
 
+  it('leaves out a zombie, which has ended', () => {
+    const out = [
+      ' 10 1 Z 0 Tue Dec  1 03:28:25 2026 (node)',
+      ' 11 1 Zs 0 Tue Dec  1 03:28:25 2026 [sh] <defunct>',
+      ' 12 1 S 0 Tue Dec  1 03:28:25 2026 sh',
+    ].join('\n');
+    expect(parsePs(out).map((r) => r.pid)).toEqual([12]);
+  });
+
   it('reads a command with a long run of spaces in linear time', () => {
     expectLinear(
-      (n) => `1 2 3 01:00 a${' '.repeat(n)}b\rc`,
+      (n) => `1 2 S 3 Tue Dec  1 03:28:25 2026 a${' '.repeat(n)}b\rc`,
       (out) => parsePs(out),
     );
   });
@@ -88,7 +88,7 @@ describe('parsePs', () => {
 // └─ 200 claude (task a) ─┬─ 201 MCP server
 //                         └─ 202 shell ── 203 subagent tool
 //    300 claude (task b), no children
-const rows: ProcRow[] = [
+const rows = [
   { pid: 1, ppid: 0, rssKb: 10 },
   { pid: 100, ppid: 1, rssKb: 100 },
   { pid: 101, ppid: 100, rssKb: 50 },
@@ -100,25 +100,8 @@ const rows: ProcRow[] = [
   { pid: 202, ppid: 200, rssKb: 3 },
   { pid: 203, ppid: 202, rssKb: 9 },
   { pid: 300, ppid: 1, rssKb: 250 },
-];
+].map((r): ProcRow => ({ ...r, startedAt: 0, command: '' }));
 const KB = 1024;
-
-describe('parsePsStarts', () => {
-  it('reads each start time once, as UTC, with the parent and the command', () => {
-    const out = [
-      '    1     0 Sun Dec 13 13:47:02 2026     /sbin/launchd',
-      '  313     1 Tue Dec  1 03:28:25 2026     node -e "a  b"  ',
-      ' 2411     1 Tue Dec  1 03:28:25 2026 [kthreadd]',
-      '    7     1 garbage',
-      '',
-    ].join('\n');
-    expect(parsePsStarts(out)).toEqual([
-      { pid: 1, ppid: 0, startedAt: Date.UTC(2026, 11, 13, 13, 47, 2), command: '/sbin/launchd' },
-      { pid: 313, ppid: 1, startedAt: Date.UTC(2026, 11, 1, 3, 28, 25), command: 'node -e "a  b"' },
-      { pid: 2411, ppid: 1, startedAt: Date.UTC(2026, 11, 1, 3, 28, 25), command: '[kthreadd]' },
-    ]);
-  });
-});
 
 describe('parseFootprints', () => {
   it('reads pid and bytes, skipping anything else', () => {
@@ -170,12 +153,13 @@ describe('taskProcesses', () => {
   //              ├─ 530 zsh ─┬─ 531 vite
   //              │           └─ 532 tsc
   //              └─ 540 zsh, nothing under it
-  const row = (pid: number, ppid: number, command: string, elapsedSec = 1): ProcRow => ({
+  const now = 1_000_000_000;
+  const row = (pid: number, ppid: number, command: string, ageSec = 1): ProcRow => ({
     pid,
     ppid,
     rssKb: 0,
     command,
-    elapsedSec,
+    startedAt: now - ageSec * 1000,
   });
   const listed = (
     processes: readonly ProcRow[],
@@ -184,7 +168,7 @@ describe('taskProcesses', () => {
   ) => {
     const facts = { sessionPids: new Set([sessionPid]), dashPid: 1 };
     const owned = processOwnership(processes, facts).task(sessionPid);
-    return taskProcesses(processes, owned, bytesByPid);
+    return taskProcesses(processes, owned, bytesByPid, { now, flag: true });
   };
   const WRAPPER = "/bin/zsh -c source /snapshots/x.sh && eval 'pnpm dev # langserver'";
   const tree = [
@@ -219,6 +203,7 @@ describe('taskProcesses', () => {
       // Named past the lone shells, but the pid and age of what the session started.
       {
         pid: 510,
+        startedAt: now - 133_200 * 1000,
         command: 'electron .',
         ageSec: 133_200,
         memoryBytes: 852,
@@ -228,6 +213,7 @@ describe('taskProcesses', () => {
       // Of two things under one shell, the heavier.
       {
         pid: 530,
+        startedAt: now - 30 * 1000,
         command: 'node tsc -w',
         ageSec: 30,
         memoryBytes: 403,
@@ -236,13 +222,22 @@ describe('taskProcesses', () => {
       },
       {
         pid: 520,
+        startedAt: now - 60 * 1000,
         command: 'node mcp.js',
         ageSec: 60,
         memoryBytes: 300,
         processCount: 1,
         leftRunning: false,
       },
-      { pid: 540, command: '-zsh', ageSec: 5, memoryBytes: 3, processCount: 1, leftRunning: false },
+      {
+        pid: 540,
+        startedAt: now - 5_000,
+        command: '-zsh',
+        ageSec: 5,
+        memoryBytes: 3,
+        processCount: 1,
+        leftRunning: false,
+      },
     ]);
   });
 
@@ -301,7 +296,10 @@ describe('taskProcesses', () => {
     const nested = [...tree, row(515, 512, 'claude -p x'), row(516, 515, 'node b.js')];
     const facts = { sessionPids: new Set([500, 515]), dashPid: 1 };
     const heavy = new Map([...bytes, [515, 5_000], [516, 5_000]]);
-    const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy);
+    const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, {
+      now,
+      flag: true,
+    });
     expect(got[0]).toMatchObject({ pid: 510, memoryBytes: 852, processCount: 5 });
   });
 
@@ -311,74 +309,27 @@ describe('taskProcesses', () => {
   });
 });
 
-describe('ending what a session started', () => {
-  // 800 session ─┬─ 810 zsh ─┬─ 811 electron ── 812 renderer
-  //              │           └─ 813 tee
-  //              └─ 820 MCP server
-  // 900 another program ── 901 Dash
-  const row = (pid: number, ppid: number, startedAt = 100_000): StartedProc => ({
+describe('ending processes', () => {
+  // 810 zsh ─┬─ 811 electron ── 812 renderer
+  //          └─ 813 tee
+  const row = (pid: number, ppid: number, startedAt = 100_000): ProcRow => ({
     pid,
     ppid,
+    rssKb: 0,
     startedAt,
     command: `run ${pid}`,
   });
-  const listing = [
-    row(1, 0),
-    row(800, 1),
-    row(810, 800),
-    row(811, 810),
-    row(812, 811),
-    row(813, 810),
-    row(820, 800),
-    row(900, 1),
-    row(901, 900),
-  ];
-  const DASH = 901;
-  const targetsOf = (pid: number, dashPid = DASH) => {
-    const targets = stopTargets(listing, 800, pid, dashPid);
-    return typeof targets === 'string' ? targets : targets.map((r) => r.pid);
-  };
-  /** Every process comes before its parent. */
-  const expectChildrenFirst = (found: StartedProc[]) => {
-    const at = new Map(found.map((r, i) => [r.pid, i]));
-    for (const r of found) expect(at.get(r.ppid) ?? Infinity).toBeGreaterThan(at.get(r.pid)!);
-  };
+  const listing = [row(810, 800), row(811, 810), row(812, 811), row(813, 810), row(820, 800)];
 
-  it('stops a direct child with everything under it, each process before its parent', () => {
-    const targets = stopTargets(listing, 800, 810, DASH) as StartedProc[];
-    expect(new Set(targets.map((r) => r.pid))).toEqual(new Set([810, 811, 812, 813]));
-    expectChildrenFirst(targets);
-  });
-
-  it.each([
-    ['a grandchild', 811, 'not-the-sessions'],
-    ['the session itself', 800, 'not-the-sessions'],
-    ['a process outside the session', 900, 'not-the-sessions'],
-    ['a pid that is gone', 999, 'gone'],
-  ])('refuses %s', (_what, pid, why) => {
-    expect(targetsOf(pid)).toBe(why);
-  });
-
-  it('refuses a process Dash runs under, and Dash itself', () => {
-    expect(targetsOf(810, 811)).toBe('runs-dash');
-    expect(targetsOf(820, 820)).toBe('runs-dash');
-    expect(targetsOf(820, 811)).toEqual([820]);
-  });
-
-  it('reads everything under a session, without the session', () => {
-    const started = sessionDescendants(listing, 800, DASH);
-    expect(new Set(started.map((r) => r.pid))).toEqual(new Set([810, 811, 812, 813, 820]));
-    expectChildrenFirst(started);
-    expect(sessionDescendants(listing, 999, DASH)).toEqual([]);
-  });
-
-  it('leaves out what a Dash in the session runs under, beside and above', () => {
-    expect(sessionDescendants(listing, 800, 811).map((r) => r.pid)).toEqual([820]);
-  });
-
-  it('keeps what a session under Dash started', () => {
-    expect(sessionDescendants(listing, 811, 800).map((r) => r.pid)).toEqual([812]);
-  });
+  it.each([[[810, 811, 812, 813, 820]], [[820, 813, 812, 811, 810]], [[812, 811]]])(
+    'signals each of %j before its parent, and nothing else',
+    (pids) => {
+      const order = childrenFirst(listing, new Set(pids));
+      expect(new Set(order.map((r) => r.pid))).toEqual(new Set(pids));
+      const at = new Map(order.map((r, i) => [r.pid, i]));
+      for (const r of order) expect(at.get(r.ppid) ?? Infinity).toBeGreaterThan(at.get(r.pid)!);
+    },
+  );
 
   it.each([
     ['gone', [], []],
@@ -386,10 +337,8 @@ describe('ending what a session started', () => {
     ['running with a rewritten command', [{ ...row(811, 1), command: 'renamed' }], [811]],
     ['its start read a second off', [row(811, 1, 101_000)], [811]],
     ['its pid taken by a later process', [row(811, 1, 103_000)], []],
-    ['running with something it started since', [row(811, 1), row(850, 811, 200_000)], [850, 811]],
-    ['running with a Dash it started since', [row(811, 1), row(DASH, 811, 200_000)], []],
-  ])('counts as a survivor or not: %s', (_what, after, expected) => {
-    const left = survivors([row(811, 810)], [row(900, 1), ...after], DASH);
+  ])('knows a process by its pid and start time: %s', (_what, after, expected) => {
+    const left = stillRunning([row(811, 810)], [row(900, 1), ...after]);
     expect(left.map((r) => r.pid)).toEqual(expected);
   });
 });

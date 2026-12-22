@@ -7,6 +7,7 @@ import { registerSystemCapabilities } from '../system';
 
 const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
   pid,
+  startedAt: 1,
   command: 'electron .',
   ageSec: 60,
   memoryBytes: BYTES_PER_GB,
@@ -73,6 +74,15 @@ describe('system.get', () => {
     ((await registry.call(caller, 'system.get', {})) as SystemReport).tasks.map((t) => t.taskId);
 
   it('gives a task the whole machine, and only its own and its children’s usage', async () => {
+    // Without `startedAt`: `ageSec` says it.
+    const shown = {
+      pid: 4711,
+      command: 'electron .',
+      ageSec: 60,
+      memoryBytes: BYTES_PER_GB,
+      processCount: 9,
+      leftRunning: false,
+    };
     expect(await registry.call(asTask('me'), 'system.get', {})).toEqual({
       sampledAt: '2026-12-22T10:15:00.000Z',
       memory: {
@@ -85,7 +95,10 @@ describe('system.get', () => {
         level: 'ok',
       },
       cpu: { cores: 12, load: [8.1, 6.4, 5.9] },
-      tasks: [usage('me', 5), usage('child', 1)],
+      tasks: [
+        { ...usage('me', 5), processes: [shown] },
+        { ...usage('child', 1), processes: [shown] },
+      ],
     });
   });
 

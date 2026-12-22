@@ -117,18 +117,20 @@ describe('stopLeftRunning', () => {
   });
 
   it("asks main to end the task's process, and says nothing when it did", async () => {
-    await store.stopLeftRunning('t1', 7);
-    expect(api['systemHealth:stopProcess'].mock.calls).toEqual([[{ taskId: 't1', pid: 7 }]]);
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    expect(api['systemHealth:stopProcess'].mock.calls).toEqual([
+      [{ taskId: 't1', pid: 7, startedAt: 5 }],
+    ]);
     expect(toast.info).not.toHaveBeenCalled();
     expect(toast.failure).not.toHaveBeenCalled();
   });
 
   it('says so when it had already ended, when the session does not run, and when it could not be stopped', async () => {
     api['systemHealth:stopProcess'].mockResolvedValueOnce(ok('already-ended'));
-    await store.stopLeftRunning('t1', 7);
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.info).toHaveBeenLastCalledWith('It had already ended');
     api['systemHealth:stopProcess'].mockResolvedValueOnce(ok('no-session'));
-    await store.stopLeftRunning('t1', 7);
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.info).toHaveBeenLastCalledWith(
       "The task's session isn't running, so nothing was stopped",
     );
@@ -137,7 +139,7 @@ describe('stopLeftRunning', () => {
       error: 'no listing',
       code: 'UNAVAILABLE',
     });
-    await store.stopLeftRunning('t1', 7);
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.failure).toHaveBeenCalledOnce();
   });
 });

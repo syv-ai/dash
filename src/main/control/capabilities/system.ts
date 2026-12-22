@@ -20,8 +20,12 @@ const MAX_FAILED_SAMPLES = 3;
 const HEAVIEST_PROCESSES = 5;
 
 /** The processes an answer lists for a task: its heaviest, and any other left running. */
-export function shownProcesses(processes: readonly TaskProcess[]): TaskProcess[] {
-  return processes.filter((p, i) => i < HEAVIEST_PROCESSES || p.leftRunning);
+export function shownProcesses(
+  processes: readonly TaskProcess[],
+): Omit<TaskProcess, 'startedAt'>[] {
+  return processes
+    .filter((p, i) => i < HEAVIEST_PROCESSES || p.leftRunning)
+    .map(({ startedAt: _shownAsAge, ...shown }) => shown);
 }
 
 const MEMORY_FIELDS =

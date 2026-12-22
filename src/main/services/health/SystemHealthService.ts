@@ -30,25 +30,23 @@ import {
 import type { SupervisorSession } from '@shared/supervisor';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
-import { claudeProcessKind } from '@main/claudeContract/processCommands';
 import { databaseService } from '@main/db';
 import { isJobRunning, supervisorService } from '@main/services/session';
 import { telemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
+  childrenFirst,
   footprintOrRss,
+  isSameStart,
   parseFootprints,
-  parsePs,
   rssBytes,
-  sessionDescendants,
-  stopTargets,
+  stillRunning,
   subtreePids,
-  survivors,
   type ProcRow,
-  type StartedProc,
 } from './processTree';
-import { endProcesses, listStartedProcesses } from './endProcesses';
+import { endProcesses } from './endProcesses';
+import { listProcesses, listProcessesToSignal } from './processListing';
 import {
   DARWIN_SYSCTL_NAMES,
   darwinMachineMemory,
@@ -63,7 +61,12 @@ import {
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
-import { processOwnership, type OwnershipDoubt, type ProcessOwnership } from './taskOwnership';
+import {
+  processOwnership,
+  type OwnershipDoubt,
+  type ProcessOwnership,
+  type TaskOwned,
+} from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
@@ -102,16 +105,12 @@ interface Sample {
   tasks: TaskHealth[];
 }
 
-/** Every process, with its age and command line. */
-async function listProcesses(): Promise<ProcRow[]> {
+/** The processes to sample; none where they can't be read. */
+async function sampleProcesses(): Promise<ProcRow[]> {
   // No `ps` on Windows: there only Electron's own processes count.
   if (process.platform === 'win32') return [];
   try {
-    const { stdout } = await execFileAsync('ps', ['-A', '-o', 'pid=,ppid=,rss=,etime=,args='], {
-      timeout: EXEC_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    return parsePs(String(stdout));
+    return await listProcesses();
   } catch (err) {
     console.warn('[SystemHealth] ps failed:', err);
     return [];
@@ -218,17 +217,15 @@ function readCpu(): SystemReport['cpu'] {
   return { cores: os.availableParallelism(), load: [one, five, fifteen] };
 }
 
-/** Whether the session's process is in the listing; throws when its pid is another program's. */
-function hasSession(rows: readonly StartedProc[], sessionPid: number): boolean {
-  const row = rows.find((r) => r.pid === sessionPid);
-  if (row && claudeProcessKind(row.command) === null) {
-    throw new IpcError(
-      "Dash could not tell the task session's process, so it ended nothing",
-      'CONFLICT',
-    );
-  }
-  return row !== undefined;
+/** What a task's session has started, as read while it ran (`sessionProcesses`). */
+export interface StartedProcesses {
+  processes: readonly ProcRow[];
+  /** Why none of them may be signalled; null when they may. */
+  doubt: OwnershipDoubt | null;
 }
+
+const UNKNOWN_SHAPE =
+  "Dash can't tell Claude Code's own processes in this version, so it ended nothing";
 
 /** Who `watch` tells of each sample. */
 export interface HealthWatcher {
@@ -383,67 +380,118 @@ class SystemHealthServiceImpl {
   }
 
   /**
-   * Ends one thing a task's session started, with everything under it. Signals nothing unless
-   * `pid` is a direct child of the task's session, asked for now, and Dash doesn't run under
-   * it; throws when it can't tell, or when something still runs after.
+   * Ends one thing a task's session started, with everything under it that is the task's.
+   * Signals nothing unless `pid` and `startedAt` are a direct child of the task's session,
+   * asked for now, and Dash doesn't run under it; throws when it can't tell, or when something
+   * still runs after.
    */
-  async stopProcess(taskId: string, pid: number): Promise<StopProcessOutcome> {
-    const sessionPid = await this.runningSession(taskId);
-    if (sessionPid === null) return 'no-session';
-    const rows = await listStartedProcesses();
-    if (!hasSession(rows, sessionPid)) return 'no-session';
-    const targets = stopTargets(rows, sessionPid, pid, process.pid);
-    if (targets === 'runs-dash') {
-      throw new IpcError('Dash itself runs under this process, so it was left running', 'CONFLICT');
-    }
-    if (targets === 'not-the-sessions') {
-      throw new IpcError(
-        "This process is no longer the task session's, so it was left running",
-        'CONFLICT',
-      );
-    }
+  async stopProcess({
+    taskId,
+    pid,
+    startedAt,
+  }: {
+    taskId: string;
+    pid: number;
+    startedAt: number;
+  }): Promise<StopProcessOutcome> {
+    const session = await this.readSession(taskId);
+    if (!session) return 'no-session';
+    const { rows, ownership, owned } = session;
+    if (owned.doubt) throw new IpcError(UNKNOWN_SHAPE, 'CONFLICT');
     try {
-      if (targets === 'gone') return 'already-ended';
-      await endProcesses(targets);
+      if (!rows.some((r) => r.pid === pid && isSameStart(r.startedAt, startedAt))) {
+        return 'already-ended';
+      }
+      if (!owned.tops.includes(pid)) {
+        throw new IpcError(
+          "This process is no longer the task session's, so it was left running",
+          'CONFLICT',
+        );
+      }
+      if (pid === owned.dashTop) {
+        throw new IpcError(
+          'Dash itself runs under this process, so it was left running',
+          'CONFLICT',
+        );
+      }
+      await endProcesses(childrenFirst(rows, new Set([pid, ...ownership.below(pid)])));
       return 'stopped';
     } finally {
       this.sampleAgain();
     }
   }
 
-  /** What the task's session has running under it, for `endSurvivors` once it is stopped.
-   *  Throws when it can't tell. */
-  async sessionProcesses(taskId: string): Promise<StartedProc[]> {
+  /** What the task's session has running under it, but for what this Dash runs under, for
+   *  `endSurvivors` once it is stopped. Throws when it can't tell. */
+  async sessionProcesses(taskId: string): Promise<StartedProcesses> {
+    const nothing: StartedProcesses = { processes: [], doubt: null };
     // No `ps` on Windows.
-    if (process.platform === 'win32') return [];
-    const sessionPid = await this.runningSession(taskId);
-    if (sessionPid === null) return [];
-    const rows = await listStartedProcesses();
-    return hasSession(rows, sessionPid) ? sessionDescendants(rows, sessionPid, process.pid) : [];
+    if (process.platform === 'win32') return nothing;
+    const session = await this.readSession(taskId);
+    if (!session) return nothing;
+    const { rows, ownership, owned } = session;
+    const pids = new Set(owned.pids);
+    if (owned.dashTop !== null) {
+      for (const pid of [owned.dashTop, ...ownership.below(owned.dashTop)]) pids.delete(pid);
+    }
+    return { processes: rows.filter((r) => pids.has(r.pid)), doubt: owned.doubt };
   }
 
-  /** Ends those of `before` (`sessionProcesses`) that still run. Throws when one may still run. */
-  async endSurvivors(before: readonly StartedProc[]): Promise<void> {
-    if (before.length === 0) return;
-    const left = survivors(before, await listStartedProcesses(), process.pid);
-    if (left.length > 0) await endProcesses(left);
+  /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
+   *  Throws when one may still run. */
+  async endSurvivors({ processes, doubt }: StartedProcesses): Promise<void> {
+    if (processes.length === 0) return;
+    // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
+    if (stillRunning(processes, await listProcessesToSignal()).length === 0) return;
+    const sessionPids = runningPids(await this.listSessions());
+    const rows = await listProcessesToSignal();
+    const ownership = processOwnership(rows, { sessionPids, dashPid: process.pid });
+    const left = stillRunning(processes, rows).filter((r) => ownership.mayEnd(r.pid));
+    if (left.length === 0) return;
+    if (doubt ?? ownership.supervisorDoubt()) {
+      const pids = left.map((r) => r.pid).join(', ');
+      throw new IpcError(`${UNKNOWN_SHAPE}. Still running: pid ${pids}`, 'CONFLICT');
+    }
+    const targets = new Set(left.flatMap(({ pid }) => [pid, ...ownership.below(pid)]));
+    await endProcesses(childrenFirst(rows, targets));
   }
 
-  /** The pid of the task's session, archived or not, by a listing made now: the last one Dash
-   *  holds can be minutes old. Null when it doesn't run; throws when Claude Code can't say. */
-  private async runningSession(taskId: string): Promise<number | null> {
+  /** The task's session, archived or not, and what it holds, by listings made now: the last
+   *  ones Dash took can be minutes old. Null when it doesn't run; throws when that can't be
+   *  read, or its pid isn't Claude Code's. */
+  private async readSession(
+    taskId: string,
+  ): Promise<{ rows: ProcRow[]; ownership: ProcessOwnership; owned: TaskOwned } | null> {
     const jobId = databaseService.getTask(taskId)?.jobId;
     if (!jobId) return null;
-    const listed = await supervisorService.list({ all: true }).catch((err: unknown) => {
-      console.warn('[SystemHealth] listing the sessions failed:', err);
-      return [];
+    const listed = await this.listSessions();
+    const session = listed.find((r) => r.id === jobId);
+    if (session?.pid === undefined || !isJobRunning(session)) return null;
+    const { pid } = session;
+    const rows = await listProcessesToSignal();
+    if (!rows.some((r) => r.pid === pid)) return null;
+    const ownership = processOwnership(rows, {
+      sessionPids: runningPids(listed),
+      dashPid: process.pid,
     });
-    // Empty also when the output was no listing: the task has a job, so it should hold one.
-    if (listed.length === 0) {
+    const owned = ownership.task(pid);
+    if (owned.doubt) reportDoubt(owned.doubt);
+    if (owned.doubt?.why === 'session-not-claude') {
+      throw new IpcError(
+        "Dash could not tell the task session's process, so it ended nothing",
+        'CONFLICT',
+      );
+    }
+    return { rows, ownership, owned };
+  }
+
+  private async listSessions(): Promise<SupervisorSession[]> {
+    try {
+      return await supervisorService.listAll();
+    } catch (err) {
+      console.warn('[SystemHealth] listing the sessions failed:', err);
       throw new IpcError("Dash could not read Claude Code's sessions; try again", 'UNAVAILABLE');
     }
-    const row = listed.find((r) => r.id === jobId);
-    return row?.pid !== undefined && isJobRunning(row) ? row.pid : null;
   }
 
   /** Dev runs only, as the log is a tool for finding causes: a sample to `devMemoryLog` every minute, with
@@ -628,7 +676,10 @@ class SystemHealthServiceImpl {
   /** Every process Dash holds and its memory, read once and summed. */
   private async measure(): Promise<Measurement> {
     const metrics = app.getAppMetrics();
-    const [rows, { pressure, machine }] = await Promise.all([listProcesses(), readSystemMemory()]);
+    const [rows, { pressure, machine }] = await Promise.all([
+      sampleProcesses(),
+      readSystemMemory(),
+    ]);
 
     const sessionsListed = supervisorService.hasListed();
     const listed = supervisorService.getSessions();

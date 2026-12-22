@@ -13,6 +13,8 @@ import { taskProcesses, type ProcRow } from './processTree';
 import type { ProcessOwnership } from './taskOwnership';
 
 interface HeldProcesses {
+  /** When the listing was read. */
+  at: number;
   rows: readonly ProcRow[];
   bytesByPid: ReadonlyMap<number, number>;
   /** Live task sessions, by their supervisor pid. */
@@ -27,7 +29,7 @@ interface HeldProcesses {
 
 /** Dash and every session together, and what each task holds, heaviest first. Each process
  *  counts once. A root counts itself even where the listing hasn't got it (Windows has no `ps`). */
-export function sumMemory(held: Omit<HeldProcesses, 'rows' | 'flagsProcesses'>): {
+export function sumMemory(held: Omit<HeldProcesses, 'at' | 'rows' | 'flagsProcesses'>): {
   totalBytes: number;
   tasks: TaskMemory[];
 } {
@@ -59,13 +61,18 @@ export function sumMemory(held: Omit<HeldProcesses, 'rows' | 'flagsProcesses'>):
 /** `tasks` for the health icon's snapshot, each with its processes left running. */
 export function withLeftRunning(
   tasks: readonly TaskMemory[],
-  { rows, bytesByPid, sessions, ownership, flagsProcesses }: Omit<HeldProcesses, 'dashPids'>,
+  { at, rows, bytesByPid, sessions, ownership, flagsProcesses }: Omit<HeldProcesses, 'dashPids'>,
 ): TaskHealth[] {
   const pids = new Map(sessions.map((s) => [s.taskId, s.pid]));
   return tasks.map((task) => {
     const pid = pids.get(task.taskId);
     const processes =
-      pid === undefined ? [] : taskProcesses(rows, ownership.task(pid), bytesByPid, flagsProcesses);
+      pid === undefined
+        ? []
+        : taskProcesses(rows, ownership.task(pid), bytesByPid, {
+            now: at,
+            flag: flagsProcesses,
+          });
     return { ...task, leftRunning: processes.filter((p) => p.leftRunning) };
   });
 }
@@ -109,7 +116,10 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
           taskId,
           name,
           memoryBytes: bytes,
-          processes: taskProcesses(rows, input.ownership.task(pid), bytesByPid, flagsProcesses),
+          processes: taskProcesses(rows, input.ownership.task(pid), bytesByPid, {
+            now: input.at,
+            flag: flagsProcesses,
+          }),
         },
       ];
     }),

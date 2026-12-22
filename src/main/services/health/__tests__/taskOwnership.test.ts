@@ -172,3 +172,22 @@ describe('a doubt, which holds back every signal', () => {
     },
   );
 });
+
+describe('whether a process of a task may still be ended', () => {
+  const rows = [
+    ...session(row(10, 3, 'pnpm dev'), row(DASH, 10, 'Dash'), row(20, 3)),
+    row(30, 1, SUPERVISOR),
+    row(31, 1, 'claude -p x'),
+  ];
+  const ownership = processOwnership(rows, { sessionPids: new Set([31]), dashPid: DASH });
+
+  it.each([
+    ['one of its own', 20, true],
+    ['one that is the supervisor by now', 30, false],
+    ['one that is a listed session by now', 31, false],
+    ['one this Dash runs under', 10, false],
+    ['this Dash', DASH, false],
+  ])('%s: %s', (_what, pid, expected) => {
+    expect(ownership.mayEnd(pid)).toBe(expected);
+  });
+});

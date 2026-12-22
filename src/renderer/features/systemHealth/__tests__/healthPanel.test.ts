@@ -50,6 +50,7 @@ const markup = (tasks: TaskHealth[]) => {
 describe('HealthPanel, what tasks left running', () => {
   const electron = {
     pid: 7,
+    startedAt: 5,
     command: 'electron .',
     ageSec: 37 * 3600,
     memoryBytes: 13 * BYTES_PER_GB,
@@ -82,7 +83,9 @@ describe('HealthPanel, what tasks left running', () => {
       const stops = buttons.filter((b) => b.title === 'Stop');
       expect(stops).toHaveLength(2);
       stops[1]!.onClick!({} as never);
-      await vi.waitFor(() => expect(stopProcess.mock.calls).toEqual([[{ taskId: 'one', pid: 7 }]]));
+      await vi.waitFor(() =>
+        expect(stopProcess.mock.calls).toEqual([[{ taskId: 'one', pid: 7, startedAt: 5 }]]),
+      );
     });
   });
 

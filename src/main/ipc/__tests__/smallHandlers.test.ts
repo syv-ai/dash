@@ -226,9 +226,10 @@ describe('what the handlers make of their arguments', () => {
 
   it('systemHealth:stopProcess answers what came of it, and refuses a pid that is none', async () => {
     m.health.stopProcess.mockResolvedValue('already-ended');
-    const of = (pid: number) => invoke('systemHealth:stopProcess', { taskId: 't1', pid });
+    const of = (pid: number) =>
+      invoke('systemHealth:stopProcess', { taskId: 't1', pid, startedAt: 5 });
     expect(await of(42)).toEqual({ success: true, data: 'already-ended' });
-    expect(m.health.stopProcess).toHaveBeenCalledWith('t1', 42);
+    expect(m.health.stopProcess).toHaveBeenCalledWith({ taskId: 't1', pid: 42, startedAt: 5 });
     m.health.stopProcess.mockClear();
     expect(await of(-1)).toMatchObject({ success: false });
     expect(m.health.stopProcess).not.toHaveBeenCalled();

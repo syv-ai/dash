@@ -35,15 +35,15 @@ const MB = 1024 * 1024;
 //           └─ 130 tsgo --lsp
 // 200 a session (under the supervisor) ── 201 its MCP server
 const rows: ProcRow[] = [
-  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash' },
-  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper (Renderer)' },
-  { pid: 102, ppid: 100, rssKb: 0, command: 'Dash Helper (GPU)' },
-  { pid: 110, ppid: 100, rssKb: 0, command: '/bin/claude attach j1' },
-  { pid: 120, ppid: 100, rssKb: 0, command: '-zsh' },
-  { pid: 121, ppid: 120, rssKb: 0, command: 'node vite' },
-  { pid: 130, ppid: 100, rssKb: 0, command: 'tsgo --lsp --stdio' },
-  { pid: 200, ppid: 1, rssKb: 0, command: 'claude --bg' },
-  { pid: 201, ppid: 200, rssKb: 0, command: 'node mcp' },
+  { pid: 100, ppid: 1, rssKb: 0, startedAt: 0, command: 'Dash' },
+  { pid: 101, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (Renderer)' },
+  { pid: 102, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (GPU)' },
+  { pid: 110, ppid: 100, rssKb: 0, startedAt: 0, command: '/bin/claude attach j1' },
+  { pid: 120, ppid: 100, rssKb: 0, startedAt: 0, command: '-zsh' },
+  { pid: 121, ppid: 120, rssKb: 0, startedAt: 0, command: 'node vite' },
+  { pid: 130, ppid: 100, rssKb: 0, startedAt: 0, command: 'tsgo --lsp --stdio' },
+  { pid: 200, ppid: 1, rssKb: 0, startedAt: 0, command: 'claude --bg' },
+  { pid: 201, ppid: 200, rssKb: 0, startedAt: 0, command: 'node mcp' },
 ];
 const bytes = new Map<number, number>([
   [100, 120 * MB],
@@ -124,7 +124,7 @@ describe('buildMemoryRecord', () => {
     const recordOf = (tree: typeof restartTree) =>
       buildMemoryRecord(
         input({
-          rows: tree.map((r) => ({ ...r, rssKb: 0 })),
+          rows: tree.map((r) => ({ ...r, rssKb: 0, startedAt: 0 })),
           ownership: processOwnership(tree, facts),
           bytesByPid: new Map(tree.map((r) => [r.pid, MB])),
           sessions: [

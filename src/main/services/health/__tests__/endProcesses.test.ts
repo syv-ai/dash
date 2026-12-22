@@ -1,4 +1,7 @@
-import { spawn, type ChildProcess } from 'child_process';
+import { execFileSync, spawn, type ChildProcess } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SupervisorSession } from '@shared/supervisor';
 
@@ -11,65 +14,100 @@ vi.mock('@main/services/telemetry', () => ({}));
 vi.mock('@main/db', () => ({ databaseService: { getTask: () => ({ jobId: 'job1' }) } }));
 vi.mock('@main/services/session', () => ({
   isJobRunning: () => true,
-  supervisorService: { list: async () => sessions.rows },
+  supervisorService: { listAll: async () => sessions.rows },
 }));
 
+import { listProcesses } from '../processListing';
 import { systemHealthService } from '../SystemHealthService';
 
-const isAlive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
+/** Those of `pids` that run. A zombie doesn't: the session's stand-in never asks how its
+ *  children ended, so on Linux they stay as that. */
+const alive = (pids: readonly number[]): number[] =>
+  pids.filter((pid) => {
+    try {
+      const stat = execFileSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
+      return !stat.trim().startsWith('Z');
+    } catch {
+      return false;
+    }
+  });
 
 /** Rewrites its title when asked to end, and goes on. */
-const STUBBORN = `$SIG{TERM} = sub { $0 = "renamed" }; $| = 1; print "$$\\n"; sleep 1 while 1;`;
+const STUBBORN = `$SIG{TERM} = sub { $0 = "renamed" }; $| = 1; print "stubborn $$\\n"; sleep 1 while 1;`;
+/** Stand-ins for Claude Code's processes: shell scripts of its subcommands' names, run by a
+ *  shell that calls itself `claude`, so `ps` shows `claude bg-spare`. */
+const SCRIPTS = {
+  'bg-pty-host': `exec 3<&0
+perl -e 'exec {"/bin/sh"} "claude", "bg-spare"' <&3 &
+wait`,
+  'bg-spare': `echo session $$
+/bin/sh call &
+read line`,
+  // The shell a session's Bash call runs in, and what that runs.
+  call: `echo shell $$
+perl stubborn.pl &
+wait`,
+  'stubborn.pl': STUBBORN,
+};
 
-let session: ChildProcess;
-/** The shell a session's Bash call runs in, and what that runs. */
-let shell: number;
-let stubborn: number;
+let dir: string;
+let host: ChildProcess;
+/** The pids of what each script started, by its name. */
+let started: Map<string, number>;
+const pidOf = (name: string) => started.get(name)!;
 
-// Real processes under a shell that calls itself `claude`: there is no `ps` on Windows.
+// Real processes: there is no `ps` on Windows.
 beforeEach(async (ctx) => {
+  started = new Map();
   if (process.platform === 'win32') return ctx.skip();
-  const bashCall = `echo $$; perl -e '${STUBBORN}' & wait`;
-  session = spawn('/bin/sh', ['-c', '/bin/sh -c "$0" & read line', bashCall], {
+  dir = mkdtempSync(path.join(tmpdir(), 'dash-end-processes-'));
+  for (const [name, script] of Object.entries(SCRIPTS)) writeFileSync(path.join(dir, name), script);
+  host = spawn('/bin/sh', ['bg-pty-host'], {
     argv0: 'claude',
+    cwd: dir,
     stdio: ['pipe', 'pipe', 'inherit'],
   });
-  [shell, stubborn] = await new Promise<[number, number]>((resolve) => {
+  started.set('host', host.pid!);
+  await new Promise<void>((resolve) => {
     let out = '';
-    session.stdout!.on('data', (chunk) => {
+    host.stdout!.on('data', (chunk) => {
       out += String(chunk);
-      const pids = out.trim().split('\n').map(Number);
-      if (pids.length === 2) resolve([pids[0]!, pids[1]!]);
+      for (const [, name, pid] of out.matchAll(/^(\w+) (\d+)\n/gm)) started.set(name!, Number(pid));
+      if (started.size === 4) resolve();
     });
   });
-  sessions.rows = [{ id: 'job1', pid: session.pid! }];
+  sessions.rows = [{ id: 'job1', pid: pidOf('session') }];
 });
 
 afterEach(() => {
-  for (const pid of [stubborn, shell, session?.pid]) {
-    if (pid && isAlive(pid)) process.kill(pid, 'SIGKILL');
+  if (process.platform === 'win32') return;
+  for (const pid of alive([...started.values()])) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // It ended since.
+    }
   }
+  rmSync(dir, { recursive: true, force: true });
 });
 
 it('ends a real shell and its child that ignores SIGTERM and changes its title, not the session', async () => {
-  await expect(systemHealthService.stopProcess('t1', shell)).resolves.toBe('stopped');
-  expect([shell, stubborn].filter(isAlive)).toEqual([]);
-  expect(isAlive(session.pid!)).toBe(true);
+  const shell = (await listProcesses()).find((r) => r.pid === pidOf('shell'))!;
+  const stopped = systemHealthService.stopProcess({ taskId: 't1', ...shell });
+  await expect(stopped).resolves.toBe('stopped');
+  expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
+  expect(alive([pidOf('session'), pidOf('host')])).toHaveLength(2);
 }, 15_000);
 
 it('ends what a real session left once it is gone', async () => {
-  const started = await systemHealthService.sessionProcesses('t1');
-  expect(started.map((p) => p.pid)).toEqual([stubborn, shell]);
-  const gone = new Promise((resolve) => session.once('exit', resolve));
-  session.kill('SIGKILL');
-  await gone;
-  await systemHealthService.endSurvivors(started);
-  expect([shell, stubborn].filter(isAlive)).toEqual([]);
+  const left = await systemHealthService.sessionProcesses('t1');
+  expect(left.doubt).toBeNull();
+  expect(new Set(left.processes.map((p) => p.pid))).toEqual(
+    new Set([pidOf('shell'), pidOf('stubborn')]),
+  );
+  process.kill(pidOf('session'), 'SIGKILL');
+  await vi.waitFor(() => expect(alive([pidOf('session')])).toEqual([]));
+  sessions.rows = [];
+  await systemHealthService.endSurvivors(left);
+  expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
 }, 15_000);

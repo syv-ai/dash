@@ -31,7 +31,7 @@ export interface TaskOwned {
   pids: ReadonlySet<number>;
   /** The session's direct children among `pids`: one per thing it started. */
   tops: readonly number[];
-  /** The top this Dash runs under: counted, never signalled. */
+  /** The top this Dash runs under: counted, never signalled, never called left running. */
   dashTop: number | null;
   /** Why none of it may be signalled; null when it may. */
   doubt: OwnershipDoubt | null;
@@ -42,6 +42,11 @@ export interface ProcessOwnership {
   below(rootPid: number): ReadonlySet<number>;
   /** What the task with this session owns; nothing for a session that isn't in the listing. */
   task(sessionPid: number): TaskOwned;
+  /** Whether a process known to be a task's may still be ended: it hasn't turned into a session or
+   *  one of Claude Code's own since, and this Dash doesn't run under it. */
+  mayEnd(pid: number): boolean;
+  /** Whether Claude Code's supervisor looks renamed anywhere in the listing. */
+  supervisorDoubt(): OwnershipDoubt | null;
 }
 
 interface Row {
@@ -52,6 +57,12 @@ interface Row {
 
 const NOTHING: Omit<TaskOwned, 'doubt'> = { pids: new Set(), tops: [], dashTop: null };
 
+/** Whether a command line is Claude Code's supervisor, a pty host or a session: never a task's. */
+export function isClaudesOwn(command: string | undefined): boolean {
+  const kind = claudeProcessKind(command);
+  return kind === 'supervisor' || kind === 'pty-host' || kind === 'session';
+}
+
 export function processOwnership(
   rows: readonly Row[],
   { sessionPids, dashPid }: OwnershipFacts,
@@ -59,11 +70,8 @@ export function processOwnership(
   const children = childIndex(rows);
   const byPid = new Map(rows.map((r) => [r.pid, r]));
 
-  const isCut = (pid: number): boolean => {
-    if (sessionPids.has(pid)) return true;
-    const kind = claudeProcessKind(byPid.get(pid)?.command);
-    return kind === 'supervisor' || kind === 'pty-host' || kind === 'session';
-  };
+  const isCut = (pid: number): boolean =>
+    sessionPids.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
   const below = (rootPid: number): ReadonlySet<number> =>
     descend(children, children.get(rootPid) ?? [], (pid) => pid === rootPid || isCut(pid));
 
@@ -77,7 +85,7 @@ export function processOwnership(
 
   /** A pty host under a Claude Code process that isn't the supervisor: it may be one, renamed. */
   let hostDoubt: OwnershipDoubt | null | undefined;
-  const ptyHostDoubt = (): OwnershipDoubt | null => {
+  const supervisorDoubt = (): OwnershipDoubt | null => {
     if (hostDoubt !== undefined) return hostDoubt;
     hostDoubt = null;
     for (const row of rows) {
@@ -97,25 +105,21 @@ export function processOwnership(
     if (kind !== 'session') return unknownShape('session', session.command);
     const parent = byPid.get(session.ppid)?.command;
     if (claudeProcessKind(parent) !== 'pty-host') return unknownShape('session-parent', parent);
-    return ptyHostDoubt();
+    return supervisorDoubt();
   };
 
-  /** The session's direct child above this Dash, by parent alone: a cut between the two
-   *  doesn't make what this Dash hangs from safe to end. */
-  const topAboveDash = (sessionPid: number): number | null => {
-    const seen = new Set<number>();
-    for (let pid = dashPid; !seen.has(pid); ) {
-      seen.add(pid);
-      const parent = byPid.get(pid)?.ppid;
-      if (parent === undefined) return null;
-      if (parent === sessionPid) return pid;
-      pid = parent;
-    }
-    return null;
-  };
+  /** This Dash and every process above it, by parent alone: a cut between two of them doesn't
+   *  make what this Dash hangs from safe to end. */
+  const dashLine = new Set<number>();
+  for (let pid: number | undefined = dashPid; pid !== undefined && !dashLine.has(pid); ) {
+    dashLine.add(pid);
+    pid = byPid.get(pid)?.ppid;
+  }
 
   return {
     below,
+    mayEnd: (pid) => !isCut(pid) && !dashLine.has(pid),
+    supervisorDoubt,
     task(sessionPid) {
       const session = byPid.get(sessionPid);
       if (!session) return { ...NOTHING, doubt: null };
@@ -123,8 +127,7 @@ export function processOwnership(
       if (doubt?.why === 'session-not-claude') return { ...NOTHING, doubt };
       const pids = below(sessionPid);
       const tops = (children.get(sessionPid) ?? []).filter((pid) => pids.has(pid));
-      const above = topAboveDash(sessionPid);
-      return { pids, tops, dashTop: above !== null && pids.has(above) ? above : null, doubt };
+      return { pids, tops, dashTop: tops.find((pid) => dashLine.has(pid)) ?? null, doubt };
     },
   };
 }

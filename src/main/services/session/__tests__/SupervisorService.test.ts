@@ -134,6 +134,13 @@ describe('SupervisorService verbs', () => {
     expect(rows[0]!.id).toBe('a');
   });
 
+  it('listAll tells no jobs from an answer that is no listing', async () => {
+    responses = [listing([]), { stdout: 'Update available' }];
+    await expect(supervisorService.listAll()).resolves.toEqual([]);
+    expect(calls[0]!.args).toEqual(['agents', '--json', '--all']);
+    await expect(supervisorService.listAll()).rejects.toThrow('no listing');
+  });
+
   it('stop / respawn / rm shell out with the job id', async () => {
     responses = [{}, listing([]), {}, listing([]), {}, listing([])];
     await supervisorService.stop('a1');

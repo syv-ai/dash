@@ -8,7 +8,14 @@ export const systemHealthContract = {
   /** End a process a task's session started, with everything under it. Rejects when
    *  Dash refuses to, can't tell whose it is, or something still runs after. */
   'systemHealth:stopProcess': invoke(
-    [z.object({ taskId: z.string(), pid: z.number().int().positive() })],
+    [
+      z.object({
+        taskId: z.string(),
+        pid: z.number().int().positive(),
+        /** As its row was shown with: another process may have the pid by now. */
+        startedAt: z.number(),
+      }),
+    ],
     returns<StopProcessOutcome>(),
   ),
 } satisfies DomainContract<'systemHealth'>;
