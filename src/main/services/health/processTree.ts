@@ -14,6 +14,9 @@ export interface ProcRow {
   rssKb: number;
   /** When it started (ms), to the second. */
   startedAt: number;
+  /** Whether it leads a kernel session (`setsid`): only the process itself can become a leader,
+   *  and none can stop being one. */
+  leadsSession: boolean;
   command: string;
 }
 
@@ -32,7 +35,9 @@ export function parsePs(stdout: string): ProcRow[] {
     const pid = Number(m[1]);
     if (pid <= 0) continue;
     const command = (m[6] ?? '').trimEnd();
-    rows.push({ pid, ppid: Number(m[2]), rssKb: Number(m[4]), startedAt, command });
+    // The first letter is the state, where `s` never stands but `S` does.
+    const leadsSession = m[3]!.includes('s', 1);
+    rows.push({ pid, ppid: Number(m[2]), rssKb: Number(m[4]), startedAt, leadsSession, command });
   }
   return rows;
 }
@@ -50,6 +55,13 @@ export function stillRunning(before: readonly ProcRow[], rows: readonly ProcRow[
     const row = now.get(pid);
     return row && isSameStart(row.startedAt, startedAt) ? [row] : [];
   });
+}
+
+/** `rows` without what has come to lead a kernel session since `before` listed it: it has left
+ *  the one it was found in, as a daemon does. */
+export function inSameSession(before: readonly ProcRow[], rows: readonly ProcRow[]): ProcRow[] {
+  const led = new Map(before.map((r) => [r.pid, r.leadsSession]));
+  return rows.filter((r) => !r.leadsSession || led.get(r.pid));
 }
 
 /** The rows of `pids`, each process before its parent: the order to signal them in. */

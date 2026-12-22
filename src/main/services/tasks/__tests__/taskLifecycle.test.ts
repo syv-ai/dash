@@ -115,7 +115,7 @@ vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => (
 /** What a task's session has running, and what was asked to end once it stopped. */
 const health = vi.hoisted(() => ({
   sessionProcesses: vi.fn(
-    async (_taskId: string): Promise<object> => ({ processes: [], doubt: null }),
+    async (_taskId: string): Promise<object> => ({ processes: [], apart: [] }),
   ),
   endSurvivors: vi.fn(async (_started: object) => {}),
 }));
@@ -777,7 +777,7 @@ describe.each([
   ['archiving', () => archiveTask('a'), stopTaskSession],
   ['deleting', () => deleteTask('a', {}), removeTaskSession],
 ])('what the session left running, on %s a task', (_what, run, endsSession) => {
-  const started = { processes: [{ pid: 7 }], doubt: null };
+  const started = { processes: [{ pid: 7 }], apart: [] };
   beforeEach(() => {
     db.tasks.push({ id: 'a', name: 'Fix login', projectId: 'p1', archivedAt: null } as Task);
     toasts.mockClear();
@@ -830,7 +830,7 @@ describe.each([
 });
 
 describe('what the session left running, when ending the session failed', () => {
-  const started = { processes: [{ pid: 7 }], doubt: null };
+  const started = { processes: [{ pid: 7 }], apart: [] };
   beforeEach(() => {
     db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null, useWorktree: true } as Task);
     health.sessionProcesses.mockReset().mockResolvedValue(started);

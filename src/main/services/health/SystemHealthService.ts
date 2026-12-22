@@ -20,6 +20,7 @@ import {
   type MemoryMetric,
   type MemoryPressure,
   memoryWarningDefaultGb,
+  leftApartText,
   type SystemHealthConfig,
   type SystemHealthSnapshot,
   type StopProcessOutcome,
@@ -38,6 +39,7 @@ import {
   SYSTEM_PERL,
   childrenFirst,
   footprintOrRss,
+  inSameSession,
   isSameStart,
   parseFootprints,
   rssBytes,
@@ -45,7 +47,7 @@ import {
   subtreePids,
   type ProcRow,
 } from './processTree';
-import { endProcesses } from './endProcesses';
+import { endProcesses, outlivingApart } from './endProcesses';
 import { listProcesses, listProcessesToSignal } from './processListing';
 import {
   DARWIN_SYSCTL_NAMES,
@@ -64,7 +66,6 @@ import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
 import {
   processOwnership,
   type ListedSession,
-  type OwnershipDoubt,
   type ProcessOwnership,
   type TaskOwned,
 } from './taskOwnership';
@@ -208,16 +209,15 @@ function listedSessions(rows: readonly SupervisorSession[]): ListedSession[] {
   );
 }
 
-/** Tells that Claude Code names processes otherwise than Dash knows them, as found for a task. */
-function reportDoubt(taskId: string, doubt: OwnershipDoubt): void {
-  const finding =
-    doubt.why === 'session-not-claude'
-      ? { kind: 'unparseable-output' as const, path: 'session' }
-      : { kind: 'unknown-enum-value' as const, path: doubt.at, value: doubt.value };
-  // The task's own session can be of an older version than the one installed.
-  const isOwn = doubt.why === 'session-not-claude' || doubt.at === 'session-parent';
-  const claudeVersion = claudeVersionFor(isOwn ? taskId : undefined);
-  reportDrift({ ...finding, source: 'process-tree', claudeVersion });
+/** Tells that a task's session doesn't read as Claude Code, without what it does read as. */
+function reportNotClaude(taskId: string): void {
+  reportDrift({
+    kind: 'unparseable-output',
+    path: 'session',
+    source: 'process-tree',
+    // Its own: it can be older than the one installed.
+    claudeVersion: claudeVersionFor(taskId),
+  });
 }
 
 function readCpu(): SystemReport['cpu'] {
@@ -229,20 +229,11 @@ function readCpu(): SystemReport['cpu'] {
 export interface StartedProcesses {
   sessionPid: number;
   processes: readonly ProcRow[];
-  /** Why none of them may be signalled after all; null when they may. */
-  doubt: OwnershipDoubt | null;
-}
-
-/** What of a session's processes may still run after it ended, and why. */
-interface Survivors {
-  why: string;
-  rows: readonly ProcRow[];
+  /** What it started that Dash doesn't end: in a kernel session of its own, or a Claude session. */
+  apart: readonly ProcRow[];
 }
 
 const pidsOf = (rows: readonly ProcRow[]): string => `pid ${rows.map((r) => r.pid).join(', ')}`;
-
-const UNKNOWN_SHAPE =
-  "Dash can't tell Claude Code's own processes in this version, so it ended nothing";
 
 /** Who `watch` tells of each sample. */
 export interface HealthWatcher {
@@ -397,7 +388,8 @@ class SystemHealthServiceImpl {
   }
 
   /**
-   * Ends one thing a task's session started, with everything under it that is the task's.
+   * Ends one thing a task's session started, with what is under it (`endable`), and names what
+   * of the rest goes on running.
    * Signals nothing unless `pid` and `startedAt` are a direct child of the task's session,
    * asked for now, and Dash doesn't run under it; throws when it can't tell, or when something
    * still runs after.
@@ -412,12 +404,11 @@ class SystemHealthServiceImpl {
     startedAt: number;
   }): Promise<StopProcessOutcome> {
     const session = await this.readSession(taskId);
-    if (!session) return 'no-session';
+    if (!session) return { kind: 'no-session' };
     const { rows, ownership, owned } = session;
-    if (owned.doubt) throw new IpcError(UNKNOWN_SHAPE, 'CONFLICT');
     try {
       if (!rows.some((r) => r.pid === pid && isSameStart(r.startedAt, startedAt))) {
-        return 'already-ended';
+        return { kind: 'already-ended' };
       }
       if (!owned.tops.includes(pid)) {
         throw new IpcError(
@@ -435,14 +426,16 @@ class SystemHealthServiceImpl {
       if (targets.size === 0) {
         throw new IpcError('This is a Claude Code session, so it was left running', 'CONFLICT');
       }
-      const left = await endProcesses(childrenFirst(rows, targets));
-      if (left.length > 0) {
-        throw new IpcError(
-          `Still running after Dash tried to end it: ${pidsOf(left)}`,
-          'UNAVAILABLE',
-        );
+      const under = ownership.below(pid);
+      const apart = rows.filter((r) => under.has(r.pid) && !targets.has(r.pid));
+      const failed = await endProcesses(childrenFirst(rows, targets));
+      const apartPids = (await outlivingApart(apart)).map((r) => r.pid);
+      if (failed.length > 0) {
+        const said = [`Still running after Dash tried to end it: ${pidsOf(failed)}.`];
+        if (apartPids.length > 0) said.push(leftApartText(apartPids));
+        throw new IpcError(said.join(' '), 'UNAVAILABLE');
       }
-      return 'stopped';
+      return { kind: 'stopped', apartPids };
     } finally {
       this.sampleAgain();
     }
@@ -465,10 +458,16 @@ class SystemHealthServiceImpl {
     if (!session) return null;
     const { pid, rows, ownership, owned } = session;
     const pids = ownership.endable(owned.tops, pid);
+    // This Dash, and what it runs on, is no news to whoever uses it.
+    const dashTree = new Set<number>();
+    if (owned.dashTop !== null) {
+      dashTree.add(owned.dashTop);
+      for (const under of ownership.below(owned.dashTop)) dashTree.add(under);
+    }
     return {
       sessionPid: pid,
       processes: rows.filter((r) => pids.has(r.pid)),
-      doubt: owned.doubt,
+      apart: rows.filter((r) => owned.pids.has(r.pid) && !pids.has(r.pid) && !dashTree.has(r.pid)),
     };
   }
 
@@ -479,40 +478,46 @@ class SystemHealthServiceImpl {
   }
 
   /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
-   *  Throws when one may still run. The task is gone by then, so the message says what the
-   *  person can do: look for the processes it names. */
+   *  Throws when one may still run, what Dash doesn't end included. The task is gone by then, so
+   *  the message says what the person can do: look for the processes it names. */
   async endSurvivors(started: StartedProcesses): Promise<void> {
-    if (started.processes.length === 0) return;
-    let left: Survivors;
+    const all = [...started.processes, ...started.apart];
+    if (all.length === 0) return;
+    const said: string[] = [];
     try {
-      left = await this.endLeft(started);
+      const { failed, apart } = await this.endLeft(started);
+      if (failed.length > 0) said.push(`Dash could not end all of it. Look for ${pidsOf(failed)}.`);
+      if (apart.length > 0) said.push(leftApartText(apart.map((r) => r.pid)));
     } catch (err) {
       console.warn('[SystemHealth] could not check what a session left:', err);
-      left = { why: 'Dash could not check what still runs', rows: started.processes };
+      said.push(`Dash could not check what still runs. Look for ${pidsOf(all)}.`);
     }
-    if (left.rows.length === 0) return;
-    throw new IpcError(`${left.why}. Look for ${pidsOf(left.rows)}.`, 'CONFLICT');
+    if (said.length > 0) throw new IpcError(said.join(' '), 'CONFLICT');
   }
 
-  /** What of it runs after that, and why. */
-  private async endLeft({ sessionPid, processes, doubt }: StartedProcesses): Promise<Survivors> {
-    const why = 'Dash could not end all of it';
+  /** What runs after that: what would not end, and what Dash doesn't end. */
+  private async endLeft(
+    started: StartedProcesses,
+  ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
+    const targets = await this.survivors(started);
+    const ending = new Set(targets.map((r) => r.pid));
+    const failed = await endProcesses(targets);
+    const rest = [...started.processes, ...started.apart].filter((r) => !ending.has(r.pid));
+    return { failed, apart: await outlivingApart(rest) };
+  }
+
+  /** What to end of what a session left, by listings made now, each process before its parent. */
+  private async survivors({ sessionPid, processes }: StartedProcesses): Promise<ProcRow[]> {
     // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
-    if (stillRunning(processes, await listProcessesToSignal()).length === 0) {
-      return { why, rows: [] };
-    }
+    if (stillRunning(processes, await listProcessesToSignal()).length === 0) return [];
     const listed = listedSessions(await this.listSessions());
     const rows = await listProcessesToSignal();
-    const ownership = processOwnership(rows, { listed, dashPid: process.pid });
-    const left = stillRunning(processes, rows);
-    const targets = ownership.endable(
+    const left = inSameSession(processes, stillRunning(processes, rows));
+    const targets = processOwnership(rows, { listed, dashPid: process.pid }).endable(
       left.map((r) => r.pid),
       sessionPid,
     );
-    if (targets.size > 0 && (doubt ?? ownership.doubtAbout(targets))) {
-      return { why: UNKNOWN_SHAPE, rows: left.filter((r) => targets.has(r.pid)) };
-    }
-    return { why, rows: await endProcesses(childrenFirst(rows, targets)) };
+    return childrenFirst(rows, targets);
   }
 
   /** The task's session, archived or not, and what it holds, by listings made now: the last
@@ -540,8 +545,8 @@ class SystemHealthServiceImpl {
       dashPid: process.pid,
     });
     const owned = ownership.task(pid);
-    if (owned.doubt) reportDoubt(taskId, owned.doubt);
-    if (owned.doubt?.why === 'session-not-claude') {
+    if (owned.doubt) {
+      reportNotClaude(taskId);
       throw new IpcError(
         "Dash could not tell the task session's process, so it ended nothing",
         'CONFLICT',
@@ -754,8 +759,7 @@ class SystemHealthServiceImpl {
       dashPid: process.pid,
     });
     for (const { taskId, pid } of sessions) {
-      const { doubt } = ownership.task(pid);
-      if (doubt) reportDoubt(taskId, doubt);
+      if (ownership.task(pid).doubt) reportNotClaude(taskId);
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);

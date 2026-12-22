@@ -46,8 +46,11 @@ read line`,
   // The shell a session's Bash call runs in, and what that runs.
   call: `echo shell $$
 perl stubborn.pl &
+perl apart.pl &
 wait`,
   'stubborn.pl': STUBBORN,
+  // Starts a kernel session of its own, as `setsid`, tmux and Claude Code's supervisor do.
+  'apart.pl': `use POSIX; POSIX::setsid(); $| = 1; print "apart $$\\n"; sleep 1 while 1;`,
 };
 
 let dir: string;
@@ -73,7 +76,7 @@ beforeEach(async (ctx) => {
     host.stdout!.on('data', (chunk) => {
       out += String(chunk);
       for (const [, name, pid] of out.matchAll(/^(\w+) (\d+)\n/gm)) started.set(name!, Number(pid));
-      if (started.size === 4) resolve();
+      if (started.size === 5) resolve();
     });
   });
   sessions.rows = [{ id: 'job1', kind: 'background', pid: pidOf('session') }];
@@ -91,23 +94,24 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-it('ends a real shell and its child that ignores SIGTERM and changes its title, not the session', async () => {
+it('ends a real shell and its child that ignores SIGTERM and changes its title, neither the session nor what was started detached', async () => {
   const shell = (await listProcesses()).find((r) => r.pid === pidOf('shell'))!;
   const stopped = systemHealthService.stopProcess({ taskId: 't1', ...shell });
-  await expect(stopped).resolves.toBe('stopped');
+  await expect(stopped).resolves.toEqual({ kind: 'stopped', apartPids: [pidOf('apart')] });
   expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
-  expect(alive([pidOf('session'), pidOf('host')])).toHaveLength(2);
+  expect(alive([pidOf('session'), pidOf('host'), pidOf('apart')])).toHaveLength(3);
 }, 15_000);
 
-it('ends what a real session left once it is gone', async () => {
+it('ends what a real session left once it is gone, and names what was started detached', async () => {
   const left = (await systemHealthService.sessionProcesses('t1'))!;
-  expect(left.doubt).toBeNull();
+  expect(left.apart.map((p) => p.pid)).toEqual([pidOf('apart')]);
   expect(new Set(left.processes.map((p) => p.pid))).toEqual(
     new Set([pidOf('shell'), pidOf('stubborn')]),
   );
   process.kill(pidOf('session'), 'SIGKILL');
   await vi.waitFor(() => expect(alive([pidOf('session')])).toEqual([]));
   sessions.rows = [];
-  await systemHealthService.endSurvivors(left);
+  await expect(systemHealthService.endSurvivors(left)).rejects.toThrow(`pid ${pidOf('apart')}.`);
   expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
+  expect(alive([pidOf('apart')])).toHaveLength(1);
 }, 15_000);

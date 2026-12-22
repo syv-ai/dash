@@ -253,7 +253,7 @@ function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProc
           <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
           <IconButton
             title="Stop"
-            description="Ends this process and everything it started"
+            description="Ends this process and what it runs, but nothing it started detached"
             size="sm"
             disabled={stopping}
             onClick={() => void stop()}

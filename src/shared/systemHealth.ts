@@ -203,7 +203,14 @@ export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): b
 }
 
 /** What came of asking to stop a process a task's session started. */
-export type StopProcessOutcome = 'stopped' | 'already-ended' | 'no-session';
+export type StopProcessOutcome =
+  /** `apartPids`: what it had started that Dash doesn't end and that still runs. */
+  { kind: 'stopped'; apartPids: number[] } | { kind: 'already-ended' } | { kind: 'no-session' };
+
+/** Says which processes a task started Dash has left running, and why. */
+export function leftApartText(pids: readonly number[]): string {
+  return `Dash doesn't end what runs detached, in a terminal of its own or as a Claude session: pid ${pids.join(', ')}.`;
+}
 
 export interface TaskUsage {
   taskId: string;

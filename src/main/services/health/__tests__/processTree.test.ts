@@ -35,17 +35,26 @@ describe('parsePs', () => {
         ppid: 0,
         rssKb: 11904,
         startedAt: Date.UTC(2026, 11, 13, 13, 47, 2),
+        leadsSession: true,
         command: '/sbin/launchd',
       },
-      { pid: 313, ppid: 1, rssKb: 2048, startedAt: at, command: 'node -e "a  b"' },
+      {
+        pid: 313,
+        ppid: 1,
+        rssKb: 2048,
+        startedAt: at,
+        leadsSession: false,
+        command: 'node -e "a  b"',
+      },
       {
         pid: 314,
         ppid: 1,
         rssKb: 64,
         startedAt: at,
+        leadsSession: false,
         command: '/Applications/Dash Helper (GPU).app/x',
       },
-      { pid: 315, ppid: 1, rssKb: 0, startedAt: at, command: '' },
+      { pid: 315, ppid: 1, rssKb: 0, startedAt: at, leadsSession: false, command: '' },
     ]);
   });
 
@@ -55,14 +64,39 @@ describe('parsePs', () => {
       ' 184213    2411 Sl+  91500 Tue Dec  1 03:28:25 2026 /usr/bin/node /srv/my app/server.js',
     ].join('\n');
     expect(parsePs(out)).toEqual([
-      { pid: 2, ppid: 0, rssKb: 0, startedAt: at, command: '[kworker/0:0H]' },
+      { pid: 2, ppid: 0, rssKb: 0, startedAt: at, leadsSession: false, command: '[kworker/0:0H]' },
       {
         pid: 184213,
         ppid: 2411,
         rssKb: 91500,
         startedAt: at,
+        leadsSession: false,
         command: '/usr/bin/node /srv/my app/server.js',
       },
+    ]);
+  });
+
+  it.each([
+    ['Ss', true],
+    ['Ss+', true],
+    ['SNs', true],
+    ['Ssl', true],
+    ['S', false],
+    ['S+', false],
+    ['R', false],
+    ['S<', false],
+    ['Sl', false],
+  ])('reads from the state %s whether it leads a session: %s', (stat, leadsSession) => {
+    expect(parsePs(`7 1 ${stat} 0 Tue Dec  1 03:28:25 2026 sh`)).toMatchObject([{ leadsSession }]);
+  });
+
+  it('reads a command that holds a Unicode line separator', () => {
+    const line = (pid: number, command: string) =>
+      `${pid} 1 S 0 Tue Dec  1 03:28:25 2026 ${command}`;
+    const out = [line(7, 'node -e a\u2028b'), line(8, 'node -e a\u2029b')].join('\n');
+    expect(parsePs(out).map((r) => [r.pid, r.command])).toEqual([
+      [7, 'node -e a\u2028b'],
+      [8, 'node -e a\u2029b'],
     ]);
   });
 
@@ -101,7 +135,7 @@ const rows = [
   { pid: 202, ppid: 200, rssKb: 3 },
   { pid: 203, ppid: 202, rssKb: 9 },
   { pid: 300, ppid: 1, rssKb: 250 },
-].map((r): ProcRow => ({ ...r, startedAt: 0, command: '' }));
+].map((r): ProcRow => ({ ...r, startedAt: 0, leadsSession: false, command: '' }));
 const KB = 1024;
 
 describe('parseFootprints', () => {
@@ -161,6 +195,7 @@ describe('taskProcesses', () => {
     rssKb: 0,
     command,
     startedAt: now - ageSec * 1000,
+    leadsSession: false,
   });
   const listed = (
     processes: readonly ProcRow[],
@@ -318,6 +353,7 @@ describe('ending processes', () => {
     ppid,
     rssKb: 0,
     startedAt,
+    leadsSession: false,
     command: `run ${pid}`,
   });
   const listing = [row(810, 800), row(811, 810), row(812, 811), row(813, 810), row(820, 800)];

@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { parsePs } from '../processTree';
 import { processOwnership, type TaskOwned } from '../taskOwnership';
-import { background, isNewer, RESTART_SESSIONS, renamed, restartTree } from './helpers/restartTree';
+import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
 interface Row {
   pid: number;
   ppid: number;
   command?: string;
+  leadsSession?: boolean;
 }
-const row = (pid: number, ppid: number, command = `run ${pid}`): Row => ({ pid, ppid, command });
+const row = (pid: number, ppid: number, command = `run ${pid}`): Row => ({
+  pid,
+  ppid,
+  command,
+  leadsSession: false,
+});
+const leader = (...of: Parameters<typeof row>): Row => ({ ...row(...of), leadsSession: true });
 
 const SESSION = 'claude bg-spare --bg-spare /tmp/s.sock';
 const HOST = 'claude bg-pty-host --bg-pty-host /tmp/p.sock';
@@ -16,8 +24,8 @@ const SUPERVISOR = '/Users/me/.local/bin/claude daemon run';
 /** 2 pty host ── 3 the task's session, with `started` under it. */
 const session = (...started: Row[]): Row[] => [row(2, 1, HOST), row(3, 2, SESSION), ...started];
 const DASH = 900;
-const owned = (rows: Row[], listed: number[] = [], dashPid = DASH): TaskOwned =>
-  processOwnership(rows, { listed: background(3, ...listed), dashPid }).task(3);
+const owned = (rows: Row[], listed: number[] = []): TaskOwned =>
+  processOwnership(rows, { listed: background(3, ...listed), dashPid: DASH }).task(3);
 const sorted = (pids: Iterable<number>) => [...pids].sort((a, b) => a - b);
 
 describe('what a task owns', () => {
@@ -38,8 +46,7 @@ describe('what a task owns', () => {
   });
 
   it('leaves out a supervisor that came to hang under it, and every session under that one, whether it is listed or not', () => {
-    const facts = { listed: RESTART_SESSIONS, dashPid: 100 };
-    const ownership = processOwnership(restartTree, facts);
+    const ownership = processOwnership(restartTree, { listed: RESTART_SESSIONS, dashPid: 100 });
     expect(ownership.task(200)).toEqual({
       pids: new Set([210, 211, 212, 213, 220, 260]),
       tops: [210, 260],
@@ -48,7 +55,7 @@ describe('what a task owns', () => {
     });
     expect(sorted(ownership.task(232).pids)).toEqual([233]);
     // The supervisor's own pid is no session's, so only its name can cut it.
-    const unlisted = processOwnership(restartTree, { ...facts, listed: [] });
+    const unlisted = processOwnership(restartTree, { listed: [], dashPid: 100 });
     expect(unlisted.task(200)).toEqual(ownership.task(200));
   });
 
@@ -57,7 +64,6 @@ describe('what a task owns', () => {
     ['a pty host', HOST],
     ['a session', SESSION],
   ])('leaves out %s as a direct child, with what is under it', (_what, command) => {
-    // The host here hangs from the session itself, which is no supervisor's place.
     const got = owned(session(row(10, 3, command), row(11, 10), row(20, 3)));
     expect(sorted(got.pids)).toEqual([20]);
     expect(got.tops).toEqual([20]);
@@ -65,6 +71,12 @@ describe('what a task owns', () => {
 
   it('leaves out a listed session however its command reads', () => {
     const got = owned(session(row(10, 3), row(11, 10, 'claude -p x'), row(12, 11)), [11]);
+    expect(sorted(got.pids)).toEqual([10]);
+  });
+
+  it('counts a process on the pid a stopped session is still listed with', () => {
+    const listed = [...background(3), { pid: 10, background: true, running: false }];
+    const got = processOwnership(session(row(10, 3)), { listed, dashPid: DASH }).task(3);
     expect(sorted(got.pids)).toEqual([10]);
   });
 
@@ -79,8 +91,10 @@ describe('what a task owns', () => {
   });
 
   it('ends on a parent loop and on a process that is its own parent', () => {
-    const got = owned([row(3, 11, SESSION), row(10, 3), row(11, 10), row(DASH, DASH)]);
-    expect(sorted(got.pids)).toEqual([10, 11]);
+    const rows = [row(DASH, 11, 'Dash'), row(10, DASH), row(11, 10), row(20, 20)];
+    const ownership = processOwnership(rows, { listed: [], dashPid: 1 });
+    expect(sorted(ownership.below(DASH))).toEqual([10, 11]);
+    expect(ownership.below(20).size).toBe(0);
   });
 });
 
@@ -127,147 +141,33 @@ describe('what Dash holds', () => {
   });
 });
 
-describe('a doubt, which holds back every signal', () => {
-  it("is there when the session's pid is another program's, and then nothing is owned", () => {
+describe("the session's own process", () => {
+  it('holds nothing, and says why, when it reads as another program: its pid was given again', () => {
     expect(owned([row(2, 1, HOST), row(3, 2, 'vim notes'), row(10, 3)])).toEqual({
       pids: new Set(),
       tops: [],
       dashTop: null,
-      doubt: { why: 'session-not-claude' },
+      doubt: 'session-not-claude',
     });
   });
 
-  it.each([
-    [
-      "the session's pty host",
-      [row(2, 1, 'claude bg-relay --x'), row(3, 2, SESSION)],
-      { at: 'session-parent', value: 'bg-relay' },
-    ],
-    [
-      'a parent that is not Claude Code, which it does not quote',
-      [row(2, 1, 'zsh secret'), row(3, 2, SESSION)],
-      { at: 'session-parent' },
-    ],
-    ['a parent that is not listed', [row(3, 2, SESSION)], { at: 'session-parent' }],
-    [
-      'the supervisor, seen from any pty host under it',
-      [...session(), row(50, 1, 'claude overseer run'), row(51, 50, HOST)],
-      { at: 'pty-host-parent', value: 'overseer' },
-    ],
-  ])('is there when Claude Code names %s otherwise', (_what, rows, doubt) => {
-    const got = owned([...rows, row(10, 3)]);
-    expect(got.doubt).toEqual({ why: 'unknown-shape', ...doubt });
-    // The figures still count what the session runs.
-    expect(sorted(got.pids)).toEqual([10]);
-  });
-
-  it.each([
-    ['the supervisor', row(1, 0, SUPERVISOR)],
-    ['pid 1', row(1, 0, '/sbin/launchd')],
-    ['a user systemd', row(1, 0, '/usr/lib/systemd/systemd --user')],
-  ])('is not there for a pty host under %s', (_what, parent) => {
-    expect(owned([parent, ...session()]).doubt).toBeNull();
-  });
-
-  it.each([
-    ['daemon', 'pty-host-parent'],
-    ['bg-pty-host', 'session-parent'],
-  ])(
-    'is there on the restarted tree with `%s` renamed, which still cuts listed sessions',
-    (name, at) => {
-      const rows = renamed(restartTree, name, 'renamed');
-      const got = processOwnership(rows, { listed: RESTART_SESSIONS, dashPid: 100 }).task(200);
-      expect(got.doubt).toEqual({ why: 'unknown-shape', at, value: 'renamed' });
-      for (const pid of [232, 233, 242, 243]) expect(got.pids).not.toContain(pid);
-    },
-  );
-
   it.each(['claude --model opus --resume x', 'claude', 'claude renamed --x'])(
-    'is not there for a session under a pty host that reads `%s`',
+    'is Claude Code’s when it reads `%s`',
     (command) => {
-      expect(owned([row(2, 1, HOST), row(3, 2, command)]).doubt).toBeNull();
+      const got = owned([row(2, 1, HOST), row(3, 2, command), row(10, 3)]);
+      expect(got).toMatchObject({ pids: new Set([10]), doubt: null });
     },
   );
+});
 
-  it('is not there for a pty host another one has just forked', () => {
-    expect(owned(session(row(50, 1, HOST), row(51, 50, HOST))).doubt).toBeNull();
-  });
-
-  const restarted = (tree: typeof restartTree, listed = RESTART_SESSIONS) =>
-    processOwnership(tree, { listed, dashPid: 100 }).task(200);
-  const newer = (...names: string[]) =>
-    names.reduce((tree, name) => renamed(tree, name, `new-${name}`, isNewer), restartTree);
-
-  it.each([
-    ['the supervisor and the pty host', newer('daemon', 'bg-pty-host'), 'listed-session-parent'],
-    [
-      'its binary',
-      restartTree.map((r) =>
-        isNewer(r) ? { ...r, command: r.command.replace(/^\S*claude/, 'anthropic') } : r,
-      ),
-      'listed-session',
-    ],
-    [
-      'the binary of the supervisor and the pty host',
-      restartTree.map((r) =>
-        [230, 231, 241, 251].includes(r.pid) ? { ...r, command: 'anthropic x' } : r,
-      ),
-      'listed-session-parent',
-    ],
-    [
-      'the binary of the supervisor',
-      restartTree.map((r) => (r.pid === 230 ? { ...r, command: 'anthropic x' } : r)),
-      'pty-host-parent',
-    ],
-  ])(
-    'is there when only a newer version, under the task, names %s otherwise',
-    (_what, tree, at) => {
-      expect(restarted(tree).doubt).toMatchObject({ why: 'unknown-shape', at });
-    },
-  );
-
-  it('is there for every task when a listed session reads as another program', () => {
-    const rows = [...session(row(10, 3)), row(40, 1, 'bun cli.js')];
-    const listed = [...background(3), { pid: 40, background: false, running: true }];
-    const at = (all: typeof listed) =>
-      processOwnership(rows, { listed: all, dashPid: DASH }).task(3).doubt;
-    expect(at(listed)).toEqual({ why: 'unknown-shape', at: 'listed-session' });
-    // A stopped session's pid may be anything by now.
-    expect(at(listed.map((s) => (s.pid === 40 ? { ...s, running: false } : s)))).toBeNull();
-  });
-
-  it.each([SESSION, 'claude --model opus'])(
-    'is not there for a session another one, reading `%s`, started itself',
-    (command) => {
-      const rows = [row(2, 1, HOST), row(3, 2, command), row(10, 3, 'claude -p x')];
-      const listed = [...background(3), { pid: 10, background: false, running: true }];
-      expect(processOwnership(rows, { listed, dashPid: DASH }).task(3).doubt).toBeNull();
-    },
-  );
-
-  it('is not there on the tree seen on a real machine', () => {
-    const spare = 'claude bg-spare --bg-spare /tmp/cc-daemon-501/x/spare/a.claim.sock';
-    const host = `claude bg-pty-host --bg-pty-host /tmp/cc-daemon-501/x/spare/a.pty.sock 200 50 -- /Users/me/.local/share/claude/versions/2.1.353 --bg-spare x`;
-    const rows = [
-      row(55499, 1, '/Users/me/.local/bin/claude daemon run --first-version=2.1.353'),
-      row(7245, 1, host),
-      row(7255, 7245, spare),
-      row(26887, 1, host),
-      row(26905, 26887, spare),
-      row(9357, 55499, host),
-      row(9375, 9357, spare),
-      row(50027, 55499, host),
-      row(50038, 50027, spare),
-      row(7928, 26905, '/bin/zsh -c source x.sh'),
-      row(7937, 7928, '/bin/zsh -c source x.sh'),
-      row(24930, 24928, '/x/Electron.app/Contents/MacOS/Electron . --dev'),
-      row(90044, 24930, '/Users/me/.local/bin/claude attach dcbf4608'),
-    ];
-    const facts = { listed: background(7255, 9375, 26905), dashPid: 24930 };
-    const ownership = processOwnership(rows, facts);
-    expect([7255, 9375, 26905].map((pid) => ownership.task(pid).doubt)).toEqual([null, null, null]);
-    expect(ownership.task(26905).pids).toEqual(new Set([7928, 7937]));
-  });
+it.each([
+  ["a person's own claude that reads as another program", { pid: 40, background: false }],
+  ['pid 1, as a stub may', { pid: 1, background: true }],
+])('counts what a task holds also when Claude Code lists %s', (_what, other) => {
+  const rows = [row(1, 0, '/sbin/launchd'), ...session(row(10, 3)), row(40, 1, 'bun /x/cli.js')];
+  const listed = [...background(3), { ...other, running: true }];
+  const got = processOwnership(rows, { listed, dashPid: DASH }).task(3);
+  expect(got).toEqual({ pids: new Set([10]), tops: [10], dashTop: null, doubt: null });
 });
 
 describe('what of a task may be ended', () => {
@@ -299,5 +199,75 @@ describe('what of a task may be ended', () => {
     ['its session', 3, []],
   ])('%s', (_what, pid, expected) => {
     expect(sorted(ownership.endable([pid], 3))).toEqual(expected);
+  });
+
+  const NAMES = /^\S*claude \S+/;
+  /** The restarted tree with Claude Code's own processes under names nobody knows. */
+  const unknown = restartTree.map((r) =>
+    r.pid === 200 ? r : { ...r, command: r.command.replace(NAMES, 'x y') },
+  );
+  it.each([
+    ['as it is', restartTree, [200, 232, 242]],
+    ['with every name new and no listing', unknown, []],
+    ['with every name new and a session missing from the listing', unknown, [200, 242]],
+    [
+      'with every name new and only an unlisted spare under the supervisor',
+      unknown.filter((r) => ![231, 232, 233, 241, 242, 243].includes(r.pid)),
+      [200],
+    ],
+  ])("leaves Claude Code's own alone on the restarted tree %s", (_what, rows, pids) => {
+    const { endable } = processOwnership(rows, { listed: background(...pids), dashPid: 100 });
+    expect(sorted(endable([210], 200))).toEqual([210, 211, 212, 213]);
+  });
+
+  it('is what a process given to end runs in its own kernel session, led by it or not', () => {
+    const rows = session(
+      leader(10, 3, 'zsh -c dev'),
+      row(11, 10),
+      leader(12, 11, 'node vite'),
+      row(13, 12),
+      row(20, 3, 'node mcp.js'),
+      leader(21, 20),
+    );
+    const { endable } = processOwnership(rows, { listed: background(3), dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10, 11]);
+    expect(sorted(endable([20], 3))).toEqual([20]);
+  });
+
+  it('is never the session, by its pid alone', () => {
+    const rows = [row(2, 1, 'x y'), row(3, 2, 'claude'), row(10, 3)];
+    const { endable } = processOwnership(rows, { listed: [], dashPid: DASH });
+    expect(sorted(endable([3, 10], 3))).toEqual([10]);
+  });
+
+  it('takes a process that does not say for a leader', () => {
+    const rows = session(row(10, 3), { ...row(11, 10), leadsSession: undefined }, row(12, 11));
+    const { endable } = processOwnership(rows, { listed: background(3), dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10]);
+  });
+
+  it('is what an orphan runs too, when the listing holds pid 1', () => {
+    const rows = [row(1, 0, 'init'), row(10, 1), row(11, 10)];
+    const { endable } = processOwnership(rows, { listed: background(1, 3), dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10, 11]);
+    expect(sorted(endable([1], 3))).toEqual([]);
+  });
+
+  it("is a Bash call with pnpm's scripts, each in a process group of its own, on a real machine's lines", () => {
+    const rows = parsePs(
+      [
+        '26887     1 Ss   100 Tue Dec 22 01:00:00 2026 claude bg-pty-host --bg-pty-host /tmp/a.sock',
+        '26905 26887 Ss+  100 Tue Dec 22 01:00:00 2026 claude bg-spare --bg-spare /tmp/a.claim.sock',
+        '27089 26905 S+   100 Tue Dec 22 01:00:00 2026 caffeinate',
+        '94475 26905 Ss   100 Tue Dec 22 01:00:00 2026 /bin/zsh -c source x.sh',
+        '24811 94475 S    100 Tue Dec 22 01:00:00 2026 pnpm typecheck',
+        '24833 24811 S    100 Tue Dec 22 01:00:00 2026 sh -c trap',
+        '24971 24833 S    100 Tue Dec 22 01:00:00 2026 sh -c trap',
+        '27329 24971 R    100 Tue Dec 22 01:00:00 2026 node tsc',
+        '90044 24811 Ss+  100 Tue Dec 22 01:00:00 2026 claude attach dcbf4608',
+      ].join('\n'),
+    );
+    const { endable } = processOwnership(rows, { listed: background(26905), dashPid: DASH });
+    expect(endable([94475], 26905)).toEqual(new Set([94475, 24811, 24833, 24971, 27329]));
   });
 });

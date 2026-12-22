@@ -12,7 +12,7 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 const m = vi.hoisted(() => ({
   sessions: [] as Array<Partial<SupervisorSession>>,
   stopTaskSession: vi.fn(async (_id: string, _reason: string) => {}),
-  sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], doubt: null })),
+  sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], apart: [] })),
   endSurvivors: vi.fn(async (_started: object) => {}),
   toast: vi.fn(),
   killPtyAwait: vi.fn(async (_id: string) => {}),
@@ -185,7 +185,7 @@ describe('archiveProject and restoreProject', () => {
   it('ends what each live session left running, once the project is archived', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
-    const started = { processes: [{ pid: 7 }], doubt: null };
+    const started = { processes: [{ pid: 7 }], apart: [] };
     m.sessionProcesses.mockResolvedValueOnce(started);
     let archivedAt: unknown = null;
     m.endSurvivors.mockImplementationOnce(async () => {

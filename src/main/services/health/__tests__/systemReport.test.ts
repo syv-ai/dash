@@ -10,14 +10,14 @@ const NOW = 10_000_000;
 // 100 Dash ── 101 renderer
 // 200 session a ── 201 zsh ── 202 dev app
 // 300 session b
-const rows: ProcRow[] = [
+const rows = [
   { pid: 100, ppid: 1, rssKb: 0, command: 'Dash', startedAt: NOW - 900 * 1000 },
   { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper', startedAt: NOW - 900 * 1000 },
   { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 800 * 1000 },
   { pid: 201, ppid: 200, rssKb: 0, command: '/bin/zsh -c dev', startedAt: NOW - 700 * 1000 },
   { pid: 202, ppid: 201, rssKb: 0, command: 'electron .', startedAt: NOW - 699 * 1000 },
   { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 10 * 1000 },
-];
+].map((r): ProcRow => ({ ...r, leadsSession: false }));
 const bytesByPid = new Map([
   [100, 10],
   [101, 20],
@@ -113,14 +113,14 @@ describe('a process left running', () => {
   // 300 session b
   const old = 3_600;
   const GIB = 1024 ** 3;
-  const listing: ProcRow[] = [
+  const listing = [
     { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
     { pid: 201, ppid: 200, rssKb: 0, command: 'electron .', startedAt: NOW - old * 1000 },
     { pid: 202, ppid: 201, rssKb: 0, command: 'renderer', startedAt: NOW - old * 1000 },
     { pid: 203, ppid: 200, rssKb: 0, command: 'node mcp.js', startedAt: NOW - old * 1000 },
     { pid: 204, ppid: 200, rssKb: 0, command: 'tsc', startedAt: NOW - (old - 1) * 1000 },
     { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
-  ];
+  ].map((r): ProcRow => ({ ...r, leadsSession: false }));
   const bytes = new Map([
     [201, 1],
     [202, GIB - 1],
@@ -241,6 +241,7 @@ describe('sumMemory', () => {
     ppid,
     rssKb: 0,
     startedAt: 0,
+    leadsSession: false,
     command,
   });
   const listing = (sessionParent: number, dashParent = 1): ProcRow[] => [

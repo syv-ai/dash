@@ -49,7 +49,9 @@ beforeEach(async () => {
     'watch:hold': vi.fn(() => Promise.resolve({ success: true })),
     'watch:release': vi.fn(() => Promise.resolve({ success: true })),
     'systemHealth:history': vi.fn(() => Promise.resolve(ok([] as HealthPoint[]))),
-    'systemHealth:stopProcess': vi.fn(() => Promise.resolve(ok('stopped'))),
+    'systemHealth:stopProcess': vi.fn(() =>
+      Promise.resolve(ok({ kind: 'stopped', apartPids: [] })),
+    ),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   store = await import('../systemHealthStore');
@@ -125,11 +127,21 @@ describe('stopLeftRunning', () => {
     expect(toast.failure).not.toHaveBeenCalled();
   });
 
+  it('names what the process had started that Dash left running', async () => {
+    api['systemHealth:stopProcess'].mockResolvedValueOnce(
+      ok({ kind: 'stopped', apartPids: [8, 9] }),
+    );
+    await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
+    expect(toast.info).toHaveBeenCalledWith(expect.any(String), {
+      description: expect.stringContaining('pid 8, 9.'),
+    });
+  });
+
   it('says so when it had already ended, when the session does not run, and when it could not be stopped', async () => {
-    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok('already-ended'));
+    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'already-ended' }));
     await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.info).toHaveBeenLastCalledWith('It had already ended');
-    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok('no-session'));
+    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok({ kind: 'no-session' }));
     await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.info).toHaveBeenLastCalledWith(
       "The task's session isn't running, so nothing was stopped",

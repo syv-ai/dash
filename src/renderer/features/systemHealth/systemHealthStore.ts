@@ -4,6 +4,7 @@ import {
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
   HealthHistory,
+  leftApartText,
   type HealthPoint,
   type SystemHealthSnapshot,
   type TaskProcess,
@@ -105,9 +106,14 @@ export async function stopLeftRunning(
 ): Promise<void> {
   try {
     const outcome = await request('systemHealth:stopProcess', { taskId, pid, startedAt });
-    if (outcome === 'already-ended') toast.info('It had already ended');
-    if (outcome === 'no-session') {
+    if (outcome.kind === 'already-ended') toast.info('It had already ended');
+    if (outcome.kind === 'no-session') {
       toast.info("The task's session isn't running, so nothing was stopped");
+    }
+    if (outcome.kind === 'stopped' && outcome.apartPids.length > 0) {
+      toast.info('Stopped, but for what it runs apart', {
+        description: leftApartText(outcome.apartPids),
+      });
     }
   } catch (e) {
     toast.failure('Failed to stop the process', e);

@@ -34,7 +34,7 @@ const MB = 1024 * 1024;
 //           ├─ 120 zsh ── 121 dev server
 //           └─ 130 tsgo --lsp
 // 200 a session (under the supervisor) ── 201 its MCP server
-const rows: ProcRow[] = [
+const rows = [
   { pid: 100, ppid: 1, rssKb: 0, startedAt: 0, command: 'Dash' },
   { pid: 101, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (Renderer)' },
   { pid: 102, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (GPU)' },
@@ -44,7 +44,7 @@ const rows: ProcRow[] = [
   { pid: 130, ppid: 100, rssKb: 0, startedAt: 0, command: 'tsgo --lsp --stdio' },
   { pid: 200, ppid: 1, rssKb: 0, startedAt: 0, command: 'claude --bg' },
   { pid: 201, ppid: 200, rssKb: 0, startedAt: 0, command: 'node mcp' },
-];
+].map((r): ProcRow => ({ ...r, leadsSession: false }));
 const bytes = new Map<number, number>([
   [100, 120 * MB],
   [101, 700 * MB],
