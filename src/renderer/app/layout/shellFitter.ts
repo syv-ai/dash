@@ -4,6 +4,9 @@ import { fitShell, MAIN_MIN_PX, type ShellFit, shellWidths } from './shellFit';
 
 type Side = 'left' | 'inspector';
 
+/** Which sidebars' panels are open, as the library has them. */
+type PanelsOpen = Record<Side, boolean>;
+
 /** What the window's width took, kept across runs: a quit while narrow
  *  relaunches wide with the sidebars given back, not left on their rails as
  *  if the person had put them there. */
@@ -76,10 +79,16 @@ export function createShellFitter(deps: ShellFitterDeps) {
     storage.set(TAKEN, next);
   };
 
-  const fit = () => {
+  const panelsOpen = (): PanelsOpen => ({
+    left: deps.left()?.isCollapsed() === false,
+    inspector: deps.inspector()?.isCollapsed() === false,
+  });
+
+  /** `open`: the panels the fit takes as open, whatever the library did to them since. */
+  const fit = (open = panelsOpen()) => {
     const left = deps.left();
     const group = deps.group();
-    if (!left || !group || deps.busy()) return;
+    if (!left || !group) return;
     const inspector = deps.inspector();
     // The shell fills the window.
     const groupPx = window.innerWidth;
@@ -88,8 +97,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const leftTaken = taken.left && !(awaiting && leftGivenForNow);
     // A sidebar the width took counts as on its rail whatever the library did
     // since: widening, its clamp snaps a rail open at its least.
-    const leftOpen = !left.isCollapsed() && !leftTaken;
-    const inspectorOpen = inspector ? !inspector.isCollapsed() && !taken.inspector : null;
+    const leftOpen = open.left && !leftTaken;
+    const inspectorOpen = inspector ? open.inspector && !taken.inspector : null;
     const next: ShellFit = fitShell(
       {
         open: { left: leftOpen, inspector: inspectorOpen },
@@ -107,7 +116,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
       left: leftOpen ? Math.min(leftPx, laidOut('sidebar') + spare) : leftPx,
       inspector:
         inspector && inspectorOpen
-          ? inspector.getSize().inPixels
+          ? laidOut('changes')
           : next.open.inspector
             ? (deps.inspectorBackPct() / 100) * groupPx
             : 0,
@@ -130,7 +139,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         resized = false;
-        fit();
+        if (!deps.busy()) fit();
       });
     });
   };
@@ -170,6 +179,19 @@ export function createShellFitter(deps: ShellFitterDeps) {
       keep({ ...taken, [side]: true });
     },
     release,
+    /**
+     * The task sidebar's least width is about to change: returns the fit to
+     * run once the library has laid the shell out for it. What the library
+     * folds for the need is the width's, given back once the need or the
+     * window leaves the room. It fits at once, a motion running or not, so no
+     * frame shows the fold; a pending resize's own fit sees to it instead.
+     */
+    beforeNeed(): () => void {
+      const open = panelsOpen();
+      return () => {
+        if (!resized) fit(open);
+      };
+    },
     /** The app sidebar's panel opened: released, unless a fit opened it for now. */
     leftOpened() {
       if (!leftGivenForNow) release('left');

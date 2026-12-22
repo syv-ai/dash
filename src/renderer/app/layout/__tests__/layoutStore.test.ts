@@ -1162,6 +1162,29 @@ describe('leaving the task', () => {
     expect(left.collapsed).toBe(true);
   });
 
+  it.each([
+    ['on its rail', true],
+    ['open', false],
+  ])(
+    "a launch leaves the app sidebar %s as the restored task had it, the task's view row measured before its sidebar's panel is there",
+    async (_, onTask) => {
+      stop();
+      storage.set('dash:sidebar-width', String(pctOf(300)));
+      useProjects.setState({ tasksByProject: {}, activeTaskId: 't1' });
+      layout = createLayout();
+      stop = runInit(layout.module(deps()).init);
+      mount({ inspectorMounted: false });
+      left.collapsed = !onTask;
+      await settle();
+      useProjects.setState({ tasksByProject: { p1: [task] } });
+      layout.actions.setInspectorTabsPx(180);
+      changeSet(new FakePanel(26), onTask, 320);
+      await settle();
+      expect(left.collapsed).toBe(onTask);
+      if (!onTask) expect(px(left.pct)).toBeCloseTo(300, 1);
+    },
+  );
+
   it('a launch opens the app sidebar at its kept width, on the shell shown while the tasks load and on the task', async () => {
     stop();
     storage.set('dash:sidebar-width', String(pctOf(300)));
@@ -1358,6 +1381,47 @@ describe('a task switch', () => {
       await needMore({ folded: true });
       expect(left.collapsed).toBe(false);
       expect(px(left.pct)).toBeCloseTo(300, 1);
+    });
+
+    it('an app sidebar with no room beside the need is on its rail, and back at its width once the need drops', async () => {
+      mount();
+      layout.actions.setInspectorTabsPx(180);
+      await settle();
+      dragLeft(300);
+      await dragWindow(870);
+      expect(left.collapsed).toBe(false);
+      await needMore({ folded: true });
+      layout.actions.sidebarCollapsed();
+      await settle();
+      expect(left.collapsed).toBe(true);
+      layout.actions.setInspectorTabsPx(180);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      await dragWindow(GROUP_PX);
+      expect(Math.abs(px(left.pct) - 300)).toBeLessThanOrEqual(1);
+    });
+
+    it('an app sidebar the person puts on its rail beside the need stays there once the need drops', async () => {
+      mount();
+      layout.actions.setInspectorTabsPx(180);
+      await settle();
+      await needMore();
+      layout.actions.toggleSidebar();
+      await settle();
+      layout.actions.setInspectorTabsPx(180);
+      await settle();
+      expect(left.collapsed).toBe(true);
+    });
+
+    it('a task sidebar the library folds for its own larger need is open at its least', async () => {
+      mount();
+      await settle();
+      layout.actions.setInspectorTabsPx(NEED_PX - viewRowMinPx(0));
+      inspector.collapsed = true;
+      reportShell(asked);
+      await Promise.resolve();
+      expect(inspector.collapsed).toBe(false);
+      expect(px(inspector.pct)).toBeCloseTo(NEED_PX, 1);
     });
 
     it('an app sidebar on its rail stays there', async () => {

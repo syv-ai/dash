@@ -669,16 +669,17 @@ export function createLayout() {
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     /** The task sidebar's view row measured: another task's may need more
-     *  room, which the library takes from the app sidebar before the centre.
-     *  The app sidebar takes its width back, so the centre gives it: in a
-     *  microtask, as React renders the new least width, and the library lays
-     *  the shell out for it, in one queued before. */
+     *  room, which the library takes from the app sidebar before the centre,
+     *  folding it for a large need. The shell is fitted to the new need from
+     *  what was open before it: in a microtask, as React renders the new least
+     *  width, and the library lays the shell out for it, in one queued before.
+     *  A row measured as its task sidebar mounts, before its panel is here, is
+     *  the mount's to settle: the set of panels shown till then is another. */
     setInspectorTabsPx(px: number) {
       if (px === get().inspectorTabsPx) return;
-      // Read first: making the room, the library may fold the app sidebar.
-      const collapsed = leftCollapsedBeforeSet ?? sidebarPanel.current?.isCollapsed() ?? null;
+      const fitToNeed = inspector && fitter.beforeNeed();
       set({ inspectorTabsPx: px });
-      queueMicrotask(() => keepLeftAcrossSet(collapsed));
+      if (fitToNeed) queueMicrotask(fitToNeed);
     },
     /** The list column took the landing's share, or the person set another. */
     releaseLandedList,

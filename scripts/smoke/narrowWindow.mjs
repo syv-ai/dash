@@ -130,4 +130,22 @@ export async function narrowWindowChecks({ send, inPage, until, check, navigate 
       Math.abs(relaunched.wide.changes - before.changes) <= 2,
     `narrow window: left narrow and relaunched wide, the sidebars come back as they were (${JSON.stringify({ before, ...relaunched })})`,
   );
+
+  // Put on its rail by the person on the task, the shell without a task still
+  // saved with it open: the launch leaves it where they put it.
+  const toggleLeft = async () => {
+    await inPage(() => window.__dashSmoke.layout.actions.toggleSidebar());
+    await sleep(SETTLE_MS);
+    return inPage(measure);
+  };
+  const shut = await toggleLeft();
+  await navigate(null);
+  await until(() => !!document.getElementById('changes'));
+  await sleep(SETTLE_MS);
+  const kept = await inPage(measure);
+  const reopened = rail(kept.sidebar) ? await toggleLeft() : kept;
+  check(
+    rail(shut.sidebar) && rail(kept.sidebar) && Math.abs(reopened.sidebar - before.sidebar) <= 2,
+    `narrow window: an app sidebar the person put on its rail stays there through a relaunch, and opens at its width (${JSON.stringify({ before, shut, kept, reopened })})`,
+  );
 }
