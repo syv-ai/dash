@@ -947,6 +947,12 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         expect(sent).toEqual([]);
       });
 
+      it('is named as last listed when the processes cannot be listed any more', async () => {
+        list('201 1 2048 05:00 zsh -c dev');
+        setTimeout(() => (listing.failures = 99), 100);
+        expect(await end()).toBe('Dash could not check what still runs. Look for pid 201.');
+      });
+
       it('is named by what it left to pid 1 when Claude Code does not answer, not by what has ended', async () => {
         list('250 1 2048 00:00 node late.js', '270 1 2048 00:00 claude bg-spare x');
         listing.born = new Map([
