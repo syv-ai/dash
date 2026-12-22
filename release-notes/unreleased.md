@@ -15,4 +15,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **dashctl:** `dashctl system get` reads memory, load and each task's heaviest processes; `system watch` reports changes. Nothing to do.
 - **System health:** The popover lists a running task's old, heavy processes with Stop; archive and delete end them.
+- **Tasks:** Archive and delete now say when something the task started may still run. Nothing to do.
 - **System health:** A task's memory no longer counts other tasks' sessions after a Claude Code update. Nothing to do.

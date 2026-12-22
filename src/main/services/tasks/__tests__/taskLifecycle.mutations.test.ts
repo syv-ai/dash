@@ -12,8 +12,9 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 const m = vi.hoisted(() => ({
   sessions: [] as Array<Partial<SupervisorSession>>,
   stopTaskSession: vi.fn(async (_id: string, _reason: string) => {}),
-  sessionProcesses: vi.fn(async (_id: string): Promise<object[]> => []),
-  endSurvivors: vi.fn(async (_before: object[]) => {}),
+  sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], doubt: null })),
+  endSurvivors: vi.fn(async (_started: object) => {}),
+  toast: vi.fn(),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -41,6 +42,7 @@ vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
 vi.mock('@main/services/health', () => ({
   systemHealthService: { sessionProcesses: m.sessionProcesses, endSurvivors: m.endSurvivors },
 }));
+vi.mock('@main/utils/toast', () => ({ toastRenderer: m.toast }));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),
@@ -183,7 +185,7 @@ describe('archiveProject and restoreProject', () => {
   it('ends what each live session left running, once the project is archived', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
-    const started = [{ pid: 7 }];
+    const started = { processes: [{ pid: 7 }], doubt: null };
     m.sessionProcesses.mockResolvedValueOnce(started);
     let archivedAt: unknown = null;
     m.endSurvivors.mockImplementationOnce(async () => {
@@ -193,6 +195,27 @@ describe('archiveProject and restoreProject', () => {
     expect(m.sessionProcesses).toHaveBeenCalledWith(live.id);
     expect(m.endSurvivors).toHaveBeenCalledWith(started);
     expect(archivedAt).toBeTruthy();
+    expect(m.toast).not.toHaveBeenCalled();
+  });
+
+  it('says once for each task when something it left may still run', async () => {
+    const [one, two] = ['one', 'two'].map((name) => {
+      const task = seedTask({ name, path: `/repo/${name}` });
+      databaseService.setTaskSession(task.id, { jobId: name, sessionId: null });
+      return task;
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.toast.mockClear();
+    m.endSurvivors
+      .mockRejectedValueOnce(new Error('Still running: pid 7'))
+      .mockRejectedValueOnce(new Error('Still running: pid 8'));
+    await archiveProject('p1');
+    const told = m.toast.mock.calls.map(([payload]) => payload);
+    expect(new Set(told.map((t) => t.key))).toEqual(
+      new Set([`left-running:${one!.id}`, `left-running:${two!.id}`]),
+    );
+    expect(told).toHaveLength(2);
+    expect(told[0]).toMatchObject({ kind: 'warning', description: 'Still running: pid 7' });
   });
 
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {

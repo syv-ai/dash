@@ -36,6 +36,7 @@ import { launchOptionsProblem } from '@shared/launchOptions';
 import { sessionPtyId } from '@shared/ptyIds';
 import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
 import { IpcError } from '@main/utils/errors';
+import { toastRenderer } from '@main/utils/toast';
 import {
   taskSessionService,
   ptyRegistry,
@@ -124,6 +125,15 @@ async function endSession(
   why: string,
   end: { kind: 'stop' | 'remove'; run: (beforeStop: () => Promise<void>) => Promise<void> },
 ): Promise<() => Promise<void>> {
+  const name = databaseService.getTask(taskId)?.name ?? 'A task';
+  /** Something may still run that nothing ties to the task any more, so the person has to know. */
+  const sayMayStillRun = (err: unknown): void =>
+    toastRenderer({
+      kind: 'warning',
+      title: `${name} may have left something running`,
+      description: err instanceof Error ? err.message : String(err),
+      key: `left-running:${taskId}`,
+    });
   let started: StartedProcesses | null = null;
   try {
     await end.run(async () => {
@@ -131,6 +141,7 @@ async function endSession(
         started = await systemHealthService.sessionProcesses(taskId);
       } catch (err) {
         console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
+        sayMayStillRun(err);
       }
     });
   } catch (err) {
@@ -143,6 +154,7 @@ async function endSession(
       await systemHealthService.endSurvivors(started);
     } catch (err) {
       console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
+      sayMayStillRun(err);
     }
   };
 }
