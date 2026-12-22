@@ -34,10 +34,14 @@ export class CommandPriorityService {
   set(priority: CommandPriority): void {
     if (!this.supported() || priority === this.written) return;
     const file = this.file();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    // Atomic: a command may source it at any moment.
-    writeFileAtomic(file, commandPriorityScript(priority));
-    this.written = priority;
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      // Atomic: a command may source it at any moment.
+      writeFileAtomic(file, commandPriorityScript(priority));
+      this.written = priority;
+    } catch (err) {
+      console.error('[CommandPriority] writing the priority failed:', err);
+    }
   }
 
   /** The SessionStart hooks that have a task's commands source the file, at either level, so a change needs no restart. */

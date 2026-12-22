@@ -5,9 +5,9 @@
 // (scripts/instance/fixture.mjs), and its terminal attached to that job, idle.
 // With the run's own fixture (`plan`, --fresh), `dashctl tasks create` makes a
 // second one through the control API, and the file those sessions' commands
-// source for DASH_CPU_BUDGET holds one. Both are deleted again, worktree, branch
-// and job, and the task selected before is selected again. cdp.mjs calls this
-// in the app.
+// source for DASH_CPU_BUDGET holds one, as the one for their priority holds the
+// clamp on macOS. Both tasks are deleted again, worktree, branch and job, and
+// the task selected before is selected again. cdp.mjs calls this in the app.
 
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -204,6 +204,14 @@ export async function newTaskChecks(ctx, plan) {
         /^export DASH_CPU_BUDGET=[1-9]\d*$/m.test(budget),
         `new task: Dash wrote the CPU budget a session's commands read (${JSON.stringify(budget)})`,
       );
+      if (process.platform === 'darwin') {
+        const priorityFile = join(plan.userData, 'session-env', 'command-priority.sh');
+        const priority = existsSync(priorityFile) ? readFileSync(priorityFile, 'utf8') : 'no file';
+        check(
+          priority.includes('taskpolicy -c utility'),
+          `new task: Dash wrote the command priority they read, Low by default (${JSON.stringify(priority.slice(0, 80))})`,
+        );
+      }
 
       await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorAccess(true));
       // Main writes the orchestrator token as the setting reaches it.

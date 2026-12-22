@@ -192,12 +192,12 @@ describe('the hooks on its Bash commands', () => {
   const priority = expect.stringContaining('/u/my data/session-env/command-priority.sh');
 
   it.each([
-    ['darwin', [budget, priority]],
-    ['linux', [budget]],
-  ] as const)("are in every task's settings on %s", async (name, hooks) => {
-    expect(await startHooks(name, true)).toEqual(['export PATH', ...hooks]);
+    ['darwin', [priority]],
+    ['linux', []],
+  ] as const)("are in every task's settings on %s", async (name, first) => {
+    expect(await startHooks(name, true)).toEqual([...first, 'export PATH', budget]);
     settingsWrites.length = 0;
-    expect(await startHooks(name, false)).toEqual(hooks);
+    expect(await startHooks(name, false)).toEqual([...first, budget]);
   });
 
   it('are left out on Windows', async () => {

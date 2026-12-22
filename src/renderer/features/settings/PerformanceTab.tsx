@@ -124,7 +124,7 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
             label="Command priority"
             hint={{
               title: "What a task's Bash commands run at",
-              body: 'At Low, the tests, builds and dev servers a task starts give way to your own apps when the processor is busy, and run at nearly full speed when it is free. Local MCP servers and hooks stay at normal priority. A change applies from the next command.',
+              body: 'At Low, the tests, builds and dev servers a task starts give way to your own apps when the processor is busy, and run at nearly full speed when it is free. Local MCP servers and hooks stay at normal priority. A change applies from the next command. What is already running keeps its priority.',
             }}
             control={
               <Select

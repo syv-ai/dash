@@ -7,18 +7,22 @@ const HEADER =
  * The file every Bash command of a task's session sources, for zsh and bash on
  * macOS. `nice` changes nothing there, and `taskpolicy` sets a QoS clamp only
  * on a program it launches, so a low command starts its own shell again under
- * the clamp, which its children inherit. The marker stops that second shell,
- * which sources the file too, from doing the same. Without `taskpolicy`, or in
- * a shell that can't say what it runs, the command goes on as it is.
+ * the clamp, which its children inherit; a login shell again as one, or the
+ * person's profile functions would be gone. The marker stops that second shell,
+ * which sources the file too, from doing the same. It is the shell's pid, which
+ * the exec keeps: an app opened from a command inherits the marker without the
+ * clamp, and its own shells must not take it for theirs. Without `taskpolicy`,
+ * or in a shell that can't say what it runs, the command goes on as it is.
  */
 export function commandPriorityScript(priority: CommandPriority): string {
   if (priority === 'normal') return HEADER;
-  return `${HEADER}if [ -z "\${DASH_CLAMPED-}" ] && [ -x /usr/sbin/taskpolicy ]; then
-  export DASH_CLAMPED=1
+  return `${HEADER}if [ "\${DASH_CLAMPED-}" != "$$" ] && [ -x /usr/sbin/taskpolicy ]; then
   if [ -n "\${ZSH_EXECUTION_STRING-}" ] && [ -x "\${ZSH_ARGZERO-}" ]; then
-    exec /usr/sbin/taskpolicy -c utility "$ZSH_ARGZERO" -c "$ZSH_EXECUTION_STRING"
+    export DASH_CLAMPED=$$
+    exec /usr/sbin/taskpolicy -c utility "$ZSH_ARGZERO" $([[ -o login ]] && echo -l) -c "$ZSH_EXECUTION_STRING"
   elif [ -n "\${BASH_EXECUTION_STRING-}" ] && [ -x "\${BASH-}" ]; then
-    exec /usr/sbin/taskpolicy -c utility "$BASH" -c "$BASH_EXECUTION_STRING"
+    export DASH_CLAMPED=$$
+    exec /usr/sbin/taskpolicy -c utility "$BASH" $(shopt -q login_shell && echo -l) -c "$BASH_EXECUTION_STRING"
   fi
 fi
 `;

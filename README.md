@@ -49,7 +49,7 @@ Dash puts it all in the task's `--settings` file, rewritten at every session sta
 
 On macOS and Linux, every Bash command a task's session runs, Dash access or not, sees `DASH_CPU_BUDGET`: the cores divided by the tasks in the middle of a turn as it starts (at least 2), through a SessionStart hook in the same settings file. A test suite left running in the background after its turn ended isn't counted. No tool reads the variable by itself; pass it to a worker cap, like `maxWorkers: Number(process.env.DASH_CPU_BUDGET) || undefined` in a Vitest config.
 
-On macOS, those Bash commands also give way to your own apps when the processor is busy (**Settings → Performance → Command priority**, Low by default): a second hook has each command start its shell again under `taskpolicy -c utility`. Hooks and stdio MCP servers aren't covered, and neither is Linux or Windows.
+On macOS, those Bash commands also give way to your own apps when the processor is busy (**Settings → Performance → Command priority**, Low by default): a second hook has each command start its shell again under `taskpolicy -c utility`. A change applies from the next command; what is already running keeps its priority. Hooks and stdio MCP servers aren't covered, and neither is Linux or Windows.
 
 Every task, Dash access or not, also gets a `dash-feedback` skill (`.claude/skills/dash-feedback/`, kept out of git the same way). When the agent misses something in Dash, finds a Dash skill unclear, or its user has something to say about Dash itself, it drafts a GitHub issue on this repository for the user to submit, through the **Agent feedback** issue form, or with `gh` when asked. Nothing from the user's project goes in it: the repository is public.
 

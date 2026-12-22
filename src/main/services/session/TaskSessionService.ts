@@ -432,9 +432,10 @@ export class TaskSessionService {
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
         sessionStart: [
+          // First: a low command starts its shell again there, and what comes before runs twice.
+          ...commandPriorityService.sessionStart(),
           ...(dash?.sessionStart ?? []),
           ...cpuBudgetService.sessionStart(),
-          ...commandPriorityService.sessionStart(),
         ],
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),

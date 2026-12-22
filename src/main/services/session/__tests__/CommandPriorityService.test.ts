@@ -51,6 +51,17 @@ describe('CommandPriorityService', () => {
     expect(fs.existsSync(file)).toBe(false);
   });
 
+  it('survives a folder it cannot write, and writes at the next push', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fs.writeFileSync(path.dirname(file), 'in the way');
+    expect(() => service.start()).not.toThrow();
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+    fs.rmSync(path.dirname(file));
+    service.set('low');
+    expect(written()).toContain('taskpolicy');
+  });
+
   it.each(['linux', 'win32'] as const)('does nothing on %s', (name) => {
     runOn(name);
     service.start();
@@ -61,9 +72,9 @@ describe('CommandPriorityService', () => {
 });
 
 describe.runIf(platform.value === 'darwin').each([
-  ['zsh', '/bin/zsh', '$ZSH_EXECUTION_STRING'],
-  ['bash', '/bin/bash', '$BASH_EXECUTION_STRING'],
-])('a command in a %s session with the hook', (_name, shell, ownText) => {
+  ['zsh', '/bin/zsh', '$ZSH_EXECUTION_STRING', '.zprofile'],
+  ['bash', '/bin/bash', '$BASH_EXECUTION_STRING', '.bash_profile'],
+])('a command in a %s session with the hook', (_name, shell, ownText, profile) => {
   /** The command line Claude Code builds: what the hooks left in its env file, then the command. */
   const lineOf = (command: string) => {
     const envFile = path.join(dir, 'env.sh');
@@ -74,37 +85,62 @@ describe.runIf(platform.value === 'darwin').each([
     }
     return `${fs.readFileSync(envFile, 'utf8')}${command}`;
   };
-  const run = (command: string) => {
-    const { stdout, stderr, status } = spawnSync(shell, ['-c', lineOf(command)], {
+  const run = (
+    command: string,
+    {
+      bin = shell,
+      flags = ['-c'],
+      marker,
+    }: { bin?: string; flags?: string[]; marker?: string } = {},
+  ) => {
+    const { stdout, stderr, status } = spawnSync(bin, [...flags, lineOf(command)], {
       cwd: dir,
       encoding: 'utf8',
-      // The suite may itself run in a clamped task.
-      env: { ...process.env, DASH_CLAMPED: '' },
+      // The person's own startup files stay out of it.
+      env: { ...process.env, HOME: dir, ZDOTDIR: dir, BASH_ENV: undefined, DASH_CLAMPED: marker },
       input: 'from stdin\n',
       timeout: 10_000,
     });
     return { stdout, stderr, status };
   };
-  const PRIORITY = 'ps -o pri= -p $$';
-  const priorityOf = (command: string) => Number(run(command).stdout);
-  /** What a child of this test runs at: already low when the suite itself is clamped. */
-  const plain = () => Number(execFileSync('sh', ['-c', PRIORITY], { encoding: 'utf8' }));
+  /** Whether the shell was started again: its marker is its own pid. A priority
+   *  can't say so when the suite itself runs in a clamped task. */
+  const CLAMPED = '[ "$DASH_CLAMPED" = "$$" ] && echo clamped || echo "plain [$DASH_CLAMPED]"';
   /** The scheduler's priority for the utility clamp. */
   const UTILITY = 20;
 
   it('runs under the clamp at Low, and so does a child it leaves running', () => {
     service.set('low');
-    expect(priorityOf(PRIORITY)).toBeLessThanOrEqual(UTILITY);
+    expect(run(CLAMPED).stdout).toBe('clamped\n');
     const child = 'nohup sleep 2 >/dev/null 2>&1 & ps -o pri= -p $!';
-    expect(priorityOf(child)).toBeLessThanOrEqual(UTILITY);
+    expect(Number(run(child).stdout)).toBeLessThanOrEqual(UTILITY);
   });
 
   it('follows the setting at the next command, with no new session', () => {
     service.set('low');
-    expect(run('echo "[$DASH_CLAMPED]"').stdout).toBe('[1]\n');
+    expect(run(CLAMPED).stdout).toBe('clamped\n');
     service.set('normal');
-    expect(run('echo "[$DASH_CLAMPED]"').stdout).toBe('[]\n');
-    expect(priorityOf(PRIORITY)).toBe(plain());
+    expect(run(CLAMPED).stdout).toBe('plain []\n');
+  });
+
+  it("is clamped with another shell's marker in its env", () => {
+    service.set('low');
+    expect(run(CLAMPED, { marker: '1' }).stdout).toBe('clamped\n');
+  });
+
+  it("keeps a login shell's profile functions", () => {
+    service.set('low');
+    fs.writeFileSync(path.join(dir, profile), 'from_profile() { echo found; }\n');
+    expect(run(`from_profile; ${CLAMPED}`, { flags: ['-c', '-l'] })).toEqual({
+      stdout: 'found\nclamped\n',
+      stderr: '',
+      status: 0,
+    });
+  });
+
+  it('runs plainly, and unmarked, in a shell that cannot say what it runs', () => {
+    service.set('low');
+    expect(run(CLAMPED, { bin: '/bin/dash' }).stdout).toBe('plain []\n');
   });
 
   it('comes through whole: its text, output, errors, stdin and exit code', () => {
@@ -135,6 +171,6 @@ describe.runIf(platform.value === 'darwin').each([
   it('runs plainly without taskpolicy', () => {
     service.set('low');
     fs.writeFileSync(file, written().replace(/\/usr\/sbin\/taskpolicy/g, '/usr/sbin/no-such'));
-    expect(run('echo "[$DASH_CLAMPED]"')).toEqual({ stdout: '[]\n', stderr: '', status: 0 });
+    expect(run(CLAMPED)).toEqual({ stdout: 'plain []\n', stderr: '', status: 0 });
   });
 });
