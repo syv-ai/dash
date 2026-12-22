@@ -82,8 +82,8 @@ vi.mock('@main/db', () => ({
   },
 }));
 vi.mock('@main/services/session', () => ({
-  isJobRunning: (row: { pid?: number; state?: string }) =>
-    row.pid !== undefined && row.state !== 'stopped',
+  isJobRunning: (row?: { pid?: number; state?: string }) =>
+    row?.pid !== undefined && row.state !== 'stopped',
   supervisorService: {
     getSessions: () => (supervisor.listed ? supervisor.last : []),
     hasListed: () => supervisor.listed,
@@ -512,6 +512,14 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       expect(sent).toEqual([]);
     });
 
+    it('has nothing to say of a task that was asleep when Claude Code does not answer', async () => {
+      supervisor.now = null;
+      for (const last of [[], [{ id: 'job1', kind: 'background', state: 'stopped' }]]) {
+        supervisor.last = last;
+        await expect(systemHealthService.sessionProcesses('t1')).resolves.toBeNull();
+      }
+    });
+
     it('reads the processes once more when ps fails', async () => {
       listing.failures = 1;
       expect((await systemHealthService.sessionProcesses('t1'))!.processes).toHaveLength(3);
@@ -667,7 +675,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         const started = await systemHealthService.sessionProcesses('t1');
         running.delete(200);
         const message = messageOf(await outcome(systemHealthService.endSurvivors(started!)));
-        expect(message).toMatch(/Still running: pid .*210/);
+        expect(message).toMatch(/Look for pid .*210/);
         expect(sent).toEqual([]);
       });
 
@@ -682,7 +690,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
           running.delete(200);
           running.delete(260);
           const message = messageOf(await outcome(systemHealthService.endSurvivors(started!)));
-          expect(message).toMatch(/ended nothing\. Still running: pid .*210/);
+          expect(message).toMatch(/ended nothing\. Look for pid .*210/);
           expect(message).not.toContain('260');
           expect(sent).toEqual([]);
         },
@@ -738,15 +746,26 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
           '240 201 2048 00:02 claude overseer run',
           '241 240 2048 00:02 claude bg-pty-host x',
         );
-        expect(messageOf(await end())).toContain('Still running: pid 201');
+        expect(messageOf(await end())).toContain('ended nothing. Look for pid 201.');
         expect(sent).toEqual([]);
       });
 
-      it('is left alone when Claude Code cannot say which sessions run', async () => {
+      it.each([
+        ['Claude Code cannot say which sessions run', () => void (supervisor.now = null)],
+        ['the processes cannot be listed', () => void (listing.failures = 2)],
+      ])('is left alone when %s, and named without a "try again"', async (_what, given) => {
         list('201 1 2048 05:00 zsh -c dev');
-        supervisor.now = null;
-        expect(messageOf(await end())).toContain('could not read');
+        given();
+        expect(messageOf(await end())).toBe(
+          'Dash could not check what still runs. Look for pid 201, 202, 203.',
+        );
         expect(sent).toEqual([]);
+      });
+
+      it('is named when it would not end', async () => {
+        list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 node dev.js');
+        foreign.add(202);
+        expect(messageOf(await end())).toBe('Dash could not end all of it. Look for pid 202.');
       });
     });
   });

@@ -1,6 +1,5 @@
 /** Ending the processes a task's session started: the one place Dash signals a process
- *  it didn't start itself, so every doubt here means it signals nothing and throws. */
-import { IpcError } from '@main/utils/errors';
+ *  it didn't start itself, so every doubt here means it signals nothing. */
 import { listProcessesToSignal } from './processListing';
 import { stillRunning, type ProcRow } from './processTree';
 import { isClaudesOwn } from './taskOwnership';
@@ -37,16 +36,12 @@ async function outlasting(processes: readonly ProcRow[], ms: number): Promise<Pr
 }
 
 /** Ends `processes`, just listed, in their order: SIGTERM, then SIGKILL to those still there
- *  after the grace. Throws when one may still run after that. */
-export async function endProcesses(processes: readonly ProcRow[]): Promise<void> {
+ *  after the grace. Returns those that run even then; throws when it can't list them. */
+export async function endProcesses(processes: readonly ProcRow[]): Promise<ProcRow[]> {
+  if (processes.length === 0) return [];
   signalAll(processes, 'SIGTERM');
   const stubborn = await outlasting(processes, TERM_GRACE_MS);
-  if (stubborn.length === 0) return;
+  if (stubborn.length === 0) return [];
   signalAll(stubborn, 'SIGKILL');
-  const left = await outlasting(stubborn, KILL_GRACE_MS);
-  if (left.length === 0) return;
-  throw new IpcError(
-    `Still running after Dash tried to end it: pid ${left.map((p) => p.pid).join(', ')}`,
-    'UNAVAILABLE',
-  );
+  return outlasting(stubborn, KILL_GRACE_MS);
 }

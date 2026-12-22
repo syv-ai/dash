@@ -127,11 +127,11 @@ async function endSession(
 ): Promise<() => Promise<void>> {
   const name = databaseService.getTask(taskId)?.name ?? 'A task';
   /** Something may still run that nothing ties to the task any more, so the person has to know. */
-  const sayMayStillRun = (err: unknown): void =>
+  const sayMayStillRun = (description: string): void =>
     toastRenderer({
       kind: 'warning',
       title: `${name} may have left something running`,
-      description: err instanceof Error ? err.message : String(err),
+      description,
       key: `left-running:${taskId}`,
     });
   let started: StartedProcesses | null = null;
@@ -141,7 +141,9 @@ async function endSession(
         started = await systemHealthService.sessionProcesses(taskId);
       } catch (err) {
         console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
-        sayMayStillRun(err);
+        sayMayStillRun(
+          'Dash could not read what its session was running. Look for what you started there.',
+        );
       }
     });
   } catch (err) {
@@ -154,7 +156,7 @@ async function endSession(
       await systemHealthService.endSurvivors(started);
     } catch (err) {
       console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
-      sayMayStillRun(err);
+      sayMayStillRun(err instanceof Error ? err.message : String(err));
     }
   };
 }

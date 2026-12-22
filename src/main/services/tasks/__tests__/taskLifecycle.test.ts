@@ -809,7 +809,13 @@ describe.each([
       expect.stringContaining("could not read the session's processes"),
       expect.any(Error),
     );
-    expect(toasts.mock.calls).toEqual([[mayStillRun('no listing')]]);
+    expect(toasts.mock.calls).toEqual([
+      [
+        mayStillRun(
+          'Dash could not read what its session was running. Look for what you started there.',
+        ),
+      ],
+    ]);
   });
 
   it('that may still run does not fail the task, and the person is told', async () => {
