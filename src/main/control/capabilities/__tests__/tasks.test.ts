@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import type { LeftBehind } from '@shared/systemHealth';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
@@ -129,9 +130,9 @@ beforeEach(() => {
       tasks.push(task);
       return { task, session: 'started' as const };
     }),
-    archiveTask: vi.fn(async () => {}),
+    archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
-    deleteTask: vi.fn(async () => {}),
+    deleteTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
     readLogs: vi.fn(async () => ''),
@@ -873,6 +874,21 @@ describe('lifecycle capabilities', () => {
       deleteLocalBranch: false,
       deleteRemoteBranch: false,
     });
+  });
+
+  it('archive and delete answer with what the task may have left running', async () => {
+    const leftRunning = { message: 'Look for pid 7.', processes: [{ pid: 7, command: 'vite' }] };
+    expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).not.toHaveProperty(
+      'leftRunning',
+    );
+    vi.mocked(deps.archiveTask).mockResolvedValueOnce(leftRunning);
+    expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).toMatchObject({
+      id: 'child',
+      leftRunning,
+    });
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({});
+    vi.mocked(deps.deleteTask).mockResolvedValueOnce(leftRunning);
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ leftRunning });
   });
 
   it('open focuses the task in Dash', async () => {

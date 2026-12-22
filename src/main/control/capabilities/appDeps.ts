@@ -230,7 +230,7 @@ export function taskDeps(): TaskCapabilityDeps {
     branchExists: (projectPath, branch) => branchExists(projectPath, branch),
     recheckTrust: (taskId) => taskSessionService.recheckTrust(taskId),
     createTask: (input, opts) => createTask(input, opts),
-    archiveTask: (id) => archiveTask(id),
+    archiveTask: async (id) => (await archiveTask(id)).ended,
     restoreTask: (id) => restoreTask(id),
     deleteTask: (id, opts) => deleteTask(id, opts),
     updateTask: (id, patch) => updateTask(id, patch),

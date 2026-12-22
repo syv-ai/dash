@@ -112,13 +112,15 @@ export function processOwnership(
     const grandparent = parent === undefined ? undefined : byPid.get(parent)?.ppid;
     for (const host of [parent, grandparent]) if (host !== undefined) hosts.add(host);
   }
-  const isSpared = (pid: number): boolean =>
-    listedPids.has(pid) || hosts.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
+  const isClaudes = (pid: number): boolean =>
+    listedPids.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
+  const isSpared = (pid: number): boolean => hosts.has(pid) || isClaudes(pid);
   const isUnderSpared = (pid: number, sessionPid: number): boolean => {
     const seen = new Set([pid]);
-    // Pid 1 is no session, whatever the listing says, and every orphan is under it.
+    // Pid 1 is no session, whatever the listing says, and every orphan is under it. Nor does what
+    // is under a host count: on Linux that can be `systemd --user`, which orphans go to as well.
     for (let at = byPid.get(pid)?.ppid; at !== undefined && at > 1 && at !== sessionPid; ) {
-      if (isSpared(at)) return true;
+      if (isClaudes(at)) return true;
       if (seen.has(at)) return false;
       seen.add(at);
       at = byPid.get(at)?.ppid;

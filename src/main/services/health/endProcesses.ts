@@ -54,24 +54,33 @@ export interface Ending {
   rows: readonly ProcRow[];
   /** An answer of `endable`'s for `rows`. */
   targets: ReadonlySet<number>;
-  /** What the task had started that is no target, from before. */
-  known?: readonly ProcRow[];
   sessionPid: number;
   ownershipOf: (rows: readonly ProcRow[]) => ProcessOwnership;
+  /** What was read while the session still ran, when that was before `rows`. */
+  earlier?: {
+    rows: readonly ProcRow[];
+    /** What Dash might end then, by now ended or not. */
+    processes: readonly ProcRow[];
+    /** Of all the task had started then, what still runs. */
+    running: readonly ProcRow[];
+  };
 }
 
 /** SIGTERM, then SIGKILL to those still there after the grace and to what is under them by then.
- *  Returns what runs even so, and what the second listing shows running apart from it. */
+ *  Returns what runs even so, what was signalled, what the second listing shows running apart from
+ *  it, and the last listing. */
 async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): Promise<{
-  failed: ProcRow[];
+  stuck: ProcRow[];
+  signalled: ProcRow[];
   apart: ProcRow[];
+  now: readonly ProcRow[];
 }> {
-  if (targets.size === 0) return { failed: [], apart: [] };
+  if (targets.size === 0) return { stuck: [], signalled: [], apart: [], now: rows };
   const asked = childrenFirst(rows, targets);
   signalAll(asked, 'SIGTERM');
   const grace = await outlasting(asked, TERM_GRACE_MS);
   if (grace.left.length === 0) {
-    return { failed: orphanedSince(rows, asked, grace.rows), apart: [] };
+    return { stuck: [], signalled: asked, apart: [], now: grace.rows };
   }
   const ownership = ownershipOf(grace.rows);
   const stubborn = ownership.endable(
@@ -84,34 +93,48 @@ async function endTargets({ rows, targets, sessionPid, ownershipOf }: Ending): P
   const end = await outlasting(watched, KILL_GRACE_MS);
   const apart = ownership.leftApart(stubborn);
   return {
-    failed: [...end.left, ...orphanedSince(rows, [...asked, ...killed], end.rows)],
+    stuck: end.left,
+    signalled: [...asked, ...killed],
     apart: grace.rows.filter((r) => apart.has(r.pid)),
+    now: end.rows,
   };
 }
 
 /** Ends `targets`, each process before its parent. Returns those that run even then, with what
- *  they started meanwhile and Dash can't reach; and, of what the task started and Dash doesn't
- *  end, the topmost of each branch that goes on. Throws when it can't list them. */
+ *  the task's processes started since and left to pid 1, where Dash can't reach it; and, of what
+ *  the task started and Dash doesn't end, the topmost of each branch that goes on. Throws when it
+ *  can't list them. */
 export async function endProcesses(
   ending: Ending,
 ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
-  const { rows, targets, known = [], ownershipOf } = ending;
-  const { failed, apart } = await endTargets(ending);
-  const said = new Set(failed.map((r) => r.pid));
+  const { rows, targets, ownershipOf, earlier } = ending;
+  const { stuck, signalled, apart, now } = await endTargets(ending);
+  /** Without what is, or runs, one of Claude Code's sessions, by `listing`. */
+  const tellable = (listing: readonly ProcRow[], some: readonly ProcRow[]): ProcRow[] => {
+    const told = ownershipOf(listing).leftApart(
+      new Set(),
+      some.map((r) => r.pid),
+    );
+    return some.filter((r) => told.has(r.pid));
+  };
+  const orphans = (listing: readonly ProcRow[]): ProcRow[] =>
+    tellable(
+      listing,
+      orphanedSince(earlier?.rows ?? rows, [...(earlier?.processes ?? []), ...signalled], listing),
+    );
   const before = ownershipOf(rows).leftApart(
     targets,
-    known.map((r) => r.pid),
+    earlier?.running.map((r) => r.pid),
   );
   const candidates = new Map(
-    [...rows.filter((r) => before.has(r.pid)), ...apart].map((r) => [r.pid, r]),
+    [...rows.filter((r) => before.has(r.pid)), ...apart, ...orphans(now)].map((r) => [r.pid, r]),
   );
-  if (candidates.size === 0) return { failed, apart: [] };
+  if (candidates.size === 0) return { failed: stuck, apart: [] };
+  // Many end by themselves, as a clean-up does.
   const outlived = await outlasting([...candidates.values()], APART_GRACE_MS);
+  const failed = [...stuck, ...orphans(outlived.rows)];
+  const said = new Set(failed.map((r) => r.pid));
   // Asked again: a session may have started under one since.
-  const told = ownershipOf(outlived.rows).leftApart(
-    new Set(),
-    outlived.left.map((r) => r.pid),
-  );
-  const left = outlived.left.filter((r) => told.has(r.pid) && !said.has(r.pid));
+  const left = tellable(outlived.rows, outlived.left).filter((r) => !said.has(r.pid));
   return { failed, apart: topmost(left) };
 }

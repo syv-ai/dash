@@ -11,6 +11,7 @@ import type {
   TaskPatch,
 } from '@shared/types';
 import type { RemoveWorktreeOptions } from '@main/services/worktree';
+import type { LeftBehind } from '@shared/systemHealth';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
 import { databaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
@@ -27,7 +28,7 @@ import {
 } from '@main/services/forge';
 import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
-import { broadcastProjectChanged, loadWorkspaceConfig } from '@main/services/projects';
+import { loadWorkspaceConfig } from '@main/services/projects';
 import { scratchpadWatcher } from '@main/services/claude';
 import { systemHealthService, type StartedProcesses } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
@@ -118,25 +119,42 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
 interface LeftRunning {
   /** Notes what the session has started. While it runs: after, nothing ties that to it. */
   read: () => Promise<void>;
-  /** `claude stop` failed, so the session may still run, and what it started stays. */
+  /** The session would not stop, so it may still run, and what it started stays. */
   sessionGoesOn: (err: unknown) => void;
-  /** Ends what was noted, once the session is gone. */
-  end: () => Promise<void>;
+  /** Ends what was noted, once the session is gone. Tells the person when some of it may still run,
+   *  as nothing in Dash shows it any more, and returns that. Never rejects. */
+  end: () => Promise<LeftBehind | null>;
 }
 
-/** Follows what the task's session leaves running, and tells the person when some of it may still
- *  run: nothing in Dash shows it any more. */
 function leftRunningOf(taskId: string, why: string): LeftRunning {
   const name = databaseService.getTask(taskId)?.name ?? 'A task';
-  const sayMayStillRun = (description: string): void =>
-    toastRenderer({
-      kind: 'warning',
-      title: `${name} may have left something running`,
-      description,
-      key: `left-running:${taskId}`,
-    });
   let started: StartedProcesses | null = null;
   let isUnread = false;
+  let goesOn = false;
+
+  const endStarted = async (): Promise<LeftBehind | null> => {
+    try {
+      return started && (await systemHealthService.endSurvivors(started));
+    } catch (err) {
+      console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
+      return { message: 'Dash could not check what still runs.', processes: [] };
+    }
+  };
+  const endAll = async (): Promise<LeftBehind | null> => {
+    if (goesOn) {
+      const message = 'Dash could not stop its session, so that and what it started may go on.';
+      return { message, processes: [] };
+    }
+    const left = await endStarted();
+    if (!isUnread) return left;
+    const unread =
+      'Dash could not read all its session was running. Look for what you started there.';
+    return {
+      message: left ? `${unread} ${left.message}` : unread,
+      processes: left?.processes ?? [],
+    };
+  };
+
   return {
     read: async () => {
       try {
@@ -150,26 +168,20 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
     sessionGoesOn: (err) => {
       console.warn(`[taskLifecycle] ${why}: could not stop ${taskId}'s session:`, err);
       const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
-      if (started || isUnread || mayRun) {
-        sayMayStillRun('Dash could not stop its session, so that and what it started may go on.');
-      }
-      started = null;
-      isUnread = false;
+      goesOn = started !== null || isUnread || mayRun;
     },
     end: async () => {
-      const said: string[] = [];
-      if (isUnread) {
-        said.push(
-          'Dash could not read all its session was running. Look for what you started there.',
-        );
+      const left = await endAll();
+      if (left) {
+        toastRenderer({
+          kind: 'warning',
+          title: `${name} may have left something running`,
+          description: left.message,
+          key: `left-running:${taskId}`,
+          lasting: true,
+        });
       }
-      try {
-        if (started) await systemHealthService.endSurvivors(started);
-      } catch (err) {
-        console.warn(`[taskLifecycle] ${why}: what ${taskId} left may still run:`, err);
-        said.push(err instanceof Error ? err.message : String(err));
-      }
-      if (said.length > 0) sayMayStillRun(said.join(' '));
+      return left;
     },
   };
 }
@@ -418,8 +430,9 @@ export function linkTaskItems(id: string, items: LinkedItem[]): StoredTask {
   return databaseService.getTask(id) ?? task;
 }
 
-/** Put the task's session to sleep (`claude stop`) and archive the row. */
-export async function archiveTask(id: string): Promise<void> {
+/** Put the task's session to sleep (`claude stop`) and archive the row. Resolves then: what the
+ *  session left running takes seconds more to end, and `ended` tells what of it goes on. */
+export async function archiveTask(id: string): Promise<{ ended: Promise<LeftBehind | null> }> {
   assertNotOrchestrator({ taskId: id });
   // Shells and services would otherwise keep running (and holding ports)
   // for a task nobody sees; restoring starts fresh ones.
@@ -433,7 +446,7 @@ export async function archiveTask(id: string): Promise<void> {
   portsConfigWatcher.unwatch(id);
   telemetryService.capture('task_archived');
   if (task) taskEvents.emitChanged(task.projectId);
-  await left.end();
+  return { ended: left.end() };
 }
 
 export async function restoreTask(id: string): Promise<void> {
@@ -446,12 +459,16 @@ export async function restoreTask(id: string): Promise<void> {
 }
 
 /** Delete the task's worktree (as `options` asks), supervisor session and row.
- *  Branches go only when Dash created them; a missing flag means "keep". */
-export async function deleteTask(id: string, options: DeleteTaskOptions): Promise<void> {
+ *  Branches go only when Dash created them; a missing flag means "keep". Returns what the session
+ *  may have left running. */
+export async function deleteTask(
+  id: string,
+  options: DeleteTaskOptions,
+): Promise<LeftBehind | null> {
   assertNotOrchestrator({ taskId: id });
   const task = databaseService.getTask(id);
-  if (!task) return;
-  const removed = await discardTask(task, {
+  if (!task) return null;
+  const { removed, left } = await discardTask(task, {
     deleteWorktreeDir: options.deleteWorktreeDir === true,
     deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
     deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
@@ -459,11 +476,12 @@ export async function deleteTask(id: string, options: DeleteTaskOptions): Promis
   if (removed) telemetryService.capture('worktree_removed');
   telemetryService.capture('task_deleted');
   taskEvents.emitChanged(task.projectId);
+  return left;
 }
 
 /**
  * Archive a project: every live session in it sleeps (`claude stop`), and what
- * it left running ends, as with an archived task. Its tasks keep their own archived state, so
+ * it left running ends after, as with an archived task. Its tasks keep their own archived state, so
  * restoring the project brings it back as it was.
  */
 export async function archiveProject(projectId: string): Promise<void> {
@@ -474,9 +492,7 @@ export async function archiveProject(projectId: string): Promise<void> {
   // As at boot: an archived project's tasks' ports.json aren't followed.
   for (const t of databaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
   telemetryService.capture('project_archived');
-  // Now: ending what the sessions left can take seconds.
-  broadcastProjectChanged(projectId);
-  await Promise.all(leftRunning.map((left) => left.end()));
+  for (const left of leftRunning) void left.end();
 }
 
 export function restoreProject(projectId: string): void {
@@ -529,9 +545,13 @@ export async function deleteProject(projectId: string, options: DeleteTaskOption
 /**
  * Everything a delete does but announce it: end the task's processes and
  * session, remove its worktree as `options` says, and drop its row and what
- * each package holds for it. True when the worktree was removed.
+ * each package holds for it. Says whether the worktree was removed, and
+ * what may still run.
  */
-async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Promise<boolean> {
+async function discardTask(
+  task: StoredTask,
+  options: RemoveWorktreeOptions,
+): Promise<{ removed: boolean; left: LeftBehind | null }> {
   const project = databaseService.getProject(task.projectId);
   // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
   // its debounced re-read must not run in a folder being deleted; forgetting
@@ -544,11 +564,14 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   // still carries the job id, and before the worktree goes: the removal
   // waits for a session start in flight, which must not run in a folder
   // being deleted. The agent PTY goes with it.
-  const left = leftRunningOf(task.id, 'delete');
-  return taskSessionService.remove(task.id, left.read, async () => {
-    // Also when the session's removal failed: that has mostly ended it, and the task goes either way.
-    await left.end();
-    return discardFolderAndRow(task, project, options);
+  const leftRunning = leftRunningOf(task.id, 'delete');
+  return taskSessionService.remove(task.id, {
+    whileRunning: leftRunning.read,
+    wouldNotStop: leftRunning.sessionGoesOn,
+    discard: async () => {
+      const left = await leftRunning.end();
+      return { removed: await discardFolderAndRow(task, project, options), left };
+    },
   });
 }
 

@@ -11,5 +11,7 @@ export interface ToastPayload {
   description?: string;
   /** Collapses repeats into one toast; defaults to kind + title. */
   key?: string;
+  /** Stays long enough to read and act on, for news that shows nowhere else. */
+  lasting?: boolean;
   action?: ToastLink;
 }

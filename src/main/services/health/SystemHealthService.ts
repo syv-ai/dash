@@ -16,6 +16,7 @@ import {
   healthLevel,
   type HealthPoint,
   type LeftApart,
+  type LeftBehind,
   type MachineMemory,
   type MemoryAlert,
   type MemoryMetric,
@@ -41,6 +42,7 @@ import {
   footprintOrRss,
   inSameSession,
   isSameStart,
+  orphanedSince,
   parseFootprints,
   rssBytes,
   shownCommand,
@@ -233,6 +235,8 @@ export interface StartedProcesses {
   processes: readonly ProcRow[];
   /** What it started that Dash doesn't end, in whole branches (`leftApart`). */
   apart: readonly ProcRow[];
+  /** Every process of the first reading, by which a later one is new. */
+  rows: readonly ProcRow[];
 }
 
 /** `before` with what `now`, read after it, adds. A process in both keeps its first reading, which
@@ -247,6 +251,7 @@ function mergeStarted(before: StartedProcesses | null, now: StartedProcesses): S
     sessionPid: now.sessionPid,
     processes: merge(before.processes, now.processes),
     apart: merge(before.apart, now.apart),
+    rows: before.rows,
   };
 }
 
@@ -256,7 +261,7 @@ const ownershipWith =
   (rows: readonly ProcRow[]): ProcessOwnership =>
     processOwnership(rows, { listed, dashPid: process.pid });
 
-const shownApart = (rows: readonly ProcRow[]): LeftApart[] =>
+const shown = (rows: readonly ProcRow[]): LeftApart[] =>
   rows.map(({ pid, command }) => ({ pid, command: shownCommand(command) }));
 
 const pidsOf = (rows: readonly ProcRow[]): string => `pid ${rows.map((r) => r.pid).join(', ')}`;
@@ -456,7 +461,7 @@ class SystemHealthServiceImpl {
         );
       }
       const left = await endProcesses({ rows, targets, sessionPid: session.pid, ownershipOf });
-      const apart = shownApart(left.apart);
+      const apart = shown(left.apart);
       if (left.failed.length > 0) {
         const said = [`Still running after Dash tried to end it: ${pidsOf(left.failed)}.`];
         if (apart.length > 0) said.push(leftApartText(apart));
@@ -495,52 +500,56 @@ class SystemHealthServiceImpl {
       sessionPid: pid,
       processes: rows.filter((r) => pids.has(r.pid)),
       apart: rows.filter((r) => apart.has(r.pid)),
+      rows,
     });
   }
 
   /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
-   *  Throws when one may still run, what Dash doesn't end included. The task is gone by then, so
-   *  the message names them: Dash shows them nowhere else. */
-  async endSurvivors(started: StartedProcesses): Promise<void> {
-    if (started.processes.length + started.apart.length === 0) return;
+   *  Returns what may still run, what Dash doesn't end included; null for nothing. The task is gone
+   *  by then, so its message names them: Dash shows them nowhere else. */
+  async endSurvivors(started: StartedProcesses): Promise<LeftBehind | null> {
+    const noted = [...started.processes, ...started.apart];
+    if (noted.length === 0) return null;
     const said: string[] = [];
+    let failed: readonly ProcRow[] = started.processes;
     let apart = topmost(started.apart);
     try {
-      const left = await this.endLeft(started);
-      if (left.failed.length > 0) {
-        said.push(`Dash could not end all of it. Look for ${pidsOf(left.failed)}.`);
+      ({ failed, apart } = await this.endLeft(started, noted));
+      if (failed.length > 0) {
+        said.push(`Dash could not end all of it. Look for ${pidsOf(failed)}.`);
       }
-      apart = left.apart;
     } catch (err) {
       console.warn('[SystemHealth] could not check what a session left:', err);
       said.push('Dash could not check what still runs.');
-      if (started.processes.length > 0) said.push(`Look for ${pidsOf(started.processes)}.`);
+      if (failed.length > 0) said.push(`Look for ${pidsOf(failed)}.`);
     }
-    if (apart.length > 0) said.push(leftApartText(shownApart(apart)));
-    if (said.length > 0) throw new IpcError(said.join(' '), 'CONFLICT');
+    if (apart.length > 0) said.push(leftApartText(shown(apart)));
+    if (said.length === 0) return null;
+    return { message: said.join(' '), processes: shown([...failed, ...apart]) };
   }
 
   /** What runs after that: what would not end, and what Dash doesn't end. */
-  private async endLeft({
-    sessionPid,
-    processes,
-    apart,
-  }: StartedProcesses): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
-    const known = [...processes, ...apart];
+  private async endLeft(
+    { sessionPid, processes, rows: seen }: StartedProcesses,
+    noted: readonly ProcRow[],
+  ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
+    const first = await listProcessesToSignal();
     // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
-    if (stillRunning(known, await listProcessesToSignal()).length === 0) {
+    if (
+      stillRunning(noted, first).length === 0 &&
+      orphanedSince(seen, processes, first).length === 0
+    ) {
       return { failed: [], apart: [] };
     }
-    const listed = listedSessions(await this.listSessions());
+    const ownershipOf = ownershipWith(listedSessions(await this.listSessions()));
     const rows = await listProcessesToSignal();
-    const ownershipOf = ownershipWith(listed);
     const left = inSameSession(processes, stillRunning(processes, rows)).map((r) => r.pid);
     return endProcesses({
       rows,
       targets: ownershipOf(rows).endable(left, sessionPid),
-      known: stillRunning(known, rows),
       sessionPid,
       ownershipOf,
+      earlier: { rows: seen, processes, running: stillRunning(noted, rows) },
     });
   }
 

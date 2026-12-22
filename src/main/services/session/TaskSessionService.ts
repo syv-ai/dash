@@ -1093,26 +1093,34 @@ export class TaskSessionService {
    * Forget the task's session (`claude stop` + `claude rm`; the transcript is
    * kept). Task delete uses this; the next open of an archived-then-restored
    * task starts a fresh job that resumes the recorded session id. Waits for a
-   * start in flight first, and runs `whileRunning` as stop does. `discard`, which gets rid of the
-   * task, runs before any start that waits behind this one, also when the session wouldn't go: a
-   * start then finds no task, not a folder being deleted.
+   * start in flight first, and runs `whileRunning` as stop does. `wouldNotStop` hears of a session
+   * that may run on. `discard`, which gets rid of the task, runs either way, before any start that
+   * waits behind this one: a start then finds no task, not a folder being deleted.
    */
   remove<T>(
     taskId: string,
-    whileRunning: () => Promise<void>,
-    discard: () => Promise<T>,
+    {
+      whileRunning,
+      wouldNotStop,
+      discard,
+    }: {
+      whileRunning: () => Promise<void>;
+      wouldNotStop: (err: unknown) => void;
+      discard: () => Promise<T>;
+    },
   ): Promise<T> {
     return this.ops.run(taskId, 'remove', async () => {
       try {
         await whileRunning();
         await this.removeNow(taskId, whileRunning);
       } catch (err) {
-        console.warn(`[TaskSession] could not remove ${taskId}'s session:`, err);
+        wouldNotStop(err);
       }
       return discard();
     });
   }
 
+  /** Rejects when the session may still run; one that stopped and only stays listed is gone. */
   private async removeNow(taskId: string, whileRunning: () => Promise<void>): Promise<void> {
     dropTaskInbox(taskId);
     await this.ptys.remove(taskId);
@@ -1120,8 +1128,17 @@ export class TaskSessionService {
     try {
       if (!task?.jobId) return;
       await whileRunning();
-      await supervisorService.stop(task.jobId).catch(() => {});
-      await supervisorService.remove(task.jobId);
+      const stopped = await supervisorService.stop(task.jobId).then(
+        () => true,
+        () => false,
+      );
+      try {
+        await supervisorService.remove(task.jobId);
+      } catch (err) {
+        if (!stopped) throw err;
+        console.warn(`[TaskSession] ${taskId}'s session stopped, but stays listed:`, err);
+        return;
+      }
       databaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
     } finally {
       // Last: a listing during the stop or rm can make the entry again.

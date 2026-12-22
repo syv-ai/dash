@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
+import type { LeftBehind } from '@shared/systemHealth';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
@@ -13,10 +14,9 @@ const m = vi.hoisted(() => ({
   sessions: [] as Array<Partial<SupervisorSession>>,
   stopTaskSession: vi.fn(async (_id: string, _reason: string) => {}),
   sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], apart: [] })),
-  endSurvivors: vi.fn(async (_started: object) => {}),
+  endSurvivors: vi.fn(async (_started: object): Promise<LeftBehind | null> => null),
   toast: vi.fn(),
   mayRun: vi.fn((_jobId: string | null | undefined) => false),
-  projectChanged: vi.fn((_projectId: string) => {}),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -54,10 +54,7 @@ vi.mock('@main/services/ports', () => ({
   setupTaskPorts: vi.fn(),
   portsConfigWatcher: m.portsWatcher,
 }));
-vi.mock('@main/services/projects', () => ({
-  loadWorkspaceConfig: () => null,
-  broadcastProjectChanged: m.projectChanged,
-}));
+vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
 
 import { databaseService } from '@main/db';
 import {
@@ -186,16 +183,19 @@ describe('linkTaskItems', () => {
   });
 });
 
+/** Lets what goes on after a request finish. */
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 describe('archiveProject and restoreProject', () => {
-  it('ends what each live session left running, once the project is archived', async () => {
+  it('ends what each live session left running, once the project is archived, without holding that up', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
     const started = { processes: [{ pid: 7 }], apart: [] };
     m.sessionProcesses.mockResolvedValueOnce(started);
     let archivedAt: unknown = null;
-    m.endSurvivors.mockImplementationOnce(async () => {
+    m.endSurvivors.mockImplementationOnce(() => {
       archivedAt = databaseService.getListedProjects()[0]?.archivedAt;
-      expect(m.projectChanged).toHaveBeenCalledWith('p1');
+      return new Promise(() => {});
     });
     await archiveProject('p1');
     expect(m.sessionProcesses).toHaveBeenCalledWith(live.id, null);
@@ -214,6 +214,7 @@ describe('archiveProject and restoreProject', () => {
       m.mayRun.mockImplementationOnce((jobId) => jobId === 'j1' && mayRun);
       m.stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
       await archiveProject('p1');
+      await flush();
       expect(m.toast).toHaveBeenCalledTimes(mayRun ? 1 : 0);
     }
     m.sessionProcesses.mockResolvedValue({ processes: [], apart: [] });
@@ -228,9 +229,10 @@ describe('archiveProject and restoreProject', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     m.toast.mockClear();
     m.endSurvivors
-      .mockRejectedValueOnce(new Error('Still running: pid 7'))
-      .mockRejectedValueOnce(new Error('Still running: pid 8'));
+      .mockResolvedValueOnce({ message: 'Still running: pid 7', processes: [] })
+      .mockResolvedValueOnce({ message: 'Still running: pid 8', processes: [] });
     await archiveProject('p1');
+    await flush();
     const told = m.toast.mock.calls.map(([payload]) => payload);
     expect(new Set(told.map((t) => t.key))).toEqual(
       new Set([`left-running:${one!.id}`, `left-running:${two!.id}`]),

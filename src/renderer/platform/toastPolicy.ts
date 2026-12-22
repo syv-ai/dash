@@ -61,7 +61,7 @@ export function fromPayload(p: ToastPayload): MainToast {
     title: p.title,
     description: p.description,
     id: toastId(kind, p.title, p.key),
-    duration: TOAST_DURATION[kind],
+    duration: p.lasting ? LASTING_TOAST_DURATION : TOAST_DURATION[kind],
     link: p.action,
   };
 }

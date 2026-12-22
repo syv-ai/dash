@@ -283,6 +283,19 @@ describe('what of a task may be ended', () => {
     expect(sorted(endable([20], 3))).toEqual([]);
   });
 
+  it('is what an orphan runs too, under a subreaper that runs the supervisor as well', () => {
+    const rows = [
+      leader(1200, 1, 'systemd --user'),
+      leader(20, 1200, 'x y'),
+      leader(21, 20, 'x y'),
+      row(10, 1200),
+      row(11, 10),
+    ];
+    const { endable } = processOwnership(rows, { listed: background(21), dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10, 11]);
+    expect(sorted(endable([20, 1200], 3))).toEqual([]);
+  });
+
   it('goes by where a background session hangs, not a person’s own in a terminal', () => {
     const rows = session(leader(10, 3, 'zsh'), leader(11, 10, 'x y'), row(12, 10));
     const listed = [...background(3), { pid: 11, background: false, running: true }];

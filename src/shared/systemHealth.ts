@@ -207,11 +207,19 @@ export type StopProcessOutcome =
   /** `apart`: what it had started that Dash doesn't end and that still runs. */
   { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
 
-/** A process a task started that Dash doesn't end, the topmost of what it runs. */
+/** A process a task started that Dash left running. */
 export interface LeftApart {
   pid: number;
   /** Its command line, secrets masked. */
   command: string;
+}
+
+/** What a task that was archived or deleted may have left running. */
+export interface LeftBehind {
+  /** What may run and why, for a person. */
+  message: string;
+  /** The processes known to; none when Dash could not tell which. */
+  processes: LeftApart[];
 }
 
 const APART_COMMAND_CHARS = 60;

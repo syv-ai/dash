@@ -149,7 +149,10 @@ it('ends what a real session left once it is gone, and names what was started de
   process.kill(pidOf('session'), 'SIGKILL');
   await vi.waitFor(() => expect(alive([pidOf('session')])).toEqual([]));
   sessions.rows = [];
-  await expect(systemHealthService.endSurvivors(left)).rejects.toThrow(`(pid ${pidOf('apart')}).`);
+  await expect(systemHealthService.endSurvivors(left)).resolves.toEqual({
+    message: expect.stringContaining(`(pid ${pidOf('apart')}).`),
+    processes: [{ pid: pidOf('apart'), command: expect.stringContaining('apart.pl') }],
+  });
   expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);
   expect(alive([pidOf('apart')])).toHaveLength(1);
 }, 15_000);
