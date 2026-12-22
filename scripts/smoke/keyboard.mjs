@@ -508,7 +508,7 @@ async function typeAhead(ctx, run) {
   `));
   if (
     !check(
-      target?.from === keys?.[0] && target.key,
+      target?.key && target.from === keys[0],
       `keyboard: the app sidebar lists two tasks, the first focused (${JSON.stringify(target)})`,
     )
   )

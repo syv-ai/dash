@@ -58,7 +58,7 @@
 // issues.mjs; the gallery's folds in
 // galleryFolds.mjs; the screenshots in shots.mjs. Each takes the run's
 // context, `ctx` below. After each group, layoutGuard.mjs checks it left the
-// shell's layout as it found it.
+// shell's layout as it found it, but for what the group declares it changes.
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,7 +79,7 @@ import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from 
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
-import { layoutGuard } from './layoutGuard.mjs';
+import { CHANGED, layoutGuard } from './layoutGuard.mjs';
 import { fileNoteChecks } from './fileNotes.mjs';
 import { keyboardChecks, switcherChecks } from './keyboard.mjs';
 import { issuesChecks } from './issues.mjs';
@@ -95,7 +95,7 @@ import { newTaskChecks } from './newTask.mjs';
 import { orchestratorControlChecks, orchestratorUiChecks } from './orchestrator.mjs';
 import { whatsNewChecks } from './whatsNew.mjs';
 import { galleryFoldChecks } from './galleryFolds.mjs';
-import { appShown, listedTasks, select } from './nav.mjs';
+import { appShown, closeEditor, listedTasks, select, showProjects } from './nav.mjs';
 import { searchChecks } from './search.mjs';
 import { createShots } from './shots.mjs';
 import { settingsPageChecks } from './settingsPages.mjs';
@@ -354,7 +354,7 @@ async function checkBoot(when) {
 
 /** What every check module gets: the page, the waits, the verdict and CDP. */
 const ctx = { send: cdp.send, inPage, until, within, check, navigate };
-/** Each check group, run if `--only` wants it, checked to leave the shell's layout as it found it. */
+/** Each check group, run if `--only` wants it, its change to the shell's layout checked against what it declares. */
 const group = layoutGuard(ctx, wants);
 
 // ── The run ─────────────────────────────────────────────────────────────────
@@ -376,27 +376,6 @@ async function settingsChecks() {
   check(opened && closed, 'the settings dialog opens and closes');
 }
 
-/**
- * Close the active task's editor and wait for the task sidebar to settle narrow.
- * The editor's lines show while the sidebar still eases open: the close waits
- * for that to end, as a close mid-ease lands in another layout than a settled one.
- */
-async function closeEditor() {
-  await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
-  await inPage(() => {
-    const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
-    const cwd = selectActiveTask(useProjects.getState())?.path;
-    if (cwd) layout.actions.closeEditor(cwd);
-  });
-  await until(() => {
-    const { selectActiveTask, useEditors, useLayout, useProjects } = window.__dashSmoke;
-    const task = selectActiveTask(useProjects.getState());
-    return (
-      !(task && useEditors.getState().byCwd[task.path]) && useLayout.getState().motionPhase === null
-    );
-  });
-}
-
 /** Switching tasks back and forth leaves no bus handler behind. */
 async function switchingChecks(tasks) {
   await appShown(ctx);
@@ -414,12 +393,13 @@ async function switchingChecks(tasks) {
 }
 
 async function run() {
-  check(await appShown(ctx), 'the project list rendered');
+  check(await showProjects(ctx), 'the project list rendered');
   await checkBoot('on first load');
   await checkBus('on first load');
 
   const tasks = await listedTasks(ctx, 2);
   if (!check(tasks, 'two tasks are listed')) return;
+  const taskId = (key) => key.slice('t:'.length);
 
   await select(ctx, tasks[0]);
   const terminal = await until(() => {
@@ -462,16 +442,16 @@ async function run() {
     ));
   check(content, 'opening a file shows a Monaco editor with content');
   if (content) {
-    // The walk opened a file; these two close it, and the groups after run
-    // narrow. Without either (`--only`), the editor closes here instead, so a
-    // group run alone finds the layout the walk gives it. An open editor has
-    // the app sidebar's room and a wide task sidebar; closing it gives both back.
+    // Its Esc closes the walk's file; the editor its double clicks open and
+    // fold again stays, hidden.
     await group('taskSidebarTabs', () => taskSidebarTabChecks(ctx), {
-      leaves: ['editor', 'sidebar', 'changes'],
+      leaves: { editor: 'hidden', sidebar: CHANGED, changes: CHANGED },
     });
-    if (!wants('taskSidebarTabs')) await closeEditor();
-    await group('editorTabs', () => editorTabChecks(ctx), { leaves: ['editor'] });
-    if (!wants('editorTabs')) await closeEditor();
+    // Whichever groups run, the first after this starts narrow, its editor
+    // closed, on the first task. A later one starts on what those before it
+    // left: another task, once one of them declares it.
+    await closeEditor(ctx);
+    await group('editorTabs', () => editorTabChecks(ctx));
   }
   await group('terminalTabs', () => terminalTabChecks(ctx));
   if (content) {
@@ -491,9 +471,12 @@ async function run() {
 
   await group('settings', settingsChecks);
 
-  // Each ends on the other task.
-  await group('switching', () => switchingChecks(tasks), { leaves: ['task'] });
-  await group('switcher', () => switcherChecks(ctx), { leaves: ['task'] });
+  // An odd count of switches from the first task ends on the second.
+  await group('switching', () => switchingChecks(tasks), {
+    leaves: { task: taskId(tasks[TASK_SWITCHES % 2]) },
+  });
+  // Ends on the other of the two tasks, whichever it starts on.
+  await group('switcher', () => switcherChecks(ctx), { leaves: { task: CHANGED } });
 
   await group('reload', async () => {
     await navigate(null);
@@ -563,21 +546,16 @@ async function run() {
       await taskHeaderChecks(ctx);
       check(await appShown(ctx), 'the app is back after the task header checks');
     },
-    { leaves: ['task'] },
+    { leaves: { task: 't2' } },
   );
   await group('newTask', async () => {
     await newTaskChecks(ctx, instance?.plan ?? null);
     check(await appShown(ctx), 'the app is back after the new task checks');
   });
-  // Ends with no task selected: its load back from the gallery comes to none.
-  await group(
-    'suggestion',
-    async () => {
-      await suggestionChecks(ctx);
-      check(await appShown(ctx), 'the app is back after the suggestion checks');
-    },
-    { leaves: ['task', 'changes'] },
-  );
+  await group('suggestion', async () => {
+    await suggestionChecks(ctx);
+    check(await appShown(ctx), 'the app is back after the suggestion checks');
+  });
   // Ends on the first listed task.
   await group(
     'orchestrator',
@@ -586,10 +564,8 @@ async function run() {
       check(await appShown(ctx), 'the app is back after the orchestrator checks');
       await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
     },
-    { leaves: ['task'] },
+    { leaves: { task: taskId(tasks[0]) } },
   );
-  // Ends with the README a preview's editor link opened, so the task sidebar
-  // is as wide as an editor needs.
   await group(
     'links',
     async () => {
@@ -598,24 +574,29 @@ async function run() {
       await appLinkChecks(ctx);
       check(await appShown(ctx), 'the app is back after the link checks');
     },
-    { leaves: ['editor', 'changes'] },
+    { leaves: { task: taskId(tasks[0]) } },
   );
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
-  // Ends on the Azure DevOps task, whose PR it reviewed. Signed in, that task
-  // has a PRs tab, and its view row needs a wider task sidebar than the others'.
-  await group('azureCli', () => appAzureCliChecks({ ...ctx, signIn: signInAz }), {
-    leaves: ['task', 'changes', 'editor'],
-  });
-  // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
+  // These three go to other projects' tasks, and back to the first: signed in,
+  // the Azure DevOps task has a PRs tab, whose wider view row takes some of the
+  // app sidebar's width while that task shows.
+  const onOtherTasks = (name, checks) =>
+    group(
+      name,
+      async () => {
+        await checks();
+        await select(ctx, tasks[0]);
+      },
+      { leaves: { task: taskId(tasks[0]) } },
+    );
+  await onOtherTasks('azureCli', () => appAzureCliChecks({ ...ctx, signIn: signInAz }));
+  // Late: on a fresh run it leaves the fixture's gh signed in.
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
-  await group('github', () => appSignedOutGithubChecks({ ...ctx, signIn }), {
-    leaves: ['task'],
-  });
-  // After github's: it signs gh in, which that group expects signed out. Ends on
-  // the Azure DevOps task.
-  await group('issues', () => issuesChecks({ ...ctx, signIn, signInAz }), { leaves: ['task'] });
+  await onOtherTasks('github', () => appSignedOutGithubChecks({ ...ctx, signIn }));
+  // After github's: it signs gh in, which that group expects signed out.
+  await onOtherTasks('issues', () => issuesChecks({ ...ctx, signIn, signInAz }));
 }
 
 /** Quit a --fresh `instance`, check it exited and its own part took at most QUIT_BUDGET_MS, and stop it. */

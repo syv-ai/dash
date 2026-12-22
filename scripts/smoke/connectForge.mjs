@@ -171,8 +171,6 @@ async function popoverChecks({ inPage, check, reason }) {
 
 /** Select project `projectId` and its Pull requests tab; whether it shows. */
 async function openPrTab(until, projectId) {
-  // A task's open editor folds the project list to its rail, which holds no
-  // project rows once the fold's ease ends.
   await appShown({ until });
   return until(async (projectId) => {
     document.querySelector(`[role=treeitem][data-key="p:${projectId}"]`)?.click();

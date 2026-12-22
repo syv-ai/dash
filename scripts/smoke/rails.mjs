@@ -6,6 +6,8 @@
 // sidebar through the project overview. cdp.mjs calls this once the wheel
 // checks are done.
 
+import { closeEditor } from './nav.mjs';
+
 /** In the page: the helpers the checks below run with. */
 const PAGE_HELPERS = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,7 +97,8 @@ const RAILS = [
   },
 ];
 
-export async function railChecks({ send, inPage, check }) {
+export async function railChecks(ctx) {
+  const { send, inPage, check } = ctx;
   const run = (body) => inPage(`async () => { ${PAGE_HELPERS} ${body} }`);
 
   const openFile = async () =>
@@ -109,17 +112,6 @@ export async function railChecks({ send, inPage, check }) {
       `),
       'rails: opening a file splits the task sidebar into the list and the editor',
     );
-
-  /** What `openFile` opened, closed as Esc closes it (the editor may show a
-   *  folder's tab, which has no Monaco to press Esc in); narrow again, a left
-   *  sidebar the expand lent is back. */
-  const closeFile = () =>
-    run(`
-      const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
-      const cwd = selectActiveTask(useProjects.getState())?.path;
-      if (cwd) layout.actions.closeEditor(cwd);
-      await wait(2000);
-    `);
 
   // Checked, not put right: a sidebar on its rail here was folded by the app
   // or the group before.
@@ -198,7 +190,7 @@ export async function railChecks({ send, inPage, check }) {
       const end = width(id);
       return { panel: true, open, shutHolds, shut, openHolds, back, dragShut, dragOpen, end };
     `);
-    if (rail.id === 'list') await closeFile();
+    if (rail.id === 'list') await closeEditor(ctx);
     const said = JSON.stringify(seen);
     if (!check(seen.panel, `rails (${rail.name}): its panel is there (${said})`)) return;
     check(
@@ -250,7 +242,7 @@ export async function railChecks({ send, inPage, check }) {
       }
       return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
     `);
-    await closeFile();
+    await closeEditor(ctx);
     // Back at the narrow width.
     const after = await run(`return {
       sidebar: width('sidebar'),
@@ -380,7 +372,7 @@ export async function railChecks({ send, inPage, check }) {
     `);
     // Hidden on the overview, the editor is open still; the left sidebar is
     // open again by the check's own ⌘B.
-    await closeFile();
+    await closeEditor(ctx);
     const said = JSON.stringify(seen);
     const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
     const openAll = (ws) => ws.length > 0 && ws.every((w) => w > 56 + 100);

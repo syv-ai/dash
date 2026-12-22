@@ -12,6 +12,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { closeEditor } from './nav.mjs';
 
 const CONFIRM = 'Open in Smoke App?';
 /** What the link flow says when a link didn't open (features/links/openLink.ts). */
@@ -201,6 +202,15 @@ function previewBands(id, href, why) {
   return why ? { covers } : null;
 }
 
+/** Whether the list column beside the editor is open and at rest. */
+function unfolded() {
+  const list = document.querySelector('[data-slot=resizable-panel]#list');
+  return (
+    (list?.getBoundingClientRect().width ?? 0) > window.__dashSmoke.RAIL_PX * 2 &&
+    !document.querySelector('[data-slot=resizable-panel][data-animating]')
+  );
+}
+
 /** The task's active editor file; with `want`, that file once it is active (else null). */
 function activeFile(id, want) {
   const { useEditorTabs } = window.__dashSmoke;
@@ -370,6 +380,11 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     await openFileRevealCheck({ inPage, until, check }, pathToFileURL(readme).href);
     await monacoOpenerChecks({ inPage, until, check });
     await markdownLinkChecks({ inPage, until, check });
+    // A shown file folds the list column, and an editor closed beside a folded
+    // column leaves the task sidebar on its rail: unfolded first, as a person would.
+    await inPage(() => window.__dashSmoke.useListFold.getState().setListFolded(false));
+    await until(unfolded);
+    await closeEditor({ inPage, within, check });
   } finally {
     if (page) rmSync(page, { force: true });
     await inPage((links) => window.__dashSmoke.useSettings.getState().setLinks(links), before);
