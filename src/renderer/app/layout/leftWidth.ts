@@ -9,6 +9,8 @@ export interface ShellReport {
   asked: number;
   /** Its share as it shows. */
   shown: number;
+  /** The task sidebar's share as it shows; 0 with none. */
+  inspectorShown: number;
   /** Whether Dash asked for the change, not the person. */
   dashAsked: boolean;
   /** Whether the app sidebar rests on its rail. */
@@ -23,12 +25,14 @@ const samePct = (a: number, b: number) => Math.abs(a - b) <= 0.001;
  * it while it was open, over every set of panels. Not theirs: what Dash asks
  * for, which the window may clamp; a set's first report, the library's own
  * stored layout for it; the share asked before, which the library fits to the
- * window; and a share the sidebar already showed, which an ask for another
- * panel only took down as it was. On its rail it has no width to keep. `kept`
- * null: none kept yet, and the first open layout the library restores is taken.
+ * window; a share the sidebar already showed, which an ask for another panel
+ * only took down as it was; and the room a widened task sidebar takes from it.
+ * On its rail it has no width to keep. `kept` null: none kept yet, and the
+ * layout the library restores for a set is taken, the first that has it open.
  */
 export function createLeftWidth(kept: number | null) {
   let last: ShellReport | null = null;
+  const seen = new Set<string>();
   return {
     keptPct: () => kept,
     /** Whether an open sidebar at `pct` is mid-drag: the group reports a
@@ -36,12 +40,21 @@ export function createLeftWidth(kept: number | null) {
     midDrag: (pct: number) => last !== null && !samePct(pct, last.shown),
     /** Take a report in; true if it changed the kept share. */
     report(next: ShellReport): boolean {
+      const restored = !seen.has(next.set);
+      seen.add(next.set);
+      const squeezed =
+        last !== null &&
+        next.shown < last.shown &&
+        next.inspectorShown > last.inspectorShown &&
+        !samePct(next.inspectorShown, last.inspectorShown);
       const moved =
         last?.set === next.set &&
         !samePct(next.asked, last.asked) &&
-        !samePct(next.shown, last.shown);
+        !samePct(next.shown, last.shown) &&
+        !squeezed;
       last = next;
-      if (next.collapsed || next.dashAsked || (kept !== null && !moved)) return false;
+      if (next.collapsed || next.dashAsked) return false;
+      if (!moved && !(kept === null && restored)) return false;
       kept = next.asked;
       return true;
     },

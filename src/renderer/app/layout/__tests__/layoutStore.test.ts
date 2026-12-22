@@ -5,7 +5,7 @@ import { useProjects } from '@renderer/state/projects';
 import { useEditors, useEditorTabs, useListFold } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { viewRowMinPx } from '@renderer/features/inspector';
-import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
+import { LEFT_SIDEBAR_DEFAULT_PCT, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type GroupImperativeHandle, type PanelImperativeHandle } from '@renderer/ui/primitives';
 import {
@@ -144,6 +144,13 @@ const dragLeft = (width: number) => {
   reportShell();
 };
 
+/** The task sidebar dragged by its handle to `width`, let go there. */
+const dragInspector = (width: number) => {
+  inspector.pct = pctOf(width);
+  giveWay(left);
+  reportShell();
+};
+
 /** The shell's group over the fake panels: its layout in % of the window, a
  *  sidebar set to its rail's share collapsed. */
 function fakeGroup() {
@@ -214,6 +221,14 @@ const dragWindow = async (width: number) => {
       viewRowMinPx(state().inspectorTabsPx ?? 0),
       INSPECTOR_MAX_PCT,
     );
+    // The centre's least comes from the panels in their order.
+    let over = px(left.pct) + MAIN_MIN_PX + px(inspector.pct) - width;
+    if (over > 0 && !left.collapsed && !inspector.collapsed) {
+      const give = Math.min(over, px(left.pct) - sidebarMinSize(state()));
+      left.pct -= pctOf(give);
+      over -= give;
+      inspector.pct -= pctOf(over);
+    }
   }
   reportShell(asked);
   await vi.advanceTimersByTimeAsync(40);
@@ -466,6 +481,76 @@ describe('a window narrowed', () => {
       await dragWindow(GROUP_PX);
       expectWidth();
     });
+  });
+
+  it('a window narrowed and widened gives back a wide task sidebar as it was, the app sidebar taking none of it', async () => {
+    fitMount();
+    await settle();
+    dragLeft(300);
+    dragInspector(GROUP_PX - 300 - 300);
+    await dragWindow(1100);
+    await dragWindow(GROUP_PX);
+    expect(px(inspector.pct)).toBeCloseTo(GROUP_PX - 300 - 300, 1);
+    expect(px(left.pct)).toBeCloseTo(300, 1);
+  });
+
+  it('a task sidebar shown in a narrowed window keeps the width it eased to', async () => {
+    fitMount();
+    await settle();
+    dragLeft(340);
+    dragInspector(600);
+    layout.actions.toggleInspector();
+    await settle();
+    await dragWindow(1000);
+    layout.actions.toggleInspector();
+    await settle();
+    // The panel's own report of the show, whose ease ends in a fit.
+    layout.actions.inspectorExpanded({ mount: false });
+    await settle();
+    expect(px(inspector.pct)).toBeCloseTo((600 / GROUP_PX) * 1000, 1);
+  });
+
+  it("the task sidebar's handle drawn over the app sidebar's room leaves the app sidebar its width", async () => {
+    mount();
+    await settle();
+    dragLeft(320);
+    dragInspector(GROUP_PX - MAIN_MIN_PX - 270);
+    expect(px(left.pct)).toBeCloseTo(270, 1);
+    expect(Number(storage.get('dash:sidebar-width'))).toBeCloseTo(pctOf(320), 3);
+  });
+
+  it("the task sidebar's handle drawn in a window that clamps the app sidebar leaves the app sidebar its width", async () => {
+    fitMount();
+    await settle();
+    dragLeft(300);
+    await dragWindow(1000);
+    // The library asks for the app sidebar as it shows, clamped.
+    dragInspector(300);
+    expect(Number(storage.get('dash:sidebar-width'))).toBeCloseTo(pctOf(300), 3);
+  });
+
+  it('with no width kept yet, an app sidebar opened in a narrow window is at its default once it widens', async () => {
+    mount();
+    left.collapsed = true;
+    storage.delete('dash:sidebar-width');
+    stop();
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    layout.refs.sidebarPanel.current = left.handle;
+    layout.refs.shellGroup(fakeGroup());
+    layout.refs.inspectorPanel(inspector.handle);
+    reportShell();
+    layout.actions.setInspectorTabsPx(180);
+    await settle();
+    await dragWindow(1000);
+    layout.actions.toggleSidebar();
+    await settle();
+    await dragWindow(950);
+    expect(storage.has('dash:sidebar-width')).toBe(false);
+    await dragWindow(GROUP_PX);
+    expect(left.collapsed).toBe(false);
+    const defaultPx = Math.max(LEFT_SIDEBAR_MIN_PX, px(LEFT_SIDEBAR_DEFAULT_PCT));
+    expect(Math.abs(px(left.pct) - defaultPx)).toBeLessThanOrEqual(1);
   });
 
   it("a task sidebar taking its own width as it opens doesn't make the room it takes the app sidebar's width", async () => {

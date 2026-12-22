@@ -1,6 +1,6 @@
 import { storage, type StorageKey } from '@renderer/platform';
 import type { GroupImperativeHandle, PanelImperativeHandle } from '@renderer/ui/primitives';
-import { fitShell, type ShellFit, shellWidths } from './shellFit';
+import { fitShell, MAIN_MIN_PX, type ShellFit, shellWidths } from './shellFit';
 
 type Side = 'left' | 'inspector';
 
@@ -54,9 +54,10 @@ export interface ShellFitterDeps {
  * leave a sidebar open under its least width or a rail squeezed; the fit
  * sets one layout where it did, at once (a window being dragged takes no
  * ease), and leaves the library's otherwise, so a widening window gets back
- * the layout it had; the app sidebar's width is its kept one, not what an
- * earlier fit in a narrower window left it at. A collapse between a resize and
- * its fit is the width's, whoever made it.
+ * the layout it had. The app sidebar's width is its kept one, not what an
+ * earlier fit in a narrower window left it at; open already, it widens to it
+ * only by the room the centre has to spare, never the task sidebar's. A
+ * collapse between a resize and its fit is the width's, whoever made it.
  *
  * While the shell awaits its task, an app sidebar the width took is given back
  * only for now: the note stays, as the task's own set may come with it on its
@@ -98,8 +99,12 @@ export function createShellFitter(deps: ShellFitterDeps) {
     );
     leftGivenForNow = awaiting && taken.left && !next.taken.left;
     keep({ ...next.taken, left: next.taken.left || leftGivenForNow });
+    const at = group.getLayout();
+    const laidOut = (id: string) => ((at[id] ?? 0) / 100) * groupPx;
+    const leftPx = (deps.leftOpenPct() / 100) * groupPx;
+    const spare = Math.max(0, laidOut('main') - MAIN_MIN_PX);
     const want = shellWidths(next.open, room, {
-      left: (deps.leftOpenPct() / 100) * groupPx,
+      left: leftOpen ? Math.min(leftPx, laidOut('sidebar') + spare) : leftPx,
       inspector:
         inspector && inspectorOpen
           ? inspector.getSize().inPixels
@@ -107,9 +112,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
             ? (deps.inspectorBackPct() / 100) * groupPx
             : 0,
     });
-    const at = group.getLayout();
-    const off = (id: string, px: number | null) =>
-      px !== null && Math.abs(((at[id] ?? 0) / 100) * groupPx - px) > 1;
+    const off = (id: string, px: number | null) => px !== null && Math.abs(laidOut(id) - px) > 1;
     if (!off('sidebar', want.left) && !off('main', want.main) && !off('changes', want.inspector)) {
       return;
     }

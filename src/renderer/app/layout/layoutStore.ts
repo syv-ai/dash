@@ -821,6 +821,7 @@ export function createLayout() {
         set: Object.keys(layout).join(),
         asked: (meta.requestedLayout ?? layout).sidebar ?? 0,
         shown: layout.sidebar ?? 0,
+        inspectorShown: layout.changes ?? 0,
         dashAsked: dashAsks,
         collapsed: sidebarPanel.current?.isCollapsed() ?? true,
       });

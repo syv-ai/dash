@@ -10,6 +10,7 @@ const open = (asked: number, set = TASK, but: Partial<ShellReport> = {}): ShellR
   set,
   asked,
   shown: asked,
+  inspectorShown: 26,
   dashAsked: false,
   collapsed: false,
   ...but,
@@ -43,6 +44,11 @@ describe('the kept share of the app sidebar', () => {
       22,
     ],
     [
+      'not what a widened task sidebar leaves it',
+      [open(18), open(22), open(19, TASK, { inspectorShown: 60 })],
+      22,
+    ],
+    [
       'not a rail the widening window snaps open',
       [open(18), open(22), railed(), open(RAIL_PCT)],
       22,
@@ -60,6 +66,15 @@ describe('the kept share of the app sidebar', () => {
     expect(width.report(open(19, OVERVIEW))).toBe(true);
     expect(width.report(open(25))).toBe(false);
     expect(width.keptPct()).toBe(19);
+  });
+
+  it('with none kept yet is not a share Dash asked for, as the window clamps it later', () => {
+    const width = createLeftWidth(null);
+    width.report(railed());
+    width.report(open(24, TASK, { dashAsked: true }));
+    expect(width.report(open(24, TASK, { shown: 25 }))).toBe(false);
+    expect(width.keptPct()).toBeNull();
+    expect(width.report(open(21))).toBe(true);
   });
 });
 
