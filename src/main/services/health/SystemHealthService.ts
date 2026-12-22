@@ -63,6 +63,7 @@ import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
 import {
   processOwnership,
+  type ListedSession,
   type OwnershipDoubt,
   type ProcessOwnership,
   type TaskOwned,
@@ -198,18 +199,25 @@ async function readSystemMemory(): Promise<SystemMemory> {
   return { pressure: null, machine: { totalBytes: os.totalmem(), availableBytes: os.freemem() } };
 }
 
-/** The pid of every session that runs, whoever's it is. */
-function runningPids(listed: readonly SupervisorSession[]): ReadonlySet<number> {
-  return new Set(listed.flatMap((s) => (s.pid !== undefined && isJobRunning(s) ? [s.pid] : [])));
+/** What Claude Code lists, as `processOwnership` takes it. */
+function listedSessions(rows: readonly SupervisorSession[]): ListedSession[] {
+  return rows.flatMap((row) =>
+    row.pid === undefined
+      ? []
+      : { pid: row.pid, background: row.kind === 'background', running: isJobRunning(row) },
+  );
 }
 
-/** Tells of a session whose processes Claude Code names otherwise than Dash knows them. */
-function reportDoubt(doubt: OwnershipDoubt): void {
+/** Tells that Claude Code names processes otherwise than Dash knows them, as found for a task. */
+function reportDoubt(taskId: string, doubt: OwnershipDoubt): void {
   const finding =
     doubt.why === 'session-not-claude'
       ? { kind: 'unparseable-output' as const, path: 'session' }
       : { kind: 'unknown-enum-value' as const, path: doubt.at, value: doubt.value };
-  reportDrift({ ...finding, source: 'process-tree', claudeVersion: claudeVersionFor() });
+  // The task's own session can be of an older version than the one installed.
+  const isOwn = doubt.why === 'session-not-claude' || doubt.at === 'session-parent';
+  const claudeVersion = claudeVersionFor(isOwn ? taskId : undefined);
+  reportDrift({ ...finding, source: 'process-tree', claudeVersion });
 }
 
 function readCpu(): SystemReport['cpu'] {
@@ -217,10 +225,11 @@ function readCpu(): SystemReport['cpu'] {
   return { cores: os.availableParallelism(), load: [one, five, fifteen] };
 }
 
-/** What a task's session has started, as read while it ran (`sessionProcesses`). */
+/** What a task's session has started and Dash may end, as read while it ran (`sessionProcesses`). */
 export interface StartedProcesses {
+  sessionPid: number;
   processes: readonly ProcRow[];
-  /** Why none of them may be signalled; null when they may. */
+  /** Why none of them may be signalled after all; null when they may. */
   doubt: OwnershipDoubt | null;
 }
 
@@ -414,54 +423,61 @@ class SystemHealthServiceImpl {
           'CONFLICT',
         );
       }
-      await endProcesses(childrenFirst(rows, new Set([pid, ...ownership.below(pid)])));
+      const targets = ownership.endable([pid], session.pid);
+      if (targets.size === 0) {
+        throw new IpcError('This is a Claude Code session, so it was left running', 'CONFLICT');
+      }
+      await endProcesses(childrenFirst(rows, targets));
       return 'stopped';
     } finally {
       this.sampleAgain();
     }
   }
 
-  /** What the task's session has running under it, but for what this Dash runs under, for
-   *  `endSurvivors` once it is stopped. Throws when it can't tell. */
-  async sessionProcesses(taskId: string): Promise<StartedProcesses> {
-    const nothing: StartedProcesses = { processes: [], doubt: null };
+  /** What the task's session has running under it that Dash may end, for `endSurvivors` once it is
+   *  stopped; null when it doesn't run. Throws when it can't tell. */
+  async sessionProcesses(taskId: string): Promise<StartedProcesses | null> {
     // No `ps` on Windows.
-    if (process.platform === 'win32') return nothing;
+    if (process.platform === 'win32') return null;
     const session = await this.readSession(taskId);
-    if (!session) return nothing;
-    const { rows, ownership, owned } = session;
-    const pids = new Set(owned.pids);
-    if (owned.dashTop !== null) {
-      for (const pid of [owned.dashTop, ...ownership.below(owned.dashTop)]) pids.delete(pid);
-    }
-    return { processes: rows.filter((r) => pids.has(r.pid)), doubt: owned.doubt };
+    if (!session) return null;
+    const { pid, rows, ownership, owned } = session;
+    const pids = ownership.endable(owned.tops, pid);
+    return {
+      sessionPid: pid,
+      processes: rows.filter((r) => pids.has(r.pid)),
+      doubt: owned.doubt,
+    };
   }
 
   /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
    *  Throws when one may still run. */
-  async endSurvivors({ processes, doubt }: StartedProcesses): Promise<void> {
+  async endSurvivors({ sessionPid, processes, doubt }: StartedProcesses): Promise<void> {
     if (processes.length === 0) return;
     // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
     if (stillRunning(processes, await listProcessesToSignal()).length === 0) return;
-    const sessionPids = runningPids(await this.listSessions());
+    const listed = listedSessions(await this.listSessions());
     const rows = await listProcessesToSignal();
-    const ownership = processOwnership(rows, { sessionPids, dashPid: process.pid });
-    const left = stillRunning(processes, rows).filter((r) => ownership.mayEnd(r.pid));
-    if (left.length === 0) return;
-    if (doubt ?? ownership.supervisorDoubt()) {
-      const pids = left.map((r) => r.pid).join(', ');
+    const ownership = processOwnership(rows, { listed, dashPid: process.pid });
+    const left = stillRunning(processes, rows).map((r) => r.pid);
+    const targets = ownership.endable(left, sessionPid);
+    if (targets.size === 0) return;
+    if (doubt ?? ownership.doubtAbout(targets)) {
+      const pids = left.filter((pid) => targets.has(pid)).join(', ');
       throw new IpcError(`${UNKNOWN_SHAPE}. Still running: pid ${pids}`, 'CONFLICT');
     }
-    const targets = new Set(left.flatMap(({ pid }) => [pid, ...ownership.below(pid)]));
     await endProcesses(childrenFirst(rows, targets));
   }
 
   /** The task's session, archived or not, and what it holds, by listings made now: the last
    *  ones Dash took can be minutes old. Null when it doesn't run; throws when that can't be
    *  read, or its pid isn't Claude Code's. */
-  private async readSession(
-    taskId: string,
-  ): Promise<{ rows: ProcRow[]; ownership: ProcessOwnership; owned: TaskOwned } | null> {
+  private async readSession(taskId: string): Promise<{
+    pid: number;
+    rows: ProcRow[];
+    ownership: ProcessOwnership;
+    owned: TaskOwned;
+  } | null> {
     const jobId = databaseService.getTask(taskId)?.jobId;
     if (!jobId) return null;
     const listed = await this.listSessions();
@@ -471,18 +487,18 @@ class SystemHealthServiceImpl {
     const rows = await listProcessesToSignal();
     if (!rows.some((r) => r.pid === pid)) return null;
     const ownership = processOwnership(rows, {
-      sessionPids: runningPids(listed),
+      listed: listedSessions(listed),
       dashPid: process.pid,
     });
     const owned = ownership.task(pid);
-    if (owned.doubt) reportDoubt(owned.doubt);
+    if (owned.doubt) reportDoubt(taskId, owned.doubt);
     if (owned.doubt?.why === 'session-not-claude') {
       throw new IpcError(
         "Dash could not tell the task session's process, so it ended nothing",
         'CONFLICT',
       );
     }
-    return { rows, ownership, owned };
+    return { pid, rows, ownership, owned };
   }
 
   private async listSessions(): Promise<SupervisorSession[]> {
@@ -685,12 +701,12 @@ class SystemHealthServiceImpl {
     const listed = supervisorService.getSessions();
     const sessions = this.liveSessions(listed);
     const ownership = processOwnership(rows, {
-      sessionPids: runningPids(listed),
+      listed: listedSessions(listed),
       dashPid: process.pid,
     });
-    for (const { pid } of sessions) {
+    for (const { taskId, pid } of sessions) {
       const { doubt } = ownership.task(pid);
-      if (doubt) reportDoubt(doubt);
+      if (doubt) reportDoubt(taskId, doubt);
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);

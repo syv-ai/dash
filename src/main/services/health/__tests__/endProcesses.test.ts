@@ -76,7 +76,7 @@ beforeEach(async (ctx) => {
       if (started.size === 4) resolve();
     });
   });
-  sessions.rows = [{ id: 'job1', pid: pidOf('session') }];
+  sessions.rows = [{ id: 'job1', kind: 'background', pid: pidOf('session') }];
 });
 
 afterEach(() => {
@@ -100,7 +100,7 @@ it('ends a real shell and its child that ignores SIGTERM and changes its title, 
 }, 15_000);
 
 it('ends what a real session left once it is gone', async () => {
-  const left = await systemHealthService.sessionProcesses('t1');
+  const left = (await systemHealthService.sessionProcesses('t1'))!;
   expect(left.doubt).toBeNull();
   expect(new Set(left.processes.map((p) => p.pid))).toEqual(
     new Set([pidOf('shell'), pidOf('stubborn')]),

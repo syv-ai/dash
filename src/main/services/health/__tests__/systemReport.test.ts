@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProcRow } from '../processTree';
 import { buildSystemReport, sumMemory, withLeftRunning } from '../systemReport';
 import { processOwnership } from '../taskOwnership';
-import { RESTART_SESSION_PIDS, restartTree } from './helpers/restartTree';
+import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
 /** When the listings were read. */
 const NOW = 10_000_000;
@@ -33,7 +33,7 @@ const sessions = [
 
 /** What each session and Dash hold of `listing`. */
 const ownershipOf = (listing: ProcRow[]) =>
-  processOwnership(listing, { sessionPids: new Set(sessions.map((s) => s.pid)), dashPid: 100 });
+  processOwnership(listing, { listed: background(...sessions.map((s) => s.pid)), dashPid: 100 });
 
 function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
   const ownership = ownershipOf(listing);
@@ -182,7 +182,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
   const held = (rows = tree) => ({
     bytesByPid: byPid,
     sessions: tasks,
-    ownership: processOwnership(rows, { sessionPids: RESTART_SESSION_PIDS, dashPid: 100 }),
+    ownership: processOwnership(rows, { listed: RESTART_SESSIONS, dashPid: 100 }),
     dashPids: [100, 101],
   });
   const aHolds = total(200, 210, 211, 212, 213, 220, 260);
@@ -254,7 +254,7 @@ describe('sumMemory', () => {
     sumMemory({
       bytesByPid: byPid,
       sessions: [{ taskId: 'a', name: 'A', pid: 200 }],
-      ownership: processOwnership(rows, { sessionPids: new Set([200]), dashPid: 100 }),
+      ownership: processOwnership(rows, { listed: background(200), dashPid: 100 }),
       dashPids: [100, 101, 100],
     });
 

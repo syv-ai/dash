@@ -13,6 +13,7 @@ import {
   type ProcRow,
 } from '../processTree';
 import { processOwnership } from '../taskOwnership';
+import { background } from './helpers/restartTree';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parsePs', () => {
@@ -166,7 +167,7 @@ describe('taskProcesses', () => {
     sessionPid: number,
     bytesByPid: ReadonlyMap<number, number>,
   ) => {
-    const facts = { sessionPids: new Set([sessionPid]), dashPid: 1 };
+    const facts = { listed: background(sessionPid), dashPid: 1 };
     const owned = processOwnership(processes, facts).task(sessionPid);
     return taskProcesses(processes, owned, bytesByPid, { now, flag: true });
   };
@@ -294,7 +295,7 @@ describe('taskProcesses', () => {
 
   it('lists only what the task owns: another session under it is neither listed nor counted', () => {
     const nested = [...tree, row(515, 512, 'claude -p x'), row(516, 515, 'node b.js')];
-    const facts = { sessionPids: new Set([500, 515]), dashPid: 1 };
+    const facts = { listed: background(500, 515), dashPid: 1 };
     const heavy = new Map([...bytes, [515, 5_000], [516, 5_000]]);
     const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, {
       now,

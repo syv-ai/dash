@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMemoryRecord, classifyCommand, type MemoryRecordInput } from '../memoryRecord';
 import type { ProcRow } from '../processTree';
 import { processOwnership } from '../taskOwnership';
-import { RESTART_SESSION_PIDS, restartTree } from './helpers/restartTree';
+import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
 describe('classifyCommand', () => {
   it.each([
@@ -58,7 +58,7 @@ const bytes = new Map<number, number>([
 ]);
 
 function input(over: Partial<MemoryRecordInput> = {}): MemoryRecordInput {
-  const facts = { sessionPids: new Set([200]), dashPid: 100 };
+  const facts = { listed: background(200), dashPid: 100 };
   return {
     ownership: processOwnership(over.rows ?? rows, facts),
     now: 10_000_000,
@@ -120,7 +120,7 @@ describe('buildMemoryRecord', () => {
   });
 
   it("leaves the supervisor and other sessions out of a task's figure and of main's children", () => {
-    const facts = { sessionPids: RESTART_SESSION_PIDS, dashPid: 100 };
+    const facts = { listed: RESTART_SESSIONS, dashPid: 100 };
     const recordOf = (tree: typeof restartTree) =>
       buildMemoryRecord(
         input({
