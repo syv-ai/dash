@@ -204,6 +204,13 @@ export function createLayout() {
   // null while no set change waits for a render.
   let leftCollapsedBeforeSet: boolean | null = null;
 
+  // A task is selected and its list is still to load (a launch): the shell
+  // shows no task sidebar yet, and its layout is not the one the task gets.
+  const awaitsTask = () => {
+    const projects = useProjects.getState();
+    return projects.activeTaskId !== null && selectActiveTask(projects) === null;
+  };
+
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
     group: () => shellGroup.current,
@@ -225,7 +232,7 @@ export function createLayout() {
     },
     busy: () => {
       const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
-      return !!motionPhase || sidebarAnimating || taskSidebarAnimating;
+      return !!motionPhase || sidebarAnimating || taskSidebarAnimating || awaitsTask();
     },
   });
 
@@ -716,8 +723,8 @@ export function createLayout() {
       useSettings.getState().setSidebarCollapsed(true);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
-    sidebarExpanded() {
-      fitter.release('left');
+    sidebarExpanded({ mount }: PanelReport) {
+      if (!mount) fitter.release('left');
       useSettings.getState().setSidebarCollapsed(false);
       clearAnimating('sidebarAnimating', motion.easeNow());
     },
@@ -876,6 +883,8 @@ export function createLayout() {
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
       add(fitter.start());
+      // Its list came, or the task is gone from it: the fit that waited.
+      add(onSelect(useProjects, awaitsTask, (awaits) => !awaits && fitter.schedule()));
       add(() => {
         cancelExpandPlan();
         motion.stop();

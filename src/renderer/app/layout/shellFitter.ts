@@ -39,7 +39,8 @@ export interface ShellFitterDeps {
   mins(groupPx: number): { leftMinPx: number; inspectorMinPx: number };
   /** Where the task sidebar comes back: its mode's remembered width, %. */
   inspectorBackPct(): number;
-  /** A planned motion or an ease owns the panels. */
+  /** The panels aren't the fit's to set: a planned motion or an ease owns
+   *  them, or the shell still awaits the selected task's list. */
   busy(): boolean;
 }
 

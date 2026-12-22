@@ -6,8 +6,9 @@
 // `minWindowSize`, the shell's floor at this zoom) both sit on their rails
 // beside the centre at its floor, the header fits, nothing scrolls the app
 // sideways, and Settings, the widest dialog, and a toast fit the window.
-// Widened again, the sidebars come back as they were. cdp.mjs calls this in
-// the app; it leaves the layout as it found it.
+// Widened again, the sidebars come back as they were, and so they do when the
+// app is left narrow and loaded again wide, as a quit and a relaunch. cdp.mjs
+// calls this in the app; it leaves the layout as it found it.
 
 const SETTLE_MS = 1500;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,7 +34,7 @@ const measure = () => {
   };
 };
 
-export async function narrowWindowChecks({ send, inPage, until, check }) {
+export async function narrowWindowChecks({ send, inPage, until, check, navigate }) {
   const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
   const { RAIL_PX, SHELL_MIN_PX } = await inPage(() => {
     const { RAIL_PX, SHELL_MIN_PX } = window.__dashSmoke;
@@ -97,5 +98,26 @@ export async function narrowWindowChecks({ send, inPage, until, check }) {
   check(
     Math.abs(after.sidebar - before.sidebar) <= 2 && Math.abs(after.changes - before.changes) <= 2,
     `narrow window: widened again, the sidebars come back as they were (${JSON.stringify({ before, after })})`,
+  );
+
+  let relaunched;
+  try {
+    const folded = await emulate(500);
+    // The gallery shows no shell, so nothing fits it as it widens.
+    await navigate('/?gallery');
+    await send('Emulation.clearDeviceMetricsOverride');
+    await navigate('/');
+    await until(() => !!document.getElementById('changes'));
+    await sleep(SETTLE_MS);
+    relaunched = { folded, wide: await inPage(measure) };
+  } finally {
+    await send('Emulation.clearDeviceMetricsOverride');
+  }
+  check(
+    rail(relaunched.folded.sidebar) &&
+      rail(relaunched.folded.changes) &&
+      Math.abs(relaunched.wide.sidebar - before.sidebar) <= 2 &&
+      Math.abs(relaunched.wide.changes - before.changes) <= 2,
+    `narrow window: left narrow and relaunched wide, the sidebars come back as they were (${JSON.stringify({ before, ...relaunched })})`,
   );
 }

@@ -321,6 +321,36 @@ describe('a window narrowed', () => {
     expect(railed()).toEqual([false, false]);
   });
 
+  it.each([
+    ['at once', 0],
+    ['after the launch would have fitted', 200],
+  ])(
+    'a quit while narrow on a task gives its sidebars back though the shell shows without it first, its list landing %s',
+    async (_, ms) => {
+      fitMount();
+      await resizeWindow(leftRailedPx() - 1);
+      expect(railed()).toEqual([true, true]);
+      stop();
+      (window as { innerWidth: number }).innerWidth = GROUP_PX;
+      useProjects.setState({ tasksByProject: {} });
+      layout = createLayout();
+      stop = runInit(layout.module(deps()).init);
+      // The set without a task sidebar was saved with the app sidebar open.
+      mount({ inspectorMounted: false });
+      inspector.phase = 'dead';
+      layout.actions.sidebarExpanded({ mount: true });
+      await vi.advanceTimersByTimeAsync(ms);
+      // The task's own set was saved narrow, both on their rails.
+      useProjects.setState({ tasksByProject: { p1: [task] } });
+      inspector = new FakePanel(26, true);
+      layout.refs.inspectorPanel(inspector.handle);
+      left.collapsed = true;
+      layout.actions.sidebarCollapsed();
+      await settle();
+      expect(railed()).toEqual([false, false]);
+    },
+  );
+
   it('a sidebar the person put on its rail stays there on the next launch', async () => {
     fitMount();
     layout.actions.toggleSidebar();
@@ -341,7 +371,7 @@ describe('a window narrowed', () => {
     await resizeWindow(leftRailedPx() - 1);
     expect(railed()).toEqual([false, false]);
     // The panel's own callback as its ease lands.
-    layout.actions.sidebarExpanded();
+    layout.actions.sidebarExpanded({ mount: false });
     await settle();
     expect(railed()).toEqual([true, true]);
   });
