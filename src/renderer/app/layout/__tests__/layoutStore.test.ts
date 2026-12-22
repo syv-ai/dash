@@ -1328,6 +1328,38 @@ describe('a task switch', () => {
     landed();
   });
 
+  describe('to a task whose view row needs a wider task sidebar', () => {
+    const NEED_PX = 366;
+    /** The need measured, and the library fitting the shell to it: the task
+     *  sidebar up to its least, the app sidebar down by as much. */
+    const needMore = async () => {
+      const before = px(inspector.pct);
+      layout.actions.setInspectorTabsPx(NEED_PX - viewRowMinPx(0));
+      inspector.pct = pctOf(NEED_PX);
+      if (!left.collapsed) left.pct -= pctOf(NEED_PX - before);
+      reportShell(asked);
+      await Promise.resolve();
+    };
+
+    it('the app sidebar keeps its width, the centre giving the room', async () => {
+      mount();
+      await settle();
+      dragLeft(300);
+      await needMore();
+      expect(px(left.pct)).toBeCloseTo(300, 1);
+      expect(px(inspector.pct)).toBeCloseTo(NEED_PX, 1);
+    });
+
+    it('an app sidebar on its rail stays there', async () => {
+      mount();
+      await settle();
+      layout.actions.toggleSidebar();
+      await settle();
+      await needMore();
+      expect(left.collapsed).toBe(true);
+    });
+  });
+
   it('to a task behind the rail leaves the left sidebar as it was', async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount();

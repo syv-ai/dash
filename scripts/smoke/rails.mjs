@@ -144,6 +144,7 @@ export async function railChecks({ send, inPage, check }) {
     await throughOverview();
     await run(restoreLayout);
     await widthThroughOverview();
+    await widthBesideWiderTaskSidebar();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
@@ -376,6 +377,37 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.after - seen.before) <= 2,
       `rails (overview): the width check leaves the left sidebar at the width it found (${said})`,
+    );
+  }
+
+  /**
+   * A view row that needs more than the task sidebar's width (another task's
+   * tabs, here set through the store: the fixture's need the same until its
+   * CLIs are signed in): the task sidebar widens and the centre gives the
+   * room, the left sidebar at its width in every frame.
+   */
+  async function widthBesideWiderTaskSidebar() {
+    const seen = await run(`
+      const { layout, useLayout } = window.__dashSmoke;
+      const tabsPx = useLayout.getState().inspectorTabsPx;
+      const before = { sidebar: width('sidebar'), changes: width('changes') };
+      const sidebar = await frames(() => layout.actions.setInspectorTabsPx(before.changes));
+      const wider = width('changes');
+      layout.actions.setInspectorTabsPx(tabsPx);
+      await wait(500);
+      await drag('changes', width('changes') - before.changes);
+      return { before, sidebar, wider, after: { sidebar: width('sidebar'), changes: width('changes') } };
+    `);
+    const said = JSON.stringify(seen);
+    check(
+      seen.wider > seen.before.changes + 10 &&
+        seen.sidebar.every((w) => Math.abs(w - seen.before.sidebar) <= 2),
+      `rails: the left sidebar keeps its width beside a task sidebar that needs more (${said})`,
+    );
+    check(
+      Math.abs(seen.after.sidebar - seen.before.sidebar) <= 2 &&
+        Math.abs(seen.after.changes - seen.before.changes) <= 2,
+      `rails: the wider task sidebar's check leaves both sidebars at the widths it found (${said})`,
     );
   }
 
