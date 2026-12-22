@@ -72,6 +72,9 @@ describe('CommandPriorityService', () => {
   });
 });
 
+/** Turns away macOS's own bash, 3.2; Claude Code (2.1.355) starts most lines with it, not all. */
+const BASH_GUARD = `{ case "\${BASH_VERSINFO-}" in '2'|'3') \\builtin exit 126;; esac; } && `;
+
 describe.runIf(platform.value === 'darwin').each([
   ['zsh', '/bin/zsh', '$ZSH_EXECUTION_STRING', '.zprofile'],
   ['bash', '/bin/bash', '$BASH_EXECUTION_STRING', '.bash_profile'],
@@ -113,6 +116,21 @@ describe.runIf(platform.value === 'darwin').each([
     });
     return { stdout, stderr, status };
   };
+  /** What Claude Code (2.1.355) puts around the env file and the command. */
+  const runAsClaudeCode = (command: string, guard = '') => {
+    const snapshot = path.join(dir, 'shell-snapshots', 'snapshot.sh');
+    fs.mkdirSync(path.dirname(snapshot));
+    fs.writeFileSync(snapshot, 'setopt login 2>/dev/null || true\n');
+    const cwdFile = path.join(dir, 'cwd');
+    const result = run(
+      `: && \\builtin setopt NO_EXTENDED_GLOB 2>/dev/null || true && eval ${shellQuote(command)} < /dev/null && pwd -P >| ${shellQuote(cwdFile)}`,
+      {
+        before: `${guard}source ${shellQuote(snapshot)} 2>/dev/null || true && `,
+        env: { TASK_VAR: 'task' },
+      },
+    );
+    return { ...result, cwd: fs.readFileSync(cwdFile, 'utf8') };
+  };
   /** Whether the shell was started again: its marker is its own pid. A priority
    *  can't say so when the suite itself runs in a clamped task. */
   const CLAMPED = '[ "$DASH_CLAMPED" = "$$" ] && echo clamped || echo "plain [$DASH_CLAMPED]"';
@@ -122,8 +140,10 @@ describe.runIf(platform.value === 'darwin').each([
   it('runs under the clamp at Low, and so does a child it leaves running', () => {
     service.set('low');
     expect(run(CLAMPED).stdout).toBe('clamped\n');
-    const child = 'nohup sleep 2 >/dev/null 2>&1 & ps -o pri= -p $!';
-    expect(Number(run(child).stdout)).toBeLessThanOrEqual(UTILITY);
+    // Several reads: macOS lifts a clamped process for a moment now and then.
+    const child =
+      'nohup sleep 2 >/dev/null 2>&1 & for i in 1 2 3 4 5; do ps -o pri= -p $!; sleep 0.05; done';
+    expect(run(child).stdout.trim().split(/\s+/).map(Number)).toContain(UTILITY);
   });
 
   it('follows the setting at the next command, with no new session', () => {
@@ -167,28 +187,36 @@ describe.runIf(platform.value === 'darwin').each([
     expect(fs.readFileSync(path.join(dir, 'launches'), 'utf8')).toBe('x\n'.repeat(8));
   });
 
-  it("keeps a login shell's profile functions", () => {
-    service.set('low');
-    fs.writeFileSync(path.join(dir, profile), 'from_profile() { echo found; }\n');
-    expect(run(`from_profile; ${CLAMPED}`, { flags: ['-c', '-l'] })).toEqual({
-      stdout: 'found\nclamped\n',
-      stderr: '',
-      status: 0,
-    });
-  });
+  it.each([[['-c', '-l']], [['-l', '-c']], [['-lc']]])(
+    "keeps a login shell's profile functions, started with %j",
+    (flags) => {
+      service.set('low');
+      fs.writeFileSync(path.join(dir, profile), 'from_profile() { echo found; }\n');
+      expect(run(`from_profile; ${CLAMPED}`, { flags })).toEqual({
+        stdout: 'found\nclamped\n',
+        stderr: '',
+        status: 0,
+      });
+    },
+  );
 
-  it("runs none of the profile when only Claude Code's shell snapshot says login", () => {
+  it("runs Claude Code's whole line again: the command's cd is kept, and no profile runs", () => {
     service.set('low');
     fs.writeFileSync(path.join(dir, profile), 'echo noise; export TASK_VAR=from-profile\n');
-    const snapshot = path.join(dir, 'shell-snapshots', 'snapshot.sh');
-    fs.mkdirSync(path.dirname(snapshot));
-    fs.writeFileSync(snapshot, 'setopt login 2>/dev/null || true\n');
-    const before = `source ${shellQuote(snapshot)} 2>/dev/null || true && `;
-    expect(run(`echo "$TASK_VAR"; ${CLAMPED}`, { before, env: { TASK_VAR: 'task' } })).toEqual({
+    fs.mkdirSync(path.join(dir, 'sub'));
+    expect(runAsClaudeCode(`cd sub; echo "$TASK_VAR"; ${CLAMPED}`)).toEqual({
       stdout: 'task\nclamped\n',
       stderr: '',
       status: 0,
+      cwd: `${fs.realpathSync(dir)}/sub\n`,
     });
+  });
+
+  // Only zsh lets the snapshot say login, and only it gets past the guard here.
+  it.runIf(shell === '/bin/zsh')("runs no profile behind Claude Code's bash guard either", () => {
+    service.set('low');
+    fs.writeFileSync(path.join(dir, profile), 'echo noise\n');
+    expect(runAsClaudeCode(CLAMPED, BASH_GUARD).stdout).toBe('clamped\n');
   });
 
   it('runs plainly with DYLD variables, which the clamp would lose', () => {
