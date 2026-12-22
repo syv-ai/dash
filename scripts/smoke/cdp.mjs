@@ -459,7 +459,8 @@ async function run() {
   if (content) {
     // The walk opened a file; these two close it, and the groups after run
     // narrow. Without the first (`--only`), the editor closes here instead, so
-    // a group run alone finds the layout the walk gives it.
+    // a group run alone finds the layout the walk gives it. An open editor has
+    // the app sidebar's room and a wide task sidebar; closing it gives both back.
     await group('taskSidebarTabs', () => taskSidebarTabChecks(ctx), {
       leaves: ['editor', 'sidebar', 'changes'],
     });
@@ -571,7 +572,7 @@ async function run() {
     },
     { leaves: ['task', 'changes'] },
   );
-  // Ends on the first listed task, from none.
+  // Ends on the first listed task.
   await group(
     'orchestrator',
     async () => {
@@ -579,9 +580,10 @@ async function run() {
       check(await appShown(ctx), 'the app is back after the orchestrator checks');
       await orchestratorControlChecks({ ...ctx, plan: instance?.plan });
     },
-    { leaves: ['task', 'changes'] },
+    { leaves: ['task'] },
   );
-  // Ends with the README a preview's editor link opened.
+  // Ends with the README a preview's editor link opened, so the task sidebar
+  // is as wide as an editor needs.
   await group(
     'links',
     async () => {
@@ -594,7 +596,8 @@ async function run() {
   );
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
-  // Ends on a project's Pull requests tab, no task selected.
+  // Ends on the Azure DevOps task, whose PR it reviewed. Signed in, that task
+  // has a PRs tab, and its view row needs a wider task sidebar than the others'.
   await group('azureCli', () => appAzureCliChecks({ ...ctx, signIn: signInAz }), {
     leaves: ['task', 'changes', 'editor'],
   });
@@ -602,7 +605,7 @@ async function run() {
   const signIn =
     instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
   await group('github', () => appSignedOutGithubChecks({ ...ctx, signIn }), {
-    leaves: ['task', 'changes'],
+    leaves: ['task'],
   });
   // After github's: it signs gh in, which that group expects signed out. Ends on
   // the Azure DevOps task.

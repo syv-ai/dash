@@ -110,8 +110,32 @@ export async function railChecks({ send, inPage, check }) {
       'rails: opening a file splits the task sidebar into the list and the editor',
     );
 
-  // Narrow, the left sidebar shown: the walk may come with the editor open.
-  await run(restoreLayout);
+  /** What `openFile` opened, closed as Esc closes it (the editor may show a
+   *  folder's tab, which has no Monaco to press Esc in); narrow again, a left
+   *  sidebar the expand lent is back. */
+  const closeFile = () =>
+    run(`
+      const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
+      const cwd = selectActiveTask(useProjects.getState())?.path;
+      if (cwd) layout.actions.closeEditor(cwd);
+      await wait(2000);
+    `);
+
+  // Checked, not put right: a sidebar on its rail here was folded by the app
+  // or the group before.
+  const start = await run(`
+    const { selectActiveTask, useEditors, useProjects } = window.__dashSmoke;
+    const task = selectActiveTask(useProjects.getState());
+    const editor = task && useEditors.getState().byCwd[task.path];
+    return { task: task?.id ?? null, editor: !!editor && !editor.hidden, sidebar: width('sidebar'), changes: width('changes') };
+  `);
+  if (
+    !check(
+      start.task !== null && !start.editor && start.sidebar > 56 + 100 && start.changes > 56 + 100,
+      `rails: the group starts on a task, narrow, both sidebars open (${JSON.stringify(start)})`,
+    )
+  )
+    return;
   // What these checks change in storage besides the panels: the task
   // sidebar's stored widths, and each panel set's saved layout, which the
   // panel library reads as that set mounts.
@@ -131,20 +155,19 @@ export async function railChecks({ send, inPage, check }) {
   try {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
-    await run(restoreLayout);
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
-    // Whatever failed above, the walk after gets the task and the layout it had.
+    // Whatever threw above, the walk after gets the task it had. The layout is
+    // each check's own to put back, which the guard around the group judges.
     await run(`
       const { useProjects } = window.__dashSmoke;
-      if (!useProjects.getState().activeTaskId) {
+      if (useProjects.getState().activeTaskId !== ${JSON.stringify(onTask.taskId)}) {
         useProjects.getState().selectTask(${JSON.stringify(onTask.projectId)}, ${JSON.stringify(onTask.taskId)});
         await wait(1500);
       }
     `);
-    await run(restoreLayout);
     await run(`
       for (const [k, v] of Object.entries(${JSON.stringify(stored)})) {
         if (v === null) localStorage.removeItem(k);
@@ -175,6 +198,7 @@ export async function railChecks({ send, inPage, check }) {
       const end = width(id);
       return { panel: true, open, shutHolds, shut, openHolds, back, dragShut, dragOpen, end };
     `);
+    if (rail.id === 'list') await closeFile();
     const said = JSON.stringify(seen);
     if (!check(seen.panel, `rails (${rail.name}): its panel is there (${said})`)) return;
     check(
@@ -226,8 +250,8 @@ export async function railChecks({ send, inPage, check }) {
       }
       return { narrowBefore, narrowAfter: storedNarrow(), sidebar: [...sidebar], changes: [...changes] };
     `);
-    await run(restoreLayout);
-    // The restore closed the editor: back at the narrow width.
+    await closeFile();
+    // Back at the narrow width.
     const after = await run(`return {
       sidebar: width('sidebar'),
       changes: width('changes'),
@@ -317,6 +341,8 @@ export async function railChecks({ send, inPage, check }) {
       const { selectActiveTask, useEditors, useProjects, useSettings } = window.__dashSmoke;
       const task = selectActiveTask(useProjects.getState());
       const { activeProjectId } = useProjects.getState();
+      // The expand's own fold of the left sidebar is over before the watch starts.
+      await wait(1500);
       // Every \`sidebarCollapsed\` the panel's own collapse and expand reactions
       // set while navigating: a navigation sets none.
       const reacted = [];
@@ -335,7 +361,6 @@ export async function railChecks({ send, inPage, check }) {
       };
       const toOverview = () => useProjects.getState().setActiveTask(null);
       const toTask = () => useProjects.getState().selectTask(activeProjectId, task.id);
-      await wait(1500);
       const lent = railed('sidebar');
       const lentOverview = await frames(toOverview);
       useEditors.getState().hide(task.path);
@@ -353,6 +378,9 @@ export async function railChecks({ send, inPage, check }) {
       unsubscribe();
       return { lent, lentOverview, lentTask, lentChanges, openedOverview, openedTask, openedChanges, lentReacted, openedReacted: reacted, toggleReacted };
     `);
+    // Hidden on the overview, the editor is open still; the left sidebar is
+    // open again by the check's own ⌘B.
+    await closeFile();
     const said = JSON.stringify(seen);
     const railedAll = (ws) => ws.length > 0 && ws.every((w) => Math.abs(w - 56) <= 1);
     const openAll = (ws) => ws.length > 0 && ws.every((w) => w > 56 + 100);
@@ -377,18 +405,3 @@ export async function railChecks({ send, inPage, check }) {
     );
   }
 }
-
-/** In the page: the file tree unfolded, the editor closed as Esc closes it
- *  (the walk may leave it expanded on a folder's tab, which has no Monaco to
- *  press Esc in), and the task sidebar and the left sidebar off their rails. */
-const restoreLayout = `
-  const { layout, selectActiveTask, useListFold, useProjects } = window.__dashSmoke;
-  useListFold.getState().setListFolded(false);
-  const cwd = selectActiveTask(useProjects.getState())?.path;
-  if (cwd) layout.actions.closeEditor(cwd);
-  await wait(1500);
-  if (railed('changes')) layout.actions.showInspectorNarrow({ terminal: false });
-  await wait(1500);
-  if (railed('sidebar')) layout.actions.toggleSidebar();
-  await wait(1500);
-`;
