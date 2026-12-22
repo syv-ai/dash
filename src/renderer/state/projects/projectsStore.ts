@@ -612,8 +612,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       // reload may land after the selection below, and the new task must be
       // in the list before it is selected.
       await get().loadTasks(targetProjectId);
-      get().setActiveProject(targetProjectId);
-      get().setActiveTask(created.id);
+      get().selectTask(targetProjectId, created.id);
 
       for (const listener of createdListeners) listener(created);
       return true;
