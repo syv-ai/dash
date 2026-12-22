@@ -872,14 +872,17 @@ class ActivityMonitorImpl {
     left: OpenPrompt[],
     next: ToolActivity | null = null,
   ): void {
+    if (this.waitOn(a, left)) this.emitAll();
+    else this.endWait(a, next);
+  }
+
+  /** The wait goes on with `left`, labelled with the last one; false when none is left. */
+  private waitOn(a: PtyActivity, left: OpenPrompt[]): boolean {
     a.prompts = left;
     const last = left[left.length - 1];
-    if (!last) {
-      this.endWait(a, next);
-      return;
-    }
+    if (!last) return false;
     a.tool = last.tool;
-    this.emitAll();
+    return true;
   }
 
   /** The turn runs (setBusy's effect); true when the state changed. */
@@ -925,17 +928,21 @@ class ActivityMonitorImpl {
   }
 
   /** The main turn ended on an interrupt. Background subagents run on (live:
-   *  neither Esc nor Ctrl+C mid-turn stops them), so they keep the task busy. */
+   *  neither Esc nor Ctrl+C mid-turn stops them), so they keep the task busy,
+   *  and a prompt of theirs stays up and keeps it waiting (live, 2.1.354). */
   private endTurnOnInterrupt(a: PtyActivity, byUser: boolean): void {
     a.mainTurn = false;
     a.lastHookTime = Date.now();
     a.waitUnheard = false;
     this.cancelSettle(a);
-    a.state = a.subagents.size > 0 ? 'busy' : 'idle';
-    a.tool = null;
     a.compacting = false;
-    a.detail = null;
     a.interrupted = byUser;
+    const left = heldByPrompts(a) ? a.prompts.filter((p) => promptAgent(p) !== undefined) : [];
+    if (!this.waitOn(a, left)) {
+      a.state = a.subagents.size > 0 ? 'busy' : 'idle';
+      a.tool = null;
+      a.detail = null;
+    }
     this.emitAll();
   }
 

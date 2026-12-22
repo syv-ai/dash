@@ -827,6 +827,38 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     expect(info().state).toBe('busy');
   });
 
+  // 2.1.354: the subagent's prompt, queued behind the main turn's, shows once
+  // that one is denied and stays up; no hook says so.
+  describe("the main turn's prompt denied with a subagent's behind it", () => {
+    const subTouch = {
+      toolName: 'Bash',
+      toolInput: { command: 'touch from-subagent.txt' },
+      agentId: 'a1',
+    };
+
+    beforeEach(() => {
+      prompt(touch);
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+    });
+
+    it.each([
+      ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true })],
+      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+    ])("%s leaves the task waiting on the subagent's, whose end lifts it", (_, deny) => {
+      deny();
+      expect(info()).toMatchObject({
+        state: 'waiting',
+        tool: { input: subTouch.toolInput.command },
+      });
+      activityMonitor.setToolEnd('t1', subTouch);
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
+    });
+  });
+
   // A Claude Code without PostToolBatch couldn't report a deny with feedback.
   describe('on a session whose hooks do not report the answer', () => {
     it("a parallel call's start lifts the wait, as before", () => {
