@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcRow } from '../processTree';
 import { buildSystemReport, sumMemory, withLeftRunning } from '../systemReport';
+import { processOwnership } from '../taskOwnership';
+import { RESTART_SESSION_PIDS, restartTree } from './helpers/restartTree';
 
 // 100 Dash ── 101 renderer
 // 200 session a ── 201 zsh ── 202 dev app
@@ -26,10 +28,16 @@ const sessions = [
   { taskId: 'a', name: 'Heavy', pid: 200 },
 ];
 
+/** What each session and Dash hold of `listing`. */
+const ownershipOf = (listing: ProcRow[]) =>
+  processOwnership(listing, { sessionPids: new Set(sessions.map((s) => s.pid)), dashPid: 100 });
+
 function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
-  const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: true };
+  const ownership = ownershipOf(listing);
+  const held = { bytesByPid: bytes, sessions, ownership, flagsProcesses: true };
   return buildSystemReport({
     ...held,
+    rows: listing,
     ...sumMemory({ ...held, dashPids: [100, 101] }),
     at: 5_000,
     metric: 'footprint',
@@ -123,7 +131,13 @@ describe('a process left running', () => {
   });
 
   it("is on its task in the icon's snapshot, and nothing else is", () => {
-    const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: true };
+    const held = {
+      rows: listing,
+      bytesByPid: bytes,
+      sessions,
+      ownership: ownershipOf(listing),
+      flagsProcesses: true,
+    };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     const got = withLeftRunning(tasks, held);
     expect(got.map((t) => [t.taskId, t.leftRunning.map((p) => p.pid)])).toEqual([
@@ -133,7 +147,13 @@ describe('a process left running', () => {
   });
 
   it('is nothing while the metric may be a stray one', () => {
-    const held = { rows: listing, bytesByPid: bytes, sessions, flagsProcesses: false };
+    const held = {
+      rows: listing,
+      bytesByPid: bytes,
+      sessions,
+      ownership: ownershipOf(listing),
+      flagsProcesses: false,
+    };
     const { tasks } = sumMemory({ ...held, dashPids: [] });
     expect(withLeftRunning(tasks, held).flatMap((t) => t.leftRunning)).toEqual([]);
   });
@@ -141,5 +161,98 @@ describe('a process left running', () => {
   it("is nothing under a session whose pid is another program's by now", () => {
     const taken = listing.map((r) => (r.pid === 200 ? { ...r, command: 'vim' } : r));
     expect(report(taken, 1_000, bytes).tasks[0]!.processes).toEqual([]);
+  });
+});
+
+describe("after Claude Code's supervisor came to hang under a task", () => {
+  const tree: ProcRow[] = restartTree.map((r) => ({ ...r, rssKb: 0, elapsedSec: 60 }));
+  /** Every process holds as many bytes as its pid. */
+  const byPid = new Map(tree.map((r) => [r.pid, r.pid]));
+  const total = (...pids: number[]) => pids.reduce((sum, pid) => sum + pid, 0);
+  const tasks = [
+    { taskId: 'a', name: 'A', pid: 200 },
+    { taskId: 'b', name: 'B', pid: 232 },
+  ];
+  const held = (rows = tree) => ({
+    bytesByPid: byPid,
+    sessions: tasks,
+    ownership: processOwnership(rows, { sessionPids: RESTART_SESSION_PIDS, dashPid: 100 }),
+    dashPids: [100, 101],
+  });
+  const aHolds = total(200, 210, 211, 212, 213, 220, 260);
+
+  it('gives each task its own memory only, and counts nobody else’s session', () => {
+    expect(sumMemory(held())).toEqual({
+      totalBytes: aHolds + total(232, 233) + total(100, 101, 110),
+      tasks: [
+        { taskId: 'a', name: 'A', bytes: aHolds },
+        { taskId: 'b', name: 'B', bytes: total(232, 233) },
+      ],
+    });
+  });
+
+  it("lists what the task started, with none of the supervisor's", () => {
+    const report = buildSystemReport({
+      ...held(),
+      ...sumMemory(held()),
+      flagsProcesses: true,
+      rows: tree,
+      at: 0,
+      metric: 'rss',
+      machine: null,
+      pressure: null,
+      thresholdBytes: 1,
+      cpu: { cores: 1, load: [0, 0, 0] },
+    });
+    expect(report.tasks.map((t) => [t.taskId, t.processes])).toMatchObject([
+      [
+        'a',
+        [
+          { pid: 210, memoryBytes: total(210, 211, 212, 213, 220), processCount: 5 },
+          { pid: 260, memoryBytes: 260, processCount: 1 },
+        ],
+      ],
+      ['b', [{ pid: 233 }]],
+    ]);
+  });
+
+  it('leaves it out of Dash too, when it hangs under one of its own attach clients', () => {
+    const moved = tree.map((r) => (r.pid === 230 ? { ...r, ppid: 110 } : r));
+    expect(sumMemory(held(moved)).totalBytes).toBe(aHolds + total(232, 233) + total(100, 101, 110));
+  });
+});
+
+describe('sumMemory', () => {
+  const byPid = new Map([
+    [100, 100],
+    [101, 50],
+    [110, 5],
+    [200, 7],
+    [201, 3],
+  ]);
+  const listing = (sessionParent: number, dashParent = 1): ProcRow[] => [
+    { pid: 100, ppid: dashParent, rssKb: 0 },
+    { pid: 101, ppid: 100, rssKb: 0 },
+    { pid: 110, ppid: 101, rssKb: 0 },
+    { pid: 200, ppid: sessionParent, rssKb: 0, command: 'claude' },
+    { pid: 201, ppid: 200, rssKb: 0 },
+  ];
+  const sum = (rows: ProcRow[]) =>
+    sumMemory({
+      bytesByPid: byPid,
+      sessions: [{ taskId: 'a', name: 'A', pid: 200 }],
+      ownership: processOwnership(rows, { sessionPids: new Set([200]), dashPid: 100 }),
+      dashPids: [100, 101, 100],
+    });
+
+  it.each([
+    ['beside Dash', listing(1), 10],
+    ['under Dash, still as its task', listing(110), 10],
+    ['above the Dash that measures, which it runs', listing(1, 201), 165],
+    ['without ps, by its own process alone', [], 7],
+  ])('counts each process once, a session %s', (_where, rows, taskBytes) => {
+    const got = sum(rows);
+    expect(got.tasks).toEqual([{ taskId: 'a', name: 'A', bytes: taskBytes }]);
+    expect(got.totalBytes).toBe(rows.length > 0 ? 165 : 157);
   });
 });
