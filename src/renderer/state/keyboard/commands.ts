@@ -61,7 +61,8 @@ export const commands = {
    * Calls `listener` whenever a list registers or is torn down, and when the
    * views on screen answer other commands than before. A command's own
    * `enabled` and the focused pane's answers are read at the key: nothing
-   * tells of those.
+   * tells of those. An answer read live (a getter, as `list.search`'s, which
+   * reads whether its input is mounted) is only noticed at the next render.
    */
   subscribe(listener: () => void): Teardown {
     return useRegistry.subscribe(listener);
