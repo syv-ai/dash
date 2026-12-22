@@ -1,0 +1,9 @@
+# Orchestrated rounds
+
+How a round runs when one lead session hands issues to builder and reviewer agents and ends in reviewed PRs. `docs/review-standards.md` says what a review checks; this says how the round around it is run.
+
+- **One branch and PR per provisional decision.** A fix that carries several decisions the owner may drop one by one gets a stacked branch and PR per decision from the start, each reviewed and verified on its own, the one likeliest to be dropped on top. Commits on one branch can't be dropped apart once a fix round has touched them all.
+- **The merge of what is open is verified during the round.** PRs that each pass can fail together with no merge conflict (a new test against a module another PR removes, an import another PR's lint rule forbids). After every few PRs, the lead merges the open ones in a throwaway worktree (`git worktree add`) and runs `pnpm verify` there, not only at the end.
+- **Removals and new rules land first.** A PR that removes or renames a module, or adds a lint rule, merges before the others, or the round's merge order says where it goes. PRs still open then take in the new main and are verified again before they merge.
+- **A builder or reviewer waits on its command, never on a sleep.** A long command (verify, a smoke run) runs as the harness's background task and the agent goes on at its completion notice. A `sleep` beside it outlives the work and wakes the lead after the report, for nothing.
+- **A live probe's first case is the default configuration.** A brief for a probe of another program (Claude Code's hooks, a forge's API) lists the default configuration first (for Claude Code: nothing allow-listed, the default permission mode); variations follow. A probe that starts from a tuned setup never sees the case most users are in.
