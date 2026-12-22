@@ -98,7 +98,6 @@ export function App() {
         groupRef={refs.shellGroup}
         storage={storage.byName}
         panelIds={activeTaskId ? SHELL_PANELS_TASK : SHELL_PANELS}
-        onLayoutChanged={actions.shellLayoutChanged}
       >
         <ResizablePanel
           id="sidebar"

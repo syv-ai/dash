@@ -717,12 +717,6 @@ export function createLayout() {
      *  seen. */
     editorShown: () => get().expanded && inspector?.isCollapsed() === false,
 
-    /** The shell's layout changed; by the person's hand only when they dragged
-     *  a handle or moved it by keyboard. */
-    shellLayoutChanged(_layout: unknown, { isUserInteraction }: { isUserInteraction: boolean }) {
-      if (isUserInteraction) fitter.dragged();
-    },
-
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
       fitter.collapsed('left');
@@ -889,6 +883,9 @@ export function createLayout() {
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
       add(fitter.start());
+      // The wait can end without the task (deleted): no task sidebar mounts to
+      // ask for the fit that settles what was given back for now.
+      add(onSelect(useProjects, awaitsTask, (awaits) => !awaits && fitter.schedule()));
       add(() => {
         cancelExpandPlan();
         motion.stop();

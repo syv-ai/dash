@@ -377,26 +377,54 @@ describe('a window narrowed', () => {
       expect(left.collapsed).toBe(false);
     });
 
-    it('leaves on its rail an app sidebar the person drags shut meanwhile', async () => {
+    it('gives back an app sidebar the library shut as the window narrowed meanwhile', async () => {
       await relaunch();
       await vi.advanceTimersByTimeAsync(200);
-      left.collapsed = true;
+      (window as { innerWidth: number }).innerWidth = 400;
+      for (const fn of resizeListeners) fn();
+      // The library's own clamp, in its ResizeObserver, before the fit.
+      left.collapse();
       layout.actions.sidebarCollapsed();
-      // Held there past the fit its collapse asks for, then let go.
+      await vi.advanceTimersByTimeAsync(40);
+      await resizeWindow(GROUP_PX);
+      expect(left.collapsed).toBe(false);
+    });
+
+    /** The person shuts the app sidebar, by its handle: its panel reports the collapse, and only that. */
+    const shutByHandle = () => {
+      left.collapse();
+      layout.actions.sidebarCollapsed();
+    };
+
+    it('leaves on its rail an app sidebar the person shuts by its handle meanwhile', async () => {
+      await relaunch();
+      await vi.advanceTimersByTimeAsync(200);
+      shutByHandle();
+      // Past the fit its collapse asks for: nothing opens it under the pointer.
       await settle();
       expect(left.collapsed).toBe(true);
-      layout.actions.shellLayoutChanged({}, { isUserInteraction: true });
       await landTask();
       expect(railed()).toEqual([true, false]);
     });
 
-    it('gives the app sidebar back when the list lands without the task, long after the launch', async () => {
+    it('leaves it on its rail when the list lands while they still hold the handle', async () => {
+      await relaunch();
+      await vi.advanceTimersByTimeAsync(200);
+      shutByHandle();
+      await landTask();
+      expect(railed()).toEqual([true, false]);
+    });
+
+    it('gives it back when the list lands without the task, then leaves it where the person puts it', async () => {
       await relaunch({ leftRailed: true });
       await settle();
       // Every project's tasks are in and it is in none: deselected.
       useProjects.setState({ tasksByProject: { p1: [] }, activeTaskId: null });
       await settle();
       expect(left.collapsed).toBe(false);
+      shutByHandle();
+      await settle();
+      expect(left.collapsed).toBe(true);
     });
   });
 

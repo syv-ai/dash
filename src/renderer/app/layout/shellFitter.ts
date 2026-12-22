@@ -61,7 +61,7 @@ export interface ShellFitterDeps {
  *
  * While the shell awaits its task, an app sidebar the width took is given back
  * only for now: the note stays, as the task's own set may come with it on its
- * rail, until a fit after the wait or the person's own move settles it.
+ * rail, until a fit after the wait settles it or the person shuts the sidebar.
  */
 export function createShellFitter(deps: ShellFitterDeps) {
   let taken: Taken = NOTHING_TAKEN;
@@ -164,9 +164,14 @@ export function createShellFitter(deps: ShellFitterDeps) {
         cancelAnimationFrame(frame);
       };
     },
-    /** A sidebar went to its rail: the width's doing if a resize is pending. */
+    /** A sidebar went to its rail: the width's doing if a resize is pending.
+     *  With none, an app sidebar given back for now is shut by the person:
+     *  until the task's own set mounts, nothing else shuts it. */
     collapsed(side: Side) {
-      if (!resized) return;
+      if (!resized) {
+        if (side === 'left' && leftGivenForNow && deps.awaitsTask()) release('left');
+        return;
+      }
       if (side === 'left') leftGivenForNow = false;
       keep({ ...taken, [side]: true });
     },
@@ -174,12 +179,6 @@ export function createShellFitter(deps: ShellFitterDeps) {
     /** The app sidebar's panel opened: released, unless a fit opened it for now. */
     leftOpened() {
       if (!leftGivenForNow) release('left');
-    },
-    /** The person dragged a handle of the shell. One given back for now is
-     *  theirs from then on, shut or open: awaiting its task, the shell has
-     *  no handle but the app sidebar's. */
-    dragged() {
-      if (leftGivenForNow) release('left');
     },
   };
 }
