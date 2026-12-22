@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
 
 // Re-detection on the real SQLite schema (in memory), so a test sees what the
 // row keeps; git's answers are the test's, as is the moment they arrive.
 let raw: Database.Database;
-let db: ReturnType<typeof drizzle>;
-vi.mock('@main/db/client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
+vi.mock('@main/db/appDatabase', () => ({ openAppDatabase: () => raw }));
 
 const m = vi.hoisted(() => ({
   hasGit: vi.fn((_dir: string) => true),
@@ -20,7 +18,7 @@ vi.mock('@main/services/git', async (importOriginal) => ({
 }));
 vi.mock('../projectEvents', () => ({ broadcastProjectChanged: m.broadcast }));
 
-import { databaseService, runMigrations } from '@main/db';
+import { databaseService } from '@main/db';
 import { redetectProjectGitAt } from '../projectGit';
 
 /** `detectRepo`'s answer, given when the test says. */
@@ -40,8 +38,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
   raw = new Database(':memory:');
-  db = drizzle(raw);
-  runMigrations({ hasGit: () => false });
+  databaseService.close();
   databaseService.initialize({
     hasGit: () => false,
     watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
