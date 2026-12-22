@@ -6,6 +6,8 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrProvider, PrReview } from '@shared/pr';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../reviewSession';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },

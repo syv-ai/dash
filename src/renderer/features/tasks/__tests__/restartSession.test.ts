@@ -6,6 +6,8 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { ActivityState } from '@shared/activity';
 import type { Task } from '@shared/types';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../sessionCommands';
 
 /*
  * "Restart session" as the palette runs it (`task.restartSession`) and the

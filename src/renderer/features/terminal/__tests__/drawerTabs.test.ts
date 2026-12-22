@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Tab } from '@shared/drawerTabs';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../drawerTabs';
 
 /*
  * A task's drawer tabs as the store holds them: what loads, what refetches,

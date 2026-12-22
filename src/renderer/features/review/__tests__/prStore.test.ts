@@ -6,6 +6,8 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrDetails, PrReview, PullRequestInfo, RelevantPr } from '@shared/pr';
 import type { Project, Task } from '@shared/types';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../prStore';
 
 // The projects store pulls in renderer-only modules; stub them as gitStore.test does.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({

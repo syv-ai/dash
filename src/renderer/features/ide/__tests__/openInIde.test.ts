@@ -5,6 +5,8 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { runInit } from '@renderer/platform';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../openInIde';
 
 afterEach(() => resetWindow());
 

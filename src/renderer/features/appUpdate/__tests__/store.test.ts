@@ -5,6 +5,8 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '@renderer/features/appUpdate';
 
 /* The updater's state from main, and the check and install actions. */
 

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreModule } from '../../platform';
 import { createMemoryStorage } from '../../platform';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../boot';
 
 // What the stores behind the boot order import that Node cannot load (xterm, Monaco, sonner, audio).
 vi.mock('@renderer/features/editor/models', () => ({

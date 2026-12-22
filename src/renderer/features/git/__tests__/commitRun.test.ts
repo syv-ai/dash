@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { CommitStreamEvent } from '@shared/git';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../commitRun';
 
 /* One commit at a time per checkout, its hooks streamed in over main's commit events. */
 

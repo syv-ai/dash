@@ -5,6 +5,8 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { DiffComment, LineComment } from '@shared/diffComments';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../module';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },

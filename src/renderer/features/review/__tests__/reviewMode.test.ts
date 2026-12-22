@@ -4,6 +4,8 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../reviewMode';
 
 const gh = (number: number) => ({ provider: 'github' as const, number });
 

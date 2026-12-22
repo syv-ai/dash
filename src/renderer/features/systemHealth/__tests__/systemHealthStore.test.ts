@@ -5,6 +5,8 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
+// Transforms the graph at collection, which no test's timeout bounds.
+import '../systemHealthStore';
 
 /*
  * The health popover's data: the timeline (main's record, then each
