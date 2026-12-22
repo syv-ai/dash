@@ -107,6 +107,10 @@ export function listOpening({
   return { pct: Math.min(mostPct, Math.max(openPct, leastPct)), fits: leastPct <= mostPct };
 }
 
+function storeListWidth(mode: ListMode, pct: number): void {
+  writeStored(mode === 'review' ? { reviewList: pct } : { list: pct });
+}
+
 /** The list column's panel as the store reads it (`PanelImperativeHandle`). */
 export interface ListPanel {
   isCollapsed(): boolean;
@@ -119,7 +123,12 @@ export function saveListWidth(mode: ListMode, panel: ListPanel): void {
   if (panel.isCollapsed()) return;
   const pct = panel.getSize().asPercentage;
   if (!valid(pct)) return;
-  writeStored(mode === 'review' ? { reviewList: pct } : { list: pct });
+  storeListWidth(mode, pct);
+}
+
+/** Remember the mode's default as its list column width. */
+export function resetListWidth(mode: ListMode): void {
+  storeListWidth(mode, LIST_DEFAULTS[mode]);
 }
 
 /**

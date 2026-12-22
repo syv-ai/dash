@@ -77,6 +77,9 @@ const { useListColumnWidth } = await import('../useListColumnWidth');
 type Mode = 'normal' | 'review';
 
 let storage: Map<string, string>;
+const stored = () => JSON.parse(storage.get('dash:inspector-widths')!);
+/** What waits on the window for the pointer to let go. */
+let onPointerUp: (() => void)[];
 /** The layout store's planned share, as `ActiveTaskInspector` reads it. */
 let planned: number | undefined;
 const release = () => {
@@ -130,9 +133,12 @@ async function splitColumn(mode: Mode = 'normal', collapsed = false) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  onPointerUp = [];
   storage = new Map([['dash:inspector-widths', JSON.stringify({ list: 40, reviewList: 55 })]]);
   vi.stubGlobal('window', {
-    addEventListener: () => {},
+    addEventListener: (type: string, run: () => void) => {
+      if (type === 'pointerup') onPointerUp.push(run);
+    },
     removeEventListener: () => {},
     localStorage: {
       getItem: (k: string) => storage.get(k) ?? null,
@@ -196,6 +202,40 @@ describe('a column on its rail', () => {
     column.panel.ref.current.isCollapsed = () => false;
     column.panel.ref.current.resize('50%');
     column.rendered().onLayoutChanged({ main: 50, list: 50 });
-    expect(JSON.parse(storage.get('dash:inspector-widths')!).list).toBe(40);
+    expect(stored().list).toBe(30);
+  });
+
+  it('opens at the width it folded from, in the mode it folded in only', async () => {
+    const column = await splitColumn('normal');
+    column.rendered().onFold(42);
+    expect(column.rendered().openPct()).toBe(42);
+    await column.enter('review');
+    expect(column.rendered().openPct()).toBe(55);
+    column.rendered().onFold(48);
+    await column.enter('normal');
+    expect(column.rendered().openPct()).toBe(40);
+  });
+});
+
+describe('the divider', () => {
+  it("a reset is kept as the mode's default where the split gives the column more", async () => {
+    const column = await splitColumn('review');
+    const panel = column.panel.ref.current;
+    // Too tight for the default: the panel takes its least, and says so.
+    panel.resize = () => {
+      column.panel.resizes.push('60%');
+      column.rendered().onLayoutChanged({ main: 40, list: 60 });
+    };
+    column.rendered().reset();
+    expect(stored().reviewList).toBe(45);
+  });
+
+  it('is pressed until the pointer lets go, past the first change under it', async () => {
+    const column = await splitColumn();
+    column.rendered().press();
+    column.rendered().onLayoutChanged({ main: 60, list: 40 });
+    expect(column.rendered().pressed()).toBe(true);
+    for (const run of onPointerUp) run();
+    expect(column.rendered().pressed()).toBe(false);
   });
 });

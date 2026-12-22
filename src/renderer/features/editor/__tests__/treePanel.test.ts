@@ -15,16 +15,21 @@ const RAIL = 40;
 const MOUNTED = { mount: true };
 const MOVED = { mount: false };
 
-/** How the column opens, as its host says: at 36 % unless it folded from
+/** How the column opens, as its host says: at 36 % until it folds from
  *  another width, in a split with room for it. */
+let openPct = 36;
 let fits = true;
+/** The person holds the divider. */
+let pressed = false;
 function treePanel(folded: boolean) {
   const panelRef: { current: PanelImperativeHandle | null } = { current: null };
   const tree = createTreePanel(
     {
       panelRef,
       collapsedSize: RAIL,
-      opening: (_, foldedFromPct) => ({ pct: foldedFromPct ?? 36, fits }),
+      opening: () => ({ pct: openPct, fits }),
+      onFold: (fromPct) => void (openPct = fromPct),
+      pressed: () => pressed,
     },
     folded,
   );
@@ -51,7 +56,9 @@ function fakePanel(collapsed = false) {
 }
 
 beforeEach(() => {
+  openPct = 36;
   fits = true;
+  pressed = false;
   vi.useFakeTimers();
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), localStorage: undefined });
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
@@ -336,6 +343,34 @@ describe('the remembered fold', () => {
     split.settled(DRAGGED);
     await Promise.resolve();
     expect(split.panel().collapsed).toBe(false);
+    split.stop();
+  });
+
+  it.each([
+    { held: true, folded: false },
+    { held: false, folded: true },
+  ])(
+    'a settle nobody is said to have made opens a folded column: divider held $held, folded $folded',
+    async ({ held, folded }) => {
+      useListFold.getState().setListFolded(true);
+      const split = mounted(true);
+      pressed = held;
+      split.panel().collapsed = false;
+      split.report();
+      split.settled(FITTED);
+      await Promise.resolve();
+      expect(split.panel().collapsed).toBe(folded);
+      expect(fold()).toEqual({ listFolded: folded, listRailed: folded });
+      split.stop();
+    },
+  );
+
+  it('a press that moves nothing makes no fold of a squeeze from before it', () => {
+    const split = mounted();
+    split.squeeze(true);
+    pressed = true;
+    split.settled(FITTED);
+    expect(fold()).toEqual({ listFolded: false, listRailed: true });
     split.stop();
   });
 

@@ -323,9 +323,11 @@ export function RightInspector({
   } = useTreePanel({
     panelRef: listPanelRef,
     collapsedSize: RAIL_PX,
-    opening: (groupPx, foldedFromPct) =>
+    onFold: listColumn.onFold,
+    pressed: listColumn.pressed,
+    opening: (groupPx) =>
       listOpening({
-        openPct: foldedFromPct ?? listColumn.openPct(),
+        openPct: listColumn.openPct(),
         leastPx: listLeastPx,
         mostPct: listMostPct,
         groupPx,
@@ -718,7 +720,7 @@ export function RightInspector({
                 {/* A press (a drag, the double click that resets) or a key on
                     it makes the width that follows the user's. */}
                 <ResizableHandle
-                  onPointerDown={listColumn.gesture}
+                  onPointerDown={listColumn.press}
                   onKeyDown={listColumn.gesture}
                   // Back to the mode's default, open, kept as the user's choice.
                   onDoubleClick={() => {

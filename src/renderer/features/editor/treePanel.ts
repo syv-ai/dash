@@ -22,10 +22,11 @@ import { useListFold } from './listFoldStore';
  * following the flag while mounted (`treePanelFollows`); every timer it
  * starts stops with it.
  *
- * Only the person's drag of the divider writes the fold from here (`settled`).
+ * Only the person's move of the divider writes the fold from here (`settled`).
  * The panel's own reports say where it rests, not who moved it there: a
  * squeeze by the shell's motion and a mount cross the rail too. A fold asked
- * for holds: a column the split opens under it folds again.
+ * for holds: a column the split opens under it folds again, except under the
+ * person's press on the divider, which is theirs until it ends.
  */
 
 /** How the column opens in the split as it is now. */
@@ -43,9 +44,12 @@ interface TreePanelHost {
   collapsedSize: number;
   /** How the column opens in a split `groupPx` wide, by the widths Dash knows:
    *  the library has none for a panel it mounted on its rail or snapped
-   *  there, and its `expand()` then opens at the least. `foldedFromPct`: the
-   *  share it had when the flag folded it in this split, null if it didn't. */
-  opening(groupPx: number, foldedFromPct: number | null): TreeOpening;
+   *  there, and its `expand()` then opens at the least. */
+  opening(groupPx: number): TreeOpening;
+  /** The flag folds the column from this share (%) of the split. */
+  onFold(fromPct: number): void;
+  /** The person holds the divider. */
+  pressed(): boolean;
 }
 
 export interface TreePanelShown {
@@ -63,7 +67,8 @@ export interface TreePanel {
   /** The panel crossed to (`folded`) or from its rail, or mounted there. */
   cross(folded: boolean, report: PanelReport): void;
   /** The split's layout settled (the group's `onLayoutChanged`): after a drag
-   *  or a key on the divider, a fold or unfold it made is the person's. */
+   *  or a key on the divider, or under a press still held on it, a fold or
+   *  unfold it made is the person's. */
   settled(change: { isUserInteraction: boolean }): void;
   resized(size: { inPixels: number; asPercentage: number }): void;
   /** Ease the panel to the flag as it changes, until the returned stop. */
@@ -76,7 +81,7 @@ let nextId = 0;
 
 /** A tree panel in its host, starting folded or not. */
 export function createTreePanel(
-  { panelRef, collapsedSize, opening }: TreePanelHost,
+  { panelRef, collapsedSize, opening, onFold, pressed }: TreePanelHost,
   folded: boolean,
 ): TreePanel {
   const shown = createSignal<TreePanelShown>({ animate: false, held: null, folded });
@@ -90,8 +95,9 @@ export function createTreePanel(
   };
   // The open width (px) and the split's (px), as the panel last reported them.
   const extent = { openPx: 0, groupPx: 0 };
-  // The share (%) the column had as the flag folded it, to open at again.
-  let foldedFromPct: number | null = null;
+  // On its rail as the split last settled: what a settle crossed from. A
+  // crossing is reported (`cross`) before a drag settles, so not `shown.folded`.
+  let settledFolded = folded;
   let stopEase: Unsubscribe = () => {};
   let stopHold: Unsubscribe = () => {};
   let following = false;
@@ -111,7 +117,7 @@ export function createTreePanel(
   /** How a panel on its rail opens; the split's width is by its layout, as
    *  the panel reports no size while the rail's stays the same. */
   const openingOf = (panel: PanelImperativeHandle): TreeOpening =>
-    opening((collapsedSize * 100) / panel.getSize().asPercentage, foldedFromPct);
+    opening((collapsedSize * 100) / panel.getSize().asPercentage);
 
   /** Ease the panel to `collapsed`, if it isn't there already. */
   const drive = (collapsed: boolean) => {
@@ -130,12 +136,9 @@ export function createTreePanel(
       // Unmounted since, with its split.
       if (panelRef.current !== panel) return;
       if (collapsed) {
-        foldedFromPct = panel.getSize().asPercentage;
+        onFold(panel.getSize().asPercentage);
         panel.collapse();
-      } else {
-        panel.resize(`${openingOf(panel).pct}%`);
-        foldedFromPct = null;
-      }
+      } else panel.resize(`${openingOf(panel).pct}%`);
       // A split too narrow for the column leaves it on its rail.
       noteRail();
     });
@@ -154,7 +157,6 @@ export function createTreePanel(
     const panel = panelRef.current;
     stopEase();
     patch({ animate: false });
-    foldedFromPct = null;
     if (listFolded) panel?.collapse();
     else if (panel?.isCollapsed()) {
       const { pct, fits } = openingOf(panel);
@@ -206,10 +208,13 @@ export function createTreePanel(
     settled({ isUserInteraction }) {
       const panel = panelRef.current;
       if (!panel) return;
-      if (isUserInteraction) {
-        foldedFromPct = null;
-        useListFold.getState().setListFolded(panel.isCollapsed());
-      } else holdFold();
+      const now = panel.isCollapsed();
+      const crossed = now !== settledFolded;
+      settledFolded = now;
+      // The column showing can change its panel's least width, and the library
+      // then drops the drag that showed it and settles as if nobody had moved it.
+      if (isUserInteraction || (pressed() && crossed)) useListFold.getState().setListFolded(now);
+      else if (!pressed()) holdFold();
     },
     resized(size) {
       if (size.asPercentage > 0) extent.groupPx = (size.inPixels * 100) / size.asPercentage;
@@ -255,14 +260,21 @@ export const treePanelFollows = createWatch<TreePanel>({
  *  and kept in step with the remembered fold. `held`: its content's hold
  *  while it crosses to or from the rail (`ui/HeldFrame`). `onSettled`: for the
  *  split's `onLayoutChanged`. */
-export function useTreePanel({ panelRef, collapsedSize, opening }: TreePanelHost) {
-  const latestOpening = useRef(opening);
-  latestOpening.current = opening;
+export function useTreePanel(host: TreePanelHost) {
+  const { panelRef, collapsedSize } = host;
+  const latest = useRef(host);
+  latest.current = host;
   // At mount the panel takes the flag without easing; after, the flag eases
   // it there, while mounted.
   const [tree] = useState(() =>
     createTreePanel(
-      { panelRef, collapsedSize, opening: (...at) => latestOpening.current(...at) },
+      {
+        panelRef,
+        collapsedSize,
+        opening: (groupPx) => latest.current.opening(groupPx),
+        onFold: (fromPct) => latest.current.onFold(fromPct),
+        pressed: () => latest.current.pressed(),
+      },
       useListFold.getState().listFolded,
     ),
   );

@@ -1,7 +1,13 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { clock, type Unsubscribe } from '@renderer/platform';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
-import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
+import {
+  LIST_DEFAULTS,
+  loadListWidth,
+  resetListWidth,
+  saveListWidth,
+  type ListMode,
+} from './inspectorWidths';
 
 /** How long a layout change stays the user's once the pointer or key lets go,
  *  in ms: the library reports the last one a little after. */
@@ -45,13 +51,25 @@ export function useListColumnWidth({
       window.addEventListener('keyup', end, { once: true, capture: true });
     };
   }, []);
+  // The pointer is down on the divider. Apart from the claim above, which the
+  // first change takes and which outlasts the pointer: a close of the editor
+  // just after a press still squeezes the column, and that is nobody's fold.
+  const pressed = useRef(false);
+  const press = () => {
+    gesture();
+    pressed.current = true;
+    const release = () => (pressed.current = false);
+    window.addEventListener('pointerup', release, { once: true, capture: true });
+  };
 
+  // The width (%) the column has while open: as it split, then the person's,
+  // or the one the flag folded it from. The mode's: a change of mode takes
+  // the other's own.
+  const openPct = useRef(LIST_DEFAULTS[mode]);
   // Mid-motion it splits as wide as the narrow column was, or (going narrow)
   // where it was, so it doesn't move. Kept while split (`splitAt`): the library
   // re-sizes a panel whose default changes, so the motion's end must not hand
   // it another. The motion's width arrives with the render that splits and wins.
-  // The width (%) the column has while open: as it split, then the person's.
-  const openPct = useRef(LIST_DEFAULTS[mode]);
   const plannedPctRef = useRef(plannedPct);
   plannedPctRef.current = plannedPct;
   // Read in the column's frame, not a dependency of its callback: a caller's
@@ -67,13 +85,14 @@ export function useListColumnWidth({
   // As it splits, and as the mode changes while split, the column takes that
   // width: the callback is the mode's, so React hands the element over again
   // on each. The group registers its panels after this commit, so the resize
-  // waits a frame; a column folded to its rail keeps the width it unfolds to.
+  // waits a frame. A column on its rail stays there, and opens at that width.
   const frame = useRef(0);
   const columnRef = useCallback(
     (element: HTMLDivElement | null) => {
       cancelAnimationFrame(frame.current);
       if (!element) return;
       dragged.current = false;
+      pressed.current = false;
       openPct.current = plannedPctRef.current ?? loadListWidth(mode);
       frame.current = requestAnimationFrame(() => {
         const panel = panelRef.current;
@@ -91,10 +110,17 @@ export function useListColumnWidth({
     width,
     /** The width (%) to open the column at from its rail. */
     openPct: () => openPct.current,
+    /** The flag folds the column from this width (%): it opens there again. */
+    onFold: (fromPct: number) => {
+      openPct.current = fromPct;
+    },
     /** The column's content: sizes the column as it splits or the mode changes. */
     columnRef,
-    /** A press or key on the divider: the layout change it makes is the user's. */
+    /** A key on the divider: the layout change it makes is the user's. */
     gesture,
+    /** A press on the divider: a gesture, and `pressed` until the pointer lets go. */
+    press,
+    pressed: () => pressed.current,
     /** Saves the width the user set; any other layout change passes. */
     onLayoutChanged: (layout: Partial<Record<string, number>>) => {
       const panel = panelRef.current;
@@ -106,11 +132,13 @@ export function useListColumnWidth({
     },
     /** Back to the mode's default, kept as the user's choice. */
     reset: () => {
-      dragged.current = true;
-      panelRef.current?.resize(`${LIST_DEFAULTS[mode]}%`);
-      // A squeezed column can't take it: the claim would pass to whatever
-      // moves the column next. (The library reports the change within the call.)
+      // Saved here, not from the panel: a tight split gives it another width.
+      // So the press that led here claims no change, the next one included.
       dragged.current = false;
+      resetListWidth(mode);
+      openPct.current = LIST_DEFAULTS[mode];
+      panelRef.current?.resize(`${openPct.current}%`);
+      onPlannedWidthOver?.();
     },
   };
 }
