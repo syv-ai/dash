@@ -8,7 +8,7 @@ import type { ActivityInfo, ActivityState } from '@shared/activity';
 
 vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }));
 
-import type { ActivityEventMap } from '../ActivityMonitor';
+import { activityEvents, activityMonitor, type ActivityEventMap } from '../ActivityMonitor';
 import { cpuBudgetScript } from '../cpuBudget';
 import { CpuBudgetService } from '../CpuBudgetService';
 
@@ -93,14 +93,49 @@ describe('CpuBudgetService', () => {
     expect(written()).toBe('3');
   });
 
-  it('follows the working tasks, and counts only those', () => {
+  it('follows the tasks in the middle of a turn, and counts only those', () => {
     boot();
-    become('busy', 'busy', 'busy', 'idle', 'waiting', 'stopped', 'error');
+    become('busy', 'busy', 'waiting', 'idle', 'stopped', 'error');
     settle();
     expect(written()).toBe('4');
     become('busy', 'idle');
     settle();
     expect(written()).toBe('12');
+  });
+
+  it('has the share ready for a command before the person approves it', () => {
+    const live = new CpuBudgetService({
+      events: activityEvents,
+      listings: supervisor,
+      activity: () => activityMonitor.getAll(),
+      cores: () => 12,
+      file: () => file,
+    });
+    live.start();
+    supervisor.emit('sessions', []);
+    activityMonitor.register('a', 0);
+    activityMonitor.register('b', 0);
+    try {
+      activityMonitor.setBusy('a');
+      const call = { toolName: 'Bash', toolInput: { command: 'pnpm test' } };
+      activityMonitor.setBusy('b');
+      activityMonitor.openPermissionPrompt('b', call, { answersReported: true });
+      settle();
+      expect(written()).toBe('6');
+      // Approved: the call's end is the first Dash hears of it.
+      activityMonitor.setToolEnd('b', call);
+      settle();
+      expect(written()).toBeNull();
+      // Its turn over, b waits for the next message, which takes no share.
+      activityMonitor.endTurn('b');
+      settle();
+      settle();
+      expect(written()).toBe('12');
+    } finally {
+      live.dispose();
+      activityMonitor.unregister('a');
+      activityMonitor.unregister('b');
+    }
   });
 
   it('writes a second after the first change, however many follow', () => {

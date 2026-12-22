@@ -6,8 +6,7 @@ import type { EventEmitter } from 'events';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import type { ActivityInfo } from '@shared/activity';
 import { activityEvents, activityMonitor, type ActivityEventMap } from './ActivityMonitor';
-import { sessionCounts } from './activityTelemetry';
-import { cpuBudget, cpuBudgetHook, cpuBudgetScript } from './cpuBudget';
+import { cpuBudget, cpuBudgetHook, cpuBudgetScript, tasksMidTurn } from './cpuBudget';
 import { supervisorService } from './SupervisorService';
 
 /** A turn's hooks arrive in bursts; one write covers them. */
@@ -32,9 +31,9 @@ const APP_DEPS: CpuBudgetDeps = {
 };
 
 /**
- * Keeps the file behind `DASH_CPU_BUDGET` at the working tasks' equal share of
- * the cores. None of it on Windows: hooks run through Git Bash there, and
- * sourcing a `C:\` path from it is unproven.
+ * Keeps the file behind `DASH_CPU_BUDGET` at an equal share of the cores for
+ * each task in the middle of a turn. None of it on Windows: hooks run through
+ * Git Bash there, and sourcing a `C:\` path from it is unproven.
  *
  * @internal Exported for its tests.
  */
@@ -85,7 +84,7 @@ export class CpuBudgetService {
   };
 
   private write(): void {
-    const budget = cpuBudget(this.deps.cores(), sessionCounts(this.deps.activity()).busy);
+    const budget = cpuBudget(this.deps.cores(), tasksMidTurn(this.deps.activity()));
     if (budget === this.written) return;
     const file = this.deps.file();
     try {
