@@ -12,13 +12,13 @@ const SECRET_WORD =
 const SECRET_FLAG_WORD = /^(?:pat|pass)\d*$/;
 /** The same in an assignment, where words run together (`SECRETKEYBASE`, `TOKENVALUE`, `SIGV4`), so
  *  it is looked for anywhere in one, but for the words that only hold its letters (`KEYBOARD`,
- *  `AUTHOR`). `pwd` is a password there (`MYSQL_PWD`), and `PGPASS` is one word. */
+ *  `AUTHOR`, `GIT_ASKPASS`). `pwd` is a password there (`MYSQL_PWD`), and `PGPASS` is one word. */
 const SECRET_VARIABLE_WORD = new RegExp(
   [
     '^(?:pat|pwd)\\d*$',
-    'pass\\d*$',
+    '(?<!ask|by|com)pass\\d*$',
     'token(?!izer)',
-    'secret|password|passwd|passphrase|credential',
+    'secret|password|passwd|passphrase|credential|signature',
     'key(?!board|chain|cloak|frame|map|note|pad|patch|ring|stone|word)',
     'auth(?!or(?!i[sz]))',
     'sig(?:v?\\d|code|hash|key|value)',
