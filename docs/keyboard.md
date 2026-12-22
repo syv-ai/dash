@@ -56,7 +56,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
   key counts as the list's only on the row itself.
 - A list with nothing to show opens on Space.
 - ⌘F is a pane command of the sidebar's list, answered by the view on screen
-  (Files, History, Agent's scratchpad and memory, Tasks, PRs) while it shows its
+  (Files, History, Agent's scratchpad and memory, Issues, PRs) while it shows its
   search box (`useListSearch`, `state/keyboard`). In the box, Escape clears
   the text, and with none goes to the list's row, as ↓ and Enter do; Home and
   End stay the caret's, and a key ending an IME composition is the IME's. The
@@ -69,7 +69,7 @@ from `LIST_KEYS` beside `treeKey`, whose test checks each listed key acts.
 - The PRs list has no overview outside review mode, which checks the PR
   out; Space on a PR shows its description inside its card instead, and on
   History's PR row in its hover card.
-- The Tasks list (GitHub issues or Azure DevOps work items) opens nothing beside it:
+- The Issues list (GitHub issues or Azure DevOps work items) opens nothing beside it:
   Space, Enter and a press each show or hide an item's text and comments
   inside its card; its actions are in its card's menu.
 - A thread on a line is somewhere to go and a card that folds: Space shows
@@ -116,11 +116,12 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ---------------------------------------------- | --------------------------------- |
 | ⌘E (Ctrl+Shift+E; Ctrl+E outside the terminal) | a box of the active task's places |
 
-- It always lists Terminal, Editor, Notes, Files, Changes, History, Agent,
-  Tasks, PRs, Details and Shell, each with the plain letter that picks it
+- It always lists Terminal, Editor, Notes, Overview, Files, Changes, Threads,
+  History, Agent, Issues, PRs, Details and Shell, each with the plain letter that picks it
   (↑↓ and Enter too). A place with nothing to act on now is greyed (Notes
-  with none in the view on screen; Changes without Files' switch: no git, or
-  review mode; Agent and Tasks in review mode; Tasks off GitHub and Azure
+  with none in the view on screen; Overview and Threads out of review mode;
+  Changes without Files' switch: no git, or
+  review mode; Agent and Issues in review mode; Issues off GitHub and Azure
   DevOps; PRs while the branch has none; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
@@ -210,11 +211,14 @@ without a chord is still in the palette (`>`), and Settings can bind one.
 | ⌘⇧[ / ⌘⇧] (Ctrl+PageUp / PageDown) | previous / next tab of the focused editor group or shell drawer |
 | ⌘⇧T (Ctrl+Shift+T)                 | reopen the tab closed last, in its group                        |
 
-- Show Files, History, Agent, Tasks and PRs, Files' scope switch and Split
-  editor are in the palette, with no default chord.
+- Show Overview, Files, Changes, Threads, History, Agent, Issues, PRs and
+  Details, Files' scope switch and Split editor are in the palette, with no
+  default chord.
 - A view's command shows a collapsed task sidebar narrow, as a click on its
-  rail does; none ever expands it. A view with no tab (PRs with no PR, Tasks
-  off GitHub and Azure DevOps, Agent in review mode) leaves the key alone.
+  rail does; none ever expands it. A view with no tab (PRs with no PR, Issues
+  off GitHub and Azure DevOps, Agent in review mode, Overview and Threads out
+  of it) and Changes without Files' switch (no git, or review mode) leave the
+  key alone.
 - A command a view on screen answers from any pane (the task sidebar's
   views, review mode's) is offered with `useCommandHandlers`, on an element
   the view keeps mounted; a pane's own answer wins over a view's.
@@ -325,7 +329,7 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
 ## The menu
 
 - The app menu's command items (File: Close Tab, Close Window, New Task; Go:
-  the panes, the task sidebar's views, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
+  the panes, the task sidebar's places as Go to… lists them, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
   and whenever a command registers or a key is rebound, and main
   (`src/main/menu.ts`) sends a click back as `app:runCommand`, which runs the
   command where focus is, as its chord would. Main never knows a command id.

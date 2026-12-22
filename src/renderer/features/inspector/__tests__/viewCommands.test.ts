@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Teardown } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
 import { commentCommands, NOTES_SEND } from '@renderer/features/comments';
-import { inspectorCommands, viewHandlers, type ViewShell } from '../commands';
+import { inspectorCommands, SIDEBAR_PLACES, viewHandlers, type ViewShell } from '../commands';
 
 /*
  * The task sidebar's view commands, through the registry as a key runs them,
@@ -129,17 +129,24 @@ describe('the view commands', () => {
 });
 
 describe("the palette's view commands", () => {
-  it('are listed in order, each by its label', () => {
-    expect(inspectorCommands.map(({ id, label }) => [id, label])).toEqual([
-      ['view.files', 'Show Files'],
-      ['view.changes', 'Show changes'],
-      ['view.history', 'Show History'],
-      ['view.agent', 'Show Agent'],
-      ['view.issues', 'Show Tasks'],
-      ['view.prs', 'Show PRs'],
-      ['view.filesScope', 'Files: all files or changes'],
-      ['view.details', 'Show details'],
+  it('are listed in order', () => {
+    expect(inspectorCommands.map(({ id }) => id)).toEqual([
+      'view.overview',
+      'view.files',
+      'view.changes',
+      'view.threads',
+      'view.history',
+      'view.agent',
+      'view.issues',
+      'view.prs',
+      'view.filesScope',
+      'view.details',
     ]);
+  });
+
+  it('each show their place by its one name', () => {
+    for (const { command, label } of SIDEBAR_PLACES)
+      expect(inspectorCommands.find((c) => c.id === command)?.label).toBe(`Show ${label}`);
   });
 });
 

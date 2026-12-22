@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { commands } from '@renderer/state/keyboard';
-import { DETAILS_PLACE, VIEW_PLACES } from '@renderer/features/inspector';
+import { SIDEBAR_PLACES } from '@renderer/features/inspector';
 
 /** A place Go to… reaches: the letter that picks it, and the command that shows and focuses it. */
 export interface GoToTarget {
@@ -22,11 +22,7 @@ const TARGETS: readonly GoToTarget[] = [
   { label: 'Terminal', letter: 't', command: 'pane.agent' },
   { label: 'Editor', letter: 'e', command: 'editor.focus' },
   { label: 'Notes', letter: 'n', command: GO_TO_NOTES },
-  ...[...VIEW_PLACES, DETAILS_PLACE].map(({ label, letter, command }) => ({
-    label,
-    letter,
-    command,
-  })),
+  ...SIDEBAR_PLACES.map(({ label, letter, command }) => ({ label, letter, command })),
   { label: 'Shell', letter: 's', command: 'pane.shell' },
 ];
 

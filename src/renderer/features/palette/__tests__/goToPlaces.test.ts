@@ -72,11 +72,13 @@ const ALL = [
   'Terminal',
   'Editor',
   'Notes',
+  'Overview',
   'Files',
   'Changes',
+  'Threads',
   'History',
   'Agent',
-  'Tasks',
+  'Issues',
   'PRs',
   'Details',
   'Shell',
@@ -96,11 +98,13 @@ describe('Go to…’s places', () => {
       ['Terminal', 't', 'pane.agent'],
       ['Editor', 'e', 'editor.focus'],
       ['Notes', 'n', 'notes.goTo'],
+      ['Overview', 'o', 'view.overview'],
       ['Files', 'f', 'view.files'],
       ['Changes', 'c', 'view.changes'],
+      ['Threads', 'r', 'view.threads'],
       ['History', 'h', 'view.history'],
       ['Agent', 'a', 'view.agent'],
-      ['Tasks', 'i', 'view.issues'],
+      ['Issues', 'i', 'view.issues'],
       ['PRs', 'p', 'view.prs'],
       ['Details', 'd', 'view.details'],
       ['Shell', 's', 'pane.shell'],
@@ -110,6 +114,22 @@ describe('Go to…’s places', () => {
   it('never share a letter', () => {
     const letters = goToRows(null).map((r) => r.letter);
     expect(new Set(letters).size).toBe(letters.length);
+  });
+
+  it('each have a name that starts with a capital', () => {
+    for (const { label } of goToRows(null)) expect(label[0], label).toMatch(/\p{Lu}/u);
+  });
+
+  it('each take the first letter of their name no other place has', () => {
+    const rows = goToRows(null);
+    for (const { label, letter } of rows) {
+      const name = label.toLowerCase();
+      const taken = rows.filter((r) => r.label !== label).map((r) => r.letter);
+      expect(name, `${label}'s ${letter}`).toContain(letter);
+      expect([...name.slice(0, name.indexOf(letter))].filter((l) => !taken.includes(l))).toEqual(
+        [],
+      );
+    }
   });
 });
 
@@ -158,7 +178,7 @@ describe('Go to… has available', () => {
       'Changes',
       'History',
       'Agent',
-      'Tasks',
+      'Issues',
       'PRs',
       'Details',
       'Shell',
@@ -184,9 +204,18 @@ describe('Go to… has available', () => {
     expect(labels()).toEqual(['Terminal', 'Editor', 'Files', 'Agent', 'Details', 'Shell']);
   });
 
-  it("review mode's Files and History, with no Changes or Agent", () => {
+  it("review mode's Overview, Files, Threads and History, with no Changes or Agent", () => {
     sidebar({ tabs: ['overview', 'files', 'threads', 'history'], view: 'overview', scope: null });
-    expect(labels()).toEqual(['Terminal', 'Editor', 'Files', 'History', 'Details', 'Shell']);
+    expect(labels()).toEqual([
+      'Terminal',
+      'Editor',
+      'Overview',
+      'Files',
+      'Threads',
+      'History',
+      'Details',
+      'Shell',
+    ]);
   });
 
   it('only the panes with no task sidebar on screen', () => {

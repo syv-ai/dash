@@ -38,13 +38,14 @@ const view = (kind: 'issues' | 'workItems', unreachable: ConnectionNeeded) => {
 };
 
 describe('IssuesView, signed out', () => {
-  it("says what the forge can't show in the forge's own words, under the view's", () => {
+  it("says what the forge can't show in the forge's own words", () => {
     const github = view('issues', 'gh-signed-out');
     expect(github).toContain('why for issues');
     expect(github).toContain('offer for issues');
-    expect(github).toContain('No tasks to list');
+    expect(github).toContain('No issues to list');
     const ado = view('workItems', 'az-signed-out');
     expect(ado).toContain('why for work items');
     expect(ado).toContain('offer for work items');
+    expect(ado).toContain('No work items to list');
   });
 });

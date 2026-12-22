@@ -10,52 +10,38 @@ export const VIEW_DETAILS = 'view.details';
 /** A place of the task sidebar's that a command shows: in the palette, Go to… and the app menu. */
 export interface SidebarPlace {
   command: string;
+  /** Its name in Go to… and the app menu's Go group. */
   label: string;
   /** The letter that picks it in Go to…. */
   letter: string;
-  /** Its command's label in the palette. */
-  commandLabel: string;
-}
-
-/** A view's place, or Changes'. */
-export interface ViewPlace extends SidebarPlace {
-  /** Its label in the app menu's Go group. */
-  menuLabel: string;
 }
 
 // Files on the changes side of its switch: a place of its own, not a view.
-const CHANGES_PLACE: ViewPlace = {
+const CHANGES_PLACE: SidebarPlace = {
   command: VIEW_CHANGES,
   label: 'Changes',
   letter: 'c',
-  menuLabel: 'Changes',
-  commandLabel: 'Show changes',
 };
 
 /** The views' places, in order, Changes right after Files. */
-export const VIEW_PLACES: readonly ViewPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
-  if (!place) return [];
-  const own: ViewPlace = {
-    command: place.command,
-    label,
-    letter: place.letter,
-    menuLabel: place.menuLabel ?? label,
-    commandLabel: `Show ${label}`,
-  };
+const VIEW_PLACES: readonly SidebarPlace[] = SIDEBAR_VIEWS.flatMap(({ id, label, place }) => {
+  const own: SidebarPlace = { label, ...place };
   return id === 'files' ? [own, CHANGES_PLACE] : [own];
 });
 
-/** The task's details: in Go to… and the palette, not in the app menu. */
+/** The task's details, the view row's end button rather than a tab. */
 export const DETAILS_PLACE: SidebarPlace = {
   command: VIEW_DETAILS,
   label: 'Details',
   letter: 'd',
-  commandLabel: 'Show details',
 };
 
-const command = ({ command: id, commandLabel }: SidebarPlace): Command => ({
+/** Every place, in order: in Go to…, the app menu and the palette. */
+export const SIDEBAR_PLACES: readonly SidebarPlace[] = [...VIEW_PLACES, DETAILS_PLACE];
+
+const command = ({ command: id, label }: SidebarPlace): Command => ({
   id,
-  label: commandLabel,
+  label: `Show ${label}`,
   category: 'Task sidebar',
 });
 
@@ -94,7 +80,8 @@ export interface ViewShell {
  * The view commands' answers. A view's command shows it and puts focus in
  * its list; a collapsed sidebar shows narrow, as its rail's click does, and
  * none ever expands the sidebar on its own. A view with no tab now (PRs with
- * no PR, Issues off a forge, Agent in review mode) leaves the command inert. Files and changes
+ * no PR, Issues off a forge, Agent in review mode, Overview and Threads out of
+ * it) leaves the command inert. Files and changes
  * are the one view on either side of its switch.
  */
 export function viewHandlers(shell: ViewShell): Handlers {
@@ -115,8 +102,8 @@ export function viewHandlers(shell: ViewShell): Handlers {
         }
       : undefined;
   const { scope } = shell;
-  const views = SIDEBAR_VIEWS.flatMap(({ id, place }) =>
-    place ? [[place.command, show(id, id === 'files' ? 'all' : undefined)] as const] : [],
+  const views = SIDEBAR_VIEWS.map(
+    ({ id, place }) => [place.command, show(id, id === 'files' ? 'all' : undefined)] as const,
   );
   return {
     ...Object.fromEntries(views),

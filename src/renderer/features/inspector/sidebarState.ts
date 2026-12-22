@@ -8,9 +8,14 @@
  * view, except a commit picked in History.
  */
 
+import type { RelevantPrs } from '@shared/pr';
 import { treeOrder } from '@renderer/features/files';
-import type { ReviewLanding } from '@renderer/features/review';
+import { selectIssueKind } from '@renderer/features/issues';
+import { prsTabShown, type ReviewLanding } from '@renderer/features/review';
+import { selectProjectHasGit, type useProjects } from '@renderer/state/projects';
 import {
+  isNormalView,
+  isReviewView,
   NORMAL_VIEWS,
   viewOf,
   type NormalView,
@@ -93,10 +98,10 @@ export function firstChangedTreeFile(paths: readonly string[]): string | null {
 
 /**
  * The view to show as review mode becomes known, starts or ends (each
- * `undefined` until main has said): a task found in review mode, opened or
- * just entered, shows Overview, or the view it was entered on
- * (`landOn`); a view of review mode's alone leaves for Files while the mode is
- * off or not yet known; one of normal mode's alone leaves for Overview in it.
+ * `undefined` until main has said; not yet known, the sidebar shows normal
+ * mode): a task found in review mode, opened or just entered, shows Overview,
+ * or the view it was entered on (`landOn`); otherwise a view the mode shown
+ * has no tab for leaves for that mode's first, Overview or Files.
  */
 export function sidebarViewOnMode<S extends TabView | 'details', L extends ReviewLanding = never>({
   view,
@@ -110,17 +115,22 @@ export function sidebarViewOnMode<S extends TabView | 'details', L extends Revie
   /** The view review mode was just entered on, if any. */
   landOn?: L | null;
 }): S | 'overview' | 'files' | L {
-  if (now && !was && landOn) return landOn;
-  const only = modeOnly(view);
-  if (now && (!was || only === 'normal')) return 'overview';
-  return only === 'review' && !now ? 'files' : view;
+  if (!now) return view === 'details' || isNormalView(view) ? view : 'files';
+  if (!was) return landOn ?? 'overview';
+  return view === 'details' || isReviewView(view) ? view : 'overview';
 }
 
-/** The one mode a view is shown in; null for one both show, and for Details. */
-function modeOnly(view: SidebarView): 'normal' | 'review' | null {
-  if (view === 'details') return null;
-  const { mode } = viewOf(view);
-  return mode === 'both' ? null : mode;
+/** What a task of `projectId`'s has views for, its branch's PRs being `relevant`. */
+export function viewsAvailable(
+  projects: ReturnType<typeof useProjects.getState>,
+  projectId: string,
+  relevant: RelevantPrs | null,
+): ViewsAvailable {
+  return {
+    git: selectProjectHasGit(projects, projectId),
+    issues: selectIssueKind(projects, projectId) !== null,
+    prs: prsTabShown(relevant),
+  };
 }
 
 /** Whether the task has all a view needs. */

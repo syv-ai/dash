@@ -20,3 +20,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Orchestrator:** A model, mode or effort change's restart confirm names the orchestrator, not "this task".
 - **Projects:** Renaming a project no longer undoes a git repository Dash just found in its folder. Nothing to do.
 - **Projects:** Setting up git from New task no longer undoes a rename made in Settings while the dialog was open. Nothing to do.
+- **Task sidebar:** Overview, Threads and Details are in the Go menu and Go to… (O, R, D); the menu says PRs.
+- **Task sidebar:** The Tasks view is named Issues on GitHub and Azure DevOps, so Tasks means only Dash's own.
+- **Go to…:** I picks Issues, the view's new name.

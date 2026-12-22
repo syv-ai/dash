@@ -22,7 +22,7 @@ export interface FirstFileFacts {
 /** What is true of one of the task sidebar's tab views. */
 export interface ViewDescriptor {
   id: string;
-  /** Its tab's label, its place's in Go to…, and "Show <label>" in the palette. */
+  /** Its one name: its tab's, its Go to… row's and app menu item's, and "Show <label>" in the palette. */
   label: string;
   mode: 'normal' | 'review' | 'both';
   /** What the task must have for normal mode to offer it; all of them. */
@@ -31,8 +31,8 @@ export interface ViewDescriptor {
   search: readonly string[];
   /** Whether re-picking it narrow has a first file to expand on; absent: it lists none. */
   firstFile?: (facts: FirstFileFacts) => boolean;
-  /** Its command, the letter that picks it in Go to…, and the app menu's label where it differs. */
-  place?: { command: string; letter: string; menuLabel?: string };
+  /** Its command, and the letter that picks it in Go to…. */
+  place: { command: string; letter: string };
 }
 
 const always = () => true;
@@ -45,8 +45,8 @@ const always = () => true;
  *   build fails until it is there); a review-mode view's in `features/review`'s
  *   `ReviewView`, typed by `ReviewLanding`;
  * - only if it has them, a count on its tab (`RightInspector`'s `counts`), or a new
- *   kind of need: a key on `ViewsAvailable` and its fact in `sidebarModule` and
- *   `RightInspector`, which each compute it;
+ *   kind of need: a key on `ViewsAvailable` and its fact in `sidebarState`'s
+ *   `viewsAvailable`;
  * - the words about it: `docs/keyboard.md`'s Go to… places, and the tests that list
  *   the menu's and Go to…'s rows.
  */
@@ -58,6 +58,7 @@ const TABLE = [
     needs: [],
     search: [],
     firstFile: always,
+    place: { command: 'view.overview', letter: 'o' },
   },
   {
     id: 'files',
@@ -75,6 +76,7 @@ const TABLE = [
     needs: [],
     search: [],
     firstFile: ({ openThread }) => openThread,
+    place: { command: 'view.threads', letter: 'r' },
   },
   {
     id: 'history',
@@ -108,7 +110,7 @@ const TABLE = [
     mode: 'normal',
     needs: ['git', 'prs'],
     search: ['prs'],
-    place: { command: 'view.prs', letter: 'p', menuLabel: 'Pull Requests' },
+    place: { command: 'view.prs', letter: 'p' },
   },
 ] as const satisfies readonly ViewDescriptor[];
 

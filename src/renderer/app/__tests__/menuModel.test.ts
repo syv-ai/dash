@@ -6,7 +6,7 @@ import { bus, runInit, type Teardown } from '@renderer/platform';
 import { chordsOf, commands, paneCommands } from '@renderer/state/keyboard';
 import { useSettings } from '@renderer/state/settings';
 import { sidebarCommands } from '@renderer/features/sidebar';
-import { inspectorCommands } from '@renderer/features/inspector';
+import { inspectorCommands, SIDEBAR_PLACES } from '@renderer/features/inspector';
 import { paletteCommands } from '@renderer/features/palette';
 import { menuModel, menuModule } from '../menuModel';
 import { shellCommandsModule } from '../commands';
@@ -82,12 +82,15 @@ describe('menuModel', () => {
         'pane.up',
         'pane.down',
         '-',
+        'view.overview',
         'view.files',
         'view.changes',
+        'view.threads',
         'view.history',
         'view.agent',
         'view.issues',
         'view.prs',
+        'view.details',
         '-',
         'task.next',
         'task.prev',
@@ -97,12 +100,9 @@ describe('menuModel', () => {
       ]);
     });
 
-    it('names the views as the menu does', () => {
-      const views = model()
-        .go.filter(isCommand)
-        .filter((e) => e.id.startsWith('view.'))
-        .map((e) => e.label);
-      expect(views).toEqual(['Files', 'Changes', 'History', 'Agent', 'Tasks', 'Pull Requests']);
+    it('lists every place of the task sidebar by the name its tab and Go to… give it', () => {
+      for (const place of SIDEBAR_PLACES)
+        expect(item(model().go, place.command)?.label).toBe(place.label);
     });
 
     it("each item shows its command's first chord now", () => {

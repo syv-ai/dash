@@ -1,17 +1,10 @@
 import { editorWorkspace } from '@renderer/features/editor/browser';
-import {
-  heldRelevant,
-  modeOf,
-  onRelevantData,
-  prsTabShown,
-  useReviewModes,
-} from '@renderer/features/review';
-import { selectIssueKind } from '@renderer/features/issues';
+import { heldRelevant, modeOf, onRelevantData, useReviewModes } from '@renderer/features/review';
 import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
 import { commands } from '@renderer/state/keyboard';
-import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
-import { sidebarViewAvailable } from './sidebarState';
+import { sidebarViewAvailable, viewsAvailable } from './sidebarState';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { reviewSurface } from './reviewSurface';
 import { inspectorCommands } from './commands';
@@ -113,12 +106,11 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
       const task = activeTask();
       const { taskId, view } = useTaskSidebar.getState();
       if (!task || task.id !== taskId) return;
-      const projects = useProjects.getState();
-      const available = {
-        git: selectProjectHasGit(projects, task.projectId),
-        issues: selectIssueKind(projects, task.projectId) !== null,
-        prs: prsTabShown(heldRelevant(task.id)),
-      };
+      const available = viewsAvailable(
+        useProjects.getState(),
+        task.projectId,
+        heldRelevant(task.id),
+      );
       if (sidebarViewAvailable(view, available) !== view) taskSidebar.show('files');
     };
     add(useTaskSidebar.subscribe(keepAvailable));
