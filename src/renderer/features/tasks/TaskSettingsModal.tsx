@@ -110,6 +110,7 @@ export function TaskSettingsModal({
           <EffortPicker
             value={task.effort}
             onChange={(to) => onSessionSettingChange({ setting: 'effort', to })}
+            session={builtin ? 'orchestrator' : 'task'}
           />
           {controlSupported && !builtin && (
             <SwitchField

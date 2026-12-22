@@ -132,13 +132,13 @@ export function bypassUnavailableReason(bypass: BypassAvailability | null): stri
   return 'Claude Code needs its bypass warning accepted once: run claude --dangerously-skip-permissions in a terminal and accept it.';
 }
 
-/** The question a restart asks, per setting. */
-function restartTitle(change: SessionSettingChange): string {
+/** The question a restart asks, per setting, of `subject` ("this task", "the orchestrator"). */
+function restartTitle(change: SessionSettingChange, subject: string): string {
   switch (change.setting) {
     case 'permissionMode':
-      return `Switch this task to ${MODE_LABELS[change.to]}?`;
+      return `Switch ${subject} to ${MODE_LABELS[change.to]}?`;
     case 'model':
-      return `Switch this task to ${MODEL_LABELS[change.to]}?`;
+      return `Switch ${subject} to ${MODEL_LABELS[change.to]}?`;
     case 'dashAccess':
       return change.to ? 'Turn on Dash access?' : 'Turn off Dash access?';
     case 'extraArgs':
@@ -147,8 +147,8 @@ function restartTitle(change: SessionSettingChange): string {
         : 'Drop the extra arguments?';
     case 'effort':
       return change.to
-        ? `Switch this task to ${EFFORT_LABELS[change.to]} effort?`
-        : "Switch this task to Settings' effort?";
+        ? `Switch ${subject} to ${EFFORT_LABELS[change.to]} effort?`
+        : `Switch ${subject} to Settings' effort?`;
     case 'addDirs':
       return normalizeAddDirs(change.to).length > 0
         ? 'Restart with these folders?'
@@ -172,16 +172,17 @@ export function planSessionSettingChange(opts: {
 }): SessionSettingPlan {
   const { task, change, hasSession } = opts;
   if (isUnchanged(task, change)) return { kind: 'none' };
+  const orchestrator = isOrchestratorTask(task);
+  const subject = orchestrator ? 'the orchestrator' : 'this task';
   if (change.setting === 'permissionMode' && change.to === 'bypassPermissions') {
     const reason = bypassUnavailableReason(opts.bypass);
     if (reason) return { kind: 'blocked', reason };
-    const orchestrator = isOrchestratorTask(task);
     const risk = orchestrator ? ORCHESTRATOR_BYPASS_RISK : BYPASS_RISK;
     return {
       kind: 'apply',
       restart: hasSession,
       confirm: {
-        title: orchestrator ? 'Switch the orchestrator to Yolo?' : 'Switch this task to Yolo?',
+        title: `Switch ${subject} to Yolo?`,
         message: hasSession ? `${risk} ${RESTART}` : risk,
         confirmLabel: hasSession ? 'Restart in Yolo' : 'Switch to Yolo',
       },
@@ -192,7 +193,7 @@ export function planSessionSettingChange(opts: {
     kind: 'apply',
     restart: true,
     confirm: {
-      title: restartTitle(change),
+      title: restartTitle(change, subject),
       message:
         change.setting === 'extraArgs' || change.setting === 'addDirs' || change.setting === 'env'
           ? RESTART_CHANGE

@@ -170,6 +170,21 @@ describe('planSessionSettingChange', () => {
     });
   });
 
+  it.each<[SessionSettingChange, string]>([
+    [{ setting: 'permissionMode', to: 'acceptEdits' }, 'Switch the orchestrator to Accept edits?'],
+    [{ setting: 'model', to: 'sonnet' }, 'Switch the orchestrator to Sonnet?'],
+    [{ setting: 'effort', to: 'ultracode' }, 'Switch the orchestrator to Ultracode effort?'],
+    [{ setting: 'effort', to: null }, "Switch the orchestrator to Settings' effort?"],
+  ])('names the orchestrator, not a task, when its restart asks about %o', (change, title) => {
+    const p = planSessionSettingChange({
+      task: { ...TASK, id: ORCHESTRATOR_TASK_ID, effort: 'low' },
+      change,
+      hasSession: true,
+      bypass: null,
+    });
+    expect(p).toMatchObject({ kind: 'apply', confirm: { title } });
+  });
+
   it('saves without a word when there is no session to restart', () => {
     expect(plan({ setting: 'model', to: 'sonnet' }, false)).toEqual({
       kind: 'apply',
