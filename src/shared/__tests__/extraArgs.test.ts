@@ -69,6 +69,22 @@ describe('validateExtraArgs', () => {
     }
   });
 
+  it('words a refusal for whichever session it is, never "the task"', () => {
+    const lines = [
+      '--name x',
+      '--resume x',
+      '--worktree',
+      '--cloud',
+      '--agent x',
+      '--chrome -- hi',
+    ];
+    for (const line of lines) {
+      const [message] = extraArgsMessages(validateExtraArgs(line, 'orchestrator'));
+      expect(message?.tone, line).toBe('fail');
+      expect(message?.text, line).not.toMatch(/\bthe task\b/);
+    }
+  });
+
   it('routes the permission bypass flags to the Permissions picker', () => {
     for (const flag of ['--dangerously-skip-permissions', '--allow-dangerously-skip-permissions']) {
       expect(validateExtraArgs(flag).blocked[0]?.route).toBe('permissions');
