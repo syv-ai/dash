@@ -347,7 +347,7 @@ export function showDeps(): ShowCapabilityDeps {
 export function systemDeps(): SystemCapabilityDeps {
   return {
     read: () => systemHealthService.read(),
-    watch: (listener) => systemHealthService.watch(listener),
+    watch: (watcher) => systemHealthService.watch(watcher),
     getTask: (id) => databaseService.getTask(id),
   };
 }

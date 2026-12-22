@@ -228,6 +228,14 @@ class SupervisorServiceImpl extends EventEmitter {
     opts: { cwd?: string; all?: boolean } = {},
     call: CliCall = {},
   ): Promise<SupervisorSession[]> {
+    return (await this.readListing(opts, call)) ?? [];
+  }
+
+  /** The listing's rows; null when its output is no listing. */
+  private async readListing(
+    opts: { cwd?: string; all?: boolean },
+    call: CliCall = {},
+  ): Promise<SupervisorSession[] | null> {
     const args = ['agents', '--json'];
     if (opts.all) args.push('--all');
     if (opts.cwd) args.push('--cwd', opts.cwd);
@@ -337,6 +345,11 @@ class SupervisorServiceImpl extends EventEmitter {
     return this.lastRows;
   }
 
+  /** Whether a listing has answered yet: until then `getSessions` is empty for want of one. */
+  hasListed(): boolean {
+    return this.listed;
+  }
+
   startPolling(): void {
     if (this.running) return;
     this.running = true;
@@ -429,7 +442,9 @@ class SupervisorServiceImpl extends EventEmitter {
     let stale = false;
     this.inflight = (async () => {
       try {
-        const rows = await this.list({ all: true });
+        const rows = await this.readListing({ all: true });
+        // The catch keeps the last rows: no listing doesn't mean no sessions.
+        if (!rows) throw new Error('the output is not a listing');
         const changed = !this.listed || !sameSessions(this.lastRows, rows);
         this.listed = true;
         this.lastRows = rows;

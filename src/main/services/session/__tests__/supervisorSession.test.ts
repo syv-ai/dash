@@ -309,21 +309,21 @@ describe('parseAgentsJson', () => {
         { cwd: '/repo', kind: 'interactive', startedAt: 2, status: 'busy', pid: 7 },
         { nope: true },
       ]),
-    );
+    )!;
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ id: '5ebbd6cc', kind: 'background', state: 'blocked' });
     expect(rows[1]).toMatchObject({ kind: 'interactive', status: 'busy' });
     expect(rows[1]!.id).toBeUndefined();
   });
 
-  it('degrades unknown enum values to undefined and tolerates bad JSON', () => {
+  it('degrades unknown enum values to undefined, and says when the output is no listing', () => {
     const rows = parseAgentsJson(
       JSON.stringify([{ cwd: '/x', state: 'hibernating', status: 'zzz', startedAt: 0 }]),
-    );
+    )!;
     expect(rows[0]!.state).toBeUndefined();
     expect(rows[0]!.status).toBeUndefined();
-    expect(parseAgentsJson('not json')).toEqual([]);
-    expect(parseAgentsJson('{}')).toEqual([]);
+    expect(parseAgentsJson('not json')).toBeNull();
+    expect(parseAgentsJson('{}')).toBeNull();
   });
 });
 

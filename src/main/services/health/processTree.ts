@@ -1,5 +1,6 @@
 /** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,etime=,args=]` listing;
  *  pure, so SystemHealthService's sampling stays a thin shell. */
+import { maskCommandSecrets } from '@shared/maskCredentials';
 import type { TaskProcess } from '@shared/systemHealth';
 
 export interface ProcRow {
@@ -181,9 +182,9 @@ const COMMAND_MAX_CHARS = 200;
 /**
  * What a session has started, heaviest first, at most `limit`: one entry per
  * direct child of `sessionPid`, with everything under it. Each is named after
- * the first process that is not a shell with a single child: a Bash call's
- * direct child is a shell whose command line is Claude Code's setup, and the
- * program it runs is below it.
+ * the first program below its shells, down the heaviest branch: a Bash call's
+ * direct child is a shell whose command line is Claude Code's setup, and what
+ * it runs is below that. Only a shell with nothing under it gives its own name.
  */
 export function taskProcesses(
   rows: readonly ProcRow[],
@@ -194,28 +195,33 @@ export function taskProcesses(
   const children = childIndex(rows);
   const byPid = new Map(rows.map((r) => [r.pid, r]));
 
+  const bytesOf = (tree: Iterable<number>): number => {
+    let bytes = 0;
+    for (const pid of tree) bytes += bytesByPid.get(pid) ?? 0;
+    return bytes;
+  };
   const commandOf = (childPid: number): string => {
     let pid = childPid;
     for (;;) {
       const command = byPid.get(pid)?.command ?? '';
       const below = children.get(pid) ?? [];
-      if (below.length !== 1 || !isShellCommand(command)) {
-        return command.slice(0, COMMAND_MAX_CHARS);
+      if (below.length === 0 || !isShellCommand(command)) {
+        // Masked before the cut, which could leave half a secret unrecognised.
+        return maskCommandSecrets(command).slice(0, COMMAND_MAX_CHARS);
       }
-      pid = below[0]!;
+      const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
+      pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
     }
   };
 
   return (children.get(sessionPid) ?? [])
     .map((pid) => {
       const tree = descend(children, [pid]);
-      let memoryBytes = 0;
-      for (const p of tree) memoryBytes += bytesByPid.get(p) ?? 0;
       return {
         pid,
         command: commandOf(pid),
         ageSec: byPid.get(pid)?.elapsedSec ?? 0,
-        memoryBytes,
+        memoryBytes: bytesOf(tree),
         processCount: tree.size,
       };
     })

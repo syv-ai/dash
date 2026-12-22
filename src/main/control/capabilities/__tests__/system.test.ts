@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HealthWatcher } from '@main/services/health';
 import { BYTES_PER_GB, type SystemReport } from '@shared/systemHealth';
 import { createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
@@ -31,14 +32,14 @@ const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
 let me: ReturnType<typeof makeTask>;
 let report: SystemReport;
 let registry: Registry;
-let listener: ((report: SystemReport) => void) | null;
+let watcher: HealthWatcher | null;
 const unsubscribe = vi.fn(() => {
-  listener = null;
+  watcher = null;
 });
 
 beforeEach(() => {
   unsubscribe.mockClear();
-  listener = null;
+  watcher = null;
   report = makeReport();
   me = makeTask({ id: 'me', projectId: 'pA', dashAccess: true });
   const lookups = fakeLookups(
@@ -52,8 +53,8 @@ beforeEach(() => {
   registry = createRegistry(lookups);
   registerSystemCapabilities(registry, {
     read: async () => report,
-    watch: (l) => {
-      listener = l;
+    watch: (w) => {
+      watcher = w;
       return unsubscribe;
     },
     getTask: lookups.getTask,
@@ -104,10 +105,16 @@ describe('system.watch', () => {
     return {
       ended,
       abort,
+      /** Tell it a sample failed; the lines it printed for it. */
+      fail: () => {
+        lines.length = 0;
+        watcher?.onFailure(new Error('no reading'));
+        return [...lines];
+      },
       /** Hand it a report; the lines it printed for it. */
       sample: (over: Partial<SystemReport> = {}) => {
         lines.length = 0;
-        listener?.(makeReport(over));
+        watcher?.onReport(makeReport(over));
         return [...lines];
       },
     };
@@ -123,11 +130,73 @@ describe('system.watch', () => {
       },
     ]);
     expect(w.sample({ dashBytes: 29 })).toEqual([]);
-    expect(w.sample({ dashBytes: 31, level: 'warn' })).toHaveLength(1);
-    expect(w.sample({ level: 'warn', pressure: 'warn' })).toMatchObject([
-      { event: 'system', memory: { pressure: 'warn' } },
+    expect(w.sample({ pressure: 'warn' })).toMatchObject([
+      { event: 'system', memory: { pressure: 'warn', level: 'warn' } },
     ]);
-    expect(w.sample({ level: 'warn', pressure: 'warn' })).toEqual([]);
+    expect(w.sample({ pressure: 'warn' })).toEqual([]);
+    expect(w.sample({ pressure: 'critical' })).toMatchObject([{ memory: { level: 'critical' } }]);
+  });
+
+  it("holds the threshold's warn until Dash is under 90% of it, while pressure goes out at once", () => {
+    const w = start(orch);
+    const total = (dashBytes: number, over: Partial<SystemReport> = {}) =>
+      w.sample({ dashBytes, thresholdBytes: 600, ...over });
+    expect(total(598)).toMatchObject([{ memory: { level: 'ok' } }]);
+    expect(total(602)).toMatchObject([{ memory: { level: 'warn', dashBytes: 602 } }]);
+    for (const wavering of [598, 602, 541, 602]) expect(total(wavering)).toEqual([]);
+    expect(total(598, { pressure: 'critical' })).toMatchObject([
+      { memory: { pressure: 'critical', level: 'critical' } },
+    ]);
+    expect(total(598)).toMatchObject([{ memory: { pressure: 'normal', level: 'warn' } }]);
+    expect(total(539)).toMatchObject([{ memory: { level: 'ok' } }]);
+    expect(total(598)).toEqual([]);
+  });
+
+  it('asks a raised threshold afresh', () => {
+    const w = start(orch);
+    w.sample({ dashBytes: 95, thresholdBytes: 60 });
+    expect(w.sample({ dashBytes: 95, thresholdBytes: 100 })).toMatchObject([
+      { memory: { level: 'ok' } },
+    ]);
+  });
+
+  it('keeps the last known pressure through a sample that could not read it', () => {
+    const w = start(orch);
+    w.sample({ pressure: 'critical' });
+    expect(w.sample({ pressure: null })).toEqual([]);
+    expect(w.sample({ pressure: 'critical' })).toEqual([]);
+    expect(w.sample({ pressure: 'normal' })).toMatchObject([{ memory: { level: 'ok' } }]);
+  });
+
+  it('compares no bytes with a sample in another metric, until three in a row carry it', () => {
+    const w = start(orch, { memoryAboveGb: 10 });
+    const small = { dashBytes: 25, tasks: [usage('me', 5)] };
+    // RSS of the same processes, past both lines.
+    const rss: Partial<SystemReport> = {
+      metric: 'rss',
+      dashBytes: 31,
+      tasks: [usage('me', 12)],
+    };
+    w.sample(small);
+    expect(w.sample(rss)).toEqual([]);
+    expect(w.sample(rss)).toEqual([]);
+    expect(w.sample(small)).toEqual([]);
+    expect(w.sample(rss)).toEqual([]);
+    expect(w.sample(rss)).toEqual([]);
+    expect(w.sample(rss)).toMatchObject([
+      { event: 'system', memory: { metric: 'rss', level: 'warn' } },
+      { event: 'task-memory', taskId: 'me', above: true },
+    ]);
+    expect(w.sample(rss)).toEqual([]);
+  });
+
+  it('still says a task ended, or pressure rose, in a sample in another metric', () => {
+    const w = start(orch, { memoryAboveGb: 10 });
+    w.sample({ tasks: [usage('me', 12)] });
+    expect(w.sample({ metric: 'rss', pressure: 'warn', tasks: [] })).toMatchObject([
+      { event: 'system', memory: { pressure: 'warn' } },
+      { event: 'task-memory', taskId: 'me', above: false },
+    ]);
   });
 
   it('reports a task once as it reaches the size, and once it is under 90% of it', () => {
@@ -175,6 +244,28 @@ describe('system.watch', () => {
     w.sample();
     me.dashAccess = false;
     expect(w.sample({ level: 'warn' })).toEqual([]);
+    await expect(w.ended).rejects.toMatchObject({ status: 403 });
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('ends with the reason after three failed samples in a row, not for a stray one', async () => {
+    const w = start(orch);
+    w.sample();
+    w.fail();
+    w.fail();
+    w.sample();
+    w.fail();
+    w.fail();
+    expect(unsubscribe).not.toHaveBeenCalled();
+    w.fail();
+    await expect(w.ended).rejects.toThrow('no reading');
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it("ends at a failed sample too, once the caller's access is off", async () => {
+    const w = start(asTask('me'));
+    me.dashAccess = false;
+    w.fail();
     await expect(w.ended).rejects.toMatchObject({ status: 403 });
     expect(unsubscribe).toHaveBeenCalled();
   });

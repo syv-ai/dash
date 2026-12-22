@@ -6,6 +6,7 @@ import { app } from 'electron';
 import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/utils/appWindow';
 import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
+import { IpcError } from '@main/utils/errors';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -140,6 +141,8 @@ interface Measurement extends SystemMemory {
   bytesByPid: Map<number, number>;
   /** Live task sessions, by their supervisor pid. */
   sessions: { taskId: string; name: string; pid: number; startedAt?: number }[];
+  /** Whether Claude Code has told Dash its sessions yet: false makes `sessions` unknown, not empty. */
+  sessionsListed: boolean;
   /** Dash and every session together. */
   totalBytes: number;
   /** Each session's tree, heaviest first. */
@@ -183,6 +186,13 @@ function readCpu(): SystemReport['cpu'] {
   return { cores: os.availableParallelism(), load: [one, five, fifteen] };
 }
 
+/** Who `watch` tells of each sample. */
+export interface HealthWatcher {
+  onReport(report: SystemReport): void;
+  /** The sample gave no report: a reading failed, or the sessions aren't known yet. */
+  onFailure(err: unknown): void;
+}
+
 /**
  * Watches how much memory Dash holds: its Electron processes, everything under
  * main (terminals, services) and each task session's tree under the supervisor,
@@ -209,7 +219,7 @@ class SystemHealthServiceImpl {
   /** The renderer's sample came due: the one in flight, or the next, is for it. */
   private rendererDue = false;
   private sampling = false;
-  private readonly watchers = new Set<(report: SystemReport) => void>();
+  private readonly watchers = new Set<HealthWatcher>();
   private watchTimer: ReturnType<typeof setTimeout> | null = null;
   private lastReport: SystemReport | null = null;
   private reading: Promise<SystemReport> | null = null;
@@ -301,15 +311,15 @@ class SystemHealthServiceImpl {
   }
 
   /**
-   * Hands `listener` the report of every sample, one now and then at least one
-   * per SAMPLE_MS, whatever the renderer's settings and the window; never before
-   * this returns. Returns the unsubscribe.
+   * Tells `watcher` of every sample, one now and then at least one per SAMPLE_MS,
+   * whatever the renderer's settings and the window; never before this returns.
+   * Returns the unsubscribe.
    */
-  watch(listener: (report: SystemReport) => void): () => void {
-    this.watchers.add(listener);
+  watch(watcher: HealthWatcher): () => void {
+    this.watchers.add(watcher);
     this.scheduleWatch(0);
     return () => {
-      this.watchers.delete(listener);
+      this.watchers.delete(watcher);
       if (this.watchers.size === 0) this.scheduleWatch(0);
     };
   }
@@ -392,10 +402,11 @@ class SystemHealthServiceImpl {
       if (this.rendererDue) this.feedRenderer(m);
       if (forWatchers) {
         const report = this.report(m);
-        for (const listener of [...this.watchers]) listener(report);
+        for (const watcher of [...this.watchers]) watcher.onReport(report);
       }
     } catch (err) {
       console.warn('[SystemHealth] sample failed:', err);
+      if (forWatchers) for (const watcher of [...this.watchers]) watcher.onFailure(err);
     } finally {
       this.sampling = false;
       if (this.rendererDue) {
@@ -416,9 +427,12 @@ class SystemHealthServiceImpl {
   }
 
   private report(m: Measurement): SystemReport {
-    // An empty listing would read as every session having ended.
+    // Either gap would read as every session having ended.
+    if (!m.sessionsListed) {
+      throw new IpcError("Dash hasn't read its sessions yet; try again", 'UNAVAILABLE');
+    }
     if (m.rows.length === 0 && process.platform !== 'win32') {
-      throw new Error('could not list the processes');
+      throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE');
     }
     this.lastReport = buildSystemReport({
       ...m,
@@ -477,6 +491,7 @@ class SystemHealthServiceImpl {
       readSystemMemory(),
     ]);
 
+    const sessionsListed = supervisorService.hasListed();
     const byJob = new Map<string, { pid: number; startedAt: number }>();
     for (const s of supervisorService.getSessions()) {
       if (s.id && s.pid !== undefined) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
@@ -499,6 +514,7 @@ class SystemHealthServiceImpl {
       pressure,
       machine,
       sessions,
+      sessionsListed,
       ...sumMemory({ rows, bytesByPid, sessions, dashPids }),
     };
   }

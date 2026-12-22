@@ -88,6 +88,8 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | `tasks restart <task-id>`    | Restart a task's session in the same conversation (never the caller's own task)         |                     |
 | `tasks configure <task-id>`  | Change a task's effort, folders, extra arguments or env vars, as Task settings does     |                     |
 | `show <path>`                | Open a file in the task's editor, Markdown and HTML rendered (`--lines` to point)       | yes                 |
+| `system get`                 | The machine's memory, pressure and load, and each task's heaviest processes             | yes                 |
+| `system watch`               | Print a JSON line per memory warning change until stopped; run it in the background     | yes                 |
 | `services list`              | A task's services from `.dash/ports.json`, with ports and whether they're up            | yes                 |
 | `services start <label>`     | Start a service's run command in a Dash terminal tab                                    |                     |
 | `services stop <label>`      | Stop a service                                                                          |                     |

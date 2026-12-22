@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { errorResponse, IpcError } from '@main/utils/errors';
-import { maskCredentials, RemoteError, remoteFailure } from '../remoteFailure';
+import { RemoteError, remoteFailure } from '../remoteFailure';
 
 /** A failed git run as execFile rejects it. */
 const failed = (stderr: string, extra: Record<string, unknown> = {}) =>
@@ -185,27 +185,7 @@ describe('remoteFailure', () => {
   });
 });
 
-describe('maskCredentials', () => {
-  it("masks a URL's user info up to the last @ before its host, and scp-style users", () => {
-    expect(maskCredentials("for 'https://me:s3cr3t!x@dev.azure.com/o/p'")).toBe(
-      "for 'https://***@dev.azure.com/o/p'",
-    );
-    expect(maskCredentials('https://me:p@ss@host/r')).toBe('https://***@host/r');
-    expect(maskCredentials("from 'deploy@git.example.com:o/r.git'")).toBe(
-      "from '***@git.example.com:o/r.git'",
-    );
-  });
-
-  it('masks token-like query parameters in any URL', () => {
-    expect(
-      maskCredentials(
-        "at 'https://h/o/r.git?private_token=abc&ref=main' and https://h/x?access_token=def#top, https://b/blob?sv=1&sig=ghi",
-      ),
-    ).toBe(
-      "at 'https://h/o/r.git?private_token=***&ref=main' and https://h/x?access_token=***#top, https://b/blob?sv=1&sig=***",
-    );
-  });
-
+describe('credentials in a failure', () => {
   it('keeps credentials out of a passed-through line', () => {
     expect(
       remoteFailure(

@@ -3,8 +3,13 @@ import type { SystemReport } from '@shared/systemHealth';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
 const broadcast = vi.hoisted(() => vi.fn());
-/** Answers `ps`; null fails it. */
-const listing = vi.hoisted(() => ({ ps: null as string | null, reads: [] as string[] }));
+/** Answers `ps`, once `hold` settles when there is one; null fails it. */
+const listing = vi.hoisted(() => ({
+  ps: null as string | null,
+  reads: [] as string[],
+  hold: null as Promise<void> | null,
+}));
+const supervisor = vi.hoisted(() => ({ listed: true }));
 
 vi.mock('electron', () => ({ app: { on: vi.fn(), getAppMetrics: () => [] } }));
 vi.mock('@main/utils/appWindow', () => ({
@@ -20,7 +25,10 @@ vi.mock('@main/db', () => ({
   databaseService: { getTasksWithSessions: () => [{ id: 't1', name: 'One', jobId: 'job1' }] },
 }));
 vi.mock('@main/services/session', () => ({
-  supervisorService: { getSessions: () => [{ id: 'job1', pid: 200, startedAt: 0 }] },
+  supervisorService: {
+    getSessions: () => (supervisor.listed ? [{ id: 'job1', pid: 200, startedAt: 0 }] : []),
+    hasListed: () => supervisor.listed,
+  },
 }));
 vi.mock('child_process', () => ({
   execFile: (
@@ -31,23 +39,45 @@ vi.mock('child_process', () => ({
   ) => {
     if (file !== 'ps') return done(null, { stdout: '' });
     listing.reads.push(args[2]!);
-    if (listing.ps === null) return done(new Error('ps timed out'));
-    done(null, { stdout: listing.ps });
+    const answer = () =>
+      listing.ps === null ? done(new Error('ps timed out')) : done(null, { stdout: listing.ps });
+    if (listing.hold) void listing.hold.then(answer);
+    else answer();
   },
 }));
 
 import { HIDDEN_SAMPLE_MS, SAMPLE_MS, systemHealthService } from '../SystemHealthService';
 
-const settings = (on: boolean) =>
+/** Turning the icon on sends the last sample again at once; `snapshots` counts from after it. */
+const settings = (on: boolean) => {
   systemHealthService.configure({ alerts: false, indicator: on, thresholdGb: 6 });
+  broadcast.mockClear();
+};
 const snapshots = () =>
   broadcast.mock.calls.filter(([channel]) => channel === 'systemHealth:snapshot').length;
 
 let release: Array<() => void>;
+let failures: unknown[];
 const watch = () => {
   const reports: SystemReport[] = [];
-  release.push(systemHealthService.watch((r) => reports.push(r)));
+  failures = [];
+  release.push(
+    systemHealthService.watch({
+      onReport: (r) => void reports.push(r),
+      onFailure: (err) => void failures.push(err),
+    }),
+  );
   return reports;
+};
+/** Holds every `ps` from now on; the returned function lets them answer. */
+const holdPs = () => {
+  let letGo = () => {};
+  listing.hold = new Promise((resolve) => (letGo = resolve));
+  return async () => {
+    listing.hold = null;
+    letGo();
+    await vi.advanceTimersByTimeAsync(0);
+  };
 };
 
 // A POSIX process table; Windows has none (and no control API to read it).
@@ -59,12 +89,15 @@ describe.skipIf(process.platform === 'win32')('SystemHealthService', () => {
     window.onScreen = true;
     listing.ps = '200 1 1024 10:00 claude\n201 200 2048 05:00 node app.js';
     listing.reads = [];
+    listing.hold = null;
+    supervisor.listed = true;
     release = [];
     broadcast.mockClear();
   });
   afterEach(async () => {
     for (const off of release) off();
     settings(false);
+    systemHealthService.setLive(false);
     // Past the time a report is reused, so no test reads another's.
     await vi.advanceTimersByTimeAsync(10_000);
     vi.useRealTimers();
@@ -139,10 +172,81 @@ describe.skipIf(process.platform === 'win32')('SystemHealthService', () => {
     const reports = watch();
     await vi.advanceTimersByTimeAsync(0);
     expect(reports).toEqual([]);
+    expect(failures).toHaveLength(1);
     await expect(systemHealthService.read()).rejects.toThrow('could not list the processes');
 
     listing.ps = '200 1 1024 10:00 claude';
     await vi.advanceTimersByTimeAsync(SAMPLE_MS);
     expect(reports).toHaveLength(1);
+  });
+
+  it("refuses a report until Claude Code has told Dash its sessions, but not the renderer's", async () => {
+    supervisor.listed = false;
+    settings(true);
+    const reports = watch();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(reports).toEqual([]);
+    expect(failures.length).toBeGreaterThan(0);
+    expect(snapshots()).toBe(1);
+    await expect(systemHealthService.read()).rejects.toThrow("hasn't read its sessions yet");
+
+    supervisor.listed = true;
+    await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+    expect(reports[0]!.tasks.map((t) => t.taskId)).toEqual(['t1']);
+  });
+
+  describe('with a sample in flight', () => {
+    it('serves a popover that opens from that sample, without a second ps', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const sent = snapshots();
+      const letGo = holdPs();
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(0);
+      listing.reads = [];
+      systemHealthService.setLive(true);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(listing.reads).toEqual([]);
+
+      await letGo();
+      expect(reports).toHaveLength(1);
+      expect(snapshots()).toBe(sent + 1);
+    });
+
+    it('takes a setting turned on meanwhile: its first sample still comes', async () => {
+      const letGo = holdPs();
+      watch();
+      await vi.advanceTimersByTimeAsync(0);
+      settings(true);
+      await letGo();
+      expect(snapshots()).toBe(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(snapshots()).toBe(1);
+    });
+
+    it('samples again at once for a watch that joins one taken without command lines', async () => {
+      const letGo = holdPs();
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(listing.reads).toEqual(['pid=,ppid=,rss=']);
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(100);
+      await letGo();
+      expect(reports).toHaveLength(1);
+      expect(listing.reads).toHaveLength(2);
+    });
+
+    it('stops for good when told to, watches and all', async () => {
+      const letGo = holdPs();
+      settings(true);
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(10_000);
+      systemHealthService.stop();
+      await letGo();
+      listing.reads = [];
+      await vi.advanceTimersByTimeAsync(HIDDEN_SAMPLE_MS);
+      expect(listing.reads).toEqual([]);
+      expect(reports).toEqual([]);
+    });
   });
 });

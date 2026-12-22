@@ -256,16 +256,17 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
 /**
  * Parse the JSON listing. Rows that fail the loose schema are skipped, unknown
  * enum values become `undefined`, so a field change in the research-preview
- * CLI degrades to "unknown" instead of taking Dash down.
+ * CLI degrades to "unknown" instead of taking Dash down. Null when the output
+ * is no listing at all, which says nothing of the sessions.
  */
-export function parseAgentsJson(stdout: string): SupervisorSession[] {
+export function parseAgentsJson(stdout: string): SupervisorSession[] | null {
   let raw: unknown;
   try {
     raw = JSON.parse(stdout);
   } catch {
-    return [];
+    return null;
   }
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) return null;
   const rows: SupervisorSession[] = [];
   for (const item of raw) {
     const parsed = rowSchema.safeParse(item);

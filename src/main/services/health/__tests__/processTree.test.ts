@@ -267,7 +267,7 @@ describe('taskProcesses', () => {
     [520, 300],
     [530, 2],
     [531, 200],
-    [532, 200],
+    [532, 201],
     [540, 3],
   ]);
 
@@ -275,14 +275,8 @@ describe('taskProcesses', () => {
     expect(taskProcesses(tree, 500, bytes, 10)).toEqual([
       // Named past the lone shells, but the pid and age of what the session started.
       { pid: 510, command: 'electron .', ageSec: 133_200, memoryBytes: 852, processCount: 5 },
-      // A shell running two things is what they have in common.
-      {
-        pid: 530,
-        command: "/bin/zsh -c 'vite & tsc -w'",
-        ageSec: 30,
-        memoryBytes: 402,
-        processCount: 3,
-      },
+      // Of two things under one shell, the heavier.
+      { pid: 530, command: 'node tsc -w', ageSec: 30, memoryBytes: 403, processCount: 3 },
       { pid: 520, command: 'node mcp.js', ageSec: 60, memoryBytes: 300, processCount: 1 },
       { pid: 540, command: '-zsh', ageSec: 5, memoryBytes: 3, processCount: 1 },
     ]);
@@ -293,6 +287,40 @@ describe('taskProcesses', () => {
     const got = taskProcesses(long, 500, bytes, 2);
     expect(got.map((p) => p.pid)).toEqual([510, 530]);
     expect(got[0]!.command).toBe('x'.repeat(200));
+  });
+
+  it("names a pipeline by its heaviest branch, not by Claude Code's long shell setup", () => {
+    const setup = `/bin/zsh -c source /snapshots/x.sh && export PATH=${'/a/bin:'.repeat(40)}`;
+    expect(setup.length).toBeGreaterThan(200);
+    const pipeline = [
+      row(600, 1, 'claude'),
+      row(610, 600, setup),
+      row(611, 610, 'head -30'),
+      row(612, 610, setup),
+      row(613, 612, 'node pnpm exec vitest run'),
+      row(614, 613, 'node vitest worker'),
+      row(615, 610, 'grep -v ok'),
+    ];
+    // The weight sits below the branch's own shell and program.
+    const weights = new Map([
+      [611, 20],
+      [612, 1],
+      [613, 10],
+      [614, 500],
+      [615, 30],
+    ]);
+    expect(taskProcesses(pipeline, 600, weights, 5)).toMatchObject([
+      { pid: 610, command: 'node pnpm exec vitest run', memoryBytes: 561, processCount: 6 },
+    ]);
+  });
+
+  it('masks the secrets of a command, one the cut would split too', () => {
+    const named = (command: string) =>
+      taskProcesses([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map(), 1)[0]!.command;
+    expect(named('npx x --api-key sk-123')).toBe('npx x --api-key ***');
+    expect(
+      named(`psql ${'x'.repeat(170)} postgres://me:hunter2${'y'.repeat(40)}@db/app`),
+    ).not.toMatch(/me|hunter2/);
   });
 
   it('is empty for a session that started nothing or has exited', () => {
