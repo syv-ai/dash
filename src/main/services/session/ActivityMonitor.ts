@@ -262,13 +262,20 @@ function heldByPrompts(a: PtyActivity): boolean {
   return a.state === 'waiting' && a.prompts.length > 0;
 }
 
+/** Whether a prompt asks for an answer (a question, an elicitation), not for leave to run a call. */
+function asksForAnswer(p: OpenPrompt): boolean {
+  return p.kind === 'elicitation' || p.call.toolName === 'AskUserQuestion';
+}
+
 /**
- * The prompt in front on screen, or undefined when none holds the wait: the one
- * asked first, as the next shows once it is answered (live, 2.1.354). One
- * approved stays listed until its call ends, so it can hide the one now showing.
+ * The prompt taken to be in front on screen, or undefined when none holds the
+ * wait. They show in the order asked (live, 2.1.354), but one approved stays
+ * listed while its call runs, as no hook says so. A question or an elicitation
+ * can't be such a call, its answer having a hook, so it goes before them.
  */
 function frontPrompt(a: PtyActivity): OpenPrompt | undefined {
-  return heldByPrompts(a) ? a.prompts[0] : undefined;
+  if (!heldByPrompts(a)) return undefined;
+  return a.prompts.find(asksForAnswer) ?? a.prompts[0];
 }
 
 /**
@@ -471,7 +478,7 @@ class ActivityMonitorImpl {
    * A turn starts (UserPromptSubmit). `selfStarted`: Claude Code started it
    * itself, with a background subagent's report; that doesn't undo an
    * interrupt the user made, so the end still counts as seen. `reported`: the
-   * subagents whose end it reports. A prompt still up keeps the task waiting.
+   * subagents whose end it reports. A subagent's prompt outlasts such a start.
    */
   setBusy(
     ptyId: string,
@@ -483,17 +490,18 @@ class ActivityMonitorImpl {
   ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    // A prompt typed or a report delivered mid-turn names the running turn
-    // (live, 2.1.354). Any other starts one, so the last turn's prompts are over.
-    const sameTurn = turn !== undefined && turn === a.turn;
     a.turn = turn ?? null;
-    const left = heldByPrompts(a)
-      ? a.prompts.filter((p) => {
-          const agent = promptAgent(p);
-          // A subagent stopped at its prompt fires no hook but this report.
-          return agent === undefined ? sameTurn : !reported.includes(agent);
-        })
-      : [];
+    // A dialog takes the keyboard, so a prompt the person sent means none is
+    // up: what is still listed was approved. (One sent through the session's
+    // inbox can't be told from it.) A report comes with the main turn's calls
+    // over, and is all a subagent stopped at its prompt fires.
+    const left =
+      selfStarted && heldByPrompts(a)
+        ? a.prompts.filter((p) => {
+            const agent = promptAgent(p);
+            return agent !== undefined && !reported.includes(agent);
+          })
+        : [];
     if (this.waitOn(a, left)) {
       this.noteTurnRuns(a, selfStarted);
       this.emitAll();
@@ -530,8 +538,11 @@ class ActivityMonitorImpl {
     const a = this.activities.get(ptyId);
     if (!a) return;
     const tool = toolActivity(call.toolName, call.toolInput);
-    this.openWait(a, tool);
-    if (answersReported) a.prompts.push({ kind: 'permission', call, tool, interruptsReported });
+    this.openWait(
+      a,
+      tool,
+      answersReported ? { kind: 'permission', call, tool, interruptsReported } : undefined,
+    );
   }
 
   /**
@@ -569,8 +580,7 @@ class ActivityMonitorImpl {
       (a.tool && isServerTool(a.tool.toolName, ask.server)
         ? a.tool
         : { toolName: `mcp__${ask.server}`, label: ask.server });
-    this.openWait(a, tool);
-    a.prompts.push({ kind: 'elicitation', ask, tool });
+    this.openWait(a, tool, { kind: 'elicitation', ask, tool });
   }
 
   /**
@@ -648,16 +658,13 @@ class ActivityMonitorImpl {
     if (!a) return;
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
-    const first = frontPrompt(a);
+    const first = heldByPrompts(a) ? a.prompts[0] : undefined;
     if (first?.kind === 'permission' && first.interruptsReported) {
       // Escape at a subagent's prompt denies that call alone and leaves the
       // main turn running (live, 2.1.354). Asked first, it is either the one
       // this key denied or one approved earlier: up no longer, both ways.
       if (first.call.agentId) {
-        this.answerPrompts(
-          a,
-          a.prompts.filter((p) => p !== first),
-        );
+        this.answerPrompts(a, a.prompts.slice(1));
         return;
       }
       // The main turn's may be approved and running, with a subagent's in
@@ -711,11 +718,19 @@ class ActivityMonitorImpl {
     a.turn = null;
     a.tool = null;
     a.compacting = false;
-    if (running) a.subagents = new Set(running);
+    const held = heldByPrompts(a);
+    if (running) {
+      a.subagents = new Set(running);
+      a.prompts = a.prompts.filter((p) => {
+        const agent = promptAgent(p);
+        return agent === undefined || running.includes(agent);
+      });
+    }
     if (a.subagents.size > 0) {
       this.cancelSettle(a);
-      // A wait outliving the main turn is a subagent's prompt.
-      if (a.state !== 'busy' && a.state !== 'waiting') {
+      const answered = held && a.prompts.length === 0;
+      // Any other wait outliving the main turn is a subagent's prompt.
+      if ((a.state !== 'busy' && a.state !== 'waiting') || answered) {
         a.state = 'busy';
         a.detail = null;
       }
@@ -912,6 +927,11 @@ class ActivityMonitorImpl {
     return result;
   }
 
+  /** Whether the main agent's own turn runs, also while a prompt holds the task waiting. */
+  isTurnRunning(ptyId: string): boolean {
+    return this.activities.get(ptyId)?.mainTurn ?? false;
+  }
+
   /** When each session last spoke and since when it waits (the control API's task view). */
   getTiming(): Record<string, ActivityTiming> {
     const result: Record<string, ActivityTiming> = {};
@@ -994,18 +1014,19 @@ class ActivityMonitorImpl {
     if (!selfStarted) a.interrupted = false;
   }
 
-  /** A wait opens, or goes on labelled `tool` when one is given. */
-  private openWait(a: PtyActivity, tool: ToolActivity | undefined): void {
+  /** A wait opens, or goes on labelled `tool` when one is given; `prompt` holds it. */
+  private openWait(a: PtyActivity, tool: ToolActivity | undefined, prompt?: OpenPrompt): void {
     a.lastHookTime = Date.now();
     this.cancelSettle(a);
     if (tool) a.tool = tool;
     if (a.state === 'waiting') {
+      if (prompt) a.prompts.push(prompt);
       if (tool) this.emitAll();
       return;
     }
     a.waitSince = a.lastHookTime;
     a.waitUnheard = true;
-    a.prompts = [];
+    a.prompts = prompt ? [prompt] : [];
     a.state = 'waiting';
     a.detail = null;
     a.interrupted = false;

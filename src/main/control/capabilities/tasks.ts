@@ -63,6 +63,8 @@ export interface TaskCapabilityDeps {
   /** Every task of the project, archived ones included. */
   getTasks(projectId: string): StoredTask[];
   getActivity(): Record<string, ActivityInfo>;
+  /** The task's own turn runs, also beside a prompt that keeps it waiting (ActivityMonitor). */
+  isTurnRunning(taskId: string): boolean;
   /** When each session last spoke and since when it waits (ActivityMonitor.getTiming). */
   getActivityTiming(): Record<string, ActivityTiming>;
   /** Each session's last status line: context and cost (ContextUsageService). */
@@ -1137,7 +1139,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           }
         }
 
-        const queued = view(taskOrThrow(task.id)).state === 'working';
+        const queued =
+          view(taskOrThrow(task.id)).state === 'working' || deps.isTurnRunning(task.id);
         const messageId = `m_${randomBytes(4).toString('hex')}`;
         const sender = ctx.caller.kind === 'task' ? deps.getTask(ctx.caller.taskId) : undefined;
         const from =

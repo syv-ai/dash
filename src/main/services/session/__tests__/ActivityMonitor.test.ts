@@ -1030,14 +1030,11 @@ describe('ActivityMonitor — a permission prompt answered', () => {
       activityMonitor.subagentStart('t1', 'a2');
     });
 
-    it.each([
-      ["another subagent's report", { selfStarted: true, turn: 'B', reported: ['a2'] }],
-      ['a prompt the person sent', { turn: 'B' }],
-    ])("%s leaves the task waiting on a subagent's, whose end lifts it", (_, start) => {
+    it("another subagent's report leaves the task waiting on a subagent's, whose end lifts it", () => {
       activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
       activityMonitor.endTurn('t1', ['a1', 'a2']);
       activityMonitor.subagentStop('t1', 'a2', ['a1', 'a2']);
-      activityMonitor.setBusy('t1', start);
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'B', reported: ['a2'] });
       expect(info()).toMatchObject({
         state: 'waiting',
         tool: { input: subTouch.toolInput.command },
@@ -1064,13 +1061,29 @@ describe('ActivityMonitor — a permission prompt answered', () => {
       expect(info().state).toBe('busy');
     });
 
-    it("a prompt sent mid-turn leaves the main turn's own up; the next turn ends it", () => {
+    // A dialog takes the keyboard, so none is up: the prompts were approved and
+    // their calls run on, which no hook says.
+    it("a message sent mid-turn beside the main turn's approved call lifts the wait", () => {
       activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
       activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
       activityMonitor.setBusy('t1', { turn: 'A' });
-      expect(info()).toMatchObject({ state: 'waiting', tool: { input: touch.toolInput.command } });
+      expect(info().state).toBe('busy');
+    });
+
+    it("a message sent after the main turn, beside a subagent's approved call, lifts the wait", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
       activityMonitor.setBusy('t1', { turn: 'B' });
       expect(info().state).toBe('busy');
+    });
+
+    it("a Stop that no longer lists a subagent ends that one's prompt", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a2']);
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
     });
   });
 
@@ -1150,6 +1163,23 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'AskUserQuestion' } });
     activityMonitor.answerQuestion('t1', answered);
     expect(info()).toEqual({ state: 'busy' });
+  });
+
+  // An approved call stays listed while it runs, which no hook says; a question
+  // or an elicitation is up until its own hook.
+  it.each([
+    ['a question', askQuestion, { toolName: 'AskUserQuestion' }],
+    [
+      'an elicitation',
+      () => activityMonitor.openElicitation('t1', probe, reported),
+      { label: 'probe' },
+    ],
+  ])('%s opening beside an earlier prompt names the wait', (_, open, tool) => {
+    promptRead();
+    broadcast.mockClear();
+    open();
+    const sent = broadcast.mock.lastCall?.[1] as Record<string, unknown>;
+    expect(sent['t1']).toMatchObject({ state: 'waiting', tool });
   });
 
   it("a question's answer on a session whose hooks do not report answers lifts the wait and its label", () => {
