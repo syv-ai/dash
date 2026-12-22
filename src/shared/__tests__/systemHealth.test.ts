@@ -5,6 +5,9 @@ import {
   memoryWarningDefaultGb,
   type MemoryPressure,
   isLeftRunning,
+  leftByTaskToast,
+  leftToast,
+  whyLeft,
 } from '../systemHealth';
 
 const level = (totalBytes: number, pressure: MemoryPressure | null) =>
@@ -60,5 +63,50 @@ describe('isLeftRunning', () => {
     [age, bytes - 1, false],
   ])('%d s and %d bytes: %s', (ageSec, memoryBytes, expected) => {
     expect(isLeftRunning({ ageSec, memoryBytes })).toBe(expected);
+  });
+});
+
+describe('what a task left running, in a toast', () => {
+  const vite = { pid: 48213, command: 'node ./node_modules/vite/bin/vite.js --port 4100' };
+  const apart = (...processes: Array<typeof vite>) => ({
+    processes,
+    reason: whyLeft({ unended: [], apart: processes }),
+  });
+
+  it('names the process first, its command cut to leave room for the pid and the reason', () => {
+    const { description, whole } = leftToast(apart(vite));
+    expect(description).toBe(
+      'node ./node_modules/vite/bin/vi… (pid 48213). It runs in its own session and may be another Claude Code session.',
+    );
+    expect(whole).toContain(`${vite.command} (pid 48213). It runs`);
+  });
+
+  it('names the first two of several and counts the rest, and all of them in the whole', () => {
+    const { description, whole } = leftToast(
+      apart(...[1, 2, 3, 4].map((pid) => ({ pid, command: 'vite' }))),
+    );
+    expect(description).toBe(
+      'vite (pid 1), vite (pid 2) and 2 more. They run in their own sessions and may be other Claude Code sessions.',
+    );
+    expect(whole).toContain('vite (pid 3), vite (pid 4). They run');
+  });
+
+  it('tells by pid which it could not end and which it does not, when there are both', () => {
+    const [one, two, three] = [1, 2, 3].map((pid) => ({ pid, command: 'x' }));
+    expect(whyLeft({ unended: [one!], apart: [two!, three!] })).toBe(
+      'Dash could not end pid 1. Pids 2, 3 run in their own sessions and may be other Claude Code sessions.',
+    );
+    expect(whyLeft({ unended: [one!, two!], apart: [] })).toBe('Dash could not end them.');
+  });
+
+  it("puts a project's processes first too, each by its task, whose long name is cut", () => {
+    const name = 'Rework the login page';
+    expect(leftByTaskToast([{ name, left: apart(vite) }]).description).toBe(
+      'Rework the logi…: node ./node_modules/vit… (pid 48213). It runs in its own session and may be another Claude Code session.',
+    );
+    const unread = { processes: [], reason: 'Dash could not check what still runs.' };
+    expect(leftByTaskToast([{ name, left: unread }]).description).toBe(
+      'Rework the login page: Dash could not check what still runs.',
+    );
   });
 });

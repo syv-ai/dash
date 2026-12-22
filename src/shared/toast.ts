@@ -9,6 +9,8 @@ export interface ToastPayload {
   kind: ToastKind;
   title: string;
   description?: string;
+  /** All of what `description` shortens, for the toast's tooltip. */
+  whole?: string;
   /** Collapses repeats into one toast; defaults to kind + title. */
   key?: string;
   /** Stays long enough to read and act on, for news that shows nowhere else. */

@@ -18,7 +18,7 @@ import type {
 } from '@shared/types';
 import type { TaskEnvChange } from '@shared/taskEnv';
 import type { StatusLineData } from '@shared/statusLine';
-import type { LeftBehind, SystemReport } from '@shared/systemHealth';
+import { leftText, type LeftBehind, type SystemReport } from '@shared/systemHealth';
 import { TASK_EFFORTS } from '@shared/effort';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
@@ -518,6 +518,10 @@ function matchesUntil(until: WaitUntil, view: TaskView, initial: TaskView): bool
       return view.state !== initial.state;
   }
 }
+
+/** What a task that goes may have left running, as an answer's field; none for nothing. */
+const mayStillRun = (left: LeftBehind | null) =>
+  left ? { mayStillRun: { message: leftText(left), processes: left.processes } } : {};
 
 export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilityDeps): void {
   const view = (task: StoredTask): TaskView => toTaskView(task, viewSources(deps));
@@ -1289,8 +1293,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       allowSelf: false,
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'archive');
-        const mayStillRun = await deps.archiveTask(input.taskId);
-        return { ...view(taskOrThrow(input.taskId)), ...(mayStillRun && { mayStillRun }) };
+        const left = await deps.archiveTask(input.taskId);
+        return { ...view(taskOrThrow(input.taskId)), ...mayStillRun(left) };
       },
     }),
   );
@@ -1325,12 +1329,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
-        const mayStillRun = await deps.deleteTask(input.taskId, {
+        const left = await deps.deleteTask(input.taskId, {
           deleteWorktreeDir: true,
           deleteLocalBranch: deleteBranch,
           deleteRemoteBranch: deleteBranch,
         });
-        return mayStillRun ? { mayStillRun } : {};
+        return mayStillRun(left);
       },
     }),
   );

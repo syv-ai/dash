@@ -135,7 +135,8 @@ it('ends also what a real process that goes on started when asked to end', async
 it('does not claim to have ended what a real process started as it ended', async () => {
   await begin('');
   const said = await stopShell().catch((err: Error) => err.message);
-  expect(said).toContain(`Still running after Dash tried to end it: pid ${pidOf('late')}.`);
+  expect(said).toContain(`(pid ${pidOf('late')})`);
+  expect(said).toContain(`Dash could not end pid ${pidOf('late')}.`);
   expect(alive([pidOf('late')])).toHaveLength(1);
 }, 15_000);
 
@@ -150,7 +151,7 @@ it('ends what a real session left once it is gone, and names what was started de
   await vi.waitFor(() => expect(alive([pidOf('session')])).toEqual([]));
   sessions.rows = [];
   await expect(systemHealthService.endSurvivors(left)).resolves.toEqual({
-    message: expect.stringContaining(`(pid ${pidOf('apart')}).`),
+    reason: expect.stringContaining('It runs in its own session'),
     processes: [{ pid: pidOf('apart'), command: expect.stringContaining('apart.pl') }],
   });
   expect(alive([pidOf('shell'), pidOf('stubborn')])).toEqual([]);

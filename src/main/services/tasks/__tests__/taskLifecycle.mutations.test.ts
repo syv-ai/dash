@@ -228,17 +228,16 @@ describe('archiveProject and restoreProject', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     m.toast.mockClear();
     m.endSurvivors
-      .mockResolvedValueOnce({ message: 'Look for pid 7.', processes: [] })
+      .mockResolvedValueOnce({ processes: [{ pid: 7, command: 'vite' }], reason: 'Why 7.' })
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ message: 'Look for pid 8.', processes: [] });
+      .mockResolvedValueOnce({ processes: [{ pid: 8, command: 'vite' }], reason: 'Why 8.' });
     await archiveProject('p1');
     await flush();
     expect(m.toast).toHaveBeenCalledOnce();
     const [told] = m.toast.mock.calls[0]!;
     expect(told).toMatchObject({ kind: 'warning', key: 'left-running:p1', lasting: true });
-    const [, first, second] = /^In (\w+), (\w+)\. /.exec(told.description)!;
-    expect(told.description).toBe(
-      `In ${first}, ${second}. ${first}: Look for pid 7. ${second}: Look for pid 8.`,
+    expect(told.description).toMatch(
+      /^(\w+): vite \(pid 7\), (\w+): vite \(pid 8\)\. \1: Why 7\. \2: Why 8\.$/,
     );
   });
 

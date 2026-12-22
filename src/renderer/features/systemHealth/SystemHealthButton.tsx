@@ -140,6 +140,8 @@ export function HealthPanel({
     [activity, activeTaskId],
   );
   const sleepLabel = sleepIdleLabel(idle.size);
+  const listed = snapshot ? listedTasks(snapshot.tasks) : [];
+  const anyButton = listed.some((t) => idle.has(t.taskId) || t.leftRunning.length > 0);
 
   function openAutoSleep() {
     onOpenSettings();
@@ -166,11 +168,11 @@ export function HealthPanel({
           <MachineMemory snapshot={snapshot} />
           <section className="grid gap-1 px-5 pt-5">
             <h5 className="type-label">Heaviest tasks</h5>
-            {snapshot.tasks.length === 0 ? (
+            {listed.length === 0 ? (
               <p className="type-caption">No task sessions are running.</p>
             ) : (
               <div className="scrollbar-thin-hover -mx-2.5 grid max-h-65 overflow-y-auto">
-                {listedTasks(snapshot.tasks).map((t) => {
+                {listed.map((t) => {
                   const task = selectTaskById(tasks, t.taskId);
                   return (
                     <Fragment key={t.taskId}>
@@ -183,7 +185,7 @@ export function HealthPanel({
                         trailing={
                           <>
                             <span className="tabular-nums">{formatMemory(t.bytes)}</span>
-                            {idle.has(t.taskId) && (
+                            {idle.has(t.taskId) ? (
                               <IconButton
                                 title="Put to sleep"
                                 description="It wakes with its conversation when you open it"
@@ -192,6 +194,9 @@ export function HealthPanel({
                               >
                                 <Power size={12} strokeWidth={1.8} />
                               </IconButton>
+                            ) : (
+                              // Another row's button, so the figures line up.
+                              anyButton && <span aria-hidden className="size-6" />
                             )}
                           </>
                         }

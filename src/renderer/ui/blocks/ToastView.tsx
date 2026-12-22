@@ -35,6 +35,8 @@ interface ToastViewProps {
   title: string;
   /** A sentence: `type-body`. */
   description?: string;
+  /** All of what `description` shortens: the tooltip says it, cut or not. */
+  whole?: string;
   /** Dash's page for the fix, on its own line under the description: never cut by its clamp. */
   link?: FixPage;
   /** A meta line (a task name, a path): `type-caption`. */
@@ -57,6 +59,7 @@ export function ToastView({
   kind,
   title,
   description,
+  whole = description,
   link,
   meta,
   action,
@@ -85,7 +88,7 @@ export function ToastView({
       }
     >
       {/* Text past three lines is cut; the tooltip then carries all of it. */}
-      <Tooltip content={clamped ? { title, body: description } : ''} delay={400}>
+      <Tooltip content={clamped || whole !== description ? { title, body: whole } : ''} delay={400}>
         <div ref={textRef} className="min-w-0 flex-1">
           <p className="type-heading line-clamp-3">{title}</p>
           {description && <p className="type-body line-clamp-3">{description}</p>}

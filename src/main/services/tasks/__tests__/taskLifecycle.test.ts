@@ -698,6 +698,11 @@ describe('deleteTask', () => {
   });
 });
 
+const STILL_RUNNING = {
+  processes: [{ pid: 7, command: 'vite' }],
+  reason: 'Dash could not end it.',
+};
+
 describe('deleteProject', () => {
   it('deletes every task the way deleteTask does (archived ones too), then the project', async () => {
     const seed = (id: string, over: Partial<Task> = {}) =>
@@ -738,18 +743,19 @@ describe('deleteProject', () => {
     for (const id of ['a', 'b', 'c']) {
       db.tasks.push({ id, name: id.toUpperCase(), projectId: 'p1', archivedAt: null } as Task);
     }
-    const message = 'Look for pid 7.';
     health.endSurvivors
-      .mockResolvedValueOnce({ message, processes: [] })
+      .mockResolvedValueOnce(STILL_RUNNING)
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ message, processes: [] });
+      .mockResolvedValueOnce(STILL_RUNNING);
     toasts.mockClear();
     await deleteProject('p1', {});
     expect(toasts.mock.calls).toEqual([
       [
         expect.objectContaining({
           title: 'app may have left something running',
-          description: 'In A, C. A: Look for pid 7. C: Look for pid 7.',
+          description:
+            'A: vite (pid 7), C: vite (pid 7). A: Dash could not end it. C: Dash could not end it.',
+          whole: 'A: vite (pid 7). Dash could not end it. C: vite (pid 7). Dash could not end it.',
           key: 'left-running:p1',
         }),
       ],
@@ -760,7 +766,7 @@ describe('deleteProject', () => {
     for (const id of ['a', 'b']) {
       db.tasks.push({ id, name: id, projectId: 'p1', archivedAt: null } as Task);
     }
-    health.endSurvivors.mockResolvedValueOnce({ message: 'Look for pid 7.', processes: [] });
+    health.endSurvivors.mockResolvedValueOnce(STILL_RUNNING);
     toasts.mockClear();
     let deleted = 0;
     const failSecond = () => {
@@ -772,7 +778,9 @@ describe('deleteProject', () => {
     } finally {
       taskEvents.off('task-changed', failSecond);
     }
-    expect(toasts.mock.calls.map(([t]) => t.description)).toEqual(['In a. a: Look for pid 7.']);
+    expect(toasts.mock.calls.map(([t]) => t.description)).toEqual([
+      'a: vite (pid 7). Dash could not end it.',
+    ]);
   });
 });
 
@@ -822,14 +830,14 @@ describe('archiveTask / restore', () => {
   });
 });
 
-const mayStillRun = (description: string) => ({
+const mayStillRun = (description: string, whole = description) => ({
   kind: 'warning',
   title: 'Fix login may have left something running',
   description,
+  whole,
   key: 'left-running:a',
   lasting: true,
 });
-const STILL_RUNNING = { message: 'Still running', processes: [{ pid: 7, command: 'vite' }] };
 /** Archives task a, and waits for what it left to end. */
 const archiveAndEnd = async () => (await archiveTask('a')).ended;
 
@@ -880,7 +888,7 @@ describe.each([
     expect(toasts.mock.calls).toEqual([
       [
         mayStillRun(
-          'Dash could not read all its session was running. Look for what you started there.',
+          'Look for what you started there: Dash could not read all its session was running.',
         ),
       ],
     ]);
@@ -894,7 +902,7 @@ describe.each([
     expect(toasts.mock.calls).toEqual([
       [
         mayStillRun(
-          'Dash could not read all its session was running. Look for what you started there. Still running',
+          'vite (pid 7). Dash could not end it. Look for what you started there: Dash could not read all its session was running.',
         ),
       ],
     ]);
@@ -910,7 +918,7 @@ describe.each([
   it('that may still run is returned, and the person is told', async () => {
     health.endSurvivors.mockResolvedValueOnce(STILL_RUNNING);
     expect(await run()).toEqual(STILL_RUNNING);
-    expect(toasts.mock.calls).toEqual([[mayStillRun('Still running')]]);
+    expect(toasts.mock.calls).toEqual([[mayStillRun('vite (pid 7). Dash could not end it.')]]);
   });
 
   it('does not fail the task when ending it breaks, and the person is told', async () => {
@@ -957,7 +965,11 @@ describe('what the session left running, when ending the session failed', () => 
       );
       expect(health.endSurvivors).not.toHaveBeenCalled();
       expect(toasts.mock.calls).toEqual([
-        [mayStillRun('Dash could not stop its session, so that and what it started may go on.')],
+        [
+          mayStillRun(
+            `${pids.length > 0 ? 'vite (pid 7). ' : ''}Dash could not stop the task's session, which may still run.`,
+          ),
+        ],
       ]);
     },
   );

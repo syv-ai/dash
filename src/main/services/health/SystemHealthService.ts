@@ -22,7 +22,9 @@ import {
   type MemoryMetric,
   type MemoryPressure,
   memoryWarningDefaultGb,
-  leftApartText,
+  leftText,
+  TOAST_COMMAND_CHARS,
+  whyLeft,
   type SystemHealthConfig,
   type SystemHealthSnapshot,
   type StopProcessOutcome,
@@ -283,7 +285,18 @@ const ownershipWith =
 const shown = (rows: readonly ProcRow[]): LeftApart[] =>
   rows.map(({ pid, command }) => ({ pid, command: shownCommand(command) }));
 
-const pidsOf = (rows: readonly ProcRow[]): string => `pid ${rows.map((r) => r.pid).join(', ')}`;
+function leftBehind(left: {
+  failed: readonly ProcRow[];
+  apart: readonly ProcRow[];
+  checked: boolean;
+}): LeftBehind {
+  const unended = shown(left.failed);
+  const apart = shown(left.apart);
+  return {
+    processes: [...unended, ...apart],
+    reason: whyLeft({ unended, apart, checked: left.checked }),
+  };
+}
 
 /** Who `watch` tells of each sample. */
 export interface HealthWatcher {
@@ -482,9 +495,8 @@ class SystemHealthServiceImpl {
       const left = await endProcesses({ rows, targets, sessionPid: session.pid, ownershipOf });
       const apart = shown(left.apart);
       if (left.failed.length > 0) {
-        const said = [`Still running after Dash tried to end it: ${pidsOf(left.failed)}.`];
-        if (apart.length > 0) said.push(leftApartText(apart));
-        throw new IpcError(said.join(' '), 'UNAVAILABLE');
+        const behind = leftBehind({ ...left, checked: true });
+        throw new IpcError(leftText(behind, { commandChars: TOAST_COMMAND_CHARS }), 'UNAVAILABLE');
       }
       return { kind: 'stopped', apart };
     } finally {
@@ -525,7 +537,7 @@ class SystemHealthServiceImpl {
 
   /** Ends those of `sessionProcesses`' answer that still run, with what they started since.
    *  Returns what may still run, what Dash doesn't end included; null for nothing. The task is gone
-   *  by then, so its message names them: Dash shows them nowhere else. */
+   *  by then, so whoever asked has to tell of them: Dash shows them nowhere else. */
   async endSurvivors(started: StartedProcesses): Promise<LeftBehind | null> {
     const noted = [...started.processes, ...started.apart];
     if (noted.length === 0) return null;
@@ -540,14 +552,8 @@ class SystemHealthServiceImpl {
       checked = false;
       left = await this.runningOf(started, first);
     }
-    const { failed, apart } = left;
-    if (failed.length + apart.length === 0) return null;
-    const said: string[] = [];
-    if (!checked) said.push('Dash could not check what still runs.');
-    else if (failed.length > 0) said.push('Dash could not end all of it.');
-    if (failed.length > 0) said.push(`Look for ${pidsOf(failed)}.`);
-    if (apart.length > 0) said.push(leftApartText(shown(apart)));
-    return { message: said.join(' '), processes: shown([...failed, ...apart]) };
+    if (left.failed.length + left.apart.length === 0) return null;
+    return leftBehind({ ...left, checked });
   }
 
   /** What of `sessionProcesses`' answer runs now, for a session that would not stop. */

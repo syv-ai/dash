@@ -68,6 +68,13 @@ describe('HealthPanel, what tasks left running', () => {
     expect(html.slice(html.indexOf('>two<'))).not.toContain('aria-label="Stop"');
   });
 
+  it('keeps a button’s place in a row without one, only when another row has one', () => {
+    const spacers = (html: string) =>
+      html.split('<span aria-hidden="true" class="size-6">').length - 1;
+    expect(spacers(markup([task('one', 23, [electron]), task('two', 1)]))).toBe(2);
+    expect(spacers(markup([task('one', 23), task('two', 1)]))).toBe(0);
+  });
+
   describe('its Stop', () => {
     afterEach(() => {
       delete (globalThis as unknown as { window?: unknown }).window;

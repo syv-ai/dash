@@ -4,7 +4,8 @@ import {
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
   HealthHistory,
-  leftApartText,
+  leftToast,
+  whyLeft,
   type HealthPoint,
   type SystemHealthSnapshot,
   type TaskProcess,
@@ -111,9 +112,9 @@ export async function stopLeftRunning(
       toast.info("The task's session isn't running, so nothing was stopped");
     }
     if (outcome.kind === 'stopped' && outcome.apart.length > 0) {
-      toast.info('Stopped, but for what it runs apart', {
-        description: leftApartText(outcome.apart),
-      });
+      const { apart } = outcome;
+      const left = { processes: apart, reason: whyLeft({ unended: [], apart }) };
+      toast.info('Stopped, but for what it runs apart', leftToast(left));
     }
   } catch (e) {
     toast.failure('Failed to stop the process', e);

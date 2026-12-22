@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SystemReport } from '@shared/systemHealth';
+import { leftText, type SystemReport } from '@shared/systemHealth';
 import {
   noteTaskClaudeVersion,
   setInstalledClaudeVersion,
@@ -415,8 +415,8 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       return settled;
     };
     const STOPPED = { kind: 'stopped', apart: [] };
-    const APART =
-      "Dash doesn't end what runs in a session of its own, as it may be another Claude Code session";
+    const APART = 'It runs in its own session and may be another Claude Code session.';
+    const UNCHECKED = 'Dash could not check what still runs.';
     const messageOf = (result: unknown) => (result instanceof Error ? result.message : result);
 
     beforeEach(() => {
@@ -574,7 +574,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     it("says so when one still runs after the grace, as another user's does", async () => {
       foreign.add(202);
       expect(messageOf(await outcome(stop(201)))).toBe(
-        'Still running after Dash tried to end it: pid 202.',
+        'node dev.js (pid 202). Dash could not end it.',
       );
       expect(sent).toEqual([[201, 'SIGTERM']]);
     });
@@ -619,7 +619,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       [
         "one that became Claude Code's supervisor during it",
         '202 1 2048 05:00 claude daemon run',
-        'Still running after Dash tried to end it: pid 202.',
+        'claude daemon run (pid 202). Dash could not end it.',
       ],
     ])('kills nothing on %s', async (_what, line, result) => {
       stubborn.add(202);
@@ -635,7 +635,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       const stopped = outcome(stop(201));
       await vi.advanceTimersByTimeAsync(1_000);
       listing.leaders.add(202);
-      expect(messageOf(await stopped)).toContain('Still running');
+      expect(messageOf(await stopped)).toBe('node dev.js (pid 202). Dash could not end it.');
       expect(sent.map(([, signal]) => signal)).not.toContain('SIGKILL');
     });
 
@@ -648,7 +648,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         list(...SESSION, '201 200 2048 05:00 zsh -c dev', '202 201 2048 05:00 node dev.js');
         setTimeout(() => list(...SESSION, '202 1 2048 05:00 node dev.js', ...LATER), 1_000);
         expect(messageOf(await outcome(stop(201)))).toEqual(
-          cannot.length > 0 ? 'Still running after Dash tried to end it: pid 250.' : STOPPED,
+          cannot.length > 0 ? 'node late.js (pid 250). Dash could not end it.' : STOPPED,
         );
         expect(sent.slice(2)).toEqual(
           [251, 250, 202].filter((pid) => !foreign.has(pid)).map((pid) => [pid, 'SIGKILL']),
@@ -686,7 +686,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         listing.born = new Map([[250, 190]]);
       }, at);
       expect(messageOf(await outcome(stop(201)))).toBe(
-        'Still running after Dash tried to end it: pid 250.',
+        'node late.js (pid 250). Dash could not end it.',
       );
       expect(signalled()).not.toContain(250);
     });
@@ -704,7 +704,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       stubborn = new Set([201, 202]);
       setTimeout(() => listing.leaders.add(202), 1_000);
       expect(messageOf(await outcome(stop(201)))).toBe(
-        'Still running after Dash tried to end it: pid 202.',
+        'node dev.js (pid 202). Dash could not end it.',
       );
     });
 
@@ -755,7 +755,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       it('names it also when the process itself would not end', async () => {
         foreign.add(202);
         expect(messageOf(await outcome(stop(201)))).toBe(
-          `Still running after Dash tried to end it: pid 202. ${APART}: vite (pid 204).`,
+          'node dev.js (pid 202), vite (pid 204). Dash could not end pid 202. Pid 204 runs in its own session and may be another Claude Code session.',
         );
       });
 
@@ -874,7 +874,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
           expect(new Set(started!.processes.map((p) => p.pid))).toEqual(new Set([...OWN, 260]));
           running.delete(200);
           expect(await outcome(systemHealthService.endSurvivors(started!))).toEqual(
-            apart.length > 0 ? { message: `${APART}: x y (pid 220).`, processes: apart } : null,
+            apart.length > 0 ? { processes: apart, reason: APART } : null,
           );
           expect(new Set(signalled())).toEqual(new Set([...OWN, 260]));
         },
@@ -892,7 +892,10 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         if (left instanceof Error) throw left;
         return left;
       };
-      const end = async () => (await endAll())?.message;
+      const end = async () => {
+        const left = await endAll();
+        return left ? leftText(left) : undefined;
+      };
 
       it('is ended, with what it started since, each process before its parent', async () => {
         list(
@@ -932,25 +935,27 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       it('is spared, and named, when it has come to lead a kernel session since', async () => {
         list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 x y', '250 202 2048 00:01 x y');
         listing.leaders = new Set([202]);
-        expect(await end()).toBe(`${APART}: x y (pid 202).`);
+        expect(await end()).toBe(`x y (pid 202). ${APART}`);
         expect(signalled()).toEqual([201]);
       });
 
       it.each([
-        ['Claude Code cannot say which sessions run', () => void (supervisor.now = null), '201'],
-        ['the processes cannot be listed at first', () => void (listing.failures = 2), '201'],
-        ['they cannot be listed at all', () => void (listing.failures = 4), '201, 202, 203'],
+        ['Claude Code cannot say which sessions run', () => void (supervisor.now = null), [201]],
+        ['the processes cannot be listed at first', () => void (listing.failures = 2), [201]],
+        ['they cannot be listed at all', () => void (listing.failures = 4), [201, 202, 203]],
       ])('is left alone when %s, and what is known to run named', async (_what, given, pids) => {
         list('201 1 2048 05:00 zsh -c dev', '203 1 2048 00:01 node other.js');
         given();
-        expect(await end()).toBe(`Dash could not check what still runs. Look for pid ${pids}.`);
+        const left = await endAll();
+        expect(left!.processes.map((p) => p.pid)).toEqual(pids);
+        expect(left!.reason).toBe(UNCHECKED);
         expect(sent).toEqual([]);
       });
 
       it('is named as last listed when the processes cannot be listed any more', async () => {
         list('201 1 2048 05:00 zsh -c dev');
         setTimeout(() => (listing.failures = 99), 100);
-        expect(await end()).toBe('Dash could not check what still runs. Look for pid 201.');
+        expect(await end()).toBe(`zsh -c dev (pid 201). ${UNCHECKED}`);
       });
 
       it('is named by what it left to pid 1 when Claude Code does not answer, not by what has ended', async () => {
@@ -961,7 +966,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         ]);
         supervisor.now = null;
         expect(await endAll()).toEqual({
-          message: 'Dash could not check what still runs. Look for pid 250.',
+          reason: UNCHECKED,
           processes: [{ pid: 250, command: 'node late.js' }],
         });
       });
@@ -971,7 +976,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         listing.leaders = new Set([202]);
         supervisor.now = null;
         expect(await end()).toBe(
-          `Dash could not check what still runs. Look for pid 201. ${APART}: x y (pid 202).`,
+          `zsh -c dev (pid 201), x y (pid 202). Pid 202 runs in its own session and may be another Claude Code session. ${UNCHECKED}`,
         );
       });
 
@@ -1005,7 +1010,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         expect(started!.processes.map((p) => p.pid)).not.toContain(250);
         running.clear();
         list('250 1 2048 00:00 node late.js');
-        expect(await end()).toBe('Dash could not end all of it. Look for pid 250.');
+        expect(await end()).toBe('node late.js (pid 250). Dash could not end it.');
       });
 
       it('is ended when a subreaper took it in that also runs Claude Code, as systemd does on Linux', async () => {
@@ -1048,7 +1053,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
             [270, 190],
           ]);
           expect(await endAll()).toEqual({
-            message: 'Dash could not end all of it. Look for pid 250.',
+            reason: 'Dash could not end it.',
             processes: [{ pid: 250, command: 'node late.js' }],
           });
           expect(signalled()).toEqual(rest.length > 0 ? [201] : []);
@@ -1059,7 +1064,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 node dev.js');
         foreign.add(202);
         expect(await endAll()).toEqual({
-          message: 'Dash could not end all of it. Look for pid 202.',
+          reason: 'Dash could not end it.',
           processes: [{ pid: 202, command: 'node dev.js' }],
         });
       });
@@ -1071,11 +1076,11 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         started = await systemHealthService.sessionProcesses('t1');
         running.clear();
         list('204 1 2048 04:00 vite', '205 204 2048 04:00 esbuild');
-        expect(await end()).toBe(`${APART}: vite (pid 204).`);
+        expect(await end()).toBe(`vite (pid 204). ${APART}`);
         expect(sent).toEqual([]);
         supervisor.now = null;
         started = { ...started!, processes: [] };
-        expect(await end()).toBe(`Dash could not check what still runs. ${APART}: vite (pid 204).`);
+        expect(await end()).toBe(`vite (pid 204). ${APART} ${UNCHECKED}`);
       });
     });
   });

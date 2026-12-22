@@ -214,27 +214,97 @@ export interface LeftApart {
   command: string;
 }
 
-/** What a task that was archived or deleted may have left running. */
+/** What a task may have left running: archived, deleted, or one thing it ran stopped. */
 export interface LeftBehind {
-  /** What may run and why, for a person. */
-  message: string;
-  /** The processes known to; none when Dash could not tell which. */
+  /** Those known to; none when Dash could not tell which. */
   processes: LeftApart[];
+  /** Why they still run, in sentences that follow their names (`leftText`). */
+  reason: string;
 }
 
-const APART_COMMAND_CHARS = 60;
+/** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
+ *  end an `apart` one: it can be what another task's session runs under. */
+export function whyLeft({
+  unended,
+  apart,
+  checked = true,
+}: {
+  unended: readonly LeftApart[];
+  apart: readonly LeftApart[];
+  /** Whether Dash could look for them, and so tried to end any. */
+  checked?: boolean;
+}): string {
+  const mixed = unended.length > 0 && apart.length > 0;
+  const pids = (some: readonly LeftApart[]) =>
+    `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
+  const said: string[] = [];
+  if (checked && unended.length > 0) {
+    said.push(`Dash could not end ${mixed ? pids(unended) : unended.length > 1 ? 'them' : 'it'}.`);
+  }
+  if (apart.length > 0) {
+    const many = apart.length > 1;
+    const who = mixed ? pids(apart).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      many
+        ? `${who} run in their own sessions and may be other Claude Code sessions.`
+        : `${who} runs in its own session and may be another Claude Code session.`,
+    );
+  }
+  if (!checked) said.push('Dash could not check what still runs.');
+  return said.join(' ');
+}
 
-/** Says which processes a task started Dash doesn't end, and why. No advice to end them: one can
- *  be what another task's session runs under. */
-export function leftApartText(apart: readonly LeftApart[]): string {
-  const named = apart.map(({ pid, command }) => {
-    const shown =
-      command.length > APART_COMMAND_CHARS
-        ? `${command.slice(0, APART_COMMAND_CHARS - 1)}…`
-        : command;
-    return `${shown} (pid ${pid})`;
-  });
-  return `Dash doesn't end what runs in a session of its own, as it may be another Claude Code session: ${named.join(', ')}.`;
+/** With `TOAST_NAMES`, what lets one process and why it runs fit in a toast's three lines. */
+export const TOAST_COMMAND_CHARS = 32;
+const TOAST_NAMES = 2;
+
+const cut = (text: string, chars: number): string =>
+  text.length > chars ? `${text.slice(0, chars - 1).trimEnd()}…` : text;
+
+/** What was left and why, what was left first: each command (to `commandChars`) and pid. */
+export function leftText(
+  { processes, reason }: LeftBehind,
+  { commandChars = Infinity, most = Infinity }: { commandChars?: number; most?: number } = {},
+): string {
+  if (processes.length === 0) return reason;
+  const named = processes
+    .slice(0, most)
+    .map(({ pid, command }) => `${cut(command, commandChars)} (pid ${pid})`)
+    .join(', ');
+  const more = processes.length - most;
+  return `${named}${more > 0 ? ` and ${more} more` : ''}. ${reason}`;
+}
+
+/** `leftText` for a toast, and the whole of it for the toast's tooltip. */
+export function leftToast(left: LeftBehind): { description: string; whole: string } {
+  return {
+    description: leftText(left, { commandChars: TOAST_COMMAND_CHARS, most: TOAST_NAMES }),
+    whole: leftText(left),
+  };
+}
+
+/** The same with the task's name before the command. */
+const TOAST_TASK_CHARS = 16;
+const TOAST_TASK_COMMAND_CHARS = 42;
+
+/** `leftToast` for the tasks of one project: each process by its task. */
+export function leftByTaskToast(tasks: readonly { name: string; left: LeftBehind }[]): {
+  description: string;
+  whole: string;
+} {
+  const named = tasks.flatMap(({ name, left }) =>
+    left.processes.map((p) => ({ ...p, command: `${cut(name, TOAST_TASK_CHARS)}: ${p.command}` })),
+  );
+  const reasons = tasks.map(({ name, left }) =>
+    tasks.length > 1 || named.length === 0 ? `${name}: ${left.reason}` : left.reason,
+  );
+  return {
+    description: leftText(
+      { processes: named, reason: reasons.join(' ') },
+      { commandChars: TOAST_TASK_COMMAND_CHARS, most: TOAST_NAMES },
+    ),
+    whole: tasks.map(({ name, left }) => `${name}: ${leftText(left)}`).join(' '),
+  };
 }
 
 export interface TaskUsage {

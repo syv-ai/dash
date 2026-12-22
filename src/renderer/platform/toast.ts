@@ -34,6 +34,8 @@ export type ToastAction = { label: string; onClick: () => void };
 export interface ToastOptions {
   /** A sentence under the title. */
   description?: string;
+  /** All of what `description` shortens, for the tooltip. */
+  whole?: string;
   /** Dash's page for the fix (`Problem.link`), a link under the description. */
   link?: FixPage;
   /** A meta line under the title: a task name, a path. */

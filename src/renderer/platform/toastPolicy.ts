@@ -47,6 +47,7 @@ export interface MainToast {
   kind: ToastKind;
   title: string;
   description?: string;
+  whole?: string;
   id: string;
   duration: number;
   link?: ToastLink;
@@ -60,6 +61,7 @@ export function fromPayload(p: ToastPayload): MainToast {
     kind,
     title: p.title,
     description: p.description,
+    whole: p.whole,
     id: toastId(kind, p.title, p.key),
     duration: p.lasting ? LASTING_TOAST_DURATION : TOAST_DURATION[kind],
     link: p.action,

@@ -131,7 +131,9 @@ describe('stopLeftRunning', () => {
     );
     await store.stopLeftRunning('t1', { pid: 7, startedAt: 5 });
     expect(toast.info).toHaveBeenCalledWith(expect.any(String), {
-      description: expect.stringContaining('vite (pid 8).'),
+      description:
+        'vite (pid 8). It runs in its own session and may be another Claude Code session.',
+      whole: expect.any(String),
     });
   });
 
