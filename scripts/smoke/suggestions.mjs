@@ -3,7 +3,8 @@
 // page helpers. In the app, the `/` list of New task's context prompt, over
 // the two commands the fixture gives the user's Claude Code config; in the
 // gallery, the reply composer's @mentions inside a modal (`Mentions` in
-// app/gallery/sections/Mentions.tsx), which counts its cancels.
+// app/gallery/sections/Mentions.tsx), which counts its cancels. The task
+// selected before stays selected, through the load back from the gallery.
 //
 // Keys, text and presses go through CDP's Input domain, so they are trusted
 // events with the browser's own focus and click rules.
@@ -130,7 +131,15 @@ export async function suggestionChecks({ send, inPage, until, check, navigate })
     check(ok, `suggestions: ${name} (${typeof seen === 'string' ? seen : JSON.stringify(seen)})`);
   }
 
-  await inPage(() => document.querySelector('[aria-label="New task"]')?.click());
+  // On the selected task's own project: New task on another one selects that
+  // project, which deselects the task.
+  const selected = await inPage(() => {
+    const { activeTaskId, activeProjectId } = window.__dashSmoke.useProjects.getState();
+    document
+      .querySelector(`[role=treeitem][data-key="p:${activeProjectId}"] [aria-label="New task"]`)
+      ?.click();
+    return activeTaskId;
+  });
   const opened = await until(() =>
     [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes('New task')),
   );
@@ -335,4 +344,15 @@ export async function suggestionChecks({ send, inPage, until, check, navigate })
   });
 
   await navigate('/');
+  // The task once the lists have loaded, not the stored id alone.
+  const activeTask = () => {
+    const { selectActiveTask, useProjects } = window.__dashSmoke;
+    return selectActiveTask(useProjects.getState())?.id ?? null;
+  };
+  await until(activeTask);
+  const after = await inPage(activeTask);
+  check(
+    selected && after === selected,
+    `suggestions: the task selected before is selected after the gallery (${selected}, then ${after})`,
+  );
 }
