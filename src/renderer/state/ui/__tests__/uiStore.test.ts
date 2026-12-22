@@ -5,7 +5,6 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../uiStore';
 
 // uiStore imports projectsStore, which statically imports these renderer-only modules

@@ -6,7 +6,6 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../module';
 
 /* Main's Claude Code update state, and its toast: once per version per run, not mid-restart. */

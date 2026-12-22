@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ObserveSize from '../observeSize';
 import type * as UseMeasure from '../useMeasure';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../useMeasure';
 
 /** A ResizeObserver whose callbacks the test fires by hand. */

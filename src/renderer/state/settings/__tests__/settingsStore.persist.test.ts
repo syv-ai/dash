@@ -7,7 +7,6 @@ import {
   type StorageLike,
 } from '@renderer/platform';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../settingsStore';
 
 const NAME = 'settings';

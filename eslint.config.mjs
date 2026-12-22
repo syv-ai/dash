@@ -139,10 +139,11 @@ export default tseslint.config(
     plugins: { [IMPORTS]: importsPlugin },
     rules: { [`${IMPORTS}/through-alias`]: 'error' },
   },
-  // A module a test re-imports after vi.resetModules is also imported
-  // statically, so its first transform is outside the test's timeout (warmReimports.mjs).
+  // A test file that re-imports modules after vi.resetModules also imports one of
+  // them statically, so the first transform is outside a test's timeout. Any one
+  // satisfies it, an unrelated helper import too: it can't see the graph (warmReimports.mjs).
   {
-    files: ['src/**/__tests__/**/*.{ts,tsx}'],
+    files: ['src/**/*.{test,spec}.{ts,tsx}'],
     plugins: { [IMPORTS]: importsPlugin },
     rules: { [`${IMPORTS}/warm-reimports`]: 'error' },
   },

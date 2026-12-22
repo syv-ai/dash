@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GitStatus } from '@shared/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../module';
 
 /* The git module's wiring: what HEAD moving reads again. */

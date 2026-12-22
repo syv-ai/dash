@@ -7,7 +7,6 @@ import {
 import type { LinkOutcome } from '@shared/links';
 import type { Task } from '@shared/types';
 import type { IpcResponse } from '@shared/ipcResponse';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '..';
 
 // The stores behind the editor pull in renderer-only modules.

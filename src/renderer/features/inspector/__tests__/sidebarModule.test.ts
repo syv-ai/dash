@@ -13,9 +13,6 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrRef, RelevantPrs } from '@shared/pr';
 import type { Project, Task } from '@shared/types';
-// Transforms the module graph while the file is collected, which no test
-// timeout bounds: each `start` re-imports it after `vi.resetModules`, and a
-// first cold transform inside a test outlasts the timeout under load.
 import '../sidebarModule';
 
 const ws = vi.hoisted(() => ({

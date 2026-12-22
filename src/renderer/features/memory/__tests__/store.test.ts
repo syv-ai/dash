@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectMemory } from '@shared/memory';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../store';
 
 /* A project's memory, read again when its folder changes on disk. */

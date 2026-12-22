@@ -13,7 +13,6 @@ import {
 import type { GitStatus } from '@shared/git';
 import type { PrReview, PullRequestInfo } from '@shared/pr';
 import type { Project, Task } from '@shared/types';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../prSync';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({

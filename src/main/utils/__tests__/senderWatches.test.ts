@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../senderWatches';
 
 type Module = typeof import('../senderWatches');

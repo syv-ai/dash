@@ -5,7 +5,6 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../systemHealthStore';
 
 /*

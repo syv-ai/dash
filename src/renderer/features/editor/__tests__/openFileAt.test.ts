@@ -5,7 +5,6 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task } from '@shared/types';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../openFileAt';
 
 // The stores pull in renderer-only modules; stub them like the store tests do.

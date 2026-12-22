@@ -31,7 +31,14 @@ describe('imports/warm-reimports', () => {
     ['another module', ["import { x } from '@renderer/lib';"]],
   ])('flags a module re-imported after a reset with %s', (_what, imports) => {
     const [message, ...rest] = findings(...imports, RESET, STORE);
-    expect(message).toContain("import '../store';");
+    expect(message).toContain('Re-imported here: ../store.');
+    expect(rest).toEqual([]);
+  });
+
+  it('names every candidate, not the first as the answer, when a dependency is re-imported first', () => {
+    const [message, ...rest] = findings(RESET, "await import('../dep');", STORE);
+    expect(message).toContain('the module under test, the one that reaches the others');
+    expect(message).toContain('Re-imported here: ../dep, ../store.');
     expect(rest).toEqual([]);
   });
 

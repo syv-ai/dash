@@ -7,7 +7,6 @@ import {
 import type { ActivityState } from '@shared/activity';
 import type { Task } from '@shared/types';
 import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../rolePrompt';
 
 /* Saving the orchestrator's role prompt from Settings (Save, Reset to default):

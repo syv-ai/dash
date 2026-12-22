@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { textModelMonaco } from './helpers/textModels';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../models';
 
 /*

@@ -3,7 +3,6 @@ import type { ILink, ILinkProvider } from '@xterm/xterm';
 import type { FileLinkOpener } from '../fileLinkOpener';
 import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../TerminalSessionManager';
 
 /*

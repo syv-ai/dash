@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { TaskScratchpad } from '@shared/agent';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../store';
 
 /* The Agent tab's scratchpad: a resource per task, and main's watch, ref-counted. */

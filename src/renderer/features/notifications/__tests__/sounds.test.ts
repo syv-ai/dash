@@ -6,7 +6,6 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../sounds';
 
 /* The sounds, as the runtime's activity pushes and a created task drive them. */

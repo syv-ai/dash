@@ -6,7 +6,6 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '@renderer/features/usage';
 
 /* Main's global token sum: when it is read, and which read wins. */

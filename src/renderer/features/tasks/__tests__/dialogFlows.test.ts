@@ -5,7 +5,6 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task } from '@shared/types';
-// Transforms the graph at collection, which no test's timeout bounds.
 import '../dialogFlows';
 
 // The flows import projectsStore, which statically imports these renderer-only modules
