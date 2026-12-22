@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type {
@@ -175,7 +176,7 @@ export function latestIteration(iterations: unknown): {
 }
 
 const prUrl = (ctx: AdoRepoContext, id: number) =>
-  `${ctx.organizationUrl.replace(/\/+$/, '')}/${ctx.project}/_git/${ctx.repository}/pullrequest/${id}`;
+  `${trimEnd(ctx.organizationUrl, '/')}/${ctx.project}/_git/${ctx.repository}/pullrequest/${id}`;
 
 /** The newest of `dates` (ISO 8601), as given; '' when none parses. */
 export function newestDate(dates: readonly (string | null | undefined)[]): string {
@@ -426,7 +427,7 @@ export function threadPaths(threads: unknown): string[] {
 /** The work items of a `wit/workitems?ids=…&fields=System.Title` answer, as
  *  the PR's issues, each linked to its page. */
 function adoIssuesFrom(items: unknown, ctx: AdoRepoContext): PrIssue[] {
-  const org = ctx.organizationUrl.replace(/\/+$/, '');
+  const org = trimEnd(ctx.organizationUrl, '/');
   return list<{ id?: number; fields?: { 'System.Title'?: string } }>(
     (items as { value?: unknown } | null)?.value,
   ).flatMap((w) =>

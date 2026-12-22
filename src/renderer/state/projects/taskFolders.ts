@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type { Task } from '@shared/types';
 
 /** An active task and its folder: all of a task that decides whose a file is. */
@@ -31,7 +32,7 @@ export function holdersOf(
   for (const { taskId, path } of folders) {
     const filePath = within(path);
     if (filePath === null) continue;
-    const depth = path.replace(/[\\/]+$/, '').length;
+    const depth = trimEnd(path, '\\/').length;
     if (depth < closest) continue;
     if (depth > closest) [closest, holders] = [depth, []];
     holders.push({ taskId, filePath });

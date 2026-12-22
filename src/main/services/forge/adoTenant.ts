@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { isTenantId } from './azCli';
 
 const TIMEOUT_MS = 10_000;
@@ -37,7 +38,7 @@ export function orgTenant(
   organizationUrl: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
-  const key = organizationUrl.replace(/\/+$/, '');
+  const key = trimEnd(organizationUrl, '/');
   const held = lookups.get(key);
   if (held && Date.now() < held.until) return held.tenant;
   const tenant = lookUp(key, fetchImpl);

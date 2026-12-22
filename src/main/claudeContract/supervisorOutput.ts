@@ -9,7 +9,9 @@ const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 
 /** Short job id from the `backgrounded · <id> · <name>` line, or null. */
 export function parseDispatchOutput(output: string): string | null {
-  const m = output.replace(ANSI_RE, '').match(/^\s*backgrounded\s+·\s+([0-9a-f]{8})\b/m);
+  const m = output
+    .replace(ANSI_RE, '')
+    .match(/^[^\S\n\r\u2028\u2029]*backgrounded\s+·\s+([0-9a-f]{8})\b/m);
   return m ? m[1]! : null;
 }
 

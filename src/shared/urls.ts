@@ -1,5 +1,6 @@
 import type { GitStatus } from './git';
 import type { PrProvider, PrRef } from './pr';
+import { trimEnd } from './trimChars';
 
 /** Dash's own repository: its source, releases, issues and docs. */
 export const DASH_REPO_URL = 'https://github.com/syv-ai/dash';
@@ -77,7 +78,7 @@ export function adoOrganizationKey(url: string): string | null {
   try {
     const parsed = new URL(url.trim());
     if (parsed.protocol !== 'https:') return null;
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`.toLowerCase();
+    return `${parsed.origin}${trimEnd(parsed.pathname, '/')}`.toLowerCase();
   } catch {
     return null;
   }

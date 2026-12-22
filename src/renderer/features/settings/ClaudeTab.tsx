@@ -21,9 +21,15 @@ import { Segmented } from '@renderer/ui/components';
 const DASH_DEFAULT_ATTRIBUTION =
   '\n\nCo-Authored-By: Claude <noreply@anthropic.com> via Dash <dash@syv.ai>';
 
+const PRODUCT_SUFFIX = '(Claude Code)';
+
 /** `claude --version` says "2.1.332 (Claude Code)"; the number alone. */
 function cliVersion(info: ClaudeCliInfo): string | null {
-  return info.version?.replace(/\s*\(Claude Code\)\s*$/, '') ?? null;
+  if (info.version === null) return null;
+  const version = info.version.trimEnd();
+  return version.endsWith(PRODUCT_SUFFIX)
+    ? version.slice(0, -PRODUCT_SUFFIX.length).trimEnd()
+    : info.version;
 }
 
 export function ClaudeTab() {

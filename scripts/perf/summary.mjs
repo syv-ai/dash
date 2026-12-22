@@ -91,7 +91,7 @@ export function keyLatency(events) {
 
 /** A frame's script as a path: no origin, no query, from `dist/` or `node_modules/` on. */
 function scriptOf(url) {
-  const path = url.replace(/^[a-z]+:\/\/[^/]*/, '').replace(/\?.*$/, '');
+  const path = url.replace(/^[a-z]+:\/\/[^/]*/, '').split('?', 1)[0];
   const from = path.search(/\/(dist|node_modules)\//);
   return (from >= 0 ? path.slice(from + 1) : path).replace(
     /^node_modules\/\.vite\/deps\//,

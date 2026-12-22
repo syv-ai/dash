@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import { ipc } from '@renderer/platform';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { monaco } from '../monaco-workers';
@@ -76,7 +77,7 @@ export async function ensureEditModels(worktree: string, uris: string[]): Promis
   const task = selectActiveTask(useProjects.getState());
   const missing = uris.filter((uri) => !existing(uri));
   if (missing.length === 0) return true;
-  if (!task || task.path.replace(/\/+$/, '') !== worktree) return false;
+  if (!task || trimEnd(task.path, '/') !== worktree) return false;
   const loaded = await Promise.all(missing.map((uri) => load(worktree, uri, EDIT_HOLDER)));
   if (loaded.some((m) => !m)) {
     for (const m of loaded) if (m) release(EDIT_HOLDER, m);

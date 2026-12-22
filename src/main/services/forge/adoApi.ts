@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
 import {
   ADO_CLOSED_STATES,
@@ -108,7 +109,7 @@ export async function adoRequest(
   path: string,
   options?: AdoRequestOptions,
 ): Promise<unknown> {
-  const baseUrl = config.organizationUrl.replace(/\/+$/, '');
+  const baseUrl = trimEnd(config.organizationUrl, '/');
   const separator = path.includes('?') ? '&' : '?';
   const url = `${baseUrl}/${path}${separator}api-version=${options?.apiVersion ?? API_VERSION}`;
 
@@ -435,7 +436,7 @@ export async function getAdoPullRequestChecks(
   }
   const values = (r: PromiseSettledResult<unknown>): unknown =>
     r.status === 'fulfilled' ? (r.value as { value?: unknown } | null)?.value : null;
-  const projectUrl = `${config.organizationUrl.replace(/\/+$/, '')}/${adoProjectSegment(config)}`;
+  const projectUrl = `${trimEnd(config.organizationUrl, '/')}/${adoProjectSegment(config)}`;
   return adoChecks(
     values(evaluations),
     values(statuses),
@@ -562,7 +563,7 @@ function extractIdFromUrl(url: string): number | null {
 /** A work item as its parents' chain names it. */
 function workItemRef(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItemRef {
   const fields = raw.fields;
-  const baseUrl = config.organizationUrl.replace(/\/+$/, '');
+  const baseUrl = trimEnd(config.organizationUrl, '/');
   return {
     id: raw.id,
     title: (fields['System.Title'] as string) ?? '',

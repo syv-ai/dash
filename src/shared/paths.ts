@@ -4,6 +4,8 @@
  * none of this.
  */
 
+import { trimEnd } from './trimChars';
+
 /** A full path on any platform: `/…`, `C:\…` or `\\server\…`. */
 export function isAbsolutePath(path: string): boolean {
   return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(path);
@@ -14,8 +16,8 @@ export function isWindowsPath(path: string): boolean {
   return /^(?:[A-Za-z]:|\\\\)/.test(path);
 }
 
-const WINDOWS_SEPARATORS = { any: /[\\/]/, leading: /^[\\/]/, trailing: /[\\/]+$/ };
-const POSIX_SEPARATORS = { any: /\//, leading: /^\//, trailing: /\/+$/ };
+const WINDOWS_SEPARATORS = { any: /[\\/]/, leading: /^[\\/]/, chars: '\\/' };
+const POSIX_SEPARATORS = { any: /\//, leading: /^\//, chars: '/' };
 
 /** The separators `path` takes: either for a Windows path, only `/` for any
  *  other, a relative one included (a POSIX name may hold a `\`). */
@@ -47,7 +49,7 @@ export function pathRoot(path: string): string {
 /** `path` without its trailing separators; a root keeps its own. */
 function trimmed(path: string): string {
   const root = rootLength(path);
-  return path.slice(0, root) + path.slice(root).replace(separators(path).trailing, '');
+  return path.slice(0, root) + trimEnd(path.slice(root), separators(path).chars);
 }
 
 /** `path`'s root and the names after it, by its separators. */

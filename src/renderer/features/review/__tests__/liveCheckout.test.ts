@@ -3,6 +3,7 @@
  * at the PR's head with a clean tree, stays live through the person's own
  * unsaved edits there, and is forgotten once review mode ends.
  */
+import { trimEnd } from '@shared/trimChars';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installWindow,
@@ -69,7 +70,7 @@ async function start() {
   stop = installLiveCheckout({
     any: (where) => [...dirty.uris].some(where),
     pathIn: (dir, uri) => {
-      const prefix = `file://${dir.replace(/\/+$/, '')}/`;
+      const prefix = `file://${trimEnd(dir, '/')}/`;
       return uri.startsWith(prefix) ? uri.slice(prefix.length) : null;
     },
     subscribe: (l) => {

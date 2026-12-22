@@ -1,5 +1,6 @@
 import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
+import { trim } from '@shared/trimChars';
 import { gitStderr } from './gitStderr';
 
 /** Why git couldn't reach or use a remote, as far as its stderr tells. */
@@ -50,7 +51,7 @@ const SECRET_PARAM =
  */
 export function maskCredentials(text: string): string {
   return text
-    .replace(/(\w+:\/\/)[^\s/]*@/g, '$1***@')
+    .replace(/(?<!\w)(\w+:\/\/)[^\s/]*@/g, '$1***@')
     .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:')
     .replace(SECRET_PARAM, '$1***');
 }
@@ -68,12 +69,11 @@ function parseRemote(url: string): RemoteParts | null {
   const full = /^(\w+):\/\/(?:([^\s/]*)@)?([\w.-]+)(?::(\d+))?(?:\/([^\s]*))?$/.exec(url);
   const scp = full ? null : /^(?:([\w.-]+)@)?([\w.-]+):(?!\/\/)([^\s]*)$/.exec(url);
   // A query or fragment may carry a token: the path ends before either.
-  const repo = (path: string | undefined) =>
-    path
-      ?.replace(/[?#].*$/, '')
-      .replace(/\.git\/?$/, '')
-      .replace(/^\/+|\/+$/g, '')
-      .replace(/^v3\//, '') || undefined;
+  const repo = (path: string | undefined) => {
+    if (path === undefined) return undefined;
+    const bare = trim(path.split(/[?#]/, 1)[0]!.replace(/\.git\/?$/, ''), '/');
+    return bare.replace(/^v3\//, '') || undefined;
+  };
   if (full) {
     const ssh = full[1] === 'ssh';
     return {

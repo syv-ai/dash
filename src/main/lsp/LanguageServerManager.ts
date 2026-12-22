@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CancellationTokenSource } from 'vscode-jsonrpc/node';
@@ -101,7 +102,7 @@ export function rerootUris<T>(value: T, from: string, to: string): T {
 }
 
 /** The directory URI prefix of `dir` (`file:///a/b/`). */
-const dirUri = (dir: string): string => URI.file(dir).toString().replace(/\/*$/, '/');
+const dirUri = (dir: string): string => `${trimEnd(URI.file(dir).toString(), '/')}/`;
 
 export class LanguageServerManager {
   private readonly opts: LanguageServerManagerOptions;

@@ -42,7 +42,7 @@ export function resolveImageSrc(docPath: string, src: string): ImageSrc {
   if (raw === '' || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(raw)) return { kind: 'refused' };
   let name: string;
   try {
-    name = decodeURIComponent(raw.replace(/[?#].*$/, ''));
+    name = decodeURIComponent(raw.split(/[?#]/, 1)[0]!);
   } catch {
     return { kind: 'refused' };
   }

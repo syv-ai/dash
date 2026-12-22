@@ -1,3 +1,5 @@
+import { trim } from './trimChars';
+
 /**
  * Lowercase, replace runs of non-alphanumerics with a single hyphen, trim
  * leading/trailing hyphens, and cap at 50 characters.
@@ -8,11 +10,7 @@
  * existing worktrees.
  */
 export function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
+  return trim(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), '-').slice(0, 50);
 }
 
 /**

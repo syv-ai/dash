@@ -5,6 +5,7 @@
  * is on disk comes in as `PathFacts`, from main's `projectInspectPath`.
  */
 
+import { trimEnd } from '@shared/trimChars';
 import type { PathFacts } from '@shared/pathFacts';
 import { parseAdoRemote } from '@shared/urls';
 import { basename, dirname, homeRelative, isAbsolutePath, isRootPath } from '@shared/paths';
@@ -41,7 +42,7 @@ const withoutGit = (name: string) => name.replace(/\.git$/i, '');
 
 /** A URL path's last segment, less `.git` and trailing slashes. */
 function repoName(pathPart: string): string {
-  return withoutGit(pathPart.replace(/\/+$/, '').split('/').pop() ?? '');
+  return withoutGit(trimEnd(pathPart, '/').split('/').pop() ?? '');
 }
 
 function githubHttps(owner: string, repo: string): Source {

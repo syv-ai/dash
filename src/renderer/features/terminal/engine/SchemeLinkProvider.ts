@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm';
 import { MAX_URL_LENGTH, type LinkVerdict } from '@shared/links';
 import { readAround } from './bufferRun';
@@ -17,7 +18,7 @@ import { readAround } from './bufferRun';
  */
 const TOKEN = /(?<=^|[\s({<"'`])[a-z][a-z\d+.-]*:\/\/[^\s"'`<>()[\]{}]+/gi;
 /** Sentence punctuation after a link isn't part of it. */
-const TRAILING = /[.,;:!?]+$/;
+const TRAILING = '.,;:!?';
 const LINKED: ReadonlySet<LinkVerdict['kind']> = new Set(['app', 'project-file', 'outside-file']);
 
 export class SchemeLinkProvider implements ILinkProvider {
@@ -37,7 +38,7 @@ export class SchemeLinkProvider implements ILinkProvider {
       const start = match.index;
       // Part of a token the window cut: its whole may be too long, or go on past a full stop.
       if (run.cut(start, start + match[0].length)) continue;
-      const url = match[0].replace(TRAILING, '');
+      const url = trimEnd(match[0], TRAILING);
       const range = run.range(start, start + url.length);
       if (range.start.y > row || range.end.y < row) continue;
       if (!LINKED.has(this.classify(url).kind)) continue;

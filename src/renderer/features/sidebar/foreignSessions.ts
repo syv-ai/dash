@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import type { Project, Task } from '@shared/types';
 import type { SupervisorSession } from '@shared/supervisor';
 import { pathIn } from '@shared/paths';
@@ -11,8 +12,8 @@ export function taskOwnership(tasks: readonly Task[]): {
   const paths = new Set<string>();
   for (const t of tasks) {
     if (t.jobId) jobIds.add(t.jobId);
-    paths.add(t.path.replace(/[\\/]+$/, ''));
-    if (t.previousPath) paths.add(t.previousPath.replace(/[\\/]+$/, ''));
+    paths.add(trimEnd(t.path, '\\/'));
+    if (t.previousPath) paths.add(trimEnd(t.previousPath, '\\/'));
   }
   return { jobIds, paths };
 }
@@ -32,7 +33,7 @@ export function foreignSessionsFor(
   return sessions.filter((s) => {
     if (pathIn(project.path, s.cwd) === null) return false;
     if (s.id && owned.jobIds.has(s.id)) return false;
-    if (owned.paths.has(s.cwd.replace(/[\\/]+$/, ''))) return false;
+    if (owned.paths.has(trimEnd(s.cwd, '\\/'))) return false;
     return true;
   });
 }

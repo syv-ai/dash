@@ -3,6 +3,8 @@
  * where Dash hides its entries instead of editing the tracked `.gitignore`.
  */
 
+import { trimEnd } from '@shared/trimChars';
+
 /** Entry Dash adds so the main checkout never lists task worktrees as untracked. */
 export const WORKTREES_EXCLUDE_ENTRY = '.claude/worktrees/';
 
@@ -17,7 +19,7 @@ const EXCLUDE_COMMENTS: Record<string, string> = {
 
 /** True when `content` already ignores `entry` (with or without the trailing slash). */
 export function hasExcludeEntry(content: string, entry: string): boolean {
-  const bare = entry.replace(/\/+$/, '');
+  const bare = trimEnd(entry, '/');
   return content.split(/\r?\n/).some((line) => {
     const t = line.trim();
     return t === entry || t === bare || t === `/${entry}` || t === `/${bare}`;

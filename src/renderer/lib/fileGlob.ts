@@ -1,3 +1,4 @@
+import { trimEnd } from '@shared/trimChars';
 import picomatch from 'picomatch/posix';
 
 /** A search query holding `*` or `?` is a glob over paths, not a fuzzy name. */
@@ -22,7 +23,7 @@ export function globMatcher(pattern: string): (path: string) => boolean {
 export function includeMatcher(include: string): ((path: string) => boolean) | null {
   const matchers = include
     .split(',')
-    .map((entry) => entry.trim().replace(/^\.\//, '').replace(/\/+$/, ''))
+    .map((entry) => trimEnd(entry.trim().replace(/^\.\//, ''), '/'))
     .filter((entry) => entry !== '')
     .flatMap((entry) => (isGlobQuery(entry) ? [entry] : [`**/${entry}`, `**/${entry}/**`]))
     .map(globMatcher);

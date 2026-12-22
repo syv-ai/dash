@@ -1,3 +1,4 @@
+import { trim } from '@shared/trimChars';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -149,7 +150,7 @@ function detectComposeServices(content: string): Array<{ service: string; port: 
 
 function detectDockerfileExpose(content: string): number[] {
   const ports: number[] = [];
-  for (const match of content.matchAll(/^\s*EXPOSE\s+([^\n#]+)/gim)) {
+  for (const match of content.matchAll(/^[^\S\n\r\u2028\u2029]*EXPOSE\s+([^\n#]+)/gim)) {
     for (const token of match[1]!.split(/\s+/)) {
       const portStr = token.split('/')[0]!;
       const port = parseInt(portStr, 10);
@@ -200,7 +201,7 @@ function uniqueGuesses(guesses: PortGuess[]): PortGuess[] {
 
 function envVarFromService(service: string): string {
   const cleaned = service.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
-  const stripped = cleaned.replace(/^_+|_+$/g, '');
+  const stripped = trim(cleaned, '_');
   const safe = stripped.length === 0 ? 'SERVICE' : stripped;
   const leading = /^[A-Z_]/.test(safe) ? safe : `_${safe}`;
   return `${leading}_PORT`;
