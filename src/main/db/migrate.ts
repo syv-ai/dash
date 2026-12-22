@@ -1,6 +1,5 @@
 import * as path from 'path';
 import type Database from 'better-sqlite3';
-import { getRawDb } from './client';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 /** What the migrations ask the services; main.ts passes it through databaseService.initialize. */
@@ -18,7 +17,7 @@ export interface MigrationPorts {
 export const USER_VERSION = 1;
 
 /**
- * Migrate `target`, by default the app's open database.
+ * Bring `rawDb` to this build's schema.
  *
  * Every step is idempotent: it runs on every start, and an older build runs
  * its own steps on a database a newer one has migrated. A one-time data
@@ -32,10 +31,8 @@ export const USER_VERSION = 1;
  */
 export function runMigrations(
   { hasGit, transcriptsIn }: MigrationPorts,
-  target?: Database.Database,
+  rawDb: Database.Database,
 ): void {
-  const rawDb = target ?? getRawDb();
-  if (!rawDb) throw new Error('Raw database not available');
   const hasColumn = (table: string, column: string) =>
     (
       rawDb

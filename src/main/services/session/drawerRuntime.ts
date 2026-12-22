@@ -1,4 +1,4 @@
-import { getRawDb, databaseService } from '@main/db';
+import { databaseService } from '@main/db';
 import {
   ServiceRunner,
   getTaskPortEnv,
@@ -27,11 +27,7 @@ import { terminalSnapshotService } from './TerminalSnapshotService';
 let drawerTabs: DrawerTabsService | null = null;
 
 export function getDrawerTabs(): DrawerTabsService {
-  if (!drawerTabs) {
-    const db = getRawDb();
-    if (!db) throw new Error('Database not initialized');
-    drawerTabs = new DrawerTabsService(db);
-  }
+  if (!drawerTabs) drawerTabs = new DrawerTabsService(databaseService.sqlite());
   return drawerTabs;
 }
 

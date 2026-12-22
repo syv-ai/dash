@@ -1,5 +1,5 @@
 import type { Database, Statement } from 'better-sqlite3';
-import { getRawDb } from '@main/db';
+import { databaseService } from '@main/db';
 import { isPrScope, prScope } from '@shared/prScope';
 import {
   FILE_LINE,
@@ -300,8 +300,6 @@ let repo: DiffCommentsRepo | null = null;
 /** The app's repo over its database. */
 export function diffCommentsRepo(): DiffCommentsRepo {
   if (repo) return repo;
-  const db = getRawDb();
-  if (!db) throw new Error('db unavailable');
-  repo = createDiffCommentsRepo(db);
+  repo = createDiffCommentsRepo(databaseService.sqlite());
   return repo;
 }

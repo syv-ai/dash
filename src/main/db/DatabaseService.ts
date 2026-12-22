@@ -1,8 +1,11 @@
 import { eq, desc, and, isNull, ne, asc, sql, isNotNull } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { initDb, getDb, getRawDb } from './client';
+import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type Database from 'better-sqlite3';
+import { openAppDatabase } from './appDatabase';
 import { runMigrations, type MigrationPorts } from './migrate';
 import { guardSharedMigration, type SharedMigration } from './migrationGuard';
+import * as schema from './schema';
 import { projects, tasks, taskPorts, featureDismissals, taskSessions } from './schema';
 import type {
   Project,
@@ -52,7 +55,7 @@ function parseAddDirs(value: string | null): string[] {
     return [];
   }
 }
-import { UNWIRED_PROJECT_WATCHES, type ProjectWatchPort } from './projectWatches';
+import type { ProjectWatchPort } from './projectWatches';
 
 function normalizePermissionMode(value: string | null | undefined): PermissionMode {
   return isPermissionMode(value) ? value : 'default';
@@ -148,6 +151,19 @@ function mapTaskPort(row: typeof taskPorts.$inferSelect): TaskPort {
   };
 }
 
+/** What `DatabaseService` is built on; each defaults to production. */
+interface DatabaseServiceDeps {
+  /** Opens the connection `initialize` migrates; the app's database file by default. */
+  open?: () => Database.Database;
+}
+
+/** The connection `initialize` opened, and the watches it was handed. */
+interface OpenDatabase {
+  raw: Database.Database;
+  db: BetterSQLite3Database<typeof schema>;
+  watches: ProjectWatchPort;
+}
+
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
 
@@ -158,32 +174,60 @@ export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | '
  * @internal exported for its tests; the app uses `databaseService`.
  */
 export class DatabaseService {
-  private initialized = false;
-  private watches: ProjectWatchPort = UNWIRED_PROJECT_WATCHES;
+  private connection: OpenDatabase | null = null;
   /** Per task, the env vars a session start couldn't decrypt; the task shows
    *  them as unreadable until its env is next set. A list read never decrypts. */
   private readonly unreadableEnv = new Map<string, Set<string>>();
 
+  constructor(private readonly deps: DatabaseServiceDeps = {}) {}
+
   /**
    * Open the database and migrate it; `watches` follow the project list from here on.
    * With `shared`, the database is another build's too: `guardSharedMigration`
-   * goes first.
+   * goes first. A start either stops leaves the database closed.
    */
   initialize({
     watches,
     shared,
     ...migration
   }: MigrationPorts & { watches: ProjectWatchPort; shared?: SharedMigration }): void {
-    if (this.initialized) return;
-    initDb();
-    if (shared) {
-      const rawDb = getRawDb();
-      if (!rawDb) throw new Error('Raw database not available');
-      guardSharedMigration(rawDb, shared, migration);
+    if (this.connection) return;
+    const raw = (this.deps.open ?? openAppDatabase)();
+    try {
+      if (shared) guardSharedMigration(raw, shared, migration);
+      runMigrations(migration, raw);
+    } catch (err) {
+      // Closed before the failure is reported: an open handle keeps Windows
+      // from replacing or removing the file, and SQLite from folding its WAL back in.
+      raw.close();
+      throw err;
     }
-    this.watches = watches;
-    runMigrations(migration);
-    this.initialized = true;
+    this.connection = { raw, db: drizzle(raw, { schema }), watches };
+  }
+
+  /** The open connection, for the repos that keep their own tables. */
+  sqlite(): Database.Database {
+    return this.opened().raw;
+  }
+
+  /** Close the connection and forget what this run learned. Quit leaves it to the process's
+   *  exit; a repo built over this connection keeps it, so nothing reads through one after a reopen. */
+  close(): void {
+    if (!this.connection) return;
+    this.connection.raw.close();
+    this.connection = null;
+    this.unreadableEnv.clear();
+  }
+
+  private opened(): OpenDatabase {
+    if (!this.connection) {
+      throw new Error('Database not initialized. Call databaseService.initialize() first.');
+    }
+    return this.connection;
+  }
+
+  private db(): BetterSQLite3Database<typeof schema> {
+    return this.opened().db;
   }
 
   // ── Projects ─────────────────────────────────────────────
@@ -196,7 +240,7 @@ export class DatabaseService {
    * `getProjectAt`) still finds it.
    */
   getListedProjects(): Project[] {
-    const db = getDb();
+    const db = this.db();
     const rows = db.select().from(projects).where(ne(projects.id, ORCHESTRATOR_PROJECT_ID)).all();
     return rows.map(mapProject);
   }
@@ -206,18 +250,18 @@ export class DatabaseService {
    * Code keeps memory for, the orchestrator's included. No list reads it.
    */
   getAllProjects(): Project[] {
-    return getDb().select().from(projects).all().map(mapProject);
+    return this.db().select().from(projects).all().map(mapProject);
   }
 
   /** Any project by id, the built-in one too. */
   getProject(id: string): Project | undefined {
-    const row = getDb().select().from(projects).where(eq(projects.id, id)).get();
+    const row = this.db().select().from(projects).where(eq(projects.id, id)).get();
     return row ? mapProject(row) : undefined;
   }
 
   /** The project whose folder is exactly `path`, the built-in one too. */
   getProjectAt(path: string): Project | undefined {
-    const row = getDb().select().from(projects).where(eq(projects.path, path)).get();
+    const row = this.db().select().from(projects).where(eq(projects.path, path)).get();
     return row ? mapProject(row) : undefined;
   }
 
@@ -233,7 +277,7 @@ export class DatabaseService {
     if (builtIn && projectAtPath([builtIn], data.path, () => null)) {
       throw new IpcError(`${data.path} is Dash's own folder, not one for a project`, 'VALIDATION');
     }
-    const db = getDb();
+    const db = this.db();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
 
@@ -268,13 +312,13 @@ export class DatabaseService {
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.
-    this.watches.syncMemoryWatches(this.getAllProjects());
-    this.watches.syncGitPresenceWatches(this.getListedProjects());
+    this.opened().watches.syncMemoryWatches(this.getAllProjects());
+    this.opened().watches.syncGitPresenceWatches(this.getListedProjects());
     return mapProject(rows[0]!);
   }
 
   deleteProject(id: string): void {
-    const db = getDb();
+    const db = this.db();
     for (const row of db
       .select({ id: tasks.id })
       .from(tasks)
@@ -283,23 +327,23 @@ export class DatabaseService {
       this.unreadableEnv.delete(row.id);
     }
     db.delete(projects).where(eq(projects.id, id)).run();
-    this.watches.syncMemoryWatches(this.getAllProjects());
-    this.watches.syncGitPresenceWatches(this.getListedProjects());
+    this.opened().watches.syncMemoryWatches(this.getAllProjects());
+    this.opened().watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   setProjectArchived(id: string, archived: boolean): void {
-    const db = getDb();
+    const db = this.db();
     const now = new Date().toISOString();
     db.update(projects)
       .set({ archivedAt: archived ? now : null, updatedAt: now })
       .where(eq(projects.id, id))
       .run();
-    this.watches.syncGitPresenceWatches(this.getListedProjects());
+    this.opened().watches.syncGitPresenceWatches(this.getListedProjects());
   }
 
   /** When the project's memory was last seen (epoch ms); null for an unknown project. */
   getMemorySeenAt(id: string): number | null {
-    const db = getDb();
+    const db = this.db();
     const row = db
       .select({ at: projects.memorySeenAt })
       .from(projects)
@@ -309,14 +353,14 @@ export class DatabaseService {
   }
 
   setMemorySeenAt(id: string, at: number): void {
-    const db = getDb();
+    const db = this.db();
     db.update(projects).set({ memorySeenAt: at }).where(eq(projects.id, id)).run();
   }
 
   /** True when the task is archived or belongs to an archived project. */
   isTaskShelved(task: Task): boolean {
     if (task.archivedAt) return true;
-    const db = getDb();
+    const db = this.db();
     const row = db
       .select({ archivedAt: projects.archivedAt })
       .from(projects)
@@ -327,7 +371,7 @@ export class DatabaseService {
 
   /** The user picked "Never for this project"; wizard:requestStart short-circuits on it. */
   isFeatureDismissed(projectId: string, featureId: string): boolean {
-    const db = getDb();
+    const db = this.db();
     const row = db
       .select({ at: featureDismissals.dismissedAt })
       .from(featureDismissals)
@@ -339,7 +383,7 @@ export class DatabaseService {
   }
 
   markFeatureDismissed(projectId: string, featureId: string): void {
-    const db = getDb();
+    const db = this.db();
     db.insert(featureDismissals)
       .values({ projectId, featureId, dismissedAt: new Date().toISOString() })
       .onConflictDoNothing()
@@ -349,7 +393,7 @@ export class DatabaseService {
   // ── Tasks ────────────────────────────────────────────────
 
   getTasks(projectId: string): StoredTask[] {
-    const db = getDb();
+    const db = this.db();
     const rows = db
       .select()
       .from(tasks)
@@ -370,7 +414,7 @@ export class DatabaseService {
     branch: string,
     excludeId?: string,
   ): { id: string; name: string } | null {
-    const db = getDb();
+    const db = this.db();
     const conditions = [
       eq(tasks.projectId, projectId),
       eq(tasks.path, path),
@@ -399,7 +443,7 @@ export class DatabaseService {
     },
   ): StoredTask {
     if (data.env && Object.keys(data.env).length > 0) this.assertTaskEnvWritable();
-    const db = getDb();
+    const db = this.db();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
 
@@ -468,7 +512,7 @@ export class DatabaseService {
   moveTaskFolder(id: string, folder: string): void {
     const task = this.getTask(id);
     if (!task || task.path === folder) return;
-    getDb()
+    this.db()
       .update(tasks)
       .set({ path: folder, previousPath: task.path, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -476,13 +520,13 @@ export class DatabaseService {
   }
 
   getTask(id: string): StoredTask | undefined {
-    const db = getDb();
+    const db = this.db();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   setTaskContextPrompt(id: string, prompt: string): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ contextPrompt: prompt, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -491,7 +535,7 @@ export class DatabaseService {
 
   /** Replace a task's linked issues / work items (`tasks link`). */
   setTaskLinkedItems(id: string, items: LinkedItem[]): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ linkedItems: JSON.stringify(items), updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -500,16 +544,16 @@ export class DatabaseService {
 
   /** Apply the keys a patch gives, all or none. */
   updateTask(id: string, patch: TaskPatch): void {
-    // The setters write through getDb(), the transaction's connection. Launch
+    // The setters write through the service's one connection, the transaction's. Launch
     // options go last: they can refuse (an env write), and they update the
     // in-memory unreadable marks once their row is written.
-    getDb().transaction(() => {
+    this.db().transaction(() => {
       const settings: Partial<typeof tasks.$inferInsert> = {};
       if (patch.name !== undefined) settings.name = patch.name;
       if (patch.permissionMode !== undefined) settings.permissionMode = patch.permissionMode;
       if (patch.model !== undefined) settings.model = patch.model;
       if (Object.keys(settings).length > 0) {
-        getDb()
+        this.db()
           .update(tasks)
           .set({ ...settings, updatedAt: new Date().toISOString() })
           .where(eq(tasks.id, id))
@@ -524,7 +568,7 @@ export class DatabaseService {
 
   /** Turn a task's Dash access (dashctl, the control API) on or off. */
   private setTaskDashAccess(id: string, enabled: boolean): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ dashAccess: enabled, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -545,7 +589,7 @@ export class DatabaseService {
       set.denyInsteadOfPrompting = patch.denyInsteadOfPrompting;
     }
     if (Object.keys(set).length === 0) return;
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ ...set, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -574,7 +618,7 @@ export class DatabaseService {
 
   private taskEnvColumn(id: string): string | null {
     return (
-      getDb().select({ env: tasks.env }).from(tasks).where(eq(tasks.id, id)).get()?.env ?? null
+      this.db().select({ env: tasks.env }).from(tasks).where(eq(tasks.id, id)).get()?.env ?? null
     );
   }
 
@@ -599,7 +643,7 @@ export class DatabaseService {
     if (skip) return;
     try {
       if (!keychainAvailable()) return;
-      const db = getDb();
+      const db = this.db();
       const rows = db
         .select({ id: tasks.id, env: tasks.env })
         .from(tasks)
@@ -622,7 +666,7 @@ export class DatabaseService {
 
   /** Protect a task from agents archiving or deleting it, or not. */
   private setTaskProtected(id: string, value: boolean): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ protected: value, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -632,7 +676,7 @@ export class DatabaseService {
   /** Mark a task a favourite or not. Leaves `updatedAt` alone: pinning a
    *  task isn't activity, and the task list orders by recency. */
   private setTaskFavorite(id: string, favorite: boolean): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }
 
@@ -642,7 +686,7 @@ export class DatabaseService {
     id: string,
     session: { jobId: string | null; sessionId: string | null } | null,
   ): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({
         jobId: session?.jobId ?? null,
@@ -661,7 +705,7 @@ export class DatabaseService {
    * recorded stays when it doesn't.
    */
   noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
-    const insert = getDb()
+    const insert = this.db()
       .insert(taskSessions)
       .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null });
     if (transcriptPath === undefined) insert.onConflictDoNothing().run();
@@ -677,7 +721,7 @@ export class DatabaseService {
 
   /** Every session the task ran, as far as Dash saw them. */
   getTaskSessions(taskId: string): TaskSession[] {
-    return getDb()
+    return this.db()
       .select({ sessionId: taskSessions.sessionId, transcriptPath: taskSessions.transcriptPath })
       .from(taskSessions)
       .where(eq(taskSessions.taskId, taskId))
@@ -686,11 +730,11 @@ export class DatabaseService {
 
   /** Record that the task's job started on generation `generation` of its settings file. */
   setTaskSettingsGeneration(id: string, generation: number): void {
-    getDb().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
+    this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
   }
 
   markTaskSessionStopped(id: string): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ sessionStoppedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -700,7 +744,7 @@ export class DatabaseService {
   /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
    *  project is; its session sleeps and Dash doesn't track it. */
   getTasksWithSessions(): Array<StoredTask & { shelved: boolean; settingsGeneration: number }> {
-    const db = getDb();
+    const db = this.db();
     return db
       .select({ task: tasks, projectArchivedAt: projects.archivedAt })
       .from(tasks)
@@ -716,13 +760,13 @@ export class DatabaseService {
 
   /** Task whose recorded job id matches, if any. */
   getTaskByJobId(jobId: string): StoredTask | undefined {
-    const db = getDb();
+    const db = this.db();
     const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
   updateTaskTokenStats(id: string, stats: { totalTokens: number; totalCostUsd: number }): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({
         totalTokens: stats.totalTokens,
@@ -734,7 +778,7 @@ export class DatabaseService {
   }
 
   getGlobalTokenStats(): TokenStatsRollup {
-    const db = getDb();
+    const db = this.db();
     const row = db
       .select({
         totalTokens: sql<number>`COALESCE(SUM(${tasks.totalTokens}), 0)`,
@@ -755,7 +799,7 @@ export class DatabaseService {
     path: string;
     previousPath: string | null;
   }> {
-    const db = getDb();
+    const db = this.db();
     return db
       .select({ id: tasks.id, path: tasks.path, previousPath: tasks.previousPath })
       .from(tasks)
@@ -764,13 +808,13 @@ export class DatabaseService {
   }
 
   deleteTask(id: string): void {
-    const db = getDb();
+    const db = this.db();
     db.delete(tasks).where(eq(tasks.id, id)).run();
     this.unreadableEnv.delete(id);
   }
 
   archiveTask(id: string): void {
-    const db = getDb();
+    const db = this.db();
     db.update(tasks)
       .set({ archivedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
@@ -778,7 +822,7 @@ export class DatabaseService {
   }
 
   reorderTasks(projectId: string, orderedTaskIds: string[]): void {
-    const db = getDb();
+    const db = this.db();
     const now = new Date().toISOString();
     db.transaction((tx) => {
       orderedTaskIds.forEach((taskId, index) => {
@@ -791,7 +835,7 @@ export class DatabaseService {
   }
 
   restoreTask(id: string): void {
-    const db = getDb();
+    const db = this.db();
     const target = db.select().from(tasks).where(eq(tasks.id, id)).get();
     if (!target) return;
     if (!target.useWorktree) {
@@ -811,7 +855,7 @@ export class DatabaseService {
   // ── Task ports ───────────────────────────────────────────
 
   getTaskPorts(taskId: string): TaskPort[] {
-    const db = getDb();
+    const db = this.db();
     const rows = db
       .select()
       .from(taskPorts)
@@ -837,7 +881,7 @@ export class DatabaseService {
       cwd: string | null;
     }>,
   ): TaskPort[] {
-    const db = getDb();
+    const db = this.db();
     const now = new Date().toISOString();
     db.transaction((tx) => {
       tx.delete(taskPorts).where(eq(taskPorts.taskId, taskId)).run();
@@ -868,7 +912,7 @@ export class DatabaseService {
   /** Host ports other tasks claim, for the allocator's collision probe. Archived
    *  tasks' ports are free to re-issue. */
   getTakenHostPorts(excludeTaskId?: string): Set<number> {
-    const db = getDb();
+    const db = this.db();
     const conditions = [isNull(tasks.archivedAt)];
     if (excludeTaskId) conditions.push(ne(tasks.id, excludeTaskId));
     const rows = db
@@ -882,7 +926,7 @@ export class DatabaseService {
 
   /** For a shell PTY to merge port env vars without the renderer passing taskId. */
   getTaskByPath(path: string): StoredTask | undefined {
-    const db = getDb();
+    const db = this.db();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
@@ -890,7 +934,7 @@ export class DatabaseService {
   /** Every task at `path`: one per worktree, or the tasks working in the
    *  project's own checkout, which share its path. */
   getTasksByPath(path: string): StoredTask[] {
-    const db = getDb();
+    const db = this.db();
     return db
       .select()
       .from(tasks)

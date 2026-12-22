@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
 // sees what the row keeps, not what a fake databaseService chose to.
 let raw: Database.Database;
-let db: ReturnType<typeof drizzle>;
-vi.mock('@main/db/client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () => db }));
+vi.mock('@main/db/appDatabase', () => ({ openAppDatabase: () => raw }));
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
 const m = vi.hoisted(() => ({
@@ -43,7 +41,7 @@ vi.mock('@main/services/ports', () => ({
 }));
 vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
 
-import { databaseService, runMigrations } from '@main/db';
+import { databaseService } from '@main/db';
 import {
   adoptSession,
   archiveProject,
@@ -71,9 +69,12 @@ function seedTask(over: Partial<Parameters<typeof databaseService.saveTask>[0]> 
 }
 
 beforeEach(() => {
+  databaseService.close();
   raw = new Database(':memory:');
-  db = drizzle(raw);
-  runMigrations({ hasGit: () => false });
+  databaseService.initialize({
+    hasGit: () => false,
+    watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+  });
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'app', '/repo')`).run();
   changed.length = 0;
   m.sessions = [];

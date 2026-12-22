@@ -8,7 +8,6 @@ vi.mock('electron', () => ({
     static isSupported = () => false;
   },
 }));
-vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
 import { NO_HOOK_PORTS, noopHookPorts, type HookPorts } from '../hookPorts';

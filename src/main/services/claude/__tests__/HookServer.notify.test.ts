@@ -28,7 +28,6 @@ vi.mock('electron', () => ({
     }
   },
 }));
-vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
 import { noopHookPorts } from '../hookPorts';

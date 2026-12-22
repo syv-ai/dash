@@ -115,7 +115,7 @@ describe('allowed', () => {
   it('lets ipc and the wizard import the db index, not its files', () => {
     expect(allowed('src/main/ipc/projectIpc.ts', 'src/main/db/index.ts').ok).toBe(true);
     expect(allowed('src/main/wizard/ports/index.ts', 'src/main/db/index.ts').ok).toBe(true);
-    expect(notOk(allowed('src/main/ipc/projectIpc.ts', 'src/main/db/client.ts')).rule).toBe(
+    expect(notOk(allowed('src/main/ipc/projectIpc.ts', 'src/main/db/appDatabase.ts')).rule).toBe(
       'deep:main-ipc',
     );
   });

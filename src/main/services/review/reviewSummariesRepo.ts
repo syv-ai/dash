@@ -1,5 +1,5 @@
 import type { Database, Statement } from 'better-sqlite3';
-import { getRawDb } from '@main/db';
+import { databaseService } from '@main/db';
 import { parseDbTime } from '@shared/time';
 import type { PrProvider, PrReviewSummary } from '@shared/pr';
 
@@ -78,8 +78,6 @@ let repo: ReviewSummariesRepo | null = null;
 /** The app's repo over its database. */
 export function reviewSummariesRepo(): ReviewSummariesRepo {
   if (repo) return repo;
-  const db = getRawDb();
-  if (!db) throw new Error('db unavailable');
-  repo = createReviewSummariesRepo(db);
+  repo = createReviewSummariesRepo(databaseService.sqlite());
   return repo;
 }

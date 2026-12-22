@@ -7,7 +7,6 @@
 //   electron scripts/instance/seedDb.cjs '<the fixture's plan as JSON>'
 
 const fs = require('node:fs');
-const path = require('node:path');
 const { app } = require('electron');
 const { requireMain } = require('./mainModules.cjs');
 
@@ -16,7 +15,6 @@ app.dock?.hide();
 app.setPath('userData', plan.userData);
 
 const { databaseService } = requireMain('db/DatabaseService.js');
-const { getRawDb } = requireMain('db/client.js');
 const { hasGit } = requireMain('services/git/gitPresence.js');
 const { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } = requireMain('../shared/orchestrator.js');
 
@@ -55,7 +53,7 @@ try {
     databaseService.setTaskSession(task.id, { jobId, sessionId });
   }
   if (plan.orchestrator) seedOrchestrator(plan.orchestrator);
-  getRawDb()?.close();
+  databaseService.close();
   app.exit(0);
 } catch (error) {
   console.error('seedDb:', error);

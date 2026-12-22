@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { execFile } from 'child_process';
 
 // Real HTTP path through HookServer: the request a session's statusLine makes.
-// Only electron and the DB are faked. (Harness adapted from #191.)
+// Only electron is faked. (Harness adapted from #191.)
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/dash-hookserver-test' },
   BrowserWindow: { getAllWindows: () => [] },
@@ -19,24 +19,6 @@ const TASKS = [
   { id: 'plain-b', path: '/plain' },
   { id: 'plain-c', path: '/plain' },
 ];
-
-// `where(eq(column, value))` → the tasks whose path or id is `value`.
-vi.mock('drizzle-orm', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('drizzle-orm')>()),
-  eq: (_column: unknown, value: unknown) => ({ value }),
-}));
-vi.mock('@main/db/client', () => ({
-  getDb: () => ({
-    select: () => ({
-      from: () => ({
-        where: ({ value }: { value: string }) => ({
-          get: () => TASKS.find((t) => t.path === value || t.id === value),
-          all: () => TASKS.filter((t) => t.path === value || t.id === value),
-        }),
-      }),
-    }),
-  }),
-}));
 
 import { hookServer } from '../HookServer';
 import { noopHookPorts } from '../hookPorts';

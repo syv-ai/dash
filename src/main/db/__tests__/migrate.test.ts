@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 
 let db: Database.Database;
-vi.mock('../client', () => ({ getRawDb: () => db }));
 
 import { runMigrations, USER_VERSION } from '../migrate';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
@@ -13,21 +12,21 @@ beforeEach(() => {
 
 describe('runMigrations: user_version', () => {
   it('leaves a fresh database at USER_VERSION, which the shared-data guard measures against', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(db.pragma('user_version', { simple: true })).toBe(USER_VERSION);
   });
 });
 
 describe('runMigrations: git presence', () => {
   it("re-reads each project's git at start, but never the orchestrator's folder", () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     const add = db.prepare(
       `INSERT INTO projects (id, name, path, is_git_repo) VALUES (?, ?, ?, 0)`,
     );
     add.run('p1', 'p', '/data/repo');
     add.run(ORCHESTRATOR_PROJECT_ID, 'Orchestrator', '/data/orchestrator');
     // A data folder inside a repository: every folder in it has git.
-    runMigrations({ hasGit: () => true });
+    runMigrations({ hasGit: () => true }, db);
     expect(db.prepare(`SELECT id, is_git_repo FROM projects ORDER BY id`).all()).toEqual([
       { id: ORCHESTRATOR_PROJECT_ID, is_git_repo: 0 },
       { id: 'p1', is_git_repo: 1 },
@@ -41,8 +40,8 @@ describe('runMigrations: Dash access and parent task columns', () => {
     (db.prepare(`PRAGMA table_info(tasks)`).all() as Col[]).find((c) => c.name === name);
 
   it('adds dash_access (NOT NULL DEFAULT 0) and parent_task_id, idempotently', () => {
-    runMigrations({ hasGit: () => false });
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    runMigrations({ hasGit: () => false }, db);
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
 
     expect(column('dash_access')).toMatchObject({ type: 'INTEGER', notnull: 1, dflt_value: '0' });
     expect(column('parent_task_id')).toMatchObject({ type: 'TEXT', notnull: 0 });
@@ -56,15 +55,15 @@ describe('runMigrations: favourite tasks', () => {
 
   it('adds favorite (NOT NULL DEFAULT 0) to existing rows, idempotently, keeping the rest', () => {
     // An install from before the column, with a task in it.
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 'old', 'b', '/w')`,
     ).run();
     db.exec(`ALTER TABLE tasks DROP COLUMN favorite`);
 
-    runMigrations({ hasGit: () => false });
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    runMigrations({ hasGit: () => false }, db);
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
 
     expect(column('favorite')).toMatchObject({ type: 'INTEGER', notnull: 1, dflt_value: '0' });
     expect(db.prepare(`SELECT name, favorite FROM tasks WHERE id = 't1'`).get()).toEqual({
@@ -82,8 +81,8 @@ describe('runMigrations: PR review draft columns on diff comments', () => {
     );
 
   it('adds side, reply_to and author, idempotently', () => {
-    runMigrations({ hasGit: () => false });
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    runMigrations({ hasGit: () => false }, db);
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
     expect(column('side')).toMatchObject({ type: 'TEXT', notnull: 1, dflt_value: "'RIGHT'" });
     expect(column('reply_to')).toMatchObject({ type: 'TEXT', notnull: 0 });
     expect(column('author')).toMatchObject({ type: 'TEXT', notnull: 1, dflt_value: "'user'" });
@@ -99,16 +98,16 @@ describe('runMigrations: memory_seen_at on projects', () => {
     ).t;
 
   it('adds the column, marks existing projects seen now, and leaves it alone on later runs', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.exec(`ALTER TABLE projects DROP COLUMN memory_seen_at`); // as a DB from before the badge
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 
     const before = Date.now();
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(seenAt('p1')).toBeGreaterThanOrEqual(before);
 
     db.prepare(`UPDATE projects SET memory_seen_at = 5 WHERE id = 'p1'`).run();
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
     expect(seenAt('p1')).toBe(5);
   });
 });
@@ -118,7 +117,7 @@ describe('runMigrations: worktree script columns', () => {
     (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
 
   it('drops them from a DB that has them, keeps the rows, and runs again cleanly', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     // As a DB from before the scripts went.
     db.exec(`ALTER TABLE projects ADD COLUMN worktree_setup_script TEXT`);
     db.exec(`ALTER TABLE tasks ADD COLUMN setup_script TEXT`);
@@ -129,13 +128,13 @@ describe('runMigrations: worktree script columns', () => {
     ).run();
     db.prepare(`UPDATE tasks SET setup_script = 'pnpm install' WHERE id = 't1'`).run();
 
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(columns('projects')).not.toContain('worktree_setup_script');
     expect(columns('tasks')).not.toContain('setup_script');
     expect(columns('tasks')).not.toContain('teardown_script');
     expect(db.prepare(`SELECT id FROM tasks`).all()).toEqual([{ id: 't1' }]);
 
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
   });
 });
 
@@ -144,7 +143,7 @@ describe('runMigrations: is_git_repo follows the disk at each start', () => {
     (db.prepare(`SELECT is_git_repo AS g FROM projects WHERE id = ?`).get(id) as { g: number }).g;
 
   beforeEach(() => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(
       `INSERT INTO projects (id, name, path, is_git_repo) VALUES ('a', 'a', '/a', 0)`,
     ).run();
@@ -154,13 +153,13 @@ describe('runMigrations: is_git_repo follows the disk at each start', () => {
   });
 
   it('sets each project from hasGit', () => {
-    runMigrations({ hasGit: (dir) => dir === '/a' });
+    runMigrations({ hasGit: (dir) => dir === '/a' }, db);
     expect([isGit('a'), isGit('b')]).toEqual([1, 0]);
   });
 
   it('follows the disk again on the next start', () => {
-    runMigrations({ hasGit: (dir) => dir === '/a' });
-    runMigrations({ hasGit: () => true });
+    runMigrations({ hasGit: (dir) => dir === '/a' }, db);
+    runMigrations({ hasGit: () => true }, db);
     expect([isGit('a'), isGit('b')]).toEqual([1, 1]);
   });
 });
@@ -173,7 +172,7 @@ describe('runMigrations: a diff comment’s revision', () => {
     );
 
   it('adds the column to a database from before it, with every row there is at 1, and leaves the count alone when run again', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
@@ -188,7 +187,7 @@ describe('runMigrations: a diff comment’s revision', () => {
     insert.run('old1');
     insert.run('old2');
 
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(column()).toMatchObject({ type: 'INTEGER', notnull: 1, dflt_value: '1' });
     const revisions = () =>
       db.prepare(`SELECT id, revision, updated_at FROM diff_editor_comments ORDER BY id`).all();
@@ -198,19 +197,19 @@ describe('runMigrations: a diff comment’s revision', () => {
     ]);
 
     db.exec(`UPDATE diff_editor_comments SET revision = 7 WHERE id = 'old1'`);
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
     expect(revisions()).toMatchObject([{ revision: 7 }, { revision: 1 }]);
   });
 
   it('adds the column only where it is missing: another error stops the start', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
     const exec = db.exec.bind(db);
     vi.spyOn(db, 'exec').mockImplementation((sql: string) => {
       if (sql.includes('ADD COLUMN revision')) throw new Error('disk I/O error');
       return exec(sql);
     });
-    expect(() => runMigrations({ hasGit: () => false })).toThrow('disk I/O error');
+    expect(() => runMigrations({ hasGit: () => false }, db)).toThrow('disk I/O error');
   });
 });
 
@@ -226,7 +225,7 @@ describe('runMigrations: dead data', () => {
 
   /** A database as a build from before linked_items and permission_mode left it, with a task. */
   function legacyDatabase() {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.exec(`
       ALTER TABLE tasks DROP COLUMN linked_items;
       ALTER TABLE tasks DROP COLUMN permission_mode;
@@ -256,7 +255,7 @@ describe('runMigrations: dead data', () => {
   }
 
   it('creates none of it on a fresh database, which keeps tasks.status for older builds', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     for (const col of DEAD_COLUMNS) expect(columns('tasks')).not.toContain(col);
     expect(columns('tasks')).toContain('status');
     for (const table of DEAD_TABLES) expect(tables()).not.toContain(table);
@@ -264,7 +263,7 @@ describe('runMigrations: dead data', () => {
 
   it('carries auto-approve over, then drops it from an older database, keeping the tasks', () => {
     legacyDatabase();
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
 
     for (const col of DEAD_COLUMNS) expect(columns('tasks')).not.toContain(col);
     for (const table of DEAD_TABLES) expect(tables()).not.toContain(table);
@@ -272,11 +271,11 @@ describe('runMigrations: dead data', () => {
       { id: 'careful', permission_mode: 'default' },
       { id: 'yolo', permission_mode: 'bypassPermissions' },
     ]);
-    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    expect(() => runMigrations({ hasGit: () => false }, db)).not.toThrow();
   });
 
   it('drops what an older build re-added to a migrated database, leaving its rows', () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     // An older build's own steps on its next start, then its INSERT, which names status.
     db.exec(`
       ALTER TABLE tasks ADD COLUMN auto_approve INTEGER DEFAULT 0;
@@ -290,7 +289,7 @@ describe('runMigrations: dead data', () => {
        VALUES ('t1', 'p1', 't', 'b', '/w', 'idle', 0, NULL)`,
     ).run();
 
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     for (const col of DEAD_COLUMNS) expect(columns('tasks')).not.toContain(col);
     expect(tables()).not.toContain('conversations');
     expect(db.prepare(`SELECT id, permission_mode FROM tasks`).all()).toEqual([
@@ -307,7 +306,7 @@ describe('runMigrations: sort_order', () => {
     }[];
 
   it("numbers each project's tasks newest first when the column arrives, and not again", () => {
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     db.exec(`ALTER TABLE tasks DROP COLUMN sort_order`); // as a DB from before the column
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     const insert = db.prepare(
@@ -316,7 +315,7 @@ describe('runMigrations: sort_order', () => {
     insert.run('old', 'old', '/w1', '2026-01-01');
     insert.run('new', 'new', '/w2', '2026-02-01');
 
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(order()).toEqual([
       { id: 'new', n: 0 },
       { id: 'old', n: 1 },
@@ -324,7 +323,7 @@ describe('runMigrations: sort_order', () => {
 
     // A start with every task at 0 (as two moved to the top) leaves the order alone.
     db.exec(`UPDATE tasks SET sort_order = 0`);
-    runMigrations({ hasGit: () => false });
+    runMigrations({ hasGit: () => false }, db);
     expect(order()).toEqual([
       { id: 'new', n: 0 },
       { id: 'old', n: 0 },
