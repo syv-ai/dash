@@ -114,6 +114,8 @@ interface PtyActivity {
    *  older Claude Code). No other hook sets it: a subagent's name the turn that
    *  launched it, which may be over. */
   turn: string | null;
+  /** The turn the last Stop ended, or null when that was unknown. */
+  stoppedTurn: string | null;
   /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
    *  While any run, the task stays busy after the main turn ends. */
@@ -314,6 +316,7 @@ class ActivityMonitorImpl {
       interrupted: false,
       mainTurn: false,
       turn: null,
+      stoppedTurn: null,
       subagents: new Set(),
       lastSubagentTime: 0,
       settle: null,
@@ -649,6 +652,15 @@ class ActivityMonitorImpl {
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
     const first = frontPrompt(a);
+    // Escape cancels an elicitation and its turn goes on (live, 2.1.354).
+    if (first?.kind === 'elicitation') {
+      this.answerPrompts(
+        a,
+        a.prompts.filter((p) => p !== first),
+        first.tool,
+      );
+      return;
+    }
     if (first?.kind === 'permission' && first.interruptsReported) {
       // Escape at a subagent's prompt denies that call alone and leaves the
       // main turn running (live, 2.1.354). Asked first, it is either the one
@@ -660,9 +672,10 @@ class ActivityMonitorImpl {
         );
         return;
       }
-      // The main turn's may be approved and running, with a subagent's in
-      // front: only the Interrupt that follows a main deny tells the two apart.
-      if (a.prompts.some((p) => promptAgent(p) !== undefined)) return;
+      // The main turn's may be approved and running, with a subagent's or an
+      // elicitation in front: only the Interrupt that follows a main deny tells
+      // them apart.
+      if (a.prompts.some((p) => p.kind === 'elicitation' || promptAgent(p) !== undefined)) return;
     }
     if (isParked(a) && key === 'ctrl-c') {
       // Ctrl+C at the prompt stops the background agents, and no
@@ -693,6 +706,9 @@ class ActivityMonitorImpl {
     // Claude Code doesn't wait for the Interrupt hook, so the next prompt's
     // hook can land first (live, 2.1.354): that turn runs on.
     if (turn && a.turn && turn !== a.turn) return;
+    // Esc as a turn ends can fire its Stop and then this (live, 2.1.354: 20 ms
+    // apart): it finished. A turn that a hook carried on after its Stop runs.
+    if (turn && !a.mainTurn && turn === a.stoppedTurn) return;
     this.endTurnOnInterrupt(a, end);
   }
 
@@ -708,6 +724,7 @@ class ActivityMonitorImpl {
     a.waitUnheard = false;
     const cleared = a.tool !== null || a.compacting;
     a.mainTurn = false;
+    a.stoppedTurn = a.turn;
     a.turn = null;
     a.tool = null;
     a.compacting = false;

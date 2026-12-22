@@ -779,6 +779,40 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     expect(info()).toEqual({ state: 'idle', interrupted: true });
   });
 
+  // 2.1.354: Esc as a turn ends fires its Stop, then an Interrupt 20 ms later.
+  describe('an Interrupt right after its own turn stopped', () => {
+    const interrupt = () =>
+      activityMonitor.interruptTurn('t1', { byUser: true, denied: false, turn: 'A' });
+
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1', { turn: 'A' });
+    });
+
+    it('leaves the turn a finished one', () => {
+      activityMonitor.endTurn('t1', []);
+      vi.advanceTimersByTime(20);
+      interrupt();
+      vi.advanceTimersByTime(TURN_SETTLE_MS);
+      expect(info()).toEqual({ state: 'idle' });
+    });
+
+    it("leaves a subagent's prompt waiting", () => {
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1']);
+      interrupt();
+      expect(info().state).toBe('waiting');
+    });
+
+    it('still ends a turn that went on after its Stop', () => {
+      activityMonitor.endTurn('t1', []);
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      interrupt();
+      expect(info()).toEqual({ state: 'idle', interrupted: true });
+    });
+  });
+
   // No with feedback: PostToolBatch at once, and the turn goes on to Stop.
   it('No with feedback lifts the wait on its PostToolBatch and the turn goes on', () => {
     prompt(touch);
@@ -1218,6 +1252,45 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     activityMonitor.answerElicitation('t1', probe);
     activityMonitor.resumeFromWait('t1', 'probe');
     expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('busy');
+  });
+
+  // Esc cancels it: ElicitationResult, the notification, the call's own end
+  // and its batch's within 100 ms, then the turn's Stop; no Interrupt.
+  it('Esc at an elicitation cancels it and the turn goes on to finish', () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
+    activityMonitor.answerElicitation('t1', probe);
+    activityMonitor.resumeFromWait('t1', 'probe');
+    activityMonitor.setToolEnd('t1', ask);
+    activityMonitor.endToolBatch('t1');
+    expect(info()).toEqual({ state: 'busy' });
+    activityMonitor.endTurn('t1', []);
+    vi.advanceTimersByTime(TURN_SETTLE_MS);
+    expect(info()).toEqual({ state: 'idle' });
+  });
+
+  it('Esc at an elicitation leaves the prompt asked after it waiting', () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    promptRead();
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+  });
+
+  // The Read may be approved and still running, which no hook says.
+  it('Esc with an elicitation behind a prompt leaves both to their own hooks', () => {
+    const interruptible = { answersReported: true, interruptsReported: true };
+    activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
+    startAsk();
+    activityMonitor.openPermissionPrompt('t1', read, interruptible);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
     activityMonitor.setToolEnd('t1', read);
     expect(info().state).toBe('busy');
   });
