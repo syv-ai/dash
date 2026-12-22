@@ -15,3 +15,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Sidebar:** Quit in a narrow window and reopened in a wide one, Dash gives the app sidebar back. Nothing to do.
 - **Sidebar:** The app sidebar keeps one width on a project's page and its tasks, and after a restart. Nothing to do.
+- **Sidebar:** Leaving a task right as its editor closes no longer strands the app sidebar on its rail. Nothing to do.
+- **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.

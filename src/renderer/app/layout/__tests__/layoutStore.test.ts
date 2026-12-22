@@ -4,7 +4,7 @@ import { runInit } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useEditors, useEditorTabs, useListFold } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
-import { viewRowMinPx } from '@renderer/features/inspector';
+import { SIDEBAR_GUTTER_PX, viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_DEFAULT_PCT, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type GroupImperativeHandle, type PanelImperativeHandle } from '@renderer/ui/primitives';
@@ -862,6 +862,138 @@ describe('narrow ⇄ expanded', () => {
     expect(useEditors.getState().byCwd[task.path]).toMatchObject({ hidden: false });
   });
 
+  /** Close the editor and open a file again once the close is in `phase`. */
+  const reopenWhile = async (phase: 'held' | 'easing') => {
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(phase === 'held' ? 0 : 300);
+    expect(state().motionPhase).toBe(phase);
+    openFile();
+    await settle();
+  };
+
+  it.each([
+    ['before the close eases', ['held']],
+    ['while the close eases', ['easing']],
+    ['before the close eases, twice over', ['held', 'held']],
+    ['before the close eases, then while the next one does', ['held', 'easing']],
+    ['while the close eases, then before the next one does', ['easing', 'held']],
+  ] as const)(
+    'a file opened again %s: the app sidebar stays lent and comes back with the last close',
+    async (_, phases) => {
+      mount();
+      openFile();
+      await settle();
+      for (const phase of phases) {
+        await reopenWhile(phase);
+        expect(state().expanded).toBe(true);
+        expect(left.collapsed).toBe(true);
+      }
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(left.pct).toBeCloseTo(pctOf(240), 5);
+    },
+  );
+
+  it.each([
+    ['beside a folded column', () => layout.actions.toggleInspector()],
+    ['behind the rail', () => dragShut()],
+  ])(
+    'a file opened again before a close %s eases: the app sidebar stays lent and comes back with the last close',
+    async (_, putAway) => {
+      mount();
+      openFile();
+      await settle();
+      putAway();
+      await settle();
+      await reopenWhile('held');
+      expect(left.collapsed).toBe(true);
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+    },
+  );
+
+  /** The last tab closed and a file opened again before the close eases, the
+   *  split's list then where the plan put it. Returns the list's width (px). */
+  const reopenBeforeEase = async () => {
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state().motionPhase).toBe('held');
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    const listPct = state().motion!.listPct!;
+    await settle();
+    listPx = (listPct / 100) * (px(inspector.pct) - SIDEBAR_GUTTER_PX);
+    return listPx;
+  };
+
+  it('a file opened again before the close eases, twice over: the widths shown and saved stay', async () => {
+    mount();
+    openFile();
+    await settle();
+    const expandedPct = inspector.pct;
+    for (let i = 0; i < 2; i++) {
+      expect(await reopenBeforeEase()).toBeCloseTo(px(26), 5);
+      expect(inspector.pct).toBeCloseTo(expandedPct, 5);
+    }
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    // The next expand saves the narrow width it leaves.
+    openFile();
+    await settle();
+    expect(inspector.pct).toBeCloseTo(expandedPct, 5);
+    expect(stored().narrow).toBeCloseTo(26, 5);
+    expect(stored().expanded).toBeCloseTo(50, 1);
+  });
+
+  it('a file opened again before the close eases keeps the width the narrow column was dragged to', async () => {
+    mount();
+    inspector.pct = 30;
+    openFile();
+    listPx = px(30);
+    await settle();
+    expect(await reopenBeforeEase()).toBeCloseTo(px(30), 5);
+  });
+
+  it("a file opened again before the close eases keeps the width the split's list was dragged to", async () => {
+    mount();
+    openFile();
+    await settle();
+    listPx = px(30);
+    expect(await reopenBeforeEase()).toBeCloseTo(px(30), 5);
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(inspector.pct).toBeCloseTo(30, 5);
+  });
+
+  it('a file opened again before a close beside a folded column eases: the list keeps its narrow width, not its rail', async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.toggleInspector();
+    listPx = RAIL_PX;
+    expect(await reopenBeforeEase()).toBeCloseTo(px(26), 5);
+    useListFold.getState().setListFolded(false);
+  });
+
+  it('an app sidebar given back, then folded by its handle, stays folded through the next open and close', async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(left.collapsed).toBe(false);
+    left.collapse();
+    layout.actions.sidebarCollapsed();
+    await settle();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(left.collapsed).toBe(true);
+  });
+
   it('a double-click again expands from where it went narrow, at the kept expanded width', async () => {
     mount();
     openFile();
@@ -1097,6 +1229,40 @@ describe('leaving the task', () => {
     expect(px(left.pct)).toBeCloseTo(300, 1);
   });
 
+  it.each([
+    ['before its ease', 0],
+    ['mid-ease', 300],
+  ])(
+    'while its editor closes, %s: the lent app sidebar is back and the editor closed',
+    async (_, ms) => {
+      mount();
+      openFile();
+      await settle();
+      expect(left.collapsed).toBe(true);
+      layout.actions.closeEditor(task.path);
+      await vi.advanceTimersByTimeAsync(ms);
+      expect(state().motionPhase).toBe(ms === 0 ? 'held' : 'easing');
+      useProjects.setState({ activeTaskId: null });
+      changeSet(null, true);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
+    },
+  );
+
+  it('while the app sidebar is toggled beside an open editor, before its ease: the toggle lands', async () => {
+    mount();
+    openFile();
+    await settle();
+    expect(left.collapsed).toBe(true);
+    layout.actions.toggleSidebar();
+    expect(state().motionPhase).toBe('held');
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, true);
+    await settle();
+    expect(left.collapsed).toBe(false);
+  });
+
   it('keeps no note of the app sidebar for a set change taken back before a render', async () => {
     mount();
     dragLeft(300);
@@ -1290,6 +1456,29 @@ describe('a task switch', () => {
     expect(state().expanded).toBe(true);
     expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
     expect(useEditors.getState().byCwd[other.path]).toMatchObject({ hidden: false });
+  });
+
+  it("before the user's own close eases, to an expanded task: the app sidebar stays lent until that one's editor closes", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    useEditors.getState().open({ cwd: other.path, filePath: 'b.ts' });
+    mount();
+    openFile();
+    await settle();
+    listPx = px(30);
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state().motionPhase).toBe('held');
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(left.collapsed).toBe(true);
+    // The narrow width stored, not a list measured in the outgoing task's split.
+    expect((state().landedListPct! / 100) * (px(inspector.pct) - SIDEBAR_GUTTER_PX)).toBeCloseTo(
+      px(26),
+      5,
+    );
+    layout.actions.closeEditor(other.path);
+    await settle();
+    expect(left.collapsed).toBe(false);
   });
 
   it("during the rail's terminal show: the show lands, and focuses no terminal of the task left", async () => {
