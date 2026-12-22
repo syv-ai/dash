@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 import { maskCommandSecrets, maskCredentials } from '../maskCredentials';
 
 describe('maskCredentials', () => {
@@ -27,6 +28,12 @@ describe('maskCredentials', () => {
       'https://h/x?pat=***&path=src&compat=1',
     );
   });
+});
+
+it('masks a long command in linear time', () => {
+  for (const part of ['a', '-', '--a ', '--a=', 'a=', '?a=', ' ', '--token ', "'", 'aA']) {
+    expectLinear((n) => `x --a${part.repeat(n)}`, maskCommandSecrets);
+  }
 });
 
 // Command lines as `ps` prints them: the arguments' own quotes are gone, and only
@@ -69,6 +76,15 @@ describe('maskCommandSecrets', () => {
     // Named for a secret, whatever they mean to their program: masked to be safe.
     ['node --use-token server.js', 'node --use-token ***'],
     ['ls --sort-key name', 'ls --sort-key ***'],
+    ['SSH_AUTH_SOCK=/tmp/s MONKEY=1 run', 'SSH_AUTH_SOCK=*** MONKEY=*** run'],
+    ['MYSQL_PWD=x mysql', 'MYSQL_PWD=*** mysql'],
+    ['PGPASS=x psql', 'PGPASS=*** psql'],
+    ['SESSION_COOKIE=abc run', 'SESSION_COOKIE=*** run'],
+    ['DB_PASS=x run', 'DB_PASS=*** run'],
+    ['SSH_KEY_PASSPHRASE=x run', 'SSH_KEY_PASSPHRASE=*** run'],
+    ['x --cookie abc', 'x --cookie ***'],
+    ['API_KEY2=x dbPassword1=y run', 'API_KEY2=*** dbPassword1=*** run'],
+    [`sh --init 'x --token "a b"' --port 3`, `sh --init 'x --token ***' --port 3`],
   ])('%s', (command, masked) => {
     expect(maskCommandSecrets(command)).toBe(masked);
   });
@@ -83,6 +99,13 @@ describe('maskCommandSecrets', () => {
     'node app.js --keyboard da --port 3',
     'docker run postgres@sha256:0a1b',
     'pnpm add react@npm:preact',
+    'KEYBOARD=us run',
+    'AUTHOR=me git commit',
+    'KEYCLOAK_URL=http://k run',
+    'TOKENIZERS_PARALLELISM=false python',
+    'MONKEYPATCH=1 run',
+    'PWD=/Users/me OLDPWD=/tmp run',
+    'COMPAT=1 run',
   ])('leaves %s alone', (command) => {
     expect(maskCommandSecrets(command)).toBe(command);
   });
