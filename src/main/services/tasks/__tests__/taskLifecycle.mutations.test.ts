@@ -220,25 +220,26 @@ describe('archiveProject and restoreProject', () => {
     m.sessionProcesses.mockResolvedValue({ processes: [], apart: [] });
   });
 
-  it('says once for each task when something it left may still run', async () => {
-    const [one, two] = ['one', 'two'].map((name) => {
+  it('says once for all its tasks what may still run, once every one has ended', async () => {
+    for (const name of ['one', 'two', 'three']) {
       const task = seedTask({ name, path: `/repo/${name}` });
       databaseService.setTaskSession(task.id, { jobId: name, sessionId: null });
-      return task;
-    });
+    }
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     m.toast.mockClear();
     m.endSurvivors
-      .mockResolvedValueOnce({ message: 'Still running: pid 7', processes: [] })
-      .mockResolvedValueOnce({ message: 'Still running: pid 8', processes: [] });
+      .mockResolvedValueOnce({ message: 'Look for pid 7.', processes: [] })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ message: 'Look for pid 8.', processes: [] });
     await archiveProject('p1');
     await flush();
-    const told = m.toast.mock.calls.map(([payload]) => payload);
-    expect(new Set(told.map((t) => t.key))).toEqual(
-      new Set([`left-running:${one!.id}`, `left-running:${two!.id}`]),
+    expect(m.toast).toHaveBeenCalledOnce();
+    const [told] = m.toast.mock.calls[0]!;
+    expect(told).toMatchObject({ kind: 'warning', key: 'left-running:p1', lasting: true });
+    const [, first, second] = /^In (\w+), (\w+)\. /.exec(told.description)!;
+    expect(told.description).toBe(
+      `In ${first}, ${second}. ${first}: Look for pid 7. ${second}: Look for pid 8.`,
     );
-    expect(told).toHaveLength(2);
-    expect(told[0]).toMatchObject({ kind: 'warning', description: 'Still running: pid 7' });
   });
 
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {

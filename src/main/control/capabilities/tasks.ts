@@ -1280,7 +1280,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.archive',
       summary:
-        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `leftRunning` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task.',
+        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task.',
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1289,8 +1289,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       allowSelf: false,
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'archive');
-        const leftRunning = await deps.archiveTask(input.taskId);
-        return { ...view(taskOrThrow(input.taskId)), ...(leftRunning && { leftRunning }) };
+        const mayStillRun = await deps.archiveTask(input.taskId);
+        return { ...view(taskOrThrow(input.taskId)), ...(mayStillRun && { mayStillRun }) };
       },
     }),
   );
@@ -1315,7 +1315,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.delete',
       summary:
-        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `leftRunning` ({message, processes: [{pid, command}]}) when something its session started may still run. Refused for a protected task.",
+        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. Refused for a protected task.",
       input: z.object({ taskId: z.string(), deleteBranch: z.boolean().optional() }),
       callers: ['orchestrator'],
       cli: { args: ['taskId'] },
@@ -1325,12 +1325,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
-        const leftRunning = await deps.deleteTask(input.taskId, {
+        const mayStillRun = await deps.deleteTask(input.taskId, {
           deleteWorktreeDir: true,
           deleteLocalBranch: deleteBranch,
           deleteRemoteBranch: deleteBranch,
         });
-        return leftRunning ? { leftRunning } : {};
+        return mayStillRun ? { mayStillRun } : {};
       },
     }),
   );

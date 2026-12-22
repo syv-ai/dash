@@ -877,18 +877,18 @@ describe('lifecycle capabilities', () => {
   });
 
   it('archive and delete answer with what the task may have left running', async () => {
-    const leftRunning = { message: 'Look for pid 7.', processes: [{ pid: 7, command: 'vite' }] };
+    const mayStillRun = { message: 'Look for pid 7.', processes: [{ pid: 7, command: 'vite' }] };
     expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).not.toHaveProperty(
-      'leftRunning',
+      'mayStillRun',
     );
-    vi.mocked(deps.archiveTask).mockResolvedValueOnce(leftRunning);
+    vi.mocked(deps.archiveTask).mockResolvedValueOnce(mayStillRun);
     expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).toMatchObject({
       id: 'child',
-      leftRunning,
+      mayStillRun,
     });
     expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({});
-    vi.mocked(deps.deleteTask).mockResolvedValueOnce(leftRunning);
-    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ leftRunning });
+    vi.mocked(deps.deleteTask).mockResolvedValueOnce(mayStillRun);
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ mayStillRun });
   });
 
   it('open focuses the task in Dash', async () => {

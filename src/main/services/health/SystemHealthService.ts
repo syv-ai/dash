@@ -68,6 +68,7 @@ import {
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
 import {
+  isClaudesOwn,
   processOwnership,
   type ListedSession,
   type ProcessOwnership,
@@ -252,6 +253,24 @@ function mergeStarted(before: StartedProcesses | null, now: StartedProcesses): S
     processes: merge(before.processes, now.processes),
     apart: merge(before.apart, now.apart),
     rows: before.rows,
+  };
+}
+
+/** What of `started` runs, by a listing made `now`, with what it left to pid 1 since; all of it
+ *  without one. By name alone, as Claude Code's own listing may be what is missing. */
+function stillStarted(
+  { processes, apart, rows }: StartedProcesses,
+  now: readonly ProcRow[] | null,
+): { failed: ProcRow[]; apart: ProcRow[] } {
+  if (!now) return { failed: [...processes], apart: topmost(apart) };
+  const notClaudes = (some: readonly ProcRow[]) => some.filter((r) => !isClaudesOwn(r.command));
+  const running = stillRunning(processes, now);
+  const inSession = inSameSession(processes, running);
+  return {
+    failed: notClaudes([...inSession, ...orphanedSince(rows, processes, now)]),
+    apart: topmost(
+      notClaudes([...running.filter((r) => !inSession.includes(r)), ...stillRunning(apart, now)]),
+    ),
   };
 }
 
@@ -510,30 +529,47 @@ class SystemHealthServiceImpl {
   async endSurvivors(started: StartedProcesses): Promise<LeftBehind | null> {
     const noted = [...started.processes, ...started.apart];
     if (noted.length === 0) return null;
-    const said: string[] = [];
-    let failed: readonly ProcRow[] = started.processes;
-    let apart = topmost(started.apart);
+    let first: ProcRow[] | null = null;
+    let left: { failed: ProcRow[]; apart: ProcRow[] };
+    let checked = true;
     try {
-      ({ failed, apart } = await this.endLeft(started, noted));
-      if (failed.length > 0) {
-        said.push(`Dash could not end all of it. Look for ${pidsOf(failed)}.`);
-      }
+      first = await listProcessesToSignal();
+      left = await this.endLeft(started, noted, first);
     } catch (err) {
       console.warn('[SystemHealth] could not check what a session left:', err);
-      said.push('Dash could not check what still runs.');
-      if (failed.length > 0) said.push(`Look for ${pidsOf(failed)}.`);
+      checked = false;
+      left = await this.runningOf(started, first);
     }
+    const { failed, apart } = left;
+    if (failed.length + apart.length === 0) return null;
+    const said: string[] = [];
+    if (!checked) said.push('Dash could not check what still runs.');
+    else if (failed.length > 0) said.push('Dash could not end all of it.');
+    if (failed.length > 0) said.push(`Look for ${pidsOf(failed)}.`);
     if (apart.length > 0) said.push(leftApartText(shown(apart)));
-    if (said.length === 0) return null;
     return { message: said.join(' '), processes: shown([...failed, ...apart]) };
+  }
+
+  /** What of `sessionProcesses`' answer runs now, for a session that would not stop. */
+  async stillRunningOf(started: StartedProcesses): Promise<LeftApart[]> {
+    const { failed, apart } = await this.runningOf(started);
+    return shown([...failed, ...apart]);
+  }
+
+  /** `stillStarted` by a new listing, or by `last` when there is none to be had. */
+  private async runningOf(
+    started: StartedProcesses,
+    last: readonly ProcRow[] | null = null,
+  ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
+    return stillStarted(started, await listProcessesToSignal().catch(() => last));
   }
 
   /** What runs after that: what would not end, and what Dash doesn't end. */
   private async endLeft(
     { sessionPid, processes, rows: seen }: StartedProcesses,
     noted: readonly ProcRow[],
+    first: readonly ProcRow[],
   ): Promise<{ failed: ProcRow[]; apart: ProcRow[] }> {
-    const first = await listProcessesToSignal();
     // By pid and start time, not by parent: a process whose parent ended moves to pid 1.
     if (
       stillRunning(noted, first).length === 0 &&

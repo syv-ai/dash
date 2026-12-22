@@ -132,6 +132,7 @@ const health = vi.hoisted(() => ({
     }),
   ),
   endSurvivors: vi.fn(async (_started: object): Promise<LeftBehind | null> => null),
+  stillRunningOf: vi.fn(async (_started: object) => [{ pid: 7, command: 'vite' }]),
 }));
 vi.mock('@main/services/health/SystemHealthService', () => ({ systemHealthService: health }));
 const toasts = vi.hoisted(() => vi.fn());
@@ -732,6 +733,47 @@ describe('deleteProject', () => {
     // Its Azure DevOps connection (and PAT) goes with it.
     expect(removeAdoConfig).toHaveBeenCalledWith('p1');
   });
+
+  it('says once what its tasks may have left running, in one toast', async () => {
+    for (const id of ['a', 'b', 'c']) {
+      db.tasks.push({ id, name: id.toUpperCase(), projectId: 'p1', archivedAt: null } as Task);
+    }
+    const message = 'Look for pid 7.';
+    health.endSurvivors
+      .mockResolvedValueOnce({ message, processes: [] })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ message, processes: [] });
+    toasts.mockClear();
+    await deleteProject('p1', {});
+    expect(toasts.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          title: 'app may have left something running',
+          description: 'In A, C. A: Look for pid 7. C: Look for pid 7.',
+          key: 'left-running:p1',
+        }),
+      ],
+    ]);
+  });
+
+  it('says so of the tasks it deleted before one failed', async () => {
+    for (const id of ['a', 'b']) {
+      db.tasks.push({ id, name: id, projectId: 'p1', archivedAt: null } as Task);
+    }
+    health.endSurvivors.mockResolvedValueOnce({ message: 'Look for pid 7.', processes: [] });
+    toasts.mockClear();
+    let deleted = 0;
+    const failSecond = () => {
+      if (++deleted === 2) throw new Error('a bug');
+    };
+    taskEvents.on('task-changed', failSecond);
+    try {
+      await expect(deleteProject('p1', {})).rejects.toThrow('a bug');
+    } finally {
+      taskEvents.off('task-changed', failSecond);
+    }
+    expect(toasts.mock.calls.map(([t]) => t.description)).toEqual(['In a. a: Look for pid 7.']);
+  });
 });
 
 describe('archiveTask / restore', () => {
@@ -894,19 +936,19 @@ describe('what the session left running, when ending the session failed', () => 
   });
 
   it.each([
-    ['archive, what it runs read', archiveAndEnd, async () => started],
-    ['archive, that not read', archiveAndEnd, () => Promise.reject(new Error('no listing'))],
-    ['delete', () => deleteTask('a', { deleteWorktreeDir: true }), async () => started],
+    ['archive, what it runs read', archiveAndEnd, async () => started, [7]],
+    ['archive, that not read', archiveAndEnd, () => Promise.reject(new Error('no listing')), []],
+    ['delete', () => deleteTask('a', { deleteWorktreeDir: true }), async () => started, [7]],
   ])(
     'is left alone, as the session may still run, and the person is told once: %s',
-    async (_what, run, read) => {
+    async (_what, run, read, pids) => {
       health.sessionProcesses.mockImplementation(read);
       for (const end of [stopTaskSession, removeTaskSession]) {
         end.mockReset().mockRejectedValue(new Error('no answer'));
       }
       worktree.removeWorktree.mockClear();
       toasts.mockClear();
-      expect(await run()).toMatchObject({ processes: [] });
+      expect((await run())!.processes.map((p) => p.pid)).toEqual(pids);
       for (const end of [stopTaskSession, removeTaskSession]) end.mockReset();
       // The task goes either way.
       const row = db.tasks.find((t) => t.id === 'a');

@@ -121,13 +121,35 @@ interface LeftRunning {
   read: () => Promise<void>;
   /** The session would not stop, so it may still run, and what it started stays. */
   sessionGoesOn: (err: unknown) => void;
-  /** Ends what was noted, once the session is gone. Tells the person when some of it may still run,
-   *  as nothing in Dash shows it any more, and returns that. Never rejects. */
+  /** Ends what was noted, once the session is gone, and returns what may still run. Never rejects.
+   *  The person has to be told (`tellLeftRunning`): nothing in Dash shows it any more. */
   end: () => Promise<LeftBehind | null>;
 }
 
+/** Tells the person, once, what the tasks of `where` (one of them, or their project) may have left
+ *  running; nothing when that is nothing. */
+function tellLeftRunning(where: { id: string; name: string }, description: string | null): void {
+  if (!description) return;
+  toastRenderer({
+    kind: 'warning',
+    title: `${where.name} may have left something running`,
+    description,
+    key: `left-running:${where.id}`,
+    lasting: true,
+  });
+}
+
+/** What each task of a project left, in one text: the tasks first, as a toast cuts a long one. */
+function leftByTask(tasks: readonly { name: string; left: LeftBehind | null }[]): string | null {
+  const told = tasks.flatMap(({ name, left }) => (left ? { name, message: left.message } : []));
+  if (told.length === 0) return null;
+  return [
+    `In ${told.map((t) => t.name).join(', ')}.`,
+    ...told.map((t) => `${t.name}: ${t.message}`),
+  ].join(' ');
+}
+
 function leftRunningOf(taskId: string, why: string): LeftRunning {
-  const name = databaseService.getTask(taskId)?.name ?? 'A task';
   let started: StartedProcesses | null = null;
   let isUnread = false;
   let goesOn = false;
@@ -140,10 +162,11 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
       return { message: 'Dash could not check what still runs.', processes: [] };
     }
   };
-  const endAll = async (): Promise<LeftBehind | null> => {
+  const end = async (): Promise<LeftBehind | null> => {
     if (goesOn) {
       const message = 'Dash could not stop its session, so that and what it started may go on.';
-      return { message, processes: [] };
+      const processes = started ? await systemHealthService.stillRunningOf(started) : [];
+      return { message, processes };
     }
     const left = await endStarted();
     if (!isUnread) return left;
@@ -170,19 +193,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
       const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
       goesOn = started !== null || isUnread || mayRun;
     },
-    end: async () => {
-      const left = await endAll();
-      if (left) {
-        toastRenderer({
-          kind: 'warning',
-          title: `${name} may have left something running`,
-          description: left.message,
-          key: `left-running:${taskId}`,
-          lasting: true,
-        });
-      }
-      return left;
-    },
+    end,
   };
 }
 
@@ -446,7 +457,11 @@ export async function archiveTask(id: string): Promise<{ ended: Promise<LeftBehi
   portsConfigWatcher.unwatch(id);
   telemetryService.capture('task_archived');
   if (task) taskEvents.emitChanged(task.projectId);
-  return { ended: left.end() };
+  const tell = (behind: LeftBehind | null): LeftBehind | null => {
+    tellLeftRunning({ id, name: task?.name ?? 'A task' }, behind?.message ?? null);
+    return behind;
+  };
+  return { ended: left.end().then(tell) };
 }
 
 export async function restoreTask(id: string): Promise<void> {
@@ -462,6 +477,17 @@ export async function restoreTask(id: string): Promise<void> {
  *  Branches go only when Dash created them; a missing flag means "keep". Returns what the session
  *  may have left running. */
 export async function deleteTask(
+  id: string,
+  options: DeleteTaskOptions,
+): Promise<LeftBehind | null> {
+  const task = databaseService.getTask(id);
+  const left = await deleteTaskUntold(id, options);
+  if (task) tellLeftRunning(task, left?.message ?? null);
+  return left;
+}
+
+/** `deleteTask`, but what may still run is the caller's to tell the person. */
+async function deleteTaskUntold(
   id: string,
   options: DeleteTaskOptions,
 ): Promise<LeftBehind | null> {
@@ -492,7 +518,12 @@ export async function archiveProject(projectId: string): Promise<void> {
   // As at boot: an archived project's tasks' ports.json aren't followed.
   for (const t of databaseService.getTasks(projectId)) portsConfigWatcher.unwatch(t.id);
   telemetryService.capture('project_archived');
-  for (const left of leftRunning) void left.end();
+  const project = databaseService.getProject(projectId);
+  void Promise.all(
+    leftRunning.map(async (left, i) => ({ name: live[i]!.name, left: await left.end() })),
+  ).then((tasks) =>
+    tellLeftRunning({ id: projectId, name: project?.name ?? 'A project' }, leftByTask(tasks)),
+  );
 }
 
 export function restoreProject(projectId: string): void {
@@ -534,8 +565,14 @@ export async function adoptSession(projectId: string, jobId: string): Promise<St
 /** Delete a project: each task, archived ones too, through `delete`; then the row. */
 export async function deleteProject(projectId: string, options: DeleteTaskOptions): Promise<void> {
   assertNotOrchestrator({ projectId });
-  for (const task of databaseService.getTasks(projectId)) {
-    await deleteTask(task.id, options);
+  const project = databaseService.getProject(projectId);
+  const deleted: { name: string; left: LeftBehind | null }[] = [];
+  try {
+    for (const { id, name } of databaseService.getTasks(projectId)) {
+      deleted.push({ name, left: await deleteTaskUntold(id, options) });
+    }
+  } finally {
+    tellLeftRunning({ id: projectId, name: project?.name ?? 'A project' }, leftByTask(deleted));
   }
   databaseService.deleteProject(projectId);
   connectionConfigService.removeAdoConfig(projectId);
@@ -620,8 +657,10 @@ async function discardFailedCreate(
     deleteRemoteBranch: false,
   };
   try {
-    if (task) await discardTask(task, options);
-    else if (worktree) {
+    if (task) {
+      const { left } = await discardTask(task, options);
+      tellLeftRunning(task, left?.message ?? null);
+    } else if (worktree) {
       await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, options);
     }
   } catch (err) {
