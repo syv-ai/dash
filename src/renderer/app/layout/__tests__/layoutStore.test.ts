@@ -1682,6 +1682,63 @@ describe('collapsed', () => {
       useProjects.setState({ activeTaskId: null });
       expect(left.collapsed).toBe(false);
     });
+
+    describe('and a file opened, before its own expand moves', () => {
+      beforeEach(async () => {
+        openFile();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(state().motion).toMatchObject({ to: 'expanded', phase: 'held' });
+      });
+      const shownNarrow = () => {
+        expect(inspector.collapsed).toBe(false);
+        expect(inspector.pct).toBeCloseTo(26, 5);
+        expect(left.collapsed).toBe(false);
+        expect(left.pct).toBeCloseTo(pctOf(240), 5);
+      };
+
+      it.each([
+        ['going narrow', () => layout.actions.narrowEditor()],
+        ['closing it', () => layout.actions.closeEditor(task.path)],
+      ])('%s eases both sidebars open, as the click asked', async (_, narrow) => {
+        narrow();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(state().motion).toMatchObject({ to: 'shown', phase: 'held' });
+        expect(inspector.collapsed).toBe(true);
+        await settle();
+        shownNarrow();
+      });
+
+      it('again and again: the last narrowing still opens both', async () => {
+        for (let i = 0; i < 2; i++) {
+          layout.actions.narrowEditor();
+          openFile();
+        }
+        layout.actions.narrowEditor();
+        await settle();
+        shownNarrow();
+      });
+
+      it('a switch to a narrow task lands both sidebars open', () => {
+        useEditors.getState().hide(other.path);
+        useProjects.setState({ activeTaskId: 't2' });
+        shownNarrow();
+        expect(state()).toMatchObject({ motion: null, motionPhase: null });
+      });
+
+      it('leaving the task gives the app sidebar back', () => {
+        useProjects.setState({ activeTaskId: null });
+        expect(left.collapsed).toBe(false);
+      });
+
+      it('going narrow beside a folded column leaves the task sidebar on its rail, the app sidebar back', async () => {
+        useListFold.getState().setListFolded(true);
+        layout.actions.narrowEditor();
+        await settle();
+        expect(inspector.collapsed).toBe(true);
+        expect(left.collapsed).toBe(false);
+        expect(useListFold.getState().listFolded).toBe(false);
+      });
+    });
   });
 
   it('an ask to show something shows a railed sidebar narrow, but never mid-motion', async () => {
