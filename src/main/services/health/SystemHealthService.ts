@@ -25,6 +25,7 @@ import {
   type SystemReport,
   type TaskMemory,
 } from '@shared/systemHealth';
+import type { SupervisorSession } from '@shared/supervisor';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportDrift } from '@main/claudeContract/driftReporter';
 import { databaseService } from '@main/db';
@@ -54,7 +55,12 @@ import {
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory } from './systemReport';
-import { processOwnership, type OwnershipDoubt, type ProcessOwnership } from './taskOwnership';
+import {
+  processOwnership,
+  type ListedSession,
+  type OwnershipDoubt,
+  type ProcessOwnership,
+} from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
@@ -184,13 +190,25 @@ async function readSystemMemory(): Promise<SystemMemory> {
   return { pressure: null, machine: { totalBytes: os.totalmem(), availableBytes: os.freemem() } };
 }
 
-/** Tells of a session whose processes Claude Code names otherwise than Dash knows them. */
-function reportDoubt(doubt: OwnershipDoubt): void {
+/** What Claude Code lists, as `processOwnership` takes it. */
+function listedSessions(rows: readonly SupervisorSession[]): ListedSession[] {
+  return rows.flatMap((row) =>
+    row.pid === undefined
+      ? []
+      : { pid: row.pid, background: row.kind === 'background', running: isJobRunning(row) },
+  );
+}
+
+/** Tells that Claude Code names processes otherwise than Dash knows them, as found for a task. */
+function reportDoubt(taskId: string, doubt: OwnershipDoubt): void {
   const finding =
     doubt.why === 'session-not-claude'
       ? { kind: 'unparseable-output' as const, path: 'session' }
       : { kind: 'unknown-enum-value' as const, path: doubt.at, value: doubt.value };
-  reportDrift({ ...finding, source: 'process-tree', claudeVersion: claudeVersionFor() });
+  // The task's own session can be of an older version than the one installed.
+  const isOwn = doubt.why === 'session-not-claude' || doubt.at === 'session-parent';
+  const claudeVersion = claudeVersionFor(isOwn ? taskId : undefined);
+  reportDrift({ ...finding, source: 'process-tree', claudeVersion });
 }
 
 function readCpu(): SystemReport['cpu'] {
@@ -501,10 +519,9 @@ class SystemHealthServiceImpl {
 
     const sessionsListed = supervisorService.hasListed();
     const byJob = new Map<string, { pid: number; startedAt: number }>();
-    const sessionPids = new Set<number>();
-    for (const s of supervisorService.getSessions()) {
+    const listed = supervisorService.getSessions();
+    for (const s of listed) {
       if (s.pid === undefined || !isJobRunning(s)) continue;
-      sessionPids.add(s.pid);
       if (s.id) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
     }
     const sessions: Measurement['sessions'] = [];
@@ -513,10 +530,13 @@ class SystemHealthServiceImpl {
       if (job === undefined || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
     }
-    const ownership = processOwnership(rows, { sessionPids, dashPid: process.pid });
-    for (const { pid } of sessions) {
+    const ownership = processOwnership(rows, {
+      listed: listedSessions(listed),
+      dashPid: process.pid,
+    });
+    for (const { taskId, pid } of sessions) {
       const { doubt } = ownership.task(pid);
-      if (doubt) reportDoubt(doubt);
+      if (doubt) reportDoubt(taskId, doubt);
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);

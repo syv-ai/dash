@@ -1,3 +1,5 @@
+import type { ListedSession } from '../../taskOwnership';
+
 /**
  * The processes after Claude Code's supervisor was replaced while task A ran a dev Dash with a
  * `claude attach` open: the attach client started the new supervisor, and the sessions started
@@ -38,15 +40,24 @@ export const restartTree = [
   { pid: 260, ppid: 200, command: 'node mcp.js' },
 ];
 
-/** What Claude Code lists there: A's session, B's and nobody's. */
-export const RESTART_SESSION_PIDS: ReadonlySet<number> = new Set([200, 232, 242]);
+/** Sessions of the supervisor's, as Claude Code lists them while they run. */
+export const background = (...pids: number[]): ListedSession[] =>
+  pids.map((pid) => ({ pid, background: true, running: true }));
 
-/** `rows` with one of Claude Code's subcommands renamed, as another version may. */
-export function renamed<T extends { command: string }>(
+/** What Claude Code lists there: A's session, B's and nobody's. */
+export const RESTART_SESSIONS: readonly ListedSession[] = background(200, 232, 242);
+
+/** What the new supervisor started, and itself: of a newer version than A's session. */
+export const isNewer = (row: { pid: number }): boolean => row.pid >= 230 && row.pid < 260;
+
+/** `rows` with one of Claude Code's subcommands renamed, as another version may; `where` picks
+ *  the processes of that version. */
+export function renamed<T extends { pid: number; command: string }>(
   rows: readonly T[],
   from: string,
   to: string,
+  where: (row: T) => boolean = () => true,
 ): T[] {
   const name = new RegExp(`(claude) (--)?${from}\\b`);
-  return rows.map((r) => ({ ...r, command: r.command.replace(name, `$1 ${to}`) }));
+  return rows.map((r) => (where(r) ? { ...r, command: r.command.replace(name, `$1 ${to}`) } : r));
 }
