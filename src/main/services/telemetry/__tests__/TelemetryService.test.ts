@@ -1,3 +1,4 @@
+import { CommandError } from '@main/utils/errors';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
@@ -281,6 +282,15 @@ describe('error tracking', () => {
     expect(sentErr).toBe(err);
     expect(distinctId).toBe('test');
     expect(props).toMatchObject({ source: 'ipc', channel: 'git:push', app_version: '0.0.0' });
+  });
+
+  it('throttles by the message as sent: git failures as one, a boot failure per module', () => {
+    const telemetry = packaged();
+    const send = (err: Error) => telemetry.captureException(err, { source: 'ipc' });
+    expect(send(new CommandError("fatal: invalid reference: 'a'"))).toBe(true);
+    expect(send(new CommandError("fatal: invalid reference: 'b'"))).toBe(false);
+    expect(send(new Error('projects: IPC call failed (UNKNOWN)'))).toBe(true);
+    expect(send(new Error('settings: IPC call failed (UNKNOWN)'))).toBe(true);
   });
 
   it('scrubs every string of an $exception event before it is sent', () => {

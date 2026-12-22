@@ -125,13 +125,7 @@ export function orderProblems(modules: readonly StoreModule[]): string[] {
 /** A failed init is reported with its module's name; the app carries on without that module. */
 function reportInitFailure(module: string, error: unknown): void {
   console.error(`[boot] ${module} failed to start`, error);
-  const cause = error instanceof Error ? error : new Error(String(error));
-  const failure = Object.assign(new Error(`${module}: ${cause.message}`), {
-    name: cause.name,
-    stack: cause.stack,
-    code: (cause as { code?: unknown }).code,
-  });
-  reportError('boot', failure);
+  reportError('boot', error, module);
 }
 
 let booted = false;

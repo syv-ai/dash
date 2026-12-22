@@ -7,4 +7,6 @@ export interface RendererErrorReport {
   stack?: string;
   /** An `IpcFailure`'s code. */
   code?: string;
+  /** The store module whose init failed (`boot`). */
+  module?: string;
 }

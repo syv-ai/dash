@@ -277,7 +277,12 @@ describe('boot', { timeout: 30_000 }, () => {
     expect(startedModules()).toEqual(['a', 'c']);
     expect(telemetryException).toHaveBeenCalledTimes(1);
     expect(telemetryException).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'boot', name: 'TypeError', message: 'broken: no bridge' }),
+      expect.objectContaining({
+        source: 'boot',
+        module: 'broken',
+        name: 'TypeError',
+        message: 'no bridge',
+      }),
     );
     // Only what started is stopped.
     stop();
@@ -299,10 +304,12 @@ describe('boot', { timeout: 30_000 }, () => {
         'call',
         Object.assign(new Error('no such task'), { name: 'IpcFailure', code: 'NOT_FOUND' }),
       ),
+      failing('uncoded', Object.assign(new Error('y'), { name: 'IpcFailure' })),
       failing('other', Object.assign(new Error('x'), { code: 'ENOENT' })),
     ]);
     expect(telemetryException.mock.calls.map(([report]) => report)).toEqual([
-      expect.objectContaining({ name: 'IpcFailure', code: 'NOT_FOUND' }),
+      expect.objectContaining({ module: 'call', name: 'IpcFailure', code: 'NOT_FOUND' }),
+      expect.objectContaining({ module: 'uncoded', name: 'IpcFailure', code: undefined }),
       expect.objectContaining({ name: 'Error', code: undefined }),
     ]);
   });

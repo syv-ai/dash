@@ -1,7 +1,7 @@
 import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
 import { trim } from '@shared/trimChars';
-import { gitReason, gitStderr } from './gitStderr';
+import { gitStderr, gitWords } from './gitStderr';
 
 /** Why git couldn't reach or use a remote, as far as its stderr tells. */
 export type RemoteFailureKind =
@@ -35,9 +35,10 @@ export interface RemoteContext {
 /** Azure DevOps' page for an expired SSH key, the one its own refusal names. */
 const ADO_EXPIRED_KEY_PAGE: FixPage = 'https://aka.ms/ado-ssh-public-key-expired';
 
-/** Lines git adds under any remote failure, which say nothing of the cause. */
+/** Lines that say nothing of the cause: git's under any remote failure, and the
+ *  message of a run whose git printed none. */
 const BOILERPLATE =
-  /^(Command failed: |hint: |Please make sure you have the correct access rights|and the repository exists|(fatal: )?Could not read from remote repository)/i;
+  /^(Command failed: |git [\w-]+ failed \(exit \d+\)$|hint: |Please make sure you have the correct access rights|and the repository exists|(fatal: )?Could not read from remote repository)/i;
 
 /** A query parameter that may carry a secret: a token, a signature, a key. */
 const SECRET_PARAM =
@@ -113,8 +114,8 @@ function reasonLine(stderr: string, where: string): string | null {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !BOILERPLATE.test(l) && !/^remote:\s*$/.test(l));
-  const reason = gitReason(lines.join('\n'), /^(remote|fatal|error|ssh):|^! /i);
-  const line = reason?.split('\n', 1)[0] ?? lines[0];
+  const { text: said, reason } = gitWords(lines.join('\n'), /^(remote|fatal|error|ssh):|^! /i);
+  const line = reason ?? said.split('\n', 1)[0];
   if (!line) return null;
   const server = /^remote:/i.test(line);
   const text = maskCredentials(

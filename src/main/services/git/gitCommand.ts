@@ -1,6 +1,6 @@
 import { gitHost } from './GitHost';
 import { NotAGitRepoError, withinGitRepo } from './gitPresence';
-import { gitReason, gitStderr } from './gitStderr';
+import { gitStderr, gitWords } from './gitStderr';
 import { IpcError } from '@main/utils/errors';
 
 // How the git package runs git: on the git host, in a repository or not,
@@ -70,9 +70,7 @@ export async function gitWrite(cwd: string, args: string[]): Promise<void> {
   try {
     await git(cwd, args);
   } catch (error) {
-    const reason = gitReason(gitStderr(error))
-      ?.split('\n', 1)[0]!
-      .replace(/^(fatal|error): /, '');
+    const reason = gitWords(gitStderr(error)).reason?.replace(/^(fatal|error): /, '');
     if (reason && /index\.lock'?: File exists/.test(reason)) throw new IpcError(reason, 'BUSY');
     throw reason ? wrapGitError(reason, error) : error;
   }

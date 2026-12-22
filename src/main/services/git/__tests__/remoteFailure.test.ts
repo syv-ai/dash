@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorResponse, IpcError } from '@main/utils/errors';
+import { CommandError, errorResponse, IpcError } from '@main/utils/errors';
 import { maskCredentials, RemoteError, remoteFailure } from '../remoteFailure';
 
 /** A failed git run as execFile rejects it. */
@@ -139,6 +139,11 @@ describe('remoteFailure', () => {
     });
   });
 
+  it('finds no reason where git printed only progress, or nothing', () => {
+    expect(remoteFailure(failed("Cloning into 'r'...\n"))).toBeNull();
+    expect(remoteFailure(new Error('git push failed (exit 1)'))).toBeNull();
+  });
+
   it('says git took too long, killed or timed out', () => {
     expect(
       remoteFailure(failed('', { killed: true }), { remote: 'https://github.com/o/r' }),
@@ -239,6 +244,14 @@ describe('RemoteError', () => {
     ).not.toContain('s3cr3t');
     expect(cause.stdout).toBe("Cloning into 'https://***@dev.azure.com/o/p'");
     expect(cause.cmd).toBe('git clone https://***@dev.azure.com/o/p');
+  });
+
+  it("keeps a git failure's name on its cause, by which telemetry withholds git's words", () => {
+    const git = Object.assign(new CommandError("fatal: couldn't find remote ref secret-plan"), {
+      stderr: "fatal: couldn't find remote ref secret-plan\n",
+    });
+    const { cause } = RemoteError.of('Could not fetch', git) as { cause?: unknown };
+    expect(cause).toMatchObject({ name: 'CommandError' });
   });
 
   it('takes no link but a fix page', () => {

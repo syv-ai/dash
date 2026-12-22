@@ -34,7 +34,11 @@ export function handleChannel(
     } catch (error) {
       // An IpcError is an expected answer (a bad argument, a domain refusal);
       // anything else is a bug or a failure underneath, reported with its stack.
-      if (!(error instanceof IpcError)) reportIpcException(error, channel, raw);
+      if (!(error instanceof IpcError)) {
+        // The report leaves out what names the person's work (a git command's `cmd`, its output).
+        console.error(`[ipc] ${channel} failed:`, error);
+        reportIpcException(error, channel, raw);
+      }
       return errorResponse(error);
     }
   });

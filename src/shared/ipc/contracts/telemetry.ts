@@ -11,6 +11,7 @@ const rendererErrorSchema = z.object({
     .string()
     .regex(/^[A-Z_]{1,40}$/)
     .optional(),
+  module: z.string().max(100).optional(),
 });
 
 /** PostHog telemetry: capture, and opting in or out. */

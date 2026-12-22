@@ -8,14 +8,23 @@ export function gitStderr(error: unknown): string {
   return String(error);
 }
 
+/** The progress and success lines git itself prints to stderr, which say nothing of a failure. */
+const PROGRESS =
+  /^(Preparing worktree|Cloning into|Updating files:|Filtering content:|Switched to|Already on|Reset branch|Previous HEAD position was|HEAD is now at|branch '.*' set up to track)(?!\w)/;
+
 /**
- * `stderr` from the first line that says why git failed (one `mark` matches),
- * trimmed; null without one. What git prints before it is progress or a success;
- * a push's or fetch's refused ref (`! [rejected] …`) is not: it says more than
- * the `error:` under it.
+ * What git's `stderr` says of a failure. `text` is every line but git's own
+ * progress: LFS, ssh and hooks print the cause above git's `fatal:`. `reason`
+ * is the first line of it that `mark` matches, by default one that git words
+ * as a failure (a push's or fetch's refused ref, `! [rejected] …`, included).
  */
-export function gitReason(stderr: string, mark = /^(fatal|error): .|^ ! \[/): string | null {
-  const lines = stderr.split(/\r?\n/);
-  const at = lines.findIndex((line) => mark.test(line));
-  return at < 0 ? null : lines.slice(at).join('\n').trim();
+export function gitWords(
+  stderr: string,
+  mark = /^(fatal|error): .|^ ! \[/,
+): { text: string; reason: string | null } {
+  const lines = stderr.split(/\r?\n/).filter((line) => !PROGRESS.test(line));
+  return {
+    text: lines.join('\n').trim(),
+    reason: lines.find((line) => mark.test(line)) ?? null,
+  };
 }

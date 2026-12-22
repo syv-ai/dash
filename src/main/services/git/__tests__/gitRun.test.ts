@@ -40,16 +40,15 @@ describe('a git run crossing to the git host and back', () => {
   it("fails in git's own words, with the exit code and stderr, the command line kept for the logs", async () => {
     const failure = await crossed(plain, ['status']).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(Error);
-    expect(failure).toMatchObject({
-      code: 128,
-      killed: false,
-      stderr: expect.stringContaining('not a git repository'),
-      message: expect.stringMatching(/^fatal: not a git repository.*\S$/),
-      cmd: 'git status',
-    });
+    // Telemetry withholds git's words by this name.
+    expect(failure).toMatchObject({ name: 'CommandError', code: 128, killed: false });
+    const { message, stderr, cmd } = failure as { message: string; stderr: string; cmd: string };
+    expect(message).toMatch(/^fatal: not a git repository/);
+    expect(message).toBe(stderr.trim());
+    expect(cmd).toBe('git status');
   });
 
-  it("keeps a quiet failure's exit code, which callers branch on", async () => {
+  it('says which git failed when it said nothing, with the exit code callers branch on', async () => {
     const failure = await crossed(repo, [
       'rev-parse',
       '--verify',
@@ -59,7 +58,8 @@ describe('a git run crossing to the git host and back', () => {
     expect(failure).toMatchObject({
       code: 1,
       stderr: '',
-      message: expect.stringContaining('Command failed: git rev-parse'),
+      message: 'git rev-parse failed (exit 1)',
+      cmd: expect.stringContaining('git rev-parse --verify'),
     });
   });
 
@@ -72,15 +72,12 @@ describe('a git run crossing to the git host and back', () => {
     ).toThrow('stdout maxBuffer length exceeded');
   });
 
-  // A `git worktree add` or a checkout leads with progress; an alias prints the same on cue.
-  const printing = (script: string) => ['-c', `alias.slow=!${script}`, 'slow'];
-
   it('says a git Dash stopped took too long, never the progress it had printed', async () => {
-    const args = printing("echo 'Preparing worktree' >&2; exec sleep 5");
-    const reply = await runGitRequest({ ...request(repo, args), timeout: 500 });
-    expect(reply.stderr).toBe('Preparing worktree\n');
-    expect(() => gitReplyOutput(reply, args)).toThrow(
-      /^git slow took too long, so Dash stopped it$/,
+    // Waits for input that never comes, so the timeout ends it however slow the machine.
+    const args = ['hash-object', '--stdin'];
+    const reply = await runGitRequest({ ...request(repo, args), timeout: 50 });
+    expect(() => gitReplyOutput({ ...reply, stderr: 'Preparing worktree\n' }, args)).toThrow(
+      /^git hash-object took too long, so Dash stopped it$/,
     );
   });
 
@@ -91,15 +88,46 @@ describe('a git run crossing to the git host and back', () => {
     );
   });
 
-  it('starts at the line that says why, dropping progress before it and keeping what follows', async () => {
-    const failure = crossed(
-      repo,
-      printing("printf 'Preparing worktree\\nerror: no space\\nfatal: gave up\\n' >&2; exit 128 #"),
+  /** The message of a `git worktree add` that exits 128 having printed `lines`. */
+  const said = (...lines: string[]) => {
+    const failure = { message: 'Command failed: git worktree add', code: 128 };
+    const reply = { stdout: '', stderr: `${lines.join('\n')}\n`, failure };
+    try {
+      gitReplyOutput(reply, ['worktree', 'add', '/wt']);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error('no failure');
+  };
+
+  it("keeps the cause a filter printed above git's own error, without git's progress", () => {
+    const lfs = [
+      'Error downloading object: a.bin (9f86d08): Smudge error: batch response: Authentication required: Authorization error',
+      '',
+      "error: external filter 'git-lfs filter-process' failed",
+      'fatal: a.bin: smudge filter lfs failed',
+    ];
+    expect(said("Preparing worktree (new branch 'x')", ...lfs)).toBe(lfs.join('\n'));
+    expect(said("Preparing worktree (new branch 'x')", ...lfs, 'HEAD is now at 1f423a0 one')).toBe(
+      lfs.join('\n'),
     );
-    await expect(failure).rejects.toThrow(/^error: no space\nfatal: gave up$/);
   });
 
-  it('leads with the failure when no line says why, as after a silent hook that fails', async () => {
+  it("keeps ssh's refusal above git's fatal line", () => {
+    const denied = [
+      'git@github.com: Permission denied (publickey).',
+      'fatal: Could not read from remote repository.',
+    ];
+    expect(said(...denied)).toBe(denied.join('\n'));
+  });
+
+  it('leads with the failure when what a hook printed says no reason', () => {
+    expect(said("Preparing worktree (new branch 'x')", 'lint: 3 problems')).toBe(
+      'git worktree failed (exit 128): lint: 3 problems',
+    );
+  });
+
+  it('says only that git failed after a silent hook that fails, not that it switched', async () => {
     const hooked = fs.mkdtempSync(path.join(os.tmpdir(), 'git-run-hook-'));
     try {
       const run = (...args: string[]) =>
@@ -115,7 +143,7 @@ describe('a git run crossing to the git host and back', () => {
         mode: 0o755,
       });
       await expect(crossed(hooked, ['checkout', 'feature'])).rejects.toThrow(
-        /^git checkout failed \(exit 1\): Switched to branch 'feature'$/,
+        /^git checkout failed \(exit 1\)$/,
       );
     } finally {
       fs.rmSync(hooked, { recursive: true, force: true });
