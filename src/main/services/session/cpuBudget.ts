@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/activity';
+import { isActive, type ActivityInfo } from '@shared/activity';
 
 /** Below this a heavy run crawls, so many tasks may share a core between them. */
 const MIN_BUDGET = 2;
@@ -9,7 +9,7 @@ const MIN_BUDGET = 2;
  * an approval, so the command it lets through starts before Dash hears of it.
  */
 export function tasksMidTurn(all: Readonly<Record<string, ActivityInfo>>): number {
-  return Object.values(all).filter(({ state }) => state === 'busy' || state === 'waiting').length;
+  return Object.values(all).filter(({ state }) => isActive(state)).length;
 }
 
 /** One task's share of `cores` while `midTurn` tasks are in a turn. */

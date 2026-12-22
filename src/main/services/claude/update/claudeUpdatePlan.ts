@@ -1,4 +1,4 @@
-import type { ActivityInfo } from '@shared/activity';
+import { isActive, type ActivityInfo } from '@shared/activity';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 
 /** ClaudeUpdateService's decisions, pure: outdated sessions, active tasks, the next "restart when done" step. */
@@ -37,7 +37,7 @@ export function findOutdated(
  */
 export function activeTaskIds(activity: Record<string, ActivityInfo>): string[] {
   return Object.entries(activity)
-    .filter(([, a]) => a.state === 'busy' || a.state === 'waiting')
+    .filter(([, a]) => isActive(a.state))
     .map(([id]) => id);
 }
 
