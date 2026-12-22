@@ -464,6 +464,58 @@ describe('narrow ⇄ expanded', () => {
     expect(useEditors.getState().byCwd[task.path]).toMatchObject({ hidden: false });
   });
 
+  /** Close the editor and open a file again once the close is in `phase`. */
+  const reopenWhile = async (phase: 'held' | 'easing') => {
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(phase === 'held' ? 0 : 300);
+    expect(state().motionPhase).toBe(phase);
+    openFile();
+    await settle();
+  };
+
+  it.each([
+    ['before the close eases', ['held']],
+    ['while the close eases', ['easing']],
+    ['before the close eases, twice over', ['held', 'held']],
+    ['before the close eases, then while the next one does', ['held', 'easing']],
+    ['while the close eases, then before the next one does', ['easing', 'held']],
+  ] as const)(
+    'a file opened again %s: the app sidebar stays lent and comes back with the last close',
+    async (_, phases) => {
+      mount();
+      openFile();
+      await settle();
+      for (const phase of phases) {
+        await reopenWhile(phase);
+        expect(state().expanded).toBe(true);
+        expect(left.collapsed).toBe(true);
+      }
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+      expect(left.pct).toBeCloseTo(pctOf(240), 5);
+    },
+  );
+
+  it.each([
+    ['beside a folded column', () => layout.actions.toggleInspector()],
+    ['behind the rail', () => dragShut()],
+  ])(
+    'a file opened again before a close %s eases: the app sidebar stays lent and comes back with the last close',
+    async (_, putAway) => {
+      mount();
+      openFile();
+      await settle();
+      putAway();
+      await settle();
+      await reopenWhile('held');
+      expect(left.collapsed).toBe(true);
+      layout.actions.closeEditor(task.path);
+      await settle();
+      expect(left.collapsed).toBe(false);
+    },
+  );
+
   it('a double-click again expands from where it went narrow, at the kept expanded width', async () => {
     mount();
     openFile();
@@ -835,6 +887,23 @@ describe('a task switch', () => {
     expect(state().expanded).toBe(true);
     expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
     expect(useEditors.getState().byCwd[other.path]).toMatchObject({ hidden: false });
+  });
+
+  it("before the user's own close eases, to an expanded task: the app sidebar stays lent until that one's editor closes", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    useEditors.getState().open({ cwd: other.path, filePath: 'b.ts' });
+    mount();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state().motionPhase).toBe('held');
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(left.collapsed).toBe(true);
+    layout.actions.closeEditor(other.path);
+    await settle();
+    expect(left.collapsed).toBe(false);
   });
 
   it("during the rail's terminal show: the show lands, and focuses no terminal of the task left", async () => {

@@ -181,7 +181,9 @@ export function createLayout() {
 
   // While expanding collapsed the left sidebar: the room it freed (%
   // of the shell), given back as the sidebar goes narrow. Null once the user
-  // toggles the left sidebar themselves.
+  // toggles the left sidebar themselves. A narrow ⇄ expanded plan writes it in
+  // its move, never as it is planned: a plan cancelled before its move leaves
+  // the left sidebar lent.
   let leftFreedByExpand: number | null = null;
   // Whether the width the task sidebar comes back at is the expanded one
   // (set however it collapsed).
@@ -390,7 +392,12 @@ export function createLayout() {
         panel.getSize().asPercentage - (expanded ? 0 : lentPct),
       );
     }
-    if (!lands && !expanded) leftFreedByExpand = null;
+    // The user's own narrowing ends the loan, in its move.
+    const returnLeft = () => {
+      if (lands) return;
+      leftFreedByExpand = null;
+      if (restoreLeft) left.expand();
+    };
     if (!expanded && !collapsed && useListFold.getState().listFolded) {
       // The column rests on its rail beside the editor: closing the editor
       // leaves the sidebar on its rail, not opened narrow. The split holds
@@ -400,7 +407,7 @@ export function createLayout() {
       const rail = () => {
         if (inspector !== panel) return;
         panel.collapse();
-        if (restoreLeft) left.expand();
+        returnLeft();
       };
       const done = () => {
         useListFold.getState().setListFolded(false);
@@ -467,16 +474,14 @@ export function createLayout() {
       // Narrow behind a collapsed task sidebar: the left sidebar comes back
       // on its own, through the planned motion so its content fades in at
       // its width (`leftHold`).
-      const expandLeft = () => {
-        if (restoreLeft) left.expand();
-      };
       if (lands) {
-        motion.land({ move: expandLeft, done: settleClose });
+        motion.land({ move: returnLeft, done: settleClose });
         return;
       }
       motion.stop();
       settleClose();
-      if (restoreLeft) runMotion({ movesLeft: true, move: expandLeft });
+      if (restoreLeft) cancelExpandPlan = runMotion({ movesLeft: true, move: returnLeft });
+      else returnLeft();
       return;
     }
     const targetWidth = width;
@@ -489,7 +494,7 @@ export function createLayout() {
         leftFreedByExpand = freedPct;
       }
       panel.resize(`${targetWidth}%`);
-      if (restoreLeft) left.expand();
+      if (!expanded) returnLeft();
     };
     if (lands) {
       if (expanded && listPct !== undefined) set({ landedListPct: listPct });
