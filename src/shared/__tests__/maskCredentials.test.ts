@@ -23,6 +23,12 @@ describe('maskCredentials', () => {
     );
   });
 
+  it('masks a parameter that holds a secret’s name anywhere', () => {
+    expect(
+      maskCredentials('https://h/x?authcode=a&accesskeyid=b&tokenvalue=c&sigv4=d&ref=main'),
+    ).toBe('https://h/x?authcode=***&accesskeyid=***&tokenvalue=***&sigv4=***&ref=main');
+  });
+
   it('masks a personal access token’s parameter, and no path', () => {
     expect(maskCredentials('https://h/x?pat=abc&path=src&compat=1')).toBe(
       'https://h/x?pat=***&path=src&compat=1',
@@ -31,7 +37,20 @@ describe('maskCredentials', () => {
 });
 
 it('masks a long command in linear time', () => {
-  for (const part of ['a', '-', '--a ', '--a=', 'a=', '?a=', ' ', '--token ', "'", 'aA']) {
+  for (const part of [
+    'a',
+    '-',
+    '\\012',
+    '?key',
+    '--a ',
+    '--a=',
+    'a=',
+    '?a=',
+    ' ',
+    '--token ',
+    "'",
+    'aA',
+  ]) {
     expectLinear((n) => `x --a${part.repeat(n)}`, maskCommandSecrets);
   }
 });
@@ -84,6 +103,15 @@ describe('maskCommandSecrets', () => {
     ['SSH_KEY_PASSPHRASE=x run', 'SSH_KEY_PASSPHRASE=*** run'],
     ['x --cookie abc', 'x --cookie ***'],
     ['API_KEY2=x dbPassword1=y run', 'API_KEY2=*** dbPassword1=*** run'],
+    ['GH_PAT2=x MYSQL_PWD1=y run', 'GH_PAT2=*** MYSQL_PWD1=*** run'],
+    [
+      'SECRETKEYBASE=a ACCESSKEYID=b APIKEYVALUE=c run',
+      'SECRETKEYBASE=*** ACCESSKEYID=*** APIKEYVALUE=*** run',
+    ],
+    ['x --passWord a --pass b', 'x --passWord *** --pass ***'],
+    ['API_KEYS=a,b run', 'API_KEYS=*** run'],
+    ['sqlcmd UID=sa;PWD=hunter2', 'sqlcmd UID=sa;PWD=***'],
+    ['title OLDPWD=/a\\012TOKEN=x', 'title OLDPWD=/a\\012TOKEN=***'],
     [`sh --init 'x --token "a b"' --port 3`, `sh --init 'x --token ***' --port 3`],
   ])('%s', (command, masked) => {
     expect(maskCommandSecrets(command)).toBe(masked);
@@ -106,6 +134,11 @@ describe('maskCommandSecrets', () => {
     'MONKEYPATCH=1 run',
     'PWD=/Users/me OLDPWD=/tmp run',
     'COMPAT=1 run',
+    'claude --max-tokens 4096 --max-thinking-tokens=31999',
+    'jq --sort-keys .foo',
+    'x --hotkeys on --bypass y',
+    'x --pwd /path pwd=/a PWD="/a b"',
+    'title TERM=xterm\\012PWD=/x',
   ])('leaves %s alone', (command) => {
     expect(maskCommandSecrets(command)).toBe(command);
   });

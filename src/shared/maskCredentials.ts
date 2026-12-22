@@ -1,29 +1,48 @@
 /** Takes secrets out of text Dash shows or hands on. */
 
-/** How a word of a secret's name ends: `authtoken`, `PGPASSWORD`, `key2`. */
+/** What a URL parameter that carries a secret is named for, anywhere in its name. `pat` only as a
+ *  word of its own: it is inside `path` and `compat`. */
+const SECRET_IN_PARAM =
+  /token|signature|sig|secret|password|passwd|key|auth|credentials?|(?<![a-z])pat(?![a-z])/i;
+
+/** How a word of a secret's name ends, in a flag and in an assignment alike: `authtoken`, `key2`. */
 const SECRET_WORD =
-  /(?:tokens?|secrets?|passwords?|passwd|passphrase|pass|credentials?|cookies?|signature|sig|keys?|auth|authorization)\d*$/;
+  /(?:token|secrets?|passwords?|passwd|passphrase|credentials?|cookies?|signature|sig|key|auth|authorization)\d*$/;
+/** Words that name a secret in a flag only by themselves: `pat` ends `compat`, `pass` ends `bypass`. */
+const SECRET_FLAG_WORD = /^(?:pat|pass)\d*$/;
+/** The same in an assignment, where `pwd` is a password (`MYSQL_PWD`), a plural may be one
+ *  (`API_KEYS`, a flag's is a count: `--max-tokens`), `PGPASS` is one word, and words run
+ *  together (`SECRETKEYBASE`). */
+const SECRET_VARIABLE_WORD =
+  /^(?:pat|pwd)\d*$|(?:tokens|keys|pass)\d*$|(?:access|api|auth|private|secret)(?:key|token)/;
 
-/** Words that name a secret only by themselves: `pat` ends `compat`, `pwd` ends `OLDPWD`. */
-const WHOLE_SECRET_WORDS: ReadonlySet<string> = new Set(['pat', 'pwd']);
-
-/** A name's words, lower-cased: split at `_`, `-`, `.` and a camelCase hump. */
-function wordsOf(name: string): string[] {
-  return name
-    .replace(/([a-z\d])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase()
-    .split(/[_.-]+/)
-    .filter(Boolean);
+/** A name's words, lower-cased: split at `_`, `-` and `.`, and again at a camelCase hump
+ *  (`passWord` is one word, `apiKey` two). */
+function wordsOf(name: string): { whole: string[]; humps: string[] } {
+  const split = (text: string) =>
+    text
+      .toLowerCase()
+      .split(/[_.-]+/)
+      .filter(Boolean);
+  const humps = name.replace(/([a-z\d])([A-Z])/g, '$1_$2').replace(/([A-Z])([A-Z][a-z])/g, '$1_$2');
+  return { whole: split(name), humps: split(humps) };
 }
 
-/** Whether a name says its value is a secret, by its last word or by any of them. */
-function isSecretName(name: string, where: 'last-word' | 'any-word'): boolean {
-  // The shell's working directory.
-  if (name === 'PWD') return false;
-  const words = wordsOf(name);
-  return (where === 'last-word' ? words.slice(-1) : words).some(
-    (word) => SECRET_WORD.test(word) || WHOLE_SECRET_WORDS.has(word),
+/** Whether a flag's last word says its value is a secret. */
+function isSecretFlag(name: string): boolean {
+  const { whole, humps } = wordsOf(name);
+  return [...whole.slice(-1), ...humps.slice(-1)].some(
+    (word) => SECRET_WORD.test(word) || SECRET_FLAG_WORD.test(word),
+  );
+}
+
+/** Whether any word of a variable's name says its value is a secret. */
+function isSecretVariable(name: string, valueStart: string): boolean {
+  // The shell's working directory, unless it holds no path (`UID=sa;PWD=x`).
+  if (/^pwd$/i.test(name)) return !/^["']?\//.test(valueStart);
+  const { whole, humps } = wordsOf(name);
+  return [...whole, ...humps].some(
+    (word) => SECRET_WORD.test(word) || SECRET_VARIABLE_WORD.test(word),
   );
 }
 
@@ -32,17 +51,18 @@ function isSecretName(name: string, where: 'last-word' | 'any-word'): boolean {
 interface NamedValue {
   names: RegExp;
   value: RegExp;
-  where: 'last-word' | 'any-word';
+  /** By the name and the value's first two characters: reading every value whole is quadratic. */
+  isSecret(name: string, valueStart: string): boolean;
 }
 
 /** `text` with the value of every name that is a secret's masked. The value of any other name is
  *  searched too: a script given to a flag holds flags of its own. */
-function maskNamedValues(text: string, { names, value, where }: NamedValue): string {
+function maskNamedValues(text: string, { names, value, isSecret }: NamedValue): string {
   let out = '';
   let copied = 0;
   names.lastIndex = 0;
   for (let found = names.exec(text); found; found = names.exec(text)) {
-    if (!isSecretName(found[1]!, where)) continue;
+    if (!isSecret(found[1]!, text.slice(names.lastIndex, names.lastIndex + 2))) continue;
     value.lastIndex = names.lastIndex;
     if (!value.test(text)) continue;
     out += `${text.slice(copied, names.lastIndex)}***`;
@@ -56,7 +76,7 @@ function maskNamedValues(text: string, { names, value, where }: NamedValue): str
 const URL_PARAM: NamedValue = {
   names: /[?&]([\w.-]+)=/g,
   value: /[^&\s'"#]*/y,
-  where: 'any-word',
+  isSecret: (name) => SECRET_IN_PARAM.test(name),
 };
 
 /** `text` with its URLs' credentials masked: the user info up to the last `@`
@@ -81,15 +101,16 @@ const COMMAND_VALUE = /"[^"]*"|'[^']*'|(?:(?:bearer|basic)\s+)?\S+/iy;
 const FLAG: NamedValue = {
   names: /(?<![\w.-])--(?!no-)([\w.-]+)(?:=|\s+(?!--))/gi,
   value: COMMAND_VALUE,
-  where: 'last-word',
+  isSecret: isSecretFlag,
 };
 
 /** An assignment: a variable of a shell's script (`TOKEN=x run`), one of the environment, or
- *  `-Dapi.token=x`. A `--flag=` and a URL's parameter have their own rules. */
+ *  `-Dapi.token=x`. A `--flag=` and a URL's parameter have their own rules. macOS's `ps` prints
+ *  a newline as `\012`, which is no part of the name after it. */
 const ASSIGNMENT: NamedValue = {
-  names: /(?<![\w.?&-])-?(?!-)([\w.-]+)=/g,
+  names: /(?:(?<=\\[0-7]{3})|(?<![\w.?&-])(?!(?<=\\)[0-7]{3}))-?(?!-)([\w.-]+)=/g,
   value: COMMAND_VALUE,
-  where: 'any-word',
+  isSecret: isSecretVariable,
 };
 
 /**
