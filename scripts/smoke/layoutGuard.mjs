@@ -2,7 +2,8 @@
 // a sidebar narrower, the list column folded, another task active or an editor
 // open fails under its own name, rather than a later group failing far from
 // the cause. A group that changes the layout by design names what it changes
-// and what it leaves there (`leaves`).
+// and what it leaves there (`leaves`); one that works from the project list
+// says so (`fromProjects`), and is not run without it.
 
 const SETTLE_MS = 300;
 const SETTLE_TRIES = 30;
@@ -16,12 +17,14 @@ export const CHANGED = Symbol('changed');
  * In the page: what the shell shows (`layout`), and the planned motion it is
  * in (`motion`, else null). Widths in CSS px; `editor` is the active task's,
  * `none`, `hidden` (folded) or `shown`; `listFolded` the remembered fold of
- * the list column beside every task's editor.
+ * the list column beside every task's editor, `sidebarCollapsed` the app
+ * sidebar's.
  */
-const shell = () => {
+export const shell = () => {
   const width = (id) =>
     Math.round(document.getElementById(id)?.getBoundingClientRect().width ?? -1);
-  const { selectActiveTask, useEditors, useLayout, useListFold, useProjects } = window.__dashSmoke;
+  const { selectActiveTask, useEditors, useLayout, useListFold, useProjects, useSettings } =
+    window.__dashSmoke;
   const task = selectActiveTask(useProjects.getState());
   const editor = task ? useEditors.getState().byCwd[task.path] : undefined;
   return {
@@ -32,11 +35,14 @@ const shell = () => {
       task: task?.id ?? null,
       editor: !editor ? 'none' : editor.hidden ? 'hidden' : 'shown',
       listFolded: useListFold.getState().listFolded,
+      sidebarCollapsed: useSettings.getState().sidebarCollapsed,
     },
   };
 };
 
 const WIDTHS = new Set(['sidebar', 'changes']);
+/** What `leaves` may name: `shell`'s layout. */
+const KEYS = new Set([...WIDTHS, 'task', 'editor', 'listFolded', 'sidebarCollapsed']);
 
 const same = (key, a, b) => (WIDTHS.has(key) ? Math.abs(a - b) <= SLACK_PX : a === b);
 
@@ -69,13 +75,15 @@ export function judge(before, after, leaves = {}) {
     says:
       moved.length > 0
         ? `changes the layout only as declared (${moved.join(', ')})`
-        : 'leaves the layout as it found it',
+        : `leaves the layout as it found it (${JSON.stringify(after)})`,
   };
 }
 
 /**
- * `group(name, run, { leaves })` for the walk: runs `run` if `wants(name)`,
- * then judges the layout it left, once settled, against the one it found.
+ * `group(name, run, { leaves, fromProjects })` for the walk: runs `run` if
+ * `wants(name)`, then judges the layout it left, once settled, against the one
+ * it found. A `fromProjects` group finding the app sidebar on its rail, which
+ * lists no projects, fails once and is not run.
  */
 export function layoutGuard({ inPage, check }, wants) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -96,9 +104,19 @@ export function layoutGuard({ inPage, check }, wants) {
     return null;
   };
 
-  return async function group(name, run, { leaves } = {}) {
+  return async function group(name, run, { leaves = {}, fromProjects = false } = {}) {
+    const unknown = Object.keys(leaves).filter((key) => !KEYS.has(key));
+    if (unknown.length > 0)
+      throw new Error(`${name}: leaves names no such key: ${unknown.join(', ')}`);
     if (!wants(name)) return;
     const before = await settled(`before ${name}`);
+    if (fromProjects && before?.sidebarCollapsed) {
+      check(
+        false,
+        `${name}: not run, as it works from the project list and the app sidebar was left on its rail before it`,
+      );
+      return;
+    }
     await run();
     const after = await settled(`after ${name}`);
     if (!before || !after) return;

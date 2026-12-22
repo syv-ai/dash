@@ -149,13 +149,19 @@ export async function railChecks(ctx) {
     await throughOverview();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
+    const landed = await run(`return window.__dashSmoke.useProjects.getState().activeTaskId;`);
+    check(
+      landed === onTask.taskId,
+      `rails (overview): the checks through the overview end on the task they started on (${onTask.taskId}, then ${landed})`,
+    );
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
-    // Whatever threw above, the walk after gets the task it had. The layout is
-    // each check's own to put back, which the guard around the group judges.
+    // A check that threw on the overview it went to: back on the task. Another
+    // task is the app's doing, and the layout each check's own to put back:
+    // the guard around the group judges both.
     await run(`
       const { useProjects } = window.__dashSmoke;
-      if (useProjects.getState().activeTaskId !== ${JSON.stringify(onTask.taskId)}) {
+      if (!useProjects.getState().activeTaskId) {
         useProjects.getState().selectTask(${JSON.stringify(onTask.projectId)}, ${JSON.stringify(onTask.taskId)});
         await wait(1500);
       }

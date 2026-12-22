@@ -383,7 +383,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     // A shown file folds the list column, and an editor closed beside a folded
     // column leaves the task sidebar on its rail: unfolded first, as a person would.
     await inPage(() => window.__dashSmoke.useListFold.getState().setListFolded(false));
-    await until(unfolded);
+    check(await until(unfolded), 'links: the list column a shown file folded unfolds beside it');
     await closeEditor({ inPage, within, check });
   } finally {
     if (page) rmSync(page, { force: true });
