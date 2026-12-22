@@ -142,6 +142,13 @@ describe('githubProfileUrl', () => {
     );
   });
 
+  it("links it on an Enterprise remote's own host, and not for an SSH alias, which names none", () => {
+    expect(githubProfileUrl('https://ghe.corp.example/acme/app.git', 'octo')).toBe(
+      'https://ghe.corp.example/octo',
+    );
+    expect(githubProfileUrl('git@github-work:acme/app.git', 'octo')).toBeNull();
+  });
+
   it('has none for another forge, no remote or no login', () => {
     expect(githubProfileUrl('git@gitlab.com:group/proj.git', 'octo')).toBeNull();
     expect(githubProfileUrl('https://dev.azure.com/org/proj/_git/repo', 'Jane Doe')).toBeNull();

@@ -11,6 +11,8 @@ import {
   getGithubCheckoutRepoUrl,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  ghGql,
+  ghRest,
   linkGithubBranch,
   listGithubPullRequests,
   githubIssueSummary,
@@ -241,7 +243,7 @@ describe('GitHub issues', () => {
     }));
     answering({ 'gh api graphql': JSON.stringify(gqlIssue(comments, 52)) });
     const detail = await getGithubIssueDetail('/repo', 7);
-    const [args] = runArgs();
+    const args = runArgs().find(([cmd, sub]) => cmd === 'gh' && sub === 'api');
     // `gh issue view --json comments` pages in every comment, past any buffer.
     expect(args!.slice(0, 3)).toEqual(['gh', 'api', 'graphql']);
     expect(args!.join(' ')).toContain('comments(last: 50)');
@@ -443,36 +445,93 @@ describe('getGithubCheckoutRepoUrl', () => {
 });
 
 describe('linkGithubBranch', () => {
-  it("links the branch's commit to the issue through the repo's and issue's ids", async () => {
-    answering({
-      'gh repo view': 'o/r\n',
-      'gh api graphql -F owner=o': JSON.stringify({
-        data: { repository: { id: 'R1', issue: { id: 'I1' } } },
-      }),
-      'git rev-parse feat/x': 'abc123\n',
-    });
-    expect(await linkGithubBranch('/repo', 7, 'feat/x')).toBe('https://github.com/o/r/issues/7');
-    const mutation = runArgs().at(-1)!;
-    expect(mutation.slice(0, 11)).toEqual([
-      'gh',
-      'api',
-      'graphql',
-      '-F',
-      'repoId=R1',
-      '-F',
-      'issueId=I1',
-      '-F',
-      'oid=abc123',
-      '-F',
-      'branch=feat/x',
-    ]);
-    expect(mutation.at(-1)).toMatch(/createLinkedBranch/);
-  });
+  /** A checkout whose repository gh resolves to `repoUrl`, linking `feat/x` at abc123. */
+  const linking = (repoUrl: string, ids: object) => {
+    fake.answer = (cmd, args) => {
+      const line = [cmd, ...args].join(' ');
+      if (line.startsWith('git config')) return `remote.origin.url ${repoUrl}.git\n`;
+      if (line.startsWith('gh repo view')) return `${repoUrl}\n`;
+      if (line.startsWith('git rev-parse feat/x')) return 'abc123\n';
+      return line.includes('createLinkedBranch') ? '{"data":{}}' : JSON.stringify({ data: ids });
+    };
+  };
+  const gqlCalls = () => runArgs().filter(([cmd, sub]) => cmd === 'gh' && sub === 'api');
+  const ids = { repository: { id: 'R1', issue: { id: 'I1' } } };
 
-  it('refuses when GitHub names no repository or issue', async () => {
-    answering({ 'gh repo view': 'o/r\n', 'gh api graphql': JSON.stringify({ data: {} }) });
-    await expect(linkGithubBranch('/repo', 7, 'feat/x')).rejects.toThrow(
+  it.each([
+    ['github.com', 'https://github.com/o/r'],
+    ['an Enterprise host', 'https://ghe.corp.example/o/r'],
+  ])(
+    "links the branch's commit to the issue on %s, and answers the issue's page there",
+    async (_, repoUrl) => {
+      linking(repoUrl, ids);
+      const cwd = `/link-${repoUrl}`;
+      expect(await linkGithubBranch(cwd, 7, 'feat/x')).toBe(`${repoUrl}/issues/7`);
+      const host = new URL(repoUrl).hostname;
+      const [lookup, mutation] = gqlCalls();
+      for (const call of [lookup, mutation]) {
+        expect(call!.slice(-2)).toEqual(['--hostname', host]);
+      }
+      expect(lookup).toEqual(expect.arrayContaining(['owner={owner}', 'repo={repo}', 'number=7']));
+      expect(mutation).toEqual(
+        expect.arrayContaining(['repoId=R1', 'issueId=I1', 'oid=abc123', 'branch=feat/x']),
+      );
+      expect(mutation!.join(' ')).toMatch(/createLinkedBranch/);
+    },
+  );
+
+  it('refuses when gh names no repository, or GitHub no repository or issue', async () => {
+    answering({});
+    await expect(linkGithubBranch('/link-none', 7, 'feat/x')).rejects.toThrow(
+      'gh names no repository for this checkout',
+    );
+    linking('https://github.com/o/r', {});
+    await expect(linkGithubBranch('/link-empty', 7, 'feat/x')).rejects.toThrow(
       'Could not resolve repository or issue ID',
     );
+  });
+});
+
+describe("gh api calls go to the checkout's host", () => {
+  const onRepo = (repoUrl: string, answers: Record<string, Answer>) => {
+    fake.answer = (cmd, args) => {
+      const line = [cmd, ...args].join(' ');
+      if (line.startsWith('git config')) return `remote.origin.url ${repoUrl}.git\n`;
+      if (line.startsWith('gh repo view')) return `${repoUrl}\n`;
+      const key = Object.keys(answers).find((k) => line.startsWith(k));
+      return key === undefined ? '' : answers[key]!;
+    };
+  };
+  const apiHosts = () =>
+    runArgs()
+      .filter(([cmd, sub]) => cmd === 'gh' && sub === 'api')
+      .map((args) => args.slice(-2));
+
+  it.each(['github.com', 'ghe.corp.example'])('names %s on each call', async (host) => {
+    const cwd = `/api-${host}`;
+    onRepo(`https://${host}/o/r`, {
+      'gh api graphql': JSON.stringify({ data: {} }),
+      'gh api -X POST': '{}',
+      'gh pr checks 9': JSON.stringify([
+        {
+          name: 'build',
+          state: 'FAILURE',
+          bucket: 'fail',
+          link: `https://${host}/o/r/actions/runs/1/job/42`,
+        },
+      ]),
+      'gh api repos/{owner}/{repo}': '{}',
+    });
+    await ghGql(cwd, 'query { viewer { login } }', {});
+    await ghRest(cwd, 'POST', 'repos/{owner}/{repo}/pulls/1/comments', { body: 'x' });
+    await getGithubCommitAuthorUrl(cwd, 'abc');
+    await getGithubFailedChecks(cwd, 9);
+    expect(apiHosts()).toEqual(Array(5).fill(['--hostname', host]));
+  });
+
+  it("leaves the host to gh's default where gh names no repository", async () => {
+    answering({ 'gh api graphql': JSON.stringify({ data: {} }) });
+    await ghGql('/api-unknown', 'query { viewer { login } }', {});
+    expect(runArgs().find(([, sub]) => sub === 'api')).not.toContain('--hostname');
   });
 });
