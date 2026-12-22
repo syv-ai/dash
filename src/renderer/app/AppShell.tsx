@@ -53,13 +53,10 @@ export function App() {
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const taskSidebarCollapsed = useSettings((s) => s.taskSidebarCollapsed);
 
-  // Panels take their collapsed state at launch as their default size, and
-  // keep it: a changing defaultSize re-registers the panel, which forgets the
-  // size to expand back to.
-  const [startedCollapsed] = useState(() => {
-    const { sidebarCollapsed, taskSidebarCollapsed } = useSettings.getState();
-    return { sidebar: sidebarCollapsed, inspector: taskSidebarCollapsed };
-  });
+  // The task sidebar takes its collapsed state at launch as its default size,
+  // and keeps it: a changing defaultSize re-registers the panel, which forgets
+  // the size to expand back to.
+  const [inspectorStartedCollapsed] = useState(() => useSettings.getState().taskSidebarCollapsed);
   const { refs, actions } = layout;
   const sidebarMotion = useLayout((s) => s.motion);
   const leftHold = useLayout((s) => s.leftHold);
@@ -105,7 +102,9 @@ export function App() {
           id="sidebar"
           panelRef={refs.sidebarPanel}
           animate={sidebarAnimating}
-          defaultSize={startedCollapsed.sidebar ? RAIL_PX : `${LEFT_SIDEBAR_DEFAULT_PCT}%`}
+          // Never its rail, though it may launch there (the saved layout puts
+          // it there): a double-click on its handle resets it to this.
+          defaultSize={`${LEFT_SIDEBAR_DEFAULT_PCT}%`}
           minSize={sidebarMinPx}
           maxSize={`${LEFT_SIDEBAR_MAX_PCT}%`}
           collapsible
@@ -140,7 +139,7 @@ export function App() {
               id="changes"
               panelRef={refs.inspectorPanel}
               animate={taskSidebarAnimating}
-              defaultSize={startedCollapsed.inspector ? RAIL_PX : '26%'}
+              defaultSize={inspectorStartedCollapsed ? RAIL_PX : '26%'}
               // Never narrower than its view tabs' labels, once measured.
               minSize={inspectorMinPx}
               maxSize={`${INSPECTOR_MAX_PCT}%`}

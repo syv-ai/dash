@@ -105,7 +105,7 @@ const RAILS = [
   },
 ];
 
-export async function railChecks({ send, inPage, check }) {
+export async function railChecks({ send, inPage, until, check, navigate }) {
   const run = (body) => inPage(`async () => { ${PAGE_HELPERS} ${body} }`);
 
   const openFile = async () =>
@@ -147,6 +147,7 @@ export async function railChecks({ send, inPage, check }) {
     await leftWhileClosing();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
+    await handleResetAfterRailedLaunch();
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
     // Whatever failed above, the walk after gets the task and the layout it had.
@@ -423,6 +424,49 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.after - seen.before) <= 2,
       `rails (overview): the width check leaves the left sidebar at the width it found (${said})`,
+    );
+  }
+
+  /**
+   * A double-click on the left sidebar's handle gives it its default width,
+   * also when Dash launched with it on its rail: the panel library resets a
+   * panel to the default size it mounted with.
+   */
+  async function handleResetAfterRailedLaunch() {
+    const before = await run(`
+      const before = width('sidebar');
+      toggleLeft();
+      await wait(1500);
+      return before;
+    `);
+    await navigate('/');
+    await until(() => !!document.getElementById('changes'));
+    const seen = await run(`
+      await wait(1500);
+      const launched = railed('sidebar');
+      toggleLeft();
+      await wait(1500);
+      const opened = width('sidebar');
+      await drag('sidebar', 60);
+      const dragged = width('sidebar');
+      const handle = panel('sidebar').nextElementSibling;
+      const r = handle.getBoundingClientRect();
+      handle.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
+      );
+      await wait(1500);
+      const reset = width('sidebar');
+      await drag('sidebar', ${before} - reset);
+      return { launched, opened, dragged, reset };
+    `);
+    const said = JSON.stringify(seen);
+    check(
+      seen.launched && seen.dragged > seen.opened + 30,
+      `rails (launch): launched on its rail, the left sidebar opens and drags wider (${said})`,
+    );
+    check(
+      seen.reset > 56 + 100 && seen.reset < seen.dragged - 10,
+      `rails (launch): a double-click on its handle then puts the left sidebar at its default width, not on its rail (${said})`,
     );
   }
 
