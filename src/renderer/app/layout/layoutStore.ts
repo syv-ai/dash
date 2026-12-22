@@ -44,7 +44,7 @@ import { useSettings } from '@renderer/state/settings';
 import { createLeftWidth, leftOpenPx } from './leftWidth';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
 import { MAIN_MIN_PX } from './shellFit';
-import { createShellFitter } from './shellFitter';
+import { createShellFitter, type InspectorAsk } from './shellFitter';
 
 /*
  * The shell's layout: its three panels (the app sidebar, the centre, the task
@@ -317,6 +317,43 @@ export function createLayout() {
     left.resize(`${(px / groupPx) * 100}%`);
   };
 
+  /** The room (%) the left sidebar lent an earlier expand and still lends:
+   *  every task's expanded layout counts it. */
+  const lentPct = () =>
+    leftFreedByExpand !== null && sidebarPanel.current?.isCollapsed() ? leftFreedByExpand : 0;
+
+  /** The task sidebar expanded in a shell `groupPx` wide, beside a left
+   *  sidebar `leftPx` wide: the person's width, else room for the editor's
+   *  default columns, and the room the left one freed. */
+  const expansion = ({
+    groupPx,
+    listPx,
+    freedPct,
+    leftPx,
+  }: {
+    groupPx: number;
+    listPx: number;
+    freedPct: number;
+    leftPx: number;
+  }) =>
+    planExpand({
+      groupPx,
+      listPx,
+      expandedPct:
+        storedExpandedWidth() ??
+        defaultExpandedPct({
+          groupPx,
+          listPx,
+          editorPx: deps.editorWidthPx(EDITOR_DEFAULT_COLUMNS),
+        }),
+      freedPx: (freedPct / 100) * groupPx,
+      maxPx: Math.min(
+        (INSPECTOR_MAX_PCT / 100) * groupPx,
+        groupPx - leftPx - MAIN_MIN_PX - SHELL_SLACK_PX,
+      ),
+      listMaxPct: LIST_MAX_PCT,
+    });
+
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
     group: () => shellGroup.current,
@@ -324,11 +361,13 @@ export function createLayout() {
     inspector: () => inspector,
     mins: shellMins,
     leftOpenPct,
-    inspectorBackPct: (askedPct) => {
-      // Gone narrow or expanded behind its rail, it was asked at the other's width.
-      if (askedPct !== null && expandedAtCollapse === get().expanded) return askedPct;
-      const widths = loadInspectorWidths();
-      return get().expanded ? widths.expanded : widths.narrow;
+    inspectorOwedPct: (asked, groupPx) => {
+      const { expanded } = get();
+      if (asked?.expanded === expanded) return asked.pct;
+      const { narrow } = loadInspectorWidths();
+      if (!expanded) return narrow;
+      const listPx = (narrow / 100) * groupPx;
+      return expansion({ groupPx, listPx, freedPct: lentPct(), leftPx: RAIL_PX }).panelPct;
     },
     busy: () => {
       const { motionPhase, sidebarAnimating, taskSidebarAnimating } = get();
@@ -337,11 +376,12 @@ export function createLayout() {
     awaitsTask,
   });
 
-  /** Every width Dash asks of the task sidebar (%), which the fitter notes: a
-   *  narrow window may not have the room to show it. */
-  const resizeInspector = (pct: number) => {
-    fitter.inspectorAsked(pct);
-    inspector?.resize(`${pct}%`);
+  /** Every width Dash asks of the task sidebar, which the fitter notes: a
+   *  narrow window may not have the room to show it. `capped`: the window's
+   *  room made the width, so it is none to come back to. */
+  const resizeInspector = (ask: InspectorAsk, capped = false) => {
+    if (!capped) fitter.inspectorAsked(ask);
+    inspector?.resize(`${ask.pct}%`);
   };
 
   // The left sidebar's extent: its end layout, not its eased element.
@@ -432,7 +472,7 @@ export function createLayout() {
       move: () => {
         if (inspector !== panel) return;
         if (restoreLeft) openLeft();
-        resizeInspector(pct);
+        resizeInspector({ pct, expanded });
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
       },
       done: withTerminal
@@ -497,19 +537,15 @@ export function createLayout() {
     const widths = loadInspectorWidths();
     // Expanding collapses the left sidebar; going narrow restores it if
     // expanding did.
-    // The room (%) the left sidebar lent an earlier expand and still lends:
-    // a switch keeps it lent, so every task's expanded layout counts it.
-    const lentPct = leftFreedByExpand !== null && left.isCollapsed() ? leftFreedByExpand : 0;
+    const lent = lentPct();
     const collapseLeft = !lands && expanded && !left.isCollapsed();
-    const restoreLeft = !lands && !expanded && lentPct > 0;
-    const freedPct = collapseLeft
-      ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100
-      : lentPct;
+    const restoreLeft = !lands && !expanded && lent > 0;
+    const freedPct = collapseLeft ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100 : lent;
     if (!collapsed && !unmoved && !mounted) {
       // The expanded width is kept without the room the left sidebar lent it.
       saveInspectorWidth(
         expanded ? 'narrow' : 'expanded',
-        panel.getSize().asPercentage - (expanded ? 0 : lentPct),
+        panel.getSize().asPercentage - (expanded ? 0 : lent),
       );
     }
     // The user's own narrowing ends the loan, in its move.
@@ -546,6 +582,7 @@ export function createLayout() {
       return;
     }
     let width = widthOnExpandedToggle({ expanded, collapsed, widths });
+    let capped = false;
     let listPct: number | undefined;
     if (width !== null && expanded) {
       // The narrow column's width, which the split's list keeps. Unmoved, the
@@ -556,25 +593,9 @@ export function createLayout() {
       if (collapsed || mounted) listPx = narrowPx;
       else if (unmoved) listPx = (lands ? undefined : splitListPx()) ?? narrowPx;
       const leftAfterPx = collapseLeft ? RAIL_PX : laidOutPx(left, groupPx);
-      const plan = planExpand({
-        groupPx,
-        listPx,
-        // The user's width, else room for the editor's default columns.
-        expandedPct:
-          storedExpandedWidth() ??
-          defaultExpandedPct({
-            groupPx,
-            listPx,
-            editorPx: deps.editorWidthPx(EDITOR_DEFAULT_COLUMNS),
-          }),
-        freedPx: (freedPct / 100) * groupPx,
-        maxPx: Math.min(
-          (INSPECTOR_MAX_PCT / 100) * groupPx,
-          groupPx - leftAfterPx - MAIN_MIN_PX - SHELL_SLACK_PX,
-        ),
-        listMaxPct: LIST_MAX_PCT,
-      });
+      const plan = expansion({ groupPx, listPx, freedPct, leftPx: leftAfterPx });
       width = plan.panelPct;
+      capped = plan.capped;
       listPct = plan.listPct;
     } else if (width !== null && !lands) {
       // The list panel, which the narrow column keeps.
@@ -616,7 +637,7 @@ export function createLayout() {
         left.collapse();
         leftFreedByExpand = freedPct;
       }
-      resizeInspector(targetWidth);
+      resizeInspector({ pct: targetWidth, expanded }, capped);
       if (!expanded) returnLeft();
     };
     if (lands) {
@@ -721,15 +742,14 @@ export function createLayout() {
           if (panel.isCollapsed()) openLeft();
           else panel.collapse();
           if (!handOff || !inspector) return;
-          resizeInspector(
-            handOffWidth({
-              inspector: inspectorBefore,
-              leftBefore,
-              leftAfter: panel.getSize().asPercentage,
-              min: INSPECTOR_MIN_PCT,
-              max: INSPECTOR_MAX_PCT,
-            }),
-          );
+          const pct = handOffWidth({
+            inspector: inspectorBefore,
+            leftBefore,
+            leftAfter: panel.getSize().asPercentage,
+            min: INSPECTOR_MIN_PCT,
+            max: INSPECTOR_MAX_PCT,
+          });
+          resizeInspector({ pct, expanded: true });
         },
       });
     },
@@ -859,6 +879,7 @@ export function createLayout() {
         shown: layout.changes,
         dashAsked: dashAsks,
         collapsed: inspector?.isCollapsed() ?? true,
+        expanded: get().expanded,
       });
     },
 
@@ -892,9 +913,10 @@ export function createLayout() {
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
       if (!panel || byFit) return;
+      const { expanded } = get();
       const width = widthOnShow({
-        expandedAtCollapse: mount ? get().expanded : expandedAtCollapse,
-        expanded: get().expanded,
+        expandedAtCollapse: mount ? expanded : expandedAtCollapse,
+        expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
         narrowMax: INSPECTOR_NARROW_MAX_PCT,
@@ -904,7 +926,7 @@ export function createLayout() {
       // holds the reports of what is asked there back until that ends, by when
       // the ask is no longer told as Dash's.
       queueMicrotask(() => {
-        if (inspector === panel) resizeInspector(width);
+        if (inspector === panel) resizeInspector({ pct: width, expanded });
       });
     },
   };

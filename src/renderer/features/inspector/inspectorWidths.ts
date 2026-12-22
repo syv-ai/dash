@@ -192,6 +192,7 @@ export const SIDEBAR_GUTTER_PX = 8;
  * the split's list panel, as wide as the narrow panel) passes `listMaxPct`
  * of the split, nor wider than `maxPx`. `listPct`: the list's share of the
  * split there, so it keeps `listPx` (less only where `maxPx` forbids).
+ * `capped`: `maxPx` made it narrower than it would be.
  */
 export function planExpand({
   groupPx,
@@ -207,12 +208,12 @@ export function planExpand({
   freedPx: number;
   maxPx: number;
   listMaxPct: number;
-}): { panelPx: number; panelPct: number; listPct: number } {
-  const want = (expandedPct / 100) * groupPx + freedPx;
+}): { panelPx: number; panelPct: number; capped: boolean; listPct: number } {
   const floor = (listPx * 100) / listMaxPct + SIDEBAR_GUTTER_PX;
-  const panelPx = Math.round(Math.min(maxPx, Math.max(want, floor)));
+  const wantPx = Math.max((expandedPct / 100) * groupPx + freedPx, floor);
+  const panelPx = Math.round(Math.min(maxPx, wantPx));
   const listPct = Math.min(listMaxPct, (listPx / (panelPx - SIDEBAR_GUTTER_PX)) * 100);
-  return { panelPx, panelPct: (panelPx / groupPx) * 100, listPct };
+  return { panelPx, panelPct: (panelPx / groupPx) * 100, capped: wantPx > maxPx, listPct };
 }
 
 /** The expanded width (%) before the user has set one: the list (`listPx`,

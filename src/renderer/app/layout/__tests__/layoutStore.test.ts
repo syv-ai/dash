@@ -173,7 +173,7 @@ function fakeGroup() {
 /** A frame's body in the shell; `listPx`: the split's list panel, if split. */
 function body(listPx: () => number | undefined) {
   return {
-    closest: () => ({ clientWidth: GROUP_PX }),
+    closest: () => ({ clientWidth: windowPx() }),
     querySelector: (sel: string) => {
       const width = listPx();
       return sel.includes('list') && width !== undefined
@@ -566,6 +566,131 @@ describe('a window narrowed', () => {
       await settle();
       await dragWindowTo(GROUP_PX);
       expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
+    });
+
+    describe('the one of the mode it is in', () => {
+      const other = { id: 't2', projectId: 'p1', name: 't2', path: '/w/t2' } as Task;
+      // What was last asked of the task's set of panels, which the library keeps.
+      let taskSetAsked: Record<string, number>;
+      /** To the project page, its set of panels without a task sidebar. */
+      const leaveTask = () => {
+        taskSetAsked = asked;
+        useProjects.setState({ activeTaskId: null });
+        layout.refs.inspectorPanel(null);
+        inspector.phase = 'dead';
+        reportShell();
+      };
+      /** `id` opened from the project page, its sidebar as the library lays it out. */
+      const openTask = async (id: string, panel: FakePanel) => {
+        useProjects.setState({ activeTaskId: id });
+        inspector = panel;
+        layout.refs.inspectorPanel(inspector.handle);
+        reportShell(taskSetAsked);
+        // Past the mount's own microtasks: a panel reports a frame later.
+        await vi.advanceTimersByTimeAsync(16);
+        if (inspector.collapsed) layout.actions.inspectorCollapsed();
+        else layout.actions.inspectorExpanded({ mount: true });
+        await settle();
+      };
+      const expectPx = (width: number) => {
+        expect(inspector.collapsed).toBe(false);
+        expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
+      };
+      beforeEach(async () => {
+        useProjects.setState({ tasksByProject: { p1: [task, other] } });
+        fitMount();
+        await settle();
+      });
+
+      it("narrow, on a task with no editor opened after another's expanded one, and keeps it", async () => {
+        openFile();
+        await settle();
+        await dragWindowTo(500);
+        leaveTask();
+        await openTask('t2', new FakePanel(26, true));
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(px(26));
+        layout.actions.toggleInspector();
+        await settle();
+        expect(px(stored().narrow)).toBeCloseTo(px(26), -0.5);
+      });
+
+      it("narrow, on such a task opened with its sidebar open at the other's clamped share", async () => {
+        openFile();
+        await settle();
+        await dragWindowTo(900);
+        leaveTask();
+        await openTask('t2', new FakePanel(pctOf(0.35 * 900)));
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(px(26));
+      });
+
+      it('expanded, on a task opened again in a window with no room for it', async () => {
+        openFile();
+        await settle();
+        const width = px(inspector.pct);
+        await dragWindowTo(500);
+        leaveTask();
+        await openTask('t1', new FakePanel(26, true));
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(width);
+      });
+
+      it('expanded, on a task first opened in a window with no room for it: as in a wide one', async () => {
+        await dragWindowTo(500);
+        leaveTask();
+        useEditors.getState().open({ cwd: other.path, filePath: 'a.ts' });
+        await openTask('t2', new FakePanel(26, true));
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        // Twice the narrow column and its gutter: the list is at most half the split.
+        expectPx(2 * px(26) + 8);
+      });
+
+      it('expanded, at the width a show brought it back at', async () => {
+        openFile();
+        await settle();
+        const before = px(inspector.pct);
+        dragShut();
+        await settle();
+        layout.actions.toggleInspector();
+        await settle();
+        const shown = px(inspector.pct);
+        expect(before - shown).toBeGreaterThan(50);
+        await dragWindowTo(900);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(shown);
+      });
+
+      it('expanded, at the width the app sidebar left it as it opened', async () => {
+        openFile();
+        await settle();
+        const before = px(inspector.pct);
+        layout.actions.toggleSidebar();
+        await settle();
+        const left = px(inspector.pct);
+        expect(before - left).toBeGreaterThan(50);
+        await dragWindowTo(900);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        expectPx(left);
+      });
+
+      it('and a wide show after it is a show again', async () => {
+        await dragWindowTo(500);
+        await dragWindowTo(GROUP_PX);
+        await settle();
+        dragShut();
+        inspector.collapsed = false;
+        dragInspector(640);
+        layout.actions.inspectorExpanded({ mount: false });
+        await settle();
+        expectPx(px(26));
+      });
     });
   });
 

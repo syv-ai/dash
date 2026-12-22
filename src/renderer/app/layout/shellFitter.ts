@@ -25,6 +25,13 @@ const TAKEN: StorageKey<Taken> = {
   encode: (value) => JSON.stringify(value),
 };
 
+/** The task sidebar's share as asked for, never one a plan cut to a narrow
+ *  window's room, and the mode it was for, as each has a width of its own. */
+export interface InspectorAsk {
+  pct: number;
+  expanded: boolean;
+}
+
 /** The task sidebar's share (%) in a layout of the shell's group. */
 export interface InspectorReport {
   /** As last asked for, which a narrow window clamps without changing. */
@@ -34,6 +41,7 @@ export interface InspectorReport {
   /** Whether Dash asked for the change (a fit's too), not the person. */
   dashAsked: boolean;
   collapsed: boolean;
+  expanded: boolean;
 }
 
 /** What the fitter reads of the shell. */
@@ -46,9 +54,10 @@ export interface ShellFitterDeps {
   /** The app sidebar's width while it is open, %: its kept one, which a
    *  narrower window may have clamped, or the one a drag has it at. */
   leftOpenPct(): number;
-  /** Where the task sidebar comes back, %: the share it was last asked at
-   *  (null: none yet), or its mode's remembered width. */
-  inspectorBackPct(askedPct: number | null): number;
+  /** The share (%) the task sidebar is owed in a shell `groupPx` wide: the
+   *  last ask's (null: none yet) if it was for the mode it is in, or that
+   *  mode's own width there. */
+  inspectorOwedPct(asked: InspectorAsk | null, groupPx: number): number;
   /** A planned motion or an ease owns the panels. */
   busy(): boolean;
   /** The selected task's list is still to load: the shell shows no task
@@ -69,8 +78,9 @@ export interface ShellFitterDeps {
  * the layout it had. The app sidebar's width is its kept one, not what an
  * earlier fit in a narrower window left it at; open already, it widens to it
  * only by the room the centre has to spare, never the task sidebar's. The task
- * sidebar's is the share last asked for by anyone but a fit: a fit's own is
- * its least in a narrow window, and as a share it would grow with the window.
+ * sidebar's is the share last asked for by anyone but a fit, in the mode it is
+ * in, or else that mode's own: a fit's own is its least in a narrow window,
+ * and as a share it would grow with the window.
  * A collapse between a resize and its fit is the width's, whoever made it.
  *
  * While the shell awaits its task, an app sidebar the width took is given back
@@ -86,8 +96,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
   // still owes the task sidebar its asked share.
   let unfitted = false;
   let frame = 0;
-  // The task sidebar's share (%) as last asked for by anyone but a fit.
-  let inspectorAskedPct: number | null = null;
+  // The task sidebar as last asked for by anyone but a fit.
+  let inspectorAsk: InspectorAsk | null = null;
   let lastInspector: InspectorReport | null = null;
   // A fit opened the task sidebar, and its panel is still to say so.
   let inspectorGivenBack = false;
@@ -129,9 +139,9 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const leftPx = (deps.leftOpenPct() / 100) * groupPx;
     const spare = Math.max(0, laidOut('main') - MAIN_MIN_PX);
     if (next.open.inspector && !inspectorOpen) {
-      // Open already where the library widened its rail before the fit, and told.
+      // Off its rail already, the library opened it before this fit and its
+      // panel has reported that: no report is still to come.
       inspectorGivenBack = inspector?.isCollapsed() ?? false;
-      inspectorAskedPct = deps.inspectorBackPct(inspectorAskedPct);
     }
     // With no window change it stays where a move of the person's or Dash's
     // left it: moving it then would be a jump nobody asked for.
@@ -139,8 +149,10 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const want = shellWidths(next.open, room, {
       left: leftOpen ? Math.min(leftPx, laidOut('sidebar') + spare) : leftPx,
       inspector:
-        inspectorAtAsked && inspectorAskedPct !== null
-          ? (inspectorAskedPct / 100) * groupPx
+        inspector && next.open.inspector && inspectorAtAsked
+          ? // Worked out anew by each fit, never kept as the ask: a default is in
+            // px, and the share it makes of a narrow window is too wide later.
+            (deps.inspectorOwedPct(inspectorAsk, groupPx) / 100) * groupPx
           : (inspector?.getSize().inPixels ?? 0),
     });
     const off = (id: string, px: number | null) => px !== null && Math.abs(laidOut(id) - px) > 1;
@@ -209,10 +221,9 @@ export function createShellFitter(deps: ShellFitterDeps) {
       inspectorGivenBack = false;
       return byFit;
     },
-    /** Dash asked for the task sidebar at `pct`: that share, whatever a narrow
-     *  window made of it. */
-    inspectorAsked(pct: number) {
-      inspectorAskedPct = pct;
+    /** Dash asked for the task sidebar. */
+    inspectorAsked(ask: InspectorAsk) {
+      inspectorAsk = ask;
     },
     /** The group laid the task sidebar out. A drag changes its share both as
      *  asked and as it shows: the window's clamp changes only the second, a
@@ -225,7 +236,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
       // took, its rail's share, which a wider window opens at its least.
       if (!last && taken.inspector) return;
       if (last && (samePct(next.asked, last.asked) || samePct(next.shown, last.shown))) return;
-      inspectorAskedPct = next.asked;
+      inspectorAsk = { pct: next.asked, expanded: next.expanded };
     },
     /** The app sidebar's panel opened: released, unless a fit opened it for now. */
     leftOpened() {
