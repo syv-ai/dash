@@ -187,7 +187,7 @@ describe.runIf(platform.value === 'darwin').each([
     expect(fs.readFileSync(path.join(dir, 'launches'), 'utf8')).toBe('x\n'.repeat(8));
   });
 
-  it.each([[['-c', '-l']], [['-l', '-c']], [['-lc']]])(
+  it.each([[['-c', '-l']], [['-l', '-c']], [['-lc']], [['-cl']]])(
     "keeps a login shell's profile functions, started with %j",
     (flags) => {
       service.set('low');
