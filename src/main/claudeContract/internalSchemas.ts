@@ -144,6 +144,30 @@ export function checkInstalledPlugins(raw: unknown): DriftFinding[] {
   return checkShape(installedPluginsSchema, raw);
 }
 
+/**
+ * Claude Code's state file (`.claude.json`), the part workspace trust reads:
+ * each folder's entry in `projects` and its `hasTrustDialogAccepted`. A
+ * fresh install may have no `projects` yet.
+ */
+const claudeStateSchema = z.looseObject({
+  projects: opt(z.record(z.string(), z.unknown())),
+});
+const claudeStateProjectSchema = z.looseObject({ hasTrustDialogAccepted: opt(z.boolean()) });
+
+/** Each folder's entry reports as `projects.*`: its key is the person's path, never sent. */
+export function checkClaudeState(raw: unknown): DriftFinding[] {
+  const findings = checkShape(claudeStateSchema, raw);
+  if (findings.length) return findings;
+  const projects = (raw as { projects?: Record<string, unknown> }).projects ?? {};
+  const seen = new Map<string, DriftFinding>();
+  for (const entry of Object.values(projects)) {
+    for (const f of prefix('projects.*', checkShape(claudeStateProjectSchema, entry))) {
+      seen.set(`${f.kind}\0${f.path}`, f);
+    }
+  }
+  return [...seen.values()];
+}
+
 function prefix(base: string, findings: DriftFinding[]): DriftFinding[] {
   return findings.map((f) => ({ ...f, path: f.path === '$' ? base : `${base}.${f.path}` }));
 }

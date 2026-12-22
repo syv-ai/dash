@@ -9,6 +9,7 @@ import {
   readAuthStatus,
 } from '../cliSchemas';
 import {
+  checkClaudeState,
   checkInstalledPlugins,
   checkJobState,
   checkSessionEntry,
@@ -198,5 +199,26 @@ describe('installed_plugins.json', () => {
     expect(checkInstalledPlugins({ version: 2, plugins: { 'x@m': [{ scope: 'user' }] } })).toEqual([
       { kind: 'missing-field', path: 'plugins.x@m[].installPath' },
     ]);
+  });
+});
+
+describe('.claude.json', () => {
+  it('passes a state file with or without projects, other keys and fields left alone', () => {
+    const projects = { '/r': { hasTrustDialogAccepted: true, allowedTools: [] }, '/s': {} };
+    expect(checkClaudeState({ numStartups: 3, projects })).toEqual([]);
+    expect(checkClaudeState({ numStartups: 1 })).toEqual([]);
+  });
+
+  it('reports a trust flag or a projects map of another shape, never naming the folder', () => {
+    const projects = {
+      '/r': { hasTrustDialogAccepted: 'yes' },
+      '/s': { hasTrustDialogAccepted: 1 },
+      '/t': 'trusted',
+    };
+    expect(checkClaudeState({ projects })).toEqual([
+      { kind: 'wrong-type', path: 'projects.*.hasTrustDialogAccepted' },
+      { kind: 'wrong-type', path: 'projects.*' },
+    ]);
+    expect(checkClaudeState({ projects: [] })).toEqual([{ kind: 'wrong-type', path: 'projects' }]);
   });
 });
