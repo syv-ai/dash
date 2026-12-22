@@ -107,6 +107,11 @@ interface PtyActivity {
   /** The main agent's own turn is running (a prompt or a main tool call,
    *  until Stop or an interrupt). `busy` can also mean subagents only. */
   mainTurn: boolean;
+  /** The turn that runs, as its prompt's hook named it, or null when unknown (a
+   *  launch before its first hook, an auto-resume, an older Claude Code). No
+   *  other hook sets it: a subagent's name the turn that launched it, which
+   *  may be over. */
+  turn: string | null;
   /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
    *  While any run, the task stays busy after the main turn ends. */
@@ -297,6 +302,7 @@ class ActivityMonitorImpl {
       detail: null,
       interrupted: false,
       mainTurn: false,
+      turn: null,
       subagents: new Set(),
       lastSubagentTime: 0,
       settle: null,
@@ -455,9 +461,11 @@ class ActivityMonitorImpl {
    * itself, with a background subagent's report; that doesn't undo an
    * interrupt the user made, so the end still counts as seen.
    */
-  setBusy(ptyId: string, opts: { selfStarted?: boolean } = {}): void {
+  setBusy(ptyId: string, opts: { selfStarted?: boolean; turn?: string } = {}): void {
     const a = this.activities.get(ptyId);
-    if (a && this.markBusy(a, opts)) this.emitAll();
+    if (!a) return;
+    a.turn = opts.turn ?? null;
+    if (this.markBusy(a, opts)) this.emitAll();
   }
 
   /**
@@ -640,10 +648,16 @@ class ActivityMonitorImpl {
    * follows. `byUser`: a person stopped it, so the idle it leaves is seen.
    * `denied`: it was a permission prompt's deny.
    */
-  interruptTurn(ptyId: string, end: { byUser: boolean; denied: boolean }): void {
+  interruptTurn(
+    ptyId: string,
+    { turn, ...end }: { byUser: boolean; denied: boolean; turn?: string },
+  ): void {
     const a = this.activities.get(ptyId);
     // The Esc watch may have ended the turn already.
     if (!a || !inMainTurn(a)) return;
+    // Claude Code doesn't wait for the Interrupt hook, so the next prompt's
+    // hook can land first (live, 2.1.354): that turn runs on.
+    if (turn && a.turn && turn !== a.turn) return;
     this.endTurnOnInterrupt(a, end);
   }
 

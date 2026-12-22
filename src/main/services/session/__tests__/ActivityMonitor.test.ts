@@ -754,6 +754,18 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     expect(broadcast).not.toHaveBeenCalled();
   });
 
+  it('a late Interrupt of the turn before leaves the next turn running, whose own ends it', () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1', { turn: 'A' });
+    activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.setBusy('t1', { turn: 'B' });
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: false, turn: 'A' });
+    expect(info()).toEqual({ state: 'busy' });
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: false, turn: 'B' });
+    expect(info()).toEqual({ state: 'idle', interrupted: true });
+  });
+
   // No with feedback: PostToolBatch at once, and the turn goes on to Stop.
   it('No with feedback lifts the wait on its PostToolBatch and the turn goes on', () => {
     prompt(touch);

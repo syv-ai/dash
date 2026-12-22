@@ -21,7 +21,8 @@ export interface HookElicitation {
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
-  setBusy(ptyId: string, opts?: { selfStarted?: boolean }): void;
+  /** A turn runs; `turn`: its id, when the hook names one (hookTurnId). */
+  setBusy(ptyId: string, opts?: { selfStarted?: boolean; turn?: string }): void;
   setIdle(ptyId: string): void;
   setWaitingForPermission(
     ptyId: string,
@@ -50,9 +51,9 @@ export interface HookActivity {
   setToolEnd(ptyId: string, call: HookToolCall): void;
   /** Every call of a batch resolved (PostToolBatch). */
   endToolBatch(ptyId: string, agentId?: string): void;
-  /** An interrupt ended the main turn (Interrupt); `byUser`: a person stopped
-   *  it; `denied`: by denying a permission prompt of it. */
-  interruptTurn(ptyId: string, opts: { byUser: boolean; denied: boolean }): void;
+  /** An interrupt ended the main turn `turn` (Interrupt); `byUser`: a person
+   *  stopped it; `denied`: by denying a permission prompt of it. */
+  interruptTurn(ptyId: string, opts: { byUser: boolean; denied: boolean; turn?: string }): void;
   setError(ptyId: string, error: ActivityError): void;
   subagentStart(ptyId: string, agentId: string): void;
   subagentStop(ptyId: string, agentId: string, running?: readonly string[]): void;

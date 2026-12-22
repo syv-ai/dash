@@ -10,6 +10,7 @@ import { contextUsageService } from './ContextUsageService';
 import { tokenStatsService } from './TokenStatsService';
 import {
   hookAgentId,
+  hookTurnId,
   isSelfStartedPrompt,
   isSubagentHook,
   LIMIT_OVER_NOTIFICATIONS,
@@ -240,7 +241,10 @@ class HookServerImpl {
     busy: ({ ptyId, payload, headers }) => {
       const inbox = inboxFromHeaders(headers, payload);
       if (inbox) this.ports.setTaskInbox(ptyId, inbox);
-      this.ports.activity.setBusy(ptyId, { selfStarted: isSelfStartedPrompt(payload) });
+      this.ports.activity.setBusy(ptyId, {
+        selfStarted: isSelfStartedPrompt(payload),
+        turn: hookTurnId(payload),
+      });
     },
     notification: ({ ptyId, payload }) => {
       const notificationType =
@@ -337,6 +341,7 @@ class HookServerImpl {
         this.ports.activity.interruptTurn(ptyId, {
           byUser: payload.source === 'user',
           denied: payload.reason === 'permission_denied',
+          turn: hookTurnId(payload),
         });
       }
     },
