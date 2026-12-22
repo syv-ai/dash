@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { createRef } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Task } from '@shared/types';
-import { installElectronApiStub } from '@renderer/platform';
+import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { LIST_DEFAULTS } from '../inspectorWidths';
 import { RightInspector } from '../RightInspector';
 
 const TASK: Task = {
@@ -41,7 +42,9 @@ const TASK: Task = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  installElectronApiStub();
+  window.electronAPI = makeElectronApiMock({
+    'drawerTabs:ensureShell': () => Promise.resolve({ success: true, data: null }),
+  }) as unknown as typeof window.electronAPI;
   // happy-dom lays nothing out; the panel library shares out its panels' widths.
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
 });
@@ -49,9 +52,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
-it('gives the list column the planned share, and says once that it has', async () => {
+/** The task sidebar expanded, its list column's share planned at 22%. */
+function renderPlanned() {
   const onPlannedListOver = vi.fn();
   render(
     <RightInspector
@@ -73,8 +78,28 @@ it('gives the list column the planned share, and says once that it has', async (
       onShow={() => {}}
     />,
   );
-  await act(() => vi.advanceTimersByTimeAsync(20));
+  return { onPlannedListOver };
+}
 
-  expect(screen.getByTestId('list').style.flexGrow).toBe('22');
+/** Past the frame the column takes its width in. */
+const frame = () => act(() => vi.advanceTimersByTimeAsync(20));
+/** The list column's share of the row, in %. */
+const listShare = () => screen.getByTestId('list').style.flexGrow;
+
+it('splits at the planned share, before the frame that sizes the column, and says once that it has it', async () => {
+  const { onPlannedListOver } = renderPlanned();
+  expect(listShare()).toBe('22');
+
+  await frame();
+  expect(listShare()).toBe('22');
   expect(onPlannedListOver).toHaveBeenCalledOnce();
+});
+
+it("gives the list column its mode's default width on a double click of the divider", async () => {
+  renderPlanned();
+  await frame();
+
+  const divider = screen.getByTestId('list').previousElementSibling!;
+  act(() => void fireEvent.doubleClick(divider));
+  expect(listShare()).toBe(String(LIST_DEFAULTS.normal));
 });
