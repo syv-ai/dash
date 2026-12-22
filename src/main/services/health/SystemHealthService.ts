@@ -55,12 +55,7 @@ import {
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
 import { buildSystemReport, sumMemory } from './systemReport';
-import {
-  processOwnership,
-  type ListedSession,
-  type OwnershipDoubt,
-  type ProcessOwnership,
-} from './taskOwnership';
+import { processOwnership, type ListedSession, type ProcessOwnership } from './taskOwnership';
 
 const execFileAsync = promisify(execFile);
 
@@ -199,16 +194,15 @@ function listedSessions(rows: readonly SupervisorSession[]): ListedSession[] {
   );
 }
 
-/** Tells that Claude Code names processes otherwise than Dash knows them, as found for a task. */
-function reportDoubt(taskId: string, doubt: OwnershipDoubt): void {
-  const finding =
-    doubt.why === 'session-not-claude'
-      ? { kind: 'unparseable-output' as const, path: 'session' }
-      : { kind: 'unknown-enum-value' as const, path: doubt.at, value: doubt.value };
-  // The task's own session can be of an older version than the one installed.
-  const isOwn = doubt.why === 'session-not-claude' || doubt.at === 'session-parent';
-  const claudeVersion = claudeVersionFor(isOwn ? taskId : undefined);
-  reportDrift({ ...finding, source: 'process-tree', claudeVersion });
+/** Tells that a task's session doesn't read as Claude Code, without what it does read as. */
+function reportNotClaude(taskId: string): void {
+  reportDrift({
+    kind: 'unparseable-output',
+    path: 'session',
+    source: 'process-tree',
+    // Its own: it can be older than the one installed.
+    claudeVersion: claudeVersionFor(taskId),
+  });
 }
 
 function readCpu(): SystemReport['cpu'] {
@@ -530,13 +524,9 @@ class SystemHealthServiceImpl {
       if (job === undefined || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
     }
-    const ownership = processOwnership(rows, {
-      listed: listedSessions(listed),
-      dashPid: process.pid,
-    });
+    const ownership = processOwnership(rows, { listed: listedSessions(listed) });
     for (const { taskId, pid } of sessions) {
-      const { doubt } = ownership.task(pid);
-      if (doubt) reportDoubt(taskId, doubt);
+      if (ownership.task(pid).doubt) reportNotClaude(taskId);
     }
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);

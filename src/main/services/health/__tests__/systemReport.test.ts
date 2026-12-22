@@ -29,7 +29,7 @@ const sessions = [
 ];
 
 function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
-  const facts = { listed: background(...sessions.map((s) => s.pid)), dashPid: 100 };
+  const facts = { listed: background(...sessions.map((s) => s.pid)) };
   const held = { bytesByPid: bytes, sessions, ownership: processOwnership(listing, facts) };
   return buildSystemReport({
     ...held,
@@ -103,7 +103,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
   const held = (rows = tree) => ({
     bytesByPid: byPid,
     sessions: tasks,
-    ownership: processOwnership(rows, { listed: RESTART_SESSIONS, dashPid: 100 }),
+    ownership: processOwnership(rows, { listed: RESTART_SESSIONS }),
     dashPids: [100, 101],
   });
   const aHolds = total(200, 210, 211, 212, 213, 220, 260);
@@ -167,7 +167,7 @@ describe('sumMemory', () => {
     sumMemory({
       bytesByPid: byPid,
       sessions: [{ taskId: 'a', name: 'A', pid: 200 }],
-      ownership: processOwnership(rows, { listed: background(200), dashPid: 100 }),
+      ownership: processOwnership(rows, { listed: background(200) }),
       dashPids: [100, 101, 100],
     });
 

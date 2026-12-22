@@ -8,7 +8,7 @@ const CLAUDE_COMMAND =
   /^(?:(?:\/(?:(?! [-/]).)*\/)?(?:claude(?:\.exe)?|claude\/versions\/[^\s/]+)|(?:\/(?:(?! [-/]).)*\/)?node\s(?:.*\/)?claude-code\/cli\.\w+)(?:\s+(\S+)|\s*$)/;
 
 /** What a Claude Code process is, by its command line. */
-export type ClaudeProcessKind = 'supervisor' | 'pty-host' | 'session' | 'client' | 'other';
+export type ClaudeProcessKind = 'supervisor' | 'pty-host' | 'session' | 'other';
 
 /** A process reads `<binary> --bg-spare …` until it has set its title to `claude bg-spare …`. */
 const KINDS: ReadonlyMap<string, ClaudeProcessKind> = new Map([
@@ -17,18 +17,10 @@ const KINDS: ReadonlyMap<string, ClaudeProcessKind> = new Map([
   ['--bg-pty-host', 'pty-host'],
   ['bg-spare', 'session'],
   ['--bg-spare', 'session'],
-  ['attach', 'client'],
 ]);
-
-/** The first argument of a Claude Code command line, empty when it has none; null when the
- *  command isn't Claude Code's. */
-export function claudeSubcommand(command: string | undefined): string | null {
-  const match = CLAUDE_COMMAND.exec(command?.slice(0, SCAN_CHARS) ?? '');
-  return match ? (match[1] ?? '') : null;
-}
 
 /** What a Claude Code process is, by its command line; null when it isn't Claude Code's. */
 export function claudeProcessKind(command: string | undefined): ClaudeProcessKind | null {
-  const subcommand = claudeSubcommand(command);
-  return subcommand === null ? null : (KINDS.get(subcommand) ?? 'other');
+  const match = CLAUDE_COMMAND.exec(command?.slice(0, SCAN_CHARS) ?? '');
+  return match ? (KINDS.get(match[1] ?? '') ?? 'other') : null;
 }

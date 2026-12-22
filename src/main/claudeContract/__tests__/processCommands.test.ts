@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claudeProcessKind, claudeSubcommand } from '../processCommands';
+import { claudeProcessKind } from '../processCommands';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 const VERSIONS = '/Users/me/.local/share/claude/versions';
@@ -22,7 +22,7 @@ describe('claudeProcessKind', () => {
       `${VERSIONS}/bundles/2.1@b8/claude.app/Contents/MacOS/claude --bg-spare /tmp/12.claim.sock`,
       'session',
     ],
-    ['/Users/me/.local/bin/claude attach dcbf4608', 'client'],
+    ['/Users/me/.local/bin/claude attach dcbf4608', 'other'],
     ['claude', 'other'],
     ['claude -p fix it', 'other'],
     ['/Users/Jo Smith/.local/bin/claude --resume x', 'other'],
@@ -48,10 +48,4 @@ describe('claudeProcessKind', () => {
     expectLinear((n) => `/${'a/ b'.repeat(n)}`, claudeProcessKind);
     expectLinear((n) => `claude${' '.repeat(n)}`, claudeProcessKind);
   });
-});
-
-it('claudeSubcommand gives the first argument, and tells none from a program that is not Claude Code', () => {
-  expect(claudeSubcommand('claude bg-relay --x')).toBe('bg-relay');
-  expect(claudeSubcommand('claude')).toBe('');
-  expect(claudeSubcommand('zsh bg-relay')).toBeNull();
 });

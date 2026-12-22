@@ -70,6 +70,14 @@ describe('parsePs', () => {
     ]);
   });
 
+  it('reads a command that holds a Unicode line separator', () => {
+    const out = ['7 1 10 00:07 node -e a\u2028b', '8 7 10 00:07 node -e a\u2029b'].join('\n');
+    expect(parsePs(out).map((r) => [r.pid, r.command])).toEqual([
+      [7, 'node -e a\u2028b'],
+      [8, 'node -e a\u2029b'],
+    ]);
+  });
+
   it('reads a command with a long run of spaces in linear time', () => {
     expectLinear(
       (n) => `1 2 3 01:00 a${' '.repeat(n)}b\rc`,
@@ -162,7 +170,7 @@ describe('taskProcesses', () => {
     bytesByPid: ReadonlyMap<number, number>,
     limit: number,
   ) => {
-    const facts = { listed: background(sessionPid), dashPid: 1 };
+    const facts = { listed: background(sessionPid) };
     const owned = processOwnership(processes, facts).task(sessionPid);
     return taskProcesses(processes, owned, bytesByPid, limit);
   };
@@ -259,7 +267,7 @@ describe('taskProcesses', () => {
 
   it('lists only what the task owns: another session under it is neither listed nor counted', () => {
     const nested = [...tree, row(515, 512, 'claude -p x'), row(516, 515, 'node b.js')];
-    const facts = { listed: background(500, 515), dashPid: 1 };
+    const facts = { listed: background(500, 515) };
     const heavy = new Map([...bytes, [515, 5_000], [516, 5_000]]);
     const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, 1);
     expect(got).toMatchObject([{ pid: 510, memoryBytes: 852, processCount: 5 }]);

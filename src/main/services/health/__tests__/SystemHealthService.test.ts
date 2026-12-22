@@ -6,7 +6,7 @@ import {
 } from '@main/claudeContract/claudeVersions';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import type { DriftReport } from '@main/claudeContract/types';
-import { renamed, restartTree } from './helpers/restartTree';
+import { restartTree } from './helpers/restartTree';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
 const broadcast = vi.hoisted(() => vi.fn());
@@ -205,48 +205,23 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       expect(sent).toEqual([]);
     });
 
-    it('reports once that Claude Code names a process otherwise, and still answers', async () => {
+    it("reports once that a session's pid is not Claude Code's, with the task's version and not what it reads as", async () => {
+      setInstalledClaudeVersion('2.1.355');
+      noteTaskClaudeVersion('t1', '2.1.353');
       const sent = drift();
-      listing.ps = psOf(renamed(restartTree, 'bg-pty-host', 'bg-relay'));
+      listing.ps = '200 1 1024 10:00 vim x\n201 200 1024 10:00 sh';
       const reports = watch();
-      await vi.advanceTimersByTimeAsync(2 * SAMPLE_MS);
-      expect(reports).toHaveLength(3);
-      expect(reports[0]!.tasks[0]!.processes.map((p) => p.pid)).toContain(210);
-      expect(sent).toMatchObject([
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      expect(reports.map((r) => r.tasks[0]!.processes)).toEqual([[], []]);
+      expect(sent).toEqual([
         {
           source: 'process-tree',
-          kind: 'unknown-enum-value',
-          path: 'session-parent',
-          value: 'bg-relay',
+          kind: 'unparseable-output',
+          path: 'session',
+          claudeVersion: '2.1.353',
         },
       ]);
     });
-
-    it("reports a session's pid that is not Claude Code's", async () => {
-      const sent = drift();
-      listing.ps = '200 1 1024 10:00 vim x\n201 200 1024 10:00 sh';
-      expect((await systemHealthService.read()).tasks[0]!.processes).toEqual([]);
-      expect(sent).toMatchObject([{ kind: 'unparseable-output', path: 'session' }]);
-    });
-  });
-
-  it("tells the version of the task's own session with a doubt about it, and the installed one otherwise", async () => {
-    const versionOf = async (ps: string) => {
-      const sent: DriftReport[] = [];
-      installDriftReporter({ dir: null, send: (report) => sent.push(report) > 0 });
-      listing.ps = ps;
-      await vi.advanceTimersByTimeAsync(5_000);
-      await systemHealthService.read();
-      return sent.map((r) => [r.path, r.claudeVersion]);
-    };
-    setInstalledClaudeVersion('2.1.355');
-    noteTaskClaudeVersion('t1', '2.1.353');
-    const own = '190 1 1 10:00 claude relay\n200 190 1 10:00 claude bg-spare x';
-    expect(await versionOf(own)).toEqual([['session-parent', '2.1.353']]);
-    const other =
-      '190 1 1 10:00 claude bg-pty-host x\n200 190 1 10:00 claude bg-spare x\n' +
-      '300 1 1 10:00 claude overseer\n301 300 1 10:00 claude bg-pty-host x';
-    expect(await versionOf(other)).toEqual([['pty-host-parent', '2.1.355']]);
   });
 
   it("leaves out another task's session under this one by the listing alone, not a person's own", async () => {
@@ -269,16 +244,6 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
         [203, 2],
       ]),
     );
-  });
-
-  it("reports a person's own session that does not read as Claude Code", async () => {
-    const sent: DriftReport[] = [];
-    installDriftReporter({ dir: null, send: (report) => sent.push(report) > 0 });
-    listing.ps =
-      '190 1 1 10:00 claude bg-pty-host x\n200 190 1 10:00 claude bg-spare x\n300 1 1 10:00 bun x';
-    supervisor.rows.push({ pid: 300, kind: 'interactive' });
-    await systemHealthService.read();
-    expect(sent).toMatchObject([{ source: 'process-tree', path: 'listed-session' }]);
   });
 
   it('leaves out a session Claude Code lists as stopped, whatever pid it still has', async () => {

@@ -29,7 +29,7 @@ function parseElapsed(etime: string): number | undefined {
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
-    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+)(?:\s+(\S.*))?)?$/.exec(line.trim());
+    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+)(?:\s+(\S.*))?)?$/s.exec(line.trim());
     if (!m) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;

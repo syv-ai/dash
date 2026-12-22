@@ -46,18 +46,3 @@ export const background = (...pids: number[]): ListedSession[] =>
 
 /** What Claude Code lists there: A's session, B's and nobody's. */
 export const RESTART_SESSIONS: readonly ListedSession[] = background(200, 232, 242);
-
-/** What the new supervisor started, and itself: of a newer version than A's session. */
-export const isNewer = (row: { pid: number }): boolean => row.pid >= 230 && row.pid < 260;
-
-/** `rows` with one of Claude Code's subcommands renamed, as another version may; `where` picks
- *  the processes of that version. */
-export function renamed<T extends { pid: number; command: string }>(
-  rows: readonly T[],
-  from: string,
-  to: string,
-  where: (row: T) => boolean = () => true,
-): T[] {
-  const name = new RegExp(`(claude) (--)?${from}\\b`);
-  return rows.map((r) => (where(r) ? { ...r, command: r.command.replace(name, `$1 ${to}`) } : r));
-}

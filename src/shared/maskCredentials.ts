@@ -10,11 +10,20 @@ const SECRET_WORD =
   /(?:token|secrets?|passwords?|passwd|passphrase|credentials?|cookies?|signature|sig|key|auth|authorization)\d*$/;
 /** Words that name a secret in a flag only by themselves: `pat` ends `compat`, `pass` ends `bypass`. */
 const SECRET_FLAG_WORD = /^(?:pat|pass)\d*$/;
-/** The same in an assignment, where `pwd` is a password (`MYSQL_PWD`), a plural may be one
- *  (`API_KEYS`, a flag's is a count: `--max-tokens`), `PGPASS` is one word, and words run
- *  together (`SECRETKEYBASE`). */
-const SECRET_VARIABLE_WORD =
-  /^(?:pat|pwd)\d*$|(?:tokens|keys|pass)\d*$|(?:access|api|auth|private|secret)(?:key|token)/;
+/** The same in an assignment, where words run together (`SECRETKEYBASE`, `TOKENVALUE`, `SIGV4`), so
+ *  it is looked for anywhere in one, but for the words that only hold its letters (`KEYBOARD`,
+ *  `AUTHOR`). `pwd` is a password there (`MYSQL_PWD`), and `PGPASS` is one word. */
+const SECRET_VARIABLE_WORD = new RegExp(
+  [
+    '^(?:pat|pwd)\\d*$',
+    'pass\\d*$',
+    'token(?!izer)',
+    'secret|password|passwd|passphrase|credential',
+    'key(?!board|chain|cloak|frame|map|note|pad|patch|ring|stone|word)',
+    'auth(?!or(?!i[sz]))',
+    'sig(?:v?\\d|code|hash|key|value)',
+  ].join('|'),
+);
 
 /** A name's words, lower-cased: split at `_`, `-` and `.`, and again at a camelCase hump
  *  (`passWord` is one word, `apiKey` two). */

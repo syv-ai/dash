@@ -58,7 +58,7 @@ const bytes = new Map<number, number>([
 ]);
 
 function input(over: Partial<MemoryRecordInput> = {}): MemoryRecordInput {
-  const facts = { listed: background(200), dashPid: 100 };
+  const facts = { listed: background(200) };
   return {
     ownership: processOwnership(over.rows ?? rows, facts),
     now: 10_000_000,
@@ -120,7 +120,7 @@ describe('buildMemoryRecord', () => {
   });
 
   it("leaves the supervisor and other sessions out of a task's figure and of main's children", () => {
-    const facts = { listed: RESTART_SESSIONS, dashPid: 100 };
+    const facts = { listed: RESTART_SESSIONS };
     const recordOf = (tree: typeof restartTree) =>
       buildMemoryRecord(
         input({
