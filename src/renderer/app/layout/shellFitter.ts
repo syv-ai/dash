@@ -145,7 +145,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
       if (resized) keep({ ...taken, [side]: true });
     },
     /** A sidebar opened, or the person toggled it: no longer the width's to
-     *  give back. One the library opens between a resize and its fit is the fit's. */
+     *  give back. One the library opens between a resize and its fit is the
+     *  fit's. */
     release(side: Side) {
       if (resized) return;
       keep({ ...taken, [side]: false });

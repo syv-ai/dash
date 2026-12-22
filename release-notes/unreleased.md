@@ -28,3 +28,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Pull requests:** A PR badge whose checks went unread says they couldn't all be read, true whether some or none were.
 - **Tasks:** A question or MCP form open beside a permission prompt keeps its task waiting until you answer both.
 - **Tasks:** A working task no longer names the question you already answered.
+- **Sidebar:** Going to a project overview and back no longer opens or folds the app sidebar; only you move it. Nothing to do.
+- **Task sidebar:** Put on its rail by a narrow window, it comes back at its own width on a task reopened from the overview. Nothing to do.
+- **Sidebar:** A task that opens with its editor shown no longer folds the app sidebar or resets the task sidebar's widths. Nothing to do.

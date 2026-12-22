@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import type { GroupImperativeHandle, PanelImperativeHandle } from '@renderer/ui/primitives';
+import type {
+  GroupImperativeHandle,
+  PanelImperativeHandle,
+  PanelReport,
+} from '@renderer/ui/primitives';
 import { RAIL_PX } from '@renderer/ui/components';
 import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
@@ -101,6 +105,12 @@ export interface LayoutState {
   /** The view tabs' least width (px), once measured. */
   sidebarTabsPx: number | undefined;
   inspectorTabsPx: number | undefined;
+  /** The list column's share of the split (%) an expanded landing planned,
+   *  as wide as the narrow column was: a landing has no motion to carry it
+   *  (`SidebarMotion.listPct`). One-shot, as a motion's is: null once the
+   *  column has taken it or the person set another, the next plan runs, or
+   *  the task sidebar goes. */
+  landedListPct: number | null;
 }
 
 /** The app sidebar's least width: its view row's, once measured, never
@@ -131,6 +141,17 @@ interface Slot<T> {
 const groupWidthOf = (el: Element | null | undefined): number | undefined =>
   el?.closest('[data-slot="resizable-panel-group"]')?.clientWidth;
 
+/** A panel's width (px) in its layout. Its `inPixels` is its element's
+ *  width, which lags the layout until the next render: mid-ease, and as a
+ *  set of panels mounts, when it still shows the layout the library restored. */
+const laidOutPx = (panel: PanelImperativeHandle, groupPx: number): number =>
+  (panel.getSize().asPercentage / 100) * groupPx;
+
+/** Who asked for a narrow ⇄ expanded plan: the person's own move, a switch
+ *  between tasks, or the task sidebar's mount (a task opened from the
+ *  project page). */
+type PlanFrom = 'person' | 'switch' | 'mount';
+
 const INITIAL: LayoutState = {
   expanded: false,
   motion: null,
@@ -140,6 +161,7 @@ const INITIAL: LayoutState = {
   taskSidebarAnimating: false,
   sidebarTabsPx: undefined,
   inspectorTabsPx: undefined,
+  landedListPct: null,
 };
 
 /** A layout: its store, its actions, the refs its panels fill in and the
@@ -175,6 +197,12 @@ export function createLayout() {
   let planOnMount = false;
   // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
+  // Whether the left sidebar was on its rail as the task sidebar was about
+  // to mount or unmount: read before React renders, as the panel library
+  // then lays the new set of panels out as that set last was, from a cache
+  // per set it gives no way to set or clear. Taken by the mount or unmount;
+  // null while no set change waits for a render.
+  let leftCollapsedBeforeSet: boolean | null = null;
 
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
@@ -201,14 +229,13 @@ export function createLayout() {
     },
   });
 
-  // The left sidebar's extent: the motion reads its panel's end layout in px
-  // from the shell's width (the panel's own px is mid-transition).
+  // The left sidebar's extent: its end layout, not its eased element.
   const measureLeft = (): PanelExtent | null => {
     const panel = sidebarPanel.current;
     const groupPx = groupWidthOf(sidebarBody.current);
     if (!panel || !groupPx) return null;
     return {
-      px: (panel.getSize().asPercentage / 100) * groupPx,
+      px: laidOutPx(panel, groupPx),
       collapsed: panel.isCollapsed(),
     };
   };
@@ -227,6 +254,9 @@ export function createLayout() {
       }),
   });
   const runMotion = (plan: MotionPlan) => motion.run(plan);
+  const releaseLandedList = () => {
+    if (get().landedListPct !== null) set({ landedListPct: null });
+  };
   const inspectorGroupPx = () => groupWidthOf(inspectorBody.current) ?? window.innerWidth;
   // Cancelled on teardown, so a clear can't land on the next init's store.
   const pendingClears = new Set<() => void>();
@@ -312,7 +342,7 @@ export function createLayout() {
   // render (the editor never shows for a frame before it clears), and going
   // narrow measures the split's list while it is still there.
   //
-  // A task switch, or a task arriving from the project page (`lands`), lands
+  // A task switch, or a task arriving from the project page (a mount), lands
   // at once: switching is frequent, and an ease per switch is a lot of
   // movement and a relayout of the terminal and editor on every frame. No
   // hold, and going narrow measures no list (it would be the outgoing
@@ -320,11 +350,17 @@ export function createLayout() {
   // left sidebar: it is the app's, not the task's, so it looks the same
   // whichever task is open; only the user's own expand lends it and their
   // own narrowing gives it back.
-  const planExpanded = (expanded: boolean, lands = false) => {
+  //
+  // At a mount the panel holds the layout the library restored for the new
+  // set of panels, not one being left: the plan keeps none of it.
+  const planExpanded = (expanded: boolean, from: PlanFrom) => {
+    const lands = from !== 'person';
+    const mounted = from === 'mount';
     // A plan dropped before its move leaves the panel at the width of the
     // layout it was leaving, which is this plan's own: not the one to keep.
     const unmoved = cancelExpandPlan();
     cancelExpandPlan = () => false;
+    releaseLandedList();
     const panel = inspector;
     const left = sidebarPanel.current;
     // No task: its sidebar unmounts with this render; nothing to plan on it.
@@ -346,7 +382,7 @@ export function createLayout() {
     const freedPct = collapseLeft
       ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100
       : lentPct;
-    if (!collapsed && !unmoved) {
+    if (!collapsed && !unmoved && !mounted) {
       // The expanded width is kept without the room the left sidebar lent it.
       saveInspectorWidth(
         expanded ? 'narrow' : 'expanded',
@@ -385,8 +421,9 @@ export function createLayout() {
     let listPct: number | undefined;
     if (width !== null && expanded) {
       // The narrow column's width, which the split's list keeps.
-      const listPx = collapsed ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
-      const leftAfterPx = collapseLeft ? RAIL_PX : left.getSize().inPixels;
+      const listPx =
+        collapsed || mounted ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
+      const leftAfterPx = collapseLeft ? RAIL_PX : laidOutPx(left, groupPx);
       const plan = planExpand({
         groupPx,
         listPx,
@@ -454,6 +491,7 @@ export function createLayout() {
       if (restoreLeft) left.expand();
     };
     if (lands) {
+      if (expanded && listPct !== undefined) set({ landedListPct: listPct });
       motion.land({ move, done: settleClose });
       return;
     }
@@ -503,12 +541,31 @@ export function createLayout() {
     // No task sidebar yet: one mounts with this render if a task is active,
     // and plans then (`inspectorPanel`).
     planOnMount = !inspector && !!taskId;
-    planExpanded(expanded, switched);
+    planExpanded(expanded, switched ? 'switch' : 'person');
+  };
+
+  /**
+   * The left sidebar across the task sidebar's mount or unmount: as it was.
+   * Navigation never moves it (it is the app's); only the person's own acts
+   * do, and the library's saved layout for the new set is neither. Its own
+   * collapse and expand reactions never see the library's layout: the library
+   * reports a panel's resize only from its ResizeObserver, in the frame's
+   * rendering step; it lays the set out in the group's layout effect and
+   * this runs in a microtask of the same task, so they see only the final
+   * width.
+   */
+  const keepLeftAcrossSet = (collapsed: boolean) => {
+    const left = sidebarPanel.current;
+    if (!left || left.isCollapsed() === collapsed) return;
+    if (collapsed) left.collapse();
+    else left.expand();
   };
 
   const actions = {
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
+    /** The list column took the landing's share, or the person set another. */
+    releaseLandedList,
 
     /**
      * ⌘B and the left sidebar's own toggle, through the planned motion:
@@ -672,15 +729,17 @@ export function createLayout() {
     },
     /** The panel comes back at the width it collapsed from, unless it went
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
-     *  quit with the editor shown). */
-    inspectorExpanded() {
-      fitter.release('inspector');
+     *  quit with the editor shown). A mount's report is how the panel landed
+     *  (a plan's width, or the width's to give back), not a show: it came
+     *  from no collapse, and the person opened nothing. */
+    inspectorExpanded({ mount }: PanelReport) {
+      if (!mount) fitter.release('inspector');
       useSettings.getState().setTaskSidebarCollapsed(false);
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
       if (!panel) return;
       const width = widthOnShow({
-        expandedAtCollapse,
+        expandedAtCollapse: mount ? get().expanded : expandedAtCollapse,
         expanded: get().expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
@@ -706,21 +765,29 @@ export function createLayout() {
      * stops. A change of `expanded` that came before the panel mounted is
      * planned once it has, before the paint: a microtask later, as the
      * library hands the ref a stub (no size, never collapsed) whose methods
-     * go live in a later layout effect of the same commit.
+     * go live in a later layout effect of the same commit. The left sidebar
+     * is put back as it was in a microtask queued before that one: the
+     * library lays the new set out in the same commit, and the plan reads
+     * the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
+      const leftCollapsed = leftCollapsedBeforeSet;
+      leftCollapsedBeforeSet = null;
+      if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
+      // A taken task sidebar that mounts open is the fit's to give back.
       if (handle) fitter.schedule();
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;
         motion.stop();
+        releaseLandedList();
         return;
       }
       if (!planOnMount) return;
       planOnMount = false;
       queueMicrotask(() => {
-        if (inspector === handle) planExpanded(get().expanded, true);
+        if (inspector === handle) planExpanded(get().expanded, 'mount');
       });
     },
   };
@@ -775,6 +842,29 @@ export function createLayout() {
         onSelect(anyOf(useProjects, useEditors), selectShown, shownChanged, {
           equals: shallowEqual,
         }),
+      );
+      // `AppShell` mounts the task sidebar on exactly this condition (`shown`).
+      // Flipped back before React rendered the first flip, the set doesn't
+      // change: a note kept would be applied, stale, at a later one. A flip
+      // with the same selection is its task's list arriving. At launch, the
+      // case this is for, the shell renders before main hands over the tasks
+      // of the task it restores: the library's layout for the set is the
+      // person's own, and the one shown till then was none of theirs. (A task
+      // selected before its project's list loads lands the same way, and its
+      // set keeps the library's layout too.)
+      add(
+        onSelect(
+          useProjects,
+          (s) => ({ shown: selectActiveTask(s) !== null, taskId: s.activeTaskId }),
+          (next, prev) => {
+            if (next.shown === prev?.shown || next.taskId === prev?.taskId) return;
+            leftCollapsedBeforeSet =
+              leftCollapsedBeforeSet === null
+                ? (sidebarPanel.current?.isCollapsed() ?? null)
+                : null;
+          },
+          { equals: shallowEqual },
+        ),
       );
       add(
         onSelect(

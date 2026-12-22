@@ -14,16 +14,20 @@ const GESTURE_LAPSE_MS = 300;
  */
 export function useListColumnWidth({
   split,
-  motionPct,
+  plannedPct,
   mode,
   panelRef,
+  onPlannedWidthOver,
 }: {
   /** The list column is mounted beside the editor. */
   split: boolean;
-  /** Mid-motion, the width the layout store planned (`SidebarMotion.listPct`). */
-  motionPct: number | undefined;
+  /** The width the layout store planned, mid-motion or after a landing. */
+  plannedPct: number | undefined;
   mode: ListMode;
   panelRef: RefObject<PanelImperativeHandle | null>;
+  /** The planned width is over: the column has taken it (the split keeps it
+   *  while split), or the user set another. */
+  onPlannedWidthOver?: () => void;
 }) {
   const dragged = useRef(false);
   // A press that moved nothing makes no change to claim, so the claim lapses
@@ -46,10 +50,15 @@ export function useListColumnWidth({
   // where it was, so it doesn't move. Kept while split (`splitAt`): the library
   // re-sizes a panel whose default changes, so the motion's end must not hand
   // it another. The motion's width arrives with the render that splits and wins.
-  const motionPctRef = useRef(motionPct);
-  motionPctRef.current = motionPct;
+  const plannedPctRef = useRef(plannedPct);
+  plannedPctRef.current = plannedPct;
+  // Read in the column's frame, not a dependency of its callback: a caller's
+  // inline function would hand React a new ref each render, and each would
+  // resize the column again, over a drag in progress.
+  const plannedOverRef = useRef(onPlannedWidthOver);
+  plannedOverRef.current = onPlannedWidthOver;
   const [splitAt, setSplitAt] = useState<number | null>(null);
-  const width = motionPct ?? splitAt ?? loadListWidth(mode);
+  const width = plannedPct ?? splitAt ?? loadListWidth(mode);
   if (!split && splitAt !== null) setSplitAt(null);
   if (split && splitAt !== width) setSplitAt(width);
 
@@ -65,8 +74,10 @@ export function useListColumnWidth({
       dragged.current = false;
       frame.current = requestAnimationFrame(() => {
         const panel = panelRef.current;
-        const pct = motionPctRef.current ?? loadListWidth(mode);
+        const planned = plannedPctRef.current;
+        const pct = planned ?? loadListWidth(mode);
         if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
+        if (planned !== undefined) plannedOverRef.current?.();
       });
     },
     [mode, panelRef],
@@ -85,6 +96,7 @@ export function useListColumnWidth({
       if (!dragged.current || layout.list === undefined || !panel) return;
       dragged.current = false;
       saveListWidth(mode, panel);
+      onPlannedWidthOver?.();
     },
     /** Back to the mode's default, kept as the user's choice. */
     reset: () => {

@@ -92,13 +92,20 @@ function PanelGroupBase({ className, ...props }: GroupProps) {
   );
 }
 
+/** A panel's collapse or expand report. `mount`: the first ResizeObserver
+ *  report since the panel mounted, which says how it landed, not that
+ *  anything moved it. */
+export interface PanelReport {
+  mount: boolean;
+}
+
 interface ResizablePanelProps extends Omit<PanelProps, 'elementRef'> {
   /** Ease size changes (collapse, expand, imperative resize) while true. */
   animate?: boolean;
   /** Called when the panel becomes collapsed, including on mount. */
-  onCollapse?: () => void;
+  onCollapse?: (report: PanelReport) => void;
   /** Called when the panel stops being collapsed, including on mount. */
-  onExpand?: () => void;
+  onExpand?: (report: PanelReport) => void;
 }
 
 export function ResizablePanel({
@@ -126,9 +133,10 @@ export function ResizablePanel({
     if (!handle.current) return;
     const collapsed = handle.current.isCollapsed();
     if (collapsed === wasCollapsed.current) return;
+    const report = { mount: wasCollapsed.current === null };
     wasCollapsed.current = collapsed;
-    if (collapsed) onCollapse?.();
-    else onExpand?.();
+    if (collapsed) onCollapse?.(report);
+    else onExpand?.(report);
   };
 
   return (
