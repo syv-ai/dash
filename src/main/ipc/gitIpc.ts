@@ -90,15 +90,7 @@ export function registerGitIpc(): void {
     'git:push': (_event, cwd) => pushBranch(cwd),
     'git:remoteBranchExists': (_event, args) => remoteBranchExists(args.cwd, args.branch),
     'git:currentBranch': (_event, cwd) => getCurrentBranch(cwd),
-    'git:listBranches': async (_event, cwd) => {
-      try {
-        return await fetchAndListBranches(cwd);
-      } catch (error) {
-        // git's own first line says more than the wrapped exec error.
-        const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
-        throw stderr ? new Error(stderr) : error;
-      }
-    },
+    'git:listBranches': (_event, cwd) => fetchAndListBranches(cwd),
     'git:listKnownBranches': async (_event, cwd) => {
       const defaultBranch = await projectDefaultBranch(cwd);
       const branches = await listKnownBranches(cwd, defaultBranch?.ref);

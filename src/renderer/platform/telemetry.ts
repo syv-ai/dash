@@ -31,7 +31,8 @@ export function reportError(
         source,
         name: err.name,
         message: err.message,
-        stack: err.stack,
+        // Main withholds a failed call's message, which the stack would repeat.
+        stack: err.stack?.replace(err.message, ''),
         code: err.name === 'IpcFailure' && typeof err.code === 'string' ? err.code : undefined,
         module,
       })

@@ -23,9 +23,9 @@ export class IpcError extends Error {
 }
 
 /**
- * A command that ran and failed, its message the program's own words. They can
- * name the person's branches, repositories and files, so telemetry sends none
- * of them and knows this error by its `name`.
+ * A command that ran and failed, its message the program's own words, or
+ * Dash's for them. Either can name the person's branches, repositories and
+ * files, so telemetry sends none of it and knows this error by its `name`.
  */
 export class CommandError extends Error {
   constructor(message: string) {
