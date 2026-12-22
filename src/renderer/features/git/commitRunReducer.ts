@@ -1,4 +1,5 @@
 import type { CommitStreamEvent, HookStatus } from '@shared/git';
+import { plural } from '@renderer/lib';
 
 export interface HookRecord {
   name: string;
@@ -10,12 +11,20 @@ export interface HookRecord {
   diagnostic: string;
 }
 
+interface FailedRun {
+  status: 'failed';
+  hooks: HookRecord[];
+  raw: string;
+  /** What ended git, when something other than Dash stopped it. */
+  signal: string | null;
+}
+
 export type CommitRunState =
   | { status: 'idle' }
   | { status: 'running'; requestId: string; hooks: HookRecord[]; raw: string }
   | { status: 'cancelled'; hooks: HookRecord[]; raw: string }
   | { status: 'success' }
-  | { status: 'failed'; hooks: HookRecord[]; raw: string };
+  | FailedRun;
 
 export function initialRunningState(requestId: string): CommitRunState {
   return { status: 'running', requestId, hooks: [], raw: '' };
@@ -59,7 +68,29 @@ export function commitRunReducer(state: CommitRunState, event: CommitStreamEvent
       }
       const failed = state.hooks.some((h) => h.status === 'Failed');
       if (event.exitCode === 0 && !failed) return { status: 'success' };
-      return { status: 'failed', hooks: state.hooks, raw: state.raw };
+      return { status: 'failed', hooks: state.hooks, raw: state.raw, signal: event.signal };
     }
   }
+}
+
+const failedHooks = (run: FailedRun) => run.hooks.filter((h) => h.status === 'Failed');
+
+/** What a failed run is called. */
+export function failedRunTitle(run: FailedRun): string {
+  if (run.signal) return 'Commit stopped';
+  const failed = failedHooks(run).length;
+  return failed === 0 ? 'Commit failed' : `${plural(failed, 'hook')} need fixes`;
+}
+
+/** What to do about a failed run; `autoFixCount` is how many files a hook rewrote. */
+export function failedRunHint(run: FailedRun, autoFixCount: number): string {
+  // A git stopped in its post-commit hook had committed already.
+  if (run.signal) {
+    return `Git was stopped (${run.signal}). If your changes are still staged, commit again.`;
+  }
+  if (autoFixCount === 0) return 'Fix the reported errors, then commit again.';
+  const needsManual = failedHooks(run).some((h) => !h.modifiedFiles && h.diagnostic.length > 0);
+  return needsManual
+    ? `${autoFixCount} files auto-fixed · some failures need manual fixes too`
+    : `${autoFixCount} files were auto-fixed and unstaged.`;
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, ArrowLeft, RotateCw, Minus, Loader2 } from 'lucide-react';
-import { cn, plural } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 import {
   Button,
   Collapsible,
@@ -10,7 +10,12 @@ import {
 } from '@renderer/ui/primitives';
 import { ListRow } from '@renderer/ui/components';
 import type { HookStatus } from '@shared/git';
-import type { CommitRunState, HookRecord } from './commitRunReducer';
+import {
+  failedRunHint,
+  failedRunTitle,
+  type CommitRunState,
+  type HookRecord,
+} from './commitRunReducer';
 
 interface CommitRunViewProps {
   state: Exclude<CommitRunState, { status: 'idle' } | { status: 'success' }>;
@@ -34,13 +39,10 @@ export function CommitRunView({
   onBackToFiles,
   onStageFixesAndRetry,
 }: CommitRunViewProps) {
-  const failedHooks =
-    state.status !== 'cancelled' ? state.hooks.filter((h) => h.status === 'Failed') : [];
   const passed = state.hooks.filter((h) => h.status === 'Passed').length;
   const failed = state.hooks.filter((h) => h.status === 'Failed').length;
   const skipped = state.hooks.filter((h) => h.status === 'Skipped').length;
   const hasAutoFix = autoFixCount > 0;
-  const hasManual = failedHooks.some((h) => !h.modifiedFiles && (h.diagnostic ?? '').length > 0);
 
   return (
     <div className="flex h-full flex-col bg-well">
@@ -64,13 +66,7 @@ export function CommitRunView({
       </div>
       {state.status === 'failed' && (
         <Footer
-          hint={
-            hasAutoFix && hasManual
-              ? `${autoFixCount} files auto-fixed · some failures need manual fixes too`
-              : hasAutoFix
-                ? `${autoFixCount} files were auto-fixed and unstaged.`
-                : 'Fix the reported errors, then commit again.'
-          }
+          hint={failedRunHint(state, autoFixCount)}
           primary={
             hasAutoFix
               ? {
@@ -109,6 +105,7 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
     : isCancelled
       ? 'bg-ink-2/15 text-ink-2'
       : 'bg-select text-ink';
+  const title = state.status === 'failed' ? failedRunTitle(state) : 'Cancelled';
   const subtitle = isRunning
     ? `hook ${state.hooks.length} so far`
     : isCancelled
@@ -129,9 +126,7 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
         )}
       </span>
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-        <span className="type-heading">
-          {isRunning ? 'Running pre-commit' : isFailed ? titleForFailed(state) : 'Cancelled'}
-        </span>
+        <span className="type-heading">{isRunning ? 'Running pre-commit' : title}</span>
         <span className="type-caption">{subtitle}</span>
       </div>
       {isRunning && (
@@ -142,12 +137,6 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
       )}
     </div>
   );
-}
-
-function titleForFailed(state: Extract<CommitRunState, { status: 'failed' }>): string {
-  const failedHooks = state.hooks.filter((h) => h.status === 'Failed');
-  if (failedHooks.length === 0) return 'Commit failed';
-  return `${plural(failedHooks.length, 'hook')} need fixes`;
 }
 
 function HookItem({ hook }: { hook: HookRecord }) {

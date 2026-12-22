@@ -314,6 +314,21 @@ describe('error tracking', () => {
     expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
   });
 
+  it.each([
+    ['the cap', 'x'.repeat(1_980)],
+    ['text that scrubs to far less', `/repos/${'long-folder/'.repeat(8)}x `.repeat(152)],
+  ])('scrubs a name past %s before it caps the message', (_at, before) => {
+    const value = `${before} branch 'secret-plan-for-acme' is gone ${'y'.repeat(5_000)}`;
+    const event = scrubExceptionEvent({
+      event: '$exception',
+      distinctId: 'x',
+      properties: { value },
+    });
+    const sent = event!.properties!.value as string;
+    expect(sent).not.toContain('secret');
+    expect(sent.length).toBeLessThanOrEqual(2_000);
+  });
+
   describe("through posthog-node's own parsing", () => {
     /** The `$exception` event `error` becomes, caught in `before_send` and dropped there. */
     async function event(error: Error) {

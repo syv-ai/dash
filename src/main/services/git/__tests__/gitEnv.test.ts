@@ -30,11 +30,20 @@ afterEach(() => vi.unstubAllEnvs());
 afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
 
 describe("Dash's own git", () => {
-  it("speaks English and keeps the person's character type", async () => {
-    const locale = (await runGit(repo, ['locale'], 5000)).replace(/"/g, '');
-    expect(locale).toMatch(/^LC_MESSAGES=C$/m);
-    expect(locale).toMatch(/^LC_CTYPE=da_DK\.UTF-8$/m);
-    expect(locale).toMatch(/^LANGUAGE=$/m);
+  it("speaks English and keeps the rest of the person's locale", async () => {
+    // Outranked by LC_ALL, so it must not come back as LC_ALL goes.
+    vi.stubEnv('LC_COLLATE', 'C');
+    const inTerminal = execFileSync('git', ['locale'], { cwd: repo, encoding: 'utf8' });
+    const inDash = await runGit(repo, ['locale'], 5000);
+    const categories = (out: string) =>
+      out
+        .replace(/"/g, '')
+        .split('\n')
+        .filter((line) => /^LC_(?!ALL|MESSAGES)/.test(line));
+    expect(categories(inDash)).toContain('LC_COLLATE=da_DK.UTF-8');
+    expect(categories(inDash)).toEqual(categories(inTerminal));
+    expect(inDash).toMatch(/^LC_MESSAGES="?C"?$/m);
+    expect(inDash).toMatch(/^LANGUAGE=$/m);
   });
 
   it('speaks English on a commit too', async () => {
