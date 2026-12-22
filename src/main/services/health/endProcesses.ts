@@ -57,7 +57,7 @@ export interface Ending {
   /** What the task had started that is no target, from before. */
   known?: readonly ProcRow[];
   sessionPid: number;
-  ownershipOf(rows: readonly ProcRow[]): ProcessOwnership;
+  ownershipOf: (rows: readonly ProcRow[]) => ProcessOwnership;
 }
 
 /** SIGTERM, then SIGKILL to those still there after the grace and to what is under them by then.

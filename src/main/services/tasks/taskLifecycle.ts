@@ -117,11 +117,11 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
  *  running, `claude rm` one that ignores SIGTERM. */
 interface LeftRunning {
   /** Notes what the session has started. While it runs: after, nothing ties that to it. */
-  read(): Promise<void>;
+  read: () => Promise<void>;
   /** `claude stop` failed, so the session may still run, and what it started stays. */
-  sessionGoesOn(err: unknown): void;
+  sessionGoesOn: (err: unknown) => void;
   /** Ends what was noted, once the session is gone. */
-  end(): Promise<void>;
+  end: () => Promise<void>;
 }
 
 /** Follows what the task's session leaves running, and tells the person when some of it may still
@@ -138,7 +138,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
   let started: StartedProcesses | null = null;
   let isUnread = false;
   return {
-    async read() {
+    read: async () => {
       try {
         started = await systemHealthService.sessionProcesses(taskId, started);
         isUnread = false;
@@ -147,7 +147,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
         isUnread = true;
       }
     },
-    sessionGoesOn(err) {
+    sessionGoesOn: (err) => {
       console.warn(`[taskLifecycle] ${why}: could not stop ${taskId}'s session:`, err);
       const mayRun = supervisorService.mayRun(databaseService.getTask(taskId)?.jobId);
       if (started || isUnread || mayRun) {
@@ -156,7 +156,7 @@ function leftRunningOf(taskId: string, why: string): LeftRunning {
       started = null;
       isUnread = false;
     },
-    async end() {
+    end: async () => {
       const said: string[] = [];
       if (isUnread) {
         said.push(
