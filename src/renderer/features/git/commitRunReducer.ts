@@ -82,9 +82,17 @@ export function failedRunTitle(run: FailedRun): string {
   return failed === 0 ? 'Commit failed' : `${plural(failed, 'hook')} need fixes`;
 }
 
+/**
+ * How many files a hook rewrote that the person can stage and commit again in
+ * one go: none after a git that was stopped, as one stopped in its post-commit
+ * hook had committed already, and a retry would commit what was left out.
+ */
+export function retryableFixes(run: FailedRun, autoFixCount: number): number {
+  return run.signal ? 0 : autoFixCount;
+}
+
 /** What to do about a failed run; `autoFixCount` is how many files a hook rewrote. */
 export function failedRunHint(run: FailedRun, autoFixCount: number): string {
-  // A git stopped in its post-commit hook had committed already.
   if (run.signal) {
     return `Git was stopped (${run.signal}). If your changes are still staged, commit again.`;
   }

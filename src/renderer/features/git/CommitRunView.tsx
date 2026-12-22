@@ -13,6 +13,7 @@ import type { HookStatus } from '@shared/git';
 import {
   failedRunHint,
   failedRunTitle,
+  retryableFixes,
   type CommitRunState,
   type HookRecord,
 } from './commitRunReducer';
@@ -42,7 +43,7 @@ export function CommitRunView({
   const passed = state.hooks.filter((h) => h.status === 'Passed').length;
   const failed = state.hooks.filter((h) => h.status === 'Failed').length;
   const skipped = state.hooks.filter((h) => h.status === 'Skipped').length;
-  const hasAutoFix = autoFixCount > 0;
+  const fixes = state.status === 'failed' ? retryableFixes(state, autoFixCount) : 0;
 
   return (
     <div className="flex h-full flex-col bg-well">
@@ -68,9 +69,9 @@ export function CommitRunView({
         <Footer
           hint={failedRunHint(state, autoFixCount)}
           primary={
-            hasAutoFix
+            fixes > 0
               ? {
-                  label: `Stage ${autoFixCount} fixes & retry`,
+                  label: `Stage ${fixes} fixes & retry`,
                   icon: <RotateCw size={11} strokeWidth={2.5} />,
                   onClick: onStageFixesAndRetry,
                 }
