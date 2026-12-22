@@ -4,6 +4,13 @@ const HEADER =
   "# Written by Dash: Settings → Performance's command priority, read by each command.\n";
 
 /**
+ * How often a command may start its shell again: once does it, and a session
+ * started from another's command adds one. Were `taskpolicy` ever to fork
+ * rather than exec, the pid would never match and nothing else would stop it.
+ */
+const MAX_RELAUNCHES = 8;
+
+/**
  * The file every Bash command of a task's session sources, for zsh and bash on
  * macOS. `nice` changes nothing there, and `taskpolicy` sets a QoS clamp only
  * on a program it launches, so a low command starts its own shell again under
@@ -16,12 +23,12 @@ const HEADER =
  */
 export function commandPriorityScript(priority: CommandPriority): string {
   if (priority === 'normal') return HEADER;
-  return `${HEADER}if [ "\${DASH_CLAMPED-}" != "$$" ] && [ -x /usr/sbin/taskpolicy ]; then
+  return `${HEADER}if [ "\${DASH_CLAMPED-}" != "$$" ] && [ "\${DASH_CLAMP_DEPTH:-0}" -lt ${MAX_RELAUNCHES} ] && [ -x /usr/sbin/taskpolicy ]; then
   if [ -n "\${ZSH_EXECUTION_STRING-}" ] && [ -x "\${ZSH_ARGZERO-}" ]; then
-    export DASH_CLAMPED=$$
+    export DASH_CLAMPED=$$ DASH_CLAMP_DEPTH=$((\${DASH_CLAMP_DEPTH:-0} + 1))
     exec /usr/sbin/taskpolicy -c utility "$ZSH_ARGZERO" $([[ -o login ]] && echo -l) -c "$ZSH_EXECUTION_STRING"
   elif [ -n "\${BASH_EXECUTION_STRING-}" ] && [ -x "\${BASH-}" ]; then
-    export DASH_CLAMPED=$$
+    export DASH_CLAMPED=$$ DASH_CLAMP_DEPTH=$((\${DASH_CLAMP_DEPTH:-0} + 1))
     exec /usr/sbin/taskpolicy -c utility "$BASH" $(shopt -q login_shell && echo -l) -c "$BASH_EXECUTION_STRING"
   fi
 fi

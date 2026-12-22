@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { shellQuote } from '@shared/shellQuote';
 
 vi.mock('electron', () => ({ app: {} }));
 
@@ -97,7 +98,14 @@ describe.runIf(platform.value === 'darwin').each([
       cwd: dir,
       encoding: 'utf8',
       // The person's own startup files stay out of it.
-      env: { ...process.env, HOME: dir, ZDOTDIR: dir, BASH_ENV: undefined, DASH_CLAMPED: marker },
+      env: {
+        ...process.env,
+        HOME: dir,
+        ZDOTDIR: dir,
+        BASH_ENV: undefined,
+        DASH_CLAMPED: marker,
+        DASH_CLAMP_DEPTH: undefined,
+      },
       input: 'from stdin\n',
       timeout: 10_000,
     });
@@ -126,6 +134,25 @@ describe.runIf(platform.value === 'darwin').each([
   it("is clamped with another shell's marker in its env", () => {
     service.set('low');
     expect(run(CLAMPED, { marker: '1' }).stdout).toBe('clamped\n');
+  });
+
+  it('is clamped again in a session started from its own command', () => {
+    service.set('low');
+    const nested = `${shell} -c '. ./env.sh; ${CLAMPED}; echo "$DASH_CLAMP_DEPTH"'`;
+    // `true` last: zsh execs its last command, which would keep the pid.
+    expect(run(`${CLAMPED}; ${nested}; true`).stdout).toBe('clamped\nclamped\n2\n');
+  });
+
+  it('still runs once, and ends, with a taskpolicy that forks', () => {
+    service.set('low');
+    const fake = path.join(dir, 'taskpolicy');
+    // Not its last command, so the shell can't exec it: a new pid each time.
+    fs.writeFileSync(fake, '#!/bin/sh\necho x >> launches\nshift 2\n"$@"\nexit $?\n', {
+      mode: 0o755,
+    });
+    fs.writeFileSync(file, written().replace(/\/usr\/sbin\/taskpolicy/g, shellQuote(fake)));
+    expect(run('echo ran; (exit 7)')).toEqual({ stdout: 'ran\n', stderr: '', status: 7 });
+    expect(fs.readFileSync(path.join(dir, 'launches'), 'utf8')).toBe('x\n'.repeat(8));
   });
 
   it("keeps a login shell's profile functions", () => {
