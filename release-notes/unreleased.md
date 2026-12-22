@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Git:** A failed git action says why in git's own words, without the command line. Nothing to do.
+- **History:** A failed search no longer says "0 commits", and an error keeps its line breaks. Nothing to do.

@@ -28,7 +28,8 @@ function WarnMark({ className }: { /** Layout only. */ className?: string }) {
   );
 }
 
-/** Words after their mark, the mark held to the first line's height. */
+/** Words after their mark, the mark held to the first line's height. A message
+ *  from a tool keeps its line breaks: git says a cause and its error on lines of their own. */
 function MarkedText({
   mark,
   children,
@@ -41,7 +42,7 @@ function MarkedText({
   return (
     <span className={cn('flex min-w-0 items-start gap-1.5', className)}>
       <span className="flex h-lh shrink-0 items-center">{mark}</span>
-      <span className="min-w-0 break-words">{children}</span>
+      <span className="min-w-0 break-words whitespace-pre-line">{children}</span>
     </span>
   );
 }
@@ -127,7 +128,7 @@ export function Notice({
       {...props}
     >
       {mark && <span className={cn('flex h-4 shrink-0 items-center', ICON[key])}>{mark}</span>}
-      <span className="min-w-0 flex-1">{children}</span>
+      <span className="min-w-0 flex-1 whitespace-pre-line">{children}</span>
     </p>
   );
 }
