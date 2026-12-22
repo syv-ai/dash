@@ -10,7 +10,7 @@ export function cpuBudget(cores: number, workingTasks: number): number {
   return Math.min(cores, Math.max(MIN_BUDGET, share));
 }
 
-/** The file every command of a task's session sources. */
+/** The file every Bash command of a task's session sources. */
 export function cpuBudgetScript(budget: number): string {
   return `# Written by Dash: this task's share of the cores, rewritten as tasks start and stop working.
 export DASH_CPU_BUDGET=${budget}

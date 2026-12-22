@@ -4,12 +4,13 @@
 // dispatched to the Claude Code stub, which answers with a job of its own
 // (scripts/instance/fixture.mjs), and its terminal attached to that job, idle.
 // With the run's own fixture (`plan`, --fresh), `dashctl tasks create` makes a
-// second one through the control API. Both are deleted again, worktree, branch
+// second one through the control API, and the file those sessions' commands
+// source for DASH_CPU_BUDGET holds one. Both are deleted again, worktree, branch
 // and job, and the task selected before is selected again. cdp.mjs calls this
 // in the app.
 
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { withoutCaller } from '../instance/fixture.mjs';
@@ -197,6 +198,13 @@ export async function newTaskChecks(ctx, plan) {
     }
 
     if (tools) {
+      const budgetFile = join(plan.userData, 'session-env', 'cpu-budget.sh');
+      const budget = existsSync(budgetFile) ? readFileSync(budgetFile, 'utf8') : 'no file';
+      check(
+        /^export DASH_CPU_BUDGET=[1-9]\d*$/m.test(budget),
+        `new task: Dash wrote the CPU budget a session's commands read (${JSON.stringify(budget)})`,
+      );
+
       await inPage(() => window.__dashSmoke.useSettings.getState().setOrchestratorAccess(true));
       // Main writes the orchestrator token as the setting reaches it.
       const tokenFile = join(plan.userData, 'control', 'orchestrator-token');

@@ -13,5 +13,5 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
-- **Tasks:** Each task's commands see `DASH_CPU_BUDGET`, its share of the cores; cap test workers with it.
+- **Tasks:** Each task's Bash commands see `DASH_CPU_BUDGET`, its share of the cores; cap test workers with it.
   - In `vitest.config.ts`: `maxWorkers: Number(process.env.DASH_CPU_BUDGET) || undefined`.

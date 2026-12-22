@@ -9,6 +9,7 @@ import type { ActivityInfo, ActivityState } from '@shared/activity';
 vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }));
 
 import type { ActivityEventMap } from '../ActivityMonitor';
+import { cpuBudgetScript } from '../cpuBudget';
 import { CpuBudgetService } from '../CpuBudgetService';
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
@@ -16,6 +17,7 @@ const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 let dir: string;
 let file: string;
 let events: EventEmitter<ActivityEventMap>;
+let supervisor: EventEmitter;
 let activity: Record<string, ActivityInfo>;
 let service: CpuBudgetService;
 
@@ -24,9 +26,11 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash's budget-"));
   file = path.join(dir, 'session-env', 'cpu-budget.sh');
   events = new EventEmitter();
+  supervisor = new EventEmitter();
   activity = {};
   service = new CpuBudgetService({
     events,
+    listings: supervisor,
     activity: () => activity,
     cores: () => 12,
     file: () => file,
@@ -45,6 +49,19 @@ function become(...states: ActivityState[]): void {
   events.emit('change', activity);
 }
 
+/** The supervisor's listing: each job's state is applied, then it says so. */
+function listed(...states: ActivityState[]): void {
+  become(...states);
+  supervisor.emit('sessions', []);
+}
+
+/** Dash up and past its first listing, with nothing working. */
+function boot(): void {
+  service.start();
+  listed();
+  written();
+}
+
 const settle = () => vi.advanceTimersByTime(1000);
 
 /** The budget written since the last call, or null when nothing was. */
@@ -56,15 +73,28 @@ function written(): string | null {
 }
 
 describe('CpuBudgetService', () => {
-  it('writes the budget at start, before any change', () => {
-    activity = { a: { state: 'busy' }, b: { state: 'busy' } };
+  it('writes every core at its first start, before any listing', () => {
     service.start();
-    expect(written()).toBe('6');
+    expect(written()).toBe('12');
+  });
+
+  it("keeps the last run's budget until the first listing says who works", () => {
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, cpuBudgetScript(2));
+    service.start();
+    // A pane opens before the listing: an idle row, and a change.
+    become('idle');
+    settle();
+    expect(written()).toBe('2');
+    listed('busy', 'busy', 'busy', 'busy', 'busy', 'busy');
+    expect(written()).toBe('2');
+    become('busy', 'busy', 'busy', 'busy');
+    settle();
+    expect(written()).toBe('3');
   });
 
   it('follows the working tasks, and counts only those', () => {
-    service.start();
-    expect(written()).toBe('12');
+    boot();
     become('busy', 'busy', 'busy', 'idle', 'waiting', 'stopped', 'error');
     settle();
     expect(written()).toBe('4');
@@ -73,9 +103,17 @@ describe('CpuBudgetService', () => {
     expect(written()).toBe('12');
   });
 
+  it('writes a second after the first change, however many follow', () => {
+    boot();
+    become('busy', 'busy');
+    vi.advanceTimersByTime(999);
+    become('busy', 'busy', 'busy');
+    vi.advanceTimersByTime(1);
+    expect(written()).toBe('4');
+  });
+
   it('writes a burst of changes once, as it ended', () => {
-    service.start();
-    written();
+    boot();
     become('busy', 'busy');
     become('busy', 'busy', 'busy');
     vi.advanceTimersByTime(999);
@@ -88,16 +126,20 @@ describe('CpuBudgetService', () => {
   });
 
   it('writes nothing when the count changes and the budget does not', () => {
-    service.start();
-    written();
+    boot();
     become('busy');
     settle();
     expect(written()).toBeNull();
   });
 
-  it('writes nothing after dispose, a pending change included', () => {
+  it('writes nothing after dispose, a pending change or first listing included', () => {
     service.start();
     written();
+    service.dispose();
+    listed('busy', 'busy');
+    expect(written()).toBeNull();
+
+    boot();
     become('busy', 'busy');
     service.dispose();
     become('busy', 'busy', 'busy');
@@ -108,7 +150,7 @@ describe('CpuBudgetService', () => {
   it('does nothing on Windows', () => {
     Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
     service.start();
-    become('busy', 'busy');
+    listed('busy', 'busy');
     settle();
     expect(written()).toBeNull();
     expect(service.sessionStart()).toEqual([]);
@@ -131,6 +173,7 @@ describe('a command in a session with the hook', () => {
 
   it('sees the budget as it is now, not as it was when the session started', () => {
     service.start();
+    listed();
     const command = session();
     expect(command()).toBe('[12]');
     become('busy', 'busy');

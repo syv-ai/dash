@@ -126,7 +126,7 @@ describe('dashSkill', () => {
 
   it("names the task's share of the cores, to cap a heavy run with", () => {
     for (const scope of ['task', 'orchestrator'] as const) {
-      expect(dashSkill(null, scope)).toContain('--maxWorkers=$DASH_CPU_BUDGET');
+      expect(dashSkill(null, scope)).toContain('--maxWorkers=${DASH_CPU_BUDGET:-2}');
     }
   });
 
