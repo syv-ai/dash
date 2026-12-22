@@ -121,6 +121,7 @@ vi.mock('../taskSettings', () => ({
     return `/u/task-settings/${id}.json`;
   },
 }));
+vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
 
 const hook = { type: 'command' as const, command: 'export PATH' };
 

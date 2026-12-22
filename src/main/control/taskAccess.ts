@@ -1,5 +1,6 @@
 import { shellQuote } from '@shared/shellQuote';
 import { callerString, type Caller } from '@main/utils/callers';
+import { envFileHook } from '@main/utils/envFileHook';
 import { commandName } from './cli';
 import { initializedPaths, tokenFor } from './tokens';
 import type { SessionAccess } from './capabilities/appDeps';
@@ -13,9 +14,9 @@ import type { SessionAccess } from './capabilities/appDeps';
  *   still have that Dash's dashctl first on PATH; its script then reads this
  *   folder (DASH_CONTROL_DIR wins over the one it was written with), so it asks
  *   the Dash whose token the session holds.
- * - a SessionStart hook that appends dashctl's folder to `PATH` through
- *   `CLAUDE_ENV_FILE` (once per file, as it runs again on resume). The settings
- *   `env` block can't: its values are literal, so it could only replace `PATH`.
+ * - a SessionStart hook that appends dashctl's folder to `PATH` (envFileHook).
+ *   The settings `env` block can't: its values are literal, so it could only
+ *   replace `PATH`.
  * - allow rules for the read-only commands, as `dashctl …` and as `"<its path>" …`
  *   (the dash skill's form for a session whose PATH lacks it).
  */
@@ -43,12 +44,7 @@ export function dashSessionAccess(task: { id: string; dashAccess: boolean }): Se
     allow: ['dashctl', `"${paths.dashctl}"`].flatMap((cmd) =>
       readOnlyCapabilities.map((name) => `Bash(${cmd} ${commandName(name)}:*)`),
     ),
-    sessionStart: [
-      {
-        type: 'command',
-        command: `[ -n "$CLAUDE_ENV_FILE" ] && ! grep -qxF ${shellQuote(exportPath)} "$CLAUDE_ENV_FILE" 2>/dev/null && printf '%s\\n' ${shellQuote(exportPath)} >> "$CLAUDE_ENV_FILE"; exit 0`,
-      },
-    ],
+    sessionStart: [envFileHook(exportPath)],
     dashctl: paths.dashctl,
   };
 }

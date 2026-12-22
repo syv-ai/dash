@@ -20,6 +20,7 @@ import {
 import {
   activityEvents,
   activityMonitor,
+  cpuBudgetService,
   disposeSession,
   noteHookSession,
   ptyRegistry,
@@ -145,6 +146,9 @@ const booted = app.whenReady().then(async () => {
     sessionAccess: (task) => controlAccess?.sessionAccess(task) ?? null,
     taskListChanged: (projectId) => taskEvents.emitChanged(projectId),
   });
+
+  // Before any session starts: its commands read the file this writes.
+  cpuBudgetService.start();
 
   // Dash's orchestrator, before IPC answers for it. Not on the installed app's
   // data (--real-data): an installed Dash older than this build would list its
