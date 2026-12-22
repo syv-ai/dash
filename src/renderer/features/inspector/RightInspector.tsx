@@ -239,7 +239,12 @@ export function RightInspector({
   const include = useTaskSidebar((s) => s.include);
   // Expanded, the list column folds to the collapsed sidebar's rail, never to
   // nothing, so a click on it always brings the column back.
-  const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
+  const {
+    held: treeHeld,
+    railed: treeRailed,
+    onSettled: onTreeSettled,
+    ...treePanel
+  } = useTreePanel(RAIL_PX);
 
   const nav = useSidebarNavigation({
     task,
@@ -634,7 +639,10 @@ export function RightInspector({
             defaultLayout={
               split ? { main: 100 - listColumn.width, list: listColumn.width } : undefined
             }
-            onLayoutChanged={listColumn.onLayoutChanged}
+            onLayoutChanged={(layout, change) => {
+              listColumn.onLayoutChanged(layout);
+              onTreeSettled(change);
+            }}
           >
             {/* The editor's panel, at the sidebar's left: beside Claude's
                 terminal, so the list keeps its place at the window's edge as
@@ -689,8 +697,11 @@ export function RightInspector({
                 <ResizableHandle
                   onPointerDown={listColumn.gesture}
                   onKeyDown={listColumn.gesture}
-                  // Back to the mode's default, kept as the user's choice.
-                  onDoubleClick={listColumn.reset}
+                  // Back to the mode's default, open, kept as the user's choice.
+                  onDoubleClick={() => {
+                    listColumn.reset();
+                    useListFold.getState().setListFolded(false);
+                  }}
                 />
                 <ResizablePanel
                   id="list"

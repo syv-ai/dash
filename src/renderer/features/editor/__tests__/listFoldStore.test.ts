@@ -10,7 +10,7 @@ let storage: ReturnType<typeof installWindow>;
 
 beforeEach(() => {
   storage = installWindow(makeElectronApiMock());
-  useListFold.setState({ listFolded: false });
+  useListFold.setState({ listFolded: false, listRailed: false });
 });
 
 afterEach(() => resetWindow());
@@ -22,5 +22,11 @@ describe('the list column fold', () => {
     expect(useListFold.getState().listFolded).toBe(true);
     useListFold.getState().setListFolded(false);
     expect(storage.getItem('dash:editor-tree-collapsed')).toBe('0');
+  });
+
+  it('a column squeezed onto its rail comes back open at the next launch', () => {
+    useListFold.getState().setListRailed(true);
+    restoreListFolded();
+    expect(useListFold.getState()).toMatchObject({ listFolded: false, listRailed: false });
   });
 });

@@ -445,8 +445,11 @@ export function createLayout() {
       width = plan.panelPct;
       listPct = plan.listPct;
     } else if (width !== null && !lands) {
-      // The list panel, which the narrow column keeps.
-      const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
+      // The list panel, which the narrow column keeps; squeezed onto its rail,
+      // it has no width to give, and the remembered narrow one holds.
+      const list = useListFold.getState().listRailed
+        ? null
+        : inspectorBody.current?.querySelector('[data-panel][id="list"]');
       const listPx = list?.getBoundingClientRect().width;
       if (listPx) {
         width = narrowFromList({
@@ -616,7 +619,7 @@ export function createLayout() {
       }
       if (get().expanded) {
         const fold = useListFold.getState();
-        fold.setListFolded(!fold.listFolded);
+        fold.setListFolded(!fold.listRailed);
         return;
       }
       shownPct = panel.getSize().asPercentage;

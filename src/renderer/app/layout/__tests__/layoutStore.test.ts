@@ -191,6 +191,7 @@ beforeEach(() => {
   );
   vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
   useEditors.setState({ byCwd: {} });
+  useListFold.setState({ listFolded: false, listRailed: false });
   useProjects.setState({
     tasksByProject: { p1: [task] },
     activeProjectId: 'p1',
@@ -867,6 +868,27 @@ describe('collapsed', () => {
     expect(useListFold.getState().listFolded).toBe(false);
   });
 
+  it('the toggle opens a column the split squeezed onto its rail, folding nothing', async () => {
+    mount();
+    openFile();
+    await settle();
+    useListFold.getState().setListRailed(true);
+    layout.actions.toggleInspector();
+    expect(useListFold.getState()).toMatchObject({ listFolded: false, listRailed: false });
+  });
+
+  it('closing the editor beside a squeezed column goes narrow at the width it had', async () => {
+    mount();
+    openFile();
+    await settle();
+    useListFold.getState().setListRailed(true);
+    listPx = RAIL_PX;
+    layout.actions.closeEditor(task.path);
+    await settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(inspector.pct).toBeCloseTo(26, 5);
+  });
+
   it('closing the editor beside a folded column leaves the sidebar on its rail; showing opens it narrow', async () => {
     mount();
     openFile();
@@ -1060,7 +1082,6 @@ describe('a shown file', () => {
 
   beforeEach(() => {
     useEditorTabs.setState({ shown: {} });
-    useListFold.setState({ listFolded: false });
     useSettings.setState({ taskSidebarCollapsed: false });
   });
 
