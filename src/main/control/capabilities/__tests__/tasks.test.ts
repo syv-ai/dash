@@ -164,6 +164,7 @@ beforeEach(() => {
       provider: 'github' as const,
     })),
     ghRepoUrl: vi.fn(async (): Promise<string | null> => null),
+    systemRead: vi.fn(async () => ({ tasks: [] })),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
     unlinkPr: vi.fn(() => true),
@@ -1249,6 +1250,43 @@ describe('linking PRs', () => {
     expect(await status(registry.call(orch, 'tasks.unlink', { taskId: 'sibling', pr: 4 }))).toBe(
       404,
     );
+  });
+
+  describe("a running session's memory and processes", () => {
+    const processes = [
+      {
+        pid: 7,
+        command: 'electron .',
+        ageSec: 1,
+        memoryBytes: 2,
+        processCount: 3,
+        leftRunning: false,
+      },
+    ];
+    const get = () => registry.call(orch, 'tasks.get', { taskId: 'child' });
+    beforeEach(() => {
+      deps.systemRead.mockResolvedValue({
+        tasks: [{ taskId: 'child', name: 'Child', memoryBytes: 9, processes }],
+      });
+    });
+
+    it('are in tasks.get, and in no list', async () => {
+      expect(await get()).toMatchObject({ id: 'child', memoryBytes: 9, processes });
+      const listed = (await registry.call(orch, 'tasks.list', {})) as object[];
+      for (const view of listed) {
+        expect(view).not.toHaveProperty('memoryBytes');
+        expect(view).not.toHaveProperty('processes');
+      }
+    });
+
+    it('are unknown for a task with no session, and where the reading fails', async () => {
+      const unknown = { id: 'child', memoryBytes: null, processes: [] };
+      deps.systemRead.mockResolvedValue({ tasks: [] });
+      expect(await get()).toMatchObject(unknown);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      deps.systemRead.mockRejectedValue(new Error('no reading'));
+      expect(await get()).toMatchObject(unknown);
+    });
   });
 
   it("tasks.get lists the task's linked PRs", async () => {

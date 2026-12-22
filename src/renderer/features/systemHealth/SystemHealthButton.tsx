@@ -1,7 +1,12 @@
-import { useCallback, useMemo, useState } from 'react';
-import { HeartPulse, Power } from 'lucide-react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
+import { HeartPulse, Power, Square } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
+import type {
+  HealthPoint,
+  SystemHealthSnapshot,
+  TaskHealth,
+  TaskProcess,
+} from '@shared/systemHealth';
 import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
 import { ago, duration } from '@shared/time';
@@ -20,6 +25,7 @@ import {
   healthLive,
   sleepIdleTasks,
   sleepTaskFromHealth,
+  stopLeftRunning,
   useSystemHealthStore,
 } from './systemHealthStore';
 import { useWatch } from '@renderer/platform';
@@ -33,6 +39,7 @@ import {
   LEAD_FIGURE,
   ListRow,
   TimelineChart,
+  TruncatedText,
   type TimelinePoint,
 } from '@renderer/ui/components';
 
@@ -44,6 +51,11 @@ const MIN_SPAN_MS = 10 * 60_000;
 /** Samples further apart than this (the hidden cadence's 5 min, missed twice,
  *  or sampling off) leave a gap in the line. */
 const GAP_MS = 12 * 60_000;
+
+/** The heaviest tasks, and any other with a process left running. */
+function listedTasks(tasks: readonly TaskHealth[]): TaskHealth[] {
+  return tasks.filter((t, i) => i < TOP_TASKS || t.leftRunning.length > 0);
+}
 
 /**
  * The sidebar's health icon: neutral while healthy, `warn` amber past the
@@ -103,8 +115,9 @@ export function SystemHealthButton({
 }
 
 /** The popover: the title with its breathing dot (`memoryColor`), the figure
- *  and its timeline, the machine's facts, the heaviest tasks and the actions. */
-function HealthPanel({
+ *  and its timeline, the machine's facts, the heaviest tasks and the actions.
+ *  @internal */
+export function HealthPanel({
   snapshot,
   onSelectTask,
   onSlept,
@@ -157,34 +170,38 @@ function HealthPanel({
               <p className="type-caption">No task sessions are running.</p>
             ) : (
               <div className="-mx-2.5 grid">
-                {snapshot.tasks.slice(0, TOP_TASKS).map((t) => {
+                {listedTasks(snapshot.tasks).map((t) => {
                   const task = selectTaskById(tasks, t.taskId);
                   return (
-                    <ListRow
-                      key={t.taskId}
-                      size="xs"
-                      labelButton={{
-                        disabled: !task,
-                        onClick: () => task && onSelectTask(task.projectId, task.id),
-                      }}
-                      trailing={
-                        <>
-                          <span className="tabular-nums">{formatMemory(t.bytes)}</span>
-                          {idle.has(t.taskId) && (
-                            <IconButton
-                              title="Put to sleep"
-                              description="It wakes with its conversation when you open it"
-                              size="sm"
-                              onClick={() => sleepTaskFromHealth(t.taskId)}
-                            >
-                              <Power size={12} strokeWidth={1.8} />
-                            </IconButton>
-                          )}
-                        </>
-                      }
-                    >
-                      {task?.name ?? t.name}
-                    </ListRow>
+                    <Fragment key={t.taskId}>
+                      <ListRow
+                        size="xs"
+                        labelButton={{
+                          disabled: !task,
+                          onClick: () => task && onSelectTask(task.projectId, task.id),
+                        }}
+                        trailing={
+                          <>
+                            <span className="tabular-nums">{formatMemory(t.bytes)}</span>
+                            {idle.has(t.taskId) && (
+                              <IconButton
+                                title="Put to sleep"
+                                description="It wakes with its conversation when you open it"
+                                size="sm"
+                                onClick={() => sleepTaskFromHealth(t.taskId)}
+                              >
+                                <Power size={12} strokeWidth={1.8} />
+                              </IconButton>
+                            )}
+                          </>
+                        }
+                      >
+                        {task?.name ?? t.name}
+                      </ListRow>
+                      {t.leftRunning.map((p) => (
+                        <LeftRunningRow key={p.pid} taskId={t.taskId} process={p} />
+                      ))}
+                    </Fragment>
                   );
                 })}
               </div>
@@ -212,6 +229,42 @@ function HealthPanel({
         </Button>
       </footer>
     </div>
+  );
+}
+
+/** An old, heavy process under its task's row: what it runs, for how long, its memory and Stop. */
+function LeftRunningRow({ taskId, process }: { taskId: string; process: TaskProcess }) {
+  const [stopping, setStopping] = useState(false);
+
+  async function stop() {
+    setStopping(true);
+    await stopLeftRunning(taskId, process.pid);
+    setStopping(false);
+  }
+
+  return (
+    <ListRow
+      as="div"
+      size="xs"
+      indent={1}
+      description={`Running ${duration(process.ageSec * 1000)}`}
+      trailing={
+        <>
+          <span className="tabular-nums">{formatMemory(process.memoryBytes)}</span>
+          <IconButton
+            title="Stop"
+            description="Ends this process and everything it started"
+            size="sm"
+            disabled={stopping}
+            onClick={() => void stop()}
+          >
+            <Square size={12} strokeWidth={1.8} />
+          </IconButton>
+        </>
+      }
+    >
+      <TruncatedText text={process.command} />
+    </ListRow>
   );
 }
 

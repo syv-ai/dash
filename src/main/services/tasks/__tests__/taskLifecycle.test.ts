@@ -105,6 +105,13 @@ vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => (
   },
 }));
 
+/** What a task's session has running, and what was asked to end once it stopped. */
+const health = vi.hoisted(() => ({
+  sessionProcesses: vi.fn(async (_taskId: string): Promise<object[]> => []),
+  endSurvivors: vi.fn(async (_before: object[]) => {}),
+}));
+vi.mock('@main/services/health/SystemHealthService', () => ({ systemHealthService: health }));
+
 let workspaceConfig: { taskDefaults?: { dashAccess?: boolean } } | null = null;
 vi.mock('@main/services/projects/workspaceConfig', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
@@ -745,6 +752,45 @@ describe('archiveTask / restore', () => {
     await archiveTask('a');
     expect(ptysForTask.killed).toEqual(['shell:a', 'shell:a:2', 'service:a:web']);
     expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
+  });
+});
+
+describe.each([
+  ['archiving', () => archiveTask('a'), stopTaskSession],
+  ['deleting', () => deleteTask('a', {}), removeTaskSession],
+])('what the session left running, on %s a task', (_what, run, endsSession) => {
+  const started = [{ pid: 7 }];
+  beforeEach(() => {
+    db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null } as Task);
+    health.sessionProcesses.mockReset().mockResolvedValue(started);
+    health.endSurvivors.mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('is read while the session runs, and ended once it has stopped', async () => {
+    const order: string[] = [];
+    health.sessionProcesses.mockImplementationOnce(async () => {
+      order.push('read');
+      return started;
+    });
+    endsSession.mockImplementationOnce(async () => void order.push('session'));
+    health.endSurvivors.mockImplementationOnce(async () => void order.push('end'));
+    await run();
+    expect(order).toEqual(['read', 'session', 'end']);
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+  });
+
+  it('is left alone when the session could not be stopped', async () => {
+    endsSession.mockRejectedValueOnce(new Error('no answer'));
+    await run();
+    expect(health.endSurvivors).not.toHaveBeenCalled();
+  });
+
+  it('that could not be read still lets the session stop', async () => {
+    health.sessionProcesses.mockRejectedValue(new Error('no listing'));
+    endsSession.mockClear();
+    await run();
+    expect(endsSession).toHaveBeenCalledOnce();
   });
 });
 

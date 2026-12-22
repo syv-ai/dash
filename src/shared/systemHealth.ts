@@ -74,6 +74,12 @@ export interface TaskMemory {
   bytes: number;
 }
 
+/** A task in the health icon's snapshot. */
+export interface TaskHealth extends TaskMemory {
+  /** What `isLeftRunning` picks out of the session's processes, heaviest first. */
+  leftRunning: TaskProcess[];
+}
+
 /**
  * The machine's physical memory and how much of it is still available to
  * apps, as the OS counts it: macOS free + file cache + purgeable pages (what
@@ -161,7 +167,7 @@ export class HealthHistory {
 export interface SystemHealthSnapshot extends HealthReading {
   level: HealthLevel;
   /** Every live task session, heaviest first. */
-  tasks: TaskMemory[];
+  tasks: TaskHealth[];
   /** null where it couldn't be read. */
   machine: MachineMemory | null;
   /** When it was taken (ms). */
@@ -181,6 +187,17 @@ export interface TaskProcess {
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
+  /** Old and heavy (`isLeftRunning`): worth a line of its own. */
+  leftRunning: boolean;
+}
+
+const LEFT_RUNNING_MIN_AGE_SEC = 60 * 60;
+const LEFT_RUNNING_MIN_BYTES = BYTES_PER_GB;
+
+/** Whether a process is worth showing by itself. Both age and size: MCP and language servers
+ *  run as long as their session and cost little, and a build is heavy but soon over. */
+export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): boolean {
+  return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
 }
 
 export interface TaskUsage {
@@ -188,7 +205,7 @@ export interface TaskUsage {
   name: string;
   /** The session's whole tree: what the health popover shows for the task. */
   memoryBytes: number;
-  /** The heaviest first, at most five. */
+  /** Everything the session started that still runs under it, heaviest first. */
   processes: TaskProcess[];
 }
 

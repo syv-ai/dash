@@ -59,8 +59,8 @@ vi.mock('child_process', () => ({
 import { HIDDEN_SAMPLE_MS, SAMPLE_MS, systemHealthService } from '../SystemHealthService';
 
 /** Turning the icon on sends the last sample again at once; `snapshots` counts from after it. */
-const settings = (on: boolean) => {
-  systemHealthService.configure({ alerts: false, indicator: on, thresholdGb: 6 });
+const settings = (on: boolean, alerts = false) => {
+  systemHealthService.configure({ alerts, indicator: on, thresholdGb: 6 });
   broadcast.mockClear();
 };
 const snapshots = () =>
@@ -166,12 +166,105 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
   });
 
   it('asks for command lines only while someone reads them', async () => {
-    settings(true);
+    settings(false, true);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listing.reads).toEqual(['pid=,ppid=,rss=']);
     watch();
     await vi.advanceTimersByTimeAsync(0);
     expect(listing.reads.at(-1)).toContain('args=');
+  });
+
+  it("names a process left running in the icon's snapshot, with no watch", async () => {
+    listing.ps = '200 1 1024 03:00:00 claude\n201 200 2097152 02:00:00 electron .';
+    settings(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const [, snapshot] = broadcast.mock.calls.find(([c]) => c === 'systemHealth:snapshot')!;
+    expect(snapshot.tasks).toMatchObject([
+      { taskId: 't1', leftRunning: [{ pid: 201, command: 'electron .', ageSec: 7_200 }] },
+    ]);
+  });
+
+  describe('ending processes', () => {
+    /** Pids that run, and those of them that ignore SIGTERM. */
+    let running: Set<number>;
+    let stubborn: Set<number>;
+    let sent: Array<[number, string]>;
+    beforeEach(() => {
+      listing.ps = [
+        '200 1 1024 10:00 claude',
+        '201 200 2048 05:00 zsh -c dev',
+        '202 201 2048 05:00 node dev.js',
+        '203 200 2048 05:00 node mcp.js',
+      ].join('\n');
+      running = new Set([200, 201, 202, 203]);
+      stubborn = new Set();
+      sent = [];
+      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+        if (!running.has(pid)) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        if (signal === 0) return true;
+        sent.push([pid, String(signal)]);
+        if (signal === 'SIGKILL' || !stubborn.has(pid)) running.delete(pid);
+        return true;
+      });
+    });
+
+    it('stops a process a task started with what is under it, and samples again', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const before = snapshots();
+      await expect(systemHealthService.stopProcess('t1', 201)).resolves.toBe(true);
+      expect(sent).toEqual([
+        [202, 'SIGTERM'],
+        [201, 'SIGTERM'],
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(snapshots()).toBe(before + 1);
+    });
+
+    it.each([
+      ['the session', 't1', 200],
+      ['a process below the direct child', 't1', 202],
+      ['a pid that is gone', 't1', 999],
+      ['a task with no session', 't2', 201],
+    ])('signals nothing for %s', async (_what, taskId, pid) => {
+      await expect(systemHealthService.stopProcess(taskId, pid)).resolves.toBe(false);
+      expect(sent).toEqual([]);
+    });
+
+    it('does not take a failed listing for a process that ended', async () => {
+      listing.ps = null;
+      await expect(systemHealthService.stopProcess('t1', 201)).rejects.toThrow('could not list');
+      expect(sent).toEqual([]);
+    });
+
+    it('kills one that ignores SIGTERM, though its parent is gone by then', async () => {
+      stubborn.add(202);
+      const stopped = systemHealthService.stopProcess('t1', 201);
+      await vi.advanceTimersByTimeAsync(1_000);
+      listing.ps = '200 1 1024 10:03 claude\n202 1 2048 05:03 node dev.js';
+      expect(sent).not.toContainEqual([202, 'SIGKILL']);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await stopped;
+      expect(sent.at(-1)).toEqual([202, 'SIGKILL']);
+    });
+
+    it('kills nothing on a pid another process took during the grace', async () => {
+      stubborn.add(202);
+      const stopped = systemHealthService.stopProcess('t1', 201);
+      await vi.advanceTimersByTimeAsync(1_000);
+      listing.ps = '200 1 1024 10:03 claude\n202 1 2048 00:01 node dev.js';
+      await vi.advanceTimersByTimeAsync(3_000);
+      await stopped;
+      expect(sent.map(([, signal]) => signal)).not.toContain('SIGKILL');
+    });
+
+    it('ends only what outlived the session', async () => {
+      const started = await systemHealthService.sessionProcesses('t1');
+      running = new Set([201, 202]);
+      listing.ps = '201 1 2048 05:02 zsh -c dev\n202 201 2048 05:02 node dev.js';
+      await systemHealthService.endSurvivors(started);
+      expect(sent.map(([pid]) => pid)).toEqual([202, 201]);
+    });
   });
 
   it('answers calls that come together, or just after, from one ps', async () => {
@@ -257,7 +350,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
 
     it('samples again at once for a watch that joins one taken without command lines', async () => {
       const letGo = holdPs();
-      settings(true);
+      settings(false, true);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(listing.reads).toEqual(['pid=,ppid=,rss=']);
       const reports = watch();

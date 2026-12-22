@@ -18,6 +18,7 @@ import type {
 } from '@shared/types';
 import type { TaskEnvChange } from '@shared/taskEnv';
 import type { StatusLineData } from '@shared/statusLine';
+import type { SystemReport } from '@shared/systemHealth';
 import { TASK_EFFORTS } from '@shared/effort';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
@@ -52,6 +53,7 @@ import { ControlError, defineCapability, type Registry } from '../registry';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
+import { shownProcesses } from './system';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
 
@@ -119,6 +121,8 @@ export interface TaskCapabilityDeps {
   getPr(projectId: string, number: number): Promise<PullRequestInfo | null>;
   /** The web URL of the repository gh resolves for checkout `cwd`; null when gh can't say. */
   ghRepoUrl(cwd: string): Promise<string | null>;
+  /** A fresh reading of every running session's memory and processes; rejects when there is none. */
+  systemRead(): Promise<SystemReport>;
   /** The PRs linked to the task beyond its branch's own, newest link first. */
   linkedPrs(taskId: string): PrRef[];
   /** Link a PR by hand, with the PR as the forge just told it, and tell the
@@ -528,6 +532,19 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     ...(await freshView(task)),
     linkedPrs: deps.linkedPrs(task.id),
   });
+  /** What the task's session holds and has started; nothing known while it isn't running,
+   *  or where the reading failed: that mustn't cost the caller the task's view. */
+  const usageOf = async (taskId: string) => {
+    const report = await deps.systemRead().catch((err: unknown) => {
+      console.warn(`[control] tasks.get: no memory reading: ${reasonOf(err)}`);
+      return null;
+    });
+    const usage = report?.tasks.find((t) => t.taskId === taskId);
+    return {
+      memoryBytes: usage?.memoryBytes ?? null,
+      processes: shownProcesses(usage?.processes ?? []),
+    };
+  };
   /** The registry already checked the target exists and is in scope. */
   const taskOrThrow = (id: string): StoredTask => {
     const task = deps.getTask(id);
@@ -604,13 +621,17 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.get',
       summary:
-        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), and the PRs linked to it beyond its branch's own (linkedPrs: provider and number).",
+        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
       readOnly: true,
       target: { taskId: 'taskId' },
-      handler: async (_ctx, input) => fullView(taskOrThrow(input.taskId)),
+      handler: async (_ctx, input) => {
+        const task = taskOrThrow(input.taskId);
+        const [taskView, usage] = await Promise.all([fullView(task), usageOf(task.id)]);
+        return { ...taskView, ...usage };
+      },
     }),
   );
 

@@ -30,6 +30,7 @@ vi.mock('@main/services/git', () => ({
 }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: m.capture } }));
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
+vi.mock('@main/services/health', () => ({ systemHealthService: {} }));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),

@@ -29,6 +29,7 @@ import { telemetryService } from '@main/services/telemetry';
 import { forgetPortsTask, portsConfigWatcher, setupTaskPorts } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { scratchpadWatcher } from '@main/services/claude';
+import { systemHealthService } from '@main/services/health';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
@@ -108,6 +109,25 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
       ),
     task ? taskLifecyclePort().disposeLanguageServers(task.path) : undefined,
   ]);
+}
+
+/**
+ * Run `end`, which stops the task's session for good, then end what the session started and
+ * left behind: `claude stop` leaves a background command running, `claude rm` one that
+ * ignores SIGTERM. A failed `end` may have left the session running, so its processes stay too.
+ */
+async function endSession(taskId: string, why: string, end: () => Promise<void>): Promise<void> {
+  // Before the stop: once the session is gone, nothing ties them to it.
+  const started = await systemHealthService.sessionProcesses(taskId).catch((err: unknown) => {
+    console.warn(`[taskLifecycle] ${why}: could not read the session's processes:`, err);
+    return [];
+  });
+  try {
+    await end();
+    await systemHealthService.endSurvivors(started);
+  } catch (err) {
+    console.warn(`[taskLifecycle] ${why}: session end failed:`, err);
+  }
 }
 
 export async function createTask(
@@ -349,9 +369,7 @@ export async function archiveTask(id: string): Promise<void> {
   // for a task nobody sees; restoring starts fresh ones.
   await stopTaskProcesses(id, 'archive');
   // Restoring and opening the task attaches, which wakes the session.
-  await taskSessionService
-    .stop(id, 'task_archived')
-    .catch((err) => console.warn('[taskLifecycle] archive: session stop failed:', err));
+  await endSession(id, 'archive', () => taskSessionService.stop(id, 'task_archived'));
   const task = databaseService.getTask(id);
   databaseService.archiveTask(id);
   // As at boot: an archived task's ports.json isn't followed.
@@ -473,9 +491,7 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
   // still carries the job id, and before the worktree goes: the removal
   // waits for a session start in flight, which must not run in a folder
   // being deleted. The agent PTY goes with it.
-  await taskSessionService
-    .remove(task.id)
-    .catch((err) => console.warn('[taskLifecycle] delete: session removal failed:', err));
+  await endSession(task.id, 'delete', () => taskSessionService.remove(task.id));
   let removed = false;
   if (task.useWorktree && project) {
     try {

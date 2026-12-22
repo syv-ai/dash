@@ -19,6 +19,12 @@ vi.mock('@renderer/state/projects', () => ({
   useProjects: { getState: () => ({ activeTaskId: null, closeTask: vi.fn() }) },
 }));
 
+const toast = vi.hoisted(() => ({ info: vi.fn(), failure: vi.fn() }));
+vi.mock('@renderer/platform/toast', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  toast,
+}));
+
 type Store = typeof import('../systemHealthStore');
 let store: Store;
 
@@ -34,6 +40,7 @@ let api: {
   'watch:hold': ReturnType<typeof vi.fn>;
   'watch:release': ReturnType<typeof vi.fn>;
   'systemHealth:history': ReturnType<typeof vi.fn>;
+  'systemHealth:stopProcess': ReturnType<typeof vi.fn>;
 };
 
 beforeEach(async () => {
@@ -42,6 +49,7 @@ beforeEach(async () => {
     'watch:hold': vi.fn(() => Promise.resolve({ success: true })),
     'watch:release': vi.fn(() => Promise.resolve({ success: true })),
     'systemHealth:history': vi.fn(() => Promise.resolve(ok([] as HealthPoint[]))),
+    'systemHealth:stopProcess': vi.fn(() => Promise.resolve(ok(true))),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
   store = await import('../systemHealthStore');
@@ -99,6 +107,33 @@ describe('systemHealthStore: the timeline', () => {
     expect(times()).toEqual([]);
     setSnapshot(snap(2));
     expect(times()).toEqual([2]);
+  });
+});
+
+describe('stopLeftRunning', () => {
+  beforeEach(() => {
+    toast.info.mockClear();
+    toast.failure.mockClear();
+  });
+
+  it("asks main to end the task's process, and says nothing when it did", async () => {
+    await store.stopLeftRunning('t1', 7);
+    expect(api['systemHealth:stopProcess'].mock.calls).toEqual([[{ taskId: 't1', pid: 7 }]]);
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.failure).not.toHaveBeenCalled();
+  });
+
+  it('says so when it had already ended, and when it could not be stopped', async () => {
+    api['systemHealth:stopProcess'].mockResolvedValueOnce(ok(false));
+    await store.stopLeftRunning('t1', 7);
+    expect(toast.info).toHaveBeenCalledWith('It had already ended');
+    api['systemHealth:stopProcess'].mockResolvedValueOnce({
+      success: false,
+      error: 'no listing',
+      code: 'UNAVAILABLE',
+    });
+    await store.stopLeftRunning('t1', 7);
+    expect(toast.failure).toHaveBeenCalledOnce();
   });
 });
 

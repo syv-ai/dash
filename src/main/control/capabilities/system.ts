@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BYTES_PER_GB, type SystemReport } from '@shared/systemHealth';
+import { BYTES_PER_GB, type SystemReport, type TaskProcess } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
 import type { HealthWatcher } from '@main/services/health';
 import { defineCapability, type Registry } from '../registry';
@@ -17,6 +17,13 @@ export interface SystemCapabilityDeps {
 /** One failed sample is a hiccup; after this many in a row a watch ends rather than go quiet. */
 const MAX_FAILED_SAMPLES = 3;
 
+const HEAVIEST_PROCESSES = 5;
+
+/** The processes an answer lists for a task: its heaviest, and any other left running. */
+export function shownProcesses(processes: readonly TaskProcess[]): TaskProcess[] {
+  return processes.filter((p, i) => i < HEAVIEST_PROCESSES || p.leftRunning);
+}
+
 const MEMORY_FIELDS =
   "memory.metric says what every byte count here means: footprint (macOS) is Activity Monitor's Memory, compressed pages included, so it does not match the RSS that ps prints; rss (Linux) is resident memory. memory.dashBytes is Dash and every task session together, against memory.warningBytes, the threshold of Dash's memory warning (level is ok, warn or critical).";
 
@@ -30,7 +37,7 @@ export function registerSystemCapabilities(registry: Registry, deps: SystemCapab
   registry.register(
     defineCapability({
       name: 'system.get',
-      summary: `Read the machine's memory, pressure and load, and what each running task you can see uses, heaviest first. ${MEMORY_FIELDS} Each entry of a task's processes (its five heaviest) is one thing its session started, such as a Bash call or an MCP server, with everything running under it: pid is its topmost process, command the program it runs (values of flags and NAME=value assignments named for a secret, Bearer and Basic credentials and URL passwords are masked; a secret given any other way still shows), ageSec how long it has run. A task without a running session is not listed.`,
+      summary: `Read the machine's memory, pressure and load, and what each running task you can see uses, heaviest first. ${MEMORY_FIELDS} Each entry of a task's processes (its five heaviest, and any other with leftRunning) is one thing its session started, such as a Bash call or an MCP server, with everything running under it: pid is its topmost process, command the program it runs (values of flags and NAME=value assignments named for a secret, Bearer and Basic credentials and URL passwords are masked; a secret given any other way still shows), ageSec how long it has run, leftRunning whether it has run at least an hour and holds at least 1 GiB. A task without a running session is not listed.`,
       input: z.object({}),
       callers: ['orchestrator', 'task'],
       readOnly: true,
@@ -39,7 +46,10 @@ export function registerSystemCapabilities(registry: Registry, deps: SystemCapab
         return {
           sampledAt: new Date(report.sampledAt).toISOString(),
           ...machineView(report),
-          tasks: visibleTasks(report, ctx.scope),
+          tasks: visibleTasks(report, ctx.scope).map((task) => ({
+            ...task,
+            processes: shownProcesses(task.processes),
+          })),
         };
       },
     }),
@@ -48,7 +58,7 @@ export function registerSystemCapabilities(registry: Registry, deps: SystemCapab
   registry.register(
     defineCapability({
       name: 'system.watch',
-      summary: `Watch memory until stopped, printing a JSON line when a signal changes; meant to run in the background. First a {"event":"system","memory":…,"cpu":…} line, then another only when memory.pressure, memory.level or memory.metric changes (a reading that fails, or comes in another metric, counts as a change only from its third time in a row; a warn from dashBytes holds until it is under 90% of memory.warningBytes). ${MEMORY_FIELDS} With --memory-above-gb it also prints {"event":"task-memory","taskId":…,"name":…,"memoryBytes":…,"above":true} when a task you can see reaches that size (at once for one already there), and the same with "above":false when it falls under 90% of it or its session ends (memoryBytes is then 0). Read what a task runs with \`dashctl system get\`. Dash takes a reading at least every 45 seconds. It runs until killed or Dash quits, and ends with an {"error":…} line once your access to Dash is turned off, or after three readings in a row have failed.`,
+      summary: `Watch memory until stopped, printing a JSON line when a signal changes; meant to run in the background. First a {"event":"system","memory":…,"cpu":…} line, then another only when memory.pressure, memory.level or memory.metric changes (a reading that fails, or comes in another metric, counts as a change only from its third time in a row; a warn from dashBytes holds until it is under 90% of memory.warningBytes). ${MEMORY_FIELDS} With --memory-above-gb it also prints {"event":"task-memory","taskId":…,"name":…,"memoryBytes":…,"above":true} when a task you can see reaches that size (at once for one already there), and the same with "above":false when it falls under 90% of it or its session ends (memoryBytes is then 0). It also prints {"event":"left-running","taskId":…,"name":…,"process":{"pid":…,"command":…,"ageSec":…,"memoryBytes":…,"processCount":…}} once for each process a task you can see started that has run at least an hour and holds at least 1 GiB (at once for one already there), and {"event":"left-running-ended","taskId":…,"pid":…} when it is gone or its task's session ended. Read what a task runs with \`dashctl system get\`. Dash takes a reading at least every 45 seconds. It runs until killed or Dash quits, and ends with an {"error":…} line once your access to Dash is turned off, or after three readings in a row have failed.`,
       input: z.object({
         memoryAboveGb: z
           .number()

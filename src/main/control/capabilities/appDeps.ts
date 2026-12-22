@@ -267,6 +267,7 @@ export function taskDeps(): TaskCapabilityDeps {
     linkItems: async (taskId, items) => linkTaskItems(taskId, items),
     getPr: appPrNumbered,
     ghRepoUrl: getGithubCheckoutRepoUrl,
+    systemRead: () => systemHealthService.read(),
     linkedPrs: appLinkedPrs,
     linkPr: appLinkPr,
     unlinkPr: appUnlinkPr,

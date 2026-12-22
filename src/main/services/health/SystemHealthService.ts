@@ -23,6 +23,7 @@ import {
   type SystemHealthConfig,
   type SystemHealthSnapshot,
   type SystemReport,
+  type TaskHealth,
   type TaskMemory,
 } from '@shared/systemHealth';
 import { databaseService } from '@main/db';
@@ -35,7 +36,10 @@ import {
   parseFootprints,
   parsePs,
   rssBytes,
+  sessionDescendants,
+  stopTargets,
   subtreePids,
+  survivors,
   type ProcRow,
 } from './processTree';
 import {
@@ -51,7 +55,7 @@ import {
   type AlertState,
 } from './memoryAlertState';
 import { buildMemoryRecord, type MainCounts } from './memoryRecord';
-import { buildSystemReport, sumMemory } from './systemReport';
+import { buildSystemReport, sumMemory, withLeftRunning } from './systemReport';
 
 const execFileAsync = promisify(execFile);
 
@@ -74,6 +78,10 @@ const MEMORY_LOG_MS = 60_000;
 /** How long a sample waits for the renderer's report before it goes without. */
 const RENDERER_REPORT_TIMEOUT_MS = 5_000;
 
+/** What a process asked to end gets before it is killed, as a terminal's does (`gracefulKillProc`). */
+const END_GRACE_MS = 3_000;
+const END_POLL_MS = 100;
+
 /** `read()`'s answer serves the calls that come this soon after it. */
 const REPORT_FRESH_MS = 2_000;
 
@@ -83,7 +91,7 @@ interface Sample {
   totalBytes: number;
   pressure: MemoryPressure | null;
   machine: MachineMemory | null;
-  tasks: TaskMemory[];
+  tasks: TaskHealth[];
 }
 
 /** Every process, with its age and command line when asked for: command lines
@@ -101,6 +109,46 @@ async function listProcesses(withCommands: boolean): Promise<ProcRow[]> {
   } catch (err) {
     console.warn('[SystemHealth] ps failed:', err);
     return [];
+  }
+}
+
+/** Signals each process; one that is gone, or another user's (a `sudo`), is passed over. */
+function signalAll(pids: readonly number[], signal: NodeJS.Signals): void {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal);
+    } catch (err) {
+      const { code } = err as NodeJS.ErrnoException;
+      if (code !== 'ESRCH') console.warn(`[SystemHealth] could not end ${pid}: ${code}`);
+    }
+  }
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+/** Ends `processes`: SIGTERM, then SIGKILL to those still there after the grace. */
+async function endProcesses(processes: readonly ProcRow[]): Promise<void> {
+  const pids = processes.map((p) => p.pid);
+  signalAll(pids, 'SIGTERM');
+  const deadline = Date.now() + END_GRACE_MS;
+  while (pids.some(isRunning)) {
+    if (Date.now() >= deadline) {
+      // A fresh listing: a pid freed during the grace may be another process by now.
+      const left = survivors(processes, await listProcesses(true));
+      signalAll(
+        left.map((p) => p.pid),
+        'SIGKILL',
+      );
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, END_POLL_MS));
   }
 }
 
@@ -266,8 +314,7 @@ class SystemHealthServiceImpl {
     app.on('browser-window-focus', () => {
       if (!this.active || this.rendererDue || !this.timer) return;
       if (this.last && Date.now() - this.last.at < SAMPLE_MS) return;
-      this.clearTimer();
-      this.schedule(0);
+      this.sampleNow();
     });
   }
 
@@ -275,7 +322,12 @@ class SystemHealthServiceImpl {
   setLive(live: boolean): void {
     if (live === this.live) return;
     this.live = live;
-    if (!live || !this.config.indicator || this.rendererDue) return;
+    if (live && this.config.indicator) this.sampleNow();
+  }
+
+  /** The renderer's next sample at once, unless one is on its way. */
+  private sampleNow(): void {
+    if (!this.active || this.rendererDue) return;
     this.clearTimer();
     this.schedule(0);
   }
@@ -322,6 +374,36 @@ class SystemHealthServiceImpl {
       this.watchers.delete(watcher);
       if (this.watchers.size === 0) this.scheduleWatch(0);
     };
+  }
+
+  /**
+   * Ends one thing a task's session started, with everything under it. False, and nothing
+   * signalled, unless `pid` is a direct child of the task's live session now.
+   */
+  async stopProcess(taskId: string, pid: number): Promise<boolean> {
+    const session = this.liveSessions().find((s) => s.taskId === taskId);
+    if (!session) return false;
+    const rows = await listProcesses(true);
+    if (rows.length === 0) {
+      throw new IpcError('Dash could not list the processes; try again', 'UNAVAILABLE');
+    }
+    const targets = stopTargets(rows, session.pid, pid);
+    if (targets) await endProcesses(targets);
+    this.sampleNow();
+    return targets !== null;
+  }
+
+  /** What the task's live session has running under it, for `endSurvivors` once it is stopped. */
+  async sessionProcesses(taskId: string): Promise<ProcRow[]> {
+    const session = this.liveSessions().find((s) => s.taskId === taskId);
+    return session ? sessionDescendants(await listProcesses(true), session.pid) : [];
+  }
+
+  /** Ends those of `before` (`sessionProcesses`) that still run. */
+  async endSurvivors(before: readonly ProcRow[]): Promise<void> {
+    if (before.length === 0) return;
+    const left = survivors(before, await listProcesses(true));
+    if (left.length > 0) await endProcesses(left);
   }
 
   /** Dev runs only, as the log is a tool for finding causes: a sample to `devMemoryLog` every minute, with
@@ -398,7 +480,8 @@ class SystemHealthServiceImpl {
     this.sampling = true;
     const forWatchers = this.watchers.size > 0;
     try {
-      const m = await this.sample(forWatchers);
+      // The icon's snapshot names the processes left running.
+      const m = await this.sample(forWatchers || this.config.indicator);
       if (this.rendererDue) this.feedRenderer(m);
       if (forWatchers) {
         const report = this.report(m);
@@ -418,7 +501,9 @@ class SystemHealthServiceImpl {
     }
   }
 
-  private feedRenderer({ at, metric, totalBytes, pressure, machine, tasks }: Measurement): void {
+  private feedRenderer(m: Measurement): void {
+    const { at, metric, totalBytes, pressure, machine } = m;
+    const tasks = withLeftRunning(m.tasks, m);
     const sample: Sample = { at, metric, totalBytes, pressure, machine, tasks };
     this.last = sample;
     this.history.push({ at, totalBytes });
@@ -483,15 +568,8 @@ class SystemHealthServiceImpl {
     broadcast('systemHealth:snapshot', snapshot);
   }
 
-  /** Every process Dash holds and its memory, read once and summed. */
-  private async measure(withCommands: boolean): Promise<Measurement> {
-    const metrics = app.getAppMetrics();
-    const [rows, { pressure, machine }] = await Promise.all([
-      listProcesses(withCommands),
-      readSystemMemory(),
-    ]);
-
-    const sessionsListed = supervisorService.hasListed();
+  /** Every task's session that has a process, by the supervisor's last listing. */
+  private liveSessions(): Measurement['sessions'] {
     const byJob = new Map<string, { pid: number; startedAt: number }>();
     for (const s of supervisorService.getSessions()) {
       if (s.id && s.pid !== undefined) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
@@ -502,6 +580,19 @@ class SystemHealthServiceImpl {
       if (job === undefined || task.shelved) continue;
       sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
     }
+    return sessions;
+  }
+
+  /** Every process Dash holds and its memory, read once and summed. */
+  private async measure(withCommands: boolean): Promise<Measurement> {
+    const metrics = app.getAppMetrics();
+    const [rows, { pressure, machine }] = await Promise.all([
+      listProcesses(withCommands),
+      readSystemMemory(),
+    ]);
+
+    const sessionsListed = supervisorService.hasListed();
+    const sessions = this.liveSessions();
     const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
     const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
     const dashPids = [process.pid, ...metrics.map((m) => m.pid)];

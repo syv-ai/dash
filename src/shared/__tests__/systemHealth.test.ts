@@ -4,6 +4,7 @@ import {
   healthLevel,
   memoryWarningDefaultGb,
   type MemoryPressure,
+  isLeftRunning,
 } from '../systemHealth';
 
 const level = (totalBytes: number, pressure: MemoryPressure | null) =>
@@ -47,5 +48,17 @@ describe('clampMemoryWarningGb', () => {
     expect(clampMemoryWarningGb(0.1, true)).toBe(0.5);
     expect(clampMemoryWarningGb(3.3, false)).toBe(3.5);
     expect(clampMemoryWarningGb(999, true)).toBe(256);
+  });
+});
+
+describe('isLeftRunning', () => {
+  const age = 3_600;
+  const bytes = 1024 ** 3;
+  it.each([
+    [age, bytes, true],
+    [age - 1, bytes, false],
+    [age, bytes - 1, false],
+  ])('%d s and %d bytes: %s', (ageSec, memoryBytes, expected) => {
+    expect(isLeftRunning({ ageSec, memoryBytes })).toBe(expected);
   });
 });

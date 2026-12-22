@@ -508,6 +508,7 @@ describe('IPC channel set', () => {
           "session:remove",
           "session:stop",
           "systemHealth:history",
+          "systemHealth:stopProcess",
           "task:archive",
           "task:create",
           "task:delete",

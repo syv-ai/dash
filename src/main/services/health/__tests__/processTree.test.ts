@@ -8,7 +8,10 @@ import {
   parsePs,
   rssBytes,
   subtreeBytes,
+  sessionDescendants,
+  stopTargets,
   subtreePids,
+  survivors,
   taskProcesses,
   type ProcRow,
 } from '../processTree';
@@ -272,20 +275,40 @@ describe('taskProcesses', () => {
   ]);
 
   it('sums each direct child with everything under it, heaviest first, without the session itself', () => {
-    expect(taskProcesses(tree, 500, bytes, 10)).toEqual([
+    expect(taskProcesses(tree, 500, bytes)).toEqual([
       // Named past the lone shells, but the pid and age of what the session started.
-      { pid: 510, command: 'electron .', ageSec: 133_200, memoryBytes: 852, processCount: 5 },
+      {
+        pid: 510,
+        command: 'electron .',
+        ageSec: 133_200,
+        memoryBytes: 852,
+        processCount: 5,
+        leftRunning: false,
+      },
       // Of two things under one shell, the heavier.
-      { pid: 530, command: 'node tsc -w', ageSec: 30, memoryBytes: 403, processCount: 3 },
-      { pid: 520, command: 'node mcp.js', ageSec: 60, memoryBytes: 300, processCount: 1 },
-      { pid: 540, command: '-zsh', ageSec: 5, memoryBytes: 3, processCount: 1 },
+      {
+        pid: 530,
+        command: 'node tsc -w',
+        ageSec: 30,
+        memoryBytes: 403,
+        processCount: 3,
+        leftRunning: false,
+      },
+      {
+        pid: 520,
+        command: 'node mcp.js',
+        ageSec: 60,
+        memoryBytes: 300,
+        processCount: 1,
+        leftRunning: false,
+      },
+      { pid: 540, command: '-zsh', ageSec: 5, memoryBytes: 3, processCount: 1, leftRunning: false },
     ]);
   });
 
-  it('keeps the heaviest up to the limit, and cuts a long command', () => {
+  it('cuts a long command', () => {
     const long = tree.map((r) => (r.pid === 512 ? { ...r, command: 'x'.repeat(500) } : r));
-    const got = taskProcesses(long, 500, bytes, 2);
-    expect(got.map((p) => p.pid)).toEqual([510, 530]);
+    const got = taskProcesses(long, 500, bytes);
     expect(got[0]!.command).toBe('x'.repeat(200));
   });
 
@@ -309,14 +332,14 @@ describe('taskProcesses', () => {
       [614, 500],
       [615, 30],
     ]);
-    expect(taskProcesses(pipeline, 600, weights, 5)).toMatchObject([
+    expect(taskProcesses(pipeline, 600, weights)).toMatchObject([
       { pid: 610, command: 'node pnpm exec vitest run', memoryBytes: 561, processCount: 6 },
     ]);
   });
 
   it('masks the secrets of a command, one the cut would split too', () => {
     const named = (command: string) =>
-      taskProcesses([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map(), 1)[0]!.command;
+      taskProcesses([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map())[0]!.command;
     expect(named('npx x --api-key sk-123')).toBe('npx x --api-key ***');
     expect(
       named(`psql ${'x'.repeat(170)} postgres://me:hunter2${'y'.repeat(40)}@db/app`),
@@ -330,12 +353,74 @@ describe('taskProcesses', () => {
   it('names a process with a huge argument quickly', () => {
     const huge = `x ?${'key'.repeat(300_000)}`;
     const started = performance.now();
-    taskProcesses([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map(), 1);
+    taskProcesses([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map());
     expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('is empty for a session that started nothing or has exited', () => {
-    expect(taskProcesses(tree, 520, bytes, 5)).toEqual([]);
-    expect(taskProcesses(tree, 999, bytes, 5)).toEqual([]);
+    expect(taskProcesses(tree, 520, bytes)).toEqual([]);
+    expect(taskProcesses(tree, 999, bytes)).toEqual([]);
+  });
+});
+
+describe('ending what a session started', () => {
+  // 800 session ─┬─ 810 zsh ─┬─ 811 electron ── 812 renderer
+  //              │           └─ 813 tee
+  //              └─ 820 MCP server
+  // 900 another program
+  const row = (pid: number, ppid: number, elapsedSec = 100, command = `run ${pid}`): ProcRow => ({
+    pid,
+    ppid,
+    rssKb: 0,
+    elapsedSec,
+    command,
+  });
+  const listing = [
+    row(1, 0),
+    row(800, 1),
+    row(810, 800),
+    row(811, 810),
+    row(812, 811),
+    row(813, 810),
+    row(820, 800),
+    row(900, 1),
+  ];
+  const pidsOf = (found: ProcRow[] | null) => found?.map((r) => r.pid) ?? null;
+  /** Every process comes before its parent. */
+  const expectChildrenFirst = (found: ProcRow[]) => {
+    const at = new Map(found.map((r, i) => [r.pid, i]));
+    for (const r of found) expect(at.get(r.ppid) ?? Infinity).toBeGreaterThan(at.get(r.pid)!);
+  };
+
+  it('stops a direct child with everything under it, each process before its parent', () => {
+    const targets = stopTargets(listing, 800, 810)!;
+    expect(new Set(pidsOf(targets))).toEqual(new Set([810, 811, 812, 813]));
+    expectChildrenFirst(targets);
+  });
+
+  it.each([
+    ['a grandchild', 811],
+    ['the session itself', 800],
+    ['a process outside the session', 900],
+    ['a pid that is gone', 999],
+  ])('refuses %s', (_what, pid) => {
+    expect(stopTargets(listing, 800, pid)).toBeNull();
+  });
+
+  it('reads everything under a session, without the session', () => {
+    const started = sessionDescendants(listing, 800);
+    expect(new Set(pidsOf(started))).toEqual(new Set([810, 811, 812, 813, 820]));
+    expectChildrenFirst(started);
+    expect(sessionDescendants(listing, 999)).toEqual([]);
+  });
+
+  it.each([
+    ['gone', [], []],
+    ['still running, its parent gone', [row(811, 1, 105)], [811]],
+    ['another command on its pid', [row(811, 1, 105, 'vim')], []],
+    ['its pid taken by a younger process', [row(811, 1, 3)], []],
+    ['running with something it started since', [row(811, 1, 105), row(850, 811, 2)], [850, 811]],
+  ])('counts as a survivor or not: %s', (_what, after, expected) => {
+    expect(pidsOf(survivors([row(811, 810, 100)], [row(900, 1), ...after]))).toEqual(expected);
   });
 });

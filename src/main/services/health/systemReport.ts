@@ -6,14 +6,13 @@ import {
   type MemoryMetric,
   type MemoryPressure,
   type SystemReport,
+  type TaskHealth,
   type TaskMemory,
 } from '@shared/systemHealth';
 import { subtreeBytes, taskProcesses, type ProcRow, type TreeRoot } from './processTree';
 
 /** The key of Dash's own processes in the tree walk (task keys are task ids). */
 const DASH_ROOT = Symbol('dash');
-
-const PROCESSES_PER_TASK = 5;
 
 interface HeldProcesses {
   rows: readonly ProcRow[];
@@ -44,6 +43,19 @@ export function sumMemory(held: HeldProcesses): { totalBytes: number; tasks: Tas
   }
   tasks.sort((a, b) => b.bytes - a.bytes);
   return { totalBytes, tasks };
+}
+
+/** `tasks` for the health icon's snapshot, each with its processes left running. */
+export function withLeftRunning(
+  tasks: readonly TaskMemory[],
+  { rows, bytesByPid, sessions }: Omit<HeldProcesses, 'dashPids'>,
+): TaskHealth[] {
+  const pids = new Map(sessions.map((s) => [s.taskId, s.pid]));
+  return tasks.map((task) => {
+    const pid = pids.get(task.taskId);
+    const processes = pid === undefined ? [] : taskProcesses(rows, pid, bytesByPid);
+    return { ...task, leftRunning: processes.filter((p) => p.leftRunning) };
+  });
 }
 
 export interface SystemReportInput {
@@ -78,8 +90,9 @@ export function buildSystemReport(input: SystemReportInput): SystemReport {
     tasks: input.tasks.flatMap(({ taskId, name, bytes }) => {
       const pid = pids.get(taskId);
       if (pid === undefined || !running.has(pid)) return [];
-      const processes = taskProcesses(rows, pid, bytesByPid, PROCESSES_PER_TASK);
-      return [{ taskId, name, memoryBytes: bytes, processes }];
+      return [
+        { taskId, name, memoryBytes: bytes, processes: taskProcesses(rows, pid, bytesByPid) },
+      ];
     }),
   };
 }

@@ -1,7 +1,7 @@
 /** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,etime=,args=]` listing;
  *  pure, so SystemHealthService's sampling stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
-import type { TaskProcess } from '@shared/systemHealth';
+import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
 
 export interface ProcRow {
   pid: number;
@@ -192,7 +192,7 @@ function shownCommand(command: string): string {
 }
 
 /**
- * What a session has started, heaviest first, at most `limit`: one entry per
+ * What a session has started, heaviest first: one entry per
  * direct child of `sessionPid`, with everything under it. Each is named after
  * the first program below its shells, down the heaviest branch: a Bash call's
  * direct child is a shell whose command line is Claude Code's setup, and what
@@ -202,7 +202,6 @@ export function taskProcesses(
   rows: readonly ProcRow[],
   sessionPid: number,
   bytesByPid: ReadonlyMap<number, number>,
-  limit: number,
 ): TaskProcess[] {
   const children = childIndex(rows);
   const byPid = new Map(rows.map((r) => [r.pid, r]));
@@ -226,14 +225,63 @@ export function taskProcesses(
   return (children.get(sessionPid) ?? [])
     .map((pid) => {
       const tree = descend(children, [pid]);
+      const ageSec = byPid.get(pid)?.elapsedSec ?? 0;
+      const memoryBytes = bytesOf(tree);
       return {
         pid,
         command: commandOf(pid),
-        ageSec: byPid.get(pid)?.elapsedSec ?? 0,
-        memoryBytes: bytesOf(tree),
+        ageSec,
+        memoryBytes,
         processCount: tree.size,
+        leftRunning: isLeftRunning({ ageSec, memoryBytes }),
       };
     })
-    .sort((a, b) => b.memoryBytes - a.memoryBytes)
-    .slice(0, limit);
+    .sort((a, b) => b.memoryBytes - a.memoryBytes);
+}
+
+/** The rows of `rootPids`' subtrees, each process before its parent: the order to signal them in. */
+function childrenFirst(rows: readonly ProcRow[], rootPids: Iterable<number>): ProcRow[] {
+  const byPid = new Map(rows.map((r) => [r.pid, r]));
+  // `descend` adds a process before anything under it.
+  return [...subtreePids(rows, rootPids)].reverse().flatMap((pid) => byPid.get(pid) ?? []);
+}
+
+/** Everything a session started that runs under it now, each process before its parent. */
+export function sessionDescendants(rows: readonly ProcRow[], sessionPid: number): ProcRow[] {
+  return childrenFirst(
+    rows,
+    rows.filter((r) => r.ppid === sessionPid && r.pid !== sessionPid).map((r) => r.pid),
+  );
+}
+
+/** What stopping `pid` ends: it and everything under it, each process before its parent. Null
+ *  unless it is a direct child of the session in this listing: the session is Claude Code's
+ *  to end, and a pid from an older listing may be another process by now. */
+export function stopTargets(
+  rows: readonly ProcRow[],
+  sessionPid: number,
+  pid: number,
+): ProcRow[] | null {
+  const isChild = rows.some((r) => r.pid === pid && r.ppid === sessionPid && pid !== sessionPid);
+  return isChild ? childrenFirst(rows, [pid]) : null;
+}
+
+/** Which of `before` still run in a later listing, with what they started since, each process
+ *  before its parent. Not by parent: a process whose parent ended moves to pid 1. A pid with
+ *  another command, or younger than it was, is another process. */
+export function survivors(before: readonly ProcRow[], rowsAfter: readonly ProcRow[]): ProcRow[] {
+  const after = new Map(rowsAfter.map((r) => [r.pid, r]));
+  const alive = before.filter(({ pid, command, elapsedSec }) => {
+    const now = after.get(pid);
+    return (
+      now?.elapsedSec !== undefined &&
+      elapsedSec !== undefined &&
+      now.command === command &&
+      now.elapsedSec >= elapsedSec
+    );
+  });
+  return childrenFirst(
+    rowsAfter,
+    alive.map((r) => r.pid),
+  );
 }

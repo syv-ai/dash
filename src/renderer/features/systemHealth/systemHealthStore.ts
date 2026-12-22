@@ -7,7 +7,7 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
-import { createWatch, ipc, request, track } from '@renderer/platform';
+import { createWatch, ipc, request, toast, track } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -94,6 +94,17 @@ export function sleepIdleTasks(): number {
 export function sleepTaskFromHealth(taskId: string): void {
   void useProjects.getState().closeTask(taskId);
   track('memory_warning_acted', { source: 'health_row', task_count: 1 });
+}
+
+/** End a process a task left running, from its row in the health popover. Main samples
+ *  again after, so the row goes with the next snapshot. */
+export async function stopLeftRunning(taskId: string, pid: number): Promise<void> {
+  try {
+    const stopped = await request('systemHealth:stopProcess', { taskId, pid });
+    if (!stopped) toast.info('It had already ended');
+  } catch (e) {
+    toast.failure('Failed to stop the process', e);
+  }
 }
 
 /** Every live session's memory in the last sample, by task id: none for a
