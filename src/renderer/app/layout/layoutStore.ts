@@ -363,9 +363,10 @@ export function createLayout() {
     releaseLandedList();
     const panel = inspector;
     const left = sidebarPanel.current;
-    // No task: its sidebar unmounts with this render; nothing to plan on it.
+    // No task: its sidebar unmounts with this render; nothing to plan on it. A
+    // move still owed (the app sidebar's own toggle) lands while it can.
     if (!useProjects.getState().activeTaskId) {
-      motion.stop();
+      motion.finish();
       return;
     }
     if (!panel || !left) return;

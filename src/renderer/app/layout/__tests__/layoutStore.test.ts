@@ -651,6 +651,19 @@ describe('leaving the task', () => {
     },
   );
 
+  it('while the app sidebar is toggled beside an open editor, before its ease: the toggle lands', async () => {
+    mount();
+    openFile();
+    await settle();
+    expect(left.collapsed).toBe(true);
+    layout.actions.toggleSidebar();
+    expect(state().motionPhase).toBe('held');
+    useProjects.setState({ activeTaskId: null });
+    changeSet(null, true);
+    await settle();
+    expect(left.collapsed).toBe(false);
+  });
+
   it('keeps no note of the app sidebar for a set change taken back before a render', async () => {
     mount();
     useProjects.setState({ activeTaskId: null });
