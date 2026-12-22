@@ -330,9 +330,14 @@ matches `KeyboardEvent.key`; `code:` matches the physical key instead.
 
 - The app menu's command items (File: Close Tab, Close Window, New Task; Go:
   the panes, the task sidebar's places as Go to… lists them, the tasks) are the renderer's: `app/menuModel.ts` pushes them to main (`app:setMenu`) at boot
-  and whenever a command registers or a key is rebound, and main
+  and whenever a command registers, a key is rebound or the task sidebar on
+  screen answers other places than before, and main
   (`src/main/menu.ts`) sends a click back as `app:runCommand`, which runs the
   command where focus is, as its chord would. Main never knows a command id.
+- A place that Go to… greys is greyed in the Go menu too: both ask the registry
+  whether its command has an answer now (`commands.handler`). With no task on
+  screen all of them are. The other items never grey: what they do hangs on the
+  focused pane, which nothing pushes.
 - Until the first push, File holds Electron's own Close Window on ⌘⇧W
   (Ctrl+Shift+W), so ⌘W never closes the window, even while the page loads.
 - Off macOS a command item shows its key but doesn't hold it

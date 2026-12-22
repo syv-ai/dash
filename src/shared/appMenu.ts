@@ -6,6 +6,8 @@ export interface MenuCommand {
   label: string;
   /** The key it shows, and on macOS holds; null: none. */
   chord: Chord | null;
+  /** false: greyed, and a click does nothing. */
+  enabled: boolean;
 }
 
 /** One line of a menu: a command, or a separator between groups. */
