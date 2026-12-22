@@ -33,6 +33,9 @@ vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
 const GROUP_PX = 1278;
 const px = (pct: number) => (pct / 100) * GROUP_PX;
 const pctOf = (width: number) => (width / GROUP_PX) * 100;
+/** The window's width now, which the library's shares are of; a fake panel's
+ *  own `pct` stays of `GROUP_PX`, so it reads as one width throughout. */
+const windowPx = () => (window as { innerWidth: number }).innerWidth;
 
 /**
  * A panel as the layout drives it, and as react-resizable-panels (4.24)
@@ -59,8 +62,8 @@ class FakePanel {
   }
   getSize() {
     if (!this.check()) return { asPercentage: 0, inPixels: 0 };
-    const asPercentage = this.collapsed ? pctOf(RAIL_PX) : this.pct;
-    return { asPercentage, inPixels: this.domPx ?? px(asPercentage) };
+    const width = this.collapsed ? RAIL_PX : px(this.pct);
+    return { asPercentage: (width / windowPx()) * 100, inPixels: this.domPx ?? width };
   }
   isCollapsed = () => this.check() && this.collapsed;
   collapse = () => {
@@ -77,9 +80,10 @@ class FakePanel {
   resize = (size: string) => {
     if (!this.check()) return;
     this.resizes.push(size);
-    this.pct = parseFloat(size);
+    this.pct = pctOf((parseFloat(size) / 100) * windowPx());
     this.collapsed = false;
-    if (this === left) giveWay();
+    if (this === left) giveWay(inspector);
+    if (this === inspector) giveWay(left);
     this.report();
   };
   private report() {
@@ -93,11 +97,9 @@ class FakePanel {
 /** The shell's layout, % of the window, the centre the rest; an unmounted
  *  task sidebar is not in it. */
 function shellShares(): Record<string, number> {
-  const share = (panel: FakePanel) =>
-    (px(panel.getSize().asPercentage) / (window as { innerWidth: number }).innerWidth) * 100;
-  const sidebar = share(left);
+  const sidebar = left.getSize().asPercentage;
   if (inspector.phase === 'dead') return { sidebar, main: 100 - sidebar };
-  const changes = share(inspector);
+  const changes = inspector.getSize().asPercentage;
   return { sidebar, main: 100 - sidebar - changes, changes };
 }
 
@@ -107,14 +109,32 @@ let asked: Record<string, number>;
  *  `requested` says what was asked before it. */
 function reportShell(requested = shellShares()) {
   asked = requested;
-  layout.actions.shellLayoutChanged(shellShares(), { requestedLayout: requested });
+  const shown = shellShares();
+  const report = () => layout.actions.shellLayoutChanged(shown, { requestedLayout: requested });
+  if (heldReports) heldReports.push(report);
+  else report();
 }
 
-/** The room a wider app sidebar takes past the centre's least comes from the task sidebar. */
-function giveWay() {
-  if (inspector.phase === 'dead' || inspector.collapsed) return;
-  const over = px(left.pct) + MAIN_MIN_PX + px(inspector.pct) - GROUP_PX;
-  if (over > 0) inspector.pct -= pctOf(over);
+let heldReports: (() => void)[] | null = null;
+/** The library's own ResizeObserver running `callback`: it holds the reports
+ *  of what is asked in it back until it ends. */
+const inObserver = (callback: () => void) => {
+  const held: (() => void)[] = [];
+  heldReports = held;
+  callback();
+  heldReports = null;
+  for (const report of held) report();
+};
+
+/** The room a widened sidebar takes past the centre's least comes from the other one. */
+function giveWay(other: FakePanel) {
+  if (inspector.phase === 'dead' || left.phase === 'dead' || other.collapsed) return;
+  const over =
+    left.getSize().asPercentage +
+    inspector.getSize().asPercentage -
+    100 +
+    (MAIN_MIN_PX / windowPx()) * 100;
+  if (over > 0) other.pct -= pctOf((over / 100) * windowPx());
 }
 
 /** The app sidebar dragged by its handle to `width`, let go there. */
@@ -127,10 +147,10 @@ const dragLeft = (width: number) => {
 /** The shell's group over the fake panels: its layout in % of the window, a
  *  sidebar set to its rail's share collapsed. */
 function fakeGroup() {
-  const groupPx = () => (window as { innerWidth: number }).innerWidth;
   const place = (panel: FakePanel, pct: number) => {
-    panel.collapsed = Math.abs((pct / 100) * groupPx() - RAIL_PX) < 1;
-    if (!panel.collapsed) panel.pct = pctOf((pct / 100) * groupPx());
+    const width = (pct / 100) * windowPx();
+    panel.collapsed = Math.abs(width - RAIL_PX) < 1;
+    if (!panel.collapsed) panel.pct = pctOf(width);
   };
   return {
     getLayout: shellShares,
@@ -171,6 +191,31 @@ let resizeListeners: Set<() => void>;
 const resizeWindow = async (width: number) => {
   (window as { innerWidth: number }).innerWidth = width;
   for (const fn of resizeListeners) fn();
+  await vi.advanceTimersByTimeAsync(40);
+};
+
+/** The window's edge dragged to `width`: the library fits the layout last asked
+ *  for to it, each sidebar within its bounds or on its rail, before the fit. */
+const dragWindow = async (width: number) => {
+  (window as { innerWidth: number }).innerWidth = width;
+  for (const fn of resizeListeners) fn();
+  const lay = (panel: FakePanel, share: number, least: number, mostPct: number) => {
+    const want = (share / 100) * width;
+    panel.collapsed = want < (RAIL_PX + least) / 2;
+    if (!panel.collapsed) {
+      panel.pct = pctOf(Math.min((mostPct / 100) * width, Math.max(least, want)));
+    }
+  };
+  lay(left, asked.sidebar ?? 0, sidebarMinSize(state()), LEFT_SIDEBAR_MAX_PCT);
+  if (inspector.phase !== 'dead') {
+    lay(
+      inspector,
+      asked.changes ?? 0,
+      viewRowMinPx(state().inspectorTabsPx ?? 0),
+      INSPECTOR_MAX_PCT,
+    );
+  }
+  reportShell(asked);
   await vi.advanceTimersByTimeAsync(40);
 };
 
@@ -361,6 +406,101 @@ describe('a window narrowed', () => {
     await resizeWindow(GROUP_PX);
     expect(left.collapsed).toBe(false);
     expect(px(left.pct)).toBeCloseTo(300, 1);
+  });
+
+  describe('keeps the width the person gave the app sidebar, whatever a narrower window clamped it to', () => {
+    beforeEach(async () => {
+      fitMount();
+      await settle();
+      dragLeft(300);
+    });
+    /** Within the pixel a fit leaves alone. */
+    const expectWidth = () => {
+      expect(left.collapsed).toBe(false);
+      expect(Math.abs(px(left.pct) - 300)).toBeLessThanOrEqual(1);
+      expect(Number(storage.get('dash:sidebar-width'))).toBeCloseTo(pctOf(300), 3);
+    };
+
+    it('narrowed and widened a step at a time', async () => {
+      for (let width = GROUP_PX; width > 500; width -= 25) await dragWindow(width);
+      expect(railed()).toEqual([true, true]);
+      for (let width = 500; width < GROUP_PX; width += 25) await dragWindow(width);
+      await dragWindow(GROUP_PX);
+      expectWidth();
+    });
+
+    it('narrowed until it is taken, given back while still clamped, and widened', async () => {
+      await dragWindow(bothOpenPx() - 1);
+      expect(left.collapsed).toBe(true);
+      await dragWindow(950);
+      expect(px(left.pct)).toBeCloseTo(LEFT_SIDEBAR_MIN_PX, 0);
+      await dragWindow(GROUP_PX);
+      expectWidth();
+    });
+
+    it.each([
+      ['the task sidebar', () => layout.actions.toggleInspector()],
+      ['the app sidebar', () => layout.actions.toggleSidebar()],
+    ])('with %s hidden and shown while it is clamped', async (_, toggle) => {
+      await dragWindow(1000);
+      expect(px(left.pct)).toBeCloseTo(LEFT_SIDEBAR_MIN_PX, 0);
+      toggle();
+      await settle();
+      toggle();
+      await settle();
+      expect(railed()).toEqual([false, false]);
+      await dragWindow(GROUP_PX);
+      expectWidth();
+    });
+
+    it('with the task left for the project page while it is clamped', async () => {
+      await dragWindow(1000);
+      useProjects.setState({ activeTaskId: null });
+      layout.refs.inspectorPanel(null);
+      inspector.phase = 'dead';
+      // The project page's own layout, asked for at another share.
+      const own = { sidebar: 18.8, main: 81.2 };
+      left.pct = pctOf(LEFT_SIDEBAR_MIN_PX);
+      reportShell(own);
+      await settle();
+      await dragWindow(GROUP_PX);
+      expectWidth();
+    });
+  });
+
+  it("a task sidebar taking its own width as it opens doesn't make the room it takes the app sidebar's width", async () => {
+    mount();
+    openFile();
+    await settle();
+    layout.actions.toggleSidebar();
+    await settle();
+    dragLeft(350);
+    // Shut expanded, gone narrow behind its rail, and drawn out again.
+    dragShut();
+    await settle();
+    layout.actions.narrowEditor();
+    await settle();
+    storage.set('dash:inspector-widths', JSON.stringify({ narrow: 55 }));
+    inspector.collapsed = false;
+    inspector.pct = 26;
+    reportShell();
+    inObserver(() => layout.actions.inspectorExpanded({ mount: false }));
+    await settle();
+    expect(inspector.resizes.at(-1)).toBe('55%');
+    expect(Number(storage.get('dash:sidebar-width'))).toBeCloseTo(pctOf(350), 3);
+  });
+
+  it('a fit leaves an app sidebar the person is still dragging where they have it', async () => {
+    fitMount();
+    await settle();
+    left.collapsed = true;
+    reportShell();
+    // Drawn out of its rail and held: its panel reports the opening, the group nothing yet.
+    left.collapsed = false;
+    left.pct = pctOf(330);
+    layout.actions.sidebarExpanded({ mount: false });
+    await settle();
+    expect(px(left.pct)).toBeCloseTo(330, 1);
   });
 
   it('a quit while narrow relaunches wide with the sidebars given back, the app sidebar at its width', async () => {
@@ -695,6 +835,21 @@ describe('narrow ⇄ expanded', () => {
     expect(left.collapsed).toBe(false);
   });
 
+  it('a task that opens expanded lands though its panel is let go and handed over again as it mounts', async () => {
+    useProjects.setState({ activeTaskId: null });
+    mount({ inspectorMounted: false });
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    useProjects.setState({ activeTaskId: 't1' });
+    inspector = new FakePanel(26);
+    // As React's strict mode does with a ref, the library's handle the same.
+    layout.refs.inspectorPanel(inspector.handle);
+    layout.refs.inspectorPanel(null);
+    layout.refs.inspectorPanel(inspector.handle);
+    await Promise.resolve();
+    expect(inspector.pct).toBeGreaterThan(26);
+    expect(state().landedListPct).not.toBeNull();
+  });
+
   it('a task that opens expanded gives back the narrow width it had as its editor closes', async () => {
     // The person's own list column width beside an editor, kept from before.
     storage.set('dash:inspector-widths', JSON.stringify({ narrow: 26, list: 40 }));
@@ -765,7 +920,7 @@ describe('leaving the task', () => {
    * sidebar back. Till that frame's render the left sidebar's element shows
    * the restored layout.
    */
-  const changeSet = (next: FakePanel | null, leftCollapsed: boolean, leftPx: number) => {
+  const changeSet = (next: FakePanel | null, leftCollapsed: boolean, leftPx = 240) => {
     if (next) {
       next.phase = 'stub';
       layout.refs.inspectorPanel(next.handle);

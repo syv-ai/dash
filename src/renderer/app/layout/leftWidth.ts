@@ -7,30 +7,41 @@ export interface ShellReport {
   /** The app sidebar's share (%) as last asked for, which a narrow window or
    *  another panel's least width clamps without changing. */
   asked: number;
+  /** Its share as it shows. */
+  shown: number;
+  /** Whether Dash asked for the change, not the person. */
+  dashAsked: boolean;
   /** Whether the app sidebar rests on its rail. */
   collapsed: boolean;
 }
 
-/** The panel library's precision for a share. */
-const SAME_PCT = 0.001;
+/** Whether two shares are one, at the panel library's precision. */
+const samePct = (a: number, b: number) => Math.abs(a - b) <= 0.001;
 
 /**
- * The app sidebar's one width: the share of the shell (%) last asked for
- * while it was open, over every set of panels. A set's first report is the
- * library's own stored layout for it, which nobody asked for just now; on its
- * rail the sidebar has no width to keep; and a report with the share asked
- * before is the library fitting it to the window. `kept` null: none kept yet,
- * and the first open layout seen is taken, whoever's it is.
+ * The app sidebar's one width: the share of the shell (%) the person last gave
+ * it while it was open, over every set of panels. Not theirs: what Dash asks
+ * for, which the window may clamp; a set's first report, the library's own
+ * stored layout for it; the share asked before, which the library fits to the
+ * window; and a share the sidebar already showed, which an ask for another
+ * panel only took down as it was. On its rail it has no width to keep. `kept`
+ * null: none kept yet, and the first open layout the library restores is taken.
  */
 export function createLeftWidth(kept: number | null) {
   let last: ShellReport | null = null;
   return {
     keptPct: () => kept,
+    /** Whether an open sidebar at `pct` is mid-drag: the group reports a
+     *  change as it completes, a drag's only as the handle is let go. */
+    midDrag: (pct: number) => last !== null && !samePct(pct, last.shown),
     /** Take a report in; true if it changed the kept share. */
     report(next: ShellReport): boolean {
-      const asksAnew = last?.set === next.set && Math.abs(next.asked - last.asked) > SAME_PCT;
+      const moved =
+        last?.set === next.set &&
+        !samePct(next.asked, last.asked) &&
+        !samePct(next.shown, last.shown);
       last = next;
-      if (next.collapsed || (kept !== null && !asksAnew)) return false;
+      if (next.collapsed || next.dashAsked || (kept !== null && !moved)) return false;
       kept = next.asked;
       return true;
     },

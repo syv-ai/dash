@@ -182,8 +182,53 @@ export function createLayout() {
   const get = useLayout.getState;
   let deps: LayoutDeps = NO_DEPS;
 
+  // Whether Dash is asking the library for a layout right now. The library
+  // says of a report only whether a drag or a key made it, which a double-click
+  // on a handle, the person's too, is not. So every ask of Dash's goes through
+  // these handles, wrapped as they arrive; the library reports an ask within it.
+  let dashAsks = false;
+  const asDash =
+    <A extends unknown[], R>(ask: (...args: A) => R) =>
+    (...args: A): R => {
+      dashAsks = true;
+      try {
+        return ask(...args);
+      } finally {
+        dashAsks = false;
+      }
+    };
+  // One per handle: React's strict mode detaches a panel's ref and attaches the
+  // same handle again as it mounts, and what was planned on it still holds.
+  const dashPanels = new WeakMap<PanelImperativeHandle, PanelImperativeHandle>();
+  // The library fills a handle's methods in after it hands it over, so they are read per call.
+  const dashPanel = (handle: PanelImperativeHandle): PanelImperativeHandle => {
+    const known = dashPanels.get(handle);
+    if (known) return known;
+    const panel: PanelImperativeHandle = {
+      getSize: () => handle.getSize(),
+      isCollapsed: () => handle.isCollapsed(),
+      collapse: asDash(() => handle.collapse()),
+      expand: asDash(() => handle.expand()),
+      resize: asDash((size) => handle.resize(size)),
+    };
+    dashPanels.set(handle, panel);
+    return panel;
+  };
+  const dashGroup = (handle: GroupImperativeHandle): GroupImperativeHandle => ({
+    getLayout: () => handle.getLayout(),
+    setLayout: asDash((next) => handle.setLayout(next)),
+  });
+
   const shellGroup: Slot<GroupImperativeHandle> = { current: null };
-  const sidebarPanel: Slot<PanelImperativeHandle> = { current: null };
+  let sidebar: PanelImperativeHandle | null = null;
+  const sidebarPanel: Slot<PanelImperativeHandle> = {
+    get current() {
+      return sidebar;
+    },
+    set current(handle) {
+      sidebar = handle && dashPanel(handle);
+    },
+  };
   const shellDrawerPanel: Slot<PanelImperativeHandle> = { current: null };
   const sidebarBody: Slot<HTMLDivElement> = { current: null };
   const inspectorBody: Slot<HTMLDivElement> = { current: null };
@@ -223,6 +268,11 @@ export function createLayout() {
   // The app sidebar's one width (`leftWidth`), read from storage at init.
   let leftWidth = createLeftWidth(null);
   const leftKeptPct = () => leftWidth.keptPct() ?? LEFT_SIDEBAR_DEFAULT_PCT;
+  const leftOpenPct = () => {
+    const left = sidebarPanel.current;
+    const now = left && !left.isCollapsed() ? left.getSize().asPercentage : null;
+    return now !== null && leftWidth.midDrag(now) ? now : leftKeptPct();
+  };
 
   /** The sidebars' least widths, px, in a shell `groupPx` wide. */
   const shellMins = (groupPx: number) => {
@@ -259,7 +309,6 @@ export function createLayout() {
       inspectorPx: inspector && !inspector.isCollapsed() ? laidOut('changes') : null,
       room: { groupPx, ...shellMins(groupPx) },
     });
-    // There already: an ask would make a clamped width the kept one.
     if (!left.isCollapsed() && Math.abs(nowPx - px) <= 0.5) return;
     // As a share: the window's width is rounded, and px of it would come back
     // from the library as another share, a little further off each time.
@@ -272,7 +321,7 @@ export function createLayout() {
     left: () => sidebarPanel.current,
     inspector: () => inspector,
     mins: shellMins,
-    leftBackPct: leftKeptPct,
+    leftOpenPct,
     inspectorBackPct: () => {
       const widths = loadInspectorWidths();
       return get().expanded ? widths.expanded : widths.narrow;
@@ -771,6 +820,8 @@ export function createLayout() {
       const changed = leftWidth.report({
         set: Object.keys(layout).join(),
         asked: (meta.requestedLayout ?? layout).sidebar ?? 0,
+        shown: layout.sidebar ?? 0,
+        dashAsked: dashAsks,
         collapsed: sidebarPanel.current?.isCollapsed() ?? true,
       });
       if (changed) saveSidebarWidth(leftKeptPct());
@@ -811,7 +862,11 @@ export function createLayout() {
         widths: loadInspectorWidths(),
         narrowMax: INSPECTOR_NARROW_MAX_PCT,
       });
-      if (width !== null) panel.resize(`${width}%`);
+      if (width === null) return;
+      // A microtask later: the library calls this from its ResizeObserver, and
+      // holds the reports of what is asked there back until that ends, by when
+      // the ask is no longer told as Dash's.
+      queueMicrotask(() => inspector === panel && panel.resize(`${width}%`));
     },
   };
 
@@ -820,7 +875,7 @@ export function createLayout() {
      *  its kept width (a microtask later: `inspectorPanel` says why) and fits
      *  once it is there (what an earlier run's narrow window took comes back). */
     shellGroup(handle: GroupImperativeHandle | null) {
-      shellGroup.current = handle;
+      shellGroup.current = handle && dashGroup(handle);
       if (!handle) return;
       queueMicrotask(() => keepLeftAcrossSet(null));
       fitter.schedule();
@@ -841,7 +896,8 @@ export function createLayout() {
      * reads the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
-      inspector = handle;
+      const mounted = handle && dashPanel(handle);
+      inspector = mounted;
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;
       queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
@@ -857,7 +913,7 @@ export function createLayout() {
       if (!planOnMount) return;
       planOnMount = false;
       queueMicrotask(() => {
-        if (inspector === handle) planExpanded(get().expanded, 'mount');
+        if (inspector === mounted) planExpanded(get().expanded, 'mount');
       });
     },
   };

@@ -5,8 +5,16 @@ import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from '../shellFit';
 const TASK = 'sidebar,main,changes';
 const OVERVIEW = 'sidebar,main';
 const RAIL_PCT = 4;
-const open = (asked: number, set = TASK): ShellReport => ({ set, asked, collapsed: false });
-const railed = (asked = RAIL_PCT, set = TASK): ShellReport => ({ set, asked, collapsed: true });
+/** The person's own report, the share asked for shown in full, but for `but`. */
+const open = (asked: number, set = TASK, but: Partial<ShellReport> = {}): ShellReport => ({
+  set,
+  asked,
+  shown: asked,
+  dashAsked: false,
+  collapsed: false,
+  ...but,
+});
+const railed = (): ShellReport => open(RAIL_PCT, TASK, { collapsed: true });
 
 describe('the kept share of the app sidebar', () => {
   it.each<[string, ShellReport[], number]>([
@@ -28,6 +36,12 @@ describe('the kept share of the app sidebar', () => {
       22,
     ],
     ['not a report with the share asked before: the window clamping it', [open(18), open(18)], 20],
+    ['not a share Dash asked for', [open(18), open(22), open(26, TASK, { dashAsked: true })], 22],
+    [
+      'not the share it shows clamped, taken down by an ask for another panel',
+      [open(18), open(22), open(22, TASK, { shown: 25 }), open(25)],
+      22,
+    ],
     [
       'not a rail the widening window snaps open',
       [open(18), open(22), railed(), open(RAIL_PCT)],

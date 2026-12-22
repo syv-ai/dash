@@ -32,8 +32,9 @@ export interface ShellFitterDeps {
   inspector(): PanelImperativeHandle | null;
   /** The sidebars' least widths, px, in a shell `groupPx` wide. */
   mins(groupPx: number): { leftMinPx: number; inspectorMinPx: number };
-  /** Where the app sidebar comes back: its kept width, %. */
-  leftBackPct(): number;
+  /** The app sidebar's width while it is open, %: its kept one, which a
+   *  narrower window may have clamped, or the one a drag has it at. */
+  leftOpenPct(): number;
   /** Where the task sidebar comes back: its mode's remembered width, %. */
   inspectorBackPct(): number;
   /** A planned motion or an ease owns the panels. */
@@ -53,8 +54,9 @@ export interface ShellFitterDeps {
  * leave a sidebar open under its least width or a rail squeezed; the fit
  * sets one layout where it did, at once (a window being dragged takes no
  * ease), and leaves the library's otherwise, so a widening window gets back
- * the layout it had. A collapse between a resize and its fit is the width's,
- * whoever made it.
+ * the layout it had; the app sidebar's width is its kept one, not what an
+ * earlier fit in a narrower window left it at. A collapse between a resize and
+ * its fit is the width's, whoever made it.
  *
  * While the shell awaits its task, an app sidebar the width took is given back
  * only for now: the note stays, as the task's own set may come with it on its
@@ -97,7 +99,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
     leftGivenForNow = awaiting && taken.left && !next.taken.left;
     keep({ ...next.taken, left: next.taken.left || leftGivenForNow });
     const want = shellWidths(next.open, room, {
-      left: leftOpen ? left.getSize().inPixels : (deps.leftBackPct() / 100) * groupPx,
+      left: (deps.leftOpenPct() / 100) * groupPx,
       inspector:
         inspector && inspectorOpen
           ? inspector.getSize().inPixels
