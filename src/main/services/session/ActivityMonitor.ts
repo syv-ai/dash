@@ -96,8 +96,8 @@ interface PtyActivity {
   lastHookTime: number;
   /** Timestamp of the last supervisor reconcile that confirmed the state. */
   lastSupervisorTime: number;
-  /** The call the work is on, or what a wait no `prompts` follow is on. While
-   *  they hold the wait, the one in front names it instead (frontPrompt). */
+  /** The call the work or the wait is on. The main turn's end and a compaction
+   *  clear it, also while a subagent's prompt still holds the wait (lastPrompt). */
   tool: ToolActivity | null;
   error: ActivityError | null;
   compacting: boolean;
@@ -262,20 +262,9 @@ function heldByPrompts(a: PtyActivity): boolean {
   return a.state === 'waiting' && a.prompts.length > 0;
 }
 
-/** Whether a prompt asks for an answer (a question, an elicitation), not for leave to run a call. */
-function asksForAnswer(p: OpenPrompt): boolean {
-  return p.kind === 'elicitation' || p.call.toolName === 'AskUserQuestion';
-}
-
-/**
- * The prompt taken to be in front on screen, or undefined when none holds the
- * wait. They show in the order asked (live, 2.1.354), but one approved stays
- * listed while its call runs, as no hook says so. A question or an elicitation
- * can't be such a call, its answer having a hook, so it goes before them.
- */
-function frontPrompt(a: PtyActivity): OpenPrompt | undefined {
-  if (!heldByPrompts(a)) return undefined;
-  return a.prompts.find(asksForAnswer) ?? a.prompts[0];
+/** The prompt a wait was last asked on, or undefined when none holds it. */
+function lastPrompt(a: PtyActivity): OpenPrompt | undefined {
+  return heldByPrompts(a) ? a.prompts[a.prompts.length - 1] : undefined;
 }
 
 /**
@@ -502,6 +491,8 @@ class ActivityMonitorImpl {
             return agent !== undefined && !reported.includes(agent);
           })
         : [];
+    // The label can be of a prompt this ends, whose call may never have run.
+    if (selfStarted && heldByPrompts(a)) a.tool = null;
     if (this.waitOn(a, left)) {
       this.noteTurnRuns(a, selfStarted);
       this.emitAll();
@@ -538,11 +529,8 @@ class ActivityMonitorImpl {
     const a = this.activities.get(ptyId);
     if (!a) return;
     const tool = toolActivity(call.toolName, call.toolInput);
-    this.openWait(
-      a,
-      tool,
-      answersReported ? { kind: 'permission', call, tool, interruptsReported } : undefined,
-    );
+    this.openWait(a, tool);
+    if (answersReported) a.prompts.push({ kind: 'permission', call, tool, interruptsReported });
   }
 
   /**
@@ -580,7 +568,8 @@ class ActivityMonitorImpl {
       (a.tool && isServerTool(a.tool.toolName, ask.server)
         ? a.tool
         : { toolName: `mcp__${ask.server}`, label: ask.server });
-    this.openWait(a, tool, { kind: 'elicitation', ask, tool });
+    this.openWait(a, tool);
+    a.prompts.push({ kind: 'elicitation', ask, tool });
   }
 
   /**
@@ -718,19 +707,11 @@ class ActivityMonitorImpl {
     a.turn = null;
     a.tool = null;
     a.compacting = false;
-    const held = heldByPrompts(a);
-    if (running) {
-      a.subagents = new Set(running);
-      a.prompts = a.prompts.filter((p) => {
-        const agent = promptAgent(p);
-        return agent === undefined || running.includes(agent);
-      });
-    }
+    if (running) a.subagents = new Set(running);
     if (a.subagents.size > 0) {
       this.cancelSettle(a);
-      const answered = held && a.prompts.length === 0;
-      // Any other wait outliving the main turn is a subagent's prompt.
-      if ((a.state !== 'busy' && a.state !== 'waiting') || answered) {
+      // A wait outliving the main turn is a subagent's prompt.
+      if (a.state !== 'busy' && a.state !== 'waiting') {
         a.state = 'busy';
         a.detail = null;
       }
@@ -915,7 +896,7 @@ class ActivityMonitorImpl {
     const result: Record<string, ActivityInfo> = {};
     for (const [id, a] of this.activities) {
       const info: ActivityInfo = { state: a.state };
-      const tool = frontPrompt(a)?.tool ?? a.tool ?? subagentsLabel(a);
+      const tool = a.tool ?? lastPrompt(a)?.tool ?? subagentsLabel(a);
       if (tool) info.tool = tool;
       if (a.error) info.error = a.error;
       if (a.compacting) info.compacting = true;
@@ -985,13 +966,12 @@ class ActivityMonitorImpl {
     else this.endWait(a, next);
   }
 
-  /** The wait goes on with `left`; false when none is left. */
+  /** The wait goes on with `left`, labelled with the last one; false when none is left. */
   private waitOn(a: PtyActivity, left: OpenPrompt[]): boolean {
     a.prompts = left;
-    const front = frontPrompt(a);
-    if (!front) return false;
-    // Should the listing lift the wait, its call is the one that runs on.
-    a.tool = front.tool;
+    const last = left[left.length - 1];
+    if (!last) return false;
+    a.tool = last.tool;
     return true;
   }
 
@@ -1014,19 +994,18 @@ class ActivityMonitorImpl {
     if (!selfStarted) a.interrupted = false;
   }
 
-  /** A wait opens, or goes on labelled `tool` when one is given; `prompt` holds it. */
-  private openWait(a: PtyActivity, tool: ToolActivity | undefined, prompt?: OpenPrompt): void {
+  /** A wait opens, or goes on labelled `tool` when one is given. */
+  private openWait(a: PtyActivity, tool: ToolActivity | undefined): void {
     a.lastHookTime = Date.now();
     this.cancelSettle(a);
     if (tool) a.tool = tool;
     if (a.state === 'waiting') {
-      if (prompt) a.prompts.push(prompt);
       if (tool) this.emitAll();
       return;
     }
     a.waitSince = a.lastHookTime;
     a.waitUnheard = true;
-    a.prompts = prompt ? [prompt] : [];
+    a.prompts = [];
     a.state = 'waiting';
     a.detail = null;
     a.interrupted = false;
