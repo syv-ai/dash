@@ -1,82 +1,18 @@
+// @vitest-environment happy-dom
+import { useLayoutEffect } from 'react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
+import { useListColumnWidth } from '../useListColumnWidth';
 
 /*
  * The expanded sidebar's list column width as a render sees it, the layout
  * store's planned share stood in for by `planned`, which the column's "the
- * planned width is over" releases as the store does. React's hooks run on a
- * stand-in that keeps each hook's slot across renders and renders again while
- * a render sets state, as React does: no DOM in this suite.
+ * planned width is over" releases as the store does.
  */
-
-const hooks = vi.hoisted(() => {
-  type Instance = { slots: unknown[]; at: number; dirty: boolean };
-  let current: Instance | null = null;
-  const slot = <T>(init: () => T): [Instance, number, boolean] => {
-    const instance = current!;
-    const at = instance.at++;
-    const fresh = !(at in instance.slots);
-    if (fresh) instance.slots[at] = init();
-    return [instance, at, fresh];
-  };
-  const memo = <T>(make: () => T, deps: unknown[]): T => {
-    const [instance, at, fresh] = slot(() => ({ value: make(), deps }));
-    const kept = instance.slots[at] as { value: T; deps: unknown[] };
-    if (!fresh && deps.some((d, i) => !Object.is(d, kept.deps[i]))) {
-      instance.slots[at] = { value: make(), deps };
-    }
-    return (instance.slots[at] as { value: T }).value;
-  };
-  return {
-    /** A component instance running `hook`: `render` runs it as React would. */
-    mount<P, R>(hook: (props: P) => R) {
-      const instance: Instance = { slots: [], at: 0, dirty: false };
-      return {
-        render(props: P): R {
-          let result: R;
-          let passes = 0;
-          do {
-            instance.at = 0;
-            instance.dirty = false;
-            current = instance;
-            result = hook(props);
-            current = null;
-          } while (instance.dirty && ++passes < 10);
-          return result;
-        },
-      };
-    },
-    useState<T>(init: T) {
-      const [instance, at] = slot(() => init);
-      const set = (next: T) => {
-        if (Object.is(instance.slots[at], next)) return;
-        instance.slots[at] = next;
-        instance.dirty = true;
-      };
-      return [instance.slots[at] as T, set] as const;
-    },
-    useRef<T>(init: T) {
-      const [instance, at] = slot(() => ({ current: init }));
-      return instance.slots[at] as { current: T };
-    },
-    useMemo: memo,
-    useCallback: <T>(fn: T, deps: unknown[]) => memo(() => fn, deps),
-  };
-});
-
-vi.mock('react', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useState: hooks.useState,
-  useRef: hooks.useRef,
-  useMemo: hooks.useMemo,
-  useCallback: hooks.useCallback,
-}));
-
-const { useListColumnWidth } = await import('../useListColumnWidth');
 
 type Mode = 'normal' | 'review';
 
-let storage: Map<string, string>;
 /** The layout store's planned share, as `ActiveTaskInspector` reads it. */
 let planned: number | undefined;
 const release = () => {
@@ -94,61 +30,51 @@ function listPanel() {
   return { resizes, ref: { current: handle } };
 }
 
+/** Past the frame the column takes its width in. */
+const frame = () => act(() => vi.advanceTimersByTimeAsync(20));
+
 /** A task's sidebar split beside its editor: the column mounts, and its frame runs. */
 async function splitColumn(mode: Mode = 'normal') {
   const panel = listPanel();
-  const column = hooks.mount(useListColumnWidth);
-  const props = () => ({
-    split: true,
-    plannedPct: planned,
-    mode,
-    panelRef: panel.ref,
-    onPlannedWidthOver: release,
+  const element = document.createElement('div');
+  const { result, rerender } = renderHook(() => {
+    const column = useListColumnWidth({
+      split: true,
+      plannedPct: planned,
+      mode,
+      panelRef: panel.ref,
+      onPlannedWidthOver: release,
+    });
+    // As a `ref` prop: the element is handed over again only to a callback that changed.
+    const { columnRef } = column;
+    useLayoutEffect(() => {
+      columnRef(element);
+      return () => columnRef(null);
+    }, [columnRef]);
+    return column;
   });
-  let rendered = column.render(props());
-  rendered.columnRef({} as HTMLDivElement);
-  await vi.advanceTimersByTimeAsync(20);
+  await frame();
   return {
     panel,
-    /** The mode changes: React hands the element over again only to a
-     *  callback that changed. */
     async enter(next: Mode) {
       mode = next;
-      const before = rendered.columnRef;
-      rendered = column.render(props());
-      if (rendered.columnRef !== before) {
-        before(null);
-        rendered.columnRef({} as HTMLDivElement);
-      }
-      await vi.advanceTimersByTimeAsync(20);
+      rerender();
+      await frame();
     },
-    rerender: () => (rendered = column.render(props())),
-    width: () => rendered.width,
+    rerender: () => rerender(),
+    width: () => result.current.width,
   };
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
-  storage = new Map([['dash:inspector-widths', JSON.stringify({ list: 40, reviewList: 55 })]]);
-  vi.stubGlobal('window', {
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    localStorage: {
-      getItem: (k: string) => storage.get(k) ?? null,
-      setItem: (k: string, v: string) => storage.set(k, v),
-      removeItem: (k: string) => storage.delete(k),
-    },
-  });
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
-    setTimeout(() => cb(Date.now()), 16),
-  );
-  vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+  localStorage.setItem('dash:inspector-widths', JSON.stringify({ list: 40, reviewList: 55 }));
   planned = undefined;
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('a planned list share', () => {
