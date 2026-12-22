@@ -293,6 +293,22 @@ describe('HookServer with a large body', () => {
     expect(calls).toEqual(['noteToolEnd', 'activity.setToolEnd']);
   });
 
+  // 2.1.354: a Read of a 1.47 MB PNG costs its batch 592 KB of base64.
+  it('ends a batch of many image reads, past the limit of a single call', async () => {
+    const image = { type: 'base64', media_type: 'image/png', data: 'A'.repeat(592_000) };
+    const read = {
+      tool_name: 'Read',
+      tool_input: { file_path: '/shot.png' },
+      tool_response: [{ type: 'image', source: image }],
+    };
+    const res = await post(
+      '/hook/tool-batch',
+      JSON.stringify({ tool_calls: Array.from({ length: 15 }, () => read) }),
+    );
+    expect(res.status).toBe(200);
+    expect(calls).toEqual(['activity.endToolBatch']);
+  });
+
   /** What the server answers a raw request, read until it closes the connection. */
   const rawAnswer = (head: string, body: string | Buffer) =>
     new Promise<string>((resolve) => {
