@@ -107,10 +107,10 @@ interface PtyActivity {
   /** The main agent's own turn is running (a prompt or a main tool call,
    *  until Stop or an interrupt). `busy` can also mean subagents only. */
   mainTurn: boolean;
-  /** The turn that runs, as its prompt's hook named it, or null when unknown (a
-   *  launch before its first hook, an auto-resume, an older Claude Code). No
-   *  other hook sets it: a subagent's name the turn that launched it, which
-   *  may be over. */
+  /** The turn that runs, as its prompt's hook named it, or null when none does
+   *  or it is unknown (a prompt's hook that never landed, an auto-resume, an
+   *  older Claude Code). No other hook sets it: a subagent's name the turn that
+   *  launched it, which may be over. */
   turn: string | null;
   /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
@@ -673,6 +673,7 @@ class ActivityMonitorImpl {
     a.waitUnheard = false;
     const cleared = a.tool !== null || a.compacting;
     a.mainTurn = false;
+    a.turn = null;
     a.tool = null;
     a.compacting = false;
     if (running) a.subagents = new Set(running);
@@ -988,6 +989,7 @@ class ActivityMonitorImpl {
     { byUser, denied }: { byUser: boolean; denied: boolean },
   ): void {
     a.mainTurn = false;
+    a.turn = null;
     a.lastHookTime = Date.now();
     a.waitUnheard = false;
     this.cancelSettle(a);
@@ -1008,6 +1010,7 @@ class ActivityMonitorImpl {
   /** Nothing runs any more: no main turn, no subagents. */
   private endWork(a: PtyActivity): void {
     a.mainTurn = false;
+    a.turn = null;
     a.subagents.clear();
   }
 
