@@ -994,6 +994,86 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     });
   });
 
+  // 2.1.354: the dialog in front is the one asked first; the next shows once
+  // it is answered.
+  it('several prompts up name the one asked first', () => {
+    prompt(touch);
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+    expect(info()).toMatchObject({ state: 'waiting', tool: { input: touch.toolInput.command } });
+    activityMonitor.setToolEnd('t1', touch);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { input: subTouch.toolInput.command } });
+  });
+
+  // 2.1.354: a background subagent's prompt outlives the main turn's Stop.
+  it("the main turn's Stop leaves a subagent's prompt waiting under its label", () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+    activityMonitor.endTurn('t1', ['a1']);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { input: subTouch.toolInput.command } });
+    activityMonitor.endToolBatch('t1', 'a1');
+    expect(info()).toEqual({
+      state: 'busy',
+      tool: { toolName: 'Agent', label: '1 subagent running' },
+    });
+  });
+
+  // 2.1.354: a finished or stopped subagent's report is a UserPromptSubmit, of
+  // a new turn once the main turn is over, of the running one before that.
+  describe('a turn starting while a prompt is up', () => {
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1', { turn: 'A' });
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.subagentStart('t1', 'a2');
+    });
+
+    it.each([
+      ["another subagent's report", { selfStarted: true, turn: 'B', reported: ['a2'] }],
+      ['a prompt the person sent', { turn: 'B' }],
+    ])("%s leaves the task waiting on a subagent's, whose end lifts it", (_, start) => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
+      activityMonitor.subagentStop('t1', 'a2', ['a1', 'a2']);
+      activityMonitor.setBusy('t1', start);
+      expect(info()).toMatchObject({
+        state: 'waiting',
+        tool: { input: subTouch.toolInput.command },
+      });
+      activityMonitor.setToolEnd('t1', subTouch);
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    it("a stopped subagent's own report ends its prompt, with the main turn over", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'B', reported: ['a1'] });
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    it("a stopped subagent's own report ends its prompt, delivered mid-turn", () => {
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.setToolEnd('t1', sleep);
+      activityMonitor.endToolBatch('t1');
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'A', reported: [] });
+      expect(info().state).toBe('waiting');
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'A', reported: ['a1'] });
+      expect(info().state).toBe('busy');
+    });
+
+    it("a prompt sent mid-turn leaves the main turn's own up; the next turn ends it", () => {
+      activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
+      activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+      activityMonitor.setBusy('t1', { turn: 'A' });
+      expect(info()).toMatchObject({ state: 'waiting', tool: { input: touch.toolInput.command } });
+      activityMonitor.setBusy('t1', { turn: 'B' });
+      expect(info().state).toBe('busy');
+    });
+  });
+
   // A Claude Code without PostToolBatch couldn't report a deny with feedback.
   describe('on a session whose hooks do not report the answer', () => {
     it("a parallel call's start lifts the wait, as before", () => {

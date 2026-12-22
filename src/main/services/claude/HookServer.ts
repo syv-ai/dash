@@ -13,6 +13,7 @@ import {
   hookTurnId,
   isSelfStartedPrompt,
   isSubagentHook,
+  reportedAgentIds,
   LIMIT_OVER_NOTIFICATIONS,
   NOTIFICATION_WAIT_KINDS,
   runningSubagentIds,
@@ -244,6 +245,7 @@ class HookServerImpl {
       this.ports.activity.setBusy(ptyId, {
         selfStarted: isSelfStartedPrompt(payload),
         turn: hookTurnId(payload),
+        reported: reportedAgentIds(payload),
       });
     },
     notification: ({ ptyId, payload }) => {

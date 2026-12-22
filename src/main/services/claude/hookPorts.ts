@@ -21,8 +21,12 @@ export interface HookElicitation {
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
-  /** A turn runs; `turn`: its id, when the hook names one (hookTurnId). */
-  setBusy(ptyId: string, opts?: { selfStarted?: boolean; turn?: string }): void;
+  /** A turn runs; `turn`: its id, when the hook names one (hookTurnId);
+   *  `reported`: the subagents whose end it reports (reportedAgentIds). */
+  setBusy(
+    ptyId: string,
+    opts?: { selfStarted?: boolean; turn?: string; reported?: readonly string[] },
+  ): void;
   setIdle(ptyId: string): void;
   setWaitingForPermission(
     ptyId: string,

@@ -159,6 +159,8 @@ describe('HookServer routes', () => {
     hookServer.connect({ ...recordingPorts(), activity });
     const touch = { tool_name: 'Bash', tool_input: { command: 'touch x' } };
     await post('/hook/busy', JSON.stringify({ prompt: 'go', prompt_id: 'p1' }));
+    const report = '<task-notification>\n<task-id>a1</task-id>';
+    await post('/hook/busy', JSON.stringify({ prompt: report, prompt_id: 'p2' }));
     await post(
       '/hook/permission-request',
       JSON.stringify(touch),
@@ -180,7 +182,10 @@ describe('HookServer routes', () => {
     ]);
     expect(spies.setToolEnd.mock.calls).toEqual([['t1', call]]);
     expect(spies.endToolBatch.mock.calls).toEqual([['t1', 'a1']]);
-    expect(spies.setBusy.mock.calls).toEqual([['t1', { selfStarted: false, turn: 'p1' }]]);
+    expect(spies.setBusy.mock.calls).toEqual([
+      ['t1', { selfStarted: false, turn: 'p1', reported: [] }],
+      ['t1', { selfStarted: true, turn: 'p2', reported: ['a1'] }],
+    ]);
     expect(spies.interruptTurn.mock.calls).toEqual([
       ['t1', { byUser: true, denied: true, turn: 'p1' }],
       ['t1', { byUser: false, denied: false }],

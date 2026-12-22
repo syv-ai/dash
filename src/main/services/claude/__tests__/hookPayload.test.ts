@@ -4,6 +4,7 @@ import {
   isSelfStartedPrompt,
   isSubagentHook,
   NOTIFICATION_WAIT_KINDS,
+  reportedAgentIds,
   runningSubagentIds,
   sessionPermissionMode,
   stopFailureError,
@@ -166,6 +167,27 @@ describe('isSelfStartedPrompt', () => {
   it('is false for a prompt the user typed', () => {
     expect(isSelfStartedPrompt({ prompt: 'Run the tests' })).toBe(false);
     expect(isSelfStartedPrompt({})).toBe(false);
+  });
+});
+
+describe('reportedAgentIds', () => {
+  // As 2.1.354 sends it for a subagent stopped with Ctrl+X Ctrl+K.
+  const report =
+    '<task-notification>\n<task-id>afcad1571c4ba0657</task-id>\n<status>killed</status>\n</task-notification>';
+
+  it('names the subagent whose end started the turn', () => {
+    expect(reportedAgentIds({ prompt: report })).toEqual(['afcad1571c4ba0657']);
+  });
+
+  it('is empty for a report on no task and for a prompt the user typed', () => {
+    expect(
+      reportedAgentIds({
+        prompt:
+          '<task-notification>\n<task-type>artifact-watch-lifecycle</task-type>\n</task-notification>',
+      }),
+    ).toEqual([]);
+    expect(reportedAgentIds({ prompt: `What is this?\n${report}` })).toEqual([]);
+    expect(reportedAgentIds({})).toEqual([]);
   });
 });
 
