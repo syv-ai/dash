@@ -1,6 +1,6 @@
 import { storage, type StorageKey } from '@renderer/platform';
 import type { GroupImperativeHandle, PanelImperativeHandle } from '@renderer/ui/primitives';
-import { fitShell, MAIN_MIN_PX, type ShellFit, shellWidths } from './shellFit';
+import { fitShell, MAIN_MIN_PX, samePct, type ShellFit, shellWidths } from './shellFit';
 
 type Side = 'left' | 'inspector';
 
@@ -25,6 +25,17 @@ const TAKEN: StorageKey<Taken> = {
   encode: (value) => JSON.stringify(value),
 };
 
+/** The task sidebar's share (%) in a layout of the shell's group. */
+export interface InspectorReport {
+  /** As last asked for, which a narrow window clamps without changing. */
+  asked: number;
+  /** As it shows. */
+  shown: number;
+  /** Whether Dash asked for the change (a fit's too), not the person. */
+  dashAsked: boolean;
+  collapsed: boolean;
+}
+
 /** What the fitter reads of the shell. */
 export interface ShellFitterDeps {
   group(): GroupImperativeHandle | null;
@@ -35,8 +46,9 @@ export interface ShellFitterDeps {
   /** The app sidebar's width while it is open, %: its kept one, which a
    *  narrower window may have clamped, or the one a drag has it at. */
   leftOpenPct(): number;
-  /** Where the task sidebar comes back: its mode's remembered width, %. */
-  inspectorBackPct(): number;
+  /** Where the task sidebar comes back, %: the share it was last asked at
+   *  (null: none yet), or its mode's remembered width. */
+  inspectorBackPct(askedPct: number | null): number;
   /** A planned motion or an ease owns the panels. */
   busy(): boolean;
   /** The selected task's list is still to load: the shell shows no task
@@ -56,8 +68,10 @@ export interface ShellFitterDeps {
  * ease), and leaves the library's otherwise, so a widening window gets back
  * the layout it had. The app sidebar's width is its kept one, not what an
  * earlier fit in a narrower window left it at; open already, it widens to it
- * only by the room the centre has to spare, never the task sidebar's. A
- * collapse between a resize and its fit is the width's, whoever made it.
+ * only by the room the centre has to spare, never the task sidebar's. The task
+ * sidebar's is the share last asked for by anyone but a fit: a fit's own is
+ * its least in a narrow window, and as a share it would grow with the window.
+ * A collapse between a resize and its fit is the width's, whoever made it.
  *
  * While the shell awaits its task, an app sidebar the width took is given back
  * only for now: the note stays, as the task's own set may come with it on its
@@ -68,7 +82,13 @@ export function createShellFitter(deps: ShellFitterDeps) {
   // The app sidebar, `taken` still, was given back while the shell awaits its task.
   let leftGivenForNow = false;
   let resized = false;
+  // The window changed since the last fit that ran: one a motion put off
+  // still owes the task sidebar its asked share.
+  let unfitted = false;
   let frame = 0;
+  // The task sidebar's share (%) as last asked for by anyone but a fit.
+  let inspectorAskedPct: number | null = null;
+  let lastInspector: InspectorReport | null = null;
 
   const keep = (next: Taken) => {
     if (next.left === taken.left && next.inspector === taken.inspector) return;
@@ -80,6 +100,8 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const left = deps.left();
     const group = deps.group();
     if (!left || !group || deps.busy()) return;
+    const afterResize = unfitted;
+    unfitted = false;
     const inspector = deps.inspector();
     // The shell fills the window.
     const groupPx = window.innerWidth;
@@ -103,14 +125,18 @@ export function createShellFitter(deps: ShellFitterDeps) {
     const laidOut = (id: string) => ((at[id] ?? 0) / 100) * groupPx;
     const leftPx = (deps.leftOpenPct() / 100) * groupPx;
     const spare = Math.max(0, laidOut('main') - MAIN_MIN_PX);
+    if (next.open.inspector && !inspectorOpen) {
+      inspectorAskedPct = deps.inspectorBackPct(inspectorAskedPct);
+    }
+    // With no window change it stays where a move of the person's or Dash's
+    // left it: moving it then would be a jump nobody asked for.
+    const inspectorAtAsked = afterResize || !inspectorOpen;
     const want = shellWidths(next.open, room, {
       left: leftOpen ? Math.min(leftPx, laidOut('sidebar') + spare) : leftPx,
       inspector:
-        inspector && inspectorOpen
-          ? inspector.getSize().inPixels
-          : next.open.inspector
-            ? (deps.inspectorBackPct() / 100) * groupPx
-            : 0,
+        inspectorAtAsked && inspectorAskedPct !== null
+          ? (inspectorAskedPct / 100) * groupPx
+          : (inspector?.getSize().inPixels ?? 0),
     });
     const off = (id: string, px: number | null) => px !== null && Math.abs(laidOut(id) - px) > 1;
     if (!off('sidebar', want.left) && !off('main', want.main) && !off('changes', want.inspector)) {
@@ -150,6 +176,7 @@ export function createShellFitter(deps: ShellFitterDeps) {
       taken = storage.get(TAKEN);
       const onResize = () => {
         resized = true;
+        unfitted = true;
         schedule();
       };
       window.addEventListener('resize', onResize);
@@ -170,6 +197,24 @@ export function createShellFitter(deps: ShellFitterDeps) {
       keep({ ...taken, [side]: true });
     },
     release,
+    /** Dash asked for the task sidebar at `pct`: that share, whatever a narrow
+     *  window made of it. */
+    inspectorAsked(pct: number) {
+      inspectorAskedPct = pct;
+    },
+    /** The group laid the task sidebar out. A drag changes its share both as
+     *  asked and as it shows: the window's clamp changes only the second, a
+     *  drag of another panel in a clamped window only the first. */
+    inspectorLaidOut(next: InspectorReport) {
+      const last = lastInspector;
+      lastInspector = next;
+      if (next.dashAsked || next.collapsed) return;
+      // The first is the layout an earlier run saved: of a sidebar the width
+      // took, its rail's share, which a wider window opens at its least.
+      if (!last && taken.inspector) return;
+      if (last && (samePct(next.asked, last.asked) || samePct(next.shown, last.shown))) return;
+      inspectorAskedPct = next.asked;
+    },
     /** The app sidebar's panel opened: released, unless a fit opened it for now. */
     leftOpened() {
       if (!leftGivenForNow) release('left');

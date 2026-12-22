@@ -423,6 +423,91 @@ describe('a window narrowed', () => {
     expect(px(left.pct)).toBeCloseTo(300, 1);
   });
 
+  describe('gives the task sidebar back the width it had, whatever a narrower window made of it', () => {
+    /** The window's edge dragged there a step at a time, the task sidebar's
+     *  panel telling of its rail as it crosses it. */
+    const dragWindowTo = async (to: number) => {
+      const step = to < window.innerWidth ? -25 : 25;
+      while (window.innerWidth !== to) {
+        const was = inspector.collapsed;
+        const next = window.innerWidth + step;
+        await dragWindow(step < 0 ? Math.max(to, next) : Math.min(to, next));
+        if (inspector.collapsed && !was) layout.actions.inspectorCollapsed();
+        if (!inspector.collapsed && was) layout.actions.inspectorExpanded({ mount: false });
+        await vi.advanceTimersByTimeAsync(400);
+      }
+    };
+    const expectWidth = (width: number) => {
+      expect(railed()).toEqual([false, false]);
+      expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
+    };
+
+    it.each([
+      ['only the app sidebar went to its rail', () => leftRailedPx() + 10, [true, false]],
+      ['both went to their rails', () => 500, [true, true]],
+    ])('once %s', async (_, narrow, rails) => {
+      fitMount();
+      await settle();
+      const width = px(inspector.pct);
+      // Twice: a share a little off each time would grow.
+      for (let i = 0; i < 2; i++) {
+        await dragWindowTo(narrow());
+        expect(railed()).toEqual(rails);
+        await dragWindowTo(GROUP_PX);
+        expectWidth(width);
+      }
+    });
+
+    it('the one the person dragged it to', async () => {
+      fitMount();
+      await settle();
+      dragInspector(450);
+      await dragWindowTo(500);
+      await dragWindowTo(GROUP_PX);
+      expectWidth(450);
+    });
+
+    it('once a motion the window was widened in ends', async () => {
+      fitMount();
+      await settle();
+      const width = px(inspector.pct);
+      await dragWindowTo(leftRailedPx() + 10);
+      await dragWindowTo(bothOpenPx());
+      layout.actions.toggleSidebar();
+      await vi.advanceTimersByTimeAsync(300);
+      layout.actions.sidebarCollapsed();
+      await dragWindow(GROUP_PX);
+      await settle();
+      expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
+    });
+
+    it('its narrow one, if its editor closed behind the rail', async () => {
+      fitMount();
+      const width = px(inspector.pct);
+      openFile();
+      await settle();
+      await dragWindowTo(500);
+      expect(inspector.collapsed).toBe(true);
+      layout.actions.closeEditor(task.path);
+      await settle();
+      await dragWindowTo(GROUP_PX);
+      expect(Math.abs(px(inspector.pct) - width)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('leaves the task sidebar where a move left it, with no window resized', async () => {
+    fitMount();
+    await settle();
+    dragInspector(450);
+    // The app sidebar's toggle ends in a fit; the panel gave room meanwhile.
+    inspector.pct = pctOf(400);
+    layout.actions.toggleSidebar();
+    await vi.advanceTimersByTimeAsync(300);
+    layout.actions.sidebarCollapsed();
+    await settle();
+    expect(px(inspector.pct)).toBeCloseTo(400, 1);
+  });
+
   describe('keeps the width the person gave the app sidebar, whatever a narrower window clamped it to', () => {
     beforeEach(async () => {
       fitMount();
@@ -586,6 +671,29 @@ describe('a window narrowed', () => {
     layout.actions.sidebarExpanded({ mount: false });
     await settle();
     expect(px(left.pct)).toBeCloseTo(330, 1);
+  });
+
+  it("a quit while narrow relaunches wide with the task sidebar at its width, not its rail's share", async () => {
+    fitMount();
+    const width = px(inspector.pct);
+    await resizeWindow(leftRailedPx() - 1);
+    expect(railed()).toEqual([true, true]);
+    const { changes: railShare } = shellShares();
+    stop();
+    (window as { innerWidth: number }).innerWidth = GROUP_PX;
+    layout = createLayout();
+    stop = runInit(layout.module(deps()).init);
+    layout.actions.setInspectorTabsPx(180);
+    left = new FakePanel(pctOf(240));
+    // The library opens a saved rail's share of a wider window at the least.
+    inspector = new FakePanel(pctOf(viewRowMinPx(180)));
+    layout.refs.sidebarPanel.current = left.handle;
+    layout.refs.inspectorBody.current = body(() => listPx);
+    layout.refs.inspectorPanel(inspector.handle);
+    layout.refs.shellGroup(fakeGroup());
+    reportShell({ ...shellShares(), changes: railShare! });
+    await vi.advanceTimersByTimeAsync(40);
+    expect(px(inspector.pct)).toBeCloseTo(width, 0);
   });
 
   it('a quit while narrow relaunches wide with the sidebars given back, the app sidebar at its width', async () => {

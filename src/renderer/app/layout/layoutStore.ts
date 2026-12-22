@@ -201,7 +201,10 @@ export function createLayout() {
   // same handle again as it mounts, and what was planned on it still holds.
   const dashPanels = new WeakMap<PanelImperativeHandle, PanelImperativeHandle>();
   // The library fills a handle's methods in after it hands it over, so they are read per call.
-  const dashPanel = (handle: PanelImperativeHandle): PanelImperativeHandle => {
+  const dashPanel = (
+    handle: PanelImperativeHandle,
+    onResize?: (size: number | string) => void,
+  ): PanelImperativeHandle => {
     const known = dashPanels.get(handle);
     if (known) return known;
     const panel: PanelImperativeHandle = {
@@ -209,7 +212,10 @@ export function createLayout() {
       isCollapsed: () => handle.isCollapsed(),
       collapse: asDash(() => handle.collapse()),
       expand: asDash(() => handle.expand()),
-      resize: asDash((size) => handle.resize(size)),
+      resize: asDash((size) => {
+        onResize?.(size);
+        handle.resize(size);
+      }),
     };
     dashPanels.set(handle, panel);
     return panel;
@@ -324,7 +330,9 @@ export function createLayout() {
     inspector: () => inspector,
     mins: shellMins,
     leftOpenPct,
-    inspectorBackPct: () => {
+    inspectorBackPct: (askedPct) => {
+      // Gone narrow or expanded behind its rail, it was asked at the other's width.
+      if (askedPct !== null && expandedAtCollapse === get().expanded) return askedPct;
       const widths = loadInspectorWidths();
       return get().expanded ? widths.expanded : widths.narrow;
     },
@@ -844,6 +852,13 @@ export function createLayout() {
         collapsed: sidebarPanel.current?.isCollapsed() ?? true,
       });
       if (changed) saveSidebarWidth(leftKeptPct());
+      if (layout.changes === undefined) return;
+      fitter.inspectorLaidOut({
+        asked: (meta.requestedLayout ?? layout).changes ?? 0,
+        shown: layout.changes,
+        dashAsked: dashAsks,
+        collapsed: inspector?.isCollapsed() ?? true,
+      });
     },
 
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
@@ -874,12 +889,17 @@ export function createLayout() {
       clearAnimating('taskSidebarAnimating', motion.easeNow());
       const panel = inspector;
       if (!panel) return;
+      // Half a pixel over, for the library's rounding.
+      const groupPx = window.innerWidth;
+      const leastPct = ((shellMins(groupPx).inspectorMinPx + 0.5) / groupPx) * 100;
       const width = widthOnShow({
         expandedAtCollapse: mount ? get().expanded : expandedAtCollapse,
         expanded: get().expanded,
         restored: panel.getSize().asPercentage,
         widths: loadInspectorWidths(),
-        narrowMax: INSPECTOR_NARROW_MAX_PCT,
+        // At its least it is as narrow as it goes, whatever share of a narrow
+        // window that is: no other width to ask for.
+        narrowMax: Math.max(INSPECTOR_NARROW_MAX_PCT, leastPct),
       });
       if (width === null) return;
       // A microtask later: the library calls this from its ResizeObserver, and
@@ -915,7 +935,8 @@ export function createLayout() {
      * reads the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
-      const mounted = handle && dashPanel(handle);
+      const mounted =
+        handle && dashPanel(handle, (size) => fitter.inspectorAsked(parseFloat(String(size))));
       inspector = mounted;
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;

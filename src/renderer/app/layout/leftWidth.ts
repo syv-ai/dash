@@ -1,4 +1,4 @@
-import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX, type ShellRoom } from './shellFit';
+import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX, samePct, type ShellRoom } from './shellFit';
 
 /** What the shell's group reports as a change of its layout completes. */
 export interface ShellReport {
@@ -16,9 +16,6 @@ export interface ShellReport {
   /** Whether the app sidebar rests on its rail. */
   collapsed: boolean;
 }
-
-/** Whether two shares are one, at the panel library's precision. */
-const samePct = (a: number, b: number) => Math.abs(a - b) <= 0.001;
 
 /**
  * The app sidebar's one width: the share of the shell (%) the person last gave

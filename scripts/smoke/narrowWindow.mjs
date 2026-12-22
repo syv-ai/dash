@@ -6,7 +6,7 @@
 // `minWindowSize`, the shell's floor at this zoom) both sit on their rails
 // beside the centre at its floor, the header fits, nothing scrolls the app
 // sideways, and Settings, the widest dialog, and a toast fit the window.
-// Widened again, the sidebars come back as they were, and so they do when the
+// Widened again in steps, the sidebars come back as they were, and so they do when the
 // app is left narrow and loaded again wide, as a quit and a relaunch. cdp.mjs
 // calls this in the app; it leaves the layout as it found it.
 
@@ -90,6 +90,9 @@ export async function narrowWindowChecks({ send, inPage, until, check, navigate 
     );
     await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
     await until(() => !document.querySelector('[role=dialog]'));
+    // Widened in steps, as an edge is dragged: each is a fit of its own, and
+    // the first ones give the task sidebar back at its least.
+    for (const px of [600, 800, 1000]) await emulate(px);
   } finally {
     await send('Emulation.clearDeviceMetricsOverride');
     await sleep(SETTLE_MS);

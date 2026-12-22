@@ -9,6 +9,9 @@ export const MAIN_MIN_PX = SHELL_MIN_PX - 2 * RAIL_PX;
 /** The app sidebar's widest share of the shell (%). */
 export const LEFT_SIDEBAR_MAX_PCT = 28;
 
+/** Whether two shares (%) are one, at the panel library's precision. */
+export const samePct = (a: number, b: number) => Math.abs(a - b) <= 0.001;
+
 /** Each sidebar: open, or on its rail (`inspector` null: no task, no task sidebar). */
 export interface ShellSides {
   left: boolean;
