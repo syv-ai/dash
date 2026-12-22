@@ -715,6 +715,11 @@ describe('ActivityMonitor — a permission prompt answered', () => {
   const touch = { toolName: 'Bash', toolInput: { command: 'touch denied-file.txt' } };
   const read = { toolName: 'Read', toolInput: { file_path: '/docs/hooks.md', limit: 5 } };
   const sleep = { toolName: 'Bash', toolInput: { command: 'sleep 8 && echo slow-readonly' } };
+  const subTouch = {
+    toolName: 'Bash',
+    toolInput: { command: 'touch from-subagent.txt' },
+    agentId: 'a1',
+  };
   const info = () => activityMonitor.getAll()['t1']!;
 
   /** The session's turn reaches `call`'s prompt; `answersReported`: its hooks report the answer. */
@@ -830,12 +835,6 @@ describe('ActivityMonitor — a permission prompt answered', () => {
   // 2.1.354: the subagent's prompt, queued behind the main turn's, shows once
   // that one is denied and stays up; no hook says so.
   describe("the main turn's prompt denied with a subagent's behind it", () => {
-    const subTouch = {
-      toolName: 'Bash',
-      toolInput: { command: 'touch from-subagent.txt' },
-      agentId: 'a1',
-    };
-
     beforeEach(() => {
       prompt(touch);
       activityMonitor.subagentStart('t1', 'a1');
@@ -844,7 +843,7 @@ describe('ActivityMonitor — a permission prompt answered', () => {
 
     it.each([
       ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: true })],
-      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+      ['the Esc watch, with no Interrupt hook', () => activityMonitor.setInterrupted('t1')],
     ])("%s leaves the task waiting on the subagent's, whose end lifts it", (_, deny) => {
       deny();
       expect(info()).toMatchObject({
@@ -874,7 +873,7 @@ describe('ActivityMonitor — a permission prompt answered', () => {
 
     it.each([
       ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: true })],
-      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+      ['the Esc watch, with no Interrupt hook', () => activityMonitor.setInterrupted('t1')],
     ])("leaves nothing to wait on once the main turn's later prompt is denied (%s)", (_, deny) => {
       activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
       activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
@@ -887,7 +886,7 @@ describe('ActivityMonitor — a permission prompt answered', () => {
 
     it.each([
       ['its Interrupt', () => activityMonitor.interruptTurn('t1', { byUser: true, denied: false })],
-      ['the Esc watch', () => activityMonitor.setInterrupted('t1')],
+      ['the Esc watch, with no Interrupt hook', () => activityMonitor.setInterrupted('t1')],
     ])("leaves nothing to wait on once Esc stops the main turn's running call (%s)", (_, stop) => {
       stop();
       expect(info()).toEqual({
@@ -897,6 +896,76 @@ describe('ActivityMonitor — a permission prompt answered', () => {
       activityMonitor.subagentStop('t1', 'a1');
       vi.advanceTimersByTime(TURN_SETTLE_MS);
       expect(info()).toEqual({ state: 'idle', interrupted: true });
+    });
+  });
+
+  // 2.1.354: that agent's PostToolBatch 20-70 ms later, and no Interrupt.
+  describe("Esc at a subagent's prompt", () => {
+    const reported = { answersReported: true, interruptsReported: true };
+
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1');
+      activityMonitor.subagentStart('t1', 'a1');
+    });
+
+    function promptMain(): void {
+      activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
+      activityMonitor.openPermissionPrompt('t1', touch, reported);
+    }
+
+    function finish(): void {
+      activityMonitor.subagentStop('t1', 'a1');
+      activityMonitor.endTurn('t1');
+      vi.advanceTimersByTime(TURN_SETTLE_MS);
+    }
+
+    it('leaves the main turn running, which ends as a finished one', () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, reported);
+      activityMonitor.setInterrupted('t1');
+      expect(info()).toEqual({ state: 'busy' });
+      activityMonitor.endToolBatch('t1', 'a1');
+      expect(info()).toEqual({ state: 'busy' });
+      finish();
+      expect(info()).toEqual({ state: 'idle' });
+    });
+
+    it("leaves the main turn's approved call running behind it", () => {
+      promptMain();
+      activityMonitor.openPermissionPrompt('t1', subTouch, reported);
+      activityMonitor.setInterrupted('t1');
+      activityMonitor.endToolBatch('t1', 'a1');
+      // No hook said the main turn's prompt was approved, so its call still
+      // holds the wait until it ends.
+      expect(info()).toMatchObject({ state: 'waiting', tool: { input: touch.toolInput.command } });
+      activityMonitor.setToolEnd('t1', touch);
+      expect(info()).toEqual({ state: 'busy' });
+      finish();
+      expect(info()).toEqual({ state: 'idle' });
+    });
+
+    it("leaves a deny of the main turn's prompt, behind an approved call, to its Interrupt", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, reported);
+      promptMain();
+      activityMonitor.setInterrupted('t1');
+      activityMonitor.interruptTurn('t1', { byUser: true, denied: true });
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
+    });
+
+    // The denied call's batch may run another for long, so its end comes late.
+    it("shows the main turn's prompt at once, which a second Esc then denies", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, reported);
+      promptMain();
+      activityMonitor.setInterrupted('t1');
+      expect(info()).toMatchObject({ state: 'waiting', tool: { input: touch.toolInput.command } });
+      activityMonitor.setInterrupted('t1');
+      expect(info()).toEqual({
+        state: 'busy',
+        tool: { toolName: 'Agent', label: '1 subagent running' },
+      });
     });
   });
 

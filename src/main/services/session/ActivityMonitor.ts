@@ -19,7 +19,13 @@ export interface ActivityTiming {
  * permission prompt (a question asks through one too) or an MCP elicitation.
  */
 type OpenPrompt =
-  | { kind: 'permission'; call: HookToolCall; tool: ToolActivity }
+  | {
+      kind: 'permission';
+      call: HookToolCall;
+      tool: ToolActivity;
+      /** The session has the Interrupt hook, which says what a deny ended. */
+      interruptsReported: boolean;
+    }
   | { kind: 'elicitation'; ask: HookElicitation; tool: ToolActivity };
 
 function promptAgent(p: OpenPrompt): string | undefined {
@@ -471,17 +477,21 @@ class ActivityMonitorImpl {
    * A call asks permission (PermissionRequest): the task waits on it. With
    * `answersReported`, the session's hooks say when it is answered, so the
    * wait is the call's own; without, the next tool start lifts it.
+   * `interruptsReported`: they also say when a deny ended the turn.
    */
   openPermissionPrompt(
     ptyId: string,
     call: HookToolCall,
-    { answersReported }: { answersReported: boolean },
+    {
+      answersReported,
+      interruptsReported = false,
+    }: { answersReported: boolean; interruptsReported?: boolean },
   ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
     const tool = toolActivity(call.toolName, call.toolInput);
     this.openWait(a, tool);
-    if (answersReported) a.prompts.push({ kind: 'permission', call, tool });
+    if (answersReported) a.prompts.push({ kind: 'permission', call, tool, interruptsReported });
   }
 
   /**
@@ -598,6 +608,19 @@ class ActivityMonitorImpl {
     if (!a) return;
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
+    const first = heldByPrompts(a) ? a.prompts[0] : undefined;
+    if (first?.kind === 'permission' && first.interruptsReported) {
+      // Escape at a subagent's prompt denies that call alone and leaves the
+      // main turn running (live, 2.1.354). Asked first, it is either the one
+      // this key denied or one approved earlier: up no longer, both ways.
+      if (first.call.agentId) {
+        this.answerPrompts(a, a.prompts.slice(1));
+        return;
+      }
+      // The main turn's may be approved and running, with a subagent's in
+      // front: only the Interrupt that follows a main deny tells the two apart.
+      if (a.prompts.some((p) => promptAgent(p) !== undefined)) return;
+    }
     if (isParked(a) && key === 'ctrl-c') {
       // Ctrl+C at the prompt stops the background agents, and no
       // SubagentStop follows (live, 2.1.332).
@@ -607,7 +630,6 @@ class ActivityMonitorImpl {
     }
     // With a subagent's prompt asked first, the key isn't known to have denied
     // the main turn's: the subagent's call may be approved and running.
-    const first = heldByPrompts(a) ? a.prompts[0] : undefined;
     const denied = first !== undefined && promptAgent(first) === undefined;
     this.endTurnOnInterrupt(a, { byUser: true, denied });
   }

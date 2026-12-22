@@ -28,8 +28,13 @@ export interface HookActivity {
     tool?: { toolName: string; toolInput?: Record<string, unknown> },
   ): void;
   /** A call asks permission (PermissionRequest); `answersReported`: the
-   *  session's hooks report the answer (hookEndpoints.answersReported). */
-  openPermissionPrompt(ptyId: string, call: HookToolCall, opts: { answersReported: boolean }): void;
+   *  session's hooks report the answer (hookEndpoints.answersReported);
+   *  `interruptsReported`: and the interrupt a deny is (interruptsReported). */
+  openPermissionPrompt(
+    ptyId: string,
+    call: HookToolCall,
+    opts: { answersReported: boolean; interruptsReported?: boolean },
+  ): void;
   /** An MCP server asks the person for input (Elicitation). */
   openElicitation(ptyId: string, ask: HookElicitation, opts: { answersReported: boolean }): void;
   /** An elicitation was answered, accepted or not (ElicitationResult). */

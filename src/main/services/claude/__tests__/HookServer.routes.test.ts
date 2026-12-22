@@ -157,7 +157,11 @@ describe('HookServer routes', () => {
     };
     hookServer.connect({ ...recordingPorts(), activity });
     const touch = { tool_name: 'Bash', tool_input: { command: 'touch x' } };
-    await post('/hook/permission-request', JSON.stringify(touch), '?ptyId=t1&answers=1');
+    await post(
+      '/hook/permission-request',
+      JSON.stringify(touch),
+      '?ptyId=t1&answers=1&interrupts=1',
+    );
     await post('/hook/permission-request', JSON.stringify({ ...touch, ...subagent }));
     await post('/hook/tool-failure', JSON.stringify({ ...touch, error: 'Exit code 1\nno' }));
     await post('/hook/tool-batch', JSON.stringify({ tool_calls: [], ...subagent }));
@@ -166,8 +170,8 @@ describe('HookServer routes', () => {
     await settle();
     const call = { toolName: 'Bash', toolInput: { command: 'touch x' } };
     expect(spies.openPermissionPrompt.mock.calls).toEqual([
-      ['t1', call, { answersReported: true }],
-      ['t1', { ...call, agentId: 'a1' }, { answersReported: false }],
+      ['t1', call, { answersReported: true, interruptsReported: true }],
+      ['t1', { ...call, agentId: 'a1' }, { answersReported: false, interruptsReported: false }],
     ]);
     expect(spies.setToolEnd.mock.calls).toEqual([['t1', call]]);
     expect(spies.endToolBatch.mock.calls).toEqual([['t1', 'a1']]);
@@ -235,7 +239,7 @@ describe('HookServer routes', () => {
       [
         't1',
         { toolName: 'mcp__probe__ask', toolInput: {}, mcpServer: 'probe' },
-        { answersReported: true },
+        { answersReported: true, interruptsReported: false },
       ],
     ]);
     expect(spies.openElicitation.mock.calls).toEqual([

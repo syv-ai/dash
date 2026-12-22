@@ -31,7 +31,7 @@ import {
   type HookPorts,
   type HookToolCall,
 } from './hookPorts';
-import { answersReported, type DashHookEndpoint } from './hookEndpoints';
+import { answersReported, interruptsReported, type DashHookEndpoint } from './hookEndpoints';
 import { claudeConfigDir } from './claudePaths';
 import { checkShape } from '@main/claudeContract/check';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
@@ -282,6 +282,7 @@ class HookServerImpl {
       // The call it asks about: the control API names it, and its end answers it.
       this.ports.activity.openPermissionPrompt(ptyId, toolCallOf(payload), {
         answersReported: answersReported(query),
+        interruptsReported: interruptsReported(query),
       });
     },
     // An MCP server asks the user for input.

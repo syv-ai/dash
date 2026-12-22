@@ -101,7 +101,7 @@ describe('hooks for a wait on the user', () => {
   it('a permission request hook prints nothing and exits 0, whatever Dash answers', async () => {
     const { command } = hooks.PermissionRequest![0]!.hooks[0]!;
     const { got, out, code } = await run(command, '{"tool_name":"Bash","tool_input":{}}');
-    expect(got).toEqual(['/hook/permission-request?ptyId=task-1&answers=1']);
+    expect(got).toEqual(['/hook/permission-request?ptyId=task-1&answers=1&interrupts=1']);
     expect(out).toBe('');
     expect(code).toBe(0);
   });
@@ -137,7 +137,7 @@ describe('hooks for how a permission prompt is answered', () => {
       expect(hook!.async).toBe(async);
     }
     expect(hooks.PermissionRequest![0]!.hooks[0]!.command).toContain(
-      '/hook/permission-request?ptyId=task-1&answers=1"',
+      '/hook/permission-request?ptyId=task-1&answers=1&interrupts=1"',
     );
     expect(hooks.Elicitation![0]!.hooks[0]!.command).toContain(
       '/hook/elicitation?ptyId=task-1&answers=1"',
