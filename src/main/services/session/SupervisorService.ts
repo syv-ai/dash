@@ -358,6 +358,12 @@ class SupervisorServiceImpl extends EventEmitter {
     return this.listed;
   }
 
+  /** Whether the job may run, by the last listing; before the first one, any may. */
+  mayRun(jobId: string | null | undefined): boolean {
+    if (!jobId) return false;
+    return !this.listed || isJobRunning(this.lastRows.find((r) => r.id === jobId));
+  }
+
   startPolling(): void {
     if (this.running) return;
     this.running = true;

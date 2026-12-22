@@ -11,7 +11,9 @@
  * What may be signalled (`endable`): only what is in the kernel session of something its session
  * started. The supervisor, every pty host, every running session and every attach client lead one
  * of their own, whatever they are called. A process that leads none has never called `setsid`, so
- * it is in the session its parent was in. Names and the listing can only take from that.
+ * it is in the session of whoever started it. That is its parent, but for an orphan a Linux
+ * subreaper took in, so there the session's id has to be the parent's too. Names, the listing and
+ * where a listed session hangs can only take from that.
  */
 import { claudeProcessKind } from '@main/claudeContract/processCommands';
 import { childIndex, descend } from './treeWalk';
@@ -56,6 +58,10 @@ export interface ProcessOwnership {
    *  any kind, a stopped one's pid too, nor its own processes, nor anything under one of those; nor
    *  what this Dash runs under. */
   endable(roots: Iterable<number>, sessionPid: number): ReadonlySet<number>;
+  /** What runs apart from `ended`, an answer of `endable`'s, in whole branches: those it stopped
+   *  at, and those from `known`, seen apart before. Never a branch that is or holds what
+   *  `endable` spares by itself: those are Claude Code's sessions, and no task's to tell of. */
+  leftApart(ended: ReadonlySet<number>, known?: Iterable<number>): ReadonlySet<number>;
 }
 
 interface Row {
@@ -64,6 +70,8 @@ interface Row {
   command?: string;
   /** Whether it leads a kernel session; one that doesn't say is taken to. */
   leadsSession?: boolean;
+  /** The kernel session's id, where the listing has it. */
+  sid?: number;
 }
 
 const NOTHING: Omit<TaskOwned, 'doubt'> = { pids: new Set(), tops: [], dashTop: null };
@@ -96,8 +104,16 @@ export function processOwnership(
   }
 
   const listedPids = new Set(listed.map((s) => s.pid));
+  /** What runs the background sessions, by where they hang: a pty host, or the supervisor itself,
+   *  and what is above that. Not for a stopped one, whose pid may be any process's by now. */
+  const hosts = new Set<number>();
+  for (const pid of countedApart) {
+    const parent = byPid.get(pid)?.ppid;
+    const grandparent = parent === undefined ? undefined : byPid.get(parent)?.ppid;
+    for (const host of [parent, grandparent]) if (host !== undefined) hosts.add(host);
+  }
   const isSpared = (pid: number): boolean =>
-    listedPids.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
+    listedPids.has(pid) || hosts.has(pid) || isClaudesOwn(byPid.get(pid)?.command);
   const isUnderSpared = (pid: number, sessionPid: number): boolean => {
     const seen = new Set([pid]);
     // Pid 1 is no session, whatever the listing says, and every orphan is under it.
@@ -124,8 +140,11 @@ export function processOwnership(
     },
     endable(roots, sessionPid) {
       const given = new Set(roots);
-      const isApart = (pid: number): boolean =>
-        !given.has(pid) && byPid.get(pid)?.leadsSession !== false;
+      const isApart = (pid: number): boolean => {
+        if (given.has(pid)) return false;
+        const row = byPid.get(pid);
+        return row?.leadsSession !== false || row.sid !== byPid.get(row.ppid)?.sid;
+      };
       const mayEnd = [...given].filter(
         (pid) => !dashLine.has(pid) && !isUnderSpared(pid, sessionPid),
       );
@@ -134,6 +153,16 @@ export function processOwnership(
         mayEnd,
         (pid) => pid === sessionPid || isSpared(pid) || isApart(pid),
       );
+    },
+    leftApart(ended, known = []) {
+      const heads = [...[...ended].flatMap((pid) => children.get(pid) ?? []), ...known];
+      const apart = new Set<number>();
+      for (const head of heads) {
+        if (ended.has(head) || !byPid.has(head)) continue;
+        const branch = descend(children, [head]);
+        if (![...branch].some(isSpared)) for (const pid of branch) apart.add(pid);
+      }
+      return apart;
     },
   };
 }

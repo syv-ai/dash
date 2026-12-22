@@ -76,7 +76,7 @@ describe('HealthPanel, what tasks left running', () => {
     it('asks main to stop that process of that task', async () => {
       const stopProcess = vi.fn(async () => ({
         success: true,
-        data: { kind: 'stopped', apartPids: [] },
+        data: { kind: 'stopped', apart: [] },
       }));
       (globalThis as unknown as { window: unknown }).window = {
         electronAPI: withChannels({ 'systemHealth:stopProcess': stopProcess }),

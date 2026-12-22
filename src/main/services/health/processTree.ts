@@ -17,27 +17,42 @@ export interface ProcRow {
   /** Whether it leads a kernel session (`setsid`): only the process itself can become a leader,
    *  and none can stop being one. */
   leadsSession: boolean;
+  /** Its process group's id: a child is in its parent's until it makes one, and keeps it when the
+   *  parent ends. */
+  pgid?: number;
+  /** Its kernel session's id: on Linux only, macOS prints none. */
+  sid?: number;
   command: string;
 }
 
 const PS_LINE =
-  /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+\w{3} (\w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})(?:\s+(\S.*))?$/s;
+  /^\s*(\d+)\s+(\d+)\s+(?:(\d+)\s+)?(?:(\d+)\s+)?([^\s\d]\S*)\s+(\d+)\s+\w{3} (\w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})(?:\s+(\S.*))?$/s;
 
-/** Parse `ps -A -o pid=,ppid=,stat=,rss=,lstart=,args=`, its times in the C locale and UTC.
+/** Parse `ps -A -o pid=,ppid=,pgid=,sid=,stat=,rss=,lstart=,args=`, with or without `pgid` and
+ *  `sid`, its times in the C locale and UTC.
  *  Any other line is skipped, and so is a zombie: it has ended, and only its parent hasn't
  *  asked how. */
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
     const m = PS_LINE.exec(line);
-    const startedAt = m ? Date.parse(`${m[5]} UTC`) : NaN;
-    if (!m || Number.isNaN(startedAt) || m[3]!.startsWith('Z')) continue;
+    const startedAt = m ? Date.parse(`${m[7]} UTC`) : NaN;
+    if (!m || Number.isNaN(startedAt) || m[5]!.startsWith('Z')) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;
-    const command = (m[6] ?? '').trimEnd();
+    const command = (m[8] ?? '').trimEnd();
     // The first letter is the state, where `s` never stands but `S` does.
-    const leadsSession = m[3]!.includes('s', 1);
-    rows.push({ pid, ppid: Number(m[2]), rssKb: Number(m[4]), startedAt, leadsSession, command });
+    const leadsSession = m[5]!.includes('s', 1);
+    rows.push({
+      pid,
+      ppid: Number(m[2]),
+      ...(m[3] && { pgid: Number(m[3]) }),
+      ...(m[4] && { sid: Number(m[4]) }),
+      rssKb: Number(m[6]),
+      startedAt,
+      leadsSession,
+      command,
+    });
   }
   return rows;
 }
@@ -62,6 +77,27 @@ export function stillRunning(before: readonly ProcRow[], rows: readonly ProcRow[
 export function inSameSession(before: readonly ProcRow[], rows: readonly ProcRow[]): ProcRow[] {
   const led = new Map(before.map((r) => [r.pid, r.leadsSession]));
   return rows.filter((r) => !r.leadsSession || led.get(r.pid));
+}
+
+/** What the processes in `ended` started as they ended and that went on without them, of what `rows`
+ *  lists now and `before` didn't. Its parent is pid 1 or a subreaper by then, so only the process
+ *  group it was born in still tells whose it is. */
+export function orphanedSince(
+  before: readonly ProcRow[],
+  ended: readonly ProcRow[],
+  rows: readonly ProcRow[],
+): ProcRow[] {
+  const groups = new Set(ended.flatMap((r) => r.pgid ?? []));
+  const members = rows.filter((r) => r.pgid !== undefined && groups.has(r.pgid));
+  const ran = new Set([...stillRunning(before, members), ...stillRunning(ended, members)]);
+  const pids = new Set(members.map((r) => r.pid));
+  return members.filter((r) => !ran.has(r) && !pids.has(r.ppid));
+}
+
+/** Those of `rows` that none of the others started. */
+export function topmost(rows: readonly ProcRow[]): ProcRow[] {
+  const pids = new Set(rows.map((r) => r.pid));
+  return rows.filter((r) => !pids.has(r.ppid));
 }
 
 /** The rows of `pids`, each process before its parent: the order to signal them in. */
@@ -156,7 +192,7 @@ const COMMAND_MAX_CHARS = 200;
 const COMMAND_SCAN_CHARS = 4_096;
 
 /** A command line to show: its secrets masked, then cut. */
-function shownCommand(command: string): string {
+export function shownCommand(command: string): string {
   // The word at the scan's end goes too: half a secret isn't recognised as one.
   const scanned =
     command.length > COMMAND_SCAN_CHARS

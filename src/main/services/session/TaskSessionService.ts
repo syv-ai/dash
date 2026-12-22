@@ -1071,45 +1071,55 @@ export class TaskSessionService {
   /**
    * Stop the task's session (`claude stop`); the attach client goes with it. A
    * start in flight is waited for first (the op queue), so the job it is about to
-   * record is the one stopped. `beforeStop` runs after that wait, while the session still does.
+   * record is the one stopped. `whileRunning` runs after that wait, and again right before the
+   * stop: closing the attach client takes a while, and the session goes on working.
    */
-  stop(taskId: string, reason: SleepReason, beforeStop?: () => Promise<void>): Promise<void> {
+  stop(taskId: string, reason: SleepReason, whileRunning?: () => Promise<void>): Promise<void> {
     return this.ops.run(taskId, 'stop', async () => {
-      await beforeStop?.();
-      await this.stopNow(taskId, reason);
+      await whileRunning?.();
+      dropTaskInbox(taskId);
+      await this.ptys.remove(taskId, { notify: 'exit' });
+      const task = databaseService.getTask(taskId);
+      if (!task?.jobId) return;
+      await whileRunning?.();
+      await supervisorService.stop(task.jobId);
+      databaseService.markTaskSessionStopped(taskId);
+      telemetryService.capture('session_slept', { reason });
+      devMemoryLog.event('session.slept', { taskId, reason });
     });
-  }
-
-  private async stopNow(taskId: string, reason: SleepReason): Promise<void> {
-    dropTaskInbox(taskId);
-    await this.ptys.remove(taskId, { notify: 'exit' });
-    const task = databaseService.getTask(taskId);
-    if (!task?.jobId) return;
-    await supervisorService.stop(task.jobId);
-    databaseService.markTaskSessionStopped(taskId);
-    telemetryService.capture('session_slept', { reason });
-    devMemoryLog.event('session.slept', { taskId, reason });
   }
 
   /**
    * Forget the task's session (`claude stop` + `claude rm`; the transcript is
    * kept). Task delete uses this; the next open of an archived-then-restored
    * task starts a fresh job that resumes the recorded session id. Waits for a
-   * start in flight first, and runs `beforeStop` then, as stop does.
+   * start in flight first, and runs `whileRunning` as stop does. `discard`, which gets rid of the
+   * task, runs before any start that waits behind this one, also when the session wouldn't go: a
+   * start then finds no task, not a folder being deleted.
    */
-  remove(taskId: string, beforeStop?: () => Promise<void>): Promise<void> {
+  remove<T>(
+    taskId: string,
+    whileRunning: () => Promise<void>,
+    discard: () => Promise<T>,
+  ): Promise<T> {
     return this.ops.run(taskId, 'remove', async () => {
-      await beforeStop?.();
-      await this.removeNow(taskId);
+      try {
+        await whileRunning();
+        await this.removeNow(taskId, whileRunning);
+      } catch (err) {
+        console.warn(`[TaskSession] could not remove ${taskId}'s session:`, err);
+      }
+      return discard();
     });
   }
 
-  private async removeNow(taskId: string): Promise<void> {
+  private async removeNow(taskId: string, whileRunning: () => Promise<void>): Promise<void> {
     dropTaskInbox(taskId);
     await this.ptys.remove(taskId);
     const task = databaseService.getTask(taskId);
     try {
       if (!task?.jobId) return;
+      await whileRunning();
       await supervisorService.stop(task.jobId).catch(() => {});
       await supervisorService.remove(task.jobId);
       databaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });

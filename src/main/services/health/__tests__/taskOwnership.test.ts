@@ -246,6 +246,43 @@ describe('what of a task may be ended', () => {
     expect(sorted(endable([10], 3))).toEqual([10]);
   });
 
+  it('is no process whose kernel session is not its parent’s, as an orphan’s a subreaper took in', () => {
+    const of = (r: Row, sid: number): Row => ({ ...r, sid });
+    const rows = [
+      of(row(2, 1, 'claude bg-pty-host x'), 2),
+      of(row(3, 2, 'claude bg-spare x'), 3),
+      of(leader(10, 3), 10),
+      of(row(11, 10), 10),
+      of(row(12, 10), 99),
+      of(row(13, 12), 99),
+    ];
+    const { endable, leftApart } = processOwnership(rows, { listed: background(3), dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10, 11]);
+    expect(sorted(leftApart(endable([10], 3)))).toEqual([12, 13]);
+  });
+
+  it.each([
+    ['the supervisor, that runs the session itself', [row(20, 10, 'x y'), leader(21, 20, 'x y')]],
+    [
+      'the supervisor, above a pty host',
+      [row(20, 10, 'x y'), row(22, 20, 'x y'), leader(21, 22, 'x y')],
+    ],
+  ])('is never what runs a listed background session: %s', (_what, under) => {
+    const rows = session(leader(10, 3), row(11, 10), row(20 - 1, 10), ...under, row(30, 20));
+    const listed = background(3, 21);
+    const { endable } = processOwnership(rows, { listed, dashPid: DASH });
+    const ends = sorted(endable([10], 3));
+    for (const kept of [20, 21, 22, 30]) expect(ends).not.toContain(kept);
+    expect(sorted(endable([20], 3))).toEqual([]);
+  });
+
+  it('goes by where a background session hangs, not a person’s own in a terminal', () => {
+    const rows = session(leader(10, 3, 'zsh'), leader(11, 10, 'x y'), row(12, 10));
+    const listed = [...background(3), { pid: 11, background: false, running: true }];
+    const { endable } = processOwnership(rows, { listed, dashPid: DASH });
+    expect(sorted(endable([10], 3))).toEqual([10, 12]);
+  });
+
   it('is what an orphan runs too, when the listing holds pid 1', () => {
     const rows = [row(1, 0, 'init'), row(10, 1), row(11, 10)];
     const { endable } = processOwnership(rows, { listed: background(1, 3), dashPid: DASH });

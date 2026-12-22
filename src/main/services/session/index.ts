@@ -11,7 +11,7 @@ export { sessionCounts, trackActivity } from './activityTelemetry';
 export { ptyRegistry } from './PtyRegistry';
 export { startCommandPty, startPty } from './shellPty';
 export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
-export type { SessionAccess, TaskSessionPorts } from './TaskSessionService';
+export type { SessionAccess, SleepReason, TaskSessionPorts } from './TaskSessionService';
 export { getDrawerTabs, getServiceRunner } from './drawerRuntime';
 export { remoteControlService } from './RemoteControlService';
 export { sessionRollover } from './SessionRollover';

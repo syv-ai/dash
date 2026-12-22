@@ -90,6 +90,23 @@ describe('parsePs', () => {
     expect(parsePs(`7 1 ${stat} 0 Tue Dec  1 03:28:25 2026 sh`)).toMatchObject([{ leadsSession }]);
   });
 
+  it.each([
+    ['', {}],
+    ['7 ', { pgid: 7 }],
+    ['7 6 ', { pgid: 7, sid: 6 }],
+  ])('reads the process group and the kernel session where they stand: "%s"', (ids, read) => {
+    const [row] = parsePs(`7 1 ${ids}Ss 5 Tue Dec  1 03:28:25 2026 sh`);
+    expect(row).toEqual({
+      pid: 7,
+      ppid: 1,
+      ...read,
+      rssKb: 5,
+      startedAt: Date.UTC(2026, 11, 1, 3, 28, 25),
+      leadsSession: true,
+      command: 'sh',
+    });
+  });
+
   it('reads a command that holds a Unicode line separator', () => {
     const line = (pid: number, command: string) =>
       `${pid} 1 S 0 Tue Dec  1 03:28:25 2026 ${command}`;

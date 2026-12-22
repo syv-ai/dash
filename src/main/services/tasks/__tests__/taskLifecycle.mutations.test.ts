@@ -15,6 +15,8 @@ const m = vi.hoisted(() => ({
   sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], apart: [] })),
   endSurvivors: vi.fn(async (_started: object) => {}),
   toast: vi.fn(),
+  mayRun: vi.fn((_jobId: string | null | undefined) => false),
+  projectChanged: vi.fn((_projectId: string) => {}),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -23,7 +25,7 @@ const m = vi.hoisted(() => ({
   portsWatcher: { followTask: vi.fn(), unwatch: vi.fn() },
 }));
 vi.mock('@main/services/session', () => ({
-  supervisorService: { refresh: async () => m.sessions },
+  supervisorService: { refresh: async () => m.sessions, mayRun: m.mayRun },
   taskSessionService: {
     stop: async (id: string, reason: string, beforeStop?: () => Promise<void>) => {
       await beforeStop?.();
@@ -52,7 +54,10 @@ vi.mock('@main/services/ports', () => ({
   setupTaskPorts: vi.fn(),
   portsConfigWatcher: m.portsWatcher,
 }));
-vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
+vi.mock('@main/services/projects', () => ({
+  loadWorkspaceConfig: () => null,
+  broadcastProjectChanged: m.projectChanged,
+}));
 
 import { databaseService } from '@main/db';
 import {
@@ -190,12 +195,28 @@ describe('archiveProject and restoreProject', () => {
     let archivedAt: unknown = null;
     m.endSurvivors.mockImplementationOnce(async () => {
       archivedAt = databaseService.getListedProjects()[0]?.archivedAt;
+      expect(m.projectChanged).toHaveBeenCalledWith('p1');
     });
     await archiveProject('p1');
-    expect(m.sessionProcesses).toHaveBeenCalledWith(live.id);
+    expect(m.sessionProcesses).toHaveBeenCalledWith(live.id, null);
     expect(m.endSurvivors).toHaveBeenCalledWith(started);
     expect(archivedAt).toBeTruthy();
     expect(m.toast).not.toHaveBeenCalled();
+  });
+
+  it('says so when a session that may run would not stop, by what Claude Code last listed', async () => {
+    const live = seedTask({ name: 'live', path: '/repo/a' });
+    databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.sessionProcesses.mockResolvedValue(null as never);
+    for (const mayRun of [true, false]) {
+      m.toast.mockClear();
+      m.mayRun.mockImplementationOnce((jobId) => jobId === 'j1' && mayRun);
+      m.stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
+      await archiveProject('p1');
+      expect(m.toast).toHaveBeenCalledTimes(mayRun ? 1 : 0);
+    }
+    m.sessionProcesses.mockResolvedValue({ processes: [], apart: [] });
   });
 
   it('says once for each task when something it left may still run', async () => {

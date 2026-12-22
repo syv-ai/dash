@@ -79,9 +79,10 @@ const startTaskSession = vi.fn(
 );
 const stopTaskSession = vi.fn(async (_id: string, _reason: string) => {});
 const removeTaskSession = vi.fn(async (_id: string) => {});
-/** The queue's turn comes, then the session is stopped. */
-const inQueue = async (beforeStop: (() => Promise<void>) | undefined, end: () => Promise<void>) => {
-  await beforeStop?.();
+/** The queue's turn comes, the pane closes, then the session is stopped. */
+const inQueue = async (whileRunning: () => Promise<void>, end: () => Promise<void>) => {
+  await whileRunning();
+  await whileRunning();
   await end();
 };
 const ptysForTask = vi.hoisted(() => ({ list: [] as string[], killed: [] as string[] }));
@@ -105,17 +106,26 @@ vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => (
     },
     discardInitialPrompt: vi.fn(),
     start: (id: string) => startTaskSession(id),
-    stop: (id: string, reason: string, before?: () => Promise<void>) =>
-      inQueue(before, () => stopTaskSession(id, reason)),
-    remove: (id: string, before?: () => Promise<void>) =>
-      inQueue(before, () => removeTaskSession(id)),
+    stop: (id: string, reason: string, whileRunning: () => Promise<void>) =>
+      inQueue(whileRunning, () => stopTaskSession(id, reason)),
+    remove: async <T>(
+      id: string,
+      whileRunning: () => Promise<void>,
+      discard: () => Promise<T>,
+    ): Promise<T> => {
+      await inQueue(whileRunning, () => removeTaskSession(id)).catch(() => {});
+      return discard();
+    },
   },
 }));
 
 /** What a task's session has running, and what was asked to end once it stopped. */
 const health = vi.hoisted(() => ({
   sessionProcesses: vi.fn(
-    async (_taskId: string): Promise<object> => ({ processes: [], apart: [] }),
+    async (_taskId: string, _before: object | null): Promise<object> => ({
+      processes: [],
+      apart: [],
+    }),
   ),
   endSurvivors: vi.fn(async (_started: object) => {}),
 }));
@@ -786,16 +796,21 @@ describe.each([
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('is read while the session runs, and ended once it has stopped', async () => {
+  it('is read twice while the session runs, and ended once it has stopped', async () => {
     const order: string[] = [];
-    health.sessionProcesses.mockImplementationOnce(async () => {
+    const first = { processes: [], apart: [] };
+    health.sessionProcesses.mockImplementation(async (_id, before) => {
       order.push('read');
-      return started;
+      return before ? started : first;
     });
     endsSession.mockImplementationOnce(async () => void order.push('session'));
     health.endSurvivors.mockImplementationOnce(async () => void order.push('end'));
     await run();
-    expect(order).toEqual(['read', 'session', 'end']);
+    expect(order).toEqual(['read', 'read', 'session', 'end']);
+    expect(health.sessionProcesses.mock.calls).toEqual([
+      ['a', null],
+      ['a', first],
+    ]);
     expect(health.endSurvivors).toHaveBeenCalledWith(started);
     expect(toasts).not.toHaveBeenCalled();
   });
@@ -812,10 +827,31 @@ describe.each([
     expect(toasts.mock.calls).toEqual([
       [
         mayStillRun(
-          'Dash could not read what its session was running. Look for what you started there.',
+          'Dash could not read all its session was running. Look for what you started there.',
         ),
       ],
     ]);
+  });
+
+  it('is told of once when it could not all be read, nor all be ended', async () => {
+    health.sessionProcesses.mockResolvedValueOnce(started).mockRejectedValueOnce(new Error('no'));
+    health.endSurvivors.mockRejectedValueOnce(new Error('Still running'));
+    await run();
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(toasts.mock.calls).toEqual([
+      [
+        mayStillRun(
+          'Dash could not read all its session was running. Look for what you started there. Still running',
+        ),
+      ],
+    ]);
+  });
+
+  it('is no news when only the first reading failed', async () => {
+    health.sessionProcesses.mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce(started);
+    await run();
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(toasts).not.toHaveBeenCalled();
   });
 
   it('that may still run does not fail the task, and the person is told', async () => {
@@ -832,16 +868,42 @@ describe.each([
 describe('what the session left running, when ending the session failed', () => {
   const started = { processes: [{ pid: 7 }], apart: [] };
   beforeEach(() => {
-    db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null, useWorktree: true } as Task);
+    db.tasks.push({
+      id: 'a',
+      name: 'Fix login',
+      projectId: 'p1',
+      archivedAt: null,
+      useWorktree: true,
+    } as Task);
     health.sessionProcesses.mockReset().mockResolvedValue(started);
     health.endSurvivors.mockClear();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('is left alone on archive, as the session may still run', async () => {
+  it.each([
+    ['what it runs was read', async () => started],
+    ['that could not be read', () => Promise.reject(new Error('no listing'))],
+  ])(
+    'is left alone on archive, as the session may still run, and the person is told once: %s',
+    async (_what, read) => {
+      health.sessionProcesses.mockImplementation(read);
+      stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
+      toasts.mockClear();
+      await archiveTask('a');
+      expect(db.tasks.at(-1)!.archivedAt).toBe('now');
+      expect(health.endSurvivors).not.toHaveBeenCalled();
+      expect(toasts.mock.calls).toEqual([
+        [mayStillRun('Dash could not stop its session, so that and what it started may go on.')],
+      ]);
+    },
+  );
+
+  it('is no news on archive of a task that was asleep', async () => {
+    health.sessionProcesses.mockResolvedValue(null as never);
     stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
+    toasts.mockClear();
     await archiveTask('a');
-    expect(health.endSurvivors).not.toHaveBeenCalledWith(started);
+    expect(toasts).not.toHaveBeenCalled();
   });
 
   it('is ended on delete, before the worktree goes', async () => {

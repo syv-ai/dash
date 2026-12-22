@@ -5,8 +5,8 @@ import { invoke, returns, type DomainContract } from './define';
 export const systemHealthContract = {
   /** The timeline the health popover draws, asked for once as it opens; its settings arrive through `settings:push`. */
   'systemHealth:history': invoke([], returns<HealthPoint[]>()),
-  /** End a process a task's session started, with what runs under it, but nothing that runs
-   *  detached or in a terminal of its own: the answer names that. Rejects when
+  /** End a process a task's session started, with what runs under it, but nothing that
+   *  leads a kernel session of its own: the answer names that. Rejects when
    *  Dash refuses to, can't tell whose it is, or something still runs after. */
   'systemHealth:stopProcess': invoke(
     [

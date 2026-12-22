@@ -110,9 +110,9 @@ export async function stopLeftRunning(
     if (outcome.kind === 'no-session') {
       toast.info("The task's session isn't running, so nothing was stopped");
     }
-    if (outcome.kind === 'stopped' && outcome.apartPids.length > 0) {
+    if (outcome.kind === 'stopped' && outcome.apart.length > 0) {
       toast.info('Stopped, but for what it runs apart', {
-        description: leftApartText(outcome.apartPids),
+        description: leftApartText(outcome.apart),
       });
     }
   } catch (e) {

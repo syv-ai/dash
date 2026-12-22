@@ -204,12 +204,29 @@ export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): b
 
 /** What came of asking to stop a process a task's session started. */
 export type StopProcessOutcome =
-  /** `apartPids`: what it had started that Dash doesn't end and that still runs. */
-  { kind: 'stopped'; apartPids: number[] } | { kind: 'already-ended' } | { kind: 'no-session' };
+  /** `apart`: what it had started that Dash doesn't end and that still runs. */
+  { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
 
-/** Says which processes a task started Dash has left running, and why. */
-export function leftApartText(pids: readonly number[]): string {
-  return `Dash doesn't end what runs detached, in a terminal of its own or as a Claude session: pid ${pids.join(', ')}.`;
+/** A process a task started that Dash doesn't end, the topmost of what it runs. */
+export interface LeftApart {
+  pid: number;
+  /** Its command line, secrets masked. */
+  command: string;
+}
+
+const APART_COMMAND_CHARS = 60;
+
+/** Says which processes a task started Dash doesn't end, and why. No advice to end them: one can
+ *  be what another task's session runs under. */
+export function leftApartText(apart: readonly LeftApart[]): string {
+  const named = apart.map(({ pid, command }) => {
+    const shown =
+      command.length > APART_COMMAND_CHARS
+        ? `${command.slice(0, APART_COMMAND_CHARS - 1)}…`
+        : command;
+    return `${shown} (pid ${pid})`;
+  });
+  return `Dash doesn't end what runs in a session of its own, as it may be another Claude Code session: ${named.join(', ')}.`;
 }
 
 export interface TaskUsage {
