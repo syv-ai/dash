@@ -236,6 +236,15 @@ describe('a doubt, which holds back every signal', () => {
     expect(at(listed.map((s) => (s.pid === 40 ? { ...s, running: false } : s)))).toBeNull();
   });
 
+  it.each([SESSION, 'claude --model opus'])(
+    'is not there for a session another one, reading `%s`, started itself',
+    (command) => {
+      const rows = [row(2, 1, HOST), row(3, 2, command), row(10, 3, 'claude -p x')];
+      const listed = [...background(3), { pid: 10, background: false, running: true }];
+      expect(processOwnership(rows, { listed, dashPid: DASH }).task(3).doubt).toBeNull();
+    },
+  );
+
   it('is not there on the tree seen on a real machine', () => {
     const spare = 'claude bg-spare --bg-spare /tmp/cc-daemon-501/x/spare/a.claim.sock';
     const host = `claude bg-pty-host --bg-pty-host /tmp/cc-daemon-501/x/spare/a.pty.sock 200 50 -- /Users/me/.local/share/claude/versions/2.1.353 --bg-spare x`;

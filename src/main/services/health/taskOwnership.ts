@@ -99,7 +99,9 @@ export function processOwnership(
       }
       const parent = byPid.get(session.ppid)?.command;
       const kind = claudeProcessKind(parent);
-      if (kind !== null && kind !== 'pty-host') {
+      // A session can start another itself, as `claude -p` in a Bash call; no pty host is listed.
+      const isUnderSession = kind === 'session' || running.some((s) => s.pid === session.ppid);
+      if (kind !== null && kind !== 'pty-host' && !isUnderSession) {
         return unknownShape('listed-session-parent', parent);
       }
     }
