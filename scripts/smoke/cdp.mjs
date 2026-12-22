@@ -376,8 +376,13 @@ async function settingsChecks() {
   check(opened && closed, 'the settings dialog opens and closes');
 }
 
-/** Close the active task's editor and wait for the task sidebar to settle narrow. */
+/**
+ * Close the active task's editor and wait for the task sidebar to settle narrow.
+ * The editor's lines show while the sidebar still eases open: the close waits
+ * for that to end, as a close mid-ease lands in another layout than a settled one.
+ */
 async function closeEditor() {
+  await until(() => window.__dashSmoke.useLayout.getState().motionPhase === null);
   await inPage(() => {
     const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
     const cwd = selectActiveTask(useProjects.getState())?.path;
@@ -458,14 +463,15 @@ async function run() {
   check(content, 'opening a file shows a Monaco editor with content');
   if (content) {
     // The walk opened a file; these two close it, and the groups after run
-    // narrow. Without the first (`--only`), the editor closes here instead, so
-    // a group run alone finds the layout the walk gives it. An open editor has
+    // narrow. Without either (`--only`), the editor closes here instead, so a
+    // group run alone finds the layout the walk gives it. An open editor has
     // the app sidebar's room and a wide task sidebar; closing it gives both back.
     await group('taskSidebarTabs', () => taskSidebarTabChecks(ctx), {
       leaves: ['editor', 'sidebar', 'changes'],
     });
     if (!wants('taskSidebarTabs')) await closeEditor();
     await group('editorTabs', () => editorTabChecks(ctx), { leaves: ['editor'] });
+    if (!wants('editorTabs')) await closeEditor();
   }
   await group('terminalTabs', () => terminalTabChecks(ctx));
   if (content) {
