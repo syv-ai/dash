@@ -485,7 +485,7 @@ function createPostHogClient(): PostHog {
     host: POSTHOG_HOST,
     flushAt: 10,
     flushInterval: 30_000,
-    before_send: scrubExceptionEvent,
+    before_send: exceptionScrubber(app.getAppPath()),
   });
 }
 
@@ -522,26 +522,45 @@ function stackAfterMessage({ stack = '', message }: Error): string {
 /**
  * Every string in an `$exception` event (message, stack frames, paths) scrubbed
  * of user data, a cause's too (`$exception_list` holds the error, then its
- * causes), and only the frames in Dash's code or Node's: posthog-node attaches
- * the source around each frame whose file it can read, the person's included.
+ * causes), and only the frames in Dash's code, run from `appRoot`, or Node's:
+ * posthog-node attaches the source around each frame whose file it can read,
+ * the person's included.
  */
-export const scrubExceptionEvent: BeforeSendFn = (event) => {
-  if (event.event !== '$exception' || !event.properties) return event;
-  const list: unknown = event.properties.$exception_list;
-  const properties = Array.isArray(list)
-    ? { ...event.properties, $exception_list: list.map(withOwnFrames) }
-    : event.properties;
-  return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
-};
+export const exceptionScrubber =
+  (appRoot: string): BeforeSendFn =>
+  (event) => {
+    if (event.event !== '$exception' || !event.properties) return event;
+    const list: unknown = event.properties.$exception_list;
+    const properties = Array.isArray(list)
+      ? { ...event.properties, $exception_list: list.map((e) => withOwnFrames(e, appRoot)) }
+      : event.properties;
+    return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
+  };
 
-/** A frame's file in Dash's bundle, or one of Node's and Electron's own. */
-const OWN_FILE = /(^|[\\/])app\.asar(\.unpacked)?[\\/]|^node:/;
+interface Frame {
+  filename?: string;
+}
 
-function withOwnFrames(exception: { stacktrace?: { frames?: { filename?: string }[] } }) {
+function withOwnFrames(exception: { stacktrace?: { frames?: Frame[] } }, appRoot: string) {
   const { stacktrace } = exception;
   if (!stacktrace?.frames) return exception;
-  const frames = stacktrace.frames.filter(({ filename }) => OWN_FILE.test(filename ?? ''));
+  const frames = stacktrace.frames.flatMap((frame) => {
+    const filename = ownFile(frame.filename ?? '', appRoot);
+    return filename ? [{ ...frame, filename }] : [];
+  });
   return { ...exception, stacktrace: { ...stacktrace, frames } };
+}
+
+/**
+ * A frame's file as it is sent when it is in Dash's packaged bundle, one of
+ * Node's and Electron's own, or in a checkout's build and dependencies (not all
+ * of the checkout: its task worktrees are in it); null for any other.
+ */
+function ownFile(filename: string, appRoot: string): string | null {
+  if (/(^|[\\/])app\.asar(\.unpacked)?[\\/]|^node:/.test(filename)) return filename;
+  // posthog-node makes a frame's path relative to the working directory.
+  const inRoot = path.relative(appRoot, path.resolve(filename)).replace(/\\/g, '/');
+  return /^(dist|node_modules)\//.test(inRoot) ? `app:/${inRoot}` : null;
 }
 
 function scrubDeep(value: unknown, depth: number): unknown {

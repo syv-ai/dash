@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 import {
   TelemetryService,
-  scrubExceptionEvent,
+  exceptionScrubber,
   type TelemetryServiceDeps,
 } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
@@ -19,6 +19,9 @@ const env: { userData: string; isPackaged: boolean; realData: RealData } = {
   isPackaged: true,
   realData: 'off',
 };
+
+/** Where an unpackaged Dash runs from, its working directory elsewhere. */
+const APP_ROOT = path.join(os.homedir(), 'repos', 'dash');
 
 const captured = vi.fn();
 const exceptions = vi.fn();
@@ -296,7 +299,7 @@ describe('error tracking', () => {
 
   it('scrubs every string of an $exception event before it is sent', () => {
     const home = os.homedir();
-    const event = scrubExceptionEvent({
+    const event = exceptionScrubber(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: {
@@ -319,7 +322,7 @@ describe('error tracking', () => {
     ['text that scrubs to far less', `/repos/${'long-folder/'.repeat(8)}x `.repeat(152)],
   ])('scrubs a name past %s before it caps the message', (_at, before) => {
     const value = `${before} branch 'secret-plan-for-acme' is gone ${'y'.repeat(5_000)}`;
-    const event = scrubExceptionEvent({
+    const event = exceptionScrubber(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: { value },
@@ -332,11 +335,11 @@ describe('error tracking', () => {
   describe("through posthog-node's own parsing", () => {
     /** The `$exception` event `error` becomes, caught in `before_send` and dropped there. */
     async function event(error: Error) {
-      let sent: ReturnType<typeof scrubExceptionEvent> = null;
+      let sent: ReturnType<ReturnType<typeof exceptionScrubber>> = null;
       const posthog = new PostHog('phc_test', {
         fetch: () => Promise.reject(new Error('tests send nothing')),
         before_send: (e) => {
-          sent = scrubExceptionEvent(e);
+          sent = exceptionScrubber(APP_ROOT)(e);
           return null;
         },
       });
@@ -389,6 +392,23 @@ describe('error tracking', () => {
       const git = thrown(new CommandError(gitsWords()));
       git.message = 'reworded';
       expect(await event(git)).not.toMatch(/secret/i);
+    });
+
+    it("keeps a dev checkout's own frames, and none from beside or inside it", async () => {
+      const error = new Error('boom');
+      const frame = (...file: string[]) => `    at run (${path.join(APP_ROOT, ...file)}:1:2)`;
+      error.stack = [
+        'Error: boom',
+        frame('dist', 'main', 'main', 'git.js'),
+        frame('node_modules', 'zod', 'index.js'),
+        frame('..', 'dash-secret', 'dist', 'main', 'x.js'),
+        frame('..', 'secret', 'x.js'),
+        frame('.claude', 'worktrees', 'secret', 'dist', 'x.js'),
+      ].join('\n');
+      const sent = await event(error);
+      expect(sent).toContain('"app:/dist/main/main/git.js"');
+      expect(sent).toContain('"app:/node_modules/zod/index.js"');
+      expect(sent).not.toMatch(/secret/i);
     });
 
     it("sends none of the person's source, whatever error a frame in it came with", async () => {
