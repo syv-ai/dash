@@ -43,13 +43,18 @@ const startOf = (age: string): number => {
   return Math.floor(listing.at / 1000) * 1000 - ((hours * 60 + minutes) * 60 + seconds) * 1000;
 };
 /** `listing.ps` as `ps` prints it. */
-const printed = (ps: string): string => {
-  const parents = new Map(ps.split('\n').map((l) => l.split(' ').slice(0, 2).map(Number) as never));
+const printed = (ps: string, columns: string): string => {
+  const parents = new Map(
+    ps.split('\n').map((line): [number, number] => {
+      const [pid, ppid] = line.split(' ').map(Number);
+      return [pid!, ppid!];
+    }),
+  );
   /** The leader it is under, or the topmost one listed, whose group it is in too. */
   const sessionOf = (pid: number): number => {
     if (listing.born.has(pid)) return listing.born.get(pid)!;
-    const parent = parents.get(pid);
-    return listing.leaders.has(pid) || !parents.has(parent) ? pid : sessionOf(parent!);
+    const parent = parents.get(pid)!;
+    return listing.leaders.has(pid) || !parents.has(parent) ? pid : sessionOf(parent);
   };
   const lines = ps.split('\n').flatMap((line) => {
     const [, pid, ppid, rssKb, age, command] = /^(\d+) (\d+) (\d+) ([\d:]+) (.*)$/.exec(line)!;
@@ -61,7 +66,7 @@ const printed = (ps: string): string => {
       .replace(',', '')
       .split(' ');
     const session = sessionOf(Number(pid));
-    const ids = process.platform === 'linux' ? `${session} ${session}` : session;
+    const ids = columns.includes('sid=') ? `${session} ${session}` : session;
     return `${pid} ${ppid} ${ids} ${stat} ${rssKb} ${day} ${month} ${date} ${time} ${year} ${command}`;
   });
   const self = `${process.pid} 1 S 0 Tue Dec  1 03:28:25 2026 Dash`;
@@ -122,8 +127,13 @@ vi.mock('child_process', () => ({
     if (file !== 'ps') return done(null, { stdout: listing.footprints });
     listing.reads.push(args[2]!);
     const answer = () => {
+      const columns = args[2]!;
+      // macOS's `ps` fails on a column it doesn't know.
+      if (process.platform === 'darwin' && columns.includes('sid=')) {
+        return done(new Error('ps: sid: keyword not found'));
+      }
       if (listing.failures > 0) listing.failures -= 1;
-      else if (listing.ps !== null) return done(null, { stdout: printed(listing.ps) });
+      else if (listing.ps !== null) return done(null, { stdout: printed(listing.ps, columns) });
       done(new Error('ps timed out'));
     };
     if (listing.hold) void listing.hold.then(answer);
@@ -680,6 +690,23 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       );
       expect(signalled()).not.toContain(250);
     });
+
+    it.runIf(os === 'linux')(
+      "leaves another session's orphan that a subreaper of the task took in, and names it",
+      async () => {
+        list(
+          ...listing.ps!.split('\n'),
+          '250 202 2048 04:00 node b.js',
+          '251 202 2048 04:00 node c.js',
+        );
+        listing.born = new Map([[250, 900]]);
+        expect(await outcome(stop(201))).toEqual({
+          kind: 'stopped',
+          apart: [{ pid: 250, command: 'node b.js' }],
+        });
+        expect(new Set(signalled())).toEqual(new Set([251, 202, 201]));
+      },
+    );
 
     describe('with something the process started detached', () => {
       beforeEach(() => {

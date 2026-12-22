@@ -8,6 +8,7 @@ interface Row {
   ppid: number;
   command?: string;
   leadsSession?: boolean;
+  sid?: number;
 }
 const row = (pid: number, ppid: number, command = `run ${pid}`): Row => ({
   pid,
@@ -268,11 +269,17 @@ describe('what of a task may be ended', () => {
       [row(20, 10, 'x y'), row(22, 20, 'x y'), leader(21, 22, 'x y')],
     ],
   ])('is never what runs a listed background session: %s', (_what, under) => {
-    const rows = session(leader(10, 3), row(11, 10), row(20 - 1, 10), ...under, row(30, 20));
+    const rows = session(leader(10, 3), row(11, 10), row(19, 10), ...under, row(30, 20));
     const listed = background(3, 21);
     const { endable } = processOwnership(rows, { listed, dashPid: DASH });
     const ends = sorted(endable([10], 3));
     for (const kept of [20, 21, 22, 30]) expect(ends).not.toContain(kept);
+    expect(sorted(endable([20], 3))).toEqual([]);
+  });
+
+  it("is no supervisor under a name nobody knows that is the session's own child", () => {
+    const rows = session(leader(20, 3, 'x y'), leader(21, 20, 'x y'), row(22, 20, 'x y'));
+    const { endable } = processOwnership(rows, { listed: background(3, 21), dashPid: DASH });
     expect(sorted(endable([20], 3))).toEqual([]);
   });
 
