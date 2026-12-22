@@ -5,6 +5,7 @@ import {
   failedRunHint,
   failedRunTitle,
   initialRunningState,
+  retryableFixes,
 } from '../commitRunReducer';
 
 const REQ = 'req-1';
@@ -95,10 +96,20 @@ describe('commitRunReducer', () => {
       ]);
       if (s.status !== 'failed') throw new Error('expected failed');
       expect(failedRunTitle(s)).toBe('Commit stopped');
+      expect(retryableFixes(s, 2)).toBe(0);
       expect(failedRunHint(s, 2)).toBe(
         'Git was stopped (SIGKILL). If your changes are still staged, commit again.',
       );
     }
+  });
+
+  it("offers a failed hook's rewritten files to stage and retry", () => {
+    const s = reduce([
+      { type: 'hookResult', name: 'black', status: 'Failed' },
+      { type: 'close', exitCode: 1, signal: null, cancelled: false },
+    ]);
+    if (s.status !== 'failed') throw new Error('expected failed');
+    expect(retryableFixes(s, 2)).toBe(2);
   });
 
   it('collects raw output before any hookResult', () => {
