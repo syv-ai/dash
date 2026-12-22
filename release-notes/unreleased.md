@@ -17,3 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Esc at a subagent's permission prompt no longer marks Claude's own turn as interrupted. Nothing to do.
 - **Tasks:** A task keeps waiting, and names the prompt on screen, while a subagent's permission prompt is up. Nothing to do.
 - **Tasks:** Esc at an MCP server's question no longer marks Claude's turn as interrupted. Nothing to do.
+- **Tasks:** A task keeps waiting, and keeps its label, while a subagent's prompt is up and Claude goes on. Nothing to do.

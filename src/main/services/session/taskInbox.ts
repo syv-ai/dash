@@ -131,7 +131,7 @@ export function postToInbox(
 export interface TaskMessageRecord {
   messageId: string;
   sentAt: number;
-  /** The task was working when it was sent, so its running turn read it. */
+  /** The task's turn was running when it was sent, so that turn read it. */
   queued: boolean;
   noReply: boolean;
   /** The transcript the session wrote to when the message went out. */
