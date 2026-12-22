@@ -553,8 +553,10 @@ function withOwnFrames(exception: { stacktrace?: { frames?: Frame[] } }, appRoot
 
 /**
  * A frame's file as it is sent when it is in Dash's packaged bundle, one of
- * Node's and Electron's own, or in a checkout's build and dependencies (not all
- * of the checkout: its task worktrees are in it); null for any other.
+ * Node's and Electron's own, or main's in a dev run: in the checkout's build and
+ * dependencies (not all of the checkout, as its task worktrees are in it). Null
+ * for any other, a dev run's renderer frames included: Vite serves those, so
+ * they name an address and no file in the checkout.
  */
 function ownFile(filename: string, appRoot: string): string | null {
   if (/(^|[\\/])app\.asar(\.unpacked)?[\\/]|^node:/.test(filename)) return filename;
