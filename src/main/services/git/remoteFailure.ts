@@ -225,6 +225,7 @@ export function remoteFailure(err: unknown, ctx: RemoteContext = {}): RemoteFail
 function maskedCause(err: unknown): unknown {
   if (!(err instanceof Error)) return typeof err === 'string' ? maskCredentials(err) : err;
   const copy = new Error(maskCredentials(err.message));
+  copy.name = err.name;
   copy.stack = err.stack && maskCredentials(err.stack);
   const { stderr, stdout } = err as { stderr?: unknown; stdout?: unknown };
   return Object.assign(copy, {

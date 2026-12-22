@@ -61,8 +61,8 @@ export function wrapGitError(message: string, cause: unknown): Error {
 
 /**
  * Run a git write whose failure the person reads (a stage, a discard): it
- * throws with git's own reason ("Unable to create '…/index.lock': File
- * exists."), not the command line execFile leads with. Another git holding
+ * throws with git's reason alone ("Unable to create '…/index.lock': File
+ * exists."), without the advice git prints under it. Another git holding
  * the index is expected, not a fault: an `IpcError` (`BUSY`), which
  * `handle` answers without reporting it.
  */

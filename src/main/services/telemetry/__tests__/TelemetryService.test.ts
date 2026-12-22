@@ -303,6 +303,27 @@ describe('error tracking', () => {
     expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
   });
 
+  it("sends no words of git's, from a failed run, a cause or main's answer in the renderer", () => {
+    const value = "fatal: invalid reference: 'secret-plan'";
+    const event = scrubExceptionEvent({
+      event: '$exception',
+      distinctId: 'x',
+      properties: {
+        $exception_list: [
+          { type: 'Error', value: 'Could not switch' },
+          { type: 'CommandError', value },
+          { type: 'IpcFailure', value },
+        ],
+      },
+    });
+    expect(JSON.stringify(event)).not.toContain('secret-plan');
+    expect(event?.properties?.$exception_list).toMatchObject([
+      { value: 'Could not switch' },
+      { type: 'CommandError' },
+      { type: 'IpcFailure' },
+    ]);
+  });
+
   it('counts an IPC failure by channel and code only', () => {
     const telemetry = packaged();
     captured.mockClear();

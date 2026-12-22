@@ -37,14 +37,15 @@ describe('a git run crossing to the git host and back', () => {
     expect((await crossed(repo, ['rev-parse', '--is-inside-work-tree'])).stdout).toBe('true\n');
   });
 
-  it('fails as execFile does, with the exit code, stderr and the command line', async () => {
+  it("fails in git's own words, with the exit code and stderr, the command line kept for the logs", async () => {
     const failure = await crossed(plain, ['status']).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(Error);
     expect(failure).toMatchObject({
       code: 128,
       killed: false,
       stderr: expect.stringContaining('not a git repository'),
-      message: expect.stringContaining('Command failed: git status'),
+      message: expect.stringMatching(/^fatal: not a git repository.*\S$/),
+      cmd: 'git status',
     });
   });
 
@@ -55,7 +56,18 @@ describe('a git run crossing to the git host and back', () => {
       '--quiet',
       'nope^{commit}',
     ]).catch((e: unknown) => e);
-    expect(failure).toMatchObject({ code: 1, stderr: '' });
+    expect(failure).toMatchObject({
+      code: 1,
+      stderr: '',
+      message: expect.stringContaining('Command failed: git rev-parse'),
+    });
+  });
+
+  it("keeps Node's reason when the failure is Node's, whatever git had printed", () => {
+    const failure = { message: 'stdout maxBuffer length exceeded', code: 'ERR_MAXBUFFER' };
+    expect(() =>
+      gitReplyOutput({ stdout: '', stderr: 'warning: LF will be replaced by CRLF\n', failure }),
+    ).toThrow('stdout maxBuffer length exceeded');
   });
 });
 

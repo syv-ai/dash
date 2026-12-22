@@ -65,7 +65,7 @@ export class GitHost {
     private readonly onFallback: () => void = () => telemetryService.capture('git_host_abandoned'),
   ) {}
 
-  /** Run git like `execFile`: its output, or the error execFile rejects with. */
+  /** Run git like `execFile`: its output, or the error `gitReplyOutput` throws. */
   async exec(args: string[], opts: GitExecOptions): Promise<{ stdout: string; stderr: string }> {
     const request: GitRequest = {
       args,
