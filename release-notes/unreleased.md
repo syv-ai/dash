@@ -18,3 +18,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Pull requests:** A PR a task opens is linked even when a later command in the same chain fails.
 - **Search:** A failed search in History, Agent or Files now says why where its results would be, not "no matches".
 - **Orchestrator:** A model, mode or effort change's restart confirm names the orchestrator, not "this task".
+- **Projects:** Renaming a project no longer undoes a git repository Dash just found in its folder. Nothing to do.
+- **Projects:** Setting up git from New task no longer undoes a rename made in Settings while the dialog was open. Nothing to do.

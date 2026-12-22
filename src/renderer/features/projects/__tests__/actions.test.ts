@@ -3,7 +3,7 @@ import type { Project } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { toast } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
-import { addProjectFolder, refreshProjectGit, renameProject } from '../actions';
+import { addProjectFolder, renameProject } from '../actions';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },
@@ -46,37 +46,6 @@ describe('addProjectFolder', () => {
   });
 });
 
-describe('refreshProjectGit', () => {
-  const project = { id: 'p1', name: 'app', path: '/code/app', isGitRepo: false } as Project;
-
-  it('saves the project as a git repo when detection fails, then reloads the list', async () => {
-    const api = makeElectronApiMock({
-      'git:detect': vi.fn(() => Promise.resolve({ success: false, error: 'no' })),
-      'project:save': vi.fn(() => Promise.resolve({ success: true, data: project })),
-    });
-    vi.stubGlobal('window', { electronAPI: api });
-    await refreshProjectGit(project);
-    expect(api['project:save']).toHaveBeenCalledWith({
-      ...project,
-      isGitRepo: true,
-      gitRemote: null,
-      gitBranch: null,
-    });
-    expect(loadProjects).toHaveBeenCalledOnce();
-  });
-
-  it('refreshProjectGit toasts the error and leaves state unchanged on failure', async () => {
-    vi.stubGlobal('window', {
-      electronAPI: makeElectronApiMock({
-        'project:save': vi.fn(() => Promise.resolve({ success: false, error: 'Disk full' })),
-      }),
-    });
-    await refreshProjectGit(project);
-    expect(toast.error).toHaveBeenCalledWith('Disk full');
-    expect(loadProjects).not.toHaveBeenCalled();
-  });
-});
-
 describe('renameProject', () => {
   const project = { id: 'p1', name: 'app', path: '/code/app', isGitRepo: true } as Project;
   const saving = (answer: object) =>
@@ -89,6 +58,14 @@ describe('renameProject', () => {
     await expect(renameProject(project, 'App')).resolves.toBe(true);
     expect(loadProjects).toHaveBeenCalledOnce();
     expect(toast.failure).not.toHaveBeenCalled();
+  });
+
+  it("sends only the name, so a field main changed since the list loaded isn't written back", async () => {
+    const save = vi.fn(() => Promise.resolve({ success: true, data: { id: 'p1' } }));
+    vi.stubGlobal('window', { electronAPI: makeElectronApiMock({ 'project:save': save }) });
+    const stale = { ...project, isGitRepo: false, gitRemote: null, gitBranch: null };
+    await renameProject(stale, 'App');
+    expect(save).toHaveBeenCalledWith({ id: 'p1', name: 'App' });
   });
 
   it('says why in a toast when main refuses, and reloads nothing', async () => {

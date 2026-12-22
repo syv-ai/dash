@@ -7,7 +7,7 @@ import {
 } from '../../schemas/task';
 import { MAX_DIFF_COMMENT_MOVES, type DiffCommentInput } from '../../diffComments';
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../search';
-import type { CreateTaskInput, Project } from '../../types';
+import type { CreateTaskInput, ProjectInput } from '../../types';
 
 /**
  * Entity inputs that reach the database use `z.looseObject`: known fields are
@@ -36,20 +36,30 @@ const linkedItemSchema = z.discriminatedUnion('provider', [
   }),
 ]);
 
-type ProjectInput = Partial<Project> & { name: string; path: string };
-
-/** `project:save`. */
-export const projectInputSchema: z.ZodType<ProjectInput, ProjectInput> = z.looseObject({
-  id: z.string().optional(),
-  name: z.string(),
-  path: z.string(),
+const projectFields = {
   isGitRepo: z.boolean().optional(),
   gitRemote: z.string().nullable().optional(),
   gitBranch: z.string().nullable().optional(),
   baseRef: z.string().nullable().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
-});
+};
+
+/** `project:save`: a new project, or an update by id. */
+export const projectInputSchema: z.ZodType<ProjectInput, ProjectInput> = z.union([
+  z.looseObject({
+    id: z.undefined().optional(),
+    name: z.string(),
+    path: z.string(),
+    ...projectFields,
+  }),
+  z.looseObject({
+    id: z.string().min(1),
+    name: z.string().optional(),
+    path: z.string().optional(),
+    ...projectFields,
+  }),
+]);
 
 const createTaskCommon = {
   projectId: z.string(),

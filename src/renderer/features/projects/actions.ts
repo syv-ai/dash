@@ -34,34 +34,11 @@ export async function cloneRepo(options: { url: string; parentDir: string }): Pr
   return (await request('project:clone', options)).path;
 }
 
-/** Read a project's git facts again (after `git init`) and reload the list.
- *  Never rejects: the task dialog fires it and moves on. */
-export async function refreshProjectGit(project: Project): Promise<void> {
-  try {
-    const git = await ipc().invoke('git:detect', project.path);
-    const info = git.success ? git.data : null;
-    const saved = await ipc().invoke('project:save', {
-      ...project,
-      isGitRepo: info?.isGitRepo ?? true,
-      gitRemote: info?.remote ?? null,
-      gitBranch: info?.branch ?? null,
-    });
-    if (!saved.success) {
-      toast.error(saved.error || 'Couldn’t save the project');
-      return;
-    }
-    await useProjects.getState().loadProjects();
-  } catch (err) {
-    console.error('[projects] refreshing git failed', err);
-    toast.error('Couldn’t save the project');
-  }
-}
-
 /** Rename the project and reload the list. Never rejects: resolves false when
  *  main refused, which a toast has said. */
 export async function renameProject(project: Project, name: string): Promise<boolean> {
   try {
-    await request('project:save', { ...project, name });
+    await request('project:save', { id: project.id, name });
   } catch (error) {
     toast.failure('Couldn’t rename the project', error);
     return false;

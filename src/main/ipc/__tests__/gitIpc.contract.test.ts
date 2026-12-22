@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
     initGitRepo: vi.fn(),
   },
   commitLinks: vi.fn(),
+  redetectProjectGitAt: vi.fn(async (_folder: string) => {}),
   projectDefaultBranch: vi.fn(async () => ({ name: 'main', ref: 'origin/main' })),
   statusWatcher: {
     watch: vi.fn(),
@@ -39,6 +40,10 @@ vi.mock('@main/services/git', async (importOriginal) => ({
 vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
 vi.mock('@main/services/projects/projectDefaultBranch', () => ({
   projectDefaultBranch: mocks.projectDefaultBranch,
+}));
+vi.mock('@main/services/projects/projectGit', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  redetectProjectGitAt: mocks.redetectProjectGitAt,
 }));
 vi.mock('@main/services/git/GitStatusWatcher', () => ({
   gitStatusWatcher: mocks.statusWatcher,
@@ -87,6 +92,7 @@ beforeAll(() => {
 beforeEach(() => {
   for (const fn of Object.values(mocks.git)) fn.mockReset();
   mocks.commitLinks.mockReset();
+  mocks.redetectProjectGitAt.mockClear();
   mocks.statusWatcher.watch.mockReset();
   mocks.statusWatcher.unwatch.mockReset();
   mocks.statusWatcher.isWatched.mockReset().mockReturnValue(true);
@@ -352,6 +358,19 @@ describe('delegation', () => {
       expect(mocks.git[method]).toHaveBeenCalledWith(...callArgs);
     });
   }
+
+  it("git:init re-detects the folder's project once the repository is made, and only then", async () => {
+    const order: string[] = [];
+    mocks.git.initGitRepo.mockImplementation(async () => void order.push('init'));
+    mocks.redetectProjectGitAt.mockImplementation(async (folder) => void order.push(folder));
+    expect(await invoke('git:init', '/repos/a')).toEqual({ success: true });
+    expect(order).toEqual(['init', '/repos/a']);
+
+    mocks.redetectProjectGitAt.mockClear();
+    mocks.git.initGitRepo.mockRejectedValue(new Error('not allowed'));
+    expect(await invoke('git:init', '/repos/a')).toMatchObject({ success: false });
+    expect(mocks.redetectProjectGitAt).not.toHaveBeenCalled();
+  });
 
   it('git:commitStart delegates to streamGitCommit', async () => {
     mocks.git.streamGitCommit.mockReturnValue({ cancel: vi.fn() });

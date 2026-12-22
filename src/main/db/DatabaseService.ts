@@ -9,6 +9,7 @@ import * as schema from './schema';
 import { projects, tasks, taskPorts, featureDismissals, taskSessions } from './schema';
 import type {
   Project,
+  ProjectInput,
   Task,
   StoredTask,
   LinkedItem,
@@ -267,48 +268,56 @@ export class DatabaseService {
 
   /**
    * Add a project, or update one by `id`: a field left out keeps what is
-   * stored (or its default on add), and a `null` clears it. Refuses one in
+   * stored (or its default on add), and a `null` clears it. An `id` with no
+   * project yet adds one, which needs its name and path. Refuses a project in
    * the orchestrator's folder, which is Dash's own.
    */
-  saveProject(data: Partial<Project> & { name: string; path: string }): Project {
+  saveProject(data: ProjectInput): Project {
     const builtIn = isOrchestratorProject(data.id ?? '')
       ? undefined
       : this.getProject(ORCHESTRATOR_PROJECT_ID);
-    if (builtIn && projectAtPath([builtIn], data.path, () => null)) {
+    if (builtIn && data.path !== undefined && projectAtPath([builtIn], data.path, () => null)) {
       throw new IpcError(`${data.path} is Dash's own folder, not one for a project`, 'VALIDATION');
     }
     const db = this.db();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
+    const stored = data.id !== undefined && this.getProject(data.id) !== undefined;
 
-    db.insert(projects)
-      .values({
-        id,
-        name: data.name,
-        path: data.path,
-        isGitRepo: data.isGitRepo ?? true,
-        gitRemote: data.gitRemote ?? null,
-        gitBranch: data.gitBranch ?? null,
-        baseRef: data.baseRef ?? null,
-        // A new project's existing memories aren't news.
-        memorySeenAt: Date.now(),
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: projects.id,
-        set: {
+    if (stored) {
+      db.update(projects)
+        .set({
+          // Drizzle leaves an `undefined` out of the SET, so a field not given keeps its value.
           name: data.name,
           path: data.path,
-          // Drizzle leaves an `undefined` out of the SET, so a field not given keeps its value.
           isGitRepo: data.isGitRepo,
           gitRemote: data.gitRemote,
           gitBranch: data.gitBranch,
           baseRef: data.baseRef,
           updatedAt: now,
-        },
-      })
-      .run();
+        })
+        .where(eq(projects.id, id))
+        .run();
+    } else {
+      if (data.name === undefined || data.path === undefined) {
+        throw new IpcError(`No project ${id} to update`, 'NOT_FOUND');
+      }
+      db.insert(projects)
+        .values({
+          id,
+          name: data.name,
+          path: data.path,
+          isGitRepo: data.isGitRepo ?? true,
+          gitRemote: data.gitRemote ?? null,
+          gitBranch: data.gitBranch ?? null,
+          baseRef: data.baseRef ?? null,
+          // A new project's existing memories aren't news.
+          memorySeenAt: Date.now(),
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+    }
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.

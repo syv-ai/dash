@@ -142,6 +142,18 @@ describe('DatabaseService.saveProject: an update sets only the fields it is give
     ]);
   });
 
+  it('keeps the name and path an update leaves out, so recording git facts never undoes a rename', () => {
+    database.saveProject({ id: 'p1', name: 'p', path: '/repo', isGitRepo: false });
+    database.saveProject({ id: 'p1', name: 'renamed' });
+    database.saveProject({ id: 'p1', ...git });
+    expect(database.getProject('p1')).toMatchObject({ name: 'renamed', path: '/repo', ...git });
+  });
+
+  it('refuses an update by an id with no project, which has no name or path to add it by', () => {
+    expect(() => database.saveProject({ id: 'gone', name: 'renamed' })).toThrow(/No project gone/);
+    expect(database.getProject('gone')).toBeUndefined();
+  });
+
   it('clears a field an update gives as null', () => {
     database.saveProject({ id: 'p1', name: 'p', path: '/repo', ...git });
     database.saveProject({ id: 'p1', name: 'p', path: '/repo', gitRemote: null });

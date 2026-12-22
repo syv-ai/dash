@@ -2,7 +2,7 @@ import { gitPresenceWatcher } from './projectGit';
 
 export { broadcastProjectChanged } from './projectEvents';
 export { declaredDefaultBranch, projectDefaultBranch } from './projectDefaultBranch';
-export { gitPresenceWatcher, startProjectGitWatches } from './projectGit';
+export { gitPresenceWatcher, redetectProjectGitAt, startProjectGitWatches } from './projectGit';
 export {
   expandUserPath,
   inspectPath,
