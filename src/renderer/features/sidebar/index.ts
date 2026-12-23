@@ -1,4 +1,10 @@
-export { LEFT_SIDEBAR_MIN_PX, leftSidebarMinPx } from './sidebarWidth';
+export {
+  LEFT_SIDEBAR_DEFAULT_PCT,
+  LEFT_SIDEBAR_MIN_PX,
+  leftSidebarMinPx,
+  loadSidebarWidth,
+  saveSidebarWidth,
+} from './sidebarWidth';
 export { sessionsModule } from './sessions';
 export { useTaskStateList } from './useTaskStateList';
 export { taskSwitcherModule } from './taskSwitcher';

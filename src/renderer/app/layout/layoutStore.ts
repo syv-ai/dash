@@ -22,7 +22,13 @@ import {
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
-import { leftSidebarMinPx, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
+import {
+  LEFT_SIDEBAR_DEFAULT_PCT,
+  LEFT_SIDEBAR_MIN_PX,
+  leftSidebarMinPx,
+  loadSidebarWidth,
+  saveSidebarWidth,
+} from '@renderer/features/sidebar';
 import {
   EDITOR_DEFAULT_COLUMNS,
   mayCloseEditor,
@@ -35,6 +41,7 @@ import {
 import { anyOf, clock, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { createLeftWidth, leftOpenPx } from './leftWidth';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
 import { MAIN_MIN_PX } from './shellFit';
 import { createShellFitter } from './shellFitter';
@@ -133,6 +140,9 @@ export function selectExpanded(
   return !!editor && !editor.hidden;
 }
 
+/** The shell's panels' shares (%), by panel id. */
+type ShellLayout = Record<string, number>;
+
 /** A ref the panels and frames fill in (`panelRef`, `bodyRef`). */
 interface Slot<T> {
   current: T | null;
@@ -172,8 +182,53 @@ export function createLayout() {
   const get = useLayout.getState;
   let deps: LayoutDeps = NO_DEPS;
 
+  // Whether Dash is asking the library for a layout right now. The library
+  // says of a report only whether a drag or a key made it, which a double-click
+  // on a handle, the person's too, is not. So every ask of Dash's goes through
+  // these handles, wrapped as they arrive; the library reports an ask within it.
+  let dashAsks = false;
+  const asDash =
+    <A extends unknown[], R>(ask: (...args: A) => R) =>
+    (...args: A): R => {
+      dashAsks = true;
+      try {
+        return ask(...args);
+      } finally {
+        dashAsks = false;
+      }
+    };
+  // One per handle: React's strict mode detaches a panel's ref and attaches the
+  // same handle again as it mounts, and what was planned on it still holds.
+  const dashPanels = new WeakMap<PanelImperativeHandle, PanelImperativeHandle>();
+  // The library fills a handle's methods in after it hands it over, so they are read per call.
+  const dashPanel = (handle: PanelImperativeHandle): PanelImperativeHandle => {
+    const known = dashPanels.get(handle);
+    if (known) return known;
+    const panel: PanelImperativeHandle = {
+      getSize: () => handle.getSize(),
+      isCollapsed: () => handle.isCollapsed(),
+      collapse: asDash(() => handle.collapse()),
+      expand: asDash(() => handle.expand()),
+      resize: asDash((size) => handle.resize(size)),
+    };
+    dashPanels.set(handle, panel);
+    return panel;
+  };
+  const dashGroup = (handle: GroupImperativeHandle): GroupImperativeHandle => ({
+    getLayout: () => handle.getLayout(),
+    setLayout: asDash((next) => handle.setLayout(next)),
+  });
+
   const shellGroup: Slot<GroupImperativeHandle> = { current: null };
-  const sidebarPanel: Slot<PanelImperativeHandle> = { current: null };
+  let sidebar: PanelImperativeHandle | null = null;
+  const sidebarPanel: Slot<PanelImperativeHandle> = {
+    get current() {
+      return sidebar;
+    },
+    set current(handle) {
+      sidebar = handle && dashPanel(handle);
+    },
+  };
   const shellDrawerPanel: Slot<PanelImperativeHandle> = { current: null };
   const sidebarBody: Slot<HTMLDivElement> = { current: null };
   const inspectorBody: Slot<HTMLDivElement> = { current: null };
@@ -210,21 +265,63 @@ export function createLayout() {
     return projects.activeTaskId !== null && selectActiveTask(projects) === null;
   };
 
+  // The app sidebar's one width (`leftWidth`), read from storage at init.
+  let leftWidth = createLeftWidth(null);
+  const leftKeptPct = () => leftWidth.keptPct() ?? LEFT_SIDEBAR_DEFAULT_PCT;
+  const leftOpenPct = () => {
+    const left = sidebarPanel.current;
+    const now = left && !left.isCollapsed() ? left.getSize().asPercentage : null;
+    return now !== null && leftWidth.midDrag(now) ? now : leftKeptPct();
+  };
+
+  /** The sidebars' least widths, px, in a shell `groupPx` wide. */
+  const shellMins = (groupPx: number) => {
+    const inspectorMin = inspectorMinSize(get());
+    return {
+      leftMinPx: sidebarMinSize(get()),
+      inspectorMinPx:
+        typeof inspectorMin === 'number'
+          ? inspectorMin
+          : (parseFloat(inspectorMin) / 100) * groupPx,
+    };
+  };
+
+  /**
+   * The app sidebar open at its kept width, the centre giving the room, then
+   * the task sidebar. Not the library's `expand()`: that opens at the width
+   * its last `collapse()` saw in this set of panels, or at its least where a
+   * drag, a fit or a restored layout put it on its rail.
+   */
+  const openLeft = () => {
+    const left = sidebarPanel.current;
+    const group = shellGroup.current;
+    if (!left || !group) return;
+    // The shell fills the window.
+    const groupPx = window.innerWidth;
+    // The layout, as the panels' elements lag it until the next render.
+    const at = group.getLayout();
+    const laidOut = (id: string) => ((at[id] ?? 0) / 100) * groupPx;
+    const nowPx = laidOut('sidebar');
+    const px = leftOpenPx({
+      keptPct: leftKeptPct(),
+      nowPx,
+      centrePx: laidOut('main'),
+      inspectorPx: inspector && !inspector.isCollapsed() ? laidOut('changes') : null,
+      room: { groupPx, ...shellMins(groupPx) },
+    });
+    if (!left.isCollapsed() && Math.abs(nowPx - px) <= 0.5) return;
+    // As a share: the window's width is rounded, and px of it would come back
+    // from the library as another share, a little further off each time.
+    left.resize(`${(px / groupPx) * 100}%`);
+  };
+
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
     group: () => shellGroup.current,
     left: () => sidebarPanel.current,
     inspector: () => inspector,
-    mins: (groupPx) => {
-      const inspectorMin = inspectorMinSize(get());
-      return {
-        leftMinPx: sidebarMinSize(get()),
-        inspectorMinPx:
-          typeof inspectorMin === 'number'
-            ? inspectorMin
-            : (parseFloat(inspectorMin) / 100) * groupPx,
-      };
-    },
+    mins: shellMins,
+    leftOpenPct,
     inspectorBackPct: () => {
       const widths = loadInspectorWidths();
       return get().expanded ? widths.expanded : widths.narrow;
@@ -316,7 +413,7 @@ export function createLayout() {
       // The library clamps the width (its bounds, the centre's least).
       move: () => {
         if (inspector !== panel) return;
-        if (restoreLeft) sidebarPanel.current?.expand();
+        if (restoreLeft) openLeft();
         panel.resize(`${pct}%`);
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
       },
@@ -407,7 +504,7 @@ export function createLayout() {
       const rail = () => {
         if (inspector !== panel) return;
         panel.collapse();
-        if (restoreLeft) left.expand();
+        if (restoreLeft) openLeft();
       };
       const done = () => {
         useListFold.getState().setListFolded(false);
@@ -475,7 +572,7 @@ export function createLayout() {
       // on its own, through the planned motion so its content fades in at
       // its width (`leftHold`).
       const expandLeft = () => {
-        if (restoreLeft) left.expand();
+        if (restoreLeft) openLeft();
       };
       if (lands) {
         motion.land({ move: expandLeft, done: settleClose });
@@ -496,7 +593,7 @@ export function createLayout() {
         leftFreedByExpand = freedPct;
       }
       panel.resize(`${targetWidth}%`);
-      if (restoreLeft) left.expand();
+      if (restoreLeft) openLeft();
     };
     if (lands) {
       if (expanded && listPct !== undefined) set({ landedListPct: listPct });
@@ -555,20 +652,21 @@ export function createLayout() {
   };
 
   /**
-   * The left sidebar across the task sidebar's mount or unmount: as it was.
-   * Navigation never moves it (it is the app's); only the person's own acts
-   * do, and the library's saved layout for the new set is neither. Its own
-   * collapse and expand reactions never see the library's layout: the library
-   * reports a panel's resize only from its ResizeObserver, in the frame's
-   * rendering step; it lays the set out in the group's layout effect and
-   * this runs in a microtask of the same task, so they see only the final
-   * width.
+   * The left sidebar as a set of the shell's panels mounts: where it was, on
+   * its rail (`collapsed`; null: as the library restored it) or open at its
+   * kept width. Navigation never moves it (it is the app's); only the
+   * person's own acts do, and the library's saved layout for the new set,
+   * with a width of its own, is none. Its own collapse and expand reactions
+   * never see the library's layout: the library reports a panel's resize only
+   * from its ResizeObserver, in the frame's rendering step; it lays the set
+   * out in the group's layout effect and this runs in a microtask of the same
+   * task, so they see only the final width.
    */
-  const keepLeftAcrossSet = (collapsed: boolean) => {
+  const keepLeftAcrossSet = (collapsed: boolean | null) => {
     const left = sidebarPanel.current;
-    if (!left || left.isCollapsed() === collapsed) return;
-    if (collapsed) left.collapse();
-    else left.expand();
+    if (!left) return;
+    if (collapsed ?? left.isCollapsed()) left.collapse();
+    else openLeft();
   };
 
   const actions = {
@@ -596,7 +694,7 @@ export function createLayout() {
           const handOff = get().expanded && !!inspector && !inspector.isCollapsed();
           const leftBefore = panel.getSize().asPercentage;
           const inspectorBefore = inspector?.getSize().asPercentage ?? 0;
-          if (panel.isCollapsed()) panel.expand();
+          if (panel.isCollapsed()) openLeft();
           else panel.collapse();
           if (!handOff || !inspector) return;
           inspector.resize(
@@ -720,6 +818,19 @@ export function createLayout() {
      *  seen. */
     editorShown: () => get().expanded && inspector?.isCollapsed() === false,
 
+    /** The shell's group reports a completed change of its layout. */
+    shellLayoutChanged(layout: ShellLayout, meta: { requestedLayout?: ShellLayout }) {
+      const changed = leftWidth.report({
+        set: Object.keys(layout).join(),
+        asked: (meta.requestedLayout ?? layout).sidebar ?? 0,
+        shown: layout.sidebar ?? 0,
+        inspectorShown: layout.changes ?? 0,
+        dashAsked: dashAsks,
+        collapsed: sidebarPanel.current?.isCollapsed() ?? true,
+      });
+      if (changed) saveSidebarWidth(leftKeptPct());
+    },
+
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
       fitter.collapsed('left');
@@ -755,16 +866,23 @@ export function createLayout() {
         widths: loadInspectorWidths(),
         narrowMax: INSPECTOR_NARROW_MAX_PCT,
       });
-      if (width !== null) panel.resize(`${width}%`);
+      if (width === null) return;
+      // A microtask later: the library calls this from its ResizeObserver, and
+      // holds the reports of what is asked there back until that ends, by when
+      // the ask is no longer told as Dash's.
+      queueMicrotask(() => inspector === panel && panel.resize(`${width}%`));
     },
   };
 
   const refs = {
-    /** The shell's group: a ref callback, as a launch fits once it is there
-     *  (what an earlier run's narrow window took comes back). */
+    /** The shell's group: a ref callback, as a launch gives the app sidebar
+     *  its kept width (a microtask later: `inspectorPanel` says why) and fits
+     *  once it is there (what an earlier run's narrow window took comes back). */
     shellGroup(handle: GroupImperativeHandle | null) {
-      shellGroup.current = handle;
-      if (handle) fitter.schedule();
+      shellGroup.current = handle && dashGroup(handle);
+      if (!handle) return;
+      queueMicrotask(() => keepLeftAcrossSet(null));
+      fitter.schedule();
     },
     sidebarPanel,
     shellDrawerPanel,
@@ -776,15 +894,17 @@ export function createLayout() {
      * planned once it has, before the paint: a microtask later, as the
      * library hands the ref a stub (no size, never collapsed) whose methods
      * go live in a later layout effect of the same commit. The left sidebar
-     * is put back as it was in a microtask queued before that one: the
-     * library lays the new set out in the same commit, and the plan reads
-     * the left's width.
+     * is put back as it was in a microtask queued before that one, on every
+     * call (with no note of its rail too: the set comes with a width of its
+     * own): the library lays the new set out in the same commit, and the plan
+     * reads the left's width.
      */
     inspectorPanel(handle: PanelImperativeHandle | null) {
-      inspector = handle;
+      const mounted = handle && dashPanel(handle);
+      inspector = mounted;
       const leftCollapsed = leftCollapsedBeforeSet;
       leftCollapsedBeforeSet = null;
-      if (leftCollapsed !== null) queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
+      queueMicrotask(() => keepLeftAcrossSet(leftCollapsed));
       // A taken task sidebar that mounts open is the fit's to give back.
       if (handle) fitter.schedule();
       if (!handle) {
@@ -797,7 +917,7 @@ export function createLayout() {
       if (!planOnMount) return;
       planOnMount = false;
       queueMicrotask(() => {
-        if (inspector === handle) planExpanded(get().expanded, 'mount');
+        if (inspector === mounted) planExpanded(get().expanded, 'mount');
       });
     },
   };
@@ -848,6 +968,7 @@ export function createLayout() {
     after: ['projects', 'editor'],
     init({ add }) {
       deps = next;
+      leftWidth = createLeftWidth(loadSidebarWidth());
       add(
         onSelect(anyOf(useProjects, useEditors), selectShown, shownChanged, {
           equals: shallowEqual,
