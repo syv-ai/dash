@@ -31,8 +31,12 @@ describe('maskCredentials', () => {
 
   it('masks a personal access token’s and a password’s parameter, and no path', () => {
     expect(
-      maskCredentials('https://h/x?pat=abc&pass=d&pwd=e&db_pwd=f&path=src&compat=1&bypass=1'),
-    ).toBe('https://h/x?pat=***&pass=***&pwd=***&db_pwd=***&path=src&compat=1&bypass=1');
+      maskCredentials(
+        'https://h/x?pat=abc&pass=d&pwd=e&db_pwd=f&passphrase=g&path=src&compat=1&bypass=1',
+      ),
+    ).toBe(
+      'https://h/x?pat=***&pass=***&pwd=***&db_pwd=***&passphrase=***&path=src&compat=1&bypass=1',
+    );
   });
 });
 
@@ -56,6 +60,9 @@ it('masks a long command in linear time', () => {
     'a-key: ',
     'a-',
     'Cookie: a; ',
+    'Authorization: a ',
+    'Authorization: a="',
+    '-H ',
     '-----BEGIN A',
     '-----BEGIN A-----',
     '-----END ',
@@ -155,6 +162,27 @@ describe('maskCommandSecrets', () => {
     ['curl -H X-API-Key:sk-1 https://h/x', 'curl -H X-API-Key:*** https://h/x'],
     [`sh -c curl -H 'X-Api-Key: sk-1' https://h/x`, `sh -c curl -H 'X-Api-Key: ***' https://h/x`],
     ['curl -H Cookie: sid=a; id=b https://h/x', 'curl -H Cookie: *** https://h/x'],
+    ['curl -H Authorization: Key S3C https://h/x', 'curl -H Authorization: Key *** https://h/x'],
+    ['curl -H Authorization: SSWS S3C -v', 'curl -H Authorization: SSWS *** -v'],
+    ['curl -H Authorization: Bot S3C', 'curl -H Authorization: Bot ***'],
+    ['curl --header=Authorization:GenieKey S3C', 'curl --header=Authorization:GenieKey ***'],
+    ['curl -H Authorization: Bearer S3C h.io/x', 'curl -H Authorization: Bearer *** h.io/x'],
+    // No scheme but the secret itself, before a host with no `https://`.
+    ['curl -H Authorization: ghp_1 h.io/x', 'curl -H Authorization: ***'],
+    [
+      'curl -H Authorization: AWS4-HMAC-SHA256 Credential=A/b, Signature=c https://h/x',
+      'curl -H Authorization: *** https://h/x',
+    ],
+    [
+      'curl -H Authorization: Digest username="bob", realm="x y", response="S3C" https://h/x',
+      'curl -H Authorization: Digest *** https://h/x',
+    ],
+    ['curl -H apikey:S3C https://h/x', 'curl -H apikey:*** https://h/x'],
+    [`sh -c curl -H 'token:S3C' https://h/x`, `sh -c curl -H 'token:***' https://h/x`],
+    ['curl -HX-Api-Key:S3C -v', 'curl -HX-Api-Key:*** -v'],
+    ['curl -HX-Api-Key: S3C -v', 'curl -HX-Api-Key: *** -v'],
+    ['curl --header "apikey:S3C" -v', 'curl --header "apikey:***" -v'],
+    ['curl --header=apikey:S3C -v', 'curl --header=apikey:*** -v'],
     ['x -token abc --port 3', 'x -token *** --port 3'],
     ['x -api-key=abc -v', 'x -api-key=*** -v'],
     ['x --use-token -token abc', 'x --use-token -token ***'],
@@ -204,6 +232,10 @@ describe('maskCommandSecrets', () => {
     'x --pwd /path pwd=/a PWD="/a b"',
     'title TERM=xterm\\012PWD=/x',
     'npm run auth:login',
+    'npm run build-key:prod',
+    'make sign-key:all',
+    'docker run my-auth:latest',
+    'x --pwd C:\\a --pwd ~/a --pwd ./a PWD=C:\\a PWD=~/a PWD="./a"',
     'docker run -v /a/key:/b ghcr.io/o/my-auth:latest',
     'C:\\012\\node.exe C:\\app\\key.js /port:3',
     'x -compat y -keyboard us -no-token b',

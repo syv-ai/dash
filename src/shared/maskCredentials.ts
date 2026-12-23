@@ -3,7 +3,7 @@
 /** What a URL parameter that carries a secret is named for, anywhere in its name. `pat`, `pass` and
  *  `pwd` only as words of their own: they are inside `path`, `bypass` and the like. */
 const SECRET_IN_PARAM =
-  /token|signature|sig|secret|password|passwd|key|auth|credentials?|(?<![a-z])(?:pat|pass|pwd)(?![a-z])/i;
+  /token|signature|sig|secret|password|passwd|passphrase|key|auth|credentials?|(?<![a-z])(?:pat|pass|pwd)(?![a-z])/i;
 
 /** How a word of a secret's name ends, in a flag and in an assignment alike: `authtoken`, `key2`. */
 const SECRET_WORD =
@@ -38,10 +38,10 @@ function wordsOf(name: string): { whole: string[]; humps: string[] } {
   return { whole: split(name), humps: split(humps) };
 }
 
-/** Whether `name` is the shell's working directory: `pwd` alone, unless its value holds no path
+/** Whether `name` is the shell's working directory: `pwd` alone, unless its value starts as no path
  *  (`UID=sa;PWD=x`). */
 function isWorkingDirectory(name: string, valueStart: string): boolean {
-  return /^pwd$/i.test(name) && /^["']?\//.test(valueStart);
+  return /^pwd$/i.test(name) && /^["']?(?:(?:~|\.\.?)?[\\/]|[a-z]:[\\/])/i.test(valueStart);
 }
 
 /** Whether a flag's or a header's last word says its value is a secret. */
@@ -67,7 +67,7 @@ function isSecretVariable(name: string, valueStart: string): boolean {
 interface NamedValue {
   names: RegExp;
   valueOf(name: string): RegExp;
-  /** By the name and the value's first two characters: reading every value whole is quadratic. */
+  /** By the name and the value's first few characters: reading every value whole is quadratic. */
   isSecret(name: string, valueStart: string): boolean;
 }
 
@@ -78,7 +78,7 @@ function maskNamedValues(text: string, { names, valueOf, isSecret }: NamedValue)
   let copied = 0;
   names.lastIndex = 0;
   for (let found = names.exec(text); found; found = names.exec(text)) {
-    if (!isSecret(found[1]!, text.slice(names.lastIndex, names.lastIndex + 2))) continue;
+    if (!isSecret(found[1]!, text.slice(names.lastIndex, names.lastIndex + 4))) continue;
     const value = valueOf(found[1]!);
     value.lastIndex = names.lastIndex;
     if (!value.test(text)) continue;
@@ -127,15 +127,24 @@ const PHRASE = /"[^"]*"|'[^']*'|\S+(?:\s+(?!--?[a-z]|[\w.-]+=)\S+)*/iy;
 
 const commandValue = (name: string) => (/passphrase/i.test(name) ? PHRASE : WORD);
 
-/** A header's value goes on after a `;` or a `,`: a cookie's pairs, a scheme's parameters. */
-const HEADER_VALUE = /(?:"[^"\s]*"|[^\s'"])+(?:(?<=[;,])\s+(?:"[^"\s]*"|[^\s'"])+)*/y;
+/** A header's value goes on after a `;` or a `,`: a cookie's pairs, a scheme's parameters, whose
+ *  quoted values can hold a space. */
+const HEADER_VALUE =
+  /(?:(?<=\w=)"[^"]*"|"[^"\s]*"|[^\s'"])+(?:(?<=[;,])\s+(?:(?<=\w=)"[^"]*"|"[^"\s]*"|[^\s'"])+)*/y;
 
-/** A header (`X-Api-Key: x`), its scheme left to be read. With no space after the colon only a name
- *  of several words is one, or a script's or an image's name (`auth:login`) would be too. */
+/** An `Authorization` value of two words, none yet read as its scheme: the first is one, or the
+ *  secret with something that isn't a flag or a URL after it. */
+const TWO_WORDS = String.raw`(?<=:\s*)[^\s'"]+\s+(?!--?[A-Za-z]|\w+:\/\/)`;
+const AUTHORIZATION_VALUE = new RegExp(`(?:${TWO_WORDS})?${HEADER_VALUE.source}`, 'y');
+
+/** A header (`X-Api-Key: x`). With no space after the colon only what `-H` or `--header` is given is
+ *  one: `auth:login` is a script's name, `my-auth:latest` an image's. A scheme after
+ *  `Authorization` stays readable where it is all letters, as a secret seldom is. */
 const HEADER: NamedValue = {
   names:
-    /(?<![\w./-])((?:\w+-[\w-]+|authorization|cookie)(?=:)|\w+(?=:\s)):\s*(?:(?:bearer|basic|token|digest|negotiate|apikey|aws4-hmac-sha256)\s+)?/gi,
-  valueOf: () => HEADER_VALUE,
+    /(?:(?<![\w.-])(?:-H|--header)[=\s]*["']?|(?<![\w./-])(?=\w[\w-]*:\s))(\w[\w-]*):(?:(?<=[Aa]uthorization:)\s*[A-Za-z]{1,20}\s+(?![\s'"]|--?[A-Za-z]|\w+:\/\/)|\s*)/g,
+  valueOf: (name) =>
+    /^(?:proxy-)?authorization$/i.test(name) ? AUTHORIZATION_VALUE : HEADER_VALUE,
   isSecret: isSecretFlag,
 };
 
