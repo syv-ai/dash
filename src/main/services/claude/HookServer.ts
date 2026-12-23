@@ -82,14 +82,30 @@ export function inboxFromHeaders(
 }
 
 /**
- * The largest hook body Dash reads. Claude Code bounds a Bash or Read result,
- * but a Write's PreToolUse and PostToolUse carry the whole file it writes,
- * JSON-escaped. A post over this is refused and its route never runs, so its
- * tool looks running until the task's next hook; this keeps that to files no
- * one writes. Parsing this much on loopback takes milliseconds, far inside the
- * hook's 2 s curl.
+ * The largest hook body Dash reads, a PostToolBatch's aside. Claude Code bounds
+ * a Bash or Read result, but a Write's PreToolUse and PostToolUse carry the
+ * whole file it writes, JSON-escaped. A post over this is refused and its route
+ * never runs, so its tool looks running until the task's next hook; this keeps
+ * that to files no one writes. Parsing this much on loopback takes
+ * milliseconds, far inside the hook's 2 s curl.
  */
 const MAX_HOOK_BODY_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The largest PostToolBatch body Dash reads. It carries every call's input and
+ * result as the model gets them, images in base64, so a batch of image Reads
+ * passes the limit above; refused, a prompt denied in that batch keeps its task
+ * waiting until the supervisor listing corrects it. That listing is why the
+ * limit isn't higher: Dash needs only the envelope, and reading a body costs
+ * several times its size in memory and holds main while it parses, about 0.1 s
+ * at this size.
+ */
+const MAX_BATCH_BODY_BYTES = 32 * 1024 * 1024;
+
+/** The largest body Dash reads for an endpoint. */
+function maxBodyBytes(endpoint: DashHookEndpoint): number {
+  return endpoint === 'tool-batch' ? MAX_BATCH_BODY_BYTES : MAX_HOOK_BODY_BYTES;
+}
 
 /**
  * How long a hook's request may take to arrive, headers and body. Hook posts
@@ -432,7 +448,7 @@ class HookServerImpl {
   }
 
   /**
-   * Read and parse a hook's JSON body, within the size limit, and record the
+   * Read and parse a hook's JSON body of at most `maxBytes`, and record the
    * session it names as `ptyId`'s: every hook and statusLine passes here, so
    * no endpoint can miss one.
    */
@@ -440,6 +456,7 @@ class HookServerImpl {
     req: http.IncomingMessage,
     res: http.ServerResponse,
     ptyId: string,
+    maxBytes: number,
     callback: (data: Record<string, unknown>) => void,
   ): void {
     const chunks: Buffer[] = [];
@@ -450,14 +467,14 @@ class HookServerImpl {
       res.writeHead(413, { Connection: 'close' });
       res.end('payload too large', () => req.destroy());
     };
-    if (Number(req.headers['content-length']) > MAX_HOOK_BODY_BYTES) {
+    if (Number(req.headers['content-length']) > maxBytes) {
       refuseTooLarge();
       return;
     }
     req.on('data', (chunk: Buffer) => {
       if (res.headersSent) return;
       size += chunk.length;
-      if (size > MAX_HOOK_BODY_BYTES) refuseTooLarge();
+      if (size > maxBytes) refuseTooLarge();
       else chunks.push(chunk);
     });
     req.on('error', () => {
@@ -557,9 +574,9 @@ class HookServerImpl {
       res.end();
       return;
     }
-    const route = this.routes[name as DashHookEndpoint];
-    this.readJsonBody(req, res, ptyId, (payload) => {
-      route({ ptyId, payload, headers: req.headers, query: url.searchParams });
+    const endpoint = name as DashHookEndpoint;
+    this.readJsonBody(req, res, ptyId, maxBodyBytes(endpoint), (payload) => {
+      this.routes[endpoint]({ ptyId, payload, headers: req.headers, query: url.searchParams });
       // An empty body (not 'ok'): text would be injected into Claude's
       // conversation context.
       res.writeHead(200);
