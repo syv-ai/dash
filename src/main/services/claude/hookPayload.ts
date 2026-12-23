@@ -94,6 +94,15 @@ export function hookAgentId(payload: Record<string, unknown>): string | undefine
 }
 
 /**
+ * The turn a hook fired in (`prompt_id`), or undefined when it names none (an
+ * older Claude Code). A subagent's hooks name the turn that launched it.
+ */
+export function hookTurnId(payload: Record<string, unknown>): string | undefined {
+  const id = payload.prompt_id;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+/**
  * The session's permission mode from a hook payload (`permission_mode`, a
  * common input field), or undefined. A subagent's hooks are skipped: its
  * frontmatter can give it a mode of its own, which isn't the session's.

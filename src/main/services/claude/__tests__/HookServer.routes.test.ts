@@ -147,16 +147,18 @@ describe('HookServer routes', () => {
     expect(calls).toEqual(['activity.setToolEnd']);
   });
 
-  it('tells the activity which call a prompt, an end and a batch are, and who interrupted', async () => {
+  it('tells the activity which call a prompt, an end and a batch are, and which turn runs and who interrupted it', async () => {
     const activity = noopHookPorts().activity;
     const spies = {
       openPermissionPrompt: vi.spyOn(activity, 'openPermissionPrompt'),
       setToolEnd: vi.spyOn(activity, 'setToolEnd'),
       endToolBatch: vi.spyOn(activity, 'endToolBatch'),
+      setBusy: vi.spyOn(activity, 'setBusy'),
       interruptTurn: vi.spyOn(activity, 'interruptTurn'),
     };
     hookServer.connect({ ...recordingPorts(), activity });
     const touch = { tool_name: 'Bash', tool_input: { command: 'touch x' } };
+    await post('/hook/busy', JSON.stringify({ prompt: 'go', prompt_id: 'p1' }));
     await post(
       '/hook/permission-request',
       JSON.stringify(touch),
@@ -165,7 +167,10 @@ describe('HookServer routes', () => {
     await post('/hook/permission-request', JSON.stringify({ ...touch, ...subagent }));
     await post('/hook/tool-failure', JSON.stringify({ ...touch, error: 'Exit code 1\nno' }));
     await post('/hook/tool-batch', JSON.stringify({ tool_calls: [], ...subagent }));
-    await post('/hook/interrupt', JSON.stringify({ source: 'user', reason: 'permission_denied' }));
+    await post(
+      '/hook/interrupt',
+      JSON.stringify({ source: 'user', reason: 'permission_denied', prompt_id: 'p1' }),
+    );
     await post('/hook/interrupt', JSON.stringify({ source: 'system', reason: 'other' }));
     await settle();
     const call = { toolName: 'Bash', toolInput: { command: 'touch x' } };
@@ -175,8 +180,9 @@ describe('HookServer routes', () => {
     ]);
     expect(spies.setToolEnd.mock.calls).toEqual([['t1', call]]);
     expect(spies.endToolBatch.mock.calls).toEqual([['t1', 'a1']]);
+    expect(spies.setBusy.mock.calls).toEqual([['t1', { selfStarted: false, turn: 'p1' }]]);
     expect(spies.interruptTurn.mock.calls).toEqual([
-      ['t1', { byUser: true, denied: true }],
+      ['t1', { byUser: true, denied: true, turn: 'p1' }],
       ['t1', { byUser: false, denied: false }],
     ]);
   });
