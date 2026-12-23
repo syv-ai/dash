@@ -61,7 +61,7 @@ function rules(names: string[], rule: Rule): [string, Rule][] {
 
 const BLOCKED = new Map<string, Rule>([
   ...rules(['--permission-mode', '--dangerously-skip-permissions'], {
-    reason: "is set by the task's Permissions picker; use that instead.",
+    reason: 'is set by the Permissions picker; use that instead.',
     route: 'permissions',
   }),
   ...rules(['--allow-dangerously-skip-permissions'], {
@@ -70,15 +70,15 @@ const BLOCKED = new Map<string, Rule>([
     route: 'permissions',
   }),
   ...rules(['--model'], {
-    reason: "is set by the task's Model picker; use that instead.",
+    reason: 'is set by the Model picker; use that instead.',
     route: 'model',
   }),
   ...rules(['--effort'], {
-    reason: "is set by the task's Effort picker; use that instead.",
+    reason: 'is set by the Effort picker; use that instead.',
     route: 'effort',
   }),
   ...rules(['--agent'], {
-    reason: "is chosen when the task is created (New task's Agent); it's fixed after that.",
+    reason: "is picked as a task is created (New task's Agent); no session changes it later.",
     route: 'agent',
   }),
   ...rules(['--settings'], {
@@ -92,12 +92,12 @@ const BLOCKED = new Map<string, Rule>([
     reason: 'turns off the hooks Dash follows the session through.',
   }),
   ...rules(['--bg'], { reason: 'is how Dash starts every session already.' }),
-  ...rules(['--name'], { reason: 'is set by Dash: the session is named after the task.' }),
+  ...rules(['--name'], { reason: 'is set by Dash, which names the session itself.' }),
   ...rules(['--resume', '--continue', '--session-id', '--fork-session', '--from-pr'], {
-    reason: 'picks the conversation, which Dash tracks and resumes for the task itself.',
+    reason: 'picks the conversation, which Dash tracks and resumes for the session itself.',
   }),
   ...rules(['--worktree', '--tmux'], {
-    reason: "makes Claude Code's own checkout; Dash owns the task's.",
+    reason: "makes Claude Code's own checkout; Dash owns the session's.",
   }),
   ...rules(['--remote-control'], {
     reason: 'is started from Remote Control in the task menu; use that instead.',
@@ -114,7 +114,7 @@ const BLOCKED = new Map<string, Rule>([
       '--metadata',
       '--correlation-id',
     ],
-    { reason: "starts a session somewhere else, not the task's local one." },
+    { reason: 'starts a session somewhere else, not the local one Dash runs.' },
   ),
   ...rules(['--exec'], { reason: 'runs a shell job, not a Claude session.' }),
   ...rules(['--init-only'], { reason: 'runs the hooks and exits without a session.' }),
@@ -229,9 +229,7 @@ export function validateExtraArgs(
   const words = split.words;
   if (words.length === 0) return { ok: true, args: [], blocked: [], risky: [] };
   if (words.includes('--')) {
-    return fail(
-      "A bare -- isn't allowed: it would end the options, and the task sends the prompt.",
-    );
+    return fail("A bare -- isn't allowed: it would end the options, and Dash sends the prompt.");
   }
   const combined = words.find((w) => COMBINED_SHORT.test(w));
   if (combined) {

@@ -53,7 +53,7 @@ describe('validateExtraArgs', () => {
       ['--permission-mode', '--permission-mode', 'permissions'],
     ]);
     expect(flagNoteText(r.blocked[0]!)).toBe(
-      "--model is set by the task's Model picker; use that instead.",
+      '--model is set by the Model picker; use that instead.',
     );
   });
 
@@ -66,6 +66,22 @@ describe('validateExtraArgs', () => {
       ]);
       expect(validateExtraArgs(line).ok).toBe(true);
       expect(validateExtraArgs(line, 'task').ok).toBe(true);
+    }
+  });
+
+  it('words a refusal for whichever session it is, never "the task"', () => {
+    const lines = [
+      '--name x',
+      '--resume x',
+      '--worktree',
+      '--cloud',
+      '--agent x',
+      '--chrome -- hi',
+    ];
+    for (const line of lines) {
+      const [message] = extraArgsMessages(validateExtraArgs(line, 'orchestrator'));
+      expect(message?.tone, line).toBe('fail');
+      expect(message?.text, line).not.toMatch(/\bthe task\b/);
     }
   });
 
@@ -154,7 +170,7 @@ describe('extraArgsMessages', () => {
       { text: 'Start with a flag: "oops" would be sent to Claude as the prompt.', tone: 'fail' },
     ]);
     expect(extraArgsMessages(validateExtraArgs('--tools Read --model x'))).toEqual([
-      { text: "--model is set by the task's Model picker; use that instead.", tone: 'fail' },
+      { text: '--model is set by the Model picker; use that instead.', tone: 'fail' },
       {
         text: '--tools limits the built-in tools; an empty list also stops dashctl.',
         tone: 'warn',

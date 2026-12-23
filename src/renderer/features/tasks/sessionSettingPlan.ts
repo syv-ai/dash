@@ -41,6 +41,15 @@ export type SessionSettingChange =
   | { setting: 'env'; to: TaskEnvChange }
   | { setting: 'denyInsteadOfPrompting'; to: boolean };
 
+/** Whose session a setting is for. */
+export type SessionOwner = 'task' | 'orchestrator';
+
+/** What a setting's text calls the one its session is for. */
+export const SESSION_SUBJECT: Record<SessionOwner, string> = {
+  task: 'this task',
+  orchestrator: 'the orchestrator',
+};
+
 /** The task fields a session setting change reads. */
 export type SessionSettingsOf = Pick<
   Task,
@@ -132,7 +141,7 @@ export function bypassUnavailableReason(bypass: BypassAvailability | null): stri
   return 'Claude Code needs its bypass warning accepted once: run claude --dangerously-skip-permissions in a terminal and accept it.';
 }
 
-/** The question a restart asks, per setting, of `subject` ("this task", "the orchestrator"). */
+/** The question a restart asks, per setting, of `subject` (`SESSION_SUBJECT`). */
 function restartTitle(change: SessionSettingChange, subject: string): string {
   switch (change.setting) {
     case 'permissionMode':
@@ -173,7 +182,7 @@ export function planSessionSettingChange(opts: {
   const { task, change, hasSession } = opts;
   if (isUnchanged(task, change)) return { kind: 'none' };
   const orchestrator = isOrchestratorTask(task);
-  const subject = orchestrator ? 'the orchestrator' : 'this task';
+  const subject = SESSION_SUBJECT[orchestrator ? 'orchestrator' : 'task'];
   if (change.setting === 'permissionMode' && change.to === 'bypassPermissions') {
     const reason = bypassUnavailableReason(opts.bypass);
     if (reason) return { kind: 'blocked', reason };

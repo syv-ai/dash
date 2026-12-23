@@ -54,6 +54,7 @@ export function TaskSettingsModal({
   // Dash's own task keeps Dash access whoever asks, and its protection is
   // Settings' switch for whether it may be auto-slept: neither shows here.
   const builtin = isOrchestratorTask(task);
+  const session = builtin ? 'orchestrator' : 'task';
   const bypass = useBypassAvailability(task.path);
   // A saved change (or one made elsewhere) replaces the draft.
   const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
@@ -110,7 +111,7 @@ export function TaskSettingsModal({
           <EffortPicker
             value={task.effort}
             onChange={(to) => onSessionSettingChange({ setting: 'effort', to })}
-            session={builtin ? 'orchestrator' : 'task'}
+            session={session}
           />
           {controlSupported && !builtin && (
             <SwitchField
@@ -149,17 +150,19 @@ export function TaskSettingsModal({
               onChange={setAddDirs}
               saved={task.addDirs}
               onApply={(to) => onSessionSettingChange({ setting: 'addDirs', to })}
+              session={session}
             />
             <EnvVarsField
               value={env}
               onChange={setEnv}
               saved={task.env}
               onApply={(to) => onSessionSettingChange({ setting: 'env', to })}
+              session={session}
             />
             <ExtraArgsField
               value={extraArgs}
               onChange={setExtraArgs}
-              session={builtin ? 'orchestrator' : 'task'}
+              session={session}
               onCommit={(to) =>
                 onSessionSettingChange({ setting: 'extraArgs', to: to.trim() || null })
               }

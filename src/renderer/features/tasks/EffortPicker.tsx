@@ -11,6 +11,7 @@ import {
 import { OptionPicker, type PickerWidth } from '@renderer/ui/blocks';
 import type { SelectOption } from '@renderer/ui/primitives';
 import { useSettings } from '@renderer/state/settings';
+import { SESSION_SUBJECT, type SessionOwner } from './sessionSettingPlan';
 
 type Choice = TaskEffort | 'default';
 
@@ -27,13 +28,9 @@ const DESCRIPTIONS: Record<TaskEffort, string> = {
 const FALLS_BACK = 'A model without a level runs at the highest it has below it.';
 
 /** What a session's picker's ⓘ says for a choice. */
-function effortHint(
-  value: Choice,
-  def: TaskEffort | null,
-  session: 'task' | 'orchestrator',
-): string {
+function effortHint(value: Choice, def: TaskEffort | null, session: SessionOwner): string {
   if (value !== 'default') return `${DESCRIPTIONS[value]} ${FALLS_BACK}`;
-  const own = `Pick one to give ${session === 'orchestrator' ? 'the orchestrator' : 'this task'} its own.`;
+  const own = `Pick one to give ${SESSION_SUBJECT[session]} its own.`;
   return def
     ? `Settings → Claude's effort, ${EFFORT_LABELS[def]} now. ${own}`
     : `Settings → Claude's effort, Auto now: Claude Code decides. ${own}`;
@@ -53,7 +50,7 @@ export function EffortPicker({
   onChange: (effort: TaskEffort | null) => void;
   width?: PickerWidth;
   /** Whose effort it is, as its ⓘ names it. */
-  session?: 'task' | 'orchestrator';
+  session?: SessionOwner;
 }) {
   const def = defaultEffortFrom(useSettings((s) => s.effortLevel));
   const options: SelectOption<Choice>[] = [
