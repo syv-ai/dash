@@ -34,7 +34,8 @@ export function panelEaseMs(ms: number = PANEL_EASE_MS): number {
 /*
  * Over react-resizable-panels v4, whose sizes it keeps: a number is pixels, a
  * string a percentage ("22%" or "22"). Double-clicking a handle resets its
- * panel to `defaultSize`.
+ * panel to `defaultSize`: give an open size there, and start a panel collapsed
+ * by its group's `defaultLayout`.
  */
 
 type Persisted = {
@@ -44,6 +45,9 @@ type Persisted = {
   /** When panels mount conditionally: the ids rendered now, so each
    *  combination keeps its own saved layout. */
   panelIds?: string[];
+  /** The layout until one is saved, % by panel id; a collapsible panel at 0
+   *  is collapsed. Without it, each panel's `defaultSize`. */
+  defaultLayout?: GroupProps['defaultLayout'];
 };
 
 type ResizablePanelGroupProps = GroupProps &
@@ -66,13 +70,14 @@ function PersistedPanelGroup({
   autoSaveId,
   storage,
   panelIds,
+  defaultLayout,
   onLayoutChanged,
   ...props
 }: GroupProps & Persisted) {
   const saved = useDefaultLayout({ id: autoSaveId, panelIds, storage });
   return (
     <PanelGroupBase
-      defaultLayout={saved.defaultLayout}
+      defaultLayout={saved.defaultLayout ?? defaultLayout}
       onLayoutChanged={(layout, meta) => {
         saved.onLayoutChanged(layout, meta);
         onLayoutChanged?.(layout, meta);

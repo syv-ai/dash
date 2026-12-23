@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -28,13 +28,13 @@ interface ShellDrawerWrapperProps {
  *  tab bar. Pixels, so it doesn't drift with the window height. */
 const COLLAPSED_PX = 44;
 const MIN_PX = 120;
-const EXPANDED_DEFAULT = '40%';
+const DEFAULT_PCT = 40;
 
 /** Opens the drawer to the size it had, or to its default when it has none
  *  (collapsed since launch). Eases only if the caller set its `animate`. */
 export function expandShellDrawer(panel: PanelImperativeHandle) {
   panel.expand();
-  if (panel.getSize().inPixels <= MIN_PX) panel.resize(EXPANDED_DEFAULT);
+  if (panel.getSize().inPixels <= MIN_PX) panel.resize(`${DEFAULT_PCT}%`);
 }
 
 /**
@@ -55,9 +55,7 @@ export function ShellDrawerWrapper({
   onExpand,
   children,
 }: ShellDrawerWrapperProps) {
-  // The default size follows the collapsed state at mount only: a changing
-  // defaultSize re-registers the panel, which forgets the size to expand to.
-  const [startedCollapsed] = useState(collapsed);
+  const drawerPct = collapsed ? 0 : DEFAULT_PCT;
 
   return (
     <div className="h-full">
@@ -65,6 +63,7 @@ export function ShellDrawerWrapper({
         orientation="vertical"
         autoSaveId="task-terminal"
         storage={storage.byName}
+        defaultLayout={{ 'task-content': 100 - drawerPct, 'task-terminal': drawerPct }}
       >
         <ResizablePanel id="task-content" minSize="15%">
           {children}
@@ -75,7 +74,7 @@ export function ShellDrawerWrapper({
           id="task-terminal"
           panelRef={panelRef}
           animate={animating}
-          defaultSize={startedCollapsed ? COLLAPSED_PX : EXPANDED_DEFAULT}
+          defaultSize={`${DEFAULT_PCT}%`}
           minSize={MIN_PX}
           collapsible
           collapsedSize={COLLAPSED_PX}

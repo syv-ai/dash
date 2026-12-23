@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -48,18 +48,14 @@ import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from './layout/shellFit';
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
 
+/** The task sidebar's share of the window (%) before anyone has set one. */
+const INSPECTOR_DEFAULT_PCT = 26;
+
 export function App() {
   const activeProjectId = useProjects((s) => s.activeProjectId);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const taskSidebarCollapsed = useSettings((s) => s.taskSidebarCollapsed);
 
-  // Panels take their collapsed state at launch as their default size, and
-  // keep it: a changing defaultSize re-registers the panel, which forgets the
-  // size to expand back to.
-  const [startedCollapsed] = useState(() => {
-    const { sidebarCollapsed, taskSidebarCollapsed } = useSettings.getState();
-    return { sidebar: sidebarCollapsed, inspector: taskSidebarCollapsed };
-  });
   const { refs, actions } = layout;
   const sidebarMotion = useLayout((s) => s.motion);
   const leftHold = useLayout((s) => s.leftHold);
@@ -78,6 +74,9 @@ export function App() {
   const sidebarRail = sidebarCollapsed && !(motionPhase === 'easing' && sidebarAnimating);
   // The task sidebar shows its rail once it has closed and until it opens.
   const taskRailed = taskSidebarCollapsed && !sidebarMotion;
+
+  const sidebarPct = sidebarCollapsed ? 0 : LEFT_SIDEBAR_DEFAULT_PCT;
+  const inspectorPct = taskSidebarCollapsed ? 0 : INSPECTOR_DEFAULT_PCT;
 
   return (
     <div
@@ -100,12 +99,21 @@ export function App() {
         storage={storage.byName}
         onLayoutChanged={actions.shellLayoutChanged}
         panelIds={activeTaskId ? SHELL_PANELS_TASK : SHELL_PANELS}
+        defaultLayout={
+          activeTaskId
+            ? {
+                sidebar: sidebarPct,
+                main: 100 - sidebarPct - inspectorPct,
+                changes: inspectorPct,
+              }
+            : { sidebar: sidebarPct, main: 100 - sidebarPct }
+        }
       >
         <ResizablePanel
           id="sidebar"
           panelRef={refs.sidebarPanel}
           animate={sidebarAnimating}
-          defaultSize={startedCollapsed.sidebar ? RAIL_PX : `${LEFT_SIDEBAR_DEFAULT_PCT}%`}
+          defaultSize={`${LEFT_SIDEBAR_DEFAULT_PCT}%`}
           minSize={sidebarMinPx}
           maxSize={`${LEFT_SIDEBAR_MAX_PCT}%`}
           collapsible
@@ -140,7 +148,7 @@ export function App() {
               id="changes"
               panelRef={refs.inspectorPanel}
               animate={taskSidebarAnimating}
-              defaultSize={startedCollapsed.inspector ? RAIL_PX : '26%'}
+              defaultSize={`${INSPECTOR_DEFAULT_PCT}%`}
               // Never narrower than its view tabs' labels, once measured.
               minSize={inspectorMinPx}
               maxSize={`${INSPECTOR_MAX_PCT}%`}
