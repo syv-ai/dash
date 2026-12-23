@@ -2,18 +2,18 @@ import * as fs from 'fs';
 import { parseJsonlLine } from './jsonlParser';
 import { computeCostUsd } from './claudePricing';
 import { isMissing, sessionTranscriptsIn } from './taskTranscripts';
+import type { SessionTokenRead } from '@main/db';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
+import type { TaskTokenTotals } from '@shared/tokenStats';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkTranscriptUsage } from '@main/claudeContract/internalSchemas';
 
-export interface TaskTokenStats {
-  totalTokens: number;
-  totalCostUsd: number;
-}
-
-/** A read of a task's transcripts: its totals, and whether it saw all of them. */
-export interface TaskTokenRead extends TaskTokenStats {
+/** A read of a task's transcripts, and whether it saw all of them. */
+export interface TaskTokenRead {
+  /** By session id. One with no transcript to read, or one that can't be read
+   *  now (see `complete`), is left out: its totals are unknown, not zero. */
+  sessions: Map<string, SessionTokenRead>;
   /** False when a transcript is there but couldn't be opened or read, for a
    *  reason that can pass (EMFILE, a sharing lock on Windows). */
   complete: boolean;
@@ -46,6 +46,14 @@ interface Tally {
   tail: Counted | null;
 }
 
+/** What a read found of one session. */
+interface Found {
+  tallies: Tally[];
+  main: boolean;
+  /** A transcript can't be read, now (it may be on the next read) or ever. */
+  unread: 'now' | 'ever' | null;
+}
+
 const PROBE_BYTES = 64;
 /** How many transcript dirs keep their tallies (each task has one or two). */
 const FOLDER_CAP = 32;
@@ -53,7 +61,7 @@ const FOLDER_CAP = 32;
 /**
  * Tokens and cost over every transcript of a task, with a tally per file so a
  * recompute reads only what was appended; a shrunk, replaced or rewritten file
- * is read again whole. The totals equal a full read's to the bit (see `sum`).
+ * is read again whole. The totals equal a full read's to the bit.
  */
 export class TokenStatsAggregator {
   /** Per transcript dir, its files' tallies. Least recently used first. */
@@ -64,13 +72,14 @@ export class TokenStatsAggregator {
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * The totals over `sessions`' transcripts in `dirs` (taskTranscriptDirs):
-   * a dir holds other tasks' sessions and the person's own, which don't count.
+   * The totals of each of `sessions` (in the order the task ran them, see
+   * `sumBySession`) over its transcripts in `dirs` (taskTranscriptDirs): a dir
+   * holds other tasks' sessions and the person's own, which don't count.
    * Rejects once `signal` aborts, before it opens another transcript.
    */
   aggregate(
     dirs: readonly string[],
-    sessions: ReadonlySet<string>,
+    sessions: readonly string[],
     signal?: AbortSignal,
   ): Promise<TaskTokenRead> {
     const run = this.queue.then(() => this.run(dirs, sessions, signal));
@@ -80,37 +89,45 @@ export class TokenStatsAggregator {
 
   private async run(
     dirs: readonly string[],
-    sessions: ReadonlySet<string>,
+    sessions: readonly string[],
     signal: AbortSignal | undefined,
   ): Promise<TaskTokenRead> {
-    const tallies: Tally[] = [];
-    let complete = true;
+    const found = new Map<string, Found>(
+      sessions.map((id) => [id, { tallies: [], main: false, unread: null }]),
+    );
     for (const projectDir of new Set(dirs)) {
       const known = this.folders.get(projectDir) ?? new Map<string, Tally>();
-      const { files, unlisted } = await sessionTranscriptsIn(projectDir, sessions);
-      for (const { folder, err } of unlisted) {
-        complete = false;
-        console.warn('[taskTokenAggregator] folder left out of the total for now:', folder, err);
-      }
-      for (const file of files) {
-        signal?.throwIfAborted();
-        try {
-          const tally = await this.read(file, known.get(file));
-          known.set(file, tally);
-          tallies.push(tally);
-        } catch (err) {
-          known.delete(file);
-          if (isMissing(err)) continue;
-          // Anything else is the file's own (too large for a string): the next
-          // read would fail the same way, so it doesn't wait for one.
-          const passing = isSystemError(err);
-          if (passing) complete = false;
-          const until = passing ? ' for now' : '';
+      for (const [sessionId, session] of found) {
+        const { main, nested, unlisted } = await sessionTranscriptsIn(projectDir, sessionId);
+        if (unlisted) {
+          session.unread = 'now';
           console.warn(
-            `[taskTokenAggregator] transcript left out of the total${until}:`,
-            file,
-            err,
+            '[taskTokenAggregator] folder left out of the total for now:',
+            unlisted.folder,
+            unlisted.err,
           );
+        }
+        for (const file of [main, ...nested]) {
+          signal?.throwIfAborted();
+          try {
+            const tally = await this.read(file, known.get(file));
+            known.set(file, tally);
+            session.tallies.push(tally);
+            if (file === main) session.main = true;
+          } catch (err) {
+            known.delete(file);
+            if (isMissing(err)) continue;
+            // Anything else is the file's own (too large for a string): the next
+            // read would fail the same way, so it doesn't wait for one.
+            const passing = isSystemError(err);
+            session.unread = passing ? 'now' : (session.unread ?? 'ever');
+            const until = passing ? ' for now' : '';
+            console.warn(
+              `[taskTokenAggregator] transcript left out of the total${until}:`,
+              file,
+              err,
+            );
+          }
         }
       }
       this.folders.delete(projectDir);
@@ -118,7 +135,17 @@ export class TokenStatsAggregator {
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
     }
 
-    return { ...sum(tallies), complete };
+    const all = [...found];
+    const totals = sumBySession(all.map(([, session]) => session.tallies));
+    const reads = all.flatMap(([id, { tallies, main, unread }], i): [string, SessionTokenRead][] =>
+      tallies.length === 0 || unread === 'now'
+        ? []
+        : [[id, { ...totals[i]!, whole: main && unread === null }]],
+    );
+    return {
+      sessions: new Map(reads),
+      complete: all.every(([, { unread }]) => unread !== 'now'),
+    };
   }
 
   /** `prev` brought up to the file's end, or a fresh tally. */
@@ -226,26 +253,27 @@ function* messagesOf(tally: Tally): Generator<Counted> {
 }
 
 /**
- * The totals over the files in read order, as a full read computes them: a
- * full read's last-entry-per-requestId dedupe keeps each requestId's last
- * message across all files, and the cost is summed in that order (float
- * addition isn't associative, so the order is part of the result).
+ * Each session's totals over its files, in read order. A requestId counts
+ * once, at its last message across all sessions: were one copied into a later
+ * session, that one, whose transcripts Claude Code deletes last, would hold it.
  */
-export function sum(tallies: Tally[]): TaskTokenStats {
-  const lastFile = new Map<string, number>();
-  tallies.forEach((tally, i) => {
-    for (const msg of messagesOf(tally)) if (msg.requestId) lastFile.set(msg.requestId, i);
-  });
-  let totalTokens = 0;
-  let totalCostUsd = 0;
-  tallies.forEach((tally, i) => {
-    for (const msg of messagesOf(tally)) {
-      if (msg.requestId && lastFile.get(msg.requestId) !== i) continue;
-      totalTokens += msg.tokens;
-      totalCostUsd += msg.costUsd;
+function sumBySession(sessions: readonly Tally[][]): TaskTokenTotals[] {
+  const lastIn = new Map<string, Tally>();
+  for (const tally of sessions.flat()) {
+    for (const msg of messagesOf(tally)) if (msg.requestId) lastIn.set(msg.requestId, tally);
+  }
+  return sessions.map((tallies) => {
+    let totalTokens = 0;
+    let totalCostUsd = 0;
+    for (const tally of tallies) {
+      for (const msg of messagesOf(tally)) {
+        if (msg.requestId && lastIn.get(msg.requestId) !== tally) continue;
+        totalTokens += msg.tokens;
+        totalCostUsd += msg.costUsd;
+      }
     }
+    return { totalTokens, totalCostUsd };
   });
-  return { totalTokens, totalCostUsd };
 }
 
 const aggregator = new TokenStatsAggregator();
@@ -253,7 +281,7 @@ const aggregator = new TokenStatsAggregator();
 /** Tokens and cost over a task's sessions' transcripts (see TokenStatsAggregator). */
 export function aggregateTokenStats(
   dirs: readonly string[],
-  sessions: ReadonlySet<string>,
+  sessions: readonly string[],
   signal?: AbortSignal,
 ): Promise<TaskTokenRead> {
   return aggregator.aggregate(dirs, sessions, signal);

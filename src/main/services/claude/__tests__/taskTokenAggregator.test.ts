@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { aggregateTokenStats, TokenStatsAggregator } from '../taskTokenAggregator';
+import {
+  aggregateTokenStats,
+  TokenStatsAggregator,
+  type TaskTokenRead,
+} from '../taskTokenAggregator';
 import { claudeProjectDir } from '../claudePaths';
 import { parseJsonlLine } from '../jsonlParser';
 import { computeCostUsd } from '../claudePricing';
@@ -32,7 +36,7 @@ function writeSession(taskPath: string, sessionId: string, lines: object[]) {
 }
 
 /** Every session with a transcript in the folders' dirs: what a task that ran them all has recorded. */
-function sessionsIn(taskPaths: string[]): Set<string> {
+function sessionsIn(taskPaths: string[]): string[] {
   const ids = new Set<string>();
   for (const p of taskPaths) {
     try {
@@ -43,14 +47,26 @@ function sessionsIn(taskPaths: string[]): Set<string> {
       // No transcript dir yet.
     }
   }
-  return ids;
+  return [...ids];
+}
+
+/** A read's sessions added up, as a task's total is. */
+async function summed(reading: Promise<TaskTokenRead>) {
+  const { sessions, complete } = await reading;
+  let totalTokens = 0;
+  let totalCostUsd = 0;
+  for (const read of sessions.values()) {
+    totalTokens += read.totalTokens;
+    totalCostUsd += read.totalCostUsd;
+  }
+  return { totalTokens, totalCostUsd, complete };
 }
 
 /** The totals of a task that ran every session in its folders. */
 const readAll = (agg: TokenStatsAggregator, taskPaths: string[]) =>
-  agg.aggregate(taskPaths.map(claudeProjectDir), sessionsIn(taskPaths));
+  summed(agg.aggregate(taskPaths.map(claudeProjectDir), sessionsIn(taskPaths)));
 const aggregateAll = (taskPath: string) =>
-  aggregateTokenStats([claudeProjectDir(taskPath)], sessionsIn([taskPath]));
+  summed(aggregateTokenStats([claudeProjectDir(taskPath)], sessionsIn([taskPath])));
 
 function asstLine(opts: {
   uuid: string;
@@ -189,21 +205,12 @@ describe('aggregateTokenStats', () => {
       asstLine({ uuid: 'c', requestId: 'rc', input: 30000, output: 0 }),
     ]);
     const agg = new TokenStatsAggregator();
+    const read = (...ids: string[]) => summed(agg.aggregate([claudeProjectDir(plain)], ids));
 
-    expect((await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-a']))).totalTokens).toBe(
-      110,
-    );
-    expect((await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-b']))).totalTokens).toBe(
-      2000,
-    );
-    expect(
-      (await agg.aggregate([claudeProjectDir(plain)], new Set(['sess-c', 'gone']))).totalTokens,
-    ).toBe(30000);
-    expect(await agg.aggregate([claudeProjectDir(plain)], new Set())).toEqual({
-      totalTokens: 0,
-      totalCostUsd: 0,
-      complete: true,
-    });
+    expect((await read('sess-a')).totalTokens).toBe(110);
+    expect((await read('sess-b')).totalTokens).toBe(2000);
+    expect((await read('sess-c', 'gone')).totalTokens).toBe(30000);
+    expect(await read()).toEqual({ totalTokens: 0, totalCostUsd: 0, complete: true });
     // Every session, after the narrower reads kept every tally.
     expect((await readAll(agg, [plain])).totalTokens).toBe(32110);
   });
@@ -222,7 +229,7 @@ describe('aggregateTokenStats', () => {
     ]);
     const dirs = ['/tmp/test-task-own', '/tmp/test-task-other'].map(claudeProjectDir);
 
-    const own = await aggregateTokenStats(dirs, new Set(['sess-early', 'sess-moved']));
+    const own = await summed(aggregateTokenStats(dirs, ['sess-early', 'sess-moved']));
 
     expect(own.totalTokens).toBe(2100);
   });
@@ -244,10 +251,11 @@ describe('aggregateTokenStats', () => {
 
 /**
  * The full read the incremental tally replaces, kept as the oracle: every
- * transcript read and parsed whole, deduplicated by requestId, summed in order.
+ * transcript read and parsed whole, deduplicated by requestId, summed in order
+ * session by session.
  */
 async function fullRead(paths: string[]) {
-  const all: ParsedSessionMessage[] = [];
+  const bySession = new Map<string, ParsedSessionMessage[]>();
   for (const p of new Set(paths)) {
     const dir = claudeProjectDir(p);
     let entries: string[];
@@ -257,25 +265,30 @@ async function fullRead(paths: string[]) {
       continue;
     }
     for (const entry of entries.filter((e) => e.endsWith('.jsonl'))) {
+      const session = entry.split(path.sep)[0]!.replace(/\.jsonl$/, '');
+      const messages = bySession.get(session) ?? [];
+      bySession.set(session, messages);
       const data = await fs.promises.readFile(path.join(dir, entry), 'utf8');
       for (const line of data.split('\n')) {
         const parsed = parseJsonlLine(line);
-        if (parsed) all.push(parsed);
+        if (parsed) messages.push(parsed);
       }
     }
   }
-  if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0, complete: true };
   // Claude Code streams several entries per request, one requestId on each;
   // only the last has the final counts.
-  const last = new Map(all.map((m, i) => [m.requestId, i]));
-  const deduped = all.filter((m, i) => !m.requestId || last.get(m.requestId) === i);
+  const last = new Map([...bySession.values()].flat().map((m) => [m.requestId, m]));
   let totalTokens = 0;
   let totalCostUsd = 0;
-  for (const { usage, model } of deduped) {
-    if (!usage) continue;
-    totalTokens +=
-      (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.output_tokens ?? 0);
-    totalCostUsd += computeCostUsd(usage, model);
+  for (const messages of bySession.values()) {
+    let cost = 0;
+    for (const m of messages) {
+      if (!m.usage || (m.requestId && last.get(m.requestId) !== m)) continue;
+      const { input_tokens, cache_read_input_tokens, output_tokens } = m.usage;
+      totalTokens += (input_tokens ?? 0) + (cache_read_input_tokens ?? 0) + (output_tokens ?? 0);
+      cost += computeCostUsd(m.usage, m.model);
+    }
+    totalCostUsd += cost;
   }
   return { totalTokens, totalCostUsd, complete: true };
 }
@@ -389,7 +402,7 @@ describe('TokenStatsAggregator, read on as transcripts grow', () => {
     expect(await readAll(agg, paths)).toEqual({ ...(await fullRead(paths)), totalTokens: 143 });
   });
 
-  it('drops a deleted transcript from the totals', async () => {
+  it('leaves out a session whose transcript was deleted', async () => {
     const paths = ['/tmp/test-task-delete'];
     const dir = claudeProjectDir(paths[0]!);
     const agg = new TokenStatsAggregator();

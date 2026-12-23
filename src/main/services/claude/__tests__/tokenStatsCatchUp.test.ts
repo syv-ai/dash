@@ -162,7 +162,7 @@ describe("a task's token total at boot", () => {
     const task = await currentTask(before, 'a');
     append(task.transcript, 20);
     const read = Math.floor(Date.now() / 1000) * 1000 - HOUR + 650;
-    before.db.updateTaskTokenStats(task.id, { totalTokens: 100, totalCostUsd: 0 }, new Date(read));
+    before.db.recordTokenRead(task.id, new Map(), new Date(read));
     setMtime(task.transcript, read + offset);
 
     const dash = await startDash();
@@ -197,7 +197,7 @@ describe("a task's token total at boot", () => {
     expect([unchanged, gone].map((t) => readAt(dash, t.id))).toEqual(stamps);
   });
 
-  /** The task's earlier session, cleaned up by Claude Code: 1000 tokens only the stored total has. */
+  /** A task whose total holds two sessions (1000 and 100 tokens), the older one's transcripts since cleaned up. */
   async function withCleanedUpSession(dash: Dash) {
     const task = addTask(dash, 'a');
     const old = path.join(path.dirname(task.transcript), 'session-old.jsonl');
@@ -205,34 +205,79 @@ describe("a task's token total at boot", () => {
     append(old, 1000);
     append(task.transcript, 100);
     await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(1100);
     fs.rmSync(old);
-    append(task.transcript, 20);
-    const { totalTokens, totalCostUsd } = dash.db.getTask(task.id)!;
-    expect(totalTokens).toBe(1100);
-    return { ...task, stored: { totalTokens, totalCostUsd } };
+    return task;
   }
 
-  it('is kept when a cleaned-up session leaves less to read, and read once, not at every boot', async () => {
-    const task = await withCleanedUpSession(await startDash());
-    const later = Date.now() + HOUR;
-    vi.useFakeTimers({ toFake: ['Date'], now: later });
-
-    const dash = await startDash();
-    // Changed after the first read, whose stamp is an hour old.
-    setMtime(task.transcript, later - HOUR / 2);
-    await dash.tokenStatsService.backfillPending();
-
-    expect(dash.db.getTask(task.id)).toMatchObject(task.stored);
-    expect(readAt(dash, task.id)).toBe(later);
-  });
-
-  it("is kept by a hook's recompute too", async () => {
+  it('keeps a cleaned-up session and adds what the others gained', async () => {
     const dash = await startDash();
     const task = await withCleanedUpSession(dash);
+    const { totalCostUsd } = dash.db.getTask(task.id)!;
 
     await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(dash.db.getTask(task.id)).toMatchObject({ totalTokens: 1100, totalCostUsd });
 
-    expect(dash.db.getTask(task.id)).toMatchObject(task.stored);
+    append(task.transcript, 20);
+    dash.db.noteTaskSession(task.id, 'session-new');
+    append(path.join(path.dirname(task.transcript), 'session-new.jsonl'), 3);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(1123);
+    expect(dash.db.getTask(task.id)!.totalCostUsd).toBeGreaterThan(totalCostUsd);
+  });
+
+  it("keeps a session whose own transcript went before its subagents'", async () => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    append(task.subagent, 7);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    fs.rmSync(task.transcript);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(107);
+  });
+
+  /** The database as the build before per-session totals left it. */
+  function beforeSessionTotals({ db }: Dash) {
+    db.sqlite().exec(`
+      ALTER TABLE task_sessions DROP COLUMN total_tokens;
+      ALTER TABLE task_sessions DROP COLUMN total_cost_usd;
+      ALTER TABLE tasks DROP COLUMN earlier_tokens;
+      ALTER TABLE tasks DROP COLUMN earlier_cost_usd;
+      PRAGMA user_version = 1;
+    `);
+  }
+
+  it('from before totals were per session keeps what cleaned-up sessions gave it, and grows on', async () => {
+    const before = await startDash();
+    const task = await withCleanedUpSession(before);
+    const { totalCostUsd } = before.db.getTask(task.id)!;
+    beforeSessionTotals(before);
+
+    const dash = await startDash();
+    expect(dash.db.getTask(task.id)).toMatchObject({ totalTokens: 1100, totalCostUsd });
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(1100);
+    expect(dash.db.getTask(task.id)!.totalCostUsd).toBeCloseTo(totalCostUsd, 10);
+
+    append(task.transcript, 20);
+    dash.db.noteTaskSession(task.id, 'session-new');
+    append(path.join(path.dirname(task.transcript), 'session-new.jsonl'), 3);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(1123);
+  });
+
+  it('from before totals were per session takes in a turn it had not counted', async () => {
+    const before = await startDash();
+    const task = await currentTask(before, 'a');
+    beforeSessionTotals(before);
+    append(task.transcript, 20);
+
+    const dash = await startDash();
+    await dash.tokenStatsService.backfillPending();
+
+    expect(total(dash, task.id)).toBe(120);
   });
 
   /** The operating system failing a call on a file that is there. */
@@ -306,6 +351,21 @@ describe("a task's token total at boot", () => {
     },
   );
 
+  it('keeps a session that cannot be read now, beside one that grew', async () => {
+    const dash = await startDash();
+    const task = await currentTask(dash, 'a');
+    const second = addSession(dash, task);
+    append(second, 20);
+    append(second.replace(/\.jsonl$/, '/subagents/agent-b.jsonl'), 5);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    append(task.transcript, 3);
+    passing['cannot be opened'](second);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(128);
+  });
+
   it('keeps its earlier stamp when a read could not finish', async () => {
     const dash = await startDash();
     const task = await currentTask(dash, 'a');
@@ -375,11 +435,7 @@ describe("a task's token total at boot", () => {
     const task = await currentTask(before, 'a');
     const stamp = readAt(before, task.id);
     setMtime(task.transcript, Math.floor(stamp / 1000) * 1000 - 970);
-    before.db.updateTaskTokenStats(
-      task.id,
-      { totalTokens: 100, totalCostUsd: 0 },
-      new Date(Math.floor(stamp / 1000) * 1000 - 935),
-    );
+    before.db.recordTokenRead(task.id, new Map(), new Date(Math.floor(stamp / 1000) * 1000 - 935));
     const read = readAt(before, task.id);
 
     const dash = await startDash();
