@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorResponse, IpcError } from '@main/utils/errors';
+import { CommandError, errorResponse, IpcError } from '@main/utils/errors';
 import { maskCredentials, RemoteError, remoteFailure } from '../remoteFailure';
 
 /** A failed git run as execFile rejects it. */
@@ -139,6 +139,11 @@ describe('remoteFailure', () => {
     });
   });
 
+  it('finds no reason where git printed only progress, or nothing', () => {
+    expect(remoteFailure(failed("Cloning into 'r'...\n"))).toBeNull();
+    expect(remoteFailure(new Error('git push failed (exit 1)'))).toBeNull();
+  });
+
   it('says git took too long, killed or timed out', () => {
     expect(
       remoteFailure(failed('', { killed: true }), { remote: 'https://github.com/o/r' }),
@@ -231,10 +236,22 @@ describe('RemoteError', () => {
       error: expect.stringMatching(/^Could not clone: Your Azure DevOps SSH key has expired/),
       link: 'https://aka.ms/ado-ssh-public-key-expired',
     });
-    const cause = (err as unknown as { cause: Error & { stderr: string; stdout: string } }).cause;
-    expect(`${cause.message}${cause.stack}${cause.stderr}${cause.stdout}`).not.toContain('s3cr3t');
+    const cause = (
+      err as unknown as { cause: Error & { cmd: string; stderr: string; stdout: string } }
+    ).cause;
+    expect(
+      `${cause.message}${cause.stack}${cause.stderr}${cause.stdout}${cause.cmd}`,
+    ).not.toContain('s3cr3t');
     expect(cause.stdout).toBe("Cloning into 'https://***@dev.azure.com/o/p'");
-    expect(cause).not.toHaveProperty('cmd');
+    expect(cause.cmd).toBe('git clone https://***@dev.azure.com/o/p');
+  });
+
+  it("keeps a git failure's name on its cause, by which telemetry withholds git's words", () => {
+    const git = Object.assign(new CommandError("fatal: couldn't find remote ref secret-plan"), {
+      stderr: "fatal: couldn't find remote ref secret-plan\n",
+    });
+    const { cause } = RemoteError.of('Could not fetch', git) as { cause?: unknown };
+    expect(cause).toMatchObject({ name: 'CommandError' });
   });
 
   it('takes no link but a fix page', () => {

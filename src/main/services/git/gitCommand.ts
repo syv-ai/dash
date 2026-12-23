@@ -1,6 +1,6 @@
 import { gitHost } from './GitHost';
 import { NotAGitRepoError, withinGitRepo } from './gitPresence';
-import { gitStderr } from './gitStderr';
+import { gitStderr, gitWords } from './gitStderr';
 import { IpcError } from '@main/utils/errors';
 
 // How the git package runs git: on the git host, in a repository or not,
@@ -61,8 +61,8 @@ export function wrapGitError(message: string, cause: unknown): Error {
 
 /**
  * Run a git write whose failure the person reads (a stage, a discard): it
- * throws with git's own reason ("Unable to create '…/index.lock': File
- * exists."), not the command line execFile leads with. Another git holding
+ * throws with git's reason alone ("Unable to create '…/index.lock': File
+ * exists."), without the advice git prints under it. Another git holding
  * the index is expected, not a fault: an `IpcError` (`BUSY`), which
  * `handle` answers without reporting it.
  */
@@ -70,10 +70,7 @@ export async function gitWrite(cwd: string, args: string[]): Promise<void> {
   try {
     await git(cwd, args);
   } catch (error) {
-    const reason = gitStderr(error)
-      .split('\n')
-      .map((line) => /^(?:fatal|error): (.+)/.exec(line)?.[1])
-      .find(Boolean);
+    const reason = gitWords(gitStderr(error)).reason?.replace(/^(fatal|error): /, '');
     if (reason && /index\.lock'?: File exists/.test(reason)) throw new IpcError(reason, 'BUSY');
     throw reason ? wrapGitError(reason, error) : error;
   }

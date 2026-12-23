@@ -23,6 +23,18 @@ export class IpcError extends Error {
 }
 
 /**
+ * A command that ran and failed, its message the program's own words. They can
+ * name the person's branches, repositories and files, so telemetry sends none
+ * of them and knows this error by its `name`.
+ */
+export class CommandError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CommandError';
+  }
+}
+
+/**
  * The failure `handle` answers for a caught error: an `IpcError`'s code, link
  * and data, or `UNKNOWN`. The message is the Error's `.message` (or the
  * stringified value), with no `Error:` prefix.

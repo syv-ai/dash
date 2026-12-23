@@ -5,6 +5,9 @@ import { execFile, type ChildProcess } from 'child_process';
 import { killTree } from '../../utils/killTree';
 // eslint-disable-next-line imports/through-alias
 import { latestPerKey } from '../../utils/latestPerKey';
+// eslint-disable-next-line imports/through-alias
+import { CommandError } from '../../utils/errors';
+import { gitWords } from './gitStderr';
 
 /** One git run: what `execFile` takes, as plain data that crosses to the git host. */
 export interface GitRequest {
@@ -20,6 +23,8 @@ export interface GitRequest {
 /** What a failed run's `execFile` error carries beyond its output. */
 interface GitFailure {
   message: string;
+  /** The command line, which a logged error shows. */
+  cmd?: string;
   code?: number | string | null;
   signal?: NodeJS.Signals | null;
   killed?: boolean;
@@ -53,8 +58,8 @@ export function runGitRequest(request: GitRequest): Promise<GitReply> {
       (error, stdout, stderr) => {
         if (lane !== undefined) lanes.done(lane, child);
         if (!error) return resolve({ stdout, stderr });
-        const { message, code, signal, killed } = error;
-        const failure: GitFailure = { message, code, signal, killed };
+        const { message, cmd, code, signal, killed } = error;
+        const failure: GitFailure = { message, cmd, code, signal, killed };
         if (superseded.has(child)) failure.superseded = true;
         resolve({ stdout, stderr, failure });
       },
@@ -63,12 +68,35 @@ export function runGitRequest(request: GitRequest): Promise<GitReply> {
   });
 }
 
+/** The git command in `args`, past the options before it (`-c <setting>` takes the next word). */
+const subcommand = (args: readonly string[]): string =>
+  `git ${args.find((arg, i) => !arg.startsWith('-') && args[i - 1] !== '-c') ?? ''}`.trim();
+
+/** The error for a failed run of `args`, its message for a person to read. */
+function failureError(args: readonly string[], stderr: string, failure: GitFailure): Error {
+  const { message, code, signal, killed } = failure;
+  // Node's own failure: git never started, or printed too much.
+  if (typeof code === 'string') return new Error(message);
+  // Whatever a stopped git had printed is progress, not why it stopped.
+  if (killed) return new Error(`${subcommand(args)} took too long, so Dash stopped it`);
+  if (signal) return new Error(`${subcommand(args)} was stopped (${signal})`);
+  const { text, reason } = gitWords(stderr);
+  const failed = `${subcommand(args)} failed (exit ${code})`;
+  if (!text) return new Error(failed);
+  return new CommandError(reason ? text : `${failed}: ${text}`);
+}
+
 /**
- * The reply's output, or the error `execFile` would have rejected with: its
- * callers read the exit `code`, `stderr` and `message`.
+ * The output of a run of `args`, or a thrown error with what `execFile`'s
+ * carries (`cmd`, `code`, `stderr`…), its message git's own words where it said why.
  */
-export function gitReplyOutput(reply: GitReply): { stdout: string; stderr: string } {
+export function gitReplyOutput(
+  reply: GitReply,
+  args: readonly string[],
+): { stdout: string; stderr: string } {
   const { stdout, stderr, failure } = reply;
   if (!failure) return { stdout, stderr };
-  throw Object.assign(new Error(failure.message), failure, { stdout, stderr });
+  const { cmd, code, signal, killed } = failure;
+  const facts = { cmd, code, signal, killed, stdout, stderr };
+  throw Object.assign(failureError(args, stderr, failure), facts);
 }

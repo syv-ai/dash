@@ -16,16 +16,24 @@ export function track(event: string, properties?: Record<string, string | number
   }
 }
 
-/** Send a renderer error to main for PostHog error tracking (scrubbed and throttled there). */
-export function reportError(source: RendererErrorReport['source'], error: unknown): void {
+/** Send a renderer error to main for PostHog error tracking (scrubbed and throttled there);
+ *  `module` names the store module whose init failed. */
+export function reportError(
+  source: RendererErrorReport['source'],
+  error: unknown,
+  module?: string,
+): void {
   try {
-    const err = error instanceof Error ? error : new Error(String(error));
+    const err: Error & { code?: unknown } =
+      error instanceof Error ? error : new Error(String(error));
     void ipc()
       .invoke('telemetry:exception', {
         source,
         name: err.name,
         message: err.message,
         stack: err.stack,
+        code: err.name === 'IpcFailure' && typeof err.code === 'string' ? err.code : undefined,
+        module,
       })
       .catch(() => {});
   } catch {

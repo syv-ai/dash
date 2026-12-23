@@ -97,13 +97,16 @@ describe('implement', () => {
     expect(sink.failure).toHaveBeenCalledWith('test:upsert', 'CONFLICT');
   });
 
-  it('answers any other throw as UNKNOWN, reported to the exception sink', async () => {
+  it('answers any other throw as UNKNOWN, logged whole and reported to the exception sink', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const boom = new Error('boom');
     handlers['test:clear'].mockImplementationOnce(() => {
       throw boom;
     });
     expect(await call('test:clear')).toEqual({ success: false, error: 'boom', code: 'UNKNOWN' });
     expect(sink.exception).toHaveBeenCalledWith(boom, 'test:clear');
+    expect(error).toHaveBeenCalledWith('[ipc] test:clear failed:', boom);
+    error.mockRestore();
   });
 
   it('hands a send its parsed argument, and drops and logs a bad one', () => {

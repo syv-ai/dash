@@ -204,7 +204,7 @@ export class TelemetryService {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
       const err = error instanceof Error ? error : new Error(String(error));
-      const key = `${String(properties.source ?? '')}:${err.name}:${scrub(err.message)}`;
+      const key = `${String(properties.source ?? '')}:${err.name}:${scrub(exceptionMessage(err.name, err.message))}`;
       if (!this.errors.allow(key, Date.now())) return false;
       this.client.captureException(err, this.config.instanceId, {
         ...this.getBaseProperties(),
@@ -490,11 +490,29 @@ function createPostHogClient(): PostHog {
 
 const scrub = (s: string) => scrubText(s, { home: os.homedir() }).slice(0, MAX_EXCEPTION_LENGTH);
 
-/** Every string in an `$exception` event (message, stack frames, paths) scrubbed of user data. */
+/** An error's message as it is sent: a `CommandError`'s is a program's own output,
+ *  in which `scrubText` can't tell a branch or repository name. */
+const exceptionMessage = (name: unknown, message: string): string =>
+  name === 'CommandError' ? 'Command failed' : message;
+
+/**
+ * Every string in an `$exception` event (message, stack frames, paths) scrubbed
+ * of user data, a cause's too: `$exception_list` holds the error, then its causes.
+ */
 export const scrubExceptionEvent: BeforeSendFn = (event) => {
   if (event.event !== '$exception' || !event.properties) return event;
-  return { ...event, properties: scrubDeep(event.properties, 0) as typeof event.properties };
+  const list: unknown = event.properties.$exception_list;
+  const properties = Array.isArray(list)
+    ? { ...event.properties, $exception_list: list.map(withoutProgramOutput) }
+    : event.properties;
+  return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
 };
+
+function withoutProgramOutput(exception: { type?: unknown; value?: unknown }) {
+  return typeof exception.value === 'string'
+    ? { ...exception, value: exceptionMessage(exception.type, exception.value) }
+    : exception;
+}
 
 function scrubDeep(value: unknown, depth: number): unknown {
   if (typeof value === 'string') return scrub(value);

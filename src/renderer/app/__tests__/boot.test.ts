@@ -277,11 +277,41 @@ describe('boot', () => {
     expect(startedModules()).toEqual(['a', 'c']);
     expect(telemetryException).toHaveBeenCalledTimes(1);
     expect(telemetryException).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'boot', name: 'TypeError', message: 'broken: no bridge' }),
+      expect.objectContaining({
+        source: 'boot',
+        module: 'broken',
+        name: 'TypeError',
+        message: 'no bridge',
+      }),
     );
     // Only what started is stopped.
     stop();
     expect(log.slice(2)).toEqual(['stop c', 'stop a']);
+  });
+
+  it("reports a failed call in an init with its code, and no other error's", async () => {
+    const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
+    installWindow({}, { 'telemetry:exception': telemetryException });
+    const { boot } = await freshBoot();
+    const failing = (name: string, error: Error): StoreModule => ({
+      name,
+      init: () => {
+        throw error;
+      },
+    });
+    boot([
+      failing(
+        'call',
+        Object.assign(new Error('no such task'), { name: 'IpcFailure', code: 'NOT_FOUND' }),
+      ),
+      failing('uncoded', Object.assign(new Error('y'), { name: 'IpcFailure' })),
+      failing('other', Object.assign(new Error('x'), { code: 'ENOENT' })),
+    ]);
+    expect(telemetryException.mock.calls.map(([report]) => report)).toEqual([
+      expect.objectContaining({ module: 'call', name: 'IpcFailure', code: 'NOT_FOUND' }),
+      expect.objectContaining({ module: 'uncoded', name: 'IpcFailure', code: undefined }),
+      expect.objectContaining({ name: 'Error', code: undefined }),
+    ]);
   });
 
   it('an init that throws half way leaves nothing behind', async () => {

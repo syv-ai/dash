@@ -7,6 +7,11 @@ const rendererErrorSchema = z.object({
   name: z.string().max(200),
   message: z.string().max(2_000),
   stack: z.string().max(16_000).optional(),
+  code: z
+    .string()
+    .regex(/^[A-Z_]{1,40}$/)
+    .optional(),
+  module: z.string().max(100).optional(),
 });
 
 /** PostHog telemetry: capture, and opting in or out. */

@@ -1,3 +1,4 @@
+import { CommandError } from '@main/utils/errors';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
@@ -283,6 +284,15 @@ describe('error tracking', () => {
     expect(props).toMatchObject({ source: 'ipc', channel: 'git:push', app_version: '0.0.0' });
   });
 
+  it('throttles by the message as sent: git failures as one, a boot failure per module', () => {
+    const telemetry = packaged();
+    const send = (err: Error) => telemetry.captureException(err, { source: 'ipc' });
+    expect(send(new CommandError("fatal: invalid reference: 'a'"))).toBe(true);
+    expect(send(new CommandError("fatal: invalid reference: 'b'"))).toBe(false);
+    expect(send(new Error('projects: IPC call failed (UNKNOWN)'))).toBe(true);
+    expect(send(new Error('settings: IPC call failed (UNKNOWN)'))).toBe(true);
+  });
+
   it('scrubs every string of an $exception event before it is sent', () => {
     const home = os.homedir();
     const event = scrubExceptionEvent({
@@ -301,6 +311,25 @@ describe('error tracking', () => {
     });
     expect(JSON.stringify(event)).not.toContain(home);
     expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
+  });
+
+  it("sends no words of git's from a failed run, the error itself or a cause", () => {
+    const value = "fatal: invalid reference: 'secret-plan'";
+    const event = scrubExceptionEvent({
+      event: '$exception',
+      distinctId: 'x',
+      properties: {
+        $exception_list: [
+          { type: 'Error', value: 'Could not switch' },
+          { type: 'CommandError', value },
+        ],
+      },
+    });
+    expect(JSON.stringify(event)).not.toContain('secret-plan');
+    expect(event?.properties?.$exception_list).toMatchObject([
+      { value: 'Could not switch' },
+      { type: 'CommandError' },
+    ]);
   });
 
   it('counts an IPC failure by channel and code only', () => {

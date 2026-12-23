@@ -246,6 +246,31 @@ describe('what the handlers make of their arguments', () => {
     expect(m.telemetry.captureException).toHaveBeenCalledOnce();
   });
 
+  it("telemetry:exception sends a failed call's code for a message that can hold git's words", async () => {
+    const reported = async (code?: string, module?: string) => {
+      m.telemetry.captureException.mockClear();
+      const message = "fatal: invalid reference: 'secret-plan'";
+      await invoke('telemetry:exception', {
+        source: 'window',
+        name: 'IpcFailure',
+        message,
+        code,
+        module,
+      });
+      return m.telemetry.captureException.mock.calls[0]![0] as Error;
+    };
+    for (const code of ['UNKNOWN', 'REMOTE', 'BUSY']) {
+      const err = await reported(code);
+      expect(err.message).toBe(`IPC call failed (${code})`);
+      expect(err.stack).not.toContain('secret-plan');
+    }
+    expect((await reported()).message).toBe('IPC call failed (no code)');
+    expect((await reported('UNKNOWN', 'projects')).message).toBe(
+      'projects: IPC call failed (UNKNOWN)',
+    );
+    expect((await reported('NOT_FOUND')).message).toMatch(/^fatal: invalid reference/);
+  });
+
   it('the agent channels name a task Dash knows', async () => {
     m.db.getTask.mockReturnValue({ id: 't1' });
     m.claude.scratchpadWatcher.read.mockResolvedValue(row);
