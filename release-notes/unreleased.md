@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Orchestrator:** Hints in its Task settings name the orchestrator, not "this task". Nothing to do.
 - **Go menu:** A view that can't be shown now is greyed out, as it is in Go to….
 - **Sidebar:** Leaving a task right as its editor closes no longer strands the app sidebar on its rail. Nothing to do.
+- **Sidebar:** Quit in a narrow window and reopened in a wide one, Dash gives the app sidebar back. Nothing to do.
