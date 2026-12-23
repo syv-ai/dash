@@ -10,7 +10,7 @@ import type { SessionSettings } from './supervisorSession';
  * only as a job starts, so a job on an older generation is restarted in place
  * at its next idle moment (sessionRollover.ts).
  */
-export const TASK_SETTINGS_GENERATION = 2;
+export const TASK_SETTINGS_GENERATION = 3;
 
 /** `<userData>/task-settings/<taskId>.json`: each task's `--settings` file. */
 export function taskSettingsPath(taskId: string): string {

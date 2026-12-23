@@ -82,6 +82,7 @@ vi.mock('../taskSettings', () => ({
   TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
+vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
 /** Where the mocked registry says a session's transcript is; a missing file by default. */
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
 vi.mock('@main/services/claude/taskTranscripts', () => ({

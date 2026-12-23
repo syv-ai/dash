@@ -21,3 +21,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** A task keeps waiting while a subagent's permission prompt is up after you deny Claude's own. Nothing to do.
 - **Tasks:** Esc at a subagent's permission prompt no longer marks Claude's own turn as interrupted. Nothing to do.
 - **dashctl:** `dashctl system get` reads memory, load and each task's heaviest processes; `system watch` reports changes. Nothing to do.
+- **Tasks:** Each task's Bash commands see `DASH_CPU_BUDGET`, its share of the cores; cap test workers with it.
+  - In `vitest.config.ts`: `maxWorkers: Number(process.env.DASH_CPU_BUDGET) || undefined`.

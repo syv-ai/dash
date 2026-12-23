@@ -59,6 +59,7 @@ vi.mock('../taskSettings', () => ({
   TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
+vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
 vi.mock('../taskSkills', () => ({ syncTaskSkills: () => {} }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',

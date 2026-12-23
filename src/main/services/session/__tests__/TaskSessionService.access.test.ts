@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
@@ -84,7 +84,7 @@ vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 const syncTaskSkills = vi.hoisted(() => vi.fn((..._args: unknown[]) => {}));
 vi.mock('../taskSkills', () => ({ syncTaskSkills }));
 vi.mock('electron', () => ({
-  app: { getVersion: () => '0.0.0-test', isPackaged: false },
+  app: { getVersion: () => '0.0.0-test', isPackaged: false, getPath: () => '/u/my data' },
   BrowserWindow: { getAllWindows: () => [] },
 }));
 
@@ -166,6 +166,39 @@ describe('session access port', () => {
       dashctl: null,
       dashVersion: '0.0.0-test',
     });
+  });
+});
+
+describe('the CPU budget hook', () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  afterEach(() => Object.defineProperty(process, 'platform', platform));
+
+  /** The commands of the settings file's SessionStart hooks, as a start on `name` writes them. */
+  const startHooks = async (name: NodeJS.Platform, dashAccess: boolean) => {
+    Object.defineProperty(process, 'platform', { ...platform, value: name });
+    const service = load();
+    service.connect({
+      sessionAccess: () => (dashAccess ? access : null),
+      taskListChanged: noListChanges,
+    });
+    await service.start('t1');
+    const { hooks } = settingsWrites[0] as {
+      hooks?: { SessionStart?: { hooks: { command: string }[] }[] };
+    };
+    return (hooks?.SessionStart ?? []).flatMap((entry) => entry.hooks.map((h) => h.command));
+  };
+  const budget = expect.stringContaining('/u/my data/session-env/cpu-budget.sh');
+
+  it.each(['darwin', 'linux'] as const)("is in every task's settings on %s", async (name) => {
+    expect(await startHooks(name, true)).toEqual(['export PATH', budget]);
+    settingsWrites.length = 0;
+    expect(await startHooks(name, false)).toEqual([budget]);
+  });
+
+  it('is left out on Windows', async () => {
+    expect(await startHooks('win32', true)).toEqual(['export PATH']);
+    settingsWrites.length = 0;
+    expect(await startHooks('win32', false)).toEqual([]);
   });
 });
 

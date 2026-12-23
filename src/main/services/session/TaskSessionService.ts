@@ -28,6 +28,7 @@ import { IpcError } from '@main/utils/errors';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
+import { cpuBudgetService } from './CpuBudgetService';
 import { remoteControlService } from './RemoteControlService';
 import { ptyRegistry, type PtyRegistry } from './PtyRegistry';
 import { supervisorService, DispatchError } from './SupervisorService';
@@ -415,7 +416,8 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its context on a reset, commit attribution). Throws when it can't.
+   * it, its CPU budget, its context on a reset, commit attribution). Throws
+   * when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -428,7 +430,7 @@ export class TaskSessionService {
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
-        sessionStart: dash?.sessionStart,
+        sessionStart: [...(dash?.sessionStart ?? []), ...cpuBudgetService.sessionStart()],
         onReset: task.contextPrompt ? [taskContextHook(task.contextPrompt)] : undefined,
         denyInsteadOfPrompting: task.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
       }),

@@ -1,3 +1,4 @@
+import { cpuBudgetService } from './CpuBudgetService';
 import { taskSessionService } from './TaskSessionService';
 import { sessionRollover } from './SessionRollover';
 import { supervisorService } from './SupervisorService';
@@ -8,6 +9,7 @@ import { removeTaskSettings } from './taskSettings';
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export type { ActivityTiming } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
+export { cpuBudgetService } from './CpuBudgetService';
 export { ptyRegistry } from './PtyRegistry';
 export { startCommandPty, startPty } from './shellPty';
 export { UntrustedWorkspaceError, taskSessionService } from './TaskSessionService';
@@ -50,11 +52,13 @@ export function forgetSessionTask(taskId: string): void {
 }
 
 /**
- * Stop the reconcile loop, then end every PTY (quit). Task sessions keep
- * running under the supervisor; only the attach clients and shells exit.
+ * Stop the reconcile loop and the CPU budget's writes, then end every PTY
+ * (quit). Task sessions keep running under the supervisor; only the attach
+ * clients and shells exit.
  */
 export async function disposeSession(): Promise<void> {
   sessionRollover.stop();
+  cpuBudgetService.dispose();
   supervisorService.stopPolling();
   await taskSessionService.quit();
 }
