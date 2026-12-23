@@ -88,7 +88,9 @@ export function ToastView({
       <Tooltip content={clamped ? { title, body: description } : ''} delay={400}>
         <div ref={textRef} className="min-w-0 flex-1">
           <p className="type-heading line-clamp-3">{title}</p>
-          {description && <p className="type-body line-clamp-3">{description}</p>}
+          {description && (
+            <p className="type-body line-clamp-3 whitespace-pre-line">{description}</p>
+          )}
           {isFixPage(link) && (
             <p className="type-body truncate-control">
               <TextLink href={link}>{link}</TextLink>

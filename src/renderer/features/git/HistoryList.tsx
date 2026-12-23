@@ -5,7 +5,7 @@ import type { FileChange } from '@shared/git';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
-import { searchFailure, useMinuteClock, useSearch } from '@renderer/platform';
+import { useMinuteClock, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
 import { Highlight, LIST_ROW_PX, Markdown } from '@renderer/ui/components';
@@ -23,8 +23,14 @@ import {
 import type { Reveal } from '@renderer/ui/hooks';
 import { historyNode, historyRows, pickCommit, type HistoryRow } from './historyRows';
 import { CommitHoverCard } from './CommitHoverCard';
-import { cn, matchRanges, plural } from '@renderer/lib';
-import { historySearchRows, matchReason, type MatchedCommit } from './historySearch';
+import { cn, matchRanges } from '@renderer/lib';
+import {
+  describeHistorySearch,
+  historySearch,
+  historySearchNote,
+  matchReason,
+  type MatchedCommit,
+} from './historySearch';
 import { commitSearch } from './resources';
 import { CHANGES_MIN_CHARS } from '@shared/search';
 
@@ -122,7 +128,7 @@ export function HistoryList({
   const searchShown = commits.length > 0;
   const searching = searchShown && query.trim() !== '';
   const typed = useDeferredValue(query);
-  const found = useSearch(commitSearch, query, (q) =>
+  const inLog = useSearch(commitSearch, query, (q) =>
     searching ? { cwd, query: q, range, changes: false } : null,
   );
   // The diffs, slower, asked apart so the rest shows first.
@@ -132,9 +138,9 @@ export function HistoryList({
   const matched = useMemo(
     () =>
       searching
-        ? historySearchRows({ query: typed, commits, pr, found: [found, inChanges] })
+        ? historySearch({ query: typed, commits, pr, log: inLog, changes: inChanges })
         : null,
-    [searching, typed, commits, pr, found, inChanges],
+    [searching, typed, commits, pr, inLog, inChanges],
   );
   const listed: readonly (CommitSummary | MatchedCommit)[] = matched?.commits ?? commits;
   const rows = useMemo(
@@ -166,14 +172,8 @@ export function HistoryList({
           value={query}
           onChange={onQuery}
           placeholder="Search commits"
-          count={
-            !matched
-              ? undefined
-              : inChanges.busy
-                ? 'Searching changes…'
-                : plural(matched.commits.length, 'commit')
-          }
-          busy={found.busy || inChanges.busy}
+          count={matched ? describeHistorySearch(matched.outcome) : undefined}
+          busy={inLog.busy || inChanges.busy}
         />
       )}
       <div ref={listRef} className="contents">
@@ -255,15 +255,7 @@ export function HistoryList({
             }}
           />
         )}
-        {searching && (
-          <SearchNote
-            failed={searchFailure(found, 'commits') ?? searchFailure(inChanges, 'changes')}
-            empty={rows.length === 0 && 'No commits match'}
-          />
-        )}
-        {searching && inChanges.data?.stopped && (
-          <p className="type-caption px-3 py-2">Search of changes stopped: too slow</p>
-        )}
+        {matched && <SearchNote {...historySearchNote(matched.outcome, rows.length > 0)} />}
       </div>
       {loading && commits.length === 0 && <EmptyState title="Loading…" />}
       {!loading && commits.length === 0 && (

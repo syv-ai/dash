@@ -188,6 +188,26 @@ describe('service.checkForUpdates', () => {
     });
     expect(lastStatus()).toMatchObject({ state: 'idle', lastError: 'offline' });
   });
+
+  it('says a failed request by its first line, and logs all of it once, emitted or only rejected', async () => {
+    const message =
+      '404 Not Found\n"method: GET url: https://x/latest-mac.yml"\nHeaders: {\n  "a": "b"\n}';
+    const logged = () =>
+      fs.readFileSync(path.join(userData, 'logs', 'updater.log'), 'utf-8').split(message).length -
+      1;
+    service.initialize();
+    updater.checkForUpdates.mockRejectedValueOnce(new Error(message));
+    await expect(service.checkForUpdates()).rejects.toThrow(/^404 Not Found$/);
+    expect(lastStatus().lastError).toBe('404 Not Found');
+    expect(logged()).toBe(1);
+    updater.checkForUpdates.mockImplementationOnce(() => {
+      const failure = new Error(message);
+      updater.emit('error', failure);
+      return Promise.reject(failure);
+    });
+    await expect(service.checkForUpdates()).rejects.toThrow(/^404 Not Found$/);
+    expect(logged()).toBe(2);
+  });
 });
 
 describe('service.quitAndInstall', () => {

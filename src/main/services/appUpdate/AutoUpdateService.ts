@@ -103,6 +103,7 @@ export class AutoUpdateService {
   private status: AutoUpdateStatus = initialStatus(false);
   private stopWakes: (() => void) | null = null;
   private telemetry: UpdateTelemetry | null = null;
+  private loggedError: unknown = null;
 
   constructor(deps: AutoUpdateServiceDeps = {}) {
     this.updaterOf = deps.updater ?? (() => autoUpdater);
@@ -197,7 +198,6 @@ export class AutoUpdateService {
     });
 
     updater.on('error', (err: Error) => {
-      this.log('error', `during ${this.status.state}: ${err?.message || String(err)}`);
       this.fail(err);
     });
 
@@ -268,9 +268,22 @@ export class AutoUpdateService {
     this.publish();
   }
 
-  /** An update failure: reported (docs/telemetry.md) in the state it happened in, then folded in. */
+  /**
+   * An update failure: logged whole and reported (docs/telemetry.md) in the
+   * state it happened in, then folded in by its first line, which is
+   * returned: electron-updater's message for a failed request goes on with
+   * every response header, and sometimes a stack.
+   */
   private fail(err: unknown): string {
-    const message = err instanceof Error ? err.message : String(err);
+    const full = (err instanceof Error && err.message) || String(err);
+    // Most failures are both emitted and rejected with: one entry each.
+    if (err !== this.loggedError) this.log('error', `during ${this.status.state}: ${full}`);
+    this.loggedError = err;
+    const message =
+      full
+        .split('\n')
+        .find((line) => line.trim())
+        ?.trim() ?? full;
     this.send(this.telemetry?.failed(this.status.state, err, this.status.availableVersion));
     this.apply({ type: 'error', message });
     return message;
