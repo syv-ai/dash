@@ -44,6 +44,7 @@ import { useSettings } from '@renderer/state/settings';
 import { createLeftWidth, leftOpenPx } from './leftWidth';
 import { createPlannedMotion, type MotionPlan, type MotionState } from './plannedMotion';
 import { MAIN_MIN_PX } from './shellFit';
+import { INSPECTOR_MAX_PCT, INSPECTOR_MIN_PCT, INSPECTOR_NARROW_MAX_PCT } from './shellModel';
 import { createShellFitter } from './shellFitter';
 
 /*
@@ -57,12 +58,8 @@ import { createShellFitter } from './shellFitter';
  * expanded follows the active task's editor, which `layoutModule` watches.
  */
 
-/** The task sidebar's least share (%), and the widest it opens at narrow. */
-export const INSPECTOR_MIN_PCT = 14;
-const INSPECTOR_NARROW_MAX_PCT = 40;
-/** The task sidebar's widest (expanded): wide enough that the centre can go
- *  down to its own floor, MAIN_MIN_PX, beside a review. */
-export const INSPECTOR_MAX_PCT = 85;
+export { INSPECTOR_MAX_PCT, INSPECTOR_MIN_PCT };
+
 /** The shell's two resize handles and rounding, in px: what an expanding
  *  task sidebar leaves beside the centre's MAIN_MIN_PX. */
 const SHELL_SLACK_PX = 8;

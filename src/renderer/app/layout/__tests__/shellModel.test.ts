@@ -1,0 +1,320 @@
+import { describe, expect, it } from 'vitest';
+import { RAIL_PX } from '@renderer/ui/components';
+import { SIDEBAR_GUTTER_PX, viewRowMinPx } from '@renderer/features/inspector';
+import { LEFT_SIDEBAR_DEFAULT_PCT, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
+import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from '../shellFit';
+import {
+  dragged,
+  expanded,
+  inspectorToggled,
+  leftToggled,
+  narrowed,
+  reset,
+  type ShellAsked,
+  type ShellState,
+  shownListPct,
+  shownNarrow,
+  shownShell,
+  situated,
+  switched,
+} from '../shellModel';
+
+const WIDE = 1278;
+const INSPECTOR_MIN = viewRowMinPx(180);
+const pctOf = (px: number) => (px / WIDE) * 100;
+
+const shell = (asked: Partial<ShellAsked> = {}, rest: Partial<ShellState> = {}): ShellState => ({
+  asked: {
+    leftOpen: true,
+    leftPct: pctOf(300),
+    inspectorOpen: true,
+    narrowPct: 26,
+    expandedPct: null,
+    ...asked,
+  },
+  groupPx: WIDE,
+  leftMinPx: LEFT_SIDEBAR_MIN_PX,
+  inspectorMinPx: INSPECTOR_MIN,
+  editorPx: WIDE * 0.24 - 8,
+  task: true,
+  expanded: false,
+  lent: false,
+  yields: 'left',
+  ...rest,
+});
+
+type Act = (s: ShellState) => ShellState;
+const run = (s: ShellState, ...acts: Act[]) => acts.reduce((now, act) => act(now), s);
+const windowTo =
+  (groupPx: number): Act =>
+  (s) =>
+    situated(s, { groupPx });
+/** The window's edge dragged there a step at a time. */
+const dragWindowTo =
+  (to: number): Act =>
+  (s) => {
+    let now = s;
+    const step = to < s.groupPx ? -25 : 25;
+    while (Math.abs(to - now.groupPx) > 25) now = windowTo(now.groupPx + step)(now);
+    return windowTo(to)(now);
+  };
+const drag =
+  (side: 'left' | 'inspector', px: number): Act =>
+  (s) =>
+    dragged(s, side, px);
+const narrow: Act = (s) => narrowed(s);
+const toProject: Act = (s) => switched(s, { task: false, expanded: false });
+const toNarrowTask: Act = (s) => switched(s, { task: true, expanded: false });
+const toExpandedTask: Act = (s) => switched(s, { task: true, expanded: true });
+const rails = (s: ShellState) => {
+  const { leftRailed, inspectorRailed } = shownShell(s);
+  return [leftRailed, inspectorRailed];
+};
+
+const LEFT_RAILED = RAIL_PX + MAIN_MIN_PX + INSPECTOR_MIN;
+const BOTH_OPEN = Math.max(
+  LEFT_SIDEBAR_MIN_PX + MAIN_MIN_PX + INSPECTOR_MIN,
+  Math.ceil(LEFT_SIDEBAR_MIN_PX / (LEFT_SIDEBAR_MAX_PCT / 100)),
+);
+
+describe('a window narrowed', () => {
+  it('puts the app sidebar on its rail first, then the task sidebar, and gives both back widening', () => {
+    const at = (px: number) => rails(windowTo(px)(shell()));
+    expect(at(BOTH_OPEN)).toEqual([false, false]);
+    expect(at(BOTH_OPEN - 1)).toEqual([true, false]);
+    expect(at(LEFT_RAILED)).toEqual([true, false]);
+    expect(at(LEFT_RAILED - 1)).toEqual([true, true]);
+  });
+
+  it('keeps every column at its least or wider, at any width with room for the rails', () => {
+    const states = [
+      shell(),
+      run(shell(), expanded),
+      run(shell(), expanded, leftToggled),
+      run(shell(), drag('inspector', 640)),
+      toProject(shell()),
+    ];
+    for (const s of states) {
+      for (let px = MAIN_MIN_PX + 2 * RAIL_PX; px <= 2000; px += 7) {
+        const shown = shownShell(windowTo(px)(s));
+        expect(shown.main).toBeGreaterThanOrEqual(MAIN_MIN_PX - 0.001);
+        expect(shown.left).toBeGreaterThanOrEqual(shown.leftRailed ? RAIL_PX : LEFT_SIDEBAR_MIN_PX);
+        if (shown.inspector !== null && !shown.inspectorRailed) {
+          expect(shown.inspector).toBeGreaterThanOrEqual(INSPECTOR_MIN);
+        }
+        expect(shown.left + shown.main + (shown.inspector ?? 0)).toBeCloseTo(px, 5);
+      }
+    }
+  });
+
+  const cases: [string, Act[]][] = [
+    ['as it was', []],
+    ['with both sidebars dragged', [drag('left', 340), drag('inspector', 450)]],
+    ['with a wide task sidebar', [drag('left', 300), drag('inspector', WIDE - 600)]],
+    ['expanded', [expanded]],
+    ['expanded and dragged', [expanded, drag('inspector', 600)]],
+    ['expanded, the app sidebar opened beside it', [expanded, leftToggled]],
+    ['expanded, dragged shut and shown again', [expanded, drag('inspector', 0), inspectorToggled]],
+    ['opened, dragged and closed again', [drag('inspector', 450), expanded, narrow]],
+    ['on the project page', [toProject]],
+  ];
+  it.each(cases)('and widened gives back the shell %s', (_, acts) => {
+    const before = run(shell(), ...acts);
+    for (const to of [1000, 950, LEFT_RAILED + 10, 500]) {
+      const after = run(before, dragWindowTo(to), dragWindowTo(WIDE));
+      expect(shownShell(after)).toEqual(shownShell(before));
+      expect(after.asked).toEqual(before.asked);
+    }
+  });
+
+  // Whatever the person does that names no width leaves the widths they gave.
+  const trips: [string, Act[]][] = [
+    ['the task sidebar hidden and shown', [inspectorToggled, inspectorToggled]],
+    ['the app sidebar hidden and shown', [leftToggled, leftToggled]],
+    ['a file opened and closed', [expanded, narrow]],
+    ['the task left and opened again', [toProject, toNarrowTask]],
+    ['another, expanded task opened and left', [toExpandedTask, toNarrowTask]],
+  ];
+  it.each(trips.flatMap(([name, acts]) => [600, 950, 1000].map((px) => [name, px, acts] as const)))(
+    '%s at %i px changes no width once it widens',
+    (_, px, acts) => {
+      const before = run(shell(), drag('inspector', 450));
+      const after = run(before, dragWindowTo(px), ...acts, dragWindowTo(WIDE));
+      expect(shownShell(after)).toEqual(shownShell(before));
+    },
+  );
+
+  it.each([600, 900, 950, 1000])(
+    'a file opened at %i px is as wide once the window widens as one opened there',
+    (px) => {
+      const there = run(shell(), dragWindowTo(px), expanded, dragWindowTo(WIDE));
+      expect(shownShell(there)).toEqual(shownShell(expanded(shell())));
+    },
+  );
+
+  it('an expanded task opened from the project page there comes off its rail as it widens', () => {
+    const s = run(shell(), toProject, dragWindowTo(500), toExpandedTask);
+    expect(rails(s)).toEqual([true, true]);
+    expect(rails(windowTo(WIDE)(s))).toEqual([false, false]);
+  });
+
+  it('a task opened after another was expanded comes back narrow, at the narrow width', () => {
+    const s = run(
+      shell(),
+      expanded,
+      dragWindowTo(500),
+      toProject,
+      toNarrowTask,
+      dragWindowTo(WIDE),
+    );
+    expect(shownShell(s).inspector).toBeCloseTo(0.26 * WIDE, 5);
+  });
+
+  it('gives back nothing the person put on its rail', () => {
+    const s = run(shell(), leftToggled, inspectorToggled, dragWindowTo(500), dragWindowTo(WIDE));
+    expect(rails(s)).toEqual([true, true]);
+  });
+
+  it("with no width kept, the app sidebar is at the wide window's default once it widens", () => {
+    const s = run(shell({ leftPct: null, leftOpen: false }), dragWindowTo(1000), leftToggled);
+    const wide = windowTo(WIDE)(s);
+    expect(wide.asked.leftPct).toBeNull();
+    expect(shownShell(wide).left).toBeCloseTo(
+      Math.max(LEFT_SIDEBAR_MIN_PX, (LEFT_SIDEBAR_DEFAULT_PCT / 100) * WIDE),
+      5,
+    );
+  });
+
+  it('with room for one sidebar, the app sidebar opened takes the place of the other, until both fit', () => {
+    const s = run(shell(), windowTo(BOTH_OPEN - 1), leftToggled);
+    const roomForLeft = Math.ceil(LEFT_SIDEBAR_MIN_PX / (LEFT_SIDEBAR_MAX_PCT / 100));
+    if (BOTH_OPEN - 1 >= roomForLeft) expect(rails(s)).toEqual([false, true]);
+    const wide = windowTo(WIDE)(s);
+    expect(rails(wide)).toEqual([false, false]);
+    expect(rails(windowTo(BOTH_OPEN - 1)(wide))).toEqual([true, false]);
+  });
+});
+
+describe('narrow and expanded', () => {
+  it("expanding lends the app sidebar's room, the centre keeping its width; narrowing gives it back", () => {
+    const before = shell();
+    const wide = expanded(before);
+    expect(rails(wide)).toEqual([true, false]);
+    expect(shownShell(leftToggled(wide)).main).toBeCloseTo(shownShell(wide).main, 5);
+    expect(shownShell(narrowed(wide))).toEqual(shownShell(before));
+  });
+
+  it('the list is as wide as the narrow column', () => {
+    const wide = expanded(shell());
+    const split = shownShell(wide).inspector! - SIDEBAR_GUTTER_PX;
+    expect((shownListPct(wide) / 100) * split).toBeCloseTo(0.26 * WIDE, 5);
+  });
+
+  it('the expanded width is kept, less the room lent, through any number of closes', () => {
+    const wide = run(shell(), expanded, drag('inspector', 800));
+    expect(shownShell(run(wide, narrow, expanded, narrow, expanded)).inspector).toBeCloseTo(800, 5);
+    expect(shownShell(leftToggled(wide)).inspector).toBeCloseTo(800 - (300 - RAIL_PX), 5);
+  });
+
+  it('a list the person dragged is the narrow width after', () => {
+    const s = narrowed(expanded(shell()), { listPx: 0.3 * WIDE });
+    expect(shownShell(s).inspector).toBeCloseTo(0.3 * WIDE, 5);
+  });
+
+  it('expanding makes room for the list where the kept width has none', () => {
+    const s = run(shell(), leftToggled, expanded, drag('inspector', 400));
+    expect(shownShell(s).inspector).toBeCloseTo(400, 5);
+    expect(shownShell(run(s, narrow, expanded)).inspector).toBeCloseTo(2 * 0.26 * WIDE + 8, 5);
+  });
+
+  it('closing beside a folded column leaves the sidebar on its rail; showing opens it narrow', () => {
+    const s = narrowed(expanded(shell()), { listFolded: true });
+    expect(rails(s)).toEqual([false, true]);
+    expect(shownShell(inspectorToggled(s))).toEqual(shownShell(shell()));
+  });
+
+  it("the rail's click shows it narrow, the app sidebar back", () => {
+    const s = run(shell(), expanded, drag('inspector', 0), shownNarrow);
+    expect(shownShell(s)).toEqual(shownShell(shell()));
+  });
+
+  it('an app sidebar the person toggled while expanded stays as they left it', () => {
+    expect(rails(run(shell(), expanded, leftToggled, leftToggled, narrow))[0]).toBe(true);
+    expect(rails(run(shell(), expanded, leftToggled, narrow))[0]).toBe(false);
+  });
+
+  it('⌘B twice beside an editor gives the editor its width back', () => {
+    const s = run(shell(), expanded, leftToggled);
+    expect(shownShell(run(s, leftToggled, leftToggled)).inspector).toBeCloseTo(
+      shownShell(s).inspector!,
+      5,
+    );
+  });
+});
+
+describe('another task or none', () => {
+  it('leaves the app sidebar as it was, lent or not', () => {
+    const wide = expanded(shell());
+    for (const to of [toProject, toNarrowTask, toExpandedTask]) {
+      expect(rails(to(wide))[0]).toBe(true);
+      expect(shownShell(to(shell())).left).toBeCloseTo(300, 5);
+    }
+    expect(shownShell(run(wide, toProject, toExpandedTask))).toEqual(shownShell(wide));
+    expect(rails(run(wide, toNarrowTask, expanded, narrow))[0]).toBe(false);
+  });
+
+  it('⌘B just before a switch to an expanded task is kept, and ends the loan', () => {
+    const s = run(shell(), expanded, leftToggled, toExpandedTask);
+    expect(rails(s)[0]).toBe(false);
+    expect(rails(narrowed(s))[0]).toBe(false);
+  });
+
+  it('an app sidebar opened on the project page stays open, the editor taking the room it leaves', () => {
+    const s = run(shell(), expanded, toProject, leftToggled, toExpandedTask);
+    expect(shownShell(s).left).toBeCloseTo(300, 5);
+    expect(shownShell(s).inspector).toBeCloseTo(2 * 0.26 * WIDE + 8, 5);
+  });
+
+  it('an app sidebar opened where the centre has no room takes it from the task sidebar', () => {
+    const s = run(shell(), leftToggled, drag('inspector', WIDE), leftToggled);
+    expect(shownShell(s)).toMatchObject({ left: 300, main: MAIN_MIN_PX });
+  });
+});
+
+describe('a handle', () => {
+  it('dragged under halfway to its rail shuts the sidebar, which opens again at its width', () => {
+    for (const side of ['left', 'inspector'] as const) {
+      const before = shell();
+      const least = side === 'left' ? LEFT_SIDEBAR_MIN_PX : INSPECTOR_MIN;
+      const shut = dragged(before, side, (RAIL_PX + least) / 2 - 1);
+      expect(shownShell(shut)[side]).toBe(RAIL_PX);
+      const toggle = side === 'left' ? leftToggled : inspectorToggled;
+      expect(shownShell(toggle(shut))).toEqual(shownShell(before));
+      expect(shownShell(dragged(before, side, (RAIL_PX + least) / 2 + 1))[side]).toBe(least);
+    }
+  });
+
+  it('pressed and let go in a window that clamps its sidebar changes nothing', () => {
+    const s = windowTo(1000)(shell());
+    expect(dragged(s, 'left', shownShell(s).left)).toBe(s);
+  });
+
+  it("leaves the other sidebar's asked width alone", () => {
+    const s = shell();
+    expect(dragged(s, 'inspector', WIDE).asked.leftPct).toBe(s.asked.leftPct);
+    expect(dragged(s, 'left', 340).asked.narrowPct).toBe(s.asked.narrowPct);
+  });
+
+  it('draws a lent app sidebar out of its rail, ending the loan', () => {
+    const s = run(shell(), expanded, drag('left', 280));
+    expect(shownShell(s).left).toBeCloseTo(280, 5);
+    expect(rails(narrowed(s))[0]).toBe(false);
+  });
+
+  it('double-clicked puts its sidebar at the default', () => {
+    const s = run(shell(), drag('left', 340), drag('inspector', 450));
+    const both = reset(reset(s, 'left'), 'inspector');
+    expect(both.asked).toMatchObject({ leftPct: null, narrowPct: null });
+    expect(shownShell(both).inspector).toBeCloseTo(0.26 * WIDE, 5);
+  });
+});
