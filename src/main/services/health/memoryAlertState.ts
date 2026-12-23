@@ -1,4 +1,9 @@
-import { healthLevel, type HealthReading, type MemoryPressure } from '@shared/systemHealth';
+import {
+  healthLevel,
+  REARM_RATIO,
+  type HealthReading,
+  type MemoryPressure,
+} from '@shared/systemHealth';
 
 /**
  * When to warn about memory: once on the way up, then not again until usage
@@ -7,8 +12,6 @@ import { healthLevel, type HealthReading, type MemoryPressure } from '@shared/sy
  * over. Pure; SystemHealthService feeds it one sample at a time.
  */
 
-/** Usage must fall under this share of the threshold to re-arm. */
-export const REARM_RATIO = 0.9;
 /** A warning repeats after this long over the line, re-armed or not. */
 export const COOLDOWN_MS = 2 * 60 * 60_000;
 

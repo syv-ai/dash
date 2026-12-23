@@ -20,3 +20,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Git:** A failed git action says why in git's own words, without the command line. Nothing to do.
 - **Tasks:** A task keeps waiting while a subagent's permission prompt is up after you deny Claude's own. Nothing to do.
 - **Tasks:** Esc at a subagent's permission prompt no longer marks Claude's own turn as interrupted. Nothing to do.
+- **dashctl:** `dashctl system get` reads memory, load and each task's heaviest processes; `system watch` reports changes. Nothing to do.

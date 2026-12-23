@@ -107,6 +107,13 @@ describe('syncTaskSkills', () => {
 });
 
 describe('dashSkill', () => {
+  it('names the commands that read and watch the machine, to either agent', () => {
+    for (const scope of ['task', 'orchestrator'] as const) {
+      expect(dashSkill(null, scope)).toContain('`dashctl system get`');
+      expect(dashSkill(null, scope)).toContain('`dashctl system watch`');
+    }
+  });
+
   it("tells a task it sees its own project's tasks, and the orchestrator every project", () => {
     const task = dashSkill(null, 'task');
     const orchestrator = dashSkill(null, 'orchestrator');

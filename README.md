@@ -39,7 +39,7 @@ dashctl tasks output <task-id> --lines 80
 dashctl review drafts-create --help       # one command's flags
 ```
 
-Dash writes it to `control/bin/dashctl` in its data folder each time it starts. It is a small `sh` + `curl` script that hands its words to Dash, which owns the commands, so an older copy still runs the newest Dash's (all but `tasks watch`, which streams: an older copy gets a refusal). `--project` takes a project's name, id or path (relative to where you run it): the project's folder, one inside it, or a git worktree of it. `dashctl version` prints Dash's version and whether it is a packaged build, as `{"version":"0.22.0","packaged":true}` (`false` for a dev run). A comment body comes on stdin; any input that can come on stdin does when given as `-`, like `--prompt -` above. Results are JSON on stdout (`tasks watch`: one JSON line per change, as it happens); a usage error (bare `dashctl` too) exits 2 and a refusal exits 1, both on stderr. An answer cut off exits 1; so does a stream that ends on an `{"error":…}` line or because Dash quit. A stopped `tasks watch` exits 128 + the signal (143 for SIGTERM).
+Dash writes it to `control/bin/dashctl` in its data folder each time it starts. It is a small `sh` + `curl` script that hands its words to Dash, which owns the commands, so an older copy still runs the newest Dash's (all but `tasks watch` and `system watch`, which stream: an older copy gets a refusal). `--project` takes a project's name, id or path (relative to where you run it): the project's folder, one inside it, or a git worktree of it. `dashctl version` prints Dash's version and whether it is a packaged build, as `{"version":"0.22.0","packaged":true}` (`false` for a dev run). A comment body comes on stdin; any input that can come on stdin does when given as `-`, like `--prompt -` above. Results are JSON on stdout (`tasks watch` and `system watch`: one JSON line per change, as it happens); a usage error (bare `dashctl` too) exits 2 and a refusal exits 1, both on stderr. An answer cut off exits 1; so does a stream that ends on an `{"error":…}` line or because Dash quit. A stopped watch exits 128 + the signal (143 for SIGTERM).
 
 ### Agents inside a task
 
@@ -88,6 +88,8 @@ The orchestrator sees every project that isn't archived. Turning the switch off 
 | `tasks restart <task-id>`    | Restart a task's session in the same conversation (never the caller's own task)         |                     |
 | `tasks configure <task-id>`  | Change a task's effort, folders, extra arguments or env vars, as Task settings does     |                     |
 | `show <path>`                | Open a file in the task's editor, Markdown and HTML rendered (`--lines` to point)       | yes                 |
+| `system get`                 | The machine's memory, pressure and load, and each task's heaviest processes             | yes                 |
+| `system watch`               | Print a JSON line per memory warning change until stopped; run it in the background     | yes                 |
 | `services list`              | A task's services from `.dash/ports.json`, with ports and whether they're up            | yes                 |
 | `services start <label>`     | Start a service's run command in a Dash terminal tab                                    |                     |
 | `services stop <label>`      | Stop a service                                                                          |                     |

@@ -1,26 +1,40 @@
-/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,args=]` listing;
+/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,etime=,args=]` listing;
  *  pure, so SystemHealthService's sampling stays a thin shell. */
+import { maskCommandSecrets } from '@shared/maskCredentials';
+import type { TaskProcess } from '@shared/systemHealth';
 
 export interface ProcRow {
   pid: number;
   ppid: number;
   /** Resident set size in KiB, as `ps` prints it. */
   rssKb: number;
-  /** The command line, when the listing asked for `args=` (the dev memory log). */
+  /** How long it has run, when the listing asked for `etime=`. */
+  elapsedSec?: number;
+  /** The command line, when the listing asked for `args=`. */
   command?: string;
 }
 
-/** Parse `ps -A -o pid=,ppid=,rss=[,args=]` output. Lines that don't start
- *  with three whole numbers are skipped; the rest of a line is its command. */
+/** `ps`'s `etime`, `[[dd-]hh:]mm:ss`, in seconds. (Only Linux has `etimes`.) */
+function parseElapsed(etime: string): number | undefined {
+  const m = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(etime);
+  if (!m) return undefined;
+  const [days, hours, minutes, seconds] = m.slice(1).map((part) => Number(part ?? 0));
+  return ((days! * 24 + hours!) * 60 + minutes!) * 60 + seconds!;
+}
+
+/** Parse `ps -A -o pid=,ppid=,rss=[,etime=,args=]` output. Lines that don't start
+ *  with three whole numbers are skipped; what follows `etime` is the command. */
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
-    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S.*))?$/.exec(line.trim());
+    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+)(?:\s+(\S.*))?)?$/.exec(line.trim());
     if (!m) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;
     const row: ProcRow = { pid, ppid: Number(m[2]), rssKb: Number(m[3]) };
-    if (m[4]) row.command = m[4];
+    const elapsedSec = m[4] ? parseElapsed(m[4]) : undefined;
+    if (elapsedSec !== undefined) row.elapsedSec = elapsedSec;
+    if (m[5]) row.command = m[5];
     rows.push(row);
   }
   return rows;
@@ -72,7 +86,13 @@ function childIndex(rows: readonly ProcRow[]): Map<number, number[]> {
 /** Every pid in the subtrees of `rootPids`, the roots included: the processes
  *  worth measuring, so the footprint read never walks the whole system. */
 export function subtreePids(rows: readonly ProcRow[], rootPids: Iterable<number>): Set<number> {
-  const children = childIndex(rows);
+  return descend(childIndex(rows), rootPids);
+}
+
+function descend(
+  children: ReadonlyMap<number, readonly number[]>,
+  rootPids: Iterable<number>,
+): Set<number> {
   const out = new Set<number>();
   const stack = [...rootPids];
   while (stack.length > 0) {
@@ -130,4 +150,90 @@ export function footprintOrRss(
   const out = rssBytes(rows);
   for (const [pid, bytes] of footprints) out.set(pid, bytes);
   return out;
+}
+
+const SHELLS = new Set([
+  'sh',
+  'bash',
+  'zsh',
+  'fish',
+  'dash',
+  'ksh',
+  'tcsh',
+  'csh',
+  'nu',
+  'pwsh',
+  'powershell',
+  'cmd',
+]);
+
+/** Whether a command line runs a shell, by its program's name. */
+export function isShellCommand(command: string): boolean {
+  const program = command.trim().split(/\s+/)[0] ?? '';
+  const name = (program.split(/[/\\]/).pop() ?? '')
+    .replace(/^-/, '') // a login shell's argv[0]
+    .replace(/\.exe$/i, '')
+    .toLowerCase();
+  return SHELLS.has(name);
+}
+
+const COMMAND_MAX_CHARS = 200;
+/** As much of a command line as is looked through for secrets: one can be a megabyte. */
+const COMMAND_SCAN_CHARS = 4_096;
+
+/** A command line to show: its secrets masked, then cut. */
+function shownCommand(command: string): string {
+  // The word at the scan's end goes too: half a secret isn't recognised as one.
+  const scanned =
+    command.length > COMMAND_SCAN_CHARS
+      ? command.slice(0, command.lastIndexOf(' ', COMMAND_SCAN_CHARS) + 1).trimEnd()
+      : command;
+  return maskCommandSecrets(scanned).slice(0, COMMAND_MAX_CHARS);
+}
+
+/**
+ * What a session has started, heaviest first, at most `limit`: one entry per
+ * direct child of `sessionPid`, with everything under it. Each is named after
+ * the first program below its shells, down the heaviest branch: a Bash call's
+ * direct child is a shell whose command line is Claude Code's setup, and what
+ * it runs is below that. Only a shell with nothing under it gives its own name.
+ */
+export function taskProcesses(
+  rows: readonly ProcRow[],
+  sessionPid: number,
+  bytesByPid: ReadonlyMap<number, number>,
+  limit: number,
+): TaskProcess[] {
+  const children = childIndex(rows);
+  const byPid = new Map(rows.map((r) => [r.pid, r]));
+
+  const bytesOf = (tree: Iterable<number>): number => {
+    let bytes = 0;
+    for (const pid of tree) bytes += bytesByPid.get(pid) ?? 0;
+    return bytes;
+  };
+  const commandOf = (childPid: number): string => {
+    let pid = childPid;
+    for (;;) {
+      const command = byPid.get(pid)?.command ?? '';
+      const below = children.get(pid) ?? [];
+      if (below.length === 0 || !isShellCommand(command)) return shownCommand(command);
+      const weighed = below.map((p) => ({ pid: p, bytes: bytesOf(descend(children, [p])) }));
+      pid = weighed.reduce((a, b) => (b.bytes > a.bytes ? b : a)).pid;
+    }
+  };
+
+  return (children.get(sessionPid) ?? [])
+    .map((pid) => {
+      const tree = descend(children, [pid]);
+      return {
+        pid,
+        command: commandOf(pid),
+        ageSec: byPid.get(pid)?.elapsedSec ?? 0,
+        memoryBytes: bytesOf(tree),
+        processCount: tree.size,
+      };
+    })
+    .sort((a, b) => b.memoryBytes - a.memoryBytes)
+    .slice(0, limit);
 }

@@ -164,6 +164,27 @@ describe('SupervisorService verbs', () => {
 });
 
 describe('SupervisorService.refresh', () => {
+  it('has listed once a listing answers, and keeps its rows when a later one is no listing', async () => {
+    vi.resetModules();
+    const { supervisorService: fresh } = await import('../SupervisorService');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    responses = [{ stdout: 'Update available!' }];
+    await fresh.refresh('test');
+    expect(fresh.hasListed()).toBe(false);
+
+    responses = [listing([{ id: 'a', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
+    await fresh.refresh('test');
+    expect(fresh.hasListed()).toBe(true);
+    taskRows.push({ id: 't', jobId: 'a', shelved: false });
+    activity.applySupervisor.mockClear();
+    responses = [{ stdout: 'Update available!' }];
+    await fresh.refresh('test');
+    expect(fresh.getSessions().map((r) => r.id)).toEqual(['a']);
+    // Nor is the task told its session is gone.
+    expect(activity.applySupervisor).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('tells listeners only when the rows changed', async () => {
     const heard: unknown[] = [];
     const onSessions = (rows: unknown) => heard.push(rows);

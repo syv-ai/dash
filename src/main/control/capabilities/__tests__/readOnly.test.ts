@@ -6,6 +6,7 @@ import { registerTaskCapabilities } from '../tasks';
 import { registerServiceCapabilities } from '../services';
 import { registerReviewCapabilities } from '../review';
 import { registerShowCapabilities } from '../show';
+import { registerSystemCapabilities } from '../system';
 
 describe('read-only capabilities', () => {
   it('are exactly the ones with no side effects', () => {
@@ -15,6 +16,7 @@ describe('read-only capabilities', () => {
     registerServiceCapabilities(registry, {} as never);
     registerReviewCapabilities(registry, {} as never);
     registerShowCapabilities(registry, {} as never);
+    registerSystemCapabilities(registry, {} as never);
     expect(registry.readOnlyNames().sort()).toEqual([
       'projects.list',
       'review.drafts_get',
@@ -25,6 +27,8 @@ describe('read-only capabilities', () => {
       'services.list',
       'services.output',
       'show',
+      'system.get',
+      'system.watch',
       'tasks.get',
       'tasks.list',
       'tasks.output',

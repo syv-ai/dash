@@ -12,6 +12,7 @@ import { registerTaskCapabilities } from './capabilities/tasks';
 import { registerServiceCapabilities } from './capabilities/services';
 import { registerReviewCapabilities } from './capabilities/review';
 import { registerShowCapabilities } from './capabilities/show';
+import { registerSystemCapabilities } from './capabilities/system';
 import {
   cliDeps,
   projectDeps,
@@ -19,6 +20,7 @@ import {
   reviewDeps,
   serviceDeps,
   showDeps,
+  systemDeps,
   taskDeps,
 } from './capabilities/appDeps';
 import type { ControlInfo } from '@shared/control';
@@ -76,6 +78,7 @@ function registerCapabilities(): void {
   registerServiceCapabilities(registry, serviceDeps());
   registerReviewCapabilities(registry, reviewDeps());
   registerShowCapabilities(registry, showDeps());
+  registerSystemCapabilities(registry, systemDeps());
   setReadOnlyCapabilities(registry.readOnlyNames());
 }
 

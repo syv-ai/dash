@@ -1,3 +1,4 @@
+import { maskCredentials } from '@shared/maskCredentials';
 import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
 import { trim } from '@shared/trimChars';
@@ -39,23 +40,6 @@ const ADO_EXPIRED_KEY_PAGE: FixPage = 'https://aka.ms/ado-ssh-public-key-expired
  *  message of a run whose git printed none. */
 const BOILERPLATE =
   /^(Command failed: |git [\w-]+ failed \(exit \d+\)$|hint: |Please make sure you have the correct access rights|and the repository exists|(fatal: )?Could not read from remote repository)/i;
-
-/** A query parameter that may carry a secret: a token, a signature, a key. */
-const SECRET_PARAM =
-  /([?&][\w.-]*(?:token|sig|signature|secret|password|passwd|key|auth|credential)[\w.-]*=)[^&\s'"#]*/gi;
-
-/**
- * `text` with the credentials of every URL in it masked: a URL's user info up
- * to the last `@` before its host (an unencoded `@` in a password included),
- * an scp-style `user@host:` the same way, and a token-like query parameter's
- * value.
- */
-export function maskCredentials(text: string): string {
-  return text
-    .replace(/(?<!\w)(\w+:\/\/)[^\s/]*@/g, '$1***@')
-    .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:')
-    .replace(SECRET_PARAM, '$1***');
-}
 
 interface RemoteParts {
   host: string;

@@ -8,6 +8,10 @@
 /** The OS's own verdict on memory (macOS `kern.memorystatus_vm_pressure_level`). */
 export type MemoryPressure = 'normal' | 'warn' | 'critical';
 
+/** What a byte count means: macOS physical footprint (Activity Monitor's Memory,
+ *  compressed pages included), Linux RSS, Windows' working set. */
+export type MemoryMetric = 'footprint' | 'rss' | 'working_set';
+
 /**
  * The default threshold for the memory measure each platform uses. macOS
  * measures physical footprint (Activity Monitor's Memory), which runs ~0.65
@@ -31,6 +35,10 @@ export function clampMemoryWarningGb(gb: number, isMac: boolean): number {
 }
 
 export const BYTES_PER_GB = 1024 ** 3;
+
+/** Usage that crossed a line has come back only under this share of it, so a
+ *  figure wavering around the line counts as one crossing. */
+export const REARM_RATIO = 0.9;
 
 /** The renderer's settings, pushed to main whenever they change. Main samples
  *  while either is on. */
@@ -158,6 +166,46 @@ export interface SystemHealthSnapshot extends HealthReading {
   machine: MachineMemory | null;
   /** When it was taken (ms). */
   sampledAt: number;
+}
+
+/** One thing a task's session started: a direct child of the session's process,
+ *  with everything under it. */
+export interface TaskProcess {
+  /** The direct child's pid. */
+  pid: number;
+  /** The command line of the first program below its shells, down the heaviest branch:
+   *  secrets masked, cut to 200 characters. */
+  command: string;
+  /** How long the direct child has run. */
+  ageSec: number;
+  /** The whole subtree's memory. */
+  memoryBytes: number;
+  processCount: number;
+}
+
+export interface TaskUsage {
+  taskId: string;
+  name: string;
+  /** The session's whole tree: what the health popover shows for the task. */
+  memoryBytes: number;
+  /** The heaviest first, at most five. */
+  processes: TaskProcess[];
+}
+
+/** One reading of the machine and of each task's process tree (`dashctl system`). */
+export interface SystemReport {
+  sampledAt: number;
+  metric: MemoryMetric;
+  machine: MachineMemory | null;
+  pressure: MemoryPressure | null;
+  /** Dash and every session together, with the warning's threshold and verdict. */
+  dashBytes: number;
+  thresholdBytes: number;
+  level: HealthLevel;
+  /** Logical cores, and the 1, 5 and 15 minute load averages (`os.loadavg()`). */
+  cpu: { cores: number; load: [number, number, number] };
+  /** Every live task session, heaviest first. */
+  tasks: TaskUsage[];
 }
 
 /** One warning: main crossed the threshold, or the OS said memory is tight. */
