@@ -29,10 +29,10 @@ describe('maskCredentials', () => {
     ).toBe('https://h/x?authcode=***&accesskeyid=***&tokenvalue=***&sigv4=***&ref=main');
   });
 
-  it('masks a personal access token’s parameter, and no path', () => {
-    expect(maskCredentials('https://h/x?pat=abc&path=src&compat=1')).toBe(
-      'https://h/x?pat=***&path=src&compat=1',
-    );
+  it('masks a personal access token’s and a password’s parameter, and no path', () => {
+    expect(
+      maskCredentials('https://h/x?pat=abc&pass=d&pwd=e&db_pwd=f&path=src&compat=1&bypass=1'),
+    ).toBe('https://h/x?pat=***&pass=***&pwd=***&db_pwd=***&path=src&compat=1&bypass=1');
   });
 });
 
@@ -50,6 +50,17 @@ it('masks a long command in linear time', () => {
     '--token ',
     "'",
     'aA',
+    '-token ',
+    '-a-token',
+    '--passphrase ',
+    'a-key: ',
+    'a-',
+    'Cookie: a; ',
+    '-----BEGIN A',
+    '-----BEGIN A-----',
+    '-----END ',
+    '\\012a',
+    '\\012 ',
   ]) {
     expectLinear((n) => `x --a${part.repeat(n)}`, maskCommandSecrets);
   }
@@ -102,7 +113,6 @@ describe('maskCommandSecrets', () => {
     ['DB_PASS=x run', 'DB_PASS=*** run'],
     ['MYPASS2=x run', 'MYPASS2=*** run'],
     ['SIGNATUREV2=a AWS_SIGNATUREHEX=b run', 'SIGNATUREV2=*** AWS_SIGNATUREHEX=*** run'],
-    ['SSH_KEY_PASSPHRASE=x run', 'SSH_KEY_PASSPHRASE=*** run'],
     ['x --cookie abc', 'x --cookie ***'],
     ['API_KEY2=x dbPassword1=y run', 'API_KEY2=*** dbPassword1=*** run'],
     ['GH_PAT2=x MYSQL_PWD1=y run', 'GH_PAT2=*** MYSQL_PWD1=*** run'],
@@ -125,6 +135,44 @@ describe('maskCommandSecrets', () => {
     ['API_KEYS=a,b run', 'API_KEYS=*** run'],
     ['sqlcmd UID=sa;PWD=hunter2', 'sqlcmd UID=sa;PWD=***'],
     ['title OLDPWD=/a\\012TOKEN=x', 'title OLDPWD=/a\\012TOKEN=***'],
+    // macOS's `ps` prints a newline as `\012` and a tab as `\011`.
+    ['sh -c run \\012--token S3CRET', 'sh -c run \\012--token ***'],
+    [
+      'sh -c run \\012\\011--api-key x\\012\\011--port 3',
+      'sh -c run \\012\\011--api-key ***\\012\\011--port 3',
+    ],
+    [
+      'sh -c a --token x\\012--api-key y\\012TOKEN=z',
+      'sh -c a --token ***\\012--api-key ***\\012TOKEN=***',
+    ],
+    ['title TOKEN=ab\\012cd== TERM=xterm', 'title TOKEN=*** TERM=xterm'],
+    [
+      'curl -H Authorization: token ghp_1 https://h/x',
+      'curl -H Authorization: token *** https://h/x',
+    ],
+    ['curl -H Authorization: ghp_1 https://h/x', 'curl -H Authorization: *** https://h/x'],
+    ['curl -H PRIVATE-TOKEN: glpat-1 https://h/x', 'curl -H PRIVATE-TOKEN: *** https://h/x'],
+    ['curl -H X-API-Key:sk-1 https://h/x', 'curl -H X-API-Key:*** https://h/x'],
+    [`sh -c curl -H 'X-Api-Key: sk-1' https://h/x`, `sh -c curl -H 'X-Api-Key: ***' https://h/x`],
+    ['curl -H Cookie: sid=a; id=b https://h/x', 'curl -H Cookie: *** https://h/x'],
+    ['x -token abc --port 3', 'x -token *** --port 3'],
+    ['x -api-key=abc -v', 'x -api-key=*** -v'],
+    ['x --use-token -token abc', 'x --use-token -token ***'],
+    ['x --db-pwd abc --pwd hunter2', 'x --db-pwd *** --pwd ***'],
+    ['curl https://h/x?pass=a&pwd=b&ref=main', 'curl https://h/x?pass=***&pwd=***&ref=main'],
+    [
+      'x --private-key -----BEGIN RSA PRIVATE KEY-----\\012MIIE+/a==\\012-----END RSA PRIVATE KEY-----\\012 --port 3',
+      'x --private-key ***\\012 --port 3',
+    ],
+    ['x -----BEGIN PRIVATE KEY-----\\012MIIE cut off', 'x ***'],
+    ['x --passphrase correct horse battery staple --port 3', 'x --passphrase *** --port 3'],
+    ['gpg --passphrase correct horse -d a.gpg', 'gpg --passphrase *** -d a.gpg'],
+    [
+      'title SSH_KEY_PASSPHRASE=correct horse TERM=xterm',
+      'title SSH_KEY_PASSPHRASE=*** TERM=xterm',
+    ],
+    // Whether `run` is a word of it can't be told.
+    ['SSH_KEY_PASSPHRASE=x run', 'SSH_KEY_PASSPHRASE=***'],
     [`sh --init 'x --token "a b"' --port 3`, `sh --init 'x --token ***' --port 3`],
   ])('%s', (command, masked) => {
     expect(maskCommandSecrets(command)).toBe(masked);
@@ -155,6 +203,11 @@ describe('maskCommandSecrets', () => {
     'x --hotkeys on --bypass y',
     'x --pwd /path pwd=/a PWD="/a b"',
     'title TERM=xterm\\012PWD=/x',
+    'npm run auth:login',
+    'docker run -v /a/key:/b ghcr.io/o/my-auth:latest',
+    'C:\\012\\node.exe C:\\app\\key.js /port:3',
+    'x -compat y -keyboard us -no-token b',
+    'node a.js author: me',
   ])('leaves %s alone', (command) => {
     expect(maskCommandSecrets(command)).toBe(command);
   });
