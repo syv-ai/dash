@@ -168,6 +168,12 @@ interface OpenDatabase {
 /** One of a task's sessions, and where its hooks last said its transcript is. */
 export type TaskSession = Pick<typeof taskSessions.$inferSelect, 'sessionId' | 'transcriptPath'>;
 
+/** Where a task's transcripts are, and when the read behind its token total started. */
+export type TokenStatsRead = Pick<
+  typeof tasks.$inferSelect,
+  'id' | 'path' | 'previousPath' | 'tokensBackfilledAt'
+>;
+
 /**
  * The app's SQLite database: projects, tasks, their ports and sessions, and
  * the env vars a session start found unreadable, which only this run knows.
@@ -690,11 +696,13 @@ export class DatabaseService {
   }
 
   /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
-   *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it). */
+   *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it).
+   *  True when the session is new to the task (noteTaskSession): call it
+   *  through session's `setTaskSession`, which has the token total read then. */
   setTaskSession(
     id: string,
     session: { jobId: string | null; sessionId: string | null } | null,
-  ): void {
+  ): boolean {
     const db = this.db();
     db.update(tasks)
       .set({
@@ -705,27 +713,35 @@ export class DatabaseService {
       })
       .where(eq(tasks.id, id))
       .run();
-    if (session?.sessionId) this.noteTaskSession(id, session.sessionId);
+    return session?.sessionId ? this.noteTaskSession(id, session.sessionId) : false;
   }
 
   /**
    * Record that `sessionId` is one of the task's sessions (schema.taskSessions),
    * and where its transcript is when the caller knows; a path already
-   * recorded stays when it doesn't.
+   * recorded stays when it doesn't. True when that is news: the task's token
+   * total was read without that transcript, so its stamp goes too.
    */
-  noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): void {
-    const insert = this.db()
-      .insert(taskSessions)
-      .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null });
-    if (transcriptPath === undefined) insert.onConflictDoNothing().run();
-    else {
-      insert
+  noteTaskSession(taskId: string, sessionId: string, transcriptPath?: string): boolean {
+    return this.db().transaction((tx) => {
+      const known = tx
+        .select({ transcriptPath: taskSessions.transcriptPath })
+        .from(taskSessions)
+        .where(and(eq(taskSessions.taskId, taskId), eq(taskSessions.sessionId, sessionId)))
+        .get();
+      if (known && (transcriptPath === undefined || known.transcriptPath === transcriptPath)) {
+        return false;
+      }
+      tx.insert(taskSessions)
+        .values({ taskId, sessionId, transcriptPath: transcriptPath ?? null })
         .onConflictDoUpdate({
           target: [taskSessions.taskId, taskSessions.sessionId],
-          set: { transcriptPath },
+          set: { transcriptPath: transcriptPath ?? null },
         })
         .run();
-    }
+      tx.update(tasks).set({ tokensBackfilledAt: null }).where(eq(tasks.id, taskId)).run();
+      return true;
+    });
   }
 
   /** Every session the task ran, as far as Dash saw them. */
@@ -774,13 +790,19 @@ export class DatabaseService {
     return row ? mapTask(row, this.unreadableEnv) : undefined;
   }
 
-  updateTaskTokenStats(id: string, stats: { totalTokens: number; totalCostUsd: number }): void {
+  /** `readAt`: when the read of the transcripts behind `stats` started; null
+   *  keeps the stamp there is, for a read that didn't see them all. */
+  updateTaskTokenStats(
+    id: string,
+    stats: { totalTokens: number; totalCostUsd: number },
+    readAt: Date | null,
+  ): void {
     const db = this.db();
     db.update(tasks)
       .set({
         totalTokens: stats.totalTokens,
         totalCostUsd: stats.totalCostUsd,
-        tokensBackfilledAt: new Date().toISOString(),
+        ...(readAt && { tokensBackfilledAt: readAt.toISOString() }),
       })
       .where(eq(tasks.id, id))
       .run();
@@ -803,16 +825,16 @@ export class DatabaseService {
     };
   }
 
-  listTasksNeedingBackfill(): Array<{
-    id: string;
-    path: string;
-    previousPath: string | null;
-  }> {
-    const db = this.db();
-    return db
-      .select({ id: tasks.id, path: tasks.path, previousPath: tasks.previousPath })
+  /** Every task, archived ones too, with when its token total was last read. */
+  listTokenStatsReads(): TokenStatsRead[] {
+    return this.db()
+      .select({
+        id: tasks.id,
+        path: tasks.path,
+        previousPath: tasks.previousPath,
+        tokensBackfilledAt: tasks.tokensBackfilledAt,
+      })
       .from(tasks)
-      .where(isNull(tasks.tokensBackfilledAt))
       .all();
   }
 

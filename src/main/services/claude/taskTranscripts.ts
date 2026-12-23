@@ -12,6 +12,10 @@ import { readLiveSessions, type LiveSession } from './claudeSessionRegistry';
  * with its subagents' under `<session id>/` beside it.
  */
 
+/** Whether a file system call failed because nothing is there. */
+export const isMissing = (err: unknown): boolean =>
+  (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+
 type TaskFolders = Pick<Task, 'id' | 'path' | 'previousPath'>;
 
 /**
@@ -29,6 +33,31 @@ export function taskTranscriptDirs(
     if (folder) dirs.push(claudeProjectDir(folder));
   }
   return [...new Set(dirs)];
+}
+
+/**
+ * Every transcript `sessions` may have in `dir` (one of taskTranscriptDirs):
+ * each session's own, there or not, and its subagents' and workflows', written
+ * to `<session id>/subagents/**`. Only the sessions' own folders are listed: a
+ * dir can hold other tasks' sessions and the person's own. `unlisted` holds
+ * each session's folder that is there but can't be listed now, and why.
+ */
+export async function sessionTranscriptsIn(
+  dir: string,
+  sessions: Iterable<string>,
+): Promise<{ files: string[]; unlisted: { folder: string; err: unknown }[] }> {
+  const files: string[] = [];
+  const unlisted: { folder: string; err: unknown }[] = [];
+  for (const sessionId of sessions) {
+    files.push(path.join(dir, `${sessionId}.jsonl`));
+    const own = path.join(dir, sessionId);
+    const nested = await fs.promises.readdir(own, { recursive: true }).catch((err) => {
+      if (!isMissing(err)) unlisted.push({ folder: own, err });
+      return [];
+    });
+    for (const entry of nested) if (entry.endsWith('.jsonl')) files.push(path.join(own, entry));
+  }
+  return { files, unlisted };
 }
 
 /** Where `sessionId`'s transcript may be, one file per dir, in `dirs`' order. */

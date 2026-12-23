@@ -26,6 +26,8 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('@main/services/session', () => ({
   supervisorService: { refresh: async () => m.sessions, mayRun: m.mayRun },
+  setTaskSession: (id: string, s: { jobId: string; sessionId: string | null }) =>
+    databaseService.setTaskSession(id, s),
   taskSessionService: {
     stop: async (id: string, reason: string, beforeStop?: () => Promise<void>) => {
       await beforeStop?.();

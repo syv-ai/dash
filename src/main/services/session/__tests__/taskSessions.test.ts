@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const noted = vi.hoisted(() => [] as Array<[string, string, string?]>);
+vi.mock('@main/services/claude', () => ({ tokenStatsService: { recomputeForTask: vi.fn() } }));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     noteTaskSession: (taskId: string, sessionId: string, transcriptPath?: string) => {

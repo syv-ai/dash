@@ -36,7 +36,7 @@ import { checkJobState } from '@main/claudeContract/internalSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from '@main/utils/cliExec';
-import { noteTaskSession } from './taskSessions';
+import { noteTaskSession, setTaskSession } from './taskSessions';
 import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
@@ -518,7 +518,7 @@ class SupervisorServiceImpl extends EventEmitter {
       const row = byId.get(task.jobId!);
       if (row?.sessionId) {
         if (!task.sessionId) {
-          databaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
+          setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
         }
         // A session whose hooks Dash missed (it ran while Dash was closed).
         noteTaskSession(task.id, row.sessionId);

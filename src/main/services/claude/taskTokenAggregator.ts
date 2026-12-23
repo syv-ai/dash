@@ -1,7 +1,7 @@
 import * as fs from 'fs';
-import * as path from 'path';
 import { parseJsonlLine } from './jsonlParser';
 import { computeCostUsd } from './claudePricing';
+import { isMissing, sessionTranscriptsIn } from './taskTranscripts';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -10,6 +10,13 @@ import { checkTranscriptUsage } from '@main/claudeContract/internalSchemas';
 export interface TaskTokenStats {
   totalTokens: number;
   totalCostUsd: number;
+}
+
+/** A read of a task's transcripts: its totals, and whether it saw all of them. */
+export interface TaskTokenRead extends TaskTokenStats {
+  /** False when a transcript is there but couldn't be opened or read, for a
+   *  reason that can pass (EMFILE, a sharing lock on Windows). */
+  complete: boolean;
 }
 
 interface Counted {
@@ -59,9 +66,14 @@ export class TokenStatsAggregator {
   /**
    * The totals over `sessions`' transcripts in `dirs` (taskTranscriptDirs):
    * a dir holds other tasks' sessions and the person's own, which don't count.
+   * Rejects once `signal` aborts, before it opens another transcript.
    */
-  aggregate(dirs: readonly string[], sessions: ReadonlySet<string>): Promise<TaskTokenStats> {
-    const run = this.queue.then(() => this.run(dirs, sessions));
+  aggregate(
+    dirs: readonly string[],
+    sessions: ReadonlySet<string>,
+    signal?: AbortSignal,
+  ): Promise<TaskTokenRead> {
+    const run = this.queue.then(() => this.run(dirs, sessions, signal));
     this.queue = run.catch(() => {});
     return run;
   }
@@ -69,50 +81,49 @@ export class TokenStatsAggregator {
   private async run(
     dirs: readonly string[],
     sessions: ReadonlySet<string>,
-  ): Promise<TaskTokenStats> {
+    signal: AbortSignal | undefined,
+  ): Promise<TaskTokenRead> {
     const tallies: Tally[] = [];
+    let complete = true;
     for (const projectDir of new Set(dirs)) {
-      // Recursive: subagent and workflow transcripts are written to
-      // <sessionId>/subagents/**/agent-*.jsonl, not next to the session file.
-      let entries: string[];
-      try {
-        entries = await fs.promises.readdir(projectDir, { recursive: true });
-      } catch {
-        continue;
-      }
-
       const known = this.folders.get(projectDir) ?? new Map<string, Tally>();
-      const seen = new Map<string, Tally>();
-      for (const entry of entries) {
-        if (!entry.endsWith('.jsonl')) continue;
-        const full = path.join(projectDir, entry);
-        if (!sessions.has(transcriptSession(entry))) {
-          // Not this task's: not counted, but its tally is kept for its own.
-          const other = known.get(full);
-          if (other) seen.set(full, other);
-          continue;
+      const { files, unlisted } = await sessionTranscriptsIn(projectDir, sessions);
+      for (const { folder, err } of unlisted) {
+        complete = false;
+        console.warn('[taskTokenAggregator] folder left out of the total for now:', folder, err);
+      }
+      for (const file of files) {
+        signal?.throwIfAborted();
+        try {
+          const tally = await this.read(file, known.get(file));
+          known.set(file, tally);
+          tallies.push(tally);
+        } catch (err) {
+          known.delete(file);
+          if (isMissing(err)) continue;
+          // Anything else is the file's own (too large for a string): the next
+          // read would fail the same way, so it doesn't wait for one.
+          const passing = isSystemError(err);
+          if (passing) complete = false;
+          const until = passing ? ' for now' : '';
+          console.warn(
+            `[taskTokenAggregator] transcript left out of the total${until}:`,
+            file,
+            err,
+          );
         }
-        const tally = await this.read(full, known.get(full));
-        if (!tally) continue;
-        seen.set(full, tally);
-        tallies.push(tally);
       }
       this.folders.delete(projectDir);
-      this.folders.set(projectDir, seen);
+      if (known.size > 0) this.folders.set(projectDir, known);
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
     }
 
-    return sum(tallies);
+    return { ...sum(tallies), complete };
   }
 
-  /** `prev` brought up to the file's end, or a fresh tally; null when unreadable. */
-  private async read(file: string, prev: Tally | undefined): Promise<Tally | null> {
-    let handle: fs.promises.FileHandle;
-    try {
-      handle = await fs.promises.open(file, 'r');
-    } catch {
-      return null;
-    }
+  /** `prev` brought up to the file's end, or a fresh tally. */
+  private async read(file: string, prev: Tally | undefined): Promise<Tally> {
+    const handle = await fs.promises.open(file, 'r');
     try {
       const { ino, size } = await handle.stat();
       let tally = prev;
@@ -155,8 +166,6 @@ export class TokenStatsAggregator {
       tally.offset += end;
       tally.tail = this.parse(chunk.subarray(end).toString('utf8'));
       return tally;
-    } catch {
-      return null;
     } finally {
       await handle.close().catch(() => {});
     }
@@ -190,13 +199,9 @@ export class TokenStatsAggregator {
   }
 }
 
-/**
- * The session a transcript belongs to, from its path in the transcript dir:
- * `<session>.jsonl`, or a subagent's under `<session>/subagents/`.
- */
-function transcriptSession(entry: string): string {
-  const first = entry.split(/[\\/]/)[0]!;
-  return first.endsWith('.jsonl') ? first.slice(0, -'.jsonl'.length) : first;
+/** Whether the operating system failed the call, as against what the file holds. */
+function isSystemError(err: unknown): boolean {
+  return typeof (err as NodeJS.ErrnoException | null)?.syscall === 'string';
 }
 
 /** Whether the file still holds, at its start and just before `offset`, the bytes the tally read there. */
@@ -249,6 +254,7 @@ const aggregator = new TokenStatsAggregator();
 export function aggregateTokenStats(
   dirs: readonly string[],
   sessions: ReadonlySet<string>,
-): Promise<TaskTokenStats> {
-  return aggregator.aggregate(dirs, sessions);
+  signal?: AbortSignal,
+): Promise<TaskTokenRead> {
+  return aggregator.aggregate(dirs, sessions, signal);
 }

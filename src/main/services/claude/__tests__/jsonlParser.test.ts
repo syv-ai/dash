@@ -22,6 +22,10 @@ describe('parseJsonlLine', () => {
     expect(parseJsonlLine('{"unterminated')).toBeNull();
   });
 
+  it('returns null for JSON that is no object', () => {
+    for (const line of ['null', '1', '"text"', '[]']) expect(parseJsonlLine(line)).toBeNull();
+  });
+
   it('returns null for entries without a uuid', () => {
     expect(parseJsonlLine(JSON.stringify({ type: 'assistant', timestamp: 'now' }))).toBeNull();
   });
@@ -68,20 +72,13 @@ describe('parseJsonlLine', () => {
     expect(out!.role).toBe('assistant');
   });
 
-  it('extracts tool_use and tool_result blocks', () => {
-    const line = JSON.stringify({
-      uuid: 'a2',
-      type: 'assistant',
-      timestamp: 't',
-      message: {
-        content: [
-          { type: 'tool_use', id: 'tu_1', name: 'Bash', input: { command: 'ls' } },
-          { type: 'tool_result', tool_use_id: 'tu_1', content: 'ok', is_error: false },
-        ],
-      },
-    });
-    const out = parseJsonlLine(line)!;
-    expect(out.toolCalls).toEqual([{ id: 'tu_1', name: 'Bash', input: { command: 'ls' } }]);
-    expect(out.toolResults).toEqual([{ toolUseId: 'tu_1', content: 'ok', isError: false }]);
+  it.each([
+    ['content that is an object', { content: {} }],
+    ['content that holds null', { content: [null] }],
+    ['a model that is no string', { content: [], model: 5 }],
+  ])('takes a line with %s, its usage kept', (_, message) => {
+    const usage = { input_tokens: 5, output_tokens: 1 };
+    const line = { uuid: 'a', type: 'assistant', version: 5, message: { ...message, usage } };
+    expect(parseJsonlLine(JSON.stringify(line))).toMatchObject({ uuid: 'a', usage });
   });
 });

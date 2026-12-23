@@ -13,13 +13,15 @@ import {
   PLATFORM_FILES,
   PLATFORM_ONLY_RULES,
   RENDERER_RULES,
+  TASK_SESSION_OWNER,
+  TASK_SESSION_RULE,
   linkDoorRule,
 } from './scripts/guard/selectors.mjs';
 import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
 import { noPlanRefsRule } from './scripts/guard/planRefs.mjs';
 import { warmReimportsRule } from './scripts/guard/warmReimports.mjs';
 
-const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP, DB] = GUARDED_PLUGINS;
 
 // One object: a file under two of its rules may not see the plugin redefined.
 const importsPlugin = {
@@ -171,6 +173,16 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  // A task's session is recorded in one place, which has its token total read
+  // again (selectors.mjs).
+  {
+    files: ['src/main/**/*.ts'],
+    ignores: [TASK_SESSION_OWNER, 'src/main/**/__tests__/**'],
+    plugins: {
+      [DB]: { rules: { 'task-session': builtinRules.get('no-restricted-syntax') } },
+    },
+    rules: { [`${DB}/task-session`]: ['error', TASK_SESSION_RULE] },
   },
   // Main's stateful modules are class instances, so a method handed on detached
   // (`.map(databaseService.getTask)`, destructured, a callback) throws when it

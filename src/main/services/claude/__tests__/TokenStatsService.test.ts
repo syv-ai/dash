@@ -15,15 +15,22 @@ vi.mock('electron', () => ({
 vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
 vi.mock('@main/db', () => ({
   databaseService: {
-    getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
+    getTask: (id: string) => ({
+      id,
+      path: '/w',
+      previousPath: null,
+      totalTokens: 0,
+      totalCostUsd: 0,
+    }),
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     updateTaskTokenStats: m.update,
-    listTasksNeedingBackfill: m.pending,
+    listTokenStatsReads: m.pending,
   },
 }));
 vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
 
 import { tokenStatsService } from '../TokenStatsService';
+import type { TaskTokenRead } from '../taskTokenAggregator';
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -35,23 +42,24 @@ beforeEach(() => vi.resetAllMocks());
 
 describe('tokenStatsService.recomputeForTask', () => {
   it('a Stop hook during a recompute runs one more, so the stats include its turn', async () => {
-    const first = deferred<{ inputTokens: number }>();
+    const first = deferred<TaskTokenRead>();
     m.aggregate
       .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce({ inputTokens: 2 })
-      .mockResolvedValue({ inputTokens: 3 });
+      .mockResolvedValueOnce({ totalTokens: 2, totalCostUsd: 2, complete: true })
+      .mockResolvedValue({ totalTokens: 3, totalCostUsd: 3, complete: true });
 
     const running = tokenStatsService.recomputeForTask('t1');
     // Two more Stops while the first read is out: they fold into one rerun.
     void tokenStatsService.recomputeForTask('t1');
     void tokenStatsService.recomputeForTask('t1');
-    first.resolve({ inputTokens: 1 });
+    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
     await running;
 
     expect(m.aggregate).toHaveBeenCalledTimes(2);
     expect(m.broadcast).toHaveBeenLastCalledWith('tokenStats:totals', {
       taskId: 't1',
-      inputTokens: 2,
+      totalTokens: 2,
+      totalCostUsd: 2,
     });
   });
 });
@@ -65,13 +73,18 @@ describe('after disposeClaude (quit)', () => {
 
   it('the task being read is not written, and the next pending one is never read', async () => {
     const { tokenStatsService, disposeClaude } = await load();
-    const first = deferred<{ inputTokens: number }>();
-    m.pending.mockReturnValue([{ id: 't1' }, { id: 't2' }]);
-    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue({ inputTokens: 2 });
+    const first = deferred<TaskTokenRead>();
+    m.pending.mockReturnValue([
+      { id: 't1', tokensBackfilledAt: null },
+      { id: 't2', tokensBackfilledAt: null },
+    ]);
+    m.aggregate
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ totalTokens: 2, totalCostUsd: 2, complete: true });
 
     const backfill = tokenStatsService.backfillPending();
     disposeClaude();
-    first.resolve({ inputTokens: 1 });
+    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
     await backfill;
 
     expect(m.aggregate).toHaveBeenCalledTimes(1);
@@ -80,13 +93,15 @@ describe('after disposeClaude (quit)', () => {
 
   it('a turn that ended during a read gets no rerun', async () => {
     const { tokenStatsService, disposeClaude } = await load();
-    const first = deferred<{ inputTokens: number }>();
-    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue({ inputTokens: 2 });
+    const first = deferred<TaskTokenRead>();
+    m.aggregate
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ totalTokens: 2, totalCostUsd: 2, complete: true });
 
     const running = tokenStatsService.recomputeForTask('t1');
     void tokenStatsService.recomputeForTask('t1');
     disposeClaude();
-    first.resolve({ inputTokens: 1 });
+    first.resolve({ totalTokens: 1, totalCostUsd: 1, complete: true });
     await running;
 
     expect(m.aggregate).toHaveBeenCalledTimes(1);
@@ -95,7 +110,7 @@ describe('after disposeClaude (quit)', () => {
 
   it('a quit during boot leaves the backfill unstarted', async () => {
     const { tokenStatsService, disposeClaude } = await load();
-    m.pending.mockReturnValue([{ id: 't1' }]);
+    m.pending.mockReturnValue([{ id: 't1', tokensBackfilledAt: null }]);
 
     disposeClaude();
     await tokenStatsService.backfillPending();

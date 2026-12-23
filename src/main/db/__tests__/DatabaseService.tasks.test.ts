@@ -185,6 +185,25 @@ describe('DatabaseService tasks: sessions', () => {
     ]);
   });
 
+  it("drops the token total's stamp for a session or transcript path new to the task, only then", () => {
+    const a = database.saveTask({ ...inPlace, name: 'a' });
+    const readAt = new Date('2026-01-02T03:04:05.678Z');
+    /** Whether the note was news, and whether the stamp of a read before it survived. */
+    const note = (...session: [string, string?]) => {
+      database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
+      const isNew = database.noteTaskSession(a.id, ...session);
+      return { isNew, stamped: database.getTask(a.id)!.tokensBackfilledAt !== null };
+    };
+    const news = { isNew: true, stamped: false };
+    const known = { isNew: false, stamped: true };
+    expect(note('s1')).toEqual(news);
+    expect(note('s1')).toEqual(known);
+    expect(note('s1', '/c/projects/-repo-wt/s1.jsonl')).toEqual(news);
+    expect(note('s1', '/c/projects/-repo-wt/s1.jsonl')).toEqual(known);
+    expect(note('s1')).toEqual(known);
+    expect(database.getTask(a.id)?.totalTokens).toBe(100);
+  });
+
   it('tells a folder other tasks share, archived ones included, from a task of its own', () => {
     const a = database.saveTask({ ...inPlace, name: 'a' });
     const wt = database.saveTask({ ...base, name: 'wt' });
@@ -285,7 +304,7 @@ describe('DatabaseService tasks: the supervisor job', () => {
 });
 
 describe('DatabaseService tasks: token stats', () => {
-  it('sums every task, archived ones too, and lists only the tasks never backfilled', () => {
+  it('sums every task, archived ones too, and lists each with when its transcripts were read', () => {
     const a = database.saveTask({ ...base, name: 'a', path: '/repo/a' });
     const b = database.saveTask({ ...base, name: 'b', path: '/repo/b' });
     expect(database.getGlobalTokenStats()).toEqual({
@@ -293,8 +312,9 @@ describe('DatabaseService tasks: token stats', () => {
       totalCostUsd: 0,
       taskCount: 2,
     });
-    database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 });
-    database.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 });
+    const readAt = new Date('2026-01-02T03:04:05.678Z');
+    database.updateTaskTokenStats(a.id, { totalTokens: 100, totalCostUsd: 1.5 }, readAt);
+    database.updateTaskTokenStats(b.id, { totalTokens: 20, totalCostUsd: 0.25 }, readAt);
     database.archiveTask(b.id);
     expect(database.getGlobalTokenStats()).toEqual({
       totalTokens: 120,
@@ -304,11 +324,14 @@ describe('DatabaseService tasks: token stats', () => {
     expect(database.getTask(a.id)).toMatchObject({
       totalTokens: 100,
       totalCostUsd: 1.5,
-      tokensBackfilledAt: expect.any(String),
+      tokensBackfilledAt: readAt.toISOString(),
     });
     const c = database.saveTask({ ...base, name: 'c', path: '/repo/c' });
-    expect(database.listTasksNeedingBackfill()).toEqual([
-      { id: c.id, path: '/repo/c', previousPath: null },
+    const read = { previousPath: null, tokensBackfilledAt: readAt.toISOString() };
+    expect(database.listTokenStatsReads()).toEqual([
+      { id: a.id, path: '/repo/a', ...read },
+      { id: b.id, path: '/repo/b', ...read },
+      { id: c.id, path: '/repo/c', previousPath: null, tokensBackfilledAt: null },
     ]);
   });
 });

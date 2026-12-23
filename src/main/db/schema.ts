@@ -97,6 +97,7 @@ export const tasks = sqliteTable(
     sortOrder: integer('sort_order').notNull().default(0),
     totalTokens: integer('total_tokens').notNull().default(0),
     totalCostUsd: real('total_cost_usd').notNull().default(0),
+    // When the transcript read behind the two totals started (not when they were written).
     tokensBackfilledAt: text('tokens_backfilled_at'),
     // FK pointer to drawer_tabs.id. Nullable when a task has no tabs.
     activeDrawerTabId: text('active_drawer_tab_id'),

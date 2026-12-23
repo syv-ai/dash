@@ -36,7 +36,9 @@ function sessionsIn(taskPaths: string[]): Set<string> {
   const ids = new Set<string>();
   for (const p of taskPaths) {
     try {
-      for (const name of fs.readdirSync(claudeProjectDir(p))) ids.add(name.replace(/\.jsonl$/, ''));
+      for (const name of fs.readdirSync(claudeProjectDir(p))) {
+        if (name.endsWith('.jsonl')) ids.add(name.slice(0, -'.jsonl'.length));
+      }
     } catch {
       // No transcript dir yet.
     }
@@ -79,7 +81,7 @@ function asstLine(opts: {
 describe('aggregateTokenStats', () => {
   it('returns zeros when project dir does not exist', async () => {
     const result = await aggregateAll('/nonexistent/path');
-    expect(result).toEqual({ totalTokens: 0, totalCostUsd: 0 });
+    expect(result).toEqual({ totalTokens: 0, totalCostUsd: 0, complete: true });
   });
 
   it('sums tokens and cost from a single session file', async () => {
@@ -200,6 +202,7 @@ describe('aggregateTokenStats', () => {
     expect(await agg.aggregate([claudeProjectDir(plain)], new Set())).toEqual({
       totalTokens: 0,
       totalCostUsd: 0,
+      complete: true,
     });
     // Every session, after the narrower reads kept every tally.
     expect((await readAll(agg, [plain])).totalTokens).toBe(32110);
@@ -224,13 +227,15 @@ describe('aggregateTokenStats', () => {
     expect(own.totalTokens).toBe(2100);
   });
 
-  it('skips non-jsonl files in the project dir', async () => {
+  it("skips a session's files that are no transcripts", async () => {
     const taskPath = '/tmp/test-task-d';
     writeSession(taskPath, 'session-1', [
       asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 }),
     ]);
-    const dir = claudeProjectDir(taskPath);
-    fs.writeFileSync(path.join(dir, 'notes.txt'), 'should be ignored');
+    const own = path.join(claudeProjectDir(taskPath), 'session-1');
+    fs.mkdirSync(own);
+    const line = asstLine({ uuid: 'b', requestId: 'r2', input: 1, output: 1 });
+    fs.writeFileSync(path.join(own, 'notes.txt'), JSON.stringify(line) + '\n');
 
     const result = await aggregateAll(taskPath);
     expect(result.totalTokens).toBe(1500);
@@ -259,7 +264,7 @@ async function fullRead(paths: string[]) {
       }
     }
   }
-  if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0 };
+  if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0, complete: true };
   // Claude Code streams several entries per request, one requestId on each;
   // only the last has the final counts.
   const last = new Map(all.map((m, i) => [m.requestId, i]));
@@ -272,7 +277,7 @@ async function fullRead(paths: string[]) {
       (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.output_tokens ?? 0);
     totalCostUsd += computeCostUsd(usage, model);
   }
-  return { totalTokens, totalCostUsd };
+  return { totalTokens, totalCostUsd, complete: true };
 }
 
 describe('TokenStatsAggregator, read on as transcripts grow', () => {

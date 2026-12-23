@@ -2,45 +2,11 @@ import {
   type ContentBlock,
   type MessageType,
   type ParsedSessionMessage,
-  type ToolCallInfo,
-  type ToolResultInfo,
   type TokenUsage,
 } from '@shared/sessionTypes';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkTranscriptEntryType } from '@main/claudeContract/internalSchemas';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
-
-function extractToolCalls(content: ContentBlock[] | string): ToolCallInfo[] {
-  if (typeof content === 'string') return [];
-
-  const toolCalls: ToolCallInfo[] = [];
-  for (const block of content) {
-    if (block.type === 'tool_use' && block.id && block.name) {
-      toolCalls.push({
-        id: block.id,
-        name: block.name,
-        input: block.input ?? {},
-      });
-    }
-  }
-  return toolCalls;
-}
-
-function extractToolResults(content: ContentBlock[] | string): ToolResultInfo[] {
-  if (typeof content === 'string') return [];
-
-  const results: ToolResultInfo[] = [];
-  for (const block of content) {
-    if (block.type === 'tool_result' && block.tool_use_id) {
-      results.push({
-        toolUseId: block.tool_use_id,
-        content: block.content ?? '',
-        isError: block.is_error ?? false,
-      });
-    }
-  }
-  return results;
-}
 
 /** The entry types Dash reads; the rest of TRANSCRIPT_ENTRY_TYPES (`attachment`) it skips. */
 const READ_TYPES = new Set<MessageType>([
@@ -91,7 +57,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
 
-  let entry: ChatHistoryEntry;
+  let entry: ChatHistoryEntry | null;
   try {
     entry = JSON.parse(trimmed);
   } catch (err) {
@@ -102,11 +68,12 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     return null;
   }
 
-  if (!entry.uuid) return null;
+  if (!entry?.uuid) return null;
 
   const type = entry.type as MessageType;
+  const version = typeof entry.version === 'string' ? entry.version : undefined;
   if (!READ_TYPES.has(type)) {
-    noteEntryType(entry.type, entry.version);
+    noteEntryType(entry.type, version);
     return null;
   }
 
@@ -120,12 +87,10 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     role = entry.message?.role;
     if (entry.type === 'assistant') {
       usage = entry.message?.usage;
-      model = entry.message?.model;
+      // Read as unknown JSON: anything but a string would throw in the price lookup.
+      if (typeof entry.message?.model === 'string') model = entry.message.model;
     }
   }
-
-  const toolCalls = extractToolCalls(content);
-  const toolResults = extractToolResults(content);
 
   return {
     uuid: entry.uuid,
@@ -141,9 +106,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     agentId: entry.agentId,
     isSidechain: entry.isSidechain ?? false,
     isMeta: entry.isMeta ?? false,
-    toolCalls,
-    toolResults,
     requestId: entry.requestId,
-    version: typeof entry.version === 'string' ? entry.version : undefined,
+    version,
   };
 }
