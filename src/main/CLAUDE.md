@@ -38,7 +38,7 @@ The 17 service packages (`services/<pkg>/`):
 - `session`: every PTY Dash runs (`ptyRegistry`: agent attach clients, shells, services, New Project generators), task sessions under the supervisor (`taskSessionService`), activity, terminal snapshots, drawer tabs, task settings.
 - `worktree`: a task's git worktree.
 - `usage`: usage limits and the limit event log.
-- `health`: system health (process tree, machine memory).
+- `health`: system health (process tree, what of it counts as a task's in `taskOwnership.ts`, machine memory).
 - `claude/update`: updating Claude Code.
 - `tasks`: `taskLifecycle` (create, archive, restore, delete, adopt), task events, notices and focus.
 

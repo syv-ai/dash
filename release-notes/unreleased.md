@@ -34,3 +34,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Errors:** A failed update check or GitHub PR load says why in one line. Nothing to do.
 - **Tasks:** Esc at an MCP server's question no longer marks Claude's turn as interrupted. Nothing to do.
 - **Tasks:** A task keeps waiting, and keeps its label, while a subagent's prompt is up and Claude goes on. Nothing to do.
+- **System health:** A task's memory no longer counts other tasks' sessions after a Claude Code update. Nothing to do.

@@ -37,7 +37,8 @@ export type DriftSource =
   | 'scratchpad'
   | 'memory-file'
   | 'installed-plugins'
-  | 'claude-state';
+  | 'claude-state'
+  | 'process-tree';
 
 /** One mismatch inside a payload: what kind, at which field. */
 export interface DriftFinding {

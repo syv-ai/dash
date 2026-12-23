@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildMemoryRecord, classifyCommand, type MemoryRecordInput } from '../memoryRecord';
 import type { ProcRow } from '../processTree';
+import { processOwnership } from '../taskOwnership';
+import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
 
 describe('classifyCommand', () => {
   it.each([
@@ -56,7 +58,9 @@ const bytes = new Map<number, number>([
 ]);
 
 function input(over: Partial<MemoryRecordInput> = {}): MemoryRecordInput {
+  const facts = { listed: background(200) };
   return {
+    ownership: processOwnership(over.rows ?? rows, facts),
     now: 10_000_000,
     uptimeS: 3600,
     version: '0.25.0',
@@ -113,6 +117,28 @@ describe('buildMemoryRecord', () => {
     const record = buildMemoryRecord(input({ rows: underMain }));
     expect(record.sessions?.[0]?.mb).toBe(450);
     expect(record.children?.other).toEqual({ mb: 0, count: 0 });
+  });
+
+  it("leaves the supervisor and other sessions out of a task's figure and of main's children", () => {
+    const facts = { listed: RESTART_SESSIONS };
+    const recordOf = (tree: typeof restartTree) =>
+      buildMemoryRecord(
+        input({
+          rows: tree.map((r) => ({ ...r, rssKb: 0 })),
+          ownership: processOwnership(tree, facts),
+          bytesByPid: new Map(tree.map((r) => [r.pid, MB])),
+          sessions: [
+            { taskId: 'a', pid: 200 },
+            { taskId: 'b', pid: 232 },
+          ],
+        }),
+      );
+    expect(recordOf(restartTree).sessions).toEqual([
+      { taskId: 'a', mb: 7 },
+      { taskId: 'b', mb: 2 },
+    ]);
+    const underMain = restartTree.map((r) => (r.pid === 230 ? { ...r, ppid: 110 } : r));
+    expect(recordOf(underMain).children?.claudeAttach).toEqual({ mb: 1, count: 1 });
   });
 
   it('leaves out what a platform without ps cannot know, and an unknown age', () => {

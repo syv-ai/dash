@@ -1,5 +1,12 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SystemReport } from '@shared/systemHealth';
+import {
+  noteTaskClaudeVersion,
+  setInstalledClaudeVersion,
+} from '@main/claudeContract/claudeVersions';
+import { installDriftReporter } from '@main/claudeContract/driftReporter';
+import type { DriftReport } from '@main/claudeContract/types';
+import { restartTree } from './helpers/restartTree';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
 const broadcast = vi.hoisted(() => vi.fn());
@@ -9,7 +16,7 @@ const listing = vi.hoisted(() => ({
   reads: [] as string[],
   hold: null as Promise<void> | null,
 }));
-const supervisor = vi.hoisted(() => ({ listed: true }));
+const supervisor = vi.hoisted(() => ({ listed: true, rows: [] as object[] }));
 
 const appEvents = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('electron', () => ({
@@ -35,8 +42,10 @@ vi.mock('@main/db', () => ({
   databaseService: { getTasksWithSessions: () => [{ id: 't1', name: 'One', jobId: 'job1' }] },
 }));
 vi.mock('@main/services/session', () => ({
+  isJobRunning: (row: { pid?: number; state?: string }) =>
+    row.pid !== undefined && row.state !== 'stopped',
   supervisorService: {
-    getSessions: () => (supervisor.listed ? [{ id: 'job1', pid: 200, startedAt: 0 }] : []),
+    getSessions: () => (supervisor.listed ? supervisor.rows : []),
     hasListed: () => supervisor.listed,
   },
 }));
@@ -90,6 +99,8 @@ const holdPs = () => {
   };
 };
 
+let startsAt = Date.now();
+
 const { platform } = process;
 const setPlatform = (value: NodeJS.Platform) =>
   Object.defineProperty(process, 'platform', { value });
@@ -99,7 +110,8 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
   afterAll(() => setPlatform(platform));
   beforeEach(() => {
     setPlatform(os);
-    vi.useFakeTimers();
+    // Past the time a report is reused, so no test reads another's.
+    vi.useFakeTimers({ now: (startsAt += 3 * 60 * 60_000) });
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     window.onScreen = true;
@@ -107,6 +119,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     listing.reads = [];
     listing.hold = null;
     supervisor.listed = true;
+    supervisor.rows = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
     release = [];
     broadcast.mockClear();
   });
@@ -114,8 +127,6 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     for (const off of release) off();
     settings(false);
     systemHealthService.setLive(false);
-    // Past the time a report is reused, so no test reads another's.
-    await vi.advanceTimersByTimeAsync(10_000);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -165,13 +176,79 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     expect(listing.reads).toEqual([]);
   });
 
-  it('asks for command lines only while someone reads them', async () => {
-    settings(true);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(listing.reads).toEqual(['pid=,ppid=,rss=']);
-    watch();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(listing.reads.at(-1)).toContain('args=');
+  describe("after Claude Code's supervisor came to hang under a task", () => {
+    /** The tree as `ps` prints it, 1 MB a process. */
+    const psOf = (tree: typeof restartTree) =>
+      tree.map((r) => `${r.pid} ${r.ppid} 1024 10:00 ${r.command}`).join('\n');
+    const drift = () => {
+      const sent: DriftReport[] = [];
+      installDriftReporter({ dir: null, send: (report) => sent.push(report) > 0 });
+      return sent;
+    };
+    beforeEach(() => {
+      listing.ps = psOf(restartTree);
+      // The listing names other tasks' sessions, and nobody's, beside t1's.
+      supervisor.rows.push(
+        { id: 'b', pid: 232, kind: 'background' },
+        { pid: 242, kind: 'interactive' },
+      );
+    });
+
+    it("reads the task's own memory and processes, and reports no drift", async () => {
+      const sent = drift();
+      const [task] = (await systemHealthService.read()).tasks;
+      expect(task!.memoryBytes).toBe(7 * 1024 ** 2);
+      expect(task!.processes.map((p) => [p.pid, p.processCount])).toEqual([
+        [210, 5],
+        [260, 1],
+      ]);
+      expect(sent).toEqual([]);
+    });
+
+    it("reports once that a session's pid is not Claude Code's, with the task's version and not what it reads as", async () => {
+      setInstalledClaudeVersion('2.1.355');
+      noteTaskClaudeVersion('t1', '2.1.353');
+      const sent = drift();
+      listing.ps = '200 1 1024 10:00 vim x\n201 200 1024 10:00 sh';
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+      expect(reports.map((r) => r.tasks[0]!.processes)).toEqual([[], []]);
+      expect(sent).toEqual([
+        {
+          source: 'process-tree',
+          kind: 'unparseable-output',
+          path: 'session',
+          claudeVersion: '2.1.353',
+        },
+      ]);
+    });
+  });
+
+  it("leaves out another task's session under this one by the listing alone, not a person's own", async () => {
+    listing.ps = [
+      '190 1 1024 10:00 claude bg-pty-host x',
+      '200 190 1024 10:00 claude bg-spare x',
+      '201 200 1024 10:00 zsh',
+      '202 201 1024 10:00 claude --model opus',
+      '203 200 1024 10:00 zsh',
+      '204 203 1024 10:00 claude --model opus',
+    ].join('\n');
+    supervisor.rows.push(
+      { id: 'b', pid: 202, kind: 'background' },
+      { pid: 204, kind: 'interactive' },
+    );
+    const [task] = (await systemHealthService.read()).tasks;
+    expect(new Map(task!.processes.map((p) => [p.pid, p.processCount]))).toEqual(
+      new Map([
+        [201, 1],
+        [203, 2],
+      ]),
+    );
+  });
+
+  it('leaves out a session Claude Code lists as stopped, whatever pid it still has', async () => {
+    supervisor.rows = [{ id: 'job1', pid: 200, startedAt: 0, state: 'stopped' }];
+    expect((await systemHealthService.read()).tasks).toEqual([]);
   });
 
   it('answers calls that come together, or just after, from one ps', async () => {
@@ -255,16 +332,15 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       expect(snapshots()).toBe(1);
     });
 
-    it('samples again at once for a watch that joins one taken without command lines', async () => {
+    it('serves a watch that joins from that sample', async () => {
       const letGo = holdPs();
       settings(true);
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(listing.reads).toEqual(['pid=,ppid=,rss=']);
       const reports = watch();
       await vi.advanceTimersByTimeAsync(100);
       await letGo();
       expect(reports).toHaveLength(1);
-      expect(listing.reads).toHaveLength(2);
+      expect(listing.reads).toHaveLength(1);
     });
 
     it('stops for good when told to, watches and all', async () => {
