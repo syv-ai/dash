@@ -236,7 +236,9 @@ export function createLayout() {
 
   // While expanding collapsed the left sidebar: the room it freed (%
   // of the shell), given back as the sidebar goes narrow. Null once the user
-  // toggles the left sidebar themselves.
+  // toggles the left sidebar themselves. A planned motion writes it in its
+  // move (`repayLeft`), never as it is planned: one cancelled before its move
+  // leaves the left sidebar lent.
   let leftFreedByExpand: number | null = null;
   // Whether the width the task sidebar comes back at is the expanded one
   // (set however it collapsed).
@@ -250,8 +252,13 @@ export function createLayout() {
   // A change of `expanded` that came before the task sidebar's panel
   // mounted (a task selected from the project page): planned once it has.
   let planOnMount = false;
-  // Cancels the running narrow ⇄ expanded plan; true if its move hadn't run.
+  // Cancels the running narrow ⇄ expanded plan, or the rail's show that took
+  // over its return of the left sidebar; true if its move hadn't run.
   let cancelExpandPlan: () => boolean = () => false;
+  // The move of a rail's show that returns the left sidebar, until a move of
+  // the task sidebar's runs. An expand planned meanwhile drops the show, and
+  // its own move settles it; one dropped before that leaves the show owed.
+  let owedShow: (() => void) | null = null;
   // Whether the left sidebar was on its rail as the task sidebar was about
   // to mount or unmount: read before React renders, as the panel library
   // then lays the new set of panels out as that set last was, from a cache
@@ -315,6 +322,12 @@ export function createLayout() {
     left.resize(`${(px / groupPx) * 100}%`);
   };
 
+  /** Ends the loan, the app sidebar open again: for a motion's move only. */
+  const repayLeft = () => {
+    leftFreedByExpand = null;
+    openLeft();
+  };
+
   // The sidebars to the window's width (`shellFitter`).
   const fitter = createShellFitter({
     group: () => shellGroup.current,
@@ -362,6 +375,13 @@ export function createLayout() {
     if (get().landedListPct !== null) set({ landedListPct: null });
   };
   const inspectorGroupPx = () => groupWidthOf(inspectorBody.current) ?? window.innerWidth;
+  /** The split's list panel's width (px): none without a split, nor with the
+   *  panel at its rail, folded or squeezed there. */
+  const splitListPx = (): number | undefined => {
+    if (useListFold.getState().listRailed) return undefined;
+    const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
+    return list?.getBoundingClientRect().width || undefined;
+  };
   // Cancelled on teardown, so a clear can't land on the next init's store.
   const pendingClears = new Set<() => void>();
   const clearAnimating = (flag: 'sidebarAnimating' | 'taskSidebarAnimating', ms: number) => {
@@ -376,8 +396,8 @@ export function createLayout() {
 
   // Hide ⇄ show is the planned motion too: hiding, the content stays,
   // clipped by the closing panel, until it has closed; showing, it is there at
-  // the width the panel opens to before it opens. `restoreLeft`: the left
-  // sidebar comes back in the same ease; `withTerminal`: the drawer opens in the
+  // the width the panel opens to before it opens. `restoreLeft`: the lent
+  // left sidebar comes back in the same ease; `withTerminal`: the drawer opens in the
   // held layout, before the ease, and its terminal takes the keyboard after.
   const showInspector = (restoreLeft: boolean, withTerminal = false) => {
     const panel = inspector;
@@ -397,7 +417,15 @@ export function createLayout() {
     // A switch finishes the show before React swaps the task in: the
     // terminal it focuses would be the outgoing task's.
     const taskId = useProjects.getState().activeTaskId;
-    runMotion({
+    // The library clamps the width (its bounds, the centre's least).
+    const move = () => {
+      if (inspector !== panel) return;
+      owedShow = null;
+      if (restoreLeft) repayLeft();
+      panel.resize(`${pct}%`);
+      return Math.round((groupPx * panel.getSize().asPercentage) / 100);
+    };
+    const cancel = runMotion({
       hold: { width: Math.round((groupPx * pct) / 100), to: 'shown' },
       // Once the held layout has laid out: the drawer's group, hidden
       // behind the rail till now, has its height to open in.
@@ -410,19 +438,19 @@ export function createLayout() {
             }, SHOW_LAYOUT_WAIT_MS)
         : undefined,
       movesLeft: restoreLeft,
-      // The library clamps the width (its bounds, the centre's least).
-      move: () => {
-        if (inspector !== panel) return;
-        if (restoreLeft) openLeft();
-        panel.resize(`${pct}%`);
-        return Math.round((groupPx * panel.getSize().asPercentage) / 100);
-      },
+      move,
       done: withTerminal
         ? () => {
             if (taskId && useProjects.getState().activeTaskId === taskId) deps.focusDrawer(taskId);
           }
         : undefined,
     });
+    // A plan made before the show moves counts on the sidebar still lent, so
+    // it drops the show: superseded, the show would land and open it.
+    if (restoreLeft) {
+      cancelExpandPlan = cancel;
+      owedShow = move;
+    }
   };
 
   // A `pendingClose` editor shown again (expanded) stays open.
@@ -465,6 +493,11 @@ export function createLayout() {
     const unmoved = cancelExpandPlan();
     cancelExpandPlan = () => false;
     releaseLandedList();
+    // Going narrow, or leaving the task, drops the expand that took the place
+    // of a rail's show: the show is due again, eased only by the person's own
+    // narrowing.
+    const showDue = !expanded && owedShow !== null;
+    if (showDue && (lands || !useProjects.getState().activeTaskId)) owedShow?.();
     const panel = inspector;
     const left = sidebarPanel.current;
     // No task: its sidebar unmounts with this render; nothing to plan on it. A
@@ -494,8 +527,13 @@ export function createLayout() {
         panel.getSize().asPercentage - (expanded ? 0 : lentPct),
       );
     }
-    if (!lands && !expanded) leftFreedByExpand = null;
-    if (!expanded && !collapsed && useListFold.getState().listFolded) {
+    // The user's own narrowing ends the loan, in its move.
+    const returnLeft = () => {
+      if (lands) return;
+      if (restoreLeft) repayLeft();
+      else leftFreedByExpand = null;
+    };
+    if (!expanded && (!collapsed || showDue) && useListFold.getState().listFolded) {
       // The column rests on its rail beside the editor: closing the editor
       // leaves the sidebar on its rail, not opened narrow. The split holds
       // through the ease (the column stays folded at the edge), and the next
@@ -503,8 +541,9 @@ export function createLayout() {
       shownPct = widths.narrow;
       const rail = () => {
         if (inspector !== panel) return;
+        owedShow = null;
         panel.collapse();
-        if (restoreLeft) openLeft();
+        returnLeft();
       };
       const done = () => {
         useListFold.getState().setListFolded(false);
@@ -515,7 +554,8 @@ export function createLayout() {
         return;
       }
       cancelExpandPlan = runMotion({
-        hold: { width: Math.round(panel.getSize().inPixels), to: 'narrow' },
+        // Still on its rail (a show due), it has no content to hold.
+        hold: collapsed ? undefined : { width: Math.round(panel.getSize().inPixels), to: 'narrow' },
         movesLeft: restoreLeft,
         move: rail,
         done,
@@ -525,9 +565,13 @@ export function createLayout() {
     let width = widthOnExpandedToggle({ expanded, collapsed, widths });
     let listPct: number | undefined;
     if (width !== null && expanded) {
-      // The narrow column's width, which the split's list keeps.
-      const listPx =
-        collapsed || mounted ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
+      // The narrow column's width, which the split's list keeps. Unmoved, the
+      // panel is still expanded, and the split's own list has the width; on a
+      // landing that list is the outgoing task's.
+      const narrowPx = (widths.narrow / 100) * groupPx;
+      let listPx = panel.getSize().inPixels;
+      if (collapsed || mounted) listPx = narrowPx;
+      else if (unmoved) listPx = (lands ? undefined : splitListPx()) ?? narrowPx;
       const leftAfterPx = collapseLeft ? RAIL_PX : laidOutPx(left, groupPx);
       const plan = planExpand({
         groupPx,
@@ -550,9 +594,9 @@ export function createLayout() {
       width = plan.panelPct;
       listPct = plan.listPct;
     } else if (width !== null && !lands) {
-      // The list panel, which the narrow column keeps.
-      const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
-      const listPx = list?.getBoundingClientRect().width;
+      // The list panel, which the narrow column keeps; squeezed onto its rail,
+      // it has no width to give, and the remembered narrow one holds.
+      const listPx = splitListPx();
       if (listPx) {
         width = narrowFromList({
           groupPx,
@@ -571,16 +615,18 @@ export function createLayout() {
       // Narrow behind a collapsed task sidebar: the left sidebar comes back
       // on its own, through the planned motion so its content fades in at
       // its width (`leftHold`).
-      const expandLeft = () => {
-        if (restoreLeft) openLeft();
-      };
       if (lands) {
-        motion.land({ move: expandLeft, done: settleClose });
+        motion.land({ move: returnLeft, done: settleClose });
         return;
       }
       motion.stop();
       settleClose();
-      if (restoreLeft) runMotion({ movesLeft: true, move: expandLeft });
+      if (showDue) {
+        showInspector(restoreLeft);
+        return;
+      }
+      if (restoreLeft) cancelExpandPlan = runMotion({ movesLeft: true, move: returnLeft });
+      else returnLeft();
       return;
     }
     const targetWidth = width;
@@ -588,12 +634,13 @@ export function createLayout() {
     // a panel mid-plan. A panel unmounted meanwhile is left be.
     const move = () => {
       if (inspector !== panel) return;
+      owedShow = null;
       if (collapseLeft) {
         left.collapse();
         leftFreedByExpand = freedPct;
       }
       panel.resize(`${targetWidth}%`);
-      if (restoreLeft) openLeft();
+      if (!expanded) returnLeft();
     };
     if (lands) {
       if (expanded && listPct !== undefined) set({ landedListPct: listPct });
@@ -724,7 +771,7 @@ export function createLayout() {
       }
       if (get().expanded) {
         const fold = useListFold.getState();
-        fold.setListFolded(!fold.listFolded);
+        fold.setListFolded(!fold.listRailed);
         return;
       }
       shownPct = panel.getSize().asPercentage;
@@ -741,19 +788,16 @@ export function createLayout() {
     /**
      * The rail's clicks show the sidebar narrow (`terminal`: its drawer opened).
      * Hidden expanded, it goes narrow behind the rail first (committed at once,
-     * so the show plans from the narrow layout); a left sidebar expanding
-     * collapsed comes back in the show's ease, not on its own.
+     * so the show plans from the narrow layout); the left sidebar's return
+     * that going narrow planned is dropped for the show's ease to make.
      */
     showInspectorNarrow({ terminal }: { terminal: boolean }) {
       if (!inspector?.isCollapsed()) return;
       fitter.release('inspector');
-      const wasExpanded = get().expanded;
-      const restoreLeft =
-        wasExpanded && leftFreedByExpand !== null && !!sidebarPanel.current?.isCollapsed();
-      if (wasExpanded) {
-        // Restored below, by the show.
-        leftFreedByExpand = null;
+      let restoreLeft = false;
+      if (get().expanded) {
         flushSync(actions.narrowEditor);
+        restoreLeft = cancelExpandPlan();
       }
       showInspector(restoreLeft, terminal);
     },
@@ -910,6 +954,7 @@ export function createLayout() {
       if (!handle) {
         cancelExpandPlan();
         cancelExpandPlan = () => false;
+        owedShow = null;
         motion.stop();
         releaseLandedList();
         return;

@@ -24,3 +24,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Each task's Bash commands see `DASH_CPU_BUDGET`, its share of the cores; cap test workers with it.
   - In `vitest.config.ts`: `maxWorkers: Number(process.env.DASH_CPU_BUDGET) || undefined`.
 - **Sidebar:** The app sidebar keeps one width on a project's page and its tasks, and after a restart. Nothing to do.
+- **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.
