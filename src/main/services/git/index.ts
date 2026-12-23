@@ -46,7 +46,7 @@ export {
   prLocalStats,
   preparePrBranch,
 } from './localCommits';
-export { GIT_LOCAL_TIMEOUT_MS, GIT_PUSH_TIMEOUT_MS, runGit } from './gitCommand';
+export { GIT_LOCAL_TIMEOUT_MS, GIT_PUSH_TIMEOUT_MS, runGit, wrapGitError } from './gitCommand';
 export type { RunGit } from './gitCommand';
 export { listDirectoryEntries, listPlainFolder } from './plainFolder';
 export { listCommitTree, listWorkingTree } from './repoListing';

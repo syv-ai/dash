@@ -172,9 +172,11 @@ describe('updateBranchToRemote', () => {
   it('refuses a diverged branch', async () => {
     commit(repo, 'mine');
     pushElsewhere('theirs');
-    await expect(updateBranchToRemote(repo, 'main')).rejects.toThrow(
-      "Cannot update 'main' from remote — it has diverged from origin/main.",
-    );
+    await expect(updateBranchToRemote(repo, 'main')).rejects.toMatchObject({
+      // Telemetry withholds the branch's name by this one.
+      name: 'CommandError',
+      message: "Cannot update 'main' from remote — it has diverged from origin/main.",
+    });
   });
 
   it("says in git's words why it can't update, where the branch hasn't diverged", async () => {

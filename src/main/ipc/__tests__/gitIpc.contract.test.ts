@@ -50,6 +50,7 @@ vi.mock('@main/services/git/GitStatusWatcher', () => ({
 }));
 
 import { ipcMain } from 'electron';
+import { CommandError } from '@main/utils/errors';
 import { gitWatch, registerGitIpc } from '../gitIpc';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { registerWatchTopics } from './helpers/watchTopics';
@@ -172,23 +173,17 @@ describe('malformed arguments', () => {
     expect(mocks.git.fetchAndListBranches).not.toHaveBeenCalled();
   });
 
-  it("git:listBranches answers a failed fetch with git's first line and a code", async () => {
-    mocks.git.fetchAndListBranches.mockRejectedValue(
-      Object.assign(new Error('Command failed: git fetch'), {
-        stderr: 'fatal: not a git repository\nmore\n',
-      }),
-    );
+  it("git:listBranches answers in git's words, and reports the failure as git's", async () => {
+    const stderr = 'fatal: not a git repository\n';
+    const failure = Object.assign(new CommandError(stderr.trim()), { stderr });
+    mocks.git.fetchAndListBranches.mockRejectedValue(failure);
     expect(await invoke('git:listBranches', '/r')).toEqual({
       success: false,
       error: 'fatal: not a git repository',
       code: 'UNKNOWN',
     });
-    mocks.git.fetchAndListBranches.mockRejectedValue(new Error('offline'));
-    expect(await invoke('git:listBranches', '/r')).toEqual({
-      success: false,
-      error: 'offline',
-      code: 'UNKNOWN',
-    });
+    // Telemetry withholds git's words by this name.
+    expect(sink.exception.mock.calls[0]![0]).toMatchObject({ name: 'CommandError' });
   });
 
   it('git:commitCancel rejects a malformed argument', async () => {

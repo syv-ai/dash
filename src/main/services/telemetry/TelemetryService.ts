@@ -204,9 +204,10 @@ export class TelemetryService {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
       const err = error instanceof Error ? error : new Error(String(error));
-      const key = `${String(properties.source ?? '')}:${err.name}:${scrub(exceptionMessage(err.name, err.message))}`;
+      const sent = withoutCommandWords(err);
+      const key = `${String(properties.source ?? '')}:${sent.name}:${scrub(sent.message)}`;
       if (!this.errors.allow(key, Date.now())) return false;
-      this.client.captureException(err, this.config.instanceId, {
+      this.client.captureException(sent, this.config.instanceId, {
         ...this.getBaseProperties(),
         ...this.sanitizeProperties(properties),
       });
@@ -484,34 +485,84 @@ function createPostHogClient(): PostHog {
     host: POSTHOG_HOST,
     flushAt: 10,
     flushInterval: 30_000,
-    before_send: scrubExceptionEvent,
+    before_send: exceptionScrubber(app.getAppPath()),
   });
 }
 
 const scrub = (s: string) => scrubText(s, { home: os.homedir() }).slice(0, MAX_EXCEPTION_LENGTH);
 
-/** An error's message as it is sent: a `CommandError`'s is a program's own output,
- *  in which `scrubText` can't tell a branch or repository name. */
-const exceptionMessage = (name: unknown, message: string): string =>
-  name === 'CommandError' ? 'Command failed' : message;
+/** The errors whose message holds a program's own words, in which `scrubText`
+ *  can't tell a branch or repository name. */
+const COMMAND_ERRORS = new Set(['CommandError', 'RemoteError', 'MissingCommitError']);
+
+/**
+ * `error` as it is sent: itself, or, where it or a cause is one of
+ * `COMMAND_ERRORS`, a copy without those words. The stack opens with the
+ * message, and posthog-node reads any line of it that looks like a frame as
+ * one (a crashed hook's stack, or just "… at <name>"), so there it is cut too.
+ */
+function withoutCommandWords(error: Error): Error {
+  const { cause } = error as { cause?: unknown };
+  const sentCause = cause instanceof Error ? withoutCommandWords(cause) : cause;
+  const withheld = COMMAND_ERRORS.has(error.name);
+  if (!withheld && sentCause === cause) return error;
+  const copy = new Error(withheld ? 'Command failed' : error.message);
+  copy.name = error.name;
+  copy.stack = withheld ? stackAfterMessage(error) : error.stack;
+  return Object.assign(copy, { cause: sentCause });
+}
+
+/** The frames of `error`'s stack; '' when its message isn't there to tell them from. */
+function stackAfterMessage({ stack = '', message }: Error): string {
+  const header = `: ${message}`;
+  const at = stack.indexOf(header);
+  return at < 0 ? '' : stack.slice(at + header.length);
+}
 
 /**
  * Every string in an `$exception` event (message, stack frames, paths) scrubbed
- * of user data, a cause's too: `$exception_list` holds the error, then its causes.
+ * of user data, a cause's too (`$exception_list` holds the error, then its
+ * causes), and only the frames in Dash's code, run from `appRoot`, or Node's:
+ * posthog-node attaches the source around each frame whose file it can read,
+ * the person's included.
  */
-export const scrubExceptionEvent: BeforeSendFn = (event) => {
-  if (event.event !== '$exception' || !event.properties) return event;
-  const list: unknown = event.properties.$exception_list;
-  const properties = Array.isArray(list)
-    ? { ...event.properties, $exception_list: list.map(withoutProgramOutput) }
-    : event.properties;
-  return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
-};
+export const exceptionScrubber =
+  (appRoot: string): BeforeSendFn =>
+  (event) => {
+    if (event.event !== '$exception' || !event.properties) return event;
+    const list: unknown = event.properties.$exception_list;
+    const properties = Array.isArray(list)
+      ? { ...event.properties, $exception_list: list.map((e) => withOwnFrames(e, appRoot)) }
+      : event.properties;
+    return { ...event, properties: scrubDeep(properties, 0) as typeof event.properties };
+  };
 
-function withoutProgramOutput(exception: { type?: unknown; value?: unknown }) {
-  return typeof exception.value === 'string'
-    ? { ...exception, value: exceptionMessage(exception.type, exception.value) }
-    : exception;
+interface Frame {
+  filename?: string;
+}
+
+function withOwnFrames(exception: { stacktrace?: { frames?: Frame[] } }, appRoot: string) {
+  const { stacktrace } = exception;
+  if (!stacktrace?.frames) return exception;
+  const frames = stacktrace.frames.flatMap((frame) => {
+    const filename = ownFile(frame.filename ?? '', appRoot);
+    return filename ? [{ ...frame, filename }] : [];
+  });
+  return { ...exception, stacktrace: { ...stacktrace, frames } };
+}
+
+/**
+ * A frame's file as it is sent when it is in Dash's packaged bundle, one of
+ * Node's and Electron's own, or main's in a dev run: in the checkout's build and
+ * dependencies (not all of the checkout, as its task worktrees are in it). Null
+ * for any other, a dev run's renderer frames included: Vite serves those, so
+ * they name an address and no file in the checkout.
+ */
+function ownFile(filename: string, appRoot: string): string | null {
+  if (/(^|[\\/])app\.asar(\.unpacked)?[\\/]|^node:/.test(filename)) return filename;
+  // posthog-node makes a frame's path relative to the working directory.
+  const inRoot = path.relative(appRoot, path.resolve(filename)).replace(/\\/g, '/');
+  return /^(dist|node_modules)\//.test(inRoot) ? `app:/${inRoot}` : null;
 }
 
 function scrubDeep(value: unknown, depth: number): unknown {

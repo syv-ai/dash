@@ -15,6 +15,7 @@ import {
   remoteFailure,
   runGit,
   WORKTREES_EXCLUDE_ENTRY,
+  wrapGitError,
 } from '@main/services/git';
 
 interface WorktreeInfo {
@@ -350,9 +351,7 @@ class WorktreeService {
         stderr,
       });
       if (/already (checked out|used by worktree)/i.test(stderr)) {
-        const err = new Error(`Branch '${branch}' is already checked out in another worktree`);
-        (err as Error & { cause?: unknown }).cause = error;
-        throw err;
+        throw wrapGitError(`Branch '${branch}' is already checked out in another worktree`, error);
       }
       throw error;
     }

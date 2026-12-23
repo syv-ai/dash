@@ -1,4 +1,5 @@
 import { CommandError } from '@main/utils/errors';
+import { PostHog } from 'posthog-node';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import os from 'os';
 import path from 'path';
@@ -6,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 
 import {
   TelemetryService,
-  scrubExceptionEvent,
+  exceptionScrubber,
   type TelemetryServiceDeps,
 } from '../TelemetryService';
 import { rendererEvent } from '../rendererEvents';
@@ -18,6 +19,9 @@ const env: { userData: string; isPackaged: boolean; realData: RealData } = {
   isPackaged: true,
   realData: 'off',
 };
+
+/** Where an unpackaged Dash runs from, its working directory elsewhere. */
+const APP_ROOT = path.join(os.homedir(), 'repos', 'dash');
 
 const captured = vi.fn();
 const exceptions = vi.fn();
@@ -295,7 +299,7 @@ describe('error tracking', () => {
 
   it('scrubs every string of an $exception event before it is sent', () => {
     const home = os.homedir();
-    const event = scrubExceptionEvent({
+    const event = exceptionScrubber(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: {
@@ -318,7 +322,7 @@ describe('error tracking', () => {
     ['text that scrubs to far less', `/repos/${'long-folder/'.repeat(8)}x `.repeat(152)],
   ])('scrubs a name past %s before it caps the message', (_at, before) => {
     const value = `${before} branch 'secret-plan-for-acme' is gone ${'y'.repeat(5_000)}`;
-    const event = scrubExceptionEvent({
+    const event = exceptionScrubber(APP_ROOT)({
       event: '$exception',
       distinctId: 'x',
       properties: { value },
@@ -328,23 +332,93 @@ describe('error tracking', () => {
     expect(sent.length).toBeLessThanOrEqual(2_000);
   });
 
-  it("sends no words of git's from a failed run, the error itself or a cause", () => {
-    const value = "fatal: invalid reference: 'secret-plan'";
-    const event = scrubExceptionEvent({
-      event: '$exception',
-      distinctId: 'x',
-      properties: {
-        $exception_list: [
-          { type: 'Error', value: 'Could not switch' },
-          { type: 'CommandError', value },
-        ],
+  describe("through posthog-node's own parsing", () => {
+    /** The `$exception` event `error` becomes, caught in `before_send` and dropped there. */
+    async function event(error: Error) {
+      let sent: ReturnType<ReturnType<typeof exceptionScrubber>> = null;
+      const posthog = new PostHog('phc_test', {
+        fetch: () => Promise.reject(new Error('tests send nothing')),
+        before_send: (e) => {
+          sent = exceptionScrubber(APP_ROOT)(e);
+          return null;
+        },
+      });
+      constructed.mockReturnValueOnce({
+        ...client,
+        captureException: posthog.captureException.bind(posthog),
+      });
+      expect(packaged().captureException(error, { source: 'ipc' })).toBe(true);
+      await vi.waitFor(() => expect(sent).not.toBeNull());
+      await posthog.shutdown();
+      return JSON.stringify(sent);
+    }
+
+    const DASH_FRAME =
+      '    at checkout (/Applications/Dash.app/Contents/Resources/app.asar/dist/main/main/git.js:1:2)';
+    /** `error` as thrown in the installed app. */
+    const thrown = (error: Error) =>
+      Object.assign(error, { stack: `Error: ${error.message}\n${DASH_FRAME}` });
+
+    /** The person's own script, there for posthog-node to read. */
+    const script = () => {
+      const file = path.join(env.userData, 'secret-hook.js');
+      writeFileSync(file, "const secretKey = 1;\nthrow new Error('x');\n");
+      return file;
+    };
+
+    /** What git prints when a hook of the person's crashes, and names in its own lines. */
+    const gitsWords = () =>
+      [
+        "fatal: invalid reference: 'secret-plan'",
+        'error: bad object at secret-plan',
+        `    at secretStep (${script()}:2:7)`,
+        '    at SecretWatcher.emit (node:events:518:28)',
+      ].join('\n');
+
+    it.each(['CommandError', 'RemoteError', 'MissingCommitError'])(
+      "sends none of git's words from a %s, itself or a cause",
+      async (name) => {
+        const git = () => Object.assign(thrown(new Error(gitsWords())), { name });
+        const wrapped = Object.assign(thrown(new Error('Could not switch')), { cause: git() });
+        for (const sent of [await event(git()), await event(wrapped)]) {
+          expect(sent).not.toMatch(/secret/i);
+          expect(sent).toContain(name);
+          expect(sent).toContain('app:/dist/main/main/git.js');
+        }
       },
+    );
+
+    it("sends no stack it can't tell the message from", async () => {
+      const git = thrown(new CommandError(gitsWords()));
+      git.message = 'reworded';
+      expect(await event(git)).not.toMatch(/secret/i);
     });
-    expect(JSON.stringify(event)).not.toContain('secret-plan');
-    expect(event?.properties?.$exception_list).toMatchObject([
-      { value: 'Could not switch' },
-      { type: 'CommandError' },
-    ]);
+
+    it("keeps a dev checkout's own frames, and none from beside or inside it", async () => {
+      const error = new Error('boom');
+      const frame = (...file: string[]) => `    at run (${path.join(APP_ROOT, ...file)}:1:2)`;
+      error.stack = [
+        'Error: boom',
+        frame('dist', 'main', 'main', 'git.js'),
+        frame('node_modules', 'zod', 'index.js'),
+        frame('..', 'dash-secret', 'dist', 'main', 'x.js'),
+        frame('..', 'secret', 'x.js'),
+        frame('.claude', 'worktrees', 'secret', 'dist', 'x.js'),
+      ].join('\n');
+      const sent = await event(error);
+      expect(sent).toContain('"app:/dist/main/main/git.js"');
+      expect(sent).toContain('"app:/node_modules/zod/index.js"');
+      expect(sent).not.toMatch(/secret/i);
+    });
+
+    it("sends none of the person's source, whatever error a frame in it came with", async () => {
+      const error = thrown(new Error('boom'));
+      error.stack += `\n    at secretStep (${script()}:2:7)`;
+      const sent = await event(error);
+      expect(sent).toContain('boom');
+      expect(sent).toContain('app:/dist/main/main/git.js');
+      expect(sent).not.toMatch(/secret/i);
+    });
   });
 
   it('counts an IPC failure by channel and code only', () => {

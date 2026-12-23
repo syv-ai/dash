@@ -73,6 +73,13 @@ describe('stage and unstage', () => {
     }
   });
 
+  it("fails with git's reason alone, as a git failure telemetry withholds the words of", async () => {
+    await expect(stageFiles(repo, ['nope.txt'])).rejects.toMatchObject({
+      name: 'CommandError',
+      message: "pathspec 'nope.txt' did not match any files",
+    });
+  });
+
   it("doesn't take what a stopped git had printed for its reason", async () => {
     git('config', 'filter.stops.clean', "echo 'error: half way' >&2; kill -9 $PPID");
     write('.gitattributes', 'a.txt filter=stops\n');
