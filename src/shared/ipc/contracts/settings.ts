@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COMMAND_PRIORITIES } from '../../commandPriority';
 import type { LinkSettings } from '../../links';
 import type { MainSettings, MainSettingsPatch } from '../../mainSettings';
 import { taskEffortSchema } from '../../schemas/task';
@@ -24,6 +25,7 @@ export const mainSettingSchemas = {
     indicator: z.boolean(),
     thresholdGb: z.number().min(MEMORY_WARNING_MIN_GB).max(MEMORY_WARNING_MAX_GB),
   }),
+  commandPriority: z.enum(COMMAND_PRIORITIES),
   // Any object: the opener's sanitiser is the one rule, and drops an entry it
   // refuses rather than the whole setting.
   links: z.custom<LinkSettings>(

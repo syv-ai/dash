@@ -60,6 +60,9 @@ vi.mock('../taskSettings', () => ({
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
 vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
+vi.mock('../CommandPriorityService', () => ({
+  commandPriorityService: { sessionStart: () => [] },
+}));
 vi.mock('../taskSkills', () => ({ syncTaskSkills: () => {} }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',

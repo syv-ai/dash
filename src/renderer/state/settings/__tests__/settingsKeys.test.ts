@@ -101,6 +101,13 @@ describe('settings registry', () => {
     expect(e.codec.decode('vscode')).toBe('vscode');
   });
 
+  it('registers commandPriority, low unless set, and for a level it does not have', () => {
+    const e = SETTINGS_REGISTRY.find((r) => r.field === 'commandPriority')!;
+    expect(e.codec.decode(null)).toBe('low');
+    expect(e.codec.decode('normal')).toBe('normal');
+    expect(e.codec.decode('background')).toBe('low');
+  });
+
   it('registers keybindings as the overrides, none by default', () => {
     const e = SETTINGS_REGISTRY.find((r) => r.field === 'keybindings')!;
     expect(e.key).toBe('keybindings');

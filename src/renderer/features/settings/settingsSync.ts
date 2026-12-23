@@ -45,6 +45,7 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
     indicator: s.systemHealthIcon,
     thresholdGb: s.memoryWarningGb,
   }),
+  commandPriority: (s) => s.commandPriority,
   // Main fails closed (opens no link without asking) until this first push.
   links: (s) => s.links,
 };

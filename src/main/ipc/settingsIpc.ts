@@ -10,7 +10,7 @@ import {
 } from '@main/services/claude';
 import { notifyDesktop } from '@main/utils/appWindow';
 import { systemHealthService } from '@main/services/health';
-import { taskSessionService } from '@main/services/session';
+import { commandPriorityService, taskSessionService } from '@main/services/session';
 import type { ControlPort, LinksPort } from './ports';
 import { implement } from './implement';
 
@@ -45,6 +45,7 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     orchestratorEnabled: (enabled) => control.setOrchestratorEnabled(enabled),
     orchestratorPrompt: (text) => taskSessionService.setOrchestratorPrompt(text),
     systemHealth: (config) => systemHealthService.configure(config),
+    commandPriority: (priority) => commandPriorityService.set(priority),
     links: (raw) => links.setSettings(raw),
   };
 }

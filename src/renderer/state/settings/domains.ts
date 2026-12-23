@@ -1,8 +1,15 @@
+import type { CommandPriority } from '@shared/commandPriority';
+
 /*
  * The legal values of the settings whose domain only the renderer knows (the
  * ones main shares live in @shared): what the store's codecs accept, and what
  * the features that act on a setting read it as.
  */
+
+export const COMMAND_PRIORITY_LABELS: Record<CommandPriority, string> = {
+  normal: 'Normal',
+  low: 'Low',
+};
 
 /** Put a session to sleep once it has rested, seen, this long. */
 export const AUTO_SLEEP_CHOICES = ['off', '1h', '2h', '4h', '8h'] as const;

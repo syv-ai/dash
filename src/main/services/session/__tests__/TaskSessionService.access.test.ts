@@ -169,7 +169,7 @@ describe('session access port', () => {
   });
 });
 
-describe('the CPU budget hook', () => {
+describe('the hooks on its Bash commands', () => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
   afterEach(() => Object.defineProperty(process, 'platform', platform));
 
@@ -189,13 +189,18 @@ describe('the CPU budget hook', () => {
   };
   const budget = expect.stringContaining('/u/my data/session-env/cpu-budget.sh');
 
-  it.each(['darwin', 'linux'] as const)("is in every task's settings on %s", async (name) => {
-    expect(await startHooks(name, true)).toEqual(['export PATH', budget]);
+  const priority = expect.stringContaining('/u/my data/session-env/command-priority.sh');
+
+  it.each([
+    ['darwin', [priority]],
+    ['linux', []],
+  ] as const)("are in every task's settings on %s", async (name, first) => {
+    expect(await startHooks(name, true)).toEqual([...first, 'export PATH', budget]);
     settingsWrites.length = 0;
-    expect(await startHooks(name, false)).toEqual([budget]);
+    expect(await startHooks(name, false)).toEqual([...first, budget]);
   });
 
-  it('is left out on Windows', async () => {
+  it('are left out on Windows', async () => {
     expect(await startHooks('win32', true)).toEqual(['export PATH']);
     settingsWrites.length = 0;
     expect(await startHooks('win32', false)).toEqual([]);

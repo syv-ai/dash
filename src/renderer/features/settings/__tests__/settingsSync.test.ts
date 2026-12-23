@@ -21,6 +21,7 @@ const KEYS = [
   'orchestratorPrompt',
   'claudeEnvVars',
   'systemHealth',
+  'commandPriority',
   'links',
 ] as const;
 

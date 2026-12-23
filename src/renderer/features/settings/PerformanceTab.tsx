@@ -2,10 +2,12 @@ import { useId } from 'react';
 import {
   AUTO_SLEEP_CHOICES,
   AUTO_SLEEP_LABELS,
+  COMMAND_PRIORITY_LABELS,
   KEPT_READY_MAX,
   KEPT_READY_MIN,
   useSettings,
 } from '@renderer/state/settings';
+import { COMMAND_PRIORITIES } from '@shared/commandPriority';
 import {
   MEMORY_WARNING_MAX_GB,
   MEMORY_WARNING_MIN_GB,
@@ -22,7 +24,7 @@ const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 's
 
 /** What Dash and its sessions cost the machine, and what keeps it down:
  *  Memory (the health icon, the warning, their threshold; SystemHealthService),
- *  Sessions (auto-sleep) and Terminals (how many stay ready). */
+ *  Sessions (auto-sleep, and on macOS their commands' priority) and Terminals (how many stay ready). */
 export function PerformanceTab({ landing }: { landing: string | undefined }) {
   const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const healthIcon = useSettings((s) => s.systemHealthIcon);
@@ -33,6 +35,8 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
   const setGb = useSettings((s) => s.setMemoryWarningGb);
   const autoSleep = useSettings((s) => s.autoSleepAfter);
   const setAutoSleep = useSettings((s) => s.setAutoSleepAfter);
+  const priority = useSettings((s) => s.commandPriority);
+  const setPriority = useSettings((s) => s.setCommandPriority);
   const keptReady = useSettings((s) => s.terminalsKeptReady);
   const setKeptReady = useSettings((s) => s.setTerminalsKeptReady);
   // A draft while typing, so "0.5" isn't clamped at its "0"; kept on blur or Enter.
@@ -115,6 +119,27 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
             />
           }
         />
+        {os === 'darwin' && (
+          <SettingRow
+            label="Command priority"
+            hint={{
+              title: "What a task's Bash commands run at",
+              body: 'At Low, the tests, builds and dev servers a task starts give way to your own apps when the processor is busy, and run at nearly full speed when it is free. Local MCP servers and hooks stay at normal priority. A change applies from the next command. What is already running keeps its priority.',
+            }}
+            control={
+              <Select
+                aria-label="Command priority"
+                className="w-56"
+                value={priority}
+                onValueChange={setPriority}
+                options={COMMAND_PRIORITIES.map((v) => ({
+                  value: v,
+                  label: COMMAND_PRIORITY_LABELS[v],
+                }))}
+              />
+            }
+          />
+        )}
       </FormSection>
 
       <FormSection title="Terminals" ref={landOn('terminals')}>

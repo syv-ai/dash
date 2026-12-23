@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   setOrchestratorEnabled: vi.fn(),
   setOrchestratorPrompt: vi.fn(),
   healthConfigure: vi.fn(),
+  setCommandPriority: vi.fn(),
   setLinkSettings: vi.fn(),
 }));
 
@@ -31,6 +32,7 @@ vi.mock('electron', () => ({
   nativeTheme: m.nativeTheme,
 }));
 vi.mock('@main/services/session', () => ({
+  commandPriorityService: { set: m.setCommandPriority },
   taskSessionService: {
     setCommitAttribution: m.setCommitAttribution,
     setStopOnQuit: m.setStopSessionsOnQuit,
@@ -75,6 +77,7 @@ const services = () => [
   m.setOrchestratorEnabled,
   m.setOrchestratorPrompt,
   m.healthConfigure,
+  m.setCommandPriority,
   m.setLinkSettings,
 ];
 
@@ -113,6 +116,7 @@ const KEYS = [
   ['orchestratorEnabled', false, () => m.setOrchestratorEnabled, [false], 'off'],
   ['orchestratorPrompt', 'Be brief', () => m.setOrchestratorPrompt, ['Be brief'], 7],
   ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
+  ['commandPriority', 'normal', () => m.setCommandPriority, ['normal'], 'background'],
   ['links', links, () => m.setLinkSettings, [links], ['foo']],
 ] as const;
 

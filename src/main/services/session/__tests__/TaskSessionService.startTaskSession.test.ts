@@ -122,6 +122,9 @@ vi.mock('../taskSettings', () => ({
   },
 }));
 vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
+vi.mock('../CommandPriorityService', () => ({
+  commandPriorityService: { sessionStart: () => [] },
+}));
 
 const hook = { type: 'command' as const, command: 'export PATH' };
 
