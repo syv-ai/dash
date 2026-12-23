@@ -1,6 +1,10 @@
 import { getHookPortFilePath } from './HookServer';
 import { isClaudeVersionAtLeast } from './claudeCli';
-import { ANSWERS_REPORTED_QUERY, type DashHookEndpoint } from './hookEndpoints';
+import {
+  ANSWERS_REPORTED_QUERY,
+  INTERRUPTS_REPORTED_QUERY,
+  type DashHookEndpoint,
+} from './hookEndpoints';
 import { WAIT_NOTIFICATIONS } from './hookPayload';
 
 /**
@@ -117,6 +121,7 @@ export function buildTaskHooks(taskId: string): TaskHooks {
   // the first changelog entry that names the hook, not the release that
   // added it, so the gate errs late.
   const answersReported = isClaudeVersionAtLeast(2, 1, 328);
+  const interruptsReported = isClaudeVersionAtLeast(2, 1, 335);
 
   return {
     hooks: {
@@ -138,9 +143,7 @@ export function buildTaskHooks(taskId: string): TaskHooks {
         : {}),
       // The main turn ended on an interrupt, a denied prompt among them
       // (no Stop follows). The next prompt can be sent while it runs.
-      ...(isClaudeVersionAtLeast(2, 1, 335)
-        ? { Interrupt: [{ matcher: '', hooks: [hook('interrupt')] }] }
-        : {}),
+      ...(interruptsReported ? { Interrupt: [{ matcher: '', hooks: [hook('interrupt')] }] } : {}),
       PreCompact: [{ matcher: '*', hooks: [hook('compact-start', true)] }],
       PostCompact: [{ matcher: '*', hooks: [hook('compact-end', true)] }],
       StopFailure: [{ matcher: '*', hooks: [hook('stop-failure')] }],
@@ -172,7 +175,11 @@ export function buildTaskHooks(taskId: string): TaskHooks {
           matcher: '',
           hooks: [
             hook('permission-request', true, {
-              query: answersReported ? ANSWERS_REPORTED_QUERY : undefined,
+              query:
+                [
+                  ...(answersReported ? [ANSWERS_REPORTED_QUERY] : []),
+                  ...(interruptsReported ? [INTERRUPTS_REPORTED_QUERY] : []),
+                ].join('&') || undefined,
             }),
           ],
         },

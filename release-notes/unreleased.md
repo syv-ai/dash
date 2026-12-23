@@ -19,3 +19,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** Quit in a narrow window and reopened in a wide one, Dash gives the app sidebar back. Nothing to do.
 - **Git:** A failed git action says why in git's own words, without the command line. Nothing to do.
 - **Tasks:** A task keeps waiting while a subagent's permission prompt is up after you deny Claude's own. Nothing to do.
+- **Tasks:** Esc at a subagent's permission prompt no longer marks Claude's own turn as interrupted. Nothing to do.

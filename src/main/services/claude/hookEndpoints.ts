@@ -22,6 +22,7 @@ export type DashHookEndpoint =
   | 'elicitation-result';
 
 const ANSWERS_PARAM = 'answers';
+const INTERRUPTS_PARAM = 'interrupts';
 
 /**
  * The query a PermissionRequest or Elicitation hook adds when its session also reports how
@@ -33,4 +34,15 @@ export const ANSWERS_REPORTED_QUERY = `${ANSWERS_PARAM}=1`;
 /** Whether a hook's query carries ANSWERS_REPORTED_QUERY. */
 export function answersReported(query: URLSearchParams): boolean {
   return query.get(ANSWERS_PARAM) === '1';
+}
+
+/**
+ * The query a PermissionRequest hook adds when its session also has the
+ * Interrupt hook: only then may Dash leave a deny to that hook.
+ */
+export const INTERRUPTS_REPORTED_QUERY = `${INTERRUPTS_PARAM}=1`;
+
+/** Whether a hook's query carries INTERRUPTS_REPORTED_QUERY. */
+export function interruptsReported(query: URLSearchParams): boolean {
+  return query.get(INTERRUPTS_PARAM) === '1';
 }
