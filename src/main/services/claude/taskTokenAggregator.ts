@@ -261,7 +261,8 @@ function* messagesOf(tally: Tally): Generator<Counted> {
  * One session's totals over its files, in read order. Its files share
  * requests, each counted once, at its last message. A request copied from
  * another of the task's sessions counts there: the line itself says so, so the
- * answer holds whichever transcripts are gone or can't be read this time.
+ * answer holds whichever transcripts are gone or can't be read this time, as
+ * long as the task knew of both sessions when it first read either.
  */
 function sum(tallies: readonly Tally[], isCopy: (msg: Counted) => boolean): TaskTokenTotals {
   const lastIn = new Map<string, Tally>();
