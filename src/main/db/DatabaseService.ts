@@ -758,13 +758,12 @@ export class DatabaseService {
     });
   }
 
-  /** Every session the task ran, as far as Dash saw them, in the order it recorded them. */
+  /** Every session the task ran, as far as Dash saw them. */
   getTaskSessions(taskId: string): TaskSession[] {
     return this.db()
       .select({ sessionId: taskSessions.sessionId, transcriptPath: taskSessions.transcriptPath })
       .from(taskSessions)
       .where(eq(taskSessions.taskId, taskId))
-      .orderBy(sql`rowid`)
       .all();
   }
 
@@ -832,7 +831,6 @@ export class DatabaseService {
         })
         .from(taskSessions)
         .where(eq(taskSessions.taskId, taskId))
-        .orderBy(sql`rowid`)
         .all();
       let earlier: TaskTokenTotals = task;
       const counted: TaskTokenTotals[] = [];

@@ -64,6 +64,8 @@ export interface ParsedSessionMessage {
   isSidechain: boolean;
   isMeta: boolean;
   requestId?: string;
+  /** On a line a fork or branch copied: the session that made the request. */
+  requestSessionId?: string;
   /** The Claude Code version that wrote the line. */
   version?: string;
 }

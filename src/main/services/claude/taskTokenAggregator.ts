@@ -21,6 +21,8 @@ export interface TaskTokenRead {
 
 interface Counted {
   requestId: string | undefined;
+  /** The session that made the request, on a line copied from it. */
+  requestSessionId: string | undefined;
   tokens: number;
   costUsd: number;
 }
@@ -66,15 +68,15 @@ const FOLDER_CAP = 32;
 export class TokenStatsAggregator {
   /** Per transcript dir, its files' tallies. Least recently used first. */
   private folders = new Map<string, Map<string, Tally>>();
-  /** (version, model) pairs whose usage shape was checked for drift. */
+  /** The kinds of message checked for drift (checkDrift). */
   private checked = new Set<string>();
   /** Recomputes run one at a time, so two never append to one tally. */
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * The totals of each of `sessions` (in the order the task ran them, see
-   * `sumBySession`) over its transcripts in `dirs` (taskTranscriptDirs): a dir
-   * holds other tasks' sessions and the person's own, which don't count.
+   * The totals of each of `sessions` over its transcripts in `dirs`
+   * (taskTranscriptDirs): a dir holds other tasks' sessions and the person's
+   * own, which don't count.
    * Rejects once `signal` aborts, before it opens another transcript.
    */
   aggregate(
@@ -135,17 +137,18 @@ export class TokenStatsAggregator {
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
     }
 
-    const all = [...found];
-    const totals = sumBySession(all.map(([, session]) => session.tallies));
-    const reads = all.flatMap(([id, { tallies, main, unread }], i): [string, SessionTokenRead][] =>
-      tallies.length === 0 || unread === 'now'
-        ? []
-        : [[id, { ...totals[i]!, whole: main && unread === null }]],
-    );
-    return {
-      sessions: new Map(reads),
-      complete: all.every(([, { unread }]) => unread !== 'now'),
-    };
+    const reads = new Map<string, SessionTokenRead>();
+    let complete = true;
+    for (const [id, { tallies, main, unread }] of found) {
+      if (unread === 'now') {
+        complete = false;
+      } else if (tallies.length > 0) {
+        const isCopy = ({ requestSessionId: from }: Counted) =>
+          from !== undefined && from !== id && found.has(from);
+        reads.set(id, { ...sum(tallies, isCopy), whole: main && unread === null });
+      }
+    }
+    return { sessions: reads, complete };
   }
 
   /** `prev` brought up to the file's end, or a fresh tally. */
@@ -206,6 +209,7 @@ export class TokenStatsAggregator {
     const usage = msg.usage;
     return {
       requestId: msg.requestId,
+      requestSessionId: msg.requestSessionId,
       tokens: usage
         ? (usage.input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0) +
@@ -215,14 +219,15 @@ export class TokenStatsAggregator {
     };
   }
 
-  /** Drift: one message per (version, model) is enough, and keeps a
+  /** Drift: one message per (version, model), copied or not, is enough, and keeps a
    *  transcript of thousands of lines from re-checking (and re-counting) each one. */
   private checkDrift(msg: ParsedSessionMessage): void {
-    const key = `${msg.version}\0${msg.model}`;
+    const key = `${msg.version}\0${msg.model}\0${typeof msg.requestSessionId}`;
     if (msg.type !== 'assistant' || this.checked.has(key)) return;
     this.checked.add(key);
     const version = parseClaudeVersion(msg.version)?.join('.') ?? 'unknown';
-    reportFindings('transcript', checkTranscriptUsage(msg.usage, msg.model), version);
+    const findings = checkTranscriptUsage(msg.usage, msg.model, msg.requestSessionId);
+    reportFindings('transcript', findings, version);
   }
 }
 
@@ -253,27 +258,26 @@ function* messagesOf(tally: Tally): Generator<Counted> {
 }
 
 /**
- * Each session's totals over its files, in read order. A requestId counts
- * once, at its last message across all sessions: were one copied into a later
- * session, that one, whose transcripts Claude Code deletes last, would hold it.
+ * One session's totals over its files, in read order. Its files share
+ * requests, each counted once, at its last message. A request copied from
+ * another of the task's sessions counts there: the line itself says so, so the
+ * answer holds whichever transcripts are gone or can't be read this time.
  */
-function sumBySession(sessions: readonly Tally[][]): TaskTokenTotals[] {
+function sum(tallies: readonly Tally[], isCopy: (msg: Counted) => boolean): TaskTokenTotals {
   const lastIn = new Map<string, Tally>();
-  for (const tally of sessions.flat()) {
+  for (const tally of tallies) {
     for (const msg of messagesOf(tally)) if (msg.requestId) lastIn.set(msg.requestId, tally);
   }
-  return sessions.map((tallies) => {
-    let totalTokens = 0;
-    let totalCostUsd = 0;
-    for (const tally of tallies) {
-      for (const msg of messagesOf(tally)) {
-        if (msg.requestId && lastIn.get(msg.requestId) !== tally) continue;
-        totalTokens += msg.tokens;
-        totalCostUsd += msg.costUsd;
-      }
+  let totalTokens = 0;
+  let totalCostUsd = 0;
+  for (const tally of tallies) {
+    for (const msg of messagesOf(tally)) {
+      if (isCopy(msg) || (msg.requestId && lastIn.get(msg.requestId) !== tally)) continue;
+      totalTokens += msg.tokens;
+      totalCostUsd += msg.costUsd;
     }
-    return { totalTokens, totalCostUsd };
-  });
+  }
+  return { totalTokens, totalCostUsd };
 }
 
 const aggregator = new TokenStatsAggregator();

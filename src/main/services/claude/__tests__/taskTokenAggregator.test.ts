@@ -130,19 +130,29 @@ describe('aggregateTokenStats', () => {
     expect(result.totalTokens).toBe(1500);
   });
 
-  it('dedupes by requestId across multiple session files', async () => {
+  it('counts a request copied from another session of the task there, once', async () => {
     const taskPath = '/tmp/test-task-b';
     writeSession(taskPath, 'session-1', [
       asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 }),
     ]);
     writeSession(taskPath, 'session-2', [
-      asstLine({ uuid: 'a-copy', requestId: 'r1', input: 1000, output: 500 }),
+      {
+        ...asstLine({ uuid: 'a', requestId: 'r1', input: 1000, output: 500 }),
+        requestSessionId: 'session-1',
+      },
       asstLine({ uuid: 'b', requestId: 'r2', input: 2000, output: 1000 }),
     ]);
+    const read = async (...ids: string[]) =>
+      [...(await aggregateTokenStats([claudeProjectDir(taskPath)], ids)).sessions].map(
+        ([id, { totalTokens }]) => [id, totalTokens],
+      );
 
-    const result = await aggregateAll(taskPath);
-
-    expect(result.totalTokens).toBe(4500);
+    expect(await read('session-2', 'session-1')).toEqual([
+      ['session-2', 3000],
+      ['session-1', 1500],
+    ]);
+    // Branched from a session that isn't the task's: nothing else counts it.
+    expect(await read('session-2')).toEqual([['session-2', 4500]]);
   });
 
   it('uses per-message model to compute cost (mixed models)', async () => {
@@ -251,8 +261,8 @@ describe('aggregateTokenStats', () => {
 
 /**
  * The full read the incremental tally replaces, kept as the oracle: every
- * transcript read and parsed whole, deduplicated by requestId, summed in order
- * session by session.
+ * transcript read and parsed whole, deduplicated by requestId and summed in
+ * order, session by session.
  */
 async function fullRead(paths: string[]) {
   const bySession = new Map<string, ParsedSessionMessage[]>();
@@ -275,12 +285,12 @@ async function fullRead(paths: string[]) {
       }
     }
   }
-  // Claude Code streams several entries per request, one requestId on each;
-  // only the last has the final counts.
-  const last = new Map([...bySession.values()].flat().map((m) => [m.requestId, m]));
   let totalTokens = 0;
   let totalCostUsd = 0;
   for (const messages of bySession.values()) {
+    // Claude Code streams several entries per request, one requestId on each;
+    // only the last has the final counts.
+    const last = new Map(messages.map((m) => [m.requestId, m]));
     let cost = 0;
     for (const m of messages) {
       if (!m.usage || (m.requestId && last.get(m.requestId) !== m)) continue;

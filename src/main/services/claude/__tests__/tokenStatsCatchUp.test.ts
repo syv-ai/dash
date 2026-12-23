@@ -253,11 +253,13 @@ describe("a task's token total at boot", () => {
     const before = await startDash();
     const task = await withCleanedUpSession(before);
     const { totalCostUsd } = before.db.getTask(task.id)!;
+    // Older than the read: only the migration has the boot pass read it again.
+    setMtime(task.transcript, Date.now() - HOUR);
     beforeSessionTotals(before);
 
     const dash = await startDash();
     expect(dash.db.getTask(task.id)).toMatchObject({ totalTokens: 1100, totalCostUsd });
-    await dash.tokenStatsService.recomputeForTask(task.id);
+    await dash.tokenStatsService.backfillPending();
     expect(total(dash, task.id)).toBe(1100);
     expect(dash.db.getTask(task.id)!.totalCostUsd).toBeCloseTo(totalCostUsd, 10);
 
@@ -364,6 +366,81 @@ describe("a task's token total at boot", () => {
     await dash.tokenStatsService.recomputeForTask(task.id);
 
     expect(total(dash, task.id)).toBe(128);
+  });
+
+  /** The task's session `id`: its transcript, recorded as the task's. */
+  function sessionOf(dash: Dash, task: { id: string; transcript: string }, id: string) {
+    dash.db.noteTaskSession(task.id, id);
+    return path.join(path.dirname(task.transcript), `${id}.jsonl`);
+  }
+
+  /** Branch a session as Claude Code does: its lines copied, each naming the session it was asked in. */
+  function branch(from: string, to: string) {
+    const lines = fs.readFileSync(from, 'utf8').trimEnd().split('\n');
+    const copies = lines.map((line) =>
+      JSON.stringify({ requestSessionId: path.basename(from, '.jsonl'), ...JSON.parse(line) }),
+    );
+    fs.writeFileSync(to, copies.join('\n') + '\n');
+  }
+
+  it('counts a request once when a branch is cleaned up before the session it came from', async () => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    const copy = sessionOf(dash, task, 'session-branch');
+    branch(task.transcript, copy);
+    append(copy, 10);
+    append(task.transcript, 3);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(113);
+    fs.rmSync(copy);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(113);
+  });
+
+  it('counts a request once when the branch was recorded first and its origin is cleaned up', async () => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    const origin = sessionOf(dash, task, 'session-origin');
+    append(origin, 100);
+    branch(origin, task.transcript);
+    append(task.transcript, 10);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(110);
+    fs.rmSync(origin);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(110);
+  });
+
+  it("counts a session's requests while its new branch can't be read whole", async () => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    const copy = sessionOf(dash, task, 'session-branch');
+    branch(task.transcript, copy);
+    passing['is in a folder that cannot be listed'](copy);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(100);
+  });
+
+  it("counts a request once while a branch it was counted beside can't be opened", async () => {
+    const dash = await startDash();
+    const task = addTask(dash, 'a');
+    append(task.transcript, 100);
+    const copy = sessionOf(dash, task, 'session-branch');
+    branch(task.transcript, copy);
+    append(copy, 10);
+    await dash.tokenStatsService.recomputeForTask(task.id);
+    expect(total(dash, task.id)).toBe(110);
+    passing['cannot be opened'](copy);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await dash.tokenStatsService.recomputeForTask(task.id);
+
+    expect(total(dash, task.id)).toBe(110);
   });
 
   it('keeps its earlier stamp when a read could not finish', async () => {

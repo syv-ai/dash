@@ -403,8 +403,10 @@ export function runMigrations(
 
   // Token totals per session. What a task's total held until now can't be told
   // apart here, so it moves whole to earlier_*, and a session's share leaves it
-  // when the session is first read (null until then). A session recorded from
-  // here on starts at 0, an older build's too: nothing earlier counted it.
+  // when the session is first read (null until then). The boot pass reads every
+  // task again for that (no stamp), before a new turn is taken for a part of
+  // what was counted. A session recorded from here on starts at 0, an older
+  // build's too: nothing earlier counted it.
   rawDb.transaction(() => {
     if (!addColumn('task_sessions', 'total_tokens', 'INTEGER DEFAULT 0')) return;
     addColumn('task_sessions', 'total_cost_usd', 'REAL DEFAULT 0');
@@ -412,7 +414,8 @@ export function runMigrations(
     addColumn('tasks', 'earlier_cost_usd', 'REAL NOT NULL DEFAULT 0');
     rawDb.exec(`
       UPDATE task_sessions SET total_tokens = NULL, total_cost_usd = NULL;
-      UPDATE tasks SET earlier_tokens = total_tokens, earlier_cost_usd = total_cost_usd;
+      UPDATE tasks SET earlier_tokens = total_tokens, earlier_cost_usd = total_cost_usd,
+        tokens_backfilled_at = NULL;
     `);
   })();
 
