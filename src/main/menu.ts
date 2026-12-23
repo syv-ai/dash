@@ -62,6 +62,7 @@ function entryItem(
   if ('separator' in entry) return { type: 'separator' };
   return {
     label: entry.label,
+    enabled: entry.enabled,
     ...(entry.chord && { accelerator: acceleratorOf(entry.chord) }),
     // Off macOS the menu only shows the key: held by the menu, a bare Ctrl
     // chord would never reach the terminal, which the renderer's dispatcher

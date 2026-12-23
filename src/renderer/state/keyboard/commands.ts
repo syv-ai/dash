@@ -22,10 +22,24 @@ export interface Command {
   listed?: boolean;
 }
 
-const useRegistry = create<{ list: readonly Command[] }>(() => ({ list: [] }));
+const useRegistry = create<{
+  list: readonly Command[];
+  /** The ids the views on screen answer, sorted and joined, so a change of them is one comparison. */
+  answered: string;
+}>(() => ({ list: [], answered: '' }));
 
 /** What the views on screen answer wherever focus is, latest mounted first. */
 const viewOffers: Array<() => Handlers> = [];
+
+/** Tells `subscribe`'s listeners when the views on screen answer other commands than before. */
+function noteAnswers(): void {
+  const ids = viewOffers.flatMap((offered) => {
+    const handlers = offered();
+    return Object.keys(handlers).filter((id) => handlers[id]);
+  });
+  const answered = [...new Set(ids)].sort().join(' ');
+  if (answered !== useRegistry.getState().answered) useRegistry.setState({ answered });
+}
 
 const paneOf = (pane: PaneId | null | undefined): Pane | null =>
   pane === undefined ? focus.pane() : pane === null ? null : (focus.get(pane) ?? null);
@@ -43,7 +57,13 @@ export const commands = {
     return () => useRegistry.setState((s) => ({ list: s.list.filter((c) => !list.includes(c)) }));
   },
 
-  /** Calls `listener` whenever a list registers or is torn down. */
+  /**
+   * Calls `listener` whenever a list registers or is torn down, and when the
+   * views on screen answer other commands than before. A command's own
+   * `enabled` and the focused pane's answers are read at the key: nothing
+   * tells of those. An answer read live (a getter, as `list.search`'s, which
+   * reads whether its input is mounted) is only noticed at the next render.
+   */
   subscribe(listener: () => void): Teardown {
     return useRegistry.subscribe(listener);
   },
@@ -59,10 +79,17 @@ export const commands = {
   /** A view on screen answers commands from anywhere until the teardown (the task sidebar's views). */
   offer(handlers: () => Handlers): Teardown {
     viewOffers.push(handlers);
+    noteAnswers();
     return () => {
       const at = viewOffers.indexOf(handlers);
       if (at >= 0) viewOffers.splice(at, 1);
+      noteAnswers();
     };
+  },
+
+  /** A view on screen may answer other commands than when it offered (it rendered again). */
+  reoffered(): void {
+    noteAnswers();
   },
 
   /**

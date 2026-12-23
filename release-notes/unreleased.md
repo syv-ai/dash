@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Orchestrator:** Hints in its Task settings name the orchestrator, not "this task". Nothing to do.
+- **Go menu:** A view that can't be shown now is greyed out, as it is in Go to….

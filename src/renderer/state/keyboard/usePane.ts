@@ -83,6 +83,7 @@ export function useCommandHandlers(
   const latest = useRef(handlers);
   useInsertionEffect(() => {
     latest.current = handlers;
+    commands.reoffered();
   });
   return useCallback(
     (el: HTMLElement | null) => (el ? commands.offer(() => latest.current) : undefined),

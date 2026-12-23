@@ -39,6 +39,8 @@ const GO: Groups = [
   ],
 ];
 
+const PLACES: ReadonlySet<string> = new Set(SIDEBAR_PLACES.map((p) => p.command));
+
 const SEPARATOR: MenuEntry = { separator: true };
 
 /** The registered commands of `groups`, a separator between the groups that have any. */
@@ -46,29 +48,44 @@ function entries(
   groups: Groups,
   registered: ReadonlySet<string>,
   chordOf: (id: string) => Chord | null,
+  available: (id: string) => boolean,
 ): MenuEntry[] {
   return groups
     .map((group) =>
       group
         .filter(({ id }) => registered.has(id))
-        .map(({ id, label }): MenuEntry => ({ id, label, chord: chordOf(id) })),
+        .map(
+          ({ id, label }): MenuEntry => ({ id, label, chord: chordOf(id), enabled: available(id) }),
+        ),
     )
     .filter((group) => group.length > 0)
     .flatMap((group, i) => (i === 0 ? group : [SEPARATOR, ...group]));
 }
 
-/** The app menu's command items: those registered, each with its first chord now. */
+/**
+ * Whether the item can be clicked now. A place of the task sidebar's: while the
+ * sidebar on screen answers its command, as Go to… greys it. Any other item
+ * always can: what it does hangs on where focus is, which the registry reads
+ * at the key and tells nobody of, so a state pushed here would go stale.
+ */
+const canRun = (id: string): boolean => !PLACES.has(id) || commands.handler(id, null) !== null;
+
+/** The app menu's command items: those registered, each with its first chord now and whether it is `available`. */
 export function menuModel(
   list: readonly Command[],
   chordOf: (id: string) => Chord | null,
+  available: (id: string) => boolean,
 ): AppMenuModel {
   const registered = new Set(list.map((c) => c.id));
-  return { file: entries(FILE, registered, chordOf), go: entries(GO, registered, chordOf) };
+  return {
+    file: entries(FILE, registered, chordOf, available),
+    go: entries(GO, registered, chordOf, available),
+  };
 }
 
 /**
- * Keeps main's menu in step with the registry and the user's keys, and runs
- * the command a menu click names where focus is, as its chord would.
+ * Keeps main's menu in step with the registry, the views on screen and the
+ * user's keys, and runs the command a menu click names where focus is, as its chord would.
  */
 export const menuModule: StoreModule = {
   name: 'menu',
@@ -76,16 +93,29 @@ export const menuModule: StoreModule = {
   init({ add }) {
     let sent = '';
     const push = () => {
-      const model = menuModel(commands.all(), (id) => chordsOf(id)[0] ?? null);
-      // Every registration at boot asks again; main rebuilds the menu only on a change.
+      const model = menuModel(commands.all(), (id) => chordsOf(id)[0] ?? null, canRun);
+      // Main rebuilds the whole menu on each send, so only a change is sent.
       const json = JSON.stringify(model);
       if (json === sent) return;
       sent = json;
       ipc().send('app:setMenu', model);
     };
     push();
-    add(commands.subscribe(push));
-    add(onSelect(useSettings, (s) => s.keybindings, push));
+    // One push for all that changes together: a task switch takes the old
+    // sidebar's answers away and brings the new one's in the same commit.
+    let due = false;
+    let stopped = false;
+    const pushSoon = () => {
+      if (due) return;
+      due = true;
+      queueMicrotask(() => {
+        due = false;
+        if (!stopped) push();
+      });
+    };
+    add(() => (stopped = true));
+    add(commands.subscribe(pushSoon));
+    add(onSelect(useSettings, (s) => s.keybindings, pushSoon));
     add(bus.on('app:runCommand', ({ id }) => void commands.run(id)));
   },
 };

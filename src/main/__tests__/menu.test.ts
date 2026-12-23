@@ -13,15 +13,15 @@ const modelOn = (platform: NodeJS.Platform): AppMenuModel => {
   const mod = platform === 'darwin' ? 'Meta' : 'Ctrl';
   return {
     file: [
-      { id: 'tab.close', label: 'Close Tab', chord: chord(`${mod}+w`) },
-      { id: 'window.close', label: 'Close Window', chord: chord(`${mod}+Shift+w`) },
+      { id: 'tab.close', label: 'Close Tab', chord: chord(`${mod}+w`), enabled: true },
+      { id: 'window.close', label: 'Close Window', chord: chord(`${mod}+Shift+w`), enabled: true },
       { separator: true },
-      { id: 'task.new', label: 'New Task…', chord: chord(`${mod}+n`) },
+      { id: 'task.new', label: 'New Task…', chord: chord(`${mod}+n`), enabled: true },
     ],
     go: [
-      { id: 'view.files', label: 'Files', chord: chord(`${mod}+Shift+e`) },
+      { id: 'view.files', label: 'Files', chord: chord(`${mod}+Shift+e`), enabled: true },
       { separator: true },
-      { id: 'palette.files', label: 'Open File…', chord: null },
+      { id: 'palette.files', label: 'Open File…', chord: null, enabled: true },
     ],
   };
 };
@@ -111,6 +111,18 @@ describe.each(PLATFORMS)('menuTemplate on %s', (platform) => {
     const on = actions();
     (byLabel(menuTemplate(modelOn(platform), platform, on), 'Files')?.click as () => void)();
     expect(on.command).toHaveBeenCalledWith('view.files');
+  });
+
+  it('greys the items the model says are off, their keys as they were', () => {
+    const { file, go } = modelOn(platform);
+    const off = go.map((e) => ('id' in e && e.id === 'view.files' ? { ...e, enabled: false } : e));
+    const template = menuTemplate({ file, go: off }, platform, actions());
+    expect(byLabel(template, 'Files')).toMatchObject({
+      enabled: false,
+      accelerator: platform === 'darwin' ? 'Command+Shift+E' : 'Ctrl+Shift+E',
+    });
+    for (const label of ['Close Tab', 'New Task…', 'Open File…'])
+      expect(byLabel(template, label)?.enabled).toBe(true);
   });
 
   it('DevTools has its own key', () => {

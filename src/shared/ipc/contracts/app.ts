@@ -14,7 +14,12 @@ const chordSchema = z.object({
   physical: z.boolean().optional(),
 });
 const menuEntrySchema = z.union([
-  z.object({ id: z.string(), label: z.string(), chord: chordSchema.nullable() }),
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    chord: chordSchema.nullable(),
+    enabled: z.boolean(),
+  }),
   z.object({ separator: z.literal(true) }),
 ]);
 const menuSchema: z.ZodType<AppMenuModel, AppMenuModel> = z.object({
