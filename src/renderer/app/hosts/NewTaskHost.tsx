@@ -9,16 +9,14 @@ import { useUi } from '@renderer/state/ui';
 /** The new-task dialog while it is open (`openNewTask` opens it). */
 export function NewTaskHost() {
   const open = useUi((s) => s.showTaskModal);
-  const taskModalProjectId = useUi((s) => s.taskModalProjectId);
-  const activeProjectId = useProjects((s) => s.activeProjectId);
-  if (!open) return null;
-  const projectId = taskModalProjectId || activeProjectId;
+  const projectId = useUi((s) => s.taskModalProjectId);
+  if (!open || !projectId) return null;
   return <NewTask key={projectId} projectId={projectId} />;
 }
 
-function NewTask({ projectId }: { projectId: string | null }) {
+function NewTask({ projectId }: { projectId: string }) {
   const project = useProjects((s) => s.projects.find((p) => p.id === projectId));
-  const tasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
+  const tasks = useProjects((s) => s.tasksByProject[projectId]);
   // Pre-resolved so the issue picker and branch banner render at their final
   // size on first paint, instead of popping in mid-mount.
   const ghAvailable = useResource(ghLogin, 'app').data ?? false;
@@ -29,7 +27,7 @@ function NewTask({ projectId }: { projectId: string | null }) {
   const setOpen = useUi((s) => s.setShowTaskModal);
 
   async function create(options: CreateTaskOptions): Promise<boolean> {
-    const created = await useProjects.getState().createTask(options, projectId || undefined);
+    const created = await useProjects.getState().createTask(options, projectId);
     // A task started to review a PR enters review mode on it. createTask
     // selects the task it made.
     const newTaskId = useProjects.getState().activeTaskId;
@@ -43,7 +41,7 @@ function NewTask({ projectId }: { projectId: string | null }) {
   return (
     <TaskModal
       projectPath={project?.path ?? ''}
-      projectId={projectId || undefined}
+      projectId={projectId}
       isGitRepo={project?.isGitRepo ?? false}
       gitRemote={project?.gitRemote ?? null}
       inPlaceTasks={

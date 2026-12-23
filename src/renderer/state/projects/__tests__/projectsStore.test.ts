@@ -905,6 +905,31 @@ describe('projectsStore createTask', () => {
     expect(useProjects.getState().activeProjectId).toBe('p2');
   });
 
+  it("goes from another project's task to the new one in one write", async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({
+      projects: [proj('p1'), proj('p2')],
+      tasksByProject: { p1: [task('t1', 'p1')], p2: [] },
+      activeProjectId: 'p1',
+      activeTaskId: 't1',
+    });
+    api['task:create'].mockResolvedValue({
+      success: true,
+      data: { task: task('t9', 'p2'), session: 'deferred' },
+    });
+    api['task:list'].mockResolvedValue({ success: true, data: [task('t9', 'p2')] });
+    const selections: string[] = [];
+    const off = useProjects.subscribe((s, prev) => {
+      if (s.activeProjectId !== prev.activeProjectId || s.activeTaskId !== prev.activeTaskId)
+        selections.push(`${s.activeProjectId}/${s.activeTaskId}`);
+    });
+    await useProjects
+      .getState()
+      .createTask({ kind: 'in-place-no-git', name: 'x' } as CreateTaskOptions, 'p2');
+    off();
+    expect(selections).toEqual(['p2/t9']);
+  });
+
   it('returns false and toasts when main fails to create the task', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ projects: [proj('p1')], activeProjectId: 'p1' });

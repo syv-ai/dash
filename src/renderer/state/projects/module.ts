@@ -16,7 +16,7 @@ import {
   selectTaskById,
   useProjects,
 } from './projectsStore';
-import { adoConfigured, ghLogin, knownBranches } from './resources';
+import { ghLogin, warmNewTask } from './resources';
 import { prunedRotationOrder, shouldDeselectActiveTask, withoutTask } from './taskRules';
 
 /**
@@ -115,10 +115,9 @@ function leaveOrchestratorProject(): () => void {
 }
 
 /**
- * The active project's ADO config and branches, read again on each switch, so
- * the task dialog opens at its final layout. The refs the repo already knows:
- * a switch never fetches, as a fetch on every switch cost a network round and
- * ~25 git spawns; the dialog fetches its own when it opens.
+ * What New task reads of the active project, read again on each switch. A
+ * switch never fetches: a fetch on every one cost a network round and ~25 git
+ * spawns.
  */
 function prefetchForActiveProject(): () => void {
   return onSelect(
@@ -127,10 +126,8 @@ function prefetchForActiveProject(): () => void {
       const project = selectActiveProject(s);
       return [project?.id, project?.path, project?.isGitRepo ?? false] as const;
     },
-    ([id, path, isGit]) => {
-      if (!id) return;
-      void adoConfigured.refresh(id);
-      if (isGit && path) void knownBranches.refresh(path);
+    ([id, path, isGitRepo]) => {
+      if (id && path) warmNewTask({ id, path, isGitRepo });
     },
     { immediate: true, equals: shallowEqual },
   );

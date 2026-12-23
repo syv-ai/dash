@@ -38,3 +38,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tasks:** Archive and delete now say when something the task started may still run. Nothing to do.
 - **System health:** A task's memory no longer counts other tasks' sessions after a Claude Code update. Nothing to do.
 - **Token totals:** Totals catch up at launch with turns Dash missed; a task counted again gets its cost at current prices.
+- **Tasks:** Cancelling New task on another project keeps the task you had open. Nothing to do.

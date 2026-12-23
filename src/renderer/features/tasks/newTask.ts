@@ -1,6 +1,6 @@
 import { ipc } from '@renderer/platform';
 import { startPrPick } from './prPick';
-import { useProjects } from '@renderer/state/projects';
+import { useProjects, warmNewTask } from '@renderer/state/projects';
 import { useUi, type TaskFromPr, type TaskModalDefaults } from '@renderer/state/ui';
 
 /*
@@ -22,13 +22,14 @@ async function prefillFor(projectId: string, fromPr?: TaskFromPr): Promise<TaskM
   const project = useProjects.getState().projects.find((p) => p.id === projectId);
   startPrPick(fromPr && project ? { projectId, cwd: project.path, pr: fromPr.pr } : null);
   if (!project) return { defaults: null };
+  warmNewTask(project);
   const resp = await ipc().invoke('workspaceConfig:read', project.path);
   return { defaults: resp.success ? (resp.data?.taskDefaults ?? null) : null };
 }
 
-/** Open the new-task dialog for `projectId`, from `fromPr` if given. */
+/** Open the new-task dialog for `projectId`, from `fromPr` if given. The selection
+ *  stays as it is until a task is created (`createTask` selects it), so Cancel loses nothing. */
 export async function openNewTask(projectId: string, fromPr?: TaskFromPr): Promise<void> {
-  useProjects.getState().setActiveProject(projectId);
   const { defaults } = await prefillFor(projectId, fromPr);
   useUi.setState({
     taskModalProjectId: projectId,

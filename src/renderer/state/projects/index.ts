@@ -18,7 +18,7 @@ export { activeTaskFolders, holdersOf, sameTaskFolders } from './taskFolders';
 export { onTaskCreated, onTaskFolderReleased, onTaskTerminalsReleased } from './projectsStore';
 export { PROTECTED_HINT } from './protectedTask';
 export { selectProjectTokenRollup, tokenRollup } from './tokenRollup';
-export { adoConfigured, ghLogin, knownBranches } from './resources';
+export { adoConfigured, ghLogin, knownBranches, warmNewTask } from './resources';
 export {
   addForgeLists,
   checkForgeAgain,
