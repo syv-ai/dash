@@ -38,11 +38,22 @@ function fromAppBundle(token: string): string {
   return end < 0 ? token : `app:/${token.slice(end)}`;
 }
 
-/** Where a path starts: `file:///`, `~/`, `/dir/` or `C:\\`, and `home` wherever it stands. */
+/** What a path starts with; the user's home folder is one more, wherever it stands. */
+const PATH_STARTS = [
+  String.raw`file:\/\/`,
+  String.raw`(?<![\w:])~[\\/]`,
+  String.raw`(?<![\w:/.])\/[^\s'"():/]+\/`,
+  // Only an opening quote or parenthesis tells a first folder with a space from a stray slash.
+  String.raw`(?<=['"\x60(])\/[^\s'"():/][^'"():/]*\/`,
+  // One slash after the colon: two are a web address.
+  String.raw`\b[A-Za-z]:(?:\\|\/(?!\/))`,
+  // `\\server\`, or with each backslash escaped.
+  String.raw`(?<![\w:\\])\\{2,4}[^\s'"()\\/]+\\`,
+];
+
 function pathStart(home: string): RegExp {
-  const starts = String.raw`file:\/\/\/|(?<![\w:])~[\\/]|(?<![\w:/.])\/[^\s'"():/]+\/|\b[A-Za-z]:\\`;
   const literalHome = home.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-  return new RegExp(home ? `${literalHome}|${starts}` : starts, 'g');
+  return new RegExp([...(home ? [literalHome] : []), ...PATH_STARTS].join('|'), 'g');
 }
 
 const CLOSING: Record<string, string> = { "'": "'", '"': '"', '`': '`', '(': ')' };
@@ -73,8 +84,10 @@ function dropPaths(line: string, starts: RegExp): string {
  * it. A space can be part of a name, so losing words of the message is preferred
  * to keeping words of a path. In quotes or parentheses it ends at the last
  * closing one, as a name can hold one too. Bare, it holds the line's last
- * separator, and the name after that ends at a `: `, or sooner at its last
- * extension; with neither, it takes the rest of the line.
+ * separator, and the name after that ends at a `: `, at an extension with a
+ * position or punctuation after it (a word after one can be the name's own:
+ * `acme.io redesign`), or at an error code that ends the line; else it takes the
+ * rest of the line.
  */
 function pathEnd(text: string, before = ''): number {
   const closing = CLOSING[before];
@@ -85,10 +98,12 @@ function pathEnd(text: string, before = ''): number {
     }
   }
   const name = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1;
-  const colon = text.indexOf(': ', name);
-  const end = colon === -1 ? text.length : colon;
-  const extension = /^.*\.[A-Za-z]\w{0,9}(?::\d+)*(?!\w)/.exec(text.slice(name, end));
-  return extension ? name + extension[0].length : end;
+  const rest = text.slice(name);
+  const stop = /: |\sE[A-Z]{3,}$/.exec(rest)?.index ?? rest.length;
+  const extension = /^.*\.[A-Za-z]\w{0,9}(?::\d+:\d+(?!\w)|(?=[,;'"\x60)\]](?!\w)))/.exec(
+    rest.slice(0, stop),
+  );
+  return name + (extension?.[0].length ?? stop);
 }
 
 /**
