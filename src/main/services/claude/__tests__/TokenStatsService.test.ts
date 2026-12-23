@@ -29,6 +29,7 @@ vi.mock('@main/db', () => ({
 }));
 vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
 
+import '../index';
 import { tokenStatsService } from '../TokenStatsService';
 import type { TaskTokenRead } from '../taskTokenAggregator';
 

@@ -8,6 +8,7 @@ vi.mock('electron', () => ({
   app: { getPath: () => dirs.userData, getLocale: () => 'en-US' },
   BrowserWindow: { getAllWindows: () => [] },
 }));
+import '../index';
 
 type Db = typeof import('@main/db').databaseService;
 

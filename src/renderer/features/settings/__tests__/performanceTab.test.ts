@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import '../PerformanceTab';
 
 /* Settings → Performance: the command priority row, on macOS alone. */
 

@@ -14,6 +14,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [] },
   powerMonitor: {},
 }));
+import '../SupervisorService';
 vi.mock('@main/utils/cliExec', () => ({
   execCli: async () => ({ stdout: m.listing, stderr: '' }),
 }));
