@@ -70,6 +70,10 @@ describe('describeAdoFailure', () => {
         JSON.stringify({ message: 'TF400898: An Internal Error Occurred.\r\nActivity Id: 1' }),
       ),
     ).toBe('Azure DevOps request failed (HTTP 500): TF400898: An Internal Error Occurred.');
+    expect(failed(JSON.stringify({ message: '\nThe build is locked.\nError details: none' }))).toBe(
+      'Azure DevOps request failed (HTTP 500): The build is locked.',
+    );
+    expect(failed('{"count":0}')).toBe('Azure DevOps request failed (HTTP 500).');
     expect(failed('Service unavailable\nRef A: 1')).toBe(
       'Azure DevOps request failed (HTTP 500): Service unavailable',
     );

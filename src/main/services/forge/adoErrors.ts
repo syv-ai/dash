@@ -1,5 +1,4 @@
 import { IpcError } from '@main/utils/errors';
-import { failureLine } from '@main/utils/failureLine';
 
 /**
  * Turn a failed Azure DevOps request into a message the user can act on.
@@ -95,17 +94,22 @@ export function describeAdoFailure(failure: AdoFailure, ctx: AdoFailureContext):
   return `Azure DevOps request failed (HTTP ${status})${detail ? `: ${detail}` : '.'}`;
 }
 
-/** The line of an error's body that says why; '' for a page of HTML, which has none. */
+/** The first line of what an error's body says, which is where Azure DevOps puts the reason; ''
+ *  for a page of HTML or JSON without a message. */
 function bodyMessage(body: string): string {
   if (/^\s*</.test(body)) return '';
   let said = body;
   try {
-    const parsed = JSON.parse(body) as { message?: unknown };
-    if (typeof parsed.message === 'string') said = parsed.message;
+    const { message } = (JSON.parse(body) ?? {}) as { message?: unknown };
+    said = typeof message === 'string' ? message : '';
   } catch {
     // Not JSON: its text is the message.
   }
-  return failureLine(said).slice(0, 200);
+  return said
+    .trim()
+    .split(/[\r\n]/, 1)[0]!
+    .trimEnd()
+    .slice(0, 200);
 }
 
 function scrub(text: string, secret?: string): string {

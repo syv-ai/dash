@@ -36,6 +36,7 @@ import {
   type Rest,
 } from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
+import { IpcError } from '@main/utils/errors';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
 
 const TIMEOUT_MS = 15_000;
@@ -644,6 +645,19 @@ export function makeGithubProvider(
       throw await githubCliFailure(err, () => cliStatus(githubCliHost(ctx.remote)));
     });
 
+  /** Posts a reply. One that timed out may have landed, so trying again could post it twice. */
+  const postReply = async (ctx: PrContext, req: ReturnType<typeof githubReplyRequest>) => {
+    const post = () =>
+      rest(ctx.cwd, req.method, req.path, req.fields).catch((err: unknown) => {
+        if ((err as { killed?: unknown } | null)?.killed !== true) throw err;
+        throw new IpcError(
+          "GitHub didn't respond in time, so the reply may have been posted. Check the PR before you try again.",
+          'REMOTE',
+        );
+      });
+    return restCommentFrom(await ghCall(ctx, post));
+  };
+
   /** The PR's review as GitHub tells it, and its base branch's tip. */
   const fetchDetails = async (ctx: PrContext, number: number) => {
     const data = await ghCall(ctx, () => gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number)));
@@ -699,16 +713,12 @@ export function makeGithubProvider(
       const root = num(nodes(pick(data, 'node', 'comments'))[0]?.databaseId);
       if (root === null) throw new Error('The thread has no comment to reply to');
       const req = githubReplyRequest(number, root, body);
-      return restCommentFrom(
-        await ghCall(ctx, () => rest(ctx.cwd, req.method, req.path, req.fields)),
-      );
+      return postReply(ctx, req);
     },
 
     async replyGeneral(ctx, number, to, body) {
       const req = githubGeneralReplyRequest(number, to, body);
-      return restCommentFrom(
-        await ghCall(ctx, () => rest(ctx.cwd, req.method, req.path, req.fields)),
-      );
+      return postReply(ctx, req);
     },
 
     async setResolved(ctx, _number, threadId, resolved) {

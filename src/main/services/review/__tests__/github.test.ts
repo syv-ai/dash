@@ -775,6 +775,23 @@ describe('the GitHub listings, when gh fails', () => {
     }
   });
 
+  it('says a reply whose post timed out may be on the PR, and nothing of the kind of its lookup', async () => {
+    const slow = Object.assign(new Error('Command failed: gh api'), { killed: true, code: null });
+    const fails = () => Promise.reject(slow);
+    const signedIn = async () => 'signed-in' as const;
+    const posting = makeGithubProvider(fakeGql().gql, fails, undefined, signedIn);
+    const mayBePosted = {
+      code: 'REMOTE',
+      message: expect.stringMatching(/may have been posted.*Check the PR/),
+    };
+    await expect(posting.reply(ctx, 4, 'PRRT_1', 'x')).rejects.toMatchObject(mayBePosted);
+    await expect(
+      posting.replyGeneral(ctx, 4, { id: 'IC_1', author: 'ada', body: 'Why?' }, 'x'),
+    ).rejects.toMatchObject(mayBePosted);
+    const looking = makeGithubProvider(fails, fails, undefined, signedIn);
+    await expect(looking.reply(ctx, 4, 'PRRT_1', 'x')).rejects.toThrow(/Try again in a moment/);
+  });
+
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
     const { cliStatus, reads } = failingListings('signed-out');
     const at = (remote: string) => ({ ...ctx, remote });
