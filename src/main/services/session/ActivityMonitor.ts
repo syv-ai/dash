@@ -120,10 +120,12 @@ interface PtyActivity {
   /** What the current wait is on, from a session whose hooks report each
    *  answer: permission prompts (openPermissionPrompt), a question's among
    *  them, as a question asks through one, and MCP elicitations
-   *  (openElicitation). Only their own answers, their batch's end or the
-   *  turn's end lift the wait. Empty for a wait no such hooks follow (an
-   *  older Claude Code), which the next tool start lifts. Read only while
-   *  waiting; a new wait starts empty. */
+   *  (openElicitation), in the order asked, which is the order they show. No
+   *  hook says a prompt was approved, so an entry can be a call that runs on.
+   *  Only their own answers, their batch's end or the turn's end lift the
+   *  wait. Empty for a wait no such hooks follow (an older Claude Code), which
+   *  the next tool start lifts. Read only while waiting; a new wait starts
+   *  empty. */
   prompts: OpenPrompt[];
 }
 
@@ -245,6 +247,16 @@ function inMainTurn(a: PtyActivity): boolean {
  */
 function heldByPrompts(a: PtyActivity): boolean {
   return a.state === 'waiting' && a.prompts.length > 0;
+}
+
+/**
+ * The subagents' prompts still up once the main turn's was denied (live,
+ * 2.1.354: the next one shows). One asked before the main turn's first prompt
+ * was answered before it showed, so its entry is an approved call running on.
+ */
+function promptsAfterMainDeny(prompts: readonly OpenPrompt[]): OpenPrompt[] {
+  const firstMain = prompts.findIndex((p) => promptAgent(p) === undefined);
+  return prompts.slice(firstMain + 1).filter((p) => promptAgent(p) !== undefined);
 }
 
 /** What `activityEvents` carries, by event name. */
@@ -593,19 +605,24 @@ class ActivityMonitorImpl {
     } else if (!inMainTurn(a)) {
       return;
     }
-    this.endTurnOnInterrupt(a, true);
+    // With a subagent's prompt asked first, the key isn't known to have denied
+    // the main turn's: the subagent's call may be approved and running.
+    const first = heldByPrompts(a) ? a.prompts[0] : undefined;
+    const denied = first !== undefined && promptAgent(first) === undefined;
+    this.endTurnOnInterrupt(a, { byUser: true, denied });
   }
 
   /**
    * An interrupt ended the main turn (Interrupt): Esc, a denied permission
    * prompt, a rewind, or a stop another session or the system sent. No Stop
    * follows. `byUser`: a person stopped it, so the idle it leaves is seen.
+   * `denied`: it was a permission prompt's deny.
    */
-  interruptTurn(ptyId: string, { byUser }: { byUser: boolean }): void {
+  interruptTurn(ptyId: string, end: { byUser: boolean; denied: boolean }): void {
     const a = this.activities.get(ptyId);
     // The Esc watch may have ended the turn already.
     if (!a || !inMainTurn(a)) return;
-    this.endTurnOnInterrupt(a, byUser);
+    this.endTurnOnInterrupt(a, end);
   }
 
   /**
@@ -872,14 +889,17 @@ class ActivityMonitorImpl {
     left: OpenPrompt[],
     next: ToolActivity | null = null,
   ): void {
+    if (this.waitOn(a, left)) this.emitAll();
+    else this.endWait(a, next);
+  }
+
+  /** The wait goes on with `left`, labelled with the last one; false when none is left. */
+  private waitOn(a: PtyActivity, left: OpenPrompt[]): boolean {
     a.prompts = left;
     const last = left[left.length - 1];
-    if (!last) {
-      this.endWait(a, next);
-      return;
-    }
+    if (!last) return false;
     a.tool = last.tool;
-    this.emitAll();
+    return true;
   }
 
   /** The turn runs (setBusy's effect); true when the state changed. */
@@ -925,17 +945,27 @@ class ActivityMonitorImpl {
   }
 
   /** The main turn ended on an interrupt. Background subagents run on (live:
-   *  neither Esc nor Ctrl+C mid-turn stops them), so they keep the task busy. */
-  private endTurnOnInterrupt(a: PtyActivity, byUser: boolean): void {
+   *  neither Esc nor Ctrl+C mid-turn stops them), so they keep the task busy,
+   *  and a prompt of theirs that a deny leaves up keeps it waiting. */
+  private endTurnOnInterrupt(
+    a: PtyActivity,
+    { byUser, denied }: { byUser: boolean; denied: boolean },
+  ): void {
     a.mainTurn = false;
     a.lastHookTime = Date.now();
     a.waitUnheard = false;
     this.cancelSettle(a);
-    a.state = a.subagents.size > 0 ? 'busy' : 'idle';
-    a.tool = null;
     a.compacting = false;
-    a.detail = null;
     a.interrupted = byUser;
+    // Any other interrupt keeps none: Esc in front of a prompt answers it, so
+    // one that stopped the turn is taken to have had no prompt in front (an
+    // inference, not seen live).
+    const left = denied && heldByPrompts(a) ? promptsAfterMainDeny(a.prompts) : [];
+    if (!this.waitOn(a, left)) {
+      a.state = a.subagents.size > 0 ? 'busy' : 'idle';
+      a.tool = null;
+      a.detail = null;
+    }
     this.emitAll();
   }
 

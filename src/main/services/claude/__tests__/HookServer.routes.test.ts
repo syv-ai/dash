@@ -172,8 +172,8 @@ describe('HookServer routes', () => {
     expect(spies.setToolEnd.mock.calls).toEqual([['t1', call]]);
     expect(spies.endToolBatch.mock.calls).toEqual([['t1', 'a1']]);
     expect(spies.interruptTurn.mock.calls).toEqual([
-      ['t1', { byUser: true }],
-      ['t1', { byUser: false }],
+      ['t1', { byUser: true, denied: true }],
+      ['t1', { byUser: false, denied: false }],
     ]);
   });
 

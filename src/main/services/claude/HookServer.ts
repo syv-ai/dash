@@ -348,7 +348,12 @@ class HookServerImpl {
     interrupt: ({ ptyId, payload }) => {
       if (isSubagentHook(payload)) this.ports.activity.noteSubagentHook(ptyId);
       // `user` also stands for a request that doesn't say who sent it.
-      else this.ports.activity.interruptTurn(ptyId, { byUser: payload.source === 'user' });
+      else {
+        this.ports.activity.interruptTurn(ptyId, {
+          byUser: payload.source === 'user',
+          denied: payload.reason === 'permission_denied',
+        });
+      }
     },
     'stop-failure': ({ ptyId, payload }) => {
       this.logLimitEvent(ptyId, payload);
