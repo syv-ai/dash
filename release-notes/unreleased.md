@@ -26,3 +26,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebar:** The app sidebar keeps one width on a project's page and its tasks, and after a restart. Nothing to do.
 - **Sidebar:** Reopening a file right after closing the last tab no longer strands the app sidebar or widens the task sidebar. Nothing to do.
 - **Performance:** On macOS, tasks' commands yield to your apps: Settings → Performance → Command priority, Low by default.
+- **Sidebar:** Switching tasks right after clicking the task sidebar's rail no longer strands the app sidebar. Nothing to do.
