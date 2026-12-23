@@ -132,6 +132,7 @@ export async function railChecks({ send, inPage, check }) {
     for (const rail of RAILS) await checkRail(rail);
     await throughOverview();
     await run(restoreLayout);
+    await leftWhileClosing();
     await expandedThroughOverview();
     await foldedByWidthThroughOverview();
   } finally {
@@ -192,6 +193,52 @@ export async function railChecks({ send, inPage, check }) {
     check(
       Math.abs(seen.end - seen.open) <= 2,
       `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
+  }
+
+  /**
+   * The task left the moment its editor starts closing, before the panels
+   * ease: the left sidebar the expand took is back on the overview, at its
+   * width, and on the task opened again, which is narrow at its width, its
+   * editor closed.
+   */
+  async function leftWhileClosing() {
+    const before = await run(`return { sidebar: width('sidebar'), changes: width('changes') };`);
+    if (!(await openFile())) return;
+    const seen = await run(`
+      const { layout, selectActiveTask, useEditors, useLayout, useProjects } = window.__dashSmoke;
+      const task = selectActiveTask(useProjects.getState());
+      const { activeProjectId } = useProjects.getState();
+      await wait(1500);
+      const lent = railed('sidebar');
+      // Right after the write that starts the motion: a frame later may be its ease.
+      const phase = await new Promise((resolve) => {
+        const off = useLayout.subscribe(() => {
+          off();
+          queueMicrotask(() => resolve(useLayout.getState().motionPhase));
+        });
+        layout.actions.closeEditor(task.path);
+        setTimeout(() => resolve(null), 4000);
+      });
+      useProjects.getState().setActiveTask(null);
+      await wait(1500);
+      const overview = width('sidebar');
+      useProjects.getState().selectTask(activeProjectId, task.id);
+      await wait(1500);
+      const editorClosed = !useEditors.getState().byCwd[task.path];
+      return { lent, phase, overview, onTask: width('sidebar'), changes: width('changes'), editorClosed };
+    `);
+    const said = JSON.stringify({ before, ...seen });
+    check(
+      seen.lent &&
+        seen.phase === 'held' &&
+        Math.abs(seen.overview - before.sidebar) <= 2 &&
+        Math.abs(seen.onTask - before.sidebar) <= 2,
+      `rails (overview): leaving a task as its editor starts to close gives back the left sidebar (${said})`,
+    );
+    check(
+      seen.editorClosed && Math.abs(seen.changes - before.changes) <= 2,
+      `rails (overview): leaving a task as its editor starts to close closes the editor and leaves the task sidebar narrow at its width (${said})`,
     );
   }
 

@@ -363,9 +363,10 @@ export function createLayout() {
     releaseLandedList();
     const panel = inspector;
     const left = sidebarPanel.current;
-    // No task: its sidebar unmounts with this render; nothing to plan on it.
+    // No task: its sidebar unmounts with this render; nothing to plan on it. A
+    // move still owed (the app sidebar's own toggle) lands while it can.
     if (!useProjects.getState().activeTaskId) {
-      motion.stop();
+      motion.finish();
       return;
     }
     if (!panel || !left) return;
@@ -533,8 +534,10 @@ export function createLayout() {
     if (expanded === prev?.expanded) {
       // A switch mid-way through the user's own move keeps that move's
       // layout, landed now: the next task's sidebar never mounts inside the
-      // last one's hold.
-      if (switched) motion.finish();
+      // last one's hold. Leaving the task lands it too, while its sidebar is
+      // still mounted: the unmount drops what a motion owes, the app
+      // sidebar's return among it.
+      if (switched || !taskId) motion.finish();
       return;
     }
     set({ expanded });
