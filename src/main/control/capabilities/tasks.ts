@@ -18,6 +18,7 @@ import type {
 } from '@shared/types';
 import type { TaskEnvChange } from '@shared/taskEnv';
 import type { StatusLineData } from '@shared/statusLine';
+import { leftText, type LeftBehind, type SystemReport } from '@shared/systemHealth';
 import { TASK_EFFORTS } from '@shared/effort';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { pluginDirsOf } from '@shared/pluginDirs';
@@ -52,6 +53,7 @@ import { ControlError, defineCapability, type Registry } from '../registry';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
 import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
+import { shownProcesses } from './system';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
 
@@ -86,9 +88,9 @@ export interface TaskCapabilityDeps {
    *  needs-trust mark; true when the task is not (or no longer) untrusted. */
   recheckTrust(taskId: string): Promise<boolean>;
   createTask(input: CreateTaskInput, opts: CreateTaskRunOptions): Promise<CreateTaskResult>;
-  archiveTask(id: string): Promise<void>;
+  archiveTask(id: string): Promise<LeftBehind | null>;
   restoreTask(id: string): Promise<void>;
-  deleteTask(id: string, opts: DeleteTaskOptions): Promise<void>;
+  deleteTask(id: string, opts: DeleteTaskOptions): Promise<LeftBehind | null>;
   /** Save a patch to a task (updateTask), as Task settings does. */
   updateTask(id: string, patch: TaskPatch): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
@@ -121,6 +123,8 @@ export interface TaskCapabilityDeps {
   getPr(projectId: string, number: number): Promise<PullRequestInfo | null>;
   /** The web URL of the repository gh resolves for checkout `cwd`; null when gh can't say. */
   ghRepoUrl(cwd: string): Promise<string | null>;
+  /** A fresh reading of every running session's memory and processes; rejects when there is none. */
+  systemRead(): Promise<SystemReport>;
   /** The PRs linked to the task beyond its branch's own, newest link first. */
   linkedPrs(taskId: string): PrRef[];
   /** Link a PR by hand, with the PR as the forge just told it, and tell the
@@ -517,6 +521,10 @@ function matchesUntil(until: WaitUntil, view: TaskView, initial: TaskView): bool
   }
 }
 
+/** What a task that goes may have left running, as an answer's field; none for nothing. */
+const mayStillRun = (left: LeftBehind | null) =>
+  left ? { mayStillRun: { message: leftText(left), processes: left.processes } } : {};
+
 export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilityDeps): void {
   const view = (task: StoredTask): TaskView => toTaskView(task, viewSources(deps));
   /** view, after re-reading trust for a task marked untrusted (it may have
@@ -530,6 +538,19 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     ...(await freshView(task)),
     linkedPrs: deps.linkedPrs(task.id),
   });
+  /** What the task's session holds and has started; nothing known while it isn't running,
+   *  or where the reading failed: that mustn't cost the caller the task's view. */
+  const usageOf = async (taskId: string) => {
+    const report = await deps.systemRead().catch((err: unknown) => {
+      console.warn(`[control] tasks.get: no memory reading: ${reasonOf(err)}`);
+      return null;
+    });
+    const usage = report?.tasks.find((t) => t.taskId === taskId);
+    return {
+      memoryBytes: usage?.memoryBytes ?? null,
+      processes: shownProcesses(usage?.processes ?? []),
+    };
+  };
   /** The registry already checked the target exists and is in scope. */
   const taskOrThrow = (id: string): StoredTask => {
     const task = deps.getTask(id);
@@ -606,13 +627,17 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.get',
       summary:
-        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), and the PRs linked to it beyond its branch's own (linkedPrs: provider and number).",
+        "Get one task: its name, branch, worktree path, state, what it waits for, its messageAddress (see `dashctl tasks wake`), the PRs linked to it beyond its branch's own (linkedPrs: provider and number), and what its running session holds and has started (memoryBytes, null without a reading, and processes, as in `dashctl system get`).",
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
       readOnly: true,
       target: { taskId: 'taskId' },
-      handler: async (_ctx, input) => fullView(taskOrThrow(input.taskId)),
+      handler: async (_ctx, input) => {
+        const task = taskOrThrow(input.taskId);
+        const [taskView, usage] = await Promise.all([fullView(task), usageOf(task.id)]);
+        return { ...taskView, ...usage };
+      },
     }),
   );
 
@@ -1262,7 +1287,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.archive',
       summary:
-        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task. A task cannot archive itself, and no agent can archive a protected task.',
+        'Archive a task: its session is put to sleep and it leaves the active list; the worktree stays. Returns the task, with `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. A task cannot archive itself, and no agent can archive a protected task.',
       input: taskIdInput,
       callers: ['orchestrator', 'task'],
       cli: { args: ['taskId'] },
@@ -1271,8 +1296,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       allowSelf: false,
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'archive');
-        await deps.archiveTask(input.taskId);
-        return view(taskOrThrow(input.taskId));
+        const left = await deps.archiveTask(input.taskId);
+        return { ...view(taskOrThrow(input.taskId)), ...mayStillRun(left) };
       },
     }),
   );
@@ -1297,7 +1322,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.delete',
       summary:
-        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Refused for a protected task.",
+        "Delete a task: its session, its worktree folder and, with deleteBranch, the branch Dash created for it (locally and on the remote). Branches Dash didn't create are kept. Cannot be undone. Returns `mayStillRun` ({message, processes: [{pid, command}]}) when something its session started may still run. Refused for a protected task.",
       input: z.object({ taskId: z.string(), deleteBranch: z.boolean().optional() }),
       callers: ['orchestrator'],
       cli: { args: ['taskId'] },
@@ -1307,12 +1332,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (_ctx, input) => {
         assertNotProtected(taskOrThrow(input.taskId), 'delete');
         const deleteBranch = input.deleteBranch === true;
-        await deps.deleteTask(input.taskId, {
+        const left = await deps.deleteTask(input.taskId, {
           deleteWorktreeDir: true,
           deleteLocalBranch: deleteBranch,
           deleteRemoteBranch: deleteBranch,
         });
-        return {};
+        return mayStillRun(left);
       },
     }),
   );

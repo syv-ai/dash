@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SystemReport } from '@shared/systemHealth';
+import { leftText, type SystemReport } from '@shared/systemHealth';
 import {
   noteTaskClaudeVersion,
   setInstalledClaudeVersion,
@@ -10,13 +10,68 @@ import { restartTree } from './helpers/restartTree';
 
 const window = vi.hoisted(() => ({ onScreen: true }));
 const broadcast = vi.hoisted(() => vi.fn());
-/** Answers `ps`, once `hold` settles when there is one; null fails it. */
+/** Answers `ps`, once `hold` settles when there is one; null fails it. A line here is a
+ *  process's pid, parent, KiB, age and command. */
 const listing = vi.hoisted(() => ({
   ps: null as string | null,
   reads: [] as string[],
   hold: null as Promise<void> | null,
+  /** How many of the next reads fail. */
+  failures: 0,
+  /** Whether this process is in it. */
+  whole: true,
+  /** The only pids it lists; null for every line. */
+  running: null as ReadonlySet<number> | null,
+  zombies: new Set<number>(),
+  /** Those that lead a kernel session. */
+  leaders: new Set<number>(),
+  /** The process group, and on Linux the kernel session, of those whose parent doesn't tell it. */
+  born: new Map<number, number>(),
+  footprints: '',
+  /** When the ages in `ps` were read. */
+  at: 0,
 }));
-const supervisor = vi.hoisted(() => ({ listed: true, rows: [] as object[] }));
+const supervisor = vi.hoisted(() => ({
+  listed: true,
+  /** The rows Dash last read, and what Claude Code answers now; null fails it. */
+  last: [] as object[],
+  now: [] as object[] | null,
+}));
+/** When a process of that age in `listing.ps` started. */
+const startOf = (age: string): number => {
+  const [seconds = 0, minutes = 0, hours = 0] = age.split(':').map(Number).reverse();
+  return Math.floor(listing.at / 1000) * 1000 - ((hours * 60 + minutes) * 60 + seconds) * 1000;
+};
+/** `listing.ps` as `ps` prints it. */
+const printed = (ps: string, columns: string): string => {
+  const parents = new Map(
+    ps.split('\n').map((line): [number, number] => {
+      const [pid, ppid] = line.split(' ').map(Number);
+      return [pid!, ppid!];
+    }),
+  );
+  /** The leader it is under, or the topmost one listed, whose group it is in too. */
+  const sessionOf = (pid: number): number => {
+    if (listing.born.has(pid)) return listing.born.get(pid)!;
+    const parent = parents.get(pid)!;
+    return listing.leaders.has(pid) || !parents.has(parent) ? pid : sessionOf(parent);
+  };
+  const lines = ps.split('\n').flatMap((line) => {
+    const [, pid, ppid, rssKb, age, command] = /^(\d+) (\d+) (\d+) ([\d:]+) (.*)$/.exec(line)!;
+    if (listing.running && !listing.running.has(Number(pid))) return [];
+    const state = listing.zombies.has(Number(pid)) ? 'Z' : 'S';
+    const stat = listing.leaders.has(Number(pid)) ? `${state}s` : state;
+    const [day, date, month, year, time] = new Date(startOf(age!))
+      .toUTCString()
+      .replace(',', '')
+      .split(' ');
+    const session = sessionOf(Number(pid));
+    const ids = columns.includes('sid=') ? `${session} ${session}` : session;
+    return `${pid} ${ppid} ${ids} ${stat} ${rssKb} ${day} ${month} ${date} ${time} ${year} ${command}`;
+  });
+  const self = `${process.pid} 1 S 0 Tue Dec  1 03:28:25 2026 Dash`;
+  return (listing.whole && !ps.includes(`${process.pid} `) ? [...lines, self] : lines).join('\n');
+};
 
 const appEvents = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('electron', () => ({
@@ -39,14 +94,27 @@ vi.mock('@main/utils/broadcast', () => ({ broadcast }));
 vi.mock('@main/utils/devMemoryLog', () => ({ devMemoryLog: {} }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: {} }));
 vi.mock('@main/db', () => ({
-  databaseService: { getTasksWithSessions: () => [{ id: 't1', name: 'One', jobId: 'job1' }] },
+  databaseService: {
+    getTasksWithSessions: () => [{ id: 't1', name: 'One', jobId: 'job1' }],
+    // `shelved` is archived with a session that still runs.
+    getTask: (id: string) => (id === 't1' || id === 'shelved' ? { id, jobId: 'job1' } : undefined),
+  },
 }));
 vi.mock('@main/services/session', () => ({
-  isJobRunning: (row: { pid?: number; state?: string }) =>
-    row.pid !== undefined && row.state !== 'stopped',
+  isJobRunning: (row?: { pid?: number; state?: string }) =>
+    row?.pid !== undefined && row.state !== 'stopped',
   supervisorService: {
-    getSessions: () => (supervisor.listed ? supervisor.rows : []),
+    getSessions: () => (supervisor.listed ? supervisor.last : []),
     hasListed: () => supervisor.listed,
+    mayRun: (jobId?: string) =>
+      !supervisor.listed ||
+      (supervisor.last as Array<{ id: string; state?: string }>).some(
+        (r) => r.id === jobId && r.state !== 'stopped',
+      ),
+    listAll: async () => {
+      if (!supervisor.now) throw new Error('claude timed out');
+      return supervisor.now;
+    },
   },
 }));
 vi.mock('child_process', () => ({
@@ -56,16 +124,28 @@ vi.mock('child_process', () => ({
     _opts: unknown,
     done: (err: Error | null, out?: { stdout: string }) => void,
   ) => {
-    if (file !== 'ps') return done(null, { stdout: '' });
+    if (file !== 'ps') return done(null, { stdout: listing.footprints });
     listing.reads.push(args[2]!);
-    const answer = () =>
-      listing.ps === null ? done(new Error('ps timed out')) : done(null, { stdout: listing.ps });
+    const answer = () => {
+      const columns = args[2]!;
+      // macOS's `ps` fails on a column it doesn't know.
+      if (process.platform === 'darwin' && columns.includes('sid=')) {
+        return done(new Error('ps: sid: keyword not found'));
+      }
+      if (listing.failures > 0) listing.failures -= 1;
+      else if (listing.ps !== null) return done(null, { stdout: printed(listing.ps, columns) });
+      done(new Error('ps timed out'));
+    };
     if (listing.hold) void listing.hold.then(answer);
     else answer();
   },
 }));
 
 import { HIDDEN_SAMPLE_MS, SAMPLE_MS, systemHealthService } from '../SystemHealthService';
+
+/** `tree` for `listing.ps`: 1 MB a process, ten minutes old. */
+const psOf = (tree: readonly { pid: number; ppid: number; command: string }[]) =>
+  tree.map((r) => `${r.pid} ${r.ppid} 1024 10:00 ${r.command}`).join('\n');
 
 /** Turning the icon on sends the last sample again at once; `snapshots` counts from after it. */
 const settings = (on: boolean) => {
@@ -118,8 +198,17 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     listing.ps = '200 1 1024 10:00 claude\n201 200 2048 05:00 node app.js';
     listing.reads = [];
     listing.hold = null;
+    listing.failures = 0;
+    listing.whole = true;
+    listing.running = null;
+    listing.zombies = new Set();
+    listing.leaders = new Set();
+    listing.born = new Map();
+    listing.footprints = '';
+    listing.at = Date.now();
     supervisor.listed = true;
-    supervisor.rows = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
+    supervisor.last = [{ id: 'job1', pid: 200, startedAt: 0, kind: 'background' }];
+    supervisor.now = supervisor.last;
     release = [];
     broadcast.mockClear();
   });
@@ -177,9 +266,6 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
   });
 
   describe("after Claude Code's supervisor came to hang under a task", () => {
-    /** The tree as `ps` prints it, 1 MB a process. */
-    const psOf = (tree: typeof restartTree) =>
-      tree.map((r) => `${r.pid} ${r.ppid} 1024 10:00 ${r.command}`).join('\n');
     const drift = () => {
       const sent: DriftReport[] = [];
       installDriftReporter({ dir: null, send: (report) => sent.push(report) > 0 });
@@ -188,7 +274,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     beforeEach(() => {
       listing.ps = psOf(restartTree);
       // The listing names other tasks' sessions, and nobody's, beside t1's.
-      supervisor.rows.push(
+      supervisor.last.push(
         { id: 'b', pid: 232, kind: 'background' },
         { pid: 242, kind: 'interactive' },
       );
@@ -224,6 +310,35 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     });
   });
 
+  it("names a process left running in the icon's snapshot, with no watch", async () => {
+    listing.ps = '200 1 1024 03:00:00 claude\n201 200 2097152 02:00:00 electron .';
+    if (os === 'darwin') listing.footprints = `201 ${2 * 1024 ** 3}`;
+    settings(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const [, snapshot] = broadcast.mock.calls.find(([c]) => c === 'systemHealth:snapshot')!;
+    expect(snapshot.tasks).toMatchObject([
+      { taskId: 't1', leftRunning: [{ pid: 201, command: 'electron .', ageSec: 7_205 }] },
+    ]);
+  });
+
+  it('does not call what this Dash runs under left running, and still counts it', async () => {
+    listing.ps = [
+      '200 1 1024 03:00:00 claude',
+      '201 200 2097152 02:00:00 pnpm dev',
+      `${process.pid} 201 1024 02:00:00 Dash`,
+      '202 200 2097152 02:00:00 electron .',
+    ].join('\n');
+    if (os === 'darwin') listing.footprints = `201 ${2 * 1024 ** 3}\n202 ${2 * 1024 ** 3}`;
+    const [task] = (await systemHealthService.read()).tasks;
+    const flags = task!.processes.map((p): [number, boolean] => [p.pid, p.leftRunning]);
+    expect(new Map(flags)).toEqual(
+      new Map([
+        [201, false],
+        [202, true],
+      ]),
+    );
+  });
+
   it("leaves out another task's session under this one by the listing alone, not a person's own", async () => {
     listing.ps = [
       '190 1 1024 10:00 claude bg-pty-host x',
@@ -233,7 +348,7 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
       '203 200 1024 10:00 zsh',
       '204 203 1024 10:00 claude --model opus',
     ].join('\n');
-    supervisor.rows.push(
+    supervisor.last.push(
       { id: 'b', pid: 202, kind: 'background' },
       { pid: 204, kind: 'interactive' },
     );
@@ -246,9 +361,728 @@ describe.each(['darwin', 'linux'] as const)('SystemHealthService on %s', (os) =>
     );
   });
 
+  it.runIf(os === 'darwin')(
+    'calls nothing left running by RSS until three samples in a row had no footprint',
+    async () => {
+      listing.ps = '200 1 1024 03:00:00 claude\n201 200 2097152 02:00:00 electron .';
+      // The count runs on over readings: one with footprints starts it again.
+      listing.footprints = '201 1';
+      await systemHealthService.read();
+      listing.footprints = '';
+      const reports = watch();
+      await vi.advanceTimersByTimeAsync(2 * SAMPLE_MS);
+      const flags = reports.map((r) => [r.metric, r.tasks[0]!.processes[0]!.leftRunning]);
+      expect(flags).toEqual([
+        ['rss', false],
+        ['rss', false],
+        ['rss', true],
+      ]);
+    },
+  );
+
   it('leaves out a session Claude Code lists as stopped, whatever pid it still has', async () => {
-    supervisor.rows = [{ id: 'job1', pid: 200, startedAt: 0, state: 'stopped' }];
-    expect((await systemHealthService.read()).tasks).toEqual([]);
+    supervisor.last = [
+      { id: 'job1', kind: 'background', pid: 200, startedAt: 0, state: 'stopped' },
+    ];
+    const reports = watch();
+    await vi.advanceTimersByTimeAsync(SAMPLE_MS);
+    expect(reports.map((r) => r.tasks)).toEqual([[], []]);
+  });
+
+  describe('ending processes', () => {
+    /** Pids that run, and those of them that ignore SIGTERM. */
+    let running: Set<number>;
+    let stubborn: Set<number>;
+    /** Pids of another user's, which Dash may not signal. */
+    let foreign: Set<number>;
+    let sent: Array<[number, string]>;
+    const signalled = () => sent.map(([pid]) => pid);
+    const SESSION = [
+      '190 1 1024 10:00 claude bg-pty-host --bg-pty-host /tmp/a.sock',
+      '200 190 1024 10:00 claude bg-spare --bg-spare /tmp/b.sock',
+    ];
+    /** `ps` lists these lines from now on, all of them running. */
+    const list = (...lines: string[]) => {
+      listing.ps = lines.join('\n');
+      for (const line of lines) running.add(Number(line.split(' ')[0]));
+    };
+    const stop = (pid: number, age = '05:00', taskId = 't1') =>
+      systemHealthService.stopProcess({ taskId, pid, startedAt: startOf(age) });
+    /** `ending`, once the graces it waits out have passed. */
+    const outcome = async <T>(ending: Promise<T>): Promise<T | Error> => {
+      const settled = ending.catch((err: Error) => err);
+      await vi.advanceTimersByTimeAsync(6_000);
+      return settled;
+    };
+    const STOPPED = { kind: 'stopped', apart: [] };
+    const APART = 'It runs in its own session and may be another Claude Code session.';
+    const UNCHECKED = 'Dash could not check what still runs.';
+    const messageOf = (result: unknown) => (result instanceof Error ? result.message : result);
+
+    beforeEach(() => {
+      running = new Set();
+      listing.running = running;
+      list(
+        ...SESSION,
+        '201 200 2048 05:00 zsh -c dev',
+        '202 201 2048 05:00 node dev.js',
+        '203 200 2048 05:00 node mcp.js',
+      );
+      stubborn = new Set();
+      foreign = new Set();
+      sent = [];
+      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+        if (!running.has(pid)) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        if (foreign.has(pid)) throw Object.assign(new Error('not yours'), { code: 'EPERM' });
+        sent.push([pid, String(signal)]);
+        if (signal === 'SIGKILL' || !stubborn.has(pid)) running.delete(pid);
+        return true;
+      });
+    });
+
+    it('stops a process a task started with what is under it, and samples again', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const before = snapshots();
+      const stopped = stop(201);
+      await vi.advanceTimersByTimeAsync(300);
+      await expect(stopped).resolves.toEqual(STOPPED);
+      expect(sent).toEqual([
+        [202, 'SIGTERM'],
+        [201, 'SIGTERM'],
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(snapshots()).toBe(before + 1);
+    });
+
+    it.each([
+      ['the session', 200, '10:00'],
+      ['a process below the direct child', 202, '05:00'],
+    ])('refuses %s, and signals nothing', async (_what, pid, age) => {
+      await expect(stop(pid, age)).rejects.toThrow('no longer the task');
+      expect(sent).toEqual([]);
+    });
+
+    it('tells a process that has ended from a session that does not run', async () => {
+      await expect(stop(999)).resolves.toEqual({ kind: 'already-ended' });
+      await expect(stop(201, '05:00', 't2')).resolves.toEqual({ kind: 'no-session' });
+      supervisor.now = [{ id: 'job1', kind: 'background', pid: 200, state: 'stopped' }];
+      await expect(stop(201)).resolves.toEqual({ kind: 'no-session' });
+      supervisor.now = [{ id: 'other', kind: 'background', pid: 200 }];
+      await expect(stop(201)).resolves.toEqual({ kind: 'no-session' });
+      supervisor.now = [];
+      await expect(stop(201)).resolves.toEqual({ kind: 'no-session' });
+      expect(sent).toEqual([]);
+    });
+
+    it('takes a process on the same pid that started at another time for one that ended', async () => {
+      list(...SESSION, '201 200 2048 04:00 node other.js');
+      await expect(stop(201)).resolves.toEqual({ kind: 'already-ended' });
+      expect(sent).toEqual([]);
+    });
+
+    it("goes by the session's pid as Claude Code lists it now", async () => {
+      supervisor.now = [{ id: 'job1', kind: 'background', pid: 300 }];
+      list(
+        ...listing.ps!.split('\n'),
+        '290 1 1024 00:30 claude bg-pty-host x',
+        '300 290 1024 00:30 claude bg-spare x',
+        '301 300 1024 00:20 node new.js',
+      );
+      await expect(stop(201)).rejects.toThrow('no longer the task');
+      const started = await systemHealthService.sessionProcesses('t1');
+      expect(started!.processes.map((p) => p.pid)).toEqual([301]);
+      expect(sent).toEqual([]);
+    });
+
+    it.each([
+      ['Claude Code does not answer', () => void (supervisor.now = null)],
+      [
+        "the session's pid is another program's",
+        () => list('190 1 1 00:03 zsh', '200 190 1 00:03 vim x', '201 200 1 05:00 sh'),
+      ],
+      ['ps gives half a listing', () => void (listing.whole = false)],
+      ['ps fails twice', () => void (listing.failures = 2)],
+    ])('signals nothing and throws when %s', async (_what, given) => {
+      given();
+      await expect(stop(201)).rejects.toMatchObject({ name: 'IpcError' });
+      given();
+      await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow('Dash could not');
+      expect(sent).toEqual([]);
+    });
+
+    it('has nothing to say of a task that was asleep when Claude Code does not answer', async () => {
+      supervisor.now = null;
+      for (const last of [[], [{ id: 'job1', kind: 'background', state: 'stopped' }]]) {
+        supervisor.last = last;
+        await expect(systemHealthService.sessionProcesses('t1')).resolves.toBeNull();
+      }
+    });
+
+    it('does not take a task for asleep before Claude Code has listed its sessions', async () => {
+      supervisor.now = null;
+      supervisor.listed = false;
+      await expect(systemHealthService.sessionProcesses('t1')).rejects.toThrow('Dash could not');
+    });
+
+    it('adds what a later reading finds to the first, whose own it keeps', async () => {
+      const first = (await systemHealthService.sessionProcesses('t1'))!;
+      // 201 has ended, 203's pid is another's, and 202 leads a kernel session by now.
+      running.delete(201);
+      list(
+        ...SESSION,
+        '202 200 2048 05:00 node dev.js',
+        '203 200 2048 00:01 node new.js',
+        '204 203 2048 00:01 vite',
+      );
+      listing.leaders = new Set([202, 204]);
+      const both = (await systemHealthService.sessionProcesses('t1', first))!;
+      expect(both.processes.map((p) => [p.pid, p.command])).toEqual([
+        [201, 'zsh -c dev'],
+        [202, 'node dev.js'],
+        [203, 'node mcp.js'],
+        [203, 'node new.js'],
+      ]);
+      expect(both.processes[1]!.leadsSession).toBe(false);
+      expect(both.apart.map((p) => p.pid)).toEqual([204]);
+      supervisor.now = [];
+      expect(await systemHealthService.sessionProcesses('t1', both)).toBe(both);
+    });
+
+    it('reads the processes once more when ps fails', async () => {
+      listing.failures = 1;
+      expect((await systemHealthService.sessionProcesses('t1'))!.processes).toHaveLength(3);
+    });
+
+    it('never ends the Dash that runs under a task, nor what that Dash runs on', async () => {
+      list(
+        ...listing.ps!.split('\n'),
+        `${process.pid} 202 1024 04:00 Dash`,
+        '205 201 1024 04:30 vite',
+      );
+      await expect(stop(201)).rejects.toThrow('Dash itself runs');
+      const started = await systemHealthService.sessionProcesses('t1');
+      expect(started!.processes.map((p) => p.pid)).toEqual([203]);
+      expect(started!.apart).toEqual([]);
+      expect(sent).toEqual([]);
+    });
+
+    it('reads the processes of an archived task whose session still runs', async () => {
+      expect((await systemHealthService.sessionProcesses('shelved'))!.processes).toHaveLength(3);
+    });
+
+    it("says so when one still runs after the grace, as another user's does", async () => {
+      foreign.add(202);
+      expect(messageOf(await outcome(stop(201)))).toBe(
+        'node dev.js (pid 202). Dash could not end it.',
+      );
+      expect(sent).toEqual([[201, 'SIGTERM']]);
+    });
+
+    it('kills nothing when it cannot list what is left', async () => {
+      stubborn.add(202);
+      const stopped = outcome(stop(201));
+      await vi.advanceTimersByTimeAsync(1_000);
+      listing.failures = 2;
+      expect(messageOf(await stopped)).toContain('could not list');
+      expect(sent).not.toContainEqual([202, 'SIGKILL']);
+    });
+
+    it('samples again when the sample in flight was taken before the stop', async () => {
+      settings(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const letGo = holdPs();
+      systemHealthService.setLive(true);
+      await vi.advanceTimersByTimeAsync(0);
+      const before = snapshots();
+      listing.hold = null;
+      const stopped = stop(201);
+      await vi.advanceTimersByTimeAsync(300);
+      await stopped;
+      await letGo();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(snapshots()).toBe(before + 2);
+    });
+
+    it('kills one that ignores SIGTERM, though its parent is gone and its title changed', async () => {
+      stubborn.add(202);
+      const stopped = outcome(stop(201));
+      await vi.advanceTimersByTimeAsync(1_000);
+      list(...SESSION, '202 1 2048 05:00 renamed on SIGTERM');
+      expect(sent).not.toContainEqual([202, 'SIGKILL']);
+      expect(await stopped).toEqual(STOPPED);
+      expect(sent.at(-1)).toEqual([202, 'SIGKILL']);
+    });
+
+    it.each([
+      ['a pid another process took during the grace', '202 1 2048 00:01 node dev.js', STOPPED],
+      [
+        "one that became Claude Code's supervisor during it",
+        '202 1 2048 05:00 claude daemon run',
+        'claude daemon run (pid 202). Dash could not end it.',
+      ],
+    ])('kills nothing on %s', async (_what, line, result) => {
+      stubborn.add(202);
+      const stopped = outcome(stop(201));
+      await vi.advanceTimersByTimeAsync(1_000);
+      list(...SESSION, line);
+      expect(messageOf(await stopped)).toEqual(result);
+      expect(sent.map(([, signal]) => signal)).not.toContain('SIGKILL');
+    });
+
+    it('kills nothing that has come to lead a kernel session during the grace, whatever it is called', async () => {
+      stubborn.add(202);
+      const stopped = outcome(stop(201));
+      await vi.advanceTimersByTimeAsync(1_000);
+      listing.leaders.add(202);
+      expect(messageOf(await stopped)).toBe('node dev.js (pid 202). Dash could not end it.');
+      expect(sent.map(([, signal]) => signal)).not.toContain('SIGKILL');
+    });
+
+    it('kills also what one that ignores SIGTERM started during the grace, and names that when it goes on', async () => {
+      const LATER = ['250 202 2048 00:00 node late.js', '251 250 2048 00:00 node later.js'];
+      for (const cannot of [[], [250]]) {
+        sent = [];
+        stubborn = new Set([202]);
+        foreign = new Set(cannot);
+        list(...SESSION, '201 200 2048 05:00 zsh -c dev', '202 201 2048 05:00 node dev.js');
+        setTimeout(() => list(...SESSION, '202 1 2048 05:00 node dev.js', ...LATER), 1_000);
+        expect(messageOf(await outcome(stop(201)))).toEqual(
+          cannot.length > 0 ? 'node late.js (pid 250). Dash could not end it.' : STOPPED,
+        );
+        expect(sent.slice(2)).toEqual(
+          [251, 250, 202].filter((pid) => !foreign.has(pid)).map((pid) => [pid, 'SIGKILL']),
+        );
+      }
+    });
+
+    it('leaves what that one started detached during the grace, and names it', async () => {
+      stubborn.add(202);
+      setTimeout(() => {
+        list(...SESSION, '202 1 2048 05:00 node dev.js', '250 202 2048 00:00 vite');
+        listing.leaders = new Set([250]);
+      }, 1_000);
+      expect(await outcome(stop(201))).toEqual({
+        kind: 'stopped',
+        apart: [{ pid: 250, command: 'vite' }],
+      });
+      expect(signalled()).not.toContain(250);
+    });
+
+    it.each([
+      ['as it was asked to', 100],
+      ['as it was killed', 3_100],
+    ])('says so when one started another %s, which moved to pid 1', async (_what, at) => {
+      if (at > 3_000) stubborn.add(202);
+      // In the group of 201, which has ended, with a child, as another of its session's is not.
+      setTimeout(() => {
+        list(
+          ...SESSION,
+          '203 200 2048 05:00 node mcp.js',
+          '250 1 2048 00:00 node late.js',
+          '251 250 2048 00:00 node later.js',
+          '252 200 2048 00:00 node new.js',
+        );
+        listing.born = new Map([[250, 190]]);
+      }, at);
+      expect(messageOf(await outcome(stop(201)))).toBe(
+        'node late.js (pid 250). Dash could not end it.',
+      );
+      expect(signalled()).not.toContain(250);
+    });
+
+    it('does not name a clean-up that one started as it ended, and that ends by itself', async () => {
+      setTimeout(() => {
+        list(...SESSION, '250 1 2048 00:00 rm -rf tmp');
+        listing.born = new Map([[250, 190]]);
+      }, 100);
+      setTimeout(() => running.delete(250), 400);
+      expect(await outcome(stop(201))).toEqual(STOPPED);
+    });
+
+    it('names once what would not end and has come to lead a kernel session under its parent', async () => {
+      stubborn = new Set([201, 202]);
+      setTimeout(() => listing.leaders.add(202), 1_000);
+      expect(messageOf(await outcome(stop(201)))).toBe(
+        'node dev.js (pid 202). Dash could not end it.',
+      );
+    });
+
+    it.runIf(os === 'linux')(
+      "leaves another session's orphan that a subreaper of the task took in, and names it",
+      async () => {
+        list(
+          ...listing.ps!.split('\n'),
+          '250 202 2048 04:00 node b.js',
+          '251 202 2048 04:00 node c.js',
+        );
+        listing.born = new Map([[250, 900]]);
+        expect(await outcome(stop(201))).toEqual({
+          kind: 'stopped',
+          apart: [{ pid: 250, command: 'node b.js' }],
+        });
+        expect(new Set(signalled())).toEqual(new Set([251, 202, 201]));
+      },
+    );
+
+    describe('with something the process started detached', () => {
+      beforeEach(() => {
+        list(...listing.ps!.split('\n'), '204 202 2048 04:00 vite', '205 204 2048 04:00 esbuild');
+        listing.leaders = new Set([201, 204]);
+      });
+
+      const VITE = { pid: 204, command: 'vite' };
+
+      it('leaves it with what is under it, and names the topmost', async () => {
+        expect(await outcome(stop(201))).toEqual({ kind: 'stopped', apart: [VITE] });
+        expect(signalled()).toEqual([202, 201]);
+      });
+
+      it('does not name what ends by itself, as a terminal does with its Dash', async () => {
+        // Past the first look, within the grace.
+        setTimeout(() => [204, 205].forEach((pid) => running.delete(pid)), 600);
+        expect(await outcome(stop(201))).toEqual(STOPPED);
+      });
+
+      it('names what goes on under it when the topmost ends by itself', async () => {
+        setTimeout(() => {
+          running.delete(204);
+          list(...SESSION, '205 1 2048 04:00 esbuild');
+        }, 600);
+        expect(await outcome(stop(201))).toMatchObject({ apart: [{ pid: 205 }] });
+      });
+
+      it('names it also when the process itself would not end', async () => {
+        foreign.add(202);
+        expect(messageOf(await outcome(stop(201)))).toBe(
+          'node dev.js (pid 202), vite (pid 204). Dash could not end pid 202. Pid 204 runs in its own session and may be another Claude Code session.',
+        );
+      });
+
+      it('does not name it once a session Claude Code runs is under it', async () => {
+        supervisor.now = [
+          { id: 'job1', kind: 'background', pid: 200 },
+          { id: 'b', kind: 'background', pid: 206 },
+        ];
+        setTimeout(() => list(...listing.ps!.split('\n'), '206 205 1 00:00 x y'), 600);
+        expect(await outcome(stop(201))).toEqual(STOPPED);
+      });
+
+      it('shows its command without its secrets', async () => {
+        list(...SESSION, '201 200 1 05:00 zsh', '204 201 1 04:00 vite --token abc');
+        expect(await outcome(stop(201))).toMatchObject({
+          apart: [{ command: 'vite --token ***' }],
+        });
+      });
+    });
+
+    it('takes a zombie for ended: its parent has not asked how it ended', async () => {
+      stubborn.add(202);
+      const stopped = outcome(stop(201));
+      await vi.advanceTimersByTimeAsync(100);
+      listing.zombies.add(202);
+      expect(await stopped).toEqual(STOPPED);
+      expect(sent.map(([, signal]) => signal)).not.toContain('SIGKILL');
+    });
+
+    describe("with a person's own claude in a shell the task started", () => {
+      beforeEach(() => {
+        list(
+          ...SESSION,
+          '201 200 2048 05:00 zsh',
+          '202 201 2048 05:00 claude --model opus',
+          '204 202 2048 05:00 node mcp.js',
+          '205 201 2048 05:00 node dev.js',
+          '206 200 2048 05:00 claude',
+          '207 206 2048 05:00 node mcp.js',
+        );
+        running.delete(203);
+      });
+      it.each([
+        ['running', { kind: 'interactive' }],
+        ['listed as stopped, with its pid', { kind: 'interactive', state: 'stopped' }],
+        ['a background one listed as stopped', { kind: 'background', state: 'stopped' }],
+      ])('signals neither it nor what is under it: %s', async (_what, row) => {
+        supervisor.now = [
+          { id: 'job1', kind: 'background', pid: 200 },
+          { pid: 202, ...row },
+          { pid: 206, ...row },
+        ];
+        const started = await systemHealthService.sessionProcesses('t1');
+        expect(started!.processes.map((p) => p.pid)).toEqual([201, 205]);
+        expect(started!.apart).toEqual([]);
+        await expect(stop(206)).rejects.toThrow('a Claude Code session');
+        expect(sent).toEqual([]);
+        expect(await outcome(stop(201))).toEqual(STOPPED);
+        expect(signalled()).toEqual([205, 201]);
+      });
+    });
+
+    describe("with Claude Code's supervisor under a process of the task", () => {
+      const OWN = [210, 211, 212, 213];
+      /** The tree with these of Claude Code's names replaced by ones nobody knows. */
+      const renamed = (...names: string[]) =>
+        restartTree.map((r) =>
+          names.some((name) => r.pid !== 200 && r.command.includes(`claude ${name}`))
+            ? { ...r, command: 'x y' }
+            : r,
+        );
+      const NEW_NAMES = renamed('daemon', 'bg-pty-host', 'bg-spare', 'attach');
+      const LISTED = [200, 232];
+      type Named = Array<{ pid: number; command: string }>;
+      /** The tree, the sessions Claude Code lists, and what is named of it once `210` is stopped:
+       *  the attach client alone, and only where nothing tells whose it is. */
+      const TREES: Array<[string, typeof restartTree, number[], Named]> = [
+        ['as Claude Code names them', restartTree, LISTED, []],
+        ['with the pty hosts renamed', renamed('bg-pty-host'), LISTED, []],
+        ['with every name new', NEW_NAMES, LISTED, []],
+        [
+          'with every name new and only its own listed',
+          NEW_NAMES,
+          [200],
+          [{ pid: 220, command: 'x y' }],
+        ],
+      ];
+      beforeEach(() => {
+        listing.leaders = new Set(restartTree.filter((r) => r.leadsSession).map((r) => r.pid));
+      });
+      const restart = (tree: typeof restartTree, listed: number[]) => {
+        supervisor.now = listed.map((pid) => ({
+          id: pid === 200 ? 'job1' : 'b',
+          kind: 'background',
+          pid,
+        }));
+        listing.ps = null;
+        running.clear();
+        list(...psOf(tree).split('\n'));
+      };
+
+      it.each(TREES)(
+        "stops the process and nothing of Claude Code's, %s",
+        async (_what, tree, listed, apart) => {
+          restart(tree, listed);
+          expect(await outcome(stop(210, '10:00'))).toEqual({ kind: 'stopped', apart });
+          expect(new Set(signalled())).toEqual(new Set(OWN));
+        },
+      );
+
+      it.each(TREES)(
+        'ends what the session left, and none of theirs, %s',
+        async (_what, tree, listed, apart) => {
+          restart(tree, listed);
+          const started = await systemHealthService.sessionProcesses('t1');
+          expect(new Set(started!.processes.map((p) => p.pid))).toEqual(new Set([...OWN, 260]));
+          running.delete(200);
+          expect(await outcome(systemHealthService.endSurvivors(started!))).toEqual(
+            apart.length > 0 ? { processes: apart, reason: APART } : null,
+          );
+          expect(new Set(signalled())).toEqual(new Set([...OWN, 260]));
+        },
+      );
+    });
+
+    describe('what outlived the session', () => {
+      let started: Awaited<ReturnType<typeof systemHealthService.sessionProcesses>>;
+      beforeEach(async () => {
+        started = await systemHealthService.sessionProcesses('t1');
+        running.clear();
+      });
+      const endAll = async () => {
+        const left = await outcome(systemHealthService.endSurvivors(started!));
+        if (left instanceof Error) throw left;
+        return left;
+      };
+      const end = async () => {
+        const left = await endAll();
+        return left ? leftText(left) : undefined;
+      };
+
+      it('is ended, with what it started since, each process before its parent', async () => {
+        list(
+          '201 1 2048 05:00 zsh -c dev',
+          '202 201 2048 05:00 node dev.js',
+          '250 202 2048 00:01 node worker.js',
+        );
+        // The last job may be gone from the listing with the task.
+        supervisor.now = [];
+        expect(await end()).toBeUndefined();
+        expect(signalled()).toEqual([250, 202, 201]);
+      });
+
+      it('is nothing when all of it ended, a zombie and a later process on its pid too', async () => {
+        list('202 200 0 05:00 (node)', '203 1 2048 00:01 node other.js');
+        listing.zombies.add(202);
+        supervisor.now = null;
+        expect(await end()).toBeUndefined();
+        expect(sent).toEqual([]);
+      });
+
+      it('spares a supervisor it has become the parent of, and one it has become', async () => {
+        list(
+          '201 1 2048 05:00 zsh -c dev',
+          '240 201 2048 00:02 claude daemon run',
+          '241 240 2048 00:02 claude bg-pty-host x',
+          '202 1 2048 05:00 claude daemon run',
+          '203 1 2048 05:00 claude -p x',
+          '260 203 2048 00:01 node b.js',
+        );
+        // One it runs is a session by now, as only the listing tells: the person's own.
+        supervisor.now = [{ pid: 203, kind: 'interactive' }];
+        expect(await end()).toBeUndefined();
+        expect(signalled()).toEqual([201]);
+      });
+
+      it('is spared, and named, when it has come to lead a kernel session since', async () => {
+        list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 x y', '250 202 2048 00:01 x y');
+        listing.leaders = new Set([202]);
+        expect(await end()).toBe(`x y (pid 202). ${APART}`);
+        expect(signalled()).toEqual([201]);
+      });
+
+      it.each([
+        ['Claude Code cannot say which sessions run', () => void (supervisor.now = null), [201]],
+        ['the processes cannot be listed at first', () => void (listing.failures = 2), [201]],
+        ['they cannot be listed at all', () => void (listing.failures = 4), [201, 202, 203]],
+      ])('is left alone when %s, and what is known to run named', async (_what, given, pids) => {
+        list('201 1 2048 05:00 zsh -c dev', '203 1 2048 00:01 node other.js');
+        given();
+        const left = await endAll();
+        expect(left!.processes.map((p) => p.pid)).toEqual(pids);
+        expect(left!.reason).toBe(UNCHECKED);
+        expect(sent).toEqual([]);
+      });
+
+      it('is named as last listed when the processes cannot be listed any more', async () => {
+        list('201 1 2048 05:00 zsh -c dev');
+        setTimeout(() => (listing.failures = 99), 100);
+        expect(await end()).toBe(`zsh -c dev (pid 201). ${UNCHECKED}`);
+      });
+
+      it('is named by what it left to pid 1 when Claude Code does not answer, not by what has ended', async () => {
+        list('250 1 2048 00:00 node late.js', '270 1 2048 00:00 claude bg-spare x');
+        listing.born = new Map([
+          [250, 190],
+          [270, 190],
+        ]);
+        supervisor.now = null;
+        expect(await endAll()).toEqual({
+          reason: UNCHECKED,
+          processes: [{ pid: 250, command: 'node late.js' }],
+        });
+      });
+
+      it('is not one to look for once it leads a kernel session, when Claude Code does not answer', async () => {
+        list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 x y');
+        listing.leaders = new Set([202]);
+        supervisor.now = null;
+        expect(await end()).toBe(
+          `zsh -c dev (pid 201), x y (pid 202). Pid 202 runs in its own session and may be another Claude Code session. ${UNCHECKED}`,
+        );
+      });
+
+      it('is what still runs of it, signalled in nothing, for a session that would not stop', async () => {
+        const lines = ['204 201 2048 04:00 vite', '205 204 2048 04:00 esbuild'];
+        list(
+          ...SESSION,
+          '201 200 2048 05:00 zsh -c dev',
+          '202 201 2048 05:00 node dev.js',
+          ...lines,
+        );
+        listing.leaders = new Set([201, 204]);
+        started = await systemHealthService.sessionProcesses('t1');
+        running.delete(202);
+        const names = async () =>
+          (await systemHealthService.stillRunningOf(started!)).map((p) => [p.pid, p.command]);
+        const known = [
+          [201, 'zsh -c dev'],
+          [204, 'vite'],
+        ];
+        expect(await names()).toEqual(known);
+        listing.failures = 2;
+        expect(await names()).toEqual([known[0], [202, 'node dev.js'], known[1]]);
+        expect(sent).toEqual([]);
+      });
+
+      it('is named when it started and lost its parent between the two readings', async () => {
+        list(...SESSION, '201 200 2048 05:00 zsh -c dev', '250 1 2048 00:00 node late.js');
+        listing.born = new Map([[250, 190]]);
+        started = await systemHealthService.sessionProcesses('t1', started);
+        expect(started!.processes.map((p) => p.pid)).not.toContain(250);
+        running.clear();
+        list('250 1 2048 00:00 node late.js');
+        expect(await end()).toBe('node late.js (pid 250). Dash could not end it.');
+      });
+
+      it('is ended when a subreaper took it in that also runs Claude Code, as systemd does on Linux', async () => {
+        list(
+          '1200 1 1024 10:00 /usr/lib/systemd/systemd --user',
+          '230 1200 1024 10:00 claude daemon run',
+          '231 230 1024 10:00 claude bg-pty-host x',
+          '232 231 1024 10:00 claude bg-spare x',
+          '240 1200 1024 10:00 claude bg-pty-host y',
+          '241 240 1024 10:00 claude bg-spare y',
+          '201 1200 2048 05:00 zsh -c dev',
+          '202 1200 2048 05:00 node dev.js',
+        );
+        listing.leaders = new Set([1200, 230, 231, 232, 240, 241]);
+        listing.born = new Map([
+          [201, 190],
+          [202, 190],
+        ]);
+        stubborn.add(202);
+        supervisor.now = [232, 241].map((pid) => ({ id: `s${pid}`, kind: 'background', pid }));
+        expect(await end()).toBeUndefined();
+        expect(sent).toEqual([
+          [201, 'SIGTERM'],
+          [202, 'SIGTERM'],
+          [202, 'SIGKILL'],
+        ]);
+      });
+
+      it.each([
+        ['with all the rest gone', []],
+        ['beside what goes on', ['201 1 2048 05:00 zsh -c dev']],
+      ])(
+        'is named when it started after the reading and its parent ended, %s',
+        async (_what, rest) => {
+          // 250 is in the process group of what was noted; 270 is a session's, by its name.
+          const late = ['250 1 2048 00:00 node late.js', '270 1 2048 00:00 claude bg-spare x'];
+          list(...rest, ...late);
+          listing.born = new Map([
+            [250, 190],
+            [270, 190],
+          ]);
+          expect(await endAll()).toEqual({
+            reason: 'Dash could not end it.',
+            processes: [{ pid: 250, command: 'node late.js' }],
+          });
+          expect(signalled()).toEqual(rest.length > 0 ? [201] : []);
+        },
+      );
+
+      it('is named when it would not end', async () => {
+        list('201 1 2048 05:00 zsh -c dev', '202 201 2048 05:00 node dev.js');
+        foreign.add(202);
+        expect(await endAll()).toEqual({
+          reason: 'Dash could not end it.',
+          processes: [{ pid: 202, command: 'node dev.js' }],
+        });
+      });
+
+      it('is named, not ended, when it ran detached, also with all the rest gone', async () => {
+        const lines = ['204 201 2048 04:00 vite', '205 204 2048 04:00 esbuild'];
+        list(...SESSION, '201 200 2048 05:00 zsh -c dev', ...lines);
+        listing.leaders = new Set([201, 204]);
+        started = await systemHealthService.sessionProcesses('t1');
+        running.clear();
+        list('204 1 2048 04:00 vite', '205 204 2048 04:00 esbuild');
+        expect(await end()).toBe(`vite (pid 204). ${APART}`);
+        expect(sent).toEqual([]);
+        supervisor.now = null;
+        started = { ...started!, processes: [] };
+        expect(await end()).toBe(`vite (pid 204). ${APART} ${UNCHECKED}`);
+      });
+    });
   });
 
   it('answers calls that come together, or just after, from one ps', async () => {

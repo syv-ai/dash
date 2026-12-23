@@ -1080,41 +1080,74 @@ export class TaskSessionService {
   /**
    * Stop the task's session (`claude stop`); the attach client goes with it. A
    * start in flight is waited for first (the op queue), so the job it is about to
-   * record is the one stopped.
+   * record is the one stopped. `whileRunning` runs after that wait, and again right before the
+   * stop: closing the attach client takes a while, and the session goes on working.
    */
-  stop(taskId: string, reason: SleepReason): Promise<void> {
-    return this.ops.run(taskId, 'stop', () => this.stopNow(taskId, reason));
-  }
-
-  private async stopNow(taskId: string, reason: SleepReason): Promise<void> {
-    dropTaskInbox(taskId);
-    await this.ptys.remove(taskId, { notify: 'exit' });
-    const task = databaseService.getTask(taskId);
-    if (!task?.jobId) return;
-    await supervisorService.stop(task.jobId);
-    databaseService.markTaskSessionStopped(taskId);
-    telemetryService.capture('session_slept', { reason });
-    devMemoryLog.event('session.slept', { taskId, reason });
+  stop(taskId: string, reason: SleepReason, whileRunning?: () => Promise<void>): Promise<void> {
+    return this.ops.run(taskId, 'stop', async () => {
+      await whileRunning?.();
+      dropTaskInbox(taskId);
+      await this.ptys.remove(taskId, { notify: 'exit' });
+      const task = databaseService.getTask(taskId);
+      if (!task?.jobId) return;
+      await whileRunning?.();
+      await supervisorService.stop(task.jobId);
+      databaseService.markTaskSessionStopped(taskId);
+      telemetryService.capture('session_slept', { reason });
+      devMemoryLog.event('session.slept', { taskId, reason });
+    });
   }
 
   /**
    * Forget the task's session (`claude stop` + `claude rm`; the transcript is
    * kept). Task delete uses this; the next open of an archived-then-restored
    * task starts a fresh job that resumes the recorded session id. Waits for a
-   * start in flight first, as stop does.
+   * start in flight first, and runs `whileRunning` as stop does. `wouldNotStop` hears of a session
+   * that may run on. `discard`, which gets rid of the task, runs either way, before any start that
+   * waits behind this one: a start then finds no task, not a folder being deleted.
    */
-  remove(taskId: string): Promise<void> {
-    return this.ops.run(taskId, 'remove', () => this.removeNow(taskId));
+  remove<T>(
+    taskId: string,
+    {
+      whileRunning,
+      wouldNotStop,
+      discard,
+    }: {
+      whileRunning: () => Promise<void>;
+      wouldNotStop: (err: unknown) => void;
+      discard: () => Promise<T>;
+    },
+  ): Promise<T> {
+    return this.ops.run(taskId, 'remove', async () => {
+      try {
+        await whileRunning();
+        await this.removeNow(taskId, whileRunning);
+      } catch (err) {
+        wouldNotStop(err);
+      }
+      return discard();
+    });
   }
 
-  private async removeNow(taskId: string): Promise<void> {
+  /** Rejects when the session may still run; one that stopped and only stays listed is gone. */
+  private async removeNow(taskId: string, whileRunning: () => Promise<void>): Promise<void> {
     dropTaskInbox(taskId);
     await this.ptys.remove(taskId);
     const task = databaseService.getTask(taskId);
     try {
       if (!task?.jobId) return;
-      await supervisorService.stop(task.jobId).catch(() => {});
-      await supervisorService.remove(task.jobId);
+      await whileRunning();
+      const stopped = await supervisorService.stop(task.jobId).then(
+        () => true,
+        () => false,
+      );
+      try {
+        await supervisorService.remove(task.jobId);
+      } catch (err) {
+        if (!stopped) throw err;
+        console.warn(`[TaskSession] ${taskId}'s session stopped, but stays listed:`, err);
+        return;
+      }
       databaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
     } finally {
       // Last: a listing during the stop or rm can make the entry again.

@@ -74,6 +74,12 @@ export interface TaskMemory {
   bytes: number;
 }
 
+/** A task in the health icon's snapshot. */
+export interface TaskHealth extends TaskMemory {
+  /** What `isLeftRunning` picks out of the session's processes, heaviest first. */
+  leftRunning: TaskProcess[];
+}
+
 /**
  * The machine's physical memory and how much of it is still available to
  * apps, as the OS counts it: macOS free + file cache + purgeable pages (what
@@ -161,7 +167,7 @@ export class HealthHistory {
 export interface SystemHealthSnapshot extends HealthReading {
   level: HealthLevel;
   /** Every live task session, heaviest first. */
-  tasks: TaskMemory[];
+  tasks: TaskHealth[];
   /** null where it couldn't be read. */
   machine: MachineMemory | null;
   /** When it was taken (ms). */
@@ -173,6 +179,8 @@ export interface SystemHealthSnapshot extends HealthReading {
 export interface TaskProcess {
   /** The direct child's pid. */
   pid: number;
+  /** When it started (ms): with the pid, which process it is. */
+  startedAt: number;
   /** The command line of the first program below its shells, down the heaviest branch:
    *  secrets masked, cut to 200 characters. */
   command: string;
@@ -181,6 +189,122 @@ export interface TaskProcess {
   /** The whole subtree's memory. */
   memoryBytes: number;
   processCount: number;
+  /** Old and heavy (`isLeftRunning`): worth a line of its own. */
+  leftRunning: boolean;
+}
+
+const LEFT_RUNNING_MIN_AGE_SEC = 60 * 60;
+const LEFT_RUNNING_MIN_BYTES = BYTES_PER_GB;
+
+/** Whether a process is worth showing by itself. Both age and size: MCP and language servers
+ *  run as long as their session and cost little, and a build is heavy but soon over. */
+export function isLeftRunning(p: Pick<TaskProcess, 'ageSec' | 'memoryBytes'>): boolean {
+  return p.ageSec >= LEFT_RUNNING_MIN_AGE_SEC && p.memoryBytes >= LEFT_RUNNING_MIN_BYTES;
+}
+
+/** What came of asking to stop a process a task's session started. */
+export type StopProcessOutcome =
+  /** `apart`: what it had started that Dash doesn't end and that still runs. */
+  { kind: 'stopped'; apart: LeftApart[] } | { kind: 'already-ended' } | { kind: 'no-session' };
+
+/** A process a task started that Dash left running. */
+export interface LeftApart {
+  pid: number;
+  /** Its command line, secrets masked. */
+  command: string;
+}
+
+/** What a task may have left running: archived, deleted, or one thing it ran stopped. */
+export interface LeftBehind {
+  /** Those known to; none when Dash could not tell which. */
+  processes: LeftApart[];
+  /** Why they still run, in sentences that follow their names (`leftText`). */
+  reason: string;
+}
+
+/** Why processes go on: `unended` ones Dash could not end, `apart` ones it doesn't. No advice to
+ *  end an `apart` one: it can be what another task's session runs under. */
+export function whyLeft({
+  unended,
+  apart,
+  checked = true,
+}: {
+  unended: readonly LeftApart[];
+  apart: readonly LeftApart[];
+  /** Whether Dash could look for them, and so tried to end any. */
+  checked?: boolean;
+}): string {
+  const mixed = unended.length > 0 && apart.length > 0;
+  const pids = (some: readonly LeftApart[]) =>
+    `${some.length > 1 ? 'pids' : 'pid'} ${some.map((p) => p.pid).join(', ')}`;
+  const said: string[] = [];
+  if (checked && unended.length > 0) {
+    said.push(`Dash could not end ${mixed ? pids(unended) : unended.length > 1 ? 'them' : 'it'}.`);
+  }
+  if (apart.length > 0) {
+    const many = apart.length > 1;
+    const who = mixed ? pids(apart).replace('p', 'P') : many ? 'They' : 'It';
+    said.push(
+      many
+        ? `${who} run in their own sessions and may be other Claude Code sessions.`
+        : `${who} runs in its own session and may be another Claude Code session.`,
+    );
+  }
+  if (!checked) said.push('Dash could not check what still runs.');
+  return said.join(' ');
+}
+
+/** With `TOAST_NAMES`, what lets one process and why it runs fit in a toast's three lines. */
+export const TOAST_COMMAND_CHARS = 32;
+const TOAST_NAMES = 2;
+
+const cut = (text: string, chars: number): string =>
+  text.length > chars ? `${text.slice(0, chars - 1).trimEnd()}…` : text;
+
+/** What was left and why, what was left first: each command (to `commandChars`) and pid. */
+export function leftText(
+  { processes, reason }: LeftBehind,
+  { commandChars = Infinity, most = Infinity }: { commandChars?: number; most?: number } = {},
+): string {
+  if (processes.length === 0) return reason;
+  const named = processes
+    .slice(0, most)
+    .map(({ pid, command }) => `${cut(command, commandChars)} (pid ${pid})`)
+    .join(', ');
+  const more = processes.length - most;
+  return `${named}${more > 0 ? ` and ${more} more` : ''}. ${reason}`;
+}
+
+/** `leftText` for a toast, and the whole of it for the toast's tooltip. */
+export function leftToast(left: LeftBehind): { description: string; whole: string } {
+  return {
+    description: leftText(left, { commandChars: TOAST_COMMAND_CHARS, most: TOAST_NAMES }),
+    whole: leftText(left),
+  };
+}
+
+/** The same with the task's name before the command. */
+const TOAST_TASK_CHARS = 16;
+const TOAST_TASK_COMMAND_CHARS = 42;
+
+/** `leftToast` for the tasks of one project: each process by its task. */
+export function leftByTaskToast(tasks: readonly { name: string; left: LeftBehind }[]): {
+  description: string;
+  whole: string;
+} {
+  const named = tasks.flatMap(({ name, left }) =>
+    left.processes.map((p) => ({ ...p, command: `${cut(name, TOAST_TASK_CHARS)}: ${p.command}` })),
+  );
+  const reasons = tasks.map(({ name, left }) =>
+    tasks.length > 1 || named.length === 0 ? `${name}: ${left.reason}` : left.reason,
+  );
+  return {
+    description: leftText(
+      { processes: named, reason: reasons.join(' ') },
+      { commandChars: TOAST_TASK_COMMAND_CHARS, most: TOAST_NAMES },
+    ),
+    whole: tasks.map(({ name, left }) => `${name}: ${leftText(left)}`).join(' '),
+  };
 }
 
 export interface TaskUsage {
@@ -188,7 +312,7 @@ export interface TaskUsage {
   name: string;
   /** The session's whole tree: what the health popover shows for the task. */
   memoryBytes: number;
-  /** The heaviest first, at most five. */
+  /** Everything the session started that still runs under it, heaviest first. */
   processes: TaskProcess[];
 }
 

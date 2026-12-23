@@ -5,6 +5,7 @@ import {
   type MemoryMetric,
   type MemoryPressure,
   type SystemReport,
+  type TaskProcess,
   type TaskUsage,
 } from '@shared/systemHealth';
 
@@ -46,7 +47,14 @@ export type SystemWatchEvent =
       name: string;
       memoryBytes: number;
       above: boolean;
-    };
+    }
+  | {
+      event: 'left-running';
+      taskId: string;
+      name: string;
+      process: Omit<TaskProcess, 'leftRunning' | 'startedAt'>;
+    }
+  | { event: 'left-running-ended'; taskId: string; pid: number };
 
 /** One failed read turns footprint into RSS, or the pressure into null. Only once
  *  this many samples in a row say so is it the machine that has changed. */
@@ -66,6 +74,8 @@ export interface SystemWatchState {
   over: boolean;
   /** The tasks last reported above the line, by id. */
   above: ReadonlyMap<string, Pick<TaskUsage, 'taskId' | 'name'>>;
+  /** The processes reported as left running that are still under their session, by `processKey`. */
+  leftRunning: ReadonlyMap<string, { taskId: string; pid: number }>;
 }
 
 export const INITIAL_WATCH_STATE: SystemWatchState = {
@@ -76,14 +86,18 @@ export const INITIAL_WATCH_STATE: SystemWatchState = {
   thresholdBytes: 0,
   over: false,
   above: new Map(),
+  leftRunning: new Map(),
 };
+
+const processKey = (taskId: string, pid: number): string => `${taskId}:${pid}`;
 
 /** Whether `bytes` counts as past `line`: once it was, until it is under REARM_RATIO of it. */
 const isPast = (bytes: number, line: number, was: boolean): boolean =>
   bytes >= line * (was ? REARM_RATIO : 1);
 
 /** One report's lines: `system` first and when the pressure, level or metric changes,
- *  and `task-memory` as one of the report's tasks reaches `aboveBytes` or comes back. */
+ *  `task-memory` as one of the report's tasks reaches `aboveBytes` or comes back, and
+ *  `left-running` for a process that has become so, until it is no longer under its session. */
 export function stepSystemWatch(
   state: SystemWatchState,
   report: SystemReport,
@@ -139,6 +153,32 @@ export function stepSystemWatch(
       lines.push({ event: 'task-memory', taskId, name, memoryBytes: 0, above: false });
     }
   }
+
+  // One already reported stays so, whatever its size does meanwhile.
+  const leftRunning = new Map(state.leftRunning);
+  const running = new Set<string>();
+  for (const { taskId, name, processes } of report.tasks) {
+    for (const {
+      leftRunning: left,
+      pid,
+      command,
+      ageSec,
+      memoryBytes,
+      processCount,
+    } of processes) {
+      const key = processKey(taskId, pid);
+      running.add(key);
+      if (!left || leftRunning.has(key)) continue;
+      leftRunning.set(key, { taskId, pid });
+      const process = { pid, command, ageSec, memoryBytes, processCount };
+      lines.push({ event: 'left-running', taskId, name, process });
+    }
+  }
+  for (const [key, { taskId, pid }] of state.leftRunning) {
+    if (running.has(key)) continue;
+    leftRunning.delete(key);
+    lines.push({ event: 'left-running-ended', taskId, pid });
+  }
   return {
     state: {
       machine,
@@ -148,6 +188,7 @@ export function stepSystemWatch(
       thresholdBytes,
       over,
       above,
+      leftRunning,
     },
     lines,
   };

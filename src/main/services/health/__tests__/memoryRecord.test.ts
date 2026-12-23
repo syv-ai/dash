@@ -34,17 +34,17 @@ const MB = 1024 * 1024;
 //           ├─ 120 zsh ── 121 dev server
 //           └─ 130 tsgo --lsp
 // 200 a session (under the supervisor) ── 201 its MCP server
-const rows: ProcRow[] = [
-  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash' },
-  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper (Renderer)' },
-  { pid: 102, ppid: 100, rssKb: 0, command: 'Dash Helper (GPU)' },
-  { pid: 110, ppid: 100, rssKb: 0, command: '/bin/claude attach j1' },
-  { pid: 120, ppid: 100, rssKb: 0, command: '-zsh' },
-  { pid: 121, ppid: 120, rssKb: 0, command: 'node vite' },
-  { pid: 130, ppid: 100, rssKb: 0, command: 'tsgo --lsp --stdio' },
-  { pid: 200, ppid: 1, rssKb: 0, command: 'claude --bg' },
-  { pid: 201, ppid: 200, rssKb: 0, command: 'node mcp' },
-];
+const rows = [
+  { pid: 100, ppid: 1, rssKb: 0, startedAt: 0, command: 'Dash' },
+  { pid: 101, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (Renderer)' },
+  { pid: 102, ppid: 100, rssKb: 0, startedAt: 0, command: 'Dash Helper (GPU)' },
+  { pid: 110, ppid: 100, rssKb: 0, startedAt: 0, command: '/bin/claude attach j1' },
+  { pid: 120, ppid: 100, rssKb: 0, startedAt: 0, command: '-zsh' },
+  { pid: 121, ppid: 120, rssKb: 0, startedAt: 0, command: 'node vite' },
+  { pid: 130, ppid: 100, rssKb: 0, startedAt: 0, command: 'tsgo --lsp --stdio' },
+  { pid: 200, ppid: 1, rssKb: 0, startedAt: 0, command: 'claude --bg' },
+  { pid: 201, ppid: 200, rssKb: 0, startedAt: 0, command: 'node mcp' },
+].map((r): ProcRow => ({ ...r, leadsSession: false }));
 const bytes = new Map<number, number>([
   [100, 120 * MB],
   [101, 700 * MB],
@@ -58,7 +58,7 @@ const bytes = new Map<number, number>([
 ]);
 
 function input(over: Partial<MemoryRecordInput> = {}): MemoryRecordInput {
-  const facts = { listed: background(200) };
+  const facts = { listed: background(200), dashPid: 100 };
   return {
     ownership: processOwnership(over.rows ?? rows, facts),
     now: 10_000_000,
@@ -120,11 +120,11 @@ describe('buildMemoryRecord', () => {
   });
 
   it("leaves the supervisor and other sessions out of a task's figure and of main's children", () => {
-    const facts = { listed: RESTART_SESSIONS };
+    const facts = { listed: RESTART_SESSIONS, dashPid: 100 };
     const recordOf = (tree: typeof restartTree) =>
       buildMemoryRecord(
         input({
-          rows: tree.map((r) => ({ ...r, rssKb: 0 })),
+          rows: tree.map((r) => ({ ...r, rssKb: 0, startedAt: 0 })),
           ownership: processOwnership(tree, facts),
           bytesByPid: new Map(tree.map((r) => [r.pid, MB])),
           sessions: [

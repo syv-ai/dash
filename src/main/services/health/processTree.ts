@@ -1,45 +1,112 @@
-/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=,etime=,args=` listing;
- *  pure, so SystemHealthService's sampling stays a thin shell. */
+/** What Dash reads out of one `ps` listing (`processListing.ts`); pure, so what reads and
+ *  signals processes stays a thin shell. */
 import { maskCommandSecrets } from '@shared/maskCredentials';
-import type { TaskProcess } from '@shared/systemHealth';
+import { isLeftRunning, type TaskProcess } from '@shared/systemHealth';
 import type { TaskOwned } from './taskOwnership';
 import { childIndex, descend } from './treeWalk';
 
+/** One process of a `ps` listing. Its pid and start time together are its identity: a pid is
+ *  given again, and a process can rewrite its command. */
 export interface ProcRow {
   pid: number;
   ppid: number;
   /** Resident set size in KiB, as `ps` prints it. */
   rssKb: number;
-  /** How long it has run. */
-  elapsedSec?: number;
-  /** The command line. */
-  command?: string;
+  /** When it started (ms), to the second. */
+  startedAt: number;
+  /** Whether it leads a kernel session (`setsid`): only the process itself can become a leader,
+   *  and none can stop being one. */
+  leadsSession: boolean;
+  /** Its process group's id: a child is in its parent's until it makes one, and keeps it when the
+   *  parent ends. */
+  pgid?: number;
+  /** Its kernel session's id: on Linux only, macOS prints none. */
+  sid?: number;
+  command: string;
 }
 
-/** `ps`'s `etime`, `[[dd-]hh:]mm:ss`, in seconds. (Only Linux has `etimes`.) */
-function parseElapsed(etime: string): number | undefined {
-  const m = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(etime);
-  if (!m) return undefined;
-  const [days, hours, minutes, seconds] = m.slice(1).map((part) => Number(part ?? 0));
-  return ((days! * 24 + hours!) * 60 + minutes!) * 60 + seconds!;
-}
+const PS_LINE =
+  /^\s*(\d+)\s+(\d+)\s+(?:(\d+)\s+)?(?:(\d+)\s+)?([^\s\d]\S*)\s+(\d+)\s+\w{3} (\w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})(?:\s+(\S.*))?$/s;
 
-/** Parse `ps -A -o pid=,ppid=,rss=,etime=,args=` output. Lines that don't start
- *  with three whole numbers are skipped; what follows `etime` is the command. */
+/** Parse `ps -A -o pid=,ppid=,pgid=,sid=,stat=,rss=,lstart=,args=`, with or without `pgid` and
+ *  `sid`, its times in the C locale and UTC.
+ *  Any other line is skipped, and so is a zombie: it has ended, and only its parent hasn't
+ *  asked how. */
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
-    const m = /^(\d+)\s+(\d+)\s+(\d+)(?:\s+(\S+)(?:\s+(\S.*))?)?$/s.exec(line.trim());
-    if (!m) continue;
+    const m = PS_LINE.exec(line);
+    const startedAt = m ? Date.parse(`${m[7]} UTC`) : NaN;
+    if (!m || Number.isNaN(startedAt) || m[5]!.startsWith('Z')) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;
-    const row: ProcRow = { pid, ppid: Number(m[2]), rssKb: Number(m[3]) };
-    const elapsedSec = m[4] ? parseElapsed(m[4]) : undefined;
-    if (elapsedSec !== undefined) row.elapsedSec = elapsedSec;
-    if (m[5]) row.command = m[5];
-    rows.push(row);
+    const command = (m[8] ?? '').trimEnd();
+    // The first letter is the state, where `s` never stands but `S` does.
+    const leadsSession = m[5]!.includes('s', 1);
+    rows.push({
+      pid,
+      ppid: Number(m[2]),
+      ...(m[3] && { pgid: Number(m[3]) }),
+      ...(m[4] && { sid: Number(m[4]) }),
+      rssKb: Number(m[6]),
+      startedAt,
+      leadsSession,
+      command,
+    });
   }
   return rows;
+}
+
+/** Whether two readings of a start time are of one process: Linux works it out from the boot
+ *  time, which can shift by a second. */
+export function isSameStart(a: number, b: number): boolean {
+  return Math.abs(a - b) <= 1_000;
+}
+
+/** Which of `before` still run, as `rows` lists them now. */
+export function stillRunning(before: readonly ProcRow[], rows: readonly ProcRow[]): ProcRow[] {
+  const now = new Map(rows.map((r) => [r.pid, r]));
+  return before.flatMap(({ pid, startedAt }) => {
+    const row = now.get(pid);
+    return row && isSameStart(row.startedAt, startedAt) ? [row] : [];
+  });
+}
+
+/** `rows` without what has come to lead a kernel session since `before` listed it: it has left
+ *  the one it was found in, as a daemon does. */
+export function inSameSession(before: readonly ProcRow[], rows: readonly ProcRow[]): ProcRow[] {
+  const led = new Map(before.map((r) => [r.pid, r.leadsSession]));
+  return rows.filter((r) => !r.leadsSession || led.get(r.pid));
+}
+
+/** What the processes in `ended` started as they ended and that went on without them, of what `rows`
+ *  lists now and `before` didn't. Its parent is pid 1 or a subreaper by then, so only the process
+ *  group it was born in still tells whose it is. */
+export function orphanedSince(
+  before: readonly ProcRow[],
+  ended: readonly ProcRow[],
+  rows: readonly ProcRow[],
+): ProcRow[] {
+  const groups = new Set(ended.flatMap((r) => r.pgid ?? []));
+  const members = rows.filter((r) => r.pgid !== undefined && groups.has(r.pgid));
+  const ran = new Set([...stillRunning(before, members), ...stillRunning(ended, members)]);
+  const pids = new Set(members.map((r) => r.pid));
+  return members.filter((r) => !ran.has(r) && !pids.has(r.ppid));
+}
+
+/** Those of `rows` that none of the others started. */
+export function topmost(rows: readonly ProcRow[]): ProcRow[] {
+  const pids = new Set(rows.map((r) => r.pid));
+  return rows.filter((r) => !pids.has(r.ppid));
+}
+
+/** The rows of `pids`, each process before its parent: the order to signal them in. */
+export function childrenFirst(rows: readonly ProcRow[], pids: ReadonlySet<number>): ProcRow[] {
+  const held = new Map(rows.filter((r) => pids.has(r.pid)).map((r) => [r.pid, r]));
+  const tops = [...held.values()].filter((r) => !held.has(r.ppid)).map((r) => r.pid);
+  // `descend` adds a process after its parent.
+  const parentsFirst = [...descend(childIndex([...held.values()]), tops)];
+  return parentsFirst.reverse().flatMap((pid) => held.get(pid) ?? []);
 }
 
 /**
@@ -125,7 +192,7 @@ const COMMAND_MAX_CHARS = 200;
 const COMMAND_SCAN_CHARS = 4_096;
 
 /** A command line to show: its secrets masked, then cut. */
-function shownCommand(command: string): string {
+export function shownCommand(command: string): string {
   // The word at the scan's end goes too: half a secret isn't recognised as one.
   const scanned =
     command.length > COMMAND_SCAN_CHARS
@@ -135,17 +202,18 @@ function shownCommand(command: string): string {
 }
 
 /**
- * What a session has started, heaviest first, at most `limit`: one entry per
+ * What a session has started, heaviest first: one entry per
  * top of `owned`, with everything under it the task owns. Each is named after
  * the first program below its shells, down the heaviest branch: a Bash call's
  * direct child is a shell whose command line is Claude Code's setup, and what
  * it runs is below that. Only a shell with nothing under it gives its own name.
+ * `flag` false marks none as left running; the one this Dash runs under never is.
  */
 export function taskProcesses(
   rows: readonly ProcRow[],
-  owned: Pick<TaskOwned, 'pids' | 'tops'>,
+  owned: TaskOwned,
   bytesByPid: ReadonlyMap<number, number>,
-  limit: number,
+  { now, flag }: { now: number; flag: boolean },
 ): TaskProcess[] {
   const held = rows.filter((r) => owned.pids.has(r.pid));
   const children = childIndex(held);
@@ -168,16 +236,20 @@ export function taskProcesses(
   };
 
   return owned.tops
-    .map((pid) => {
+    .flatMap((pid) => byPid.get(pid) ?? [])
+    .map(({ pid, startedAt }) => {
       const tree = descend(children, [pid]);
+      const ageSec = Math.max(0, Math.floor((now - startedAt) / 1000));
+      const memoryBytes = bytesOf(tree);
       return {
         pid,
+        startedAt,
         command: commandOf(pid),
-        ageSec: byPid.get(pid)?.elapsedSec ?? 0,
-        memoryBytes: bytesOf(tree),
+        ageSec,
+        memoryBytes,
         processCount: tree.size,
+        leftRunning: flag && pid !== owned.dashTop && isLeftRunning({ ageSec, memoryBytes }),
       };
     })
-    .sort((a, b) => b.memoryBytes - a.memoryBytes)
-    .slice(0, limit);
+    .sort((a, b) => b.memoryBytes - a.memoryBytes);
 }

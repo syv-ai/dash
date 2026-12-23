@@ -15,5 +15,6 @@ export const healthWatch: WatchTopicDef<'health'> = {
 export function registerSystemHealthIpc(): void {
   implement(systemHealthContract, {
     'systemHealth:history': () => systemHealthService.historyPoints(),
+    'systemHealth:stopProcess': (_event, input) => systemHealthService.stopProcess(input),
   });
 }

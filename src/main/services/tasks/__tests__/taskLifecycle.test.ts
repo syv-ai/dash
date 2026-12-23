@@ -1,3 +1,4 @@
+import type { LeftBehind } from '@shared/systemHealth';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { CreateTaskInput, Project, Task } from '@shared/types';
 
@@ -79,6 +80,12 @@ const startTaskSession = vi.fn(
 );
 const stopTaskSession = vi.fn(async (_id: string, _reason: string) => {});
 const removeTaskSession = vi.fn(async (_id: string) => {});
+/** The queue's turn comes, the pane closes, then the session is stopped. */
+const inQueue = async (whileRunning: () => Promise<void>, end: () => Promise<void>) => {
+  await whileRunning();
+  await whileRunning();
+  await end();
+};
 const ptysForTask = vi.hoisted(() => ({ list: [] as string[], killed: [] as string[] }));
 vi.mock('@main/services/session/PtyRegistry', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -100,10 +107,36 @@ vi.mock('@main/services/session/TaskSessionService', async (importOriginal) => (
     },
     discardInitialPrompt: vi.fn(),
     start: (id: string) => startTaskSession(id),
-    stop: (id: string, reason: string) => stopTaskSession(id, reason),
-    remove: (id: string) => removeTaskSession(id),
+    stop: (id: string, reason: string, whileRunning: () => Promise<void>) =>
+      inQueue(whileRunning, () => stopTaskSession(id, reason)),
+    remove: async <T>(
+      id: string,
+      steps: {
+        whileRunning: () => Promise<void>;
+        wouldNotStop: (err: unknown) => void;
+        discard: () => Promise<T>;
+      },
+    ): Promise<T> => {
+      await inQueue(steps.whileRunning, () => removeTaskSession(id)).catch(steps.wouldNotStop);
+      return steps.discard();
+    },
   },
 }));
+
+/** What a task's session has running, and what was asked to end once it stopped. */
+const health = vi.hoisted(() => ({
+  sessionProcesses: vi.fn(
+    async (_taskId: string, _before: object | null): Promise<object> => ({
+      processes: [],
+      apart: [],
+    }),
+  ),
+  endSurvivors: vi.fn(async (_started: object): Promise<LeftBehind | null> => null),
+  stillRunningOf: vi.fn(async (_started: object) => [{ pid: 7, command: 'vite' }]),
+}));
+vi.mock('@main/services/health/SystemHealthService', () => ({ systemHealthService: health }));
+const toasts = vi.hoisted(() => vi.fn());
+vi.mock('@main/utils/toast', () => ({ toastRenderer: toasts }));
 
 let workspaceConfig: { taskDefaults?: { dashAccess?: boolean } } | null = null;
 vi.mock('@main/services/projects/workspaceConfig', () => ({
@@ -665,6 +698,11 @@ describe('deleteTask', () => {
   });
 });
 
+const STILL_RUNNING = {
+  processes: [{ pid: 7, command: 'vite' }],
+  reason: 'Dash could not end it.',
+};
+
 describe('deleteProject', () => {
   it('deletes every task the way deleteTask does (archived ones too), then the project', async () => {
     const seed = (id: string, over: Partial<Task> = {}) =>
@@ -699,6 +737,50 @@ describe('deleteProject', () => {
     expect(db.projects.map((p) => p.id)).not.toContain('p1');
     // Its Azure DevOps connection (and PAT) goes with it.
     expect(removeAdoConfig).toHaveBeenCalledWith('p1');
+  });
+
+  it('says once what its tasks may have left running, in one toast', async () => {
+    for (const id of ['a', 'b', 'c']) {
+      db.tasks.push({ id, name: id.toUpperCase(), projectId: 'p1', archivedAt: null } as Task);
+    }
+    health.endSurvivors
+      .mockResolvedValueOnce(STILL_RUNNING)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(STILL_RUNNING);
+    toasts.mockClear();
+    await deleteProject('p1', {});
+    expect(toasts.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          title: 'app may have left something running',
+          description:
+            'A: vite (pid 7), C: vite (pid 7). A: Dash could not end it. C: Dash could not end it.',
+          whole: 'A: vite (pid 7). Dash could not end it. C: vite (pid 7). Dash could not end it.',
+          key: 'left-running:p1',
+        }),
+      ],
+    ]);
+  });
+
+  it('says so of the tasks it deleted before one failed', async () => {
+    for (const id of ['a', 'b']) {
+      db.tasks.push({ id, name: id, projectId: 'p1', archivedAt: null } as Task);
+    }
+    health.endSurvivors.mockResolvedValueOnce(STILL_RUNNING);
+    toasts.mockClear();
+    let deleted = 0;
+    const failSecond = () => {
+      if (++deleted === 2) throw new Error('a bug');
+    };
+    taskEvents.on('task-changed', failSecond);
+    try {
+      await expect(deleteProject('p1', {})).rejects.toThrow('a bug');
+    } finally {
+      taskEvents.off('task-changed', failSecond);
+    }
+    expect(toasts.mock.calls.map(([t]) => t.description)).toEqual([
+      'a: vite (pid 7). Dash could not end it.',
+    ]);
   });
 });
 
@@ -746,6 +828,186 @@ describe('archiveTask / restore', () => {
     expect(ptysForTask.killed).toEqual(['shell:a', 'shell:a:2', 'service:a:web']);
     expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
   });
+});
+
+const mayStillRun = (description: string, whole = description) => ({
+  kind: 'warning',
+  title: 'Fix login may have left something running',
+  description,
+  whole,
+  key: 'left-running:a',
+  lasting: true,
+});
+/** Archives task a, and waits for what it left to end. */
+const archiveAndEnd = async () => (await archiveTask('a')).ended;
+
+describe.each([
+  ['archiving', archiveAndEnd, stopTaskSession],
+  ['deleting', () => deleteTask('a', {}), removeTaskSession],
+])('what the session left running, on %s a task', (_what, run, endsSession) => {
+  const started = { processes: [{ pid: 7 }], apart: [] };
+  beforeEach(() => {
+    db.tasks.push({ id: 'a', name: 'Fix login', projectId: 'p1', archivedAt: null } as Task);
+    toasts.mockClear();
+    health.sessionProcesses.mockReset().mockResolvedValue(started);
+    health.endSurvivors.mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('is read twice while the session runs, and ended once it has stopped', async () => {
+    const order: string[] = [];
+    const first = { processes: [], apart: [] };
+    health.sessionProcesses.mockImplementation(async (_id, before) => {
+      order.push('read');
+      return before ? started : first;
+    });
+    endsSession.mockImplementationOnce(async () => void order.push('session'));
+    health.endSurvivors.mockImplementationOnce(async () => {
+      order.push('end');
+      return null;
+    });
+    expect(await run()).toBeNull();
+    expect(order).toEqual(['read', 'read', 'session', 'end']);
+    expect(health.sessionProcesses.mock.calls).toEqual([
+      ['a', null],
+      ['a', first],
+    ]);
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(toasts).not.toHaveBeenCalled();
+  });
+
+  it('that could not be read still lets the session stop, and the person is told', async () => {
+    health.sessionProcesses.mockRejectedValue(new Error('no listing'));
+    endsSession.mockClear();
+    await run();
+    expect(endsSession).toHaveBeenCalledOnce();
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining("could not read the session's processes"),
+      expect.any(Error),
+    );
+    expect(toasts.mock.calls).toEqual([
+      [
+        mayStillRun(
+          'Look for what you started there: Dash could not read all its session was running.',
+        ),
+      ],
+    ]);
+  });
+
+  it('is told of once when it could not all be read, nor all be ended', async () => {
+    health.sessionProcesses.mockResolvedValueOnce(started).mockRejectedValueOnce(new Error('no'));
+    health.endSurvivors.mockResolvedValueOnce(STILL_RUNNING);
+    expect(await run()).toMatchObject({ processes: STILL_RUNNING.processes });
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(toasts.mock.calls).toEqual([
+      [
+        mayStillRun(
+          'vite (pid 7). Dash could not end it. Look for what you started there: Dash could not read all its session was running.',
+        ),
+      ],
+    ]);
+  });
+
+  it('is no news when only the first reading failed', async () => {
+    health.sessionProcesses.mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce(started);
+    await run();
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(toasts).not.toHaveBeenCalled();
+  });
+
+  it('that may still run is returned, and the person is told', async () => {
+    health.endSurvivors.mockResolvedValueOnce(STILL_RUNNING);
+    expect(await run()).toEqual(STILL_RUNNING);
+    expect(toasts.mock.calls).toEqual([[mayStillRun('vite (pid 7). Dash could not end it.')]]);
+  });
+
+  it('does not fail the task when ending it breaks, and the person is told', async () => {
+    health.endSurvivors.mockRejectedValueOnce(new Error('a bug'));
+    await run();
+    expect(toasts.mock.calls).toEqual([[mayStillRun('Dash could not check what still runs.')]]);
+  });
+});
+
+describe('what the session left running, when ending the session failed', () => {
+  const started = { processes: [{ pid: 7 }], apart: [] };
+  beforeEach(() => {
+    db.tasks.push({
+      id: 'a',
+      name: 'Fix login',
+      projectId: 'p1',
+      archivedAt: null,
+      useWorktree: true,
+    } as Task);
+    health.sessionProcesses.mockReset().mockResolvedValue(started);
+    health.endSurvivors.mockClear();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it.each([
+    ['archive, what it runs read', archiveAndEnd, async () => started, [7]],
+    ['archive, that not read', archiveAndEnd, () => Promise.reject(new Error('no listing')), []],
+    ['delete', () => deleteTask('a', { deleteWorktreeDir: true }), async () => started, [7]],
+  ])(
+    'is left alone, as the session may still run, and the person is told once: %s',
+    async (_what, run, read, pids) => {
+      health.sessionProcesses.mockImplementation(read);
+      for (const end of [stopTaskSession, removeTaskSession]) {
+        end.mockReset().mockRejectedValue(new Error('no answer'));
+      }
+      worktree.removeWorktree.mockClear();
+      toasts.mockClear();
+      expect((await run())!.processes.map((p) => p.pid)).toEqual(pids);
+      for (const end of [stopTaskSession, removeTaskSession]) end.mockReset();
+      // The task goes either way.
+      const row = db.tasks.find((t) => t.id === 'a');
+      expect(row ? row.archivedAt : worktree.removeWorktree.mock.calls.length).toBe(
+        row ? 'now' : 1,
+      );
+      expect(health.endSurvivors).not.toHaveBeenCalled();
+      expect(toasts.mock.calls).toEqual([
+        [
+          mayStillRun(
+            `${pids.length > 0 ? 'vite (pid 7). ' : ''}Dash could not stop the task's session, which may still run.`,
+          ),
+        ],
+      ]);
+    },
+  );
+
+  it('is no news on archive of a task that was asleep', async () => {
+    health.sessionProcesses.mockResolvedValue(null as never);
+    stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
+    toasts.mockClear();
+    expect(await archiveAndEnd()).toBeNull();
+    expect(toasts).not.toHaveBeenCalled();
+  });
+
+  it('is ended on delete, before the worktree goes', async () => {
+    worktree.removeWorktree.mockClear();
+    health.endSurvivors.mockImplementationOnce(async () => {
+      expect(worktree.removeWorktree).not.toHaveBeenCalled();
+      return null;
+    });
+    await deleteTask('a', { deleteWorktreeDir: true });
+    expect(health.endSurvivors).toHaveBeenCalledWith(started);
+    expect(worktree.removeWorktree).toHaveBeenCalledOnce();
+  });
+});
+
+it('archives the row before it ends what the session left, so a wake meanwhile is refused', async () => {
+  db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null } as Task);
+  let archivedAt: unknown;
+  let finish = () => {};
+  health.endSurvivors.mockImplementationOnce(async () => {
+    archivedAt = db.tasks.find((t) => t.id === 'a')!.archivedAt;
+    await new Promise<void>((resolve) => (finish = resolve));
+    return STILL_RUNNING;
+  });
+  // Resolves while that goes on.
+  const { ended } = await archiveTask('a');
+  expect(archivedAt).toBe('now');
+  finish();
+  expect(await ended).toEqual(STILL_RUNNING);
 });
 
 describe("the orchestrator's rows", () => {

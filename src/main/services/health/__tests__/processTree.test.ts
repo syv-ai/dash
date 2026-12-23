@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   FOOTPRINT_PERL,
   SYSTEM_PERL,
+  childrenFirst,
   footprintOrRss,
   parseFootprints,
   parsePs,
+  stillRunning,
   subtreePids,
   taskProcesses,
   type ProcRow,
@@ -15,72 +17,118 @@ import { background } from './helpers/restartTree';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 describe('parsePs', () => {
-  it('reads pid, ppid and rss, skipping lines that are not three integers', () => {
-    const out = [
-      '    1     0  1200',
-      '  42     1 3000',
-      '',
-      'garbage line',
-      '  7  1  x',
-      ' 0 0 5',
-    ].join('\n');
-    expect(parsePs(out)).toEqual([
-      { pid: 1, ppid: 0, rssKb: 1200 },
-      { pid: 42, ppid: 1, rssKb: 3000 },
-    ]);
-  });
+  const at = Date.UTC(2026, 11, 1, 3, 28, 25);
 
-  it("reads macOS's age in its three forms, and the rest of a line as the command", () => {
+  it("reads macOS's lines, start times as UTC", () => {
     const out = [
-      '  9  1  2048    01:52 /Applications/Dash Helper (GPU).app/x --type=gpu  ',
-      ' 10  1  1024 14:29:27 node -e "a  b"',
-      ' 11  1    64 08-14:10:50 /sbin/launchd',
-      '  8  1  10',
+      '    1     0 Ss    11904 Sun Dec 13 13:47:02 2026     /sbin/launchd',
+      '  313     1 S+     2048 Tue Dec  1 03:28:25 2026     node -e "a  b"  ',
+      '  314     1 R        64 Tue Dec  1 03:28:25 2026     /Applications/Dash Helper (GPU).app/x',
+      '  315     1 S         0 Tue Dec  1 03:28:25 2026',
+      '    7     1 S         0 garbage',
+      '    8     1  2048 Tue Dec  1 03:28:25 2026     no state',
+      '',
     ].join('\n');
     expect(parsePs(out)).toEqual([
       {
-        pid: 9,
+        pid: 1,
+        ppid: 0,
+        rssKb: 11904,
+        startedAt: Date.UTC(2026, 11, 13, 13, 47, 2),
+        leadsSession: true,
+        command: '/sbin/launchd',
+      },
+      {
+        pid: 313,
         ppid: 1,
         rssKb: 2048,
-        elapsedSec: 112,
-        command: '/Applications/Dash Helper (GPU).app/x --type=gpu',
+        startedAt: at,
+        leadsSession: false,
+        command: 'node -e "a  b"',
       },
-      { pid: 10, ppid: 1, rssKb: 1024, elapsedSec: 52_167, command: 'node -e "a  b"' },
-      { pid: 11, ppid: 1, rssKb: 64, elapsedSec: 742_250, command: '/sbin/launchd' },
-      { pid: 8, ppid: 1, rssKb: 10 },
+      {
+        pid: 314,
+        ppid: 1,
+        rssKb: 64,
+        startedAt: at,
+        leadsSession: false,
+        command: '/Applications/Dash Helper (GPU).app/x',
+      },
+      { pid: 315, ppid: 1, rssKb: 0, startedAt: at, leadsSession: false, command: '' },
     ]);
   });
 
   it("reads procps's lines", () => {
     const out = [
-      '      1       0 11904  3-02:11:09 /sbin/init splash',
-      '      2       0     0  3-02:11:09 [kthreadd]',
-      ' 184213    2411 91500       00:07 /usr/bin/node /srv/my app/server.js',
+      '      2       0 I<       0 Tue Dec  1 03:28:25 2026 [kworker/0:0H]',
+      ' 184213    2411 Sl+  91500 Tue Dec  1 03:28:25 2026 /usr/bin/node /srv/my app/server.js',
     ].join('\n');
     expect(parsePs(out)).toEqual([
-      { pid: 1, ppid: 0, rssKb: 11904, elapsedSec: 267_069, command: '/sbin/init splash' },
-      { pid: 2, ppid: 0, rssKb: 0, elapsedSec: 267_069, command: '[kthreadd]' },
+      { pid: 2, ppid: 0, rssKb: 0, startedAt: at, leadsSession: false, command: '[kworker/0:0H]' },
       {
         pid: 184213,
         ppid: 2411,
         rssKb: 91500,
-        elapsedSec: 7,
+        startedAt: at,
+        leadsSession: false,
         command: '/usr/bin/node /srv/my app/server.js',
       },
     ]);
   });
 
+  it.each([
+    ['Ss', true],
+    ['Ss+', true],
+    ['SNs', true],
+    ['Ssl', true],
+    ['S', false],
+    ['S+', false],
+    ['R', false],
+    ['S<', false],
+    ['Sl', false],
+  ])('reads from the state %s whether it leads a session: %s', (stat, leadsSession) => {
+    expect(parsePs(`7 1 ${stat} 0 Tue Dec  1 03:28:25 2026 sh`)).toMatchObject([{ leadsSession }]);
+  });
+
+  it.each([
+    ['', {}],
+    ['7 ', { pgid: 7 }],
+    ['7 6 ', { pgid: 7, sid: 6 }],
+  ])('reads the process group and the kernel session where they stand: "%s"', (ids, read) => {
+    const [row] = parsePs(`7 1 ${ids}Ss 5 Tue Dec  1 03:28:25 2026 sh`);
+    expect(row).toEqual({
+      pid: 7,
+      ppid: 1,
+      ...read,
+      rssKb: 5,
+      startedAt: Date.UTC(2026, 11, 1, 3, 28, 25),
+      leadsSession: true,
+      command: 'sh',
+    });
+  });
+
   it('reads a command that holds a Unicode line separator', () => {
-    const out = ['7 1 10 00:07 node -e a\u2028b', '8 7 10 00:07 node -e a\u2029b'].join('\n');
+    const line = (pid: number, command: string) =>
+      `${pid} 1 S 0 Tue Dec  1 03:28:25 2026 ${command}`;
+    const out = [line(7, 'node -e a\u2028b'), line(8, 'node -e a\u2029b')].join('\n');
     expect(parsePs(out).map((r) => [r.pid, r.command])).toEqual([
       [7, 'node -e a\u2028b'],
       [8, 'node -e a\u2029b'],
     ]);
   });
 
+  it('leaves out a zombie, which has ended', () => {
+    const out = [
+      ' 10 1 Z 0 Tue Dec  1 03:28:25 2026 (node)',
+      ' 11 1 Zs 0 Tue Dec  1 03:28:25 2026 [sh] <defunct>',
+      ' 12 1 S 0 Tue Dec  1 03:28:25 2026 sh',
+    ].join('\n');
+    expect(parsePs(out).map((r) => r.pid)).toEqual([12]);
+  });
+
   it('reads a command with a long run of spaces in linear time', () => {
     expectLinear(
-      (n) => `1 2 3 01:00 a${' '.repeat(n)}b\rc`,
+      (n) => `1 2 S 3 Tue Dec  1 03:28:25 2026 a${' '.repeat(n)}b\rc`,
       (out) => parsePs(out),
     );
   });
@@ -92,7 +140,7 @@ describe('parsePs', () => {
 // └─ 200 claude (task a) ─┬─ 201 MCP server
 //                         └─ 202 shell ── 203 subagent tool
 //    300 claude (task b), no children
-const rows: ProcRow[] = [
+const rows = [
   { pid: 1, ppid: 0, rssKb: 10 },
   { pid: 100, ppid: 1, rssKb: 100 },
   { pid: 101, ppid: 100, rssKb: 50 },
@@ -104,7 +152,7 @@ const rows: ProcRow[] = [
   { pid: 202, ppid: 200, rssKb: 3 },
   { pid: 203, ppid: 202, rssKb: 9 },
   { pid: 300, ppid: 1, rssKb: 250 },
-];
+].map((r): ProcRow => ({ ...r, startedAt: 0, leadsSession: false, command: '' }));
 const KB = 1024;
 
 describe('parseFootprints', () => {
@@ -157,22 +205,23 @@ describe('taskProcesses', () => {
   //              ├─ 530 zsh ─┬─ 531 vite
   //              │           └─ 532 tsc
   //              └─ 540 zsh, nothing under it
-  const row = (pid: number, ppid: number, command: string, elapsedSec = 1): ProcRow => ({
+  const now = 1_000_000_000;
+  const row = (pid: number, ppid: number, command: string, ageSec = 1): ProcRow => ({
     pid,
     ppid,
     rssKb: 0,
     command,
-    elapsedSec,
+    startedAt: now - ageSec * 1000,
+    leadsSession: false,
   });
   const listed = (
     processes: readonly ProcRow[],
     sessionPid: number,
     bytesByPid: ReadonlyMap<number, number>,
-    limit: number,
   ) => {
-    const facts = { listed: background(sessionPid) };
+    const facts = { listed: background(sessionPid), dashPid: 1 };
     const owned = processOwnership(processes, facts).task(sessionPid);
-    return taskProcesses(processes, owned, bytesByPid, limit);
+    return taskProcesses(processes, owned, bytesByPid, { now, flag: true });
   };
   const WRAPPER = "/bin/zsh -c source /snapshots/x.sh && eval 'pnpm dev # langserver'";
   const tree = [
@@ -203,20 +252,51 @@ describe('taskProcesses', () => {
   ]);
 
   it('sums each direct child with everything under it, heaviest first, without the session itself', () => {
-    expect(listed(tree, 500, bytes, 10)).toEqual([
+    expect(listed(tree, 500, bytes)).toEqual([
       // Named past the lone shells, but the pid and age of what the session started.
-      { pid: 510, command: 'electron .', ageSec: 133_200, memoryBytes: 852, processCount: 5 },
+      {
+        pid: 510,
+        startedAt: now - 133_200 * 1000,
+        command: 'electron .',
+        ageSec: 133_200,
+        memoryBytes: 852,
+        processCount: 5,
+        leftRunning: false,
+      },
       // Of two things under one shell, the heavier.
-      { pid: 530, command: 'node tsc -w', ageSec: 30, memoryBytes: 403, processCount: 3 },
-      { pid: 520, command: 'node mcp.js', ageSec: 60, memoryBytes: 300, processCount: 1 },
-      { pid: 540, command: '-zsh', ageSec: 5, memoryBytes: 3, processCount: 1 },
+      {
+        pid: 530,
+        startedAt: now - 30 * 1000,
+        command: 'node tsc -w',
+        ageSec: 30,
+        memoryBytes: 403,
+        processCount: 3,
+        leftRunning: false,
+      },
+      {
+        pid: 520,
+        startedAt: now - 60 * 1000,
+        command: 'node mcp.js',
+        ageSec: 60,
+        memoryBytes: 300,
+        processCount: 1,
+        leftRunning: false,
+      },
+      {
+        pid: 540,
+        startedAt: now - 5_000,
+        command: '-zsh',
+        ageSec: 5,
+        memoryBytes: 3,
+        processCount: 1,
+        leftRunning: false,
+      },
     ]);
   });
 
-  it('keeps the heaviest up to the limit, and cuts a long command', () => {
+  it('cuts a long command', () => {
     const long = tree.map((r) => (r.pid === 512 ? { ...r, command: 'x'.repeat(500) } : r));
-    const got = listed(long, 500, bytes, 2);
-    expect(got.map((p) => p.pid)).toEqual([510, 530]);
+    const got = listed(long, 500, bytes);
     expect(got[0]!.command).toBe('x'.repeat(200));
   });
 
@@ -240,14 +320,14 @@ describe('taskProcesses', () => {
       [614, 500],
       [615, 30],
     ]);
-    expect(listed(pipeline, 600, weights, 5)).toMatchObject([
+    expect(listed(pipeline, 600, weights)).toMatchObject([
       { pid: 610, command: 'node pnpm exec vitest run', memoryBytes: 561, processCount: 6 },
     ]);
   });
 
   it('masks the secrets of a command, one the cut would split too', () => {
     const named = (command: string) =>
-      listed([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map(), 1)[0]!.command;
+      listed([row(700, 1, 'claude'), row(701, 700, command)], 700, new Map())[0]!.command;
     expect(named('npx x --api-key sk-123')).toBe('npx x --api-key ***');
     expect(
       named(`psql ${'x'.repeat(170)} postgres://me:hunter2${'y'.repeat(40)}@db/app`),
@@ -261,20 +341,58 @@ describe('taskProcesses', () => {
   it('names a process with a huge argument quickly', () => {
     const huge = `x ?${'key'.repeat(300_000)}`;
     const started = performance.now();
-    listed([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map(), 1);
+    listed([row(700, 1, 'claude'), row(701, 700, huge)], 700, new Map());
     expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('lists only what the task owns: another session under it is neither listed nor counted', () => {
     const nested = [...tree, row(515, 512, 'claude -p x'), row(516, 515, 'node b.js')];
-    const facts = { listed: background(500, 515) };
+    const facts = { listed: background(500, 515), dashPid: 1 };
     const heavy = new Map([...bytes, [515, 5_000], [516, 5_000]]);
-    const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, 1);
-    expect(got).toMatchObject([{ pid: 510, memoryBytes: 852, processCount: 5 }]);
+    const got = taskProcesses(nested, processOwnership(nested, facts).task(500), heavy, {
+      now,
+      flag: true,
+    });
+    expect(got[0]).toMatchObject({ pid: 510, memoryBytes: 852, processCount: 5 });
   });
 
   it('is empty for a session that started nothing or has exited', () => {
-    expect(listed([row(500, 1, 'claude')], 500, bytes, 5)).toEqual([]);
-    expect(listed(tree, 999, bytes, 5)).toEqual([]);
+    expect(listed([row(500, 1, 'claude')], 500, bytes)).toEqual([]);
+    expect(listed(tree, 999, bytes)).toEqual([]);
+  });
+});
+
+describe('ending processes', () => {
+  // 810 zsh ─┬─ 811 electron ── 812 renderer
+  //          └─ 813 tee
+  const row = (pid: number, ppid: number, startedAt = 100_000): ProcRow => ({
+    pid,
+    ppid,
+    rssKb: 0,
+    startedAt,
+    leadsSession: false,
+    command: `run ${pid}`,
+  });
+  const listing = [row(810, 800), row(811, 810), row(812, 811), row(813, 810), row(820, 800)];
+
+  it.each([[[810, 811, 812, 813, 820]], [[820, 813, 812, 811, 810]], [[812, 811]]])(
+    'signals each of %j before its parent, and nothing else',
+    (pids) => {
+      const order = childrenFirst(listing, new Set(pids));
+      expect(new Set(order.map((r) => r.pid))).toEqual(new Set(pids));
+      const at = new Map(order.map((r, i) => [r.pid, i]));
+      for (const r of order) expect(at.get(r.ppid) ?? Infinity).toBeGreaterThan(at.get(r.pid)!);
+    },
+  );
+
+  it.each([
+    ['gone', [], []],
+    ['still running, its parent gone', [row(811, 1)], [811]],
+    ['running with a rewritten command', [{ ...row(811, 1), command: 'renamed' }], [811]],
+    ['its start read a second off', [row(811, 1, 101_000)], [811]],
+    ['its pid taken by a later process', [row(811, 1, 103_000)], []],
+  ])('knows a process by its pid and start time: %s', (_what, after, expected) => {
+    const left = stillRunning([row(811, 810)], [row(900, 1), ...after]);
+    expect(left.map((r) => r.pid)).toEqual(expected);
   });
 });

@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcRow } from '../processTree';
-import { buildSystemReport, sumMemory } from '../systemReport';
+import { buildSystemReport, sumMemory, withLeftRunning } from '../systemReport';
 import { processOwnership } from '../taskOwnership';
 import { background, RESTART_SESSIONS, restartTree } from './helpers/restartTree';
+
+/** When the listings were read. */
+const NOW = 10_000_000;
 
 // 100 Dash ── 101 renderer
 // 200 session a ── 201 zsh ── 202 dev app
 // 300 session b
-const rows: ProcRow[] = [
-  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash', elapsedSec: 900 },
-  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper', elapsedSec: 900 },
-  { pid: 200, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: 800 },
-  { pid: 201, ppid: 200, rssKb: 0, command: '/bin/zsh -c dev', elapsedSec: 700 },
-  { pid: 202, ppid: 201, rssKb: 0, command: 'electron .', elapsedSec: 699 },
-  { pid: 300, ppid: 1, rssKb: 0, command: 'claude', elapsedSec: 10 },
-];
+const rows = [
+  { pid: 100, ppid: 1, rssKb: 0, command: 'Dash', startedAt: NOW - 900 * 1000 },
+  { pid: 101, ppid: 100, rssKb: 0, command: 'Dash Helper', startedAt: NOW - 900 * 1000 },
+  { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 800 * 1000 },
+  { pid: 201, ppid: 200, rssKb: 0, command: '/bin/zsh -c dev', startedAt: NOW - 700 * 1000 },
+  { pid: 202, ppid: 201, rssKb: 0, command: 'electron .', startedAt: NOW - 699 * 1000 },
+  { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - 10 * 1000 },
+].map((r): ProcRow => ({ ...r, leadsSession: false }));
 const bytesByPid = new Map([
   [100, 10],
   [101, 20],
@@ -28,14 +31,18 @@ const sessions = [
   { taskId: 'a', name: 'Heavy', pid: 200 },
 ];
 
+/** What each session and Dash hold of `listing`. */
+const ownershipOf = (listing: ProcRow[]) =>
+  processOwnership(listing, { listed: background(...sessions.map((s) => s.pid)), dashPid: 100 });
+
 function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) {
-  const facts = { listed: background(...sessions.map((s) => s.pid)) };
-  const held = { bytesByPid: bytes, sessions, ownership: processOwnership(listing, facts) };
+  const ownership = ownershipOf(listing);
+  const held = { bytesByPid: bytes, sessions, ownership, flagsProcesses: true };
   return buildSystemReport({
     ...held,
     rows: listing,
     ...sumMemory({ ...held, dashPids: [100, 101] }),
-    at: 5_000,
+    at: NOW,
     metric: 'footprint',
     machine: { totalBytes: 16_000, availableBytes: 4_000 },
     pressure: 'normal',
@@ -47,7 +54,7 @@ function report(listing: ProcRow[], thresholdBytes = 1_000, bytes = bytesByPid) 
 describe('buildSystemReport', () => {
   it('gives the machine, Dash with every session, and each session heaviest first with what it started', () => {
     expect(report(rows)).toEqual({
-      sampledAt: 5_000,
+      sampledAt: NOW,
       metric: 'footprint',
       machine: { totalBytes: 16_000, availableBytes: 4_000 },
       pressure: 'normal',
@@ -61,7 +68,15 @@ describe('buildSystemReport', () => {
           name: 'Heavy',
           memoryBytes: 531,
           processes: [
-            { pid: 201, command: 'electron .', ageSec: 700, memoryBytes: 501, processCount: 2 },
+            {
+              pid: 201,
+              startedAt: NOW - 700 * 1000,
+              command: 'electron .',
+              ageSec: 700,
+              memoryBytes: 501,
+              processCount: 2,
+              leftRunning: false,
+            },
           ],
         },
         { taskId: 'b', name: 'Light', memoryBytes: 40, processes: [] },
@@ -91,8 +106,72 @@ describe('buildSystemReport', () => {
   });
 });
 
+describe('a process left running', () => {
+  // 200 session a ─┬─ 201 old and heavy with 202 under it
+  //                ├─ 203 as old, light
+  //                └─ 204 as heavy, young
+  // 300 session b
+  const old = 3_600;
+  const GIB = 1024 ** 3;
+  const listing = [
+    { pid: 200, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
+    { pid: 201, ppid: 200, rssKb: 0, command: 'electron .', startedAt: NOW - old * 1000 },
+    { pid: 202, ppid: 201, rssKb: 0, command: 'renderer', startedAt: NOW - old * 1000 },
+    { pid: 203, ppid: 200, rssKb: 0, command: 'node mcp.js', startedAt: NOW - old * 1000 },
+    { pid: 204, ppid: 200, rssKb: 0, command: 'tsc', startedAt: NOW - (old - 1) * 1000 },
+    { pid: 300, ppid: 1, rssKb: 0, command: 'claude', startedAt: NOW - old * 1000 },
+  ].map((r): ProcRow => ({ ...r, leadsSession: false }));
+  const bytes = new Map([
+    [201, 1],
+    [202, GIB - 1],
+    [203, GIB - 1],
+    [204, 2 * GIB],
+  ]);
+
+  it('is marked in the report, by the age and memory of the whole subtree', () => {
+    const [task] = report(listing, 1_000, bytes).tasks;
+    expect(task!.processes.filter((p) => p.leftRunning).map((p) => p.pid)).toEqual([201]);
+    expect(task!.processes).toHaveLength(3);
+  });
+
+  it("is on its task in the icon's snapshot, and nothing else is", () => {
+    const held = {
+      at: NOW,
+      rows: listing,
+      bytesByPid: bytes,
+      sessions,
+      ownership: ownershipOf(listing),
+      flagsProcesses: true,
+    };
+    const { tasks } = sumMemory({ ...held, dashPids: [] });
+    const got = withLeftRunning(tasks, held);
+    expect(got.map((t) => [t.taskId, t.leftRunning.map((p) => p.pid)])).toEqual([
+      ['a', [201]],
+      ['b', []],
+    ]);
+  });
+
+  it('is nothing while the metric may be a stray one', () => {
+    const held = {
+      at: NOW,
+      rows: listing,
+      bytesByPid: bytes,
+      sessions,
+      ownership: ownershipOf(listing),
+      flagsProcesses: false,
+    };
+    const { tasks } = sumMemory({ ...held, dashPids: [] });
+    expect(withLeftRunning(tasks, held).flatMap((t) => t.leftRunning)).toEqual([]);
+  });
+
+  it("is nothing under a session whose pid is another program's by now", () => {
+    const taken = listing.map((r) => (r.pid === 200 ? { ...r, command: 'vim' } : r));
+    expect(report(taken, 1_000, bytes).tasks[0]!.processes).toEqual([]);
+  });
+});
+
 describe("after Claude Code's supervisor came to hang under a task", () => {
-  const tree: ProcRow[] = restartTree.map((r) => ({ ...r, rssKb: 0, elapsedSec: 60 }));
+  const tree: ProcRow[] = restartTree.map((r) => ({ ...r, rssKb: 0, startedAt: 0 }));
   /** Every process holds as many bytes as its pid. */
   const byPid = new Map(tree.map((r) => [r.pid, r.pid]));
   const total = (...pids: number[]) => pids.reduce((sum, pid) => sum + pid, 0);
@@ -103,7 +182,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
   const held = (rows = tree) => ({
     bytesByPid: byPid,
     sessions: tasks,
-    ownership: processOwnership(rows, { listed: RESTART_SESSIONS }),
+    ownership: processOwnership(rows, { listed: RESTART_SESSIONS, dashPid: 100 }),
     dashPids: [100, 101],
   });
   const aHolds = total(200, 210, 211, 212, 213, 220, 260);
@@ -122,6 +201,7 @@ describe("after Claude Code's supervisor came to hang under a task", () => {
     const report = buildSystemReport({
       ...held(),
       ...sumMemory(held()),
+      flagsProcesses: true,
       rows: tree,
       at: 0,
       metric: 'rss',
@@ -156,18 +236,26 @@ describe('sumMemory', () => {
     [200, 7],
     [201, 3],
   ]);
+  const row = (pid: number, ppid: number, command = ''): ProcRow => ({
+    pid,
+    ppid,
+    rssKb: 0,
+    startedAt: 0,
+    leadsSession: false,
+    command,
+  });
   const listing = (sessionParent: number, dashParent = 1): ProcRow[] => [
-    { pid: 100, ppid: dashParent, rssKb: 0 },
-    { pid: 101, ppid: 100, rssKb: 0 },
-    { pid: 110, ppid: 101, rssKb: 0 },
-    { pid: 200, ppid: sessionParent, rssKb: 0, command: 'claude' },
-    { pid: 201, ppid: 200, rssKb: 0 },
+    row(100, dashParent),
+    row(101, 100),
+    row(110, 101),
+    row(200, sessionParent, 'claude'),
+    row(201, 200),
   ];
   const sum = (rows: ProcRow[]) =>
     sumMemory({
       bytesByPid: byPid,
       sessions: [{ taskId: 'a', name: 'A', pid: 200 }],
-      ownership: processOwnership(rows, { listed: background(200) }),
+      ownership: processOwnership(rows, { listed: background(200), dashPid: 100 }),
       dashPids: [100, 101, 100],
     });
 

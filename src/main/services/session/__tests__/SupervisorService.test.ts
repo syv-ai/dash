@@ -134,6 +134,13 @@ describe('SupervisorService verbs', () => {
     expect(rows[0]!.id).toBe('a');
   });
 
+  it('listAll tells no jobs from an answer that is no listing', async () => {
+    responses = [listing([]), { stdout: 'Update available' }];
+    await expect(supervisorService.listAll()).resolves.toEqual([]);
+    expect(calls[0]!.args).toEqual(['agents', '--json', '--all']);
+    await expect(supervisorService.listAll()).rejects.toThrow('no listing');
+  });
+
   it('stop / respawn / rm shell out with the job id', async () => {
     responses = [{}, listing([]), {}, listing([]), {}, listing([])];
     await supervisorService.stop('a1');
@@ -171,10 +178,14 @@ describe('SupervisorService.refresh', () => {
     responses = [{ stdout: 'Update available!' }];
     await fresh.refresh('test');
     expect(fresh.hasListed()).toBe(false);
+    expect(fresh.mayRun('a')).toBe(true);
+    expect(fresh.mayRun(null)).toBe(false);
 
     responses = [listing([{ id: 'a', cwd: '/x', kind: 'background', startedAt: 1, pid: 2 }])];
     await fresh.refresh('test');
     expect(fresh.hasListed()).toBe(true);
+    expect(fresh.mayRun('a')).toBe(true);
+    expect(fresh.mayRun('b')).toBe(false);
     taskRows.push({ id: 't', jobId: 'a', shelved: false });
     activity.applySupervisor.mockClear();
     responses = [{ stdout: 'Update available!' }];

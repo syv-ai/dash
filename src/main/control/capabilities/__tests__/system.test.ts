@@ -1,17 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HealthWatcher } from '@main/services/health';
-import { BYTES_PER_GB, type SystemReport } from '@shared/systemHealth';
+import { BYTES_PER_GB, type SystemReport, type TaskProcess } from '@shared/systemHealth';
 import { createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
 import { registerSystemCapabilities } from '../system';
 
+const proc = (pid: number, over: Partial<TaskProcess> = {}): TaskProcess => ({
+  pid,
+  startedAt: 1,
+  command: 'electron .',
+  ageSec: 60,
+  memoryBytes: BYTES_PER_GB,
+  processCount: 9,
+  leftRunning: false,
+  ...over,
+});
 const usage = (taskId: string, gb: number) => ({
   taskId,
   name: `Task ${taskId}`,
   memoryBytes: gb * BYTES_PER_GB,
-  processes: [
-    { pid: 4711, command: 'electron .', ageSec: 60, memoryBytes: BYTES_PER_GB, processCount: 9 },
-  ],
+  processes: [proc(4711)],
 });
 const makeReport = (over: Partial<SystemReport> = {}): SystemReport => ({
   sampledAt: Date.parse('2026-12-22T10:15:00.000Z'),
@@ -66,6 +74,15 @@ describe('system.get', () => {
     ((await registry.call(caller, 'system.get', {})) as SystemReport).tasks.map((t) => t.taskId);
 
   it('gives a task the whole machine, and only its own and its children’s usage', async () => {
+    // Without `startedAt`: `ageSec` says it.
+    const shown = {
+      pid: 4711,
+      command: 'electron .',
+      ageSec: 60,
+      memoryBytes: BYTES_PER_GB,
+      processCount: 9,
+      leftRunning: false,
+    };
     expect(await registry.call(asTask('me'), 'system.get', {})).toEqual({
       sampledAt: '2026-12-22T10:15:00.000Z',
       memory: {
@@ -78,12 +95,22 @@ describe('system.get', () => {
         level: 'ok',
       },
       cpu: { cores: 12, load: [8.1, 6.4, 5.9] },
-      tasks: [usage('me', 5), usage('child', 1)],
+      tasks: [
+        { ...usage('me', 5), processes: [shown] },
+        { ...usage('child', 1), processes: [shown] },
+      ],
     });
   });
 
   it('gives the orchestrator every task Dash knows', async () => {
     expect(await taskIds(orch)).toEqual(['other', 'me', 'child']);
+  });
+
+  it("lists a task's five heaviest processes, and one left running below them", async () => {
+    const processes = [1, 2, 3, 4, 5, 6, 7].map((pid) => proc(pid, { leftRunning: pid === 7 }));
+    report = makeReport({ tasks: [{ ...usage('me', 5), processes }] });
+    const got = (await registry.call(orch, 'system.get', {})) as SystemReport;
+    expect(got.tasks[0]!.processes.map((p) => p.pid)).toEqual([1, 2, 3, 4, 5, 7]);
   });
 
   it('says null where the machine could not be read', async () => {
@@ -250,6 +277,35 @@ describe('system.watch', () => {
     expect(me(11)).toEqual([line(11, true)]);
     expect(w.sample({ tasks: [] })).toEqual([line(0, false)]);
     expect(w.sample({ tasks: [] })).toEqual([]);
+  });
+
+  it('reports a process left running once, until it ends or its session does', () => {
+    const w = start(orch);
+    const running = (...processes: TaskProcess[]) =>
+      w.sample({ tasks: [{ ...usage('me', 5), processes }] }).filter((l) => l.event !== 'system');
+    const began = {
+      event: 'left-running',
+      taskId: 'me',
+      name: 'Task me',
+      process: {
+        pid: 7,
+        command: 'electron .',
+        ageSec: 60,
+        memoryBytes: BYTES_PER_GB,
+        processCount: 9,
+      },
+    };
+    const ended = { event: 'left-running-ended', taskId: 'me', pid: 7 };
+    // One already there is reported with the first sample.
+    expect(running(proc(7, { leftRunning: true }), proc(8))).toEqual([began]);
+    expect(running(proc(7, { leftRunning: true }), proc(8))).toEqual([]);
+    // Lighter for a while, it hasn't ended.
+    expect(running(proc(7), proc(8))).toEqual([]);
+    expect(running(proc(7, { leftRunning: true }))).toEqual([]);
+    expect(running(proc(8))).toEqual([ended]);
+    expect(running(proc(8))).toEqual([]);
+    expect(running(proc(7, { leftRunning: true }))).toEqual([began]);
+    expect(w.sample({ tasks: [] })).toEqual([ended]);
   });
 
   it('says nothing of a task the caller cannot see, nor of any without the flag', () => {

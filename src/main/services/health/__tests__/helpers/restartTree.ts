@@ -15,7 +15,11 @@ import type { ListedSession } from '../../taskOwnership';
  *    230 supervisor ─┬─ 231 pty host ── 232 session B ── 233 what B runs
  *                    ├─ 241 pty host ── 242 a session of nobody's task ── 243 what it runs
  *                    └─ 251 pty host ── 252 a spare no listing names
+ *
+ * As seen on a real machine, Claude Code's own processes, attach clients and the shell of a Bash
+ * call each lead a kernel session; a spare no session has claimed yet does not.
  */
+const LEADERS = new Set([1, 110, 190, 200, 210, 220, 230, 231, 232, 233, 241, 242, 243, 251]);
 export const restartTree = [
   { pid: 1, ppid: 0, command: '/sbin/launchd' },
   { pid: 100, ppid: 1, command: 'Dash' },
@@ -38,7 +42,7 @@ export const restartTree = [
   { pid: 251, ppid: 230, command: 'claude bg-pty-host --bg-pty-host /tmp/d.pty.sock' },
   { pid: 252, ppid: 251, command: 'claude bg-spare --bg-spare /tmp/d.claim.sock' },
   { pid: 260, ppid: 200, command: 'node mcp.js' },
-];
+].map((r) => ({ ...r, leadsSession: LEADERS.has(r.pid) }));
 
 /** Sessions of the supervisor's, as Claude Code lists them while they run. */
 export const background = (...pids: number[]): ListedSession[] =>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ToastPayload } from '@shared/toast';
 import {
+  LASTING_TOAST_DURATION,
   TOAST_DURATION,
   copiedContent,
   createFocusGate,
@@ -61,6 +62,10 @@ describe('toastPolicy', () => {
       duration: 8000,
       link,
     });
+    expect(fromPayload({ kind: 'warning', title: 't', lasting: true }).duration).toBe(
+      LASTING_TOAST_DURATION,
+    );
+    expect(fromPayload({ kind: 'info', title: 't', whole: 'all' }).whole).toBe('all');
     expect(err.id).toBe(toastId('error', 'Teardown failed'));
     expect(fromPayload({ kind: 'error', title: 't', key: 'service:web' }).id).toBe('service:web');
     const future = fromPayload({ kind: 'celebrate', title: 'New' } as unknown as ToastPayload);

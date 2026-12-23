@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import type { LeftBehind } from '@shared/systemHealth';
 import type { ActivityInfo } from '@shared/activity';
 import type { CreateTaskInput, LinkedItem, StoredTask, TaskPatch } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
@@ -130,9 +131,9 @@ beforeEach(() => {
       tasks.push(task);
       return { task, session: 'started' as const };
     }),
-    archiveTask: vi.fn(async () => {}),
+    archiveTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restoreTask: vi.fn(async () => {}),
-    deleteTask: vi.fn(async () => {}),
+    deleteTask: vi.fn(async (): Promise<LeftBehind | null> => null),
     restartSession: vi.fn(async () => ({ jobId: 'job-1' })),
     startSession: vi.fn(async () => ({ jobId: 'job-1' })),
     readLogs: vi.fn(async () => ''),
@@ -165,6 +166,7 @@ beforeEach(() => {
       provider: 'github' as const,
     })),
     ghRepoUrl: vi.fn(async (): Promise<string | null> => null),
+    systemRead: vi.fn(async () => ({ tasks: [] })),
     linkedPrs: vi.fn(() => []),
     linkPr: vi.fn(() => true),
     unlinkPr: vi.fn(() => true),
@@ -875,6 +877,23 @@ describe('lifecycle capabilities', () => {
     });
   });
 
+  it('archive and delete answer with what the task may have left running', async () => {
+    const processes = [{ pid: 7, command: 'vite' }];
+    const left = { processes, reason: 'Dash could not end it.' };
+    const mayStillRun = { message: 'vite (pid 7). Dash could not end it.', processes };
+    expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).not.toHaveProperty(
+      'mayStillRun',
+    );
+    vi.mocked(deps.archiveTask).mockResolvedValueOnce(left);
+    expect(await registry.call(orch, 'tasks.archive', { taskId: 'child' })).toMatchObject({
+      id: 'child',
+      mayStillRun,
+    });
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({});
+    vi.mocked(deps.deleteTask).mockResolvedValueOnce(left);
+    expect(await registry.call(orch, 'tasks.delete', { taskId: 'child' })).toEqual({ mayStillRun });
+  });
+
   it('open focuses the task in Dash', async () => {
     expect(await registry.call(orch, 'tasks.open', { taskId: 'child' })).toEqual({});
     expect(deps.openTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'child' }));
@@ -1250,6 +1269,43 @@ describe('linking PRs', () => {
     expect(await status(registry.call(orch, 'tasks.unlink', { taskId: 'sibling', pr: 4 }))).toBe(
       404,
     );
+  });
+
+  describe("a running session's memory and processes", () => {
+    const processes = [
+      {
+        pid: 7,
+        command: 'electron .',
+        ageSec: 1,
+        memoryBytes: 2,
+        processCount: 3,
+        leftRunning: false,
+      },
+    ];
+    const get = () => registry.call(orch, 'tasks.get', { taskId: 'child' });
+    beforeEach(() => {
+      deps.systemRead.mockResolvedValue({
+        tasks: [{ taskId: 'child', name: 'Child', memoryBytes: 9, processes }],
+      });
+    });
+
+    it('are in tasks.get, and in no list', async () => {
+      expect(await get()).toMatchObject({ id: 'child', memoryBytes: 9, processes });
+      const listed = (await registry.call(orch, 'tasks.list', {})) as object[];
+      for (const view of listed) {
+        expect(view).not.toHaveProperty('memoryBytes');
+        expect(view).not.toHaveProperty('processes');
+      }
+    });
+
+    it('are unknown for a task with no session, and where the reading fails', async () => {
+      const unknown = { id: 'child', memoryBytes: null, processes: [] };
+      deps.systemRead.mockResolvedValue({ tasks: [] });
+      expect(await get()).toMatchObject(unknown);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      deps.systemRead.mockRejectedValue(new Error('no reading'));
+      expect(await get()).toMatchObject(unknown);
+    });
   });
 
   it("tasks.get lists the task's linked PRs", async () => {

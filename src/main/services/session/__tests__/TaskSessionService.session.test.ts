@@ -428,6 +428,15 @@ describe('stopping or restarting the session under an open pane', () => {
   });
 });
 
+/** Deletes the task's session, with nothing else to do but `steps`. */
+const remove = (steps: Partial<Parameters<typeof service.remove<unknown>>[1]> = {}) =>
+  service.remove('t1', {
+    whileRunning: async () => {},
+    wouldNotStop: () => {},
+    discard: async () => {},
+    ...steps,
+  });
+
 describe('a session lifecycle op during a session start', () => {
   beforeEach(() => {
     // A first open: no job yet, so the start dispatches.
@@ -450,7 +459,7 @@ describe('a session lifecycle op during a session start', () => {
     const dispatched = holdDispatch();
     const start = service.start('t1');
     await flush();
-    const removed = service.remove('t1');
+    const removed = remove();
     dispatched('job-a');
     await Promise.all([start, removed]);
     expect(jobsOf(sup.stop)).toContain('job-a');
@@ -468,11 +477,55 @@ describe('a session lifecycle op during a session start', () => {
     expect(stoppedRows).toEqual(['t1']);
   });
 
+  it.each([
+    ['archive', (before: () => Promise<void>) => service.stop('t1', 'task_archived', before)],
+    ['delete', (before: () => Promise<void>) => remove({ whileRunning: before })],
+  ])(
+    '%s during a start asks what runs once the job is recorded, and again right before it stops, the pane closed',
+    async (_what, end) => {
+      const dispatched = holdDispatch();
+      const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+      await flush();
+      const paneOpen: boolean[] = [];
+      const before = vi.fn(async () => {
+        paneOpen.push(ptys.has('t1'));
+        expect(jobsOf(sup.stop)).not.toContain('job-a');
+      });
+      const ended = end(before);
+      await flush();
+      expect(before).not.toHaveBeenCalled();
+      dispatched('job-a');
+      await Promise.allSettled([start, ended]);
+      expect(paneOpen).toEqual([true, false]);
+      expect(jobsOf(sup.stop)).toContain('job-a');
+    },
+  );
+
+  it('a start asked for while the task is discarded finds no task, not one in a folder being deleted', async () => {
+    tasks.get('t1')!.jobId = 'job-1';
+    const folderGone = deferred();
+    const removed = remove({
+      discard: async () => {
+        await folderGone.promise;
+        tasks.delete('t1');
+        return 'gone';
+      },
+    });
+    await flush();
+    const start = service.start('t1');
+    const refused = expect(start).rejects.toThrow('Task not found');
+    await flush();
+    folderGone.resolve();
+    await expect(removed).resolves.toBe('gone');
+    await refused;
+    expect(sup.dispatch).not.toHaveBeenCalled();
+  });
+
   it('delete while the pane attaches leaves no attach client', async () => {
     const dispatched = holdDispatch();
     const start = service.attach({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     await flush();
-    const removed = service.remove('t1');
+    const removed = remove();
     dispatched('job-a');
     await Promise.allSettled([start, removed]);
     expect(jobsOf(sup.remove)).toContain('job-a');
@@ -495,7 +548,7 @@ describe('a session lifecycle op during a session start', () => {
     const start = service.start('t1');
     const late = expect(start).rejects.toThrow(/took longer than/);
     await flush();
-    const removed = service.remove('t1');
+    const removed = remove();
     await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     await removed;
@@ -677,7 +730,7 @@ describe('a lifecycle op during a wake', () => {
     const woken = holdWake();
     const start = service.start('t1');
     await flush();
-    const removed = service.remove('t1');
+    const removed = remove();
     woken();
     await Promise.all([start, removed]);
     expect(jobsOf(sup.stop)).toEqual(['job-1']);
@@ -728,7 +781,7 @@ describe("the model a replaced job's status line reported", () => {
   });
 
   it('is forgotten when the job is removed', async () => {
-    await service.remove('t1');
+    await remove();
     expect(line()?.model).toBeUndefined();
   });
 
@@ -743,7 +796,7 @@ describe('a task session being removed', () => {
     activityMonitor.ensure('t1');
     const stop = deferred();
     sup.stop.mockImplementationOnce(() => stop.promise);
-    const removed = service.remove('t1');
+    const removed = remove();
     await flush();
     // The dying session's SessionEnd hook, and the listing the stop triggers.
     expect(service.isHookTarget('t1')).toBe(false);
@@ -753,15 +806,34 @@ describe('a task session being removed', () => {
     expect(activityMonitor.has('t1')).toBe(false);
   });
 
-  it("a removal that fails still drops the task's activity entry", async () => {
+  it("a removal that fails still drops the task's activity entry, and the task goes", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     activityMonitor.ensure('t1');
     sup.remove.mockRejectedValueOnce(new Error('rm failed'));
-    await expect(service.remove('t1')).rejects.toThrow('rm failed');
+    const wouldNotStop = vi.fn();
+    await expect(remove({ wouldNotStop, discard: async () => 'gone' })).resolves.toBe('gone');
     expect(activityMonitor.has('t1')).toBe(false);
+    // It stopped, and only stays listed.
+    expect(wouldNotStop).not.toHaveBeenCalled();
+  });
+
+  it('says so of a session that would not stop, before the task goes, unless it could be removed', async () => {
+    const told: string[] = [];
+    const steps = {
+      wouldNotStop: () => void told.push('goes on'),
+      discard: async () => void told.push('gone'),
+    };
+    sup.stop.mockRejectedValueOnce(new Error('timed out'));
+    sup.remove.mockRejectedValueOnce(new Error('timed out'));
+    await remove(steps);
+    expect(told).toEqual(['goes on', 'gone']);
+    sup.stop.mockRejectedValueOnce(new Error('timed out'));
+    await remove(steps);
+    expect(told).toEqual(['goes on', 'gone', 'gone']);
   });
 
   it('hooks are accepted again once the removal is done', async () => {
-    await service.remove('t1');
+    await remove();
     tasks.get('t1')!.jobId = 'job-2';
     expect(service.isHookTarget('t1')).toBe(true);
   });

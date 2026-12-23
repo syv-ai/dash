@@ -37,7 +37,7 @@ const m = vi.hoisted(() => {
       scratchpadWatcher: { read: fn(), watch: fn(), unwatch: fn() },
       tokenStatsService: { getGlobalStats: fn() },
     },
-    health: { configure: fn(), historyPoints: fn(), setLive: fn() },
+    health: { configure: fn(), historyPoints: fn(), setLive: fn(), stopProcess: fn() },
     tabs: {
       list: fn(),
       getActive: fn(),
@@ -222,6 +222,17 @@ describe('what the handlers make of their arguments', () => {
   it('systemHealth:history answers the points', async () => {
     m.health.historyPoints.mockReturnValue([{ id: 'x' }]);
     expect(await invoke('systemHealth:history')).toEqual({ success: true, data: [{ id: 'x' }] });
+  });
+
+  it('systemHealth:stopProcess answers what came of it, and refuses a pid that is none', async () => {
+    m.health.stopProcess.mockResolvedValue({ kind: 'already-ended' });
+    const of = (pid: number) =>
+      invoke('systemHealth:stopProcess', { taskId: 't1', pid, startedAt: 5 });
+    expect(await of(42)).toEqual({ success: true, data: { kind: 'already-ended' } });
+    expect(m.health.stopProcess).toHaveBeenCalledWith({ taskId: 't1', pid: 42, startedAt: 5 });
+    m.health.stopProcess.mockClear();
+    expect(await of(-1)).toMatchObject({ success: false });
+    expect(m.health.stopProcess).not.toHaveBeenCalled();
   });
 
   it('telemetry:capture sends an event the renderer may send, with only its own properties, and drops any other', async () => {

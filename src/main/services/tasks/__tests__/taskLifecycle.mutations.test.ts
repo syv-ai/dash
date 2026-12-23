@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import type { SupervisorSession } from '@shared/supervisor';
+import type { LeftBehind } from '@shared/systemHealth';
 import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 
 // The task lifecycle's mutations on the real SQLite schema (in memory), so a test
@@ -12,6 +13,10 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 const m = vi.hoisted(() => ({
   sessions: [] as Array<Partial<SupervisorSession>>,
   stopTaskSession: vi.fn(async (_id: string, _reason: string) => {}),
+  sessionProcesses: vi.fn(async (_id: string): Promise<object> => ({ processes: [], apart: [] })),
+  endSurvivors: vi.fn(async (_started: object): Promise<LeftBehind | null> => null),
+  toast: vi.fn(),
+  mayRun: vi.fn((_jobId: string | null | undefined) => false),
   killPtyAwait: vi.fn(async (_id: string) => {}),
   gitDirs: vi.fn((_dir: string): { gitDir: string; commonDir: string } | null => null),
   getBranch: vi.fn(async (_dir: string): Promise<string | null> => null),
@@ -20,8 +25,14 @@ const m = vi.hoisted(() => ({
   portsWatcher: { followTask: vi.fn(), unwatch: vi.fn() },
 }));
 vi.mock('@main/services/session', () => ({
-  supervisorService: { refresh: async () => m.sessions },
-  taskSessionService: { stop: m.stopTaskSession, refreshSettings: m.refreshSettings },
+  supervisorService: { refresh: async () => m.sessions, mayRun: m.mayRun },
+  taskSessionService: {
+    stop: async (id: string, reason: string, beforeStop?: () => Promise<void>) => {
+      await beforeStop?.();
+      await m.stopTaskSession(id, reason);
+    },
+    refreshSettings: m.refreshSettings,
+  },
   ptyRegistry: { kill: m.killPtyAwait },
 }));
 vi.mock('@main/services/git', () => ({
@@ -30,6 +41,10 @@ vi.mock('@main/services/git', () => ({
 }));
 vi.mock('@main/services/telemetry', () => ({ telemetryService: { capture: m.capture } }));
 vi.mock('@main/services/worktree', () => ({ worktreeService: {} }));
+vi.mock('@main/services/health', () => ({
+  systemHealthService: { sessionProcesses: m.sessionProcesses, endSurvivors: m.endSurvivors },
+}));
+vi.mock('@main/utils/toast', () => ({ toastRenderer: m.toast }));
 vi.mock('@main/services/forge', () => ({
   postGithubBranchComment: async () => {},
   postAdoBranchComment: vi.fn(),
@@ -168,7 +183,64 @@ describe('linkTaskItems', () => {
   });
 });
 
+/** Lets what goes on after a request finish. */
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 describe('archiveProject and restoreProject', () => {
+  it('ends what each live session left running, once the project is archived, without holding that up', async () => {
+    const live = seedTask({ name: 'live', path: '/repo/a' });
+    databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
+    const started = { processes: [{ pid: 7 }], apart: [] };
+    m.sessionProcesses.mockResolvedValueOnce(started);
+    let archivedAt: unknown = null;
+    m.endSurvivors.mockImplementationOnce(() => {
+      archivedAt = databaseService.getListedProjects()[0]?.archivedAt;
+      return new Promise(() => {});
+    });
+    await archiveProject('p1');
+    expect(m.sessionProcesses).toHaveBeenCalledWith(live.id, null);
+    expect(m.endSurvivors).toHaveBeenCalledWith(started);
+    expect(archivedAt).toBeTruthy();
+    expect(m.toast).not.toHaveBeenCalled();
+  });
+
+  it('says so when a session that may run would not stop, by what Claude Code last listed', async () => {
+    const live = seedTask({ name: 'live', path: '/repo/a' });
+    databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.sessionProcesses.mockResolvedValue(null as never);
+    for (const mayRun of [true, false]) {
+      m.toast.mockClear();
+      m.mayRun.mockImplementationOnce((jobId) => jobId === 'j1' && mayRun);
+      m.stopTaskSession.mockRejectedValueOnce(new Error('no answer'));
+      await archiveProject('p1');
+      await flush();
+      expect(m.toast).toHaveBeenCalledTimes(mayRun ? 1 : 0);
+    }
+    m.sessionProcesses.mockResolvedValue({ processes: [], apart: [] });
+  });
+
+  it('says once for all its tasks what may still run, once every one has ended', async () => {
+    for (const name of ['one', 'two', 'three']) {
+      const task = seedTask({ name, path: `/repo/${name}` });
+      databaseService.setTaskSession(task.id, { jobId: name, sessionId: null });
+    }
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.toast.mockClear();
+    m.endSurvivors
+      .mockResolvedValueOnce({ processes: [{ pid: 7, command: 'vite' }], reason: 'Why 7.' })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ processes: [{ pid: 8, command: 'vite' }], reason: 'Why 8.' });
+    await archiveProject('p1');
+    await flush();
+    expect(m.toast).toHaveBeenCalledOnce();
+    const [told] = m.toast.mock.calls[0]!;
+    expect(told).toMatchObject({ kind: 'warning', key: 'left-running:p1', lasting: true });
+    expect(told.description).toMatch(
+      /^(\w+): vite \(pid 7\), (\w+): vite \(pid 8\)\. \1: Why 7\. \2: Why 8\.$/,
+    );
+  });
+
   it('puts the live sessions to sleep, archives the project, and restores it as it was', async () => {
     const live = seedTask({ name: 'live', path: '/repo/a' });
     databaseService.setTaskSession(live.id, { jobId: 'j1', sessionId: null });
