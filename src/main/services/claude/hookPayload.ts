@@ -152,3 +152,13 @@ export function subagentId(payload: Record<string, unknown>): string | undefined
 export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
   return typeof payload.prompt === 'string' && payload.prompt.startsWith('<task-notification>');
 }
+
+/**
+ * The subagents whose end a self-started prompt reports (`<task-id>`), stopped
+ * by the user or done (live, 2.1.354). Empty for a prompt the user typed.
+ */
+export function reportedAgentIds(payload: Record<string, unknown>): string[] {
+  const { prompt } = payload;
+  if (typeof prompt !== 'string' || !isSelfStartedPrompt(payload)) return [];
+  return [...prompt.matchAll(/^<task-id>([^<]+)<\/task-id>$/gm)].map((m) => m[1]!);
+}

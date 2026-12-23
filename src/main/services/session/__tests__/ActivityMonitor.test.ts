@@ -779,6 +779,77 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     expect(info()).toEqual({ state: 'idle', interrupted: true });
   });
 
+  // 2.1.354: Esc as a turn ends fires its Stop, then an Interrupt 20 ms later.
+  // This covers an Esc Dash didn't see, typed in another client: one in Dash's
+  // own pane came 60 ms before the Stop, and has marked the turn by then.
+  describe('an Interrupt right after its own turn stopped', () => {
+    const interrupt = () =>
+      activityMonitor.interruptTurn('t1', { byUser: true, denied: false, turn: 'A' });
+
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1', { turn: 'A' });
+    });
+
+    it('leaves the turn a finished one', () => {
+      activityMonitor.endTurn('t1', [], 'A');
+      vi.advanceTimersByTime(20);
+      interrupt();
+      vi.advanceTimersByTime(TURN_SETTLE_MS);
+      expect(info()).toEqual({ state: 'idle' });
+    });
+
+    it("leaves a subagent's prompt waiting", () => {
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1'], 'A');
+      interrupt();
+      expect(info().state).toBe('waiting');
+    });
+
+    it('still ends a turn that went on after its Stop', () => {
+      activityMonitor.endTurn('t1', [], 'A');
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      interrupt();
+      expect(info()).toEqual({ state: 'idle', interrupted: true });
+    });
+
+    // The rest are composed from the code and the hooks' fields, not recorded.
+    it('leaves a turn that went on after one Stop to its second a finished one', () => {
+      activityMonitor.endTurn('t1', [], 'A');
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      activityMonitor.setToolEnd('t1', sleep);
+      activityMonitor.endTurn('t1', [], 'A');
+      interrupt();
+      vi.advanceTimersByTime(TURN_SETTLE_MS);
+      expect(info()).toEqual({ state: 'idle' });
+    });
+
+    it("ends a turn that a compaction's reset came in the middle of", () => {
+      activityMonitor.endTurn('t1');
+      interrupt();
+      expect(info()).toEqual({ state: 'idle', interrupted: true });
+    });
+
+    it("moves a dismissed question, asked by a turn that went on after its Stop, to the subagent's prompt behind it", () => {
+      const reported = { answersReported: true, interruptsReported: true };
+      const question = { toolName: 'AskUserQuestion', toolInput: { questions: [] } };
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.endTurn('t1', ['a1'], 'A');
+      activityMonitor.setWaitingForPermission('t1', question);
+      activityMonitor.openPermissionPrompt('t1', question, reported);
+      activityMonitor.openPermissionPrompt('t1', subTouch, reported);
+      activityMonitor.setInterrupted('t1');
+      activityMonitor.interruptTurn('t1', { byUser: true, denied: true, turn: 'A' });
+      expect(info()).toMatchObject({
+        state: 'waiting',
+        tool: { input: subTouch.toolInput.command },
+      });
+      activityMonitor.setToolEnd('t1', subTouch);
+      expect(info().state).toBe('busy');
+    });
+  });
+
   // No with feedback: PostToolBatch at once, and the turn goes on to Stop.
   it('No with feedback lifts the wait on its PostToolBatch and the turn goes on', () => {
     prompt(touch);
@@ -994,6 +1065,95 @@ describe('ActivityMonitor — a permission prompt answered', () => {
     });
   });
 
+  // 2.1.354: a background subagent's prompt outlives the main turn's Stop.
+  it("the main turn's Stop leaves a subagent's prompt waiting under its label", () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+    activityMonitor.endTurn('t1', ['a1']);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { input: subTouch.toolInput.command } });
+    activityMonitor.endToolBatch('t1', 'a1');
+    expect(info()).toEqual({
+      state: 'busy',
+      tool: { toolName: 'Agent', label: '1 subagent running' },
+    });
+  });
+
+  it("a compaction leaves a subagent's prompt waiting under its label", () => {
+    activityMonitor.register('t1', 1);
+    activityMonitor.setBusy('t1');
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+    activityMonitor.setCompacting('t1', true);
+    expect(info()).toMatchObject({ state: 'waiting', tool: { input: subTouch.toolInput.command } });
+  });
+
+  // 2.1.354: a finished or stopped subagent's report is a UserPromptSubmit, of
+  // a new turn once the main turn is over, of the running one before that.
+  describe('a turn starting while a prompt is up', () => {
+    beforeEach(() => {
+      activityMonitor.register('t1', 1);
+      activityMonitor.setBusy('t1', { turn: 'A' });
+      activityMonitor.subagentStart('t1', 'a1');
+      activityMonitor.subagentStart('t1', 'a2');
+    });
+
+    it("another subagent's report leaves the task waiting on a subagent's, whose end lifts it", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
+      activityMonitor.subagentStop('t1', 'a2', ['a1', 'a2']);
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'B', reported: ['a2'] });
+      expect(info()).toMatchObject({
+        state: 'waiting',
+        tool: { input: subTouch.toolInput.command },
+      });
+      activityMonitor.setToolEnd('t1', subTouch);
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    // Its Stop came 10 ms before the subagent's PermissionRequest.
+    it("a stopped subagent's own report ends its prompt and its label, with the main turn over", () => {
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'B', reported: ['a1'] });
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    it("a stopped subagent's own report ends its prompt and its label, delivered mid-turn", () => {
+      activityMonitor.setToolStart('t1', sleep.toolName, sleep.toolInput);
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.setToolEnd('t1', sleep);
+      activityMonitor.endToolBatch('t1');
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'A', reported: [] });
+      expect(info().state).toBe('waiting');
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'A', reported: ['a1'] });
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    it("a report ends the main turn's own prompt, whose calls are over by then", () => {
+      activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+      activityMonitor.setBusy('t1', { selfStarted: true, turn: 'B', reported: ['a2'] });
+      expect(info()).toEqual({ state: 'busy' });
+    });
+
+    // A dialog takes the keyboard, so none is up: the prompts were approved and
+    // their calls run on, which no hook says.
+    it("a message sent mid-turn beside the main turn's approved call lifts the wait", () => {
+      activityMonitor.setToolStart('t1', touch.toolName, touch.toolInput);
+      activityMonitor.openPermissionPrompt('t1', touch, { answersReported: true });
+      activityMonitor.setBusy('t1', { turn: 'A' });
+      expect(info().state).toBe('busy');
+    });
+
+    it("a message sent after the main turn, beside a subagent's approved call, lifts the wait", () => {
+      activityMonitor.openPermissionPrompt('t1', subTouch, { answersReported: true });
+      activityMonitor.endTurn('t1', ['a1', 'a2']);
+      activityMonitor.setBusy('t1', { turn: 'B' });
+      expect(info().state).toBe('busy');
+    });
+  });
+
   // A Claude Code without PostToolBatch couldn't report a deny with feedback.
   describe('on a session whose hooks do not report the answer', () => {
     it("a parallel call's start lifts the wait, as before", () => {
@@ -1027,6 +1187,7 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
   const ask = { toolName: 'mcp__probe__ask', toolInput: {}, mcpServer: 'probe' };
   const probe = { server: 'probe' };
   const reported = { answersReported: true };
+  const interruptible = { answersReported: true, interruptsReported: true };
   const info = () => activityMonitor.getAll()['t1']!;
 
   beforeEach(() => {
@@ -1138,6 +1299,97 @@ describe('ActivityMonitor — a question or an elicitation beside a permission p
     activityMonitor.answerElicitation('t1', probe);
     activityMonitor.resumeFromWait('t1', 'probe');
     expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'Read' } });
+    activityMonitor.setToolEnd('t1', read);
+    expect(info().state).toBe('busy');
+  });
+
+  // Esc cancels it: ElicitationResult, the notification, the call's own end
+  // and its batch's within 100 ms, then the turn's Stop; no Interrupt.
+  it('Esc at an elicitation cancels it and the turn goes on to finish', () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info()).toMatchObject({ state: 'busy', tool: { toolName: 'mcp__probe__ask' } });
+    activityMonitor.resumeFromWait('t1', 'probe');
+    activityMonitor.setToolEnd('t1', ask);
+    activityMonitor.endToolBatch('t1');
+    expect(info()).toEqual({ state: 'busy' });
+    activityMonitor.endTurn('t1', []);
+    vi.advanceTimersByTime(TURN_SETTLE_MS);
+    expect(info()).toEqual({ state: 'idle' });
+  });
+
+  it("Esc at one of a server's two elicitations leaves the other waiting", () => {
+    startAsk();
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('busy');
+  });
+
+  it("Esc at a subagent's elicitation, the main turn over, leaves the subagent running", () => {
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openElicitation('t1', { ...probe, agentId: 'a1' }, reported);
+    activityMonitor.endTurn('t1', ['a1']);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.answerElicitation('t1', { ...probe, agentId: 'a1' });
+    expect(info()).toEqual({
+      state: 'busy',
+      tool: { toolName: 'Agent', label: '1 subagent running' },
+    });
+  });
+
+  it("Esc at a subagent's permission prompt with an elicitation behind it drops the denied one at once", () => {
+    const denied = { toolName: 'Bash', toolInput: { command: 'rm build' }, agentId: 'a1' };
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', denied, interruptible);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toMatchObject({ state: 'waiting', tool: { label: 'probe' } });
+    activityMonitor.answerElicitation('t1', probe);
+    expect(info().state).toBe('busy');
+  });
+
+  it("Esc at the main turn's prompt with an elicitation behind it ends the turn at once where no Interrupt would", () => {
+    activityMonitor.openPermissionPrompt('t1', read, reported);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info()).toEqual({ state: 'idle', interrupted: true });
+  });
+
+  it("Esc at the main turn's prompt with a subagent's question behind it keeps waiting on the question", () => {
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openPermissionPrompt('t1', read, interruptible);
+    activityMonitor.openPermissionPrompt('t1', { ...question, agentId: 'a1' }, interruptible);
+    activityMonitor.setInterrupted('t1');
+    activityMonitor.interruptTurn('t1', { byUser: true, denied: true });
+    expect(info()).toMatchObject({ state: 'waiting', tool: { toolName: 'AskUserQuestion' } });
+  });
+
+  it("the notification alone, a subagent's elicitation's result lost, leaves the subagent running", () => {
+    activityMonitor.subagentStart('t1', 'a1');
+    activityMonitor.openElicitation('t1', { ...probe, agentId: 'a1' }, reported);
+    activityMonitor.endTurn('t1', ['a1']);
+    activityMonitor.resumeFromWait('t1', 'probe');
+    expect(info()).toEqual({
+      state: 'busy',
+      tool: { toolName: 'Agent', label: '1 subagent running' },
+    });
+  });
+
+  // The Read may be approved and still running, which no hook says.
+  it('Esc with an elicitation behind a prompt leaves both to their own hooks', () => {
+    activityMonitor.setToolStart('t1', read.toolName, read.toolInput);
+    startAsk();
+    activityMonitor.openPermissionPrompt('t1', read, interruptible);
+    activityMonitor.openElicitation('t1', probe, reported);
+    activityMonitor.setInterrupted('t1');
+    expect(info().state).toBe('waiting');
+    activityMonitor.answerElicitation('t1', probe);
     activityMonitor.setToolEnd('t1', read);
     expect(info().state).toBe('busy');
   });

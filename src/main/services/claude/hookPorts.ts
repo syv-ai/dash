@@ -21,8 +21,12 @@ export interface HookElicitation {
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
-  /** A turn runs; `turn`: its id, when the hook names one (hookTurnId). */
-  setBusy(ptyId: string, opts?: { selfStarted?: boolean; turn?: string }): void;
+  /** A turn runs; `turn`: its id, when the hook names one (hookTurnId);
+   *  `reported`: the subagents whose end it reports (reportedAgentIds). */
+  setBusy(
+    ptyId: string,
+    opts?: { selfStarted?: boolean; turn?: string; reported?: readonly string[] },
+  ): void;
   setIdle(ptyId: string): void;
   setWaitingForPermission(
     ptyId: string,
@@ -44,8 +48,9 @@ export interface HookActivity {
   answerQuestion(ptyId: string, call: HookToolCall): void;
   /** A notification says a prompt was answered; `server`: the MCP server it names. */
   resumeFromWait(ptyId: string, server?: string): void;
-  /** True when the turn just ended (the desktop notification's cue). */
-  endTurn(ptyId: string, running?: readonly string[]): boolean;
+  /** True when the turn just ended (the desktop notification's cue); `turn`:
+   *  the one a Stop names (hookTurnId). */
+  endTurn(ptyId: string, running?: readonly string[], turn?: string): boolean;
   setToolStart(ptyId: string, toolName: string, toolInput?: Record<string, unknown>): void;
   /** A call ended, done or failed (PostToolUse, PostToolUseFailure). */
   setToolEnd(ptyId: string, call: HookToolCall): void;

@@ -61,6 +61,11 @@ function endsPrompt(p: OpenPrompt, end: HookToolCall): boolean {
   );
 }
 
+/** What the main turn is on once an elicitation is answered: its call, unless a subagent's. */
+function labelAfter(p: OpenPrompt): ToolActivity | null {
+  return promptAgent(p) === undefined ? p.tool : null;
+}
+
 /** Whether an elicitation's result answers this prompt: an elicitation names only its server. */
 function answersElicitation(p: OpenPrompt, ask: HookElicitation): boolean {
   return p.kind === 'elicitation' && p.ask.server === ask.server && p.ask.agentId === ask.agentId;
@@ -96,6 +101,8 @@ interface PtyActivity {
   lastHookTime: number;
   /** Timestamp of the last supervisor reconcile that confirmed the state. */
   lastSupervisorTime: number;
+  /** The call the work or the wait is on. The main turn's end and a compaction
+   *  clear it, also while a subagent's prompt still holds the wait (lastPrompt). */
   tool: ToolActivity | null;
   error: ActivityError | null;
   compacting: boolean;
@@ -112,6 +119,9 @@ interface PtyActivity {
    *  older Claude Code). No other hook sets it: a subagent's name the turn that
    *  launched it, which may be over. */
   turn: string | null;
+  /** The turn the last Stop named, or null when it named none or the session
+   *  was reset since. */
+  stoppedTurn: string | null;
   /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
    *  While any run, the task stays busy after the main turn ends. */
@@ -133,10 +143,10 @@ interface PtyActivity {
    *  them, as a question asks through one, and MCP elicitations
    *  (openElicitation), in the order asked, which is the order they show. No
    *  hook says a prompt was approved, so an entry can be a call that runs on.
-   *  Only their own answers, their batch's end or the turn's end lift the
-   *  wait. Empty for a wait no such hooks follow (an older Claude Code), which
-   *  the next tool start lifts. Read only while waiting; a new wait starts
-   *  empty. */
+   *  Only their own answers, their batch's end or the end of the turn or
+   *  agent that asked lift the wait. Empty for a wait no such hooks follow (an
+   *  older Claude Code), which the next tool start lifts. Read only while
+   *  waiting; a new wait starts empty. */
   prompts: OpenPrompt[];
 }
 
@@ -260,6 +270,11 @@ function heldByPrompts(a: PtyActivity): boolean {
   return a.state === 'waiting' && a.prompts.length > 0;
 }
 
+/** The prompt a wait was last asked on, or undefined when none holds it. */
+function lastPrompt(a: PtyActivity): OpenPrompt | undefined {
+  return heldByPrompts(a) ? a.prompts[a.prompts.length - 1] : undefined;
+}
+
 /**
  * The subagents' prompts still up once the main turn's was denied (live,
  * 2.1.354: the next one shows). One asked before the main turn's first prompt
@@ -303,6 +318,7 @@ class ActivityMonitorImpl {
       interrupted: false,
       mainTurn: false,
       turn: null,
+      stoppedTurn: null,
       subagents: new Set(),
       lastSubagentTime: 0,
       settle: null,
@@ -459,13 +475,37 @@ class ActivityMonitorImpl {
   /**
    * A turn starts (UserPromptSubmit). `selfStarted`: Claude Code started it
    * itself, with a background subagent's report; that doesn't undo an
-   * interrupt the user made, so the end still counts as seen.
+   * interrupt the user made, so the end still counts as seen. `reported`: the
+   * subagents whose end it reports. A subagent's prompt outlasts such a start.
    */
-  setBusy(ptyId: string, opts: { selfStarted?: boolean; turn?: string } = {}): void {
+  setBusy(
+    ptyId: string,
+    {
+      selfStarted = false,
+      turn,
+      reported = [],
+    }: { selfStarted?: boolean; turn?: string; reported?: readonly string[] } = {},
+  ): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    a.turn = opts.turn ?? null;
-    if (this.markBusy(a, opts)) this.emitAll();
+    a.turn = turn ?? null;
+    // A dialog takes the keyboard, so a prompt the person sent means none is
+    // up: what is still listed was approved. (One sent through the session's
+    // inbox can't be told from it.) A report comes with the main turn's calls
+    // over, and is all a subagent stopped at its prompt fires.
+    const left =
+      selfStarted && heldByPrompts(a)
+        ? a.prompts.filter((p) => {
+            const agent = promptAgent(p);
+            return agent !== undefined && !reported.includes(agent);
+          })
+        : [];
+    // The label can be of a prompt this ends, whose call may never have run.
+    if (selfStarted && heldByPrompts(a)) a.tool = null;
+    if (this.waitOn(a, left)) {
+      this.noteTurnRuns(a, selfStarted);
+      this.emitAll();
+    } else if (this.markBusy(a, { selfStarted })) this.emitAll();
   }
 
   /**
@@ -498,6 +538,8 @@ class ActivityMonitorImpl {
     const a = this.activities.get(ptyId);
     if (!a) return;
     const tool = toolActivity(call.toolName, call.toolInput);
+    // A question has no tool start to say so.
+    if (!call.agentId) a.mainTurn = true;
     this.openWait(a, tool);
     if (answersReported) a.prompts.push({ kind: 'permission', call, tool, interruptsReported });
   }
@@ -558,7 +600,7 @@ class ActivityMonitorImpl {
       this.answerPrompts(
         a,
         a.prompts.filter((q) => q !== p),
-        p.tool,
+        labelAfter(p),
       );
   }
 
@@ -601,7 +643,7 @@ class ActivityMonitorImpl {
       this.answerPrompts(
         a,
         a.prompts.filter((p) => !ended.includes(p)),
-        last.tool,
+        labelAfter(last),
       );
   }
 
@@ -617,6 +659,9 @@ class ActivityMonitorImpl {
     // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
     const first = heldByPrompts(a) ? a.prompts[0] : undefined;
+    // Escape cancels an elicitation and its turn goes on; the ElicitationResult
+    // 60-70 ms later answers it (live, 2.1.354).
+    if (first?.kind === 'elicitation') return;
     if (first?.kind === 'permission' && first.interruptsReported) {
       // Escape at a subagent's prompt denies that call alone and leaves the
       // main turn running (live, 2.1.354). Asked first, it is either the one
@@ -625,9 +670,10 @@ class ActivityMonitorImpl {
         this.answerPrompts(a, a.prompts.slice(1));
         return;
       }
-      // The main turn's may be approved and running, with a subagent's in
-      // front: only the Interrupt that follows a main deny tells the two apart.
-      if (a.prompts.some((p) => promptAgent(p) !== undefined)) return;
+      // The main turn's may be approved and running, with a subagent's or an
+      // elicitation in front: only the Interrupt that follows a main deny tells
+      // them apart.
+      if (a.prompts.some((p) => p.kind === 'elicitation' || promptAgent(p) !== undefined)) return;
     }
     if (isParked(a) && key === 'ctrl-c') {
       // Ctrl+C at the prompt stops the background agents, and no
@@ -658,21 +704,27 @@ class ActivityMonitorImpl {
     // Claude Code doesn't wait for the Interrupt hook, so the next prompt's
     // hook can land first (live, 2.1.354): that turn runs on.
     if (turn && a.turn && turn !== a.turn) return;
+    // Esc as a turn ends can fire its Stop and then this (live, 2.1.354: 20 ms
+    // apart): it finished. A turn that a hook carried on after its Stop runs.
+    if (turn && !a.mainTurn && turn === a.stoppedTurn) return;
     this.endTurnOnInterrupt(a, end);
   }
 
   /**
    * The main agent finished responding (Stop). `running`: the subagents Claude
    * Code still lists, the truth when present; with any the task stays busy,
-   * else it settles idle. True when nothing runs on.
+   * else it settles idle. `turn`: the one a Stop names; a session's reset names
+   * none, as its turn may run on (a compaction mid-turn). True when nothing
+   * runs on.
    */
-  endTurn(ptyId: string, running?: readonly string[]): boolean {
+  endTurn(ptyId: string, running?: readonly string[], turn?: string): boolean {
     const a = this.activities.get(ptyId);
     if (!a) return false;
     a.lastHookTime = Date.now();
     a.waitUnheard = false;
     const cleared = a.tool !== null || a.compacting;
     a.mainTurn = false;
+    a.stoppedTurn = turn ?? null;
     a.turn = null;
     a.tool = null;
     a.compacting = false;
@@ -865,7 +917,7 @@ class ActivityMonitorImpl {
     const result: Record<string, ActivityInfo> = {};
     for (const [id, a] of this.activities) {
       const info: ActivityInfo = { state: a.state };
-      const tool = a.tool ?? subagentsLabel(a);
+      const tool = a.tool ?? lastPrompt(a)?.tool ?? subagentsLabel(a);
       if (tool) info.tool = tool;
       if (a.error) info.error = a.error;
       if (a.compacting) info.compacting = true;
@@ -875,6 +927,11 @@ class ActivityMonitorImpl {
       result[id] = info;
     }
     return result;
+  }
+
+  /** Whether the main agent's own turn runs, also while a prompt holds the task waiting. */
+  isTurnRunning(ptyId: string): boolean {
+    return this.activities.get(ptyId)?.mainTurn ?? false;
   }
 
   /** When each session last spoke and since when it waits (the control API's task view). */
@@ -941,16 +998,21 @@ class ActivityMonitorImpl {
 
   /** The turn runs (setBusy's effect); true when the state changed. */
   private markBusy(a: PtyActivity, { selfStarted = false }: { selfStarted?: boolean }): boolean {
-    a.lastHookTime = Date.now();
-    a.waitUnheard = false;
-    this.cancelSettle(a);
-    a.mainTurn = true;
-    if (!selfStarted) a.interrupted = false;
+    this.noteTurnRuns(a, selfStarted);
     if (a.state === 'busy') return false;
     a.state = 'busy';
     a.error = null;
     a.detail = null;
     return true;
+  }
+
+  /** The main turn runs, whether or not a prompt still holds the task waiting. */
+  private noteTurnRuns(a: PtyActivity, selfStarted: boolean): void {
+    a.lastHookTime = Date.now();
+    a.waitUnheard = false;
+    this.cancelSettle(a);
+    a.mainTurn = true;
+    if (!selfStarted) a.interrupted = false;
   }
 
   /** A wait opens, or goes on labelled `tool` when one is given. */

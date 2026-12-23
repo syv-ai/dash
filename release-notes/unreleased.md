@@ -32,3 +32,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **History:** A search that failed or gave up no longer shows a commit count. Nothing to do.
 - **Errors:** Error messages and toasts keep git's line breaks. Nothing to do.
 - **Errors:** A failed update check or GitHub PR load says why in one line. Nothing to do.
+- **Tasks:** Esc at an MCP server's question no longer marks Claude's turn as interrupted. Nothing to do.
+- **Tasks:** A task keeps waiting, and keeps its label, while a subagent's prompt is up and Claude goes on. Nothing to do.

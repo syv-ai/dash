@@ -783,9 +783,10 @@ export class TaskSessionService {
         // The activity clock hears every chunk as it lands; only the IPC send is batched.
         onData: taskId ? () => activityMonitor.noteData(taskId) : undefined,
         // A bare Escape (one byte — arrow keys and the like arrive as CSI
-        // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Claude
-        // Code fires no hook for it, so this keystroke is the only instant
-        // signal that the turn is over. See ActivityMonitor.setInterrupted().
+        // sequences, `\x1b[…`) or Ctrl+C is Claude Code's interrupt. Its
+        // Interrupt hook needs 2.1.335, and no hook says that Ctrl+C at the
+        // prompt stopped the background agents (live, 2.1.332), so the keystroke
+        // is watched too. See ActivityMonitor.setInterrupted().
         onInput: taskId
           ? (data) => {
               if (data === '\x1b' || data === '\x03') {

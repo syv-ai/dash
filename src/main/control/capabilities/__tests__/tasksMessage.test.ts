@@ -34,6 +34,8 @@ const writeError = (message: string, delivered: InboxWriteError['delivered']) =>
 
 let tasks: StoredTask[];
 let activity: Record<string, ActivityInfo>;
+/** The tasks whose own turn runs, also while they wait. */
+let turns: Set<string>;
 let untrusted: Record<string, string>;
 let sessions: Map<string, LiveSession>;
 let transcripts: Record<string, string>;
@@ -66,6 +68,7 @@ beforeEach(() => {
     makeTask({ id: 'old', projectId: 'pA', archivedAt: '2026-01-03T00:00:00.000Z' }),
   ];
   activity = {};
+  turns = new Set();
   untrusted = {};
   sessions = new Map();
   transcripts = {};
@@ -76,6 +79,7 @@ beforeEach(() => {
     getTask: vi.fn((id: string) => tasks.find((t) => t.id === id)),
     getTasks: vi.fn((projectId: string) => tasks.filter((t) => t.projectId === projectId)),
     getActivity: vi.fn(() => activity),
+    isTurnRunning: vi.fn((id: string) => turns.has(id)),
     getActivityTiming: vi.fn(() => ({})),
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
@@ -156,6 +160,14 @@ describe('tasks.message', () => {
   it('is queued when the task is working', async () => {
     running('busy');
     expect(await send()).toMatchObject({ queued: true, task: { state: 'working' } });
+  });
+
+  it("is queued when the task's turn runs beside a prompt it waits on, not when only a subagent's prompt is left", async () => {
+    running('waiting');
+    turns.add('child');
+    expect(await send()).toMatchObject({ queued: true, task: { state: 'waiting' } });
+    turns.clear();
+    expect(await send()).toMatchObject({ queued: false, task: { state: 'waiting' } });
   });
 
   it('refuses an archived task, one that needs trust, and the caller itself', async () => {

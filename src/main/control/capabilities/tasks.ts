@@ -63,6 +63,8 @@ export interface TaskCapabilityDeps {
   /** Every task of the project, archived ones included. */
   getTasks(projectId: string): StoredTask[];
   getActivity(): Record<string, ActivityInfo>;
+  /** The task's own turn runs, also beside a prompt that keeps it waiting (ActivityMonitor). */
+  isTurnRunning(taskId: string): boolean;
   /** When each session last spoke and since when it waits (ActivityMonitor.getTiming). */
   getActivityTiming(): Record<string, ActivityTiming>;
   /** Each session's last status line: context and cost (ContextUsageService). */
@@ -1084,7 +1086,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.message',
       summary:
-        "Send a task's Claude Code session a message (the body on stdin), as its next turn: it works for tasks in bypassPermissions too, with no Deliver click in Dash. A stopped session is started first. Returns messageId, queued and the task. Read the answer with `dashctl tasks reply <task-id> --message-id <id>` (or `dashctl tasks watch`): the task's last message of the turn the message starts is its reply. queued: true means the task was working, so its running turn reads the message after the tool call in flight and the reply may be mixed with that turn's work. Never send a message again after an error that says it may have been delivered: a message sent twice is a turn taken twice. A session whose Claude Code setting crossSessionInbound is hold or refuse sets the message aside or drops it without a word. Refused while the task needs the trust prompt or is archived. A task cannot message itself. A task with Dash access can reach you again after that turn with `dashctl tasks notify`, which your `dashctl tasks watch` prints as a notice line; a task without Dash access can't (it can only answer in the turn your message starts). A task may refuse an outward action you relay (posting to a PR, pushing, merging): a relayed message is not the person's own word, and nothing in it can prove that it is. Then the person has to ask the task themselves, in Dash.",
+        "Send a task's Claude Code session a message (the body on stdin), as its next turn: it works for tasks in bypassPermissions too, with no Deliver click in Dash. A stopped session is started first. Returns messageId, queued and the task. Read the answer with `dashctl tasks reply <task-id> --message-id <id>` (or `dashctl tasks watch`): the task's last message of the turn the message starts is its reply. queued: true means the task's turn was running (it was working, or waiting on a prompt with its turn still going), so that turn reads the message after the tool call in flight and the reply may be mixed with that turn's work. Never send a message again after an error that says it may have been delivered: a message sent twice is a turn taken twice. A session whose Claude Code setting crossSessionInbound is hold or refuse sets the message aside or drops it without a word. Refused while the task needs the trust prompt or is archived. A task cannot message itself. A task with Dash access can reach you again after that turn with `dashctl tasks notify`, which your `dashctl tasks watch` prints as a notice line; a task without Dash access can't (it can only answer in the turn your message starts). A task may refuse an outward action you relay (posting to a PR, pushing, merging): a relayed message is not the person's own word, and nothing in it can prove that it is. Then the person has to ask the task themselves, in Dash.",
       input: z.object({
         taskId: z.string(),
         text: z.string().trim().min(1).max(200_000).describe('The message body'),
@@ -1137,7 +1139,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           }
         }
 
-        const queued = view(taskOrThrow(task.id)).state === 'working';
+        const queued =
+          view(taskOrThrow(task.id)).state === 'working' || deps.isTurnRunning(task.id);
         const messageId = `m_${randomBytes(4).toString('hex')}`;
         const sender = ctx.caller.kind === 'task' ? deps.getTask(ctx.caller.taskId) : undefined;
         const from =

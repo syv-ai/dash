@@ -208,6 +208,7 @@ export function taskDeps(): TaskCapabilityDeps {
     getTask: (id) => databaseService.getTask(id),
     getTasks: (projectId) => databaseService.getTasks(projectId),
     getActivity: () => activityMonitor.getAll(),
+    isTurnRunning: (taskId) => activityMonitor.isTurnRunning(taskId),
     getActivityTiming: () => activityMonitor.getTiming(),
     getStatusLine: () => contextUsageService.getAllStatusLine(),
     getUntrustedRoot: (taskId) => taskSessionService.untrustedRoot(taskId),
