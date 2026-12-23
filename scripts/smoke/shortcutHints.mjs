@@ -59,11 +59,6 @@ export async function shortcutHintChecks({ inPage, check, send }) {
       `async () => { await new Promise((r) => setTimeout(r, ${waitMs})); return (${readHints})(); }`,
     );
 
-  // The app sidebar out of its rail (an open editor folds it), and its motion over.
-  await inPage(async () => {
-    document.querySelector('[aria-label="Show sidebar"]')?.click();
-    await new Promise((r) => setTimeout(r, 1000));
-  });
   await key('rawKeyDown', REVEAL);
   const early = await hints(100);
   const held = await hints(800);

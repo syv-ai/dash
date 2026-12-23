@@ -130,11 +130,6 @@ async function restartChecks(ctx) {
 /** Each fixture task's model label, with and without the API suffix, and the remote-control mark. */
 export async function taskHeaderChecks(ctx) {
   await select(ctx, 't:t1');
-  // An editor left open by a group before narrows the header until its labels fold away.
-  await ctx.inPage(async () => {
-    document.querySelector('[aria-label="Close editor"]')?.click();
-    await new Promise((r) => setTimeout(r, 600));
-  });
   const api = await modelLabel(ctx, 'task 1', true);
   ctx.check(api, `task header: an API-key session's model label ends in "· API" (${api})`);
   await select(ctx, 't:t2');

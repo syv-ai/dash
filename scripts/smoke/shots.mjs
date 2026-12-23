@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sleep } from '../instance/process.mjs';
-import { appShown, listedTasks, select } from './nav.mjs';
+import { appShown, listedTasks, select, showProjects } from './nav.mjs';
 import { closeWhatsNewNow, openWhatsNewNewest } from './whatsNew.mjs';
 
 // Well past the slowest motion token (duration-slow, 480ms): a panel's slide is
@@ -124,9 +124,9 @@ export function createShots(ctx, dir) {
 
   /** The other app screens, on the first task. */
   async function screens() {
+    await showProjects(ctx);
     const [task] = (await listedTasks(ctx, 1)) ?? [];
     if (!task) return missed('screens', 'no task listed');
-    await appShown(ctx);
     await select(ctx, task);
     await until(() => document.querySelector('.xterm .xterm-screen')?.clientHeight);
     await closeEditor(); // one left open

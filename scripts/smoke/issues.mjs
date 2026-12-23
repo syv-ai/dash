@@ -39,8 +39,6 @@ const openTab = (until, projectId, taskId, name) =>
   until(
     `async () => {
       ${HELPERS}
-      // An open editor may have folded the app sidebar to its rail (nav.mjs).
-      document.querySelector('[aria-label="Show sidebar"]')?.click();
       document.querySelector('[role=treeitem][data-key="p:${projectId}"] [aria-label=Expand]')?.click();
       await wait(300);
       document.querySelector('[role=treeitem][data-key="t:${taskId}"]')?.click();

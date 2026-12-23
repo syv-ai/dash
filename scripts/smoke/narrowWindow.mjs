@@ -10,6 +10,8 @@
 // app is left narrow and loaded again wide, as a quit and a relaunch. cdp.mjs
 // calls this in the app; it leaves the layout as it found it.
 
+import { closeEditor } from './nav.mjs';
+
 const SETTLE_MS = 1500;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,7 +36,8 @@ const measure = () => {
   };
 };
 
-export async function narrowWindowChecks({ send, inPage, until, check, navigate }) {
+export async function narrowWindowChecks(ctx) {
+  const { send, inPage, until, check, navigate } = ctx;
   const { zoom } = (await send('Page.getLayoutMetrics')).cssVisualViewport;
   const { RAIL_PX, SHELL_MIN_PX } = await inPage(() => {
     const { RAIL_PX, SHELL_MIN_PX } = window.__dashSmoke;
@@ -52,12 +55,7 @@ export async function narrowWindowChecks({ send, inPage, until, check, navigate 
   };
   const rail = (px) => Math.abs(px - RAIL_PX) <= 1;
 
-  await inPage(async () => {
-    const { layout, selectActiveTask, useProjects } = window.__dashSmoke;
-    const cwd = selectActiveTask(useProjects.getState())?.path;
-    if (cwd) layout.actions.closeEditor(cwd);
-    await new Promise((r) => setTimeout(r, 1500));
-  });
+  await closeEditor(ctx);
   const before = await inPage(measure);
   try {
     // Too narrow for the task sidebar beside the app sidebar's rail, where

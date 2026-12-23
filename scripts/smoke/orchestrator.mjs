@@ -117,9 +117,8 @@ export async function orchestratorControlChecks({ check, plan }) {
   check(reach.status === 404, `a fixture task can't see the orchestrator (${reach.status})`);
 }
 
-/** Where the orchestrator's row and the sidebar's foot are, expanded (`row`),
- *  on the rail (`rail`) or whichever the sidebar shows (`either`): null while
- *  it has none. */
+/** Where the orchestrator's row and the sidebar's foot are, expanded (`row`)
+ *  or on the rail (`rail`): null while it has none. */
 const sidebarFoot = ({ until }, want) =>
   until((wanted) => {
     // Plain numbers: a DOMRect comes back over CDP as an empty object.
@@ -128,18 +127,16 @@ const sidebarFoot = ({ until }, want) =>
       return r && { top: r.top, bottom: r.bottom };
     };
     const settings = rect(document.querySelector('[aria-label=Settings]'));
-    if (wanted !== 'row') {
-      const item = [...document.querySelectorAll('button[aria-label^="Orchestrator:"]')][0];
-      if (item) {
-        return {
+    if (wanted === 'rail') {
+      const item = document.querySelector('button[aria-label^="Orchestrator:"]');
+      return (
+        item && {
           item: rect(item),
           settings,
           inScroller: !!item.closest('.overflow-y-auto'),
           caption: item.innerText.trim(),
-          selected: item.getAttribute('aria-pressed') === 'true',
-        };
-      }
-      if (wanted === 'rail') return null;
+        }
+      );
     }
     const label = [...document.querySelectorAll('[data-row-label]')].find(
       (b) => b.innerText.trim() === 'Orchestrator',
@@ -274,9 +271,7 @@ export async function orchestratorUiChecks(ctx) {
     opened?.projectId === projectId,
     `orchestrator: its own project is the active one (${opened?.projectId})`,
   );
-  // The app sidebar may be on its rail here: the expand the setup's open file
-  // made lent it, and navigation leaves it there.
-  check((await sidebarFoot(ctx, 'either'))?.selected, 'orchestrator: its row shows it selected');
+  check((await sidebarFoot(ctx, 'row'))?.selected, 'orchestrator: its row shows it selected');
 
   const menu = await headerMenu(ctx);
   check(

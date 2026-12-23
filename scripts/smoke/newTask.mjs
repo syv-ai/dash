@@ -25,8 +25,6 @@ const API_TASK = 'smoke api task';
 const taskRow = ({ until }, name) =>
   until(
     (taskName, projectKey) => {
-      // An open editor folds the sidebar to its rail.
-      document.querySelector('[aria-label="Show sidebar"]')?.click();
       document
         .querySelector(`[role=treeitem][data-key="${projectKey}"] [aria-label=Expand]`)
         ?.click();

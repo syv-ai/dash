@@ -138,13 +138,14 @@ export async function keyboardChecks(ctx) {
     `keyboard: the close chord on the last tab closes the editor (${JSON.stringify(none)})`,
   );
 
-  await openWhileClosing({ run, check, press });
+  const sidebarBack = await openWhileClosing({ run, check, press });
   await goneUnderFocus({ run, check });
   const pinned = await enterAndBack({ run, check, press });
   await escapeClosesFirst({ run, check, press });
   await spaceShows({ run, check, press }, pinned);
   await historyKeys({ run, check, press });
-  await typeAhead(ctx, run);
+  if (sidebarBack) await typeAhead(ctx, run);
+  else console.log('skip  keyboard: type-ahead in the app sidebar needs it open');
   await paneLine({ run, check, press, send });
   await paneTravel({ run, check, press });
   await goTo({ run, check, press }, pinned);
@@ -188,9 +189,12 @@ const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
 /**
  * A file opened while the last tab's close still eases the sidebar narrow
  * keeps the editor, on that file: the split holds expanded through the ease,
- * so the open must not read it as already shown.
+ * so the open must not read it as already shown. That editor closed too, the
+ * app sidebar it folded is back; whether it is, for the checks that need it.
  */
 async function openWhileClosing({ run, check, press }) {
+  const sidebar = `Math.round(document.getElementById('sidebar').getBoundingClientRect().width)`;
+  const before = await run(`return ${sidebar};`);
   const ready = await run(`
     allFiles(true);
     await until(() => fileRows().length >= 2);
@@ -219,7 +223,7 @@ async function openWhileClosing({ run, check, press }) {
       `keyboard: an editor open on one file (${JSON.stringify(ready)})`,
     )
   )
-    return;
+    return false;
   await press(CLOSE);
   await run(`fileRows().find((r) => r.dataset.key === ${JSON.stringify(ready.next)})?.focus();`);
   await press(ENTER);
@@ -239,10 +243,16 @@ async function openWhileClosing({ run, check, press }) {
   // As the next checks expect it: no editor, the sidebar at rest.
   await run(`editorInput()?.focus();`);
   await press(CLOSE);
-  await run(`
+  const after = await run(`
     await until(() => !strip() && window.__dashSmoke.useLayout.getState().motionPhase === null);
     allFiles(false);
+    await until(() => Math.abs(${sidebar} - ${before}) <= 2);
+    return ${sidebar};
   `);
+  return check(
+    Math.abs(after - before) <= 2,
+    `keyboard: closing the last tab, opening another file ${kept.within} ms later (${kept.easing === 'held' ? 'before' : 'while'} the close moved the sidebars: its motion was "${kept.easing}") and closing that too gives the app sidebar back its width (${before}px before, ${after}px after)`,
+  );
 }
 
 /** Enter on a file row pins it and moves focus into the editor; Escape goes back to the row, then closes the editor. */
@@ -508,7 +518,7 @@ async function typeAhead(ctx, run) {
   `));
   if (
     !check(
-      target?.from === keys?.[0] && target.key,
+      target?.key && target.from === keys[0],
       `keyboard: the app sidebar lists two tasks, the first focused (${JSON.stringify(target)})`,
     )
   )
