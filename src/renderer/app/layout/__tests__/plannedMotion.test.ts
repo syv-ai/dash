@@ -1,16 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPlannedMotion, type MotionState } from '../plannedMotion';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createPlannedMotion, type PlannedMotion } from '../plannedMotion';
 
 /*
- * The shell's planned motion on its own: what a plan ending early leaves the
- * panels' `animate` flags at, and a task switch landing at once.
+ * The planned motion's phases and its ends: eased out, superseded, finished
+ * early, or dropped. `done` runs once whichever it is, but for a drop.
  */
 
-type Flags = { taskSidebar: boolean; sidebar: boolean };
-
-let flags: Flags;
-let states: (MotionState | null)[];
-let motion: ReturnType<typeof createPlannedMotion>;
+let phases: (string | null)[];
+let motion: PlannedMotion;
+const done = vi.fn();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -19,13 +17,9 @@ beforeEach(() => {
     setTimeout(() => cb(Date.now()), 16),
   );
   vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
-  flags = { taskSidebar: false, sidebar: false };
-  states = [];
-  motion = createPlannedMotion({
-    onState: (s) => states.push(s),
-    measureLeft: () => null,
-    animate: (panels) => void Object.assign(flags, panels),
-  });
+  done.mockClear();
+  phases = [];
+  motion = createPlannedMotion((phase) => phases.push(phase));
 });
 
 afterEach(() => {
@@ -33,111 +27,86 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A plan whose ease has started: flags set, its timer still to run. */
-async function easing() {
-  const plan = {
-    hold: { width: 400, to: 'expanded' as const },
-    movesLeft: true,
-    move: vi.fn(),
-    done: vi.fn(),
-  };
-  motion.run(plan);
-  await vi.advanceTimersByTimeAsync(300);
-  expect(states.at(-1)?.phase).toBe('easing');
-  return plan;
-}
+const settle = () => vi.advanceTimersByTimeAsync(2000);
+/** To where the frames have settled, and so into the ease. */
+const untilEasing = () => vi.advanceTimersByTimeAsync(300);
 
-describe('stop', () => {
-  it('mid-ease clears the flags the plan set', async () => {
-    await easing();
-    expect(flags).toEqual({ taskSidebar: true, sidebar: true });
-    motion.stop();
-    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
-    expect(states.at(-1)).toBeNull();
-  });
-
-  it("leaves a flag no plan set (another ease's) as it is", () => {
-    flags.taskSidebar = true;
-    motion.stop();
-    expect(flags.taskSidebar).toBe(true);
-  });
+it('holds, eases, lets go, then runs its end', async () => {
+  done.mockImplementationOnce(() => expect(phases.at(-1)).toBeNull());
+  motion.run({ done });
+  expect(phases).toEqual(['held']);
+  await untilEasing();
+  expect(phases).toEqual(['held', 'easing']);
+  expect(done).not.toHaveBeenCalled();
+  await settle();
+  expect(phases).toEqual(['held', 'easing', null]);
+  expect(done).toHaveBeenCalledTimes(1);
 });
 
-describe('land', () => {
-  it('moves and ends at once, its flags cleared and no state held', () => {
-    flags = { taskSidebar: true, sidebar: true };
-    const plan = { move: vi.fn(), done: vi.fn() };
-    motion.land(plan);
-    expect(plan.move).toHaveBeenCalledTimes(1);
-    expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
-    expect(states.at(-1)).toBeNull();
+it('holds until what it waits for is ready', async () => {
+  let go = () => {};
+  motion.run({
+    ready: (ready) => {
+      go = ready;
+      return () => {};
+    },
   });
-
-  it('supersedes a plan still held without landing the move it owes', async () => {
-    const held = { hold: { width: 400, to: 'expanded' as const }, move: vi.fn(), done: vi.fn() };
-    motion.run(held);
-    motion.land({ move: vi.fn() });
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(held.move).not.toHaveBeenCalled();
-    expect(held.done).not.toHaveBeenCalled();
-  });
-
-  it('supersedes a plan mid-ease: its end never runs, the flags stay clear', async () => {
-    const plan = await easing();
-    motion.land({ move: vi.fn() });
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(plan.move).toHaveBeenCalledTimes(1);
-    expect(plan.done).not.toHaveBeenCalled();
-    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
-    expect(states.at(-1)).toBeNull();
-  });
+  await settle();
+  expect(phases).toEqual(['held']);
+  go();
+  await untilEasing();
+  expect(phases).toEqual(['held', 'easing']);
 });
 
-describe('finish', () => {
-  it("lands a held plan's owed move and runs its end, at once", async () => {
-    const held = { hold: { width: 400, to: 'narrow' as const }, move: vi.fn(), done: vi.fn() };
-    motion.run(held);
-    motion.finish();
-    expect(held.move).toHaveBeenCalledTimes(1);
-    expect(held.done).toHaveBeenCalledTimes(1);
-    expect(states.at(-1)).toBeNull();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(held.move).toHaveBeenCalledTimes(1);
-    expect(held.done).toHaveBeenCalledTimes(1);
-  });
+it.each([
+  ['held', 0],
+  ['easing', 300],
+])(
+  'superseded while %s, it ends before the next one holds, and never eases after',
+  async (_, ms) => {
+    const cancelReady = vi.fn();
+    motion.run({
+      ready: (go) => {
+        go();
+        return cancelReady;
+      },
+      done: () => {
+        done();
+        phases.push('done');
+      },
+    });
+    await vi.advanceTimersByTimeAsync(ms);
+    phases = [];
+    motion.run({});
+    expect(phases).toEqual(['done', 'held']);
+    expect(cancelReady).toHaveBeenCalled();
+    await settle();
+    expect(phases).toEqual(['done', 'held', 'easing', null]);
+    expect(done).toHaveBeenCalledTimes(1);
+  },
+);
 
-  it('mid-ease runs the end only, and clears the flags', async () => {
-    const plan = await easing();
-    motion.finish();
-    expect(plan.move).toHaveBeenCalledTimes(1);
-    expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
-    expect(states.at(-1)).toBeNull();
-  });
+it.each([
+  ['held', 0],
+  ['easing', 300],
+])('finished while %s, it lets go and runs its end at once, and only once', async (_, ms) => {
+  motion.run({ done });
+  await vi.advanceTimersByTimeAsync(ms);
+  motion.finish();
+  expect(phases.at(-1)).toBeNull();
+  expect(done).toHaveBeenCalledTimes(1);
+  const told = phases.length;
+  motion.finish();
+  await settle();
+  expect(phases).toHaveLength(told);
+  expect(done).toHaveBeenCalledTimes(1);
+});
 
-  it('while frames settle lands the owed move once, its ease never starting', async () => {
-    const plan = { hold: { width: 400, to: 'narrow' as const }, move: vi.fn(), done: vi.fn() };
-    motion.run(plan);
-    await vi.advanceTimersByTimeAsync(20);
-    expect(states.at(-1)?.phase).toBe('held');
-    motion.finish();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(plan.move).toHaveBeenCalledTimes(1);
-    expect(plan.done).toHaveBeenCalledTimes(1);
-    expect(flags).toEqual({ taskSidebar: false, sidebar: false });
-    expect(states.at(-1)).toBeNull();
-  });
-
-  it("clears a flag another ease set, so the landed move doesn't ease", async () => {
-    motion.run({ move: vi.fn() });
-    flags.taskSidebar = true;
-    motion.finish();
-    expect(flags.taskSidebar).toBe(false);
-  });
-
-  it('does nothing with no motion running', () => {
-    motion.finish();
-    expect(states).toEqual([]);
-  });
+it('stopped, it lets go and its end never runs', async () => {
+  motion.run({ done });
+  await untilEasing();
+  motion.stop();
+  expect(phases.at(-1)).toBeNull();
+  await settle();
+  expect(done).not.toHaveBeenCalled();
 });

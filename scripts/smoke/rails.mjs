@@ -42,7 +42,7 @@ const PAGE_HELPERS = `
   };
   const o = { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: 'mouse', isPrimary: true, pointerId: 1, view: window };
   // A person's cursor passing over the window sends the same pointer (id 1)
-  // with no button held, and react-resizable-panels ends the drag on it:
+  // with no button held, and a handle ends its drag on it:
   // their pointer events stay out of the window while the scripted drag runs.
   const PERSON = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
   const shutOut = (e) => e.isTrusted && e.stopImmediatePropagation();
@@ -152,13 +152,12 @@ export async function railChecks(ctx) {
   )
     return;
   // What these checks change in storage besides the panels: the sidebars'
-  // stored widths, and each panel set's saved layout, which the panel library
-  // reads as that set mounts.
+  // stored widths, and the terminal drawer's saved layout, which the panel
+  // library reads as it mounts.
   const STORED = [
+    'dash:editor-has-room',
     'dash:inspector-widths',
     'dash:sidebar-width',
-    'react-resizable-panels:shell:sidebar:main',
-    'react-resizable-panels:shell:sidebar:main:changes',
     'react-resizable-panels:task-terminal',
   ];
   const stored = await run(
@@ -667,16 +666,16 @@ export async function railChecks(ctx) {
   async function throughOverview() {
     if (!(await openFile())) return;
     const seen = await run(`
-      const { selectActiveTask, useEditors, useProjects, useSettings } = window.__dashSmoke;
+      const { selectActiveTask, useEditors, useLayout, useProjects } = window.__dashSmoke;
       const task = selectActiveTask(useProjects.getState());
       const { activeProjectId } = useProjects.getState();
       // The expand's own fold of the left sidebar is over before the watch starts.
       await wait(1500);
-      // Every \`sidebarCollapsed\` the panel's own collapse and expand reactions
-      // set while navigating: a navigation sets none.
+      // Every time the left sidebar goes to its rail or off it while
+      // navigating: a navigation does neither.
       const reacted = [];
-      const unsubscribe = useSettings.subscribe((s, prev) => {
-        if (s.sidebarCollapsed !== prev.sidebarCollapsed) reacted.push(s.sidebarCollapsed);
+      const unsubscribe = useLayout.subscribe(({ shown }, { shown: prev }) => {
+        if (shown.leftRailed !== prev.leftRailed) reacted.push(shown.leftRailed);
       });
       const toOverview = () => useProjects.getState().setActiveTask(null);
       const toTask = () => useProjects.getState().selectTask(activeProjectId, task.id);

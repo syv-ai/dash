@@ -80,6 +80,13 @@ describe('the tracks', () => {
     const row = document.querySelector<HTMLElement>('[data-slot=columns]')!;
     expect(row.style.getPropertyValue('--columns')).toBe('300px 0px minmax(0,1fr) 0px 300px');
   });
+
+  it('are found by id, as a resizable panel is', () => {
+    render(<Row />);
+    for (const id of ['before', 'fill', 'after']) {
+      expect(screen.getByTestId(id)).toBe(document.getElementById(id));
+    }
+  });
 });
 
 describe("a handle's value", () => {

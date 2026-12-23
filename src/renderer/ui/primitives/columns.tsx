@@ -88,6 +88,8 @@ export function Column({ id, animate, children }: ColumnProps) {
   return (
     <div
       id={id}
+      // As a `ResizablePanel`'s, which the smoke run finds both by.
+      data-testid={id}
       data-slot="resizable-panel"
       data-animating={animate || undefined}
       className="h-full min-w-0 overflow-clip"

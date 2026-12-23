@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { RAIL_PX } from '@renderer/ui/components';
 import { SIDEBAR_GUTTER_PX, viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_DEFAULT_PCT, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
-import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from '../shellFit';
 import {
   dragged,
   expanded,
   inspectorToggled,
+  LEFT_SIDEBAR_MAX_PCT,
   leftToggled,
+  MAIN_MIN_PX,
+  mostPx,
   narrowed,
   reset,
   type ShellAsked,
@@ -217,8 +219,18 @@ describe('narrow and expanded', () => {
   });
 
   it('a list the person dragged is the narrow width after', () => {
-    const s = narrowed(expanded(shell()), { listPx: 0.3 * WIDE });
+    const s = narrowed(expanded(shell()), { listPct: 30 });
     expect(shownShell(s).inspector).toBeCloseTo(0.3 * WIDE, 5);
+  });
+
+  it('a list dragged before the window narrowed is that share of it after', () => {
+    const s = run(shell(), expanded, windowTo(1100), (now) => narrowed(now, { listPct: 30 }));
+    expect(shownShell(s).inspector).toBeCloseTo(0.3 * 1100, 5);
+  });
+
+  it('a task sidebar on its rail plans the list for the split it opens to', () => {
+    const wide = expanded(shell());
+    expect(shownListPct(run(wide, inspectorToggled))).toBeCloseTo(shownListPct(wide), 5);
   });
 
   it('expanding makes room for the list where the kept width has none', () => {
@@ -350,6 +362,16 @@ describe('a handle', () => {
     const s = run(shell(), expanded, drag('left', 280));
     expect(shownShell(s).left).toBeCloseTo(280, 5);
     expect(rails(narrowed(s))[0]).toBe(false);
+  });
+
+  it('goes no further than its sidebar can', () => {
+    for (const s of [shell(), expanded(shell()), windowTo(1000)(shell())]) {
+      for (const side of ['left', 'inspector'] as const) {
+        const most = mostPx(s, side);
+        expect(shownShell(dragged(s, side, most))[side]).toBeCloseTo(most, 5);
+        expect(shownShell(dragged(s, side, most + 50))[side]).toBeCloseTo(most, 5);
+      }
+    }
   });
 
   it('double-clicked puts its sidebar at the default', () => {

@@ -1,11 +1,7 @@
+import { SHELL_MIN_PX } from '@shared/shellWidth';
 import { RAIL_PX } from '@renderer/ui/components';
-import {
-  defaultExpandedPct,
-  narrowFromList,
-  SIDEBAR_GUTTER_PX,
-} from '@renderer/features/inspector';
+import { defaultExpandedPct, SIDEBAR_GUTTER_PX } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_DEFAULT_PCT } from '@renderer/features/sidebar';
-import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from './shellFit';
 
 /*
  * The shell's three columns as a pure model. `ShellAsked` is what the person
@@ -15,12 +11,18 @@ import { LEFT_SIDEBAR_MAX_PCT, MAIN_MIN_PX } from './shellFit';
  * nothing that would have to be put back.
  */
 
+/** The centre (the agent's terminal) at its narrowest, in px: what the
+ *  window's least width leaves beside both rails. Its header's name and
+ *  actions still fit, and the TUI reflows to it. */
+export const MAIN_MIN_PX = SHELL_MIN_PX - 2 * RAIL_PX;
+/** The app sidebar's widest share of the shell (%). */
+export const LEFT_SIDEBAR_MAX_PCT = 28;
 /** The task sidebar's least share (%), and the widest it goes narrow to. */
-export const INSPECTOR_MIN_PCT = 14;
-export const INSPECTOR_NARROW_MAX_PCT = 40;
+const INSPECTOR_MIN_PCT = 14;
+const INSPECTOR_NARROW_MAX_PCT = 40;
 /** The task sidebar's widest (expanded): wide enough that the centre can go
  *  down to its own floor, MAIN_MIN_PX, beside a review. */
-export const INSPECTOR_MAX_PCT = 85;
+const INSPECTOR_MAX_PCT = 85;
 const INSPECTOR_NARROW_DEFAULT_PCT = 26;
 /** The split's list column at its widest share (%), as `RightInspector`
  *  bounds it in normal mode (review mode's 60 is looser). */
@@ -80,6 +82,10 @@ const ask = (s: ShellState, asked: Partial<ShellAsked>): ShellState => ({
 });
 
 const inspectorMin = (s: ShellState) => s.inspectorMinPx ?? toPx(s, INSPECTOR_MIN_PCT);
+
+/** A sidebar's least open width, px. */
+export const leastPx = (s: ShellState, side: ShellSide) =>
+  side === 'left' ? s.leftMinPx : inspectorMin(s);
 
 /** The app sidebar's open width, px, where nothing else needs the room. */
 const leftOpenPx = (s: ShellState) =>
@@ -153,9 +159,11 @@ export function shownShell(s: ShellState): ShownShell {
   };
 }
 
-/** The list column's share (%) of the expanded split, as wide as the narrow column. */
+/** The list column's share (%) of the expanded split, as wide as the narrow
+ *  column; of the split it opens to, while the sidebar is on its rail. */
 export function shownListPct(s: ShellState): number {
-  const split = (shownShell(s).inspector ?? 0) - SIDEBAR_GUTTER_PX;
+  const { inspector, inspectorRailed } = shownShell(s);
+  const split = (inspectorRailed ? inspectorOpenPx(s) : (inspector ?? 0)) - SIDEBAR_GUTTER_PX;
   return Math.min(LIST_MAX_PCT, (narrowPx(s) / split) * 100);
 }
 
@@ -217,12 +225,12 @@ export function expanded(s: ShellState): ShellState {
 /**
  * The person closed the editor or went narrow; the app sidebar comes back.
  * `listFolded`: beside a column on its rail, the sidebar goes to its own.
- * `listPx`: the width the person dragged the list column to, which the narrow
- * column keeps.
+ * `listPct`: the share of the shell the person dragged the list column to,
+ * which the narrow column keeps.
  */
 export function narrowed(
   s: ShellState,
-  { listFolded = false, listPx }: { listFolded?: boolean; listPx?: number } = {},
+  { listFolded = false, listPct }: { listFolded?: boolean; listPct?: number } = {},
 ): ShellState {
   const next = {
     ...s,
@@ -232,15 +240,8 @@ export function narrowed(
     editorHasRoom: s.editorHasRoom && !s.asked.leftOpen,
   };
   if (listFolded) return ask(next, { inspectorOpen: false });
-  if (listPx === undefined) return next;
-  return ask(next, {
-    narrowPct: narrowFromList({
-      groupPx: s.groupPx,
-      listPx,
-      min: INSPECTOR_MIN_PCT,
-      max: INSPECTOR_NARROW_MAX_PCT,
-    }),
-  });
+  if (listPct === undefined) return next;
+  return ask(next, { narrowPct: clamp(listPct, INSPECTOR_MIN_PCT, INSPECTOR_NARROW_MAX_PCT) });
 }
 
 /** A click on the task sidebar's rail: narrow, whatever it was hidden as. */
@@ -255,7 +256,7 @@ export const shownNarrow = (s: ShellState): ShellState =>
  */
 export function dragged(s: ShellState, side: ShellSide, px: number): ShellState {
   const shown = shownShell(s);
-  const least = side === 'left' ? s.leftMinPx : inspectorMin(s);
+  const least = leastPx(s, side);
   const railed = side === 'left' ? shown.leftRailed : shown.inspectorRailed;
   const now = side === 'left' ? shown.left : shown.inspector;
   if (now === null || Math.abs(px - now) < 0.5) return s;
@@ -280,6 +281,10 @@ export function dragged(s: ShellState, side: ShellSide, px: number): ShellState 
     s.expanded ? { expandedPct: toPct(s, width - freedPx(open)) } : { narrowPct: toPct(s, width) },
   );
 }
+
+/** The width a handle gives its sidebar as far out as it goes, px. */
+export const mostPx = (s: ShellState, side: ShellSide): number =>
+  shownShell(dragged(s, side, s.groupPx))[side] ?? 0;
 
 /** A handle double-clicked: its sidebar at its default width, open. */
 export const reset = (s: ShellState, side: ShellSide): ShellState =>
