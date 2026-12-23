@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, ArrowLeft, RotateCw, Minus, Loader2 } from 'lucide-react';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import {
   Button,
   Collapsible,
@@ -49,10 +49,10 @@ export function CommitRunView({
     <div className="flex h-full flex-col bg-well">
       <Header state={state} onCancel={onCancel} />
       {passed || failed || skipped ? (
-        <div className="px-3 pt-2 flex gap-3 tabular-nums text-xs">
-          {passed ? <span className="text-state-idle">{passed} passed</span> : null}
-          {failed ? <span className="text-state-fail">{failed} failed</span> : null}
-          {skipped ? <span className="text-ink-2">{skipped} skipped</span> : null}
+        <div className="px-3 pt-2 flex gap-3 tabular-nums text-xs text-ink-2">
+          <HookCount status="Passed" count={passed} />
+          <HookCount status="Failed" count={failed} />
+          <HookCount status="Skipped" count={skipped} />
         </div>
       ) : null}
       <div className="scrollbar-thin-hover flex-1 overflow-y-auto px-1.5 py-2 flex flex-col gap-0.5">
@@ -71,7 +71,7 @@ export function CommitRunView({
           primary={
             fixes > 0
               ? {
-                  label: `Stage ${fixes} fixes & retry`,
+                  label: `Stage ${plural(fixes, 'fix', 'fixes')} & retry`,
                   icon: <RotateCw size={11} strokeWidth={2.5} />,
                   onClick: onStageFixesAndRetry,
                 }
@@ -108,7 +108,7 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
       : 'bg-select text-ink';
   const title = state.status === 'failed' ? failedRunTitle(state) : 'Cancelled';
   const subtitle = isRunning
-    ? `hook ${state.hooks.length} so far`
+    ? `${plural(state.hooks.length, 'hook')} so far`
     : isCancelled
       ? 'no commit created'
       : 'pre-commit';
@@ -140,6 +140,16 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
   );
 }
 
+function HookCount({ status, count }: { status: HookStatus; count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="flex items-center gap-1">
+      {STATUS_ICON[status]}
+      {count} {status.toLowerCase()}
+    </span>
+  );
+}
+
 function HookItem({ hook }: { hook: HookRecord }) {
   const [open, setOpen] = useState(false);
   const expandable = hook.diagnostic.length > 0 || hook.modifiedFiles === true;
@@ -161,9 +171,7 @@ function HookItem({ hook }: { hook: HookRecord }) {
         </>
       }
     >
-      <span className={cn('text-sm', hook.status === 'Failed' && 'text-state-fail')}>
-        {hook.name}
-      </span>
+      <span className="text-sm">{hook.name}</span>
     </ListRow>
   );
   return (

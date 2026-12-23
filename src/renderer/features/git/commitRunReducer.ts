@@ -79,7 +79,8 @@ const failedHooks = (run: FailedRun) => run.hooks.filter((h) => h.status === 'Fa
 export function failedRunTitle(run: FailedRun): string {
   if (run.signal) return 'Commit stopped';
   const failed = failedHooks(run).length;
-  return failed === 0 ? 'Commit failed' : `${plural(failed, 'hook')} need fixes`;
+  if (failed === 0) return 'Commit failed';
+  return `${plural(failed, 'hook')} ${failed === 1 ? 'needs' : 'need'} fixes`;
 }
 
 /**
@@ -98,7 +99,8 @@ export function failedRunHint(run: FailedRun, autoFixCount: number): string {
   }
   if (autoFixCount === 0) return 'Fix the reported errors, then commit again.';
   const needsManual = failedHooks(run).some((h) => !h.modifiedFiles && h.diagnostic.length > 0);
+  const files = plural(autoFixCount, 'file');
   return needsManual
-    ? `${autoFixCount} files auto-fixed · some failures need manual fixes too`
-    : `${autoFixCount} files were auto-fixed and unstaged.`;
+    ? `${files} auto-fixed · some failures need manual fixes too`
+    : `${files} ${autoFixCount === 1 ? 'was' : 'were'} auto-fixed and unstaged.`;
 }
