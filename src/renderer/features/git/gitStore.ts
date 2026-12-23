@@ -20,10 +20,6 @@ import {
 
 const GIT_POLL_INTERVAL = 5000;
 
-type Updater<T> = T | ((prev: T) => T);
-const apply = <T>(v: Updater<T>, prev: T): T =>
-  typeof v === 'function' ? (v as (p: T) => T)(prev) : v;
-
 /** The branch checked out at `cwd` (null: detached), or undefined when it can't be read. */
 async function currentBranch(cwd: string): Promise<string | null | undefined> {
   try {
@@ -38,16 +34,15 @@ export interface GitState {
   /** Each task's checked-out branch as last read (null: detached HEAD); unlike
    *  `task.branch`, it follows a session that switched. Read via useTaskBranch. */
   branchByTask: Record<string, string | null>;
-  showCommitGraph: boolean;
-  /** When set, the commit-graph modal selects + scrolls to this commit on open
-   *  (e.g. opened from the diff editor's blame card). Cleared on close. */
-  commitGraphFocusHash: string | null;
+  /** The commit graph on show: its project, not necessarily the active one, and
+   *  the commit it opens on, if any (from blame's card, say). */
+  shownCommitGraph: { projectId: string; focusHash: string | null } | null;
 }
 
 export interface GitActions {
-  setShowCommitGraph: (v: Updater<boolean>) => void;
-  openCommitGraphAtCommit: (hash: string) => void;
-  setCommitGraphFocusHash: (hash: string | null) => void;
+  /** Show a project's commit graph over the app; the selection stays as it is, so closing it loses nothing. */
+  openCommitGraph: (projectId: string, focusHash?: string) => void;
+  closeCommitGraph: () => void;
   /** Read the branch checked out in a task's folder into `branchByTask`; a failed read keeps the last. */
   readBranch: (taskId: string, cwd: string) => Promise<void>;
 }
@@ -225,12 +220,11 @@ export const statusWatch = createWatch<{ id: string; cwd: string }>({
 
 export const useGit = create<GitStore>((set, get) => ({
   branchByTask: {},
-  showCommitGraph: false,
-  commitGraphFocusHash: null,
+  shownCommitGraph: null,
 
-  setShowCommitGraph: (v) => set((s) => ({ showCommitGraph: apply(v, s.showCommitGraph) })),
-  openCommitGraphAtCommit: (hash) => set({ commitGraphFocusHash: hash, showCommitGraph: true }),
-  setCommitGraphFocusHash: (hash) => set({ commitGraphFocusHash: hash }),
+  openCommitGraph: (projectId, focusHash) =>
+    set({ shownCommitGraph: { projectId, focusHash: focusHash ?? null } }),
+  closeCommitGraph: () => set({ shownCommitGraph: null }),
 
   readBranch: async (taskId, cwd) => {
     const read = beginBranchRead(cwd);

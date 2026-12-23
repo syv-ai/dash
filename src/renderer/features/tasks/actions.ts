@@ -21,8 +21,5 @@ export const closeTask = (id: string): void => void projectsStore().closeTask(id
 export const archiveTask = (id: string): void => void projectsStore().archiveTask(id);
 export const restoreTask = (id: string): void => void projectsStore().restoreTask(id);
 
-/** Show `projectId`'s commit graph, making it the active project first. */
-export const showCommitGraph = (projectId: string): void => {
-  projectsStore().setActiveProject(projectId);
-  useGit.getState().setShowCommitGraph(true);
-};
+export const showCommitGraph = (projectId: string): void =>
+  useGit.getState().openCommitGraph(projectId);

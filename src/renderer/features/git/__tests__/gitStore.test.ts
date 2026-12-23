@@ -217,23 +217,6 @@ describe('gitStatus (a resource keyed by checkout)', () => {
   });
 });
 
-describe('gitStore setters', () => {
-  let api: ReturnType<typeof makeElectronApiMock>;
-  beforeEach(() => {
-    api = makeElectronApiMock();
-    installWindow(api);
-  });
-  afterEach(() => resetWindow());
-
-  it('setShowCommitGraph accepts a functional updater', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().setShowCommitGraph((v) => !v);
-    expect(useGit.getState().showCommitGraph).toBe(true);
-    useGit.getState().setShowCommitGraph(false);
-    expect(useGit.getState().showCommitGraph).toBe(false);
-  });
-});
-
 describe('git actions (in the checkout they were asked from, then read it again)', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
