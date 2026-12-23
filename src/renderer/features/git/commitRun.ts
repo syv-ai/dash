@@ -17,8 +17,6 @@ const SUCCESS_LINGER_MS = 600;
 
 interface Run {
   state: CommitRunState;
-  /** Files staged when the run began: a hook's fixes among them are what to stage again. */
-  staged: string[];
   message: string;
   allowEmpty: boolean;
 }
@@ -30,16 +28,11 @@ export interface CommitRuns {
   /** The run in `cwd` now. */
   stateOf: (cwd: string) => CommitRunState;
   /** Start a commit of the staged files; throws when git refuses to start. */
-  start: (
-    cwd: string,
-    message: string,
-    allowEmpty: boolean,
-    stagedPaths: string[],
-  ) => Promise<void>;
+  start: (cwd: string, message: string, allowEmpty: boolean) => Promise<void>;
   cancel: (cwd: string) => void;
   /** Leave a finished run's view for the file list. */
   dismiss: (cwd: string) => void;
-  /** Files a hook re-wrote: staged before the commit, unstaged after it failed. */
+  /** Files a failed run's hooks rewrote, those still unstaged. */
   autoFixPaths: (cwd: string, unstaged: ReadonlySet<string>) => string[];
   /** Stage the hook's fixes and commit again with the same message; a refused stage commits nothing. */
   stageFixesAndRetry: (cwd: string, paths: string[]) => Promise<void>;
@@ -51,7 +44,7 @@ export interface CommitRuns {
 export const useCommitRuns = create<CommitRuns>((set, get) => {
   const put = (cwd: string, next: Partial<Run>): void =>
     set(({ byCwd }) => {
-      const run = byCwd[cwd] ?? { state: IDLE, staged: [], message: '', allowEmpty: false };
+      const run = byCwd[cwd] ?? { state: IDLE, message: '', allowEmpty: false };
       return { byCwd: { ...byCwd, [cwd]: { ...run, ...next } } };
     });
 
@@ -67,10 +60,8 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
     put(cwd, { state: initialRunningState(requestId) });
   };
 
-  /** After success: the checkout's status is read again, and the success shows a moment. */
-  const finished = (cwd: string, success: CommitRunState): void => {
-    // Ordered with the checkout's poll: a read begun before the commit can't land over this one.
-    void gitStatus.refresh(cwd);
+  /** A success shows a moment, then the file list returns. */
+  const linger = (cwd: string, success: CommitRunState): void => {
     clock.after(SUCCESS_LINGER_MS, () => {
       if (get().stateOf(cwd) === success) put(cwd, { state: IDLE });
     });
@@ -79,8 +70,8 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
   return {
     byCwd: {},
     stateOf: (cwd) => get().byCwd[cwd]?.state ?? IDLE,
-    start: (cwd, message, allowEmpty, stagedPaths) => {
-      put(cwd, { staged: stagedPaths, message, allowEmpty });
+    start: (cwd, message, allowEmpty) => {
+      put(cwd, { message, allowEmpty });
       return begin(cwd);
     },
     cancel: (cwd) => {
@@ -89,13 +80,12 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
     },
     dismiss: (cwd) => put(cwd, { state: IDLE }),
     autoFixPaths: (cwd, unstaged) => {
-      const run = get().byCwd[cwd];
-      return run?.state.status === 'failed' ? run.staged.filter((p) => unstaged.has(p)) : [];
+      const state = get().stateOf(cwd);
+      return state.status === 'failed' ? state.hookFixes.filter((p) => unstaged.has(p)) : [];
     },
     stageFixesAndRetry: async (cwd, paths) => {
       // A refused stage (a locked index) has said why; a commit now would leave the fixes out.
       if (!(await stageFiles(cwd, paths))) return;
-      put(cwd, { staged: [...new Set([...(get().byCwd[cwd]?.staged ?? []), ...paths])] });
       try {
         await begin(cwd);
       } catch (err) {
@@ -108,7 +98,9 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
         if (run.state.status !== 'running' || run.state.requestId !== requestId) continue;
         const state = commitRunReducer(run.state, event);
         put(cwd, { state });
-        if (state.status === 'success') finished(cwd, state);
+        // Ordered with the checkout's poll: a read begun before the commit can't land over this one.
+        if (event.type === 'close' && event.committed) void gitStatus.refresh(cwd);
+        if (state.status === 'success') linger(cwd, state);
         return;
       }
     },
@@ -126,11 +118,11 @@ export function listenToCommitEvents(): Unsubscribe {
 export interface CommitRun {
   state: CommitRunState;
   /** Start a commit of the staged files; throws when git refuses to start. */
-  start: (message: string, allowEmpty: boolean, stagedPaths: string[]) => Promise<void>;
+  start: (message: string, allowEmpty: boolean) => Promise<void>;
   cancel: () => void;
   /** Leave a finished run's view for the file list. */
   dismiss: () => void;
-  /** Files a hook re-wrote: staged before the commit, unstaged after it failed. */
+  /** Files a failed run's hooks rewrote, those still unstaged. */
   autoFixPaths: (unstagedPaths: ReadonlySet<string>) => string[];
   /** Stage the hook's fixes and commit again with the same message. */
   stageFixesAndRetry: (paths: string[]) => Promise<void>;
@@ -143,8 +135,7 @@ export function useCommitRun(cwd: string): CommitRun {
     const runs = useCommitRuns.getState();
     return {
       state,
-      start: (message, allowEmpty, stagedPaths) =>
-        runs.start(cwd, message, allowEmpty, stagedPaths),
+      start: (message, allowEmpty) => runs.start(cwd, message, allowEmpty),
       cancel: () => runs.cancel(cwd),
       dismiss: () => runs.dismiss(cwd),
       autoFixPaths: (unstaged) => runs.autoFixPaths(cwd, unstaged),

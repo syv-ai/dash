@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Commit panel:** Counts read right for one hook or file, and a failed hook is marked in red, not written in it.
+- **Commit panel:** A cancel after the commit says it was made; Stage fixes & retry skips edits you left unstaged.

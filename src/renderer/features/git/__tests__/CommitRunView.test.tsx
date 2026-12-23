@@ -23,8 +23,13 @@ const show = (state: Parameters<typeof CommitRunView>[0]['state'], autoFixCount 
       onStageFixesAndRetry={() => {}}
     />,
   );
-const failed = (records: HookRecord[]) =>
-  ({ status: 'failed', hooks: records, raw: '', signal: null }) as const;
+const failed = (records: HookRecord[]): Parameters<typeof CommitRunView>[0]['state'] => ({
+  status: 'failed',
+  hooks: records,
+  raw: '',
+  signal: null,
+  hookFixes: [],
+});
 
 afterEach(cleanup);
 

@@ -1,23 +1,68 @@
 import { spawn } from 'child_process';
-import { git, GIT_PUSH_TIMEOUT_MS, runGit } from './gitCommand';
+import { git, GIT_PUSH_TIMEOUT_MS, gitRead, runGit } from './gitCommand';
 import { gitEnv } from './gitEnv';
+import { parseBranchHeaders, parsePorcelainV2Z } from './gitStatus';
 import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
 import { killTree } from '@main/utils/killTree';
 import type { CommitClose, HookEvent } from '@shared/git';
 
+/** What a commit run changes in a checkout: HEAD, and which tracked files are staged and unstaged. */
+interface Checkout {
+  headSha: string | null;
+  staged: string[];
+  unstaged: Set<string>;
+}
+
+/** Null when git can't say. */
+async function readCheckout(cwd: string): Promise<Checkout | null> {
+  try {
+    const raw = await gitRead(cwd, [
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '--no-ahead-behind',
+      '-z',
+      '--untracked-files=no',
+    ]);
+    const files = parsePorcelainV2Z(raw);
+    return {
+      headSha: parseBranchHeaders(raw).headSha,
+      staged: files.filter((f) => f.staged).map((f) => f.path),
+      unstaged: new Set(files.filter((f) => !f.staged).map((f) => f.path)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** What the run did to the checkout, read from git before and after it. */
+function runOutcome(
+  before: Checkout | null,
+  after: Checkout | null,
+  exitCode: number | null,
+): Pick<CommitClose, 'committed' | 'hookFixes'> {
+  if (exitCode === 0) return { committed: true, hookFixes: [] };
+  if (!before || !after) return { committed: false, hookFixes: [] };
+  if (before.headSha !== after.headSha) return { committed: true, hookFixes: [] };
+  const hookFixes = before.staged.filter((p) => !before.unstaged.has(p) && after.unstaged.has(p));
+  return { committed: false, hookFixes };
+}
+
 /**
- * Spawn `git commit` and stream parsed pre-commit/prek events. Returns a
- * cancel (the process tree); `onClose` runs once after the child exits.
+ * Spawn `git commit` and stream parsed pre-commit/prek events. Resolves, once
+ * it is spawned, with a cancel (the process tree); `onClose` runs once after
+ * the child exits.
  */
-export function streamGitCommit(
+export async function streamGitCommit(
   cwd: string,
   message: string,
   options: { allowEmpty?: boolean },
   onEvent: (event: HookEvent) => void,
   onClose: (result: CommitClose) => void,
-): { cancel: () => void } {
+): Promise<{ cancel: () => void }> {
+  const before = await readCheckout(cwd);
   const args = ['commit'];
   if (options.allowEmpty) args.push('--allow-empty');
   args.push('-m', message);
@@ -49,8 +94,15 @@ export function streamGitCommit(
       }
     }
     for (const ev of parser.flush()) onEvent(ev);
-    // A commit that landed just before the cancel reached it still landed.
-    onClose({ exitCode, signal, cancelled: cancelled && exitCode !== 0 });
+    void readCheckout(cwd).then((after) =>
+      onClose({
+        exitCode,
+        signal,
+        // A commit that landed just before the cancel reached it still landed.
+        cancelled: cancelled && exitCode !== 0,
+        ...runOutcome(before, after, exitCode),
+      }),
+    );
   });
 
   return {

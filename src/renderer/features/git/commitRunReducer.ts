@@ -17,12 +17,14 @@ interface FailedRun {
   raw: string;
   /** What ended git, when something other than Dash stopped it. */
   signal: string | null;
+  /** Files the hooks rewrote, as main read them when the run ended. */
+  hookFixes: string[];
 }
 
 export type CommitRunState =
   | { status: 'idle' }
   | { status: 'running'; requestId: string; hooks: HookRecord[]; raw: string }
-  | { status: 'cancelled'; hooks: HookRecord[]; raw: string }
+  | { status: 'cancelled'; hooks: HookRecord[]; raw: string; committed: boolean }
   | { status: 'success' }
   | FailedRun;
 
@@ -64,11 +66,19 @@ export function commitRunReducer(state: CommitRunState, event: CommitStreamEvent
       return { ...state, raw: state.raw ? `${state.raw}\n${event.text}` : event.text };
     case 'close': {
       if (event.cancelled) {
-        return { status: 'cancelled', hooks: state.hooks, raw: state.raw };
+        const { hooks, raw } = state;
+        return { status: 'cancelled', hooks, raw, committed: event.committed };
       }
       const failed = state.hooks.some((h) => h.status === 'Failed');
       if (event.exitCode === 0 && !failed) return { status: 'success' };
-      return { status: 'failed', hooks: state.hooks, raw: state.raw, signal: event.signal };
+      const { hooks, raw } = state;
+      return {
+        status: 'failed',
+        hooks,
+        raw,
+        signal: event.signal,
+        hookFixes: event.hookFixes,
+      };
     }
   }
 }

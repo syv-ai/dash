@@ -52,8 +52,8 @@ describe("Dash's own git", () => {
     fs.writeFileSync(hook, '#!/bin/sh\nlocale\nexit 1\n', { mode: 0o755 });
     const lines: string[] = [];
     const onEvent = (e: HookEvent) => void (e.type === 'rawOutput' && lines.push(e.text));
-    await new Promise((resolve) =>
-      streamGitCommit(repo, 'm', { allowEmpty: true }, onEvent, resolve),
+    await new Promise(
+      (resolve) => void streamGitCommit(repo, 'm', { allowEmpty: true }, onEvent, resolve),
     );
     expect(lines.map((line) => line.replace(/"/g, ''))).toContain('LC_MESSAGES=C');
   });

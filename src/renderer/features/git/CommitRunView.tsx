@@ -109,8 +109,10 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
   const title = state.status === 'failed' ? failedRunTitle(state) : 'Cancelled';
   const subtitle = isRunning
     ? `${plural(state.hooks.length, 'hook')} so far`
-    : isCancelled
-      ? 'no commit created'
+    : state.status === 'cancelled'
+      ? state.committed
+        ? 'the commit was created'
+        : 'no commit created'
       : 'pre-commit';
   return (
     <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-line">

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { CommitStreamEvent } from '@shared/git';
+import type { CommitClose, CommitStreamEvent } from '@shared/git';
 import '../commitRun';
 
 /* One commit at a time per checkout, its hooks streamed in over main's commit events. */
@@ -31,6 +31,7 @@ beforeEach(async () => {
       Promise.resolve({ success: true, data: { requestId: `r${++n}` } }),
     ),
     'git:commitCancel': vi.fn(() => Promise.resolve({ success: true })),
+    'git:getStatus': vi.fn(() => Promise.resolve({ success: false })),
     'git:index': vi.fn(() => Promise.resolve({ success: true })),
   }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
@@ -47,9 +48,19 @@ afterEach(() => {
 const emit = (payload: { requestId: string; event: CommitStreamEvent }) =>
   platform.bus.emit('git:commitEvent', payload as never);
 
+const closed = (over: Partial<CommitClose>): CommitStreamEvent => ({
+  type: 'close',
+  exitCode: null,
+  signal: null,
+  cancelled: false,
+  committed: false,
+  hookFixes: [],
+  ...over,
+});
+
 describe('commit run', () => {
   it('commit events update the run', async () => {
-    await run.start('/wt/a', 'msg', false, ['a.ts']);
+    await run.start('/wt/a', 'msg', false);
     emit({ requestId: 'r1', event: { type: 'hookResult', name: 'lint', status: 'Passed' } });
     const state = run.stateOf('/wt/a');
     expect(state.status).toBe('running');
@@ -57,11 +68,11 @@ describe('commit run', () => {
   });
 
   it("another checkout's events leave the run alone", async () => {
-    await run.start('/wt/a', 'msg', false, []);
-    await run.start('/wt/b', 'msg', false, []);
+    await run.start('/wt/a', 'msg', false);
+    await run.start('/wt/b', 'msg', false);
     emit({
       requestId: 'r2',
-      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+      event: closed({ exitCode: 1 }),
     });
     expect(run.stateOf('/wt/a').status).toBe('running');
     expect(run.stateOf('/wt/b').status).toBe('failed');
@@ -69,23 +80,30 @@ describe('commit run', () => {
 
   it('a successful run lingers, then returns to the file list', async () => {
     vi.useFakeTimers();
-    await run.start('/wt/a', 'msg', false, []);
+    await run.start('/wt/a', 'msg', false);
     emit({
       requestId: 'r1',
-      event: { type: 'close', exitCode: 0, signal: null, cancelled: false },
+      event: closed({ exitCode: 0, committed: true }),
     });
     expect(run.stateOf('/wt/a').status).toBe('success');
     vi.advanceTimersByTime(600);
     expect(run.stateOf('/wt/a').status).toBe('idle');
   });
 
+  it('a commit made before the cancel reached it reads the checkout again', async () => {
+    await run.start('/wt/a', 'msg', false);
+    emit({ requestId: 'r1', event: closed({ cancelled: true, committed: true }) });
+    expect(run.stateOf('/wt/a')).toMatchObject({ status: 'cancelled', committed: true });
+    expect(api['git:getStatus']).toHaveBeenCalledWith('/wt/a');
+  });
+
   it('stage fixes and retry commits again with the same message', async () => {
-    await run.start('/wt/a', 'fix: x', true, ['a.ts']);
+    await run.start('/wt/a', 'fix: x', true);
     emit({
       requestId: 'r1',
-      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+      event: closed({ exitCode: 1, hookFixes: ['a.ts', 'staged-since.ts'] }),
     });
-    expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'b.ts']))).toEqual(['a.ts']);
+    expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'left-out.ts']))).toEqual(['a.ts']);
     await run.stageFixesAndRetry('/wt/a', ['a.ts']);
     expect(api['git:index']).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['a.ts'] });
     expect(api['git:commitStart']).toHaveBeenLastCalledWith({
@@ -97,10 +115,10 @@ describe('commit run', () => {
   });
 
   it('a failed stage says why and commits nothing more, the failed run left on screen', async () => {
-    await run.start('/wt/a', 'fix: x', true, ['src/a.ts']);
+    await run.start('/wt/a', 'fix: x', true);
     emit({
       requestId: 'r1',
-      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+      event: closed({ exitCode: 1 }),
     });
     const locked = "Unable to create '/wt/a/.git/index.lock': File exists.";
     api['git:index'].mockResolvedValueOnce({ success: false, error: locked, code: 'BUSY' });
@@ -115,7 +133,7 @@ describe('commit run', () => {
   });
 
   it('cancel stops the running request', async () => {
-    await run.start('/wt/a', 'msg', false, []);
+    await run.start('/wt/a', 'msg', false);
     run.cancel('/wt/a');
     expect(api['git:commitCancel']).toHaveBeenCalledWith('r1');
   });
