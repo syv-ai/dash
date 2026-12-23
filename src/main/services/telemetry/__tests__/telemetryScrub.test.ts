@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { scrubText } from '../telemetryScrub';
+import { scrubText as scrub } from '../telemetryScrub';
 import { expectLinear } from '@main/utils/__tests__/helpers/linearTime';
 
 const home = '/Users/alice';
+
+const scrubText = (text: string, opts: { home: string }) =>
+  scrub(text, { ...opts, errorCodes: new Set(['ENOENT', 'EACCES']) });
 
 describe('scrubText', () => {
   it('replaces user paths, keeping the app bundle’s own frames readable', () => {
@@ -51,17 +54,60 @@ describe('scrubText', () => {
     ['open C:/Users/bob/My Project/x.txt', 'open <path>'],
     ['open \\\\server\\share\\My Project\\x.txt', 'open <path>'],
     ['at file://server/share/My Project/a.js:1:1', 'at <path>'],
+    ['spawn /srv/Sales EMEA', 'spawn <path>'],
+    ['cwd:/srv/My Project/src is gone', 'cwd:<path>'],
+    ['path:/Users/bob/Secret Plan', 'path:<path>'],
+    ['cwd:~/Secret Plan', 'cwd:<path>'],
+    ['path:\\\\server\\Secret Share\\x', 'path:<path>'],
   ])('removes the whole of a path with spaces: %s', (text, scrubbed) => {
     expect(scrubText(text, { home })).toBe(scrubbed);
   });
 
-  it('keeps the module path of a bundle installed in a folder with a space', () => {
-    expect(
-      scrubText(
-        'at f (/Users/alice/My Apps/Dash.app/Contents/Resources/app.asar/dist/main.js:1:2)',
-        { home },
-      ),
-    ).toBe('at f (app:/dist/main.js:1:2)');
+  it.each([
+    [
+      'at f (/Users/alice/My Apps/Dash.app/app.asar/dist/main.js:1:2)',
+      'at f (app:/dist/main.js:1:2)',
+    ],
+    ['at /Users/alice/My Apps/Dash.app/app.asar/dist/main.js:1:2', 'at app:/dist/main.js:1:2'],
+    [
+      'at f (/opt/Dash (old) v2/resources/app.asar/dist/main.js:1:2)',
+      'at f (app:/dist/main.js:1:2)',
+    ],
+    [
+      'at f (C:\\Program Files (x86)\\Dash\\resources\\app.asar\\dist\\main.js:1:2)',
+      'at f (app:/dist\\main.js:1:2)',
+    ],
+    [
+      "load '/Users/bob/My Apps/Dash.app/app.asar/dist/a.js' failed",
+      "load 'app:/dist/a.js' failed",
+    ],
+    [
+      'load "/Users/bob/My Apps/Dash.app/app.asar/dist/a.js" failed',
+      'load "app:/dist/a.js" failed',
+    ],
+  ])('keeps the module path of a bundle, wherever it is installed: %s', (text, scrubbed) => {
+    expect(scrubText(text, { home })).toBe(scrubbed);
+  });
+
+  it.each([
+    [
+      "Cannot find module '/Users/alice/Secret X/foo' imported from /Applications/Dash.app/Contents/Resources/app.asar/dist/main.js",
+      "Cannot find module '<path>' imported from app:/dist/main.js",
+    ],
+    [
+      "Cannot find module '/Users/alice/Secret X/foo' imported from '/Users/alice/My Apps/Dash.app/app.asar/dist/main.js'",
+      "Cannot find module '<path>' imported from 'app:/dist/main.js'",
+    ],
+    [
+      'cannot copy /srv/Secret X/a.md to /Applications/Dash.app/app.asar/dist/main.js',
+      'cannot copy <path> app:/dist/main.js',
+    ],
+    [
+      "/Applications/Dash.app/app.asar/dist/main.js cannot load '/srv/Secret X/foo'",
+      "app:/dist/main.js cannot load '<path>'",
+    ],
+  ])("never names Dash's file for a user's: %s", (text, scrubbed) => {
+    expect(scrubText(text, { home })).toBe(scrubbed);
   });
 
   it('redacts tokens and email addresses', () => {
@@ -146,6 +192,10 @@ describe('scrubText', () => {
       "'/a ",
       '\\\\\\\\a',
       ' EABC',
+      ' /a/app.asar/',
+      'app.asar/',
+      "a'app.asar/",
+      'cwd:/a/b',
     ]) {
       expectLinear(
         (n) => `'/a/b${part.repeat(n / part.length)}`,
