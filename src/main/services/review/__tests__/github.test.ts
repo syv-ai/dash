@@ -751,6 +751,30 @@ describe('the GitHub listings, when gh fails', () => {
     }
   });
 
+  it("says why a reply, a resolve or a reaction failed in gh's own first line, not the query it ran", async () => {
+    const refused = Object.assign(
+      new Error('gh: Resource not accessible\nCommand failed: gh api graphql -f query=query {\n}'),
+      { code: 1, stderr: 'gh: Resource not accessible\n' },
+    );
+    const fails = () => Promise.reject(refused);
+    const signedIn = async () => 'signed-in' as const;
+    const forge = makeGithubProvider(fails, fails, undefined, signedIn);
+    const posting = makeGithubProvider(fakeGql().gql, fails, undefined, signedIn);
+    const calls = [
+      forge.reply(ctx, 4, 'PRRT_1', 'x'),
+      posting.reply(ctx, 4, 'PRRT_1', 'x'),
+      forge.replyGeneral(ctx, 4, { id: 'IC_1', author: 'ada', body: 'Why?' }, 'x'),
+      forge.setResolved(ctx, 4, 'PRRT_1', true),
+      forge.react(ctx, 4, 'PRRC_1', 'ROCKET', true),
+    ];
+    for (const call of await Promise.allSettled(calls)) {
+      expect(call).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'REMOTE', message: 'gh: Resource not accessible' },
+      });
+    }
+  });
+
   it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
     const { cliStatus, reads } = failingListings('signed-out');
     const at = (remote: string) => ({ ...ctx, remote });

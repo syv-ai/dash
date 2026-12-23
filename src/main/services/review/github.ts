@@ -636,17 +636,17 @@ export function makeGithubProvider(
   git: GithubGit = appGit,
   cliStatus: (host: string | null) => Promise<GhCliStatus> = getGithubCliStatus,
 ): ForgeProvider {
-  /** A listing's or a PR's read, failing in a line a person can read (gh's own
-   *  error goes on with the whole query), or as the error the PR views offer a
-   *  fix on. Writes keep theirs for `githubWriteError`. */
-  const ghRead = <T>(ctx: PrContext, read: () => Promise<T>): Promise<T> =>
-    read().catch(async (err: unknown) => {
+  /** A call through gh, failing in a line a person can read (gh's own error goes
+   *  on with the whole query), or as the error the PR views offer a fix on.
+   *  `submit` keeps gh's own for `githubWriteError`. */
+  const ghCall = <T>(ctx: PrContext, call: () => Promise<T>): Promise<T> =>
+    call().catch(async (err: unknown) => {
       throw await githubCliFailure(err, () => cliStatus(githubCliHost(ctx.remote)));
     });
 
   /** The PR's review as GitHub tells it, and its base branch's tip. */
   const fetchDetails = async (ctx: PrContext, number: number) => {
-    const data = await ghRead(ctx, () => gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number)));
+    const data = await ghCall(ctx, () => gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number)));
     const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
     if (!pr) throw new Error(`PR #${number} not found`);
     const viewer = str(pick(data, 'viewer', 'login'));
@@ -656,9 +656,9 @@ export function makeGithubProvider(
   return {
     capabilities: FORGE_CAPABILITIES.github,
 
-    prsFrom: (ctx, branch) => ghRead(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
+    prsFrom: (ctx, branch) => ghCall(ctx, () => getGithubPullRequestsFrom(ctx.cwd, branch)),
 
-    listOpen: (ctx) => ghRead(ctx, () => listGithubPullRequests(ctx.cwd)),
+    listOpen: (ctx) => ghCall(ctx, () => listGithubPullRequests(ctx.cwd)),
 
     prepareBranch: async (ctx, pr) =>
       fetchGithubPullRequestBranch(ctx.cwd, {
@@ -679,7 +679,7 @@ export function makeGithubProvider(
       const read = numbers
         ? () => gql(ctx.cwd, relevantPrsNumberedQuery(numbers), listVars()).catch(withoutUnknownPrs)
         : () => gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter));
-      return githubRelevantPrsFrom(await ghRead(ctx, read));
+      return githubRelevantPrsFrom(await ghCall(ctx, read));
     },
 
     details: async (ctx, number) => (await fetchDetails(ctx, number)).details,
@@ -695,30 +695,34 @@ export function makeGithubProvider(
     },
 
     async reply(ctx, number, threadId, body) {
-      const data = await gql(ctx.cwd, THREAD_ROOT_QUERY, { thread: threadId });
+      const data = await ghCall(ctx, () => gql(ctx.cwd, THREAD_ROOT_QUERY, { thread: threadId }));
       const root = num(nodes(pick(data, 'node', 'comments'))[0]?.databaseId);
       if (root === null) throw new Error('The thread has no comment to reply to');
       const req = githubReplyRequest(number, root, body);
-      return restCommentFrom(await rest(ctx.cwd, req.method, req.path, req.fields));
+      return restCommentFrom(
+        await ghCall(ctx, () => rest(ctx.cwd, req.method, req.path, req.fields)),
+      );
     },
 
     async replyGeneral(ctx, number, to, body) {
       const req = githubGeneralReplyRequest(number, to, body);
-      return restCommentFrom(await rest(ctx.cwd, req.method, req.path, req.fields));
+      return restCommentFrom(
+        await ghCall(ctx, () => rest(ctx.cwd, req.method, req.path, req.fields)),
+      );
     },
 
     async setResolved(ctx, _number, threadId, resolved) {
-      await gql(ctx.cwd, resolveMutation(resolved), { id: threadId });
+      await ghCall(ctx, () => gql(ctx.cwd, resolveMutation(resolved), { id: threadId }));
     },
 
     async react(ctx, _number, commentId, content, on) {
       if (content === 'LIKE') throw new Error('GitHub has no "like" reaction');
       const req = githubReactionRequest(commentId, content, on);
-      await gql(ctx.cwd, req.query, req.vars);
+      await ghCall(ctx, () => gql(ctx.cwd, req.query, req.vars));
     },
 
     async head(ctx, number) {
-      const data = await ghRead(ctx, () => gql(ctx.cwd, HEAD_QUERY, repoVars(number)));
+      const data = await ghCall(ctx, () => gql(ctx.cwd, HEAD_QUERY, repoVars(number)));
       const head = str(pick(data, 'repository', 'pullRequest', 'headRefOid'));
       if (!head) throw new Error(`PR #${number} not found`);
       return head;
@@ -728,7 +732,7 @@ export function makeGithubProvider(
       // Page through: a PR can have more threads than one page holds.
       for (let after = ''; ; ) {
         const vars = { ...repoVars(number), ...(after ? { after } : {}) };
-        const data = await ghRead(ctx, () => gql(ctx.cwd, THREAD_IDS_QUERY, vars));
+        const data = await ghCall(ctx, () => gql(ctx.cwd, THREAD_IDS_QUERY, vars));
         const pr = pick(data, 'repository', 'pullRequest') as Node | undefined;
         if (!pr) throw new Error(`PR #${number} not found`);
         const thread = nodes(pr.reviewThreads).find((t) => threadMatches(t, ref));
