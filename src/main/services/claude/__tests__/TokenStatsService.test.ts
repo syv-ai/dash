@@ -1,9 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
   aggregate: vi.fn(),
   broadcast: vi.fn(),
   update: vi.fn(),
+  pending: vi.fn(),
+}));
+
+vi.mock('electron', () => ({
+  app: { getPath: () => '/tmp/dash-token-stats-test', getLocale: () => 'en-US' },
+  BrowserWindow: { getAllWindows: () => [] },
 }));
 
 vi.mock('@main/utils/broadcast', () => ({ broadcast: m.broadcast }));
@@ -12,6 +18,7 @@ vi.mock('@main/db', () => ({
     getTask: (id: string) => ({ id, path: '/w', previousPath: null }),
     getTaskSessions: () => [{ sessionId: 's1', transcriptPath: null }],
     updateTaskTokenStats: m.update,
+    listTasksNeedingBackfill: m.pending,
   },
 }));
 vi.mock('../taskTokenAggregator', () => ({ aggregateTokenStats: m.aggregate }));
@@ -23,6 +30,8 @@ function deferred<T>() {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 }
+
+beforeEach(() => vi.resetAllMocks());
 
 describe('tokenStatsService.recomputeForTask', () => {
   it('a Stop hook during a recompute runs one more, so the stats include its turn', async () => {
@@ -44,5 +53,54 @@ describe('tokenStatsService.recomputeForTask', () => {
       taskId: 't1',
       inputTokens: 2,
     });
+  });
+});
+
+describe('after disposeClaude (quit)', () => {
+  /** The package's own instances, fresh: a stop is for good. */
+  async function load() {
+    vi.resetModules();
+    return import('../index');
+  }
+
+  it('the task being read is not written, and the next pending one is never read', async () => {
+    const { tokenStatsService, disposeClaude } = await load();
+    const first = deferred<{ inputTokens: number }>();
+    m.pending.mockReturnValue([{ id: 't1' }, { id: 't2' }]);
+    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue({ inputTokens: 2 });
+
+    const backfill = tokenStatsService.backfillPending();
+    disposeClaude();
+    first.resolve({ inputTokens: 1 });
+    await backfill;
+
+    expect(m.aggregate).toHaveBeenCalledTimes(1);
+    expect(m.update).not.toHaveBeenCalled();
+  });
+
+  it('a turn that ended during a read gets no rerun', async () => {
+    const { tokenStatsService, disposeClaude } = await load();
+    const first = deferred<{ inputTokens: number }>();
+    m.aggregate.mockReturnValueOnce(first.promise).mockResolvedValue({ inputTokens: 2 });
+
+    const running = tokenStatsService.recomputeForTask('t1');
+    void tokenStatsService.recomputeForTask('t1');
+    disposeClaude();
+    first.resolve({ inputTokens: 1 });
+    await running;
+
+    expect(m.aggregate).toHaveBeenCalledTimes(1);
+    expect(m.update).not.toHaveBeenCalled();
+  });
+
+  it('a quit during boot leaves the backfill unstarted', async () => {
+    const { tokenStatsService, disposeClaude } = await load();
+    m.pending.mockReturnValue([{ id: 't1' }]);
+
+    disposeClaude();
+    await tokenStatsService.backfillPending();
+
+    expect(m.pending).not.toHaveBeenCalled();
+    expect(m.aggregate).not.toHaveBeenCalled();
   });
 });
