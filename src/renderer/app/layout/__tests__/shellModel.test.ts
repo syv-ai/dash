@@ -38,7 +38,7 @@ const shell = (asked: Partial<ShellAsked> = {}, rest: Partial<ShellState> = {}):
   editorPx: WIDE * 0.24 - 8,
   task: true,
   expanded: false,
-  lent: false,
+  editorHasRoom: false,
   yields: 'left',
   ...rest,
 });
@@ -249,6 +249,47 @@ describe('narrow and expanded', () => {
       shownShell(s).inspector!,
       5,
     );
+  });
+});
+
+describe('⌘B beside an editor', () => {
+  const editors: [string, Act[]][] = [
+    ['the default', [expanded]],
+    ['a dragged width', [expanded, drag('inspector', 800)]],
+  ];
+  it.each(
+    editors.flatMap(([name, acts]) => [900, 950, 1000].map((px) => [name, px, acts] as const)),
+  )('twice, from %s, at %i px gives the shell back once it widens', (_, px, acts) => {
+    const before = run(shell(), ...acts);
+    const after = run(before, dragWindowTo(px), leftToggled, leftToggled, dragWindowTo(WIDE));
+    expect(shownShell(after)).toEqual(shownShell(before));
+    expect(after.asked).toEqual({ ...before.asked, leftOpen: false });
+  });
+
+  it.each(editors)(
+    'closing the app sidebar gives %s its room, also once opened again',
+    (_, acts) => {
+      const wide = run(shell(), ...acts);
+      const closed = run(wide, leftToggled, leftToggled);
+      expect(shownShell(closed).inspector).toBeCloseTo(shownShell(wide).inspector!, 5);
+      const again = run(closed, narrow, expanded);
+      expect(shownShell(again)).toEqual(shownShell(closed));
+      expect(shownShell(narrowed(again)).leftRailed).toBe(true);
+    },
+  );
+
+  it.each(editors)("through a loan leaves the centre's width, from %s", (_, acts) => {
+    const wide = run(shell(), ...acts);
+    const { main } = shownShell(wide);
+    expect(shownShell(leftToggled(wide)).main).toBeCloseTo(main, 5);
+    expect(shownShell(run(wide, leftToggled, leftToggled)).main).toBeCloseTo(main, 5);
+  });
+
+  it('an app sidebar closed anywhere else leaves its room to the centre', () => {
+    const closed = shownShell(run(shell(), leftToggled, expanded)).inspector;
+    expect(shownShell(run(shell(), expanded, leftToggled, drag('left', 0))).inspector).toBe(closed);
+    const behindRail = run(shell(), expanded, leftToggled, inspectorToggled, leftToggled);
+    expect(shownShell(inspectorToggled(behindRail)).inspector).toBe(closed);
   });
 });
 

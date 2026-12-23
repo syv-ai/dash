@@ -34,7 +34,7 @@ export interface ShellAsked {
   leftPct: number | null;
   inspectorOpen: boolean;
   narrowPct: number | null;
-  /** Without the room a lent app sidebar adds. */
+  /** Without the app sidebar's room, where the editor has it. */
   expandedPct: number | null;
 }
 
@@ -51,9 +51,11 @@ export interface ShellState {
   task: boolean;
   /** Whether that task's editor shows beside its list. */
   expanded: boolean;
-  /** The person's own expand put the app sidebar on its rail, its room the
-   *  editor's, until they narrow or open the app sidebar themselves. */
-  lent: boolean;
+  /** The expanded editor has the app sidebar's room, that one on its rail:
+   *  lent by the person's own expand, until they narrow or open the app
+   *  sidebar (still asked open), or theirs to keep, the app sidebar closed
+   *  beside it. */
+  editorHasRoom: boolean;
   /** The sidebar that goes to its rail first where both don't fit: the app
    *  sidebar, unless the person opened it in a window with room for one. */
   yields: ShellSide;
@@ -89,7 +91,7 @@ const leftOpenPx = (s: ShellState) =>
 
 /** The room the app sidebar leaves as it goes to its rail, px. */
 const leftRoomPx = (s: ShellState) => leftOpenPx(s) - RAIL_PX;
-const freedPx = (s: ShellState) => (s.lent ? leftRoomPx(s) : 0);
+const freedPx = (s: ShellState) => (s.editorHasRoom ? leftRoomPx(s) : 0);
 
 const narrowPx = (s: ShellState) =>
   Math.max(inspectorMin(s), toPx(s, s.asked.narrowPct ?? INSPECTOR_NARROW_DEFAULT_PCT));
@@ -97,7 +99,7 @@ const narrowPx = (s: ShellState) =>
 /** The least the expanded sidebar takes to keep its list as wide as the narrow column. */
 const listFloorPx = (s: ShellState) => (narrowPx(s) * 100) / LIST_MAX_PCT + SIDEBAR_GUTTER_PX;
 
-/** The expanded width, px, less what a lent app sidebar adds. */
+/** The expanded width, px, less the app sidebar's room. */
 const expandedPx = (s: ShellState) => {
   if (s.asked.expandedPct !== null) return toPx(s, s.asked.expandedPct);
   const planned = defaultExpandedPct({
@@ -105,7 +107,7 @@ const expandedPx = (s: ShellState) => {
     listPx: narrowPx(s),
     editorPx: s.editorPx,
   });
-  return Math.max(toPx(s, planned), listFloorPx(s) - freedPx(s));
+  return Math.max(toPx(s, planned), listFloorPx(s));
 };
 
 const inspectorOpenPx = (s: ShellState) => (s.expanded ? expandedPx(s) + freedPx(s) : narrowPx(s));
@@ -121,7 +123,7 @@ const fits = (s: ShellState, left: boolean, inspector: boolean) =>
 
 /** The sidebars that show open: those asked for, as far as the window has room. */
 const openSides = (s: ShellState): { left: boolean; inspector: boolean } => {
-  const left = s.asked.leftOpen && !s.lent;
+  const left = s.asked.leftOpen && !s.editorHasRoom;
   const inspector = s.task && s.asked.inspectorOpen;
   if (fits(s, left, inspector)) return { left, inspector };
   const one = s.yields === 'left' ? { left: false, inspector } : { left, inspector: false };
@@ -175,7 +177,7 @@ export const switched = (s: ShellState, to: { task: boolean; expanded: boolean }
 
 /** The app sidebar asked open; where only one sidebar fits, in place of the other. */
 const openLeft = (s: ShellState): ShellState => {
-  const open = { ...ask(s, { leftOpen: true }), lent: false };
+  const open = { ...ask(s, { leftOpen: true }), editorHasRoom: false };
   return openSides(open).left ? open : { ...open, yields: 'inspector' };
 };
 const openInspector = (s: ShellState): ShellState => ({
@@ -186,16 +188,12 @@ const openInspector = (s: ShellState): ShellState => ({
 /** ⌘B. Beside an open editor the room is the editor's, to give or to take:
  *  the centre keeps its width. */
 export function leftToggled(s: ShellState): ShellState {
-  const shown = shownShell(s);
-  const next = shown.leftRailed ? openLeft(s) : { ...ask(s, { leftOpen: false }), lent: false };
-  if (!s.expanded || !s.task || shown.inspectorRailed) return next;
-  // A loan's room was never in the editor's own width: it ends with the loan.
-  const flipped = !s.lent && next.asked.leftOpen !== s.asked.leftOpen;
-  if (!s.lent && !flipped) return next;
-  const room = !flipped ? 0 : next.asked.leftOpen ? -leftRoomPx(s) : leftRoomPx(s);
-  return ask(next, {
-    expandedPct: clamp(toPct(s, expandedPx(s) + room), INSPECTOR_MIN_PCT, INSPECTOR_MAX_PCT),
-  });
+  const { leftRailed, inspectorRailed } = shownShell(s);
+  if (leftRailed) return openLeft(s);
+  return {
+    ...ask(s, { leftOpen: false }),
+    editorHasRoom: s.task && s.expanded && !inspectorRailed,
+  };
 }
 
 /** Hide or show the task sidebar, in the mode it is in. */
@@ -205,7 +203,11 @@ export const inspectorToggled = (s: ShellState): ShellState =>
 /** The person opened the editor: it takes the app sidebar's room, and at
  *  least what keeps the list as wide as the narrow column. */
 export function expanded(s: ShellState): ShellState {
-  const next = { ...openInspector(s), expanded: true, lent: s.asked.leftOpen };
+  const next = {
+    ...openInspector(s),
+    expanded: true,
+    editorHasRoom: s.asked.leftOpen || s.editorHasRoom,
+  };
   const { expandedPct } = next.asked;
   const least = listFloorPx(next) - freedPx(next);
   if (expandedPct === null || toPx(next, expandedPct) >= least) return next;
@@ -222,7 +224,13 @@ export function narrowed(
   s: ShellState,
   { listFolded = false, listPx }: { listFolded?: boolean; listPx?: number } = {},
 ): ShellState {
-  const next = { ...s, expanded: false, lent: false };
+  const next = {
+    ...s,
+    expanded: false,
+    // Closed by the person, the app sidebar stays so: the next expand finds
+    // the editor's width again.
+    editorHasRoom: s.editorHasRoom && !s.asked.leftOpen,
+  };
   if (listFolded) return ask(next, { inspectorOpen: false });
   if (listPx === undefined) return next;
   return ask(next, {
