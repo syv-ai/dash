@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { git, GIT_PUSH_TIMEOUT_MS, runGit } from './gitCommand';
+import { gitEnv } from './gitEnv';
 import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
@@ -21,7 +22,7 @@ export function streamGitCommit(
   if (options.allowEmpty) args.push('--allow-empty');
   args.push('-m', message);
 
-  const child = spawn('git', args, { cwd });
+  const child = spawn('git', args, { cwd, env: gitEnv() });
   const parser = createParser();
   let cancelled = false;
 

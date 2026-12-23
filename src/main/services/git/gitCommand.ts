@@ -1,7 +1,7 @@
 import { gitHost } from './GitHost';
 import { NotAGitRepoError, withinGitRepo } from './gitPresence';
 import { gitStderr, gitWords } from './gitStderr';
-import { IpcError } from '@main/utils/errors';
+import { CommandError, IpcError } from '@main/utils/errors';
 
 // How the git package runs git: on the git host, in a repository or not,
 // reads that leave the index alone, and writes whose failure the person reads.
@@ -70,6 +70,8 @@ export async function gitWrite(cwd: string, args: string[]): Promise<void> {
   try {
     await git(cwd, args);
   } catch (error) {
+    // Git gave no reason: it was stopped, or never ran.
+    if (!(error instanceof CommandError)) throw error;
     const reason = gitWords(gitStderr(error)).reason?.replace(/^(fatal|error): /, '');
     if (reason && /index\.lock'?: File exists/.test(reason)) throw new IpcError(reason, 'BUSY');
     throw reason ? wrapGitError(reason, error) : error;

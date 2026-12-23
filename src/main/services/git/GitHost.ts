@@ -2,6 +2,7 @@ import { app, utilityProcess } from 'electron';
 import * as path from 'path';
 import { telemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
+import { gitEnv } from './gitEnv';
 import { gitReplyOutput, runGitRequest, type GitReply, type GitRequest } from './gitRun';
 
 /** execFile's own default. */
@@ -75,7 +76,7 @@ export class GitHost {
       // The environment at call time, as an in-process execFile reads it:
       // boot's background shell read can widen PATH after the host started.
       // A copy, as Electron can't clone process.env itself.
-      env: { ...process.env },
+      env: gitEnv(),
       ...(opts.lane === undefined ? {} : { lane: opts.lane }),
     };
     const reply = await this.run(request);

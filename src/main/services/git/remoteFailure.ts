@@ -123,16 +123,18 @@ const sshCheck = ({ host, user, port }: RemoteParts) =>
 
 /**
  * What a failed git run against a remote (fetch, push, clone) means, with the
- * next step: an expired Azure DevOps SSH key, SSH or HTTPS sign-in refused, no
- * access, the repository missing, a push behind or without an upstream, a
- * timeout, the network; else git's own line. Null for no error or a git that
- * said nothing.
+ * next step: a git something else stopped, an expired Azure DevOps SSH key,
+ * SSH or HTTPS sign-in refused, no access, the repository missing, a push
+ * behind or without an upstream, a timeout, the network; else git's own line.
+ * Null for no error or a git that said nothing.
  */
 export function remoteFailure(err: unknown, ctx: RemoteContext = {}): RemoteFailure | null {
   if (!err) return null;
   if (err instanceof RemoteError) return err.failure;
   const stderr = gitStderr(err);
-  const killed = typeof err === 'object' && 'killed' in err && !!err.killed;
+  const { killed, signal } = err as { killed?: unknown; signal?: unknown };
+  // Whatever a stopped git had printed is progress, not why it stopped.
+  if (signal && !killed) return { kind: 'other', message: `Git was stopped (${signal}).` };
   const parts = remoteIn(stderr, ctx.remote);
   const where = parts?.host ?? 'the remote';
   if (/your SSH key has expired/i.test(stderr)) {

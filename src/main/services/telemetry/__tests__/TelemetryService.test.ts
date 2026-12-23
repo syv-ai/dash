@@ -313,6 +313,21 @@ describe('error tracking', () => {
     expect(JSON.stringify(event)).toContain("ENOENT: open '<path>'");
   });
 
+  it.each([
+    ['the cap', 'x'.repeat(1_980)],
+    ['text that scrubs to far less', `/repos/${'long-folder/'.repeat(8)}x `.repeat(152)],
+  ])('scrubs a name past %s before it caps the message', (_at, before) => {
+    const value = `${before} branch 'secret-plan-for-acme' is gone ${'y'.repeat(5_000)}`;
+    const event = scrubExceptionEvent({
+      event: '$exception',
+      distinctId: 'x',
+      properties: { value },
+    });
+    const sent = event!.properties!.value as string;
+    expect(sent).not.toContain('secret');
+    expect(sent.length).toBeLessThanOrEqual(2_000);
+  });
+
   it("sends no words of git's from a failed run, the error itself or a cause", () => {
     const value = "fatal: invalid reference: 'secret-plan'";
     const event = scrubExceptionEvent({

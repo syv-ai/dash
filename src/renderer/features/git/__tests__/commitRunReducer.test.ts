@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { CommitStreamEvent } from '@shared/git';
-import { commitRunReducer, initialRunningState } from '../commitRunReducer';
+import {
+  commitRunReducer,
+  failedRunHint,
+  failedRunTitle,
+  initialRunningState,
+  retryableFixes,
+} from '../commitRunReducer';
 
 const REQ = 'req-1';
 
@@ -80,6 +86,30 @@ describe('commitRunReducer', () => {
     if (s.status === 'failed') {
       expect(s.hooks).toHaveLength(1);
     }
+  });
+
+  it('says git was stopped, not that there are errors to fix, when a signal ended it', () => {
+    for (const hooks of [[], [{ type: 'hookResult', name: 'ruff', status: 'Failed' }]] as const) {
+      const s = reduce([
+        ...hooks,
+        { type: 'close', exitCode: null, signal: 'SIGKILL', cancelled: false },
+      ]);
+      if (s.status !== 'failed') throw new Error('expected failed');
+      expect(failedRunTitle(s)).toBe('Commit stopped');
+      expect(retryableFixes(s, 2)).toBe(0);
+      expect(failedRunHint(s, 2)).toBe(
+        'Git was stopped (SIGKILL). If your changes are still staged, commit again.',
+      );
+    }
+  });
+
+  it("offers a failed hook's rewritten files to stage and retry", () => {
+    const s = reduce([
+      { type: 'hookResult', name: 'black', status: 'Failed' },
+      { type: 'close', exitCode: 1, signal: null, cancelled: false },
+    ]);
+    if (s.status !== 'failed') throw new Error('expected failed');
+    expect(retryableFixes(s, 2)).toBe(2);
   });
 
   it('collects raw output before any hookResult', () => {

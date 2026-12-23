@@ -72,6 +72,21 @@ describe('stage and unstage', () => {
       reset();
     }
   });
+
+  it("doesn't take what a stopped git had printed for its reason", async () => {
+    git('config', 'filter.stops.clean', "echo 'error: half way' >&2; kill -9 $PPID");
+    write('.gitattributes', 'a.txt filter=stops\n');
+    write('a.txt', 'a2\n');
+    try {
+      await expect(stageFiles(repo, ['a.txt'])).rejects.toThrow(
+        /^git add was stopped \(SIGKILL\)$/,
+      );
+    } finally {
+      fs.rmSync(path.join(repo, '.git', 'index.lock'), { force: true });
+      fs.rmSync(path.join(repo, '.gitattributes'));
+      reset();
+    }
+  });
 });
 
 describe('discardFiles', () => {

@@ -246,6 +246,14 @@ describe('what the handlers make of their arguments', () => {
     expect(m.telemetry.captureException).toHaveBeenCalledOnce();
   });
 
+  it('telemetry:exception hands a long error on whole, for telemetry to scrub before it caps', async () => {
+    const text = `${'x'.repeat(20_000)} branch 'secret-plan' is gone`;
+    const report = { name: text, message: text, stack: `Error: ${text}` };
+    expect(await invoke('telemetry:exception', { source: 'window', ...report })).toEqual(ok());
+    const { name, message, stack } = m.telemetry.captureException.mock.lastCall![0] as Error;
+    expect({ name, message, stack }).toEqual(report);
+  });
+
   it("telemetry:exception sends a failed call's code for a message that can hold git's words", async () => {
     const reported = async (code?: string, module?: string) => {
       m.telemetry.captureException.mockClear();

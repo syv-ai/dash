@@ -28,3 +28,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Performance:** On macOS, tasks' commands yield to your apps: Settings → Performance → Command priority, Low by default.
 - **Sidebar:** Switching tasks right after clicking the task sidebar's rail no longer strands the app sidebar. Nothing to do.
 - **Sidebar:** Double-clicking a sidebar's or the terminal drawer's edge resets it, also if Dash started with it hidden. Nothing to do.
+- **Git:** Dash says "diverged" only of diverged branches, says when git was stopped, and shows git in English. Nothing to do.
