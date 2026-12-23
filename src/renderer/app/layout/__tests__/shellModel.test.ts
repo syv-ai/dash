@@ -316,6 +316,14 @@ describe('another task or none', () => {
     expect(rails(run(wide, toNarrowTask, expanded, narrow))[0]).toBe(false);
   });
 
+  it('a task whose editor is open shows it, though the task sidebar was hidden', () => {
+    const hidden = inspectorToggled(shell());
+    for (const from of [hidden, toProject(hidden)]) {
+      expect(shownShell(toExpandedTask(from))).toEqual(shownShell(toExpandedTask(shell())));
+    }
+    expect(rails(toNarrowTask(toProject(hidden)))[1]).toBe(true);
+  });
+
   it('⌘B just before a switch to an expanded task is kept, and ends the loan', () => {
     const s = run(shell(), expanded, leftToggled, toExpandedTask);
     expect(rails(s)[0]).toBe(false);

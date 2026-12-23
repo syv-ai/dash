@@ -565,7 +565,7 @@ export function createLayout() {
       deps = next;
       // The shell fills the window.
       const groupPx = window.innerWidth;
-      shell = switched({ ...INITIAL, ...loadShell(groupPx), groupPx }, selectShown());
+      shell = { ...INITIAL, ...loadShell(groupPx), groupPx, ...selectShown() };
       saved = shell;
       if (shell.expanded)
         shell = { ...shell, editorPx: deps.editorWidthPx(EDITOR_DEFAULT_COLUMNS) };

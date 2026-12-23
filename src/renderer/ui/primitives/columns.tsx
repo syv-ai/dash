@@ -105,8 +105,8 @@ const KEY_STEP = 0.05;
 /**
  * The handle on the edge of `column` that faces the column that fills: a
  * WAI-ARIA window splitter whose value is that column's width. Arrows move
- * it, Home and End take the column to its rail and its widest, Enter
- * collapses and opens it, F6 goes to the row's next handle.
+ * it, Home takes it as far left and End as far right as it goes, Enter
+ * collapses and opens the column, F6 goes to the row's next handle.
  */
 export function ColumnHandle({ column: id }: { column: string }) {
   const columns = useContext(RowColumns);
@@ -192,10 +192,10 @@ export function ColumnHandle({ column: id }: { column: string }) {
         step(1);
         break;
       case 'Home':
-        ask(collapsedSize);
+        ask(outward === 1 ? collapsedSize : maxSize);
         break;
       case 'End':
-        ask(maxSize);
+        ask(outward === 1 ? maxSize : collapsedSize);
         break;
       case 'Enter':
         column.onCollapsedChange(!collapsed);

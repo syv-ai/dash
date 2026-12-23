@@ -177,12 +177,6 @@ export function situated(
   return fits(now, true, true) ? { ...now, yields: 'left' } : now;
 }
 
-/** Another task, or none: the app sidebar is the app's, and stays as it was. */
-export const switched = (s: ShellState, to: { task: boolean; expanded: boolean }): ShellState => ({
-  ...s,
-  ...to,
-});
-
 /** The app sidebar asked open; where only one sidebar fits, in place of the other. */
 const openLeft = (s: ShellState): ShellState => {
   const open = { ...ask(s, { leftOpen: true }), editorHasRoom: false };
@@ -191,6 +185,14 @@ const openLeft = (s: ShellState): ShellState => {
 const openInspector = (s: ShellState): ShellState => ({
   ...ask(s, { inspectorOpen: true }),
   yields: 'left',
+});
+
+/** Another task, or none. The app sidebar is the app's, and stays as it was; a
+ *  task sidebar the person hid shows again for a task whose editor is open, as
+ *  they may be reading code in one task and not in another. */
+export const switched = (s: ShellState, to: { task: boolean; expanded: boolean }): ShellState => ({
+  ...(to.expanded && !s.expanded ? openInspector(s) : s),
+  ...to,
 });
 
 /** ⌘B. Beside an open editor the room is the editor's, to give or to take:

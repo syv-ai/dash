@@ -190,16 +190,18 @@ describe('keys', () => {
     expect(press('before', 'ArrowRight')).toEqual([LEAST, 'commit']);
   });
 
-  it('Home and End take the column to its rail and its widest', () => {
+  it('Home takes the handle as far left as it goes, End as far right', () => {
     render(<Row />);
-    expect(press('after', 'End')).toEqual([MOST, 'commit']);
-    expect(press('after', 'Home')).toEqual([RAIL, 'commit']);
+    expect(press('before', 'Home')).toEqual([RAIL, 'commit']);
+    expect(press('before', 'End')).toEqual([MOST, 'commit']);
+    expect(press('after', 'Home')).toEqual([MOST, 'commit']);
+    expect(press('after', 'End')).toEqual([RAIL, 'commit']);
   });
 
   it('Enter collapses an open column and opens a collapsed one', () => {
     render(<Row />);
     expect(press('after', 'Enter')).toEqual([true]);
-    press('after', 'Home');
+    press('after', 'End');
     expect(press('after', 'Enter')).toEqual([false]);
   });
 
