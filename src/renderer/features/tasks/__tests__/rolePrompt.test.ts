@@ -7,6 +7,7 @@ import {
 import type { ActivityState } from '@shared/activity';
 import type { Task } from '@shared/types';
 import { ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+import '../rolePrompt';
 
 /* Saving the orchestrator's role prompt from Settings (Save, Reset to default):
  * a live session asks first and restarts; a cancel leaves the store as it was. */

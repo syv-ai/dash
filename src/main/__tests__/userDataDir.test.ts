@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canonicalDir, dataFolder, lockHeldMessage } from '../userDataDir';
+import '@main/utils/realData';
 
 const appData = '/Users/x/Library/Application Support';
 const installed = path.join(appData, 'Dash');

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { KEPT_READY_MIN } from '@renderer/state/settings';
+import '../SessionRegistry';
 
 const { FakeSession } = vi.hoisted(() => {
   /** A recording stand-in for TerminalSessionManager: the registry reads only

@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task } from '@shared/types';
+import '../dialogFlows';
 
 // The flows import projectsStore, which statically imports these renderer-only modules
 // that won't load under the node test env — stub them just like projectsStore.test.ts.

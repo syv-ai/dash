@@ -6,6 +6,7 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
 import type { PullRequestInfo } from '@shared/pr';
+import '../prOutcomeTelemetry';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },

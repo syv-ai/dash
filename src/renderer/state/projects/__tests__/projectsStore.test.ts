@@ -8,6 +8,7 @@ import {
 import type { Project, Task, CreateTaskOptions } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+import '../projectsStore';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },

@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { runInit } from '@renderer/platform';
+import '../openInIde';
 
 afterEach(() => resetWindow());
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { textModelMonaco } from './helpers/textModels';
+import '../models';
 
 /*
  * The editor's model registry (models.ts): who holds a model, when it is

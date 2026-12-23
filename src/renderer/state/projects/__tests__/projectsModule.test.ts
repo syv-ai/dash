@@ -6,6 +6,7 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
 import { ORCHESTRATOR_PROJECT_ID, ORCHESTRATOR_TASK_ID } from '@shared/orchestrator';
+import '@renderer/state/projects';
 
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), failure: vi.fn() },

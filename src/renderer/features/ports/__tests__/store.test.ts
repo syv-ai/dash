@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/ports';
+import '../store';
 
 /*
  * The ports drawer's data: the list, the liveness and the service states as

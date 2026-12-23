@@ -6,6 +6,7 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../sessions';
 
 /* The supervisor's sessions, and adopting one as a task. */
 

@@ -7,6 +7,7 @@ import {
 import type { Task } from '@shared/types';
 import type { GitStatus } from '@shared/git';
 import type { Release } from '@renderer/platform';
+import '../actions';
 
 // gitStore imports projectsStore (for the tasks at a folder) → renderer-only modules that don't
 // load under the node env. Stub them exactly like the other store tests.

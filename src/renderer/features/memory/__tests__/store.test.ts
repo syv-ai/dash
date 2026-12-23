@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectMemory } from '@shared/memory';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../store';
 
 /* A project's memory, read again when its folder changes on disk. */
 

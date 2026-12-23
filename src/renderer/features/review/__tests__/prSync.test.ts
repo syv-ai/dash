@@ -13,6 +13,7 @@ import {
 import type { GitStatus } from '@shared/git';
 import type { PrReview, PullRequestInfo } from '@shared/pr';
 import type { Project, Task } from '@shared/types';
+import '../prSync';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },

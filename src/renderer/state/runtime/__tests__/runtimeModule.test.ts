@@ -6,6 +6,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { runInit } from '@renderer/platform';
+import '@renderer/state/runtime';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {

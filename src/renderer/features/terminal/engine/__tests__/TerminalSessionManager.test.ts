@@ -3,6 +3,7 @@ import type { ILink, ILinkProvider } from '@xterm/xterm';
 import type { FileLinkOpener } from '../fileLinkOpener';
 import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../TerminalSessionManager';
 
 /*
  * TerminalSessionManager's lifecycle outside attach (restart, PTY exit,

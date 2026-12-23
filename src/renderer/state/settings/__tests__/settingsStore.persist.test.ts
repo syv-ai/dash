@@ -7,6 +7,7 @@ import {
   type StorageLike,
 } from '@renderer/platform';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
+import '../settingsStore';
 
 const NAME = 'settings';
 

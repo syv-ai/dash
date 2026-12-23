@@ -17,8 +17,14 @@ import {
 } from './scripts/guard/selectors.mjs';
 import { PRE_ALIAS_BOOT_FILES, throughAliasRule } from './scripts/guard/relativeImports.mjs';
 import { noPlanRefsRule } from './scripts/guard/planRefs.mjs';
+import { warmReimportsRule } from './scripts/guard/warmReimports.mjs';
 
 const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS, COMMENTS, REGEXP] = GUARDED_PLUGINS;
+
+// One object: a file under two of its rules may not see the plugin redefined.
+const importsPlugin = {
+  rules: { 'through-alias': throughAliasRule, 'warm-reimports': warmReimportsRule },
+};
 
 // Motion is calm: every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -130,8 +136,16 @@ export default tseslint.config(
   {
     files: ['src/main/**/*.ts'],
     ignores: PRE_ALIAS_BOOT_FILES,
-    plugins: { [IMPORTS]: { rules: { 'through-alias': throughAliasRule } } },
+    plugins: { [IMPORTS]: importsPlugin },
     rules: { [`${IMPORTS}/through-alias`]: 'error' },
+  },
+  // A test file that re-imports modules after vi.resetModules also imports one of
+  // them statically, so the first transform is outside a test's timeout. Any one
+  // satisfies it, an unrelated helper import too: it can't see the graph (warmReimports.mjs).
+  {
+    files: ['src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { [IMPORTS]: importsPlugin },
+    rules: { [`${IMPORTS}/warm-reimports`]: 'error' },
   },
   // A comment says its reason, never a private planning log's ID (planRefs.mjs).
   {

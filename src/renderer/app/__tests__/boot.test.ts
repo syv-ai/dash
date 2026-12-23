@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreModule } from '../../platform';
 import { createMemoryStorage } from '../../platform';
+import '../boot';
 
 // What the stores behind the boot order import that Node cannot load (xterm, Monaco, sonner, audio).
 vi.mock('@renderer/features/editor/models', () => ({
@@ -146,8 +147,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Each test imports every BOOT_ORDER module cold (`freshBoot`), past the 5 s default on a loaded machine.
-describe('boot', { timeout: 30_000 }, () => {
+describe('boot', () => {
   it('boot runs inits in order and teardown in reverse', async () => {
     installWindow();
     const { boot, startedModules } = await freshBoot();

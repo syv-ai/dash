@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
+import '../senderWatches';
 
 type Module = typeof import('../senderWatches');
 let watches: Module;

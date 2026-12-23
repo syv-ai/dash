@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../remoteControl';
 
 /* Remote control's dialog: turning it on as it opens, and the QR per link. */
 

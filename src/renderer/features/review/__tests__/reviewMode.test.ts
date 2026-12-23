@@ -4,6 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../reviewMode';
 
 const gh = (number: number) => ({ provider: 'github' as const, number });
 

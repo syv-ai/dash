@@ -6,6 +6,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '@renderer/features/usage';
 
 /* Main's global token sum: when it is read, and which read wins. */
 

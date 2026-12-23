@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task } from '@shared/types';
+import '../openFileAt';
 
 // The stores pull in renderer-only modules; stub them like the store tests do.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withChannels } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../store';
 
 /*
  * The all-files tree's watch on main, ref-counted per folder (the version it

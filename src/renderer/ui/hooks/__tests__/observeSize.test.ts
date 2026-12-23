@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ObserveSize from '../observeSize';
 import type * as UseMeasure from '../useMeasure';
+import '../useMeasure';
 
 /** A ResizeObserver whose callbacks the test fires by hand. */
 class FakeResizeObserver {

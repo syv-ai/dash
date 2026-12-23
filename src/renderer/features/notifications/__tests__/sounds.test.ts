@@ -6,6 +6,7 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '../sounds';
 
 /* The sounds, as the runtime's activity pushes and a created task drive them. */
 

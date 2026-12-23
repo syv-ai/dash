@@ -5,6 +5,7 @@ import {
   mockSnapshots,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
+import '@renderer/features/appUpdate';
 
 /* The updater's state from main, and the check and install actions. */
 

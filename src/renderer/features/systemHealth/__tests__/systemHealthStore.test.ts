@@ -5,6 +5,7 @@ import {
   type HealthPoint,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
+import '../systemHealthStore';
 
 /*
  * The health popover's data: the timeline (main's record, then each
