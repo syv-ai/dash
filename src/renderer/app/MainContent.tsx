@@ -40,9 +40,9 @@ export function MainContent() {
   const tasks = useProjects(useShallow(selectActiveProjectTasks));
   const archivedTasks = useProjects(useShallow((s) => selectArchivedTasks(s, s.activeProjectId)));
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  // On its rail: collapsed, or beside an open editor its column folded.
+  // On its rail: collapsed, or beside an open editor its column there.
   const inspectorRailed = useSettings((s) => s.taskSidebarCollapsed);
-  const columnFolded = useListFold((s) => s.listFolded);
+  const columnFolded = useListFold((s) => s.listRailed);
   const expanded = useLayout((s) => s.expanded);
   const inspectorCollapsed = inspectorRailed || (expanded && columnFolded);
   // The terminal palette's background: the sheet takes it so the Claude

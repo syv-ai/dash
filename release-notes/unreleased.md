@@ -39,3 +39,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **System health:** A task's memory no longer counts other tasks' sessions after a Claude Code update. Nothing to do.
 - **Token totals:** Totals catch up at launch with turns Dash missed; a task counted again gets its cost at current prices.
 - **Tasks:** Cancelling New task on another project keeps the task you had open. Nothing to do.
+- **Editor:** The file list beside the editor stays folded or open as you left it, not as closing the editor squeezed it.

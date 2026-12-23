@@ -182,6 +182,16 @@ function returnPointerFocus(e: FocusEvent<HTMLDivElement>): void {
 }
 
 /**
+ * A pointer holds one of the group's own handles, asked as the group hears the
+ * press. A handle's own `onPointerDown` misses some: the library takes a press
+ * from a little outside the handle's box (`resizeTargetMinimumSize`), on the
+ * document, before React's handlers run.
+ */
+export function handleHeld(group: Element): boolean {
+  return group.querySelector(':scope > [data-separator="active"]') !== null;
+}
+
+/**
  * An invisible 8px hit area straddling the panel edge (it takes no layout
  * space); a 2px hairline shows on hover, drag and keyboard focus. A drag
  * doesn't leave it focused.

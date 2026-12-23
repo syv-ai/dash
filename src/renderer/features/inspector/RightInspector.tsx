@@ -1,4 +1,11 @@
-import { Suspense, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import {
+  Suspense,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { useShallow } from 'zustand/react/shallow';
 import { Info, X } from 'lucide-react';
@@ -30,6 +37,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  handleHeld,
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui/primitives';
@@ -63,6 +71,7 @@ import {
   type SidebarView,
   type TabView,
 } from './sidebarViews';
+import { listOpening } from './inspectorWidths';
 import { useListColumnWidth } from './useListColumnWidth';
 import { useSidebarNavigation } from './useSidebarNavigation';
 import { VIEW_FILES_SCOPE, viewHandlers } from './commands';
@@ -237,10 +246,6 @@ export function RightInspector({
   const agentPane = useTaskSidebar((s) => s.agentPane);
   const search = useTaskSidebar((s) => s.search);
   const include = useTaskSidebar((s) => s.include);
-  // Expanded, the list column folds to the collapsed sidebar's rail, never to
-  // nothing, so a click on it always brings the column back.
-  const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
-
   const nav = useSidebarNavigation({
     task,
     ws,
@@ -290,7 +295,7 @@ export function RightInspector({
     scope === 'changed' &&
     files.length > 0 && <CommitBar cwd={task.path} run={run} />;
 
-  const listPanelRef = treePanel.panelRef;
+  const listPanelRef = useRef<PanelImperativeHandle>(null);
   const listColumn = useListColumnWidth({
     split,
     plannedPct: plannedListPct ?? undefined,
@@ -303,6 +308,32 @@ export function RightInspector({
   // never goes narrower than they and the row's chrome need.
   const [tabsMinPx, setTabsMinPx] = useState<number>();
   const listMinPx = tabsMinPx === undefined ? undefined : viewRowMinPx(tabsMinPx);
+  // Review mode's header and rows need room for their counts and actions beside
+  // their text (the tree and commits do with less), and the view tabs need
+  // theirs in full.
+  const listLeastPx = Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0);
+  // Review mode's wider default needs more room.
+  const listMostPct = reviewing ? 60 : 50;
+  // Expanded, the list column folds to the collapsed sidebar's rail, never to
+  // nothing, so a click on it always brings the column back.
+  const {
+    held: treeHeld,
+    railed: treeRailed,
+    onSettled: onTreeSettled,
+    ...treePanel
+  } = useTreePanel({
+    panelRef: listPanelRef,
+    collapsedSize: RAIL_PX,
+    onFold: listColumn.onFold,
+    pressed: listColumn.pressed,
+    opening: (groupPx) =>
+      listOpening({
+        openPct: listColumn.openPct(),
+        leastPx: listLeastPx,
+        mostPct: listMostPct,
+        groupPx,
+      }),
+  });
   const onTabsMeasured = (px: number) => {
     setTabsMinPx(px);
     onTabsMinWidth?.(px);
@@ -634,7 +665,13 @@ export function RightInspector({
             defaultLayout={
               split ? { main: 100 - listColumn.width, list: listColumn.width } : undefined
             }
-            onLayoutChanged={listColumn.onLayoutChanged}
+            onPointerDown={(e) => {
+              if (handleHeld(e.currentTarget)) listColumn.press();
+            }}
+            onLayoutChanged={(layout, change) => {
+              listColumn.onLayoutChanged(layout);
+              onTreeSettled(change);
+            }}
           >
             {/* The editor's panel, at the sidebar's left: beside Claude's
                 terminal, so the list keeps its place at the window's edge as
@@ -684,25 +721,26 @@ export function RightInspector({
                 in the tree either way. */}
             {split && (
               <>
-                {/* A press (a drag, the double click that resets) or a key on
-                    it makes the width that follows the user's. */}
+                {/* A key on it makes the width that follows the user's, as a
+                    press does (the group's `onPointerDown`). */}
                 <ResizableHandle
-                  onPointerDown={listColumn.gesture}
                   onKeyDown={listColumn.gesture}
-                  // Back to the mode's default, kept as the user's choice.
-                  onDoubleClick={listColumn.reset}
+                  // Back to the mode's default, open, kept as the user's choice.
+                  onDoubleClick={() => {
+                    listColumn.reset();
+                    // One with no room to open stays on its rail, its fold as it was.
+                    if (listPanelRef.current?.isCollapsed() === false) {
+                      useListFold.getState().setListFolded(false);
+                    }
+                  }}
                 />
                 <ResizablePanel
                   id="list"
                   // Where it splits (`listColumn.width`); the divider's double click
                   // goes back to the mode's default.
                   defaultSize={`${listColumn.width}%`}
-                  // Review mode's header and rows need room for their counts and
-                  // actions beside their text (the tree and commits do with less),
-                  // and the view tabs need theirs in full.
-                  minSize={Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0) || '15%'}
-                  // Review mode's wider default needs more room.
-                  maxSize={reviewing ? '60%' : '50%'}
+                  minSize={listLeastPx || '15%'}
+                  maxSize={`${listMostPct}%`}
                   {...treePanel}
                 >
                   {/* Folded, the rail; the column (its terminals too) stays

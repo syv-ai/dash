@@ -7,7 +7,7 @@ import { useListFold } from './listFoldStore';
  *  is remembered, `useListFold`): the same act, name and shortcut as the task
  *  header's toggle and the rail, which beside an editor fold this column. */
 export function TreeToggle() {
-  const folded = useListFold((s) => s.listFolded);
+  const folded = useListFold((s) => s.listRailed);
   const shortcut = useChordKeys('task.toggleSidebar');
   const Icon = folded ? PanelRightOpen : PanelRightClose;
   return (

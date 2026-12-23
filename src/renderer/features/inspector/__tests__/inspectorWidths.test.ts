@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   defaultExpandedPct,
   handOffWidth,
+  listOpening,
   listWidthFrom,
   loadListWidth,
   saveListWidth,
@@ -196,6 +197,16 @@ describe('planExpand', () => {
     const plan = planExpand({ ...base, listPx: 400, maxPx: 700 });
     expect(plan.panelPx).toBe(700);
     expect(plan.listPct).toBe(50);
+  });
+});
+
+describe('listOpening', () => {
+  it('opens at the known width, never under the least, and only fits where the widest holds the least', () => {
+    const at = (openPct: number, groupPx: number) =>
+      listOpening({ openPct, leastPx: 250, mostPct: 50, groupPx });
+    expect(at(30, 1000)).toEqual({ pct: 30, fits: true });
+    expect(at(20, 1000)).toEqual({ pct: 25, fits: true });
+    expect(at(30, 400)).toEqual({ pct: 50, fits: false });
   });
 });
 
