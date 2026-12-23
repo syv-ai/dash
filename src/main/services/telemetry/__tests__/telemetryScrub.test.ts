@@ -21,11 +21,36 @@ describe('scrubText', () => {
   });
 
   it('replaces home-relative, Windows and file:// paths', () => {
-    expect(scrubText('cd ~/work/acme failed', { home })).toBe('cd <path> failed');
+    expect(scrubText('cd ~/work/acme failed', { home })).toBe('cd <path>');
     expect(scrubText('C:\\Users\\alice\\x.txt missing', { home: 'C:\\Users\\alice' })).toBe(
       '<path> missing',
     );
     expect(scrubText('at file:///Users/alice/a.js:1:1', { home })).toBe('at <path>');
+  });
+
+  it.each([
+    ["open '/Users/alice/My Project/a plan.md' failed", "open '<path>' failed"],
+    ["open '/Users/alice/Bob's (old) plan/x' failed", "open '<path>' failed"],
+    ['at load (/Volumes/Work Disk/acme (old)/x.js:4:2)', 'at load (<path>)'],
+    ['    at /Volumes/Work Disk/acme/x.js:4:2', '    at <path>'],
+    ['cwd:/Users/alice/My Project/src is gone', 'cwd:<path>'],
+    ['/srv/My Project/the plan.md is missing', '<path> is missing'],
+    ['/srv/My Project/the plan: not a repository', '<path>: not a repository'],
+    ['cannot copy /srv/My Project/a.md to /srv/Other Project', 'cannot copy <path>'],
+    ["open '/srv/Bob's secret plan", "open '<path>"],
+    ['C:\\Users\\Alice Smith\\My Project\\x.txt missing', '<path> missing'],
+    ['at file:///srv/My Project/a.js:1:1', 'at <path>'],
+  ])('removes the whole of a path with spaces: %s', (text, scrubbed) => {
+    expect(scrubText(text, { home })).toBe(scrubbed);
+  });
+
+  it('keeps the module path of a bundle installed in a folder with a space', () => {
+    expect(
+      scrubText(
+        'at f (/Users/alice/My Apps/Dash.app/Contents/Resources/app.asar/dist/main.js:1:2)',
+        { home },
+      ),
+    ).toBe('at f (app:/dist/main.js:1:2)');
   });
 
   it('redacts tokens and email addresses', () => {
@@ -95,6 +120,15 @@ describe('scrubText', () => {
       (n) => 'a@a'.repeat(n / 3),
       (text) => scrubText(text, { home }),
     );
+  });
+
+  it('scrubs a line of many paths, or of many quotes, in linear time', () => {
+    for (const part of ['/a/b ', "'/a/b' ", '(/a/b ', '/a/b app:/x ', "'a", '.a', '.a:1', '~/']) {
+      expectLinear(
+        (n) => `'/a/b${part.repeat(n / part.length)}`,
+        (text) => scrubText(text, { home }),
+      );
+    }
   });
 
   it('replaces the branch and task names Dash quotes in its own errors', () => {
