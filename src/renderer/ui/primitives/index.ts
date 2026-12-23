@@ -21,6 +21,7 @@ export {
   CollapsibleTrigger,
   DisclosureChevron,
 } from './collapsible';
+export { Column, ColumnHandle, Columns } from './columns';
 export {
   Command,
   CommandEmpty,

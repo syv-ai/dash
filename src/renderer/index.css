@@ -791,8 +791,14 @@
     flex-grow var(--panel-ease, var(--motion-slow)) var(--panel-curve, var(--ease-settle)),
     flex-shrink var(--panel-ease, var(--motion-slow)) var(--panel-curve, var(--ease-settle));
 }
+/* `Columns`, whose tracks are its columns' widths: the same ease. */
+[data-slot='columns'][data-animating='true'] {
+  transition: grid-template-columns var(--panel-ease, var(--motion-slow))
+    var(--panel-curve, var(--ease-settle));
+}
 @media (prefers-reduced-motion: reduce) {
-  [data-panel][data-animating='true'] {
+  [data-panel][data-animating='true'],
+  [data-slot='columns'][data-animating='true'] {
     transition: none;
   }
 }
