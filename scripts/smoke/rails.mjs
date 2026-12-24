@@ -632,7 +632,7 @@ export async function railChecks(ctx) {
         await doubleClickHandle(id);
         return { opened, dragged, reset: width(id) };
       };
-      const drawer = { launchedShut: shut, opened: height('task-terminal') };
+      const drawer = { launchedShut: shut, rested: await atRest(), opened: height('task-terminal') };
       await doubleClickHandle('task-terminal');
       drawer.reset = height('task-terminal');
       const sidebar = await reset('sidebar', 60);
@@ -657,6 +657,7 @@ export async function railChecks(ctx) {
     }
     check(
       seen.drawer.launchedShut &&
+        seen.drawer.rested &&
         seen.drawer.reset > 100 &&
         Math.abs(seen.drawer.opened - seen.drawer.reset) <= 2,
       `rails (launch): launched shut, the terminal drawer opens at its default height, and a double-click on its handle leaves it there (${said})`,
