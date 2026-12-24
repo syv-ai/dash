@@ -166,7 +166,9 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     shown: {},
     show: (key, path, { lines, rendered }) => {
       get().load(key, true);
-      update(key, (l) => openTab(l, path, { preview: true, as: rendered ? 'rendered' : 'source' }));
+      update(key, (l) =>
+        openTab(l, path, { preview: true, onDisk: true, as: rendered ? 'rendered' : 'source' }),
+      );
       set((s) => ({
         shown: {
           ...s.shown,
