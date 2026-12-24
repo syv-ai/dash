@@ -72,9 +72,10 @@ const NestedShown = React.createContext<((delta: 1 | -1) => void) | null>(null);
 /**
  * Hover label for a control, on Radix Tooltip: always the one card, plain
  * text being its title alone. Text wraps at a readable width and honours
- * `\n`. Opens on hover after `delay`, and on keyboard focus — not on
- * programmatic focus, so a dialog that autofocuses a button doesn't pop its
- * tooltip. Empty content keeps it shut; the trigger stays wrapped either
+ * `\n`. Opens on hover after `delay`, and on keyboard focus: `:focus-visible`,
+ * so not when a dialog opened by a press autofocuses a button. A text field
+ * matches that however it got the focus, a press or a script's `focus()`, so
+ * focus never opens a field's. Empty content keeps it shut; the trigger stays wrapped either
  * way, so content that comes and goes (a count moving into the tip) never
  * remounts, or unfocuses, the child.
  *
@@ -118,7 +119,10 @@ export function Tooltip({
             data-tip={empty ? undefined : ''}
             onFocus={(e) => {
               // Radix skips its own focus handler when this one prevents default.
-              if (hoverOnly || !e.currentTarget.matches(':focus-visible')) e.preventDefault();
+              const field = e.currentTarget.matches('input, textarea');
+              if (hoverOnly || field || !e.currentTarget.matches(':focus-visible')) {
+                e.preventDefault();
+              }
             }}
           >
             {children}
