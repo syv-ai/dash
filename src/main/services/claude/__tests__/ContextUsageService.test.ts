@@ -32,7 +32,7 @@ describe('ContextUsageService', () => {
       expect(sl.contextUsage!.percentage).toBeCloseTo(50, 0);
     });
 
-    it('parses current_usage as an object with token counts', () => {
+    it("counts the last request's input, cached or not, and names its four parts", () => {
       contextUsageService.updateFromStatusLine('pty1', {
         context_window: {
           context_window_size: 200000,
@@ -40,12 +40,34 @@ describe('ContextUsageService', () => {
             input_tokens: 50000,
             output_tokens: 30000,
             cache_creation_input_tokens: 20000,
+            cache_read_input_tokens: 10000,
           },
         },
       });
-      const sl = contextUsageService.getAllStatusLine()['pty1']!;
-      expect(sl.contextUsage!.used).toBe(100000);
-      expect(sl.contextUsage!.total).toBe(200000);
+      // The output isn't in the window: Claude Code's percentage leaves it out.
+      expect(contextUsageService.getAllStatusLine()['pty1']!.contextUsage).toEqual({
+        used: 80000,
+        total: 200000,
+        percentage: 40,
+        lastRequest: { input: 50000, output: 30000, cacheWrite: 20000, cacheRead: 10000 },
+      });
+    });
+
+    it('names no parts of a request that is not there: not broken out in full, or all 0 after a compact', () => {
+      const none = {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+      };
+      for (const current_usage of [none, { input_tokens: 5 }, 5, null]) {
+        contextUsageService.updateFromStatusLine('pty1', {
+          context_window: { context_window_size: 200000, current_usage },
+        });
+        const usage = contextUsageService.getAllStatusLine()['pty1']!.contextUsage;
+        expect(usage).toBeDefined();
+        expect(usage).not.toHaveProperty('lastRequest');
+      }
     });
 
     // A 1M model's lines as Claude Code 2.1.357 sends them: used_percentage is a

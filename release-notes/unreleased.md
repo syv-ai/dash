@@ -18,3 +18,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Issues:** Filter the list by state, assignee, author, label or type; each project keeps its filters.
 - **Issues:** An Azure DevOps search by title finds open work items only, unless the state filter says otherwise.
 - **Tasks:** A restart keeps the files in the session's scratchpad, a fresh conversation's too. Nothing to do.
+- **Usage:** The session context's tooltip says how much of it is read from cache, written to it, or neither.
+- **Usage:** That tooltip's Tokens, and `context.used` in `dashctl`, no longer count the last output. Nothing to do.

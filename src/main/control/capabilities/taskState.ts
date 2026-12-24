@@ -7,6 +7,18 @@ import type { TaskEffort } from '@shared/effort';
 /** The task state the API reports. */
 export type TaskApiState = 'idle' | 'working' | 'waiting' | 'error' | 'stopped' | 'needs-trust';
 
+/** The context as the API tells it, without the request's parts, which are for the app's tooltip. */
+export type TaskContextView = Omit<ContextUsage, 'lastRequest'>;
+
+export function contextView({
+  used,
+  total,
+  percentage,
+  compactWindow,
+}: ContextUsage): TaskContextView {
+  return { used, total, percentage, ...(compactWindow ? { compactWindow } : {}) };
+}
+
 export interface TaskView {
   id: string;
   projectId: string;
@@ -46,7 +58,7 @@ export interface TaskView {
   /** When the current wait began, ISO; null unless waiting. */
   waitingSince: string | null;
   /** The context window, from the session's status line; null until it reports. */
-  context: ContextUsage | null;
+  context: TaskContextView | null;
   /** The current session's cost so far (status line), USD; null until it reports. */
   costUsd: number | null;
   /** All the task's sessions, from their transcripts. */

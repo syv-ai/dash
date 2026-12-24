@@ -59,6 +59,29 @@ describe('levelCells', () => {
     expect(lines(usage)?.map((l) => l.label)).not.toContain('Auto-compact window');
   });
 
+  it('breaks the tokens in the window out, and keeps the output apart from them', () => {
+    const [session] = levelCells({
+      contextUsage: {
+        used: 336_000,
+        total: 1_000_000,
+        percentage: 34,
+        lastRequest: { input: 1_000, cacheWrite: 15_000, cacheRead: 320_000, output: 2_000 },
+      },
+      showSession: true,
+      showLimits: false,
+      now: 0,
+    });
+    expect(session!.tooltip.lines).toEqual([
+      { label: 'Used', value: '34%' },
+      { label: 'Tokens', value: '336k' },
+      { label: 'Read from cache', value: '320k' },
+      { label: 'Written to cache', value: '15k' },
+      { label: 'Uncached input', value: '1k' },
+      { label: "Model's window", value: '1M' },
+      { label: 'Last output, not counted', value: '2k' },
+    ]);
+  });
+
   it('leaves out what the settings hide, and the limits before the account reports them', () => {
     expect(keys({ showSession: false }).map(([k]) => k)).toEqual(['fiveHour', 'sevenDay']);
     expect(keys({ showLimits: false })).toEqual([['session', 20]]);
