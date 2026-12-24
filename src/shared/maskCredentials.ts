@@ -166,41 +166,12 @@ const HEADER: NamedValue = {
   ...HEADER_PARTS,
 };
 
-/** Where HTTPie (or its lookalike `xh`) is the program run, which takes a header as a bare argument:
- *  first in the line, a script or a shell's command, or by its path. Elsewhere `http` is a plain
- *  word (`ngrok http 80`). */
-const HTTPIE = new RegExp(
-  [
-    String.raw`(?:^|[;|&(\n][ \t]*|\s-(?:\w*c|m)\s+["']?`,
-    String.raw`|(?<!\S)(?:sudo|env|time|watch|xargs|\w+=\S*)[ \t]+|[\\/](?:bin|Scripts)[\\/])`,
-    String.raw`(?:https?|httpie|xhs?)(?:\.exe)?(?=\s)`,
-  ].join(''),
-  'g',
-);
-
-/** What ends a command in a shell's script. */
-const COMMAND_END = /\s(?:&&|\|\|?|;)\s|\n/g;
-
-/** A header HTTPie is given with no space after the colon; with one, `HEADER` has it. */
-const HTTPIE_HEADER: NamedValue = {
-  names: /(?<![^\s'"])(\w[\w-]*):(?=\S)/g,
+/** A header given as a bare argument with no space after the colon, as HTTPie takes one: only a name
+ *  no script or image has, whichever program is run. */
+const BARE_HEADER: NamedValue = {
+  names: /(?<![^\s'"])((?:proxy-)?authorization|(?:set-)?cookie|private-token|x-[\w-]+):(?=\S)/gi,
   ...HEADER_PARTS,
 };
-
-/** `text` with the headers of each HTTPie command in it masked. */
-function maskHttpieHeaders(text: string): string {
-  let out = '';
-  let copied = 0;
-  HTTPIE.lastIndex = 0;
-  while (HTTPIE.test(text)) {
-    const start = HTTPIE.lastIndex;
-    COMMAND_END.lastIndex = start;
-    const end = COMMAND_END.exec(text)?.index ?? text.length;
-    out += text.slice(copied, start) + maskNamedValues(text.slice(start, end), HTTPIE_HEADER);
-    copied = HTTPIE.lastIndex = end;
-  }
-  return out + text.slice(copied);
-}
 
 /** A flag (`--api-key x`, `--githubToken=x`, `-token x`), but for `--no-…`. Another flag is no
  *  value: after one dash, only if it takes a secret itself, as a secret can start with a dash. */
@@ -244,7 +215,8 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 export function maskCommandSecrets(command: string): string {
   return withControlCharacters(command, (line) => {
     const blocks = line.replace(PEM_BLOCK, '***').replace(HTTP_CREDENTIAL, '$1 ***');
-    const headers = maskHttpieHeaders(maskNamedValues(blocks, HEADER));
-    return maskUrlCredentials([FLAG, ASSIGNMENT].reduce(maskNamedValues, headers));
+    return maskUrlCredentials(
+      [HEADER, BARE_HEADER, FLAG, ASSIGNMENT].reduce(maskNamedValues, blocks),
+    );
   });
 }

@@ -191,6 +191,7 @@ describe('maskCommandSecrets', () => {
     ['curl -s4HAUTHORIZATION:abc123 -v', 'curl -s4HAUTHORIZATION:*** -v'],
     ['http h.io X-API-Key:abc123', 'http h.io X-API-Key:***'],
     ['http GET h.io Authorization:supersecret', 'http GET h.io Authorization:***'],
+    ['uv run http h.io X-API-Key:abc', 'uv run http h.io X-API-Key:***'],
     ['https h.io Authorization:Bearer S3C a=b', 'https h.io Authorization:Bearer *** a=b'],
     [
       'python3 /opt/homebrew/bin/http h.io X-API-Key:abc a=b',
