@@ -10,6 +10,7 @@ import {
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { useShallow } from 'zustand/react/shallow';
 import { Info, X } from 'lucide-react';
+import { hiddenTabs } from '@shared/sidebarTabs';
 import { WorkingFiles, type RepoView, CommitBar, HistoryList } from '@renderer/features/git/views';
 import {
   useCommitRun,
@@ -44,6 +45,7 @@ import {
   type PanelImperativeHandle,
 } from '@renderer/ui/primitives';
 import type { RailShow } from './rail';
+import { useTabLevels } from './tabLevels';
 import { ViewRow } from './ViewRow';
 import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
@@ -351,10 +353,13 @@ export function RightInspector({
   const available = useProjects(
     useShallow((s) => viewsAvailable(s, task.projectId, review.relevant)),
   );
-  const prsShown = available.prs;
+  const hidden = hiddenTabs(useTabLevels(task));
+  const visiting = useTaskSidebar((s) => s.visiting);
+  const normalTabs = normalViews({ has: available, hidden, visiting });
   // Issues: normal mode's tab on a forge whose items a task links.
   const issueKind = useProjects((s) => selectIssueKind(s, task.projectId));
-  const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
+  const railPrs =
+    reviewing || !normalTabs.includes('prs') ? null : { count: prCount, own: review.own };
 
   const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
     files: {
@@ -366,14 +371,14 @@ export function RightInspector({
   };
 
   // The views' tabs, in order (Details is the row's end button, not a tab).
-  const viewTabs: ViewTabsOption<SidebarView>[] = (
-    reviewing ? REVIEW_VIEWS : normalViews(available)
-  ).map((id) => ({
-    value: id,
-    label: viewOf(id).label,
-    shortcut: viewChords[id],
-    ...counts[id],
-  }));
+  const viewTabs: ViewTabsOption<SidebarView>[] = (reviewing ? REVIEW_VIEWS : normalTabs).map(
+    (id) => ({
+      value: id,
+      label: viewOf(id).label,
+      shortcut: viewChords[id],
+      ...counts[id],
+    }),
+  );
 
   // The view commands and review mode's, from wherever focus is: a view shows
   // and focus goes to its sheet once it has rendered (the view picked
@@ -649,7 +654,13 @@ export function RightInspector({
   // The rail: the collapsed sidebar's, and the expanded one's list column
   // folded; `onShow` shows what it was clicked for.
   const rail = (onRailShow: (show: RailShow) => void) => (
-    <TaskRail taskId={task.id} status={gitStatus} prs={railPrs} onShow={onRailShow} />
+    <TaskRail
+      taskId={task.id}
+      status={gitStatus}
+      prs={railPrs}
+      tabs={viewTabs.map((t) => t.value)}
+      onShow={onRailShow}
+    />
   );
 
   return (

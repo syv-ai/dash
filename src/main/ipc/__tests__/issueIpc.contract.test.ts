@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ISSUE_FILTER } from '@shared/issues';
 import type { InvokeChannel } from '@shared/ipc/contracts';
 
 const m = vi.hoisted(() => ({
   getIssue: vi.fn(),
+  getIssueFilterOptions: vi.fn(),
   getLinkedIssue: vi.fn(),
   listIssues: vi.fn(),
   linkTaskItems: vi.fn(),
@@ -11,6 +13,7 @@ const m = vi.hoisted(() => ({
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/forge', () => ({
   getIssue: m.getIssue,
+  getIssueFilterOptions: m.getIssueFilterOptions,
   getLinkedIssue: m.getLinkedIssue,
   listIssues: m.listIssues,
 }));
@@ -68,18 +71,40 @@ describe('issue:link', () => {
 
 describe('issue:list and issue:get', () => {
   it("read the named project's issues", async () => {
-    m.listIssues.mockResolvedValue([]);
+    const page = { issues: [], total: 0, capped: false };
+    const ask = { query: 'crash', filter: DEFAULT_ISSUE_FILTER, page: 2 };
+    m.listIssues.mockResolvedValue(page);
     m.getIssue.mockResolvedValue({ id: 7 });
-    expect(await invoke('issue:list', { projectId: 'p1', query: 'crash' })).toEqual({
+    expect(await invoke('issue:list', { projectId: 'p1', ...ask })).toEqual({
       success: true,
-      data: [],
+      data: page,
     });
-    expect(m.listIssues).toHaveBeenCalledWith(project, 'crash');
+    expect(m.listIssues).toHaveBeenCalledWith(project, ask);
     expect(await invoke('issue:get', { projectId: 'p1', id: 7 })).toEqual({
       success: true,
       data: { id: 7 },
     });
     expect(m.getIssue).toHaveBeenCalledWith(project, 7);
+  });
+
+  it("refuses a page the forges' listings don't reach", async () => {
+    for (const page of [0, 41]) {
+      const ask = { projectId: 'p1', query: '', filter: DEFAULT_ISSUE_FILTER, page };
+      expect(await invoke('issue:list', ask)).toMatchObject({
+        success: false,
+        code: 'VALIDATION',
+      });
+    }
+    expect(m.listIssues).not.toHaveBeenCalled();
+  });
+
+  it("read what the named project's issues can be filtered by", async () => {
+    m.getIssueFilterOptions.mockResolvedValue({ labels: [], people: ['ana'], kinds: [] });
+    expect(await invoke('issue:filterOptions', { projectId: 'p1' })).toMatchObject({
+      success: true,
+      data: { people: ['ana'] },
+    });
+    expect(m.getIssueFilterOptions).toHaveBeenCalledWith(project);
   });
 
   it('refuses an id that is no issue number', async () => {

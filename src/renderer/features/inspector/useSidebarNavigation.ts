@@ -185,14 +185,18 @@ export function useSidebarNavigation({
   // A rail's click: Details, or the view tabs' own pick.
   const pickFromRail = (on: RailShow['view']) => {
     if (on === 'details') taskSidebar.showDetails();
-    else if (on) pickTab(on);
+    else if (on) {
+      // Its tab may be hidden (ahead/behind leads to History all the same).
+      taskSidebar.visit(on);
+      pickTab(on);
+    }
   };
 
   // Details' Last commit and the ahead count: History (its column unfolded),
   // on that commit, its files unfolded. The workspace keeps the pick while
   // the editor opens, and acts on it once the commit's files are in.
   const openCommit = (hash: string) => {
-    taskSidebar.show('history');
+    taskSidebar.visit('history');
     unfoldList();
     showEditorView({ kind: 'commit', hash });
   };

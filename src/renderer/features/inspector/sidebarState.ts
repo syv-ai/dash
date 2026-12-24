@@ -9,6 +9,7 @@
  */
 
 import type { RelevantPrs } from '@shared/pr';
+import type { HideableTab } from '@shared/sidebarTabs';
 import { treeOrder } from '@renderer/features/files';
 import { selectIssueKind } from '@renderer/features/issues';
 import { prsTabShown, type ReviewLanding } from '@renderer/features/review';
@@ -19,7 +20,6 @@ import {
   NORMAL_VIEWS,
   viewOf,
   type NormalView,
-  type SidebarView,
   type TabView,
   type FirstFileFacts,
   type ViewDescriptor,
@@ -137,23 +137,32 @@ export function viewsAvailable(
 const hasNeeds = (view: ViewDescriptor, has: ViewsAvailable): boolean =>
   view.needs.every((need) => has[need]);
 
-/** Normal mode's views the task has, in order. */
-export function normalViews(has: ViewsAvailable): NormalView[] {
-  return NORMAL_VIEWS.filter((v) => hasNeeds(v, has)).map((v) => v.id);
+/** What decides which views have a tab. */
+export interface ViewsOffer {
+  has: ViewsAvailable;
+  /** The tabs the person hides (`hiddenTabs`); none in review mode, whose tabs are its own. */
+  hidden: readonly HideableTab[];
+  /** The view shown for this visit though its tab is hidden (`taskSidebar.visit`). */
+  visiting: TabView | null;
 }
 
-/** The view to show once what the one shown needs goes (PRs once the
- *  branch's last PR from or into it merged or closed, a git view once the
- *  folder has no git): Files. Any other view stays. */
+/** Whether a view has a tab: the task has what it needs, and it isn't hidden. */
+const offered = (view: ViewDescriptor, { has, hidden, visiting }: ViewsOffer): boolean =>
+  hasNeeds(view, has) && (view.id === visiting || !hidden.some((tab) => tab === view.id));
+
+/** Normal mode's views with a tab, in order. */
+export function normalViews(offer: ViewsOffer): NormalView[] {
+  return NORMAL_VIEWS.filter((v) => offered(v, offer)).map((v) => v.id);
+}
+
+/** The view to show once the one shown loses its tab (PRs once the branch's
+ *  last PR from or into it merged or closed, a git view once the folder has
+ *  no git, one the person hides): Files. Any other view stays. */
 export function sidebarViewAvailable<S extends TabView | 'details'>(
   view: S,
-  has: ViewsAvailable,
+  offer: ViewsOffer,
 ): S | 'files' {
-  return gone(view, has) ? 'files' : view;
-}
-
-function gone(view: SidebarView, has: ViewsAvailable): boolean {
-  return view !== 'details' && !hasNeeds(viewOf(view), has);
+  return view === 'details' || offered(viewOf(view), offer) ? view : 'files';
 }
 
 /**

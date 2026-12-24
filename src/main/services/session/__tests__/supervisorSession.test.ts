@@ -46,6 +46,13 @@ describe('buildSessionSettings', () => {
     expect(buildSessionSettings({ preGrantProjectMcp: false })).toEqual({});
   });
 
+  it("empties the environment's compact window under one of its own, with no other env too", () => {
+    expect(buildSessionSettings({ autoCompactWindow: 200_000 })).toEqual({
+      autoCompactWindow: 200_000,
+      env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '' },
+    });
+  });
+
   it('holds the allow list, the env and SessionStart in one object', () => {
     expect(
       buildSessionSettings({

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as GithubCli from '../githubCli';
 import type { Gql, Rest } from '../githubCli';
-import { getGithubIssueDetail, listGithubIssues } from '../githubIssues';
+import { DEFAULT_ISSUE_FILTER, type IssueFilter } from '@shared/issues';
+import {
+  getGithubIssueDetail,
+  listGithubIssues,
+  readGithubIssueFilterOptions,
+} from '../githubIssues';
 
 const h = vi.hoisted(() => ({
   repoUrl: vi.fn(async (): Promise<string | null> => 'https://ghe.corp.example/o/r'),
@@ -39,6 +44,9 @@ const pr = (number: number, state: string, isDraft = false) => ({
   url: `https://github.com/o/r/pull/${number}`,
 });
 
+/** The first page of the open issues. */
+const OPEN = { query: '', filter: DEFAULT_ISSUE_FILTER, page: 1 };
+
 /** What the linked-PR query answers for issue #7; an Error where GitHub refuses it. */
 let linked: unknown[] | Error;
 /** What the detail query answers. */
@@ -57,13 +65,13 @@ beforeEach(() => {
 
 const listing = async (over: Record<string, unknown> = {}) => {
   h.rest.mockResolvedValue({ total_count: 1, items: [restIssue(over)] });
-  return (await listGithubIssues('/repo', ''))[0]!;
+  return (await listGithubIssues('/repo', OPEN)).issues[0]!;
 };
 
 describe('listGithubIssues', () => {
-  const asked = async (query: string) => {
+  const asked = async (query: string, page = 1) => {
     h.rest.mockResolvedValue({ total_count: 0, items: [] });
-    await listGithubIssues('/repo', query);
+    await listGithubIssues('/repo', { ...OPEN, query, page });
     return h.rest.mock.calls.at(-1)!;
   };
 
@@ -72,7 +80,7 @@ describe('listGithubIssues', () => {
       '/repo',
       'GET',
       'search/issues',
-      { q: 'repo:o/r is:issue is:open sort:created-desc', per_page: '20' },
+      { q: 'repo:o/r is:issue is:open sort:created-desc', per_page: '25', page: '1' },
     ]);
   });
 
@@ -84,9 +92,44 @@ describe('listGithubIssues', () => {
     },
   );
 
+  it.each<[Partial<IssueFilter>, string]>([
+    [{ state: 'closed' }, 'is:issue is:closed'],
+    [{ state: 'all' }, 'is:issue'],
+    [{ assignee: 'me' }, 'is:issue is:open assignee:@me'],
+    [{ assignee: 'none' }, 'is:issue is:open no:assignee'],
+    [{ assignee: { name: 'ana' }, author: 'me' }, 'is:issue is:open assignee:ana author:@me'],
+    [{ author: { name: 'bo' } }, 'is:issue is:open author:bo'],
+    [
+      { labels: ['good first issue', 'a "b"'] },
+      'is:issue is:open label:"good first issue" label:"a \\"b\\""',
+    ],
+  ])('asks for what the filter %j lets through', async (over, qualifiers) => {
+    h.rest.mockResolvedValue({ total_count: 0, items: [] });
+    const filter = { ...DEFAULT_ISSUE_FILTER, ...over };
+    await listGithubIssues('/repo', { ...OPEN, filter });
+    expect(h.rest.mock.calls[0]![3].q).toBe(`repo:o/r ${qualifiers} sort:created-desc`);
+  });
+
+  it('gives the page asked for, and how many there are on all of them', async () => {
+    h.rest.mockResolvedValue({ total_count: 54, items: [restIssue()] });
+    const page = await listGithubIssues('/repo', { ...OPEN, page: 3 });
+    expect(h.rest.mock.calls[0]![3]).toMatchObject({ per_page: '25', page: '3' });
+    expect(page).toMatchObject({ issues: [{ id: 7 }], total: 54, capped: false });
+  });
+
+  it("counts no more than GitHub's search gives, saying there are more", async () => {
+    const counted = async (total_count: number) => {
+      h.rest.mockResolvedValue({ total_count, items: [] });
+      const { total, capped } = await listGithubIssues('/repo', OPEN);
+      return { total, capped };
+    };
+    expect(await counted(1000)).toEqual({ total: 1000, capped: false });
+    expect(await counted(1001)).toEqual({ total: 1000, capped: true });
+  });
+
   it("refuses when gh can't say which repository the folder is of, asking nothing", async () => {
     h.repoUrl.mockResolvedValueOnce(null);
-    await expect(listGithubIssues('/repo', '')).rejects.toMatchObject({ code: 'REMOTE' });
+    await expect(listGithubIssues('/repo', OPEN)).rejects.toMatchObject({ code: 'REMOTE' });
     expect(h.rest).not.toHaveBeenCalled();
   });
 
@@ -96,7 +139,7 @@ describe('listGithubIssues', () => {
       stderr: 'error connecting to api.github.com\n',
     });
     h.repoUrl.mockRejectedValueOnce(offline);
-    await expect(listGithubIssues('/repo', '')).rejects.toBe(offline);
+    await expect(listGithubIssues('/repo', OPEN)).rejects.toBe(offline);
   });
 
   it('gives an issue with its label colours, date and people, each with their page', async () => {
@@ -153,14 +196,32 @@ describe('listGithubIssues', () => {
       code: 1,
       stdout: JSON.stringify({ data, errors: [{ type: 'NOT_FOUND', path: ['repository', 'i8'] }] }),
     });
-    h.rest.mockResolvedValue({ items: [restIssue(), restIssue({ number: 8 })] });
-    const issues = await listGithubIssues('/repo', '');
+    h.rest.mockResolvedValue({
+      total_count: 2,
+      items: [restIssue(), restIssue({ number: 8 })],
+    });
+    const { issues } = await listGithubIssues('/repo', OPEN);
     expect(issues.map((i) => i.pullRequests?.map((p) => p.number) ?? null)).toEqual([[9], null]);
   });
 
   it("still lists the issues when their PRs can't be read, saying so", async () => {
     linked = new Error("Field 'closedByPullRequestsReferences' doesn't exist on type 'Issue'");
     expect(await listing()).toMatchObject({ id: 7, pullRequests: null });
+  });
+});
+
+describe('readGithubIssueFilterOptions', () => {
+  it('reads every page of the labels, with their colours, and of the people', async () => {
+    const labels = Array.from({ length: 101 }, (_, i) => ({ name: `l${i}`, color: 'D73A4A' }));
+    h.rest.mockImplementation(async (_cwd, _method, path, fields) => {
+      if (path.endsWith('/assignees')) return [user('ana')];
+      const from = (Number(fields.page) - 1) * 100;
+      return labels.slice(from, from + 100);
+    });
+    const options = await readGithubIssueFilterOptions('/repo');
+    expect(options.labels).toHaveLength(101);
+    expect(options.labels[100]).toEqual({ name: 'l100', color: '#d73a4a' });
+    expect(options).toMatchObject({ people: ['ana'], kinds: [] });
   });
 });
 

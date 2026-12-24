@@ -17,5 +17,6 @@ export { TaskModal } from './TaskModal';
 export { TaskSettingsHost } from './TaskSettingsHost';
 export { DeleteTaskHost } from './DeleteTaskHost';
 export { FavoriteStar } from './FavoriteStar';
+export { SidebarTabRows } from './SidebarTabRows';
 export { SidebarToggle } from './SidebarToggle';
 export { OrchestratorSettings } from './OrchestratorSettings';

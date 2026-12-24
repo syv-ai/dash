@@ -23,7 +23,7 @@ describe('scratchpadScope', () => {
 
   it("names the job, and says a main-checkout task's checkout outlives it", () => {
     const main = scratchpadScope({ name: 'main', useWorktree: false }, jobDir, home);
-    expect(main.text).toBe('Goes with the session · job d8048393');
+    expect(main.text).toBe('Kept with the task · job d8048393');
     expect(main.tooltip).toContain('~/.claude/jobs/d8048393/tmp');
     expect(main.tooltip).toContain('(the main checkout stays)');
     const wt = scratchpadScope({ name: 'fix', useWorktree: true }, jobDir, home);

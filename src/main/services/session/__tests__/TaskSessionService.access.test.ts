@@ -1,5 +1,8 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import type { Task } from '@shared/types';
 import { PtyRegistry } from '../PtyRegistry';
 import { TaskSessionService } from '../TaskSessionService';
@@ -26,12 +29,14 @@ vi.mock('../SupervisorService', () => ({
 }));
 
 const tasks = new Map<string, Task>();
+/** The folder of the project every task here is in, if it has one. */
+const project = vi.hoisted(() => ({ path: null as string | null }));
 /** The settings generation recorded for each task's job. */
 const generations = vi.hoisted(() => new Map<string, number>());
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getTaskRemoteControl: () => null,
-    getProject: () => undefined,
+    getProject: () => (project.path ? { path: project.path } : undefined),
     getTask: (id: string) => tasks.get(id),
     readTaskEnv: () => ({ env: {}, unreadable: [] }),
     isTaskShelved: () => false,
@@ -58,9 +63,11 @@ vi.mock('@main/services/claude/claudeCli', () => ({
   isClaudeVersionAtLeast: () => true,
   requireSupportedClaude: async () => {},
 }));
+/** Settings → Claude's environment variables. */
+const sessionEnv = vi.hoisted(() => ({ vars: {} as Record<string, string> }));
 vi.mock('@main/services/claude/claudeEnv', () => ({
   buildClaudeEnv: () => ({}),
-  buildSessionEnv: () => ({}),
+  buildSessionEnv: () => sessionEnv.vars,
   getDefaultEffort: () => null,
   setClaudeEnvVars: () => {},
   setSyncShellEnv: () => {},
@@ -122,6 +129,7 @@ const noListChanges = () => {};
 beforeEach(() => {
   tasks.clear();
   settingsWrites.length = 0;
+  sessionEnv.vars = {};
   vi.clearAllMocks();
   seed();
 });
@@ -208,6 +216,42 @@ describe('the hooks on its Bash commands', () => {
     expect(await startHooks('win32', true)).toEqual(['export PATH']);
     settingsWrites.length = 0;
     expect(await startHooks('win32', false)).toEqual([]);
+  });
+});
+
+describe("the project's compact window", () => {
+  afterEach(async () => {
+    if (project.path) await removeDir(project.path);
+    project.path = null;
+  });
+
+  it("is read into the task's settings at each start, and left out while unset", async () => {
+    project.path = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-compact-'));
+    fs.mkdirSync(path.join(project.path, '.dash'));
+    const own = path.join(project.path, '.dash', 'config.local.json');
+    const service = load();
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).not.toHaveProperty('autoCompactWindow');
+    fs.writeFileSync(own, JSON.stringify({ session: { autoCompactWindow: 600_000 } }));
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).toMatchObject({ autoCompactWindow: 600_000 });
+  });
+
+  it("wins over Dash's own CLAUDE_CODE_AUTO_COMPACT_WINDOW, which holds while it is unset", async () => {
+    const variable = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
+    sessionEnv.vars = { [variable]: '500000', MY_VAR: 'x' };
+    project.path = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-compact-'));
+    fs.mkdirSync(path.join(project.path, '.dash'));
+    const own = path.join(project.path, '.dash', 'config.local.json');
+    const service = load();
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).toMatchObject({ env: { [variable]: '500000' } });
+    fs.writeFileSync(own, JSON.stringify({ session: { autoCompactWindow: 600_000 } }));
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).toMatchObject({
+      autoCompactWindow: 600_000,
+      env: { [variable]: '', MY_VAR: 'x' },
+    });
   });
 });
 

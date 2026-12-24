@@ -16,6 +16,7 @@ import type {
 import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { withTabChoice, type HideableTab, type TabChoice } from '@shared/sidebarTabs';
 import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
   confirm,
@@ -168,6 +169,9 @@ export interface ProjectsActions {
   setFavorite: (taskItem: Task, favorite: boolean) => Promise<void>;
   /** Protect the task from agents archiving or deleting it; resolves with the saved task. */
   setProtected: (taskItem: Task, value: boolean) => Promise<Task | null>;
+  /** Show or hide one of the task's sidebar tabs (undefined: as the wider levels
+   *  say); shown at once, put back (with a toast) if main refuses. */
+  setSidebarTab: (taskItem: Task, tab: HideableTab, choice: TabChoice | undefined) => Promise<void>;
 }
 
 /** A task let go of its terminals: put to sleep (its agent and shells), or
@@ -273,6 +277,21 @@ async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Pr
     toast.failure(failure, e);
     return null;
   }
+}
+
+/** Show a change on the held task ahead of main's own list. */
+function showTaskPatch(
+  { id, projectId }: Task,
+  patch: Partial<Pick<Task, 'favorite' | 'sidebarTabs'>>,
+) {
+  useProjects.setState((s) => {
+    const patched = (t: Task) => (t.id === id ? { ...t, ...patch } : t);
+    if (s.orchestrator?.task.id === id) {
+      return { orchestrator: { ...s.orchestrator, task: patched(s.orchestrator.task) } };
+    }
+    const list = s.tasksByProject[projectId];
+    return list ? { tasksByProject: { ...s.tasksByProject, [projectId]: list.map(patched) } } : {};
+  });
 }
 
 /** UI cleanup for a task main deleted; its snapshot goes so a new task in its cwd starts fresh. */
@@ -642,17 +661,24 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     updateTask(taskItem, { launchOptions: patch }, 'Failed to save the task settings'),
   setProtected: (taskItem, value) =>
     updateTask(taskItem, { protected: value }, 'Failed to change the protection'),
+  setSidebarTab: async (taskItem, tab, choice) => {
+    // From the store's task, not the caller's: a pick made before this one may
+    // not have reached what the caller rendered, and main takes the tabs whole.
+    const held = () => (selectTaskById(get(), taskItem.id) ?? taskItem).sidebarTabs;
+    const before = held()[tab];
+    const sidebarTabs = withTabChoice(held(), tab, choice);
+    showTaskPatch(taskItem, { sidebarTabs });
+    const saved = await updateTask(
+      taskItem,
+      { sidebarTabs },
+      'Failed to change the sidebar’s tabs',
+    );
+    if (!saved) showTaskPatch(taskItem, { sidebarTabs: withTabChoice(held(), tab, before) });
+  },
   setFavorite: async (taskItem, favorite) => {
-    const show = (value: boolean) =>
-      set((s) => {
-        const list = s.tasksByProject[taskItem.projectId];
-        if (!list) return {};
-        const next = list.map((t) => (t.id === taskItem.id ? { ...t, favorite: value } : t));
-        return { tasksByProject: { ...s.tasksByProject, [taskItem.projectId]: next } };
-      });
-    show(favorite);
+    showTaskPatch(taskItem, { favorite });
     const saved = await updateTask(taskItem, { favorite }, 'Failed to change the favourite');
-    if (!saved) show(!favorite);
+    if (!saved) showTaskPatch(taskItem, { favorite: !favorite });
   },
 }));
 

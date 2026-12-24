@@ -99,6 +99,7 @@ const ROWS: ReportKeyRows = {
       favorite: true,
       protected: true,
       dashAccess: true,
+      sidebarTabs: true,
       launchOptions: true,
     }),
   },

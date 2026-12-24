@@ -73,6 +73,24 @@ describe('runMigrations: favourite tasks', () => {
   });
 });
 
+describe('runMigrations: sidebar tabs', () => {
+  it('adds sidebar_tabs to an install from before it, null for its tasks, and keeps a choice on the next start', () => {
+    runMigrations({ hasGit: () => false }, db);
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 'old', 'b', '/w')`,
+    ).run();
+    db.exec(`ALTER TABLE tasks DROP COLUMN sidebar_tabs`);
+    const row = () => db.prepare(`SELECT name, sidebar_tabs FROM tasks WHERE id = 't1'`).get();
+
+    runMigrations({ hasGit: () => false }, db);
+    expect(row()).toEqual({ name: 'old', sidebar_tabs: null });
+    db.prepare(`UPDATE tasks SET sidebar_tabs = '{"prs":"hide"}'`).run();
+    runMigrations({ hasGit: () => false }, db);
+    expect(row()).toEqual({ name: 'old', sidebar_tabs: '{"prs":"hide"}' });
+  });
+});
+
 describe('runMigrations: PR review draft columns on diff comments', () => {
   type Col = { name: string; type: string; notnull: number; dflt_value: string | null };
   const column = (name: string) =>

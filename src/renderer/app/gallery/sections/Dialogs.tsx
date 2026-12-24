@@ -61,6 +61,7 @@ const DELETE_TASK: Task = {
   parentTaskId: null,
   favorite: false,
   protected: false,
+  sidebarTabs: {},
   sortOrder: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-29T00:00:00Z',

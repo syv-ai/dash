@@ -12,7 +12,11 @@ const listing = vi.hoisted(() => ({ unreachable: 'gh-signed-out' as ConnectionNe
 // Server rendering has no external-store snapshot: the listing as the test sets it.
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),
-  useResource: () => ({ status: 'ready', data: { unreachable: listing.unreachable } }),
+  // The filter row, folded, asks for nothing (a null key).
+  useResource: (_resource: unknown, key: unknown) =>
+    key === null
+      ? { status: 'idle', data: undefined }
+      : { status: 'ready', data: { unreachable: listing.unreachable } },
   useSearch: () => ({ busy: false, data: undefined, error: undefined, placeholder: false }),
 }));
 vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));

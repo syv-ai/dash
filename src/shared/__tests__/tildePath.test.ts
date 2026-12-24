@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tildePath } from '../displayPath';
+import { tildePath } from '../paths';
 
 describe('tildePath', () => {
   it('shows the home folder as ~', () => {

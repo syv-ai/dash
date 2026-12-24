@@ -449,6 +449,7 @@ describe('IPC channel set', () => {
           "git:remoteBranchExists",
           "github:checkAvailable",
           "github:searchIssues",
+          "issue:filterOptions",
           "issue:get",
           "issue:link",
           "issue:list",

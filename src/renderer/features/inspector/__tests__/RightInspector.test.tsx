@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
-import type { FileChange } from '@shared/git';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { FileChange, GitStatus } from '@shared/git';
 import type { Task } from '@shared/types';
 import { gitStatus } from '@renderer/features/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useListFold } from '@renderer/features/editor';
+import { commands } from '@renderer/state/keyboard';
+import { ClipboardWriteProvider } from '@renderer/ui/blocks';
+import { inspectorCommands } from '../commands';
 import { LIST_DEFAULTS } from '../inspectorWidths';
 import { RightInspector } from '../RightInspector';
+import { taskSidebar } from '../taskSidebar';
 
 const TASK: Task = {
   id: 't1',
@@ -37,6 +41,7 @@ const TASK: Task = {
   parentTaskId: null,
   favorite: false,
   protected: false,
+  sidebarTabs: {},
   sortOrder: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-20T10:00:00.000Z',
@@ -45,6 +50,7 @@ const TASK: Task = {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  taskSidebar.open(TASK.id);
   window.electronAPI = makeElectronApiMock({
     'drawerTabs:ensureShell': () => Promise.resolve({ success: true, data: null }),
   }) as unknown as typeof window.electronAPI;
@@ -59,27 +65,29 @@ afterEach(() => {
 });
 
 /** The task sidebar expanded, its list column's share planned at 22%. */
-function renderPlanned() {
+function renderPlanned(task = TASK, { railed = false } = {}) {
   const onPlannedListOver = vi.fn();
   render(
-    <RightInspector
-      task={TASK}
-      diff={{ cwd: TASK.path, filePath: '' }}
-      expanded
-      motion={null}
-      plannedListPct={22}
-      onPlannedListOver={onPlannedListOver}
-      terminalTheme={{}}
-      isDark
-      onViewDiff={() => {}}
-      onOpenEditor={() => {}}
-      onNarrow={() => {}}
-      onCloseDiff={() => {}}
-      shellDrawerRef={createRef()}
-      onTaskSettings={() => {}}
-      railed={false}
-      onShow={() => {}}
-    />,
+    <ClipboardWriteProvider value={() => {}}>
+      <RightInspector
+        task={task}
+        diff={{ cwd: TASK.path, filePath: '' }}
+        expanded
+        motion={null}
+        plannedListPct={22}
+        onPlannedListOver={onPlannedListOver}
+        terminalTheme={{}}
+        isDark
+        onViewDiff={() => {}}
+        onOpenEditor={() => {}}
+        onNarrow={() => {}}
+        onCloseDiff={() => {}}
+        shellDrawerRef={createRef()}
+        onTaskSettings={() => {}}
+        railed={railed}
+        onShow={() => {}}
+      />
+    </ClipboardWriteProvider>,
   );
   return { onPlannedListOver };
 }
@@ -117,6 +125,72 @@ it('counts a partly staged file once on the Files tab', () => {
   });
   renderPlanned();
   expect(screen.getByRole('tab', { name: /^Files/ }).textContent).toMatch(/\D2$/);
+});
+
+it('has no tab, and no command, for a view the task hides', async () => {
+  onTestFinished(commands.register(inspectorCommands));
+  renderPlanned({ ...TASK, sidebarTabs: { agent: 'hide' } });
+  await frame();
+  expect(screen.queryByRole('tab', { name: 'Agent' })).toBeNull();
+  expect(commands.run('view.agent', null)).toBe(false);
+  expect(commands.run('view.files', null)).toBe(true);
+});
+
+describe('a link to History, its tab hidden', () => {
+  const HIDDEN = { ...TASK, sidebarTabs: { history: 'hide' as const } };
+  const COMMIT = {
+    hash: 'abc1234def',
+    shortHash: 'abc1234',
+    subject: 'Keep the header on one line',
+    body: '',
+    additions: 1,
+    deletions: 0,
+    authorName: 'Me',
+    authorDate: 1_795_000_000,
+  };
+  const historyTab = () => screen.queryByRole('tab', { name: /^History/ });
+  const ok = (data: unknown) => () => Promise.resolve({ success: true, data });
+
+  beforeEach(() => {
+    Object.assign(window.electronAPI, {
+      getHomeDir: () => '/Users/me',
+      'editor:listCommits': ok([COMMIT]),
+      'git:getUpstreamCommits': ok({ unpushed: [COMMIT.hash], upstreamHead: null }),
+    });
+    gitStatus.set(TASK.path, {
+      branch: TASK.branch,
+      headSha: COMMIT.hash,
+      hasUpstream: true,
+      upstream: { remote: 'origin', branch: TASK.branch },
+      ahead: 1,
+      behind: 0,
+      files: [],
+    } satisfies GitStatus);
+  });
+
+  it.each([
+    ["Details' last commit", { name: COMMIT.subject }],
+    ["Details' ahead count", { name: /1\s*ahead/ }],
+  ])('%s shows it, its tab with it', async (_link, link) => {
+    taskSidebar.showDetails();
+    renderPlanned(HIDDEN);
+    await frame();
+    expect(historyTab()).toBeNull();
+    fireEvent.click(screen.getByRole('button', link));
+    await frame();
+    expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it("the rail's ahead and behind show it, its tab with it", async () => {
+    renderPlanned(HIDDEN, { railed: true });
+    await frame();
+    expect(historyTab()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /show History$/ }));
+    await frame();
+    expect(screen.queryByRole('tab', { name: /^History/, selected: true, hidden: true })).not.toBe(
+      null,
+    );
+  });
 });
 
 it("gives the list column its mode's default width on a double click of the divider", async () => {

@@ -55,26 +55,62 @@ describe('appended system prompt', () => {
   });
 });
 
-describe('local-only defaults', () => {
-  it('round-trips extra arguments and drops a blank line', () => {
-    expect(localToValues({ extraArgs: '--chrome', addDirs: ['/a'] })).toEqual({
+describe('local-only settings', () => {
+  const own = { extraArgs: '', addDirs: [], autoCompactWindow: '', sidebarTabs: {} };
+
+  it('round-trips them and drops blank ones', () => {
+    const config = {
+      taskDefaults: { extraArgs: '--chrome', addDirs: ['/a'] },
+      session: { autoCompactWindow: 600_000 },
+      sidebarTabs: { prs: 'hide' as const },
+    };
+    const { sidebarTabs } = config;
+    const values = {
       extraArgs: '--chrome',
       addDirs: ['/a'],
-    });
-    expect(localToValues(undefined)).toEqual({ extraArgs: '', addDirs: [] });
-    expect(valuesToLocal({ extraArgs: ' --chrome ', addDirs: [' /a', ''] })).toEqual({
-      extraArgs: '--chrome',
-      addDirs: ['/a'],
-    });
-    expect(valuesToLocal({ extraArgs: '  ', addDirs: [''] })).toEqual({
-      extraArgs: undefined,
-      addDirs: undefined,
+      autoCompactWindow: '600000',
+      sidebarTabs,
+    };
+    expect(localToValues(config)).toEqual(values);
+    expect(localToValues({})).toEqual(own);
+    expect(
+      valuesToLocal(
+        {
+          extraArgs: ' --chrome ',
+          addDirs: [' /a', ''],
+          autoCompactWindow: ' 600k ',
+          sidebarTabs,
+        },
+        own,
+      ),
+    ).toEqual(config);
+    expect(
+      valuesToLocal({ ...own, extraArgs: '  ', addDirs: [''], autoCompactWindow: ' ' }, values),
+    ).toEqual({
+      taskDefaults: { extraArgs: undefined, addDirs: undefined },
+      session: { autoCompactWindow: undefined },
+      sidebarTabs: {},
     });
   });
 
-  it("can't be saved with flags or folders a task couldn't launch with", () => {
-    expect(localValuesOk({ extraArgs: '--chrome', addDirs: ['/a', ''] })).toBe(true);
-    expect(localValuesOk({ extraArgs: '--settings x', addDirs: [] })).toBe(false);
-    expect(localValuesOk({ extraArgs: '', addDirs: ['~/a'] })).toBe(false);
+  it('keeps the compact window with no system prompt, out of the shared file', () => {
+    const shared = configToValues(null, 'p');
+    expect(valuesToConfig(shared).session).toBeUndefined();
+    expect(valuesToLocal({ ...own, autoCompactWindow: '1M' }, own)).toEqual({
+      session: { autoCompactWindow: 1_000_000 },
+    });
+  });
+
+  it("can't be saved with flags, folders or a window a session couldn't take", () => {
+    const ok = (over: Partial<typeof own> | { addDirs: string[] }) =>
+      localValuesOk({ ...own, ...over });
+    expect(ok({ extraArgs: '--chrome', addDirs: ['/a', ''], autoCompactWindow: '1.1M' })).toBe(
+      true,
+    );
+    expect(ok({ extraArgs: '--settings x' })).toBe(false);
+    expect(ok({ addDirs: ['~/a'] })).toBe(false);
+    for (const window of ['99999', '200', 'auto', '-500k', '200000.5']) {
+      expect(ok({ autoCompactWindow: window })).toBe(false);
+    }
   });
 });

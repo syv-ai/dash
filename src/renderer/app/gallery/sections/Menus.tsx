@@ -16,6 +16,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
@@ -31,6 +33,7 @@ export function Menus({ pinned }: { pinned: boolean }) {
   // controlled and not is one React warns about.
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [popoverOpen, setPopoverOpen] = React.useState(false);
+  const [page, setPage] = React.useState('9');
   return (
     <Section title="DropdownMenu · Popover · ContextMenu · Command">
       <DropdownMenu open={pinned || menuOpen} onOpenChange={setMenuOpen} modal={false}>
@@ -73,6 +76,22 @@ export function Menus({ pinned }: { pinned: boolean }) {
             <p className="p-3 text-sm text-ink-2">A popover holds a small form or details.</p>
           </PopoverContent>
         </Popover>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="secondary">
+              Page {page} of 12
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuRadioGroup value={page} onValueChange={setPage}>
+              {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((n) => (
+                <DropdownMenuRadioItem key={n} value={n}>
+                  Page {n}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </Line>
       <div className="h-8" />
       <ContextMenu>

@@ -2,6 +2,7 @@ import { cpuBudgetService } from './CpuBudgetService';
 import { taskSessionService } from './TaskSessionService';
 import { sessionRollover } from './SessionRollover';
 import { supervisorService } from './SupervisorService';
+import { removeKeptScratch } from './keptScratch';
 import { removeShellHistory } from './ptyShellConfig';
 import { forgetInbox } from './taskInbox';
 import { removeTaskSettings } from './taskSettings';
@@ -35,13 +36,14 @@ export type { TaskMessageRecord } from './taskInbox';
 export { TerminalMirror } from './TerminalMirror';
 export { terminalSnapshotService } from './TerminalSnapshotService';
 
-/** Drop what session holds for a deleted task: its inbox, unsent first prompt, shell history and settings file. */
+/** Drop what session holds for a deleted task: its inbox, unsent first prompt, shell history, settings file and kept scratch files. */
 export function forgetSessionTask(taskId: string): void {
   const steps: readonly [string, (taskId: string) => void][] = [
     ['inbox', forgetInbox],
     ['initial prompt', (id) => taskSessionService.discardInitialPrompt(id)],
     ['shell history', removeShellHistory],
     ['settings file', removeTaskSettings],
+    ['kept scratch files', removeKeptScratch],
   ];
   // One failing step must not keep the others from running.
   for (const [what, forget] of steps) {

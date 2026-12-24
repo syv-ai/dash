@@ -11,7 +11,8 @@ import {
   viewOnExit,
   editorViewOnPick,
 } from '../sidebarState';
-import { SIDEBAR_VIEWS, viewOf, type TabView } from '../sidebarViews';
+import { SIDEBAR_VIEWS, viewOf, type TabView, type ViewsAvailable } from '../sidebarViews';
+import { HIDEABLE_TABS } from '@shared/sidebarTabs';
 
 describe('pickView', () => {
   const pick = (
@@ -223,7 +224,8 @@ describe('sidebarViewOnMode', () => {
 });
 
 describe('normalViews', () => {
-  const views = (git: boolean, issues: boolean, prs: boolean) => normalViews({ git, issues, prs });
+  const views = (git: boolean, issues: boolean, prs: boolean) =>
+    normalViews({ has: { git, issues, prs }, hidden: [], visiting: null });
 
   it('lists Issues on a forge that has them and PRs while the branch has any, in that order', () => {
     expect(views(true, false, false)).toEqual(['files', 'history', 'agent']);
@@ -236,32 +238,52 @@ describe('normalViews', () => {
     expect(views(false, false, false)).toEqual(['files', 'agent']);
     expect(views(false, true, true)).toEqual(['files', 'agent']);
   });
+
+  it('leaves out what the person hides, but for a hidden view shown for this visit', () => {
+    const has = { git: true, issues: false, prs: true };
+    const hidden = ['history', 'issues', 'prs'] as const;
+    expect(normalViews({ has, hidden, visiting: null })).toEqual(['files', 'agent']);
+    expect(normalViews({ has, hidden, visiting: 'history' })).toEqual([
+      'files',
+      'history',
+      'agent',
+    ]);
+    // A visit gives no view the task has nothing for.
+    expect(normalViews({ has, hidden, visiting: 'issues' })).toEqual(['files', 'agent']);
+  });
+
+  it('can hide every view but Files', () => {
+    const has = { git: true, issues: true, prs: true };
+    expect(normalViews({ has, hidden: HIDEABLE_TABS, visiting: null })).toEqual(['files']);
+  });
 });
 
 describe('sidebarViewAvailable', () => {
+  const available = (view: TabView | 'details', has: ViewsAvailable) =>
+    sidebarViewAvailable(view, { has, hidden: [], visiting: null });
   const git = { git: true, issues: true, prs: true };
   it('leaves PRs for Files once the tab goes, and keeps any other view', () => {
-    expect(sidebarViewAvailable('prs', { ...git, prs: false })).toBe('files');
-    expect(sidebarViewAvailable('prs', git)).toBe('prs');
-    expect(sidebarViewAvailable('history', { ...git, prs: false })).toBe('history');
-    expect(sidebarViewAvailable('details', { ...git, prs: false })).toBe('details');
+    expect(available('prs', { ...git, prs: false })).toBe('files');
+    expect(available('prs', git)).toBe('prs');
+    expect(available('history', { ...git, prs: false })).toBe('history');
+    expect(available('details', { ...git, prs: false })).toBe('details');
   });
 
   it('leaves Issues for Files once the remote is on no forge that has them', () => {
-    expect(sidebarViewAvailable('issues', { ...git, issues: false })).toBe('files');
-    expect(sidebarViewAvailable('issues', { ...git, prs: false })).toBe('issues');
+    expect(available('issues', { ...git, issues: false })).toBe('files');
+    expect(available('issues', { ...git, prs: false })).toBe('issues');
   });
 
   it("leaves git's views for Files once the folder has no git", () => {
     const plain = { git: false, issues: true, prs: true };
-    expect(sidebarViewAvailable('history', plain)).toBe('files');
-    expect(sidebarViewAvailable('issues', plain)).toBe('files');
-    expect(sidebarViewAvailable('prs', plain)).toBe('files');
-    expect(sidebarViewAvailable('agent', plain)).toBe('agent');
-    expect(sidebarViewAvailable('overview', plain)).toBe('overview');
-    expect(sidebarViewAvailable('threads', plain)).toBe('threads');
-    expect(sidebarViewAvailable('files', plain)).toBe('files');
-    expect(sidebarViewAvailable('details', plain)).toBe('details');
+    expect(available('history', plain)).toBe('files');
+    expect(available('issues', plain)).toBe('files');
+    expect(available('prs', plain)).toBe('files');
+    expect(available('agent', plain)).toBe('agent');
+    expect(available('overview', plain)).toBe('overview');
+    expect(available('threads', plain)).toBe('threads');
+    expect(available('files', plain)).toBe('files');
+    expect(available('details', plain)).toBe('details');
   });
 });
 

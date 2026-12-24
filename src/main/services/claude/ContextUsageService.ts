@@ -1,6 +1,6 @@
 import { broadcast } from '@main/utils/broadcast';
 import type { RateLimits } from '@shared/rateLimits';
-import type { ContextUsage, StatusLineData, SessionCost } from '@shared/statusLine';
+import type { ContextUsage, RequestTokens, StatusLineData, SessionCost } from '@shared/statusLine';
 
 const EMIT_DEBOUNCE_MS = 500;
 
@@ -41,6 +41,29 @@ function compactWindowOf(input: number, percentage: number, total: number): numb
   return Number(((input / percentage) * 100).toPrecision(2));
 }
 
+/** `current_usage` broken out; none unless all four are named, or when all are
+ *  0 (just after a compact, which the docs say to read as empty). */
+function lastRequestOf(usage: unknown): RequestTokens | undefined {
+  if (!usage || typeof usage !== 'object') return undefined;
+  const {
+    input_tokens: input,
+    cache_creation_input_tokens: cacheWrite,
+    cache_read_input_tokens: cacheRead,
+    output_tokens: output,
+  } = usage as Record<string, unknown>;
+  if (
+    typeof input !== 'number' ||
+    typeof cacheWrite !== 'number' ||
+    typeof cacheRead !== 'number' ||
+    typeof output !== 'number'
+  ) {
+    return undefined;
+  }
+  return input + cacheWrite + cacheRead + output > 0
+    ? { input, cacheWrite, cacheRead, output }
+    : undefined;
+}
+
 /**
  * The context a status line reports; none without a window size or any token
  * count, as a percentage of an unknown window is unknown, not 0%.
@@ -58,8 +81,9 @@ function contextUsageOf(
   if (typeof cw.current_usage === 'number') {
     used = cw.current_usage;
   } else if (cw.current_usage && typeof cw.current_usage === 'object') {
-    used = Object.values(cw.current_usage as Record<string, unknown>).reduce<number>(
-      (sum, v) => sum + (typeof v === 'number' ? v : 0),
+    // Without the output: Claude Code's percentage counts the input alone, cached or not.
+    used = Object.entries(cw.current_usage as Record<string, unknown>).reduce<number>(
+      (sum, [name, v]) => sum + (typeof v === 'number' && name !== 'output_tokens' ? v : 0),
       0,
     );
   } else if (input !== undefined) {
@@ -78,7 +102,14 @@ function contextUsageOf(
     reported !== undefined && input !== undefined
       ? compactWindowOf(input, reported, total)
       : undefined;
-  return { used, total, percentage, ...(compactWindow ? { compactWindow } : {}) };
+  const lastRequest = lastRequestOf(cw.current_usage);
+  return {
+    used,
+    total,
+    percentage,
+    ...(compactWindow ? { compactWindow } : {}),
+    ...(lastRequest ? { lastRequest } : {}),
+  };
 }
 
 /** Each task's context-window usage and session stats, from its statusLine (/hook/context). */

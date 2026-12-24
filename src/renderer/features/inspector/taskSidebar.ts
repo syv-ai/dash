@@ -20,6 +20,9 @@ interface TaskSidebarState {
   view: SidebarView;
   /** The tab view leaving Details returns to. */
   lastTab: TabView;
+  /** The view an ask or a link opened for this visit, tab hidden or not: until
+   *  another view shows. Null when none is. */
+  visiting: TabView | null;
   /** Agent's pane: the session's scratchpad or the project's memory. */
   agentPane: AgentPane;
   /** Each view's search query: kept as the view changes, cleared with the task. */
@@ -43,6 +46,7 @@ export const useTaskSidebar = create<TaskSidebarState>(() => ({
   taskId: null,
   view: 'files',
   lastTab: 'files',
+  visiting: null,
   agentPane: 'scratchpad',
   search: NO_SEARCH,
   include: '',
@@ -54,7 +58,15 @@ export const taskSidebar = {
   /** The task's sidebar starts over: on its first view, Agent on the scratchpad, no search. */
   open(taskId: string | null): void {
     const view = taskId ? initialView(taskId) : 'files';
-    set({ taskId, view, lastTab: view, agentPane: 'scratchpad', search: NO_SEARCH, include: '' });
+    set({
+      taskId,
+      view,
+      lastTab: view,
+      visiting: null,
+      agentPane: 'scratchpad',
+      search: NO_SEARCH,
+      include: '',
+    });
   },
 
   /** The view shown now, whoever has rendered it or not. */
@@ -64,8 +76,20 @@ export const taskSidebar = {
 
   /** Show a view, where Details returns to as well. */
   show(next: TabView): void {
-    const { view, lastTab } = useTaskSidebar.getState();
-    if (view !== next || lastTab !== next) set({ view: next, lastTab: next });
+    const { view, lastTab, visiting } = useTaskSidebar.getState();
+    if (view === next && lastTab === next) return;
+    set({ view: next, lastTab: next, visiting: visiting === next ? next : null });
+  },
+
+  /** `show` for what isn't a pick of its tab (a link to a commit, an ask for the
+   *  task's memory): a hidden tab shows for this visit, the setting unchanged. */
+  visit(next: TabView): void {
+    set({ view: next, lastTab: next, visiting: next });
+  },
+
+  /** The tab shown needs no visit: hiding it from here on takes it away. */
+  endVisit(): void {
+    set({ visiting: null });
   },
 
   /** Show the task's details; leaving them returns to the view before. */

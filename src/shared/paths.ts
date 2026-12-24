@@ -97,3 +97,11 @@ export function dirname(path: string): string {
   const cut = Math.max(t.lastIndexOf('/'), isWindowsPath(t) ? t.lastIndexOf('\\') : -1);
   return cut < root ? t.slice(0, root) : t.slice(0, cut);
 }
+
+/** `path` with the home folder shown as `~` (as a shell prints it). */
+export function tildePath(path: string, home: string): string {
+  // A root home would make every path `~/…`.
+  const rel = home && !isRootPath(home) ? pathIn(home, path) : null;
+  if (rel === null) return path;
+  return rel ? `~/${rel}` : '~';
+}

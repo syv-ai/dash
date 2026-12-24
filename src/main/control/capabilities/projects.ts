@@ -2,15 +2,21 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import type { Project } from '@shared/types';
-import type { WorkspaceSessionConfig, WorkspaceTaskDefaults } from '@shared/workspaceConfig';
+import {
+  MIN_AUTO_COMPACT_WINDOW,
+  parseAutoCompactWindow,
+  type WorkspaceSessionConfig,
+  type WorkspaceTaskDefaults,
+} from '@shared/workspaceConfig';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import { normalizeAddDirs } from '@shared/addDirs';
 
-/** projects.configure's changes; undefined keys stay as they are, '' / [] clear. */
+/** projects.configure's changes; undefined keys stay as they are, '' / [] / null clear. */
 export interface ProjectConfigPatch {
   appendSystemPrompt?: string;
   extraArgs?: string;
   addDirs?: string[];
+  autoCompactWindow?: number | null;
 }
 import type { GitDetection } from '@main/services/git';
 import { ControlError, defineCapability, type Registry } from '../registry';
@@ -24,10 +30,10 @@ export interface ProjectCapabilityDeps {
   taskDefaults(projectPath: string): WorkspaceTaskDefaults | undefined;
   /** The ref a new-branch task starts from when the caller names none (`projectDefaultBranch`). */
   defaultBaseRef(projectPath: string): Promise<string | null>;
-  /** The project's session config (`.dash/config.json` session), if any. */
+  /** The project's session config (`.dash` session, shared + local overlay), if any. */
   sessionConfig(projectPath: string): WorkspaceSessionConfig | undefined;
   /** Change what is given, as Project settings does: the appended system
-   *  prompt in config.json, the personal defaults in config.local.json. */
+   *  prompt in config.json, the personal rest in config.local.json. */
   configure(projectPath: string, patch: ProjectConfigPatch): Promise<void>;
   /** A folder's git, as the New Project wizard detects it. */
   detectGit(folderPath: string): Promise<GitDetection>;
@@ -41,13 +47,15 @@ export interface ProjectCapabilityDeps {
 /** A project as `projects list` and `projects add` give it. */
 async function projectEntry(p: Project, deps: ProjectCapabilityDeps) {
   const defaults = deps.taskDefaults(p.path);
+  const session = deps.sessionConfig(p.path);
   return {
     id: p.id,
     name: p.name,
     path: p.path,
     defaultBaseRef: p.isGitRepo ? await deps.defaultBaseRef(p.path) : null,
     dashAccessDefault: defaults?.dashAccess ?? false,
-    appendSystemPrompt: deps.sessionConfig(p.path)?.appendSystemPrompt ?? null,
+    appendSystemPrompt: session?.appendSystemPrompt ?? null,
+    autoCompactWindow: session?.autoCompactWindow ?? null,
     extraArgsDefault: defaults?.extraArgs ?? null,
     addDirsDefault: defaults?.addDirs ?? [],
   };
@@ -136,7 +144,7 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
     defineCapability({
       name: 'projects.configure',
       summary:
-        "Change a project's session settings, as Project settings does: the text appended to every task's system prompt (.dash/config.json, shared), and your own defaults for new tasks' folders and extra arguments (.dash/config.local.json, kept out of git). Only what is given changes; '' clears. Returns the project as projects list gives it. Running sessions take a new appended prompt when they restart, and a resumed conversation only after it compacts.",
+        "Change a project's session settings, as Project settings does: the text appended to every task's system prompt (.dash/config.json, shared), and your own compact window and defaults for new tasks' folders and extra arguments (.dash/config.local.json, kept out of git). Only what is given changes; '' clears. Returns the project as projects list gives it. Running sessions take a new appended prompt or compact window when they restart, and a resumed conversation a new prompt only after it compacts.",
       input: z.object({
         projectId: z.string().describe('From `dashctl projects list`'),
         appendSystemPrompt: z
@@ -153,6 +161,12 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
           .string()
           .optional()
           .describe("New tasks' default extra claude flags, one shell-quoted line; '' for none"),
+        autoCompactWindow: z
+          .union([z.string(), z.number()])
+          .optional()
+          .describe(
+            "Tokens at which every task's session compacts (200000, 500k, 1M), over your Claude Code settings; '' leaves it to those",
+          ),
       }),
       callers: ['orchestrator'],
       readOnly: false,
@@ -167,10 +181,20 @@ export function registerProjectCapabilities(registry: Registry, deps: ProjectCap
         }
         if (input.addDir !== undefined) patch.addDirs = normalizeAddDirs(input.addDir);
         if (input.extraArgs !== undefined) patch.extraArgs = input.extraArgs;
+        if (input.autoCompactWindow !== undefined) {
+          const typed = parseAutoCompactWindow(String(input.autoCompactWindow));
+          if (!typed.ok) {
+            throw new ControlError(
+              400,
+              `autoCompactWindow is a token count of ${MIN_AUTO_COMPACT_WINDOW} or more, like 200000, 500k or 1M`,
+            );
+          }
+          patch.autoCompactWindow = typed.window ?? null;
+        }
         if (Object.keys(patch).length === 0) {
           throw new ControlError(
             400,
-            'nothing to change: give --append-system-prompt, --add-dir or --extra-args',
+            'nothing to change: give --append-system-prompt, --auto-compact-window, --add-dir or --extra-args',
           );
         }
         const problem = launchOptionsProblem({

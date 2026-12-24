@@ -4,7 +4,7 @@
  * session's xterm side). They hold every await, so the races between them are
  * here, and run in Node with fakes for the port and the host.
  */
-import type { ChannelPort } from '@renderer/platform';
+import { unwrap, type ChannelPort } from '@renderer/platform';
 import type { TerminalSnapshot } from '@shared/pty';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
@@ -301,11 +301,7 @@ async function restartPty(
     life.setStarted(token, true);
     host.connectPtyListeners();
   } else {
-    if (!host.foreign) {
-      await port.invoke('pty:restartSession', host.id);
-    } else {
-      await port.invoke('pty:kill', host.id);
-    }
+    const ended = await port.invoke(host.foreign ? 'pty:kill' : 'pty:restartSession', host.id);
     if (!token.current) return;
     life.setStarted(token, false);
     host.resetTerminal();
@@ -317,6 +313,8 @@ async function restartPty(
     if (!token.current) return void port.invoke('pty:kill', host.id);
     if (result.cancelled) cancelledStart(life, host);
     else life.setStarted(token, true);
+    // Refused: the pane is back on the session it had, and the caller says why.
+    unwrap(ended);
   }
 }
 

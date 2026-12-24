@@ -1,3 +1,4 @@
+import type { TabChoices } from './sidebarTabs';
 import type { PermissionMode } from './types';
 
 /*
@@ -28,13 +29,56 @@ export type LocalTaskDefaults = Pick<
   (typeof LOCAL_ONLY_TASK_DEFAULTS)[number]
 >;
 
-/** How every task's session in the project launches, read at each dispatch. */
+/** How every task's session in the project launches, read at each start. */
 export interface WorkspaceSessionConfig {
   /** Passed as `--append-system-prompt`. Claude Code records a conversation's
    *  prompt on its first request, so a change reaches a resumed session only
    *  after it compacts (cli-reference, "System prompt flags in resumed
    *  conversations"). */
   appendSystemPrompt?: string;
+  /** Tokens at which Claude Code compacts a session; unset leaves it to the
+   *  person's own Claude Code settings. Read from `config.local.json` only:
+   *  how early to compact is each person's cost, not the team's. */
+  autoCompactWindow?: number;
+}
+
+/** session keys only `config.local.json` may set. */
+export const LOCAL_ONLY_SESSION = ['autoCompactWindow'] as const;
+type LocalSessionConfig = Pick<WorkspaceSessionConfig, (typeof LOCAL_ONLY_SESSION)[number]>;
+
+/** The smallest window Claude Code takes; it ignores a smaller one. It caps a
+ *  large one at the model's own window, so there is no upper bound here. */
+export const MIN_AUTO_COMPACT_WINDOW = 100_000;
+
+export function isAutoCompactWindow(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= MIN_AUTO_COMPACT_WINDOW;
+}
+
+/**
+ * A typed window (`200000`, `500k`, `1M`): empty text is no window of one's
+ * own. A bare number is tokens, as in the settings file; `/autocompact` reads
+ * 200 as 200k. Not ok for anything Claude Code would ignore.
+ */
+export function parseAutoCompactWindow(
+  text: string,
+): { ok: true; window: number | undefined } | { ok: false } {
+  const typed = text.trim();
+  if (!typed) return { ok: true, window: undefined };
+  const match = /^(\d+(?:\.\d+)?)\s*([km]?)$/i.exec(typed);
+  if (!match) return { ok: false };
+  const unit = { '': 1, k: 1_000, m: 1_000_000 }[match[2]!.toLowerCase()]!;
+  // Rounded for the float's own error (1.1M); a fraction of a token isn't one.
+  const window = unit === 1 ? Number(match[1]) : Math.round(Number(match[1]) * unit);
+  return isAutoCompactWindow(window) ? { ok: true, window } : { ok: false };
+}
+
+/** What only `.dash/config.local.json` may set, as Project settings' personal
+ *  section edits it. */
+export interface LocalWorkspaceConfig {
+  taskDefaults?: LocalTaskDefaults;
+  session?: LocalSessionConfig;
+  /** The task sidebar's tabs shown or hidden in this project's tasks. */
+  sidebarTabs?: TabChoices;
 }
 
 export interface WorkspaceConfig {

@@ -445,12 +445,12 @@ describe('startTaskSession', () => {
       sup.launchOf.mockResolvedValueOnce({ settingsFile: null, permissionMode: null });
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 'sess-newest', pid: 7 });
       sup.remove.mockImplementationOnce(async () => {
-        expect(sessions).toEqual([['t1', { jobId: null, sessionId: 'sess-newest' }]]);
+        expect(sessions.at(-1)).toEqual(['t1', { jobId: 'job-old', sessionId: 'sess-newest' }]);
       });
       sup.dispatch.mockRejectedValueOnce(new Error('spawn failed'));
       await expect(service.start('t1')).rejects.toThrow(/spawn failed/);
       expect(sup.remove).toHaveBeenCalledTimes(1);
-      expect(sessions).toEqual([['t1', { jobId: null, sessionId: 'sess-newest' }]]);
+      expect(sessions.at(-1)).toEqual(['t1', { jobId: null, sessionId: 'sess-newest' }]);
     });
 
     it("is kept when it starts on this task's file, or its state file can't say", async () => {
