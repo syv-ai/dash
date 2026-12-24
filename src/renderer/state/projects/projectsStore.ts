@@ -721,6 +721,10 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
 export const selectLiveTasks = (s: TaskListState, projectId: string | null | undefined): Task[] =>
   (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
 
+/** The project's tasks have loaded: till then an empty list doesn't mean it has none. */
+export const selectTasksLoaded = (s: TaskListState, projectId: string): boolean =>
+  projectId in s.tasksByProject;
+
 /** A project's archived tasks; a fresh array: read it with useShallow. */
 export const selectArchivedTasks = (
   s: TaskListState,

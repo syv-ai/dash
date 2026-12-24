@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Files:** the Files badge counts a partly staged file once, not twice.
+- **Projects:** "No tasks yet" shows only once the tasks have loaded, not for a moment at launch.
