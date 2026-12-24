@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Token totals:** a task's total no longer drops or stalls when Claude Code cleans up old transcripts. Nothing to do.
+- **Process list:** Secrets in a command line's headers, URLs, JSON, key blocks and password arguments are masked too. Nothing to do.
