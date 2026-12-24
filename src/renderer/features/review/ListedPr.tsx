@@ -165,17 +165,20 @@ export function PrCard({
           </div>
         </div>
         <div className="pb-1">
-          <CollapsibleContent lazy>
-            <div className="type-body mx-4 border-t border-line py-2.5">
-              {description === null ? (
-                <span className="type-caption">Loading…</span>
-              ) : description.trim() ? (
-                <Markdown text={description} />
-              ) : (
-                <span className="type-caption">No description.</span>
-              )}
-            </div>
-          </CollapsibleContent>
+          {/* Only a row of the PRs view unfolds; each fold lays out as it mounts. */}
+          {row && (
+            <CollapsibleContent lazy>
+              <div className="type-body mx-4 border-t border-line py-2.5">
+                {description === null ? (
+                  <span className="type-caption">Loading…</span>
+                ) : description.trim() ? (
+                  <Markdown text={description} />
+                ) : (
+                  <span className="type-caption">No description.</span>
+                )}
+              </div>
+            </CollapsibleContent>
+          )}
         </div>
       </Card>
     </Collapsible>
