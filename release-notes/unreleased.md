@@ -12,13 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Issues:** Cards show label and state colours, linked PRs, who opened them and when, and unfold smoothly.
-- **Issues:** The list pages through all open issues or work items, no longer only the newest 20.
-- **Issues:** Filter the list by state, assignee, author, label or type; each project keeps its filters.
-- **Issues:** An Azure DevOps search by title finds open work items only, unless the state filter says otherwise.
-- **Tasks:** A restart keeps the files in the session's scratchpad, a fresh conversation's too. Nothing to do.
-- **Usage:** The session context's tooltip says how much of it is read from cache, written to it, or neither.
-- **Usage:** That tooltip's Tokens, and `context.used` in `dashctl`, no longer count the last output. Nothing to do.
-- **Project settings:** set your own auto-compact window for a project's tasks, under Just for you.
-- **Task sidebar:** hide the tabs you don't use: in Settings → Appearance, Project settings or a task's Details.
