@@ -13,7 +13,7 @@ const EXTENSIONS =
 const FILE_PATH_RE = new RegExp(
   `(?:^|(?<![\\w.@/\\\\-]))` + // boundary: not preceded by a path character
     `(` +
-    `(?:\\.{0,2}/)?` + // optional ./ or ../ or / prefix
+    `(?:(?:~|\\.{0,2})/)?` + // optional ~/ or ./ or ../ or / prefix
     `[\\w.@-]+(?:/[\\w.@-]+)+` + // at least one dir separator (avoids matching lone filenames)
     `\\.(?:${EXTENSIONS})(?![\\w.])` + // require known extension (word boundary prevents .ts matching .tsx)
     `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col

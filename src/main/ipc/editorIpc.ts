@@ -13,6 +13,7 @@ import {
 import {
   blameFile,
   listDirectory,
+  locateFile,
   readAgainstBase,
   readCommitFile,
   readPreviewImages,
@@ -54,6 +55,7 @@ export function registerEditorIpc(): void {
     'editor:searchCommits': (_event, args) =>
       searchCommits(args.cwd, args.query, { range: args.range, changes: args.changes }),
     'editor:listDir': (_event, args) => listDirectory(args.cwd, args.dirPath),
+    'editor:locateFile': (_event, args) => locateFile(args.filePath, args.from),
     'editor:readAgainstBase': (_event, args) => readAgainstBase(args.cwd, args.filePath, args.base),
   });
 }

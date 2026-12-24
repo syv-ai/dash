@@ -55,6 +55,10 @@ describe('FilePathLinkProvider', () => {
     expect(open).toHaveBeenCalledWith('src/a.ts', 3, 4);
   });
 
+  it('links a path from the home folder whole', async () => {
+    expect((await linksOn('see ~/notes/a.md')).links).toEqual([['~/notes/a.md', cells(1, 5, 16)]]);
+  });
+
   it('covers the cells its text is in after wide characters', async () => {
     expect((await linksOn('中中中 src/a.ts')).links).toEqual([['src/a.ts', cells(1, 8, 15)]]);
   });

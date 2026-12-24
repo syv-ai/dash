@@ -12,7 +12,7 @@ export function isAbsolutePath(path: string): boolean {
 }
 
 /** A Windows path: from a drive letter or a `\\server` share. */
-export function isWindowsPath(path: string): boolean {
+function isWindowsPath(path: string): boolean {
   return /^(?:[A-Za-z]:|\\\\)/.test(path);
 }
 
@@ -39,11 +39,6 @@ function rootLength(path: string): number {
   }
   if (/^[A-Za-z]:[\\/]/.test(path)) return 3;
   return path.startsWith('/') ? 1 : 0;
-}
-
-/** `path`'s root as written (`/`, `C:\`, `\\server\share`); '' for a relative path. */
-export function pathRoot(path: string): string {
-  return path.slice(0, rootLength(path));
 }
 
 /** `path` without its trailing separators; a root keeps its own. */

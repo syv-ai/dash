@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { LinkOutcome } from '@shared/links';
+import type { LocatedFile } from '@shared/editor';
 import type { Task } from '@shared/types';
 import type { IpcResponse } from '@shared/ipcResponse';
 import '..';
@@ -34,6 +35,13 @@ function linkBridge() {
       ok({ status: 'opened' }),
     ),
     'links:confirm': vi.fn((_args: { ticket: string }) => ok({ status: 'opened' })),
+    // Main finds each file where the link says it is.
+    'editor:locateFile': vi.fn(({ filePath, from }: { filePath: string; from: string[] }) =>
+      Promise.resolve<IpcResponse<LocatedFile>>({
+        success: true,
+        data: { found: 'file', path: `${from[0]}/${filePath}` },
+      }),
+    ),
     'app:openInEditor': vi.fn((_args: unknown) =>
       Promise.resolve<IpcResponse<void>>({ success: true }),
     ),
@@ -259,7 +267,7 @@ describe('openLink', () => {
       await platform.openLink('file:///wt/t1/src/a.ts#L3');
       expect(api['app:openInEditor']).toHaveBeenCalledWith({
         cwd: '/wt/t1',
-        filePath: 'src/a.ts',
+        filePath: '/wt/t1/src/a.ts',
         line: 3,
         col: undefined,
       });

@@ -7,6 +7,7 @@ import type {
   EditorReadCommitResult,
   EditorReadWorkingResult,
   EditorWriteResult,
+  LocatedFile,
   PreviewImage,
   RepoListing,
 } from '../../editor';
@@ -68,6 +69,11 @@ export const editorContract = {
   ),
   /** One directory's entries, for a folder the tree lists lazily. */
   'editor:listDir': invoke([z.object({ cwd, dirPath: z.string() })], returns<DirEntry[]>()),
+  /** The file a link's path names, in the first of the `from` folders that has it (`locateFile.ts`). */
+  'editor:locateFile': invoke(
+    [z.object({ filePath, from: z.array(z.string()).min(1) })],
+    returns<LocatedFile>(),
+  ),
   /** The images a rendered preview names, each `paths` entry resolved from the
    *  document's folder (repo-relative, or absolute in a task's outside
    *  folder), as `data:` URIs or refusals, in order (`previewImages.ts`). */

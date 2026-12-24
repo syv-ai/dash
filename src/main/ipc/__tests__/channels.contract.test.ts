@@ -417,6 +417,7 @@ describe('IPC channel set', () => {
           "editor:listDir",
           "editor:listFilesInCommit",
           "editor:listRepoFiles",
+          "editor:locateFile",
           "editor:readAgainstBase",
           "editor:readCommit",
           "editor:readImages",
