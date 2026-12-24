@@ -212,8 +212,8 @@ describe('getCheckedOutBranches', () => {
     git(repo, 'worktree', 'add', '-q', '-b', 'side', wt);
     try {
       const out = await getCheckedOutBranches(repo);
-      expect(path.normalize(out.get('main')!)).toBe(fs.realpathSync(repo));
-      expect(path.normalize(out.get('side')!)).toBe(fs.realpathSync(wt));
+      expect(out.get('main')).toBe(fs.realpathSync(repo));
+      expect(out.get('side')).toBe(fs.realpathSync(wt));
     } finally {
       git(repo, 'worktree', 'remove', '--force', wt);
     }

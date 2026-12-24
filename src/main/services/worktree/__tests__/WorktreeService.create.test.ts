@@ -126,4 +126,69 @@ describe('WorktreeService.removeWorktree', () => {
     expect(fs.existsSync(folder)).toBe(false);
     expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('mine\n');
   });
+
+  /** The branches of `repo`, and the names of the task folders git has registered for it. */
+  const left = (repo: string) => ({
+    branches: git(repo, 'branch', '--format=%(refname:short)').split('\n'),
+    worktrees: git(repo, 'worktree', 'list', '--porcelain')
+      .split('\n')
+      .filter((l) => l.startsWith('worktree ') && l.includes('/worktrees/'))
+      .map((l) => path.posix.basename(l)),
+  });
+
+  const addTask = (repo: string, name: string, ...args: string[]) => {
+    const folder = path.join(repo, '.claude', 'worktrees', name);
+    git(repo, 'worktree', 'add', '-q', ...args, folder);
+    return folder;
+  };
+
+  it("removes a task's folder, its branch and git's entry for it", async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one with a detached HEAD the same way', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    git(folder, 'checkout', '-q', '--detach');
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one of a project reached through a link, its folder already gone or not', async () => {
+    const repo = cloneWithBranches();
+    const link = path.join(path.dirname(repo), 'link');
+    fs.symlinkSync(repo, link, 'junction');
+    const there = addTask(link, 'there', '-b', 'there');
+    const gone = addTask(link, 'gone', '-b', 'gone');
+    await removeDir(gone);
+
+    // The gone one first: the other's removal prunes its entry.
+    await worktreeService.removeWorktree(link, gone, 'gone');
+    await worktreeService.removeWorktree(link, there, 'there');
+
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it("takes a folder git doesn't list for no worktree, though its path begins another's", async () => {
+    const repo = cloneWithBranches();
+    addTask(repo, 'task-12', '-b', 'task-12');
+    const stray = path.join(repo, '.claude', 'worktrees', 'task-1');
+    fs.mkdirSync(stray);
+
+    await worktreeService.removeWorktree(repo, stray, 'feat/local');
+
+    expect(fs.existsSync(stray)).toBe(false);
+    expect(left(repo)).toEqual({
+      branches: ['feat/local', 'main', 'task-12'],
+      worktrees: ['task-12'],
+    });
+  });
 });

@@ -25,6 +25,7 @@ import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { errorResponse, IpcError } from '@main/utils/errors';
+import { samePath } from '@main/utils/samePath';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
@@ -135,17 +136,6 @@ function supportsDenyInsteadOfPrompting(): boolean {
   if (isClaudeVersionAtLeast(2, 1, 319)) return true;
   console.warn('[taskSessions] deny instead of prompting needs Claude Code 2.1.319 or later');
   return false;
-}
-
-function samePath(a: string, b: string): boolean {
-  if (a === b) return true;
-  try {
-    const [ra, rb] = [fs.realpathSync.native(a), fs.realpathSync.native(b)];
-    // NTFS is case-insensitive, and its real path keeps whatever case was asked for.
-    return process.platform === 'win32' ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
-  } catch {
-    return false;
-  }
 }
 
 /** What a task's settings file is built from: its row, and its env once decrypted. */

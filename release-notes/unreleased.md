@@ -12,3 +12,6 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Tasks:** On Windows, deleting a task also deletes its branch and git's worktree entry.
+- **Tasks:** On Windows, a task's folder counts as trusted once you have trusted its project in Claude Code.

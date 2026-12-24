@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
+import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
 import { linkGithubBranch } from '@main/services/forge';
@@ -12,6 +13,7 @@ import {
   GIT_LOCAL_TIMEOUT_MS,
   GIT_PUSH_TIMEOUT_MS,
   gitStderr,
+  listWorktrees,
   remoteFailure,
   runGit,
   WORKTREES_EXCLUDE_ENTRY,
@@ -157,28 +159,16 @@ class WorktreeService {
     const deleteRemoteBranch = options?.deleteRemoteBranch ?? true;
 
     // Safety: never remove the project directory itself
-    const normalizedProject = path.resolve(projectPath);
-    const normalizedWorktree = path.resolve(worktreePath);
-    if (normalizedWorktree === normalizedProject) {
+    if (samePath(worktreePath, projectPath)) {
       throw new Error('Cannot remove project directory as worktree');
     }
 
     if (deleteWorktreeDir) {
-      try {
-        const stdout = await runGit(
-          projectPath,
-          ['worktree', 'list', '--porcelain'],
-          GIT_LOCAL_TIMEOUT_MS,
-        );
-        if (!stdout.includes(normalizedWorktree)) {
-          // Not a registered worktree, just do filesystem cleanup
-          if (fs.existsSync(normalizedWorktree)) {
-            await removeFolder(normalizedWorktree);
-          }
-          return;
-        }
-      } catch {
-        // If list fails, continue with removal anyway
+      // A list that fails says nothing: go on as for a registered one.
+      const registered = await listWorktrees(projectPath).catch(() => null);
+      if (registered && !registered.some((w) => samePath(w.path, worktreePath))) {
+        await removeFolder(worktreePath);
+        return;
       }
 
       try {

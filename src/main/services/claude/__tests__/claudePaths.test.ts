@@ -1,6 +1,5 @@
 import { execFileSync } from 'child_process';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { brokenOnWindows } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -160,35 +159,45 @@ describe('isWorkspaceTrusted', () => {
     await removeDir(dir);
   });
 
-  it.skipIf(
-    brokenOnWindows(
-      'a worktree looks its repo up as git spells it (C:/x), a folder as Windows does',
-    ),
-  )(
-    "counts a linked worktree as trusted when its repo is (Claude Code records the repo's root)",
-    async () => {
-      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-')));
-      const repo = path.join(dir, 'repo');
-      const wt = path.join(repo, '.claude', 'worktrees', 'task-1');
-      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
-      fs.mkdirSync(repo);
-      git('init', '-q', '-b', 'main');
-      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a');
-      git('worktree', 'add', '-q', '-b', 'task-1', wt);
-      process.env.CLAUDE_CONFIG_DIR = dir;
-      const trust = (projects: Record<string, unknown>) =>
-        fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ projects }));
+  it("counts a linked worktree as trusted when its repo is (Claude Code records the repo's root)", async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-')));
+    const repo = path.join(dir, 'repo');
+    const wt = path.join(repo, '.claude', 'worktrees', 'task-1');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    fs.mkdirSync(repo);
+    git('init', '-q', '-b', 'main');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a');
+    git('worktree', 'add', '-q', '-b', 'task-1', wt);
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    const trust = (projects: Record<string, unknown>) =>
+      fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ projects }));
 
-      trust({});
-      expect(await isWorkspaceTrusted(wt)).toBe(false);
-      trust({ [repo]: { hasTrustDialogAccepted: true } });
-      expect(await isWorkspaceTrusted(wt)).toBe(true);
-      // Only the repo itself counts, not any folder above it.
-      trust({ [dir]: { hasTrustDialogAccepted: true } });
-      expect(await isWorkspaceTrusted(wt)).toBe(false);
-      await removeDir(dir);
-    },
-  );
+    trust({});
+    expect(await isWorkspaceTrusted(wt)).toBe(false);
+    trust({ [repo]: { hasTrustDialogAccepted: true } });
+    expect(await isWorkspaceTrusted(wt)).toBe(true);
+    // Only the repo itself counts, not any folder above it.
+    trust({ [dir]: { hasTrustDialogAccepted: true } });
+    expect(await isWorkspaceTrusted(wt)).toBe(false);
+    await removeDir(dir);
+  });
+
+  it('finds a Windows folder under the spelling it was recorded in, whichever that is', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    const trust = (folder: string) =>
+      fs.writeFileSync(
+        path.join(dir, '.claude.json'),
+        JSON.stringify({ projects: { [folder]: { hasTrustDialogAccepted: true } } }),
+      );
+    for (const recorded of ['C:\\work\\app', 'C:/work/app', 'c:/Work/App']) {
+      trust(recorded);
+      expect(await isWorkspaceTrusted('C:\\work\\app'), recorded).toBe(true);
+      expect(await isWorkspaceTrusted('C:\\work\\app\\sub'), recorded).toBe(false);
+      expect(await isWorkspaceTrusted('C:\\work\\app2'), recorded).toBe(false);
+    }
+    await removeDir(dir);
+  });
 
   it('is false, and reports nothing, when the state file is missing or unreadable', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-trust-'));

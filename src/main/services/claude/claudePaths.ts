@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
+import { pathIn } from '@shared/paths';
 import { withinGitRepo } from '@main/services/git';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -77,7 +78,7 @@ export function claudeStateFile(): string {
   return path.join(process.env.CLAUDE_CONFIG_DIR || os.homedir(), '.claude.json');
 }
 
-/** The main checkout of the repo `dir` is in (a linked worktree's too), else null. */
+/** The main checkout of the repo `dir` is in (a linked worktree's too) in the platform's own spelling, else null. */
 export async function mainRepoRoot(dir: string): Promise<string | null> {
   if (!withinGitRepo(dir)) return null;
   try {
@@ -86,7 +87,8 @@ export async function mainRepoRoot(dir: string): Promise<string | null> {
       ['rev-parse', '--path-format=absolute', '--git-common-dir'],
       { cwd: dir, timeout: 5000 },
     );
-    const common = stdout.trim();
+    // Git prints `C:/x` on Windows.
+    const common = path.normalize(stdout.trim());
     return path.basename(common) === '.git' ? path.dirname(common) : null;
   } catch {
     return null;
@@ -97,7 +99,8 @@ export async function mainRepoRoot(dir: string): Promise<string | null> {
  * Whether the user accepted Claude Code's workspace trust prompt for `root`.
  * Read-only. For a linked worktree Claude Code records the acceptance on the
  * repo's main checkout, which then covers its worktrees; folders above the
- * repo don't count. A field of another shape is reported as drift; only a
+ * repo don't count. Which separator it writes on Windows is unknown, so a
+ * record counts in either. A field of another shape is reported as drift; only a
  * `true` flag trusts a folder.
  */
 export async function isWorkspaceTrusted(root: string): Promise<boolean> {
@@ -110,6 +113,9 @@ export async function isWorkspaceTrusted(root: string): Promise<boolean> {
   reportFindings('claude-state', checkClaudeState(state), claudeVersionFor());
   const projects = (state as { projects?: Record<string, { hasTrustDialogAccepted?: unknown }> })
     ?.projects;
-  const trusted = (dir: string | null) => !!dir && projects?.[dir]?.hasTrustDialogAccepted === true;
+  const accepted = Object.entries(projects ?? {}).flatMap(([dir, project]) =>
+    project?.hasTrustDialogAccepted === true ? [dir] : [],
+  );
+  const trusted = (dir: string | null) => !!dir && accepted.some((a) => pathIn(a, dir) === '');
   return trusted(root) || trusted(await mainRepoRoot(root));
 }
