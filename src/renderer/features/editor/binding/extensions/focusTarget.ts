@@ -29,10 +29,33 @@ function offer(holder: string, handle: EditorHandle): Teardown {
   };
 }
 
+/** The rendered preview over the widget, while one is: it takes the keyboard, as typing would edit unseen. */
+export interface PreviewCover {
+  readonly current: HTMLElement | null;
+  /** The last one had the keyboard as it went. */
+  readonly wentFocused: boolean;
+}
+
+/** A pane's `PreviewCover`, and the ref that keeps it. */
+export function createPreviewCover() {
+  const cover = {
+    current: null as HTMLElement | null,
+    wentFocused: false,
+    ref: (el: HTMLElement | null) => {
+      cover.current = el;
+      // React runs this while the element is still on the page; after, focus is on <body> whoever had it.
+      return () => {
+        cover.wentFocused = !!el?.contains(document.activeElement);
+        cover.current = null;
+      };
+    },
+  };
+  return cover;
+}
+
 export interface FocusTargetContext {
   holder: string;
-  /** The rendered preview over the widget, while one is: it takes the keyboard, as typing would edit unseen. */
-  cover: { readonly current: HTMLElement | null };
+  cover: PreviewCover;
 }
 
 /**
@@ -43,6 +66,7 @@ export function focusTargetExtension(): EditorExtension<FocusTargetContext> {
   return {
     attach({ modified, original, diff }, first) {
       let ctx = first;
+      let covered = first.cover.current !== null;
       const handle: EditorHandle = {
         focus: () => (ctx.cover.current ?? modified).focus(),
         showsWidget: () => showsWidget(modified) || showsWidget(original),
@@ -52,10 +76,16 @@ export function focusTargetExtension(): EditorExtension<FocusTargetContext> {
         update(next) {
           const { holder } = ctx;
           ctx = next;
-          // Covered with the keyboard in it (a tab step onto a rendered file). The other way needs
-          // nothing: a preview going with focus in it hands focus on (`focus.lost`), back to this pane.
-          const { current: cover } = next.cover;
-          if (cover && diff.getContainerDomNode().contains(document.activeElement)) cover.focus();
+          const { current: cover, wentFocused } = next.cover;
+          if (cover) {
+            // Covered with the keyboard in it (a tab step onto a rendered file).
+            if (diff.getContainerDomNode().contains(document.activeElement)) cover.focus();
+          } else if (covered && wentFocused && document.activeElement === document.body) {
+            // The preview went with the keyboard in it. Taken here, in the same commit: a task
+            // later (`focus.lost`), a chord pressed meanwhile would find no pane to answer it.
+            modified.focus();
+          }
+          covered = cover !== null;
           if (next.holder === holder) return;
           withdraw();
           withdraw = offer(next.holder, handle);

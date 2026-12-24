@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
@@ -13,6 +13,7 @@ import { useEditorSave } from './editor/useEditorSave';
 import { absolutePath, isOutsideWorktree, useTreeVersion } from '@renderer/features/files';
 import { BlameCard } from './blame/BlameCard';
 import { createPaneBinding, type PaneBinding } from './binding/paneBinding';
+import { createPreviewCover } from './binding/extensions/focusTarget';
 import { useSignal } from './binding/signal';
 import { useEditorBinding } from './binding/useEditorBinding';
 import { diffOptions } from './editor/diffOptions';
@@ -124,7 +125,7 @@ export function EditorPane({
     tab,
     onRendered: (on) => onRendered(group, filePath, on),
   });
-  const cover = useRef<HTMLDivElement>(null);
+  const [cover] = useState(createPreviewCover);
 
   // Shown again: read it again. Shown, it follows the file as it changes on
   // disk (the folder watch the file tree uses).
@@ -358,7 +359,7 @@ export function EditorPane({
             toggling back to the source preserves scroll, cursor, and comment state). */}
           {kind && previewing && (
             <div
-              ref={cover}
+              ref={cover.ref}
               role="group"
               aria-label="Rendered preview"
               tabIndex={-1}
