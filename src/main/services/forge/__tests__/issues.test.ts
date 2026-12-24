@@ -36,7 +36,6 @@ vi.mock('../githubCli', async (actual) => ({
 }));
 vi.mock('../adoApi', async (actual) => ({
   ...(await actual<typeof import('../adoApi')>()),
-  searchAdoWorkItems: m.searchAdoWorkItems,
   getAdoWorkItem: m.getAdoWorkItem,
 }));
 vi.mock('../githubIssues', () => ({
@@ -45,6 +44,7 @@ vi.mock('../githubIssues', () => ({
 }));
 vi.mock('../adoWorkItems', () => ({
   listAdoWorkItems: m.listAdoWorkItems,
+  searchAdoWorkItems: m.searchAdoWorkItems,
   getAdoWorkItemDetail: m.getAdoWorkItemDetail,
 }));
 

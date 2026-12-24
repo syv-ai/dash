@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Tabs:** a tab picked from a menu, or while a menu or dialog is open, keeps its selected mark. Nothing to do.
+- **Tasks:** On a custom Azure DevOps process, New task lists the same open work items as the Issues tab. Nothing to do.
