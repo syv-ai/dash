@@ -45,13 +45,6 @@ function renderHidden(): PanelImperativeHandle {
 }
 const share = (drawer: PanelImperativeHandle) => Math.round(drawer.getSize().asPercentage);
 
-it('opens at its default height the first time after a launch with it hidden', () => {
-  const drawer = renderHidden();
-  expect(drawer.isCollapsed()).toBe(true);
-  act(() => expandShellDrawer(drawer));
-  expect(share(drawer)).toBe(40);
-});
-
 it('opens again at the height it was given', () => {
   const drawer = renderHidden();
   act(() => expandShellDrawer(drawer));

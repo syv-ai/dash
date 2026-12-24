@@ -378,12 +378,20 @@ async function landProjects(token: Token): Promise<void> {
   }
 }
 
-/** Fetch a project's tasks and apply them, unless a later loadTasks call for it began meanwhile. */
+/** Fetch a project's tasks and apply them, or say why they didn't load, unless a
+ *  later loadTasks call for it began meanwhile. */
 async function landTasks(projectId: string, token: Token): Promise<void> {
-  const resp = await ipc().invoke('task:list', projectId);
+  let rows: StoredTask[];
+  try {
+    rows = await request('task:list', projectId);
+  } catch (e) {
+    if (!token.current) return;
+    const name = selectProjectById(useProjects.getState(), projectId)?.name;
+    toast.failure(name ? `Failed to load ${name}'s tasks` : 'Failed to load tasks', e);
+    return;
+  }
   // A stale list would read a task created since as deleted.
-  if (!token.current || !resp.success) return;
-  const rows = resp.data;
+  if (!token.current) return;
   const state = useProjects.getState();
   // The list holds archived tasks too, so a task that left it was deleted.
   const kept = new Set(rows.map((t) => t.id));
