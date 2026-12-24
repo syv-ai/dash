@@ -30,6 +30,16 @@ const failed = (records: HookRecord[]): Parameters<typeof CommitRunView>[0]['sta
   signal: null,
   hookFixes: [],
 });
+const running = (
+  records: HookRecord[],
+  cancelling = false,
+): Parameters<typeof CommitRunView>[0]['state'] => ({
+  status: 'running',
+  requestId: 'r1',
+  hooks: records,
+  raw: '',
+  cancelling,
+});
 
 afterEach(cleanup);
 
@@ -56,7 +66,13 @@ describe('CommitRunView counts', () => {
     [1, '1 hook so far'],
     [2, '2 hooks so far'],
   ])('reads right for %i run so far', (n, subtitle) => {
-    show({ status: 'running', requestId: 'r1', hooks: hooks(n, { status: 'Passed' }), raw: '' });
+    show(running(hooks(n, { status: 'Passed' })));
     expect(screen.getByText(subtitle)).toBeTruthy();
   });
+});
+
+it('a cancel under way says so and cannot be pressed again', () => {
+  show(running([], true));
+  expect(screen.getByText('Cancelling…')).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(true);
 });

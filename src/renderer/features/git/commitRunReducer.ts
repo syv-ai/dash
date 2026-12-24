@@ -11,6 +11,15 @@ export interface HookRecord {
   diagnostic: string;
 }
 
+interface RunningRun {
+  status: 'running';
+  requestId: string;
+  hooks: HookRecord[];
+  raw: string;
+  /** Cancel was pressed; the run goes on until its hooks have ended. */
+  cancelling: boolean;
+}
+
 interface FailedRun {
   status: 'failed';
   hooks: HookRecord[];
@@ -23,13 +32,13 @@ interface FailedRun {
 
 export type CommitRunState =
   | { status: 'idle' }
-  | { status: 'running'; requestId: string; hooks: HookRecord[]; raw: string }
+  | RunningRun
   | { status: 'cancelled'; hooks: HookRecord[]; raw: string; committed: CommitClose['committed'] }
   | { status: 'success' }
   | FailedRun;
 
 export function initialRunningState(requestId: string): CommitRunState {
-  return { status: 'running', requestId, hooks: [], raw: '' };
+  return { status: 'running', requestId, hooks: [], raw: '', cancelling: false };
 }
 
 export function commitRunReducer(state: CommitRunState, event: CommitStreamEvent): CommitRunState {

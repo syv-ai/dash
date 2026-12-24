@@ -96,7 +96,9 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
     },
     cancel: (cwd) => {
       const state = get().stateOf(cwd);
-      if (state.status === 'running') void ipc().invoke('git:commitCancel', state.requestId);
+      if (state.status !== 'running' || state.cancelling) return;
+      put(cwd, { state: { ...state, cancelling: true } });
+      void ipc().invoke('git:commitCancel', state.requestId);
     },
     dismiss: (cwd) => put(cwd, { state: IDLE }),
     autoFixPaths: (cwd, unstaged) => {

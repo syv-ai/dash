@@ -111,7 +111,15 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
     : isCancelled
       ? 'bg-ink-2/15 text-ink-2'
       : 'bg-select text-ink';
-  const title = state.status === 'failed' ? failedRunTitle(state) : 'Cancelled';
+  const isCancelling = state.status === 'running' && state.cancelling;
+  const title =
+    state.status === 'failed'
+      ? failedRunTitle(state)
+      : isCancelled
+        ? 'Cancelled'
+        : isCancelling
+          ? 'Cancelling…'
+          : 'Running pre-commit';
   const subtitle = isRunning
     ? `${plural(state.hooks.length, 'hook')} so far`
     : state.status === 'cancelled'
@@ -132,11 +140,11 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
         )}
       </span>
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-        <span className="type-heading">{isRunning ? 'Running pre-commit' : title}</span>
+        <span className="type-heading">{title}</span>
         <span className="type-caption">{subtitle}</span>
       </div>
       {isRunning && (
-        <Button variant="secondary" size="sm" onClick={onCancel}>
+        <Button variant="secondary" size="sm" disabled={isCancelling} onClick={onCancel}>
           <X size={14} strokeWidth={1.8} />
           Cancel
         </Button>
