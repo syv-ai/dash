@@ -210,12 +210,13 @@ export class RemoteControlService {
     const [look] = await this.look([job], { earlier: true });
     const { taskId, url, startedAt, seen } = look!;
     if (url === undefined) return;
-    // A job that isn't running keeps the link it had, whatever an earlier process wrote.
+    // A job that isn't running keeps the link it had, whatever an earlier process
+    // wrote, but for the person ending it from another device.
     const event = seen.log?.event ?? null;
-    const stale = startedAt === null && url !== null && event?.kind !== 'connected';
+    const past = startedAt === null && url !== null && event?.kind !== 'disconnected';
     const verdict = judgeRemoteControl({
       ...this.factsOf(look!, url),
-      event: stale ? null : event,
+      event: past ? null : event,
       unexplainedMs: Infinity,
     });
     if (verdict.choice) this.choose(taskId, verdict.choice);

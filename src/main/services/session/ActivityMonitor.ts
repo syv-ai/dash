@@ -934,6 +934,11 @@ class ActivityMonitorImpl {
     return this.activities.get(ptyId)?.mainTurn ?? false;
   }
 
+  /** Whether the session shows a prompt (a permission, a question), which takes the keys typed. */
+  isWaiting(ptyId: string): boolean {
+    return this.activities.get(ptyId)?.state === 'waiting';
+  }
+
   /** When each session last spoke and since when it waits (the control API's task view). */
   getTiming(): Record<string, ActivityTiming> {
     const result: Record<string, ActivityTiming> = {};

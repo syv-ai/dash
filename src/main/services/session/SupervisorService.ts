@@ -359,11 +359,16 @@ class SupervisorServiceImpl extends EventEmitter {
   /**
    * Take what the job's state and transcript say of remote control now, running
    * or not: the person may have turned it on or off since the last listing, or
-   * while Dash was closed, and a start or a restart acts on it.
+   * while Dash was closed, and a start or a restart acts on it. Never throws:
+   * remote control doesn't hold up a session.
    */
   async noteRemoteControl(taskId: string, jobId: string): Promise<void> {
-    const url = remoteControlUrlFrom(await this.jobState(jobId));
-    await remoteControlService.settle({ taskId, jobId, url });
+    try {
+      const url = remoteControlUrlFrom(await this.jobState(jobId));
+      await remoteControlService.settle({ taskId, jobId, url });
+    } catch (err) {
+      console.warn(`[Supervisor] reading remote control of ${taskId} failed:`, err);
+    }
   }
 
   // ── Reconcile loop ────────────────────────────────────────

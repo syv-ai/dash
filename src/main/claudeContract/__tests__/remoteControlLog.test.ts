@@ -48,7 +48,39 @@ describe('readRemoteControlLog', () => {
     });
   });
 
+  it('reads that the person ended it from another device', async () => {
+    const text =
+      'Remote Control disconnected — this session was ended or archived from another device or app (code 4090) — run /remote-control to reconnect';
+    expect(await said(active, line('informational', text))).toEqual({ kind: 'disconnected' });
+  });
+
+  it('takes its word on earlier messages for no loss, and nothing new', async () => {
+    const text =
+      'Remote Control doesn’t show this conversation’s earlier messages on your other devices, because their session there is no longer available.';
+    expect(await said(active, line('informational', text))).toEqual({
+      kind: 'connected',
+      asked: false,
+    });
+    expect(reportFindings).not.toHaveBeenCalled();
+  });
+
+  it('keeps what it had of a file it cannot read', async () => {
+    await said(active);
+    const log = await readRemoteControlLog(file, null);
+    fs.rmSync(file);
+    fs.mkdirSync(file);
+    expect(await readRemoteControlLog(file, log)).toEqual(log);
+  });
+
   it.each([
+    [
+      'Remote Control couldn’t verify the signed-in account',
+      'Remote Control couldn’t verify the signed-in account.',
+    ],
+    [
+      'Remote Control stopped — the app running this session is signed out of Claude. Sign in there, then turn Remote Control back on',
+      'The app running this session is signed out of Claude.',
+    ],
     [
       "Remote Control was turned off by your organization's policy.",
       "Remote Control was turned off by your organization's policy.",

@@ -10,7 +10,7 @@ import { reportFindings } from './driftReporter';
 export type RemoteControlEvent =
   /** `asked`: by `/remote-control`, not by Claude Code itself as the session started. */
   | { kind: 'connected'; asked: boolean }
-  /** The person disconnected it, in the `/remote-control` panel. */
+  /** The person disconnected it: in the `/remote-control` panel, or from another device. */
   | { kind: 'disconnected' }
   /** Claude Code lost it, or couldn't connect; `reason` is its own sentence. */
   | { kind: 'lost'; reason: string };
@@ -28,14 +28,17 @@ export interface RemoteControlLog {
 const MAX_READ_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
 
-const DISCONNECTED = /^Remote Control disconnected\.?$/i;
+const DISCONNECTED =
+  /^Remote Control disconnected(?:\.?$|\b.*\bsession was (?:ended|archived)\b.*\bfrom another device\b)/i;
 const LOST =
-  /^Remote Control (?:disconnected|failed|not started|could(?:n't| not)|was turned off|is (?:disabled|not|unavailable)|isn't)\b/i;
+  /^Remote Control (?:disconnected|failed|stopped|not started|could(?:n['’]t| not)|got an unexpected|was turned off|is (?:disabled|not|unavailable)|isn['’]t)\b/i;
+/** Said of a connection that is up: which of the conversation the other devices see. */
+const ASIDE = /^Remote Control does(?:n['’]t| not) show\b/i;
 
 /**
  * Read on in `file` from `log` (null: from the start, or as far back as one
  * read goes). An event before `since` (epoch ms) belongs to an earlier process
- * of the job and is passed over. A file that isn't there leaves `log` as it was.
+ * of the job and is passed over. A file that can't be read leaves `log` as it was.
  */
 export async function readRemoteControlLog(
   file: string,
@@ -43,16 +46,20 @@ export async function readRemoteControlLog(
   since = 0,
 ): Promise<RemoteControlLog> {
   // Another transcript of the same process (/clear): what was last said still holds.
-  const next: RemoteControlLog =
+  const from: RemoteControlLog =
     log?.file === file
-      ? { ...log }
+      ? log
       : { file, offset: 0, event: log?.event ?? null, asking: log?.asking ?? false };
-  let handle: fs.promises.FileHandle;
   try {
-    handle = await fs.promises.open(file, 'r');
+    return await readOn(from, since);
   } catch {
-    return next;
+    return from;
   }
+}
+
+async function readOn(from: RemoteControlLog, since: number): Promise<RemoteControlLog> {
+  const next = { ...from };
+  const handle = await fs.promises.open(from.file, 'r');
   try {
     const { size } = await handle.stat();
     let at = Math.max(next.offset, size - MAX_READ_BYTES);
@@ -102,9 +109,9 @@ function takeLine(log: RemoteControlLog, line: Buffer, since: number): void {
     else if (DISCONNECTED.test(text)) end(log, { kind: 'disconnected' });
     else if (LOST.test(text)) end(log, { kind: 'lost', reason: reasonOf(text) });
   } else if (entry.subtype === 'informational' && /^Remote Control\b/i.test(text)) {
-    if (LOST.test(text) && !DISCONNECTED.test(text)) {
-      end(log, { kind: 'lost', reason: reasonOf(text) });
-    } else {
+    if (DISCONNECTED.test(text)) end(log, { kind: 'disconnected' });
+    else if (LOST.test(text)) end(log, { kind: 'lost', reason: reasonOf(text) });
+    else if (!ASIDE.test(text)) {
       const version = parseClaudeVersion(String(entry.version))?.join('.') ?? claudeVersionFor();
       reportFindings('remote-control', [{ kind: 'unparseable-output', path: 'content' }], version);
     }
@@ -118,7 +125,7 @@ function end(log: RemoteControlLog, event: RemoteControlEvent): void {
 
 /** The first sentence of why, without "Remote Control disconnected —" before it. */
 function reasonOf(text: string): string {
-  const why = text.replace(/^Remote Control (?:disconnected|failed)\s*[—–:-]+\s*/i, '');
+  const why = text.replace(/^Remote Control (?:disconnected|failed|stopped)\s*[—–:-]+\s*/i, '');
   const sentence = (/^.*?[.!?](?=\s|$)/s.exec(why)?.[0] ?? why.split(/\s[—–]\s/)[0]!).trim();
   const full = /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
   return full.charAt(0).toUpperCase() + full.slice(1);

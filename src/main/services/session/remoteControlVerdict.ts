@@ -11,7 +11,7 @@ export interface RemoteControlFacts {
   choice: TaskRemoteControl | null;
   /** The link the job's state names. */
   url: string | null;
-  /** What this process's transcript last says. */
+  /** What the process that runs now last said in its transcript. */
   event: RemoteControlEvent | null;
   /** Dash saw this process linked. */
   wasLinked: boolean;
@@ -47,13 +47,14 @@ export interface RemoteControlVerdict {
 /**
  * What a running job's link and transcript say. Off is stored only when the
  * person turned it off, or when nothing says why it went: access isn't
- * reopened unasked. Each loss is told once: 'lost' is wanted and told.
+ * reopened unasked. Each loss is told once: 'lost' is wanted and told. Back to
+ * 'on' from either takes this process's own word that it connected.
  */
 export function judgeRemoteControl(facts: RemoteControlFacts): RemoteControlVerdict {
   const { choice, url, event } = facts;
   // A dead link stays in the state: Claude Code keeps it to reconnect to.
   const ended = event?.kind === 'disconnected' || event?.kind === 'lost';
-  if (url && !ended) return linked(facts, url);
+  if (url && !ended) return named(facts, url);
   if (event?.kind === 'disconnected') {
     // A link beside it: turned on again, and the transcript a moment behind.
     const behind = url ? unexplained(facts, null) : null;
@@ -74,12 +75,35 @@ export function judgeRemoteControl(facts: RemoteControlFacts): RemoteControlVerd
   return { link: null, choice: 'lost', news: { kind: 'missed' } };
 }
 
+/**
+ * A link the state names and nothing ended. It can be an earlier process's, dead
+ * by now, so it counts once this one says it connected. One that failed to says
+ * so within its first minute: after that, silence is a link that was up before
+ * Dash read along. Not for a link that was lost already.
+ */
+function named(facts: RemoteControlFacts, url: string): RemoteControlVerdict {
+  const { choice, runningMs } = facts;
+  if (facts.event) return linked(facts, url);
+  if (runningMs >= CONNECT_MS) return choice === 'lost' ? { link: null } : linked(facts, url);
+  return {
+    link: null,
+    ...(choice === null && { choice: firstChoice(facts) }),
+    ...(choice !== 'off' && { connecting: true as const }),
+    recheckMs: Math.min(EXPLAIN_MS, CONNECT_MS - runningMs),
+  };
+}
+
+/** A task's first link: the person's doing, unless they have it on everywhere. */
+function firstChoice(facts: RemoteControlFacts): TaskRemoteControl {
+  return facts.byDefault ? 'default' : 'on';
+}
+
 function linked(facts: RemoteControlFacts, url: string): RemoteControlVerdict {
   const { choice, event } = facts;
   const asked = event?.kind === 'connected' && event.asked;
   if (choice === 'on') return { link: url };
   if (choice === 'lost' || asked) return { link: url, choice: 'on' };
-  if (choice === null) return { link: url, choice: facts.byDefault ? 'default' : 'on' };
+  if (choice === null) return { link: url, choice: firstChoice(facts) };
   if (choice === 'default') return { link: url };
   // Off, and linked: Claude Code reconnects a session it had linked as it starts.
   return unexplained(facts, url) ?? { link: url, unexplained: true, news: { kind: 'returned' } };

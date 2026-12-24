@@ -51,13 +51,15 @@ interface Job {
 const COMMAND = '<command-name>/remote-control</command-name>';
 const COULD_NOT_RECONNECT =
   "Remote Control disconnected — Couldn't reconnect to your Remote Control session. Retry, or start a fresh session without --resume. — run /remote-control to reconnect";
+const ENDED_ELSEWHERE =
+  'Remote Control disconnected — this session was ended or archived from another device or app (code 4090) — run /remote-control to reconnect';
 const POLICY = "Remote Control was turned off by your organization's policy.";
 
 /**
  * Claude Code's supervisor, as far as remote control goes (each seen live or in
  * a session's transcript, 2.1.330 to 2.1.357). A process that starts connects
  * when its settings say so or its state still names a bridge, and says in the
- * transcript that it did, or why not. A stop, a crash and a failed reconnect
+ * transcript, later, that it did, or why not. A stop, a crash and a failed reconnect
  * leave the bridge in the state; the person disconnecting, and a policy, take
  * it out. A resumed session's job has the id the job before it had.
  */
@@ -66,6 +68,8 @@ class FakeClaude {
   /** What becomes of a connection at a start: `silent` is one that never says. */
   connects: 'yes' | 'fails' | 'silent' = 'yes';
   private made = 0;
+  /** What the starting processes have yet to write of their connection. */
+  private unsaid: (() => void)[] = [];
 
   constructor(
     private readonly configDir: string,
@@ -109,6 +113,21 @@ class FakeClaude {
     const out = '<local-command-stdout>Remote Control disconnected.</local-command-stdout>';
     this.say(job, 'local_command', out);
   }
+  /** Ended by the person on their phone: the state goes on naming it. */
+  endElsewhere(job: Job): void {
+    this.say(job, 'informational', ENDED_ELSEWHERE);
+  }
+  /** `/clear`: the same process goes on in a new transcript. */
+  clear(job: Job): void {
+    job.sessionId = `${(++this.made).toString(16).padStart(8, '0')}-c`;
+    const file = path.join(this.configDir, 'sessions', `${job.id}.json`);
+    this.write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), sessionId: job.sessionId });
+    this.say(job, 'informational', 'Session cleared');
+  }
+  /** The starting processes write what became of their connection. */
+  finishConnecting(): void {
+    for (const write of this.unsaid.splice(0)) write();
+  }
   turnOffByPolicy(job: Job): void {
     this.setBridge(job.id, undefined);
     this.say(job, 'informational', POLICY);
@@ -136,9 +155,14 @@ class FakeClaude {
     const settings = JSON.parse(fs.readFileSync(job.settings, 'utf8'));
     const auto = settings.remoteControlAtStartup ?? this.userDefault;
     if ((!auto && !this.bridge(job.id)) || this.connects === 'silent') return;
-    if (this.connects === 'fails') return this.say(job, 'informational', COULD_NOT_RECONNECT);
-    if (!this.bridge(job.id)) this.setBridge(job.id, `cse_link${++this.made}`);
-    this.nowActive(job);
+    const fails = this.connects === 'fails';
+    if (!fails && !this.bridge(job.id)) this.setBridge(job.id, `cse_link${++this.made}`);
+    const { pid } = job;
+    this.unsaid.push(() => {
+      if (job.pid !== pid || this.jobs.get(job.id) !== job) return;
+      if (fails) this.say(job, 'informational', COULD_NOT_RECONNECT);
+      else this.nowActive(job);
+    });
   }
   end(job: Job): void {
     job.pid = undefined;
@@ -206,7 +230,15 @@ async function startDash() {
     db,
     sessions,
     hookServer,
-    list: () => supervisorService.refresh('test'),
+    /** A listing as the processes just started find their connection made or failed. */
+    list: () => {
+      claude.finishConnecting();
+      return supervisorService.refresh('test');
+    },
+    /** A listing that lands before they wrote what became of it. */
+    listEarly: () => supervisorService.refresh('test'),
+    wanted: () => remoteControlService.isWanted(taskId),
+    remoteControlService,
     /** What Dash shows for the task: its link, 'not connected' while wanted, or nothing. */
     shown: () => {
       const state = remoteControlService.getAllStates()[taskId];
@@ -422,10 +454,22 @@ describe('remote control the person turned on', () => {
     async (_, again) => {
       claude.connects = 'fails';
       await again();
+      await dash.listEarly();
+      expect(dash.shown()).toBe('not connected');
+      expect(notices()).toEqual([]);
       await dash.list();
       expect(dash.shown()).toBe('not connected');
       expect(notices()).toEqual([expect.stringContaining("Couldn't reconnect")]);
-      // Nor again at the next restart, nor after Dash's.
+      // Nor again at the next ones, nor after Dash's.
+      await again();
+      await dash.listEarly();
+      expect(dash.shown()).toBe('not connected');
+      await later(60_000);
+      await again();
+      await dash.listEarly();
+      await dash.list();
+      expect(dash.shown()).toBe('not connected');
+      expect(notices()).toHaveLength(1);
       await restart({ fresh: true });
       dash = await startDash();
       await later(60_000);
@@ -441,6 +485,76 @@ describe('remote control the person turned on', () => {
       expect(notices()).toHaveLength(2);
     },
   );
+
+  it('is shown once the new process says it is connected, by itself', async () => {
+    await restart({ fresh: true });
+    await dash.listEarly();
+    expect(link()).toBeDefined();
+    expect(dash.shown()).toBe('not connected');
+    claude.finishConnecting();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(dash.shown()).toBe(link()));
+    expect(notices()).toEqual([]);
+  });
+
+  it.each([
+    ['', () => {}],
+    [', in a conversation that says nothing of it since a /clear', () => claude.clear(job())],
+  ])('is shown at once to a Dash that starts while it is up%s', async (_, change) => {
+    change();
+    vi.setSystemTime(Date.now() + 60_000);
+    dash = await startDash();
+    await dash.list();
+    expect(dash.shown()).toBe(link());
+  });
+
+  it.each([
+    ['at once', async () => {}],
+    [
+      'when Dash was closed and its session slept since',
+      async () => {
+        claude.end(job());
+        dash = await startDash();
+      },
+    ],
+  ])('stays off when they ended it from their phone, %s', async (_, meanwhile) => {
+    claude.endElsewhere(job());
+    await meanwhile();
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(link()).toBeUndefined();
+    expect(dash.shown()).toBeUndefined();
+    expect(notices()).toEqual([]);
+  });
+
+  it('is on when they turned it on again while Dash was closed, in the session that runs', async () => {
+    claude.disconnect(job());
+    await dash.list();
+    claude.connect(job());
+    dash = await startDash();
+    await restart({ fresh: true });
+    await dash.list();
+    expect(dash.shown()).toBe(link());
+  });
+
+  it('stays off when they turned it on while Dash was closed, and the session slept since', async () => {
+    claude.disconnect(job());
+    await dash.list();
+    claude.connect(job());
+    claude.end(job());
+    dash = await startDash();
+    await restart({ fresh: true });
+    await later(60_000);
+    expect(link()).toBeUndefined();
+    expect(dash.wanted()).toBe(false);
+  });
+
+  it('does not hold up a start when reading it fails', async () => {
+    await dash.sessions.stop(taskId, 'manual');
+    vi.spyOn(dash.remoteControlService, 'settle').mockRejectedValue(new Error('unreadable'));
+    await expect(dash.sessions.start(taskId)).resolves.toBeDefined();
+    expect(job().pid).toBeDefined();
+  });
 
   it('that never comes back is told a minute after the start, though Dash quit meanwhile', async () => {
     claude.connects = 'silent';
@@ -498,6 +612,28 @@ describe('remote control the person turned on', () => {
   });
 
   describe('turned off from Dash’s menu', () => {
+    it.each([
+      ['wakes', async () => void (await dash.sessions.start(taskId))],
+      ['is restarted fresh', async () => void (await restart({ fresh: true }))],
+      [
+        'wakes after a Dash restart',
+        async () => {
+          dash = await startDash();
+          await dash.sessions.start(taskId);
+        },
+      ],
+    ])('while its session sleeps, is off when it %s', async (_, start) => {
+      await dash.sessions.stop(taskId, 'manual');
+      await dash.list();
+      expect(dash.shown()).toBe('not connected');
+      expect(dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+      await start();
+      await later(60_000);
+      expect(job().pid).toBeDefined();
+      expect(dash.wanted()).toBe(false);
+      expect(settingOf()).toBe(false);
+    });
+
     it('is off at once when it is not connected, and says so if Claude Code reconnects it', async () => {
       claude.connects = 'fails';
       await claude.cli(['respawn', job().id]);

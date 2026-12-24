@@ -206,6 +206,12 @@ export const START_DEADLINE_MS =
 /** A restart-and-start: the restart's find, stop and rm, then a whole start. */
 const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
 
+/** `/rc` and its Enter would answer what the session asks. */
+function refuseWhileAsking(taskId: string): void {
+  if (!activityMonitor.isWaiting(taskId)) return;
+  throw new IpcError('Answer what Claude asks in the terminal first.', 'UNAVAILABLE');
+}
+
 /**
  * `work`, unless `signal` aborts first: for a start's awaits on what takes no
  * signal (the shared CLI probe). Throws the signal's reason, once aborted, even
@@ -1311,6 +1317,7 @@ export class TaskSessionService {
   enableRemoteControl(taskId: string): void {
     if (!this.ptys.has(taskId)) return;
     if (remoteControlService.isAwaited(taskId)) return remoteControlService.askAgain(taskId);
+    refuseWhileAsking(taskId);
     remoteControlService.expectLink(taskId);
     void this.typeAndSubmit(taskId, '/rc');
   }
@@ -1328,6 +1335,7 @@ export class TaskSessionService {
     if (!this.ptys.has(taskId)) {
       throw new IpcError('Open the task first: its session has to disconnect it.', 'UNAVAILABLE');
     }
+    refuseWhileAsking(taskId);
     void this.typeAndSubmit(taskId, '/rc');
     return { panel: true };
   }
