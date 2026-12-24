@@ -332,6 +332,58 @@ describe('error tracking', () => {
     expect(sent.length).toBeLessThanOrEqual(2_000);
   });
 
+  // In the shape posthog-node gives them on Windows, as its modifiers follow the platform's `path`.
+  it.each([
+    [
+      'on the drive Dash runs from',
+      'Program Files (x86)/Dash/resources/app.asar/dist/main/main/git.js',
+      'rogram Files (x86).Dash.resources.app.asar.dist.main.main:git',
+    ],
+    [
+      'on another drive',
+      'D:/Secret Apps/Dash/resources/app.asar/dist/main/main/git.js',
+      'ecret Apps.Dash.resources.app.asar.dist.main.main:git',
+    ],
+    [
+      'read from its last parenthesis',
+      'old)\\Secret Dash\\resources\\app.asar\\dist\\main\\main\\git.js',
+      'git',
+    ],
+  ])('rebuilds a Windows frame %s', (_where, filename, module) => {
+    const frame = {
+      platform: 'node:javascript',
+      filename,
+      module,
+      function: 'C:\\Acme Corp',
+      lineno: 1,
+      colno: 2,
+      in_app: true,
+      abs_path: 'C:\\Secret Apps\\Dash',
+      context_line: "open('C:\\Users\\bob\\Secret Plan')",
+    };
+    const event = exceptionScrubber(APP_ROOT)({
+      event: '$exception',
+      distinctId: 'x',
+      properties: {
+        $exception_list: [{ type: 'Error', stacktrace: { type: 'raw', frames: [frame] } }],
+      },
+    });
+    expect(event!.properties!.$exception_list[0].stacktrace).toEqual({
+      type: 'raw',
+      frames: [
+        {
+          platform: 'node:javascript',
+          filename: 'app:/dist/main/main/git.js',
+          function: '?',
+          lineno: 1,
+          colno: 2,
+          in_app: true,
+          context_line: "open('<path>')",
+        },
+      ],
+    });
+  });
+
   describe("through posthog-node's own parsing", () => {
     /** The `$exception` event `error` becomes, caught in `before_send` and dropped there. */
     async function event(error: Error) {
@@ -352,6 +404,45 @@ describe('error tracking', () => {
       await posthog.shutdown();
       return JSON.stringify(sent);
     }
+
+    describe('in an app started from the desktop', () => {
+      const { argv } = process;
+      beforeEach(() => {
+        // As launchd and a desktop entry start it: at the root, with no script argument.
+        vi.spyOn(process, 'cwd').mockReturnValue('/');
+        process.argv = [process.execPath];
+      });
+      afterEach(() => {
+        vi.mocked(process.cwd).mockRestore();
+        process.argv = argv;
+      });
+
+      it.each([
+        ['macOS', '/Users/bob/Secret Apps/Dash.app/Contents/Resources'],
+        ['macOS, with a parenthesis', '/Secret Apps (old)/Dash.app/Contents/Resources'],
+        ['Linux', '/opt/Secret Apps/dash/resources'],
+      ])('says nothing of where Dash is installed: %s', async (_os, resources) => {
+        const error = new Error('boom');
+        const file = `${resources}/app.asar/dist/main/main/git.js`;
+        error.stack = [
+          'Error: boom',
+          `    at checkout (${file}:1:2)`,
+          `    at ${file}:3:4`,
+          `    at async file://${encodeURI(file)}:5:6`,
+          '    at SecretWatcher (/srv/Secret Plan/x.js:1:2)',
+          '    at emit (node:events:518:28)',
+        ].join('\n');
+        const { $exception_list: list } = JSON.parse(await event(error)).properties;
+        const frames: { filename: string; lineno: number }[] = list[0].stacktrace.frames;
+        expect(JSON.stringify(list)).not.toMatch(/ecret|bob|resources/i);
+        expect(frames.map(({ filename, lineno }) => `${filename}:${lineno}`)).toEqual([
+          'node:events:518',
+          'app:/dist/main/main/git.js:5',
+          'app:/dist/main/main/git.js:3',
+          'app:/dist/main/main/git.js:1',
+        ]);
+      });
+    });
 
     const DASH_FRAME =
       '    at checkout (/Applications/Dash.app/Contents/Resources/app.asar/dist/main/main/git.js:1:2)';
