@@ -67,22 +67,30 @@ function isSecretVariable(name: string, valueStart: string): boolean {
 interface NamedValue {
   names: RegExp;
   valueOf(name: string): RegExp;
+  /** The (sticky) pattern of what may stand before the value and stays readable. */
+  prefixOf?(name: string): RegExp | null;
   /** By the name and the value's first few characters: reading every value whole is quadratic. */
   isSecret(name: string, valueStart: string): boolean;
 }
 
 /** `text` with the value of every name that is a secret's masked. The value of any other name is
  *  searched too: a script given to a flag holds flags of its own. */
-function maskNamedValues(text: string, { names, valueOf, isSecret }: NamedValue): string {
+function maskNamedValues(text: string, { names, valueOf, prefixOf, isSecret }: NamedValue): string {
   let out = '';
   let copied = 0;
   names.lastIndex = 0;
   for (let found = names.exec(text); found; found = names.exec(text)) {
     if (!isSecret(found[1]!, text.slice(names.lastIndex, names.lastIndex + 4))) continue;
+    let start = names.lastIndex;
+    const prefix = prefixOf?.(found[1]!);
+    if (prefix) {
+      prefix.lastIndex = start;
+      if (prefix.test(text)) start = prefix.lastIndex;
+    }
     const value = valueOf(found[1]!);
-    value.lastIndex = names.lastIndex;
+    value.lastIndex = start;
     if (!value.test(text)) continue;
-    out += `${text.slice(copied, names.lastIndex)}***`;
+    out += `${text.slice(copied, start)}***`;
     copied = value.lastIndex;
     names.lastIndex = copied;
   }
@@ -137,16 +145,62 @@ const HEADER_VALUE =
 const TWO_WORDS = String.raw`(?<=:\s*)[^\s'"]+\s+(?!--?[A-Za-z]|\w+:\/\/)`;
 const AUTHORIZATION_VALUE = new RegExp(`(?:${TWO_WORDS})?${HEADER_VALUE.source}`, 'y');
 
-/** A header (`X-Api-Key: x`). With no space after the colon only what `-H` or `--header` is given is
- *  one: `auth:login` is a script's name, `my-auth:latest` an image's. A scheme after
- *  `Authorization` stays readable where it is all letters, as a secret seldom is. */
-const HEADER: NamedValue = {
-  names:
-    /(?:(?<![\w.-])(?:-H|--header)[=\s]*["']?|(?<![\w./-])(?=\w[\w-]*:\s))(\w[\w-]*):(?:(?<=[Aa]uthorization:)\s*[A-Za-z]{1,20}\s+(?![\s'"]|--?[A-Za-z]|\w+:\/\/)|\s*)/g,
-  valueOf: (name) =>
-    /^(?:proxy-)?authorization$/i.test(name) ? AUTHORIZATION_VALUE : HEADER_VALUE,
+/** The schemes that stay readable before a secret. Any other word there can be the secret itself. */
+const AUTHORIZATION_SCHEME =
+  /(?:Bearer|Basic|Digest|Token|Key|ApiKey|Bot|SSWS|GenieKey|Negotiate|NTLM|OAuth|Splunk|AWS4-HMAC-SHA256)\s+(?![\s'"]|--?[A-Z]|\w+:\/\/)/iy;
+
+const isAuthorization = (name: string) => /^(?:proxy-)?authorization$/i.test(name);
+
+const HEADER_PARTS: Omit<NamedValue, 'names'> = {
+  valueOf: (name) => (isAuthorization(name) ? AUTHORIZATION_VALUE : HEADER_VALUE),
+  prefixOf: (name) => (isAuthorization(name) ? AUTHORIZATION_SCHEME : null),
   isSecret: isSecretFlag,
 };
+
+/** A header (`X-Api-Key: x`). With no space after the colon only what `-H` (last in a cluster too:
+ *  `-sH`) or `--header` is given is one: `auth:login` is a script's name, `my-auth:latest` an
+ *  image's. */
+const HEADER: NamedValue = {
+  names:
+    /(?:(?<![\w.-])(?:-[A-Za-z\d]{0,8}?H|--header)[=\s]*["']?|(?<![\w./-])(?=\w[\w-]*:\s))(\w[\w-]*):\s*/g,
+  ...HEADER_PARTS,
+};
+
+/** Where HTTPie (or its lookalike `xh`) is the program run, which takes a header as a bare argument:
+ *  first in the line, a script or a shell's command, or by its path. Elsewhere `http` is a plain
+ *  word (`ngrok http 80`). */
+const HTTPIE = new RegExp(
+  [
+    String.raw`(?:^|[;|&(\n][ \t]*|\s-(?:\w*c|m)\s+["']?`,
+    String.raw`|(?<!\S)(?:sudo|env|time|watch|xargs|\w+=\S*)[ \t]+|[\\/](?:bin|Scripts)[\\/])`,
+    String.raw`(?:https?|httpie|xhs?)(?:\.exe)?(?=\s)`,
+  ].join(''),
+  'g',
+);
+
+/** What ends a command in a shell's script. */
+const COMMAND_END = /\s(?:&&|\|\|?|;)\s|\n/g;
+
+/** A header HTTPie is given with no space after the colon; with one, `HEADER` has it. */
+const HTTPIE_HEADER: NamedValue = {
+  names: /(?<![^\s'"])(\w[\w-]*):(?=\S)/g,
+  ...HEADER_PARTS,
+};
+
+/** `text` with the headers of each HTTPie command in it masked. */
+function maskHttpieHeaders(text: string): string {
+  let out = '';
+  let copied = 0;
+  HTTPIE.lastIndex = 0;
+  while (HTTPIE.test(text)) {
+    const start = HTTPIE.lastIndex;
+    COMMAND_END.lastIndex = start;
+    const end = COMMAND_END.exec(text)?.index ?? text.length;
+    out += text.slice(copied, start) + maskNamedValues(text.slice(start, end), HTTPIE_HEADER);
+    copied = HTTPIE.lastIndex = end;
+  }
+  return out + text.slice(copied);
+}
 
 /** A flag (`--api-key x`, `--githubToken=x`, `-token x`), but for `--no-…`. Another flag is no
  *  value: after one dash, only if it takes a secret itself, as a secret can start with a dash. */
@@ -190,6 +244,7 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 export function maskCommandSecrets(command: string): string {
   return withControlCharacters(command, (line) => {
     const blocks = line.replace(PEM_BLOCK, '***').replace(HTTP_CREDENTIAL, '$1 ***');
-    return maskUrlCredentials([HEADER, FLAG, ASSIGNMENT].reduce(maskNamedValues, blocks));
+    const headers = maskHttpieHeaders(maskNamedValues(blocks, HEADER));
+    return maskUrlCredentials([FLAG, ASSIGNMENT].reduce(maskNamedValues, headers));
   });
 }

@@ -73,6 +73,21 @@ it('masks a long command in linear time', () => {
   }
 });
 
+it('masks the headers of a long HTTPie command, or a long cluster, in linear time', () => {
+  for (const [start, part] of [
+    ['-', 'H'],
+    ['x ', '-H'],
+    ['x', ' -c'],
+    ['x', ' a='],
+    ['x', '; http '],
+    ['x ', '/bin/http a-key:b '],
+    ['http ', 'a-key:b '],
+    ['http ', 'Authorization:a '],
+  ] as const) {
+    expectLinear((n) => `${start}${part.repeat(n)}`, maskCommandSecrets);
+  }
+});
+
 // Command lines as `ps` prints them: the arguments' own quotes are gone, and only
 // those inside a shell's script are left.
 describe('maskCommandSecrets', () => {
@@ -169,9 +184,25 @@ describe('maskCommandSecrets', () => {
     ['curl -H Authorization: Bearer S3C h.io/x', 'curl -H Authorization: Bearer *** h.io/x'],
     // No scheme but the secret itself, before a host with no `https://`.
     ['curl -H Authorization: ghp_1 h.io/x', 'curl -H Authorization: ***'],
+    ['curl -H Authorization: supersecret localhost:3000/api', 'curl -H Authorization: ***'],
+    ['curl -H Authorization: supersecret https://h/x', 'curl -H Authorization: *** https://h/x'],
+    ['curl -H authorization: NEGOTIATE S3C h.io/x', 'curl -H authorization: NEGOTIATE *** h.io/x'],
+    ['curl -sH X-Api-Key:abc123 h.io', 'curl -sH X-Api-Key:*** h.io'],
+    ['curl -s4HAUTHORIZATION:abc123 -v', 'curl -s4HAUTHORIZATION:*** -v'],
+    ['http h.io X-API-Key:abc123', 'http h.io X-API-Key:***'],
+    ['http GET h.io Authorization:supersecret', 'http GET h.io Authorization:***'],
+    ['https h.io Authorization:Bearer S3C a=b', 'https h.io Authorization:Bearer *** a=b'],
+    [
+      'python3 /opt/homebrew/bin/http h.io X-API-Key:abc a=b',
+      'python3 /opt/homebrew/bin/http h.io X-API-Key:*** a=b',
+    ],
+    [
+      'sh -c A=1 http h.io X-API-Key:abc && npm run build-key:prod',
+      'sh -c A=1 http h.io X-API-Key:*** && npm run build-key:prod',
+    ],
     [
       'curl -H Authorization: AWS4-HMAC-SHA256 Credential=A/b, Signature=c https://h/x',
-      'curl -H Authorization: *** https://h/x',
+      'curl -H Authorization: AWS4-HMAC-SHA256 *** https://h/x',
     ],
     [
       'curl -H Authorization: Digest username="bob", realm="x y", response="S3C" https://h/x',
@@ -232,6 +263,10 @@ describe('maskCommandSecrets', () => {
     'x --pwd /path pwd=/a PWD="/a b"',
     'title TERM=xterm\\012PWD=/x',
     'npm run auth:login',
+    'npm run test:auth',
+    'docker run acme/token:latest',
+    'docker run --name http my-auth:latest',
+    'http localhost:3000/api name:x',
     'npm run build-key:prod',
     'make sign-key:all',
     'docker run my-auth:latest',
