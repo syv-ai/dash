@@ -9,6 +9,9 @@ const config = {
 };
 const PROJECT = 'https://dev.azure.com/org/My%20Proj';
 
+/** The first page of the open work items. */
+const OPEN = { query: '', page: 1 };
+
 /** The URLs asked, past the organization, and the WIQL sent. */
 let asked: string[];
 let queries: string[];
@@ -82,7 +85,7 @@ describe('listAdoWorkItems', () => {
       'My%20Proj/_apis/wit/wiql': { workItems: [{ id: item.id }] },
       'My%20Proj/_apis/wit/workitems?': { value: [item] },
     });
-    return (await listAdoWorkItems(config, ''))[0]!;
+    return (await listAdoWorkItems(config, OPEN)).issues[0]!;
   };
 
   it('gives a work item with its people, date, uncoloured tags and its state as its process colours it', async () => {
@@ -104,6 +107,53 @@ describe('listAdoWorkItems', () => {
       createdAt: '2026-12-01T10:00:00Z',
       pullRequests: [],
     });
+  });
+
+  describe('in pages', () => {
+    /** Pages of a query that finds `count` work items, 1 the newest. */
+    const paged = (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => i + 1);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          const { pathname, searchParams } = new URL(url);
+          asked.push(pathname);
+          const read = (searchParams.get('ids') ?? '').split(',').map(Number);
+          const top = Number(searchParams.get('$top') ?? Infinity);
+          const answer = pathname.endsWith('/wiql')
+            ? { workItems: ids.slice(0, top).map((id) => ({ id })) }
+            : { value: pathname.endsWith('/workitems') ? read.map((id) => workItem(id, 'x')) : [] };
+          return new Response(JSON.stringify(answer), {
+            headers: { 'content-type': 'application/json' },
+          });
+        }),
+      );
+      return async (page: number) => {
+        const { issues, ...rest } = await listAdoWorkItems(config, { query: '', page });
+        return { ids: issues.map((i) => i.id), ...rest };
+      };
+    };
+
+    it('cuts the page asked for out of what the query found', async () => {
+      const page = paged(54);
+      expect((await page(1)).ids).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+      expect(await page(3)).toEqual({ ids: [51, 52, 53, 54], total: 54, capped: false });
+    });
+
+    it('answers a page past the last with none and the count, reading no item', async () => {
+      expect(await paged(50)(3)).toEqual({ ids: [], total: 50, capped: false });
+      expect(asked.filter((path) => path.endsWith('/workitems'))).toEqual([]);
+    });
+
+    it('counts no more than its pages reach, saying there are more', async () => {
+      expect(await paged(1000)(40)).toMatchObject({ total: 1000, capped: false });
+      expect(await paged(4000)(40)).toMatchObject({ total: 1000, capped: true });
+    });
+  });
+
+  it('lists the newest created first', async () => {
+    await listing(workItem(3, 'One'));
+    expect(queries[0]).toMatch(/ORDER BY \[System\.CreatedDate\] DESC$/);
   });
 
   it("reads where a state stands from its own type's process, not from its name", async () => {

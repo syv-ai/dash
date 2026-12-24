@@ -1,7 +1,10 @@
 import {
-  ISSUE_LIST_LIMIT,
+  ISSUE_PAGE_SIZE,
+  ISSUE_RESULT_CAP,
+  type IssueAsk,
   type IssueComment,
   type IssueDetail,
+  type IssuePage,
   type IssuePerson,
   type IssuePhase,
   type IssuePr,
@@ -33,41 +36,46 @@ const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!
 }`;
 
 /**
- * The checkout's open issues, newest first, or the open ones matching `query`,
+ * A page of the checkout's open issues, newest first, or the open ones matching `query`,
  * GitHub's best match first unless `query` sorts them itself. Read from
  * GitHub's search index, which can lag: an issue just opened may be missing for
  * a moment, one just closed still there. Accepted, as the index also gives how
  * many match and their further pages, which GitHub's plain issue list doesn't.
  */
-export async function listGithubIssues(cwd: string, query: string): Promise<IssueSummary[]> {
+export async function listGithubIssues(cwd: string, { query, page }: IssueAsk): Promise<IssuePage> {
   const repoUrl = await readGithubCheckoutRepoUrl(cwd);
   const repo = repoUrl && URL.parse(repoUrl)?.pathname.slice(1);
   if (!repo) throw new IpcError("GitHub didn't say which repository this folder is of", 'REMOTE');
-  const page = (await ghRest(cwd, 'GET', 'search/issues', {
+  const found = (await ghRest(cwd, 'GET', 'search/issues', {
     q: `repo:${repo} is:issue is:open ${query.trim() || 'sort:created-desc'}`,
-    per_page: String(ISSUE_LIST_LIMIT),
-  })) as { items?: RawRestIssue[] };
-  const issues = page.items ?? [];
+    per_page: String(ISSUE_PAGE_SIZE),
+    page: String(page),
+  })) as { total_count: number; items?: RawRestIssue[] };
+  const issues = found.items ?? [];
   const linked = await linkedPullRequests(
     cwd,
     issues.map((issue) => issue.number),
   );
-  return issues.map((issue) =>
-    issueSummary(
-      {
-        number: issue.number,
-        title: issue.title,
-        url: issue.html_url,
-        state: issue.state,
-        stateReason: issue.state_reason,
-        createdAt: issue.created_at,
-        labels: issue.labels,
-        author: restPerson(issue.user),
-        assignees: people((issue.assignees ?? []).map(restPerson)),
-      },
-      linked?.get(issue.number) ?? null,
+  return {
+    issues: issues.map((issue) =>
+      issueSummary(
+        {
+          number: issue.number,
+          title: issue.title,
+          url: issue.html_url,
+          state: issue.state,
+          stateReason: issue.state_reason,
+          createdAt: issue.created_at,
+          labels: issue.labels,
+          author: restPerson(issue.user),
+          assignees: people((issue.assignees ?? []).map(restPerson)),
+        },
+        linked?.get(issue.number) ?? null,
+      ),
     ),
-  );
+    total: Math.min(found.total_count, ISSUE_RESULT_CAP),
+    capped: found.total_count > ISSUE_RESULT_CAP,
+  };
 }
 
 /** An issue with its body and newest comments, oldest first, minimized ones left out. */

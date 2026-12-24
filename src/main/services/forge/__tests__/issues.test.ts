@@ -70,6 +70,7 @@ const workItem: AzureDevOpsWorkItem = {
   type: 'User Story',
   url: 'u',
 };
+const ASK = { query: 'crash', page: 2 };
 const issueLink = { provider: 'github' as const, id: 7, title: 'Bug', url: 'g' };
 /** gh exiting non-zero, as execFile rejects. */
 const ghExit = (stderr: string) => Object.assign(new Error('Command failed'), { code: 1, stderr });
@@ -82,28 +83,28 @@ beforeEach(() => {
 
 describe('listIssues', () => {
   it("lists a GitHub project's issues through gh in its folder", async () => {
-    m.listGithubIssues.mockResolvedValue(['a summary']);
-    expect(await listIssues(github, 'crash')).toEqual(['a summary']);
-    expect(m.listGithubIssues).toHaveBeenCalledWith('/repo', 'crash');
+    m.listGithubIssues.mockResolvedValue('a page');
+    expect(await listIssues(github, ASK)).toBe('a page');
+    expect(m.listGithubIssues).toHaveBeenCalledWith('/repo', ASK);
   });
 
   it("lists an Azure DevOps project's work items with its access", async () => {
-    m.listAdoWorkItems.mockResolvedValue(['a summary']);
-    expect(await listIssues(ado, '')).toEqual(['a summary']);
+    m.listAdoWorkItems.mockResolvedValue('a page');
+    expect(await listIssues(ado, ASK)).toBe('a page');
     expect(m.access).toHaveBeenCalledWith('p2', ado.gitRemote);
-    expect(m.listAdoWorkItems).toHaveBeenCalledWith(access, '');
+    expect(m.listAdoWorkItems).toHaveBeenCalledWith(access, ASK);
   });
 
   it("answers gh's missing login as GH_SIGNED_OUT, asked of the remote's host", async () => {
     m.listGithubIssues.mockRejectedValue(ghExit('gh auth login'));
     m.cliStatus.mockResolvedValue('signed-out');
-    await expect(listIssues(github, '')).rejects.toMatchObject({ code: 'GH_SIGNED_OUT' });
+    await expect(listIssues(github, ASK)).rejects.toMatchObject({ code: 'GH_SIGNED_OUT' });
     expect(m.cliStatus).toHaveBeenCalledWith('github.com');
   });
 
   it("answers gh's own refusal as REMOTE, in gh's words", async () => {
     m.listGithubIssues.mockRejectedValue(ghExit('could not resolve to a Repository\nmore'));
-    await expect(listIssues(github, '')).rejects.toMatchObject({
+    await expect(listIssues(github, ASK)).rejects.toMatchObject({
       code: 'REMOTE',
       message: 'could not resolve to a Repository',
     });
@@ -115,24 +116,24 @@ describe('listIssues', () => {
         code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
       }),
     );
-    await expect(listIssues(github, '')).rejects.toMatchObject({ code: 'REMOTE' });
+    await expect(listIssues(github, ASK)).rejects.toMatchObject({ code: 'REMOTE' });
   });
 
   it('answers a refused PAT as UNAUTHORIZED and an unreachable Azure DevOps as REMOTE', async () => {
     m.listAdoWorkItems.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
-    await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(listIssues(ado, ASK)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     m.listAdoWorkItems.mockRejectedValueOnce(new AdoRequestError("Couldn't reach"));
-    await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'REMOTE' });
+    await expect(listIssues(ado, ASK)).rejects.toMatchObject({ code: 'REMOTE' });
   });
 
   it('answers a saved PAT Dash cannot read as UNAUTHORIZED, asking nothing', async () => {
     m.access.mockReturnValue(null);
-    await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(listIssues(ado, ASK)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(m.listAdoWorkItems).not.toHaveBeenCalled();
   });
 
   it('refuses a project on no forge Dash knows as UNAVAILABLE', async () => {
-    await expect(listIssues({ ...github, gitRemote: null }, '')).rejects.toMatchObject({
+    await expect(listIssues({ ...github, gitRemote: null }, ASK)).rejects.toMatchObject({
       code: 'UNAVAILABLE',
     });
   });

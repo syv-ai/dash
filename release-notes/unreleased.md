@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Issues:** Cards show label and state colours, linked PRs, who opened them and when, and unfold smoothly.
+- **Issues:** The list pages through all open issues or work items, no longer only the newest 20.

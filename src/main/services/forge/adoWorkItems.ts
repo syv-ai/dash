@@ -1,7 +1,11 @@
 import {
   ADO_CLOSED_STATES,
+  ISSUE_PAGE_SIZE,
+  ISSUE_RESULT_CAP,
+  type IssueAsk,
   type IssueComment,
   type IssueDetail,
+  type IssuePage,
   type IssuePhase,
   type IssuePr,
   type IssueSummary,
@@ -28,13 +32,27 @@ import { adoTextAsMarkdown } from './htmlToMarkdown';
 /** How many of a work item's comments a detail carries: the newest. */
 const COMMENTS_SHOWN = 50;
 
-/** The project's open work items, or those matching `query`, most recently changed first. */
-export async function listAdoWorkItems(config: AdoAccess, query: string): Promise<IssueSummary[]> {
+/** A page of the project's open work items, or of those matching a query, newest first.
+ *  Azure DevOps answers a query with the ids alone, all at once: the page is a cut of them. */
+export async function listAdoWorkItems(
+  config: AdoAccess,
+  { query, page }: IssueAsk,
+): Promise<IssuePage> {
   const states = await projectStates(config);
-  const ids = await searchAdoWorkItemIds(config, query, states?.ended);
-  if (ids.length === 0) return [];
-  const items = await readAdoWorkItems(config, ids);
-  return items.map((raw) => workItemSummary(raw, config, states));
+  const found = await searchAdoWorkItemIds(config, query, {
+    ended: states?.ended,
+    newestBy: 'System.CreatedDate',
+    // One past the cap, which says whether there are more.
+    top: ISSUE_RESULT_CAP + 1,
+  });
+  const reached = found.slice(0, ISSUE_RESULT_CAP);
+  const ids = reached.slice((page - 1) * ISSUE_PAGE_SIZE, page * ISSUE_PAGE_SIZE);
+  const items = ids.length === 0 ? [] : await readAdoWorkItems(config, ids);
+  return {
+    issues: items.map((raw) => workItemSummary(raw, config, states)),
+    total: reached.length,
+    capped: found.length > reached.length,
+  };
 }
 
 /** A work item with its text in Markdown and its newest comments, oldest first. */

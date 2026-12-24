@@ -213,7 +213,10 @@ export async function searchAdoWorkItems(
   config: AdoAccess,
   query: string,
 ): Promise<AzureDevOpsWorkItem[]> {
-  const ids = await searchAdoWorkItemIds(config, query);
+  const ids = await searchAdoWorkItemIds(config, query, {
+    newestBy: 'System.ChangedDate',
+    top: ISSUE_LIST_LIMIT,
+  });
   return ids.length === 0 ? [] : listedWorkItems(config, ids);
 }
 
@@ -223,12 +226,18 @@ export interface EndedStates {
   states: readonly string[];
 }
 
+/** The order a query's work items come in, the newest first by `newestBy`, and how many at most. */
+interface WorkItemOrder {
+  newestBy: 'System.ChangedDate' | 'System.CreatedDate';
+  top: number;
+}
+
 /** The ids of the project's work items matching `query`, or for an empty one
- *  of the open ones (`openCondition`): at most `ISSUE_LIST_LIMIT`. */
+ *  of the open ones (`openCondition`). */
 export async function searchAdoWorkItemIds(
   config: AdoAccess,
   query: string,
-  ended: readonly EndedStates[] = [],
+  { ended = [], ...order }: WorkItemOrder & { ended?: readonly EndedStates[] },
 ): Promise<number[]> {
   const trimmed = query.trim();
 
@@ -237,13 +246,18 @@ export async function searchAdoWorkItemIds(
   // organization's, so the id query keeps to the project too.
   const idMatch = trimmed.match(/^#?(\d+)$/);
   if (idMatch) {
-    const ids = await projectWorkItemIds(config, `[System.Id] = ${parseInt(idMatch[1]!, 10)}`);
+    const ids = await projectWorkItemIds(
+      config,
+      `[System.Id] = ${parseInt(idMatch[1]!, 10)}`,
+      order,
+    );
     if (ids.length > 0) return ids;
   }
 
   return projectWorkItemIds(
     config,
     trimmed ? `[System.Title] CONTAINS ${wiqlString(trimmed)}` : openCondition(ended),
+    order,
   );
 }
 
@@ -272,16 +286,20 @@ function openCondition(ended: readonly EndedStates[]): string {
   return condition.length <= MAX_CONDITION_CHARS ? condition : byName;
 }
 
-/** The ids of the project's work items `where` holds, most recently changed
- *  first. `@project` is the route's project, named or by GUID; without it
+/** The ids of the project's work items `where` holds. `@project` is the route's project, named or by GUID; without it
  *  WIQL searches every project in the organization. */
-async function projectWorkItemIds(config: AdoAccess, where: string): Promise<number[]> {
-  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [System.ChangedDate] DESC`;
-  const result = (await adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/wiql`, {
-    method: 'POST',
-    body: { query: wiql },
-  })) as { workItems?: { id: number }[] };
-  return result.workItems?.map((w) => w.id).slice(0, ISSUE_LIST_LIMIT) ?? [];
+async function projectWorkItemIds(
+  config: AdoAccess,
+  where: string,
+  { newestBy, top }: WorkItemOrder,
+): Promise<number[]> {
+  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [${newestBy}] DESC`;
+  const result = (await adoRequest(
+    config,
+    `${adoProjectSegment(config)}/_apis/wit/wiql?$top=${top}`,
+    { method: 'POST', body: { query: wiql } },
+  )) as { workItems?: { id: number }[] };
+  return result.workItems?.map((w) => w.id) ?? [];
 }
 
 const PROJECT_GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

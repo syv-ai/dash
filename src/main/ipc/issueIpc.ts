@@ -7,7 +7,7 @@ import { knownProject, knownTask } from './known';
 /** A project's issues or work items, and linking one to a task. */
 export function registerIssueIpc(): void {
   implement(issueContract, {
-    'issue:list': (_e, args) => listIssues(knownProject({ id: args.projectId }), args.query),
+    'issue:list': (_e, { projectId, ...ask }) => listIssues(knownProject({ id: projectId }), ask),
     'issue:get': (_e, args) => getIssue(knownProject({ id: args.projectId }), args.id),
     'issue:link': async (_e, args) => {
       const task = knownTask(args.taskId);

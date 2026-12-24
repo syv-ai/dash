@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { IssueSummary } from '@shared/issues';
+import type { IssuePage, IssueSummary } from '@shared/issues';
 import type { LinkedItem, Project } from '@shared/types';
-import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { ResourceState, SearchState } from '@renderer/platform';
 import {
   ISSUE_WORDS,
@@ -56,8 +55,8 @@ const linkedIssue = (id: number): LinkedItem => ({
 });
 
 describe('issueGroups', () => {
-  it("puts the task's linked items first, then the listed ones not linked", () => {
-    const groups = issueGroups('issues', [linkedIssue(9)], [listed(3), listed(5)], []);
+  it("leads with the task's linked items, then the listed ones not linked", () => {
+    const groups = issueGroups('issues', [linkedIssue(9)], [listed(3), listed(5)], true);
     expect(groups.linked.map((r) => [r.id, r.linked])).toEqual([[9, true]]);
     expect(groups.listed.map((r) => [r.id, r.linked])).toEqual([
       [3, false],
@@ -67,13 +66,24 @@ describe('issueGroups', () => {
 
   it('shows a linked item as the forge listed it, once only', () => {
     const fresh = listed(5, { title: 'Renamed', assignees: [{ name: 'ana', url: null }] });
-    const groups = issueGroups('issues', [linkedIssue(5)], [listed(3), fresh], []);
+    const groups = issueGroups('issues', [linkedIssue(5)], [listed(3), fresh], true);
     expect(groups.linked).toEqual([{ ...fresh, linked: true, unlisted: false }]);
     expect(groups.listed.map((r) => r.id)).toEqual([3]);
   });
 
+  it('leaves the group out past the first page and in a search, marking a linked item in its place', () => {
+    const page = [listed(3), listed(5), listed(7)];
+    const groups = issueGroups('issues', [linkedIssue(9), linkedIssue(5)], page, false);
+    expect(groups.linked).toEqual([]);
+    expect(groups.listed.map((r) => [r.id, r.linked])).toEqual([
+      [3, false],
+      [5, true],
+      [7, false],
+    ]);
+  });
+
   it("shows an unlisted GitHub link with no state, as a link doesn't keep one", () => {
-    const [row] = issueGroups('issues', [linkedIssue(9)], [], []).linked;
+    const [row] = issueGroups('issues', [linkedIssue(9)], [], true).linked;
     expect(row).toMatchObject({
       title: 'Linked 9',
       state: null,
@@ -92,7 +102,7 @@ describe('issueGroups', () => {
       state: 'Done',
       tags: ['auth'],
     };
-    const [row] = issueGroups('workItems', [item], [], []).linked;
+    const [row] = issueGroups('workItems', [item], [], true).linked;
     expect(row).toMatchObject({
       state: null,
       phase: null,
@@ -112,10 +122,10 @@ describe('issueGroups', () => {
       textUnread: true,
     };
     const fresh = { ...listed(11), provider: 'ado' as const };
-    expect(issueGroups('workItems', [item], [], []).linked).toMatchObject([
+    expect(issueGroups('workItems', [item], [], true).linked).toMatchObject([
       { id: 11, linked: false },
     ]);
-    expect(issueGroups('workItems', [item], [fresh], [])).toMatchObject({
+    expect(issueGroups('workItems', [item], [fresh], true)).toMatchObject({
       linked: [{ id: 11, linked: false }],
       listed: [],
     });
@@ -123,7 +133,7 @@ describe('issueGroups', () => {
 
   it("leaves out a link of another forge: its id names another item on the project's", () => {
     const ado: LinkedItem = { ...linkedIssue(3), provider: 'ado', type: 'Bug', state: 'New' };
-    expect(issueGroups('issues', [ado], [listed(3)], [])).toMatchObject({
+    expect(issueGroups('issues', [ado], [listed(3)], true)).toMatchObject({
       linked: [],
       listed: [{ id: 3, linked: false }],
     });
@@ -131,30 +141,32 @@ describe('issueGroups', () => {
 });
 
 describe('a linked item the listing lacks', () => {
-  const groupsWith = (matches: IssueSummary[], open: IssueSummary[] | null) =>
-    issueGroups('issues', [linkedIssue(9)], matches, open).linked[0]!;
+  const rowWith = (page: IssueSummary[] | null) =>
+    issueGroups('issues', [linkedIssue(9)], page, true).linked[0]!;
 
-  it('is read by its card once the open items are in without it, not while they load', () => {
-    expect(groupsWith([], null).unlisted).toBe(false);
-    expect(groupsWith([listed(3)], [listed(3)]).unlisted).toBe(true);
-  });
-
-  it("shows as the open items have it while a search's matches lack it", () => {
-    const row = groupsWith([listed(3)], [listed(9, { title: 'Fresh' })]);
-    expect(row).toMatchObject({ title: 'Fresh', state: 'Open', unlisted: false });
+  it('is read by its card once the page is in without it, not while it loads', () => {
+    expect(rowWith(null).unlisted).toBe(false);
+    expect(rowWith([listed(3)]).unlisted).toBe(true);
   });
 
   it('shows what its card read, keeping what the task says of the link', () => {
-    const row = groupsWith([], []);
+    const row = rowWith([]);
     const read = listed(9, { state: 'Closed', phase: 'completed' });
     expect(readRow(row, undefined)).toBe(row);
     expect(readRow(row, read)).toMatchObject({ state: 'Closed', phase: 'completed', linked: true });
   });
 
   it('leaves a listed row as listed, whatever text its card read since', () => {
-    const [row] = issueGroups('issues', null, [listed(3)], []).listed;
+    const [row] = issueGroups('issues', null, [listed(3)], true).listed;
     expect(readRow(row!, listed(3, { state: 'Closed' }))).toBe(row);
   });
+});
+
+/** A listing's one page. */
+const page = (...issues: IssueSummary[]): IssuePage => ({
+  issues,
+  total: issues.length,
+  capped: false,
 });
 
 describe('issueListing', () => {
@@ -173,18 +185,18 @@ describe('issueListing', () => {
   });
 
   it('keeps the items listed before beside a failed ask', () => {
-    expect(issueListing([listed(3)], offline)).toEqual({
+    expect(issueListing(page(listed(3)), offline)).toEqual({
       kind: 'listed',
-      issues: [listed(3)],
+      page: page(listed(3)),
       error: 'offline',
     });
-    expect(issueListing([], null)).toEqual({ kind: 'listed', issues: [], error: null });
+    expect(issueListing(page(), null)).toEqual({ kind: 'listed', page: page(), error: null });
   });
 });
 
 describe('shownListing', () => {
   const open: ResourceState<IssuesListed> = {
-    data: [listed(1)],
+    data: page(listed(1)),
     status: 'ready',
     error: undefined,
     stale: false,
@@ -199,37 +211,34 @@ describe('shownListing', () => {
 
   it('lists the open items while no search is asked', () => {
     expect(shownListing(open, search({}))).toEqual({
-      listing: { kind: 'listed', issues: [listed(1)], error: null },
-      searching: false,
+      kind: 'listed',
+      page: page(listed(1)),
+      error: null,
     });
   });
 
   it("reads a search answering an earlier query as loading, never as the typed one's matches", () => {
-    const earlier = search({ data: [listed(2)], placeholder: true, busy: true });
-    expect(shownListing(open, earlier)).toEqual({ listing: { kind: 'loading' }, searching: true });
+    const earlier = search({ data: page(listed(2)), placeholder: true, busy: true });
+    expect(shownListing(open, earlier)).toEqual({ kind: 'loading' });
   });
 
   it("lists a search's own matches", () => {
-    const answered = search({ data: [listed(2)] });
-    expect(shownListing(open, answered).listing).toMatchObject({ issues: [listed(2)] });
+    const answered = search({ data: page(listed(2)) });
+    expect(shownListing(open, answered)).toMatchObject({ page: page(listed(2)) });
   });
 });
 
 describe('listedCount', () => {
-  const words = ISSUE_WORDS.workItems;
+  const { issues, workItems } = ISSUE_WORDS;
+  const count = (total: number, capped = false) => ({ total, capped });
 
-  it("counts the open items in the forge's noun, and at the cap says they are only the newest", () => {
-    expect(listedCount(words, 1, false)).toBe('1 open work item');
-    expect(listedCount(words, ISSUE_LIST_LIMIT - 1, false)).toBe(
-      `${ISSUE_LIST_LIMIT - 1} open work items`,
-    );
-    expect(listedCount(words, ISSUE_LIST_LIMIT, false)).toBe(
-      `Newest ${ISSUE_LIST_LIMIT} open work items`,
-    );
+  it("counts the open items in the forge's noun, or a search's matches", () => {
+    expect(listedCount(workItems, count(1), false)).toBe('1 open work item');
+    expect(listedCount(workItems, count(54), false)).toBe('54 open work items');
+    expect(listedCount(issues, count(1), true)).toBe('1 issue');
   });
 
-  it("counts a search's matches", () => {
-    expect(listedCount(words, 3, true)).toBe('3 work items');
-    expect(listedCount(ISSUE_WORDS.issues, 1, true)).toBe('1 issue');
+  it("says there are more than the forge's pages reach", () => {
+    expect(listedCount(issues, count(1000, true), false)).toBe('1,000+ open issues');
   });
 });

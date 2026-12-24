@@ -39,6 +39,9 @@ const pr = (number: number, state: string, isDraft = false) => ({
   url: `https://github.com/o/r/pull/${number}`,
 });
 
+/** The first page of the open issues. */
+const OPEN = { query: '', page: 1 };
+
 /** What the linked-PR query answers for issue #7; an Error where GitHub refuses it. */
 let linked: unknown[] | Error;
 /** What the detail query answers. */
@@ -57,13 +60,13 @@ beforeEach(() => {
 
 const listing = async (over: Record<string, unknown> = {}) => {
   h.rest.mockResolvedValue({ total_count: 1, items: [restIssue(over)] });
-  return (await listGithubIssues('/repo', ''))[0]!;
+  return (await listGithubIssues('/repo', OPEN)).issues[0]!;
 };
 
 describe('listGithubIssues', () => {
-  const asked = async (query: string) => {
+  const asked = async (query: string, page = 1) => {
     h.rest.mockResolvedValue({ total_count: 0, items: [] });
-    await listGithubIssues('/repo', query);
+    await listGithubIssues('/repo', { query, page });
     return h.rest.mock.calls.at(-1)!;
   };
 
@@ -72,7 +75,7 @@ describe('listGithubIssues', () => {
       '/repo',
       'GET',
       'search/issues',
-      { q: 'repo:o/r is:issue is:open sort:created-desc', per_page: '20' },
+      { q: 'repo:o/r is:issue is:open sort:created-desc', per_page: '25', page: '1' },
     ]);
   });
 
@@ -84,9 +87,26 @@ describe('listGithubIssues', () => {
     },
   );
 
+  it('gives the page asked for, and how many there are on all of them', async () => {
+    h.rest.mockResolvedValue({ total_count: 54, items: [restIssue()] });
+    const page = await listGithubIssues('/repo', { query: '', page: 3 });
+    expect(h.rest.mock.calls[0]![3]).toMatchObject({ per_page: '25', page: '3' });
+    expect(page).toMatchObject({ issues: [{ id: 7 }], total: 54, capped: false });
+  });
+
+  it("counts no more than GitHub's search gives, saying there are more", async () => {
+    const counted = async (total_count: number) => {
+      h.rest.mockResolvedValue({ total_count, items: [] });
+      const { total, capped } = await listGithubIssues('/repo', OPEN);
+      return { total, capped };
+    };
+    expect(await counted(1000)).toEqual({ total: 1000, capped: false });
+    expect(await counted(1001)).toEqual({ total: 1000, capped: true });
+  });
+
   it("refuses when gh can't say which repository the folder is of, asking nothing", async () => {
     h.repoUrl.mockResolvedValueOnce(null);
-    await expect(listGithubIssues('/repo', '')).rejects.toMatchObject({ code: 'REMOTE' });
+    await expect(listGithubIssues('/repo', OPEN)).rejects.toMatchObject({ code: 'REMOTE' });
     expect(h.rest).not.toHaveBeenCalled();
   });
 
@@ -96,7 +116,7 @@ describe('listGithubIssues', () => {
       stderr: 'error connecting to api.github.com\n',
     });
     h.repoUrl.mockRejectedValueOnce(offline);
-    await expect(listGithubIssues('/repo', '')).rejects.toBe(offline);
+    await expect(listGithubIssues('/repo', OPEN)).rejects.toBe(offline);
   });
 
   it('gives an issue with its label colours, date and people, each with their page', async () => {
@@ -153,8 +173,11 @@ describe('listGithubIssues', () => {
       code: 1,
       stdout: JSON.stringify({ data, errors: [{ type: 'NOT_FOUND', path: ['repository', 'i8'] }] }),
     });
-    h.rest.mockResolvedValue({ items: [restIssue(), restIssue({ number: 8 })] });
-    const issues = await listGithubIssues('/repo', '');
+    h.rest.mockResolvedValue({
+      total_count: 2,
+      items: [restIssue(), restIssue({ number: 8 })],
+    });
+    const { issues } = await listGithubIssues('/repo', OPEN);
     expect(issues.map((i) => i.pullRequests?.map((p) => p.number) ?? null)).toEqual([[9], null]);
   });
 

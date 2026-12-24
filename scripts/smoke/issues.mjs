@@ -2,15 +2,15 @@
 // project, whose `gh` stub lists SMOKE_ISSUES once signed in
 // (scripts/instance/fixture.mjs): its tab after Agent, the offer to sign gh
 // in while it is signed out and its "Check again", which lists them once it
-// is; the cards, one with its label's colour, author, linked PR and state's colour,
+// is; the pager, turned to the last page and back; the cards, one with its label's colour, author, linked PR and state's colour,
 // expanding to its body and comment and folding again over them; "Reference in
 // prompt" typing `#3 ` into the task's session; and the Azure DevOps
 // project's tab, named "Issues" as on GitHub, listing the stand-in's work items
 // (fakeAdo.mjs), one expanding to its text and comment. cdp.mjs calls this
 // with its page helpers.
 
-import { SMOKE_ISSUES } from '../instance/fixture.mjs';
-import { FAKE_ADO_WORK_ITEMS } from './fakeAdo.mjs';
+import { SMOKE_BACKLOG, SMOKE_ISSUES } from '../instance/fixture.mjs';
+import { FAKE_ADO_BACKLOG, FAKE_ADO_WORK_ITEMS } from './fakeAdo.mjs';
 
 const [FIRST] = SMOKE_ISSUES;
 const COMMENT = FIRST.comments[0].body;
@@ -74,6 +74,39 @@ async function signInFromOffer(inPage, signIn) {
   return offer;
 }
 
+/** Turn the list to its next page, read it, and turn it back: the pager's words
+ *  on each, the last page's titles and how many cards the first has again. */
+const turnPages = (inPage) =>
+  inPage(
+    `async () => {
+      ${HELPERS}
+      const pager = () => document.querySelector('[data-pane=list] nav');
+      const words = () => pager()?.innerText.trim();
+      const turn = async (title) => {
+        pager()?.querySelector('button[aria-label="' + title + '"]')?.click();
+        await wait(300);
+        for (let i = 0; i < 50 && cards().length === 0; i++) await wait(100);
+      };
+      const first = words();
+      await turn('Next page');
+      const last = { words: words(), titles: cards().map((c) => c.querySelector('h3')?.textContent) };
+      await turn('Previous page');
+      return { first, last, back: words(), cards: cards().length };
+    }`,
+  );
+
+/** Whether `turnPages` read two pages, the second with the backlog's last two. */
+const turned = (read, backlog) =>
+  read.first === 'Page 1 of 2' &&
+  read.last.words === 'Page 2 of 2' &&
+  read.last.titles.join() ===
+    backlog
+      .slice(-2)
+      .map((i) => i.title)
+      .join() &&
+  read.back === 'Page 1 of 2' &&
+  read.cards === 25;
+
 /** Expand the card titled `title` and read it: whether it says each of `texts`, and
  *  whether its first text, where a press lands on it, is its own (selectable),
  *  not the head's toggle. */
@@ -135,6 +168,9 @@ const foldCard = (inPage, title, text) =>
     }`,
   );
 
+/** Whether the titles listed begin with `items`' own. */
+const startsWith = (titles, items) => items.every((item, i) => titles[i] === item.title);
+
 export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
   const shown = await openTab(until, 'p2', 't2', 'Issues');
   check(
@@ -159,10 +195,16 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
     }`,
   );
   check(
-    JSON.stringify(listed) === JSON.stringify(SMOKE_ISSUES.map((i) => i.title)),
+    listed && startsWith(listed, SMOKE_ISSUES),
     `issues: ${offer ? '"Check again", signed in, lists' : 'it lists'} the open issues as cards (${JSON.stringify(listed)})`,
   );
   if (!listed) return;
+
+  const paged = await turnPages(inPage);
+  check(
+    turned(paged, SMOKE_BACKLOG),
+    `issues: the pager turns to the second page of the issues and back (${JSON.stringify(paged)})`,
+  );
 
   const facts = await readCard(until, FIRST.title);
   check(
@@ -234,10 +276,15 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
     }`,
   );
   check(
-    JSON.stringify(items) === JSON.stringify(FAKE_ADO_WORK_ITEMS.map((i) => i.title)),
+    items && startsWith(items, FAKE_ADO_WORK_ITEMS),
     `issues: the Azure DevOps project lists its work items as cards (${JSON.stringify(items)})`,
   );
   if (!items) return;
+  const pagedItems = await turnPages(inPage);
+  check(
+    turned(pagedItems, FAKE_ADO_BACKLOG),
+    `issues: the pager turns to the second page of the work items and back (${JSON.stringify(pagedItems)})`,
+  );
   const [ITEM] = FAKE_ADO_WORK_ITEMS;
   const itemFacts = await readCard(until, ITEM.title);
   check(

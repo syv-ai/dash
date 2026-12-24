@@ -236,10 +236,24 @@ const gqlIssue = ({ labels, author, assignees, comments, linkedPr: _, ...issue }
   },
 });
 
-/** The issues as GitHub's REST search answers Dash's listing. */
-const restIssues = {
-  total_count: SMOKE_ISSUES.length,
-  items: SMOKE_ISSUES.map((issue) => ({
+/** Older open issues, which only the REST search lists: enough for a second page of the Issues view. */
+export const SMOKE_BACKLOG = Array.from({ length: 25 }, (_, i) => {
+  const number = 125 - i;
+  return {
+    number,
+    title: `Backlog issue ${number}`,
+    url: `https://github.com/dash-smoke/smoke-2/issues/${number}`,
+    labels: [],
+    author: { login: 'smoke' },
+    createdAt: '2026-11-01T08:00:00Z',
+    assignees: [],
+  };
+});
+
+/** Page `n` of the issues as GitHub's REST search answers Dash's listing. */
+const restPage = (n, all = [...SMOKE_ISSUES, ...SMOKE_BACKLOG]) => ({
+  total_count: all.length,
+  items: all.slice((n - 1) * 25, n * 25).map((issue) => ({
     number: issue.number,
     title: issue.title,
     html_url: issue.url,
@@ -250,7 +264,7 @@ const restIssues = {
     user: { ...issue.author, html_url: profile(issue.author) },
     assignees: issue.assignees.map((a) => ({ ...a, html_url: profile(a) })),
   })),
-};
+});
 
 /** Every issue's linked PRs, as GraphQL answers Dash's query for them. */
 const linkedPrs = {
@@ -274,10 +288,10 @@ const issueQueryCases = SMOKE_ISSUES.map(
  * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
  * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
  * checkout's HEAD, a GraphQL listing finds none, `gh repo view` names the
- * GitHub project's repository, `gh issue list` and the REST issue search list
- * `SMOKE_ISSUES` whatever the search, `gh issue view` and the GraphQL issue
- * query read one of them, the linked-PR query answers for all, and the rest
- * exits 0.
+ * GitHub project's repository, `gh issue list` lists `SMOKE_ISSUES` and the
+ * REST issue search those and `SMOKE_BACKLOG` in pages, whatever the search,
+ * `gh issue view` and the GraphQL issue query read one of `SMOKE_ISSUES`, the
+ * linked-PR query answers for them, and the rest exits 0.
  */
 export const GH_STUB = `#!/bin/bash
 # The GitHub CLI for a Dash fixture (scripts/instance/fixture.mjs).
@@ -313,7 +327,11 @@ ${issueQueryCases}
     echo 'https://github.com/dash-smoke/smoke-2' ;;
   'api -X')
     case "$4" in
-      search/issues) echo ${shellQuote(JSON.stringify(restIssues))} ;;
+      search/issues)
+        case "$*" in
+          *' page=2'*) echo ${shellQuote(JSON.stringify(restPage(2)))} ;;
+          *) echo ${shellQuote(JSON.stringify(restPage(1)))} ;;
+        esac ;;
     esac ;;
   'issue list')
     echo ${shellQuote(JSON.stringify(SMOKE_ISSUES))} ;;

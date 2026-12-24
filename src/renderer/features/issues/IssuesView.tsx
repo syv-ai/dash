@@ -1,7 +1,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { CircleAlert, CircleDot, RefreshCw } from 'lucide-react';
+import { issuePageCount } from '@shared/issues';
 import type { Task } from '@shared/types';
-import { SEARCH_MIN_CHARS } from '@shared/search';
 import { useResource, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
 import { useShallow } from 'zustand/react/shallow';
@@ -12,8 +12,10 @@ import { Button, Card, EmptyState, Notice, Skeleton } from '@renderer/ui/primiti
 import { ConnectForgeAction, connectForgeWhy } from '@renderer/features/review/views';
 import { addIssueToPrompt, linkIssue, referenceIssue } from './issueActions';
 import { IssueCard } from './IssueCard';
+import { IssuePager } from './IssuePager';
 import {
   ISSUE_WORDS,
+  isSearching,
   issueGroups,
   listedCount,
   shownListing,
@@ -28,6 +30,8 @@ import {
   issueList,
   refreshIssues,
   toggleIssue,
+  turnPage,
+  turnedPage,
   useIssueRows,
 } from './issueStore';
 
@@ -36,8 +40,10 @@ const rowKey = (row: Pick<IssueRow, 'id'>) => String(row.id);
 /**
  * The task sidebar's Issues view, on GitHub and Azure DevOps alike: the items
  * linked to the task, from the task itself so they show without the forge,
- * then the project's open ones, or with a search the forge's matches. A list
- * like any other: Space, Enter and a press show an item's text in its card.
+ * then the project's open ones, or with a search the forge's matches, a page
+ * at a time. The linked group leads the open items' first page alone: on every
+ * page it would repeat, and a search's matches are the forge's. A list like any
+ * other: Space, Enter and a press show an item's text in its card.
  */
 export function IssuesView({
   task,
@@ -54,15 +60,25 @@ export function IssuesView({
   const words = ISSUE_WORDS[kind];
   const { many } = words;
   const { projectId } = task;
-  const open = useResource(issueList, { projectId, query: '' });
-  const found = useSearch(issueList, query, (q) => ({ projectId, query: q }));
-  const { listing, searching } = shownListing(open, found);
+  const typed = query.trim();
+  const turnedTo = useIssueRows((s) => s.turned[task.id]);
+  const pageKey = (q: string) => {
+    const listing = { projectId, query: q };
+    return { ...listing, page: turnedPage(turnedTo, listing)?.page ?? 1 };
+  };
+  const found = useSearch(issueList, query, pageKey);
+  const searching = isSearching(found);
+  const asked = pageKey(searching ? typed : '');
+  const open = useResource(issueList, searching ? null : asked);
+  const listing = shownListing(open, found);
 
-  const listed = listing.kind === 'listed' ? listing.issues : null;
-  const openListed = open.data && !('unreachable' in open.data) ? open.data : null;
+  const listed = listing.kind === 'listed' ? listing.page : null;
+  // While a page loads, or fails to, as many as when it was turned to.
+  const pages = listed ? issuePageCount(listed.total) : (turnedPage(turnedTo, asked)?.pages ?? 1);
+  const lead = !searching && asked.page === 1;
   const groups = useMemo(
-    () => issueGroups(kind, task.linkedItems, listed ?? [], openListed),
-    [kind, task.linkedItems, listed, openListed],
+    () => issueGroups(kind, task.linkedItems, listed?.issues ?? null, lead),
+    [kind, task.linkedItems, listed, lead],
   );
   const rows = useMemo(() => [...groups.linked, ...groups.listed], [groups]);
   const expanded = useIssueRows(useShallow((s) => expandedIssues(s, task.id)));
@@ -76,9 +92,11 @@ export function IssuesView({
 
   const listRef = useRef<HTMLDivElement>(null);
   const keys = useListSearch({ query, onQuery, listRef });
-  const typed = query.trim();
-  const refresh = () =>
-    refreshIssues({ projectId, query: typed.length >= SEARCH_MIN_CHARS ? typed : '' });
+  const refresh = () => refreshIssues(asked);
+  const turnTo = (page: number) => {
+    turnPage(task.id, asked, page, pages);
+    listRef.current?.firstElementChild?.scrollTo({ top: 0 });
+  };
 
   const card = (row: IssueRow) => (
     <div key={rowKey(row)} role="listitem" className="contents">
@@ -103,7 +121,7 @@ export function IssuesView({
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col">
       <TopRow
-        start={!searching && listed && listedCount(words, listed.length, false)}
+        start={!searching && listed && listedCount(words, listed, false)}
         tools={
           <>
             <IconButton size="sm" title={`Refresh ${many}`} onClick={refresh}>
@@ -119,7 +137,7 @@ export function IssuesView({
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? listedCount(words, listed.length, true) : undefined}
+        count={searching && listed ? listedCount(words, listed, true) : undefined}
       />
       <div ref={listRef} className="contents">
         <div
@@ -141,6 +159,9 @@ export function IssuesView({
           </Group>
         </div>
       </div>
+      {pages > 1 && listing.kind !== 'connect' && (
+        <IssuePager many={many} page={asked.page} pages={pages} onTurn={turnTo} />
+      )}
     </div>
   );
 }

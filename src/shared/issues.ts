@@ -11,8 +11,18 @@ export interface IssueRef {
 /** The states that end a work item in Azure DevOps' default processes, for where its own process can't be read. */
 export const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
 
-/** The most issues or work items a listing holds: the newest. */
+/** The most issues or work items the new-task dialog's picker lists at a time. */
 export const ISSUE_LIST_LIMIT = 20;
+
+/** How many issues or work items a page of the Issues view lists. */
+export const ISSUE_PAGE_SIZE = 25;
+
+/** The most a listing's pages reach on either forge: GitHub's search refuses
+ *  a page past its first 1,000 matches. */
+export const ISSUE_RESULT_CAP = 1000;
+
+/** The last page there can be. */
+export const ISSUE_PAGE_MAX = ISSUE_RESULT_CAP / ISSUE_PAGE_SIZE;
 
 /** A GitHub label or an Azure DevOps tag. */
 export interface IssueLabel {
@@ -59,6 +69,26 @@ export interface IssueSummary extends IssueRef {
   createdAt: string;
   /** The PRs linked to it, newest first; null when they couldn't be read. */
   pullRequests: IssuePr[] | null;
+}
+
+/** What a listing asks for: a page (from 1) of a project's open items, or of those matching `query`. */
+export interface IssueAsk {
+  query: string;
+  page: number;
+}
+
+/** One page of a project's issues or work items; none past the last. */
+export interface IssuePage {
+  issues: IssueSummary[];
+  /** How many there are on every page together, at most `ISSUE_RESULT_CAP`. */
+  total: number;
+  /** The forge has more than `total`, which no page reaches. */
+  capped: boolean;
+}
+
+/** How many pages `total` items take: one when there are none. */
+export function issuePageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / ISSUE_PAGE_SIZE));
 }
 
 export interface IssueComment {

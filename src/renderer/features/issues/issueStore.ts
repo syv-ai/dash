@@ -4,12 +4,12 @@
  * settles and on its refresh; an item's text each time its row expands, and
  * a linked item the listing lacks as its card shows.
  *
- * | resource      | key             | from main    |
- * | `issueList`   | project, query  | `issue:list` |
- * | `issueDetail` | project, id     | `issue:get`  |
+ * | resource      | key                  | from main    |
+ * | `issueList`   | project, query, page | `issue:list` |
+ * | `issueDetail` | project, id          | `issue:get`  |
  */
 import { create } from 'zustand';
-import type { IssueDetail, IssueSummary } from '@shared/issues';
+import { issuePageCount, type IssueAsk, type IssueDetail, type IssuePage } from '@shared/issues';
 import type { ConnectionNeeded } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { addForgeLists, heldList, standingOffer } from '@renderer/state/projects';
@@ -23,11 +23,13 @@ import {
   type Unsubscribe,
 } from '@renderer/platform';
 
-/** A project's open items (an empty query), or those matching the query. */
-export interface IssueListKey {
+/** A page of a project's listing. */
+export interface IssueListKey extends IssueAsk {
   projectId: string;
-  query: string;
 }
+
+/** A listing whatever its page: what a turned page is a page of. */
+type ListingOf = Omit<IssueListKey, 'page'>;
 
 /** One of a project's items. */
 export interface IssueKey {
@@ -35,14 +37,16 @@ export interface IssueKey {
   id: number;
 }
 
-/** A listing: the items, in the forge's order, or the fix the person has to make
+/** A page of a listing: its items, in the forge's order, or the fix the person has to make
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
-export type IssuesListed = IssueSummary[] | { unreachable: ConnectionNeeded };
+export type IssuesListed = IssuePage | { unreachable: ConnectionNeeded };
 
-/** Per project and query: its items (`IssuesListed`). */
+const listingId = ({ projectId, query }: ListingOf): string => `${projectId}\0${query}`;
+
+/** Per project, query and page: its items (`IssuesListed`). */
 export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   name: 'issueList',
-  key: ({ projectId, query }) => `${projectId}\0${query}`,
+  key: (key) => `${listingId(key)}\0${key.page}`,
   // Listed again each time the view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
   fetch: async (key) => {
@@ -71,7 +75,7 @@ export async function issueText(key: IssueKey): Promise<IssueDetail> {
   }
 }
 
-/** List the project's items for `query` again, and read again the text of each
+/** List the page again, and read again the text of each
  *  item whose card takes it: unfolded, or not listed. */
 export function refreshIssues(key: IssueListKey): void {
   void issueList.refresh(key);
@@ -101,15 +105,30 @@ export const installIssueForgeLists = (): Unsubscribe =>
 
 type IdsByTask = Readonly<Record<string, readonly number[]>>;
 
+/** The page a task's view was turned to. */
+interface TurnedPage {
+  /** The listing it is a page of (`listingId`): any other shows its first. */
+  listing: string;
+  page: number;
+  /** How many the listing had then, which its pager says while the page loads. */
+  pages: number;
+}
+
 interface IssueRowsState {
   /** Per task, the items whose rows show their text, by id. The view's only
    *  while it shows, so kept here: a view switch unmounts it. */
   expanded: IdsByTask;
   /** Per task, the items whose text is on its way into its prompt, by id. */
   adding: IdsByTask;
+  /** Per task, the page its view was last turned to. */
+  turned: Readonly<Record<string, TurnedPage>>;
 }
 
-export const useIssueRows = create<IssueRowsState>(() => ({ expanded: {}, adding: {} }));
+export const useIssueRows = create<IssueRowsState>(() => ({
+  expanded: {},
+  adding: {},
+  turned: {},
+}));
 
 const NONE: readonly number[] = [];
 
@@ -120,6 +139,31 @@ export const expandedIssues = (s: IssueRowsState, taskId: string): readonly numb
 /** The ids of the items whose text is on its way into the task's prompt. */
 export const addingIssues = (s: IssueRowsState, taskId: string): readonly number[] =>
   s.adding[taskId] ?? NONE;
+
+/** `turned` where it is a page of `listing`; undefined of any other, which shows its first. */
+export const turnedPage = (
+  turned: TurnedPage | undefined,
+  listing: ListingOf,
+): TurnedPage | undefined => (turned?.listing === listingId(listing) ? turned : undefined);
+
+/** Turn the task's view to `page` of a listing's `pages`. */
+export function turnPage(taskId: string, listing: ListingOf, page: number, pages: number): void {
+  useIssueRows.setState((s) => ({
+    turned: { ...s.turned, [taskId]: { listing: listingId(listing), page, pages } },
+  }));
+}
+
+/** Items closed meanwhile can leave a page past the listing's end, which
+ *  answers empty: the views on it step back to the last there is. */
+export const installPageStepBack = (): Unsubscribe =>
+  issueList.watch((key, { data }) => {
+    if (!data || 'unreachable' in data) return;
+    const pages = issuePageCount(data.total);
+    if (key.page <= pages) return;
+    for (const [taskId, turned] of Object.entries(useIssueRows.getState().turned)) {
+      if (turnedPage(turned, key)?.page === key.page) turnPage(taskId, key, pages, pages);
+    }
+  });
 
 /** `ids` with `id` in it, or out of it. */
 const withId = (ids: readonly number[], id: number, on: boolean): readonly number[] =>

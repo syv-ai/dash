@@ -68,18 +68,29 @@ describe('issue:link', () => {
 
 describe('issue:list and issue:get', () => {
   it("read the named project's issues", async () => {
-    m.listIssues.mockResolvedValue([]);
+    const page = { issues: [], total: 0, capped: false };
+    m.listIssues.mockResolvedValue(page);
     m.getIssue.mockResolvedValue({ id: 7 });
-    expect(await invoke('issue:list', { projectId: 'p1', query: 'crash' })).toEqual({
+    expect(await invoke('issue:list', { projectId: 'p1', query: 'crash', page: 2 })).toEqual({
       success: true,
-      data: [],
+      data: page,
     });
-    expect(m.listIssues).toHaveBeenCalledWith(project, 'crash');
+    expect(m.listIssues).toHaveBeenCalledWith(project, { query: 'crash', page: 2 });
     expect(await invoke('issue:get', { projectId: 'p1', id: 7 })).toEqual({
       success: true,
       data: { id: 7 },
     });
     expect(m.getIssue).toHaveBeenCalledWith(project, 7);
+  });
+
+  it("refuses a page the forges' listings don't reach", async () => {
+    for (const page of [0, 41]) {
+      expect(await invoke('issue:list', { projectId: 'p1', query: '', page })).toMatchObject({
+        success: false,
+        code: 'VALIDATION',
+      });
+    }
+    expect(m.listIssues).not.toHaveBeenCalled();
   });
 
   it('refuses an id that is no issue number', async () => {

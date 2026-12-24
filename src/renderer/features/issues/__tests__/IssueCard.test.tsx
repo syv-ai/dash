@@ -55,7 +55,8 @@ beforeEach(() => {
   reads = 0;
   issueDetail.clear();
   window.electronAPI = makeElectronApiMock({
-    'issue:list': () => Promise.resolve({ success: true, data: [] }),
+    'issue:list': () =>
+      Promise.resolve({ success: true, data: { issues: [], total: 0, capped: false } }),
     'issue:get': () => {
       reads++;
       return Promise.resolve({ success: true, data: answer });
@@ -161,7 +162,7 @@ describe('an issue card', () => {
   });
 
   it('is read again by a refresh while unfolded; folded, only as it opens again', async () => {
-    const refresh = () => act(async () => refreshIssues({ projectId: 'p1', query: '' }));
+    const refresh = () => act(async () => refreshIssues({ projectId: 'p1', query: '', page: 1 }));
     await show();
     await press();
     await refresh();

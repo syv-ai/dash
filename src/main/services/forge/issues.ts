@@ -1,6 +1,6 @@
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
-import type { IssueDetail, IssueSummary } from '@shared/issues';
+import type { IssueAsk, IssueDetail, IssuePage } from '@shared/issues';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import {
   providerName,
@@ -43,11 +43,11 @@ async function readIssues<T>(
   }
 }
 
-/** The project's open issues or work items, or those matching `query`. */
-export function listIssues(project: ForgeProject, query: string): Promise<IssueSummary[]> {
+/** A page of the project's open issues or work items, or of those matching a query. */
+export function listIssues(project: ForgeProject, ask: IssueAsk): Promise<IssuePage> {
   return readIssues(project, {
-    github: (cwd) => listGithubIssues(cwd, query),
-    ado: (access) => listAdoWorkItems(access, query),
+    github: (cwd) => listGithubIssues(cwd, ask),
+    ado: (access) => listAdoWorkItems(access, ask),
   });
 }
 
