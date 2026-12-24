@@ -8,6 +8,7 @@ afterEach(cleanup);
 it.each([
   [true, 'the commit was created'],
   [false, 'no commit created'],
+  [null, 'couldn’t tell if a commit was created'],
 ])('a cancelled run says whether the commit was made (%s)', (committed, said) => {
   render(
     <CommitRunView

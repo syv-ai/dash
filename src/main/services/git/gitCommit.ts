@@ -1,34 +1,45 @@
 import { spawn } from 'child_process';
 import { git, GIT_PUSH_TIMEOUT_MS, gitRead, runGit } from './gitCommand';
 import { gitEnv } from './gitEnv';
-import { parseBranchHeaders, parsePorcelainV2Z } from './gitStatus';
+import { parsePorcelainV2Z } from './gitStatus';
 import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
 import { killTree } from '@main/utils/killTree';
 import type { CommitClose, HookEvent } from '@shared/git';
 
-/** What a commit run changes in a checkout: HEAD, and which tracked files are staged and unstaged. */
-interface Checkout {
-  headSha: string | null;
+/** HEAD's commit and its first parent; both null before the first commit. */
+interface Head {
+  sha: string | null;
+  parent: string | null;
+}
+
+/** Null when git can't say. */
+async function readHead(cwd: string): Promise<Head | null> {
+  try {
+    // One read, so the parent is that commit's own. --revs-only leaves out what
+    // isn't there: a first commit's parent, or both before one.
+    const revs = await git(cwd, ['rev-parse', '--revs-only', 'HEAD', 'HEAD^@']);
+    const [sha = null, parent = null] = revs.split('\n').filter(Boolean);
+    return { sha, parent };
+  } catch {
+    return null;
+  }
+}
+
+/** Which tracked files are staged and unstaged. */
+interface TrackedChanges {
   staged: string[];
   unstaged: Set<string>;
 }
 
 /** Null when git can't say. */
-async function readCheckout(cwd: string): Promise<Checkout | null> {
+async function readTrackedChanges(cwd: string): Promise<TrackedChanges | null> {
   try {
-    const raw = await gitRead(cwd, [
-      'status',
-      '--porcelain=v2',
-      '--branch',
-      '--no-ahead-behind',
-      '-z',
-      '--untracked-files=no',
-    ]);
-    const files = parsePorcelainV2Z(raw);
+    const files = parsePorcelainV2Z(
+      await gitRead(cwd, ['status', '--porcelain=v2', '-z', '--untracked-files=no']),
+    );
     return {
-      headSha: parseBranchHeaders(raw).headSha,
       staged: files.filter((f) => f.staged).map((f) => f.path),
       unstaged: new Set(files.filter((f) => !f.staged).map((f) => f.path)),
     };
@@ -37,17 +48,37 @@ async function readCheckout(cwd: string): Promise<Checkout | null> {
   }
 }
 
+/** What a commit run changes in a checkout. Read apart: a file list too long to read says nothing about HEAD. */
+interface Checkout {
+  head: Head | null;
+  changes: TrackedChanges | null;
+}
+
+async function readCheckout(cwd: string): Promise<Checkout> {
+  const [head, changes] = await Promise.all([readHead(cwd), readTrackedChanges(cwd)]);
+  return { head, changes };
+}
+
 /** What the run did to the checkout, read from git before and after it. */
 function runOutcome(
-  before: Checkout | null,
-  after: Checkout | null,
+  before: Checkout,
+  after: Checkout,
   exitCode: number | null,
 ): Pick<CommitClose, 'committed' | 'hookFixes'> {
   if (exitCode === 0) return { committed: true, hookFixes: [] };
-  if (!before || !after) return { committed: false, hookFixes: [] };
-  if (before.headSha !== after.headSha) return { committed: true, hookFixes: [] };
-  const hookFixes = before.staged.filter((p) => !before.unstaged.has(p) && after.unstaged.has(p));
-  return { committed: false, hookFixes };
+  if (!before.head || !after.head) return { committed: null, hookFixes: [] };
+  if (before.head.sha !== after.head.sha) {
+    // A branch switched under the run moves HEAD too, but not onto a child of where it was.
+    // Someone else's commit on top in the same moment can't be told from this run's.
+    return { committed: after.head.parent === before.head.sha, hookFixes: [] };
+  }
+  if (!before.changes || !after.changes) return { committed: false, hookFixes: [] };
+  const { staged, unstaged } = before.changes;
+  const unstagedNow = after.changes.unstaged;
+  return {
+    committed: false,
+    hookFixes: staged.filter((p) => !unstaged.has(p) && unstagedNow.has(p)),
+  };
 }
 
 /**
@@ -70,6 +101,7 @@ export async function streamGitCommit(
   const child = spawn('git', args, { cwd, env: gitEnv() });
   const parser = createParser();
   let cancelled = false;
+  let closed = false;
 
   let outBuf = '';
   let errBuf = '';
@@ -88,6 +120,7 @@ export async function streamGitCommit(
   child.stdout.on('data', (c: Buffer) => pumpLines(c, 'out'));
   child.stderr.on('data', (c: Buffer) => pumpLines(c, 'err'));
   child.on('close', (exitCode, signal) => {
+    closed = true;
     for (const tail of [outBuf, errBuf]) {
       if (tail.length > 0) {
         for (const ev of parser.feed(tail)) onEvent(ev);
@@ -107,6 +140,8 @@ export async function streamGitCommit(
 
   return {
     cancel: () => {
+      // Git has ended and its outcome is being read: there is nothing left to stop.
+      if (closed) return;
       cancelled = true;
       // The whole tree: on Windows a kill of git.exe leaves its hooks running.
       killTree(child);

@@ -147,8 +147,9 @@ export interface CommitClose {
   signal: string | null;
   /** Dash cancelled it. Not read off `signal`: on Windows a tree kill ends git with exit 1. */
   cancelled: boolean;
-  /** The commit is in the log, however git ended: one stopped in its post-commit hook had made it. */
-  committed: boolean;
+  /** The commit is in the log, however git ended: one stopped in its post-commit hook had made it.
+   *  Null when HEAD couldn't be read. */
+  committed: boolean | null;
   /** With no commit made: the files staged whole at the start that the run left with
    *  unstaged changes. One the person had staged in part is none: staging it takes what they left out. */
   hookFixes: string[];

@@ -90,12 +90,15 @@ describe('commit run', () => {
     expect(run.stateOf('/wt/a').status).toBe('idle');
   });
 
-  it('a commit made before the cancel reached it reads the checkout again', async () => {
-    await run.start('/wt/a', 'msg', false);
-    emit({ requestId: 'r1', event: closed({ cancelled: true, committed: true }) });
-    expect(run.stateOf('/wt/a')).toMatchObject({ status: 'cancelled', committed: true });
-    expect(api['git:getStatus']).toHaveBeenCalledWith('/wt/a');
-  });
+  it.each([true, null])(
+    'a cancelled run whose commit may have been made (%s) reads the checkout again',
+    async (committed) => {
+      await run.start('/wt/a', 'msg', false);
+      emit({ requestId: 'r1', event: closed({ cancelled: true, committed }) });
+      expect(run.stateOf('/wt/a')).toMatchObject({ status: 'cancelled', committed });
+      expect(api['git:getStatus']).toHaveBeenCalledWith('/wt/a');
+    },
+  );
 
   it('stage fixes and retry commits again with the same message', async () => {
     await run.start('/wt/a', 'fix: x', true);
@@ -112,6 +115,36 @@ describe('commit run', () => {
       allowEmpty: true,
     });
     expect(run.stateOf('/wt/a')).toMatchObject({ status: 'running', requestId: 'r2' });
+  });
+
+  it('a second retry while one is starting commits once, and the first one is still followed', async () => {
+    await run.start('/wt/a', 'fix: x', false);
+    emit({ requestId: 'r1', event: closed({ exitCode: 1, hookFixes: ['a.ts'] }) });
+
+    await Promise.all([
+      run.stageFixesAndRetry('/wt/a', ['a.ts']),
+      run.stageFixesAndRetry('/wt/a', ['a.ts']),
+    ]);
+
+    expect(api['git:commitStart']).toHaveBeenCalledTimes(2);
+    emit({ requestId: 'r2', event: closed({ exitCode: 1 }) });
+    expect(run.stateOf('/wt/a').status).toBe('failed');
+    await run.stageFixesAndRetry('/wt/a', ['a.ts']);
+    expect(run.stateOf('/wt/a')).toMatchObject({ status: 'running', requestId: 'r3' });
+  });
+
+  it('a commit from the popover while a retry is under way is refused, and the retry keeps its message', async () => {
+    await run.start('/wt/a', 'fix: x', false);
+    emit({ requestId: 'r1', event: closed({ exitCode: 1, hookFixes: ['a.ts'] }) });
+
+    const retry = run.stageFixesAndRetry('/wt/a', ['a.ts']);
+    await expect(run.start('/wt/a', 'other', false)).rejects.toThrow('already running');
+    await retry;
+
+    expect(api['git:commitStart']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: 'fix: x' }),
+    );
+    await expect(run.start('/wt/a', 'other', false)).rejects.toThrow('already running');
   });
 
   it('a failed stage says why and commits nothing more, the failed run left on screen', async () => {

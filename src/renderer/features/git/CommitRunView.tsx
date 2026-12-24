@@ -97,6 +97,11 @@ export function CommitRunView({
   );
 }
 
+function cancelledSubtitle(committed: boolean | null): string {
+  if (committed === null) return 'couldn’t tell if a commit was created';
+  return committed ? 'the commit was created' : 'no commit created';
+}
+
 function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCancel: () => void }) {
   const isRunning = state.status === 'running';
   const isFailed = state.status === 'failed';
@@ -110,9 +115,7 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
   const subtitle = isRunning
     ? `${plural(state.hooks.length, 'hook')} so far`
     : state.status === 'cancelled'
-      ? state.committed
-        ? 'the commit was created'
-        : 'no commit created'
+      ? cancelledSubtitle(state.committed)
       : 'pre-commit';
   return (
     <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-line">

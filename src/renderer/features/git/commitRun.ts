@@ -27,14 +27,15 @@ export interface CommitRuns {
   byCwd: Readonly<Record<string, Run>>;
   /** The run in `cwd` now. */
   stateOf: (cwd: string) => CommitRunState;
-  /** Start a commit of the staged files; throws when git refuses to start. */
+  /** Start a commit of the staged files; throws when git refuses to start, or one is under way. */
   start: (cwd: string, message: string, allowEmpty: boolean) => Promise<void>;
   cancel: (cwd: string) => void;
   /** Leave a finished run's view for the file list. */
   dismiss: (cwd: string) => void;
   /** Files a failed run's hooks rewrote, those still unstaged. */
   autoFixPaths: (cwd: string, unstaged: ReadonlySet<string>) => string[];
-  /** Stage the hook's fixes and commit again with the same message; a refused stage commits nothing. */
+  /** Stage the hook's fixes and commit again with the same message; a refused stage commits nothing.
+   *  Ignored while a commit is under way. */
   stageFixesAndRetry: (cwd: string, paths: string[]) => Promise<void>;
   /** Apply one of main's commit events to the run it belongs to. */
   apply: (requestId: string, event: CommitStreamEvent) => void;
@@ -47,6 +48,22 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
       const run = byCwd[cwd] ?? { state: IDLE, message: '', allowEmpty: false };
       return { byCwd: { ...byCwd, [cwd]: { ...run, ...next } } };
     });
+
+  // A checkout from the click until main has spawned its commit: the state says
+  // 'running' only then, and a second start would take the first's events.
+  const starting = new Set<string>();
+
+  /** Runs `start` unless a commit is under way in `cwd`; whether it ran. */
+  const startAlone = async (cwd: string, start: () => Promise<void>): Promise<boolean> => {
+    if (starting.has(cwd) || get().stateOf(cwd).status === 'running') return false;
+    starting.add(cwd);
+    try {
+      await start();
+      return true;
+    } finally {
+      starting.delete(cwd);
+    }
+  };
 
   const begin = async (cwd: string): Promise<void> => {
     const run = get().byCwd[cwd]!;
@@ -70,9 +87,12 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
   return {
     byCwd: {},
     stateOf: (cwd) => get().byCwd[cwd]?.state ?? IDLE,
-    start: (cwd, message, allowEmpty) => {
-      put(cwd, { message, allowEmpty });
-      return begin(cwd);
+    start: async (cwd, message, allowEmpty) => {
+      const started = await startAlone(cwd, () => {
+        put(cwd, { message, allowEmpty });
+        return begin(cwd);
+      });
+      if (!started) throw new Error('A commit is already running here.');
     },
     cancel: (cwd) => {
       const state = get().stateOf(cwd);
@@ -84,14 +104,16 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
       return state.status === 'failed' ? state.hookFixes.filter((p) => unstaged.has(p)) : [];
     },
     stageFixesAndRetry: async (cwd, paths) => {
-      // A refused stage (a locked index) has said why; a commit now would leave the fixes out.
-      if (!(await stageFiles(cwd, paths))) return;
-      try {
-        await begin(cwd);
-      } catch (err) {
-        put(cwd, { state: IDLE });
-        throw err;
-      }
+      await startAlone(cwd, async () => {
+        // A refused stage (a locked index) has said why; a commit now would leave the fixes out.
+        if (!(await stageFiles(cwd, paths))) return;
+        try {
+          await begin(cwd);
+        } catch (err) {
+          put(cwd, { state: IDLE });
+          throw err;
+        }
+      });
     },
     apply: (requestId, event) => {
       for (const [cwd, run] of Object.entries(get().byCwd)) {
@@ -99,7 +121,7 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
         const state = commitRunReducer(run.state, event);
         put(cwd, { state });
         // Ordered with the checkout's poll: a read begun before the commit can't land over this one.
-        if (event.type === 'close' && event.committed) void gitStatus.refresh(cwd);
+        if (event.type === 'close' && event.committed !== false) void gitStatus.refresh(cwd);
         if (state.status === 'success') linger(cwd, state);
         return;
       }

@@ -54,7 +54,7 @@ describe('streamGitCommit cancel', () => {
     fake.child!.emit('close', 1, null);
     await vi.waitFor(() =>
       expect(closed).toEqual([
-        { exitCode: 1, signal: null, cancelled: true, committed: false, hookFixes: [] },
+        { exitCode: 1, signal: null, cancelled: true, committed: null, hookFixes: [] },
       ]),
     );
   });
@@ -65,7 +65,7 @@ describe('streamGitCommit cancel', () => {
     fake.child!.emit('close', 1, null);
     await vi.waitFor(() =>
       expect(closed).toEqual([
-        { exitCode: 1, signal: null, cancelled: false, committed: false, hookFixes: [] },
+        { exitCode: 1, signal: null, cancelled: false, committed: null, hookFixes: [] },
       ]),
     );
   });
@@ -79,6 +79,16 @@ describe('streamGitCommit cancel', () => {
         { exitCode: 0, signal: null, cancelled: false, committed: true, hookFixes: [] },
       ]),
     );
+  });
+
+  it('ignores a cancel once git has ended, though its outcome is still being read', async () => {
+    const closed: Closed[] = [];
+    const { cancel } = await commit((r) => closed.push(r));
+    fake.child!.emit('close', 1, null);
+    cancel();
+    await vi.waitFor(() => expect(closed).toMatchObject([{ exitCode: 1, cancelled: false }]));
+    expect(fake.child!.kill).not.toHaveBeenCalled();
+    expect(fake.taskkills).toEqual([]);
   });
 
   it('kills git itself off Windows', async () => {

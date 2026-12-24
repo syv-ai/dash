@@ -1,4 +1,4 @@
-import type { CommitStreamEvent, HookStatus } from '@shared/git';
+import type { CommitClose, CommitStreamEvent, HookStatus } from '@shared/git';
 import { plural } from '@renderer/lib';
 
 export interface HookRecord {
@@ -24,7 +24,7 @@ interface FailedRun {
 export type CommitRunState =
   | { status: 'idle' }
   | { status: 'running'; requestId: string; hooks: HookRecord[]; raw: string }
-  | { status: 'cancelled'; hooks: HookRecord[]; raw: string; committed: boolean }
+  | { status: 'cancelled'; hooks: HookRecord[]; raw: string; committed: CommitClose['committed'] }
   | { status: 'success' }
   | FailedRun;
 

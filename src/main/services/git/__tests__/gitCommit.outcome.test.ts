@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommitClose } from '@shared/git';
+import { gitHost } from '../GitHost';
 import { streamGitCommit } from '../gitCommit';
 
 /* What a commit run says it did, against real git and real hooks. */
@@ -45,7 +46,20 @@ beforeEach(() => {
   write('partly.txt', 'one\n');
   git('add', '.');
 });
-afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  fs.rmSync(repo, { recursive: true, force: true });
+});
+
+/** Stands `answer` in for each git read `match` picks; the rest reach git. */
+const intercept = (match: (args: string[]) => boolean, answer: () => Promise<void>) => {
+  const exec = gitHost.exec.bind(gitHost);
+  vi.spyOn(gitHost, 'exec').mockImplementation(async (args, options) => {
+    if (match(args)) await answer();
+    return exec(args, options);
+  });
+};
+const refuse = () => Promise.reject(new Error('stdout maxBuffer length exceeded'));
 
 describe('a cancelled commit', () => {
   it("was made when the cancel lands in the post-commit hook, a repository's first one too", async () => {
@@ -66,6 +80,28 @@ describe('a cancelled commit', () => {
     expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: false });
     expect(commits()).toBe('0');
   });
+
+  it('was made though its file list is too long to read', async () => {
+    intercept((args) => args.includes('status'), refuse);
+    hook('post-commit', WAITS);
+    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: true });
+  });
+
+  it('is not said to be made or not when git cannot be read', async () => {
+    intercept(() => true, refuse);
+    hook('post-commit', WAITS);
+    expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: null });
+  });
+});
+
+it('a branch switched under a failed commit is not the commit', async () => {
+  git('commit', '-q', '-m', 'base');
+  git('branch', 'other');
+  git('commit', '-q', '--allow-empty', '-m', 'second');
+  write('whole.txt', 'two\n');
+  git('add', '.');
+  hook('pre-commit', 'git symbolic-ref HEAD refs/heads/other; exit 1');
+  expect(await commit()).toMatchObject({ exitCode: 1, committed: false });
 });
 
 describe("a failed commit's hook fixes", () => {
@@ -80,6 +116,26 @@ describe("a failed commit's hook fixes", () => {
   it('are the files it rewrote, not one the person had staged only in part', async () => {
     hook('pre-commit', 'echo fixed >> whole.txt; exit 1');
     expect(await commit()).toMatchObject({ committed: false, hookFixes: ['whole.txt'] });
+  });
+
+  it('survive a cancel that comes while they are being read', async () => {
+    hook('pre-commit', 'echo fixed >> whole.txt; : > hook-ran; exit 1');
+    let reading = false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    intercept(
+      (args) => args.includes('status') && fs.existsSync(path.join(repo, 'hook-ran')),
+      () => {
+        reading = true;
+        return held;
+      },
+    );
+    const closed = await commit(async (cancel) => {
+      await vi.waitFor(() => expect(reading).toBe(true), 5000);
+      cancel();
+      release();
+    });
+    expect(closed).toMatchObject({ exitCode: 1, cancelled: false, hookFixes: ['whole.txt'] });
   });
 
   it('leave out a file staged in part that the hook rewrote too: staging it takes what was left out', async () => {
