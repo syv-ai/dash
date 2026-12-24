@@ -83,6 +83,8 @@ function mapProject(row: typeof projects.$inferSelect): Project {
   };
 }
 
+type TaskRemoteControl = NonNullable<(typeof tasks.$inferSelect)['remoteControl']>;
+
 /** A task row as Dash shows it; `unreadableEnv` holds the vars a session
  *  start found it can't decrypt, per task (`readTaskEnv`). */
 function mapTask(
@@ -756,6 +758,20 @@ export class DatabaseService {
   /** Record that the task's job started on generation `generation` of its settings file. */
   setTaskSettingsGeneration(id: string, generation: number): void {
     this.db().update(tasks).set({ settingsGeneration: generation }).where(eq(tasks.id, id)).run();
+  }
+
+  /** Whether the person has Remote Control on for the task (schema.tasks); null for never. */
+  getTaskRemoteControl(id: string): TaskRemoteControl | null {
+    const row = this.db()
+      .select({ remoteControl: tasks.remoteControl })
+      .from(tasks)
+      .where(eq(tasks.id, id))
+      .get();
+    return row?.remoteControl ?? null;
+  }
+
+  setTaskRemoteControl(id: string, remoteControl: TaskRemoteControl): void {
+    this.db().update(tasks).set({ remoteControl }).where(eq(tasks.id, id)).run();
   }
 
   markTaskSessionStopped(id: string): void {

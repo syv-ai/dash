@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const broadcast = vi.hoisted(() => vi.fn());
 vi.mock('@main/utils/broadcast', () => ({ broadcast }));
 vi.mock('@main/claudeContract/claudeVersions', () => ({ claudeVersionFor: () => null }));
+vi.mock('@main/db', () => ({
+  databaseService: { getTaskRemoteControl: () => null, setTaskRemoteControl: () => {} },
+}));
 const reportFindings = vi.hoisted(() => vi.fn());
 vi.mock('@main/claudeContract/driftReporter', () => ({ reportFindings }));
 

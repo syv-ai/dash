@@ -36,7 +36,12 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
 const db = vi.hoisted(() => ({ setTaskSession: vi.fn(), noteTaskSession: vi.fn() }));
 vi.mock('@main/db/DatabaseService', () => ({
-  databaseService: { getTasksWithSessions: () => taskRows, ...db },
+  databaseService: {
+    getTasksWithSessions: () => taskRows,
+    getTaskRemoteControl: () => null,
+    setTaskRemoteControl: () => {},
+    ...db,
+  },
 }));
 const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn() }));
 vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));

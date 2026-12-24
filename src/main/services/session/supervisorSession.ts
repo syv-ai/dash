@@ -65,6 +65,7 @@ export interface SessionSettings {
   statusLine?: { type: 'command'; command: string };
   attribution?: { commit: string };
   enableAllProjectMcpServers?: true;
+  remoteControlAtStartup?: boolean;
 }
 
 /**
@@ -90,6 +91,12 @@ export function buildSessionSettings(opts: {
   attribution?: { commit: string };
   /** Approve the project's `.mcp.json` servers up front (preGrantsProjectMcp). Only `true` is written. */
   preGrantProjectMcp?: boolean;
+  /**
+   * Start with Remote Control on, or off over the person's own default; undefined
+   * leaves it to that. Not `--remote-control`: a respawn passes a job's flags
+   * again, so it would come back on after the person turned it off (2.1.357).
+   */
+  remoteControl?: boolean;
 }): SessionSettings {
   const settings: SessionSettings = {};
   const permissions: NonNullable<SessionSettings['permissions']> = {};
@@ -111,6 +118,7 @@ export function buildSessionSettings(opts: {
   if (opts.taskHooks) settings.statusLine = opts.taskHooks.statusLine;
   if (opts.attribution) settings.attribution = opts.attribution;
   if (opts.preGrantProjectMcp) settings.enableAllProjectMcpServers = true;
+  if (opts.remoteControl !== undefined) settings.remoteControlAtStartup = opts.remoteControl;
   return settings;
 }
 
@@ -222,13 +230,17 @@ export function jobLaunchFrom(state: unknown): JobLaunch | undefined {
 /**
  * The claude.ai link of a job's remote control, from its `state.json`:
  * `bridgeSessionId` is written when remote control comes on and removed when
- * it is disconnected, but outlives the process, so it says "on" only for a job
- * that is running. Null when the state names no bridge Dash can link to.
+ * the person disconnects it (a failed reconnect keeps it, 2.1.357), but outlives
+ * the process, so it says "on" only for a job that is running. Null when the
+ * state names no bridge, undefined when it can't say: it wasn't readable, or
+ * names one Dash can't link to.
  */
-export function remoteControlUrlFrom(state: unknown): string | null {
-  const id = (state as { bridgeSessionId?: unknown } | null)?.bridgeSessionId;
+export function remoteControlUrlFrom(state: unknown): string | null | undefined {
+  if (typeof state !== 'object' || state === null) return undefined;
+  const id = (state as { bridgeSessionId?: unknown }).bridgeSessionId;
+  if (id === undefined || id === null) return null;
   const match = typeof id === 'string' ? BRIDGE_ID.exec(id) : null;
-  return match ? `https://claude.ai/code/session_${match[1]}` : null;
+  return match ? `https://claude.ai/code/session_${match[1]}` : undefined;
 }
 
 // ── `claude agents --json` ──────────────────────────────────

@@ -331,20 +331,32 @@ class SupervisorServiceImpl extends EventEmitter {
   /**
    * Each running job's remote-control link, from its `state.json` (the listing
    * doesn't carry it). A stopped job keeps the bridge it had in its state, so
-   * only a running one is read.
+   * only a running one is read. A job whose state can't say keeps what its task had.
    */
   private async syncRemoteControl(
     running: ReadonlyMap<string, string>,
     unsettled: ReadonlySet<string>,
   ): Promise<void> {
-    const links = new Map<string, string>();
+    const links = new Map<string, string | null>();
+    const unknown = new Set(unsettled);
     await Promise.all(
       [...running].map(async ([taskId, jobId]) => {
         const url = remoteControlUrlFrom(await this.jobState(jobId));
-        if (url) links.set(taskId, url);
+        if (url === undefined) unknown.add(taskId);
+        else links.set(taskId, url);
       }),
     );
-    remoteControlService.update(links, unsettled);
+    remoteControlService.update(links, unknown);
+  }
+
+  /**
+   * Take what the job's state says of remote control now, running or not: the
+   * person may have turned it on or off since the last listing, or while Dash
+   * was closed, and a start or a restart acts on it.
+   */
+  async noteRemoteControl(taskId: string, jobId: string): Promise<void> {
+    const url = remoteControlUrlFrom(await this.jobState(jobId));
+    if (url !== undefined) remoteControlService.noteChoice(taskId, url !== null);
   }
 
   // ── Reconcile loop ────────────────────────────────────────

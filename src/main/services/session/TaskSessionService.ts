@@ -311,6 +311,10 @@ export class TaskSessionService {
   /** Called once from main.ts, before any task session starts. */
   connect(ports: TaskSessionPorts): void {
     this.ports = ports;
+    remoteControlService.connect({
+      refreshSettings: (taskId) => void this.refreshSettings(taskId),
+      relist: () => supervisorService.refresh('remote-control'),
+    });
   }
 
   /** The first prompt the task's next dispatch submits (consumed by it). */
@@ -418,8 +422,8 @@ export class TaskSessionService {
   /**
    * Write the task's settings file and return its path: everything its session
    * needs from Dash (env, dashctl access, the hooks and statusLine that report
-   * it, its CPU budget and command priority, its context on a reset, commit attribution). Throws
-   * when it can't.
+   * it, its CPU budget and command priority, its context on a reset, commit
+   * attribution, Remote Control). Throws when it can't.
    */
   private writeSettingsFor(task: TaskSettingsSource): string {
     const dash = this.ports.sessionAccess({ id: task.id, dashAccess: task.dashAccess });
@@ -432,6 +436,7 @@ export class TaskSessionService {
         taskHooks: buildTaskHooks(task.id),
         attribution: sessionAttribution(),
         preGrantProjectMcp: preGrantsProjectMcp(task.cwd),
+        remoteControl: remoteControlService.isWanted(task.id),
         sessionStart: [
           // First: a low command starts its shell again there, and what comes before runs twice.
           ...commandPriorityService.sessionStart(),
@@ -608,6 +613,7 @@ export class TaskSessionService {
         if (respawn) {
           refuseUnwrittenSettings();
           await supervisorService.respawn(opts.jobId, { signal: opts.signal });
+          remoteControlService.expectReturn(opts.id);
           if (asleep && this.unwanted(opts.signal)) {
             // Nothing will attach to it: back to sleep, as it was.
             await supervisorService.stop(opts.jobId).catch(() => {});
@@ -656,6 +662,7 @@ export class TaskSessionService {
     const permissionMode = keptMode ?? opts.permissionMode;
     const prompt = this.consumeInitialPrompt(opts.id);
     const { effort } = opts;
+    remoteControlService.jobReplaced(opts.id);
     let dispatched;
     try {
       dispatched = await supervisorService.dispatch(
@@ -730,6 +737,7 @@ export class TaskSessionService {
     this.untrustedRoots.delete(opts.id);
     this.freshStarts.delete(opts.id);
     setTaskSession(opts.id, { jobId, sessionId: sessionId ?? resumeSessionId });
+    remoteControlService.expectReturn(opts.id);
     if (keptMode && keptMode !== opts.permissionMode) {
       // So the task shows the mode it runs in, and its next restart keeps it.
       databaseService.updateTask(opts.id, { permissionMode: keptMode });
@@ -861,6 +869,10 @@ export class TaskSessionService {
     const wasShelved = databaseService.isTaskShelved(task);
 
     try {
+      // Before the settings file is written: it says how the job starts.
+      if (task.jobId) {
+        await untilAborted(signal, supervisorService.noteRemoteControl(taskId, task.jobId));
+      }
       const jobId = await this.ensureTaskSession({
         ...this.launchOf(task),
         id: taskId,
@@ -1223,6 +1235,8 @@ export class TaskSessionService {
     }
     // A new conversation: the old one's context and cost no longer apply.
     if (opts.fresh) contextUsageService.unregister(taskId);
+    // Before the job goes, and its state with it.
+    await supervisorService.noteRemoteControl(taskId, task.jobId);
     await supervisorService.stop(task.jobId, call).catch(() => {});
     await supervisorService.remove(task.jobId, call).catch(() => {});
     opts.signal?.throwIfAborted();

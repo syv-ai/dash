@@ -335,3 +335,13 @@ describe('DatabaseService tasks: token stats', () => {
     ]);
   });
 });
+
+describe('DatabaseService tasks: remote control', () => {
+  it('is unset until written, and a new job for the task keeps it', () => {
+    const t = database.saveTask({ ...base, name: 'a' });
+    expect(database.getTaskRemoteControl(t.id)).toBeNull();
+    database.setTaskRemoteControl(t.id, 'on');
+    database.setTaskSession(t.id, { jobId: null, sessionId: null });
+    expect(database.getTaskRemoteControl(t.id)).toBe('on');
+  });
+});
