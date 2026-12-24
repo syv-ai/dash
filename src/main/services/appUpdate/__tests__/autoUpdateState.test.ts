@@ -4,12 +4,19 @@ import {
   CHECK_STALE_MS,
   initialStatus,
   reduce,
+  releaseOf,
   shouldCheck,
   type UpdateEvent,
 } from '../autoUpdateState';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 const T0 = 1_700_000_000_000;
+
+/** A release found, on an updater that keeps an older one installable (macOS) or doesn't. */
+const found = (
+  version: string,
+  { includes = [] as string[], keepsInstallable = true } = {},
+): UpdateEvent => ({ type: 'available', release: { version, includes }, keepsInstallable });
 
 /** Replay a sequence of events from a fresh status, one tick apart. */
 function replay(events: UpdateEvent[], initialized = true): AutoUpdateStatus {
@@ -20,26 +27,23 @@ function replay(events: UpdateEvent[], initialized = true): AutoUpdateStatus {
 }
 
 describe('reduce', () => {
-  it('walks the happy path: check → available → downloading → ready', () => {
+  it('walks the happy path: check → downloading → ready', () => {
     const status = replay([
       { type: 'check-started' },
-      { type: 'available', version: '0.16.1', releaseNotes: 'notes' },
+      found('0.16.1'),
       { type: 'progress', percent: 42 },
       { type: 'downloaded' },
     ]);
     expect(status.state).toBe('ready');
-    expect(status.availableVersion).toBe('0.16.1');
-    expect(status.releaseNotes).toBe('notes');
-    expect(status.percent).toBe(100);
+    expect(status.newest?.version).toBe('0.16.1');
+    expect(status.installable).toEqual(status.newest);
   });
 
   it('records when a check finished, whatever the outcome', () => {
     expect(replay([{ type: 'check-started' }, { type: 'not-available' }]).lastCheckAt).toBe(
       T0 + 1000,
     );
-    expect(
-      replay([{ type: 'check-started' }, { type: 'available', version: '1.0.0' }]).lastCheckAt,
-    ).toBe(T0 + 1000);
+    expect(replay([{ type: 'check-started' }, found('1.0.0')]).lastCheckAt).toBe(T0 + 1000);
     expect(
       replay([{ type: 'check-started' }, { type: 'error', message: 'boom' }]).lastCheckAt,
     ).toBe(T0 + 1000);
@@ -50,18 +54,18 @@ describe('reduce', () => {
   it('does not let a late not-available wipe an in-flight download', () => {
     const status = replay([
       { type: 'check-started' },
-      { type: 'available', version: '0.16.1' },
+      found('0.16.1'),
       { type: 'progress', percent: 70 },
       { type: 'not-available' },
     ]);
     expect(status.state).toBe('downloading');
     expect(status.percent).toBe(70);
-    expect(status.availableVersion).toBe('0.16.1');
+    expect(status.newest?.version).toBe('0.16.1');
   });
 
   it('keeps a downloaded update when a later check finds nothing', () => {
     const status = replay([
-      { type: 'available', version: '0.16.1' },
+      found('0.16.1'),
       { type: 'downloaded' },
       { type: 'check-started' },
       { type: 'not-available' },
@@ -69,29 +73,20 @@ describe('reduce', () => {
     expect(status.state).toBe('ready');
   });
 
-  it('clears a stale version when a check genuinely finds nothing', () => {
+  it('drops an update whose download failed once a check finds it gone', () => {
     const status = replay([
       { type: 'check-started' },
-      { type: 'available', version: '0.16.1' },
-      // A failed download drops back to `available`...
+      found('0.16.1'),
       { type: 'error', message: 'download died' },
-      // ...and the release is then pulled, so the next check reports nothing.
-      // `available` is settled, so the version survives — the user can retry.
       { type: 'check-started' },
       { type: 'not-available' },
     ]);
-    expect(status.state).toBe('available');
-    expect(status.availableVersion).toBe('0.16.1');
-
-    // From a plain check, though, nothing found means nothing kept.
-    const fresh = replay([{ type: 'check-started' }, { type: 'not-available' }]);
-    expect(fresh.state).toBe('idle');
-    expect(fresh.availableVersion).toBeNull();
+    expect(status).toMatchObject({ state: 'idle', newest: null });
   });
 
   it('leaves a failed download retryable and a failed check quiet', () => {
     const downloadFailed = replay([
-      { type: 'available', version: '0.16.1' },
+      found('0.16.1'),
       { type: 'progress', percent: 30 },
       { type: 'error', message: 'network' },
     ]);
@@ -115,11 +110,7 @@ describe('reduce', () => {
   });
 
   it('never re-enters checking over an update already in hand', () => {
-    const status = replay([
-      { type: 'available', version: '0.16.1' },
-      { type: 'downloaded' },
-      { type: 'check-started' },
-    ]);
+    const status = replay([found('0.16.1'), { type: 'downloaded' }, { type: 'check-started' }]);
     expect(status.state).toBe('ready');
   });
 
@@ -128,6 +119,113 @@ describe('reduce', () => {
     expect(replay([{ type: 'progress', percent: 140 }]).percent).toBe(100);
     expect(replay([{ type: 'progress', percent: Number.NaN }]).percent).toBe(0);
     expect(replay([{ type: 'progress', percent: 42.6 }]).percent).toBe(43);
+  });
+});
+
+describe('reduce, on a release newer than the one ready', () => {
+  const ready = [
+    found('0.35.0', { includes: ['0.34.1'] }),
+    { type: 'downloaded' },
+  ] as UpdateEvent[];
+
+  it('replaces it, with what the new one includes', () => {
+    const status = replay([
+      ...ready,
+      { type: 'check-started' },
+      found('0.36.0', { includes: ['0.34.1', '0.35.0'] }),
+      { type: 'progress', percent: 10 },
+      { type: 'staging' },
+      { type: 'downloaded' },
+    ]);
+    const newest = { version: '0.36.0', includes: ['0.34.1', '0.35.0'] };
+    expect(status).toMatchObject({ state: 'ready', newest, installable: newest });
+  });
+
+  it('changes nothing but the check time when a check finds the same or an older one', () => {
+    for (const version of ['0.35.0', '0.34.1']) {
+      const status = replay([...ready, { type: 'check-started' }, found(version)]);
+      expect(status).toEqual({ ...replay(ready), lastCheckAt: T0 + 3000 });
+    }
+  });
+
+  it('keeps the older one installable while the new one downloads, until it is staged', () => {
+    const downloading = [
+      ...ready,
+      found('0.36.0'),
+      { type: 'progress', percent: 50 },
+    ] as UpdateEvent[];
+    expect(replay(downloading)).toMatchObject({
+      state: 'downloading',
+      newest: { version: '0.36.0' },
+      installable: { version: '0.35.0' },
+    });
+    expect(replay([...downloading, { type: 'staging' }])).toMatchObject({
+      state: 'downloading',
+      installable: null,
+    });
+  });
+
+  it('goes back to the older one when the new download fails, and checks again later', () => {
+    const status = replay([...ready, found('0.36.0'), { type: 'error', message: 'network' }]);
+    expect(status).toMatchObject({
+      state: 'ready',
+      newest: { version: '0.35.0', includes: ['0.34.1'] },
+      installable: { version: '0.35.0' },
+      lastError: 'network',
+    });
+    expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
+    expect(reduce(status, found('0.36.0'), T0).state).toBe('downloading');
+  });
+
+  it('offers no older one where the updater drops it, failed download included', () => {
+    const gone = [...ready, found('0.36.0', { keepsInstallable: false })];
+    expect(replay(gone).installable).toBeNull();
+    expect(replay([...gone, { type: 'error', message: 'network' }])).toMatchObject({
+      state: 'available',
+      newest: { version: '0.36.0' },
+      installable: null,
+    });
+  });
+
+  it('offers no older one when staging the new one fails', () => {
+    const status = replay([
+      ...ready,
+      found('0.36.0'),
+      { type: 'staging' },
+      { type: 'error', message: 'signature' },
+    ]);
+    expect(status).toMatchObject({ state: 'available', installable: null });
+  });
+
+  it('keeps the ready one through a check that fails', () => {
+    const status = replay([
+      ...ready,
+      { type: 'check-started' },
+      { type: 'error', message: 'offline' },
+    ]);
+    expect(status).toMatchObject({
+      state: 'ready',
+      installable: { version: '0.35.0' },
+      lastError: 'offline',
+    });
+  });
+});
+
+describe('releaseOf', () => {
+  const notes = (...versions: string[]) => versions.map((version) => ({ version, note: null }));
+
+  it('names the releases before it in the changelog, oldest first', () => {
+    expect(
+      releaseOf({ version: '0.36.0', releaseNotes: notes('0.36.0', '0.35.1', '0.35.0') }),
+    ).toEqual({ version: '0.36.0', includes: ['0.35.0', '0.35.1'] });
+    expect(releaseOf({ version: '0.36.0', releaseNotes: notes('0.36.0') }).includes).toEqual([]);
+  });
+
+  it('names none without a changelog, or when the feed may end before the running version', () => {
+    expect(releaseOf({ version: '0.36.0', releaseNotes: 'text' }).includes).toEqual([]);
+    expect(releaseOf({ version: '0.36.0', releaseNotes: null }).includes).toEqual([]);
+    const full = notes(...Array.from({ length: 10 }, (_, i) => `0.36.${9 - i}`));
+    expect(releaseOf({ version: '0.36.9', releaseNotes: full }).includes).toEqual([]);
   });
 });
 
@@ -141,27 +239,22 @@ describe('shouldCheck', () => {
     expect(shouldCheck(initialStatus(true), 'background', T0)).toBe(true);
   });
 
-  // The core of #173: re-checking while an update is already known re-emits
-  // `update-available`, which is what produced a new toast every four hours.
-  it('refuses to re-check once an update is found, downloading or ready', () => {
-    for (const events of [
-      [{ type: 'available', version: '1.0.0' }],
-      [
-        { type: 'available', version: '1.0.0' },
-        { type: 'progress', percent: 10 },
-      ],
-      [{ type: 'available', version: '1.0.0' }, { type: 'downloaded' }],
-    ] as UpdateEvent[][]) {
-      const status = replay(events);
-      expect(shouldCheck(status, 'background', T0 + 10 * CHECK_COOLDOWN_MS)).toBe(false);
-      expect(shouldCheck(status, 'user', T0 + 10 * CHECK_COOLDOWN_MS)).toBe(false);
-    }
+  it('refuses to check while an update downloads', () => {
+    const status = replay([found('1.0.0'), { type: 'progress', percent: 10 }]);
+    expect(shouldCheck(status, 'background', T0 + 10 * CHECK_COOLDOWN_MS)).toBe(false);
+    expect(shouldCheck(status, 'user', T0 + 10 * CHECK_COOLDOWN_MS)).toBe(false);
+  });
+
+  it('goes on checking, on the cooldown, once an update is ready', () => {
+    const status = replay([found('1.0.0'), { type: 'downloaded' }]);
+    expect(shouldCheck(status, 'background', status.lastCheckAt! + 1000)).toBe(false);
+    expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
   });
 
   it('retries a failed download: a user check at once, a background one after the cooldown', () => {
     const status = replay([
       { type: 'check-started' },
-      { type: 'available', version: '1.0.0' },
+      found('1.0.0'),
       { type: 'progress', percent: 40 },
       { type: 'error', message: 'net::ERR_CONNECTION_RESET' },
     ] as UpdateEvent[]);
@@ -170,7 +263,6 @@ describe('shouldCheck', () => {
     expect(shouldCheck(status, 'user', justAfter)).toBe(true);
     expect(shouldCheck(status, 'background', justAfter)).toBe(false);
     expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
-    // The retry's own check clears the error, so the update counts as found again.
     const retrying = reduce(status, { type: 'check-started' }, justAfter);
     expect(shouldCheck(retrying, 'user', justAfter)).toBe(false);
   });
@@ -183,10 +275,13 @@ describe('shouldCheck', () => {
     expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
   });
 
-  it('blocks overlapping checks until the in-flight one goes stale', () => {
-    const status = replay([{ type: 'check-started' }]);
-    expect(shouldCheck(status, 'user', T0 + 1000)).toBe(false);
-    expect(shouldCheck(status, 'background', T0 + 1000)).toBe(false);
-    expect(shouldCheck(status, 'user', T0 + CHECK_STALE_MS)).toBe(true);
+  it('blocks overlapping checks until the in-flight one goes stale, an update ready or not', () => {
+    for (const before of [[], [found('1.0.0'), { type: 'downloaded' }]] as UpdateEvent[][]) {
+      const status = replay([...before, { type: 'check-started' }]);
+      const started = status.checkStartedAt!;
+      expect(shouldCheck(status, 'user', started + 1000)).toBe(false);
+      expect(shouldCheck(status, 'background', started + 1000)).toBe(false);
+      expect(shouldCheck(status, 'user', started + CHECK_STALE_MS)).toBe(true);
+    }
   });
 });

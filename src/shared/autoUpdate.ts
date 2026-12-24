@@ -1,4 +1,13 @@
+/** `available`: found, but its download failed (a found update downloads at once). */
 export type AutoUpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready';
+
+/** One release the updater found. */
+export interface UpdateRelease {
+  version: string;
+  /** The releases it takes in past the running one, oldest first and without
+   *  itself; empty for none, and when the feed can't name them all. */
+  includes: string[];
+}
 
 /**
  * The updater's entire observable state. Broadcast whole on `autoUpdate:status`
@@ -6,9 +15,11 @@ export type AutoUpdateState = 'idle' | 'checking' | 'available' | 'downloading' 
  */
 export interface AutoUpdateStatus {
   state: AutoUpdateState;
-  availableVersion: string | null;
-  /** Release notes from the update manifest, when the feed carries them. */
-  releaseNotes: string | null;
+  /** The one waiting update, always the newest found: what `state` is about. */
+  newest: UpdateRelease | null;
+  /** What a restart installs now: `newest` once ready, or an older one the
+   *  updater still holds while `newest` downloads. */
+  installable: UpdateRelease | null;
   /** 0–100 while downloading, else null. */
   percent: number | null;
   /** Epoch ms when a check last finished — found, not found or failed. */

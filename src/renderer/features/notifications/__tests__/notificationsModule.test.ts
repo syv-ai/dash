@@ -25,8 +25,9 @@ const s = vi.hoisted(() => ({
     fromMain: vi.fn(),
   },
   load: vi.fn(),
-  /** The one bundled release note. */
+  /** The one bundled release note, unless a test bundles more. */
   note: { version: '0.26.0', headline: 'A headline', summary: 'A summary.', steps: [] },
+  notes: [] as unknown[],
   /** Who listens to the PR cache's lookups (`onBranchPrs`). */
   heard: new Set<(taskId: string, prs: { current: unknown[]; all: unknown[] }) => void>(),
 }));
@@ -50,7 +51,7 @@ vi.mock('@renderer/features/review', async (actual) => ({
 }));
 vi.mock('../releaseNotes', async (actual) => ({
   ...(await actual<typeof import('../releaseNotes')>()),
-  bundledNotes: [s.note],
+  bundledNotes: s.notes,
 }));
 
 const proj = (id: string): Project => ({ id, name: id, path: `/p/${id}` }) as Project;
@@ -221,6 +222,7 @@ describe("what's new", () => {
   // Notes for 0.26.0 only; the running version is 0.26.0 unless a test says otherwise.
   const shown = async () => (await import('../whatsNew')).useWhatsNew.getState().shown;
   beforeEach(() => {
+    s.notes.splice(0, Infinity, s.note);
     api['app:getVersion'] = vi.fn(() => Promise.resolve({ success: true, data: '0.26.0' }));
   });
 
@@ -235,6 +237,14 @@ describe("what's new", () => {
     await boot({ lastSeenReleaseNotesVersion: '0.26.0' });
     await new Promise((r) => setTimeout(r, 0));
     expect(await shown()).toBeNull();
+  });
+
+  it('says which versions a jump past more than one release covers', async () => {
+    s.notes.push({ ...s.note, version: '0.25.0' }, { ...s.note, version: '0.24.0' });
+    await boot({ lastSeenReleaseNotesVersion: '0.24.0' });
+    await vi.waitFor(async () =>
+      expect((await shown())?.jump).toBe('0.24.0 → 0.26.0 · 2 releases'),
+    );
   });
 
   it('stays shut when updates are muted, and records the version all the same', async () => {

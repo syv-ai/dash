@@ -7,7 +7,7 @@ import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
 import { useAppUpdate } from './store';
-import { updateHeadline } from './updateStatus';
+import { includesLine, restartLabel, updateHeadline } from './updateStatus';
 
 /** Settings › Updates: where the updater has got to, and how it behaves. */
 export function UpdatesTab({
@@ -25,6 +25,7 @@ export function UpdatesTab({
   const announce = useSettings((s) => s.updateNotificationsEnabled);
   const setAnnounce = useSettings((s) => s.setUpdateNotificationsEnabled);
   const now = useMinuteClock();
+  const includes = includesLine(status?.newest ?? null);
   const busy = status?.state === 'checking' || status?.state === 'downloading';
 
   return (
@@ -45,10 +46,14 @@ export function UpdatesTab({
             </span>
           }
           control={
-            status?.state === 'ready' ? (
-              <Button size="sm" onClick={() => void install()}>
+            status?.installable ? (
+              <Button
+                size="sm"
+                variant={status.state === 'ready' ? 'primary' : 'secondary'}
+                onClick={() => void install()}
+              >
                 <RefreshCw size={14} strokeWidth={1.8} />
-                Restart to update
+                {restartLabel(status)}
               </Button>
             ) : (
               <Button
@@ -73,10 +78,11 @@ export function UpdatesTab({
               </p>
             </div>
           )}
-          {status?.availableVersion && (
-            <p className="type-caption">
-              <TextLink href={releaseUrl(status.availableVersion)}>
-                What&rsquo;s new in {status.availableVersion}
+          {status?.newest && (
+            <p className="type-caption tabular-nums">
+              {includes && <>{includes} · </>}
+              <TextLink href={releaseUrl(status.newest.version)}>
+                What&rsquo;s new in {status.newest.version}
               </TextLink>
             </p>
           )}

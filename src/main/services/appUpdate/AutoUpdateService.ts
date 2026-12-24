@@ -1,5 +1,5 @@
 import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
-import { app, powerMonitor } from 'electron';
+import { app, autoUpdater as squirrel, powerMonitor } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
 import { IpcError } from '@main/utils/errors';
 import {
@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
-import { initialStatus, reduce, shouldCheck, type UpdateEvent } from './autoUpdateState';
+import { initialStatus, reduce, releaseOf, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
 import type { TelemetryEvent } from '@main/services/telemetry';
 import { telemetryService } from '@main/services/telemetry';
@@ -56,14 +56,25 @@ const electronWakes: WakeSubscription = (listener) => {
   };
 };
 
+/** Listens for Squirrel.Mac having an update ready to install; returns its removal. */
+export type SquirrelStaged = (listener: () => void) => () => void;
+
+/** electron's own updater, which electron-updater hands each macOS download. */
+const electronSquirrelStaged: SquirrelStaged = (listener) => {
+  squirrel.on('update-downloaded', listener);
+  return () => squirrel.removeListener('update-downloaded', listener);
+};
+
 /** What of electron-updater the service drives. */
 export type Updater = Pick<
   AppUpdater,
   | 'on'
   | 'removeAllListeners'
   | 'checkForUpdates'
+  | 'downloadUpdate'
   | 'quitAndInstall'
   | 'autoDownload'
+  | 'fullChangelog'
   | 'autoInstallOnAppQuit'
   | 'logger'
 >;
@@ -83,11 +94,19 @@ export interface AutoUpdateServiceDeps {
   version?: () => string;
   /** What starts a check between the timer's. */
   wakes?: WakeSubscription;
+  /** Squirrel.Mac's word that an update can be installed; null where
+   *  electron-updater installs the file it downloaded itself (Linux). */
+  squirrelStaged?: SquirrelStaged | null;
 }
 
 /**
- * electron-updater for Dash: updates download on their own and install on
- * quit; the renderer gets the whole status on one channel (#173).
+ * electron-updater for Dash: the newest release downloads on its own and
+ * installs on quit; the renderer gets the whole status on one channel.
+ *
+ * What a newer release does to one already downloaded differs. On macOS the
+ * older one stays in Squirrel.Mac until the newer is handed over, and
+ * Squirrel then deletes it before it takes the new one. Elsewhere
+ * electron-updater deletes the older file as the new download starts.
  *
  * @internal exported for its tests; the app uses `autoUpdateService`.
  */
@@ -98,12 +117,14 @@ export class AutoUpdateService {
   private readonly userData: () => string;
   private readonly version: () => string;
   private readonly wakes: WakeSubscription;
+  private readonly squirrelStaged: SquirrelStaged | null;
+  private stopSquirrel: (() => void) | null = null;
   private checkInterval: ReturnType<typeof setInterval> | null = null;
   private initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private status: AutoUpdateStatus = initialStatus(false);
   private stopWakes: (() => void) | null = null;
   private telemetry: UpdateTelemetry | null = null;
-  private loggedError: unknown = null;
+  private lastFailure: unknown = null;
 
   constructor(deps: AutoUpdateServiceDeps = {}) {
     this.updaterOf = deps.updater ?? (() => autoUpdater);
@@ -114,6 +135,12 @@ export class AutoUpdateService {
     this.userData = deps.userData ?? (() => app.getPath('userData'));
     this.version = deps.version ?? (() => app.getVersion());
     this.wakes = deps.wakes ?? electronWakes;
+    this.squirrelStaged =
+      deps.squirrelStaged !== undefined
+        ? deps.squirrelStaged
+        : process.platform === 'darwin'
+          ? electronSquirrelStaged
+          : null;
   }
 
   private get preferencePath(): string {
@@ -163,24 +190,31 @@ export class AutoUpdateService {
   initialize(): void {
     const updater = this.updater;
     updater.removeAllListeners();
+    this.stopSquirrel?.();
     this.clearTimers();
 
     this.status = initialStatus(true);
     this.telemetry = new UpdateTelemetry(this.version());
 
     // A restart loses no work: sessions live under Claude Code's supervisor.
-    updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true;
+    // The service starts each download: electron-updater's own would fetch and
+    // stage the same update again on every check that finds it.
+    updater.autoDownload = false;
+    // Names the releases a jump takes in, from the feed each check reads anyway.
+    updater.fullChangelog = true;
     updater.logger = this.fileLogger;
 
     updater.on('update-available', (info: UpdateInfo) => {
       this.log('info', `update available: ${info.version}`);
       this.send(this.telemetry?.available(info.version));
+      const wasDownloading = this.status.state === 'downloading';
       this.apply({
         type: 'available',
-        version: info.version,
-        releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
+        release: releaseOf(info),
+        keepsInstallable: this.squirrelStaged !== null,
       });
+      if (!wasDownloading && this.status.state === 'downloading') this.download();
     });
 
     updater.on('update-not-available', () => {
@@ -192,10 +226,12 @@ export class AutoUpdateService {
     });
 
     updater.on('update-downloaded', () => {
-      this.log('info', `update downloaded: ${this.status.availableVersion ?? 'unknown'}`);
-      this.send(this.telemetry?.downloaded(this.status.availableVersion));
-      this.apply({ type: 'downloaded' });
+      // On macOS this comes before Squirrel has taken the update, and a restart
+      // then would install nothing: ready is Squirrel's word.
+      if (this.squirrelStaged) this.apply({ type: 'staging' });
+      else this.downloaded();
     });
+    this.stopSquirrel = this.squirrelStaged?.(() => this.downloaded()) ?? null;
 
     updater.on('error', (err: Error) => {
       this.fail(err);
@@ -224,9 +260,10 @@ export class AutoUpdateService {
   async checkForUpdates(opts: { source?: 'user' | 'background' } = {}): Promise<void> {
     this.requireInitialized();
     const source = opts.source ?? 'user';
-    // Not an error: there is already an update in hand, or we checked a
-    // moment ago. The renderer re-reads the status either way.
+    // Not an error: a check or download is running, or we checked a moment ago.
+    // The renderer re-reads the status either way.
     if (!shouldCheck(this.status, source, Date.now())) return;
+    this.lastFailure = null;
     this.apply({ type: 'check-started' });
     try {
       await this.updater.checkForUpdates();
@@ -239,12 +276,13 @@ export class AutoUpdateService {
 
   quitAndInstall(): void {
     this.requireInitialized();
-    if (this.status.state !== 'ready') {
+    const { installable } = this.status;
+    if (!installable) {
       throw new IpcError('No update ready to install', 'UNAVAILABLE');
     }
     try {
       // No confirmation dialog: "Restart to update" is the confirmation.
-      this.log('info', `installing ${this.status.availableVersion ?? 'update'} and restarting`);
+      this.log('info', `installing ${installable.version} and restarting`);
       this.updater.quitAndInstall();
     } catch (err) {
       // Reported by fail(), as above.
@@ -256,10 +294,31 @@ export class AutoUpdateService {
   dispose(): void {
     this.clearTimers();
     this.stopListening();
+    this.stopSquirrel?.();
+    this.stopSquirrel = null;
     // Reading the updater builds electron-updater's platform updater: one
     // never initialized (a dev run, Windows) has no listeners to drop.
     if (this.status.initialized) this.updater.removeAllListeners();
     this.status = initialStatus(false);
+  }
+
+  private download(): void {
+    // Without Squirrel, electron-updater deletes an older downloaded file now
+    // but still installs from its path on quit, and its AppImage install
+    // deletes the running app before it finds the file gone.
+    if (!this.squirrelStaged) this.updater.autoInstallOnAppQuit = false;
+    // A failure is already in the status: electron-updater emits it as `error` too.
+    this.updater.downloadUpdate().catch(() => {});
+  }
+
+  /** The newest update can be installed now. */
+  private downloaded(): void {
+    const { newest } = this.status;
+    if (!newest) return;
+    this.log('info', `update downloaded: ${newest.version}`);
+    this.send(this.telemetry?.downloaded(newest.version));
+    this.updater.autoInstallOnAppQuit = true;
+    this.apply({ type: 'downloaded' });
   }
 
   /** Fold an updater event into the status and push the result to the renderer. */
@@ -276,15 +335,17 @@ export class AutoUpdateService {
    */
   private fail(err: unknown): string {
     const full = (err instanceof Error && err.message) || String(err);
-    // Most failures are both emitted and rejected with: one entry each.
-    if (err !== this.loggedError) this.log('error', `during ${this.status.state}: ${full}`);
-    this.loggedError = err;
     const message =
       full
         .split('\n')
         .find((line) => line.trim())
         ?.trim() ?? full;
-    this.send(this.telemetry?.failed(this.status.state, err, this.status.availableVersion));
+    // Most failures come twice, emitted and rejected with. The first moved the
+    // status on, so the second would be read as a failure of where it landed.
+    if (err === this.lastFailure) return message;
+    this.lastFailure = err;
+    this.log('error', `during ${this.status.state}: ${full}`);
+    this.send(this.telemetry?.failed(this.status, err));
     this.apply({ type: 'error', message });
     return message;
   }

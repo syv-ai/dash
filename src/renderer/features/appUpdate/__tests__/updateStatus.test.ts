@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { updateHeadline } from '../updateStatus';
+import { includesLine, updateHeadline } from '../updateStatus';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 function status(over: Partial<AutoUpdateStatus> = {}): AutoUpdateStatus {
   return {
     state: 'idle',
-    availableVersion: null,
-    releaseNotes: null,
+    newest: null,
+    installable: null,
     percent: null,
     lastCheckAt: null,
     checkStartedAt: null,
@@ -28,12 +28,12 @@ describe('updateHeadline', () => {
   });
 
   it('names the version once one is known', () => {
-    expect(updateHeadline(status({ state: 'available', availableVersion: '0.16.1' }))).toBe(
-      'v0.16.1 available',
-    );
-    expect(updateHeadline(status({ state: 'ready', availableVersion: '0.16.1' }))).toBe(
-      'v0.16.1 ready to install',
-    );
+    expect(
+      updateHeadline(status({ state: 'available', newest: { version: '0.16.1', includes: [] } })),
+    ).toBe('v0.16.1 available');
+    expect(
+      updateHeadline(status({ state: 'ready', newest: { version: '0.16.1', includes: [] } })),
+    ).toBe('v0.16.1 ready to install');
   });
 
   it('falls back when the version is missing', () => {
@@ -51,5 +51,21 @@ describe('updateHeadline', () => {
   it('does not claim to be up to date after a failed check', () => {
     expect(updateHeadline(status())).toBe('You’re up to date');
     expect(updateHeadline(status({ lastError: 'HTTP 404' }))).toBe('Last check failed');
+  });
+});
+
+describe('includesLine', () => {
+  const line = (...includes: string[]) => includesLine({ version: '0.36.0', includes });
+
+  it('names a few releases, oldest first', () => {
+    expect(line('0.35.0')).toBe('Includes 0.35.0');
+    expect(line('0.35.0', '0.35.1')).toBe('Includes 0.35.0 and 0.35.1');
+    expect(line('0.34.0', '0.35.0', '0.35.1')).toBe('Includes 0.34.0, 0.35.0 and 0.35.1');
+  });
+
+  it('counts many, and says nothing of none', () => {
+    expect(line('0.33.0', '0.34.0', '0.35.0', '0.35.1')).toBe('Includes 4 earlier releases');
+    expect(line()).toBeNull();
+    expect(includesLine(null)).toBeNull();
   });
 });

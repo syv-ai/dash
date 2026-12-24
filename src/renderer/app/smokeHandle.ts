@@ -5,7 +5,6 @@ import { openLink as linksHandler } from '@renderer/features/links';
 import {
   bundledNotes,
   closeWhatsNew,
-  compareVersions,
   openWhatsNew,
   useWhatsNew,
 } from '@renderer/features/notifications';
@@ -23,6 +22,7 @@ import { useUi } from '@renderer/state/ui';
 import { RAIL_PX } from '@renderer/ui/components';
 import { layout, useLayout } from './layout/layoutStore';
 import { SHELL_MIN_PX } from '@shared/shellWidth';
+import { compareVersions } from '@shared/versions';
 
 /**
  * What the CDP smoke run (scripts/smoke) reaches in the page, read

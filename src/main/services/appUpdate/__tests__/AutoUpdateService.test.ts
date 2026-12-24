@@ -6,15 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 import type { TelemetryEvent } from '@main/services/telemetry';
 
-import { AutoUpdateService, type Updater, type WakeSubscription } from '../AutoUpdateService';
+import {
+  AutoUpdateService,
+  type SquirrelStaged,
+  type Updater,
+  type WakeSubscription,
+} from '../AutoUpdateService';
 
 /** electron-updater, faked: its events are emitted by the test. */
 const makeUpdater = () =>
   Object.assign(new EventEmitter(), {
     checkForUpdates: vi.fn(async () => null),
+    downloadUpdate: vi.fn(async (): Promise<string[]> => []),
     quitAndInstall: vi.fn(),
-    autoDownload: false,
+    autoDownload: true,
     autoInstallOnAppQuit: false,
+    fullChangelog: false,
     logger: null,
   });
 
@@ -33,7 +40,16 @@ const subscribe: WakeSubscription = (listener) => {
   return () => wakes.removeListener('wake', listener);
 };
 
-const build = (updaterOf: () => Updater = () => updater as unknown as Updater) =>
+/** Squirrel.Mac's own word, as the test emits it. */
+const squirrelStaged: SquirrelStaged = (listener) => {
+  wakes.on('staged', listener);
+  return () => wakes.removeListener('staged', listener);
+};
+
+const build = (
+  updaterOf: () => Updater = () => updater as unknown as Updater,
+  staged: SquirrelStaged | null = null,
+) =>
   new AutoUpdateService({
     updater: updaterOf,
     notify,
@@ -41,6 +57,7 @@ const build = (updaterOf: () => Updater = () => updater as unknown as Updater) =
     userData: () => userData,
     version: () => '1.0.0',
     wakes: subscribe,
+    squirrelStaged: staged,
   });
 
 const lastStatus = () => service.getStatus();
@@ -93,9 +110,8 @@ describe('AutoUpdateService before initialize', () => {
 });
 
 describe('service.initialize', () => {
-  it('downloads on its own, installs on quit, and publishes its status', () => {
+  it('installs on quit, and publishes its status', () => {
     service.initialize();
-    expect(updater.autoDownload).toBe(true);
     expect(updater.autoInstallOnAppQuit).toBe(true);
     expect(lastStatus()).toMatchObject({ initialized: true, state: 'idle' });
     expect(notify).toHaveBeenLastCalledWith(lastStatus());
@@ -127,11 +143,14 @@ describe('service.initialize', () => {
 
   it("folds the updater's events into the status and reports them", () => {
     service.initialize();
-    updater.emit('update-available', { version: '2.0.0', releaseNotes: 'notes' });
+    updater.emit('update-available', {
+      version: '2.0.0',
+      releaseNotes: [{ version: '2.0.0' }, { version: '1.1.0' }],
+    });
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
     expect(lastStatus()).toMatchObject({
-      state: 'available',
-      availableVersion: '2.0.0',
-      releaseNotes: 'notes',
+      state: 'downloading',
+      newest: { version: '2.0.0', includes: ['1.1.0'] },
     });
     updater.emit('download-progress', { percent: 41.6 });
     expect(lastStatus()).toMatchObject({ state: 'downloading', percent: 42 });
@@ -168,7 +187,7 @@ describe('service.initialize', () => {
 });
 
 describe('service.checkForUpdates', () => {
-  it('runs a user check past the cooldown, but not with an update in hand', async () => {
+  it('runs a user check past the cooldown, but not during a download', async () => {
     service.initialize();
     await service.checkForUpdates();
     updater.emit('update-not-available');
@@ -207,6 +226,78 @@ describe('service.checkForUpdates', () => {
     });
     await expect(service.checkForUpdates()).rejects.toThrow(/^404 Not Found$/);
     expect(logged()).toBe(2);
+  });
+});
+
+describe('a release newer than the one ready', () => {
+  const ready = (version: string) => {
+    updater.emit('update-available', { version });
+    updater.emit('update-downloaded');
+    wakes.emit('staged');
+  };
+
+  it('downloads once a background check finds it, and an update found again does not', () => {
+    service.initialize();
+    ready('2.0.0');
+    vi.advanceTimersByTime(5 * 60_000);
+    updater.checkForUpdates.mockClear();
+    wake();
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    updater.emit('update-available', { version: '2.0.0' });
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(updater.autoDownload).toBe(false);
+
+    updater.emit('update-available', { version: '2.1.0' });
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(2);
+    expect(lastStatus()).toMatchObject({ state: 'downloading', newest: { version: '2.1.0' } });
+  });
+
+  it('is ready on macOS only once Squirrel has it, the older one installable until handed over', () => {
+    service = build(undefined, squirrelStaged);
+    service.initialize();
+    ready('2.0.0');
+    updater.emit('update-available', { version: '2.1.0' });
+    expect(lastStatus().installable?.version).toBe('2.0.0');
+    service.quitAndInstall();
+    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
+
+    updater.emit('update-downloaded');
+    expect(lastStatus()).toMatchObject({ state: 'downloading', installable: null });
+    expect(() => service.quitAndInstall()).toThrow('No update ready to install');
+
+    wakes.emit('staged');
+    expect(lastStatus()).toMatchObject({ state: 'ready', installable: { version: '2.1.0' } });
+  });
+
+  // Without Squirrel the older file is deleted as the download starts, and an
+  // install on quit from its path would take the running AppImage with it.
+  it('installs nothing on quit without Squirrel until its download is in', () => {
+    service.initialize();
+    ready('2.0.0');
+    expect(updater.autoInstallOnAppQuit).toBe(true);
+    updater.emit('update-available', { version: '2.1.0' });
+    expect(updater.autoInstallOnAppQuit).toBe(false);
+    expect(() => service.quitAndInstall()).toThrow('No update ready to install');
+    updater.emit('error', new Error('network'));
+    expect(updater.autoInstallOnAppQuit).toBe(false);
+    updater.emit('update-available', { version: '2.1.0' });
+    updater.emit('update-downloaded');
+    expect(updater.autoInstallOnAppQuit).toBe(true);
+  });
+
+  it('counts one failed download, emitted twice, and goes back to the older update', () => {
+    service = build(undefined, squirrelStaged);
+    service.initialize();
+    ready('2.0.0');
+    updater.emit('update-available', { version: '2.1.0' });
+    capture.mockClear();
+    const failure = new Error('network');
+    updater.emit('error', failure);
+    updater.emit('error', failure);
+    expect(lastStatus()).toMatchObject({ state: 'ready', installable: { version: '2.0.0' } });
+    expect(capture.mock.calls.map(([e]) => e.properties)).toEqual([
+      expect.objectContaining({ stage: 'download', to_version: '2.1.0' }),
+    ]);
   });
 });
 
@@ -256,9 +347,11 @@ describe('service.dispose', () => {
   });
 
   it('stops the checks, removes every listener and reads as uninitialized', () => {
+    service = build(undefined, squirrelStaged);
     service.initialize();
     service.dispose();
     expect(wakeListeners()).toBe(0);
+    expect(wakes.listenerCount('staged')).toBe(0);
     expect(updater.listenerCount('error')).toBe(0);
     expect(lastStatus().initialized).toBe(false);
     vi.advanceTimersByTime(5 * 60 * 60_000);
@@ -287,6 +380,7 @@ describe('AutoUpdateService by default', () => {
       userData: () => userData,
       version: () => '1.0.0',
       wakes: subscribe,
+      squirrelStaged: null,
     });
 
     wired.initialize();

@@ -1,12 +1,19 @@
 import { create } from 'zustand';
+import { compareVersions } from '@shared/versions';
 import { ipc, type Unsubscribe } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { bundledNotes, compareVersions, notesSince, type ReleaseNote } from './releaseNotes';
+import { bundledNotes, notesSince, releaseJump, type ReleaseNote } from './releaseNotes';
 
-/** The What's-new dialog while it shows: the running version and the notes it lists. */
-export const useWhatsNew = create<{ shown: { version: string; notes: ReleaseNote[] } | null }>(
-  () => ({ shown: null }),
-);
+interface ShownNotes {
+  /** The running version. */
+  version: string;
+  notes: ReleaseNote[];
+  /** What an update past more than one release covered (`releaseJump`). */
+  jump?: string;
+}
+
+/** The What's-new dialog while it shows. */
+export const useWhatsNew = create<{ shown: ShownNotes | null }>(() => ({ shown: null }));
 
 /** Settings › Updates' "What's new": the running version's notes. */
 export function openWhatsNew(version: string): void {
@@ -38,7 +45,9 @@ export function offerWhatsNew(): Unsubscribe {
       settings.setLastSeenReleaseNotesVersion(current);
       const notes = notesSince(current, since, bundledNotes);
       if (settings.updateNotificationsEnabled && notes.length > 0) {
-        useWhatsNew.setState({ shown: { version: current, notes } });
+        useWhatsNew.setState({
+          shown: { version: current, notes, jump: releaseJump(current, since, bundledNotes) },
+        });
       }
     });
   return () => {
