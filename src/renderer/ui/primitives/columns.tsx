@@ -226,7 +226,13 @@ export function ColumnHandle({ column: id }: { column: string }) {
       aria-valuemax={Math.round(column.maxSize)}
       data-slot="resizable-handle"
       data-separator={dragging ? 'active' : hovered ? 'hover' : 'inactive'}
-      className={cn(handleLook, 'cursor-ew-resize touch-none')}
+      className={cn(
+        handleLook,
+        'cursor-ew-resize touch-none',
+        // Grabbed from as far as a `ResizableHandle`, whose library reaches
+        // past its box: 10px across, 20 for a coarse pointer.
+        'before:absolute before:-inset-x-px before:inset-y-0 pointer-coarse:before:-inset-x-1.5',
+      )}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onPointerDown={onPointerDown}

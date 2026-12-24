@@ -64,9 +64,10 @@ const pendingLoad = () => {
   loadEditor = () => loading;
   return { resolve, reject };
 };
-/** A layout as the app starts one, on what is stored. */
+/** A layout as the app starts one, on what is stored: no editor is open. */
 const launch = () => {
   stop();
+  useEditors.setState({ byCwd: {} });
   layout = createLayout();
   stop = runInit(
     layout.module({
@@ -277,6 +278,15 @@ describe('a handle', () => {
     expect(useSettings.getState().sidebarCollapsed).toBe(false);
   });
 
+  it('and does so though a view row was measured, the same, meanwhile', () => {
+    layout.actions.setSidebarTabsPx(100);
+    const before = shown();
+    layout.actions.resizeSidebar('left', 300);
+    layout.actions.setSidebarTabsPx(100);
+    layout.actions.resizeCancelled();
+    expect(shown()).toEqual(before);
+  });
+
   it('dragged on after the window changed under it goes on from there', () => {
     layout.actions.resizeSidebar('left', 300);
     resizeWindow(1600);
@@ -449,6 +459,17 @@ describe('a task switch', () => {
     expect(state().landedListPct).toBeNull();
   });
 
+  it('from a list folded beside its editor to a narrow task rests the sidebar on its rail, the fold over', async () => {
+    openFile();
+    await settle();
+    layout.actions.toggleInspector();
+    select('t2');
+    expect(shown().inspectorRailed).toBe(true);
+    expect(useListFold.getState().listFolded).toBe(false);
+    select('t1');
+    expect(shown().inspectorRailed).toBe(false);
+  });
+
   it("before the person's own expand has moved keeps the loan it asked for", () => {
     pendingLoad();
     openFile();
@@ -516,13 +537,45 @@ describe("the rail's terminal", () => {
     await settle();
   });
 
-  it('opens the drawer before the ease, and takes the keyboard after', async () => {
+  it('opens the drawer in the held layout, and takes the keyboard after the ease', async () => {
     layout.actions.showInspectorNarrow({ terminal: true });
-    vi.advanceTimersByTime(260);
+    expect(state().motionPhase).toBe('held');
     expect(drawerShut).toBe(false);
     expect(focusDrawer).not.toHaveBeenCalled();
     await settle();
     expect(focusDrawer.mock.calls).toEqual([['t1']]);
+  });
+
+  it('displaced by a file opened and closed, still has its drawer', async () => {
+    layout.actions.showInspectorNarrow({ terminal: true });
+    openFile();
+    await vi.advanceTimersByTimeAsync(0);
+    layout.actions.narrowEditor();
+    await settle();
+    expect(shown().inspectorRailed).toBe(false);
+    expect(drawerShut).toBe(false);
+  });
+
+  it('asked for while a hide is held opens the drawer, and takes the keyboard', async () => {
+    layout.actions.toggleInspector();
+    await settle();
+    layout.actions.toggleInspector();
+    expect(state().motionPhase).toBe('held');
+    layout.actions.showShellDrawer();
+    expect(drawerShut).toBe(false);
+    expect(focusDrawer.mock.calls).toEqual([['t1']]);
+    await settle();
+    expect(shown().inspectorRailed).toBe(false);
+  });
+
+  it('hands the keyboard to no drawer that stayed shut', async () => {
+    layout.refs.shellDrawerPanel.current = {
+      isCollapsed: () => true,
+      expand: () => {},
+    } as unknown as PanelImperativeHandle;
+    layout.actions.showInspectorNarrow({ terminal: true });
+    await settle();
+    expect(focusDrawer).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -556,21 +609,25 @@ describe('across runs', () => {
     expect(shown().inspectorRailed).toBe(true);
   });
 
-  it('a quit while the app sidebar is lent comes back so, and narrowing gives it back', async () => {
+  it('a quit while the app sidebar is lent comes back with it open, as asked', async () => {
+    openFile();
+    await settle();
+    expect(shown().leftRailed).toBe(true);
+    launch();
+    expect(shown()).toMatchObject({ leftRailed: false, left: LEFT });
+    // Closed now, on a narrow task: its room is the centre's, in the next run too.
+    layout.actions.toggleSidebar();
+    await settle();
     openFile();
     await settle();
     const before = shown();
-    expect(before.leftRailed).toBe(true);
     launch();
-    expect(shown()).toEqual(before);
-    layout.actions.narrowEditor();
+    openFile();
     await settle();
-    expect(shown()).toMatchObject({ leftRailed: false, left: LEFT });
-    launch();
-    expect(shown().leftRailed).toBe(false);
+    expect(shown()).toEqual(before);
   });
 
-  it('a quit after the app sidebar is closed beside an editor leaves the editor its room', async () => {
+  it('a quit after the app sidebar is closed beside an editor leaves the next one its room', async () => {
     openFile();
     await settle();
     layout.actions.toggleSidebar();
@@ -579,6 +636,9 @@ describe('across runs', () => {
     await settle();
     const before = shown();
     launch();
+    expect(shown().leftRailed).toBe(true);
+    openFile();
+    await settle();
     expect(shown()).toEqual(before);
     layout.actions.narrowEditor();
     await settle();
@@ -610,17 +670,43 @@ describe('across runs', () => {
     expect(storage.has('dash:shell-taken')).toBe(false);
   });
 
-  it.each([
-    ['open', 25, 25],
-    ['on its rail', 4, 18],
-  ])("the panel library's app sidebar, kept %s, is taken over once", (_, was, pct) => {
-    storage.set(
-      'react-resizable-panels:shell:sidebar:main:changes',
-      JSON.stringify({ sidebar: was, main: 70, changes: 5 }),
-    );
-    launch();
-    resizeWindow(2000);
-    expect(shown().left).toBeCloseTo((pct / 100) * 2000, 5);
+  describe('from a build that left widths to the panel library', () => {
+    const upgrade = (layoutThen: Record<string, number>) => {
+      // No run of this build has been.
+      storage.clear();
+      storage.set('react-resizable-panels:shell:sidebar:main:changes', JSON.stringify(layoutThen));
+    };
+
+    it.each([
+      ['open', 25, 25],
+      ['on its rail', 4, 18],
+    ])('its app sidebar, kept %s, is taken over', (_, was, pct) => {
+      upgrade({ sidebar: was, main: 70, changes: 5 });
+      launch();
+      resizeWindow(2000);
+      expect(shown().left).toBeCloseTo((pct / 100) * 2000, 5);
+    });
+
+    it('its dragged task sidebar is taken over, once, for the older width kept', () => {
+      upgrade({ sidebar: 20, main: 45, changes: 35 });
+      storage.set('dash:inspector-widths', JSON.stringify({ narrow: 30, list: 40 }));
+      launch();
+      expect(shown().inspector).toBeCloseTo(px(35), 5);
+      expect(stored()).toEqual({ narrow: 35, list: 40 });
+      drag('inspector', 400);
+      launch();
+      expect(shown().inspector).toBeCloseTo(400, 5);
+    });
+
+    it.each([
+      ['on its rail', 5],
+      ['as wide as beside an editor', 60],
+    ])('its task sidebar %s leaves the width kept', (_, changes) => {
+      upgrade({ sidebar: 20, main: 80 - changes, changes });
+      storage.set('dash:inspector-widths', JSON.stringify({ narrow: 30 }));
+      launch();
+      expect(shown().inspector).toBeCloseTo(px(30), 5);
+    });
   });
 });
 

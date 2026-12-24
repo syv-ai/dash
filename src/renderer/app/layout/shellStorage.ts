@@ -7,7 +7,7 @@ import {
 import { loadInspectorWidths, saveInspectorWidth } from '@renderer/features/inspector';
 import { storage, type StorageKey } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import type { ShellState } from './shellModel';
+import { INSPECTOR_MIN_PCT, INSPECTOR_NARROW_MAX_PCT, type ShellState } from './shellModel';
 
 /*
  * What the person asked of the shell, across runs: each sidebar open or on its
@@ -18,11 +18,13 @@ import type { ShellState } from './shellModel';
 /** The part of the shell's state that is kept. */
 export type KeptShell = Pick<ShellState, 'asked' | 'editorHasRoom'>;
 
-const EDITOR_HAS_ROOM: StorageKey<boolean> = {
-  name: 'dash:editor-has-room',
+const flag = (name: string): StorageKey<boolean> => ({
+  name,
   decode: (raw) => raw === 'true',
   encode: String,
-};
+});
+
+const EDITOR_HAS_ROOM = flag('dash:editor-has-room');
 
 const record = (raw: string | null): Record<string, unknown> => {
   const saved: unknown = raw === null ? null : JSON.parse(raw);
@@ -37,22 +39,49 @@ const TAKEN: StorageKey<Record<string, unknown>> = {
   encode: JSON.stringify,
 };
 
-/** The panel library's layouts of the shell, with a task and without, from
- *  builds that kept no width of the app sidebar's own. */
-const LIBRARY_LAYOUTS: readonly StorageKey<Record<string, unknown>>[] = [
-  'react-resizable-panels:shell:sidebar:main:changes',
-  'react-resizable-panels:shell:sidebar:main',
-].map((name) => ({ name, decode: record, encode: JSON.stringify }));
+const libraryLayout = (panels: string): StorageKey<Record<string, unknown>> => ({
+  name: `react-resizable-panels:shell:${panels}`,
+  decode: record,
+  encode: JSON.stringify,
+});
+/** The panel library's layouts of the shell, from builds that left a dragged
+ *  width to it: with a task and without. */
+const WITH_TASK = libraryLayout('sidebar:main:changes');
+const WITHOUT_TASK = libraryLayout('sidebar:main');
+/** Those layouts are taken over: a later run's widths are newer. */
+const LIBRARY_READ = flag('dash:shell-library-read');
 
 /** The app sidebar's share in the first of those layouts that has it open. */
 function libraryLeftPct(groupPx: number): number | null {
-  for (const key of LIBRARY_LAYOUTS) {
+  for (const key of [WITH_TASK, WITHOUT_TASK]) {
     const { sidebar } = storage.get(key);
     if (typeof sidebar === 'number' && (sidebar / 100) * groupPx >= LEFT_SIDEBAR_MIN_PX - 1) {
       return sidebar;
     }
   }
   return null;
+}
+
+/** The task sidebar's share there as a narrow column: not on its rail, and
+ *  no wider than one goes, as it is beside an open editor. */
+function libraryNarrowPct(): number | null {
+  const { changes } = storage.get(WITH_TASK);
+  return typeof changes === 'number' &&
+    changes >= INSPECTOR_MIN_PCT &&
+    changes <= INSPECTOR_NARROW_MAX_PCT
+    ? changes
+    : null;
+}
+
+/** Keep the widths only the panel library had, once. The app sidebar's own
+ *  key was written with each drag, so it wins; the task sidebar's was not. */
+function takeLibraryWidths(groupPx: number): void {
+  if (storage.get(LIBRARY_READ)) return;
+  const leftPct = loadSidebarWidth() === null ? libraryLeftPct(groupPx) : null;
+  if (leftPct !== null) saveSidebarWidth(leftPct);
+  const narrowPct = libraryNarrowPct();
+  if (narrowPct !== null) saveInspectorWidth('narrow', narrowPct);
+  storage.set(LIBRARY_READ, true);
 }
 
 /** What the person asked for in an earlier run, in a shell `groupPx` wide now. */
@@ -62,22 +91,21 @@ export function loadShell(groupPx: number): KeptShell {
   if (taken.left === true) settings.setSidebarCollapsed(false);
   if (taken.inspector === true) settings.setTaskSidebarCollapsed(false);
   storage.remove(TAKEN);
-  let leftPct = loadSidebarWidth();
-  if (leftPct === null) {
-    leftPct = libraryLeftPct(groupPx);
-    if (leftPct !== null) saveSidebarWidth(leftPct);
-  }
+  takeLibraryWidths(groupPx);
   const { narrow, expanded } = loadInspectorWidths();
   const { sidebarCollapsed, taskSidebarCollapsed } = useSettings.getState();
+  // A loan ends with the run: no editor is open yet to have the room.
+  const editorHasRoom = sidebarCollapsed && storage.get(EDITOR_HAS_ROOM);
+  storage.set(EDITOR_HAS_ROOM, editorHasRoom);
   return {
     asked: {
       leftOpen: !sidebarCollapsed,
-      leftPct,
+      leftPct: loadSidebarWidth(),
       inspectorOpen: !taskSidebarCollapsed,
       narrowPct: narrow,
       expandedPct: expanded,
     },
-    editorHasRoom: storage.get(EDITOR_HAS_ROOM),
+    editorHasRoom,
   };
 }
 

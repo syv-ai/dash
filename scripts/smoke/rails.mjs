@@ -648,12 +648,29 @@ export async function railChecks(ctx) {
         if (key.startsWith('react-resizable-panels:')) localStorage.removeItem(key);
       }
     `);
-    const drawer = await run(
-      `${open} if (${before.drawerShut} !== drawerShut()) layout.actions.toggleShellDrawer(); await wait(1500); return shut;`,
-    );
+    const drawer = await run(`${open} return shut;`);
     check(
       unsaved.sidebar && unsaved.changes && drawer,
       `rails (launch): with no saved layout both sidebars stay on their rails and the terminal drawer shut (${JSON.stringify({ ...unsaved, drawer })})`,
+    );
+
+    // The drawer has had no height since the launch, behind the rail.
+    await relaunch();
+    const terminal = await run(`
+      const { layout } = window.__dashSmoke;
+      toggleLeft();
+      await wait(1500);
+      layout.actions.showInspectorNarrow({ terminal: true });
+      const atOnce = !drawerShut();
+      await wait(1500);
+      const seen = { atOnce, railed: railed('changes'), drawer: height('task-terminal') };
+      if (${before.drawerShut} !== drawerShut()) layout.actions.toggleShellDrawer();
+      await wait(1500);
+      return seen;
+    `);
+    check(
+      !terminal.railed && terminal.drawer > 100,
+      `rails (launch): the rail's Terminal shows the sidebar with its drawer open (${JSON.stringify(terminal)})`,
     );
   }
 

@@ -1,6 +1,7 @@
+import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
-import { heldAcrossRail, type Held, whenFramesSettle } from '@renderer/lib';
+import { heldAcrossRail, type Held } from '@renderer/lib';
 import {
   setShellDrawerAnimating,
   SIDEBAR_GUTTER_PX,
@@ -51,10 +52,6 @@ import { type KeptShell, loadShell, saveShell } from './shellStorage';
  * practice), as they hold the state. Narrow ⇄ expanded follows the active
  * task's editor, which `layoutModule` watches.
  */
-
-/** The most a show opening the terminal waits for its held layout to lay
- *  out before it opens the drawer. */
-const SHOW_LAYOUT_WAIT_MS = 250;
 
 /** What the layout needs from the browser-only parts of the app. */
 export interface LayoutDeps {
@@ -139,7 +136,6 @@ const INITIAL: ShellState = {
   task: false,
   expanded: false,
   editorHasRoom: false,
-  yields: 'left',
 };
 
 const reachOf = (s: ShellState, side: ShellSide): Reach => ({
@@ -247,6 +243,8 @@ export function createLayout() {
 
   const inspectorRailed = () => shownShell(shell).inspectorRailed;
   const inspectorOpen = () => shell.task && !inspectorRailed();
+  /** The list column rests on its rail beside the open editor. */
+  const listFolded = () => shell.expanded && inspectorOpen() && useListFold.getState().listFolded;
 
   // A `pendingClose` editor shown again (expanded) stays open.
   const settleClose = () => {
@@ -255,11 +253,16 @@ export function createLayout() {
     if (cwd && useEditors.getState().byCwd[cwd]?.hidden) useEditors.getState().close(cwd);
   };
 
+  const openDrawer = () => {
+    const drawer = shellDrawerPanel.current;
+    if (drawer?.isCollapsed()) deps.expandShellDrawer(drawer);
+  };
+
   // Hide ⇄ show is the planned motion too: hiding, the content stays,
   // clipped by its closing column, until it has closed; showing, it is there
   // at the width the column opens to before it opens. `withTerminal`: the
-  // drawer opens in the held layout, before the ease, and its terminal takes
-  // the keyboard after.
+  // drawer opens with the act, before the ease and whatever becomes of it, and
+  // its terminal takes the keyboard after.
   const showInspector = (next: ShellState, withTerminal = false) => {
     if (shownShell(next).inspectorRailed) {
       act(next);
@@ -270,27 +273,26 @@ export function createLayout() {
       return;
     }
     const taskId = useProjects.getState().activeTaskId;
-    ease(
-      next,
-      { to: 'shown' },
-      {
-        // Once the held layout has laid out: the drawer's group, hidden
-        // behind the rail till now, has its height to open in.
-        ready: (go) =>
-          whenFramesSettle(() => {
-            const drawer = shellDrawerPanel.current;
-            if (drawer?.isCollapsed()) deps.expandShellDrawer(drawer);
-            go();
-          }, SHOW_LAYOUT_WAIT_MS),
-        // A switch or a hide ends the show too: the terminal is then another
-        // task's, or on its way out.
-        done: () => {
-          if (taskId && useProjects.getState().activeTaskId === taskId && inspectorOpen()) {
-            deps.focusDrawer(taskId);
-          }
+    // A hide still held: the drawer is on screen, and the show over at once.
+    if (!get().shown.inspectorRailed) openDrawer();
+    // Rendered here, not after: behind the rail the drawer's group has no
+    // height to open in, and the held layout gives it one.
+    flushSync(() =>
+      ease(
+        next,
+        { to: 'shown' },
+        {
+          // A switch or a hide ends the show too: the terminal is then another
+          // task's, or on its way out.
+          done: () => {
+            if (!taskId || useProjects.getState().activeTaskId !== taskId || !inspectorOpen())
+              return;
+            if (shellDrawerPanel.current?.isCollapsed() === false) deps.focusDrawer(taskId);
+          },
         },
-      },
+      ),
     );
+    openDrawer();
   };
 
   // Planned so nothing arrives mid-ease: the sidebar takes its expanded layout
@@ -324,15 +326,15 @@ export function createLayout() {
   const goNarrow = (listPct: number | undefined) => {
     // The column rests on its rail beside the editor: closing the editor
     // leaves the sidebar on its rail, not opened narrow.
-    const listFolded = inspectorOpen() && useListFold.getState().listFolded;
-    const next = narrowed(shell, { listFolded, listPct });
+    const folded = listFolded();
+    const next = narrowed(shell, { listFolded: folded, listPct });
     const railed = [get().shown.inspectorRailed, shownShell(next).inspectorRailed];
     // From its rail there is no split to hold, and behind it nothing at all.
     const to = !railed[0] ? 'narrow' : railed[1] ? null : 'shown';
     ease(next, to && { to }, {
       done: () => {
         // Not where a file opened again took the close back.
-        if (listFolded && !shell.expanded) useListFold.getState().setListFolded(false);
+        if (folded && !shell.expanded) useListFold.getState().setListFolded(false);
         settleClose();
       },
     });
@@ -370,8 +372,12 @@ export function createLayout() {
       return;
     }
     motion.finish();
-    shell = switched({ ...shell, ...measured }, next);
+    const folded = listFolded();
+    shell = switched({ ...shell, ...measured }, next, { listFolded: folded });
+    keep();
     show();
+    // Its rest is the sidebar's now, and the next editor's list opens.
+    if (folded && next.task && !next.expanded) useListFold.getState().setListFolded(false);
     set({ landedListPct: next.expanded && !prev?.expanded ? shownListPct(shell) : null });
   };
 
@@ -480,8 +486,7 @@ export function createLayout() {
         actions.showInspectorNarrow({ terminal: true });
         return;
       }
-      const drawer = shellDrawerPanel.current;
-      if (drawer?.isCollapsed()) deps.expandShellDrawer(drawer);
+      openDrawer();
     },
 
     /** The active task's editor goes narrow, kept out of sight. */
