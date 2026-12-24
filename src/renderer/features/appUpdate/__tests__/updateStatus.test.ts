@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { includesLine, updateHeadline } from '../updateStatus';
+import { failureLine, includesLine, updateHeadline } from '../updateStatus';
 import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 function status(over: Partial<AutoUpdateStatus> = {}): AutoUpdateStatus {
@@ -7,6 +7,8 @@ function status(over: Partial<AutoUpdateStatus> = {}): AutoUpdateStatus {
     state: 'idle',
     newest: null,
     installable: null,
+    failed: null,
+    staging: false,
     percent: null,
     lastCheckAt: null,
     checkStartedAt: null,
@@ -68,4 +70,10 @@ describe('includesLine', () => {
     expect(line()).toBeNull();
     expect(includesLine(null)).toBeNull();
   });
+});
+
+it('says whether a failed update got as far as the installer', () => {
+  const failed = { version: '0.36.0', error: 'x' };
+  expect(failureLine({ ...failed, staging: false })).toBe('v0.36.0 could not be downloaded');
+  expect(failureLine({ ...failed, staging: true })).toBe('v0.36.0 could not be installed');
 });

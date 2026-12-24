@@ -15,6 +15,8 @@ const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
     state: 'idle',
     newest: null,
     installable: null,
+    failed: null,
+    staging: false,
     percent: null,
     lastCheckAt: null,
     checkStartedAt: null,

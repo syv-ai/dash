@@ -3,7 +3,7 @@ import { Download, RefreshCw, X } from 'lucide-react';
 import { Button, Meter, FailMark } from '@renderer/ui/primitives';
 import { IconButton, TruncatedText } from '@renderer/ui/components';
 import { useAppUpdate } from './store';
-import { includesLine, restartLabel, updateName } from './updateStatus';
+import { failureLine, includesLine, restartLabel, updateName } from './updateStatus';
 
 /**
  * Persistent update surface at the foot of the sidebar. It stays put until the
@@ -29,7 +29,7 @@ export function UpdateBanner() {
 
   // A failed check is not worth a banner — Settings → Updates carries the
   // error. Only a failure that stranded a known update earns the interruption.
-  const strandedError = status.lastError && status.state === 'available' ? status.lastError : null;
+  const stranded = status.state === 'available' ? status.failed : null;
 
   const restart = (variant: 'primary' | 'secondary') => (
     <Button
@@ -81,17 +81,15 @@ export function UpdateBanner() {
     );
   }
 
-  if (strandedError && !dismissed) {
+  if (stranded && !dismissed) {
     return (
       <Shell onClose={onClose}>
         <div className="flex items-start gap-2 pr-6">
           <FailMark className="mt-0.5" />
           <div className="min-w-0">
-            <p className="type-body">
-              {updateName(status.newest, 'An update')} could not be downloaded.
-            </p>
+            <p className="type-body">{failureLine(stranded)}.</p>
             <p className="type-caption mt-0.5">
-              <TruncatedText text={strandedError} />
+              <TruncatedText text={stranded.error} />
             </p>
           </div>
         </div>

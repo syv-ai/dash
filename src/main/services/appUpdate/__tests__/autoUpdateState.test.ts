@@ -12,11 +12,16 @@ import type { AutoUpdateStatus } from '@shared/autoUpdate';
 
 const T0 = 1_700_000_000_000;
 
-/** A release found, on an updater that keeps an older one installable (macOS) or doesn't. */
+/** A release found: by a background check, on an updater that keeps an older one installable (macOS). */
 const found = (
   version: string,
-  { includes = [] as string[], keepsInstallable = true } = {},
-): UpdateEvent => ({ type: 'available', release: { version, includes }, keepsInstallable });
+  { includes = [] as string[], keepsInstallable = true, asked = false } = {},
+): UpdateEvent => ({
+  type: 'available',
+  release: { version, includes },
+  keepsInstallable,
+  asked,
+});
 
 /** Replay a sequence of events from a fresh status, one tick apart. */
 function replay(events: UpdateEvent[], initialized = true): AutoUpdateStatus {
@@ -91,7 +96,11 @@ describe('reduce', () => {
       { type: 'error', message: 'network' },
     ]);
     expect(downloadFailed.state).toBe('available');
-    expect(downloadFailed.lastError).toBe('network');
+    expect(downloadFailed.failed).toEqual({
+      version: '0.16.1',
+      error: 'network',
+      staging: false,
+    });
     expect(downloadFailed.percent).toBeNull();
 
     const checkFailed = replay([{ type: 'check-started' }, { type: 'error', message: '404' }]);
@@ -115,10 +124,8 @@ describe('reduce', () => {
   });
 
   it('clamps nonsense progress values', () => {
-    expect(replay([{ type: 'progress', percent: -5 }]).percent).toBe(0);
-    expect(replay([{ type: 'progress', percent: 140 }]).percent).toBe(100);
-    expect(replay([{ type: 'progress', percent: Number.NaN }]).percent).toBe(0);
-    expect(replay([{ type: 'progress', percent: 42.6 }]).percent).toBe(43);
+    const at = (percent: number) => replay([found('1.0.0'), { type: 'progress', percent }]).percent;
+    expect([-5, 140, Number.NaN, 42.6].map(at)).toEqual([0, 100, 0, 43]);
   });
 });
 
@@ -171,7 +178,8 @@ describe('reduce, on a release newer than the one ready', () => {
       state: 'ready',
       newest: { version: '0.35.0', includes: ['0.34.1'] },
       installable: { version: '0.35.0' },
-      lastError: 'network',
+      failed: { version: '0.36.0', error: 'network', staging: false },
+      lastError: null,
     });
     expect(shouldCheck(status, 'background', status.lastCheckAt! + CHECK_COOLDOWN_MS)).toBe(true);
     expect(reduce(status, found('0.36.0'), T0).state).toBe('downloading');
@@ -197,6 +205,49 @@ describe('reduce, on a release newer than the one ready', () => {
     expect(status).toMatchObject({ state: 'available', installable: null });
   });
 
+  it('stages a version again after it failed only when asked, or for a newer one', () => {
+    const status = replay([
+      found('0.36.0'),
+      { type: 'staging' },
+      { type: 'error', message: 'not authorized' },
+      { type: 'check-started' },
+    ]);
+    const again = reduce(status, found('0.36.0'), T0);
+    expect(again).toMatchObject({
+      state: 'available',
+      failed: { version: '0.36.0', error: 'not authorized', staging: true },
+      checkStartedAt: null,
+    });
+    expect(reduce(status, found('0.36.0', { asked: true }), T0).state).toBe('downloading');
+    expect(reduce(status, found('0.36.1'), T0).state).toBe('downloading');
+  });
+
+  it('keeps a newer download going, or the older update ready, when an install fails', () => {
+    const downloading = replay([...ready, found('0.36.0'), { type: 'progress', percent: 50 }]);
+    expect(reduce(downloading, { type: 'install-failed', message: 'locked' }, T0)).toEqual({
+      ...downloading,
+      lastError: 'locked',
+    });
+  });
+
+  it('goes back to the older one when its download is cancelled, late events ignored', () => {
+    const cancelled = replay([...ready, found('0.36.0'), { type: 'download-cancelled' }]);
+    expect(cancelled).toMatchObject({
+      state: 'ready',
+      newest: { version: '0.35.0' },
+      failed: null,
+    });
+    expect(reduce(cancelled, { type: 'progress', percent: 90 }, T0)).toEqual(cancelled);
+    expect(reduce(cancelled, { type: 'staging' }, T0)).toEqual(cancelled);
+  });
+
+  it('replaces a prerelease with its release', () => {
+    const status = replay([found('0.36.0-beta.2'), { type: 'downloaded' }]);
+    expect(reduce(status, found('0.36.0'), T0).state).toBe('downloading');
+    expect(reduce(status, found('0.36.0-beta.10'), T0).state).toBe('downloading');
+    expect(reduce(status, found('0.36.0-beta.1'), T0).state).toBe('ready');
+  });
+
   it('keeps the ready one through a check that fails', () => {
     const status = replay([
       ...ready,
@@ -219,6 +270,13 @@ describe('releaseOf', () => {
       releaseOf({ version: '0.36.0', releaseNotes: notes('0.36.0', '0.35.1', '0.35.0') }),
     ).toEqual({ version: '0.36.0', includes: ['0.35.0', '0.35.1'] });
     expect(releaseOf({ version: '0.36.0', releaseNotes: notes('0.36.0') }).includes).toEqual([]);
+  });
+
+  it('leaves prereleases out', () => {
+    expect(
+      releaseOf({ version: '0.36.0', releaseNotes: notes('0.36.0', '0.36.0-beta.1', '0.35.0') })
+        .includes,
+    ).toEqual(['0.35.0']);
   });
 
   it('names none without a changelog, or when the feed may end before the running version', () => {

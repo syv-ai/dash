@@ -1,6 +1,6 @@
 import type { UpdateInfo } from 'electron-updater';
 import type { AutoUpdateStatus, UpdateRelease } from '@shared/autoUpdate';
-import { compareVersions } from '@shared/versions';
+import { compareReleases, isPrerelease } from './releaseOrder';
 
 /**
  * AutoUpdateService's pure state machine: updater event → status, and when a
@@ -19,13 +19,18 @@ const FEED_ENTRIES = 10;
 export type UpdateEvent =
   | { type: 'check-started' }
   /** Found; the service downloads it if this turns the state to `downloading`.
-   *  `keepsInstallable`: the updater can still install an older one meanwhile. */
-  | { type: 'available'; release: UpdateRelease; keepsInstallable: boolean }
+   *  `keepsInstallable`: the updater can still install an older one meanwhile.
+   *  `asked`: by a check the person ran. */
+  | { type: 'available'; release: UpdateRelease; keepsInstallable: boolean; asked: boolean }
   | { type: 'not-available' }
   | { type: 'progress'; percent: number }
   /** Downloaded and handed to the platform's installer, which drops the older one. */
   | { type: 'staging' }
   | { type: 'downloaded' }
+  /** Stopped so the older update can be installed. */
+  | { type: 'download-cancelled' }
+  | { type: 'install-failed'; message: string }
+  /** A check or a download failed. */
   | { type: 'error'; message: string };
 
 export function initialStatus(initialized: boolean): AutoUpdateStatus {
@@ -33,6 +38,8 @@ export function initialStatus(initialized: boolean): AutoUpdateStatus {
     state: 'idle',
     newest: null,
     installable: null,
+    failed: null,
+    staging: false,
     percent: null,
     lastCheckAt: null,
     checkStartedAt: null,
@@ -43,8 +50,8 @@ export function initialStatus(initialized: boolean): AutoUpdateStatus {
 
 /**
  * The release electron-updater found, with those it takes in from its full
- * changelog: the feed's releases past the running one. A changelog as long as
- * the feed may go on past the feed's end, so it names none.
+ * changelog: the feed's releases past the running one, prereleases left out. A
+ * changelog as long as the feed may go on past the feed's end, so it names none.
  */
 export function releaseOf({
   version,
@@ -54,14 +61,23 @@ export function releaseOf({
   if (listed.length >= FEED_ENTRIES) return { version, includes: [] };
   const includes = listed
     .map((note) => note.version)
-    .filter((v) => compareVersions(v, version) < 0)
-    .sort(compareVersions);
+    .filter((v) => !isPrerelease(v) && compareReleases(v, version) < 0)
+    .sort(compareReleases);
   return { version, includes };
 }
 
 function clampPercent(percent: number): number {
   if (!Number.isFinite(percent)) return 0;
   return Math.max(0, Math.min(100, Math.round(percent)));
+}
+
+/** What a download that ended early leaves: the older update it was to replace,
+ *  if that can still be installed; else the new one, to try again. */
+function withoutDownload({
+  installable,
+  newest,
+}: AutoUpdateStatus): Pick<AutoUpdateStatus, 'state' | 'newest'> {
+  return installable ? { state: 'ready', newest: installable } : { state: 'available', newest };
 }
 
 export function reduce(
@@ -82,16 +98,22 @@ export function reduce(
       };
 
     case 'available': {
+      if (status.state === 'downloading') return { ...status, ...checked };
       const { installable } = status;
-      const supersedes =
-        !installable || compareVersions(event.release.version, installable.version) > 0;
-      if (status.state === 'downloading' || !supersedes) return { ...status, ...checked };
+      const { version } = event.release;
+      const failed = status.failed?.version === version ? status.failed : null;
+      const supersedes = !installable || compareReleases(version, installable.version) > 0;
+      // Squirrel asks for an admin's password to stage an update of an app the
+      // person can't write: declined, it must not ask again on every focus.
+      const declined = failed?.staging && !event.asked;
+      if (!supersedes || declined) return { ...status, ...checked, failed };
       return {
         ...status,
         ...checked,
         state: 'downloading',
         newest: event.release,
         installable: event.keepsInstallable ? installable : null,
+        failed: null,
         percent: null,
         lastError: null,
       };
@@ -100,29 +122,50 @@ export function reduce(
     case 'not-available':
       // A check landing mid-download must not wipe the download, nor a
       // release pulled since what is already downloaded.
-      if (status.state === 'downloading' || status.state === 'ready') {
-        return { ...status, ...checked };
-      }
-      return { ...status, ...checked, state: 'idle', newest: null, percent: null };
+      if (status.state === 'downloading') return { ...status, ...checked };
+      if (status.state === 'ready') return { ...status, ...checked, failed: null };
+      return { ...status, ...checked, state: 'idle', newest: null, failed: null, percent: null };
 
     case 'progress':
-      return { ...status, state: 'downloading', percent: clampPercent(event.percent) };
+      // One can still come after its download was cancelled.
+      if (status.state !== 'downloading') return status;
+      return { ...status, percent: clampPercent(event.percent) };
 
     case 'staging':
-      return { ...status, installable: null, percent: 100 };
+      if (status.state !== 'downloading') return status;
+      return { ...status, installable: null, staging: true, percent: 100 };
 
     case 'downloaded':
-      return { ...status, state: 'ready', installable: status.newest, percent: null };
+      if (status.state !== 'downloading') return status;
+      return {
+        ...status,
+        state: 'ready',
+        installable: status.newest,
+        staging: false,
+        percent: null,
+      };
+
+    case 'download-cancelled':
+      if (status.state !== 'downloading') return status;
+      return { ...status, ...withoutDownload(status), staging: false, percent: null };
+
+    case 'install-failed':
+      return { ...status, lastError: event.message };
 
     case 'error': {
-      const failed = { ...status, ...checked, percent: null, lastError: event.message };
-      if (status.state === 'checking') return { ...failed, state: 'idle' };
-      if (status.state !== 'downloading') return failed;
-      // A failed download leaves the older update it was to replace, if that
-      // can still be installed; else the new one, to try again.
-      return status.installable
-        ? { ...failed, state: 'ready', newest: status.installable }
-        : { ...failed, state: 'available' };
+      if (status.state === 'downloading') {
+        const { newest, staging } = status;
+        return {
+          ...status,
+          ...checked,
+          ...withoutDownload(status),
+          failed: newest && { version: newest.version, error: event.message, staging },
+          staging: false,
+          percent: null,
+        };
+      }
+      const state = status.state === 'checking' ? 'idle' : status.state;
+      return { ...status, ...checked, state, lastError: event.message };
     }
   }
 }

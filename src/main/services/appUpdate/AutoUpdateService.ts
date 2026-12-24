@@ -1,4 +1,10 @@
-import { autoUpdater, type AppUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
+import {
+  autoUpdater,
+  type AppUpdater,
+  type ProgressInfo,
+  type UpdateCheckResult,
+  type UpdateInfo,
+} from 'electron-updater';
 import { app, autoUpdater as squirrel, powerMonitor } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
 import { IpcError } from '@main/utils/errors';
@@ -65,6 +71,9 @@ const electronSquirrelStaged: SquirrelStaged = (listener) => {
   return () => squirrel.removeListener('update-downloaded', listener);
 };
 
+/** Ends one download. electron-updater makes one per check and exports no class to make another. */
+type Cancellation = NonNullable<UpdateCheckResult['cancellationToken']>;
+
 /** What of electron-updater the service drives. */
 export type Updater = Pick<
   AppUpdater,
@@ -125,6 +134,12 @@ export class AutoUpdateService {
   private stopWakes: (() => void) | null = null;
   private telemetry: UpdateTelemetry | null = null;
   private lastFailure: unknown = null;
+  private checkSource: 'user' | 'background' = 'background';
+  /** A check found a release to download: it starts as the check resolves, with its cancellation. */
+  private downloadDue = false;
+  private cancellation: Cancellation | null = null;
+  /** From a restart into an update until the next check: a failure then is the install's. */
+  private installing = false;
 
   constructor(deps: AutoUpdateServiceDeps = {}) {
     this.updaterOf = deps.updater ?? (() => autoUpdater);
@@ -206,6 +221,8 @@ export class AutoUpdateService {
     updater.logger = this.fileLogger;
 
     updater.on('update-available', (info: UpdateInfo) => {
+      // A check still running as the person restarts must not start a download.
+      if (this.installing) return;
       this.log('info', `update available: ${info.version}`);
       this.send(this.telemetry?.available(info.version));
       const wasDownloading = this.status.state === 'downloading';
@@ -213,8 +230,9 @@ export class AutoUpdateService {
         type: 'available',
         release: releaseOf(info),
         keepsInstallable: this.squirrelStaged !== null,
+        asked: this.checkSource === 'user',
       });
-      if (!wasDownloading && this.status.state === 'downloading') this.download();
+      if (!wasDownloading && this.status.state === 'downloading') this.downloadDue = true;
     });
 
     updater.on('update-not-available', () => {
@@ -264,9 +282,12 @@ export class AutoUpdateService {
     // The renderer re-reads the status either way.
     if (!shouldCheck(this.status, source, Date.now())) return;
     this.lastFailure = null;
+    this.installing = false;
+    this.checkSource = source;
     this.apply({ type: 'check-started' });
     try {
-      await this.updater.checkForUpdates();
+      const result = await this.updater.checkForUpdates();
+      if (this.downloadDue) this.download(result?.cancellationToken);
     } catch (err) {
       // `error` usually fires too, but not for every rejection. An IpcError, as
       // fail() has reported it already and the IPC layer would report it again.
@@ -283,6 +304,9 @@ export class AutoUpdateService {
     try {
       // No confirmation dialog: "Restart to update" is the confirmation.
       this.log('info', `installing ${installable.version} and restarting`);
+      this.installing = true;
+      this.cancelDownload();
+      this.apply({ type: 'download-cancelled' });
       this.updater.quitAndInstall();
     } catch (err) {
       // Reported by fail(), as above.
@@ -298,23 +322,42 @@ export class AutoUpdateService {
     this.stopSquirrel = null;
     // Reading the updater builds electron-updater's platform updater: one
     // never initialized (a dev run, Windows) has no listeners to drop.
-    if (this.status.initialized) this.updater.removeAllListeners();
+    if (this.status.initialized) {
+      this.cancelDownload();
+      this.updater.removeAllListeners();
+    }
     this.status = initialStatus(false);
   }
 
-  private download(): void {
+  private download(cancellation: Cancellation | undefined): void {
+    this.downloadDue = false;
+    this.cancellation = cancellation ?? null;
     // Without Squirrel, electron-updater deletes an older downloaded file now
     // but still installs from its path on quit, and its AppImage install
     // deletes the running app before it finds the file gone.
-    if (!this.squirrelStaged) this.updater.autoInstallOnAppQuit = false;
+    this.updater.autoInstallOnAppQuit = this.squirrelStaged !== null;
     // A failure is already in the status: electron-updater emits it as `error` too.
-    this.updater.downloadUpdate().catch(() => {});
+    this.updater.downloadUpdate(cancellation).catch(() => {});
+  }
+
+  /**
+   * Stop a download as Dash quits: on macOS one that finished then would have
+   * Squirrel delete the older update it is about to install. Past the download
+   * itself there is nothing left to cancel, but electron-updater hands a file
+   * to Squirrel only while `autoInstallOnAppQuit` is on. Squirrel installs what
+   * it already holds either way; elsewhere the flag is what installs on quit.
+   */
+  private cancelDownload(): void {
+    this.downloadDue = false;
+    this.cancellation?.cancel();
+    this.cancellation = null;
+    if (this.squirrelStaged) this.updater.autoInstallOnAppQuit = false;
   }
 
   /** The newest update can be installed now. */
   private downloaded(): void {
-    const { newest } = this.status;
-    if (!newest) return;
+    const { newest, state } = this.status;
+    if (!newest || state !== 'downloading') return;
     this.log('info', `update downloaded: ${newest.version}`);
     this.send(this.telemetry?.downloaded(newest.version));
     this.updater.autoInstallOnAppQuit = true;
@@ -344,9 +387,9 @@ export class AutoUpdateService {
     // status on, so the second would be read as a failure of where it landed.
     if (err === this.lastFailure) return message;
     this.lastFailure = err;
-    this.log('error', `during ${this.status.state}: ${full}`);
-    this.send(this.telemetry?.failed(this.status, err));
-    this.apply({ type: 'error', message });
+    this.log('error', `during ${this.installing ? 'install' : this.status.state}: ${full}`);
+    this.send(this.telemetry?.failed(this.status, err, this.installing ? 'install' : undefined));
+    this.apply({ type: this.installing ? 'install-failed' : 'error', message });
     return message;
   }
 

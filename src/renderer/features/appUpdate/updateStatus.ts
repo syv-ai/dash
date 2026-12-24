@@ -1,4 +1,4 @@
-import type { AutoUpdateStatus, UpdateRelease } from '@shared/autoUpdate';
+import type { AutoUpdateStatus, FailedUpdate, UpdateRelease } from '@shared/autoUpdate';
 import { plural } from '@renderer/lib';
 
 /** A Dash version as its release is tagged: `v0.16.1`. */
@@ -22,6 +22,11 @@ export function includesLine(release: UpdateRelease | null): string | null {
   const last = includes.at(-1);
   const rest = includes.slice(0, -1).join(', ');
   return `Includes ${rest ? `${rest} and ${last}` : last}`;
+}
+
+/** An update that never became ready, by its version and what failed. */
+export function failureLine({ version, staging }: FailedUpdate): string {
+  return `${versionTag(version)} could not be ${staging ? 'installed' : 'downloaded'}`;
 }
 
 /** What the restart button says: an update other than the newest is named, as it isn't the one shown. */

@@ -16,7 +16,9 @@ import {
 /** electron-updater, faked: its events are emitted by the test. */
 const makeUpdater = () =>
   Object.assign(new EventEmitter(), {
-    checkForUpdates: vi.fn(async () => null),
+    checkForUpdates: vi.fn(
+      async (): Promise<{ cancellationToken: { cancel: () => void } } | null> => null,
+    ),
     downloadUpdate: vi.fn(async (): Promise<string[]> => []),
     quitAndInstall: vi.fn(),
     autoDownload: true,
@@ -61,6 +63,17 @@ const build = (
   });
 
 const lastStatus = () => service.getStatus();
+
+/** A check that finds `version`, as electron-updater runs it; the cancel of the download it starts. */
+const find = async (version: string, source: 'user' | 'background' = 'user', info = {}) => {
+  const cancel = vi.fn();
+  updater.checkForUpdates.mockImplementationOnce(async () => {
+    updater.emit('update-available', { version, ...info });
+    return { cancellationToken: { cancel } };
+  });
+  await service.checkForUpdates({ source });
+  return cancel;
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -141,10 +154,9 @@ describe('service.initialize', () => {
     expect(wakeListeners()).toBe(0);
   });
 
-  it("folds the updater's events into the status and reports them", () => {
+  it("folds the updater's events into the status and reports them", async () => {
     service.initialize();
-    updater.emit('update-available', {
-      version: '2.0.0',
+    await find('2.0.0', 'user', {
       releaseNotes: [{ version: '2.0.0' }, { version: '1.1.0' }],
     });
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
@@ -168,7 +180,7 @@ describe('service.initialize', () => {
     updater.emit('update-available', { version: '2.0.0' });
     updater.emit('download-progress', { percent: 10 });
     updater.emit('error', new Error('disk full'));
-    expect(lastStatus()).toMatchObject({ state: 'available', lastError: 'disk full' });
+    expect(lastStatus()).toMatchObject({ state: 'available', failed: { error: 'disk full' } });
     expect(capture).toHaveBeenLastCalledWith({
       event: 'app_update_failed',
       properties: expect.objectContaining({ stage: 'download', to_version: '2.0.0' }),
@@ -230,37 +242,36 @@ describe('service.checkForUpdates', () => {
 });
 
 describe('a release newer than the one ready', () => {
-  const ready = (version: string) => {
-    updater.emit('update-available', { version });
+  const macService = () => {
+    service = build(undefined, squirrelStaged);
+    service.initialize();
+  };
+  const ready = async (version: string) => {
+    await find(version);
     updater.emit('update-downloaded');
     wakes.emit('staged');
   };
 
-  it('downloads once a background check finds it, and an update found again does not', () => {
+  it('downloads once a background check finds it, and an update found again does not', async () => {
     service.initialize();
-    ready('2.0.0');
+    await ready('2.0.0');
     vi.advanceTimersByTime(5 * 60_000);
-    updater.checkForUpdates.mockClear();
-    wake();
-    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
-    updater.emit('update-available', { version: '2.0.0' });
+    await find('2.0.0', 'background');
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
     expect(updater.autoDownload).toBe(false);
 
-    updater.emit('update-available', { version: '2.1.0' });
+    vi.advanceTimersByTime(5 * 60_000);
+    await find('2.1.0', 'background');
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(2);
     expect(lastStatus()).toMatchObject({ state: 'downloading', newest: { version: '2.1.0' } });
   });
 
-  it('is ready on macOS only once Squirrel has it, the older one installable until handed over', () => {
-    service = build(undefined, squirrelStaged);
-    service.initialize();
-    ready('2.0.0');
-    updater.emit('update-available', { version: '2.1.0' });
+  it('is ready on macOS only once Squirrel has it, the older one installable until handed over', async () => {
+    macService();
+    await ready('2.0.0');
+    await find('2.1.0');
     expect(lastStatus().installable?.version).toBe('2.0.0');
-    service.quitAndInstall();
-    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
-
     updater.emit('update-downloaded');
     expect(lastStatus()).toMatchObject({ state: 'downloading', installable: null });
     expect(() => service.quitAndInstall()).toThrow('No update ready to install');
@@ -269,27 +280,115 @@ describe('a release newer than the one ready', () => {
     expect(lastStatus()).toMatchObject({ state: 'ready', installable: { version: '2.1.0' } });
   });
 
+  // electron-updater hands a finished download to Squirrel, which deletes the
+  // older update, only while autoInstallOnAppQuit is on.
+  it('stops the newer download, and any hand-over, before it installs the older one', async () => {
+    macService();
+    await ready('2.0.0');
+    const cancel = await find('2.1.0');
+    expect(updater.autoInstallOnAppQuit).toBe(true);
+    updater.quitAndInstall.mockImplementationOnce(() => {
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(updater.autoInstallOnAppQuit).toBe(false);
+    });
+    service.quitAndInstall();
+    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
+    expect(lastStatus()).toMatchObject({ state: 'ready', newest: { version: '2.0.0' } });
+  });
+
+  it('stops it on a plain quit too', async () => {
+    macService();
+    await ready('2.0.0');
+    const cancel = await find('2.1.0');
+    service.dispose();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(updater.autoInstallOnAppQuit).toBe(false);
+  });
+
+  it('starts no download from a check still running as Dash restarts', async () => {
+    macService();
+    await ready('2.0.0');
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      service.quitAndInstall();
+      updater.emit('update-available', { version: '2.1.0' });
+      return null;
+    });
+    await service.checkForUpdates();
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a failed install as its own, and downloads the newer release at the next check', async () => {
+    macService();
+    await ready('2.0.0');
+    await find('2.1.0');
+    capture.mockClear();
+    service.quitAndInstall();
+    updater.emit('error', new Error('locked'));
+    expect(lastStatus()).toMatchObject({
+      state: 'ready',
+      installable: { version: '2.0.0' },
+      failed: null,
+      lastError: 'locked',
+    });
+    expect(capture.mock.calls.map(([e]) => e.properties)).toEqual([
+      expect.objectContaining({ stage: 'install', to_version: '2.0.0' }),
+    ]);
+    await find('2.1.0');
+    expect(lastStatus().state).toBe('downloading');
+    expect(updater.autoInstallOnAppQuit).toBe(true);
+  });
+
+  it("reads an install that fails during a check as the install's, the check still running", async () => {
+    macService();
+    await ready('2.0.0');
+    capture.mockClear();
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      service.quitAndInstall();
+      updater.emit('error', new Error('locked'));
+      expect(lastStatus()).toMatchObject({ state: 'ready', lastError: 'locked' });
+      expect(lastStatus().checkStartedAt).not.toBeNull();
+      updater.emit('update-not-available');
+      return null;
+    });
+    await service.checkForUpdates();
+    expect(capture.mock.calls.map(([e]) => e.properties.stage)).toEqual(['install']);
+  });
+
+  it('stages an update Squirrel refused again only when the person checks', async () => {
+    macService();
+    await find('2.1.0');
+    updater.emit('update-downloaded');
+    updater.emit('error', new Error('not authorized'));
+    vi.advanceTimersByTime(5 * 60_000);
+    await find('2.1.0', 'background');
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
+    await find('2.1.0');
+    expect(updater.downloadUpdate).toHaveBeenCalledTimes(2);
+  });
+
   // Without Squirrel the older file is deleted as the download starts, and an
   // install on quit from its path would take the running AppImage with it.
-  it('installs nothing on quit without Squirrel until its download is in', () => {
+  it('installs nothing on quit without Squirrel until its download is in', async () => {
     service.initialize();
-    ready('2.0.0');
+    await ready('2.0.0');
     expect(updater.autoInstallOnAppQuit).toBe(true);
-    updater.emit('update-available', { version: '2.1.0' });
+    await find('2.1.0');
     expect(updater.autoInstallOnAppQuit).toBe(false);
     expect(() => service.quitAndInstall()).toThrow('No update ready to install');
     updater.emit('error', new Error('network'));
     expect(updater.autoInstallOnAppQuit).toBe(false);
-    updater.emit('update-available', { version: '2.1.0' });
+    await find('2.1.0');
     updater.emit('update-downloaded');
+    expect(updater.autoInstallOnAppQuit).toBe(true);
+    service.dispose();
     expect(updater.autoInstallOnAppQuit).toBe(true);
   });
 
-  it('counts one failed download, emitted twice, and goes back to the older update', () => {
-    service = build(undefined, squirrelStaged);
-    service.initialize();
-    ready('2.0.0');
-    updater.emit('update-available', { version: '2.1.0' });
+  it('counts one failed download, emitted twice, and goes back to the older update', async () => {
+    macService();
+    await ready('2.0.0');
+    await find('2.1.0');
     capture.mockClear();
     const failure = new Error('network');
     updater.emit('error', failure);

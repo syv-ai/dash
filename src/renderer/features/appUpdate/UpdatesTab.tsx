@@ -7,7 +7,7 @@ import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { releaseUrl } from './releases';
 import { dashVersion } from './resources';
 import { useAppUpdate } from './store';
-import { includesLine, restartLabel, updateHeadline } from './updateStatus';
+import { failureLine, includesLine, restartLabel, updateHeadline } from './updateStatus';
 
 /** Settings › Updates: where the updater has got to, and how it behaves. */
 export function UpdatesTab({
@@ -70,9 +70,15 @@ export function UpdatesTab({
           {status?.state === 'downloading' && (
             <Meter role="progressbar" value={status.percent ?? 0} aria-label="Downloading update" />
           )}
-          {status?.lastError && (
+          {(status?.failed || status?.lastError) && (
             <div className="type-caption grid gap-0.5">
-              <ErrorText>{status.lastError}</ErrorText>
+              {status.failed && (
+                <>
+                  <ErrorText>{failureLine(status.failed)}</ErrorText>
+                  <p>{status.failed.error}</p>
+                </>
+              )}
+              {status.lastError && <ErrorText>{status.lastError}</ErrorText>}
               <p>
                 Details: <Code>logs/updater.log</Code> in Dash&rsquo;s data folder.
               </p>

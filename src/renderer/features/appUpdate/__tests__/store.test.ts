@@ -17,6 +17,8 @@ const status = (over: Record<string, unknown> = {}) => ({
   state: 'idle',
   newest: null,
   installable: null,
+  failed: null,
+  staging: false,
   percent: null,
   lastCheckAt: null,
   checkStartedAt: null,

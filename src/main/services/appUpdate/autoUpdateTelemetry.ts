@@ -43,9 +43,9 @@ export class UpdateTelemetry {
     return this.once(`downloaded:${toVersion}`, 'app_update_downloaded', { to_version: toVersion });
   }
 
-  /** `status` is the one the failure happened in (before it is folded in). */
-  failed(status: AutoUpdateStatus, err: unknown): TelemetryEvent | null {
-    const stage = stageOf(status);
+  /** `status` is the one the failure happened in (before it is folded in);
+   *  `stage` says where when the status can't. */
+  failed(status: AutoUpdateStatus, err: unknown, stage = stageOf(status)): TelemetryEvent | null {
     const code = updateErrorCode(err);
     return this.once(`failed:${stage}:${code}`, 'app_update_failed', {
       stage,

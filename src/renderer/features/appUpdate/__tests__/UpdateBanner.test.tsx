@@ -15,6 +15,8 @@ const show = (over: Partial<AutoUpdateStatus>) =>
         state: 'ready',
         newest: older,
         installable: older,
+        failed: null,
+        staging: false,
         percent: null,
         lastCheckAt: null,
         checkStartedAt: null,
