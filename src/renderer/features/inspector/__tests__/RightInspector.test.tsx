@@ -2,7 +2,9 @@
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { FileChange } from '@shared/git';
 import type { Task } from '@shared/types';
+import { gitStatus } from '@renderer/features/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { LIST_DEFAULTS } from '../inspectorWidths';
 import { RightInspector } from '../RightInspector';
@@ -93,6 +95,27 @@ it('splits at the planned share, before the frame that sizes the column, and say
   await frame();
   expect(listShare()).toBe('22');
   expect(onPlannedListOver).toHaveBeenCalledOnce();
+});
+
+it('counts a partly staged file once on the Files tab', () => {
+  const change = (path: string, staged: boolean): FileChange => ({
+    path,
+    status: 'modified',
+    staged,
+    additions: 1,
+    deletions: 0,
+  });
+  gitStatus.set(TASK.path, {
+    branch: TASK.branch,
+    headSha: null,
+    hasUpstream: false,
+    upstream: null,
+    ahead: 0,
+    behind: 0,
+    files: [change('a.ts', true), change('a.ts', false), change('b.ts', false)],
+  });
+  renderPlanned();
+  expect(screen.getByRole('tab', { name: /^Files/ }).textContent).toMatch(/\D2$/);
 });
 
 it("gives the list column its mode's default width on a double click of the divider", async () => {

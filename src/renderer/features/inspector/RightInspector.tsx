@@ -15,6 +15,7 @@ import {
   useUnpushedCommits,
   useGit,
   useGitStatus,
+  changedFileCount,
   defaultFilesScope,
   loadFilesScope,
   saveFilesScope,
@@ -354,7 +355,7 @@ export function RightInspector({
 
   const counts: Partial<Record<TabView, { count?: number; countLabel: string }>> = {
     files: {
-      count: (reviewing ? review.review?.files.length : files.length) || undefined,
+      count: (reviewing ? review.review?.files.length : changedFileCount(files)) || undefined,
       countLabel: 'Changed files',
     },
     threads: { count: tally?.threads || undefined, countLabel: 'Unresolved' },

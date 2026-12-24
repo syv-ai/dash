@@ -378,12 +378,20 @@ async function landProjects(token: Token): Promise<void> {
   }
 }
 
-/** Fetch a project's tasks and apply them, unless a later loadTasks call for it began meanwhile. */
+/** Fetch a project's tasks and apply them, or say why they didn't load, unless a
+ *  later loadTasks call for it began meanwhile. */
 async function landTasks(projectId: string, token: Token): Promise<void> {
-  const resp = await ipc().invoke('task:list', projectId);
+  let rows: StoredTask[];
+  try {
+    rows = await request('task:list', projectId);
+  } catch (e) {
+    if (!token.current) return;
+    const name = selectProjectById(useProjects.getState(), projectId)?.name;
+    toast.failure(name ? `Failed to load ${name}'s tasks` : 'Failed to load tasks', e);
+    return;
+  }
   // A stale list would read a task created since as deleted.
-  if (!token.current || !resp.success) return;
-  const rows = resp.data;
+  if (!token.current) return;
   const state = useProjects.getState();
   // The list holds archived tasks too, so a task that left it was deleted.
   const kept = new Set(rows.map((t) => t.id));
@@ -720,6 +728,10 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
 /** A project's live tasks, in their order; a fresh array: read it with useShallow. */
 export const selectLiveTasks = (s: TaskListState, projectId: string | null | undefined): Task[] =>
   (projectId ? (s.tasksByProject[projectId] ?? []) : []).filter((t) => !t.archivedAt);
+
+/** The project's tasks have loaded: till then an empty list doesn't mean it has none. */
+export const selectTasksLoaded = (s: TaskListState, projectId: string): boolean =>
+  projectId in s.tasksByProject;
 
 /** A project's archived tasks; a fresh array: read it with useShallow. */
 export const selectArchivedTasks = (

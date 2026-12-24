@@ -656,8 +656,10 @@ export async function railChecks(ctx) {
       );
     }
     check(
-      seen.drawer.launchedShut && seen.drawer.opened > 100 && seen.drawer.reset > 100,
-      `rails (launch): launched shut and opened, a double-click on its handle leaves the terminal drawer open (${said})`,
+      seen.drawer.launchedShut &&
+        seen.drawer.reset > 100 &&
+        Math.abs(seen.drawer.opened - seen.drawer.reset) <= 2,
+      `rails (launch): launched shut, the terminal drawer opens at its default height, and a double-click on its handle leaves it there (${said})`,
     );
 
     // As a set of panels first shown has none.

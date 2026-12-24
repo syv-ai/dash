@@ -1,7 +1,7 @@
 /* What the collapsed task sidebar's rail (`TaskRail`) shows and where a click on it leads. */
 
 import type { GitStatus } from '@shared/git';
-import { isOutOfSync } from '@renderer/features/git';
+import { changedFileCount, isOutOfSync } from '@renderer/features/git';
 import type { SidebarView } from './sidebarViews';
 
 type Status = Pick<GitStatus, 'hasUpstream' | 'ahead' | 'behind' | 'files'>;
@@ -18,7 +18,7 @@ export interface RailParts {
 export function railParts(status: Status | null): RailParts {
   return {
     sync: status && isOutOfSync(status) ? { ahead: status.ahead, behind: status.behind } : null,
-    changes: status && status.files.length > 0 ? status.files.length : null,
+    changes: (status && changedFileCount(status.files)) || null,
   };
 }
 

@@ -12,3 +12,7 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
+
+- **Files:** the Files badge counts a partly staged file once, not twice.
+- **Projects:** "No tasks yet" shows only once the tasks have loaded, not for a moment at launch.
+- **Terminal drawer:** it opens at the height you gave it; the first time, or if set to its least, at its default.

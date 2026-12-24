@@ -74,7 +74,11 @@ const launch = () => {
       focusPane,
       healFocus: vi.fn(),
       focusDrawer,
-      expandShellDrawer: (d) => d.expand(),
+      // Never opened since launch, it has no size to go back to: its default.
+      expandShellDrawer: (d) => {
+        d.expand();
+        d.resize('40%');
+      },
       loadEditor: () => loadEditor(),
       editorWidthPx: () => WINDOW_PX * 0.24 - SIDEBAR_GUTTER_PX,
     }).init,
@@ -529,14 +533,34 @@ describe('the rail', () => {
   });
 });
 
+/** The task's terminal drawer, shut; opened by itself, it is at its least. */
+const fakeDrawer = ({ saysShut = true } = {}) => {
+  const drawer = {
+    shut: true,
+    pct: 0,
+    handle: {
+      isCollapsed: () => drawer.shut && saysShut,
+      expand: () => Object.assign(drawer, { shut: false, pct: 10 }),
+      collapse: () => Object.assign(drawer, { shut: true, pct: 0 }),
+      resize: (size: string) => Object.assign(drawer, { pct: parseFloat(size) }),
+    } as unknown as PanelImperativeHandle,
+  };
+  layout.refs.shellDrawerPanel.current = drawer.handle;
+  return drawer;
+};
+
+it('the drawer toggle opens the drawer at its size, not the least it can have, and shuts it', () => {
+  const drawer = fakeDrawer();
+  layout.actions.toggleShellDrawer();
+  expect(drawer).toMatchObject({ shut: false, pct: 40 });
+  layout.actions.toggleShellDrawer();
+  expect(drawer.shut).toBe(true);
+});
+
 describe("the rail's terminal", () => {
-  let drawerShut: boolean;
+  let drawer: ReturnType<typeof fakeDrawer>;
   beforeEach(async () => {
-    drawerShut = true;
-    layout.refs.shellDrawerPanel.current = {
-      isCollapsed: () => drawerShut,
-      expand: () => (drawerShut = false),
-    } as unknown as PanelImperativeHandle;
+    drawer = fakeDrawer();
     layout.actions.toggleInspector();
     await settle();
   });
@@ -544,7 +568,7 @@ describe("the rail's terminal", () => {
   it('opens the drawer in the held layout, and takes the keyboard after the ease', async () => {
     layout.actions.showInspectorNarrow({ terminal: true });
     expect(state().motionPhase).toBe('held');
-    expect(drawerShut).toBe(false);
+    expect(drawer.shut).toBe(false);
     expect(focusDrawer).not.toHaveBeenCalled();
     await settle();
     expect(focusDrawer.mock.calls).toEqual([['t1']]);
@@ -552,12 +576,9 @@ describe("the rail's terminal", () => {
 
   it('opens a drawer the library has not laid out, and so calls open', () => {
     useSettings.setState({ shellDrawerCollapsed: true });
-    layout.refs.shellDrawerPanel.current = {
-      isCollapsed: () => false,
-      expand: () => (drawerShut = false),
-    } as unknown as PanelImperativeHandle;
+    drawer = fakeDrawer({ saysShut: false });
     layout.actions.showInspectorNarrow({ terminal: true });
-    expect(drawerShut).toBe(false);
+    expect(drawer.shut).toBe(false);
   });
 
   it('displaced by a file opened and closed, still has its drawer', async () => {
@@ -567,7 +588,7 @@ describe("the rail's terminal", () => {
     layout.actions.narrowEditor();
     await settle();
     expect(shown().inspectorRailed).toBe(false);
-    expect(drawerShut).toBe(false);
+    expect(drawer.shut).toBe(false);
   });
 
   it('asked for while a hide is held opens the drawer, and takes the keyboard', async () => {
@@ -576,7 +597,7 @@ describe("the rail's terminal", () => {
     layout.actions.toggleInspector();
     expect(state().motionPhase).toBe('held');
     layout.actions.showShellDrawer();
-    expect(drawerShut).toBe(false);
+    expect(drawer.shut).toBe(false);
     expect(focusDrawer.mock.calls).toEqual([['t1']]);
     await settle();
     expect(shown().inspectorRailed).toBe(false);
@@ -586,6 +607,7 @@ describe("the rail's terminal", () => {
     layout.refs.shellDrawerPanel.current = {
       isCollapsed: () => true,
       expand: () => {},
+      resize: () => {},
     } as unknown as PanelImperativeHandle;
     layout.actions.showInspectorNarrow({ terminal: true });
     await settle();
