@@ -32,6 +32,7 @@ import {
   PRETTIER_BIN,
   TYPESCRIPT,
   batches,
+  committing,
   git,
   gitPaths,
   repoRoot,
@@ -130,17 +131,6 @@ async function checkEslint({ paths, stdin }, root) {
 async function checkScript(script, root) {
   const res = await pnpm(['--silent', script], root);
   return res.code === 0 ? null : { name: `pnpm ${script}`, output: res.output.trim() };
-}
-
-/** What is checked: the staged paths, or with none HEAD's own (`fromHead`). */
-function committing(root) {
-  const list = (args) => ({
-    changed: gitPaths([...args, '--name-only'], root),
-    present: gitPaths([...args, '--name-only', '--diff-filter=ACMR'], root),
-  });
-  const staged = list(['diff', '--cached']);
-  if (staged.changed.length) return { ...staged, fromHead: false };
-  return { ...list(['diff-tree', '--root', '--no-commit-id', '-r', 'HEAD']), fromHead: true };
 }
 
 async function main() {

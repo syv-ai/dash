@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import pkg from '../../../package.json';
 
 /** A repo with this one's hook, set up by its `prepare`, and a worktree of it that never saw an install. */
-const HOOK_FILES = ['pre-commit', 'preCommit.mjs', 'files.mjs'];
+const HOOK_FILES = ['pre-commit', 'preCommit.mjs', 'files.mjs', 'fix.mjs'];
 const here = path.resolve(__dirname, '../../..');
 let root: string;
 let repo: string;
@@ -81,4 +81,16 @@ it("checks HEAD's own files on an amend with nothing staged", () => {
   expect(code).not.toBe(0);
   expect(said).toContain('notes.md');
   expect(said).toContain("HEAD's own files");
+});
+
+it("lets the fix it names repair HEAD's own files, whatever else is unstaged", () => {
+  installTools();
+  stage('notes.md', '#   Notes\n');
+  git(worktree, 'commit', '-q', '--no-verify', '-m', 'notes');
+  fs.writeFileSync(path.join(worktree, 'draft.md'), '# Draft\n');
+  expect(commit('--amend', '--no-edit').said).toContain('pnpm fix');
+  execFileSync(process.execPath, ['scripts/hooks/fix.mjs'], { cwd: worktree, env });
+  git(worktree, 'add', 'notes.md');
+  expect(commit('--amend', '--no-edit').code).toBe(0);
+  expect(git(worktree, 'show', 'HEAD:notes.md')).toBe('# Notes');
 });
