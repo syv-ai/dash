@@ -274,7 +274,8 @@ function reconcile(): void {
   useEditorTabs.getState().retain(
     key,
     (path, preview, state) =>
-      // Opened from the disk since the view was picked (a link, while its files were read).
+      // Opened from the disk since the view was picked (a link or `dashctl
+      // show`, while its files were read).
       state?.onDisk ||
       // A file outside the worktree (the task's scratchpad or memory) is in
       // no view: it stays.
@@ -284,8 +285,8 @@ function reconcile(): void {
       (!preview && present.has(path)),
   );
   if (view.kind === 'working') return;
-  // Opened before the view settled, from a list (Review's files) or a link:
-  // that stays in front.
+  // Opened before the view settled, from a list (Review's files), a link
+  // or `dashctl show`: that stays in front.
   const layout = layoutOf(key);
   const shown = activePath(layout);
   if (shown && (changed.has(shown) || activeState(layout)?.onDisk)) return;

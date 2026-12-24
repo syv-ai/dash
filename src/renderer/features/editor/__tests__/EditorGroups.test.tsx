@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { bus } from '@renderer/platform';
 import { editorWorkspace } from '../workspace';
 import { useEditors } from '../editorsStore';
 import { useEditorTabs } from '../editorTabsStore';
 import { registerOpener } from '../lsp/opener';
 import { monaco } from '../monaco-workers';
 import { openTabAt } from '../openFileAt';
+import { installShowRequests } from '../showFile';
 import type { EditorView } from '../types';
 import { openEditorPage, settle } from './helpers/EditorPage';
 
@@ -38,6 +40,15 @@ const after = async (act_: () => void) => {
 const pick = (view: EditorView) => after(() => editorWorkspace.selectView('t1', view));
 const openLink = (path: string) =>
   after(() => openTabAt(page.task, path, undefined, { preview: true, onDisk: true }));
+/** `dashctl show`, its editor opened as the task's sidebar does. */
+const showFile = async (path: string) => {
+  const stop = installShowRequests();
+  await after(() => {
+    bus.emit('app:showFile', { taskId: 't1', path, lines: null, source: false });
+    useEditors.getState().open({ cwd: page.task.path, filePath: '' });
+  });
+  stop();
+};
 const openFromList = (path: string) => after(() => useEditorTabs.getState().open('t1', path));
 
 it.each([
@@ -72,19 +83,25 @@ it('shows a link’s file in the view once it is opened from the view’s list, 
   expect(source()).toBe('# In the commit');
 });
 
-it('opens a link’s file, not the first the commit changed, with the editor closed as the commit was picked', async () => {
-  const api = window.electronAPI as unknown as Record<string, unknown>;
-  api['editor:listFilesInCommit'] = () =>
-    Promise.resolve({ success: true, data: [{ path: 'c.ts' }] });
-  await after(() => useEditors.getState().close(page.task.path));
-  await pick({ kind: 'commit', hash: 'fed' });
-  await openLink('b.ts');
-  expect(useEditorTabs.getState().layouts.t1!.groups[0]).toMatchObject({
-    tabs: ['b.ts'],
-    active: 'b.ts',
-  });
-  expect(source()).toBe('# On disk');
-});
+it.each([
+  ['a link', () => openLink('b.ts')],
+  ['dashctl show', () => showFile('b.ts')],
+])(
+  'opens the file of %s, not the first the commit changed, with the editor closed as the commit was picked',
+  async (_name, openIt) => {
+    const api = window.electronAPI as unknown as Record<string, unknown>;
+    api['editor:listFilesInCommit'] = () =>
+      Promise.resolve({ success: true, data: [{ path: 'c.ts' }] });
+    await after(() => useEditors.getState().close(page.task.path));
+    await pick({ kind: 'commit', hash: 'fed' });
+    await openIt();
+    expect(useEditorTabs.getState().layouts.t1!.groups[0]).toMatchObject({
+      tabs: ['b.ts'],
+      active: 'b.ts',
+    });
+    expect(source()).toBe('# On disk');
+  },
+);
 
 it('keeps a tab’s version with it when it is split, and when it is closed and reopened', async () => {
   await pick(COMMIT);
