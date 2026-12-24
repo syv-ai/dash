@@ -105,10 +105,16 @@ describe('commitRunReducer', () => {
       if (s.status !== 'failed') throw new Error('expected failed');
       expect(failedRunTitle(s)).toBe('Commit stopped');
       expect(retryableFixes(s, 2)).toBe(0);
-      expect(failedRunHint(s, 2)).toBe(
-        'Git was stopped (SIGKILL). If your changes are still staged, commit again.',
+      expect(failedRunHint(s, 2)).toContain(
+        'Git was stopped (SIGKILL) before the commit was created',
       );
     }
+  });
+
+  it("says it can't tell whether a stopped git made the commit when git can't be read", () => {
+    const s = reduce([{ ...CLOSE, signal: 'SIGKILL', committed: null }]);
+    if (s.status !== 'failed') throw new Error('expected failed');
+    expect(failedRunHint(s, 0)).toContain('couldn’t tell if the commit was created');
   });
 
   it("offers a failed hook's rewritten files to stage and retry", () => {

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { HookStatus } from '@shared/git';
+import type { CommitClose, HookStatus } from '@shared/git';
 import { CommitRunView } from '../CommitRunView';
-import type { HookRecord } from '../commitRunReducer';
+import { commitRunReducer, initialRunningState, type HookRecord } from '../commitRunReducer';
 
 const hooks = (n: number, over: Partial<HookRecord> = {}): HookRecord[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -28,10 +28,49 @@ const failed = (records: HookRecord[]): Parameters<typeof CommitRunView>[0]['sta
   hooks: records,
   raw: '',
   signal: null,
+  committed: false,
   hookFixes: [],
 });
 
+/** The panel after a run whose last hook had `status`, closed as main reports it. */
+const showClosed = (status: HookStatus, over: Partial<CommitClose>) => {
+  let state = commitRunReducer(initialRunningState('r1'), {
+    type: 'hookResult',
+    name: 'notify',
+    status,
+  });
+  state = commitRunReducer(state, {
+    type: 'close',
+    exitCode: null,
+    signal: null,
+    cancelled: false,
+    committed: true,
+    hookFixes: [],
+    ...over,
+  });
+  if (state.status === 'idle' || state.status === 'success') throw new Error('no panel');
+  show(state);
+};
+
 afterEach(cleanup);
+
+describe('a run that made its commit', () => {
+  it('says so, and names the post-commit hook that failed after it', () => {
+    showClosed('Failed', { exitCode: 0 });
+    expect(screen.getByText('Commit created')).toBeTruthy();
+    expect(screen.getByText('1 post-commit hook failed')).toBeTruthy();
+    expect(screen.queryByText(/needs fixes/)).toBeNull();
+  });
+
+  it.each([
+    [{ signal: 'SIGKILL' }, 'git was stopped after it (SIGKILL)'],
+    [{ exitCode: 128 }, 'git failed after it'],
+  ])('says so when git itself ended badly after it (%o)', (end, trouble) => {
+    showClosed('Passed', end);
+    expect(screen.getByText('Commit created')).toBeTruthy();
+    expect(screen.getByText(trouble)).toBeTruthy();
+  });
+});
 
 describe('CommitRunView counts', () => {
   it.each([

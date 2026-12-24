@@ -17,8 +17,19 @@ interface FailedRun {
   raw: string;
   /** What ended git, when something other than Dash stopped it. */
   signal: string | null;
+  /** False or null (git couldn't say): a run that made its commit is a `CommittedRun`. */
+  committed: Exclude<CommitClose['committed'], true>;
   /** Files the hooks rewrote, as main read them when the run ended. */
   hookFixes: string[];
+}
+
+/** A run that made its commit and still went wrong: in a post-commit hook, or in git after it. */
+interface CommittedRun {
+  status: 'committed';
+  hooks: HookRecord[];
+  raw: string;
+  /** What ended git, when something other than Dash stopped it. */
+  signal: string | null;
 }
 
 export type CommitRunState =
@@ -26,6 +37,7 @@ export type CommitRunState =
   | { status: 'running'; requestId: string; hooks: HookRecord[]; raw: string }
   | { status: 'cancelled'; hooks: HookRecord[]; raw: string; committed: CommitClose['committed'] }
   | { status: 'success' }
+  | CommittedRun
   | FailedRun;
 
 export function initialRunningState(requestId: string): CommitRunState {
@@ -72,18 +84,15 @@ export function commitRunReducer(state: CommitRunState, event: CommitStreamEvent
       const failed = state.hooks.some((h) => h.status === 'Failed');
       if (event.exitCode === 0 && !failed) return { status: 'success' };
       const { hooks, raw } = state;
-      return {
-        status: 'failed',
-        hooks,
-        raw,
-        signal: event.signal,
-        hookFixes: event.hookFixes,
-      };
+      const { signal, committed, hookFixes } = event;
+      if (committed) return { status: 'committed', hooks, raw, signal };
+      return { status: 'failed', hooks, raw, signal, committed, hookFixes };
     }
   }
 }
 
-const failedHooks = (run: FailedRun) => run.hooks.filter((h) => h.status === 'Failed');
+const failedHooks = (run: FailedRun | CommittedRun) =>
+  run.hooks.filter((h) => h.status === 'Failed');
 
 /** What a failed run is called. */
 export function failedRunTitle(run: FailedRun): string {
@@ -95,17 +104,26 @@ export function failedRunTitle(run: FailedRun): string {
 
 /**
  * How many files a hook rewrote that the person can stage and commit again in
- * one go: none after a git that was stopped, as one stopped in its post-commit
- * hook had committed already, and a retry would commit what was left out.
+ * one go: none after a git that was stopped, as its hook may have been stopped
+ * halfway through a rewrite.
  */
 export function retryableFixes(run: FailedRun, autoFixCount: number): number {
   return run.signal ? 0 : autoFixCount;
 }
 
+/** What went wrong in a run that made its commit. A failed hook ran after it: one before it would have blocked it. */
+export function committedRunTrouble(run: CommittedRun): string {
+  if (run.signal) return `git was stopped after it (${run.signal})`;
+  const failed = failedHooks(run).length;
+  return failed === 0 ? 'git failed after it' : `${plural(failed, 'post-commit hook')} failed`;
+}
+
 /** What to do about a failed run; `autoFixCount` is how many files a hook rewrote. */
 export function failedRunHint(run: FailedRun, autoFixCount: number): string {
   if (run.signal) {
-    return `Git was stopped (${run.signal}). If your changes are still staged, commit again.`;
+    return run.committed === null
+      ? `Git was stopped (${run.signal}), and Dash couldn’t tell if the commit was created. Check the history before you commit again.`
+      : `Git was stopped (${run.signal}) before the commit was created. Commit again when you’re ready.`;
   }
   if (autoFixCount === 0) return 'Fix the reported errors, then commit again.';
   const needsManual = failedHooks(run).some((h) => !h.modifiedFiles && h.diagnostic.length > 0);

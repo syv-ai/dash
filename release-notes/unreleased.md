@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Commit panel:** Counts read right for one hook or file, and a failed hook is marked in red, not written in it.
 - **Commit panel:** A cancel after the commit says it was made; Stage fixes & retry skips edits you left unstaged.
 - **Commit panel:** Cancel ends the running hook and what it started on macOS and Linux too, not git alone.
+- **Commit panel:** A failed post-commit hook no longer reads as a failed commit: the panel says it was created.

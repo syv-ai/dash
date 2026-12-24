@@ -11,6 +11,7 @@ import {
 import { ListRow } from '@renderer/ui/components';
 import type { HookStatus } from '@shared/git';
 import {
+  committedRunTrouble,
   failedRunHint,
   failedRunTitle,
   retryableFixes,
@@ -84,8 +85,13 @@ export function CommitRunView({
           }}
         />
       )}
-      {state.status === 'cancelled' && (
+      {(state.status === 'cancelled' || state.status === 'committed') && (
         <Footer
+          hint={
+            state.status === 'committed'
+              ? 'Your changes are committed, so there is nothing to commit again.'
+              : undefined
+          }
           secondary={{
             label: 'Back to files',
             icon: <ArrowLeft size={11} strokeWidth={2.5} />,
@@ -102,40 +108,52 @@ function cancelledSubtitle(committed: boolean | null): string {
   return committed ? 'the commit was created' : 'no commit created';
 }
 
-function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCancel: () => void }) {
-  const isRunning = state.status === 'running';
-  const isFailed = state.status === 'failed';
-  const isCancelled = state.status === 'cancelled';
-  const bgClass = isFailed
-    ? 'bg-state-fail/14 text-state-fail'
-    : isCancelled
-      ? 'bg-ink-2/15 text-ink-2'
-      : 'bg-select text-ink';
-  const title = state.status === 'failed' ? failedRunTitle(state) : 'Cancelled';
-  const subtitle = isRunning
-    ? `${plural(state.hooks.length, 'hook')} so far`
-    : state.status === 'cancelled'
-      ? cancelledSubtitle(state.committed)
-      : 'pre-commit';
+type ShownRun = CommitRunViewProps['state'];
+
+function headerTitle(state: ShownRun): string {
+  switch (state.status) {
+    case 'running':
+      return 'Running pre-commit';
+    case 'cancelled':
+      return 'Cancelled';
+    case 'committed':
+      return 'Commit created';
+    case 'failed':
+      return failedRunTitle(state);
+  }
+}
+
+function headerSubtitle(state: ShownRun): string {
+  switch (state.status) {
+    case 'running':
+      return `${plural(state.hooks.length, 'hook')} so far`;
+    case 'cancelled':
+      return cancelledSubtitle(state.committed);
+    case 'committed':
+      return committedRunTrouble(state);
+    case 'failed':
+      return 'pre-commit';
+  }
+}
+
+const HEADER_ICON: Record<ShownRun['status'], React.ReactNode> = {
+  running: <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />,
+  cancelled: <X size={14} strokeWidth={2.5} className="text-ink-2" />,
+  committed: <Check size={14} strokeWidth={2.5} />,
+  failed: <X size={14} strokeWidth={2.5} className="text-state-fail" />,
+};
+
+function Header({ state, onCancel }: { state: ShownRun; onCancel: () => void }) {
   return (
     <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-line">
-      <span
-        className={cn(
-          'w-7 h-7 rounded-md inline-flex items-center justify-center shrink-0',
-          bgClass,
-        )}
-      >
-        {isRunning ? (
-          <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
-        ) : (
-          <X size={14} strokeWidth={2.5} />
-        )}
+      <span className="w-7 h-7 rounded-md inline-flex items-center justify-center shrink-0 bg-select text-ink">
+        {HEADER_ICON[state.status]}
       </span>
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-        <span className="type-heading">{isRunning ? 'Running pre-commit' : title}</span>
-        <span className="type-caption">{subtitle}</span>
+        <span className="type-heading">{headerTitle(state)}</span>
+        <span className="type-caption">{headerSubtitle(state)}</span>
       </div>
-      {isRunning && (
+      {state.status === 'running' && (
         <Button variant="secondary" size="sm" onClick={onCancel}>
           <X size={14} strokeWidth={1.8} />
           Cancel
