@@ -231,16 +231,19 @@ const PROGRAM_SECRETS = [
   // with no space after it, only a colon tells one from `-XPUT`, and `-H` takes a header.
   {
     program: 'curl',
+    folder: '',
     flag: `-[A-Za-z\\d#]*[uU]${NEXT_ARGUMENT}|-[uU](?=\\S)|-(?=[^\\s:'"]*:)[A-GI-Za-z\\d#]*?[uU](?=\\S)|--(?:proxy-)?user(?:=|${NEXT_ARGUMENT})`,
   },
-  // With a space after it, `-p` asks for the password. A port mapping is a container's.
+  // With a space after it, `-p` asks for the password. A port mapping is a container's. Only from a
+  // `bin`: `/var/lib/mysql` is its data.
   {
     program: '(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|pump|binlog|sh))?',
+    folder: 'bin',
     flag: String.raw`-p(?=\S)(?!["']?(?:\s|$)|[\d.:]*\d:\d)`,
   },
-].map(({ program, flag }) => {
-  // By name or from a program folder, but for what a flag names (`--name mysql`, `go test -run mysql`).
-  const start = String.raw`(?:(?<![^\s'"]|\s(?:--?name|-run)\s)|(?<=(?:bin|System32)[/\\]))${program}(?:\.exe)?(?=\\{0,7}["']|\s|$)`;
+].map(({ program, folder, flag }) => {
+  // By name, in a `$(…)` too, or by path, but for what a flag names (`--name mysql`, `go test -run mysql`).
+  const start = String.raw`(?:(?<![^\s'"(\x60]|\s(?:--?name|-run)\s)|(?<=${folder}[/\\]))${program}(?:\.exe)?(?=\\{0,7}["']|\s|$)`;
   // No `;` or newline, which can be in an argument whose quotes `ps` dropped: SQL, a JSON body.
   const end = String.raw`(?<!\S)(?:&&|\|\|?)(?!\S)`;
   const jsonValue = String.raw`(?<=,\s*")(?:[^"\\]|\\.)+|(?<=,\s*\\+")(?:[^"\\]|\\(?!"))+`;

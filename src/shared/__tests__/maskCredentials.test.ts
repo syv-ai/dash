@@ -320,6 +320,10 @@ describe('maskCommandSecrets', () => {
     ['curl -d {\\012"a":1\\012} -u me:S3C h', 'curl -d {\\012"a":1\\012} -u *** h'],
     ['mysql -e select 1\\012from a -pS3C', 'mysql -e select 1\\012from a -p***'],
     ['C:\\Windows\\System32\\curl.exe -u me:S3C h', 'C:\\Windows\\System32\\curl.exe -u *** h'],
+    ['docker run curlimages/curl -u me:S3C h', 'docker run curlimages/curl -u *** h'],
+    ['sh -c T=$(curl -s -u me:S3C h | jq -r .t)', 'sh -c T=$(curl -s -u *** h | jq -r .t)'],
+    ['sh -c x=`curl -u me:S3C h`', 'sh -c x=`curl -u *** h`'],
+    ['sh -c x=$(mysql -uroot -pS3C -e q)', 'sh -c x=$(mysql -uroot -p*** -e q)'],
     ['x {"args":["curl","-u","me:S\\"3C","h"]}', 'x {"args":["curl","-u","***","h"]}'],
     [
       'sh -c "[\\"curl\\",\\"-u\\",\\"me:S3C\\",\\"h\\"]"',
@@ -410,6 +414,7 @@ describe('maskCommandSecrets', () => {
     'mkdir -p dir',
     'docker -p 80:80',
     'docker run --name mysql -p3306:3306 mysql:8',
+    'tar -C /var/lib/mysql -pxzf a.tgz',
     'docker run --name mysql -p127.0.0.1:3306:3306 mysql:8',
     'mysql -u root -p db',
     'mysql -P3306 db && ssh -p22 h',
