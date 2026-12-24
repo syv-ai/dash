@@ -174,6 +174,8 @@ const expandCard = (until, title, texts) =>
       if (head()?.getAttribute('aria-expanded') !== 'true') head()?.click();
       await wait(200);
       const el = card(${JSON.stringify(title)});
+      // Mid-fold, the text under the pointer can still be covered.
+      if (el?.querySelector('.collapse-grid')?.getAnimations().length) return null;
       const text = el?.innerText ?? '';
       const texts = ${JSON.stringify(texts)};
       if (!texts.every((t) => text.includes(t))) return null;
