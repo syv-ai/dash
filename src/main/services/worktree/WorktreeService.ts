@@ -3,12 +3,21 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
-import { ghExitLine, linkGithubBranch } from '@main/services/forge';
+import { githubCliHost } from '@shared/urls';
+import {
+  getGithubCliStatus,
+  githubCliFailure,
+  GithubLinkUnsureError,
+  GithubNoLinkError,
+  GithubNoPushError,
+  linkGithubBranch,
+} from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
   branchLocation,
   ensureGitExcluded,
   getGitUpstream,
+  getOriginUrl,
   GIT_LOCAL_TIMEOUT_MS,
   GIT_PUSH_TIMEOUT_MS,
   gitStderr,
@@ -285,20 +294,49 @@ class WorktreeService {
     branch: string,
     issueNumbers: number[],
   ): Promise<void> {
+    let linked = false;
+    let unsure = false;
+    const failed = new Map<string, { state: string; nums: number[] }>();
     for (const num of issueNumbers) {
       try {
         const issueUrl = await linkGithubBranch(cwd, num, branch);
+        linked = true;
         toastRenderer({
           kind: 'success',
           title: `Issue #${num} linked to branch '${branch}'`,
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
       } catch (err) {
-        // Best effort (gh may not be available), so it is only logged.
-        // gh's own line: the error holds the whole query and its output.
-        const why = ghExitLine(err) ?? err;
+        // Never the error itself: it holds the whole query and its output.
+        const failure = await githubCliFailure(err, async () =>
+          getGithubCliStatus(githubCliHost(await getOriginUrl(cwd))),
+        );
+        const why = failure instanceof Error ? failure.message : String(failure);
         console.warn(`[WorktreeService] linking ${branch} to issue #${num} failed:`, why);
+        // Only logged where no link could have been made: without push rights,
+        // and once an issue is linked, as that put the branch on GitHub and
+        // createLinkedBranch only links one it creates.
+        if (linked || failure instanceof GithubNoPushError) continue;
+        // GitHub has the branch from the link that timed out, which is told already.
+        if (unsure && failure instanceof GithubNoLinkError) continue;
+        const maybe = failure instanceof GithubLinkUnsureError;
+        unsure ||= maybe;
+        const told = failed.get(why) ?? {
+          state: maybe ? 'may not be linked' : 'not linked',
+          nums: [],
+        };
+        told.nums.push(num);
+        failed.set(why, told);
       }
+    }
+    for (const [why, { state, nums }] of failed) {
+      const issues = nums.map((num) => `#${num}`).join(', ');
+      toastRenderer({
+        kind: 'error',
+        title: `${nums.length > 1 ? 'Issues' : 'Issue'} ${issues} ${state} to branch '${branch}'`,
+        description: why,
+        lasting: true,
+      });
     }
   }
 
