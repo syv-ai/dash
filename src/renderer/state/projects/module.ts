@@ -7,7 +7,7 @@ import {
   storage,
   type StoreModule,
 } from '@renderer/platform';
-import { isOrchestratorProject, isOrchestratorTask } from '@shared/orchestrator';
+import { isOrchestratorProject } from '@shared/orchestrator';
 import { useSettings } from '@renderer/state/settings';
 import {
   ACTIVE_PROJECT_ID,
@@ -97,24 +97,6 @@ function deselectVanishedTask(): () => void {
 }
 
 /**
- * The orchestrator's project has nothing to show but its task: when the task
- * is deselected (put to sleep, or its setting turned off), the first listed
- * project is shown instead of an overview of none.
- */
-function leaveOrchestratorProject(): () => void {
-  return onSelect(
-    useProjects,
-    (s) => s.activeTaskId,
-    (taskId, prev) => {
-      if (taskId || !prev || !isOrchestratorTask(prev)) return;
-      const { activeProjectId, projects, setActiveProject } = useProjects.getState();
-      if (activeProjectId && isOrchestratorProject(activeProjectId))
-        setActiveProject(projects[0]?.id ?? null);
-    },
-  );
-}
-
-/**
  * What New task reads of the active project, read again on each switch. A
  * switch never fetches: a fetch on every one cost a network round and ~25 git
  * spawns.
@@ -189,7 +171,6 @@ export const projectsModule: StoreModule = {
     add(clearUnseenOnSelect());
     add(pruneRotationOrder());
     add(deselectVanishedTask());
-    add(leaveOrchestratorProject());
     add(prefetchForActiveProject());
     if (import.meta.env.DEV) add(reportToMemoryLog());
 

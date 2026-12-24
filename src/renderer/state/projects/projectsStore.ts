@@ -122,6 +122,8 @@ const PROJECT_ORDER: StorageKey<string[]> = {
 export interface ProjectsActions {
   /** Select the project; an active task of another project is deselected with it. */
   setActiveProject: (id: string | null) => void;
+  /** Select a task of the active project, or none: its overview (deselecting
+   *  the orchestrator shows the first listed project instead). */
   setActiveTask: (id: string | null) => void;
   /** A person picked this task: select it and its project, and bring it back
    *  into the rotation if it was excluded. */
@@ -487,8 +489,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     trackProjectSwitch(prev, id);
   },
   setActiveTask: (id) => {
-    persistActive(ACTIVE_TASK_ID, id);
-    set({ activeTaskId: id });
+    const { activeProjectId, projects } = get();
+    // The orchestrator's project has nothing to show but its task.
+    const leavesProject = !id && activeProjectId && isOrchestratorProject(activeProjectId);
+    select(leavesProject ? (projects[0]?.id ?? null) : activeProjectId, id);
   },
   selectTask: (projectId, taskId) => {
     select(projectId, taskId);
