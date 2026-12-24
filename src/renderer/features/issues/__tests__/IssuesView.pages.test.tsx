@@ -167,4 +167,18 @@ describe('IssuesView in pages', () => {
     await settle();
     expect(list.mock.calls.map(([ask]) => ask.page)).toEqual([3]);
   });
+
+  it('asks nothing more of a search on its second page as another is typed', async () => {
+    const { rerender } = render(view('crash'));
+    await settle();
+    await press('Next page');
+    list.mockClear();
+    rerender(view('crashe'));
+    await wait(150);
+    rerender(view('crashes'));
+    // The page has held still by now, the text not yet; `act` renders only as it ends.
+    await wait(100);
+    await settle();
+    expect(list.mock.calls.map(([{ query, page }]) => [query, page])).toEqual([['crashes', 1]]);
+  });
 });

@@ -70,10 +70,12 @@ export function IssuesView({
   const searching = typed.length >= SEARCH_MIN_CHARS;
   const asked = pageKey(searching ? typed : '');
   // Several presses in a row ask once, for what they end on, as typing does:
-  // GitHub answers thirty searches a minute.
-  const pressed = `${task.id}\0${asked.page}`;
+  // GitHub answers thirty searches a minute. Not across a change of the query:
+  // `useSearch` waits that out, still on the page it has.
+  const within = `${task.id}\0${asked.query}\0`;
+  const pressed = `${within}${asked.page}`;
   const settled = useSettled(pressed, SEARCH_SETTLE_MS);
-  const waiting = settled !== pressed && settled.startsWith(`${task.id}\0`);
+  const waiting = settled !== pressed && settled.startsWith(within);
   const found = useSearch(issueList, query, (q) => (waiting ? null : pageKey(q)));
   const open = useResource(issueList, searching || waiting ? null : asked);
   const listing = waiting

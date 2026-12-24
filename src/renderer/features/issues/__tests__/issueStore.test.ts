@@ -226,6 +226,17 @@ describe('pages', () => {
     expect(pageOf('t1', openKey)).toBe(3);
   });
 
+  it('go by the page asked for last, however late an earlier one answers', async () => {
+    turnPage('t1', openKey, 3, 3);
+    let answerFirst!: (reply: unknown) => void;
+    api['issue:list'] = vi.fn(() => new Promise((r) => (answerFirst = r)));
+    const first = issueList.refresh(openKey);
+    await answers(3, 50);
+    answerFirst({ success: true, data: { issues: [], total: 60, capped: false } });
+    await first;
+    expect(pageOf('t1', openKey)).toBe(2);
+  });
+
   it('go by an answer equal to the last one, too', async () => {
     await answers(3, 50);
     turnPage('t1', openKey, 3, 3);
