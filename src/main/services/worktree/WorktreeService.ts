@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
-import { linkGithubBranch } from '@main/services/forge';
+import { ghExitLine, linkGithubBranch } from '@main/services/forge';
 import { projectDefaultBranch } from '@main/services/projects';
 import {
   branchLocation,
@@ -293,8 +293,11 @@ class WorktreeService {
           title: `Issue #${num} linked to branch '${branch}'`,
           action: { type: 'openUrl', label: 'Open', url: issueUrl },
         });
-      } catch {
-        // Best effort — gh may not be available
+      } catch (err) {
+        // Best effort (gh may not be available), so it is only logged.
+        // gh's own line: the error holds the whole query and its output.
+        const why = ghExitLine(err) ?? err;
+        console.warn(`[WorktreeService] linking ${branch} to issue #${num} failed:`, why);
       }
     }
   }

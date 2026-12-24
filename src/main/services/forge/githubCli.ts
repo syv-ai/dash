@@ -450,7 +450,7 @@ export async function linkGithubBranch(
   issueNumber: number,
   branch: string,
 ): Promise<string> {
-  const repoUrl = await getGithubCheckoutRepoUrl(cwd);
+  const repoUrl = await readGithubCheckoutRepoUrl(cwd);
   if (!repoUrl) throw new Error('gh names no repository for this checkout');
   const ids = await ghGql(cwd, LINK_IDS_QUERY, {
     owner: '{owner}',
