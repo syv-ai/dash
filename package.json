@@ -31,7 +31,7 @@
     "perf": "node scripts/perf/index.mjs",
     "memlog": "node scripts/memlog.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
-    "prepare": "husky && git config merge.baseline.driver \"node scripts/guard/baselineMerge.mjs %O %A %B\"",
+    "prepare": "git config core.hooksPath scripts/hooks && git config merge.baseline.driver \"node scripts/guard/baselineMerge.mjs %O %A %B\"",
     "postinstall": "node scripts/sign-dev-electron.mjs && pnpm run rebuild"
   },
   "build": {
@@ -181,7 +181,6 @@
     "eslint-plugin-regexp": "^3.3.3",
     "globals": "^15.15.0",
     "happy-dom": "^21.0.4",
-    "husky": "^9.1.7",
     "knip": "^6.49.0",
     "lucide-react": "^1.77.0",
     "postcss": "^8.4.0",
