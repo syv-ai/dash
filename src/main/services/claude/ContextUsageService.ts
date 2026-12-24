@@ -26,16 +26,17 @@ export interface RawStatusLinePayload {
   model?: string | { display_name?: string; id?: string };
 }
 
-/** From this share on, a whole-number percentage gives the window within 5%. */
+/** From this share on the window comes out within 10%: half a point of the share is up to 5%, the two digits the rest. */
 const MIN_PERCENTAGE_FOR_WINDOW = 10;
 
 /**
  * The auto-compact window `percentage` is measured against, which no field
  * names: worked back from the tokens, to two digits. Undefined where the
- * percentage fits the model's own window, or is too small to tell.
+ * percentage fits the model's own window, is too small to tell, or is full: a
+ * capped 100% no longer says how far past the window the tokens are.
  */
 function compactWindowOf(input: number, percentage: number, total: number): number | undefined {
-  if (percentage < MIN_PERCENTAGE_FOR_WINDOW) return undefined;
+  if (percentage < MIN_PERCENTAGE_FOR_WINDOW || percentage >= 100) return undefined;
   if (Math.round((input / total) * 100) >= percentage) return undefined;
   return Number(((input / percentage) * 100).toPrecision(2));
 }

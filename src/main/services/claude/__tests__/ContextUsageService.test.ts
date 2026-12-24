@@ -80,6 +80,19 @@ describe('ContextUsageService', () => {
       expect(line(26_274, 7)).toEqual({ used: 26_274, total: 1_000_000, percentage: 7 });
     });
 
+    it('names the auto-compact window within 10%, however the share was rounded', () => {
+      for (let window = 100_000; window <= 600_000; window += 2_500) {
+        for (const share of [9.5, 10.49, 12.5, 33.3, 66.6, 99.4]) {
+          const named = line(Math.round((window * share) / 100), Math.round(share))?.compactWindow;
+          expect(Math.abs(named! / window - 1)).toBeLessThanOrEqual(0.1);
+        }
+      }
+    });
+
+    it('names no auto-compact window at 100%, where the share may be capped', () => {
+      expect(line(700_000, 100)).toEqual({ used: 700_000, total: 1_000_000, percentage: 100 });
+    });
+
     it('counts the tokens from the total when the usage is not broken out', () => {
       contextUsageService.updateFromStatusLine('pty1', {
         context_window: {
