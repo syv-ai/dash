@@ -10,7 +10,7 @@ it('names what a tab with no choice of its own takes, and from which level', () 
     <SidebarTabRows
       value={{ agent: 'show' }}
       inherits={{ app: { prs: 'hide' }, project: { history: 'hide' } }}
-      onChange={() => {}}
+      onPick={() => {}}
     />,
   );
   expect(shown('History')).toBe('Hidden, from the project');
@@ -20,7 +20,7 @@ it('names what a tab with no choice of its own takes, and from which level', () 
 });
 
 it("has nothing to inherit at the app's level", () => {
-  render(<SidebarTabRows value={{ prs: 'hide' }} onChange={() => {}} />);
+  render(<SidebarTabRows value={{ prs: 'hide' }} onPick={() => {}} />);
   expect(shown('PRs')).toBe('Hide');
   expect(shown('History')).toBe('Show');
 });

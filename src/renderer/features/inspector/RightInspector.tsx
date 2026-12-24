@@ -654,7 +654,13 @@ export function RightInspector({
   // The rail: the collapsed sidebar's, and the expanded one's list column
   // folded; `onShow` shows what it was clicked for.
   const rail = (onRailShow: (show: RailShow) => void) => (
-    <TaskRail taskId={task.id} status={gitStatus} prs={railPrs} onShow={onRailShow} />
+    <TaskRail
+      taskId={task.id}
+      status={gitStatus}
+      prs={railPrs}
+      tabs={viewTabs.map((t) => t.value)}
+      onShow={onRailShow}
+    />
   );
 
   return (

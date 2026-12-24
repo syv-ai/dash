@@ -1105,6 +1105,44 @@ describe('projectsStore setFavorite', () => {
   });
 });
 
+describe('projectsStore setSidebarTab', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  const rendered = task('t1', 'p1', { sidebarTabs: {} });
+  const tabs = (useProjects: Awaited<ReturnType<typeof freshStore>>) =>
+    useProjects.getState().tasksByProject.p1![0]!.sidebarTabs;
+
+  it('keeps a pick made just before, which the caller has not rendered yet', async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ tasksByProject: { p1: [rendered] } });
+    api['task:update'].mockReturnValue(new Promise(() => {}));
+    void useProjects.getState().setSidebarTab(rendered, 'history', 'hide');
+    void useProjects.getState().setSidebarTab(rendered, 'agent', 'hide');
+    const both = { history: 'hide', agent: 'hide' };
+    expect(tabs(useProjects)).toEqual(both);
+    expect(api['task:update']).toHaveBeenLastCalledWith({
+      taskId: 't1',
+      patch: { sidebarTabs: both },
+    });
+  });
+
+  it('puts back the one main refuses, and says so', async () => {
+    const useProjects = await freshStore();
+    const own = task('t1', 'p1', { sidebarTabs: { history: 'show', prs: 'hide' } });
+    useProjects.setState({ tasksByProject: { p1: [own] } });
+    api['task:update'].mockResolvedValue({ success: false, error: 'nope' });
+    await useProjects.getState().setSidebarTab(own, 'history', undefined);
+    expect(tabs(useProjects)).toEqual({ history: 'show', prs: 'hide' });
+    const { toast } = await import('@renderer/platform');
+    expect(toast.failure).toHaveBeenCalled();
+  });
+});
+
 // The store says which terminals a task let go of; the terminal module
 // disposes them (features/terminal/__tests__/module.test.ts).
 describe('projectsStore → terminals', () => {

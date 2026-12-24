@@ -11,6 +11,7 @@ import { levelCells } from '@renderer/features/usage';
 import { LevelReading } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 import { plural } from '@renderer/lib';
+import type { SidebarView } from './sidebarViews';
 import { useViewKeys } from './useViewKeys';
 
 /** The PRs from and into the branch, as the rail counts them, and the
@@ -29,6 +30,7 @@ export function TaskRail({
   taskId,
   status,
   prs,
+  tabs,
   onShow,
 }: {
   taskId: string;
@@ -36,6 +38,8 @@ export function TaskRail({
   status: GitStatus | null;
   /** The PRs; null in review mode, or with none from or into the branch. */
   prs: RailPrs | null;
+  /** The views with a tab: one without has no command, so no key to name. */
+  tabs: readonly SidebarView[];
   onShow: (show: RailShow) => void;
 }) {
   const showSession = useSettings((s) => s.showUsageInline);
@@ -79,7 +83,7 @@ export function TaskRail({
           aria-label={`${syncSentence(parts.sync.ahead, parts.sync.behind)}: show History`}
           tooltip={{
             title: syncSentence(parts.sync.ahead, parts.sync.behind),
-            shortcut: viewKeys.history,
+            shortcut: tabs.includes('history') ? viewKeys.history : undefined,
             body: 'Click to show History.',
           }}
           onClick={show('sync')}

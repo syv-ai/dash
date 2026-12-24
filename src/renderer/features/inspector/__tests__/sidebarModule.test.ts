@@ -46,6 +46,8 @@ const project = { id: 'p1', name: 'p1', path: '/p', isGitRepo: true } as Project
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
 
 let api: ReturnType<typeof makeElectronApiMock>;
+/** A project's personal file, as main reads it. */
+const readLocal = vi.fn((_path: string) => ok({}));
 let stop: (() => void) | null = null;
 const shell = { showNarrow: vi.fn() };
 
@@ -93,7 +95,8 @@ async function start() {
 beforeEach(() => {
   ws.views = {};
   vi.clearAllMocks();
-  api = makeElectronApiMock();
+  readLocal.mockImplementation(() => ok({}));
+  api = makeElectronApiMock({ 'workspaceConfig:readLocal': readLocal });
   api['prReview:setMode'] = vi.fn(() =>
     ok(undefined),
   ) as unknown as (typeof api)['prReview:setMode'];
@@ -242,6 +245,28 @@ describe('the task sidebar module', () => {
       expect(shell.showNarrow).not.toHaveBeenCalled();
     });
 
+    it('hidden while it shows a commit, takes the editor back to the working tree', async () => {
+      const { useSettings, taskSidebar, view, projectTabs } = await start();
+      projectTabs({});
+      const commit = { kind: 'commit', hash: 'abc' };
+      ws.views.t1 = commit;
+      taskSidebar.show('history');
+      expect(ws.views.t1).toBe(commit);
+      useSettings.getState().setTaskSidebarTabs({ history: 'hide' });
+      expect(view().view).toBe('files');
+      expect(ws.views.t1).toMatchObject({ kind: 'working' });
+    });
+
+    it("is the project's from the start: its file is read with the project list", async () => {
+      readLocal.mockImplementation(() => ok({ sidebarTabs: { history: 'hide' } }));
+      const { taskSidebar, view } = await start();
+      expect(readLocal).toHaveBeenCalledExactlyOnceWith('/p');
+      await vi.waitFor(() => {
+        taskSidebar.show('history');
+        expect(view().view).toBe('files');
+      });
+    });
+
     it('hidden from Details, leads back to Files', async () => {
       const { useSettings, taskSidebar, view, projectTabs } = await start();
       projectTabs({});
@@ -268,6 +293,7 @@ describe('the task sidebar module', () => {
     });
 
     it("still shows for an ask made before the project's choice is read", async () => {
+      readLocal.mockImplementation(() => new Promise(() => {}));
       const { useUi, view, projectTabs } = await start();
       useUi.getState().setMemoryRequestTaskId('t1');
       projectTabs({ agent: 'hide' });

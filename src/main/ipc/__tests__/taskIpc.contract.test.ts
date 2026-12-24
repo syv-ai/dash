@@ -48,6 +48,7 @@ vi.mock('@main/services/claude/taskTranscripts', () => ({
   sessionsLastActiveMs: mocks.sessionsLastActiveMs,
 }));
 
+import { HIDEABLE_TABS } from '@shared/sidebarTabs';
 import { ipcMain } from 'electron';
 import { registerTaskIpc } from '../taskIpc';
 import { instrumentIpcHandlers } from '../instrumentIpc';
@@ -295,7 +296,7 @@ describe('registerTaskIpc', () => {
       { dashAccess: true },
       { favorite: true },
       { protected: false },
-      { sidebarTabs: { prs: 'hide' } },
+      { sidebarTabs: Object.fromEntries(HIDEABLE_TABS.map((tab) => [tab, 'hide'])) },
       { launchOptions: { effort: 'high', addDirs: [], env: {} } },
       { favorite: true, protected: true },
     ];

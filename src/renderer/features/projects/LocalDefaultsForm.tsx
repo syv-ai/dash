@@ -1,6 +1,7 @@
 import React from 'react';
 import { AddDirsField, ExtraArgsField, SidebarTabRows } from '@renderer/features/tasks/views';
 import { useSettings } from '@renderer/state/settings';
+import { withTabChoice } from '@shared/sidebarTabs';
 import { MIN_AUTO_COMPACT_WINDOW, parseAutoCompactWindow } from '@shared/workspaceConfig';
 import { Field, FormSection, NoteLine } from '@renderer/ui/blocks';
 import { Input, Notice } from '@renderer/ui/primitives';
@@ -70,7 +71,9 @@ export function LocalDefaultsForm({
         <SidebarTabRows
           value={value.sidebarTabs}
           inherits={{ app: appTabs }}
-          onChange={(sidebarTabs) => onChange({ ...value, sidebarTabs })}
+          onPick={(tab, choice) =>
+            onChange({ ...value, sidebarTabs: withTabChoice(value.sidebarTabs, tab, choice) })
+          }
         />
       </Field>
       {ignored.length > 0 && (

@@ -94,7 +94,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
     task.parentTaskId ? (selectTaskById(s, task.parentTaskId)?.name ?? null) : null,
   );
   const tabLevels = useTabLevels(task);
-  const setSidebarTabs = useProjects((s) => s.setSidebarTabs);
+  const setSidebarTab = useProjects((s) => s.setSidebarTab);
   const showCost = useSettings((s) => s.showTaskCost);
   const modelName = useTaskModelName(task);
   const contextUsage = useRuntime((s) => s.contextUsage[task.id]);
@@ -254,10 +254,9 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
 
       <DetailSection title="Sidebar tabs">
         <SidebarTabRows
-          narrow
           value={task.sidebarTabs}
           inherits={tabLevels}
-          onChange={(choices) => void setSidebarTabs(task, choices)}
+          onPick={(tab, choice) => void setSidebarTab(task, tab, choice)}
         />
       </DetailSection>
 

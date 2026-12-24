@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
+import { withTabChoice } from '@shared/sidebarTabs';
 import {
   TERMINAL_THEMES,
   resolveTheme,
@@ -49,7 +50,10 @@ export function AppearanceTab() {
         title="Task sidebar tabs"
         hint="Which tabs a task's sidebar shows, Files always among them, where the task has something for them. A project (in its settings) or a task (in its Details) can choose otherwise."
       >
-        <SidebarTabRows value={sidebarTabs} onChange={setSidebarTabs} />
+        <SidebarTabRows
+          value={sidebarTabs}
+          onPick={(tab, choice) => setSidebarTabs(withTabChoice(sidebarTabs, tab, choice))}
+        />
       </FormSection>
 
       <FormSection title="Terminal">
