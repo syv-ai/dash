@@ -1,9 +1,9 @@
 import type { RateLimitInfo, RateLimits } from '@shared/rateLimits';
-import type { ContextUsage } from '@shared/statusLine';
+import type { ContextUsage, RequestTokens } from '@shared/statusLine';
 import { resetClock } from '@shared/rateLimits';
 import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
 import type { LimitKey } from '@renderer/state/runtime';
-import type { RichTooltip } from '@renderer/ui/primitives';
+import type { RichTooltip, TooltipLine } from '@renderer/ui/primitives';
 
 /** Each limit's name, as its column and the Usage settings label it. */
 export const LIMIT_LABELS: Record<LimitKey, string> = {
@@ -70,6 +70,15 @@ function limitCell(limit: LimitKey, info: RateLimitInfo | undefined, now: number
   };
 }
 
+/** What the window's tokens are made of: they add up to its "Tokens" line. */
+function windowLines({ cacheRead, cacheWrite, input }: RequestTokens): TooltipLine[] {
+  return [
+    { label: 'Read from cache', value: formatTokens(cacheRead) },
+    { label: 'Written to cache', value: formatTokens(cacheWrite) },
+    { label: 'Uncached input', value: formatTokens(input) },
+  ];
+}
+
 function sessionCell(ctx: ContextUsage | null): LevelCell {
   return {
     key: 'session',
@@ -84,6 +93,7 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
           lines: [
             { label: 'Used', value: `${Math.round(ctx.percentage)}%` },
             { label: 'Tokens', value: formatTokens(ctx.used) },
+            ...(ctx.lastRequest ? windowLines(ctx.lastRequest) : []),
             ...(ctx.compactWindow
               ? [
                   {
@@ -93,6 +103,9 @@ function sessionCell(ctx: ContextUsage | null): LevelCell {
                 ]
               : []),
             { label: "Model's window", value: formatTokens(ctx.total) },
+            ...(ctx.lastRequest
+              ? [{ label: 'Last output, not counted', value: formatTokens(ctx.lastRequest.output) }]
+              : []),
           ],
         }
       : {

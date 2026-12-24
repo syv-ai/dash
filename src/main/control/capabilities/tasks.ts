@@ -55,7 +55,7 @@ import { assertLaunchOptions } from './launchOptionsGate';
 import { callerString } from '@main/utils/callers';
 import { shownProcesses } from './system';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
-import type { TaskApiState, TaskView } from './taskState';
+import { contextView, type TaskApiState, type TaskView } from './taskState';
 
 /** Everything the task capabilities touch outside `control/`; index.ts wires the real services. */
 export interface TaskCapabilityDeps {
@@ -250,7 +250,7 @@ export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView
     permissionMode: info?.permissionMode ?? null,
     lastActiveAt: iso(timing?.lastActiveAt),
     waitingSince: state === 'waiting' ? iso(timing?.waitingSince) : null,
-    context: line?.contextUsage ? { ...line.contextUsage } : null,
+    context: line?.contextUsage ? contextView(line.contextUsage) : null,
     costUsd: line?.cost ? line.cost.totalCostUsd : null,
     totalTokens: task.totalTokens,
     totalCostUsd: task.totalCostUsd,
