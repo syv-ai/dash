@@ -100,9 +100,10 @@ export function useSidebarNavigation({
   // Files' change opens its diff: narrow, through the editor's target (which
   // expands); expanded, in the view of its section, as a preview like any
   // file's.
-  const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
+  const openChange = (path: string, staged: boolean, opened?: OpenOptions) => {
+    const opts: OpenOptions = { ...opened, as: 'change' };
     // A row's Space shows a preview, as expanded: the target opens a kept tab.
-    if (!expanded && !opts?.toggle) {
+    if (!expanded && !opts.toggle) {
       viewDiff(path, staged);
       enterEditor(opts);
       return;

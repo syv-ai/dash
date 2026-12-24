@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { OpenOptions } from '@renderer/features/files';
 import type { EditorView } from './types';
 
 /** What an editor opens on: a file, and the view to show it in. */
@@ -7,6 +8,8 @@ export interface EditorTarget {
   /** The file to open, or '' to show the editor's open tabs. */
   filePath: string;
   initialView?: EditorView;
+  /** What the file is opened for. */
+  as?: OpenOptions['as'];
 }
 
 /** A folder's open editor. */

@@ -6,15 +6,20 @@ import {
   closeTab,
   closeTabs,
   focusGroup,
+  followView,
+  followedState,
   openPaths,
   openTab,
   parseLayout,
   pinTab,
+  renderTab,
   reopenTab,
   retainTabs,
   serializeLayout,
+  splitTab,
   type EditorLayout,
   type GroupIndex,
+  type TabState,
 } from './tabs/editorLayout';
 import type { OpenOptions } from '@renderer/features/files';
 import { storage, track, type StorageKey } from '@renderer/platform';
@@ -43,8 +48,6 @@ export interface Shown {
   nonce: number;
   /** Lines to scroll to and highlight, in the source. */
   lines: LineRange | null;
-  /** Open rendered (a Markdown or HTML file shown without lines or `--source`). */
-  rendered: boolean;
   /** The sidebar has put it on screen (expanded, the list folded); until
    *  then it waits for its task to be the one open. */
   onScreen: boolean;
@@ -54,6 +57,7 @@ export interface Shown {
 export interface ClosedTab {
   group: GroupIndex;
   path: string;
+  state: TabState | undefined;
 }
 
 /** Closed tabs kept per workspace, for reopening: the last few, in memory only. */
@@ -72,9 +76,15 @@ interface EditorTabsState {
   closeMany(key: string, group: GroupIndex, paths: string[]): void;
   /** Per workspace: the tabs closed (by `close` and `closeMany`), newest last. */
   closed: Record<string, readonly ClosedTab[]>;
-  /** Open the tab closed last again, in its group. */
+  /** Open the tab closed last again, in its group, as it was shown. */
   reopen(key: string): void;
   pin(key: string, group: GroupIndex, path: string): void;
+  /** Show the focused group's file in a second group too, as it is shown in the first. */
+  split(key: string): void;
+  /** Another view was picked: what tabs, open and closed, said of the last one ends. */
+  followView(key: string): void;
+  /** The person's own pick for the tab: rendered, or its source. */
+  setRendered(key: string, group: GroupIndex, path: string, rendered: boolean): void;
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
   focusGroup(key: string, group: GroupIndex): void;
   /** Open `path` in the focused group (as its preview unless `opts` say how), and reveal `range` there. */
@@ -85,7 +95,8 @@ interface EditorTabsState {
   /** Per workspace: the file `dashctl show` put there last, while it is open. */
   shown: Record<string, Shown>;
   /** Show `path` in the workspace's focused group, as its preview tab (the
-   *  next file shown takes its place unless the person kept it). */
+   *  next file shown takes its place unless the person kept it), rendered or
+   *  in its source until the person says otherwise. */
   show(key: string, path: string, opts: { lines: LineRange | null; rendered: boolean }): void;
   /** The sidebar has put the workspace's shown file on screen. */
   markShownOnScreen(key: string, nonce: number): void;
@@ -128,8 +139,10 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
   };
   // The tabs of `paths` open in `group`, on the closed stack.
   const remember = (key: string, group: GroupIndex, paths: string[]) => {
-    const open = get().layouts[key]?.groups[group]?.tabs ?? [];
-    const gone = paths.filter((p) => open.includes(p)).map((path) => ({ group, path }));
+    const from = get().layouts[key]?.groups[group];
+    const gone = paths
+      .filter((p) => from?.tabs.includes(p))
+      .map((path) => ({ group, path, state: from?.states?.[path] }));
     if (gone.length === 0) return;
     set((s) => ({
       closed: { ...s.closed, [key]: [...(s.closed[key] ?? []), ...gone].slice(-CLOSED_KEPT) },
@@ -151,11 +164,11 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     shown: {},
     show: (key, path, { lines, rendered }) => {
       get().load(key, true);
-      update(key, (l) => openTab(l, path, { preview: true }));
+      update(key, (l) => openTab(l, path, { preview: true, as: rendered ? 'rendered' : 'source' }));
       set((s) => ({
         shown: {
           ...s.shown,
-          [key]: { path, nonce: ++nonce, lines, rendered, onScreen: false },
+          [key]: { path, nonce: ++nonce, lines, onScreen: false },
         },
       }));
     },
@@ -179,13 +192,30 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       const last = stack.at(-1);
       if (!last) return;
       set((s) => ({ closed: { ...s.closed, [key]: stack.slice(0, -1) } }));
-      update(key, (l) => reopenTab(l, last.group, last.path));
+      update(key, (l) => reopenTab(l, last.group, last.path, last.state));
     },
     pin: (key, group, path) => update(key, (l) => pinTab(l, group, path)),
+    split: (key) => {
+      update(key, splitTab);
+      track('file_opened');
+    },
+    followView: (key) => {
+      update(key, followView);
+      const closed = get().closed[key];
+      if (!closed) return;
+      const followed = closed.map((tab) => ({
+        ...tab,
+        state: tab.state && followedState(tab.state),
+      }));
+      set((s) => ({ closed: { ...s.closed, [key]: followed } }));
+    },
+    setRendered: (key, group, path, rendered) =>
+      update(key, (l) => renderTab(l, group, path, rendered)),
     retain: (key, keep) => update(key, (l) => retainTabs(l, keep)),
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),
     openAt: (key, path, range, opts = { preview: true }) => {
-      update(key, (l) => openTab(l, path, opts));
+      // A preview would hide the range.
+      update(key, (l) => openTab(l, path, { ...opts, as: 'source' }));
       track('file_opened');
       const group = (get().layouts[key] ?? EMPTY_LAYOUT).focused;
       set({ reveal: { key, group, path, range, nonce: ++nonce } });

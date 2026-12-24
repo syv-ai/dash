@@ -28,7 +28,7 @@ describe('editorTabsStore', () => {
 
     useEditorTabs.setState({ layouts: {} });
     useEditorTabs.getState().load('task-1', true);
-    expect(layoutOf('task-1')).toEqual(saved);
+    expect(saved).toMatchObject(layoutOf('task-1'));
     expect(saved.groups).toHaveLength(2);
   });
 

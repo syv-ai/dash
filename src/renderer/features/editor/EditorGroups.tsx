@@ -76,6 +76,11 @@ export function EditorGroups({
   const reveal = useEditorTabs((s) => (s.reveal?.key === tabsKey ? s.reveal : null));
   const shown = useEditorTabs((s) => s.shown[tabsKey] ?? null);
   const clearReveal = useCallback((n: number) => useEditorTabs.getState().clearReveal(n), []);
+  const setRendered = useCallback(
+    (group: GroupIndex, path: string, rendered: boolean) =>
+      useEditorTabs.getState().setRendered(tabsKey, group, path, rendered),
+    [tabsKey],
+  );
   const split = layout.groups.length > 1;
   const openAt = useCallback(
     (path: string, range: TextRange) => useEditorTabs.getState().openAt(tabsKey, path, range),
@@ -171,6 +176,8 @@ export function EditorGroups({
                           // A plain file (outside the worktree) shows as it is on disk.
                           view={plain || show ? WORKING_VIEW : ws.view}
                           show={show}
+                          tab={group.states?.[filePath] ?? null}
+                          onRendered={setRendered}
                           activeTaskId={plain ? null : ws.activeTaskId}
                           terminalTheme={terminalTheme}
                           isDark={isDark}

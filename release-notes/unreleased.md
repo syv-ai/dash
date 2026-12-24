@@ -20,3 +20,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Memory:** memories changed since you last looked say New. Nothing to do.
 - **Memory:** the type headings stay in reach as you scroll; click one to go to its memories. Nothing to do.
 - **Memory:** MEMORY.md's row shows how full it is, warns near the limit, and past it names what Claude doesn't see. Nothing to do.
+- **Editor:** "Show rendered preview" stays on: every Markdown file opens rendered until you turn it off, and a change still opens in its source.
