@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IssueSummary } from '@shared/issues';
+import type { IssueAsk, IssueSummary } from '@shared/issues';
 import type { LinkedItem } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
@@ -32,7 +32,7 @@ const linkedItems = [60, 30].map(
   (id): LinkedItem => ({ provider: 'github', id, title: `Issue ${id}`, url: '', labels: [] }),
 );
 
-const list = vi.fn(({ page }: { projectId: string; query: string; page: number }) =>
+const list = vi.fn(({ page }: IssueAsk) =>
   Promise.resolve({
     success: true,
     data: { issues: ALL.slice((page - 1) * 25, page * 25), total: 60, capped: false },

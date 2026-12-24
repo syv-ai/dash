@@ -1,4 +1,4 @@
-import type { IssuePage, IssuePhase, IssueSummary } from '@shared/issues';
+import type { IssueFilter, IssuePage, IssuePhase, IssueSummary } from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
@@ -148,8 +148,8 @@ export const isSearching = (found: SearchState<IssuesListed>): boolean =>
   found.busy || found.data !== undefined || found.error !== undefined;
 
 /**
- * What the view lists: a search's matches while one is asked, else the open
- * items. A search's answer to an earlier query or page (`placeholder`) reads
+ * What the view lists: a search's matches while one is asked, else the
+ * project's items. A search's answer to an earlier query or page (`placeholder`) reads
  * as loading, never as the one asked.
  */
 export function shownListing(
@@ -163,14 +163,14 @@ export function shownListing(
   return issueListing(data, found.error === undefined ? null : { error: found.error });
 }
 
-/** How many items a listing has, on every page: a search's matches, or the
- *  open ones; past what the forge's pages reach, as "1,000+". */
+/** How many items a listing has, on every page: those in the `state` listed, or
+ *  a search's matches (null); past what the forge's pages reach, as "1,000+". */
 export function listedCount(
   words: IssueWords,
   { total, capped }: Pick<IssuePage, 'total' | 'capped'>,
-  searching: boolean,
+  state: IssueFilter['state'] | null,
 ): string {
   const noun = total === 1 ? words.one : words.many;
   const count = `${total.toLocaleString('en')}${capped ? '+' : ''}`;
-  return `${count} ${searching ? '' : 'open '}${noun}`;
+  return `${count} ${state === null || state === 'all' ? '' : `${state} `}${noun}`;
 }

@@ -214,16 +214,11 @@ export async function searchAdoWorkItems(
   query: string,
 ): Promise<AzureDevOpsWorkItem[]> {
   const ids = await searchAdoWorkItemIds(config, query, {
+    conditions: query.trim() ? [] : [`[System.State] NOT IN ${wiqlList(ADO_CLOSED_STATES)}`],
     newestBy: 'System.ChangedDate',
     top: ISSUE_LIST_LIMIT,
   });
   return ids.length === 0 ? [] : listedWorkItems(config, ids);
-}
-
-/** Work item types and the states that end an item of any of them. */
-export interface EndedStates {
-  types: readonly string[];
-  states: readonly string[];
 }
 
 /** The order a query's work items come in, the newest first by `newestBy`, and how many at most. */
@@ -232,12 +227,13 @@ interface WorkItemOrder {
   top: number;
 }
 
-/** The ids of the project's work items matching `query`, or for an empty one
- *  of the open ones (`openCondition`). */
+/** The ids of the project's work items every one of `conditions` (WIQL) holds
+ *  for and `query` matches: by title, or by id whatever the conditions, as an
+ *  id names the one item. */
 export async function searchAdoWorkItemIds(
   config: AdoAccess,
   query: string,
-  { ended = [], ...order }: WorkItemOrder & { ended?: readonly EndedStates[] },
+  { conditions, ...order }: WorkItemOrder & { conditions: readonly string[] },
 ): Promise<number[]> {
   const trimmed = query.trim();
 
@@ -246,54 +242,25 @@ export async function searchAdoWorkItemIds(
   // organization's, so the id query keeps to the project too.
   const idMatch = trimmed.match(/^#?(\d+)$/);
   if (idMatch) {
-    const ids = await projectWorkItemIds(
-      config,
-      `[System.Id] = ${parseInt(idMatch[1]!, 10)}`,
-      order,
-    );
+    const byId = [`[System.Id] = ${parseInt(idMatch[1]!, 10)}`];
+    const ids = await projectWorkItemIds(config, byId, order);
     if (ids.length > 0) return ids;
   }
 
-  return projectWorkItemIds(
-    config,
-    trimmed ? `[System.Title] CONTAINS ${wiqlString(trimmed)}` : openCondition(ended),
-    order,
-  );
+  const byTitle = trimmed ? [`[System.Title] CONTAINS ${wiqlString(trimmed)}`] : [];
+  return projectWorkItemIds(config, [...conditions, ...byTitle], order);
 }
 
-/** The longest an open listing's condition gets: Azure DevOps refuses a query
- *  over 32K characters, the rest of ours included. */
-const MAX_CONDITION_CHARS = 30_000;
-
-/**
- * The WIQL for a work item still open: in no state that ends an item of its
- * own type (`ended`), as another type can still work in a state of that name.
- * `ADO_CLOSED_STATES` end the items of a type `ended` doesn't name, and all
- * of them where naming every type makes the query too long.
- */
-function openCondition(ended: readonly EndedStates[]): string {
-  const inList = (names: readonly string[]) => `(${names.map(wiqlString).join(', ')})`;
-  const byName = `[System.State] NOT IN ${inList(ADO_CLOSED_STATES)}`;
-  if (ended.length === 0) return byName;
-  const named = ended.flatMap(({ types }) => types);
-  const condition = [
-    ...ended.map(
-      ({ types, states }) =>
-        `([System.WorkItemType] NOT IN ${inList(types)} OR [System.State] NOT IN ${inList(states)})`,
-    ),
-    `([System.WorkItemType] IN ${inList(named)} OR ${byName})`,
-  ].join(' AND ');
-  return condition.length <= MAX_CONDITION_CHARS ? condition : byName;
-}
-
-/** The ids of the project's work items `where` holds. `@project` is the route's project, named or by GUID; without it
- *  WIQL searches every project in the organization. */
+/** The ids of the project's work items every condition holds for. `@project`
+ *  is the route's project, named or by GUID; without it WIQL searches every
+ *  project in the organization. */
 async function projectWorkItemIds(
   config: AdoAccess,
-  where: string,
+  conditions: readonly string[],
   { newestBy, top }: WorkItemOrder,
 ): Promise<number[]> {
-  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND ${where} ORDER BY [${newestBy}] DESC`;
+  const where = ['[System.TeamProject] = @project', ...conditions].join(' AND ');
+  const wiql = `SELECT [System.Id] FROM WorkItems WHERE ${where} ORDER BY [${newestBy}] DESC`;
   const result = (await adoRequest(
     config,
     `${adoProjectSegment(config)}/_apis/wit/wiql?$top=${top}`,
@@ -305,8 +272,13 @@ async function projectWorkItemIds(
 const PROJECT_GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** `text` as a WIQL string literal, which escapes a quote by doubling it. */
-function wiqlString(text: string): string {
+export function wiqlString(text: string): string {
   return `'${text.replace(/'/g, "''")}'`;
+}
+
+/** `names` as the list a WIQL `IN` takes. */
+export function wiqlList(names: readonly string[]): string {
+  return `(${names.map(wiqlString).join(', ')})`;
 }
 
 /**

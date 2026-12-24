@@ -71,9 +71,42 @@ export interface IssueSummary extends IssueRef {
   pullRequests: IssuePr[] | null;
 }
 
-/** What a listing asks for: a page (from 1) of a project's open items, or of those matching `query`. */
+/** `me`: whose login or token Dash reads the forge with; `none`: nobody. */
+export type PersonFilter = 'anyone' | 'me' | 'none' | { name: string };
+
+/** What a listing leaves out: an item passes every part of it. */
+export interface IssueFilter {
+  state: 'open' | 'closed' | 'all';
+  assignee: PersonFilter;
+  author: PersonFilter;
+  /** All of them on the item. */
+  labels: string[];
+  /** The work item's type; null for any, as on GitHub. */
+  kind: string | null;
+}
+
+export const DEFAULT_ISSUE_FILTER: Readonly<IssueFilter> = {
+  state: 'open',
+  assignee: 'anyone',
+  author: 'anyone',
+  labels: [],
+  kind: null,
+};
+
+/** What a project's items can be filtered by. */
+export interface IssueFilterOptions {
+  labels: IssueLabel[];
+  /** Who can be picked by name; none on Azure DevOps, which lists nobody. */
+  people: string[];
+  /** The work item types; none on GitHub. */
+  kinds: string[];
+}
+
+/** What a listing asks for: a page (from 1) of a project's items that `filter`
+ *  lets through and `query`, unless empty, matches. */
 export interface IssueAsk {
   query: string;
+  filter: IssueFilter;
   page: number;
 }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
+import { DEFAULT_ISSUE_FILTER } from '@shared/issues';
 import { IpcError } from '@main/utils/errors';
 import { AdoRequestError, type AdoAccess } from '../adoApi';
 import {
@@ -70,7 +71,7 @@ const workItem: AzureDevOpsWorkItem = {
   type: 'User Story',
   url: 'u',
 };
-const ASK = { query: 'crash', page: 2 };
+const ASK = { query: 'crash', filter: DEFAULT_ISSUE_FILTER, page: 2 };
 const issueLink = { provider: 'github' as const, id: 7, title: 'Bug', url: 'g' };
 /** gh exiting non-zero, as execFile rejects. */
 const ghExit = (stderr: string) => Object.assign(new Error('Command failed'), { code: 1, stderr });

@@ -4,12 +4,19 @@
  * settles and on its refresh; an item's text each time its row expands, and
  * a linked item the listing lacks as its card shows.
  *
- * | resource      | key                  | from main    |
- * | `issueList`   | project, query, page | `issue:list` |
- * | `issueDetail` | project, id          | `issue:get`  |
+ * | resource             | key                          | from main             |
+ * | `issueList`          | project, filter, query, page | `issue:list`          |
+ * | `issueDetail`        | project, id                  | `issue:get`           |
+ * | `issueFilterOptions` | project                      | `issue:filterOptions` |
  */
 import { create } from 'zustand';
-import { issuePageCount, type IssueAsk, type IssueDetail, type IssuePage } from '@shared/issues';
+import {
+  issuePageCount,
+  type IssueAsk,
+  type IssueDetail,
+  type IssueFilterOptions,
+  type IssuePage,
+} from '@shared/issues';
 import type { ConnectionNeeded } from '@shared/pr';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { addForgeLists, heldList, standingOffer } from '@renderer/state/projects';
@@ -41,9 +48,10 @@ export interface IssueKey {
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
 export type IssuesListed = IssuePage | { unreachable: ConnectionNeeded };
 
-const listingId = ({ projectId, query }: ListingOf): string => `${projectId}\0${query}`;
+const listingId = ({ projectId, filter, query }: ListingOf): string =>
+  [projectId, JSON.stringify(filter), query].join('\0');
 
-/** Per project, query and page: its items (`IssuesListed`). */
+/** Per project, filter, query and page: its items (`IssuesListed`). */
 export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
   name: 'issueList',
   key: (key) => `${listingId(key)}\0${key.page}`,
@@ -65,6 +73,13 @@ export const issueDetail: Resource<IssueKey, IssueDetail> = createResource({
   fetch: (key) => request('issue:get', key),
 });
 
+/** Per project: what its items can be filtered by. */
+export const issueFilterOptions: Resource<string, IssueFilterOptions> = createResource({
+  name: 'issueFilterOptions',
+  key: (projectId) => projectId,
+  fetch: (projectId) => request('issue:filterOptions', { projectId }),
+});
+
 /** An item's text, read now (or joining the read under way): a fetch superseded meanwhile (a refresh) is joined anew. */
 export async function issueText(key: IssueKey): Promise<IssueDetail> {
   try {
@@ -75,10 +90,11 @@ export async function issueText(key: IssueKey): Promise<IssueDetail> {
   }
 }
 
-/** List the page again, and read again the text of each
- *  item whose card takes it: unfolded, or not listed. */
+/** List the page again, and read again what the filters offer and the text of
+ *  each item whose card takes it: unfolded, or not listed. */
 export function refreshIssues(key: IssueListKey): void {
   void issueList.refresh(key);
+  issueFilterOptions.invalidate(key.projectId);
   issueDetail.invalidate((item) => item.projectId === key.projectId);
 }
 
@@ -89,16 +105,21 @@ export function refreshIssues(key: IssueListKey): void {
  */
 export const installIssueForgeLists = (): Unsubscribe =>
   addForgeLists({
-    held: (projectId) =>
-      issueList
+    held: (projectId) => [
+      ...issueList
         .keys(
           (key) =>
             key.projectId === projectId &&
             (issueList.subscribed(key) || standingOffer(issueList.get(key).data) !== null),
         )
         .map((key) => heldList(issueList, key)),
+      ...(issueFilterOptions.subscribed(projectId)
+        ? [heldList(issueFilterOptions, projectId)]
+        : []),
+    ],
     connectionChanged: (projectId) => {
       issueList.clear((key) => key.projectId === projectId);
+      issueFilterOptions.clear(projectId);
       issueDetail.invalidate((item) => item.projectId === projectId);
     },
   });

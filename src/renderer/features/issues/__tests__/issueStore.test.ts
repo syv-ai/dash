@@ -4,7 +4,13 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { IssueDetail, IssuePage, IssueSummary } from '@shared/issues';
+import {
+  DEFAULT_ISSUE_FILTER,
+  type IssueDetail,
+  type IssueFilter,
+  type IssuePage,
+  type IssueSummary,
+} from '@shared/issues';
 import type { Project } from '@shared/types';
 
 /*
@@ -36,6 +42,7 @@ const { issuesModule } = await import('../module');
 const {
   addingIssues,
   issueDetail,
+  issueFilterOptions,
   issueList,
   refreshIssues,
   toggleIssue,
@@ -72,12 +79,12 @@ const detail: IssueDetail = {
   earlierComments: 0,
 };
 const task = { id: 't1', projectId: 'p1' };
-const openKey = { projectId: 'p1', query: '', page: 1 };
+const openKey = { projectId: 'p1', filter: DEFAULT_ISSUE_FILTER, query: '', page: 1 };
 const onePage: IssuePage = { issues: [three], total: 1, capped: false };
 
 /** The bridge's mocks, with the issue channels each test answers. */
 type Api = ReturnType<typeof makeElectronApiMock> &
-  Partial<Record<'issue:list' | 'issue:get' | 'issue:link', Mock>>;
+  Partial<Record<'issue:list' | 'issue:get' | 'issue:link' | 'issue:filterOptions', Mock>>;
 
 let api: Api;
 let stops: (() => void)[] = [];
@@ -91,6 +98,7 @@ beforeEach(() => {
   });
   issueList.clear();
   issueDetail.clear();
+  issueFilterOptions.clear();
   useIssueRows.setState({ expanded: {}, adding: {}, turned: {} });
   vi.clearAllMocks();
   stops = [runInit(issuesModule.init)];
@@ -170,8 +178,8 @@ describe('kept in step with the forge connection', () => {
     api['issue:list'] = vi.fn(({ query }: { query: string }) =>
       query === 'gone' ? ok(onePage) : fail('GH_SIGNED_OUT'),
     );
-    const searched = { projectId: 'p1', query: 'gone', page: 1 };
-    const offered = { projectId: 'p1', query: 'kept', page: 1 };
+    const searched = { ...openKey, query: 'gone' };
+    const offered = { ...openKey, query: 'kept' };
     // Each shown once, then left: kept, the one with its answer, the other with the offer.
     for (const key of [searched, offered]) issueList.subscribe(key, () => {})();
     await settle();
@@ -182,6 +190,17 @@ describe('kept in step with the forge connection', () => {
     await checkForgeAgain('p1');
     const asked = api['issue:list'].mock.calls.map(([key]) => (key as { query: string }).query);
     expect(asked.sort()).toEqual(['', 'kept']);
+  });
+
+  it('Check again reads what the filters offer too, once gh is signed in', async () => {
+    api['issue:filterOptions'] = vi.fn(() => fail('GH_SIGNED_OUT'));
+    stops.push(issueFilterOptions.subscribe('p1', () => {}));
+    await settle();
+    const options = { labels: [], people: ['ana'], kinds: [] };
+    api['github:checkAvailable'] = vi.fn(() => ok(true));
+    api['issue:filterOptions'] = vi.fn(() => ok(options));
+    await checkForgeAgain('p1');
+    expect(issueFilterOptions.get('p1').data).toEqual(options);
   });
 
   it('stops once its module does', async () => {
@@ -195,26 +214,28 @@ describe('kept in step with the forge connection', () => {
 });
 
 describe('pages', () => {
-  const pageOf = (taskId: string, listing: { projectId: string; query: string }) =>
+  const pageOf = (taskId: string, listing: typeof openKey) =>
     turnedPage(useIssueRows.getState().turned[taskId], listing)?.page;
 
   it('are turned per task, and only of the listing they were turned in', () => {
     turnPage('t1', openKey, 3, 5);
     expect(pageOf('t1', openKey)).toBe(3);
     expect(pageOf('t2', openKey)).toBeUndefined();
-    expect(pageOf('t1', { projectId: 'p1', query: 'crash' })).toBeUndefined();
+    expect(pageOf('t1', { ...openKey, query: 'crash' })).toBeUndefined();
+    const closed: IssueFilter = { ...DEFAULT_ISSUE_FILTER, state: 'closed' };
+    expect(pageOf('t1', { ...openKey, filter: closed })).toBeUndefined();
   });
 
   it('step back to the last there is when the one shown lies past it', async () => {
     api['issue:list'] = vi.fn(() => ok({ issues: [], total: 50, capped: false }));
     turnPage('t1', openKey, 3, 3);
     turnPage('t2', openKey, 2, 3);
-    turnPage('t3', { projectId: 'p1', query: 'crash' }, 3, 3);
+    turnPage('t3', { ...openKey, query: 'crash' }, 3, 3);
     stops.push(issueList.subscribe({ ...openKey, page: 3 }, () => {}));
     await settle();
     expect(pageOf('t1', openKey)).toBe(2);
     expect(pageOf('t2', openKey)).toBe(2);
-    expect(pageOf('t3', { projectId: 'p1', query: 'crash' })).toBe(3);
+    expect(pageOf('t3', { ...openKey, query: 'crash' })).toBe(3);
   });
 
   it('step back to the first when nothing is left', async () => {

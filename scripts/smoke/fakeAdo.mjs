@@ -8,8 +8,10 @@
 // (so review mode opens on it) and its checks only partly read: a build policy
 // that passed, and a statuses read that fails (connectForge.mjs checks how
 // review mode says so). A work-item query finds `FAKE_ADO_WORK_ITEMS`, then
-// `FAKE_ADO_BACKLOG`, up to its `$top`, each readable with its comments, their
-// types' states read, and every other read is empty.
+// `FAKE_ADO_BACKLOG`, up to its `$top`, but for two filters: those closed are
+// none, those assigned to the token's person the first alone. Each is readable
+// with its comments, their types' states and the project's tags read, and every
+// other read is empty.
 
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -83,6 +85,15 @@ export const FAKE_ADO_BACKLOG = Array.from({ length: 25 }, (_, i) => ({
   acceptanceCriteria: '',
   comments: [],
 }));
+/** The project's tags. */
+const TAGS = ['design', 'later', 'smoke'].map((name) => ({ name }));
+
+/** The items a work-item query finds. */
+function queried(wiql) {
+  if (/\[System\.State\] IN /.test(wiql)) return [];
+  return wiql.includes('[System.AssignedTo] = @Me') ? workItems().slice(0, 1) : workItems();
+}
+
 /** Read when asked: a demo adds its own items. */
 const workItems = () => [...FAKE_ADO_WORK_ITEMS, ...FAKE_ADO_BACKLOG];
 
@@ -134,7 +145,7 @@ export function startFakeAdo({ checkout }) {
     sourceRefCommit: { commitId: tip('feature') },
     commonRefCommit: { commitId: tip('main') },
   });
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const json = (status, body) => {
       res.writeHead(status, {
         'content-type': 'application/json',
@@ -163,12 +174,16 @@ export function startFakeAdo({ checkout }) {
     } else if (/\/pullrequests\/\d+\/statuses$/i.test(path)) {
       json(500, { message: 'The smoke stand-in fails this read.' });
     } else if (/\/_apis\/wit\/wiql$/i.test(path)) {
+      let body = '';
+      for await (const chunk of req) body += chunk;
       const top = Number(url.searchParams.get('$top') ?? Infinity);
       json(200, {
-        workItems: workItems()
+        workItems: queried(JSON.parse(body).query)
           .slice(0, top)
           .map(({ id }) => ({ id })),
       });
+    } else if (/\/_apis\/wit\/tags$/i.test(path)) {
+      json(200, { count: TAGS.length, value: TAGS });
     } else if (/\/_apis\/wit\/workitemtypes$/i.test(path)) {
       json(200, { count: WORK_ITEM_TYPES.length, value: WORK_ITEM_TYPES });
     } else if (/\/_apis\/wit\/workitems$/i.test(path)) {

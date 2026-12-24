@@ -2,7 +2,8 @@
 // project, whose `gh` stub lists SMOKE_ISSUES once signed in
 // (scripts/instance/fixture.mjs): its tab after Agent, the offer to sign gh
 // in while it is signed out and its "Check again", which lists them once it
-// is; the pager, turned to the last page and back; the cards, one with its label's colour, author, linked PR and state's colour,
+// is; the pager, turned to the last page and back; the filter row, set
+// to what is assigned to me, then to the closed ones, and folded, which clears it; the cards, one with its label's colour, author, linked PR and state's colour,
 // expanding to its body and comment and folding again over them; "Reference in
 // prompt" typing `#3 ` into the task's session; and the Azure DevOps
 // project's tab, named "Issues" as on GitHub, listing the stand-in's work items
@@ -94,6 +95,48 @@ const turnPages = (inPage) =>
       return { first, last, back: words(), cards: cards().length };
     }`,
   );
+
+/** Unfold the filters and set two of them, reading the list after each: what is
+ *  assigned to me, then of that the closed; then fold them, which clears them. */
+const filterList = (inPage) =>
+  inPage(
+    `async () => {
+      ${HELPERS}
+      const list = document.querySelector('[data-pane=list]');
+      const chips = () => [...list.querySelectorAll('[aria-label=Filters] button')];
+      const words = () => chips().map((b) => b.innerText.trim());
+      const settled = async () => {
+        await wait(300);
+        for (let i = 0; i < 50 && list.querySelector('[role=status]'); i++) await wait(100);
+      };
+      const pick = async (text, choice) => {
+        press(chips().find((b) => b.innerText.trim() === text));
+        await wait(500);
+        const rows = [...document.querySelectorAll('[role=menuitemradio], [role=option]')];
+        rows.find((r) => r.textContent === choice)?.click();
+        await settled();
+      };
+      const toggle = list.querySelector('button[aria-label^="Filter "]');
+      toggle.click();
+      await wait(500);
+      await pick('Assigned to', 'Me');
+      const mine = { chips: words(), titles: cards().map((c) => c.querySelector('h3')?.textContent) };
+      await pick('Open', 'Closed');
+      const none = { cards: cards().length, says: list.innerText.includes('match the filters') };
+      toggle.click();
+      await settled();
+      return { mine, none, cards: cards().length, folded: toggle.getAttribute('aria-pressed') === 'false' };
+    }`,
+  );
+
+/** Whether `filterList` read the first item alone as assigned to me, none closed, and a full page after. */
+const filtered = (read, [mine]) =>
+  read.mine.chips.includes('Assigned to: Me') &&
+  read.mine.titles.join() === mine.title &&
+  read.none.cards === 0 &&
+  read.none.says &&
+  read.cards === 25 &&
+  read.folded;
 
 /** Whether `turnPages` read two pages, the second with the backlog's last two. */
 const turned = (read, backlog) =>
@@ -206,6 +249,12 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
     `issues: the pager turns to the second page of the issues and back (${JSON.stringify(paged)})`,
   );
 
+  const narrowed = await filterList(inPage);
+  check(
+    filtered(narrowed, SMOKE_ISSUES),
+    `issues: the filters narrow the issues listed, and folding them lists all again (${JSON.stringify(narrowed)})`,
+  );
+
   const facts = await readCard(until, FIRST.title);
   check(
     facts?.state === 'Open issue' &&
@@ -284,6 +333,11 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
   check(
     turned(pagedItems, FAKE_ADO_BACKLOG),
     `issues: the pager turns to the second page of the work items and back (${JSON.stringify(pagedItems)})`,
+  );
+  const narrowedItems = await filterList(inPage);
+  check(
+    filtered(narrowedItems, FAKE_ADO_WORK_ITEMS),
+    `issues: the filters narrow the work items listed, and folding them lists all again (${JSON.stringify(narrowedItems)})`,
   );
   const [ITEM] = FAKE_ADO_WORK_ITEMS;
   const itemFacts = await readCard(until, ITEM.title);

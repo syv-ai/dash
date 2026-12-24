@@ -266,6 +266,10 @@ const restPage = (n, all = [...SMOKE_ISSUES, ...SMOKE_BACKLOG]) => ({
   })),
 });
 
+/** What the issues can be filtered by, as REST lists the repository's labels and assignees. */
+const REPO_LABELS = [...SMOKE_ISSUES[0].labels, { name: 'good first issue', color: '7057ff' }];
+const REPO_ASSIGNEES = [{ login: 'smoke' }, { login: 'smoke-author' }];
+
 /** Every issue's linked PRs, as GraphQL answers Dash's query for them. */
 const linkedPrs = {
   data: {
@@ -289,8 +293,9 @@ const issueQueryCases = SMOKE_ISSUES.map(
  * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
  * checkout's HEAD, a GraphQL listing finds none, `gh repo view` names the
  * GitHub project's repository, `gh issue list` lists `SMOKE_ISSUES` and the
- * REST issue search those and `SMOKE_BACKLOG` in pages, whatever the search,
- * `gh issue view` and the GraphQL issue query read one of `SMOKE_ISSUES`, the
+ * REST issue search those and `SMOKE_BACKLOG` in pages, whatever the search
+ * but for two filters: the closed ones are none, those assigned to the login
+ * the first alone. The repository has its labels and assignees, `gh issue view` and the GraphQL issue query read one of `SMOKE_ISSUES`, the
  * linked-PR query answers for them, and the rest exits 0.
  */
 export const GH_STUB = `#!/bin/bash
@@ -329,9 +334,13 @@ ${issueQueryCases}
     case "$4" in
       search/issues)
         case "$*" in
+          *is:closed*) echo '{"total_count":0,"items":[]}' ;;
+          *assignee:@me*) echo ${shellQuote(JSON.stringify(restPage(1, SMOKE_ISSUES.slice(0, 1))))} ;;
           *' page=2'*) echo ${shellQuote(JSON.stringify(restPage(2)))} ;;
           *) echo ${shellQuote(JSON.stringify(restPage(1)))} ;;
         esac ;;
+      */labels) echo ${shellQuote(JSON.stringify(REPO_LABELS))} ;;
+      */assignees) echo ${shellQuote(JSON.stringify(REPO_ASSIGNEES))} ;;
     esac ;;
   'issue list')
     echo ${shellQuote(JSON.stringify(SMOKE_ISSUES))} ;;

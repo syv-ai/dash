@@ -232,13 +232,15 @@ describe('listedCount', () => {
   const { issues, workItems } = ISSUE_WORDS;
   const count = (total: number, capped = false) => ({ total, capped });
 
-  it("counts the open items in the forge's noun, or a search's matches", () => {
-    expect(listedCount(workItems, count(1), false)).toBe('1 open work item');
-    expect(listedCount(workItems, count(54), false)).toBe('54 open work items');
-    expect(listedCount(issues, count(1), true)).toBe('1 issue');
+  it("counts the items of the state listed in the forge's noun, or a search's matches", () => {
+    expect(listedCount(workItems, count(1), 'open')).toBe('1 open work item');
+    expect(listedCount(workItems, count(54), 'open')).toBe('54 open work items');
+    expect(listedCount(workItems, count(1), 'closed')).toBe('1 closed work item');
+    expect(listedCount(issues, count(66), 'all')).toBe('66 issues');
+    expect(listedCount(issues, count(1), null)).toBe('1 issue');
   });
 
   it("says there are more than the forge's pages reach", () => {
-    expect(listedCount(issues, count(1000, true), false)).toBe('1,000+ open issues');
+    expect(listedCount(issues, count(1000, true), 'open')).toBe('1,000+ open issues');
   });
 });

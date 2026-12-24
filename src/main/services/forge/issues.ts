@@ -1,6 +1,6 @@
 import type { AzureDevOpsWorkItem } from '@shared/ado';
 import type { GithubIssue } from '@shared/github';
-import type { IssueAsk, IssueDetail, IssuePage } from '@shared/issues';
+import type { IssueAsk, IssueDetail, IssueFilterOptions, IssuePage } from '@shared/issues';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import {
   providerName,
@@ -13,11 +13,15 @@ import { connectionNeededFor } from '@shared/forgeConnection';
 import { githubCliHost } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { getAdoWorkItem, searchAdoWorkItems, type AdoAccess } from './adoApi';
-import { getAdoWorkItemDetail, listAdoWorkItems } from './adoWorkItems';
+import { getAdoWorkItemDetail, listAdoWorkItems, readAdoIssueFilterOptions } from './adoWorkItems';
 import { forgeAccessFor, type ForgeProject } from './forgeAccess';
 import { adoAuthFailure, githubCliFailure } from './forgeErrors';
 import { getGithubCliStatus, getGithubIssue, searchGithubIssues } from './githubCli';
-import { getGithubIssueDetail, listGithubIssues } from './githubIssues';
+import {
+  getGithubIssueDetail,
+  listGithubIssues,
+  readGithubIssueFilterOptions,
+} from './githubIssues';
 
 /** A read on the project's forge, its failure as the PR listings word it: a
  *  login to fix or the forge's own refusal, coded, rather than an exception.
@@ -43,11 +47,19 @@ async function readIssues<T>(
   }
 }
 
-/** A page of the project's open issues or work items, or of those matching a query. */
+/** A page of the project's issues or work items, as asked. */
 export function listIssues(project: ForgeProject, ask: IssueAsk): Promise<IssuePage> {
   return readIssues(project, {
     github: (cwd) => listGithubIssues(cwd, ask),
     ado: (access) => listAdoWorkItems(access, ask),
+  });
+}
+
+/** What the project's issues or work items can be filtered by. */
+export function getIssueFilterOptions(project: ForgeProject): Promise<IssueFilterOptions> {
+  return readIssues(project, {
+    github: readGithubIssueFilterOptions,
+    ado: readAdoIssueFilterOptions,
   });
 }
 

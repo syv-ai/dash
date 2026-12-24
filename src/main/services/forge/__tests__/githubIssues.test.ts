@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as GithubCli from '../githubCli';
 import type { Gql, Rest } from '../githubCli';
-import { getGithubIssueDetail, listGithubIssues } from '../githubIssues';
+import { DEFAULT_ISSUE_FILTER, type IssueFilter } from '@shared/issues';
+import {
+  getGithubIssueDetail,
+  listGithubIssues,
+  readGithubIssueFilterOptions,
+} from '../githubIssues';
 
 const h = vi.hoisted(() => ({
   repoUrl: vi.fn(async (): Promise<string | null> => 'https://ghe.corp.example/o/r'),
@@ -40,7 +45,7 @@ const pr = (number: number, state: string, isDraft = false) => ({
 });
 
 /** The first page of the open issues. */
-const OPEN = { query: '', page: 1 };
+const OPEN = { query: '', filter: DEFAULT_ISSUE_FILTER, page: 1 };
 
 /** What the linked-PR query answers for issue #7; an Error where GitHub refuses it. */
 let linked: unknown[] | Error;
@@ -66,7 +71,7 @@ const listing = async (over: Record<string, unknown> = {}) => {
 describe('listGithubIssues', () => {
   const asked = async (query: string, page = 1) => {
     h.rest.mockResolvedValue({ total_count: 0, items: [] });
-    await listGithubIssues('/repo', { query, page });
+    await listGithubIssues('/repo', { ...OPEN, query, page });
     return h.rest.mock.calls.at(-1)!;
   };
 
@@ -87,9 +92,27 @@ describe('listGithubIssues', () => {
     },
   );
 
+  it.each<[Partial<IssueFilter>, string]>([
+    [{ state: 'closed' }, 'is:issue is:closed'],
+    [{ state: 'all' }, 'is:issue'],
+    [{ assignee: 'me' }, 'is:issue is:open assignee:@me'],
+    [{ assignee: 'none' }, 'is:issue is:open no:assignee'],
+    [{ assignee: { name: 'ana' }, author: 'me' }, 'is:issue is:open assignee:ana author:@me'],
+    [{ author: { name: 'bo' } }, 'is:issue is:open author:bo'],
+    [
+      { labels: ['good first issue', 'a "b"'] },
+      'is:issue is:open label:"good first issue" label:"a \\"b\\""',
+    ],
+  ])('asks for what the filter %j lets through', async (over, qualifiers) => {
+    h.rest.mockResolvedValue({ total_count: 0, items: [] });
+    const filter = { ...DEFAULT_ISSUE_FILTER, ...over };
+    await listGithubIssues('/repo', { ...OPEN, filter });
+    expect(h.rest.mock.calls[0]![3].q).toBe(`repo:o/r ${qualifiers} sort:created-desc`);
+  });
+
   it('gives the page asked for, and how many there are on all of them', async () => {
     h.rest.mockResolvedValue({ total_count: 54, items: [restIssue()] });
-    const page = await listGithubIssues('/repo', { query: '', page: 3 });
+    const page = await listGithubIssues('/repo', { ...OPEN, page: 3 });
     expect(h.rest.mock.calls[0]![3]).toMatchObject({ per_page: '25', page: '3' });
     expect(page).toMatchObject({ issues: [{ id: 7 }], total: 54, capped: false });
   });
@@ -184,6 +207,21 @@ describe('listGithubIssues', () => {
   it("still lists the issues when their PRs can't be read, saying so", async () => {
     linked = new Error("Field 'closedByPullRequestsReferences' doesn't exist on type 'Issue'");
     expect(await listing()).toMatchObject({ id: 7, pullRequests: null });
+  });
+});
+
+describe('readGithubIssueFilterOptions', () => {
+  it('reads every page of the labels, with their colours, and of the people', async () => {
+    const labels = Array.from({ length: 101 }, (_, i) => ({ name: `l${i}`, color: 'D73A4A' }));
+    h.rest.mockImplementation(async (_cwd, _method, path, fields) => {
+      if (path.endsWith('/assignees')) return [user('ana')];
+      const from = (Number(fields.page) - 1) * 100;
+      return labels.slice(from, from + 100);
+    });
+    const options = await readGithubIssueFilterOptions('/repo');
+    expect(options.labels).toHaveLength(101);
+    expect(options.labels[100]).toEqual({ name: 'l100', color: '#d73a4a' });
+    expect(options).toMatchObject({ people: ['ana'], kinds: [] });
   });
 });
 

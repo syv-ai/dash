@@ -4,11 +4,14 @@ import {
   type IssueAsk,
   type IssueComment,
   type IssueDetail,
+  type IssueFilter,
+  type IssueFilterOptions,
   type IssuePage,
   type IssuePerson,
   type IssuePhase,
   type IssuePr,
   type IssueSummary,
+  type PersonFilter,
 } from '@shared/issues';
 import type { PrState } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
@@ -36,18 +39,21 @@ const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!
 }`;
 
 /**
- * A page of the checkout's open issues, newest first, or the open ones matching `query`,
- * GitHub's best match first unless `query` sorts them itself. Read from
+ * A page of the checkout's issues `filter` lets through, newest first, or of
+ * those matching `query`, GitHub's best match first unless it sorts them itself. Read from
  * GitHub's search index, which can lag: an issue just opened may be missing for
  * a moment, one just closed still there. Accepted, as the index also gives how
  * many match and their further pages, which GitHub's plain issue list doesn't.
  */
-export async function listGithubIssues(cwd: string, { query, page }: IssueAsk): Promise<IssuePage> {
+export async function listGithubIssues(
+  cwd: string,
+  { query, filter, page }: IssueAsk,
+): Promise<IssuePage> {
   const repoUrl = await readGithubCheckoutRepoUrl(cwd);
   const repo = repoUrl && URL.parse(repoUrl)?.pathname.slice(1);
   if (!repo) throw new IpcError("GitHub didn't say which repository this folder is of", 'REMOTE');
   const found = (await ghRest(cwd, 'GET', 'search/issues', {
-    q: `repo:${repo} is:issue is:open ${query.trim() || 'sort:created-desc'}`,
+    q: `repo:${repo} ${githubIssueQuery(filter, query)}`,
     per_page: String(ISSUE_PAGE_SIZE),
     page: String(page),
   })) as { total_count: number; items?: RawRestIssue[] };
@@ -76,6 +82,55 @@ export async function listGithubIssues(cwd: string, { query, page }: IssueAsk): 
     total: Math.min(found.total_count, ISSUE_RESULT_CAP),
     capped: found.total_count > ISSUE_RESULT_CAP,
   };
+}
+
+/** The issues `filter` lets through and `text` matches, in GitHub's search
+ *  syntax: `text` goes as typed, so its own qualifiers count. */
+function githubIssueQuery({ state, assignee, author, labels }: IssueFilter, text: string): string {
+  return [
+    'is:issue',
+    state === 'all' ? '' : `is:${state}`,
+    personQualifier('assignee', assignee),
+    personQualifier('author', author),
+    ...labels.map((label) => `label:"${label.replace(/"/g, '\\"')}"`),
+    text.trim() || 'sort:created-desc',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function personQualifier(role: 'assignee' | 'author', person: PersonFilter): string {
+  if (person === 'anyone') return '';
+  if (person === 'none') return `no:${role}`;
+  return `${role}:${person === 'me' ? '@me' : person.name}`;
+}
+
+/** What the checkout's issues can be filtered by: its labels, and who can be assigned one. */
+export async function readGithubIssueFilterOptions(cwd: string): Promise<IssueFilterOptions> {
+  const [labels, people] = await Promise.all([
+    allPages<{ name: string; color: string }>(cwd, 'repos/{owner}/{repo}/labels'),
+    allPages<{ login: string }>(cwd, 'repos/{owner}/{repo}/assignees'),
+  ]);
+  return {
+    labels: labels.map(({ name, color }) => ({ name, color: forgeColor(color) })),
+    people: people.map(({ login }) => login),
+    kinds: [],
+  };
+}
+
+/** The most pages of a list `allPages` reads: past a thousand it isn't one to pick from. */
+const MAX_OPTION_PAGES = 10;
+
+/** A REST list, its pages of 100 one after the other. */
+async function allPages<T>(cwd: string, path: string): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= MAX_OPTION_PAGES; page++) {
+    const fields = { per_page: '100', page: String(page) };
+    const items = (await ghRest(cwd, 'GET', path, fields)) as T[];
+    all.push(...items);
+    if (items.length < 100) break;
+  }
+  return all;
 }
 
 /** An issue with its body and newest comments, oldest first, minimized ones left out. */

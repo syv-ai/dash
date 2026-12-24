@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IssueDetail } from '@shared/issues';
+import { DEFAULT_ISSUE_FILTER, type IssueDetail } from '@shared/issues';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { IssueRow } from '../issueRows';
 
@@ -162,7 +162,8 @@ describe('an issue card', () => {
   });
 
   it('is read again by a refresh while unfolded; folded, only as it opens again', async () => {
-    const refresh = () => act(async () => refreshIssues({ projectId: 'p1', query: '', page: 1 }));
+    const key = { projectId: 'p1', filter: DEFAULT_ISSUE_FILTER, query: '', page: 1 };
+    const refresh = () => act(async () => refreshIssues(key));
     await show();
     await press();
     await refresh();

@@ -1,6 +1,6 @@
-import { useMemo, useRef, type ReactNode } from 'react';
-import { CircleAlert, CircleDot, RefreshCw } from 'lucide-react';
-import { issuePageCount } from '@shared/issues';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { CircleAlert, CircleDot, ListFilter, RefreshCw } from 'lucide-react';
+import { issuePageCount, type IssueFilter } from '@shared/issues';
 import type { Task } from '@shared/types';
 import { useResource, useSearch } from '@renderer/platform';
 import { useListSearch } from '@renderer/state/keyboard';
@@ -12,6 +12,8 @@ import { Button, Card, EmptyState, Notice, Skeleton } from '@renderer/ui/primiti
 import { ConnectForgeAction, connectForgeWhy } from '@renderer/features/review/views';
 import { addIssueToPrompt, linkIssue, referenceIssue } from './issueActions';
 import { IssueCard } from './IssueCard';
+import { IssueFilterRow } from './IssueFilterRow';
+import { clearIssueFilter, isFiltering, issueFilterOf, useIssueFilters } from './issueFilters';
 import { IssuePager } from './IssuePager';
 import {
   ISSUE_WORDS,
@@ -40,9 +42,10 @@ const rowKey = (row: Pick<IssueRow, 'id'>) => String(row.id);
 /**
  * The task sidebar's Issues view, on GitHub and Azure DevOps alike: the items
  * linked to the task, from the task itself so they show without the forge,
- * then the project's open ones, or with a search the forge's matches, a page
- * at a time. The linked group leads the open items' first page alone: on every
- * page it would repeat, and a search's matches are the forge's. A list like any
+ * then the project's that its filter lets through (the open ones, by default),
+ * or with a search the forge's matches among them, a page at a time. The linked
+ * group leads the first page alone, whatever the filter: on every page it would
+ * repeat, and a search's matches are the forge's. A list like any
  * other: Space, Enter and a press show an item's text in its card.
  */
 export function IssuesView({
@@ -61,9 +64,15 @@ export function IssuesView({
   const { many } = words;
   const { projectId } = task;
   const typed = query.trim();
+  const filter = useIssueFilters((s) => issueFilterOf(s, projectId));
+  const filtering = isFiltering(filter);
+  // Unfolded while a filter is set, and still once its last one is unpicked
+  // there: the row mustn't fold under the pointer.
+  const [filtersShown, setFiltersShown] = useState(filtering);
+  if (filtering && !filtersShown) setFiltersShown(true);
   const turnedTo = useIssueRows((s) => s.turned[task.id]);
   const pageKey = (q: string) => {
-    const listing = { projectId, query: q };
+    const listing = { projectId, filter, query: q };
     return { ...listing, page: turnedPage(turnedTo, listing)?.page ?? 1 };
   };
   const found = useSearch(issueList, query, pageKey);
@@ -121,23 +130,37 @@ export function IssuesView({
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col">
       <TopRow
-        start={!searching && listed && listedCount(words, listed, false)}
+        start={!searching && listed && listedCount(words, listed, filter.state)}
         tools={
           <>
             <IconButton size="sm" title={`Refresh ${many}`} onClick={refresh}>
               <RefreshCw size={14} strokeWidth={1.8} />
             </IconButton>
+            {/* Folding the row clears it, as folding a search does: a filter out of
+                sight would leave items out unsaid. */}
+            <IconButton
+              size="sm"
+              title={`Filter ${many}`}
+              pressed={filtersShown}
+              onClick={() => {
+                clearIssueFilter(projectId);
+                setFiltersShown(!filtersShown);
+              }}
+            >
+              <ListFilter size={14} strokeWidth={1.8} />
+            </IconButton>
             <SearchToggle title={`Search ${many}`} {...keys.toggle} />
           </>
         }
       />
+      <IssueFilterRow projectId={projectId} kind={kind} filter={filter} open={filtersShown} />
       <SearchField
         {...keys.field}
         value={query}
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? listedCount(words, listed, true) : undefined}
+        count={searching && listed ? listedCount(words, listed, null) : undefined}
       />
       <div ref={listRef} className="contents">
         <div
@@ -146,12 +169,15 @@ export function IssuesView({
           className="scrollbar-thin-hover flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 pt-2 pb-2"
         >
           {headed && <Group title="Linked to this task">{groups.linked.map(card)}</Group>}
-          <Group title={headed ? (searching ? 'Matches' : `Open ${many}`) : undefined}>
+          <Group
+            title={headed ? (searching ? 'Matches' : GROUP_TITLES[filter.state](many)) : undefined}
+          >
             <Listed
               listing={listing}
               projectId={projectId}
               words={words}
-              searching={searching}
+              none={noneListed(words, { filter, searching, linkedOnly: !!listed?.total })}
+              onClearFilters={filtering ? () => clearIssueFilter(projectId) : undefined}
               onRetry={refresh}
             >
               {groups.listed.map(card)}
@@ -164,6 +190,28 @@ export function IssuesView({
       )}
     </div>
   );
+}
+
+/** The heading over the listed items where the linked ones go first. */
+const GROUP_TITLES: Record<IssueFilter['state'], (many: string) => string> = {
+  open: (many) => `Open ${many}`,
+  closed: (many) => `Closed ${many}`,
+  all: (many) => `All ${many}`,
+};
+
+/** What the list says where it has no items. `linkedOnly`: there are some, all in the linked group. */
+function noneListed(
+  { many }: IssueWords,
+  {
+    filter,
+    searching,
+    linkedOnly,
+  }: { filter: IssueFilter; searching: boolean; linkedOnly: boolean },
+): string {
+  if (linkedOnly) return `No other ${many}`;
+  if (isFiltering(filter))
+    return `No ${many} match ${searching ? 'the search and ' : ''}the filters`;
+  return searching ? `No open ${many} match` : `No open ${many}`;
 }
 
 /** A group of the list, under its heading where it has one. */
@@ -184,14 +232,18 @@ function Listed({
   listing,
   projectId,
   words,
-  searching,
+  none,
+  onClearFilters,
   onRetry,
   children,
 }: {
   listing: IssueListing;
   projectId: string;
   words: IssueWords;
-  searching: boolean;
+  /** What it says where there are none. */
+  none: string;
+  /** Given while a filter may be why there are none. */
+  onClearFilters?: () => void;
   onRetry: () => void;
   children: ReactNode[];
 }) {
@@ -239,7 +291,15 @@ function Listed({
         children
       ) : (
         <p className="type-caption px-3 py-2">
-          {searching ? `No ${many} match` : `No open ${many}`}
+          {none}
+          {onClearFilters && (
+            <>
+              {'. '}
+              <Button variant="link" onClick={onClearFilters}>
+                Clear filters
+              </Button>
+            </>
+          )}
         </p>
       )}
     </>

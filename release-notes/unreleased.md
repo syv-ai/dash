@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Issues:** Cards show label and state colours, linked PRs, who opened them and when, and unfold smoothly.
 - **Issues:** The list pages through all open issues or work items, no longer only the newest 20.
+- **Issues:** Filter the list by state, assignee, author, label or type; each project keeps its filters.

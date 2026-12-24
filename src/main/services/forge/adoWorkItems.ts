@@ -5,6 +5,7 @@ import {
   type IssueAsk,
   type IssueComment,
   type IssueDetail,
+  type IssueFilterOptions,
   type IssuePage,
   type IssuePhase,
   type IssuePr,
@@ -23,24 +24,32 @@ import {
   searchAdoWorkItemIds,
   workItemText,
   type AdoAccess,
-  type EndedStates,
   type RawWorkItem,
 } from './adoApi';
+import { adoFilterConditions, type EndedStates } from './adoIssueFilter';
 import { forgeColor } from './forgeColor';
 import { adoTextAsMarkdown } from './htmlToMarkdown';
 
 /** How many of a work item's comments a detail carries: the newest. */
 const COMMENTS_SHOWN = 50;
 
-/** A page of the project's open work items, or of those matching a query, newest first.
+/** The longest a listing's conditions get: Azure DevOps refuses a query over
+ *  32,000 characters, the rest of ours included. */
+const MAX_CONDITION_CHARS = 30_000;
+
+/** A page of the project's work items a filter and a query let through, newest first.
  *  Azure DevOps answers a query with the ids alone, all at once: the page is a cut of them. */
 export async function listAdoWorkItems(
   config: AdoAccess,
-  { query, page }: IssueAsk,
+  { query, filter, page }: IssueAsk,
 ): Promise<IssuePage> {
   const states = await projectStates(config);
   const found = await searchAdoWorkItemIds(config, query, {
-    ended: states?.ended,
+    conditions: adoFilterConditions(
+      filter,
+      states?.ended ?? [],
+      MAX_CONDITION_CHARS - query.length,
+    ),
     newestBy: 'System.CreatedDate',
     // One past the cap, which says whether there are more.
     top: ISSUE_RESULT_CAP + 1,
@@ -52,6 +61,28 @@ export async function listAdoWorkItems(
     issues: items.map((raw) => workItemSummary(raw, config, states)),
     total: reached.length,
     capped: found.length > reached.length,
+  };
+}
+
+/** What the project's work items can be filtered by: its tags and its types.
+ *  Azure DevOps has no list of the people in a project's work items. */
+export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<IssueFilterOptions> {
+  const [tags, states] = await Promise.all([
+    adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/tags`) as Promise<{
+      value: { name: string }[];
+    }>,
+    projectStates(config),
+  ]);
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  return {
+    labels: tags.value
+      .map(({ name }) => name)
+      // WIQL reads one that starts with @ as a macro, so no query can ask for it.
+      .filter((name) => !name.startsWith('@'))
+      .sort(byName)
+      .map((name) => ({ name, color: null })),
+    people: [],
+    kinds: [...(states?.byType.keys() ?? [])].sort(byName),
   };
 }
 
