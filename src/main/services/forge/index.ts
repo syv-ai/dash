@@ -50,6 +50,7 @@ export {
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  readGithubCheckoutRepoUrl,
   failedGqlAnswer,
   ghGql,
   ghRest,
@@ -57,5 +58,6 @@ export {
   listGithubPullRequests,
   postGithubBranchComment,
 } from './githubCli';
-export type { GhCliStatus, Gql, Rest } from './githubCli';
+export type { GhCliStatus } from './forgeErrors';
+export type { Gql, Rest } from './githubCli';
 export { githubChecks, relevantPrs } from './prRelevance';

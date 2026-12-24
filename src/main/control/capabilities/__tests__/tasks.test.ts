@@ -1099,7 +1099,7 @@ describe('linking issues and work items', () => {
       deps.ghRepoUrl.mockResolvedValue('https://ghe.corp.example/acme/app');
       const issue = 'https://ghe.corp.example/Acme/App/issues/7';
       await registry.call(orch, 'tasks.link', { taskId: 'sibling', issue });
-      expect(deps.ghRepoUrl).toHaveBeenCalledWith('/repos/pA');
+      expect(deps.ghRepoUrl).toHaveBeenCalledWith('/repos/pA', gitRemote);
       expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
     },
   );
@@ -1153,7 +1153,7 @@ describe('linking issues and work items', () => {
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
   });
 
-  it("400s an issue URL when gh can't tell a non-github.com project's repository", async () => {
+  it('400s an issue URL when gh names no repository for a non-github.com project', async () => {
     projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
     await expect(
       registry.call(orch, 'tasks.link', {
@@ -1162,10 +1162,21 @@ describe('linking issues and work items', () => {
       }),
     ).rejects.toMatchObject({
       status: 400,
-      message:
-        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+      message: 'gh names no GitHub repository for pA',
     });
     expect(deps.getGithubIssue).not.toHaveBeenCalled();
+  });
+
+  it("says why gh couldn't tell the repository, unless origin names it", async () => {
+    const why = 'error connecting to ghe.corp.example';
+    deps.ghRepoUrl.mockRejectedValue(new IpcError(why, 'REMOTE'));
+    projects[0]!.gitRemote = 'git@ghe.corp.example:acme/app.git';
+    const link = (issue: string) => registry.call(orch, 'tasks.link', { taskId: 'sibling', issue });
+    await expect(link('https://ghe.corp.example/acme/app/issues/7')).rejects.toThrow(why);
+    expect(deps.getGithubIssue).not.toHaveBeenCalled();
+    projects[0]!.gitRemote = 'https://github.com/acme/app.git';
+    await link('https://github.com/acme/app/issues/7');
+    expect(deps.getGithubIssue).toHaveBeenCalledWith('/repos/pA', 7);
   });
 
   it('404s an issue gh cannot find, with its reason', async () => {
@@ -1241,14 +1252,13 @@ describe('linking PRs', () => {
     const pr = (host: string) => ({ taskId: 'sibling', pr: `https://${host}/acme/app/pull/5` });
     await expect(registry.call(orch, 'tasks.link', pr('evil.example'))).rejects.toMatchObject({
       status: 400,
-      message:
-        "Dash couldn't tell pA's GitHub repository: check gh is signed in for its host (gh auth status)",
+      message: 'gh names no GitHub repository for pA',
     });
     deps.ghRepoUrl.mockResolvedValue('https://github.com/acme/app');
     expect(await status(registry.call(orch, 'tasks.link', pr('evil.example')))).toBe(400);
     expect(deps.linkPr).not.toHaveBeenCalled();
     await registry.call(orch, 'tasks.link', pr('github.com'));
-    expect(deps.ghRepoUrl).toHaveBeenCalledWith('/tmp/sibling');
+    expect(deps.ghRepoUrl).toHaveBeenCalledWith('/tmp/sibling', 'git@github-work:acme/app.git');
     expect(deps.getPr).toHaveBeenCalledWith('pA', 5);
   });
 

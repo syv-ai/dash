@@ -455,6 +455,29 @@ describe("gh api calls go to the checkout's host", () => {
     expect(apiHosts()).toEqual(Array(5).fill(['--hostname', host]));
   });
 
+  it("fails as the repository's lookup did, asking no other host", async () => {
+    const failing = (failure: object) => {
+      fake.answer = (_, args) =>
+        args[0] === 'repo' ? Object.assign(new Error('Command failed: gh repo view'), failure) : '';
+    };
+    const calls = [
+      () => ghGql('/api-failed', 'query { viewer { login } }', {}),
+      () => ghRest('/api-failed', 'POST', 'repos/{owner}/{repo}/pulls/1/comments', { body: 'x' }),
+      () => getGithubCommitAuthorUrl('/api-failed', 'abc'),
+    ];
+    failing({ code: 1, stderr: 'error connecting to ghe.corp.example\ncheck your connection\n' });
+    for (const call of calls)
+      await expect(call()).rejects.toThrow(/^error connecting to ghe\.corp\.example$/);
+    // Nothing was posted, so not the `killed` of a post that may have landed.
+    failing({ code: null, killed: true, stderr: '' });
+    for (const call of calls) {
+      const err = await call().catch((e: unknown) => e);
+      expect(err).toMatchObject({ message: expect.stringMatching(/respond in time/) });
+      expect(err).not.toHaveProperty('killed');
+    }
+    expect(apiHosts()).toEqual([]);
+  });
+
   it("leaves the host to gh's default where gh names no repository", async () => {
     answering({ 'gh api graphql': JSON.stringify({ data: {} }) });
     await ghGql('/api-unknown', 'query { viewer { login } }', {});

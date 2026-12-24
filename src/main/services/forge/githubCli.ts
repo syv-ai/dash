@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
 import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
+import { ghRefusal, type GhCliStatus } from './forgeErrors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -30,9 +31,6 @@ const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
 
 /** Room for what gh prints of a page of issues or a PR, past execFile's 1 MiB default. */
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
-
-/** Whether `gh` can act for the person (see `getGithubCliStatus`). */
-export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
 
 /** How long a login check answers for its host: the PR poll's period, so a
  *  poll, a fork branch's two lookups and a sweep cost one check between them.
@@ -168,10 +166,14 @@ export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
  * repository gh resolves there. `gh api` goes to gh's default host whatever
  * the checkout (only `gh pr`, `gh issue` and `gh repo` take the host from
  * it), so an Enterprise repository's calls would reach github.com. Where gh
- * names no repository, its default host.
+ * names no repository, its default host. Where the lookup itself fails the
+ * call isn't made, as another host's answer would hide why; a timeout there
+ * comes without `killed`, which says of a post that it may have landed.
  */
 async function ghApiArgs(cwd: string, args: string[]): Promise<string[]> {
-  const repoUrl = await getGithubCheckoutRepoUrl(cwd);
+  const repoUrl = await readGithubCheckoutRepoUrl(cwd).catch((err: unknown) => {
+    throw ghRefusal(err);
+  });
   const host = repoUrl ? URL.parse(repoUrl)?.hostname : undefined;
   return ['api', ...args, ...(host ? ['--hostname', host] : [])];
 }
