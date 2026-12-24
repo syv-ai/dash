@@ -609,6 +609,33 @@ describe('scratch files when a restart is cut short', () => {
     expect(read(scratch('handoff.md'))).toBe('read me');
   });
 
+  it.each([
+    ['the app', () => dash.sessions.restart(taskId)],
+    ['dashctl, or an agent restarting itself', () => restart({ fresh: false })],
+  ])(
+    'are why a restart asked for by %s is refused, which the person is told once',
+    async (_, ask) => {
+      fs.writeFileSync(path.join(m.userData, 'scratchpads'), '');
+      const { broadcast } = await import('@main/utils/broadcast');
+      vi.mocked(broadcast).mockClear();
+      const err: Error = await ask().then(
+        () => new Error('it went on'),
+        (e) => e,
+      );
+      const toasts = vi.mocked(broadcast).mock.calls.filter(([channel]) => channel === 'app:toast');
+      expect(toasts).toEqual([
+        [
+          'app:toast',
+          expect.objectContaining({
+            kind: 'error',
+            title: expect.stringContaining(dash.db.getTask(taskId)!.name),
+            description: err.message,
+          }),
+        ],
+      ]);
+    },
+  );
+
   it('go with the task when it is deleted, read-only folders too', async () => {
     writeReadOnly('mod');
     before['--bg'] = () => Promise.reject(new Error('no'));

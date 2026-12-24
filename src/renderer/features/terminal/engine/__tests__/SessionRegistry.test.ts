@@ -323,13 +323,13 @@ describe('SessionRegistry: restarts', () => {
     expect(api['pty:restartSession']).toHaveBeenCalledWith('t1');
   });
 
-  it("restartAgent without a session rejects with main's reason when it refuses", async () => {
+  it('restartAgent without a session leaves a refusal to main, which tells of it', async () => {
     api['pty:restartSession'].mockResolvedValueOnce({
       success: false,
       error: 'no room',
       code: 'UNAVAILABLE',
     });
-    await expect(registry.restartAgent('t1')).rejects.toThrow('no room');
+    await expect(registry.restartAgent('t1')).resolves.toBeUndefined();
   });
 });
 

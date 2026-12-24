@@ -753,6 +753,33 @@ describe('TerminalSessionManager: reconnect', () => {
     expect(s.isDetached).toBe(false);
   });
 
+  it.each([
+    ['at once', 0],
+    ['after the card is up', REATTACH_TIMEOUT_MS],
+  ])('a reconnect main refuses %s says why, and Re-attach starts it again', async (_, wait) => {
+    const s = agent();
+    await s.attach({} as HTMLElement);
+    const detached = vi.fn();
+    s.onDetached(detached);
+    let refuse!: () => void;
+    api['pty:startDirect'].mockImplementationOnce(
+      () =>
+        new Promise(
+          (resolve) =>
+            (refuse = () => resolve({ success: false, error: 'no room', code: 'UNAVAILABLE' })),
+        ) as never,
+    );
+    api.emitExit('t1', { exitCode: 0, reattach: true });
+    await vi.advanceTimersByTimeAsync(wait);
+    if (wait) expect(detached).toHaveBeenLastCalledWith({ exitCode: 0 });
+    refuse();
+    await flush();
+    expect(detached).toHaveBeenLastCalledWith({ exitCode: 0, failure: 'no room' });
+    await s.reattach();
+    expect(s.isLive).toBe(true);
+    expect(s.isDetached).toBe(false);
+  });
+
   it('a restart that overtakes a reconnect and outlasts its timeout keeps the session: no Detached card', async () => {
     const s = agent();
     const pane = {} as HTMLElement;

@@ -24,7 +24,8 @@ import {
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
-import { IpcError } from '@main/utils/errors';
+import { errorResponse, IpcError } from '@main/utils/errors';
+import { toastRenderer } from '@main/utils/toast';
 import { telemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { createBannerFilter } from './bannerFilter';
@@ -1242,7 +1243,36 @@ export class TaskSessionService {
    * conversation). A start in flight is waited for, then its job restarted.
    */
   restart(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
-    return this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts));
+    return this.tellRefusal(
+      taskId,
+      this.ops.run(taskId, 'restart', () => this.restartNow(taskId, opts)),
+    );
+  }
+
+  /**
+   * `restart`, its failure told to the person: here, as the app, dashctl and an
+   * agent restarting itself all pass here, and the last has nobody to answer.
+   */
+  private async tellRefusal<T>(taskId: string, restart: Promise<T>): Promise<T> {
+    try {
+      return await restart;
+    } catch (err) {
+      // An untrusted folder is asked about as the task opens; a cancelled start's task was closed.
+      const answered =
+        err instanceof UntrustedWorkspaceError ||
+        (err instanceof IpcError && err.code === 'CANCELLED');
+      const task = databaseService.getTask(taskId);
+      if (task && !answered) {
+        toastRenderer({
+          kind: 'error',
+          title: `${task.name} didn't restart`,
+          description: errorResponse(err).error,
+          key: `restart-refused:${taskId}`,
+          lasting: true,
+        });
+      }
+      throw err;
+    }
   }
 
   private async restartNow(
@@ -1302,14 +1332,17 @@ export class TaskSessionService {
     opts: { fresh?: boolean; prompt?: string } = {},
   ): Promise<{ jobId: string } | { needsTrust: string }> {
     try {
-      const { jobId } = await this.ops.queueStart(
+      const { jobId } = await this.tellRefusal(
         taskId,
-        async (signal) => {
-          await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
-          if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
-          return this.startNow(taskId, {}, signal);
-        },
-        { deadlineMs: RESTART_START_DEADLINE_MS },
+        this.ops.queueStart(
+          taskId,
+          async (signal) => {
+            await this.restartNow(taskId, { reattach: true, fresh: opts.fresh, signal });
+            if (opts.prompt) this.setInitialPrompt(taskId, opts.prompt);
+            return this.startNow(taskId, {}, signal);
+          },
+          { deadlineMs: RESTART_START_DEADLINE_MS },
+        ),
       );
       return { jobId };
     } catch (err) {

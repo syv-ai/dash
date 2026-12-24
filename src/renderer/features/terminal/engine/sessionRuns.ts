@@ -4,7 +4,7 @@
  * session's xterm side). They hold every await, so the races between them are
  * here, and run in Node with fakes for the port and the host.
  */
-import { unwrap, type ChannelPort } from '@renderer/platform';
+import type { ChannelPort } from '@renderer/platform';
 import type { TerminalSnapshot } from '@shared/pty';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
@@ -15,12 +15,13 @@ import { ptyTaskId } from '@shared/ptyIds';
 /**
  * Why an agent pane shows no session. Its attach client exited (`exitCode`;
  * `reconnecting`: Dash cycled the session and the pane is re-attaching on its
- * own, no Re-attach needed), or main cancelled its start (`reason:
- * 'cancelled'`: a kill superseded it, so nothing ran to exit).
+ * own, no Re-attach needed; `failure`: why that re-attach got no session), or
+ * main cancelled its start (`reason: 'cancelled'`: a kill superseded it, so
+ * nothing ran to exit).
  */
 export type DetachedInfo =
-  | { exitCode: number; reconnecting?: boolean; reason?: never }
-  | { reason: 'cancelled'; exitCode?: never; reconnecting?: never };
+  | { exitCode: number; reconnecting?: boolean; failure?: string; reason?: never }
+  | { reason: 'cancelled'; exitCode?: never; reconnecting?: never; failure?: never };
 
 /** The calls to main a session and its runs make about its PTY (`session:attach`: a foreign session's). */
 export type PtyPort = ChannelPort<
@@ -301,7 +302,8 @@ async function restartPty(
     life.setStarted(token, true);
     host.connectPtyListeners();
   } else {
-    const ended = await port.invoke(host.foreign ? 'pty:kill' : 'pty:restartSession', host.id);
+    // Refused, main has told the person why, and the start below shows the session it had again.
+    await port.invoke(host.foreign ? 'pty:kill' : 'pty:restartSession', host.id);
     if (!token.current) return;
     life.setStarted(token, false);
     host.resetTerminal();
@@ -313,8 +315,6 @@ async function restartPty(
     if (!token.current) return void port.invoke('pty:kill', host.id);
     if (result.cancelled) cancelledStart(life, host);
     else life.setStarted(token, true);
-    // Refused: the pane is back on the session it had, and the caller says why.
-    unwrap(ended);
   }
 }
 
