@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project, Task } from '@shared/types';
+import { useGit } from '@renderer/features/git';
 import { CommitGraphHost } from '@renderer/features/git/views';
 import { useProjects } from '@renderer/state/projects';
 import { showCommitGraph } from '../actions';
@@ -31,7 +32,7 @@ const selection = () => {
 
 beforeEach(() => {
   useProjects.setState({
-    projects: [project('p'), project('q')],
+    projects: [project('p'), project('q'), { ...project('plain'), isGitRepo: false }],
     tasksByProject: { p: [task('a', 'p')], q: [task('b', 'q')] },
     activeProjectId: 'p',
     activeTaskId: 'a',
@@ -57,4 +58,11 @@ describe("another project's commit graph", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(selection()).toBe('q/b');
   });
+});
+
+it("a plain folder's commit graph does not open, so nothing is left for the next key to close", () => {
+  fireEvent.click(screen.getByText('Close'));
+  act(() => showCommitGraph('plain'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(useGit.getState().shownCommitGraph).toBeNull();
 });

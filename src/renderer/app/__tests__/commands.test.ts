@@ -178,6 +178,15 @@ describe('commands: what each does', () => {
     expect(m.stageAll).not.toHaveBeenCalled();
   });
 
+  it('the commit graph key opens nothing in a plain folder, and still puts away one that is open', () => {
+    useProjects.setState({ projects: [{ ...project('p1'), isGitRepo: false }, project('p2')] });
+    expect(run('git.commitGraph')).toBe(false);
+    expect(useGit.getState().shownCommitGraph).toBeNull();
+    useGit.getState().openCommitGraph('p2');
+    expect(run('git.commitGraph')).toBe(true);
+    expect(useGit.getState().shownCommitGraph).toBeNull();
+  });
+
   it('a key runs its command and is taken; an unbound key is left alone', () => {
     const e = press({ metaKey: true, shiftKey: true, key: 'G', code: 'KeyG' });
     expect(useGit.getState().shownCommitGraph?.projectId).toBe('p1');

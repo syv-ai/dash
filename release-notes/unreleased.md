@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Commit graph:** Opening another project's commit graph and closing it keeps the task you had open.
+- **Commit graph:** A project that is a plain folder no longer offers one, and its key does nothing there.

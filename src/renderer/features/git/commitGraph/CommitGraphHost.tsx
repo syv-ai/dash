@@ -5,11 +5,11 @@ import { CommitGraphModal } from './CommitGraphModal';
 import { useGit } from '../gitStore';
 import { selectLiveTasks, selectProjectById, useProjects } from '@renderer/state/projects';
 
-/** The commit graph on show. A plain folder has no commits to graph. */
+/** The commit graph on show. */
 export function CommitGraphHost() {
   const shown = useGit((s) => s.shownCommitGraph);
   const project = useProjects((s) => (shown ? selectProjectById(s, shown.projectId) : undefined));
-  if (!shown || !project?.isGitRepo) return null;
+  if (!shown || !project) return null;
   return <CommitGraph project={project} focusHash={shown.focusHash} />;
 }
 

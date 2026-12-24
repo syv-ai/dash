@@ -40,7 +40,8 @@ export interface GitState {
 }
 
 export interface GitActions {
-  /** Show a project's commit graph over the app; the selection stays as it is, so closing it loses nothing. */
+  /** Show a project's commit graph over the app; the selection stays as it is, so closing it loses nothing.
+   *  A plain folder has no commits to graph: nothing opens. */
   openCommitGraph: (projectId: string, focusHash?: string) => void;
   closeCommitGraph: () => void;
   /** Read the branch checked out in a task's folder into `branchByTask`; a failed read keeps the last. */
@@ -222,8 +223,10 @@ export const useGit = create<GitStore>((set, get) => ({
   branchByTask: {},
   shownCommitGraph: null,
 
-  openCommitGraph: (projectId, focusHash) =>
-    set({ shownCommitGraph: { projectId, focusHash: focusHash ?? null } }),
+  openCommitGraph: (projectId, focusHash) => {
+    if (!selectProjectHasGit(useProjects.getState(), projectId)) return;
+    set({ shownCommitGraph: { projectId, focusHash: focusHash ?? null } });
+  },
   closeCommitGraph: () => set({ shownCommitGraph: null }),
 
   readBranch: async (taskId, cwd) => {
