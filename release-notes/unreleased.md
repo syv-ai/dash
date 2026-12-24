@@ -15,3 +15,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 
 - **Tasks:** On Windows, deleting a task also deletes its branch and git's worktree entry.
 - **Tasks:** On Windows, a task's folder counts as trusted once you have trusted its project in Claude Code.
+- **Sessions:** A restart keeps a scratchpad with Electron in it, and deleting its task clears those files. Nothing to do.

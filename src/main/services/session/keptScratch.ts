@@ -1,11 +1,14 @@
 import * as crypto from 'crypto';
-import * as fs from 'fs';
+// Not Electron's `fs`: that takes an `.asar` file (any checkout with Electron installed has one)
+// for a folder, and can't copy it.
+import * as fs from 'original-fs';
 import * as os from 'os';
 import * as path from 'path';
 import { getSystemErrorMap } from 'util';
 import { app } from 'electron';
 import { claudeConfigDir, jobScratchDir } from '@main/services/claude';
 import { IpcError } from '@main/utils/errors';
+import { removeTree } from '@main/utils/removeTree';
 import { tildePath } from '@shared/paths';
 
 /**
@@ -112,21 +115,20 @@ async function makeTreeWritable(dir: string): Promise<void> {
 }
 
 /** Delete `target`, a tree with read-only folders in it too (Go's module cache makes them). */
-async function removeTree(target: string): Promise<void> {
-  const remove = () => fs.promises.rm(target, { recursive: true, force: true });
+async function removeLockedTree(target: string): Promise<void> {
   try {
-    await remove();
+    await removeTree(target);
   } catch (err) {
     if (!isRefused(err) || !(await statOf(target))?.isDirectory()) throw err;
     await makeTreeWritable(target);
-    await remove();
+    await removeTree(target);
   }
 }
 
 /** Delete the partials in `dir`; best effort, they hold nobody up. */
 async function dropPartials(dir: string): Promise<void> {
   for (const { name } of await entriesOf(dir)) {
-    if (PARTIAL_NAME.test(name)) await removeTree(path.join(dir, name)).catch(() => {});
+    if (PARTIAL_NAME.test(name)) await removeLockedTree(path.join(dir, name)).catch(() => {});
   }
 }
 
@@ -177,7 +179,7 @@ async function move(from: string, file: string): Promise<void> {
     });
     await renameTo(partial, file);
   } catch (err) {
-    await removeTree(partial).catch(() => {});
+    await removeLockedTree(partial).catch(() => {});
     throw err;
   }
   // Renamed first: a source that can't be deleted (another user's folder, which
@@ -187,7 +189,7 @@ async function move(from: string, file: string): Promise<void> {
     () => done,
     () => from,
   );
-  await removeTree(left).catch(() => {});
+  await removeLockedTree(left).catch(() => {});
 }
 
 /** Whether entries can be moved in and out of `dir`, made writable for it: not in another user's. */
@@ -313,7 +315,7 @@ export function giveScratchBack(taskId: string, jobId: string): Promise<void> {
 /** Drop what is set aside for a deleted task. */
 export function removeKeptScratch(taskId: string): void {
   // Not awaited: a scratch folder can hold whole checkouts.
-  void inTurn(taskId, () => removeTree(keptDir(taskId))).catch((err) =>
+  void inTurn(taskId, () => removeLockedTree(keptDir(taskId))).catch((err) =>
     console.warn(`[keptScratch] removing ${taskId}'s failed:`, err),
   );
 }
