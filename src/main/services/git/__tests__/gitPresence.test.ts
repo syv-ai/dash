@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -9,7 +10,7 @@ let root: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-presence-'));
 });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => removeDir(root));
 
 const dir = (...parts: string[]) => {
   const d = path.join(root, ...parts);
@@ -73,7 +74,7 @@ describe('mainCheckout', () => {
       expect(mainCheckout(path.join(repo, 'sub'))).toBe(repo);
       expect(mainCheckout(tmp)).toBeNull();
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      removeDir(tmp);
     }
   });
 });

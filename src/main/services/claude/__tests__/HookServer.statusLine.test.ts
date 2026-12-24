@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
-import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFile } from 'child_process';
 
 // Real HTTP path through HookServer: the request a session's statusLine makes.
@@ -80,13 +79,10 @@ describe('HookServer statusLine routing', () => {
     expect(update.mock.calls.map((c) => c[0])).toEqual(['plain-a', 'plain-b', 'plain-c']);
   });
 
-  it.skipIf(windowsLacks('sh, but for Git Bash'))(
-    "posts the task's real statusLine command as that task, from any folder and any inherited env",
-    async () => {
-      await runStatusLine('wt', { DASH_TASK_ID: 'root', CLAUDE_PROJECT_DIR: '/p' }, report('/p'));
-      expect(update.mock.calls.map((c) => c[0])).toEqual(['wt']);
-    },
-  );
+  it("posts the task's real statusLine command as that task, from any folder and any inherited env", async () => {
+    await runStatusLine('wt', { DASH_TASK_ID: 'root', CLAUDE_PROJECT_DIR: '/p' }, report('/p'));
+    expect(update.mock.calls.map((c) => c[0])).toEqual(['wt']);
+  });
 
   it('answers 404 for a task that has no session, and records nothing', async () => {
     live = (id) => id === 'root';

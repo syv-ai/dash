@@ -71,12 +71,6 @@ describe.skipIf(windowsLacks('shell scripts it can start by path'))('openInEdito
     vi.stubEnv('VISUAL', 'exit 3;');
     await expect(openInEditor(file)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
-
-  it('refuses a file that is not there', async () => {
-    await expect(openInEditor(path.join(tmp, 'gone.ts'))).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
 });
 
 describe.skipIf(windowsLacks('shell scripts it can start by path'))('openInIde', () => {
@@ -85,8 +79,16 @@ describe.skipIf(windowsLacks('shell scripts it can start by path'))('openInIde',
     await openInIde(tmp, 'custom', { path: ide, args: ['--open', '{path}'] });
     expect(await recorded()).toEqual(['--open', tmp]);
   });
+});
 
-  it('refuses a missing folder, a missing custom IDE and an unset one', async () => {
+describe('what is not there', () => {
+  it('openInEditor refuses a file that is not there', async () => {
+    await expect(openInEditor(path.join(tmp, 'gone.ts'))).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('openInIde refuses a missing folder, a missing custom IDE and an unset one', async () => {
     const custom = { path: path.join(tmp, 'nope'), args: [] };
     await expect(openInIde(path.join(tmp, 'gone'))).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(openInIde(tmp, 'custom', custom)).rejects.toMatchObject({ code: 'NOT_FOUND' });

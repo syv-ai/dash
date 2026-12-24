@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import forkPr from './fixtures/ado-fork-pr.json';
@@ -148,7 +149,7 @@ describe('fetchAdoForkHead', () => {
     git(work, 'push', '-q', 'origin', 'HEAD:refs/pull/7/merge');
     git(dir, 'clone', '-q', origin, checkout);
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => removeDir(dir));
 
   const at = (branch: string) => git(checkout, 'rev-parse', `refs/heads/${branch}`);
   const upstream = (branch: string) =>

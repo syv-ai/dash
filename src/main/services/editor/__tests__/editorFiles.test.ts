@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -30,7 +31,7 @@ describe('the editor files', () => {
     git('add', 'a.txt');
     git('commit', '-qm', 'one');
   });
-  afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+  afterEach(() => removeDir(repo));
 
   it('reads the working copy against HEAD or the index', async () => {
     fs.writeFileSync(file('a.txt'), 'staged\n');
@@ -57,7 +58,7 @@ describe('the editor files', () => {
         language: 'markdown',
       });
     } finally {
-      fs.rmSync(plain, { recursive: true, force: true });
+      removeDir(plain);
     }
   });
 

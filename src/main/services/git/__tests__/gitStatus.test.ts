@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -41,7 +42,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeDir(root);
 });
 
 describe('getGitStatus', () => {
@@ -128,7 +129,7 @@ describe('getGitStatus', () => {
       behind: 0,
       files: [],
     });
-    fs.rmSync(plain, { recursive: true, force: true });
+    removeDir(plain);
   });
 });
 

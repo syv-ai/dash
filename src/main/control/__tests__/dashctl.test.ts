@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFile, execFileSync, spawn } from 'child_process';
 import * as http from 'http';
 import { z } from 'zod';
@@ -22,16 +21,13 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
 
 describe('writeDashctl', () => {
-  it.skipIf(windowsLacks('file modes'))(
-    'writes an executable dashctl alone in its folder, for a PATH',
-    () => {
-      const paths = controlPaths(userData);
-      expect(writeDashctl(userData)).toBe(paths.dashctl);
-      expect(fs.readdirSync(paths.cliBinDir)).toEqual(['dashctl']);
-      expect(fs.statSync(paths.dashctl).mode & 0o777).toBe(0o755);
-      expect(fs.readFileSync(paths.dashctl, 'utf8').startsWith('#!/bin/sh\n')).toBe(true);
-    },
-  );
+  it.skipIf(NO_DASHCTL)('writes an executable dashctl alone in its folder, for a PATH', () => {
+    const paths = controlPaths(userData);
+    expect(writeDashctl(userData)).toBe(paths.dashctl);
+    expect(fs.readdirSync(paths.cliBinDir)).toEqual(['dashctl']);
+    expect(fs.statSync(paths.dashctl).mode & 0o777).toBe(0o755);
+    expect(fs.readFileSync(paths.dashctl, 'utf8').startsWith('#!/bin/sh\n')).toBe(true);
+  });
 });
 
 describe('dashSessionAccess', () => {

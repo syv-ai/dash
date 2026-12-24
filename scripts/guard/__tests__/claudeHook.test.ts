@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { formatLint } from '../claude-hook.mjs';
 
 // End to end through claude-hook.sh, as Claude Code runs it, against a small
@@ -49,7 +49,9 @@ function makeTree(eslintConfig: string) {
 }
 
 beforeAll(() => {
-  tree = makeTree(`export { default } from ${JSON.stringify(join(ROOT, 'eslint.config.mjs'))};\n`);
+  tree = makeTree(
+    `export { default } from ${JSON.stringify(pathToFileURL(join(ROOT, 'eslint.config.mjs')).href)};\n`,
+  );
 });
 
 afterAll(() => rmSync(tree, { recursive: true, force: true }));
@@ -69,7 +71,7 @@ describe('formatLint', () => {
 });
 
 // Each run starts dependency-cruiser and eslint (about 1 s).
-describe.skipIf(windowsLacks('sh, but for Git Bash'))('claude-hook', { timeout: 30_000 }, () => {
+describe('claude-hook', { timeout: 30_000 }, () => {
   it('reports a renderer file that imports main', () => {
     const file = put(
       'src/renderer/a.ts',

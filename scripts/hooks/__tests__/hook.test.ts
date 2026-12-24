@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -53,7 +54,7 @@ beforeEach(() => {
   git(repo, 'worktree', 'add', '-q', '-b', 'feature', worktree);
 });
 
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => removeDir(root));
 
 it('refuses a commit in a worktree with nothing installed, saying what to run', () => {
   stage('notes.md', '# Notes\n');

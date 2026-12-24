@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
@@ -12,6 +13,9 @@ import {
   searchPlainFolder,
   searchWorkingTree,
 } from '../contentSearch';
+
+/** A name git's own syntax could take apart. */
+const ODD_NAME = windowsLacks('colons in a name') ? 'a b;c.md' : 'a b:c.md';
 
 let repo: string;
 let plain: string;
@@ -30,7 +34,7 @@ beforeAll(() => {
   git('init', '-q');
   write(repo, '.gitignore', 'ignored.txt\n');
   write(repo, 'src/app.ts', 'const a = 1;\nexport const Needle = a;\n');
-  write(repo, 'a b:c.md', 'one needle here\n');
+  write(repo, ODD_NAME, 'one needle here\n');
   write(repo, 'docs/ünï.md', 'NEEDLE in a non-ASCII path\n');
   write(repo, 'many.txt', Array.from({ length: 40 }, () => 'needle').join('\n'));
   git('add', '.');
@@ -46,9 +50,9 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  fs.rmSync(repo, { recursive: true, force: true });
-  fs.rmSync(plain, { recursive: true, force: true });
-  fs.rmSync(outside, { recursive: true, force: true });
+  removeDir(repo);
+  removeDir(plain);
+  removeDir(outside);
 });
 
 const paths = (r: { files: { path: string }[] }) => r.files.map((f) => f.path).sort();
@@ -120,7 +124,7 @@ describe('searchWorkingTree', () => {
 
   it('finds tracked and untracked files, case ignored, and skips ignored and binary ones', async () => {
     const found = await searchWorkingTree(repo, 'needle');
-    expect(paths(found)).toEqual(['a b:c.md', 'docs/ünï.md', 'many.txt', 'new.ts', 'src/app.ts']);
+    expect(paths(found)).toEqual([ODD_NAME, 'docs/ünï.md', 'many.txt', 'new.ts', 'src/app.ts']);
     const app = found.files.find((f) => f.path === 'src/app.ts')!;
     expect(app.matches).toEqual([
       { line: 2, column: 14, preview: 'export const Needle = a;', start: 13, end: 19 },
@@ -136,8 +140,8 @@ describe('searchWorkingTree', () => {
   });
 
   it('searches only the paths asked, taken literally', async () => {
-    expect(paths(await searchWorkingTree(repo, 'needle', ['a b:c.md', 'new.ts']))).toEqual([
-      'a b:c.md',
+    expect(paths(await searchWorkingTree(repo, 'needle', [ODD_NAME, 'new.ts']))).toEqual([
+      ODD_NAME,
       'new.ts',
     ]);
     expect(await searchWorkingTree(repo, 'needle', [])).toEqual({ files: [], truncated: false });
@@ -173,19 +177,16 @@ describe('searchPlainFolder', () => {
     ]);
   });
 
-  it.skipIf(windowsLacks('symlinks without Developer Mode or elevation'))(
-    'never reads through a link to a file outside the folder; a link inside it is read',
-    async () => {
-      const root = path.join(outside, 'scratch');
-      write(outside, 'secret.txt', 'a needle outside the root\n');
-      write(root, 'own.txt', 'a needle of its own\n');
-      fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
-      fs.symlinkSync(path.join(root, 'own.txt'), path.join(root, 'inside.txt'));
-      const found = paths(await searchPlainFolder(root, 'needle', 'links'));
-      expect(found).not.toContain('link.txt');
-      expect(found).toEqual(['inside.txt', 'own.txt']);
-    },
-  );
+  it('never reads through a link to a file outside the folder; a link inside it is read', async () => {
+    const root = path.join(outside, 'scratch');
+    write(outside, 'secret.txt', 'a needle outside the root\n');
+    write(root, 'own.txt', 'a needle of its own\n');
+    fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
+    fs.symlinkSync(path.join(root, 'own.txt'), path.join(root, 'inside.txt'));
+    const found = paths(await searchPlainFolder(root, 'needle', 'links'));
+    expect(found).not.toContain('link.txt');
+    expect(found).toEqual(['inside.txt', 'own.txt']);
+  });
 
   it('scans a project that is a folder inside a repository, as Dash lists it, paths its own', async () => {
     const found = await searchFolderContents(path.join(repo, 'docs'), 'needle');

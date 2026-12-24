@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -41,7 +42,7 @@ describe('control wiring', () => {
       expect(cliDeps().mainCheckout(path.join(tmp, 'tree'))).toBe(repo);
       expect(cliDeps().mainCheckout(tmp)).toBeNull();
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      removeDir(tmp);
     }
   });
 

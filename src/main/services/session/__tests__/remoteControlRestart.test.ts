@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { pinPlatform } from '@shared/__tests__/helpers/platform';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -298,7 +299,7 @@ afterEach(async () => {
   close?.();
   close = undefined;
   vi.unstubAllEnvs();
-  fs.rmSync(root, { recursive: true, force: true });
+  removeDir(root);
 });
 
 describe('remote control the person turned on', () => {

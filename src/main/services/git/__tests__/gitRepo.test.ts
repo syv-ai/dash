@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -68,7 +69,7 @@ afterEach(() => {
   git(repo, 'reset', '-q', '--hard', 'origin/main');
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 describe('detectRepo and initGitRepo', () => {
   it("reads a clone's origin and branch, and a plain folder as no repository", async () => {

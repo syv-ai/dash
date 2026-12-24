@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -61,7 +62,7 @@ afterEach(() => {
   watcher.dispose();
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
-  fs.rmSync(tmp, { recursive: true, force: true });
+  removeDir(tmp);
 });
 
 // FSEvents can lag by seconds while the full suite loads the machine.
@@ -90,7 +91,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     // dir, the one folder that watch can see change.
     const projectsDir = path.join(tmp, 'claude', 'projects');
     await untilSeen(() => {
-      fs.rmSync(projectsDir, { recursive: true, force: true });
+      removeDir(projectsDir);
       fs.mkdirSync(a.dir, { recursive: true });
     });
     await quiet();
@@ -107,7 +108,8 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     await quiet();
     seen.length = 0;
     fs.rmSync(a.dir, { recursive: true });
-    fs.mkdirSync(a.dir);
+    // Windows frees the name once the watch lets go of the old folder.
+    await vi.waitFor(() => fs.mkdirSync(a.dir));
     await waitFor(() => seen.length > 0);
     seen.length = 0;
     await writeUntilSeen(path.join(a.dir, 'after.md'));

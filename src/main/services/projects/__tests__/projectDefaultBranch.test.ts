@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -16,7 +17,7 @@ const run = (cwd: string, ...args: string[]) =>
 
 const configure = (taskDefaults: object | null) => {
   const dir = path.join(clone, '.dash');
-  if (!taskDefaults) return fs.rmSync(dir, { recursive: true, force: true });
+  if (!taskDefaults) return removeDir(dir);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ taskDefaults }));
 };
@@ -37,7 +38,7 @@ beforeAll(() => {
   run(clone, 'checkout', '-q', '-b', 'feature');
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => removeDir(root));
 
 beforeEach(() => {
   configure(null);

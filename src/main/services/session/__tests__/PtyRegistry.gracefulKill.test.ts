@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { windowsLacks } from '@shared/__tests__/helpers/platform';
+import { brokenOnWindows, windowsLacks } from '@shared/__tests__/helpers/platform';
 import { ptyRegistry } from '../PtyRegistry';
 import { startCommandPty, startPty } from '../shellPty';
 import { nodeScript } from './helpers/nodeScript';
@@ -69,13 +69,16 @@ describe('killPtyAwait (graceful kill)', () => {
     expect(ptyRegistry.has('service:t1:graceful')).toBe(false);
   });
 
-  it('exits a child that goes when asked well within the grace window', async () => {
-    await spawnSleep('service:t1:fast');
-    const start = Date.now();
-    await ptyRegistry.kill('service:t1:fast');
-    // It dies at once: the kill must not wait out the 3 s grace.
-    expect(Date.now() - start).toBeLessThan(1500);
-  });
+  it.skipIf(brokenOnWindows('a killed PTY says no exit, so every kill waits out the grace'))(
+    'exits a child that goes when asked well within the grace window',
+    async () => {
+      await spawnSleep('service:t1:fast');
+      const start = Date.now();
+      await ptyRegistry.kill('service:t1:fast');
+      // It dies at once: the kill must not wait out the 3 s grace.
+      expect(Date.now() - start).toBeLessThan(1500);
+    },
+  );
 
   it('resolves immediately when the id is unknown', async () => {
     await expect(ptyRegistry.kill('service:t1:nope')).resolves.toBeUndefined();

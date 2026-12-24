@@ -661,7 +661,7 @@ describe('deleteTask', () => {
 
   it("forgets the task's scratchpad and closes its watch", async () => {
     seedTask();
-    const scratch = path.normalize('/tmp/claude-1/-wt-x/s1/scratchpad');
+    const scratch = path.resolve('/tmp/claude-1/-wt-x/s1/scratchpad');
     scratchpadWatcher.note('del', { session_id: 's1', scratchpad_dir: scratch });
     scratchpadWatcher.watch('del');
     expect(folderWatches.open).toContain(scratch);

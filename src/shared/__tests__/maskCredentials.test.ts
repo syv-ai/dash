@@ -46,37 +46,35 @@ describe('maskCredentials', () => {
   });
 });
 
-it('masks a long command in linear time', () => {
-  for (const part of [
-    'a',
-    '-',
-    '\\012',
-    '?key',
-    '--a ',
-    '--a=',
-    'a=',
-    '?a=',
-    ' ',
-    '--token ',
-    "'",
-    'aA',
-    '-token ',
-    '-a-token',
-    '--passphrase ',
-    'a-key: ',
-    'a-',
-    'Cookie: a; ',
-    'Authorization: a ',
-    'Authorization: a="',
-    '-H ',
-    '-----BEGIN A',
-    '-----BEGIN A-----',
-    '-----END ',
-    '\\012a',
-    '\\012 ',
-  ]) {
-    expectLinear((n) => `x --a${part.repeat(n)}`, maskCommandSecrets);
-  }
+it.each([
+  'a',
+  '-',
+  '\\012',
+  '?key',
+  '--a ',
+  '--a=',
+  'a=',
+  '?a=',
+  ' ',
+  '--token ',
+  "'",
+  'aA',
+  '-token ',
+  '-a-token',
+  '--passphrase ',
+  'a-key: ',
+  'a-',
+  'Cookie: a; ',
+  'Authorization: a ',
+  'Authorization: a="',
+  '-H ',
+  '-----BEGIN A',
+  '-----BEGIN A-----',
+  '-----END ',
+  '\\012a',
+  '\\012 ',
+])('masks a long command of %j in linear time', (part) => {
+  expectLinear((n) => `x --a${part.repeat(n)}`, maskCommandSecrets);
 });
 
 it.each([

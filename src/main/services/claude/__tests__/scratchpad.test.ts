@@ -37,7 +37,7 @@ describe('deriveScratchpadDir', () => {
 describe('scratchpadFromPayload', () => {
   it('takes an absolute scratchpad_dir only', () => {
     expect(scratchpadFromPayload({ scratchpad_dir: '/t/s/scratchpad/' })).toBe(
-      path.normalize('/t/s/scratchpad'),
+      path.resolve('/t/s/scratchpad'),
     );
     expect(scratchpadFromPayload({ scratchpad_dir: 'rel/scratchpad' })).toBeNull();
     expect(scratchpadFromPayload({ scratchpad_dir: 3 })).toBeNull();

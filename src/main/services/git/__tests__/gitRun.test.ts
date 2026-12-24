@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -15,8 +16,8 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  fs.rmSync(repo, { recursive: true, force: true });
-  fs.rmSync(plain, { recursive: true, force: true });
+  removeDir(repo);
+  removeDir(plain);
 });
 
 const request = (cwd: string, args: string[]): GitRequest => ({
@@ -146,7 +147,7 @@ describe('a git run crossing to the git host and back', () => {
         /^git checkout failed \(exit 1\)$/,
       );
     } finally {
-      fs.rmSync(hooked, { recursive: true, force: true });
+      removeDir(hooked);
     }
   });
 });
