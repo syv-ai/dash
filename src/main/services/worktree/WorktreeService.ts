@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
+import { removeTree } from '@main/utils/removeTree';
 import { samePath } from '@main/utils/samePath';
 import { toastRenderer } from '@main/utils/toast';
 import { branchSlug, slugify } from '@shared/slug';
@@ -170,7 +171,7 @@ class WorktreeService {
       // Git lists the main checkout first. Its folder is the repository.
       if (at === 0) throw new Error("Cannot remove a repository's main checkout as worktree");
       if (at === -1) {
-        await removeFolder(worktreePath);
+        await removeTree(worktreePath);
         return;
       }
       await deleteWorktree(projectPath, worktreePath);
@@ -413,20 +414,13 @@ class WorktreeService {
 }
 
 /**
- * Deletes a worktree's folder. Not with `rmSync`: under Electron on Windows it
- * goes through a junction (a linked `node_modules`) and empties the folder it
- * points to, and it refuses read-only files.
- */
-const removeFolder = (dir: string) => fs.promises.rm(dir, { recursive: true, force: true });
-
-/**
  * Deletes a worktree's folder, then git's entry for it; throws with the entry
  * kept when the folder can't be deleted. Not `git worktree remove`: Git for
  * Windows before 2.54 empties the folder a junction in the worktree points to,
  * and a later one leaves the worktree's folder there and reports success.
  */
 async function deleteWorktree(projectPath: string, worktreePath: string): Promise<void> {
-  await removeFolder(worktreePath);
+  await removeTree(worktreePath);
   // Best effort. Prune keeps a locked entry, which would keep the branch too.
   for (const args of [['unlock', worktreePath], ['prune']]) {
     await runGit(projectPath, ['worktree', ...args], GIT_LOCAL_TIMEOUT_MS).catch(() => {});

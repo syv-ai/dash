@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { placeAsar } from '@shared/__tests__/helpers/asar';
 import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
@@ -204,6 +205,19 @@ describe('WorktreeService.removeWorktree', () => {
     await worktreeService.removeWorktree(repo, folder, 'task-1');
 
     expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('mine\n');
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one with an .asar in it, as every checkout with Electron installed has', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    const dist = path.join(folder, 'node_modules', 'electron', 'dist');
+    fs.mkdirSync(dist, { recursive: true });
+    placeAsar(path.join(dist, 'default_app.asar'));
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
     expect(fs.existsSync(folder)).toBe(false);
     expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
   });

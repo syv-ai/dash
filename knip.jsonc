@@ -27,6 +27,8 @@
   "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
+    // Built into Electron: Node's `fs`, without Electron's handling of .asar files.
+    "original-fs",
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
     // language servers), unpacked by package.json's asarUnpack, and typescript7
     // by scripts/afterPack.cjs.
