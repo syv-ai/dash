@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sleep } from '../instance/process.mjs';
-import { appShown, listedTasks, select, showProjects } from './nav.mjs';
+import { appShown, EDITOR_INPUT, listedTasks, select, showProjects } from './nav.mjs';
 import { closeWhatsNewNow, openWhatsNewNewest } from './whatsNew.mjs';
 
 // Well past the slowest motion token (duration-slow, 480ms): a panel's slide is
@@ -93,7 +93,7 @@ export function createShots(ctx, dir) {
    */
   async function closeEditor() {
     if (!(await inPage(() => !!document.querySelector('.monaco-editor')))) return;
-    await inPage(() => document.querySelector('.monaco-editor textarea')?.focus());
+    await inPage((input) => document.querySelector(input)?.focus(), EDITOR_INPUT);
     await press(ESCAPE);
     check(
       await until(() => !document.querySelector('.monaco-editor')),

@@ -45,6 +45,16 @@ export async function closeEditor({ inPage, within, check }) {
   return true;
 }
 
+/**
+ * Where a person's focus in an editor is: the element Monaco takes keys on.
+ * Not its `textarea`, a stand-in Monaco itself does not count as focus: with
+ * focus there, a file swapped in under it (a tab step) leaves focus on <body>
+ * till Dash heals it, and a key sent in between is lost. The modified side's,
+ * since a diff's hidden original has one too.
+ */
+export const EDITOR_INPUT =
+  '.monaco-editor:not(.original-in-monaco-diff-editor) .native-edit-context';
+
 /** Click the tree row keyed `key`. */
 export const select = ({ inPage }, key) =>
   inPage((k) => document.querySelector(`[role=treeitem][data-key="${k}"]`)?.click(), key);
