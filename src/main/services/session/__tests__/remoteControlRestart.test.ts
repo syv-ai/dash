@@ -299,7 +299,7 @@ afterEach(async () => {
   close?.();
   close = undefined;
   vi.unstubAllEnvs();
-  removeDir(root);
+  await removeDir(root);
 });
 
 describe('remote control the person turned on', () => {

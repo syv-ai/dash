@@ -41,8 +41,8 @@ beforeAll(() => {
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'local');
 });
 
-afterAll(() => {
-  removeDir(root);
+afterAll(async () => {
+  await removeDir(root);
 });
 
 describe('getGitStatus', () => {
@@ -129,7 +129,7 @@ describe('getGitStatus', () => {
       behind: 0,
       files: [],
     });
-    removeDir(plain);
+    await removeDir(plain);
   });
 });
 

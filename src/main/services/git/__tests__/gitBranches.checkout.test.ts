@@ -37,8 +37,8 @@ beforeAll(() => {
   git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'f');
 });
 
-afterAll(() => {
-  removeDir(root);
+afterAll(async () => {
+  await removeDir(root);
 });
 
 describe('branchExists', () => {

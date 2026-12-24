@@ -10,8 +10,8 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 import { worktreeService } from '../WorktreeService';
 
 const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) removeDir(d);
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await removeDir(d);
 });
 
 function tmpRepo(): string {

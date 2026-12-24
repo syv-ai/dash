@@ -15,9 +15,9 @@ beforeAll(() => {
   execFileSync('git', ['init', '-q'], { cwd: repo });
 });
 
-afterAll(() => {
-  removeDir(repo);
-  removeDir(plain);
+afterAll(async () => {
+  await removeDir(repo);
+  await removeDir(plain);
 });
 
 const request = (cwd: string, args: string[]): GitRequest => ({
@@ -147,7 +147,7 @@ describe('a git run crossing to the git host and back', () => {
         /^git checkout failed \(exit 1\)$/,
       );
     } finally {
-      removeDir(hooked);
+      await removeDir(hooked);
     }
   });
 });

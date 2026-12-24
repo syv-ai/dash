@@ -47,9 +47,9 @@ beforeEach(() => {
   write('partly.txt', 'one\n');
   git('add', '.');
 });
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  removeDir(repo);
+  await removeDir(repo);
 });
 
 /** Stands `answer` in for each git read `match` picks; the rest reach git. */

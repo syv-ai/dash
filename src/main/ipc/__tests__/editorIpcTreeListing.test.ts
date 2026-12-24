@@ -58,8 +58,8 @@ describe('the editor tree listing', () => {
     registerEditorIpc();
   });
 
-  afterAll(() => {
-    removeDir(tmp);
+  afterAll(async () => {
+    await removeDir(tmp);
   });
 
   it('lists symlinked directories as dirs, file symlinks as files, and ignored directories unwalked', async () => {

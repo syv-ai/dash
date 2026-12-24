@@ -36,8 +36,8 @@ beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-git-branches-'));
 });
 
-afterAll(() => {
-  removeDir(root);
+afterAll(async () => {
+  await removeDir(root);
 });
 
 describe('fetchAndListBranches', () => {

@@ -31,8 +31,8 @@ beforeAll(() => {
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'local two');
 });
 
-afterAll(() => {
-  removeDir(root);
+afterAll(async () => {
+  await removeDir(root);
 });
 
 describe('getUpstreamCommits', () => {

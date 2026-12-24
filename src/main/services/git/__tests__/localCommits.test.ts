@@ -366,7 +366,7 @@ describe('localDiffStat', () => {
       expect(await localDiffStat(dir, target, 'f'.repeat(40))).toBeNull();
       expect(await localDiffStat(dir, '', prHead)).toBeNull();
     } finally {
-      removeDir(dir);
+      await removeDir(dir);
     }
   });
 });

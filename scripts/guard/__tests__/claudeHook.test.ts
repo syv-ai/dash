@@ -9,7 +9,8 @@ import { formatLint } from '../claude-hook.mjs';
 // End to end through claude-hook.sh, as Claude Code runs it, against a small
 // tree that uses the real rules.
 const ROOT = resolve(__dirname, '../../..');
-const HOOK = join(ROOT, 'scripts/guard/claude-hook.sh');
+// As .claude/settings.json spells it: sh finds the hook's folder by its `/`, on Windows too.
+const HOOK = `${ROOT}/scripts/guard/claude-hook.sh`;
 
 let tree: string;
 

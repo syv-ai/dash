@@ -30,7 +30,7 @@ describe('control wiring', () => {
     expect(sessionAccessPort.sessionAccess).toBe(dashSessionAccess);
   });
 
-  it("gives dashctl git's mainCheckout, so a worktree resolves to its project", () => {
+  it("gives dashctl git's mainCheckout, so a worktree resolves to its project", async () => {
     const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-wiring-')));
     try {
       const repo = path.join(tmp, 'repo');
@@ -42,7 +42,7 @@ describe('control wiring', () => {
       expect(cliDeps().mainCheckout(path.join(tmp, 'tree'))).toBe(repo);
       expect(cliDeps().mainCheckout(tmp)).toBeNull();
     } finally {
-      removeDir(tmp);
+      await removeDir(tmp);
     }
   });
 

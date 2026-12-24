@@ -59,12 +59,12 @@ describe('syncTaskSkills', () => {
     ).toBe('');
   });
 
-  it('writes no excludes for a pruned worktree, whose git folder is gone', () => {
+  it('writes no excludes for a pruned worktree, whose git folder is gone', async () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one');
     git('worktree', 'add', '-q', '-b', 'task', '.claude/worktrees/task');
     const worktree = path.join(repo, '.claude', 'worktrees', 'task');
     const gitDir = path.join(repo, '.git', 'worktrees', 'task');
-    removeDir(gitDir);
+    await removeDir(gitDir);
     syncTaskSkills(worktree, {
       dashAccess: true,
       scope: 'task',

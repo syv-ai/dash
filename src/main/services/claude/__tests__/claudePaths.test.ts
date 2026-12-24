@@ -139,7 +139,7 @@ describe('isWorkspaceTrusted', () => {
     expect(await isWorkspaceTrusted('/repo/b')).toBe(false);
     expect(await isWorkspaceTrusted('/repo/c')).toBe(false);
     expect(drift).toEqual([]);
-    removeDir(dir);
+    await removeDir(dir);
   });
 
   it('reports a state file of another shape as drift, and reads its folder as not trusted', async () => {
@@ -157,7 +157,7 @@ describe('isWorkspaceTrusted', () => {
         path: 'projects.*.hasTrustDialogAccepted',
       }),
     ]);
-    removeDir(dir);
+    await removeDir(dir);
   });
 
   it.skipIf(
@@ -186,7 +186,7 @@ describe('isWorkspaceTrusted', () => {
       // Only the repo itself counts, not any folder above it.
       trust({ [dir]: { hasTrustDialogAccepted: true } });
       expect(await isWorkspaceTrusted(wt)).toBe(false);
-      removeDir(dir);
+      await removeDir(dir);
     },
   );
 
@@ -197,6 +197,6 @@ describe('isWorkspaceTrusted', () => {
     fs.writeFileSync(path.join(dir, '.claude.json'), '{not json');
     expect(await isWorkspaceTrusted('/repo/a')).toBe(false);
     expect(drift).toEqual([]);
-    removeDir(dir);
+    await removeDir(dir);
   });
 });

@@ -82,7 +82,7 @@ describe('ScratchpadWatcher', () => {
       });
     } finally {
       process.env.CLAUDE_CONFIG_DIR = was;
-      removeDir(config);
+      await removeDir(config);
     }
   });
 });
@@ -130,10 +130,10 @@ describe('the scratchpad watch', { timeout: 20_000 }, () => {
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'dash-scratch-')));
   });
-  afterEach(() => {
+  afterEach(async () => {
     // Before the file's own dispose: Windows deletes no watched folder.
     watcher.dispose();
-    removeDir(root);
+    await removeDir(root);
   });
 
   it('tells the renderer of a file written in the watched scratchpad', async () => {

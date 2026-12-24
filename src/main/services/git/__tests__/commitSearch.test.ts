@@ -43,9 +43,9 @@ beforeAll(() => {
   commit('three', 'Linus', 'Unrelated change\n\nThe body names Parser too.', 1_700_000_200);
 });
 
-afterAll(() => {
-  removeDir(repo);
-  removeDir(empty);
+afterAll(async () => {
+  await removeDir(repo);
+  await removeDir(empty);
 });
 
 const hashes = (r: { commits: { hash: string }[] }) => r.commits.map((c) => c.hash);

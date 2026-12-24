@@ -26,8 +26,8 @@ beforeAll(() => {
   prHead = git('rev-parse', 'HEAD');
 });
 
-afterAll(() => {
-  removeDir(repo);
+afterAll(async () => {
+  await removeDir(repo);
 });
 
 describe('headHasMovedPast', () => {

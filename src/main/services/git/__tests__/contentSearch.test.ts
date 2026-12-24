@@ -49,10 +49,10 @@ beforeAll(() => {
   write(plain, 'blob.bin', Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0, 1]));
 });
 
-afterAll(() => {
-  removeDir(repo);
-  removeDir(plain);
-  removeDir(outside);
+afterAll(async () => {
+  await removeDir(repo);
+  await removeDir(plain);
+  await removeDir(outside);
 });
 
 const paths = (r: { files: { path: string }[] }) => r.files.map((f) => f.path).sort();

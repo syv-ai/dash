@@ -29,10 +29,10 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
 });
 
-afterEach(() => {
+afterEach(async () => {
   if (originalConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = originalConfigDir;
-  removeDir(tmp);
+  await removeDir(tmp);
 });
 
 describe('resolveMemoryDir', () => {

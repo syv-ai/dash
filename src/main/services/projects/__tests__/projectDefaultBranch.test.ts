@@ -17,7 +17,7 @@ const run = (cwd: string, ...args: string[]) =>
 
 const configure = (taskDefaults: object | null) => {
   const dir = path.join(clone, '.dash');
-  if (!taskDefaults) return removeDir(dir);
+  if (!taskDefaults) return fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ taskDefaults }));
 };

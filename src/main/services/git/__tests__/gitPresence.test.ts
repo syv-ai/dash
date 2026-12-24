@@ -60,7 +60,7 @@ describe('withinGitRepo', () => {
 });
 
 describe('mainCheckout', () => {
-  it("finds a git worktree's main checkout", () => {
+  it("finds a git worktree's main checkout", async () => {
     const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-worktree-')));
     try {
       const repo = path.join(tmp, 'repo');
@@ -74,7 +74,7 @@ describe('mainCheckout', () => {
       expect(mainCheckout(path.join(repo, 'sub'))).toBe(repo);
       expect(mainCheckout(tmp)).toBeNull();
     } finally {
-      removeDir(tmp);
+      await removeDir(tmp);
     }
   });
 });

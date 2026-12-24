@@ -43,8 +43,8 @@ afterEach(() => {
   notify.mockClear();
 });
 
-afterAll(() => {
-  removeDir(root);
+afterAll(async () => {
+  await removeDir(root);
 });
 
 /** Stage a new file in `cwd`, which rewrites its index. */

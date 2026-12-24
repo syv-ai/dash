@@ -58,7 +58,7 @@ describe('the editor files', () => {
         language: 'markdown',
       });
     } finally {
-      removeDir(plain);
+      await removeDir(plain);
     }
   });
 
