@@ -12,23 +12,3 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 - `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
 
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
-
-- **Token totals:** a task's total no longer drops or stalls when Claude Code cleans up old transcripts. Nothing to do.
-- **Process list:** Secrets in a command line's headers, URLs, JSON, key blocks and password arguments are masked too. Nothing to do.
-- **Errors:** A failed PR reply, resolve, reaction, checkout or CI read, service stop or Azure DevOps call says why in one line. Nothing to do.
-- **Commit panel:** Counts read right for one hook or file, and a failed hook is marked in red, not written in it.
-- **Commit panel:** A cancel after the commit says it was made; Stage fixes & retry skips edits you left unstaged.
-- **Commit panel:** Cancel ends the running hook and what it started on macOS and Linux too, not git alone.
-- **Commit panel:** A failed post-commit hook no longer reads as a failed commit: the panel says it was created.
-- **Commit graph:** Opening another project's commit graph and closing it keeps the task you had open.
-- **Commit graph:** A project that is a plain folder no longer offers one, and its key does nothing there.
-- **Files:** the Files badge counts a partly staged file once, not twice.
-- **Projects:** "No tasks yet" shows only once the tasks have loaded, not for a moment at launch.
-- **Terminal drawer:** it opens at the height you gave it; the first time, or if set to its least, at its default.
-- **Sidebars:** they keep the widths you gave them through a narrow window, a hide or a task switch.
-- **Sidebars:** a task sidebar with an open editor opens again at the width it last had.
-- **Terminal drawer:** Terminal on the task sidebar's rail opens it, also when a file opens over it.
-- **Sidebars:** ⌘B while the app sidebar is still coming back from beside an editor leaves it open.
-- **Tasks:** Dash's skill tells agents what a restart cuts and empties, so they save their state first. Nothing to do.
-- **Reviews:** how agents review a PR is now a skill of its own, `dash-review`, loaded only when needed. Nothing to do.
-- **Usage:** the context circle and its alert go by the size Claude Code compacts at, so the alert can come sooner.
