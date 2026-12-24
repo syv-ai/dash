@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commands, paneCommands, TAB_NEXT } from '@renderer/state/keyboard';
+import { commands, focus, paneCommands, TAB_CLOSE, TAB_NEXT } from '@renderer/state/keyboard';
 import type { Teardown } from '@renderer/platform';
 import { editorCommands } from '../commands';
 import { useEditorTabs } from '../editorTabsStore';
@@ -247,5 +247,17 @@ describe('the keyboard', () => {
     act(() => source().focus());
     await after(() => commands.run(TAB_NEXT, 'editor:0'));
     expect(document.activeElement).toBe(previews()[0]);
+  });
+
+  it('is in the code file as soon as a tab step from a rendered one lands, for a close chord right after', async () => {
+    await show('a.md', true);
+    await after(() => tabs().pin('t1', 0, 'a.md'));
+    await open('b.ts');
+    await activate('a.md');
+    previews()[0]!.focus();
+    act(() => void commands.run(TAB_NEXT, 'editor:0'));
+    expect(document.activeElement).toBe(source());
+    await after(() => commands.run(TAB_CLOSE, focus.pane()?.id ?? null));
+    expect(tabs().layouts.t1?.groups[0]?.tabs).toEqual(['a.md']);
   });
 });

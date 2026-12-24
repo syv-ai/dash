@@ -43,6 +43,7 @@ export function focusTargetExtension(): EditorExtension<FocusTargetContext> {
   return {
     attach({ modified, original, diff }, first) {
       let ctx = first;
+      let covered = first.cover.current !== null;
       const handle: EditorHandle = {
         focus: () => (ctx.cover.current ?? modified).focus(),
         showsWidget: () => showsWidget(modified) || showsWidget(original),
@@ -52,10 +53,16 @@ export function focusTargetExtension(): EditorExtension<FocusTargetContext> {
         update(next) {
           const { holder } = ctx;
           ctx = next;
-          // Covered with the keyboard in it (a tab step onto a rendered file). The other way needs
-          // nothing: a preview going with focus in it hands focus on (`focus.lost`), back to this pane.
           const { current: cover } = next.cover;
-          if (cover && diff.getContainerDomNode().contains(document.activeElement)) cover.focus();
+          if (cover) {
+            // Covered with the keyboard in it (a tab step onto a rendered file).
+            if (diff.getContainerDomNode().contains(document.activeElement)) cover.focus();
+          } else if (covered && document.activeElement === document.body) {
+            // The preview went with the keyboard in it. Taken here, in the same commit: a task
+            // later (`focus.lost`), a chord pressed meanwhile would find no pane to answer it.
+            modified.focus();
+          }
+          covered = cover !== null;
           if (next.holder === holder) return;
           withdraw();
           withdraw = offer(next.holder, handle);
