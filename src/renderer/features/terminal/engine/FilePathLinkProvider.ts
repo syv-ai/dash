@@ -17,19 +17,31 @@ const FIRST = `[[${LETTER}.@\\-]--[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}]]`;
 const BRACKETED = `(?:\\[{1,2}[${LETTER}.@+\\-]*\\]{1,2}|\\([${LETTER}.@+\\-]*\\))`;
 const SEGMENT = `(?:[${LETTER}.@+\\-]|${BRACKETED})+`;
 
+const PATH =
+  // optional ~/ or ./ or ../ or / prefix; a / after a name or a bracket is inside a longer path
+  `(?:(?:~|\\.{1,2}|(?<![${LETTER}\\)\\]\\}]))/)?` +
+  `(?:${FIRST}${SEGMENT}|${FIRST}|${BRACKETED})` +
+  `(?:/${SEGMENT})+`; // at least one dir separator (avoids matching lone filenames)
+
+// `C:\x` or `C:/x`, or a share: `\\server\share\x`, `\\wsl$\Ubuntu\x`. After a `:`, two
+// backslashes are a drive path's own, escaped (`"C:\\x"`). A short name has a `~` (`RUNNER~1`).
+const SHARE_NAME = `[${LETTER}][${LETTER}.$\\-]*`;
+const WINDOWS_PATH =
+  `(?:[A-Za-z]:|(?<!:)\\\\\\\\${SHARE_NAME}\\\\${SHARE_NAME})` + `(?:[\\/\\\\](?:${SEGMENT}|~)+)+`;
+
 // A negative lookbehind (no path character before it) handles Claude Code's TUI
 // characters (⏺, ⎿, box-drawing) without enumerating them
-const FILE_PATH_RE = new RegExp(
-  `(?<!${FIRST}|[\\/\\\\])` + // boundary: not preceded by a path character
-    `(` +
-    // optional ~/ or ./ or ../ or / prefix; a / after a name or a bracket is inside a longer path
-    `(?:(?:~|\\.{1,2}|(?<![${LETTER}\\)\\]\\}]))/)?` +
-    `(?:${FIRST}${SEGMENT}|${FIRST}|${BRACKETED})` +
-    `(?:/${SEGMENT})+` + // at least one dir separator (avoids matching lone filenames)
-    `\\.(?:${EXTENSIONS})(?!\\.?\\w)` + // require known extension (`.ts` isn't `.tsx` or `.ts.map`; a sentence's full stop may follow)
-    `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col
-  'giv',
-);
+const linkPattern = (path: string) =>
+  new RegExp(
+    `(?<!${FIRST}|[\\/\\\\])` + // boundary: not preceded by a path character
+      `((?:${path})` +
+      `\\.(?:${EXTENSIONS})(?!\\.?\\w)` + // require known extension (`.ts` isn't `.tsx` or `.ts.map`; a sentence's full stop may follow)
+      `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col
+    'giv',
+  );
+const FILE_PATH_RE = linkPattern(PATH);
+/** Only on Windows: elsewhere such text names no file. */
+const WINDOWS_FILE_PATH_RE = linkPattern(`${WINDOWS_PATH}|${PATH}`);
 
 const PATH_CHAR = /[\p{L}\p{M}\p{N}_.@+()[\]/\\:-]/u;
 
@@ -62,13 +74,13 @@ interface ParsedLink {
   endIndex: number;
 }
 
-function parseLinksFromText(lineText: string): ParsedLink[] {
+function parseLinksFromText(lineText: string, pattern: RegExp): ParsedLink[] {
   const links: ParsedLink[] = [];
-  FILE_PATH_RE.lastIndex = 0;
+  pattern.lastIndex = 0;
 
   let match: RegExpExecArray | null;
   let ended = 0;
-  while ((match = FILE_PATH_RE.exec(lineText)) !== null) {
+  while ((match = pattern.exec(lineText)) !== null) {
     const fullMatch = match[0];
     const startIndex = match.index;
     const midPath = startsMidPath(lineText, ended, startIndex);
@@ -99,6 +111,7 @@ export class FilePathLinkProvider implements ILinkProvider {
   constructor(
     private terminal: Terminal,
     private onOpen: (filePath: string, line?: number, col?: number) => void,
+    private windows: boolean,
   ) {}
 
   provideLinks(row: number, callback: (links: ILink[] | undefined) => void): void {
@@ -106,7 +119,10 @@ export class FilePathLinkProvider implements ILinkProvider {
     if (!buffer.getLine(row - 1)) return callback(undefined);
     const run = readAround(buffer, row, this.terminal.cols, PATH_MAX);
 
-    const links: ILink[] = parseLinksFromText(run.text)
+    const links: ILink[] = parseLinksFromText(
+      run.text,
+      this.windows ? WINDOWS_FILE_PATH_RE : FILE_PATH_RE,
+    )
       // Part of a path the window cut (the match may stop at an inner `.ts/`): longer than any
       // path a file has, or a prefix of one.
       .filter((p) => !run.cut(p.startIndex, pathEnd(run.text, p.endIndex)))

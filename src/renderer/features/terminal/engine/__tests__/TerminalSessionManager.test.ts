@@ -628,6 +628,15 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
     return open.mock.calls[0]?.[0];
   };
 
+  it('links a full Windows path on Windows', async () => {
+    vi.stubGlobal('navigator', { platform: 'Win32' });
+    vi.resetModules();
+    TSM = (await import('../TerminalSessionManager')).TerminalSessionManager;
+    shell();
+    showLine('at C:\\x\\a.ts:3');
+    expect(shownLinks().map((l) => l.text)).toEqual(['C:\\x\\a.ts:3']);
+  });
+
   it('a file link opens against the cwd the last OSC 7 named, decoded', async () => {
     shell();
     term().osc.get(7)!('file://host/Users/me/my%20dir');

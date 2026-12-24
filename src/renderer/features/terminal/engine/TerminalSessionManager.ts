@@ -215,11 +215,15 @@ export class TerminalSessionManager {
     // A file path is a link: Settings → Editor › Open files in says where
     // (openFileLink, set at boot as the file-link opener).
     this.terminal.registerLinkProvider(
-      new FilePathLinkProvider(this.terminal, (filePath, line, col) => {
-        openTerminalFileLink(this.liveCwd, filePath, line, col).catch((err) => {
-          console.warn('[FilePathLink] open failed:', err);
-        });
-      }),
+      new FilePathLinkProvider(
+        this.terminal,
+        (filePath, line, col) => {
+          openTerminalFileLink(this.liveCwd, filePath, line, col).catch((err) => {
+            console.warn('[FilePathLink] open failed:', err);
+          });
+        },
+        os === 'win32',
+      ),
     );
 
     this.terminal.onSelectionChange(() => {
