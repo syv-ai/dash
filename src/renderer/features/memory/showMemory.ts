@@ -1,12 +1,8 @@
-import {
-  selectLiveTasks,
-  selectProjectById,
-  selectTaskById,
-  useProjects,
-} from '@renderer/state/projects';
+import { request } from '@renderer/platform';
+import { selectLiveTasks, selectTaskById, useProjects } from '@renderer/state/projects';
+import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { memoryTaskOf } from './memoryView';
-import { toast } from '@renderer/platform';
 
 /**
  * Show a task's memory: select the task and have its sidebar open on Agent's
@@ -21,16 +17,34 @@ export function showTaskMemory(taskId: string): void {
 }
 
 /**
- * Show a project's memory in the Agent tab of a task (`memoryTaskOf`); a
- * project with no open task says so instead.
+ * Show a project's memory: in the Agent tab of a task already awake
+ * (`memoryTaskOf`), else on the project's page, so that no sleeping session
+ * is woken to read it.
  */
-export function showProjectMemory(projectId: string): void {
+export async function showProjectMemory(projectId: string): Promise<void> {
+  const live = liveSessionIds(useRuntime.getState().taskActivity);
+  const awake = selectLiveTasks(useProjects.getState(), projectId)
+    .map((t) => t.id)
+    .filter((id) => live.includes(id));
+  // One awake needs no picking.
+  const lastActive = awake.length > 1 ? await lastActiveOf(awake) : {};
   const state = useProjects.getState();
-  const task = memoryTaskOf(selectLiveTasks(state, projectId), state.activeTaskId);
+  const tasks = selectLiveTasks(state, projectId);
+  const task = memoryTaskOf(tasks, state.activeTaskId, awake, lastActive);
   if (task) {
     showTaskMemory(task.id);
     return;
   }
-  const name = selectProjectById(state, projectId)?.name ?? 'this project';
-  toast.info(`Memory shows in a task's Agent tab. Start a task in ${name} to see it.`);
+  state.showProject(projectId);
+  useUi.getState().setMemoryRequestProjectId(projectId);
+}
+
+/** When each task's conversation last changed; empty when main can't say: any awake task will do then. */
+async function lastActiveOf(taskIds: string[]): Promise<Record<string, number | null>> {
+  try {
+    return await request('task:lastActive', taskIds);
+  } catch (error) {
+    console.warn('[showProjectMemory] task:lastActive failed:', error);
+    return {};
+  }
 }

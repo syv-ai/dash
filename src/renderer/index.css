@@ -244,6 +244,34 @@
 @utility auto-cols-usage {
   grid-auto-columns: minmax(0, 6rem);
 }
+/* A scrolling list whose section headings stack at its edges, each kept in
+   reach (`DetailSection`'s `stack`): those scrolled past at the top, those
+   still below at the bottom. `--stack-top`/`--stack-bottom` are the room the
+   other headings take there. A list too short for both stacks and some rows
+   between keeps the top one. Give it no padding of its own: a sticky child
+   rests inside that, and rows would show past the stack. */
+@utility stack-list {
+  container: stack-list / size;
+}
+@utility stack-heading {
+  position: sticky;
+  z-index: 1;
+  top: var(--stack-top);
+  bottom: var(--stack-bottom);
+  @container stack-list (height < 30rem) {
+    bottom: auto;
+  }
+}
+/* What scrolls into sight in it (a focused row) stops clear of the stacks. */
+@utility stack-clear {
+  &,
+  & * {
+    scroll-margin-block: var(--stack-top) var(--stack-bottom);
+    @container stack-list (height < 30rem) {
+      scroll-margin-bottom: 0;
+    }
+  }
+}
 @utility grid-rows-fill {
   grid-template-rows: auto minmax(0, 1fr);
 }

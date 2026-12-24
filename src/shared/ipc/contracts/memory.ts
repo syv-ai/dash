@@ -16,6 +16,9 @@ export const memoryContract = {
   'memory:delete': invoke([z.object({ ...projectPathShape, file: z.string().min(1) })]),
   /** Each project's count of memories written since its memory was last seen, by project id. */
   'memory:newCounts': invoke([], returns<Record<string, number>>()),
-  /** The project's memory was looked at: its memories stop counting as new. */
-  'memory:markSeen': invoke([z.object({ projectId: z.string() })]),
+  /** The project's memory was looked at: its memories stop counting as new. Answers when it was last seen before. */
+  'memory:markSeen': invoke(
+    [z.object({ projectId: z.string() })],
+    returns<{ seenBefore: number | null }>(),
+  ),
 } satisfies DomainContract<'memory'>;

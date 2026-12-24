@@ -8,6 +8,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import {
   countNewMemories,
   indexLinkFiles,
+  indexSize,
   isMemoryFileName,
   readFrontmatter,
   readIndex,
@@ -69,7 +70,7 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
     names = await fs.promises.readdir(dir);
   } catch (err) {
     if (isMissing(err)) {
-      return { dir, exists: false, hasIndex: false, entries: [], dangling: [] };
+      return { dir, exists: false, index: null, entries: [], dangling: [] };
     }
     console.error('[projectMemory] cannot read memory folder', dir, err);
     throw err;
@@ -90,7 +91,7 @@ export async function readProjectMemory(projectPath: string): Promise<ProjectMem
   return {
     dir,
     exists: true,
-    hasIndex: index !== null,
+    index: index === null ? null : indexSize(index),
     entries: entries.filter((e): e is MemoryEntry => e !== null),
     dangling: danglingLinks(index ?? '', names),
   };

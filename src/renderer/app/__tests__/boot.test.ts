@@ -226,6 +226,7 @@ describe('boot', () => {
       'sessions',
       'taskSwitcher',
       'projectCommands',
+      'projectView',
       'palette',
       'systemHealth',
       'ports',

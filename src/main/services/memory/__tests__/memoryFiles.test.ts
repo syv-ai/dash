@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import {
   countNewMemories,
+  indexSize,
   parseMemoryFile,
   readFrontmatter,
   readIndex,
@@ -100,19 +101,34 @@ describe('readIndex', () => {
     expect(readIndex('')('a.md')).toEqual({ inIndex: false, pastIndexLimit: false });
   });
 
-  it('cuts the index where Claude stops loading it: 200 lines or 25KB of whole lines', () => {
+  it('cuts the index where Claude stops loading it: 200 lines or 25,000 characters of whole lines', () => {
     const lines = Array.from({ length: 250 }, (_, i) => `- [m${i}](m${i}.md)`);
     const long = readIndex(lines.join('\n'));
     expect(long('m199.md')).toEqual({ inIndex: true, pastIndexLimit: false });
     expect(long('m200.md')).toEqual({ inIndex: true, pastIndexLimit: true });
 
-    // Twenty-six 1000-byte lines, 'é' being two bytes: the 25th is the last whole one in.
-    const wide = Array.from({ length: 26 }, (_, i) => `- [w${i}](w${i}.md) ${'é'.repeat(490)}`);
-    const fat = wide.map((l) => l.padEnd(999 - 490, ' '));
-    expect(Buffer.byteLength(fat[0]!)).toBe(999);
-    const heavy = readIndex(fat.join('\n'));
+    // Twenty-six lines of 1000 characters with their break, more bytes than
+    // that: Claude Code counts characters, so the 25th is the last whole one in.
+    const wide = Array.from({ length: 26 }, (_, i) => `- [w${i}](w${i}.md) `.padEnd(999, 'é')).join(
+      '\n',
+    );
+    const heavy = readIndex(wide);
     expect(heavy('w24.md').pastIndexLimit).toBe(false);
     expect(heavy('w25.md').pastIndexLimit).toBe(true);
+  });
+
+  it('counts only what loads: no frontmatter, no comment of its own lines, no blank ends', () => {
+    const links = Array.from({ length: 200 }, (_, i) => `- [m${i}](m${i}.md)`);
+    const dressed = ['---', 'name: x', '---', '', '<!-- kept', 'short -->', '', ...links, '', ''];
+    expect(readIndex(dressed.join('\n'))('m199.md').pastIndexLimit).toBe(false);
+    expect(indexSize(dressed.join('\n'))).toEqual(indexSize(links.join('\n')));
+    expect(indexSize(links.join('\n')).lines).toBe(200);
+  });
+
+  it('counts a comment inside a fenced block or a line, which loads as text', () => {
+    const text = ['```', '<!-- a', 'b -->', '```', '- [A](a.md) <!-- in line -->'].join('\n');
+    expect(indexSize(text)).toEqual({ lines: 5, chars: text.length });
+    expect(indexSize('\n\n')).toEqual({ lines: 0, chars: 0 });
   });
 
   it('goes by the first line that links a memory: one in the loaded part is enough', () => {

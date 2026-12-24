@@ -58,7 +58,7 @@ export function ProjectMenuItems({
         <Settings size={13} strokeWidth={1.8} />
         Project settings
       </Item>
-      <Item onSelect={() => showProjectMemory(project.id)}>
+      <Item onSelect={() => void showProjectMemory(project.id)}>
         <Brain size={13} strokeWidth={1.8} />
         Claude memory
       </Item>

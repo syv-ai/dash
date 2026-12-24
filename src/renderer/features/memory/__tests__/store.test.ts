@@ -32,7 +32,7 @@ beforeEach(async () => {
       ok(memory(`${projectPath}/mem`)),
     ),
     'memory:newCounts': vi.fn(() => ok({ p1: 2, p2: 0 })),
-    'memory:markSeen': vi.fn(() => ok(null)),
+    'memory:markSeen': vi.fn(() => ok({ seenBefore: 100 })),
     on: vi.fn(() => () => {}),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: withChannels(api) };
@@ -79,7 +79,7 @@ describe('memory store', () => {
   });
 
   it('shown memories are marked seen as they show, and on a new read of their own path only', async () => {
-    const markMemorySeen = vi.fn();
+    const markMemorySeen = vi.fn(() => Promise.resolve(null));
     store.useMemoryBadges.setState({ markSeen: markMemorySeen });
     const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
     expect(markMemorySeen.mock.calls).toEqual([['p']]);
@@ -93,6 +93,30 @@ describe('memory store', () => {
     await settle();
     store.projectMemory.set('/p', memory('/p/mem', 2));
     expect(markMemorySeen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('what was new at a look', () => {
+  const seenBefore = () => store.useMemoryBadges.getState().seenBefore.p ?? null;
+
+  it('stays known while the memories show, over new reads, and goes with them', async () => {
+    const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
+    await settle();
+    expect(seenBefore()).toBe(100);
+
+    // The look itself is what main answers from now on.
+    api['memory:markSeen'].mockReturnValue(ok({ seenBefore: 200 }));
+    store.projectMemory.set('/p', memory('/p/mem', 1));
+    await settle();
+    expect(api['memory:markSeen']).toHaveBeenCalledTimes(2);
+    expect(seenBefore()).toBe(100);
+
+    release();
+    await settle();
+    expect(seenBefore()).toBeNull();
+    stops.push(store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' }));
+    await settle();
+    expect(seenBefore()).toBe(200);
   });
 });
 

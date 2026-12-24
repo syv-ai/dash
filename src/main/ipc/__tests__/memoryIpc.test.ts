@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
 
 const knownProjects = vi.hoisted(() => ({ paths: [] as string[] }));
 const setMemorySeenAt = vi.hoisted(() => vi.fn());
+const getMemorySeenAt = vi.hoisted(() => vi.fn((_id: string): number | null => null));
 vi.mock('@main/db/DatabaseService', () => ({
   databaseService: {
     getProject: (id: string) =>
@@ -18,6 +19,7 @@ vi.mock('@main/db/DatabaseService', () => ({
     getProjectAt: (path: string) =>
       knownProjects.paths.includes(path) ? { id: `id:${path}`, path } : undefined,
     setMemorySeenAt,
+    getMemorySeenAt,
   },
 }));
 
@@ -107,8 +109,12 @@ describe('memory handlers', () => {
     expect(shell.openPath).not.toHaveBeenCalled();
   });
 
-  it("marks only one of Dash's projects seen", async () => {
-    setMemorySeenAt.mockReset();
+  it("marks only one of Dash's projects seen, and answers when it was last seen before", async () => {
+    // A look recorded as it is asked for would answer itself, not the one before.
+    getMemorySeenAt.mockReturnValue(1000);
+    setMemorySeenAt.mockReset().mockImplementation((_id, at: number) => {
+      getMemorySeenAt.mockReturnValue(at);
+    });
     expect(await invoke('memory:markSeen', { projectId: 'id:nope' })).toMatchObject({
       success: false,
       code: 'NOT_FOUND',
@@ -116,6 +122,7 @@ describe('memory handlers', () => {
     expect(setMemorySeenAt).not.toHaveBeenCalled();
     expect(await invoke('memory:markSeen', { projectId: `id:${project}` })).toEqual({
       success: true,
+      data: { seenBefore: 1000 },
     });
     expect(setMemorySeenAt).toHaveBeenCalledWith(`id:${project}`, expect.any(Number));
   });
@@ -126,7 +133,7 @@ describe('memory handlers', () => {
     fs.writeFileSync(path.join(dir, 'a.md'), '---\nname: A\n---\nbody');
     expect(await invoke('memory:get', { projectPath: project })).toMatchObject({
       success: true,
-      data: { dir, exists: true, hasIndex: false, entries: [{ file: 'a.md', name: 'A' }] },
+      data: { dir, exists: true, index: null, entries: [{ file: 'a.md', name: 'A' }] },
     });
   });
 });

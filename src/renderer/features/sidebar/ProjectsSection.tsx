@@ -213,7 +213,7 @@ export function ProjectsSection() {
                   tip={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
                   label={newMemoriesLabel(newMemoryCounts[project.id] ?? 0)}
                   tone="neutral"
-                  onClick={() => showProjectMemory(project.id)}
+                  onClick={() => void showProjectMemory(project.id)}
                 >
                   {newMemoryCounts[project.id]}
                 </RowMarkButton>

@@ -32,6 +32,7 @@ export { SearchField } from './SearchField';
 export { SearchNote } from './SearchNote';
 export type { SearchFailure } from './SearchNote';
 export { SearchToggle } from './SearchToggle';
+export { StackClear } from './SectionStack';
 export { TopRow } from './TopRow';
 export { SwitchField } from './SwitchField';
 export { BranchChevron, Tree, TreeHeading, TreeRow, ownNode } from './Tree';

@@ -1,10 +1,11 @@
 import {
+  isNewMemory,
   MEMORY_INDEX_FILE,
-  MEMORY_INDEX_MAX_BYTES,
+  MEMORY_INDEX_MAX_CHARS,
   MEMORY_INDEX_MAX_LINES,
   MEMORY_TYPES,
 } from '@shared/memory';
-import type { MemoryEntry, MemoryFields, MemoryType } from '@shared/memory';
+import type { MemoryEntry, MemoryFields, MemoryIndexSize, MemoryType } from '@shared/memory';
 import type { Frontmatter } from '@main/claudeContract/types';
 
 const FRONTMATTER_RE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -158,13 +159,49 @@ export function indexLinkFiles(index: string): string[][] {
   });
 }
 
-/** How many of `lines` Claude Code loads: whole lines, up to its line and byte limits. */
+const COMMENT_START_RE = /^ {0,3}<!--/;
+
+/** `lines` without the HTML comments that stand on lines of their own, each with the blank lines after it; one in a fenced block is text. */
+function withoutComments(lines: string[]): string[] {
+  const kept: string[] = [];
+  let fenced = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (FENCE_RE.test(line)) fenced = !fenced;
+    if (fenced || !COMMENT_START_RE.test(line)) {
+      kept.push(line);
+      continue;
+    }
+    // Never closed, it runs to the end.
+    while (i < lines.length && !lines[i]?.includes('-->')) i++;
+    while (i + 1 < lines.length && !lines[i + 1]?.trim()) i++;
+  }
+  return kept;
+}
+
+/**
+ * The index as Claude Code measures and loads it: without its frontmatter,
+ * its comments and the blank lines round it, none of which count towards the
+ * limits (code.claude.com/docs/en/errors, "Memory index is over its read limit").
+ */
+function loadableIndex(index: string): string {
+  return withoutComments(readFrontmatter(index).body.split('\n')).join('\n').trim();
+}
+
+/** How much of Claude Code's limits `index` takes. */
+export function indexSize(index: string): MemoryIndexSize {
+  const text = loadableIndex(index);
+  return { lines: text ? text.split('\n').length : 0, chars: text.length };
+}
+
+/** How many of `lines` Claude Code loads: whole lines, up to its line and character limits. */
 function loadedLineCount(lines: string[]): number {
-  let bytes = 0;
+  let chars = 0;
   let count = 0;
   for (const line of lines.slice(0, MEMORY_INDEX_MAX_LINES)) {
-    bytes += Buffer.byteLength(line) + 1;
-    if (bytes > MEMORY_INDEX_MAX_BYTES + 1) break;
+    // The last line's break isn't counted.
+    chars += line.length + (count > 0 ? 1 : 0);
+    if (chars > MEMORY_INDEX_MAX_CHARS) break;
     count++;
   }
   return count;
@@ -178,8 +215,9 @@ export type MemoryIndexLine = Pick<MemoryEntry, 'inIndex' | 'pastIndexLimit'>;
  * it, and whether the first that does is past what Claude loads.
  */
 export function readIndex(index: string): (file: string) => MemoryIndexLine {
-  const links = indexLinkFiles(index);
-  const loaded = loadedLineCount(index.split('\n'));
+  const text = loadableIndex(index);
+  const links = indexLinkFiles(text);
+  const loaded = loadedLineCount(text.split('\n'));
   return (file) => {
     const first = links.findIndex((on) => on.includes(file));
     return { inIndex: first >= 0, pastIndexLimit: first >= loaded };
@@ -191,8 +229,7 @@ export function countNewMemories(
   files: { name: string; mtimeMs: number }[],
   seenAt: number | null,
 ): number {
-  if (seenAt === null) return 0;
-  return files.filter((f) => isMemoryFileName(f.name) && f.mtimeMs > seenAt).length;
+  return files.filter((f) => isMemoryFileName(f.name) && isNewMemory(f.mtimeMs, seenAt)).length;
 }
 
 /** `index` without the lines that point at `file` alone (a line naming others too stays). */
