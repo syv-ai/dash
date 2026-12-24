@@ -1,0 +1,2 @@
+# For a clone whose core.hooksPath still names husky's .husky/_, whose runner starts this file; delete it once no clone's does.
+exec scripts/hooks/pre-commit
