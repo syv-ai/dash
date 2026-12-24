@@ -35,7 +35,7 @@ export interface IssueKey {
   id: number;
 }
 
-/** A listing: the items, newest first, or the fix the person has to make
+/** A listing: the items, in the forge's order, or the fix the person has to make
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
 export type IssuesListed = IssueSummary[] | { unreachable: ConnectionNeeded };
 
@@ -71,7 +71,8 @@ export async function issueText(key: IssueKey): Promise<IssueDetail> {
   }
 }
 
-/** List the project's items for `query` again, and the text of each item shown. */
+/** List the project's items for `query` again, and read again the text of each
+ *  item whose card takes it: unfolded, or not listed. */
 export function refreshIssues(key: IssueListKey): void {
   void issueList.refresh(key);
   issueDetail.invalidate((item) => item.projectId === key.projectId);
@@ -131,8 +132,8 @@ export function toggleIssue(task: { id: string; projectId: string }, id: number)
   useIssueRows.setState((s) => ({
     expanded: { ...s.expanded, [task.id]: withId(shown, id, opens) },
   }));
-  // A row keeps its text once opened, so its fold has something to close over:
-  // it never takes the text up anew, which is what would read it again.
+  // The card of an item the listing lacks holds its text while folded too, so
+  // opening it doesn't take the text up anew, which is what would read it again.
   if (opens) issueDetail.invalidate({ projectId: task.projectId, id });
 }
 

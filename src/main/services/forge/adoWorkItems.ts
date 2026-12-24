@@ -19,6 +19,7 @@ import {
   searchAdoWorkItemIds,
   workItemText,
   type AdoAccess,
+  type EndedStates,
   type RawWorkItem,
 } from './adoApi';
 import { forgeColor } from './forgeColor';
@@ -30,7 +31,7 @@ const COMMENTS_SHOWN = 50;
 /** The project's open work items, or those matching `query`, most recently changed first. */
 export async function listAdoWorkItems(config: AdoAccess, query: string): Promise<IssueSummary[]> {
   const states = await projectStates(config);
-  const ids = await searchAdoWorkItemIds(config, query, states?.closed);
+  const ids = await searchAdoWorkItemIds(config, query, states?.ended);
   if (ids.length === 0) return [];
   const items = await readAdoWorkItems(config, ids);
   return items.map((raw) => workItemSummary(raw, config, states));
@@ -124,8 +125,8 @@ function linkedPullRequests(raw: RawWorkItem, config: AdoAccess): IssuePr[] {
 interface ProjectStates {
   /** By work item type, then by state: the same name can stand elsewhere in another type. */
   byType: ReadonlyMap<string, ReadonlyMap<string, { phase: IssuePhase; color: string | null }>>;
-  /** The states that end a work item in every type that has them. */
-  closed: readonly string[];
+  /** The states that end a work item, the types that share the same ones together. */
+  ended: readonly EndedStates[];
 }
 
 const CATEGORY_PHASE: Readonly<Record<string, IssuePhase>> = {
@@ -176,15 +177,20 @@ function statesOf(types: RawWorkItemType[]): ProjectStates {
       ),
     ]),
   );
-  const ended = new Set<string>();
-  const live = new Set<string>();
-  for (const states of byType.values()) {
-    for (const [name, { phase }] of states) {
-      (phase === 'completed' || phase === 'dropped' ? ended : live).add(name);
-    }
+  const ended = new Map<string, { types: string[]; states: string[] }>();
+  for (const [type, states] of byType) {
+    const names = [...states]
+      .filter(([, { phase }]) => phase === 'completed' || phase === 'dropped')
+      .map(([name]) => name)
+      .sort();
+    // Every type has a state that ends it: one that shows none wasn't read in full.
+    if (names.length === 0) continue;
+    const key = JSON.stringify(names);
+    const alike = ended.get(key);
+    if (alike) alike.types.push(type);
+    else ended.set(key, { types: [type], states: names });
   }
-  const closed = [...ended].filter((name) => !live.has(name));
-  return { byType, closed: closed.length > 0 ? closed : ADO_CLOSED_STATES };
+  return { byType, ended: [...ended.values()] };
 }
 
 interface RawWorkItemType {

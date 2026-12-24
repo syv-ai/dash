@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import {
   ExternalLink,
   GitPullRequest,
@@ -77,14 +77,12 @@ export function IssueCard({
   /** Its text is on its way into the prompt (`addIssueToPrompt`). */
   adding: boolean;
 }) {
-  // Kept once opened, so the fold closes over its text; adjusted during render,
-  // React's pattern for state that follows a prop.
-  const [opened, setOpened] = useState(expanded);
-  if (expanded && !opened) setOpened(true);
-  const text = useResource(
-    issueDetail,
-    opened || listed.unlisted ? { projectId, id: listed.id } : null,
-  );
+  const key = { projectId, id: listed.id };
+  const reads = expanded || listed.unlisted;
+  const read = useResource(issueDetail, reads ? key : null);
+  // A folded card lets go of its text, so a refresh doesn't read it again; the
+  // text last read is still there for the fold to close over.
+  const text = reads ? read : issueDetail.get(key);
   const issue = readRow(listed, text.data);
   const forge = providerName(issue.provider);
   return (

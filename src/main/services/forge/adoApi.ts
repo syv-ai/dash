@@ -217,12 +217,18 @@ export async function searchAdoWorkItems(
   return ids.length === 0 ? [] : listedWorkItems(config, ids);
 }
 
+/** Work item types and the states that end an item of any of them. */
+export interface EndedStates {
+  types: readonly string[];
+  states: readonly string[];
+}
+
 /** The ids of the project's work items matching `query`, or for an empty one
- *  of those in none of `closedStates`: at most `ISSUE_LIST_LIMIT`. */
+ *  of the open ones (`openCondition`): at most `ISSUE_LIST_LIMIT`. */
 export async function searchAdoWorkItemIds(
   config: AdoAccess,
   query: string,
-  closedStates: readonly string[] = ADO_CLOSED_STATES,
+  ended: readonly EndedStates[] = [],
 ): Promise<number[]> {
   const trimmed = query.trim();
 
@@ -237,10 +243,33 @@ export async function searchAdoWorkItemIds(
 
   return projectWorkItemIds(
     config,
-    trimmed
-      ? `[System.Title] CONTAINS ${wiqlString(trimmed)}`
-      : `[System.State] NOT IN (${closedStates.map(wiqlString).join(', ')})`,
+    trimmed ? `[System.Title] CONTAINS ${wiqlString(trimmed)}` : openCondition(ended),
   );
+}
+
+/** The longest an open listing's condition gets: Azure DevOps refuses a query
+ *  over 32K characters, the rest of ours included. */
+const MAX_CONDITION_CHARS = 30_000;
+
+/**
+ * The WIQL for a work item still open: in no state that ends an item of its
+ * own type (`ended`), as another type can still work in a state of that name.
+ * `ADO_CLOSED_STATES` end the items of a type `ended` doesn't name, and all
+ * of them where naming every type makes the query too long.
+ */
+function openCondition(ended: readonly EndedStates[]): string {
+  const inList = (names: readonly string[]) => `(${names.map(wiqlString).join(', ')})`;
+  const byName = `[System.State] NOT IN ${inList(ADO_CLOSED_STATES)}`;
+  if (ended.length === 0) return byName;
+  const named = ended.flatMap(({ types }) => types);
+  const condition = [
+    ...ended.map(
+      ({ types, states }) =>
+        `([System.WorkItemType] NOT IN ${inList(types)} OR [System.State] NOT IN ${inList(states)})`,
+    ),
+    `([System.WorkItemType] IN ${inList(named)} OR ${byName})`,
+  ].join(' AND ');
+  return condition.length <= MAX_CONDITION_CHARS ? condition : byName;
 }
 
 /** The ids of the project's work items `where` holds, most recently changed

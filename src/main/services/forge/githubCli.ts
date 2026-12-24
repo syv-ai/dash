@@ -126,10 +126,10 @@ function checkoutRemotes(cwd: string): Promise<string> {
 /**
  * The web URL of the repository gh works on in the checkout at `cwd` (its
  * `gh pr` and `gh api {owner}/{repo}` calls): origin's, or in a fork checkout
- * upstream's. Null when gh can't say; one answer per checkout and its
- * remotes per `CHECKOUT_REPO_TTL_MS`.
+ * upstream's. Null when gh names none, and rejects as gh failed (offline,
+ * signed out); one answer per checkout and its remotes per `CHECKOUT_REPO_TTL_MS`.
  */
-export async function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
+export async function readGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
   const remotes = await checkoutRemotes(cwd);
   const held = checkoutRepos.get(cwd);
   if (held && held.remotes === remotes && Date.now() - held.at < CHECKOUT_REPO_TTL_MS) {
@@ -145,17 +145,22 @@ export async function getGithubCheckoutRepoUrl(cwd: string): Promise<string | nu
       cwd,
       timeout: TIMEOUT_MS,
       env: process.env as Record<string, string>,
-    }).then(
-      ({ stdout }) => stdout.trim() || null,
-      () => null,
-    ),
+    }).then(({ stdout }) => stdout.trim() || null),
   };
   checkoutRepos.set(cwd, entry);
   // No answer (gh offline, signed out) isn't kept: the next ask tries again.
+  const forget = () => {
+    if (checkoutRepos.get(cwd) === entry) checkoutRepos.delete(cwd);
+  };
   void entry.url.then((url) => {
-    if (!url && checkoutRepos.get(cwd) === entry) checkoutRepos.delete(cwd);
-  });
+    if (!url) forget();
+  }, forget);
   return entry.url;
+}
+
+/** `readGithubCheckoutRepoUrl` for a caller that does without: null when gh can't say, whatever the reason. */
+export function getGithubCheckoutRepoUrl(cwd: string): Promise<string | null> {
+  return readGithubCheckoutRepoUrl(cwd).catch(() => null);
 }
 
 /**
@@ -233,6 +238,21 @@ export const ghGql: Gql = async (cwd, query, vars) => {
   }
   return ((await gh(cwd, await ghApiArgs(cwd, args))) as { data?: GqlData } | null)?.data ?? {};
 };
+
+/**
+ * The answer gh printed beside a failed GraphQL call, or null when it printed
+ * none: gh exits non-zero on any error in it, though the rest of its `data` was read.
+ */
+export function failedGqlAnswer(
+  err: unknown,
+): { data?: GqlData | null; errors?: { type?: unknown }[] } | null {
+  const stdout = (err as { stdout?: unknown } | null)?.stdout;
+  try {
+    return typeof stdout === 'string' ? JSON.parse(stdout) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
  *  fills `{owner}` / `{repo}` in the path from the checkout's repo; `fields`

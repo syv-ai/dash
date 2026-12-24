@@ -10,7 +10,7 @@ import {
 import type { PrState } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { forgeColor } from './forgeColor';
-import { getGithubCheckoutRepoUrl, ghGql, ghRest } from './githubCli';
+import { failedGqlAnswer, ghGql, ghRest, readGithubCheckoutRepoUrl } from './githubCli';
 import { withoutHtmlComments } from './markdownScan';
 
 /** How many of an issue's comments a detail carries: the newest. */
@@ -32,16 +32,19 @@ const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!
   }
 }`;
 
-/** The checkout's open issues, or the open ones matching `query`, newest first
- *  unless `query` sorts them itself. */
+/**
+ * The checkout's open issues, newest first, or the open ones matching `query`,
+ * GitHub's best match first unless `query` sorts them itself. Read from
+ * GitHub's search index, which can lag: an issue just opened may be missing for
+ * a moment, one just closed still there. Accepted, as the index also gives how
+ * many match and their further pages, which GitHub's plain issue list doesn't.
+ */
 export async function listGithubIssues(cwd: string, query: string): Promise<IssueSummary[]> {
-  const repoUrl = await getGithubCheckoutRepoUrl(cwd);
+  const repoUrl = await readGithubCheckoutRepoUrl(cwd);
   const repo = repoUrl && URL.parse(repoUrl)?.pathname.slice(1);
   if (!repo) throw new IpcError("GitHub didn't say which repository this folder is of", 'REMOTE');
-  // GitHub takes the first `sort:` of several, so the person's own goes before the default.
-  const q = [`repo:${repo} is:issue is:open`, query.trim(), 'sort:created-desc'];
   const page = (await ghRest(cwd, 'GET', 'search/issues', {
-    q: q.filter(Boolean).join(' '),
+    q: `repo:${repo} is:issue is:open ${query.trim() || 'sort:created-desc'}`,
     per_page: String(ISSUE_LIST_LIMIT),
   })) as { items?: RawRestIssue[] };
   const issues = page.items ?? [];
@@ -96,9 +99,10 @@ export async function getGithubIssueDetail(cwd: string, number: number): Promise
 }
 
 /**
- * Per issue number, the PRs in its Development section, newest first; null
- * when they can't be read. A read of its own: a GitHub Enterprise Server
- * without the field (it came in 3.19) refuses the whole query that asks for it.
+ * Per issue number, the PRs in its Development section, newest first, an issue
+ * whose PRs can't be read left out; null when none can. A read of its own: a
+ * GitHub Enterprise Server without the field (it came in 3.19) refuses the
+ * whole query that asks for it.
  */
 async function linkedPullRequests(
   cwd: string,
@@ -117,23 +121,25 @@ async function linkedPullRequests(
     ${issues.join('\n    ')}
   }
 }`;
-  try {
-    const data = await ghGql(cwd, query, { owner: '{owner}', repo: '{repo}' });
-    const repository = data.repository as Record<
-      string,
-      { closedByPullRequestsReferences?: Connection<RawPr> } | null
-    >;
-    return new Map(
-      numbers.map((n) => [
-        n,
-        nodes(repository[`i${n}`]?.closedByPullRequestsReferences)
-          .map((pr): IssuePr => ({ number: pr.number, url: pr.url, state: prState(pr) }))
-          .sort((a, b) => b.number - a.number),
-      ]),
-    );
-  } catch {
-    return null;
-  }
+  const data = await ghGql(cwd, query, { owner: '{owner}', repo: '{repo}' }).catch(
+    // One issue GitHub can't resolve fails the call; the others' PRs are in its answer.
+    (err: unknown) => failedGqlAnswer(err)?.data,
+  );
+  const repository = data?.repository as
+    | Record<string, { closedByPullRequestsReferences?: Connection<RawPr> | null } | null>
+    | null
+    | undefined;
+  if (!repository) return null;
+  return new Map(
+    numbers.flatMap((n): [number, IssuePr[]][] => {
+      const linked = repository[`i${n}`]?.closedByPullRequestsReferences;
+      if (!linked) return [];
+      const prs = nodes(linked).map(
+        (pr): IssuePr => ({ number: pr.number, url: pr.url, state: prState(pr) }),
+      );
+      return [[n, prs.sort((a, b) => b.number - a.number)]];
+    }),
+  );
 }
 
 function prState(pr: RawPr): PrState {

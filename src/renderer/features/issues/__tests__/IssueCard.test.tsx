@@ -16,7 +16,7 @@ vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() })
 
 const { IssueCard } = await import('../IssueCard');
 const { ISSUE_WORDS } = await import('../issueRows');
-const { issueDetail } = await import('../issueStore');
+const { issueDetail, refreshIssues } = await import('../issueStore');
 
 const row: IssueRow = {
   provider: 'github',
@@ -46,13 +46,20 @@ const detail: IssueDetail = {
 };
 
 let answer: IssueDetail;
+/** How often main was asked for an item's text. */
+let reads: number;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-21T12:00:00Z') });
   answer = detail;
+  reads = 0;
   issueDetail.clear();
   window.electronAPI = makeElectronApiMock({
-    'issue:get': () => Promise.resolve({ success: true, data: answer }),
+    'issue:list': () => Promise.resolve({ success: true, data: [] }),
+    'issue:get': () => {
+      reads++;
+      return Promise.resolve({ success: true, data: answer });
+    },
   }) as unknown as typeof window.electronAPI;
 });
 afterEach(() => void vi.useRealTimers());
@@ -151,6 +158,31 @@ describe('an issue card', () => {
     expect(screen.getByLabelText('Closed issue')).toBeTruthy();
     expect(shown()).toContain('This task');
     expect(shown()).toContain('Opened 5d ago');
+  });
+
+  it('is read again by a refresh while unfolded; folded, only as it opens again', async () => {
+    const refresh = () => act(async () => refreshIssues({ projectId: 'p1', query: '' }));
+    await show();
+    await press();
+    await refresh();
+    expect(reads).toBe(2);
+    await press();
+    await refresh();
+    expect(reads).toBe(2);
+    answer = { ...detail, body: 'It still crashes.' };
+    await press();
+    expect(reads).toBe(3);
+    expect(shown()).toContain('It still crashes.');
+  });
+
+  it('is read again as the listing drops it while folded, so its state is no older than that', async () => {
+    answer = { ...detail, state: 'Open', phase: 'active' };
+    const { rerender } = render(<Card issue={row} />);
+    await press();
+    await press();
+    answer = detail;
+    await act(async () => rerender(<Card issue={{ ...row, linked: true, unlisted: true }} />));
+    expect(screen.getByLabelText('Closed issue')).toBeTruthy();
   });
 
   it('asks for nothing until opened when it was listed', async () => {

@@ -15,6 +15,7 @@ import {
   linkGithubBranch,
   listGithubPullRequests,
   postGithubBranchComment,
+  readGithubCheckoutRepoUrl,
   searchGithubIssues,
 } from '../githubCli';
 
@@ -357,6 +358,15 @@ describe('getGithubCheckoutRepoUrl', () => {
     repo = 'https://ghe.corp.example/acme/other';
     expect(await getGithubCheckoutRepoUrl('/remotes-change')).toBe(repo);
     expect(ghAsks()).toBe(2);
+  });
+
+  it("answers null when gh fails, the read itself gh's failure, and asks again next time", async () => {
+    const offline = new Error('error connecting to api.github.com');
+    fake.answer = (cmd) => (cmd === 'git' ? '' : offline);
+    expect(await getGithubCheckoutRepoUrl('/offline')).toBeNull();
+    await expect(readGithubCheckoutRepoUrl('/offline')).rejects.toBe(offline);
+    fake.answer = (cmd) => (cmd === 'git' ? '' : 'https://github.com/o/r\n');
+    expect(await readGithubCheckoutRepoUrl('/offline')).toBe('https://github.com/o/r');
   });
 });
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as GithubCli from '../githubCli';
 import type { Gql, Rest } from '../githubCli';
 import { getGithubIssueDetail, listGithubIssues } from '../githubIssues';
 
@@ -7,8 +8,9 @@ const h = vi.hoisted(() => ({
   gql: vi.fn<Gql>(),
   rest: vi.fn<Rest>(),
 }));
-vi.mock('../githubCli', () => ({
-  getGithubCheckoutRepoUrl: h.repoUrl,
+vi.mock('../githubCli', async (actual) => ({
+  ...(await actual<typeof GithubCli>()),
+  readGithubCheckoutRepoUrl: h.repoUrl,
   ghGql: h.gql,
   ghRest: h.rest,
 }));
@@ -74,17 +76,27 @@ describe('listGithubIssues', () => {
     ]);
   });
 
-  it('puts what the person typed, as typed, before the default sort, as GitHub takes the first', async () => {
-    const [, , , fields] = await asked(' crash label:"good first" sort:updated ');
-    expect(fields.q).toBe(
-      'repo:o/r is:issue is:open crash label:"good first" sort:updated sort:created-desc',
-    );
-  });
+  it.each(['crash label:"good first"', 'crash sort:updated'])(
+    "searches for %s as typed, in GitHub's order or the person's own",
+    async (typed) => {
+      const [, , , fields] = await asked(` ${typed} `);
+      expect(fields.q).toBe(`repo:o/r is:issue is:open ${typed}`);
+    },
+  );
 
   it("refuses when gh can't say which repository the folder is of, asking nothing", async () => {
     h.repoUrl.mockResolvedValueOnce(null);
     await expect(listGithubIssues('/repo', '')).rejects.toMatchObject({ code: 'REMOTE' });
     expect(h.rest).not.toHaveBeenCalled();
+  });
+
+  it("fails as gh did when it couldn't ask which repository the folder is of", async () => {
+    const offline = Object.assign(new Error('Command failed: gh repo view'), {
+      code: 1,
+      stderr: 'error connecting to api.github.com\n',
+    });
+    h.repoUrl.mockRejectedValueOnce(offline);
+    await expect(listGithubIssues('/repo', '')).rejects.toBe(offline);
   });
 
   it('gives an issue with its label colours, date and people, each with their page', async () => {
@@ -128,6 +140,22 @@ describe('listGithubIssues', () => {
       [9, 'merged'],
       [8, 'closed'],
     ]);
+  });
+
+  it("keeps the other issues' PRs when GitHub can't resolve one issue", async () => {
+    const data = {
+      repository: {
+        i7: { closedByPullRequestsReferences: { nodes: [pr(9, 'MERGED')] } },
+        i8: null,
+      },
+    };
+    linked = Object.assign(new Error('GraphQL: Could not resolve to an Issue'), {
+      code: 1,
+      stdout: JSON.stringify({ data, errors: [{ type: 'NOT_FOUND', path: ['repository', 'i8'] }] }),
+    });
+    h.rest.mockResolvedValue({ items: [restIssue(), restIssue({ number: 8 })] });
+    const issues = await listGithubIssues('/repo', '');
+    expect(issues.map((i) => i.pullRequests?.map((p) => p.number) ?? null)).toEqual([[9], null]);
   });
 
   it("still lists the issues when their PRs can't be read, saying so", async () => {

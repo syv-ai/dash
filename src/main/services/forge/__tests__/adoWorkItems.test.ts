@@ -117,9 +117,55 @@ describe('listAdoWorkItems', () => {
     expect(await phaseOf('Task', 'Unheard of')).toBe('active');
   });
 
-  it("leaves out the states the project's process ends items in, but one that another type still works in", async () => {
-    await listing(workItem(3, 'One'));
-    expect(queries[0]).toContain("[System.State] NOT IN ('Shipped', 'Removed')");
+  /** Whether the open listing's WIQL lets through an item of `type` in `state`. */
+  const listsOpen = (type: string, state: string): boolean => {
+    const where = queries[0]!.match(/@project AND (.*) ORDER BY/)![1]!;
+    const holds = (test: string): boolean => {
+      const [, field, not, names] = test.match(/\[System\.(\w+)\] (NOT )?IN \((.*?)\)/)!;
+      const listed = names!.split(', ').includes(`'${field === 'State' ? state : type}'`);
+      return listed !== Boolean(not);
+    };
+    return where.split(' AND ').every((clause) => clause.split(' OR ').some(holds));
+  };
+
+  it("leaves out the items in a state that ends their own type, not another's of the same name", async () => {
+    await listing(workItem(3, 'One'), {
+      value: [
+        ...['Bug', 'Task'].map((name) => ({
+          name,
+          states: [
+            { name: 'Active', category: 'InProgress' },
+            { name: 'Closed', category: 'Completed' },
+          ],
+        })),
+        {
+          name: 'Door',
+          states: [
+            { name: 'Closed', category: 'InProgress' },
+            { name: 'Sold', category: 'Completed' },
+          ],
+        },
+        { name: 'Unread' },
+      ],
+    });
+    const open = (type: string, states: string[]) => states.filter((s) => listsOpen(type, s));
+    expect(open('Bug', ['Active', 'Closed'])).toEqual(['Active']);
+    expect(open('Task', ['Active', 'Closed'])).toEqual(['Active']);
+    expect(open('Door', ['Closed', 'Sold'])).toEqual(['Closed']);
+    // By the default processes' names, for a type whose states weren't read.
+    expect(open('Unread', ['Active', 'Closed', 'Done'])).toEqual(['Active']);
+    expect(open('Unheard of', ['Active', 'Removed'])).toEqual(['Active']);
+  });
+
+  it('keeps its query within the 32K characters Azure DevOps takes, however many types there are', async () => {
+    const value = Array.from({ length: 300 }, (_, i) => ({
+      name: `Type ${i} ${'x'.repeat(100)}`,
+      states: [{ name: `Ended ${i}`, category: 'Completed' }],
+    }));
+    await listing(workItem(3, 'One'), { value });
+    expect(queries[0]!.length).toBeLessThan(32_000);
+    expect(listsOpen('Task', 'Active')).toBe(true);
+    expect(listsOpen('Task', 'Closed')).toBe(false);
   });
 
   it("goes by the default processes' closed states, uncoloured, when the types can't be read", async () => {
