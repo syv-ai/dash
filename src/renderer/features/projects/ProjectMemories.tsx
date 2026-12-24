@@ -40,7 +40,7 @@ export function ProjectMemories({
         end={<MemoryMenu projectPath={project.path} memory={memory} />}
         tools={
           memorySearchable(memory, []) && (
-            // No shortcut: ⌘F is the task sidebar's.
+            // No shortcut: the find chord is the task sidebar's.
             <SearchToggle title="Search memories" {...keys.toggle} shortcut={undefined} />
           )
         }
