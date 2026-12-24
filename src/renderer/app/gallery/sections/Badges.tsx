@@ -1,4 +1,5 @@
 import { GitPullRequestArrow } from 'lucide-react';
+import type { IssueLabel } from '@shared/issues';
 import type { PullRequestInfo } from '@shared/pr';
 import { Badge } from '@renderer/ui/primitives';
 import { Banner, LineStats } from '@renderer/ui/blocks';
@@ -11,6 +12,7 @@ import {
   PrBadge,
   PrRow,
 } from '@renderer/features/review/views';
+import { LabelBadge } from '@renderer/features/issues/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { STATE_LABELS } from '@renderer/features/tasks';
 import { Section, Line } from '../GalleryParts';
@@ -57,6 +59,13 @@ const PR_LINKED: PullRequestInfo = {
   ci: 'passing',
 };
 
+const LABELS: IssueLabel[] = [
+  { name: 'white', color: '#ffffff' },
+  { name: 'bug', color: '#d73a4a' },
+  { name: 'near black', color: '#0b0b0f' },
+  { name: 'a tag', color: null },
+];
+
 export function Badges() {
   return (
     <Section title="Badge · StatusDot">
@@ -89,6 +98,13 @@ export function Badges() {
         <span className="text-xs">
           <LineStats add={3} del={0} />
         </span>
+      </Line>
+      {/* A forge's labels: the palest and darkest colours, one between, and
+          an Azure DevOps tag, which has none. */}
+      <Line>
+        {LABELS.map((label) => (
+          <LabelBadge key={label.name} label={label} />
+        ))}
       </Line>
       <Line>
         <Banner

@@ -1,14 +1,8 @@
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import type { GithubIssue } from '@shared/github';
-import {
-  ISSUE_LIST_LIMIT,
-  type IssueComment,
-  type IssueDetail,
-  type IssueSummary,
-} from '@shared/issues';
+import { ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PullRequest, PullRequestInfo } from '@shared/pr';
-import { IpcError } from '@main/utils/errors';
 import { withoutHtmlComments } from './markdownScan';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
 import {
@@ -34,26 +28,8 @@ const TIMEOUT_MS = 15_000;
 /** What gh's issue reads ask for (`mapIssue`'s fields). */
 const ISSUE_FIELDS = 'number,title,labels,state,body,url,assignees';
 
-/** How many of an issue's comments a detail carries: the newest. */
-const COMMENTS_SHOWN = 50;
-
 /** Room for what gh prints of a page of issues or a PR, past execFile's 1 MiB default. */
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
-
-/** An issue with its labels, assignees and newest comments, as `getGithubIssueDetail` reads it. */
-const ISSUE_DETAIL_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) {
-    issue(number: $number) {
-      number title state body url
-      labels(first: 100) { nodes { name } }
-      assignees(first: 100) { nodes { login } }
-      comments(last: ${COMMENTS_SHOWN}) {
-        totalCount
-        nodes { id author { login } body createdAt isMinimized }
-      }
-    }
-  }
-}`;
 
 /** Whether `gh` can act for the person (see `getGithubCliStatus`). */
 export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
@@ -260,10 +236,10 @@ export const ghGql: Gql = async (cwd, query, vars) => {
 
 /** Runs a REST call through `gh api` in `cwd` and returns its parsed body. gh
  *  fills `{owner}` / `{repo}` in the path from the checkout's repo; `fields`
- *  go as raw strings (`-f`). */
+ *  go as raw strings (`-f`), a GET's in its query. */
 export type Rest = (
   cwd: string,
-  method: 'POST',
+  method: 'GET' | 'POST',
   path: string,
   fields: Record<string, string>,
 ) => Promise<unknown>;
@@ -305,66 +281,6 @@ export async function getGithubIssue(cwd: string, number: number): Promise<Githu
   );
 
   return mapIssue(JSON.parse(stdout));
-}
-
-/** An issue as a list shows it. */
-export function githubIssueSummary(issue: GithubIssue): IssueSummary {
-  const state = issue.state.toLowerCase();
-  return {
-    provider: 'github',
-    id: issue.number,
-    title: issue.title,
-    url: issue.url,
-    open: state === 'open',
-    state: state.charAt(0).toUpperCase() + state.slice(1),
-    labels: issue.labels,
-    assignees: issue.assignees ?? [],
-  };
-}
-
-/** An issue with its body and newest comments, oldest first, minimized ones left out. */
-export async function getGithubIssueDetail(cwd: string, number: number): Promise<IssueDetail> {
-  // GraphQL, not `gh issue view --json comments`, which pages in every comment
-  // of a long thread, past any buffer.
-  const data = await ghGql(cwd, ISSUE_DETAIL_QUERY, { owner: '{owner}', repo: '{repo}', number });
-  const raw = (data.repository as { issue?: RawGqlIssue | null } | null | undefined)?.issue;
-  if (!raw) throw new IpcError(`Issue #${number} not found`, 'NOT_FOUND');
-  const issue = mapIssue({
-    ...raw,
-    labels: (raw.labels?.nodes ?? []).filter(Boolean),
-    assignees: (raw.assignees?.nodes ?? []).filter(Boolean),
-  });
-  const page = (raw.comments?.nodes ?? []).filter((c): c is RawGqlComment => !!c);
-  return {
-    ...githubIssueSummary(issue),
-    body: issue.body ?? '',
-    sections: [],
-    comments: page.filter((c) => !c.isMinimized).map(githubComment),
-    earlierComments: Math.max(0, (raw.comments?.totalCount ?? page.length) - page.length),
-  };
-}
-
-interface RawGqlComment {
-  id?: string;
-  author?: { login?: string } | null;
-  body?: string;
-  createdAt?: string;
-  isMinimized?: boolean;
-}
-
-interface RawGqlIssue extends Record<string, unknown> {
-  labels?: { nodes?: ({ name?: string } | null)[] };
-  assignees?: { nodes?: ({ login?: string } | null)[] };
-  comments?: { totalCount?: number; nodes?: (RawGqlComment | null)[] };
-}
-
-function githubComment(raw: RawGqlComment): IssueComment {
-  return {
-    id: raw.id ?? '',
-    author: raw.author?.login ?? '',
-    createdAt: raw.createdAt ?? '',
-    body: withoutHtmlComments(raw.body ?? ''),
-  };
 }
 
 /** Every PR from `branch`, in any state, with CI status on open ones. */

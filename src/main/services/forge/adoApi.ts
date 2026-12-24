@@ -1,12 +1,6 @@
 import { trimEnd } from '@shared/trimChars';
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef } from '@shared/ado';
-import {
-  ADO_CLOSED_STATES,
-  ISSUE_LIST_LIMIT,
-  type IssueComment,
-  type IssueDetail,
-  type IssueSummary,
-} from '@shared/issues';
+import { ADO_CLOSED_STATES, ISSUE_LIST_LIMIT } from '@shared/issues';
 import type { PrCheck } from '@shared/pr';
 import { IpcError } from '@main/utils/errors';
 import { normalizeAdoProject } from '@shared/urls';
@@ -22,7 +16,7 @@ import { adoTextAsMarkdown } from './htmlToMarkdown';
 import { adoChecks } from './prRelevance';
 
 const TIMEOUT_MS = 15_000;
-const API_VERSION = '7.1';
+export const API_VERSION = '7.1';
 
 /** How Dash signs its requests to Azure DevOps: the PAT the person saved for
  *  the project, or a token from the Azure CLI's login, asked per request. */
@@ -219,6 +213,17 @@ export async function searchAdoWorkItems(
   config: AdoAccess,
   query: string,
 ): Promise<AzureDevOpsWorkItem[]> {
+  const ids = await searchAdoWorkItemIds(config, query);
+  return ids.length === 0 ? [] : listedWorkItems(config, ids);
+}
+
+/** The ids of the project's work items matching `query`, or for an empty one
+ *  of those in none of `closedStates`: at most `ISSUE_LIST_LIMIT`. */
+export async function searchAdoWorkItemIds(
+  config: AdoAccess,
+  query: string,
+  closedStates: readonly string[] = ADO_CLOSED_STATES,
+): Promise<number[]> {
   const trimmed = query.trim();
 
   // A number (or "#123") is almost always a work-item id, which title CONTAINS
@@ -227,16 +232,15 @@ export async function searchAdoWorkItems(
   const idMatch = trimmed.match(/^#?(\d+)$/);
   if (idMatch) {
     const ids = await projectWorkItemIds(config, `[System.Id] = ${parseInt(idMatch[1]!, 10)}`);
-    if (ids.length > 0) return listedWorkItems(config, ids);
+    if (ids.length > 0) return ids;
   }
 
-  const ids = await projectWorkItemIds(
+  return projectWorkItemIds(
     config,
     trimmed
       ? `[System.Title] CONTAINS ${wiqlString(trimmed)}`
-      : `[System.State] NOT IN (${ADO_CLOSED_STATES.map(wiqlString).join(', ')})`,
+      : `[System.State] NOT IN (${closedStates.map(wiqlString).join(', ')})`,
   );
-  return ids.length === 0 ? [] : listedWorkItems(config, ids);
 }
 
 /** The ids of the project's work items `where` holds, most recently changed
@@ -264,18 +268,31 @@ function wiqlString(text: string): string {
  * is too slow to run over every row of a listing.
  */
 export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<AzureDevOpsWorkItem> {
+  const raw = await readAdoWorkItem(config, id);
+  const item: AzureDevOpsWorkItem = { ...listedWorkItem(raw, config), ...workItemText(raw) };
+  await resolveParents(config, [raw], [item]);
+  return item;
+}
+
+/** Work items `ids` as Azure DevOps answers them, with every field and their relations. */
+export async function readAdoWorkItems(config: AdoAccess, ids: number[]): Promise<RawWorkItem[]> {
   // Azure DevOps takes no `fields` beside `$expand`: the relations come with every field.
   const result = (await adoRequest(
     config,
-    `${adoProjectSegment(config)}/_apis/wit/workitems?ids=${id}&$expand=relations`,
-  ).catch((err: unknown) => {
+    `${adoProjectSegment(config)}/_apis/wit/workitems?ids=${ids.join(',')}&$expand=relations`,
+  )) as { value: RawWorkItem[] };
+  return result.value;
+}
+
+/** Work item `id` of the project as Azure DevOps answers it, or `NOT_FOUND`. */
+export async function readAdoWorkItem(config: AdoAccess, id: number): Promise<RawWorkItem> {
+  const [raw] = await readAdoWorkItems(config, [id]).catch((err: unknown) => {
     // Its answer for an id it has no item for.
     if (err instanceof AdoRequestError && err.status === 404) {
       throw new IpcError(`Work item ${id} not found`, 'NOT_FOUND');
     }
     throw err;
-  })) as { value: RawWorkItem[] };
-  const raw = result.value[0];
+  });
   // An id is the organization's, whatever project the route names: one of
   // another project's items is no more this project's than a missing one.
   // Azure DevOps gives the item's project by name, so a connection that names
@@ -288,90 +305,22 @@ export async function getAdoWorkItem(config: AdoAccess, id: number): Promise<Azu
   if (!raw || elsewhere) {
     throw new IpcError(`Work item ${id} not found`, 'NOT_FOUND');
   }
+  return raw;
+}
+
+/** A work item's text fields in Markdown, those with none left undefined. */
+export function workItemText(raw: RawWorkItem): Pick<AzureDevOpsWorkItem, AdoTextField> {
   const formats = raw.multilineFieldsFormat ?? {};
   const text = (field: AdoTextField) =>
     adoTextAsMarkdown(
       raw.fields[TEXT_FIELDS[field]] as string | undefined,
       isMarkdown(formats[TEXT_FIELDS[field]]),
     ) || undefined;
-  const item: AzureDevOpsWorkItem = {
-    ...listedWorkItem(raw, config),
+  return {
     description: text('description'),
     acceptanceCriteria: text('acceptanceCriteria'),
     reproSteps: text('reproSteps'),
   };
-  await resolveParents(config, [raw], [item]);
-  return item;
-}
-
-/** How many of a work item's comments a detail carries: the newest. */
-const COMMENTS_SHOWN = 50;
-
-/** A work item as a list shows it. */
-export function adoIssueSummary(wi: AzureDevOpsWorkItem): IssueSummary {
-  return {
-    provider: 'ado',
-    id: wi.id,
-    title: wi.title,
-    url: wi.url,
-    open: !ADO_CLOSED_STATES.includes(wi.state),
-    state: wi.state,
-    kind: wi.type || undefined,
-    labels: wi.tags ?? [],
-    assignees: wi.assignedTo ? [wi.assignedTo] : [],
-  };
-}
-
-/** A work item with its text in Markdown and its newest comments, oldest first. */
-export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promise<IssueDetail> {
-  const [item, page] = await Promise.allSettled([
-    getAdoWorkItem(config, id),
-    adoRequest(
-      config,
-      `${adoProjectSegment(config)}/_apis/wit/workItems/${id}/comments?$top=${COMMENTS_SHOWN}&order=desc`,
-      // Work item comments exist only as a preview API.
-      { apiVersion: `${API_VERSION}-preview.4` },
-    ) as Promise<RawCommentPage | null>,
-  ]);
-  if (item.status === 'rejected') throw item.reason;
-  const wi = item.value;
-  // The item still shows when only its comments can't be read, with none.
-  const comments = page.status === 'fulfilled' ? page.value : null;
-  const raw = comments?.comments ?? [];
-  const sections = [
-    { heading: 'Repro steps', body: wi.reproSteps ?? '' },
-    { heading: 'Acceptance criteria', body: wi.acceptanceCriteria ?? '' },
-  ].filter((section) => section.body);
-  return {
-    ...adoIssueSummary(wi),
-    body: wi.description ?? '',
-    sections,
-    comments: raw
-      .filter((c) => !c.isDeleted)
-      .map(
-        (c): IssueComment => ({
-          id: String(c.id ?? ''),
-          author: c.createdBy?.displayName ?? '',
-          createdAt: c.createdDate ?? '',
-          body: adoTextAsMarkdown(c.text, isMarkdown(c.format)),
-        }),
-      )
-      .reverse(),
-    earlierComments: Math.max(0, (comments?.totalCount ?? raw.length) - raw.length),
-  };
-}
-
-interface RawCommentPage {
-  totalCount?: number;
-  comments?: Array<{
-    id?: number;
-    text?: string;
-    /** `markdown` or `html`. */
-    format?: string;
-    createdBy?: { displayName?: string };
-    createdDate?: string;
-    isDeleted?: boolean;
-  }>;
 }
 
 /** Policy evaluations are a preview API that an organization or a token's scope can refuse
@@ -573,15 +522,12 @@ function workItemRef(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItemRe
 }
 
 /** A work item as a listing shows it: no text, no parents. */
-function listedWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
+export function listedWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
   const fields = raw.fields;
-  const assignedTo = fields['System.AssignedTo'] as
-    | { displayName?: string; uniqueName?: string }
-    | undefined;
   const tags = fields['System.Tags'] as string | undefined;
   return {
     ...workItemRef(raw, config),
-    assignedTo: assignedTo?.displayName ?? assignedTo?.uniqueName,
+    assignedTo: identityName(fields['System.AssignedTo']),
     tags: tags
       ? tags
           .split(';')
@@ -589,6 +535,12 @@ function listedWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkIte
           .filter(Boolean)
       : undefined,
   };
+}
+
+/** The name of an identity field's person (who made it, who it is assigned to). */
+export function identityName(field: unknown): string | undefined {
+  const person = field as { displayName?: string; uniqueName?: string } | undefined;
+  return person?.displayName ?? person?.uniqueName;
 }
 
 /** A work item's text fields that Azure DevOps keeps as HTML or Markdown. */
@@ -602,11 +554,12 @@ const TEXT_FIELDS: Record<AdoTextField, string> = {
 };
 
 /** Whether Azure DevOps says a text is Markdown (`markdown`), not HTML (`html`, or nothing said). */
-function isMarkdown(format: string | undefined): boolean {
+export function isMarkdown(format: string | undefined): boolean {
   return format?.toLowerCase() === 'markdown';
 }
 
-interface RawWorkItem {
+/** A work item as Azure DevOps answers it. */
+export interface RawWorkItem {
   id: number;
   fields: Record<string, unknown>;
   /** Per text field, by reference name: `markdown` or `html`. */

@@ -1,4 +1,4 @@
-import { ISSUE_LIST_LIMIT, type IssueSummary } from '@shared/issues';
+import { ISSUE_LIST_LIMIT, type IssuePhase, type IssueSummary } from '@shared/issues';
 import type { ConnectionNeeded, ForgeCapabilities } from '@shared/pr';
 import { FORGE_CAPABILITIES, forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { LinkedItem, Project } from '@shared/types';
@@ -42,33 +42,49 @@ export function selectIssueKind(
 /**
  * An issue as its row shows it: what the forge listed of it, or else what the
  * task's link kept, which leaves out its state (a work item's link holds the
- * one it had when linked, long gone by now) and its assignees.
+ * one it had when linked, long gone by now), people, date and PRs.
  */
-export interface IssueRow extends Omit<IssueSummary, 'open' | 'state'> {
-  /** Null for a link the forge didn't list. */
-  open: boolean | null;
+export interface IssueRow extends Omit<IssueSummary, 'state' | 'phase' | 'createdAt'> {
+  /** Null while only the link is known, as `phase` and `createdAt` are. */
   state: string | null;
+  phase: IssuePhase | null;
+  createdAt: string | null;
   /** Linked to the task with its text: one Dash couldn't read when it linked it is offered to link again. */
   linked: boolean;
+  /** A linked item the forge answered without: its card reads it by itself (`readRow`). */
+  unlisted: boolean;
 }
 
 /** Whether `item` is linked with its text. */
 const withText = (item: LinkedItem): boolean => !(item.provider === 'ado' && item.textUnread);
 
 /** A task's linked item as a row, from the link alone. */
-function linkedRow(item: LinkedItem): IssueRow {
+function linkedRow(item: LinkedItem, unlisted: boolean): IssueRow {
   const common = {
     id: item.id,
     title: item.title,
     url: item.url,
-    open: null,
     state: null,
+    phase: null,
+    stateColor: null,
+    author: null,
     assignees: [],
+    createdAt: null,
+    pullRequests: null,
     linked: withText(item),
+    unlisted,
   };
+  // A link keeps its labels' names alone.
+  const named = (names: string[] | undefined) =>
+    (names ?? []).map((name) => ({ name, color: null }));
   return item.provider === 'github'
-    ? { ...common, provider: 'github', labels: item.labels ?? [] }
-    : { ...common, provider: 'ado', kind: item.type || undefined, labels: item.tags ?? [] };
+    ? { ...common, provider: 'github', labels: named(item.labels) }
+    : { ...common, provider: 'ado', kind: item.type || undefined, labels: named(item.tags) };
+}
+
+/** An unlisted row once its card has read the item; until then, or listed, as it is. */
+export function readRow(row: IssueRow, read: IssueSummary | undefined): IssueRow {
+  return row.unlisted && read ? { ...read, linked: row.linked, unlisted: true } : row;
 }
 
 /** The view's two groups: the task's linked items, then the rest listed. */
@@ -80,26 +96,30 @@ export interface IssueGroups {
 /**
  * The task's linked items first, each as the forge listed it where it did,
  * then the listed ones not linked. Only the links of the project's forge
- * (`kind`) count: an id there names another item.
+ * (`kind`) count: an id there names another item. `open` is the project's open
+ * items, null until listed: during a search, `listed` is only its matches.
  */
 export function issueGroups(
   kind: IssueKind,
   linkedItems: readonly LinkedItem[] | null,
   listed: readonly IssueSummary[],
+  open: readonly IssueSummary[] | null,
 ): IssueGroups {
-  const byId = new Map(listed.map((issue) => [issue.id, issue]));
+  const byId = new Map([...(open ?? []), ...listed].map((issue) => [issue.id, issue]));
   const linked = (linkedItems ?? [])
     .filter((item) => FORGE_CAPABILITIES[item.provider].linkedItems === kind)
     .map((item) => {
       const fresh = byId.get(item.id);
-      return fresh ? { ...fresh, linked: withText(item) } : linkedRow(item);
+      return fresh
+        ? { ...fresh, linked: withText(item), unlisted: false }
+        : linkedRow(item, open !== null);
     });
   const linkedIds = new Set(linked.map((row) => row.id));
   return {
     linked,
     listed: listed
       .filter((issue) => !linkedIds.has(issue.id))
-      .map((issue) => ({ ...issue, linked: false })),
+      .map((issue) => ({ ...issue, linked: false, unlisted: false })),
   };
 }
 

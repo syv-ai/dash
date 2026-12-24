@@ -12,22 +12,12 @@ import {
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { githubCliHost } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
-import {
-  adoIssueSummary,
-  getAdoWorkItem,
-  getAdoWorkItemDetail,
-  searchAdoWorkItems,
-  type AdoAccess,
-} from './adoApi';
+import { getAdoWorkItem, searchAdoWorkItems, type AdoAccess } from './adoApi';
+import { getAdoWorkItemDetail, listAdoWorkItems } from './adoWorkItems';
 import { forgeAccessFor, type ForgeProject } from './forgeAccess';
 import { adoAuthFailure, githubCliFailure } from './forgeErrors';
-import {
-  getGithubCliStatus,
-  getGithubIssue,
-  getGithubIssueDetail,
-  githubIssueSummary,
-  searchGithubIssues,
-} from './githubCli';
+import { getGithubCliStatus, getGithubIssue, searchGithubIssues } from './githubCli';
+import { getGithubIssueDetail, listGithubIssues } from './githubIssues';
 
 /** A read on the project's forge, its failure as the PR listings word it: a
  *  login to fix or the forge's own refusal, coded, rather than an exception.
@@ -56,8 +46,8 @@ async function readIssues<T>(
 /** The project's open issues or work items, or those matching `query`. */
 export function listIssues(project: ForgeProject, query: string): Promise<IssueSummary[]> {
   return readIssues(project, {
-    github: async (cwd) => (await searchGithubIssues(cwd, query)).map(githubIssueSummary),
-    ado: async (access) => (await searchAdoWorkItems(access, query)).map(adoIssueSummary),
+    github: (cwd) => listGithubIssues(cwd, query),
+    ado: (access) => listAdoWorkItems(access, query),
   });
 }
 

@@ -1,0 +1,273 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as AdoWorkItems from '../adoWorkItems';
+import '../adoWorkItems';
+
+const config = {
+  organizationUrl: 'https://dev.azure.com/org/',
+  project: 'My Proj',
+  auth: { kind: 'pat' as const, pat: 'p' },
+};
+const PROJECT = 'https://dev.azure.com/org/My%20Proj';
+
+/** The URLs asked, past the organization, and the WIQL sent. */
+let asked: string[];
+let queries: string[];
+
+/** Answers each request with the first route its path starts with; 404 otherwise. */
+function serve(routes: Record<string, unknown>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const path = url.replace('https://dev.azure.com/org/', '');
+      asked.push(path);
+      if (init.body) queries.push((JSON.parse(init.body as string) as { query: string }).query);
+      const key = Object.keys(routes).find((k) => path.startsWith(k));
+      return new Response(key === undefined ? '' : JSON.stringify(routes[key]), {
+        status: key === undefined ? 404 : 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }),
+  );
+}
+
+const workItem = (id: number, title: string, fields: Record<string, unknown> = {}) => ({
+  id,
+  fields: {
+    'System.TeamProject': 'My Proj',
+    'System.Title': title,
+    'System.State': 'Active',
+    'System.WorkItemType': 'Task',
+    'System.AssignedTo': { displayName: 'Ada' },
+    'System.CreatedBy': { displayName: 'Bo' },
+    'System.CreatedDate': '2026-12-01T10:00:00Z',
+    'System.Tags': 'a; b',
+    ...fields,
+  },
+  _links: { html: { href: `https://ado/wi/${id}` } },
+  relations: [] as { rel: string; url: string }[],
+});
+
+/** A process where a Task's Active is under way, but a Risk's ends it. */
+const TYPES = {
+  value: [
+    {
+      name: 'Task',
+      states: [
+        { name: 'To Do', color: 'b2b2b2', category: 'Proposed' },
+        { name: 'Active', color: '007ACC', category: 'InProgress' },
+        { name: 'Shipped', color: '339933', category: 'Completed' },
+        { name: 'Removed', color: 'ffffff', category: 'Removed' },
+      ],
+    },
+    { name: 'Risk', states: [{ name: 'Active', color: '339933', category: 'Completed' }] },
+  ],
+};
+
+let listAdoWorkItems: typeof AdoWorkItems.listAdoWorkItems;
+let getAdoWorkItemDetail: typeof AdoWorkItems.getAdoWorkItemDetail;
+beforeEach(async () => {
+  asked = [];
+  queries = [];
+  // A project's states are kept once read: each test starts with none.
+  vi.resetModules();
+  ({ listAdoWorkItems, getAdoWorkItemDetail } = await import('../adoWorkItems'));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('listAdoWorkItems', () => {
+  /** The project's one listed item, in a process that reads, or doesn't. */
+  const listing = async (item: ReturnType<typeof workItem>, types: unknown = TYPES) => {
+    serve({
+      ...(types ? { 'My%20Proj/_apis/wit/workitemtypes': types } : {}),
+      'My%20Proj/_apis/wit/wiql': { workItems: [{ id: item.id }] },
+      'My%20Proj/_apis/wit/workitems?': { value: [item] },
+    });
+    return (await listAdoWorkItems(config, ''))[0]!;
+  };
+
+  it('gives a work item with its people, date, uncoloured tags and its state as its process colours it', async () => {
+    expect(await listing(workItem(3, 'One'))).toEqual({
+      provider: 'ado',
+      id: 3,
+      title: 'One',
+      url: 'https://ado/wi/3',
+      state: 'Active',
+      phase: 'active',
+      stateColor: '#007acc',
+      kind: 'Task',
+      labels: [
+        { name: 'a', color: null },
+        { name: 'b', color: null },
+      ],
+      author: { name: 'Bo', url: null },
+      assignees: [{ name: 'Ada', url: null }],
+      createdAt: '2026-12-01T10:00:00Z',
+      pullRequests: [],
+    });
+  });
+
+  it("reads where a state stands from its own type's process, not from its name", async () => {
+    const phaseOf = async (type: string, state: string) =>
+      (await listing(workItem(3, 'x', { 'System.WorkItemType': type, 'System.State': state })))
+        .phase;
+    expect(await phaseOf('Task', 'To Do')).toBe('proposed');
+    expect(await phaseOf('Task', 'Shipped')).toBe('completed');
+    expect(await phaseOf('Task', 'Removed')).toBe('dropped');
+    expect(await phaseOf('Risk', 'Active')).toBe('completed');
+    expect(await phaseOf('Task', 'Unheard of')).toBe('active');
+  });
+
+  it("leaves out the states the project's process ends items in, but one that another type still works in", async () => {
+    await listing(workItem(3, 'One'));
+    expect(queries[0]).toContain("[System.State] NOT IN ('Shipped', 'Removed')");
+  });
+
+  it("goes by the default processes' closed states, uncoloured, when the types can't be read", async () => {
+    const item = await listing(workItem(3, 'x', { 'System.State': 'Done' }), null);
+    expect(item).toMatchObject({ phase: 'completed', stateColor: null });
+    expect(queries[0]).toContain("[System.State] NOT IN ('Closed', 'Removed', 'Done')");
+  });
+
+  it("reads a project's states once for several listings, and again after a failed read", async () => {
+    const reads = () => asked.filter((path) => path.includes('workitemtypes')).length;
+    await listing(workItem(3, 'One'), null);
+    await listing(workItem(3, 'One'));
+    expect(reads()).toBe(2);
+    await listing(workItem(3, 'One'));
+    expect(reads()).toBe(2);
+  });
+
+  it('finds its linked PRs, newest first, among its links to commits and other items', async () => {
+    const item = workItem(3, 'One');
+    item.relations = [
+      { rel: 'System.LinkTypes.Hierarchy-Reverse', url: 'https://ado/_apis/wit/workItems/5' },
+      { rel: 'ArtifactLink', url: 'vstfs:///Git/PullRequestId/proj-id%2Frepo-id%2F21' },
+      { rel: 'ArtifactLink', url: 'vstfs:///Git/Commit/proj-id%2Frepo-id%2Fabc' },
+      { rel: 'ArtifactLink', url: 'vstfs:///Git/PullRequestId/proj-id%2frepo-id%2f34' },
+    ];
+    expect((await listing(item)).pullRequests).toEqual([
+      {
+        number: 34,
+        url: 'https://dev.azure.com/org/proj-id/_git/repo-id/pullrequest/34',
+        state: null,
+      },
+      {
+        number: 21,
+        url: 'https://dev.azure.com/org/proj-id/_git/repo-id/pullrequest/21',
+        state: null,
+      },
+    ]);
+  });
+});
+
+describe('getAdoWorkItemDetail', () => {
+  it('reads a work item with its text in Markdown and its newest comments, oldest first', async () => {
+    const item = workItem(3, 'One');
+    Object.assign(item.fields, {
+      'System.Description': '<div>Why</div><div><br></div><div>It &amp; it</div>',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<ul><li>works</li></ul>',
+      'Microsoft.VSTS.TCM.ReproSteps': '',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=3&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/3/comments': {
+        totalCount: 53,
+        count: 3,
+        comments: [
+          {
+            id: 30,
+            text: '<p>newest</p>',
+            createdBy: { displayName: 'Bo' },
+            createdDate: '2026-12-03',
+          },
+          {
+            text: 'gone',
+            createdBy: { displayName: 'Cy' },
+            createdDate: '2026-12-02',
+            isDeleted: true,
+          },
+          {
+            id: 10,
+            text: '<b>older</b>',
+            createdBy: { displayName: 'Ada' },
+            createdDate: '2026-12-01',
+          },
+        ],
+      },
+    });
+    const detail = await getAdoWorkItemDetail(config, 3);
+    expect(detail).toMatchObject({
+      provider: 'ado',
+      id: 3,
+      kind: 'Task',
+      body: 'Why\n\nIt & it',
+      sections: [{ heading: 'Acceptance criteria', body: '-   works' }],
+      comments: [
+        { id: '10', author: 'Ada', createdAt: '2026-12-01', body: '**older**' },
+        { id: '30', author: 'Bo', createdAt: '2026-12-03', body: 'newest' },
+      ],
+      earlierComments: 50,
+    });
+    const comments = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((url) => url.includes('/comments'));
+    expect(comments).toBe(
+      `${PROJECT}/_apis/wit/workItems/3/comments?$top=50&order=desc&api-version=7.1-preview.4`,
+    );
+  });
+
+  it('keeps text already in Markdown as written, converting only HTML', async () => {
+    const item = {
+      ...workItem(5, 'Md'),
+      multilineFieldsFormat: { 'System.Description': 'markdown' },
+    };
+    Object.assign(item.fields, {
+      'System.Description': '# Why\n\nUse `List<string>` *here*',
+      'Microsoft.VSTS.Common.AcceptanceCriteria': '<b>done</b>',
+    });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=5&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/5/comments': {
+        totalCount: 2,
+        comments: [
+          { id: 2, text: '**md** <x>', format: 'markdown', createdDate: '2026-12-02' },
+          { id: 1, text: '<i>html</i>', format: 'html', createdDate: '2026-12-01' },
+        ],
+      },
+    });
+    expect(await getAdoWorkItemDetail(config, 5)).toMatchObject({
+      body: '# Why\n\nUse `List<string>` *here*',
+      sections: [{ heading: 'Acceptance criteria', body: '**done**' }],
+      comments: [
+        { id: '1', body: '_html_' },
+        { id: '2', body: '**md** <x>' },
+      ],
+    });
+  });
+
+  it('reads the item without comments when only its comments fail', async () => {
+    serve({ 'My%20Proj/_apis/wit/workitems?ids=6&': { value: [workItem(6, 'Quiet')] } });
+    expect(await getAdoWorkItemDetail(config, 6)).toMatchObject({
+      id: 6,
+      title: 'Quiet',
+      comments: [],
+      earlierComments: 0,
+    });
+  });
+
+  it("gives a Bug's repro steps as a section", async () => {
+    const item = workItem(4, 'Crash');
+    Object.assign(item.fields, { 'Microsoft.VSTS.TCM.ReproSteps': '<div>Click it</div>' });
+    serve({
+      'My%20Proj/_apis/wit/workitems?ids=4&': { value: [item] },
+      'My%20Proj/_apis/wit/workItems/4/comments': { totalCount: 0, comments: [] },
+    });
+    expect(await getAdoWorkItemDetail(config, 4)).toMatchObject({
+      body: '',
+      sections: [{ heading: 'Repro steps', body: 'Click it' }],
+      comments: [],
+      earlierComments: 0,
+    });
+  });
+});

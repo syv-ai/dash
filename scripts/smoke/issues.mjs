@@ -2,7 +2,8 @@
 // project, whose `gh` stub lists SMOKE_ISSUES once signed in
 // (scripts/instance/fixture.mjs): its tab after Agent, the offer to sign gh
 // in while it is signed out and its "Check again", which lists them once it
-// is; the cards, one expanding to its body and comment; "Reference in
+// is; the cards, one with its label's colour, author, linked PR and state's colour,
+// expanding to its body and comment and folding again over them; "Reference in
 // prompt" typing `#3 ` into the task's session; and the Azure DevOps
 // project's tab, named "Issues" as on GitHub, listing the stand-in's work items
 // (fakeAdo.mjs), one expanding to its text and comment. cdp.mjs calls this
@@ -98,6 +99,42 @@ const expandCard = (until, title, texts) =>
     }`,
   );
 
+/** What the card titled `title` says of its item, as it shows: its state's
+ *  words and icon colour, its first label's dot, its links and its facts. */
+const readCard = (until, title) =>
+  until(
+    `() => {
+      ${HELPERS}
+      const el = card(${JSON.stringify(title)});
+      const state = el?.querySelector('svg[aria-label]');
+      if (!state) return null;
+      const dot = [...el.querySelectorAll('span')].find((s) => s.style.getPropertyValue('--dot'));
+      return {
+        state: state.getAttribute('aria-label'),
+        colour: getComputedStyle(state).color,
+        dot: dot && getComputedStyle(dot).backgroundColor,
+        links: Object.fromEntries([...el.querySelectorAll('a')].map((a) => [a.textContent, a.href])),
+        facts: el.querySelector('p')?.innerText,
+      };
+    }`,
+  );
+
+/** Fold the open card titled `title`: whether its text was still in it as it began to, and is hidden after. */
+const foldCard = (inPage, title, text) =>
+  inPage(
+    `async () => {
+      ${HELPERS}
+      const el = card(${JSON.stringify(title)});
+      const fold = el.querySelector('.collapse-grid');
+      const tall = fold.getBoundingClientRect().height;
+      el.querySelector('button[data-stretched]').click();
+      await wait(50);
+      const kept = fold.textContent.includes(${JSON.stringify(text)});
+      await wait(800);
+      return { tall: tall > 0, kept, height: fold.getBoundingClientRect().height, shown: el.innerText.includes(${JSON.stringify(text)}) };
+    }`,
+  );
+
 export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
   const shown = await openTab(until, 'p2', 't2', 'Issues');
   check(
@@ -127,10 +164,27 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
   );
   if (!listed) return;
 
+  const facts = await readCard(until, FIRST.title);
+  check(
+    facts?.state === 'Open issue' &&
+      facts.dot === 'rgb(215, 58, 74)' &&
+      facts.links[FIRST.author.login] === `https://github.com/${FIRST.author.login}` &&
+      facts.links.smoke === 'https://github.com/smoke' &&
+      facts.links[`#${FIRST.linkedPr.number}`] === FIRST.linkedPr.url &&
+      facts.facts.includes(`${FIRST.author.login} opened `),
+    `issues: #${FIRST.number}'s card has its label's colour, its author and assignee as links, its date and its PR (${JSON.stringify(facts)})`,
+  );
+
   const expanded = await expandCard(until, FIRST.title, [FIRST.body, COMMENT]);
   check(
     expanded?.expanded === 'true' && expanded.comments && expanded.own,
     `issues: a press on #${FIRST.number} shows its body and comment in its card, where a press lands on the text, not the row (${JSON.stringify(expanded)})`,
+  );
+
+  const folded = await foldCard(inPage, FIRST.title, FIRST.body);
+  check(
+    folded.tall && folded.kept && folded.height === 0 && !folded.shown,
+    `issues: a second press folds the card over its text (${JSON.stringify(folded)})`,
   );
 
   const typed = await inPage(
@@ -185,6 +239,15 @@ export async function issuesChecks({ inPage, until, check, signIn, signInAz }) {
   );
   if (!items) return;
   const [ITEM] = FAKE_ADO_WORK_ITEMS;
+  const itemFacts = await readCard(until, ITEM.title);
+  check(
+    itemFacts?.state === `${ITEM.state} ${ITEM.type}` &&
+      itemFacts.colour === 'rgb(0, 122, 204)' &&
+      itemFacts.links[`#${ITEM.prs[0]}`]?.endsWith(`/pullrequest/${ITEM.prs[0]}`) &&
+      itemFacts.facts.startsWith(`${ITEM.type} · ${ITEM.state} · ${ITEM.author} opened `) &&
+      itemFacts.facts.endsWith(`Assigned to ${ITEM.assignee}`),
+    `issues: work item #${ITEM.id}'s card has its state in its process's colour, its people, date and PR (${JSON.stringify(itemFacts)})`,
+  );
   const item = await expandCard(until, ITEM.title, [
     'The smoke work item body.',
     'It smokes',

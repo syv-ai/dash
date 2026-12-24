@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
 import type { Problem } from '@renderer/platform';
-import { ProblemText } from '@renderer/ui/components';
+import { PersonLink, ProblemText } from '@renderer/ui/components';
 import { ErrorText, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { providerName } from '@shared/types';
@@ -124,15 +124,7 @@ export function PrMergeLine({
     // Running prose, not a name: secondary ink, no type role; its links in the
     // link colour, as every link in prose.
     <p className="text-sm text-ink-2 wrap-break-word">
-      {yours ? (
-        'You'
-      ) : review.authorUrl ? (
-        <TextLink href={review.authorUrl} title={`${review.author}'s profile`}>
-          {review.author}
-        </TextLink>
-      ) : (
-        review.author
-      )}{' '}
+      {yours ? 'You' : <PersonLink name={review.author} url={review.authorUrl} />}{' '}
       {mergeVerb(review.state, yours)}{' '}
       {review.commits !== null && (
         <>
