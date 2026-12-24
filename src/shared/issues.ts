@@ -1,4 +1,5 @@
 import { clipMarkdown, closedMarkdown } from './markdownText';
+import type { PrState } from './pr';
 import { providerName, type LinkedItem } from './types';
 
 /** A GitHub issue or an Azure DevOps work item, by the forge it is on and its number there. */
@@ -7,25 +8,57 @@ export interface IssueRef {
   id: number;
 }
 
-/** The states that end a work item in Azure DevOps' default processes; any other is open. */
+/** The states that end a work item in Azure DevOps' default processes, for where its own process can't be read. */
 export const ADO_CLOSED_STATES: readonly string[] = ['Closed', 'Removed', 'Done'];
 
 /** The most issues or work items a listing holds: the newest. */
 export const ISSUE_LIST_LIMIT = 20;
 
+/** A GitHub label or an Azure DevOps tag. */
+export interface IssueLabel {
+  name: string;
+  /** `#rrggbb`; null where the forge gives none (an Azure DevOps tag). */
+  color: string | null;
+}
+
+export interface IssuePerson {
+  name: string;
+  /** Their profile on the forge; null on Azure DevOps, which has none. */
+  url: string | null;
+}
+
+/** Where an item stands, whatever its forge calls the state. `dropped`: ended
+ *  without being done (GitHub's "not planned", Azure DevOps' "Removed"). */
+export type IssuePhase = 'proposed' | 'active' | 'resolved' | 'completed' | 'dropped';
+
+/** A PR the forge links to an item. */
+export interface IssuePr {
+  number: number;
+  url: string;
+  /** Null where the forge's link doesn't say (Azure DevOps). */
+  state: PrState | null;
+}
+
 /** An issue or work item as a list shows it. */
 export interface IssueSummary extends IssueRef {
   title: string;
   url: string;
-  /** GitHub: its state is open. Azure DevOps: its state is none of `ADO_CLOSED_STATES`. */
-  open: boolean;
   /** As the forge words it: "Open" or "Closed" on GitHub, the work item's own state on Azure DevOps. */
   state: string;
+  phase: IssuePhase;
+  /** The colour the work item's process gives its state, `#rrggbb`; null on GitHub. */
+  stateColor: string | null;
   /** The work item's type on Azure DevOps; absent on GitHub. */
   kind?: string;
   /** GitHub's labels, Azure DevOps' tags. */
-  labels: string[];
-  assignees: string[];
+  labels: IssueLabel[];
+  /** Null for an account since deleted. */
+  author: IssuePerson | null;
+  assignees: IssuePerson[];
+  /** ISO. */
+  createdAt: string;
+  /** The PRs linked to it, newest first; null when they couldn't be read. */
+  pullRequests: IssuePr[] | null;
 }
 
 export interface IssueComment {
@@ -156,11 +189,13 @@ function headingOf(detail: IssueDetail): string {
   return `${kind} ${issueReference(detail)}: ${detail.title}`;
 }
 
+const names = (named: { name: string }[]): string => named.map((n) => n.name).join(', ');
+
 function metaOf(detail: IssueDetail): string {
   return [
     `State: ${detail.state}`,
-    detail.labels.length ? `Labels: ${detail.labels.join(', ')}` : '',
-    detail.assignees.length ? `Assignees: ${detail.assignees.join(', ')}` : '',
+    detail.labels.length ? `Labels: ${names(detail.labels)}` : '',
+    detail.assignees.length ? `Assignees: ${names(detail.assignees)}` : '',
   ]
     .filter(Boolean)
     .join(' · ');

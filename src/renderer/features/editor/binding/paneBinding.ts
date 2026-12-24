@@ -5,7 +5,7 @@ import { blameExtension, type BlameContext } from './extensions/blame';
 import { bufferExtension, saveActionExtension, type SaveContext } from './extensions/buffer';
 import { contextClickExtension } from './extensions/contextClick';
 import { cursorBlinkExtension } from './extensions/cursorBlink';
-import { focusTargetExtension } from './extensions/focusTarget';
+import { focusTargetExtension, type FocusTargetContext } from './extensions/focusTarget';
 import { modelsExtension, type ModelsContext } from './extensions/models';
 import { railExtension } from './extensions/rail';
 import { revealRangeExtension, type RevealRangeContext } from './extensions/revealRange';
@@ -17,7 +17,8 @@ export type PaneContext = ModelsContext &
   SaveContext &
   ShownLinesContext &
   RevealRangeContext &
-  BlameContext & {
+  BlameContext &
+  FocusTargetContext & {
     /** What the layers above the editor are told: their extensions' context. */
     layer: LayerContext;
   };

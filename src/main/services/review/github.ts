@@ -29,6 +29,7 @@ import {
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
   githubCliFailure,
+  failedGqlAnswer,
   ghGql,
   ghRest,
   listGithubPullRequests,
@@ -319,15 +320,7 @@ function forkHeadUrl(p: Node): string | null {
  * error, though the other aliased PRs answered. Rethrows anything else.
  */
 function withoutUnknownPrs(err: unknown): Node {
-  const stdout = (err as { stdout?: unknown } | null)?.stdout;
-  const answer = ((): { data?: Node; errors?: { type?: unknown }[] } | null => {
-    try {
-      return typeof stdout === 'string' ? JSON.parse(stdout) : null;
-    } catch {
-      // Not gh's JSON answer: the failure stands.
-      return null;
-    }
-  })();
+  const answer = failedGqlAnswer(err);
   const errors = answer?.errors ?? [];
   if (!answer?.data || errors.length === 0 || errors.some((e) => e.type !== 'NOT_FOUND')) {
     throw err;

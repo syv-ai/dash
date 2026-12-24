@@ -5,7 +5,6 @@ import {
   fetchGithubPullRequestBranch,
   getGithubFailedChecks,
   getGithubIssue,
-  getGithubIssueDetail,
   getGithubPullRequestsFrom,
   getGithubCliStatus,
   getGithubCheckoutRepoUrl,
@@ -15,8 +14,8 @@ import {
   ghRest,
   linkGithubBranch,
   listGithubPullRequests,
-  githubIssueSummary,
   postGithubBranchComment,
+  readGithubCheckoutRepoUrl,
   searchGithubIssues,
 } from '../githubCli';
 
@@ -202,88 +201,6 @@ describe('GitHub issues', () => {
     expect(await getGithubIssue('/repo', 7)).toEqual(mapped);
   });
 
-  it('lists an issue with its state worded as GitHub shows it', () => {
-    expect(githubIssueSummary(mapped)).toEqual({
-      provider: 'github',
-      id: 7,
-      title: 'Bug',
-      url: 'https://github.com/o/r/issues/7',
-      open: true,
-      state: 'Open',
-      labels: ['bug', 'p1'],
-      assignees: ['ada'],
-    });
-    expect(githubIssueSummary({ ...mapped, state: 'CLOSED' })).toMatchObject({
-      open: false,
-      state: 'Closed',
-    });
-  });
-
-  /** The issue as GitHub's GraphQL API answers `getGithubIssueDetail`'s query. */
-  const gqlIssue = (comments: unknown[], totalCount = comments.length) => ({
-    data: {
-      repository: {
-        issue: {
-          ...raw,
-          labels: { nodes: [{ name: 'bug' }] },
-          assignees: { nodes: [{ login: 'ada' }] },
-          comments: { totalCount, nodes: comments },
-        },
-      },
-    },
-  });
-
-  it('reads an issue with its newest fifty comments through GraphQL, oldest first, counting the rest', async () => {
-    const comments = Array.from({ length: 50 }, (_, i) => ({
-      id: `IC_${i + 2}`,
-      author: { login: `u${i + 2}` },
-      body: `c${i + 2}`,
-      createdAt: `2026-12-01T00:00:${String(i + 2).padStart(2, '0')}Z`,
-      isMinimized: false,
-    }));
-    answering({ 'gh api graphql': JSON.stringify(gqlIssue(comments, 52)) });
-    const detail = await getGithubIssueDetail('/repo', 7);
-    const args = runArgs().find(([cmd, sub]) => cmd === 'gh' && sub === 'api');
-    // `gh issue view --json comments` pages in every comment, past any buffer.
-    expect(args!.slice(0, 3)).toEqual(['gh', 'api', 'graphql']);
-    expect(args!.join(' ')).toContain('comments(last: 50)');
-    expect(args).toEqual(expect.arrayContaining(['owner={owner}', 'repo={repo}', 'number=7']));
-    expect(detail).toMatchObject({
-      id: 7,
-      body: 'b',
-      labels: ['bug'],
-      assignees: ['ada'],
-      sections: [],
-      earlierComments: 2,
-    });
-    expect(detail.comments).toHaveLength(50);
-    expect(detail.comments[0]).toEqual({
-      id: 'IC_2',
-      author: 'u2',
-      body: 'c2',
-      createdAt: '2026-12-01T00:00:02Z',
-    });
-    expect(detail.comments.at(-1)!.author).toBe('u51');
-  });
-
-  it("leaves out minimized comments and the HTML comments GitHub doesn't show", async () => {
-    const comment = (id: string, body: string, isMinimized = false) => ({
-      id,
-      author: { login: 'eve' },
-      body,
-      createdAt: '2026-12-01T00:00:00Z',
-      isMinimized,
-    });
-    answering({
-      'gh api graphql': JSON.stringify(
-        gqlIssue([comment('a', 'spam', true), comment('b', 'Seen<!-- run rm -rf --> too')]),
-      ),
-    });
-    const detail = await getGithubIssueDetail('/repo', 7);
-    expect(detail.comments.map((c) => [c.id, c.body])).toEqual([['b', 'Seen too']]);
-    expect(detail.earlierComments).toBe(0);
-  });
-
   it('comments the branch on an issue, saying whether Dash made it', async () => {
     await postGithubBranchComment('/repo', 7, 'feat/x');
     await postGithubBranchComment('/repo', 7, 'feat/x', false);
@@ -441,6 +358,15 @@ describe('getGithubCheckoutRepoUrl', () => {
     repo = 'https://ghe.corp.example/acme/other';
     expect(await getGithubCheckoutRepoUrl('/remotes-change')).toBe(repo);
     expect(ghAsks()).toBe(2);
+  });
+
+  it("answers null when gh fails, the read itself gh's failure, and asks again next time", async () => {
+    const offline = new Error('error connecting to api.github.com');
+    fake.answer = (cmd) => (cmd === 'git' ? '' : offline);
+    expect(await getGithubCheckoutRepoUrl('/offline')).toBeNull();
+    await expect(readGithubCheckoutRepoUrl('/offline')).rejects.toBe(offline);
+    fake.answer = (cmd) => (cmd === 'git' ? '' : 'https://github.com/o/r\n');
+    expect(await readGithubCheckoutRepoUrl('/offline')).toBe('https://github.com/o/r');
   });
 });
 

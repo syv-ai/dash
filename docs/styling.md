@@ -34,7 +34,7 @@ An error is said in words, in the ink its place has; its only colour is one `sta
 
 ### Exceptions
 
-Ten logged exceptions; everything else is neutral:
+Eleven logged exceptions; everything else is neutral:
 
 1. PR state, in the colours the forge shows it in; in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
 2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, each the user's call by name); no others.
@@ -52,6 +52,7 @@ Ten logged exceptions; everything else is neutral:
 8. Destructive actions are red, the platform standard: `Button`'s `destructive` variant and a destructive menu row (`menuItemDestructive` in `ui/primitives/styles.ts`), both `state-fail`. Only an action that deletes or discards takes it; removing a chip or a filter is not destructive. Dismiss, Cancel and Close are not.
 9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and a branch's badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-5`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone). One is neutral and four are hued, and the hues keep clear of every other colour that means something: the five agent states (red, amber, state green, done blue, needs purple), the link blue and PR merged purple; where one comes within 35°, its lightness sets it apart, and only branches, lines and dots take them: a task's badge on the graph stays neutral, as anything coloured near a task reads as its state.
 10. A diff's added and removed lines, the universal convention: `loc-add` green and `loc-del` red on line counts (`ui/blocks/LineStats`), the editor's diff backgrounds and the scroll rail's marks. Lines only: a count of commits (ahead, behind, unpushed), a saved or copied mark and any other "more" or "done" stay neutral.
+11. An issue's or work item's forge colours, in the Issues view only (`features/issues`): a label's dot in the colour GitHub gives it (`Dot`'s `color`, on a neutral badge, via `LabelBadge`; Azure DevOps tags have none and stay neutral), and the state icon (`issueMarks.ts`), a GitHub issue's in the PR state's tokens (open `state-idle`, completed `pr-merged`), a work item's in its process's colour for that state; one closed without being done (not planned, Removed) is neutral on both. Only the dot and the icon take them, never the name or the badge: text keeps its ink, so contrast never depends on a forge's choice, and each mark says its state in its shape and in words.
 
 ## Type
 
@@ -72,6 +73,8 @@ Icons: lucide-react, 14px, stroke-width 1.8, colour `icon` token.
 Use the ui primitives and components (the layer indexes `@renderer/ui/primitives`, `/components`, `/blocks`, `/hooks`). Join classes with `cn()` (`lib/cn.ts`).
 
 Every tooltip is `Tooltip`'s one card: plain text is its title alone; a rich one adds an icon, the shortcut's keycaps, running text, and lines of facts, each its label muted and its value in full ink ("Resets Thu 09:00"). Never the browser's `title` on an element (`guard/native-title`; an `iframe`'s, its accessible name, stays), and `Button`, `Badge`, `ListRow`, `TreeRow` and `Tab` take none. A line that may be cut off shows in full only while it is (`TruncatedText`, `useTruncated`). A focus ring is never cut off: a tab draws it inset (`focusRingInset`, `Tab`'s own), as its strip clips or scrolls, and a truncating box that holds a control (a link in a setting's name, a detail's value) is `truncate-control`, not `truncate`. A tooltip inside another's trigger (a row's copy button) keeps the outer one shut while it shows.
+
+A long list in sections keeps its headings in reach: a `StackList`, its sections `DetailSection`s with a `stackIndex`, holds those scrolled past at the top edge and those still below at the bottom, or, too short for them all and a few rows, only the current section's; a press on one held there goes to its section. What takes focus outside a section sits in a `StackClear`, so it never stops under them.
 
 Inside a `stretch-host` (a card, a commit row), a press anywhere but on a control is the `stretched` Button's, and a key on that button rings the whole surface. A mark with a `Tooltip` there (a branch badge, a PR's state icon, an activity dot) keeps the pointer so its tip can show: a press on it does nothing, a small dead spot taken over a tip that never shows.
 

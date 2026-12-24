@@ -5,6 +5,7 @@ import { ORCHESTRATOR_PROJECT_ID } from '@shared/orchestrator';
 import {
   listMemories,
   memoryGroups,
+  memoryIndexFill,
   memoryIssueTexts,
   memoryMatches,
   memoryMention,
@@ -97,7 +98,7 @@ describe('memoryNotices', () => {
   const memory: ProjectMemory = {
     dir: '/m',
     exists: true,
-    hasIndex: true,
+    index: { lines: 41, chars: 5_500 },
     entries: [entry({ file: 'a.md' })],
     dangling: [],
   };
@@ -106,20 +107,42 @@ describe('memoryNotices', () => {
     expect(memoryNotices(memory)).toEqual([]);
   });
 
-  it('counts the memories past the part of the index Claude loads, and flags each', () => {
-    const cut = entry({ file: 'b.md', pastIndexLimit: true });
-    const [notice] = memoryNotices({ ...memory, entries: [...memory.entries, cut] });
-    expect(notice!).toContain('200 lines or 25KB');
-    expect(notice!).toContain("Claude doesn't see 1 memory past the cut.");
-    expect(listMemories([cut])[0]!.issues).toContain('not-loaded');
+  it('cautions as the index nears its limit, where Claude Code itself does: past 80%', () => {
+    expect(memoryNotices({ ...memory, index: { lines: 160, chars: 5_000 } })).toEqual([]);
+    const [near] = memoryNotices({ ...memory, index: { lines: 161, chars: 5_000 } });
+    expect(near).toMatchObject({ tone: 'warn' });
+    expect(near!.text).toContain('161 of 200 lines');
+  });
+
+  it('past the limit, names the memories Claude does not see, the first few of many', () => {
+    const cut = ['b', 'c', 'd', 'e'].map((n) => entry({ file: `${n}.md`, pastIndexLimit: true }));
+    const over = { ...memory, index: { lines: 204, chars: 5_000 } };
+    const [two] = memoryNotices({ ...over, entries: [...memory.entries, ...cut.slice(0, 2)] });
+    expect(two!.tone).toBe('warn');
+    expect(two!.text).toContain('over the 200 lines');
+    expect(two!.text).toContain("Claude doesn't see 2 memories: b, c.");
+    const [many] = memoryNotices({ ...over, entries: cut });
+    expect(many!.text).toContain("Claude doesn't see 4 memories: b, c, d and 1 more.");
+    expect(listMemories([cut[0]!])[0]!.issues).toContain('not-loaded');
   });
 
   it('names the index lines for memories that are gone', () => {
     expect(memoryNotices({ ...memory, dangling: ['old.md'] })).toEqual([
-      'MEMORY.md points at 1 missing memory: old.md.',
+      { text: 'MEMORY.md points at 1 missing memory: old.md.' },
     ]);
     const [two] = memoryNotices({ ...memory, dangling: ['a.md', 'b.md'] });
-    expect(two!).toContain('2 missing memories: a.md, b.md');
+    expect(two!.text).toContain('2 missing memories: a.md, b.md');
+  });
+});
+
+describe('memoryIndexFill', () => {
+  it('goes by the limit the index is nearest to', () => {
+    const lines = memoryIndexFill({ lines: 41, chars: 2_500 });
+    expect(lines).toMatchObject({ text: '41 of 200 lines', level: 'fits' });
+    const chars = memoryIndexFill({ lines: 41, chars: 25_001 });
+    expect(chars.level).toBe('over');
+    expect(chars.text).toMatch(/characters$/);
+    expect(memoryIndexFill({ lines: 200, chars: 25_000 }).level).toBe('near');
   });
 });
 
@@ -134,14 +157,21 @@ describe('memoryTaskOf', () => {
   const task = (id: string, over: Partial<Task> = {}): Task =>
     ({ id, name: `Task ${id}`, projectId: 'p', archivedAt: null, ...over }) as Task;
 
-  it("is the active task when it is one of the project's", () => {
-    expect(memoryTaskOf([task('a'), task('b')], 'b')?.id).toBe('b');
+  const tasks = [task('a'), task('b'), task('c')];
+
+  it("is the active task when it is one of the project's, asleep or not", () => {
+    expect(memoryTaskOf(tasks, 'b', ['a'], {})?.id).toBe('b');
   });
 
-  it("is the project's first live task otherwise, and none without one", () => {
-    expect(memoryTaskOf([task('a'), task('b')], 'elsewhere')?.id).toBe('a');
-    expect(memoryTaskOf([task('a'), task('b')], null)?.id).toBe('a');
-    expect(memoryTaskOf([], null)).toBeNull();
+  it('is else the awake one whose conversation changed last', () => {
+    const lastActive = { a: 300, b: 100, c: 200 };
+    expect(memoryTaskOf(tasks, 'elsewhere', ['b', 'c'], lastActive)?.id).toBe('c');
+    expect(memoryTaskOf(tasks, null, ['b'], {})?.id).toBe('b');
+  });
+
+  it('is none while all sleep', () => {
+    expect(memoryTaskOf(tasks, null, [], { a: 300 })).toBeNull();
+    expect(memoryTaskOf([], null, ['a'], {})).toBeNull();
   });
 });
 

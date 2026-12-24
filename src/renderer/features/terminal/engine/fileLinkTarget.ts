@@ -1,25 +1,4 @@
 import type { TextRange } from '@renderer/lib';
-import { isAbsolutePath, isWindowsPath, pathRoot } from '@shared/paths';
-
-/**
- * A file link's path made absolute against the terminal's cwd, with `.` and
- * `..` resolved and the root kept; null when neither is absolute. A drive path
- * comes back with `/`, a share's with `\`; `pathIn` reads either.
- */
-export function resolveLinkPath(cwd: string, filePath: string): string | null {
-  const joined = isAbsolutePath(filePath) ? filePath : `${cwd}/${filePath}`;
-  const root = pathRoot(joined);
-  if (!root) return null;
-  const out: string[] = [];
-  // A POSIX name may hold a `\`: only a Windows path splits on it.
-  for (const seg of joined.slice(root.length).split(isWindowsPath(root) ? /[\\/]/ : '/')) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') out.pop();
-    else out.push(seg);
-  }
-  if (root.startsWith('\\\\')) return [root, ...out].join('\\');
-  return root.replace(/\\/g, '/') + out.join('/');
-}
 
 /**
  * The folder an OSC 7 report (`file://host/path`) names; null for anything

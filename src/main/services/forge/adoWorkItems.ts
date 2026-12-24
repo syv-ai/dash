@@ -1,0 +1,212 @@
+import {
+  ADO_CLOSED_STATES,
+  type IssueComment,
+  type IssueDetail,
+  type IssuePhase,
+  type IssuePr,
+  type IssueSummary,
+} from '@shared/issues';
+import { trimEnd } from '@shared/trimChars';
+import {
+  API_VERSION,
+  adoProjectSegment,
+  adoRequest,
+  identityName,
+  isMarkdown,
+  listedWorkItem,
+  readAdoWorkItem,
+  readAdoWorkItems,
+  searchAdoWorkItemIds,
+  workItemText,
+  type AdoAccess,
+  type EndedStates,
+  type RawWorkItem,
+} from './adoApi';
+import { forgeColor } from './forgeColor';
+import { adoTextAsMarkdown } from './htmlToMarkdown';
+
+/** How many of a work item's comments a detail carries: the newest. */
+const COMMENTS_SHOWN = 50;
+
+/** The project's open work items, or those matching `query`, most recently changed first. */
+export async function listAdoWorkItems(config: AdoAccess, query: string): Promise<IssueSummary[]> {
+  const states = await projectStates(config);
+  const ids = await searchAdoWorkItemIds(config, query, states?.ended);
+  if (ids.length === 0) return [];
+  const items = await readAdoWorkItems(config, ids);
+  return items.map((raw) => workItemSummary(raw, config, states));
+}
+
+/** A work item with its text in Markdown and its newest comments, oldest first. */
+export async function getAdoWorkItemDetail(config: AdoAccess, id: number): Promise<IssueDetail> {
+  const states = projectStates(config);
+  const [item, page] = await Promise.allSettled([
+    readAdoWorkItem(config, id),
+    adoRequest(
+      config,
+      `${adoProjectSegment(config)}/_apis/wit/workItems/${id}/comments?$top=${COMMENTS_SHOWN}&order=desc`,
+      // Work item comments exist only as a preview API.
+      { apiVersion: `${API_VERSION}-preview.4` },
+    ) as Promise<RawCommentPage | null>,
+  ]);
+  if (item.status === 'rejected') throw item.reason;
+  const text = workItemText(item.value);
+  // The item still shows when only its comments can't be read, with none.
+  const comments = page.status === 'fulfilled' ? page.value : null;
+  const raw = comments?.comments ?? [];
+  const sections = [
+    { heading: 'Repro steps', body: text.reproSteps ?? '' },
+    { heading: 'Acceptance criteria', body: text.acceptanceCriteria ?? '' },
+  ].filter((section) => section.body);
+  return {
+    ...workItemSummary(item.value, config, await states),
+    body: text.description ?? '',
+    sections,
+    comments: raw
+      .filter((c) => !c.isDeleted)
+      .map(
+        (c): IssueComment => ({
+          id: String(c.id ?? ''),
+          author: c.createdBy?.displayName ?? '',
+          createdAt: c.createdDate ?? '',
+          body: adoTextAsMarkdown(c.text, isMarkdown(c.format)),
+        }),
+      )
+      .reverse(),
+    earlierComments: Math.max(0, (comments?.totalCount ?? raw.length) - raw.length),
+  };
+}
+
+function workItemSummary(
+  raw: RawWorkItem,
+  config: AdoAccess,
+  states: ProjectStates | null,
+): IssueSummary {
+  const { id, title, url, type, state, tags, assignedTo } = listedWorkItem(raw, config);
+  const author = identityName(raw.fields['System.CreatedBy']);
+  const known = states?.byType.get(type)?.get(state);
+  return {
+    provider: 'ado',
+    id,
+    title,
+    url,
+    state,
+    phase: known?.phase ?? (ADO_CLOSED_STATES.includes(state) ? 'completed' : 'active'),
+    stateColor: known?.color ?? null,
+    kind: type || undefined,
+    labels: (tags ?? []).map((name) => ({ name, color: null })),
+    author: author ? { name: author, url: null } : null,
+    assignees: assignedTo ? [{ name: assignedTo, url: null }] : [],
+    createdAt: String(raw.fields['System.CreatedDate'] ?? ''),
+    pullRequests: linkedPullRequests(raw, config),
+  };
+}
+
+const PR_ARTIFACT = 'vstfs:///Git/PullRequestId/';
+
+/** The PRs among a work item's relations, newest first. A relation names its PR
+ *  by the ids of its project and repository, which the PR's page takes as it does names. */
+function linkedPullRequests(raw: RawWorkItem, config: AdoAccess): IssuePr[] {
+  const organization = trimEnd(config.organizationUrl, '/');
+  return (raw.relations ?? [])
+    .filter((r) => r.rel === 'ArtifactLink' && r.url.startsWith(PR_ARTIFACT))
+    .map((r): IssuePr => {
+      const [project, repository, number] = r.url.slice(PR_ARTIFACT.length).split(/%2f/i);
+      return {
+        number: Number(number),
+        url: `${organization}/${project}/_git/${repository}/pullrequest/${number}`,
+        state: null,
+      };
+    })
+    .sort((a, b) => b.number - a.number);
+}
+
+/** What a project's process says of its work items' states. */
+interface ProjectStates {
+  /** By work item type, then by state: the same name can stand elsewhere in another type. */
+  byType: ReadonlyMap<string, ReadonlyMap<string, { phase: IssuePhase; color: string | null }>>;
+  /** The states that end a work item, the types that share the same ones together. */
+  ended: readonly EndedStates[];
+}
+
+const CATEGORY_PHASE: Readonly<Record<string, IssuePhase>> = {
+  Proposed: 'proposed',
+  InProgress: 'active',
+  Resolved: 'resolved',
+  Completed: 'completed',
+  Removed: 'dropped',
+};
+
+/** How long a project's states answer for it: a process is changed rarely. */
+const STATES_TTL_MS = 10 * 60_000;
+
+/** Per project, its states as last read: joined while in flight, reused within the TTL. */
+const statesRead = new Map<string, { at: number; states: Promise<ProjectStates | null> }>();
+
+/** The project's states, or null when they can't be read, which isn't kept. */
+function projectStates(config: AdoAccess): Promise<ProjectStates | null> {
+  const key = `${trimEnd(config.organizationUrl, '/')}/${adoProjectSegment(config)}`.toLowerCase();
+  for (const [k, v] of statesRead) {
+    if (Date.now() - v.at >= STATES_TTL_MS) statesRead.delete(k);
+  }
+  const held = statesRead.get(key);
+  if (held) return held.states;
+  const states = adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/workitemtypes`)
+    .then((answer) => statesOf((answer as { value: RawWorkItemType[] }).value))
+    .catch(() => null);
+  const entry = { at: Date.now(), states };
+  statesRead.set(key, entry);
+  void states.then((read) => {
+    if (!read && statesRead.get(key) === entry) statesRead.delete(key);
+  });
+  return states;
+}
+
+function statesOf(types: RawWorkItemType[]): ProjectStates {
+  const byType = new Map(
+    types.map((type) => [
+      type.name,
+      new Map(
+        (type.states ?? []).map((state) => [
+          state.name,
+          {
+            phase: CATEGORY_PHASE[state.category ?? ''] ?? 'active',
+            color: forgeColor(state.color),
+          },
+        ]),
+      ),
+    ]),
+  );
+  const ended = new Map<string, { types: string[]; states: string[] }>();
+  for (const [type, states] of byType) {
+    const names = [...states]
+      .filter(([, { phase }]) => phase === 'completed' || phase === 'dropped')
+      .map(([name]) => name)
+      .sort();
+    // Every type has a state that ends it: one that shows none wasn't read in full.
+    if (names.length === 0) continue;
+    const key = JSON.stringify(names);
+    const alike = ended.get(key);
+    if (alike) alike.types.push(type);
+    else ended.set(key, { types: [type], states: names });
+  }
+  return { byType, ended: [...ended.values()] };
+}
+
+interface RawWorkItemType {
+  name: string;
+  states?: { name: string; color?: string; category?: string }[];
+}
+
+interface RawCommentPage {
+  totalCount?: number;
+  comments?: Array<{
+    id?: number;
+    text?: string;
+    /** `markdown` or `html`. */
+    format?: string;
+    createdBy?: { displayName?: string };
+    createdDate?: string;
+    isDeleted?: boolean;
+  }>;
+}

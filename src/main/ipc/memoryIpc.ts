@@ -18,8 +18,9 @@ export function registerMemoryIpc(): void {
       readProjectMemory(knownProject({ path: projectPath }).path),
     'memory:newCounts': () => newMemoryCounts(),
     // The Agent tab's Memory pane was looked at.
-    'memory:markSeen': (_event, { projectId }) =>
-      markMemorySeen(knownProject({ id: projectId }).id),
+    'memory:markSeen': (_event, { projectId }) => ({
+      seenBefore: markMemorySeen(knownProject({ id: projectId }).id),
+    }),
     'memory:delete': async (_event, { projectPath, file }) => {
       const project = knownProject({ path: projectPath }).path;
       await deleteMemory(project, file, (full) => shell.trashItem(full));

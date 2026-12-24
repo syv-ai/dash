@@ -51,11 +51,21 @@ export function Card({
  * The part of a card one `stretched` Button inside acts for, as `Card`'s
  * `interactive` is for all of it: its head, where what follows it (an
  * item's text shown under its title) keeps the pointer, to select and copy.
- * Rounded as the card at its top, and at its bottom while nothing follows.
+ * Rounded as the card at its top, and at its bottom while nothing follows or
+ * what does is folded (the card a shut `Collapsible`).
  */
 export function CardHead({
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'onClick' | 'onMouseDown' | 'onPointerDown'>) {
-  return <div className={cn('rounded-t-xl last:rounded-b-xl', acted, className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'rounded-t-xl last:rounded-b-xl [[data-state=closed]>&]:rounded-b-xl',
+        acted,
+        className,
+      )}
+      {...props}
+    />
+  );
 }

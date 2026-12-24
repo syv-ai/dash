@@ -8,6 +8,7 @@ import {
   issueGroups,
   issueListing,
   listedCount,
+  readRow,
   selectIssueKind,
   shownListing,
 } from '../issueRows';
@@ -36,10 +37,14 @@ const listed = (id: number, over: Partial<IssueSummary> = {}): IssueSummary => (
   id,
   title: `Issue ${id}`,
   url: `https://github.com/acme/app/issues/${id}`,
-  open: true,
   state: 'Open',
+  phase: 'active',
+  stateColor: null,
   labels: [],
+  author: null,
   assignees: [],
+  createdAt: '2026-12-01T10:00:00Z',
+  pullRequests: [],
   ...over,
 });
 const linkedIssue = (id: number): LinkedItem => ({
@@ -52,7 +57,7 @@ const linkedIssue = (id: number): LinkedItem => ({
 
 describe('issueGroups', () => {
   it("puts the task's linked items first, then the listed ones not linked", () => {
-    const groups = issueGroups('issues', [linkedIssue(9)], [listed(3), listed(5)]);
+    const groups = issueGroups('issues', [linkedIssue(9)], [listed(3), listed(5)], []);
     expect(groups.linked.map((r) => [r.id, r.linked])).toEqual([[9, true]]);
     expect(groups.listed.map((r) => [r.id, r.linked])).toEqual([
       [3, false],
@@ -61,15 +66,20 @@ describe('issueGroups', () => {
   });
 
   it('shows a linked item as the forge listed it, once only', () => {
-    const fresh = listed(5, { title: 'Renamed', assignees: ['ana'] });
-    const groups = issueGroups('issues', [linkedIssue(5)], [listed(3), fresh]);
-    expect(groups.linked).toEqual([{ ...fresh, linked: true }]);
+    const fresh = listed(5, { title: 'Renamed', assignees: [{ name: 'ana', url: null }] });
+    const groups = issueGroups('issues', [linkedIssue(5)], [listed(3), fresh], []);
+    expect(groups.linked).toEqual([{ ...fresh, linked: true, unlisted: false }]);
     expect(groups.listed.map((r) => r.id)).toEqual([3]);
   });
 
   it("shows an unlisted GitHub link with no state, as a link doesn't keep one", () => {
-    const [row] = issueGroups('issues', [linkedIssue(9)], []).linked;
-    expect(row).toMatchObject({ title: 'Linked 9', open: null, state: null, labels: ['bug'] });
+    const [row] = issueGroups('issues', [linkedIssue(9)], [], []).linked;
+    expect(row).toMatchObject({
+      title: 'Linked 9',
+      state: null,
+      phase: null,
+      labels: [{ name: 'bug', color: null }],
+    });
   });
 
   it("reads an unlisted work item's type and tags from its link, and no state: the link's is as old as it", () => {
@@ -82,8 +92,13 @@ describe('issueGroups', () => {
       state: 'Done',
       tags: ['auth'],
     };
-    const [row] = issueGroups('workItems', [item], []).linked;
-    expect(row).toMatchObject({ open: null, state: null, kind: 'Bug', labels: ['auth'] });
+    const [row] = issueGroups('workItems', [item], [], []).linked;
+    expect(row).toMatchObject({
+      state: null,
+      phase: null,
+      kind: 'Bug',
+      labels: [{ name: 'auth', color: null }],
+    });
   });
 
   it('counts a work item linked without its text as not linked yet, so it offers Link again', () => {
@@ -97,8 +112,10 @@ describe('issueGroups', () => {
       textUnread: true,
     };
     const fresh = { ...listed(11), provider: 'ado' as const };
-    expect(issueGroups('workItems', [item], []).linked).toMatchObject([{ id: 11, linked: false }]);
-    expect(issueGroups('workItems', [item], [fresh])).toMatchObject({
+    expect(issueGroups('workItems', [item], [], []).linked).toMatchObject([
+      { id: 11, linked: false },
+    ]);
+    expect(issueGroups('workItems', [item], [fresh], [])).toMatchObject({
       linked: [{ id: 11, linked: false }],
       listed: [],
     });
@@ -106,10 +123,37 @@ describe('issueGroups', () => {
 
   it("leaves out a link of another forge: its id names another item on the project's", () => {
     const ado: LinkedItem = { ...linkedIssue(3), provider: 'ado', type: 'Bug', state: 'New' };
-    expect(issueGroups('issues', [ado], [listed(3)])).toMatchObject({
+    expect(issueGroups('issues', [ado], [listed(3)], [])).toMatchObject({
       linked: [],
       listed: [{ id: 3, linked: false }],
     });
+  });
+});
+
+describe('a linked item the listing lacks', () => {
+  const groupsWith = (matches: IssueSummary[], open: IssueSummary[] | null) =>
+    issueGroups('issues', [linkedIssue(9)], matches, open).linked[0]!;
+
+  it('is read by its card once the open items are in without it, not while they load', () => {
+    expect(groupsWith([], null).unlisted).toBe(false);
+    expect(groupsWith([listed(3)], [listed(3)]).unlisted).toBe(true);
+  });
+
+  it("shows as the open items have it while a search's matches lack it", () => {
+    const row = groupsWith([listed(3)], [listed(9, { title: 'Fresh' })]);
+    expect(row).toMatchObject({ title: 'Fresh', state: 'Open', unlisted: false });
+  });
+
+  it('shows what its card read, keeping what the task says of the link', () => {
+    const row = groupsWith([], []);
+    const read = listed(9, { state: 'Closed', phase: 'completed' });
+    expect(readRow(row, undefined)).toBe(row);
+    expect(readRow(row, read)).toMatchObject({ state: 'Closed', phase: 'completed', linked: true });
+  });
+
+  it('leaves a listed row as listed, whatever text its card read since', () => {
+    const [row] = issueGroups('issues', null, [listed(3)], []).listed;
+    expect(readRow(row!, listed(3, { state: 'Closed' }))).toBe(row);
   });
 });
 

@@ -10,6 +10,8 @@
 // unfold from their icons. cdp.mjs calls this on Files, on the fixture's
 // first task, with a file open.
 
+import { memoryStackChecks } from './memoryStack.mjs';
+
 const META = 4;
 const CTRL = 2;
 const MOD = process.platform === 'darwin' ? META : CTRL;
@@ -189,7 +191,7 @@ export async function searchChecks({ inPage, check, send }) {
   await globChecks({ run, type, press, check });
 
   await historyChecks({ run, type, press, check });
-  await agentChecks({ run, type, press, check });
+  await agentChecks({ run, type, press, check }, { inPage, check, send });
 
   // As the walk's next groups expect it: narrow on Files' changes, no tabs
   // open (the last tab's close closes the editor).
@@ -335,7 +337,7 @@ const PRESS_TAB = `(name) => {
 }`;
 
 /** Agent's scratchpad finds a word in its files' text, under "In files". */
-async function agentChecks({ run, type, press, check }) {
+async function agentChecks({ run, type, press, check }, ctx) {
   const shown = await run(`
     (${PRESS_TAB})('Agent');
     return await openSearch('Search scratchpad');
@@ -372,4 +374,7 @@ async function agentChecks({ run, type, press, check }) {
   check(onRow === 'i:CLAUDE.md', `search: ↓ in Memory's box goes to its first row (${onRow})`);
   await run(`field('Search memories')?.focus();`);
   await press(ESCAPE);
+  await press(ESCAPE);
+  await run(`await wait(500);`);
+  await memoryStackChecks(ctx);
 }

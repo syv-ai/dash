@@ -174,8 +174,20 @@ export const SMOKE_ISSUES = [
     state: 'OPEN',
     body: 'The smoke issue body.',
     url: 'https://github.com/dash-smoke/smoke-2/issues/3',
-    labels: [{ name: 'bug' }],
+    labels: [
+      { name: 'bug', color: 'd73a4a' },
+      { name: 'design', color: 'ffffff' },
+    ],
+    author: { login: 'smoke-author' },
+    createdAt: '2026-12-01T09:00:00Z',
     assignees: [{ login: 'smoke' }],
+    /** The PR in its Development section, as GraphQL words it. */
+    linkedPr: {
+      number: 7,
+      url: 'https://github.com/dash-smoke/smoke-2/pull/7',
+      state: 'OPEN',
+      isDraft: false,
+    },
     comments: [
       {
         id: 'IC_smoke',
@@ -192,6 +204,8 @@ export const SMOKE_ISSUES = [
     body: '',
     url: 'https://github.com/dash-smoke/smoke-2/issues/5',
     labels: [],
+    author: { login: 'smoke' },
+    createdAt: '2026-12-01T08:00:00Z',
     assignees: [],
     comments: [],
   },
@@ -202,14 +216,17 @@ const issueViewCases = SMOKE_ISSUES.map(
   (issue) => `      ${issue.number}) echo ${shellQuote(JSON.stringify(issue))} ;;`,
 ).join('\n');
 
+const profile = ({ login }) => `https://github.com/${login}`;
+
 /** An issue as GitHub's GraphQL API answers Dash's issue detail query. */
-const gqlIssue = ({ labels, assignees, comments, ...issue }) => ({
+const gqlIssue = ({ labels, author, assignees, comments, linkedPr: _, ...issue }) => ({
   data: {
     repository: {
       issue: {
         ...issue,
         labels: { nodes: labels },
-        assignees: { nodes: assignees },
+        author: { ...author, url: profile(author) },
+        assignees: { nodes: assignees.map((a) => ({ ...a, url: profile(a) })) },
         comments: {
           totalCount: comments.length,
           nodes: comments.map((c) => ({ ...c, isMinimized: false })),
@@ -218,6 +235,34 @@ const gqlIssue = ({ labels, assignees, comments, ...issue }) => ({
     },
   },
 });
+
+/** The issues as GitHub's REST search answers Dash's listing. */
+const restIssues = {
+  total_count: SMOKE_ISSUES.length,
+  items: SMOKE_ISSUES.map((issue) => ({
+    number: issue.number,
+    title: issue.title,
+    html_url: issue.url,
+    state: 'open',
+    state_reason: null,
+    created_at: issue.createdAt,
+    labels: issue.labels,
+    user: { ...issue.author, html_url: profile(issue.author) },
+    assignees: issue.assignees.map((a) => ({ ...a, html_url: profile(a) })),
+  })),
+};
+
+/** Every issue's linked PRs, as GraphQL answers Dash's query for them. */
+const linkedPrs = {
+  data: {
+    repository: Object.fromEntries(
+      SMOKE_ISSUES.map(({ number, linkedPr }) => [
+        `i${number}`,
+        { closedByPullRequestsReferences: { nodes: linkedPr ? [linkedPr] : [] } },
+      ]),
+    ),
+  },
+};
 
 /** The issue detail query's answers by `number=<n>`, one case arm per issue. */
 const issueQueryCases = SMOKE_ISSUES.map(
@@ -228,10 +273,11 @@ const issueQueryCases = SMOKE_ISSUES.map(
  * The GitHub CLI as Dash meets it. With no login (no `signed-in` file beside
  * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
  * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
- * checkout's HEAD, a GraphQL listing finds none, `gh issue list` lists
+ * checkout's HEAD, a GraphQL listing finds none, `gh repo view` names the
+ * GitHub project's repository, `gh issue list` and the REST issue search list
  * `SMOKE_ISSUES` whatever the search, `gh issue view` and the GraphQL issue
- * query read one of them, and
- * the rest exits 0.
+ * query read one of them, the linked-PR query answers for all, and the rest
+ * exits 0.
  */
 export const GH_STUB = `#!/bin/bash
 # The GitHub CLI for a Dash fixture (scripts/instance/fixture.mjs).
@@ -252,6 +298,8 @@ case "$1 $2" in
       esac
     done
     case "$query" in
+      *closedByPullRequestsReferences*)
+        echo ${shellQuote(JSON.stringify(linkedPrs))} ;;
       *'issue(number:'*)
         case "$number" in
 ${issueQueryCases}
@@ -260,6 +308,12 @@ ${issueQueryCases}
             exit 1 ;;
         esac ;;
       *) echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+    esac ;;
+  'repo view')
+    echo 'https://github.com/dash-smoke/smoke-2' ;;
+  'api -X')
+    case "$4" in
+      search/issues) echo ${shellQuote(JSON.stringify(restIssues))} ;;
     esac ;;
   'issue list')
     echo ${shellQuote(JSON.stringify(SMOKE_ISSUES))} ;;

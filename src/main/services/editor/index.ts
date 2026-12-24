@@ -1,5 +1,6 @@
 export { resolveEditorPath, resolveInsideCwd, resolveTargetReal } from './editorPaths';
 export { outsideRoots } from './editorRoots';
+export { locateFile } from './locateFile';
 export { readPreviewImages } from './previewImages';
 export { availableIdes, openInEditor, openInIde } from './externalEditor';
 export {
