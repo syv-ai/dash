@@ -714,10 +714,9 @@ describe('leaving a project with its task open', () => {
     expect(await selections(left, (s) => s.openCreatedProject('p3'))).toEqual(['p1/t1', 'p3/null']);
   });
 
-  it('a deleted project goes with its task, then the first one left is shown', async () => {
+  it('a deleted project gives way to the first one left at once, never to none', async () => {
     expect(await selections([proj('p2')], (s) => s.deleteProject(proj('p1'), KEEP))).toEqual([
       'p1/t1',
-      'null/null',
       'p2/null',
     ]);
   });

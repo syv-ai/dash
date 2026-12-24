@@ -330,6 +330,12 @@ function select(projectId: string | null, taskId: string | null) {
   trackProjectSwitch(from, projectId);
 }
 
+/** A project that is going away, if it is the one shown, gives way to the first other listed. */
+function leaveProject(id: string) {
+  const { activeProjectId, projects, showProject } = useProjects.getState();
+  if (activeProjectId === id) showProject(projects.find((p) => p.id !== id)?.id ?? null);
+}
+
 /** Fetch the orchestrator's rows and apply them, unless a later load began meanwhile. */
 async function landOrchestrator(token: Token): Promise<void> {
   const resp = await ipc().invoke('task:orchestrator');
@@ -560,7 +566,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return false;
     }
     // First, as each task forgotten below would be deselected by itself.
-    if (get().activeProjectId === project.id) get().showProject(null);
+    leaveProject(project.id);
     for (const t of projectTasks) forgetDeletedTask(t);
     set((s) => {
       const next = { ...s.tasksByProject };
@@ -579,8 +585,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return;
     }
     for (const t of projectTasks) releaseTaskTerminals(t.id, false);
-    const { activeProjectId, projects, showProject } = get();
-    if (activeProjectId === id) showProject(projects.find((p) => p.id !== id)?.id ?? null);
+    leaveProject(id);
     await get().loadProjects();
   },
   restoreProject: async (id) => {
