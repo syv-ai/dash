@@ -164,28 +164,22 @@ class WorktreeService {
     }
 
     if (deleteWorktreeDir) {
+      const worktrees = await listWorktrees(projectPath).catch(() => null);
       // A list that fails says nothing: go on as for a registered one.
-      const registered = await listWorktrees(projectPath).catch(() => null);
-      if (registered && !registered.some((w) => samePath(w.path, worktreePath))) {
+      const at = worktrees?.findIndex((w) => samePath(w.path, worktreePath));
+      // Git lists the main checkout first. Its folder is the repository.
+      if (at === 0) throw new Error("Cannot remove a repository's main checkout as worktree");
+      if (at === -1) {
         await removeFolder(worktreePath);
         return;
       }
-
-      try {
-        await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath], CHECKOUT_MS);
-      } catch {
-        // Force filesystem removal if git worktree remove fails
-        if (fs.existsSync(worktreePath)) {
-          await removeFolder(worktreePath);
-        }
-      }
-
-      try {
-        await runGit(projectPath, ['worktree', 'prune'], GIT_LOCAL_TIMEOUT_MS);
-      } catch {
-        // Best effort
-      }
+      await deleteWorktree(projectPath, worktreePath);
     }
+
+    // Git keeps the local branch while another worktree has it checked out; origin's stays with it.
+    // Asked after the prune above, as an entry whose folder is gone holds nothing.
+    const holders = await listWorktrees(projectPath).catch(() => []);
+    if (holders.some((w) => w.branch === branch && !samePath(w.path, worktreePath))) return;
 
     // Read what the remote branch may be before the local branch (and its
     // upstream config) goes.
@@ -356,7 +350,7 @@ class WorktreeService {
         error,
       });
       try {
-        await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath], CHECKOUT_MS);
+        await deleteWorktree(projectPath, worktreePath);
       } catch (cleanupError) {
         console.error(
           '[WorktreeService.createWorktreeFromExistingBranch] cleanup failed',
@@ -425,21 +419,28 @@ class WorktreeService {
  */
 const removeFolder = (dir: string) => fs.promises.rm(dir, { recursive: true, force: true });
 
+/**
+ * Deletes a worktree's folder, then git's entry for it; throws with the entry
+ * kept when the folder can't be deleted. Not `git worktree remove`: Git for
+ * Windows before 2.54 empties the folder a junction in the worktree points to,
+ * and a later one leaves the worktree's folder there and reports success.
+ */
+async function deleteWorktree(projectPath: string, worktreePath: string): Promise<void> {
+  await removeFolder(worktreePath);
+  // Best effort. Prune keeps a locked entry, which would keep the branch too.
+  for (const args of [['unlock', worktreePath], ['prune']]) {
+    await runGit(projectPath, ['worktree', ...args], GIT_LOCAL_TIMEOUT_MS).catch(() => {});
+  }
+}
+
 /** Best effort: each step may find nothing to undo. */
 async function undoWorktreeAdd(
   projectPath: string,
   worktreePath: string,
   newBranch: string,
 ): Promise<void> {
-  const steps = [
-    ['worktree', 'remove', '--force', worktreePath],
-    ['worktree', 'prune'],
-    ['branch', '-D', newBranch],
-  ];
-  for (const args of steps) {
-    await runGit(projectPath, args, CHECKOUT_MS).catch(() => {});
-  }
-  await removeFolder(worktreePath);
+  await deleteWorktree(projectPath, worktreePath).catch(() => {});
+  await runGit(projectPath, ['branch', '-D', newBranch], GIT_LOCAL_TIMEOUT_MS).catch(() => {});
 }
 
 /** Three hex characters that keep a task's branch and folder apart from a same-named one. */
