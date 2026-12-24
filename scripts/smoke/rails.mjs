@@ -95,6 +95,16 @@ const PAGE_HELPERS = `
   };
   const toggleLeft = () =>
     window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'b', code: 'KeyB', metaKey: true }));
+  // The shell at rest, however slow the machine: its planned motion over, and
+  // the row's own transition, which on a late frame outlasts it. Past the limit
+  // the width read next fails its check.
+  const atRest = async () => {
+    const { useLayout } = window.__dashSmoke;
+    const moving = () =>
+      useLayout.getState().motionPhase !== null ||
+      document.querySelector('[data-slot="columns"]').getAnimations().length > 0;
+    for (let t = performance.now(); moving() && performance.now() - t < 15_000; ) await frame();
+  };
   const clickOn = (selector) => () => document.querySelector(selector)?.click();
 `;
 
@@ -536,7 +546,7 @@ export async function railChecks(ctx) {
       const keptShut = kept();
       const shutOverview = await frames(toOverview);
       toggleLeft();
-      await wait(1500);
+      await atRest();
       const reopened = width('sidebar');
       const keptReopened = kept();
       await frames(toTask);
@@ -703,7 +713,7 @@ export async function railChecks(ctx) {
       await frames(toOverview);
       const lentReacted = reacted.splice(0);
       toggleLeft();
-      await wait(1500);
+      await atRest();
       // The person's own toggle does set it: what shows the trace is live.
       const toggleReacted = reacted.splice(0);
       const openedOverview = width('sidebar');
