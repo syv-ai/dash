@@ -1,23 +1,27 @@
 /** Takes secrets out of text Dash shows or hands on. */
 
-/** What a URL parameter that carries a secret is named for, anywhere in its name. `pat`, `pass` and
- *  `pwd` only as words of their own: they are inside `path`, `bypass` and the like. */
-const SECRET_IN_PARAM =
-  /token|signature|sig|secret|password|passwd|passphrase|key|auth|credentials?|(?<![a-z])(?:pat|pass|pwd)(?![a-z])/i;
+/** How a password's short name ends a word that runs on from another (`userpass`, `dbpwd`), but for
+ *  the words that only end in its letters (`bypass`, `compass`, `GIT_ASKPASS`). */
+const SHORT_PASSWORD = '(?:(?<!ask|by|com)pass|pwd)';
+
+/** What a URL parameter that carries a secret is named for, anywhere in its name. `pat` only as a
+ *  word of its own, and `pass` and `pwd` only as a word's end: `path` and `passive` hold them. */
+const SECRET_IN_PARAM = new RegExp(
+  `token|signature|sig|secret|password|passwd|passphrase|key|auth|credentials?|(?:(?<![a-z])pat|${SHORT_PASSWORD})(?![a-z])`,
+  'i',
+);
 
 /** How a word of a secret's name ends, in a flag and in an assignment alike: `authtoken`, `key2`. */
 const SECRET_WORD =
   /(?:token|secrets?|passwords?|passwd|passphrase|credentials?|cookies?|signature|sig|key|auth|authorization)\d*$/;
-/** Words that name a secret in a flag or a header only by themselves: `pat` ends `compat`, `pass`
- *  ends `bypass`. */
-const SECRET_FLAG_WORD = /^(?:pat|pass|pwd)\d*$/;
+/** The short names of a secret in a flag or a header. `pat` only by itself: it ends `compat`. */
+const SECRET_FLAG_WORD = new RegExp(`(?:^pat|${SHORT_PASSWORD})\\d*$`);
 /** The same in an assignment, where words run together (`SECRETKEYBASE`, `TOKENVALUE`, `SIGV4`), so
  *  it is looked for anywhere in one, but for the words that only hold its letters (`KEYBOARD`,
- *  `AUTHOR`, `GIT_ASKPASS`). `pwd` is a password there (`MYSQL_PWD`), and `PGPASS` is one word. */
+ *  `AUTHOR`). */
 const SECRET_VARIABLE_WORD = new RegExp(
   [
-    '^(?:pat|pwd)\\d*$',
-    '(?<!ask|by|com)pass\\d*$',
+    `(?:^pat|${SHORT_PASSWORD})\\d*$`,
     'token(?!izer)',
     'secret|password|passwd|passphrase|credential|signature',
     'key(?!board|chain|cloak|frame|map|note|pad|patch|ring|stone|word)',
@@ -38,10 +42,10 @@ function wordsOf(name: string): { whole: string[]; humps: string[] } {
   return { whole: split(name), humps: split(humps) };
 }
 
-/** Whether `name` is the shell's working directory: `pwd` alone, unless its value starts as no path
- *  (`UID=sa;PWD=x`). */
+/** Whether `name` is the shell's working directory, or the one before: `pwd` or `oldpwd` alone,
+ *  unless its value starts as no path (`UID=sa;PWD=x`). */
 function isWorkingDirectory(name: string, valueStart: string): boolean {
-  return /^pwd$/i.test(name) && /^["']?(?:(?:~|\.\.?)?[\\/]|[a-z]:[\\/])/i.test(valueStart);
+  return /^(?:old)?pwd$/i.test(name) && /^["']?(?:(?:~|\.\.?)?[\\/]|[a-z]:[\\/])/i.test(valueStart);
 }
 
 /** Whether a flag's or a header's last word says its value is a secret. */
@@ -55,7 +59,7 @@ function isSecretFlag(name: string, valueStart: string): boolean {
 
 /** Whether any word of a variable's name says its value is a secret. */
 function isSecretVariable(name: string, valueStart: string): boolean {
-  if (/^pwd$/i.test(name)) return !isWorkingDirectory(name, valueStart);
+  if (isWorkingDirectory(name, valueStart)) return false;
   const { whole, humps } = wordsOf(name);
   return [...whole, ...humps].some(
     (word) => SECRET_WORD.test(word) || SECRET_VARIABLE_WORD.test(word),
@@ -63,10 +67,11 @@ function isSecretVariable(name: string, valueStart: string): boolean {
 }
 
 /** Where a value goes by a name: `names` (global) finds the name, its group 1, and what stands
- *  between the two; `valueOf` gives the (sticky) pattern that reads the value from there. */
+ *  between the two; `valueOf` gives the (sticky) pattern that reads the value from there, by the
+ *  name and what escapes the value's quotes, the group 2 of a `names` that has one. */
 interface NamedValue {
   names: RegExp;
-  valueOf(name: string): RegExp;
+  valueOf(name: string, escape?: string): RegExp;
   /** The (sticky) pattern of what may stand before the value and stays readable. */
   prefixOf?(name: string): RegExp | null;
   /** By the name and the value's first few characters: reading every value whole is quadratic. */
@@ -87,7 +92,7 @@ function maskNamedValues(text: string, { names, valueOf, prefixOf, isSecret }: N
       prefix.lastIndex = start;
       if (prefix.test(text)) start = prefix.lastIndex;
     }
-    const value = valueOf(found[1]!);
+    const value = valueOf(found[1]!, found[2]);
     value.lastIndex = start;
     if (!value.test(text)) continue;
     out += `${text.slice(copied, start)}***`;
@@ -119,7 +124,8 @@ export function maskCredentials(text: string): string {
   return maskUrlCredentials(text).replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:');
 }
 
-const HTTP_CREDENTIAL = /\b([Bb]earer|Basic)\s+[^\s'"]+/g;
+/** The credential ends before an escaped quote, which JSON inside a script's own quotes has. */
+const HTTP_CREDENTIAL = /\b([Bb]earer|Basic)\s+(?:[^\s'"\\]|\\(?!["']))+/g;
 
 /** A PEM block, or what is left of one that was cut. */
 const PEM_BLOCK = /-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)/g;
@@ -173,6 +179,67 @@ const BARE_HEADER: NamedValue = {
   ...HEADER_PARTS,
 };
 
+/** The rest of a JSON string whose quotes are escaped by `depth` backslashes: none, one in a script's
+ *  double quotes, three in a string of that. A quote with more before it is the string's own. */
+const jsonString = (depth: number) =>
+  new RegExp(
+    String.raw`(?:\\{${2 * depth + 2}}|\\{${2 * depth + 1}}"|(?!\\{${depth}}")[\s\S])+`,
+    'y',
+  );
+
+/** A JSON argument's key and its string (`{"API_KEY":"x"}`), or a flag and the string after it in a
+ *  list (`["--api-key","x"]`). A key in capitals is a variable's name; any other, a header's or a
+ *  setting's, says so in its last word as a flag does (`"key-spacing":"error"` is no key). */
+const JSON_STRING: NamedValue = {
+  names: /"((?!--?no-)-[^"\\]+(?=\\{0,7}"\s*,)|[^"\\]+(?=\\{0,7}"\s*:))(\\{0,7})"\s*[:,]\s*\2"/g,
+  valueOf: (_, escape = '') => jsonString(escape.length),
+  prefixOf: (name) => (isAuthorization(name) ? AUTHORIZATION_SCHEME : null),
+  isSecret: (name, valueStart) =>
+    name.startsWith('-')
+      ? !valueStart.startsWith('--') && isSecretFlag(name, valueStart)
+      : (name === name.toUpperCase() ? isSecretVariable : isSecretFlag)(name, valueStart),
+};
+
+const JSON_NUMBER_VALUE = /[\d.eE+-]+/y;
+
+/** A JSON key and its number, which is a secret less often: `{"maxTokens":4096}`. */
+const JSON_NUMBER: NamedValue = {
+  names: /"([^"\\]+)\\{0,7}"\s*:\s*(?=-?\d)/g,
+  valueOf: () => JSON_NUMBER_VALUE,
+  isSecret: isSecretFlag,
+};
+
+/** What is left of an argument: up to its closing quote where it has one, else a quoted value or the
+ *  rest of its word. */
+const PAIR_VALUE =
+  /(?<="[^\s:'"]+:)[^"]+|(?<='[^\s:'"]+:)[^']+|(?<!["'][^\s:'"]+:)(?:"[^"]*"|'[^']*')|[^\s'"]\S*/y;
+
+/** An argument whose secret follows a colon: the `user:secret` of curl's `-u` (last in a cluster,
+ *  or with no space, too), and openssl's `pass:secret`, whichever flag takes it. Two numbers are a
+ *  container's `uid:gid`, and a user named `C` with a `\` after it, or any with `//`, is no user. */
+const PAIR: NamedValue = {
+  names:
+    /(?<![^\s'"])(?:(?:-[fgikLnNsSv\d]{0,8}[uU]|--(?:proxy-)?user(?=[\s="\\]))(?:(?:=|\s+|\\{0,7}"\s*,\s*\\{0,7})["']?)?(?!-|\d+:\d+(?![^\s'"])|[A-Za-z]:\\|\w+:\/\/)([^\s:'"()]+)|--?[\w.-]+(?:=|\s+|\\{0,7}"\s*,\s*\\{0,7})["']?pass):/g,
+  valueOf: () => PAIR_VALUE,
+  isSecret: () => true,
+};
+
+/** A MySQL or MariaDB client, whose `-p` takes a password with no space; the start of the next
+ *  command, but for a `;`, as the client's own SQL has those; or a `-p` with something to it that is
+ *  no port mapping (`docker run --name mysql -p3306:3306`). */
+const MYSQL_PASSWORD =
+  /(?:(?<![^\s'"])|(?<=bin[/\\]))((?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|pump|binlog|sh))?(?:\.exe)?)(?![^\s'"])|(?<!\S)(?:&&|\|\|?)(?!\S)|(?<![^\s'"])-p(?![\d.:]*\d:\d)(?:(?<="-p)[^"]+|(?<='-p)[^']+|"[^"]*"|'[^']*'|[^\s'"]\S*)/g;
+
+/** `-p` is a port, a path's or a project's flag elsewhere, so only a MySQL client's is masked. */
+function maskMysqlPasswords(text: string): string {
+  let isMysql = false;
+  return text.replace(MYSQL_PASSWORD, (found, client?: string) => {
+    if (found.startsWith('-p')) return isMysql ? '-p***' : found;
+    isMysql = client !== undefined;
+    return found;
+  });
+}
+
 /** A flag (`--api-key x`, `--githubToken=x`, `-token x`), but for `--no-…`. Another flag is no
  *  value: after one dash, only if it takes a secret itself, as a secret can start with a dash. */
 const FLAG: NamedValue = {
@@ -206,8 +273,9 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 
 /**
  * A command line, as `ps` prints it, with the secrets it is known to carry
- * masked: PEM blocks, the value of a header, a flag or an assignment named for a secret, a
- * Bearer or Basic credential, and its URLs' credentials. macOS's `ps` prints the
+ * masked: PEM blocks, the value of a header, a flag, an assignment or a JSON key named
+ * for a secret, a `user:secret` pair, a MySQL client's `-p`, a Bearer or Basic
+ * credential, and its URLs' credentials. macOS's `ps` prints the
  * environment after the command of a process that rewrote its title, so a line can
  * hold every variable it was started with. `ps` drops the quotes round an argument,
  * so a value of several words is masked only to its first, but for a passphrase.
@@ -215,8 +283,12 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 export function maskCommandSecrets(command: string): string {
   return withControlCharacters(command, (line) => {
     const blocks = line.replace(PEM_BLOCK, '***').replace(HTTP_CREDENTIAL, '$1 ***');
+    const structured = [JSON_STRING, JSON_NUMBER, PAIR].reduce(maskNamedValues, blocks);
     return maskUrlCredentials(
-      [HEADER, BARE_HEADER, FLAG, ASSIGNMENT].reduce(maskNamedValues, blocks),
+      [HEADER, BARE_HEADER, FLAG, ASSIGNMENT].reduce(
+        maskNamedValues,
+        maskMysqlPasswords(structured),
+      ),
     );
   });
 }

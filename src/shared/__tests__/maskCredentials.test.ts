@@ -38,6 +38,12 @@ describe('maskCredentials', () => {
       'https://h/x?pat=***&pass=***&pwd=***&db_pwd=***&passphrase=***&path=src&compat=1&bypass=1',
     );
   });
+
+  it('masks a password’s parameter whose short name ends a longer word', () => {
+    expect(maskCredentials('https://h/x?userpass=a&dbpwd=b&dbPass=c&compass=n&passive=1')).toBe(
+      'https://h/x?userpass=***&dbpwd=***&dbPass=***&compass=n&passive=1',
+    );
+  });
 });
 
 it('masks a long command in linear time', () => {
@@ -83,6 +89,32 @@ it('masks the headers of a long HTTPie command, or a long cluster, in linear tim
     ['x ', '/bin/http a-key:b '],
     ['http ', 'a-key:b '],
     ['http ', 'Authorization:a '],
+    ['x ', '"'],
+    ['x ', '\\'],
+    ['x "a', '\\'],
+    ['x ', '\\"'],
+    ['x ', '"token":'],
+    ['x ', '"token":"'],
+    ['x ', '"token":"a",'],
+    ['x ', '\\"token\\":\\"a'],
+    ['x {"token":"', '\\'],
+    ['x {"token":"', '\\"'],
+    ['x ', '"--token","'],
+    ['x "a"', ' '],
+    ['x "-', 'a'],
+    ['x -u', 'a'],
+    ['x -u', ' '],
+    ['x ', '-u '],
+    ['x ', '-u a:'],
+    ['x ', '-u "a:'],
+    ['x -', 's'],
+    ['x ', '-a pass:'],
+    ['x ', '-a'],
+    ['x ', 'mysql '],
+    ['x ', 'mysql -p" '],
+    ['mysql ', '-p1:'],
+    ['mysql ', '-pa '],
+    ['mysql -p', '1'],
   ] as const) {
     expectLinear((n) => `${start}${part.repeat(n)}`, maskCommandSecrets);
   }
@@ -233,6 +265,46 @@ describe('maskCommandSecrets', () => {
     ],
     // Whether `run` is a word of it can't be told.
     ['SSH_KEY_PASSPHRASE=x run', 'SSH_KEY_PASSPHRASE=***'],
+    [
+      'claude --mcp-config {"mcpServers":{"x":{"headers":{"X-API-Key":"S3C"},"env":{"API_KEY":"S3C","TOKEN_VALUE":"S3C","MODE":"a"}}}} -p hi',
+      'claude --mcp-config {"mcpServers":{"x":{"headers":{"X-API-Key":"***"},"env":{"API_KEY":"***","TOKEN_VALUE":"***","MODE":"a"}}}} -p hi',
+    ],
+    [
+      'x {"Authorization": "Bearer S3C", "url": "h"} {"Authorization":"S3C"}',
+      'x {"Authorization": "Bearer ***", "url": "h"} {"Authorization":"***"}',
+    ],
+    ['x {"password":"a \\"b\\\\","port":1}', 'x {"password":"***","port":1}'],
+    ['x {"password":12345,"maxTokens":4096}', 'x {"password":***,"maxTokens":4096}'],
+    ['x {"token":"cut o', 'x {"token":"***'],
+    [
+      'sh -c x "{\\"apiKey\\":\\"a\\\\\\"b\\",\\"Authorization\\":\\"Bearer c\\",\\"m\\":\\"n\\"}"',
+      'sh -c x "{\\"apiKey\\":\\"***\\",\\"Authorization\\":\\"Bearer ***\\",\\"m\\":\\"n\\"}"',
+    ],
+    [
+      'x {"args":["-y","srv","--api-key","S3C","-u","me:S3C","--port","3"]}',
+      'x {"args":["-y","srv","--api-key","***","-u","me:***","--port","3"]}',
+    ],
+    [
+      'x {"//registry.npmjs.org/:_authToken":"S3C"}',
+      'x {"//registry.npmjs.org/:_authToken":"***"}',
+    ],
+    ['curl -u user:S3C https://h/x', 'curl -u user:*** https://h/x'],
+    ['curl -u me@h.io:S3:C https://h/x', 'curl -u me@h.io:*** https://h/x'],
+    ['curl -uuser:S3C -sSu user:S3C h', 'curl -uuser:*** -sSu user:*** h'],
+    ['curl --user user:1234 --proxy-user=p:S3C h', 'curl --user user:*** --proxy-user=p:*** h'],
+    [`sh -c curl --user me:"S3 C" h`, `sh -c curl --user me:*** h`],
+    [`sh -c curl -u 'user:S3 C' h`, `sh -c curl -u 'user:***' h`],
+    [
+      'openssl pkcs12 -passin pass:S3C -passout pass:S3C -in a.p12',
+      'openssl pkcs12 -passin pass:*** -passout pass:*** -in a.p12',
+    ],
+    ['mysql -uroot -pS3C db', 'mysql -uroot -p*** db'],
+    ['/usr/local/mysql/bin/mysqldump -p1234 db', '/usr/local/mysql/bin/mysqldump -p*** db'],
+    ['mysql -e select 1; select 2 -pS3C', 'mysql -e select 1; select 2 -p***'],
+    [`sh -c mysql -p'S3 C' db | ssh -p22 h`, `sh -c mysql -p*** db | ssh -p22 h`],
+    ['x {"command":["mariadb-dump","-pS3C","db"]}', 'x {"command":["mariadb-dump","-p***","db"]}'],
+    ['x --dbpwd S3C --userpass=S3C', 'x --dbpwd *** --userpass=***'],
+    ['DBPWD=S3C OLDPWD=S3C run', 'DBPWD=*** OLDPWD=*** run'],
     [`sh --init 'x --token "a b"' --port 3`, `sh --init 'x --token ***' --port 3`],
   ])('%s', (command, masked) => {
     expect(maskCommandSecrets(command)).toBe(masked);
@@ -276,6 +348,33 @@ describe('maskCommandSecrets', () => {
     'C:\\012\\node.exe C:\\app\\key.js /port:3',
     'x -compat y -keyboard us -no-token b',
     'node a.js author: me',
+    'claude --settings {"model":"opus","maxTokens":4096,"author":"me","env":{"PWD":"/a","MODE":"key"}}',
+    'x {"token":"","password":null,"keyboard":"us","auth":{"type":"none"}}',
+    'x ["--api-key","--port","3","--no-auth","a"]',
+    'x "a": "b", "c"',
+    'eslint --rule {"key-spacing":"error","sort-keys":"off"}',
+    `sh -c curl -u user: h -u "user:" 'h'`,
+    'docker run -u 1000:1000 --user 0:0 img',
+    'docker run --user node img:latest',
+    'sudo -u me ls a:b',
+    'git push -u origin main:main',
+    'python -u C:\\a.py',
+    'python -u -m uvicorn main:app',
+    'x -u https://h/x --user-agent a:b --users a:b',
+    'rsync -avu h:/a /b',
+    'x --cpu 0:3 -cpu a:b',
+    'openssl rsa -passin env:PW -passout file:/a',
+    'npm run pass:all',
+    'ssh -p 22 h',
+    'ssh -p22 h',
+    'mkdir -p dir',
+    'docker -p 80:80',
+    'docker run --name mysql -p3306:3306 mysql:8',
+    'docker run --name mysql -p127.0.0.1:3306:3306 mysql:8',
+    'mysql -u root -p db',
+    'mysql -P3306 db && ssh -p22 h',
+    'mysqld --port=3306 -patch',
+    'tar -C /var/lib/mysql -pxzf a.tgz',
   ])('leaves %s alone', (command) => {
     expect(maskCommandSecrets(command)).toBe(command);
   });
