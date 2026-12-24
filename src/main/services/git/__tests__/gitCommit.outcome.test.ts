@@ -27,7 +27,7 @@ const commit = (during?: (cancel: () => void) => Promise<void>) =>
       .catch(reject);
   });
 
-/** Cancels while the hook waits, then lets it go: off Windows it outlives git and holds its pipes. */
+/** Cancels while the hook waits, then lets it go. */
 const cancelInHook = async (cancel: () => void) => {
   await vi.waitFor(() => expect(fs.existsSync(path.join(repo, 'in-hook'))).toBe(true), 5000);
   cancel();
@@ -91,6 +91,79 @@ describe('a cancelled commit', () => {
     intercept(() => true, refuse);
     hook('post-commit', WAITS);
     expect(await commit(cancelInHook)).toMatchObject({ cancelled: true, committed: null });
+  });
+});
+
+// On Windows taskkill ends the tree, which killTree's own tests cover.
+describe.skipIf(process.platform === 'win32')('a cancel', () => {
+  /** The hook writes the pid of what it started here. */
+  const pid = () => Number(fs.readFileSync(path.join(repo, 'child-pid'), 'utf8'));
+  const runs = () => {
+    try {
+      return process.kill(pid(), 0);
+    } catch {
+      return false;
+    }
+  };
+  const cancelOnceStarted = async (cancel: () => void) => {
+    await vi.waitFor(() => expect(pid()).toBeGreaterThan(0), 5000);
+    cancel();
+  };
+
+  it('ends the hook and what the hook started, and leaves no index lock', async () => {
+    hook('pre-commit', "sh -c 'echo $$ > child-pid; while :; do sleep 0.05; done'; true");
+    expect(await commit(cancelOnceStarted)).toMatchObject({ cancelled: true, committed: false });
+    expect(runs()).toBe(false);
+    expect(fs.existsSync(path.join(repo, '.git', 'index.lock'))).toBe(false);
+  });
+
+  it('ends what the hook runs in the background, which ignores a ^C', async () => {
+    hook('pre-commit', 'sleep 60 & echo $! > child-pid; wait');
+    expect(await commit(cancelOnceStarted)).toMatchObject({ cancelled: true, committed: false });
+    expect(runs()).toBe(false);
+  }, 15_000);
+
+  it('lets a hook put back the edits it had set aside, as a ^C does', async () => {
+    hook(
+      'pre-commit',
+      "trap 'sleep 0.3; echo back > set-aside; exit 1' INT; echo $$ > child-pid; while :; do sleep 0.05; done",
+    );
+    await commit(cancelOnceStarted);
+    expect(fs.readFileSync(path.join(repo, 'set-aside'), 'utf8')).toBe('back\n');
+  });
+
+  it('leaves a daemon the hook started in a session of its own, and does not wait for it', async () => {
+    const daemon = `require('child_process').spawn('sleep', ['60'], { detached: true, stdio: 'inherit' })`;
+    fs.writeFileSync(
+      path.join(repo, 'daemon.cjs'),
+      `const d = ${daemon}; d.unref(); require('fs').writeFileSync('child-pid', String(d.pid));`,
+    );
+    hook(
+      'pre-commit',
+      `ELECTRON_RUN_AS_NODE=1 '${process.execPath}' daemon.cjs; while :; do sleep 0.05; done`,
+    );
+    try {
+      expect(await commit(cancelOnceStarted)).toMatchObject({ cancelled: true });
+      expect(runs()).toBe(true);
+    } finally {
+      process.kill(pid());
+    }
+  });
+
+  it('stops waiting for what a hook left running, once the commit is made', async () => {
+    // Git is the hook's parent; it can be signalled until Dash has read its exit.
+    hook(
+      'post-commit',
+      '(while kill -0 $PPID; do sleep 0.05; done; : > git-ended; exec sleep 60) 2>/dev/null & echo $! > child-pid',
+    );
+    const closed = await commit(async (cancel) => {
+      await vi.waitFor(() => expect(fs.existsSync(path.join(repo, 'git-ended'))).toBe(true), 5000);
+      cancel();
+    });
+    const left = runs();
+    process.kill(pid());
+    expect(closed).toMatchObject({ exitCode: 0, cancelled: false, committed: true });
+    expect(left).toBe(true);
   });
 });
 

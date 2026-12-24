@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = vi.hoisted(() => ({
   taskkills: [] as string[][],
@@ -13,8 +13,8 @@ vi.mock('child_process', async (actual) => ({
       exitCode: null,
       signalCode: null,
       kill: vi.fn(() => true),
-      stdout: new EventEmitter(),
-      stderr: new EventEmitter(),
+      stdout: Object.assign(new EventEmitter(), { destroy: () => {} }),
+      stderr: Object.assign(new EventEmitter(), { destroy: () => {} }),
     });
     fake.child = child;
     return child;
@@ -30,6 +30,13 @@ const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 const onPlatform = (name: NodeJS.Platform) =>
   Object.defineProperty(process, 'platform', { ...platform, value: name });
 
+// The fake's pid may name a real group on this machine: no signal may leave the test.
+const signals = vi.spyOn(process, 'kill');
+beforeEach(() => {
+  signals.mockReset().mockImplementation(() => {
+    throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' });
+  });
+});
 afterEach(() => {
   fake.taskkills = [];
   Object.defineProperty(process, 'platform', platform);
@@ -87,14 +94,7 @@ describe('streamGitCommit cancel', () => {
     fake.child!.emit('close', 1, null);
     cancel();
     await vi.waitFor(() => expect(closed).toMatchObject([{ exitCode: 1, cancelled: false }]));
-    expect(fake.child!.kill).not.toHaveBeenCalled();
+    expect(signals).not.toHaveBeenCalled();
     expect(fake.taskkills).toEqual([]);
-  });
-
-  it('kills git itself off Windows', async () => {
-    onPlatform('darwin');
-    (await commit()).cancel();
-    expect(fake.taskkills).toEqual([]);
-    expect(fake.child!.kill).toHaveBeenCalledOnce();
   });
 });

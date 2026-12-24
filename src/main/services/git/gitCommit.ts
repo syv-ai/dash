@@ -5,7 +5,7 @@ import { parsePorcelainV2Z } from './gitStatus';
 import { pushUrl } from './localCommits';
 import { createParser } from './preCommitParser';
 import { RemoteError } from './remoteFailure';
-import { killTree } from '@main/utils/killTree';
+import { endGroup, inOwnGroup } from '@main/utils/killTree';
 import type { CommitClose, HookEvent } from '@shared/git';
 
 /** HEAD's commit and its first parent; both null before the first commit. */
@@ -83,8 +83,8 @@ function runOutcome(
 
 /**
  * Spawn `git commit` and stream parsed pre-commit/prek events. Resolves, once
- * it is spawned, with a cancel (the process tree); `onClose` runs once after
- * the child exits.
+ * it is spawned, with a cancel (git, its hooks and what they started); `onClose`
+ * runs once after they have ended.
  */
 export async function streamGitCommit(
   cwd: string,
@@ -98,7 +98,7 @@ export async function streamGitCommit(
   if (options.allowEmpty) args.push('--allow-empty');
   args.push('-m', message);
 
-  const child = spawn('git', args, { cwd, env: gitEnv() });
+  const child = spawn('git', args, { cwd, env: gitEnv(), ...inOwnGroup() });
   const parser = createParser();
   let cancelled = false;
   let closed = false;
@@ -141,10 +141,10 @@ export async function streamGitCommit(
   return {
     cancel: () => {
       // Git has ended and its outcome is being read: there is nothing left to stop.
-      if (closed) return;
-      cancelled = true;
-      // The whole tree: on Windows a kill of git.exe leaves its hooks running.
-      killTree(child);
+      if (closed || cancelled) return;
+      // Git may have ended by itself, with what a hook left running still holding its output.
+      cancelled = child.exitCode === null && child.signalCode === null;
+      void endGroup(child);
     },
   };
 }
