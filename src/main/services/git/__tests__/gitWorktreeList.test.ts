@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import * as path from 'path';
 import { parseWorktreeList } from '../gitBranches';
 
 /**
@@ -27,31 +28,24 @@ const listing = [
 ].join('\n');
 
 describe('parseWorktreeList', () => {
-  it('maps every checked-out branch to the worktree holding it', () => {
-    const map = parseWorktreeList(listing);
-    expect(map.get('main')).toBe('/repo');
-    expect(map.get('fix-login-ab12cd')).toBe('/repo/.claude/worktrees/fix-login-ab12cd');
-  });
-
-  it('ignores detached worktrees', () => {
-    const map = parseWorktreeList(listing);
-    expect([...map.keys()]).not.toContain('scratch');
-    expect(map.size).toBe(3);
-  });
-
-  it('keeps prunable worktrees — git still refuses the branch until a prune', () => {
-    const map = parseWorktreeList(listing);
-    expect(map.get('_reserve/9f9f9f')).toBe('/repo/.claude/worktrees/_reserve-9f9f9f');
+  it("lists every worktree in the platform's spelling, a detached one without a branch", () => {
+    const task = (name: string) => path.normalize(`/repo/.claude/worktrees/${name}`);
+    expect(parseWorktreeList(listing)).toEqual([
+      { path: path.normalize('/repo'), branch: 'main' },
+      { path: task('fix-login-ab12cd'), branch: 'fix-login-ab12cd' },
+      { path: task('scratch'), branch: null },
+      // Prunable: git still refuses the branch until a prune.
+      { path: task('_reserve-9f9f9f'), branch: '_reserve/9f9f9f' },
+    ]);
   });
 
   it('handles branch names with slashes and paths with spaces', () => {
-    const map = parseWorktreeList(
-      'worktree /Users/me/My Repo\nHEAD 00\nbranch refs/heads/feat/x/y\n',
-    );
-    expect(map.get('feat/x/y')).toBe('/Users/me/My Repo');
+    expect(
+      parseWorktreeList('worktree /Users/me/My Repo\nHEAD 00\nbranch refs/heads/feat/x/y\n'),
+    ).toEqual([{ path: path.normalize('/Users/me/My Repo'), branch: 'feat/x/y' }]);
   });
 
-  it('returns an empty map for empty output', () => {
-    expect(parseWorktreeList('').size).toBe(0);
+  it('lists none for empty output', () => {
+    expect(parseWorktreeList('')).toEqual([]);
   });
 });

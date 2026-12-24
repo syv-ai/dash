@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { gitHost } from './GitHost';
 import { git, runGit, wrapGitError } from './gitCommand';
 import { readHeadBranch } from './gitPresence';
@@ -7,23 +8,35 @@ import { RemoteError } from './remoteFailure';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/git';
 
+/** A checkout git has registered for a repo: the main one or a linked worktree. */
+interface RegisteredWorktree {
+  /** In the platform's own spelling (git prints `C:/x` on Windows). */
+  path: string;
+  /** Null when HEAD is detached. */
+  branch: string | null;
+}
+
 /**
- * Parse `git worktree list --porcelain` into branch name → worktree path.
- * Prunable entries stay in: git refuses a second worktree on their branch
- * until `git worktree prune` runs.
+ * Parse `git worktree list --porcelain`. Prunable entries stay in: git refuses
+ * a second worktree on their branch until `git worktree prune` runs.
  */
-export function parseWorktreeList(out: string): Map<string, string> {
-  const map = new Map<string, string>();
-  let worktreePath: string | null = null;
+export function parseWorktreeList(out: string): RegisteredWorktree[] {
+  const worktrees: RegisteredWorktree[] = [];
   for (const line of out.split('\n')) {
     if (line.startsWith('worktree ')) {
-      worktreePath = line.slice('worktree '.length);
+      worktrees.push({ path: path.normalize(line.slice('worktree '.length)), branch: null });
       continue;
     }
-    const match = line.match(/^branch refs\/heads\/(.+)$/);
-    if (match && worktreePath) map.set(match[1]!, worktreePath);
+    const branch = /^branch refs\/heads\/(.+)$/.exec(line)?.[1];
+    const current = worktrees.at(-1);
+    if (branch && current) current.branch = branch;
   }
-  return map;
+  return worktrees;
+}
+
+/** Every worktree git has registered for the repo at `cwd`; rejects when git can't say. */
+export async function listWorktrees(cwd: string): Promise<RegisteredWorktree[]> {
+  return parseWorktreeList(await git(cwd, ['worktree', 'list', '--porcelain']));
 }
 
 /** Whether the repo at `cwd` has a remote named origin; false when git can't say. */
@@ -42,7 +55,8 @@ async function hasOrigin(cwd: string): Promise<boolean> {
  */
 export async function getCheckedOutBranches(cwd: string): Promise<Map<string, string>> {
   try {
-    return parseWorktreeList(await git(cwd, ['worktree', 'list', '--porcelain']));
+    const worktrees = await listWorktrees(cwd);
+    return new Map(worktrees.flatMap((w) => (w.branch ? [[w.branch, w.path] as const] : [])));
   } catch {
     // Best effort — an unreadable worktree list just means nothing is flagged.
     return new Map();

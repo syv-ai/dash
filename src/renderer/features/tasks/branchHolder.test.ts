@@ -33,6 +33,15 @@ describe('findBranchHolder', () => {
     expect(describeBranchHolder(holder)).toBe('by the task “Fix login”');
   });
 
+  it('names a Windows task whatever separator and case its path has', () => {
+    const task = { name: 'T', path: 'C:\\repo\\.claude\\worktrees\\t', archivedAt: null };
+    expect(findBranchHolder('c:/repo/.claude/worktrees/t', 'C:\\repo', [task])).toEqual({
+      kind: 'task',
+      name: 'T',
+      archived: false,
+    });
+  });
+
   it('says when the holder is an archived task', () => {
     const holder = findBranchHolder(tasks[1]!.path, project, tasks);
     expect(holder).toEqual({ kind: 'task', name: 'Old spike', archived: true });

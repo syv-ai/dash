@@ -17,6 +17,7 @@ export {
   getCheckedOutBranches,
   getCurrentBranch,
   listKnownBranches,
+  listWorktrees,
   remoteBranchExists,
   updateBranchToRemote,
 } from './gitBranches';

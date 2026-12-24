@@ -1,3 +1,5 @@
+import { pathIn } from '@shared/paths';
+
 /**
  * Who holds a checked-out branch, for the New Task modal's "in use" notice: a
  * bare "in use" reads as a Dash bug when the holder is invisible (the project's
@@ -43,10 +45,4 @@ export function describeBranchHolder(holder: BranchHolder): string {
   }
 }
 
-function samePath(a: string, b: string): boolean {
-  return stripTrailingSlash(a) === stripTrailingSlash(b);
-}
-
-function stripTrailingSlash(p: string): string {
-  return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
-}
+const samePath = (a: string, b: string) => pathIn(a, b) === '';

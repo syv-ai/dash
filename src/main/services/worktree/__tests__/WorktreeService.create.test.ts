@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { placeAsar } from '@shared/__tests__/helpers/asar';
+import { windowsLacks } from '@shared/__tests__/helpers/platform';
 import { removeDir } from '@shared/__tests__/helpers/removeDir';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -125,5 +127,173 @@ describe('WorktreeService.removeWorktree', () => {
 
     expect(fs.existsSync(folder)).toBe(false);
     expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('mine\n');
+  });
+
+  /** The branches of `repo`, and the names of the task folders git has registered for it. */
+  const left = (repo: string) => ({
+    branches: git(repo, 'branch', '--format=%(refname:short)').split('\n'),
+    worktrees: git(repo, 'worktree', 'list', '--porcelain')
+      .split('\n')
+      .filter((l) => l.startsWith('worktree ') && l.includes('/worktrees/'))
+      .map((l) => path.posix.basename(l)),
+  });
+
+  const addTask = (repo: string, name: string, ...args: string[]) => {
+    const folder = path.join(repo, '.claude', 'worktrees', name);
+    git(repo, 'worktree', 'add', '-q', ...args, folder);
+    return folder;
+  };
+
+  it("removes a task's folder, its branch and git's entry for it", async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one with a detached HEAD the same way', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    git(folder, 'checkout', '-q', '--detach');
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one of a project reached through a link, its folder already gone or not', async () => {
+    const repo = cloneWithBranches();
+    const link = path.join(path.dirname(repo), 'link');
+    fs.symlinkSync(repo, link, 'junction');
+    const there = addTask(link, 'there', '-b', 'there');
+    const gone = addTask(link, 'gone', '-b', 'gone');
+    await removeDir(gone);
+
+    // The gone one first: the other's removal prunes its entry.
+    await worktreeService.removeWorktree(link, gone, 'gone');
+    await worktreeService.removeWorktree(link, there, 'there');
+
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it("takes a folder git doesn't list for no worktree, though its path begins another's", async () => {
+    const repo = cloneWithBranches();
+    addTask(repo, 'task-12', '-b', 'task-12');
+    const stray = path.join(repo, '.claude', 'worktrees', 'task-1');
+    fs.mkdirSync(stray);
+
+    await worktreeService.removeWorktree(repo, stray, 'feat/local');
+
+    expect(fs.existsSync(stray)).toBe(false);
+    expect(left(repo)).toEqual({
+      branches: ['feat/local', 'main', 'task-12'],
+      worktrees: ['task-12'],
+    });
+  });
+
+  it('leaves what a link in the worktree points to', async () => {
+    const repo = cloneWithBranches();
+    const shared = path.join(path.dirname(repo), 'shared');
+    fs.mkdirSync(shared);
+    fs.writeFileSync(path.join(shared, 'keep.txt'), 'mine\n');
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    fs.symlinkSync(shared, path.join(folder, 'node_modules'), 'junction');
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('mine\n');
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it('removes one with an .asar in it, as every checkout with Electron installed has', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    const dist = path.join(folder, 'node_modules', 'electron', 'dist');
+    fs.mkdirSync(dist, { recursive: true });
+    placeAsar(path.join(dist, 'default_app.asar'));
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it("leaves another task's worktree that the task's folder is a link to", async () => {
+    const repo = cloneWithBranches();
+    const two = addTask(repo, 'two', '-b', 'two');
+    const one = path.join(path.dirname(two), 'one');
+    fs.symlinkSync(two, one, 'junction');
+
+    await worktreeService.removeWorktree(repo, one, 'one');
+
+    expect(fs.existsSync(one)).toBe(false);
+    expect(fs.existsSync(path.join(two, 'README.md'))).toBe(true);
+    expect(left(repo).worktrees).toEqual(['two']);
+  });
+
+  it('removes a locked one, entry and branch included', async () => {
+    const repo = cloneWithBranches();
+    const folder = addTask(repo, 'task-1', '-b', 'task-1');
+    git(repo, 'worktree', 'lock', folder);
+
+    await worktreeService.removeWorktree(repo, folder, 'task-1');
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'main'], worktrees: [] });
+  });
+
+  it.skipIf(windowsLacks('file modes'))(
+    "keeps the entry and the branch when the folder can't be deleted",
+    async () => {
+      const repo = cloneWithBranches();
+      const folder = addTask(repo, 'task-1', '-b', 'task-1');
+      const stuck = path.join(folder, 'stuck');
+      fs.mkdirSync(stuck);
+      fs.writeFileSync(path.join(stuck, 'a.txt'), 'a\n');
+      fs.chmodSync(stuck, 0o555);
+      try {
+        await expect(worktreeService.removeWorktree(repo, folder, 'task-1')).rejects.toThrow();
+        expect(left(repo)).toEqual({
+          branches: ['feat/local', 'main', 'task-1'],
+          worktrees: ['task-1'],
+        });
+      } finally {
+        fs.chmodSync(stuck, 0o755);
+      }
+    },
+  );
+
+  it("refuses the repository's main checkout, though the project is another worktree", async () => {
+    const repo = cloneWithBranches();
+    const project = addTask(repo, 'project', '-b', 'project');
+
+    await expect(worktreeService.removeWorktree(project, repo, 'main')).rejects.toThrow(
+      /main checkout/,
+    );
+
+    expect(fs.existsSync(path.join(repo, 'README.md'))).toBe(true);
+  });
+
+  it("deletes the task's branch on origin, unless another worktree has it checked out", async () => {
+    const repo = cloneWithBranches();
+    const onOrigin = () => git(repo, 'ls-remote', '--heads', 'origin');
+    const free = addTask(repo, 'free', '-b', 'free');
+    git(free, 'push', '-q', '-u', 'origin', 'free');
+    const held = addTask(repo, 'held', '-b', 'held');
+    git(held, 'push', '-q', '-u', 'origin', 'held');
+    git(held, 'checkout', '-q', '--detach');
+    git(repo, 'checkout', '-q', 'held');
+
+    // The held one first: the push that would delete it isn't waited for.
+    await worktreeService.removeWorktree(repo, held, 'held');
+    await worktreeService.removeWorktree(repo, free, 'free');
+
+    await vi.waitFor(() => expect(onOrigin()).not.toContain('refs/heads/free'), 10_000);
+    expect(onOrigin()).toContain('refs/heads/held');
+    expect(left(repo)).toEqual({ branches: ['feat/local', 'held', 'main'], worktrees: [] });
   });
 });
