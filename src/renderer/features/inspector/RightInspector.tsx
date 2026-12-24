@@ -1,5 +1,6 @@
 import {
   Suspense,
+  useCallback,
   useRef,
   useState,
   type CSSProperties,
@@ -116,9 +117,6 @@ function editorMotionClass(motion: SidebarMotion | null): string | false {
   );
 }
 
-/** Blame's commit link in the editor: the commit, in the graph. */
-const openCommitInGraph = (shortSha: string) => useGit.getState().openCommitGraphAtCommit(shortSha);
-
 interface RightInspectorProps {
   task: Task;
   /** What the editor opened on, or null while it isn't mounted (closed, or
@@ -194,6 +192,11 @@ export function RightInspector({
   const setPortsDrawerCollapsed = useSettings((s) => s.setPortsDrawerCollapsed);
   const shellDrawerAnimating = useShellDrawer((s) => s.animating);
   const run = useCommitRun(task.path);
+  // Blame's commit link in the editor: the commit, in the graph.
+  const openCommitInGraph = useCallback(
+    (shortSha: string) => useGit.getState().openCommitGraph(task.projectId, shortSha),
+    [task.projectId],
+  );
 
   // ── The editor's state: one workspace per task, open or not ──
   const editorMounted = diff !== null;

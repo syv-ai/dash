@@ -674,6 +674,64 @@ describe('projectsStore delete', () => {
   });
 });
 
+describe('leaving a project with its task open', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  type Store = import('../projectsStore').ProjectsStore;
+  /** Each project and task a subscriber sees selected while `act` runs, from p1's t1 on. */
+  const selections = async (left: Project[], act: (s: Store) => Promise<unknown>) => {
+    const useProjects = await freshStore();
+    useProjects.setState({
+      projects: [proj('p1'), proj('p2')],
+      tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')], p2: [task('t3', 'p2')] },
+    });
+    useProjects.getState().selectTask('p1', 't1');
+    api['project:list'].mockResolvedValue({ success: true, data: left });
+    const seen = ['p1/t1'];
+    const off = useProjects.subscribe((s) => {
+      const now = `${s.activeProjectId}/${s.activeTaskId}`;
+      if (now !== seen.at(-1)) seen.push(now);
+    });
+    await act(useProjects.getState());
+    off();
+    const stored = ['activeProjectId', 'activeTaskId'].map((k) => window.localStorage.getItem(k));
+    expect(stored.map(String).join('/')).toBe(seen.at(-1));
+    return seen;
+  };
+  const KEEP: DeleteProjectOptions = {
+    deleteWorktreeDirs: false,
+    deleteLocalBranches: false,
+    deleteRemoteBranches: false,
+  };
+
+  it('a created project is shown at once, never the old one without its task', async () => {
+    const left = [proj('p1'), proj('p2'), proj('p3')];
+    expect(await selections(left, (s) => s.openCreatedProject('p3'))).toEqual(['p1/t1', 'p3/null']);
+  });
+
+  it('a deleted project gives way to the first one left at once, never to none', async () => {
+    expect(await selections([proj('p2')], (s) => s.deleteProject(proj('p1'), KEEP))).toEqual([
+      'p1/t1',
+      'p2/null',
+    ]);
+  });
+
+  it('an archived project gives way to the first one left at once, never without its task', async () => {
+    const left = [proj('p1', { archivedAt: '2026-10-12' }), proj('p2')];
+    expect(await selections(left, (s) => s.archiveProject('p1'))).toEqual(['p1/t1', 'p2/null']);
+  });
+
+  it('archiving another project leaves the open task alone', async () => {
+    const left = [proj('p1'), proj('p2', { archivedAt: '2026-10-12' })];
+    expect(await selections(left, (s) => s.archiveProject('p2'))).toEqual(['p1/t1']);
+  });
+});
+
 describe('projectsStore project archive', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {

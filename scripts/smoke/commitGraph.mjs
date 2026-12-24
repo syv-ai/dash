@@ -222,7 +222,12 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
   }
 
   const show = (open) =>
-    inPage((o) => window.__dashSmoke.useGit.getState().setShowCommitGraph(o), open);
+    inPage((o) => {
+      const { useGit, useProjects } = window.__dashSmoke;
+      const { openCommitGraph, closeCommitGraph } = useGit.getState();
+      if (o) openCommitGraph(useProjects.getState().activeProjectId);
+      else closeCommitGraph();
+    }, open);
   await show(true);
   // The fixture's projects have four commits each.
   const shown = await until(

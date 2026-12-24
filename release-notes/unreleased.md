@@ -20,3 +20,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Commit panel:** A cancel after the commit says it was made; Stage fixes & retry skips edits you left unstaged.
 - **Commit panel:** Cancel ends the running hook and what it started on macOS and Linux too, not git alone.
 - **Commit panel:** A failed post-commit hook no longer reads as a failed commit: the panel says it was created.
+- **Commit graph:** Opening another project's commit graph and closing it keeps the task you had open.
+- **Commit graph:** A project that is a plain folder no longer offers one, and its key does nothing there.

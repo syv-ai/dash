@@ -158,6 +158,21 @@ describe('projectsModule', () => {
     expect(useProjects.getState().tasksByProject.p2!.map((t) => t.id)).toContain('moved');
   });
 
+  it("wizard:migrated goes from another project's task to the new one in one write", async () => {
+    const { bus, useProjects } = await boot();
+    useProjects.getState().selectTask('p1', 't1');
+    tasks.p2 = [...tasks.p2!, task('moved', 'p2')];
+    const selections: string[] = [];
+    const off = useProjects.subscribe((s, prev) => {
+      if (s.activeProjectId !== prev.activeProjectId || s.activeTaskId !== prev.activeTaskId)
+        selections.push(`${s.activeProjectId}/${s.activeTaskId}`);
+    });
+    bus.emit('wizard:migrated', { fromTaskId: 't3', toTaskId: 'moved', projectId: 'p2' });
+    await vi.waitFor(() => expect(useProjects.getState().activeTaskId).toBe('moved'));
+    off();
+    expect(selections).toEqual(['p2/moved']);
+  });
+
   it('selecting a task clears its unseen mark', async () => {
     const { useProjects, useSettings } = await boot();
     useSettings.getState().setUnseenTaskIds(new Set(['t1', 't2']));
