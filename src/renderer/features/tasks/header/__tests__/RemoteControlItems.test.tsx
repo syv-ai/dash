@@ -43,6 +43,12 @@ it('turns it off while it is wanted and not connected, leaving the keyboard wher
   expect(focusTerminalOnClose).not.toHaveBeenCalled();
 });
 
+it('says it is connecting, and offers no turn-off until it is', () => {
+  show({ url: null, connecting: true });
+  expect(screen.getByText('Connecting…')).toBeTruthy();
+  expect(screen.queryByText(/Turn off/)).toBeNull();
+});
+
 it('takes the keyboard to the terminal for a live link, where its session disconnects it', () => {
   show({ url: 'https://claude.ai/code/session_x' });
   fireEvent.click(screen.getByText('Turn off remote control…'));

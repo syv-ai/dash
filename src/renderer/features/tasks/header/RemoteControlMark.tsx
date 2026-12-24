@@ -5,7 +5,7 @@ import { IconButton } from '@renderer/ui/components';
 /**
  * The task header's mark for a session reachable through remote control: the
  * task row's Globe, in `state-idle` green as a live link (docs/styling.md).
- * Wanted but not connected, it is a plain icon. Pressed, it opens the
+ * Wanted but not connected, or connecting, it is a plain icon. Pressed, it opens the
  * remote-control dialog: the link's code and copy, or turning it on again.
  */
 export function RemoteControlMark({
@@ -18,8 +18,8 @@ export function RemoteControlMark({
   if (!state.url) {
     return (
       <IconButton
-        title="Remote control not connected"
-        description="Press to turn it on again."
+        title={state.connecting ? 'Remote control connecting' : 'Remote control not connected'}
+        description={state.connecting ? undefined : 'Press to turn it on again.'}
         onClick={onOpen}
       >
         <Globe size={14} strokeWidth={1.8} />

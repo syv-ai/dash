@@ -6,7 +6,7 @@ import type { TaskMenuFocus } from '../TaskMenuItems';
 
 /**
  * Remote control in the header's More menu: open its dialog, and turn it off
- * while it is on or wanted. A live link is disconnected in Claude Code's own
+ * while it is on or wanted, but not while it connects. A live link is disconnected in Claude Code's own
  * panel, which opens in the terminal, so the keyboard goes there.
  */
 export function RemoteControlItems({
@@ -37,9 +37,9 @@ export function RemoteControlItems({
       <DropdownMenuItem onSelect={onOpen}>
         <Globe size={13} strokeWidth={1.8} />
         Remote control
-        {state && <DropdownMenuShortcut>{state.url ? 'On' : 'Not connected'}</DropdownMenuShortcut>}
+        {state && <DropdownMenuShortcut>{statusOf(state)}</DropdownMenuShortcut>}
       </DropdownMenuItem>
-      {state && (
+      {state && !state.connecting && (
         <DropdownMenuItem onSelect={turnOff}>
           <Unplug size={13} strokeWidth={1.8} />
           {state.url ? 'Turn off remote control…' : 'Turn off remote control'}
@@ -47,4 +47,9 @@ export function RemoteControlItems({
       )}
     </>
   );
+}
+
+function statusOf(state: RemoteControlState): string {
+  if (state.url) return 'On';
+  return state.connecting ? 'Connecting…' : 'Not connected';
 }

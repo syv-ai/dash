@@ -1329,6 +1329,9 @@ export class TaskSessionService {
    */
   disableRemoteControl(taskId: string): { panel: boolean } {
     if (!remoteControlService.linkOf(taskId)) {
+      if (remoteControlService.isExpected(taskId)) {
+        throw new IpcError('It is still connecting. Turn it off once it is on.', 'UNAVAILABLE');
+      }
       remoteControlService.turnOff(taskId);
       return { panel: false };
     }

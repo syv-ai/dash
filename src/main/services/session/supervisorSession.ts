@@ -243,6 +243,12 @@ export function remoteControlUrlFrom(state: unknown): string | null | undefined 
   return match ? `https://claude.ai/code/session_${match[1]}` : undefined;
 }
 
+/** When a job was made (epoch ms), from its `state.json`; null when that doesn't say. */
+export function jobCreatedAt(state: unknown): number | null {
+  const at = Date.parse(String((state as { createdAt?: unknown } | null | undefined)?.createdAt));
+  return Number.isNaN(at) ? null : at;
+}
+
 // ── `claude agents --json` ──────────────────────────────────
 
 const rowSchema = z.looseObject({

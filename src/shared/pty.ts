@@ -14,6 +14,8 @@ export type RendererSleepReason = 'manual' | 'auto_sleep';
 export interface RemoteControlState {
   /** The session's claude.ai link; null while it is wanted but not connected. */
   url: string | null;
+  /** Dash just asked the session for a link: it can't be turned off until that comes, or doesn't. */
+  connecting?: true;
 }
 
 /** Remote control went off, didn't come back, or came back unasked. */

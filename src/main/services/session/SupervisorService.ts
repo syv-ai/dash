@@ -22,10 +22,11 @@ import {
   jobLaunchFrom,
   type JobLaunch,
   isJobRunning,
+  jobCreatedAt,
   remoteControlUrlFrom,
   sameSessions,
 } from './supervisorSession';
-import { remoteControlService } from './RemoteControlService';
+import { remoteControlService, type JobLink } from './RemoteControlService';
 import {
   checkAgentsJson,
   checkDispatchOutput,
@@ -340,11 +341,7 @@ class SupervisorServiceImpl extends EventEmitter {
   ): Promise<void> {
     const looks = await remoteControlService.look(
       await Promise.all(
-        [...running].map(async ([taskId, row]) => ({
-          taskId,
-          jobId: row.id!,
-          url: remoteControlUrlFrom(await this.jobState(row.id!)),
-        })),
+        [...running].map(([taskId, row]) => this.remoteControlJob(taskId, row.id!)),
       ),
     );
     const skipped = new Set(unsettled);
@@ -364,11 +361,15 @@ class SupervisorServiceImpl extends EventEmitter {
    */
   async noteRemoteControl(taskId: string, jobId: string): Promise<void> {
     try {
-      const url = remoteControlUrlFrom(await this.jobState(jobId));
-      await remoteControlService.settle({ taskId, jobId, url });
+      await remoteControlService.settle(await this.remoteControlJob(taskId, jobId));
     } catch (err) {
       console.warn(`[Supervisor] reading remote control of ${taskId} failed:`, err);
     }
+  }
+
+  private async remoteControlJob(taskId: string, jobId: string): Promise<JobLink> {
+    const state = await this.jobState(jobId);
+    return { taskId, jobId, url: remoteControlUrlFrom(state), createdAt: jobCreatedAt(state) };
   }
 
   // ── Reconcile loop ────────────────────────────────────────

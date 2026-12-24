@@ -85,7 +85,8 @@ class FakeClaude {
     return JSON.parse(fs.readFileSync(this.stateFile(jobId), 'utf8')).bridgeSessionId;
   }
   setBridge(jobId: string, bridgeSessionId: string | undefined): void {
-    this.write(this.stateFile(jobId), { bridgeSessionId });
+    const state = JSON.parse(fs.readFileSync(this.stateFile(jobId), 'utf8'));
+    this.write(this.stateFile(jobId), { ...state, bridgeSessionId });
   }
   say(job: Job, subtype: string, content: string): void {
     vi.setSystemTime(Date.now() + 1000);
@@ -194,7 +195,8 @@ class FakeClaude {
           : `${(++this.made).toString(16).padStart(8, '0')}-s`;
         const next = { id: sessionId.slice(0, 8), sessionId, settings: value('--settings') };
         this.jobs.set(next.id, next);
-        this.setBridge(next.id, undefined);
+        vi.setSystemTime(Date.now() + 1000);
+        this.write(this.stateFile(next.id), { createdAt: new Date().toISOString() });
         this.run(next);
         return `backgrounded · ${next.id} · t`;
       }
@@ -569,6 +571,24 @@ describe('remote control the person turned on', () => {
     expect(notices()).toEqual([expect.stringContaining("didn't come back in Fix login")]);
   });
 
+  it.each([
+    ['', async () => {}],
+    [' and Dash quit', async () => void (dash = await startDash())],
+  ])('is still wanted when a resumed session slept before its link came%s', async (_, then) => {
+    claude.connects = 'silent';
+    await restart();
+    await dash.listEarly();
+    await dash.sessions.stop(taskId, 'manual');
+    await dash.list();
+    await then();
+    claude.connects = 'yes';
+    await dash.sessions.start(taskId);
+    await dash.list();
+    expect(dash.wanted()).toBe(true);
+    expect(dash.shown()).toBe(link());
+    expect(notices()).toEqual([]);
+  });
+
   it('is not told of a session put to sleep before its link came', async () => {
     claude.connects = 'silent';
     await restart({ fresh: true });
@@ -652,6 +672,27 @@ describe('remote control the person turned on', () => {
       await restart({ fresh: true });
       await dash.list();
       expect(link()).toBeUndefined();
+    });
+
+    it('is refused while the link Dash asked for is on its way, and possible once it isn’t', async () => {
+      claude.turnOffByPolicy(job());
+      await dash.list();
+      const state = () => dash.remoteControlService.getAllStates()[taskId];
+      dash.remoteControlService.expectLink(taskId);
+      expect(state()).toEqual({ url: null, connecting: true });
+      await dash.list();
+      expect(state()).toEqual({ url: null, connecting: true });
+      expect(() => dash.sessions.disableRemoteControl(taskId)).toThrow(/still connecting/);
+      // No link came.
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(state()).toEqual({ url: null });
+      expect(dash.sessions.disableRemoteControl(taskId)).toEqual({ panel: false });
+      expect(dash.wanted()).toBe(false);
+      // One that comes ends the wait.
+      dash.remoteControlService.expectLink(taskId);
+      claude.connect(job());
+      await dash.list();
+      expect(state()).toEqual({ url: link() });
     });
 
     it('is left to the session while it is linked, and refused with no terminal to do it in', () => {

@@ -32,11 +32,13 @@ interface RemoteControlPorts {
 const NO_PORTS: RemoteControlPorts = { refreshSettings: () => true, relist: async () => {} };
 
 /** A task's job as a listing, or a start, finds it. */
-interface JobLink {
+export interface JobLink {
   taskId: string;
   jobId: string;
   /** The link its state names; null for none, undefined when the state can't say. */
   url: string | null | undefined;
+  /** When the job was made, epoch ms: what its conversation says from before is another job's. */
+  createdAt: number | null;
 }
 
 /** What Dash knows of one process of a task's job. */
@@ -103,6 +105,11 @@ export class RemoteControlService {
     return this.enabling.has(taskId) || this.connecting.has(taskId);
   }
 
+  /** Whether `/rc` was just typed: the link it brings turns remote control on. */
+  isExpected(taskId: string): boolean {
+    return this.enabling.has(taskId);
+  }
+
   /** The person asks for a link that is on its way: they hear of it if it doesn't come. */
   askAgain(taskId: string): void {
     if (databaseService.getTaskRemoteControl(taskId) === 'lost') this.choose(taskId, 'on');
@@ -124,7 +131,7 @@ export class RemoteControlService {
       taskId,
       setTimeout(() => {
         this.enabling.delete(taskId);
-        if (this.linkOf(taskId)) return;
+        this.show(taskId, this.stateWith(taskId, null));
         reportFindings(
           'remote-control',
           [{ kind: 'missing-field', path: 'bridgeSessionId' }],
@@ -132,6 +139,7 @@ export class RemoteControlService {
         );
       }, ENABLE_TIMEOUT),
     );
+    this.show(taskId, this.stateWith(taskId, this.linkOf(taskId)));
   }
 
   /** The person turned it off from Dash's menu, with no link to disconnect. */
@@ -142,7 +150,7 @@ export class RemoteControlService {
 
   /**
    * Read what the jobs' transcripts say, for `update` to judge. `earlier` takes
-   * in what an earlier process wrote, for a job that isn't running.
+   * in what the job's earlier processes wrote, for one that isn't running.
    */
   async look(jobs: readonly JobLink[], { earlier = false } = {}): Promise<Look[]> {
     const choices = databaseService.getRemoteControlChoices();
@@ -166,7 +174,7 @@ export class RemoteControlService {
             jobId: null,
             sessionId: session?.sessionId ?? task.sessionId,
           });
-        const since = startedAt ?? (earlier ? 0 : seen.firstSeenAt);
+        const since = startedAt ?? (earlier ? (job.createdAt ?? 0) : seen.firstSeenAt);
         const log = file ? await readRemoteControlLog(file, seen.log, since) : seen.log;
         const byDefault =
           !choice && !!job.url && !!task && (await readRemoteControlDefault(task.path));
@@ -188,11 +196,9 @@ export class RemoteControlService {
       if (!links.has(taskId)) {
         this.seen.delete(taskId);
         this.connecting.delete(taskId);
+        this.stopExpecting(taskId);
       }
-      const choice = choices.get(taskId);
-      const wanted = choice === 'on' || choice === 'lost';
-      const url = links.get(taskId) ?? null;
-      this.show(taskId, url || wanted ? { url } : null);
+      this.show(taskId, this.stateWith(taskId, links.get(taskId) ?? null));
     }
     for (const taskId of this.staleSettings) {
       // Without a job there is no file to mend: the next start writes it.
@@ -293,13 +299,23 @@ export class RemoteControlService {
     return Object.fromEntries(this.states);
   }
 
+  /** What Dash shows of the task with this link, or none. */
+  private stateWith(taskId: string, url: string | null): RemoteControlState | null {
+    if (url) return { url };
+    if (this.enabling.has(taskId)) return { url, connecting: true };
+    return this.isWanted(taskId) ? { url } : null;
+  }
+
+  private stopExpecting(taskId: string): void {
+    clearTimeout(this.enabling.get(taskId));
+    this.enabling.delete(taskId);
+  }
+
   private show(taskId: string, state: RemoteControlState | null): void {
     const before = this.states.get(taskId);
-    if (state?.url) {
-      clearTimeout(this.enabling.get(taskId));
-      this.enabling.delete(taskId);
-    }
-    if (before?.url === state?.url && !before === !state) return;
+    if (state?.url) this.stopExpecting(taskId);
+    const same = before?.url === state?.url && before?.connecting === state?.connecting;
+    if (same && !before === !state) return;
     if (state) this.states.set(taskId, state);
     else this.states.delete(taskId);
     broadcast('pty:remoteControlChanged', { ptyId: taskId, state });
