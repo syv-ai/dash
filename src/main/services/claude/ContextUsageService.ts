@@ -8,6 +8,7 @@ const EMIT_DEBOUNCE_MS = 500;
 export interface RawStatusLinePayload {
   context_window?: {
     context_window_size?: number;
+    total_input_tokens?: number;
     current_usage?: number | Record<string, number> | null;
     used_percentage?: number | null;
   };
@@ -25,15 +26,33 @@ export interface RawStatusLinePayload {
   model?: string | { display_name?: string; id?: string };
 }
 
+/** From this share on the window comes out within 10%: half a point of the share is up to 5%, the two digits the rest. */
+const MIN_PERCENTAGE_FOR_WINDOW = 10;
+
 /**
- * The context a status line reports; none without a window size, as a
- * percentage of an unknown window is unknown, not 0%.
+ * The auto-compact window `percentage` is measured against, which no field
+ * names: worked back from the tokens, to two digits. Undefined where the
+ * percentage fits the model's own window, is too small to tell, or is full: a
+ * capped 100% no longer says how far past the window the tokens are.
+ */
+function compactWindowOf(input: number, percentage: number, total: number): number | undefined {
+  if (percentage < MIN_PERCENTAGE_FOR_WINDOW || percentage >= 100) return undefined;
+  if (Math.round((input / total) * 100) >= percentage) return undefined;
+  return Number(((input / percentage) * 100).toPrecision(2));
+}
+
+/**
+ * The context a status line reports; none without a window size or any token
+ * count, as a percentage of an unknown window is unknown, not 0%.
  */
 function contextUsageOf(
   cw: NonNullable<RawStatusLinePayload['context_window']>,
 ): ContextUsage | undefined {
   const total = typeof cw.context_window_size === 'number' ? cw.context_window_size : 0;
   if (total <= 0) return undefined;
+  const input = typeof cw.total_input_tokens === 'number' ? cw.total_input_tokens : undefined;
+  // Claude Code's own figure: the only one that knows the auto-compact window.
+  const reported = typeof cw.used_percentage === 'number' ? cw.used_percentage : undefined;
 
   let used: number;
   if (typeof cw.current_usage === 'number') {
@@ -43,17 +62,23 @@ function contextUsageOf(
       (sum, v) => sum + (typeof v === 'number' ? v : 0),
       0,
     );
-  } else if (typeof cw.used_percentage === 'number') {
-    // Some statusLine payloads report only a percentage (no absolute
-    // current_usage) — a valid shape, not an error. Derive used from it.
-    used = Math.round((cw.used_percentage / 100) * total);
+  } else if (input !== undefined) {
+    used = input;
+  } else if (reported !== undefined) {
+    // Tokens can't be worked out from the share: its window isn't named.
+    return undefined;
   } else {
     // Both null: the session has had no API response yet, or has just
     // compacted. The docs say to treat it as empty
     // (code.claude.com/docs/en/statusline, context_window).
     used = 0;
   }
-  return { used, total, percentage: Math.max(0, Math.min(100, (used / total) * 100)) };
+  const percentage = Math.max(0, Math.min(100, reported ?? (used / total) * 100));
+  const compactWindow =
+    reported !== undefined && input !== undefined
+      ? compactWindowOf(input, reported, total)
+      : undefined;
+  return { used, total, percentage, ...(compactWindow ? { compactWindow } : {}) };
 }
 
 /** Each task's context-window usage and session stats, from its statusLine (/hook/context). */

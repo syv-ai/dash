@@ -31,3 +31,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Sidebars:** ⌘B while the app sidebar is still coming back from beside an editor leaves it open.
 - **Tasks:** Dash's skill tells agents what a restart cuts and empties, so they save their state first. Nothing to do.
 - **Reviews:** how agents review a PR is now a skill of its own, `dash-review`, loaded only when needed. Nothing to do.
+- **Usage:** the context circle and its alert go by the size Claude Code compacts at, so the alert can come sooner.
