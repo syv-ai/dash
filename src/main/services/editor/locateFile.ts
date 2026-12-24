@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import type { LocatedFile } from '@shared/editor';
+import { IpcError } from '@main/utils/errors';
 import { resolveFrom } from '@main/utils/projectPaths';
 
 /** What puts a mark before a path that isn't the file's: a mention (`@src/a.ts`), a git diff (`b/src/a.ts`). */
@@ -19,14 +20,47 @@ async function kindOf(abs: string): Promise<'file' | 'folder' | null> {
   }
 }
 
+/** WSL's files are this computer's, under either name Windows has for them. */
+const WSL_HOSTS = new Set(['wsl$', 'wsl.localhost']);
+
+/** The other computer a Windows network path names (`\\server\share\…`); null for any other path. */
+function shareHost(p: string): string | null {
+  if (process.platform !== 'win32') return null;
+  const host = /^[\\/]{2}([^\\/]+)/.exec(p)?.[1]?.toLowerCase();
+  return host && !WSL_HOSTS.has(host) ? host : null;
+}
+
+/**
+ * Refuses `places` on a computer none of `from` is on. Any program can print a
+ * path, and looking there sends that computer the person's Windows login.
+ */
+async function refuseOtherShares(places: readonly string[], from: readonly string[]) {
+  const hosts = new Set(places.map(shareHost));
+  hosts.delete(null);
+  if (hosts.size === 0) return;
+  for (const dir of from) {
+    hosts.delete(shareHost(dir));
+    // A mapped drive (`Z:`) is on a share too: its real path names it.
+    hosts.delete(shareHost(await fs.realpath(dir).catch(() => dir)));
+  }
+  if (hosts.size > 0) {
+    throw new IpcError(
+      "Dash doesn't open files on a network share the task isn't on.",
+      'VALIDATION',
+    );
+  }
+}
+
 /**
  * The file a path in some text names: absolute, from the home folder (`~/`),
  * or in the first of the `from` folders that has it. The path as written wins
- * over the one behind a mark.
+ * over the one behind a mark. On Windows a path on a network share is looked
+ * for only when one of `from` is on that computer.
  */
 export async function locateFile(filePath: string, from: readonly string[]): Promise<LocatedFile> {
   const names = [filePath, filePath.replace(PATH_MARK, '')];
   const places = names.flatMap((name) => from.map((dir) => resolveFrom(path.resolve(dir), name)));
+  await refuseOtherShares(places, from);
   let folder = false;
   for (const abs of new Set(places)) {
     const kind = await kindOf(abs);

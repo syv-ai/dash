@@ -18,3 +18,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **dashctl:** `dashctl show` keeps its file in front when a commit was picked with the editor closed. Nothing to do.
 - **Pull requests:** A PR card folds its description out and back in, as the other cards do. Nothing to do.
 - **Tasks:** On Windows, a task shows as working once you send a prompt (needs curl 8.3, as in Git for Windows 2.43).
+- **Terminal:** On Windows, a file's full path (`C:\x\a.ts` or `C:/x/a.ts`) is a link that opens it.

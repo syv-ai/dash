@@ -4,12 +4,15 @@ import type { ILink, Terminal as XTerm } from '@xterm/xterm';
 import { FilePathLinkProvider } from '../FilePathLinkProvider';
 
 /** The file links a headless terminal `cols` wide finds on `row` once it shows `text`. */
-async function linksOn(text: string, { cols = 120, row = 1 } = {}) {
+async function linksOn(text: string, { cols = 120, row = 1, windows = false } = {}) {
   const term = new Terminal({ cols, rows: 10, allowProposedApi: true });
   await new Promise<void>((resolve) => term.write(text, resolve));
   const open = vi.fn();
   let out: ILink[] | undefined;
-  new FilePathLinkProvider(term as unknown as XTerm, open).provideLinks(row, (l) => (out = l));
+  new FilePathLinkProvider(term as unknown as XTerm, open, windows).provideLinks(
+    row,
+    (l) => (out = l),
+  );
   return { links: (out ?? []).map((l) => [l.text, l.range]), open, found: out ?? [] };
 }
 
@@ -32,7 +35,7 @@ async function rowsRead(text: string, row: number, cols = 80) {
   });
   const shim = { cols, buffer: { active: counting } } as unknown as XTerm;
   let out: ILink[] | undefined;
-  new FilePathLinkProvider(shim, () => {}).provideLinks(row, (l) => (out = l));
+  new FilePathLinkProvider(shim, () => {}, false).provideLinks(row, (l) => (out = l));
   return { read: read.size, links: out ?? [] };
 }
 
@@ -99,6 +102,83 @@ describe('FilePathLinkProvider', () => {
   ])('links the paths in %s', async (text, links) => {
     expect((await linksOn(text)).links.map(([shown]) => shown)).toEqual(links);
   });
+
+  // A pattern that backtracks exponentially never ends on these, so the bound can be wide.
+  it.each(
+    [false, true].flatMap((windows) =>
+      [
+        'C:\\repo\\.claude\\worktrees\\fix-login-button-settings',
+        '/repo/.claude/worktrees/fix-login-button-settings',
+        `C:\\${'a'.repeat(8_000)}`,
+        `src/${'a'.repeat(8_000)}`,
+        `\\\\server\\share${'\\long-name'.repeat(800)}`,
+        'C:\\a'.repeat(2_000),
+        `/x${'/[a](b)..'.repeat(900)}`,
+        '中a'.repeat(4_000),
+      ].map((text) => ({ windows, text, shown: text.slice(0, 50) })),
+    ),
+  )('finds no link in $shown at once (Windows: $windows)', async ({ windows, text }) => {
+    const term = new Terminal({ cols: 1_000, rows: 20, allowProposedApi: true });
+    await new Promise<void>((resolve) => term.write(text, resolve));
+    const provider = new FilePathLinkProvider(term as unknown as XTerm, () => {}, windows);
+    const links = vi.fn();
+    const start = performance.now();
+    provider.provideLinks(1, links);
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(links).toHaveBeenCalledWith(undefined);
+  });
+
+  describe('on Windows', () => {
+    const shown = async (text: string) =>
+      (await linksOn(text, { windows: true })).links.map(([link]) => link);
+
+    it.each([
+      ['C:/x/a.ts', undefined, undefined],
+      ['C:\\x\\a.ts', 3, undefined],
+      ['c:\\x/y\\a.ts', 3, 4],
+      ['C:\\a.ts', undefined, undefined],
+      ['C:\\Users\\RUNNER~1\\.claude\\a+b\\[id]\\møde.md', 12, 1],
+      ['\\\\server\\share\\src\\a.ts', 3, 4],
+      ['\\\\wsl.localhost\\Ubuntu\\home\\me\\a.ts', undefined, undefined],
+      ['\\\\wsl$\\Ubuntu\\a.ts', 3, undefined],
+    ])('links %s whole, and opens it at its line and column', async (file, line, col) => {
+      const text = [file, line, col].filter((part) => part !== undefined).join(':');
+      const { links, found, open } = await linksOn(`at ${text} now`, { windows: true });
+      expect(links).toEqual([[text, cells(1, 4, 3 + text.length)]]);
+      found[0]!.activate({} as MouseEvent, text);
+      expect(open).toHaveBeenCalledWith(file, line, col);
+    });
+
+    it.each([
+      ['Update(C:\\x\\a.ts)', ['C:\\x\\a.ts']],
+      ['--out=C:\\x\\a.ts,C:/x/b.ts', ['C:\\x\\a.ts', 'C:/x/b.ts']],
+      ['"C:\\x\\a.ts": see src/b.ts.', ['C:\\x\\a.ts', 'src/b.ts']],
+      ['See ./src/a.ts and ~/b/c.md', ['./src/a.ts', '~/b/c.md']],
+    ])('links the paths in %s', async (text, links) => {
+      expect(await shown(text)).toEqual(links);
+    });
+
+    it.each([
+      'C:\\ is full, see C:\\Windows\\System32',
+      'C:a.ts',
+      'https://x.dev/C:/x/a.ts',
+      'C:\\x\\$id\\page.tsx',
+      'C:\\x\\a.ts.map',
+      '"C:\\\\x\\\\y\\\\a.ts"',
+      '\\\\server\\a.ts',
+      '\\\\.\\pipe\\x\\a.ts',
+      '/\\d+\\.ts$/',
+    ])('links no part of %s', async (text) => {
+      expect(await shown(text)).toEqual([]);
+    });
+  });
+
+  it.each(['C:\\x\\a.ts', '\\\\server\\share\\a.ts', 'a\\nb\\t/x\\.ts', '\\\\s+\\w\\d\\a.ts'])(
+    'links no part of %s off Windows, where it names no file',
+    async (text) => {
+      expect((await linksOn(text)).links).toEqual([]);
+    },
+  );
 
   it('covers the cells its text is in after wide characters', async () => {
     expect((await linksOn('中中中 src/a.ts')).links).toEqual([['src/a.ts', cells(1, 8, 15)]]);
