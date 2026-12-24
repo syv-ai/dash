@@ -20,19 +20,25 @@ import {
 interface MemoryBadges {
   /** Memories written since each project's memory last showed (the Agent tab), by project id. */
   newCounts: Record<string, number>;
-  /** The project's memory showed: clear its badge, here and in the DB. */
-  markSeen: (projectId: string) => Promise<void>;
+  /** While a project's memory shows, when it was last seen before this look
+   *  (null: never), by project id: what is newer stays marked till the next look. */
+  seenBefore: Record<string, number | null>;
+  /** The project's memory showed: clear its badge, here and in the DB. Resolves
+   *  with when it was last seen before; null when that isn't known. */
+  markSeen: (projectId: string) => Promise<number | null>;
 }
 
 /** The "new memories" badges; main counts them (it watches every project's memory folder). */
 export const useMemoryBadges = create<MemoryBadges>((set) => ({
   newCounts: {},
+  seenBefore: {},
   markSeen: async (projectId) => {
     set((s) => ({ newCounts: { ...s.newCounts, [projectId]: 0 } }));
     try {
-      await request('memory:markSeen', { projectId });
+      return (await request('memory:markSeen', { projectId })).seenBefore;
     } catch (err) {
       console.warn('[memoryMarkSeen] failed:', err);
+      return null;
     }
   },
 }));
@@ -65,23 +71,35 @@ interface MemoryShown {
 
 /**
  * Shown, a project's memories are seen: its "new" badge clears as the pane
- * shows them and again on each new read while it does.
+ * shows them and again on each new read while it does. What was new at the
+ * look stays marked (`seenBefore`) until the pane goes.
  * @internal Test seam: the store's tests run without React; components hold it through `useMemoryShown`.
  */
 export const memorySeen = createWatch<MemoryShown>({
   key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,
   start: ({ projectId, projectPath }) => {
-    const mark = () => void useMemoryBadges.getState().markSeen(projectId);
-    mark();
-    return projectMemory.watch((path, state, before) => {
-      if (path === projectPath && state.data !== before.data) mark();
+    const mark = () => useMemoryBadges.getState().markSeen(projectId);
+    const setSeenBefore = (at: number | null) =>
+      useMemoryBadges.setState((s) => ({ seenBefore: { ...s.seenBefore, [projectId]: at } }));
+    let shown = true;
+    void mark().then((at) => {
+      if (shown) setSeenBefore(at);
     });
+    const unwatch = projectMemory.watch((path, state, before) => {
+      if (path === projectPath && state.data !== before.data) void mark();
+    });
+    return () => {
+      shown = false;
+      unwatch();
+      setSeenBefore(null);
+    };
   },
 });
 
-/** Mark a project's memories seen while mounted, as they are read. */
-export function useMemoryShown(projectId: string, projectPath: string): void {
+/** Mark a project's memories seen while mounted, as they are read. Returns when they were last seen before (`isNewMemory`). */
+export function useMemoryShown(projectId: string, projectPath: string): number | null {
   useWatch(memorySeen, { projectId, projectPath });
+  return useMemoryBadges((s) => s.seenBefore[projectId] ?? null);
 }
 
 export const memoryModule: StoreModule = {

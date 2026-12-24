@@ -39,6 +39,8 @@ export interface UiState {
   palette: PaletteMode | null;
   /** A task whose sidebar should show Agent's Memory pane; its sidebar takes it once it shows. */
   memoryRequestTaskId: string | null;
+  /** A project whose page should show its memories; the page takes it once it shows. */
+  memoryRequestProjectId: string | null;
   /** A task to show in review mode for a PR (`dashctl review open`); its
    *  sidebar takes it once it shows. */
   prRequest: { taskId: string; pr: PrRef } | null;
@@ -63,6 +65,8 @@ export interface UiActions {
   closePalette: () => void;
   /** Ask `taskId`'s sidebar for Agent's Memory pane (null: the ask was taken). */
   setMemoryRequestTaskId: (v: string | null) => void;
+  /** Ask `projectId`'s page for its memories (null: the ask was taken). */
+  setMemoryRequestProjectId: (v: string | null) => void;
   setPrRequest: (v: { taskId: string; pr: PrRef } | null) => void;
   /** Opens Settings on `page` (its first page without one); an open Settings turns to it. The one way in. */
   openSettings: (page?: string) => void;
@@ -90,6 +94,7 @@ const initialState: UiState = {
   showSettings: false,
   palette: null,
   memoryRequestTaskId: null,
+  memoryRequestProjectId: null,
   prRequest: null,
   settingsPage: undefined,
   remoteControlModalPtyId: null,
@@ -115,6 +120,7 @@ export const useUi = create<UiStore>((set) => ({
     }),
   closePalette: () => set({ palette: null }),
   setMemoryRequestTaskId: (v) => set({ memoryRequestTaskId: v }),
+  setMemoryRequestProjectId: (v) => set({ memoryRequestProjectId: v }),
   setPrRequest: (v) => set({ prRequest: v }),
   openSettings: (page) => set({ showSettings: true, settingsPage: page }),
   closeSettings: () => set({ showSettings: false }),

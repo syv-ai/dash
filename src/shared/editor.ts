@@ -33,6 +33,9 @@ export type PreviewImage =
   | { dataUri: string }
   | { refused: 'outside' | 'type' | 'size' | 'missing' };
 
+/** What a link's path names on disk; a file by its absolute path. */
+export type LocatedFile = { found: 'file'; path: string } | { found: 'folder' | 'nothing' };
+
 /** Commit read: parent (original) vs commit (modified). No disk metadata; read-only. */
 export interface EditorReadCommitResult {
   originalContent: string; // parent commit's content; '' for root commit / added files

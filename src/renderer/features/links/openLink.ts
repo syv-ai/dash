@@ -47,7 +47,7 @@ async function settle(outcome: LinkOutcome): Promise<void> {
       return;
     case 'inDash': {
       const task = selectTaskById(useProjects.getState(), outcome.taskId);
-      if (task) await openFileLink(task.path, outcome.path, outcome.line, outcome.col);
+      if (task) await openFileLink(task, task.path, outcome.path, outcome.line, outcome.col);
       else toast.warning('The task this link opens in is gone.');
       return;
     }

@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
   searchAdoWorkItems: vi.fn(),
   getAdoWorkItemDetail: vi.fn(),
   getAdoWorkItem: vi.fn(),
+  listGithubIssues: vi.fn(),
+  listAdoWorkItems: vi.fn(),
 }));
 
 vi.mock('../ConnectionConfigService', () => ({
@@ -34,8 +36,15 @@ vi.mock('../githubCli', async (actual) => ({
 vi.mock('../adoApi', async (actual) => ({
   ...(await actual<typeof import('../adoApi')>()),
   searchAdoWorkItems: m.searchAdoWorkItems,
-  getAdoWorkItemDetail: m.getAdoWorkItemDetail,
   getAdoWorkItem: m.getAdoWorkItem,
+}));
+vi.mock('../githubIssues', () => ({
+  listGithubIssues: m.listGithubIssues,
+  getGithubIssueDetail: vi.fn(),
+}));
+vi.mock('../adoWorkItems', () => ({
+  listAdoWorkItems: m.listAdoWorkItems,
+  getAdoWorkItemDetail: m.getAdoWorkItemDetail,
 }));
 
 const github = { id: 'p1', path: '/repo', gitRemote: 'https://github.com/o/r.git' };
@@ -73,31 +82,27 @@ beforeEach(() => {
 
 describe('listIssues', () => {
   it("lists a GitHub project's issues through gh in its folder", async () => {
-    m.searchGithubIssues.mockResolvedValue([issue]);
-    expect(await listIssues(github, 'crash')).toEqual([
-      expect.objectContaining({ provider: 'github', id: 7, open: true, state: 'Open' }),
-    ]);
-    expect(m.searchGithubIssues).toHaveBeenCalledWith('/repo', 'crash');
+    m.listGithubIssues.mockResolvedValue(['a summary']);
+    expect(await listIssues(github, 'crash')).toEqual(['a summary']);
+    expect(m.listGithubIssues).toHaveBeenCalledWith('/repo', 'crash');
   });
 
   it("lists an Azure DevOps project's work items with its access", async () => {
-    m.searchAdoWorkItems.mockResolvedValue([workItem]);
-    expect(await listIssues(ado, '')).toEqual([
-      expect.objectContaining({ provider: 'ado', id: 9, kind: 'User Story', open: true }),
-    ]);
+    m.listAdoWorkItems.mockResolvedValue(['a summary']);
+    expect(await listIssues(ado, '')).toEqual(['a summary']);
     expect(m.access).toHaveBeenCalledWith('p2', ado.gitRemote);
-    expect(m.searchAdoWorkItems).toHaveBeenCalledWith(access, '');
+    expect(m.listAdoWorkItems).toHaveBeenCalledWith(access, '');
   });
 
   it("answers gh's missing login as GH_SIGNED_OUT, asked of the remote's host", async () => {
-    m.searchGithubIssues.mockRejectedValue(ghExit('gh auth login'));
+    m.listGithubIssues.mockRejectedValue(ghExit('gh auth login'));
     m.cliStatus.mockResolvedValue('signed-out');
     await expect(listIssues(github, '')).rejects.toMatchObject({ code: 'GH_SIGNED_OUT' });
     expect(m.cliStatus).toHaveBeenCalledWith('github.com');
   });
 
   it("answers gh's own refusal as REMOTE, in gh's words", async () => {
-    m.searchGithubIssues.mockRejectedValue(ghExit('could not resolve to a Repository\nmore'));
+    m.listGithubIssues.mockRejectedValue(ghExit('could not resolve to a Repository\nmore'));
     await expect(listIssues(github, '')).rejects.toMatchObject({
       code: 'REMOTE',
       message: 'could not resolve to a Repository',
@@ -105,7 +110,7 @@ describe('listIssues', () => {
   });
 
   it('answers gh printing more than Dash reads as REMOTE, not as an exception', async () => {
-    m.searchGithubIssues.mockRejectedValue(
+    m.listGithubIssues.mockRejectedValue(
       Object.assign(new RangeError('stdout maxBuffer length exceeded'), {
         code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
       }),
@@ -114,16 +119,16 @@ describe('listIssues', () => {
   });
 
   it('answers a refused PAT as UNAUTHORIZED and an unreachable Azure DevOps as REMOTE', async () => {
-    m.searchAdoWorkItems.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
+    m.listAdoWorkItems.mockRejectedValueOnce(new AdoRequestError('rejected', 401));
     await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-    m.searchAdoWorkItems.mockRejectedValueOnce(new AdoRequestError("Couldn't reach"));
+    m.listAdoWorkItems.mockRejectedValueOnce(new AdoRequestError("Couldn't reach"));
     await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'REMOTE' });
   });
 
   it('answers a saved PAT Dash cannot read as UNAUTHORIZED, asking nothing', async () => {
     m.access.mockReturnValue(null);
     await expect(listIssues(ado, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-    expect(m.searchAdoWorkItems).not.toHaveBeenCalled();
+    expect(m.listAdoWorkItems).not.toHaveBeenCalled();
   });
 
   it('refuses a project on no forge Dash knows as UNAVAILABLE', async () => {

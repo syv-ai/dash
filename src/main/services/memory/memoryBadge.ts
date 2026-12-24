@@ -44,9 +44,12 @@ export async function newMemoryCounts(): Promise<Record<string, number>> {
 /**
  * The project's memory was just looked at: nothing in it is new any more. The
  * 0 is broadcast too, after any count main sent before the look, so a count
- * already on its way can't bring the badge back.
+ * already on its way can't bring the badge back. Returns when it was last
+ * seen before this look, which says what was new at it.
  */
-export function markMemorySeen(projectId: string): void {
+export function markMemorySeen(projectId: string): number | null {
+  const seenBefore = databaseService.getMemorySeenAt(projectId);
   databaseService.setMemorySeenAt(projectId, Date.now());
   broadcastNewCount(projectId, 0);
+  return seenBefore;
 }

@@ -8,7 +8,7 @@
 // (so review mode opens on it) and its checks only partly read: a build policy
 // that passed, and a statuses read that fails (connectForge.mjs checks how
 // review mode says so). A work-item query finds `FAKE_ADO_WORK_ITEMS`, each
-// readable with its comments, and every other read is empty.
+// readable with its comments, their types' states read, and every other read is empty.
 
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -47,6 +47,10 @@ export const FAKE_ADO_WORK_ITEMS = [
     title: 'Smoke work item',
     type: 'User Story',
     state: 'Active',
+    author: 'Smoke Author',
+    assignee: 'Smoke',
+    tags: 'smoke; design',
+    prs: [FAKE_ADO_PR.number],
     description: '<div>The smoke work item body.</div>',
     acceptanceCriteria: '<ul><li>It smokes</li></ul>',
     comments: [
@@ -58,11 +62,23 @@ export const FAKE_ADO_WORK_ITEMS = [
     title: 'Second smoke work item',
     type: 'Bug',
     state: 'New',
+    author: 'Smoke',
+    prs: [],
     description: '',
     acceptanceCriteria: '',
     comments: [],
   },
 ];
+
+/** The states of every type, as the Agile process has them. */
+const STATES = [
+  { name: 'New', color: 'b2b2b2', category: 'Proposed' },
+  { name: 'Active', color: '007acc', category: 'InProgress' },
+  { name: 'Resolved', color: 'ff9d00', category: 'Resolved' },
+  { name: 'Closed', color: '339933', category: 'Completed' },
+  { name: 'Removed', color: 'ffffff', category: 'Removed' },
+];
+const WORK_ITEM_TYPES = ['User Story', 'Bug'].map((name) => ({ name, states: STATES }));
 
 /** A work item as `_apis/wit/workitems` answers it. */
 const rawWorkItem = (item, origin) => ({
@@ -73,11 +89,19 @@ const rawWorkItem = (item, origin) => ({
     'System.Title': item.title,
     'System.WorkItemType': item.type,
     'System.State': item.state,
+    'System.CreatedBy': { displayName: item.author },
+    'System.CreatedDate': '2026-12-01T09:00:00Z',
+    'System.AssignedTo': item.assignee && { displayName: item.assignee },
+    'System.Tags': item.tags,
     'System.Description': item.description,
     'Microsoft.VSTS.Common.AcceptanceCriteria': item.acceptanceCriteria,
   },
   _links: { html: { href: `${origin}/dash-smoke/smoke-3/_workitems/edit/${item.id}` } },
-  relations: [],
+  relations: item.prs.map((number) => ({
+    rel: 'ArtifactLink',
+    url: `vstfs:///Git/PullRequestId/smoke-project-id%2Fsmoke-repo-id%2F${number}`,
+    attributes: { name: 'Pull Request' },
+  })),
 });
 
 /**
@@ -124,6 +148,8 @@ export function startFakeAdo({ checkout }) {
       json(500, { message: 'The smoke stand-in fails this read.' });
     } else if (/\/_apis\/wit\/wiql$/i.test(path)) {
       json(200, { workItems: FAKE_ADO_WORK_ITEMS.map(({ id }) => ({ id })) });
+    } else if (/\/_apis\/wit\/workitemtypes$/i.test(path)) {
+      json(200, { count: WORK_ITEM_TYPES.length, value: WORK_ITEM_TYPES });
     } else if (/\/_apis\/wit\/workitems$/i.test(path)) {
       const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
       const items = FAKE_ADO_WORK_ITEMS.filter((item) => ids.includes(item.id));

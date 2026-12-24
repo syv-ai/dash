@@ -1,9 +1,18 @@
 import { useCallback, useDeferredValue, useMemo, type ReactNode, type RefObject } from 'react';
-import { AtSign, Brain, FileText, FolderOpen, Link2, List, Trash2 } from 'lucide-react';
-import { MEMORY_INDEX_FILE } from '@shared/memory';
+import {
+  AtSign,
+  Brain,
+  FileText,
+  FolderOpen,
+  Link2,
+  List,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
+import { isNewMemory, MEMORY_INDEX_FILE } from '@shared/memory';
 import type { MemoryEntry, ProjectMemory } from '@shared/memory';
 import type { FileContentSearch } from '@shared/search';
-import { age } from '@shared/time';
+import { ago, fullDate } from '@shared/time';
 import { copyText, confirm, revealInFolder, revealLabel, useMinuteClock } from '@renderer/platform';
 import { useSectionOpen, useUi } from '@renderer/state/ui';
 import { useRovingList } from '@renderer/ui/hooks';
@@ -19,7 +28,14 @@ import {
   Notice,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { DetailSection, SearchField, SearchNote, type SearchFailure } from '@renderer/ui/blocks';
+import {
+  DetailSection,
+  SearchField,
+  SearchNote,
+  StackClear,
+  StackList,
+  type SearchFailure,
+} from '@renderer/ui/blocks';
 import { Highlight, ListRow } from '@renderer/ui/components';
 import { deleteMemory } from './actions';
 import {
@@ -27,6 +43,7 @@ import {
   MEMORY_TYPE_LABELS,
   listMemories,
   memoryGroups,
+  memoryIndexFill,
   memoryIssueTexts,
   memoryMatches,
   memoryMention,
@@ -36,10 +53,30 @@ import {
 } from './memoryView';
 import { useMemoryShown } from './store';
 
+/** The CLAUDE.md files of a worktree on show, and the search of their text. */
+interface MemoryInstructions {
+  /** As the editor opens them. */
+  paths: readonly string[];
+  /** Open one at a line a search matched. */
+  onOpenAt: (path: string, range: TextRange) => void;
+  /** Their lines holding the query, once main has answered. */
+  hits?: FileContentSearch;
+  /** Main is searching them. */
+  searching: boolean;
+  /** Main's search of them failed. */
+  failed: SearchFailure | null;
+}
+
+const NO_PATHS: readonly string[] = [];
+
+/** The badge on the index's row as it fills up; a caution, as Claude stops seeing what is past the limit. */
+const INDEX_BADGE = { fits: null, near: 'nearly full', over: 'over the limit' } as const;
+
 /**
- * A project's memories by type, with MEMORY.md and the instruction files
- * Claude Code loads beside them; search, and a menu per memory. Shown, the
- * memories count as seen.
+ * A project's memories by type, with MEMORY.md and, where a worktree is on
+ * show, the instruction files Claude Code loads beside them; search, and a
+ * menu per memory. Shown, the memories count as seen; those new since the
+ * look before stay marked until the pane goes.
  */
 export function MemoryPane({
   projectId,
@@ -49,43 +86,37 @@ export function MemoryPane({
   instructions,
   activePath,
   onOpenFile,
-  onOpenFileAt,
+  openLabel = 'Open',
   onMention,
   query,
   onQuery,
   search,
-  instructionHits,
-  searchingInstructions,
-  instructionsFailed,
 }: {
   projectId: string;
   projectPath: string;
   memory: ProjectMemory;
   /** What the pane says when the folder holds no memory yet (`memoryScope`). */
   emptyHint: string;
-  /** The repo's CLAUDE.md files, as the editor opens them. */
-  instructions: readonly string[];
+  /** Absent with no worktree on show (a project's page). */
+  instructions?: MemoryInstructions;
   /** The file the editor shows, to mark its row. */
   activePath: string | null;
-  /** Open a memory (absolute) or an instruction file in the editor. */
+  /** Open a memory (absolute) or an instruction file. */
   onOpenFile: (path: string) => void;
-  /** Open an instruction file at a line a search matched. */
-  onOpenFileAt: (path: string, range: TextRange) => void;
-  /** Type a memory's mention into the task's prompt. */
-  onMention: (mention: string) => void;
+  /** What opening does, for a memory's menu. */
+  openLabel?: string;
+  /** Type a memory's mention into the task's prompt; absent with no task to type into. */
+  onMention?: (mention: string) => void;
   /** What the search box holds: while it holds text, the rows that match. */
   query: string;
   onQuery: (text: string) => void;
   /** The search box's fold and keys, the host's: its toggle is in the host's top row. */
   search: { field: ListSearchField; listRef: RefObject<HTMLDivElement | null> };
-  /** The instruction files' lines holding the query, once main has answered. */
-  instructionHits?: FileContentSearch;
-  /** Main is searching the instruction files. */
-  searchingInstructions: boolean;
-  /** Main's search of the instruction files failed. */
-  instructionsFailed: SearchFailure | null;
 }) {
-  const { dir, hasIndex, entries } = memory;
+  const { dir, index, entries } = memory;
+  const hasIndex = index !== null;
+  const fill = index && memoryIndexFill(index);
+  const instructionPaths = instructions?.paths ?? NO_PATHS;
   const notices = useMemo(() => memoryNotices(memory), [memory]);
   const { listRef } = search;
   const typed = useDeferredValue(query);
@@ -101,12 +132,12 @@ export function MemoryPane({
   // Searching, an instruction file shows when its path or its text matches,
   // its matching lines under it.
   const linesOf = useMemo(
-    () => new Map(instructionHits?.files.map((f) => [f.path, f.matches]) ?? []),
-    [instructionHits],
+    () => new Map(instructions?.hits?.files.map((f) => [f.path, f.matches]) ?? []),
+    [instructions?.hits],
   );
   const shownInstructions = searching
-    ? instructions.filter((path) => matchRanges(path, typed).length > 0 || linesOf.has(path))
-    : instructions;
+    ? instructionPaths.filter((path) => matchRanges(path, typed).length > 0 || linesOf.has(path))
+    : instructionPaths;
   const indexShown = hasIndex && (!searching || matchRanges(MEMORY_INDEX_FILE, typed).length > 0);
   const memoryCount = groups.reduce((n, g) => n + g.entries.length, 0);
 
@@ -142,7 +173,7 @@ export function MemoryPane({
       ...(searching ? (linesOf.get(path) ?? []) : []).map((match) => ({
         key: `l:${path}:${match.line}`,
         label: '',
-        open: () => onOpenFileAt(path, matchRange(match)),
+        open: () => instructions?.onOpenAt(path, matchRange(match)),
         current: false,
       })),
     ]),
@@ -169,7 +200,7 @@ export function MemoryPane({
   );
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
-  useMemoryShown(projectId, projectPath);
+  const seenBefore = useMemoryShown(projectId, projectPath);
   const now = useMinuteClock();
 
   const remove = async (entry: MemoryEntry) => {
@@ -184,7 +215,10 @@ export function MemoryPane({
     await deleteMemory(projectPath, entry.file);
   };
 
-  const searchShown = memorySearchable(memory, instructions);
+  const searchShown = memorySearchable(memory, instructionPaths);
+  // The sections' headings stack at the list's edges, in their order.
+  const typeSections = noMemory ? [] : groups;
+  const sectionCount = typeSections.length + (shownInstructions.length > 0 ? 1 : 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {searchShown && (
@@ -203,144 +237,169 @@ export function MemoryPane({
                   .join(' · ')
               : undefined
           }
-          busy={searchingInstructions}
+          busy={instructions?.searching ?? false}
         />
       )}
-      <div
-        ref={listRefs}
-        onKeyDown={roving.onKeyDown}
-        className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2"
-      >
-        <div className="px-1.5">
-          {notices.map((notice) => (
-            <Notice key={notice} className="mx-1 mb-2">
-              {notice}
-            </Notice>
-          ))}
+      <StackList ref={listRefs} onKeyDown={roving.onKeyDown} count={sectionCount}>
+        <StackClear above={0}>
+          <div className="px-1.5 pt-2">
+            {notices.map(({ text, tone }) => (
+              <Notice
+                key={text}
+                tone={tone}
+                icon={tone && <TriangleAlert size={14} strokeWidth={1.8} />}
+                className="mx-1 mb-2"
+              >
+                {text}
+              </Notice>
+            ))}
 
-          {noMemory ? (
-            <EmptyState
-              illustration={Brain}
-              title="No memories yet"
-              description={emptyHint}
-              className="flex-none"
-            />
-          ) : (
-            indexShown && (
-              <ListRow
-                {...roving.rowProps('index')}
-                size="sm"
-                selected={activePath === pathOf(MEMORY_INDEX_FILE)}
-                leading={<List size={14} strokeWidth={1.8} />}
-                description="Index, loaded at session start"
-                onClick={() => onOpenFile(pathOf(MEMORY_INDEX_FILE))}
-              >
-                <Highlight
-                  text={MEMORY_INDEX_FILE}
-                  ranges={matchRanges(MEMORY_INDEX_FILE, typed)}
-                />
-              </ListRow>
-            )
-          )}
-        </div>
-        {!noMemory && (
-          <>
-            {groups.map((group) => (
-              <GroupSection
-                key={group.type}
-                id={`memory.${group.type}`}
-                label={MEMORY_TYPE_LABELS[group.type]}
-                count={group.entries.length}
-              >
-                {group.entries.map((entry) => {
-                  const listed = issues.get(entry.file);
-                  const row = memorySearchRow(entry, typed);
-                  const flags = (listed?.issues ?? []).filter((i) => i !== 'untyped');
-                  return (
-                    <ContextMenu key={entry.file}>
-                      <Tooltip
-                        content={{
-                          title: entry.file,
-                          body: [
-                            `Edited ${age(entry.mtimeMs, now)}`,
-                            ...(listed ? memoryIssueTexts(listed) : []),
-                          ].join('\n'),
-                        }}
-                      >
-                        <ContextMenuTrigger asChild>
-                          <ListRow
-                            {...roving.rowProps(`m:${entry.file}`)}
-                            size="sm"
-                            selected={activePath === pathOf(entry.file)}
-                            description={
-                              row.description ? (
+            {noMemory ? (
+              <EmptyState
+                illustration={Brain}
+                title="No memories yet"
+                description={emptyHint}
+                className="flex-none"
+              />
+            ) : (
+              fill &&
+              indexShown && (
+                <ListRow
+                  {...roving.rowProps('index')}
+                  size="sm"
+                  selected={activePath === pathOf(MEMORY_INDEX_FILE)}
+                  leading={<List size={14} strokeWidth={1.8} />}
+                  description={`Index, loaded at session start · ${fill.text}`}
+                  descriptionWraps
+                  trailing={
+                    INDEX_BADGE[fill.level] ? (
+                      <Badge tone="warn" size="md" weight="normal">
+                        {INDEX_BADGE[fill.level]}
+                      </Badge>
+                    ) : undefined
+                  }
+                  onClick={() => onOpenFile(pathOf(MEMORY_INDEX_FILE))}
+                >
+                  <Highlight
+                    text={MEMORY_INDEX_FILE}
+                    ranges={matchRanges(MEMORY_INDEX_FILE, typed)}
+                  />
+                </ListRow>
+              )
+            )}
+          </div>
+        </StackClear>
+        {typeSections.map((group, at) => (
+          <GroupSection
+            key={group.type}
+            stackIndex={at}
+            id={`memory.${group.type}`}
+            label={MEMORY_TYPE_LABELS[group.type]}
+            count={group.entries.length}
+          >
+            {group.entries.map((entry) => {
+              const listed = issues.get(entry.file);
+              const row = memorySearchRow(entry, typed);
+              const flags = (listed?.issues ?? []).filter((i) => i !== 'untyped');
+              const isNew = isNewMemory(entry.mtimeMs, seenBefore);
+              return (
+                <ContextMenu key={entry.file}>
+                  <Tooltip
+                    content={{
+                      title: entry.file,
+                      body: [
+                        `Edited ${fullDate(entry.mtimeMs)}`,
+                        ...(listed ? memoryIssueTexts(listed) : []),
+                      ].join('\n'),
+                    }}
+                  >
+                    <ContextMenuTrigger asChild>
+                      <ListRow
+                        {...roving.rowProps(`m:${entry.file}`)}
+                        size="sm"
+                        selected={activePath === pathOf(entry.file)}
+                        tinted={isNew}
+                        badges={isNew && <Badge size="sm">New</Badge>}
+                        description={
+                          <>
+                            {row.description && (
+                              <span className="block">
                                 <Highlight
                                   text={row.description.text}
                                   ranges={row.description.ranges}
                                 />
-                              ) : undefined
-                            }
-                            // Each flag a caution badge, as the task header's
-                            // labels are drawn (`md`, `normal`), in the warn role.
-                            trailing={
-                              flags.length > 0
-                                ? flags.map((i) => (
-                                    <Badge key={i} tone="warn" size="md" weight="normal">
-                                      {MEMORY_ISSUE_LABELS[i]}
-                                    </Badge>
-                                  ))
-                                : undefined
-                            }
-                            onClick={() => onOpenFile(pathOf(entry.file))}
-                          >
-                            <Highlight text={row.name.text} ranges={row.name.ranges} />
-                          </ListRow>
-                        </ContextMenuTrigger>
-                      </Tooltip>
-                      <ContextMenuContent>
-                        <ContextMenuItems
-                          items={[
-                            {
-                              label: 'Open',
-                              icon: FileText,
-                              onSelect: () => onOpenFile(pathOf(entry.file)),
-                            },
-                            {
-                              label: 'Mention in prompt',
-                              icon: AtSign,
-                              onSelect: () => onMention(memoryMention(pathOf(entry.file))),
-                            },
-                            'separator',
-                            {
-                              label: 'Copy path',
-                              icon: Link2,
-                              onSelect: () => copyText(pathOf(entry.file), 'path'),
-                            },
-                            {
-                              label: revealLabel(),
-                              icon: FolderOpen,
-                              onSelect: () => revealInFolder(pathOf(entry.file)),
-                            },
-                            'separator',
-                            {
-                              label: 'Delete',
-                              icon: Trash2,
-                              destructive: true,
-                              onSelect: () => void remove(entry),
-                            },
-                          ]}
-                        />
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  );
-                })}
-              </GroupSection>
-            ))}
-          </>
-        )}
+                              </span>
+                            )}
+                            <span className="block tabular-nums">
+                              Edited {ago(entry.mtimeMs, now)}
+                            </span>
+                          </>
+                        }
+                        descriptionWraps
+                        // Each flag a caution badge, as the task header's
+                        // labels are drawn (`md`, `normal`), in the warn role.
+                        trailing={
+                          flags.length > 0
+                            ? flags.map((i) => (
+                                <Badge key={i} tone="warn" size="md" weight="normal">
+                                  {MEMORY_ISSUE_LABELS[i]}
+                                </Badge>
+                              ))
+                            : undefined
+                        }
+                        onClick={() => onOpenFile(pathOf(entry.file))}
+                      >
+                        <Highlight text={row.name.text} ranges={row.name.ranges} />
+                      </ListRow>
+                    </ContextMenuTrigger>
+                  </Tooltip>
+                  <ContextMenuContent>
+                    <ContextMenuItems
+                      items={[
+                        {
+                          label: openLabel,
+                          icon: FileText,
+                          onSelect: () => onOpenFile(pathOf(entry.file)),
+                        },
+                        ...(onMention
+                          ? [
+                              {
+                                label: 'Mention in prompt',
+                                icon: AtSign,
+                                onSelect: () => onMention(memoryMention(pathOf(entry.file))),
+                              },
+                            ]
+                          : []),
+                        'separator',
+                        {
+                          label: 'Copy path',
+                          icon: Link2,
+                          onSelect: () => copyText(pathOf(entry.file), 'path'),
+                        },
+                        {
+                          label: revealLabel(),
+                          icon: FolderOpen,
+                          onSelect: () => revealInFolder(pathOf(entry.file)),
+                        },
+                        'separator',
+                        {
+                          label: 'Delete',
+                          icon: Trash2,
+                          destructive: true,
+                          onSelect: () => void remove(entry),
+                        },
+                      ]}
+                    />
+                  </ContextMenuContent>
+                </ContextMenu>
+              );
+            })}
+          </GroupSection>
+        ))}
         {shownInstructions.length > 0 && (
           <GroupSection
             id="memory.instructions"
+            stackIndex={typeSections.length}
             label="Instructions"
             count={shownInstructions.length}
           >
@@ -363,7 +422,7 @@ export function MemoryPane({
                       size="sm"
                       indent={1}
                       leading={<span className="type-caption tabular-nums">{match.line}</span>}
-                      onClick={() => onOpenFileAt(path, matchRange(match))}
+                      onClick={() => instructions?.onOpenAt(path, matchRange(match))}
                     >
                       <span className="font-mono">
                         <Highlight
@@ -380,7 +439,7 @@ export function MemoryPane({
         {searching && (
           <SearchNote
             className="m-1"
-            failed={instructionsFailed}
+            failed={instructions?.failed ?? null}
             empty={
               !noMemory &&
               groups.length === 0 &&
@@ -390,7 +449,7 @@ export function MemoryPane({
             }
           />
         )}
-      </div>
+      </StackList>
     </div>
   );
 }
@@ -401,16 +460,25 @@ function GroupSection({
   id,
   label,
   count,
+  stackIndex,
   children,
 }: {
   id: string;
   label: string;
   count: number;
+  /** Its heading's place among the stacked ones. */
+  stackIndex: number;
   children: ReactNode;
 }) {
   const section = useSectionOpen(id, true);
   return (
-    <DetailSection title={label} summary={String(count)} collapsible {...section}>
+    <DetailSection
+      title={label}
+      summary={String(count)}
+      collapsible
+      stackIndex={stackIndex}
+      {...section}
+    >
       {children}
     </DetailSection>
   );

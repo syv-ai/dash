@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useRef, type RefObject } from 'react';
-import { Brain, Copy, FolderOpen, MoreHorizontal } from 'lucide-react';
+import { Brain, FolderOpen } from 'lucide-react';
 import type { Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { selectProjectById, useProjects } from '@renderer/state/projects';
@@ -13,24 +13,12 @@ import {
   type TreeSection,
 } from '@renderer/features/files';
 import { useListSearch, type ListSearchField } from '@renderer/state/keyboard';
-import { copyText, ipc, revealLabel } from '@renderer/platform';
-import {
-  memoryScope,
-  memorySearchable,
-  revealMemoryFolder,
-  useProjectMemory,
-} from '@renderer/features/memory';
-import { MemoryPane } from '@renderer/features/memory/views';
+import { ipc } from '@renderer/platform';
+import { memoryScope, memorySearchable, useProjectMemory } from '@renderer/features/memory';
+import { MemoryMenu, MemoryPane } from '@renderer/features/memory/views';
 import { instructionFiles, scratchpadScope, type AgentPane } from './agentTab';
 import { useScratchpadSearch, useTaskScratchpad } from './store';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  EmptyState,
-  Tooltip,
-} from '@renderer/ui/primitives';
+import { EmptyState, Tooltip } from '@renderer/ui/primitives';
 import {
   CopyButton,
   SearchField,
@@ -41,7 +29,6 @@ import {
   TopRow,
 } from '@renderer/ui/blocks';
 import { useScrollKeptHidden, useTruncated } from '@renderer/ui/hooks';
-import { IconButton } from '@renderer/ui/components';
 import { cn, isGlobQuery, searchFiles, tildePath, type TextRange } from '@renderer/lib';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 import { basename, pathIn } from '@shared/paths';
@@ -113,29 +100,7 @@ export function AgentView({
             description={scratchpad.dir}
           />
         )
-      : project &&
-        memory && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton size="sm" title="More">
-                <MoreHorizontal size={14} strokeWidth={1.8} />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                disabled={!memory.exists}
-                onSelect={() => void revealMemoryFolder(project.path)}
-              >
-                <FolderOpen size={14} strokeWidth={1.8} />
-                {revealLabel()}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => copyText(memory.dir, 'path')}>
-                <Copy size={14} strokeWidth={1.8} />
-                Copy folder path
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
+      : project && memory && <MemoryMenu projectPath={project.path} memory={memory} />;
 
   return (
     <div ref={keys.offerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -194,16 +159,18 @@ export function AgentView({
                   projectPath={project.path}
                   memory={memory}
                   emptyHint={scope.emptyHint}
-                  instructions={instructions}
+                  instructions={{
+                    paths: instructions,
+                    onOpenAt: onOpenFileAt,
+                    hits: instructionText.data,
+                    searching: instructionText.busy,
+                    failed: contentSearchFailure(instructionText),
+                  }}
                   activePath={activePath}
                   onOpenFile={onOpenFile}
-                  onOpenFileAt={onOpenFileAt}
                   query={search.memory}
                   onQuery={(text) => onSearch('memory', text)}
                   search={paneSearch}
-                  instructionHits={instructionText.data}
-                  searchingInstructions={instructionText.busy}
-                  instructionsFailed={contentSearchFailure(instructionText)}
                   onMention={(mention) => void typeIntoTask(task.id, mention)}
                 />
               )

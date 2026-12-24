@@ -1,10 +1,11 @@
 import {
   MEMORY_INDEX_FILE,
-  MEMORY_INDEX_MAX_BYTES,
+  MEMORY_INDEX_MAX_CHARS,
   MEMORY_INDEX_MAX_LINES,
+  MEMORY_INDEX_NEAR,
   MEMORY_TYPES,
 } from '@shared/memory';
-import type { MemoryEntry, MemoryType, ProjectMemory } from '@shared/memory';
+import type { MemoryEntry, MemoryIndexSize, MemoryType, ProjectMemory } from '@shared/memory';
 import type { Project, Task } from '@shared/types';
 import { isOrchestratorProject } from '@shared/orchestrator';
 import { matchRanges, plural, snippetAround, type Snippet } from '@renderer/lib';
@@ -26,8 +27,31 @@ export const MEMORY_ISSUE_LABELS: Record<MemoryIssue, string> = {
   untyped: 'untyped',
 };
 
-/** How much of the index Claude loads, in words. */
-const MEMORY_INDEX_LIMIT = `${MEMORY_INDEX_MAX_LINES} lines or ${MEMORY_INDEX_MAX_BYTES / 1000}KB`;
+/** How full the index is, by the limit it is nearest to. */
+export interface MemoryIndexFill {
+  /** `41 of 200 lines`, or its characters where they run out first. */
+  text: string;
+  /** What Claude loads of it, in words: `200 lines`. */
+  limit: string;
+  /** `near`: Claude Code itself asks Claude to shorten it; `over`: its end isn't loaded. */
+  level: 'fits' | 'near' | 'over';
+}
+
+export function memoryIndexFill({ lines, chars }: MemoryIndexSize): MemoryIndexFill {
+  const byLines = lines / MEMORY_INDEX_MAX_LINES;
+  const byChars = chars / MEMORY_INDEX_MAX_CHARS;
+  const share = Math.max(byLines, byChars);
+  const [used, max, unit] =
+    byChars > byLines
+      ? [chars, MEMORY_INDEX_MAX_CHARS, 'characters']
+      : [lines, MEMORY_INDEX_MAX_LINES, 'lines'];
+  const limit = `${max.toLocaleString()} ${unit}`;
+  return {
+    text: `${used.toLocaleString()} of ${limit}`,
+    limit,
+    level: share > 1 ? 'over' : share > MEMORY_INDEX_NEAR ? 'near' : 'fits',
+  };
+}
 
 export interface ListedMemory {
   entry: MemoryEntry;
@@ -87,21 +111,45 @@ export function memoryIssueTexts({ issues }: ListedMemory): string[] {
   return texts;
 }
 
-/** What the Memory pane says when the index has outgrown what a session loads,
- *  or points at memories that are gone. */
-export function memoryNotices(memory: ProjectMemory): string[] {
-  const notices: string[] = [];
-  const cut = memory.entries.filter((e) => e.pastIndexLimit).length;
-  if (cut > 0) {
-    notices.push(
-      `${MEMORY_INDEX_FILE} is over the ${MEMORY_INDEX_LIMIT} Claude loads into a session: Claude doesn't see ${plural(cut, 'memory', 'memories')} past the cut. Shorten the hooks or drop stale lines.`,
-    );
+/** One thing the Memory pane says above its list. */
+export interface MemoryNotice {
+  text: string;
+  /** `warn`: Claude misses memories, or soon will. */
+  tone?: 'warn';
+}
+
+/** Memories named in a notice; the rest are counted. */
+const NAMED = 3;
+
+/** What the Memory pane says when the index nears or has outgrown what a
+ *  session loads, or points at memories that are gone. */
+export function memoryNotices(memory: ProjectMemory): MemoryNotice[] {
+  const notices: MemoryNotice[] = [];
+  const fill = memory.index && memoryIndexFill(memory.index);
+  if (fill?.level === 'near') {
+    notices.push({
+      tone: 'warn',
+      text: `${MEMORY_INDEX_FILE} is nearly full: ${fill.text}. Claude won't see what goes past that. Shorten its lines or drop stale ones.`,
+    });
+  }
+  if (fill?.level === 'over') {
+    const cut = memory.entries.filter((e) => e.pastIndexLimit).map((e) => e.name);
+    const named = cut.slice(0, NAMED).join(', ');
+    const more = cut.length > NAMED ? ` and ${cut.length - NAMED} more` : '';
+    const missed =
+      cut.length > 0
+        ? `Claude doesn't see ${plural(cut.length, 'memory', 'memories')}: ${named}${more}.`
+        : "Claude doesn't see its end.";
+    notices.push({
+      tone: 'warn',
+      text: `${MEMORY_INDEX_FILE} is over the ${fill.limit} Claude loads into a session. ${missed} Shorten its lines or drop stale ones.`,
+    });
   }
   const gone = memory.dangling;
   if (gone.length > 0) {
-    notices.push(
-      `${MEMORY_INDEX_FILE} points at ${plural(gone.length, 'missing memory', 'missing memories')}: ${gone.join(', ')}.`,
-    );
+    notices.push({
+      text: `${MEMORY_INDEX_FILE} points at ${plural(gone.length, 'missing memory', 'missing memories')}: ${gone.join(', ')}.`,
+    });
   }
   return notices;
 }
@@ -139,10 +187,22 @@ export function newMemoriesLabel(count: number): string {
 
 /**
  * The task whose Agent tab shows a project's memory, of its live tasks: the
- * active task when it is one, else the first. Every task of a repo shares one memory.
+ * active task when it is one, else the one of those `awake` whose conversation
+ * changed last. None when all sleep, as showing one wakes it. Every task of a
+ * repo shares one memory.
  */
-export function memoryTaskOf(liveTasks: readonly Task[], activeTaskId: string | null): Task | null {
-  return liveTasks.find((t) => t.id === activeTaskId) ?? liveTasks[0] ?? null;
+export function memoryTaskOf(
+  liveTasks: readonly Task[],
+  activeTaskId: string | null,
+  awake: readonly string[],
+  /** When each task's conversation last changed (epoch ms), by id. */
+  lastActive: Readonly<Record<string, number | null>>,
+): Task | null {
+  const active = liveTasks.find((t) => t.id === activeTaskId);
+  if (active) return active;
+  const at = (t: Task) => lastActive[t.id] ?? 0;
+  const [latest] = liveTasks.filter((t) => awake.includes(t.id)).sort((a, b) => at(b) - at(a));
+  return latest ?? null;
 }
 
 /**

@@ -55,6 +55,51 @@ describe('FilePathLinkProvider', () => {
     expect(open).toHaveBeenCalledWith('src/a.ts', 3, 4);
   });
 
+  it('links a path from the home folder whole', async () => {
+    expect((await linksOn('see ~/notes/a.md')).links).toEqual([['~/notes/a.md', cells(1, 5, 16)]]);
+  });
+
+  it.each([
+    ['docs/møde/notes/a.md', 'docs/møde/notes/a.md'],
+    ['docs/文档/notes/a.md', 'docs/文档/notes/a.md'],
+    ['(app/[id]/edit/page.tsx)', 'app/[id]/edit/page.tsx'],
+    ['app/(shop)/[[...slug]]/page.tsx:3', 'app/(shop)/[[...slug]]/page.tsx:3'],
+    ['[id]/page.tsx', '[id]/page.tsx'],
+    ['src/a+b/c/d.ts', 'src/a+b/c/d.ts'],
+  ])('links %s whole', async (text, link) => {
+    expect((await linksOn(text)).links.map(([shown]) => shown)).toEqual([link]);
+  });
+
+  it.each([
+    'src/$id/edit/page.tsx',
+    'src/{slug}/edit/page.tsx',
+    'src/a&b/c/d.ts',
+    "src/a'b/c/d.ts",
+    'src/a.ts.map',
+    '文档/notes/a.md',
+    'https://x.dev/?f=src/a.ts',
+  ])('links no part of %s, a path it cannot read whole', async (text) => {
+    expect((await linksOn(text)).links).toEqual([]);
+  });
+
+  it.each([
+    ['Update(src/a.ts)', ['src/a.ts']],
+    ['[docs/a.md](docs/a.md)', ['docs/a.md', 'docs/a.md']],
+    ['[vite]src/a.ts', ['src/a.ts']],
+    ['+src/a.ts', ['src/a.ts']],
+    ['--out=src/a.ts,src/b.ts', ['src/a.ts', 'src/b.ts']],
+    ['│src/a.ts│', ['src/a.ts']],
+    ['"docs/"/etc/a.conf', ['/etc/a.conf']],
+    ['[src/foo](src/foo.ts)', ['src/foo.ts']],
+    ['[docs/](docs/a.md)', ['docs/a.md']],
+    ['src/foo→src/bar.ts', ['src/bar.ts']],
+    ["['src/a','src/b.py']", ['src/b.py']],
+    ['See src/a.ts. Then src/b.ts:3.', ['src/a.ts', 'src/b.ts:3']],
+    ['查看src/a.ts文件', ['src/a.ts']],
+  ])('links the paths in %s', async (text, links) => {
+    expect((await linksOn(text)).links.map(([shown]) => shown)).toEqual(links);
+  });
+
   it('covers the cells its text is in after wide characters', async () => {
     expect((await linksOn('中中中 src/a.ts')).links).toEqual([['src/a.ts', cells(1, 8, 15)]]);
   });

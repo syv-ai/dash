@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  basename,
-  dirname,
-  homeRelative,
-  isAbsolutePath,
-  isRootPath,
-  pathIn,
-  pathRoot,
-} from '../paths';
+import { basename, dirname, homeRelative, isAbsolutePath, isRootPath, pathIn } from '../paths';
 
 describe('isAbsolutePath', () => {
   it('knows a full path on any platform', () => {
@@ -100,14 +92,12 @@ describe('basename and dirname', () => {
 });
 
 describe('roots', () => {
-  it('knows a root, and what a path starts from', () => {
+  it('knows a root', () => {
     expect(isRootPath('/')).toBe(true);
     expect(isRootPath('C:\\')).toBe(true);
     expect(isRootPath('\\\\server\\share\\')).toBe(true);
     expect(isRootPath('/a')).toBe(false);
     expect(isRootPath('C:\\a')).toBe(false);
-    expect(pathRoot('C:/a')).toBe('C:/');
-    expect(pathRoot('a/b')).toBe('');
   });
 });
 

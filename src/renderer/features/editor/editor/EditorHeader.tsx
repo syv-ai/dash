@@ -34,7 +34,7 @@ interface Props {
   canSideBySide: boolean;
   blameEnabled: boolean;
   onToggleBlame(): void;
-  /** Show the Code | Preview toggle (HTML files only). */
+  /** Show the rendered preview's toggle (Markdown and HTML files). */
   canPreview: boolean;
   previewing: boolean;
   onTogglePreview(next: boolean): void;

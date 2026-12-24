@@ -14,11 +14,13 @@ export type NavDirection = 1 | -1;
 type Monaco = typeof import('monaco-editor');
 
 /** Lend group `group`'s editor to the navigation while it shows a PR view,
- *  so a step reads its cursor and moves it. Returns the release. */
+ *  so a step reads its cursor and moves it; `covered` while its file's rendered
+ *  preview hides it. Returns the release. */
 export type AttachReviewNav = (
   group: GroupIndex,
   editor: monacoEditor.IStandaloneCodeEditor,
   monaco: Monaco,
+  covered: () => boolean,
 ) => () => void;
 
 export interface ReviewNav {
@@ -53,7 +55,7 @@ export function useReviewNavigation({
   projectId: string | null;
   cwd: string;
   layout: EditorLayout;
-  /** Open another file and reveal `range` once it shows. */
+  /** Open a file in its source and reveal `range` once it shows. */
   onOpenAt: (path: string, range: TextRange) => void;
   /** Open a file as the focused group's preview. */
   onOpen: (path: string) => void;
@@ -76,7 +78,10 @@ export function useReviewNavigation({
   // The lent editors, and what stepping reads, as of the last render: a
   // command runs outside React.
   const panes = useRef(
-    new Map<GroupIndex, { editor: monacoEditor.IStandaloneCodeEditor; monaco: Monaco }>(),
+    new Map<
+      GroupIndex,
+      { editor: monacoEditor.IStandaloneCodeEditor; monaco: Monaco; covered: () => boolean }
+    >(),
   );
   const latest = useRef({ stops, layout, onOpenAt, onOpen });
   latest.current = { stops, layout, onOpenAt, onOpen };
@@ -94,7 +99,7 @@ export function useReviewNavigation({
     const onFile = stop.line === FILE_LINE;
     const toLine = Math.max(1, stop.line);
     const range = { startLineNumber: toLine, startColumn: 1, endLineNumber: toLine, endColumn: 1 };
-    if (stop.path !== filePath) {
+    if (stop.path !== filePath || pane.covered()) {
       onOpenAt(stop.path, range);
       return;
     }
@@ -104,8 +109,8 @@ export function useReviewNavigation({
     pane.editor.focus();
   }, []);
 
-  const attach = useCallback<AttachReviewNav>((group, editor, monaco) => {
-    const pane = { editor, monaco };
+  const attach = useCallback<AttachReviewNav>((group, editor, monaco, covered) => {
+    const pane = { editor, monaco, covered };
     panes.current.set(group, pane);
     return () => {
       if (panes.current.get(group) === pane) panes.current.delete(group);

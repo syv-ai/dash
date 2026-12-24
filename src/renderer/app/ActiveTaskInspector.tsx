@@ -37,6 +37,7 @@ export function ActiveTaskInspector({ railed }: { railed: boolean }) {
           cwd: task.path,
           filePath,
           initialView: { kind: 'working', ref: staged ? 'index' : 'HEAD' },
+          as: 'change',
         });
       }}
       onOpenEditor={() => showEditor(task)}
