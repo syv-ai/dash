@@ -1351,7 +1351,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.restart',
       summary:
-        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included, and empties its scratchpad: write what the next session must read into the worktree or the project's memory folder first.",
+        "Restart a task's Claude Code session: by default the same conversation in a fresh process, so it picks up changed settings; with --fresh a new conversation in the same task, worktree, name and launch settings. --prompt is sent as the new session's first message. With --when-idle the restart waits for the task's turn and its running subagents to end (idle, error or asleep), but not for background shell commands or monitors: it returns {queued: true} at once, and a newer queued restart of the task replaces it; without it, returns the task. A task can restart itself only with --when-idle, since a restart now would cut its own call. Every restart cuts what the session still runs, background commands included. The scratchpad's files move to the new session's, a moment after it starts: name one as $CLAUDE_JOB_DIR/tmp/<name>, since the folder's absolute path can change.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         fresh: z
@@ -1432,7 +1432,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.configure',
       summary:
-        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn and emptying its scratchpad, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
+        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it at once, cutting its turn, to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         effort: z

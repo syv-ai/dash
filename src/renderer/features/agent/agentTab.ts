@@ -14,8 +14,8 @@ export type AgentPane = 'scratchpad' | 'memory';
 
 /**
  * The Scratchpad pane's first line and its tooltip: whose folder it is and when
- * it goes. A job's `tmp/` goes with the job (`claude rm`): when the task is
- * deleted or its session restarts as a new job. The session's own scratchpad,
+ * it goes. A job's `tmp/` goes with the job, but a restart moves its files to
+ * the next one's, so they go when the task is deleted. The session's own scratchpad,
  * used only while the task has no job, lives in the system temp folder.
  */
 export function scratchpadScope(
@@ -30,8 +30,8 @@ export function scratchpadScope(
       ? 'when the task is deleted'
       : 'when the task is deleted (the main checkout stays)';
     return {
-      text: `Goes with the session · job ${scratchpad.jobId}`,
-      tooltip: `Claude Code's scratch folder for ${task.name}'s session, ${dir}. It stays while the task sleeps and goes with job ${scratchpad.jobId}: ${deleted}, or when its session restarts as a new job. ${elsewhere}`,
+      text: `Kept with the task · job ${scratchpad.jobId}`,
+      tooltip: `Claude Code's scratch folder for ${task.name}'s session, ${dir}. Its files stay while the task sleeps, move along when its session restarts, and go ${deleted}. ${elsewhere}`,
     };
   }
   return {

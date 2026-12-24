@@ -86,6 +86,11 @@ vi.mock('../taskSettings', () => ({
   TASK_SETTINGS_GENERATION: 1,
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
+// Real file work, which a flush of fake timers doesn't wait for (scratchRestart.test.ts covers it).
+vi.mock('../keptScratch', () => ({
+  giveScratchBack: async () => {},
+  setScratchAside: async () => {},
+}));
 vi.mock('../CpuBudgetService', () => ({ cpuBudgetService: { sessionStart: () => [] } }));
 vi.mock('../CommandPriorityService', () => ({
   commandPriorityService: { sessionStart: () => [] },
