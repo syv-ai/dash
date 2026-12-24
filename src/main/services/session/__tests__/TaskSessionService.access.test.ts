@@ -62,9 +62,11 @@ vi.mock('@main/services/claude/claudeCli', () => ({
   isClaudeVersionAtLeast: () => true,
   requireSupportedClaude: async () => {},
 }));
+/** Settings → Claude's environment variables. */
+const sessionEnv = vi.hoisted(() => ({ vars: {} as Record<string, string> }));
 vi.mock('@main/services/claude/claudeEnv', () => ({
   buildClaudeEnv: () => ({}),
-  buildSessionEnv: () => ({}),
+  buildSessionEnv: () => sessionEnv.vars,
   getDefaultEffort: () => null,
   setClaudeEnvVars: () => {},
   setSyncShellEnv: () => {},
@@ -126,6 +128,7 @@ const noListChanges = () => {};
 beforeEach(() => {
   tasks.clear();
   settingsWrites.length = 0;
+  sessionEnv.vars = {};
   vi.clearAllMocks();
   seed();
 });
@@ -229,6 +232,23 @@ describe("the project's compact window", () => {
     fs.writeFileSync(own, JSON.stringify({ session: { autoCompactWindow: 600_000 } }));
     await service.start('t1');
     expect(settingsWrites.at(-1)).toMatchObject({ autoCompactWindow: 600_000 });
+  });
+
+  it("wins over Dash's own CLAUDE_CODE_AUTO_COMPACT_WINDOW, which holds while it is unset", async () => {
+    const variable = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
+    sessionEnv.vars = { [variable]: '500000', MY_VAR: 'x' };
+    project.path = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-compact-'));
+    fs.mkdirSync(path.join(project.path, '.dash'));
+    const own = path.join(project.path, '.dash', 'config.local.json');
+    const service = load();
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).toMatchObject({ env: { [variable]: '500000' } });
+    fs.writeFileSync(own, JSON.stringify({ session: { autoCompactWindow: 600_000 } }));
+    await service.start('t1');
+    expect(settingsWrites.at(-1)).toMatchObject({
+      autoCompactWindow: 600_000,
+      env: { [variable]: '', MY_VAR: 'x' },
+    });
   });
 });
 

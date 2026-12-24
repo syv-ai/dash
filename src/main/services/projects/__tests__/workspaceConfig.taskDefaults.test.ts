@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -243,12 +243,18 @@ describe('local-only session.autoCompactWindow', () => {
     expect(loadLocalConfig(proj)).toEqual({ session: { autoCompactWindow: 600_000 } });
   });
 
-  it.each([99_999, 250_000.5, '600000', null])('drops %s, which Claude Code would ignore', (v) => {
-    const proj = tmpProject();
-    dirs.push(proj);
-    writeDash(proj, 'config.local.json', { session: { autoCompactWindow: v } });
-    expect(loadWorkspaceConfig(proj)?.session).toBeUndefined();
-  });
+  it.each([99_999, 250_000.5, '600000', null])(
+    'drops %s, which Claude Code would ignore, and says so in the log',
+    (v) => {
+      const proj = tmpProject();
+      dirs.push(proj);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      writeDash(proj, 'config.local.json', { session: { autoCompactWindow: v } });
+      expect(loadWorkspaceConfig(proj)?.session).toBeUndefined();
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('session.autoCompactWindow'));
+      log.mockRestore();
+    },
+  );
 
   it('sets one section and leaves the other, and what Dash does not model, as they were', async () => {
     const proj = tmpProject();

@@ -70,6 +70,14 @@ export interface SessionSettings {
 }
 
 /**
+ * Claude Code takes this variable over the `autoCompactWindow` setting. A
+ * session has its supervisor's environment, which can be the one Dash or a
+ * shell happened to start it with, so leaving the variable out of a task's
+ * settings doesn't unset it; an empty value there does (seen on 2.1.358).
+ */
+const COMPACT_WINDOW_ENV = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
+
+/**
  * The task's session settings, as a file: the pre-spawned session never sees
  * the dispatch's env, but re-reads `--settings` on every respawn, and a file
  * keeps env values out of `ps`.
@@ -98,8 +106,9 @@ export function buildSessionSettings(opts: {
    * again, so it would come back on after the person turned it off (2.1.357).
    */
   remoteControl?: boolean;
-  /** Tokens at which the session compacts; over every window the person's own
-   *  settings files set, a model's own one included. Undefined leaves it to those. */
+  /** Tokens at which the session compacts; over every window the person has set
+   *  elsewhere, a model's own one and COMPACT_WINDOW_ENV included. Undefined
+   *  leaves it to those. */
   autoCompactWindow?: number;
 }): SessionSettings {
   const settings: SessionSettings = {};
@@ -123,7 +132,10 @@ export function buildSessionSettings(opts: {
   if (opts.attribution) settings.attribution = opts.attribution;
   if (opts.preGrantProjectMcp) settings.enableAllProjectMcpServers = true;
   if (opts.remoteControl !== undefined) settings.remoteControlAtStartup = opts.remoteControl;
-  if (opts.autoCompactWindow !== undefined) settings.autoCompactWindow = opts.autoCompactWindow;
+  if (opts.autoCompactWindow !== undefined) {
+    settings.autoCompactWindow = opts.autoCompactWindow;
+    settings.env = { ...settings.env, [COMPACT_WINDOW_ENV]: '' };
+  }
   return settings;
 }
 

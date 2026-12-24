@@ -9,6 +9,7 @@ import {
   isAutoCompactWindow,
   LOCAL_ONLY_SESSION,
   LOCAL_ONLY_TASK_DEFAULTS,
+  MIN_AUTO_COMPACT_WINDOW,
   type LocalTaskDefaults,
   type LocalWorkspaceConfig,
   type WorkspaceConfig,
@@ -98,6 +99,10 @@ function parseSession(
   if (opts.local) {
     if (isAutoCompactWindow(obj.autoCompactWindow)) {
       result.autoCompactWindow = obj.autoCompactWindow;
+    } else if (obj.autoCompactWindow !== undefined) {
+      console.error(
+        `[WorkspaceConfig] ${source}: 'session.autoCompactWindow' must be a whole number of ${MIN_AUTO_COMPACT_WINDOW} or more`,
+      );
     }
   } else if (typeof obj.appendSystemPrompt === 'string' && obj.appendSystemPrompt.trim()) {
     result.appendSystemPrompt = obj.appendSystemPrompt.trim();
