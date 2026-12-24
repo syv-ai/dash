@@ -160,21 +160,43 @@ export function indexLinkFiles(index: string): string[][] {
 }
 
 const COMMENT_START_RE = /^ {0,3}<!--/;
+const COMMENT_RE = /<!--.*?-->/g;
+/** A list item's indent, and its marker with the space after it. */
+const LIST_ITEM_RE = /^( *)((?:[-*+]|\d{1,9}[.)]) +)/;
 
-/** `lines` without the HTML comments that stand on lines of their own, each with the blank lines after it; one in a fenced block is text. */
+const indentOf = (line: string): number => line.length - line.trimStart().length;
+
+/**
+ * `lines` without their HTML comments, as Claude Code 2.1.358 strips them: a
+ * comment that starts a block goes with the blank lines after it, text behind
+ * it on its last line stays. One never closed, in a fenced block or indented
+ * into a list item is text.
+ */
 function withoutComments(lines: string[]): string[] {
   const kept: string[] = [];
+  const lastClose = lines.map((l) => l.includes('-->')).lastIndexOf(true);
   let fenced = false;
+  // Where the text of the list item being read starts: null outside a list.
+  let itemText: number | null = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
+    const inItem = itemText !== null && indentOf(line) >= itemText;
     if (FENCE_RE.test(line)) fenced = !fenced;
-    if (fenced || !COMMENT_START_RE.test(line)) {
-      kept.push(line);
+    if (!fenced && !inItem && COMMENT_START_RE.test(line) && i <= lastClose) {
+      while (!lines[i]?.includes('-->')) i++;
+      const last = lines[i] ?? '';
+      const tail = last.slice(last.indexOf('-->') + 3).replace(COMMENT_RE, '');
+      if (tail.trim()) kept.push(tail);
+      else while (i + 1 < lines.length && !lines[i + 1]?.trim()) i++;
       continue;
     }
-    // Never closed, it runs to the end.
-    while (i < lines.length && !lines[i]?.includes('-->')) i++;
-    while (i + 1 < lines.length && !lines[i + 1]?.trim()) i++;
+    if (!fenced && !inItem && line.trim()) {
+      const item = LIST_ITEM_RE.exec(line);
+      if (item) itemText = item[0].length;
+      // Text after a blank line ends the list; without one it runs on in the item.
+      else if (!kept.at(-1)?.trim()) itemText = null;
+    }
+    kept.push(line);
   }
   return kept;
 }

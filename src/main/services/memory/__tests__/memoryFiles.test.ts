@@ -125,6 +125,29 @@ describe('readIndex', () => {
     expect(indexSize(links.join('\n')).lines).toBe(200);
   });
 
+  it('takes a comment for one where Claude Code does, as its own text comes out', () => {
+    // Each index, and what a session of 2.1.358 was sent of it.
+    const sent: [index: string, loaded: string][] = [
+      ['# T\n<!-- a --> tail\n- L', '# T\n tail\n- L'],
+      ['# T\n<!-- a\nb --> tail\n- L', '# T\n tail\n- L'],
+      ['# T\n<!-- a --><!-- b -->\n- L', '# T\n- L'],
+      ['- L\n\n<!-- a\n- M\n\n- N', '- L\n\n<!-- a\n- M\n\n- N'],
+      ['- L\n  <!-- c -->\n- M', '- L\n  <!-- c -->\n- M'],
+      ['- L\n\n  <!-- c -->\n- M', '- L\n\n  <!-- c -->\n- M'],
+      ['1. L\n   <!-- c -->\n2. M', '1. L\n   <!-- c -->\n2. M'],
+      ['- L\n <!-- c -->\n- M', '- L\n- M'],
+      ['- L\n\npara\n\n  <!-- c -->\n\n- M', '- L\n\npara\n\n- M'],
+    ];
+    for (const [index, loaded] of sent) {
+      expect(indexSize(index), index).toEqual({
+        lines: loaded.split('\n').length,
+        chars: loaded.length,
+      });
+    }
+    // What an open comment seems to hide is loaded, so its links count.
+    expect(readIndex('<!-- a\n- [A](a.md)')('a.md').inIndex).toBe(true);
+  });
+
   it('counts a comment inside a fenced block or a line, which loads as text', () => {
     const text = ['```', '<!-- a', 'b -->', '```', '- [A](a.md) <!-- in line -->'].join('\n');
     expect(indexSize(text)).toEqual({ lines: 5, chars: text.length });

@@ -33,6 +33,7 @@ import {
   SearchField,
   SearchNote,
   StackClear,
+  StackList,
   type SearchFailure,
 } from '@renderer/ui/blocks';
 import { Highlight, ListRow } from '@renderer/ui/components';
@@ -239,12 +240,8 @@ export function MemoryPane({
           busy={instructions?.searching ?? false}
         />
       )}
-      <div
-        ref={listRefs}
-        onKeyDown={roving.onKeyDown}
-        className="scrollbar-thin-hover stack-list min-h-0 flex-1 overflow-y-auto"
-      >
-        <StackClear above={0} below={sectionCount}>
+      <StackList ref={listRefs} onKeyDown={roving.onKeyDown} count={sectionCount}>
+        <StackClear above={0}>
           <div className="px-1.5 pt-2">
             {notices.map(({ text, tone }) => (
               <Notice
@@ -295,7 +292,7 @@ export function MemoryPane({
         {typeSections.map((group, at) => (
           <GroupSection
             key={group.type}
-            stack={{ index: at, count: sectionCount }}
+            stackIndex={at}
             id={`memory.${group.type}`}
             label={MEMORY_TYPE_LABELS[group.type]}
             count={group.entries.length}
@@ -402,7 +399,7 @@ export function MemoryPane({
         {shownInstructions.length > 0 && (
           <GroupSection
             id="memory.instructions"
-            stack={{ index: typeSections.length, count: sectionCount }}
+            stackIndex={typeSections.length}
             label="Instructions"
             count={shownInstructions.length}
           >
@@ -452,7 +449,7 @@ export function MemoryPane({
             }
           />
         )}
-      </div>
+      </StackList>
     </div>
   );
 }
@@ -463,19 +460,25 @@ function GroupSection({
   id,
   label,
   count,
-  stack,
+  stackIndex,
   children,
 }: {
   id: string;
   label: string;
   count: number;
   /** Its heading's place among the stacked ones. */
-  stack: { index: number; count: number };
+  stackIndex: number;
   children: ReactNode;
 }) {
   const section = useSectionOpen(id, true);
   return (
-    <DetailSection title={label} summary={String(count)} collapsible stack={stack} {...section}>
+    <DetailSection
+      title={label}
+      summary={String(count)}
+      collapsible
+      stackIndex={stackIndex}
+      {...section}
+    >
       {children}
     </DetailSection>
   );

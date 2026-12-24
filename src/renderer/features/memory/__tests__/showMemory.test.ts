@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ActivityInfo } from '@shared/activity';
+import type { ActivityError, ActivityInfo } from '@shared/activity';
 import type { Project, Task } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useProjects } from '@renderer/state/projects';
@@ -48,6 +48,28 @@ describe('showProjectMemory', () => {
       memoryRequestTaskId: 'newer',
       memoryRequestProjectId: null,
     });
+  });
+
+  it('leaves out a task whose job failed, which showing would resume, but not one stopped by an API error', async () => {
+    const failed = (type: ActivityError['type']): ActivityInfo => ({
+      state: 'error',
+      error: { type },
+    });
+    useRuntime.setState({ taskActivity: { newer: failed('supervisor') } });
+    await showProjectMemory('p');
+    expect(shown()).toMatchObject({ activeTaskId: null, memoryRequestProjectId: 'p' });
+
+    useRuntime.setState({ taskActivity: { newer: failed('rate_limit') } });
+    await showProjectMemory('p');
+    expect(shown()).toMatchObject({ activeTaskId: 'newer' });
+  });
+
+  it('leaves out a task that fell asleep while it was picked', async () => {
+    states({ older: 'busy', newer: 'idle' });
+    const showing = showProjectMemory('p');
+    states({ older: 'busy', newer: 'stopped' });
+    await showing;
+    expect(shown().activeTaskId).toBe('older');
   });
 
   it("opens the project's page, no task, while all of its tasks sleep", async () => {

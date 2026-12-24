@@ -9,7 +9,7 @@ import {
 import { useTruncated } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 import { CopyButton } from './CopyButton';
-import { StackClear, StackedHeading, type SectionStack } from './SectionStack';
+import { StackClear, StackedHeading } from './SectionStack';
 
 /**
  * A titled block of a details view; the action wraps under a long title,
@@ -29,7 +29,7 @@ export function DetailSection({
   defaultOpen = true,
   open: openProp,
   onOpenChange,
-  stack,
+  stackIndex,
   children,
 }: {
   title: React.ReactNode;
@@ -46,9 +46,9 @@ export function DetailSection({
   /** Collapsible only: controlled open state, with `onOpenChange`. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Collapsible, with `open` controlled: its place among the sections of one
-   *  `stack-list`, whose headings pile up at its edges. */
-  stack?: SectionStack;
+  /** Collapsible, with `open` controlled: its place among the sections of a
+   *  `StackList`, whose headings stay in reach at its edges. */
+  stackIndex?: number;
   children: React.ReactNode;
 }) {
   if (!collapsible) {
@@ -65,15 +65,18 @@ export function DetailSection({
       </section>
     );
   }
-  const band = (onPress?: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
+  const band = (onPress?: (e: React.MouseEvent<HTMLButtonElement>) => void, away = false) => (
     <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
       <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
         <CollapsibleTrigger
           onClick={onPress}
+          // Away from its section it folds nothing, so it has no such state to tell.
+          {...(away && { 'aria-expanded': undefined })}
           className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left"
         >
           <DisclosureChevron />
           <span>
+            {away && <span className="sr-only">Go to </span>}
             {title}
             <Summary text={summary} />
           </span>
@@ -93,16 +96,16 @@ export function DetailSection({
   );
   return (
     <Collapsible asChild open={openProp} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-      {stack ? (
-        // No box of its own: a sticky heading stays within its parent's, so it
-        // would leave the stack with its section's end.
-        <section className="contents">
-          <StackedHeading stack={stack} onReach={() => !openProp && onOpenChange?.(true)}>
+      {stackIndex !== undefined ? (
+        <section className="stack-section">
+          <StackedHeading
+            index={stackIndex}
+            open={openProp ?? false}
+            onOpen={() => onOpenChange?.(true)}
+          >
             {band}
           </StackedHeading>
-          <StackClear above={stack.index + 1} below={stack.count - stack.index - 1}>
-            {content}
-          </StackClear>
+          <StackClear above={stackIndex + 1}>{content}</StackClear>
         </section>
       ) : (
         <section className="not-first:mt-1">

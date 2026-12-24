@@ -1,5 +1,6 @@
 import { request } from '@renderer/platform';
 import { selectLiveTasks, selectTaskById, useProjects } from '@renderer/state/projects';
+import type { ActivityInfo } from '@shared/activity';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { memoryTaskOf } from './memoryView';
@@ -22,21 +23,32 @@ export function showTaskMemory(taskId: string): void {
  * is woken to read it.
  */
 export async function showProjectMemory(projectId: string): Promise<void> {
-  const live = liveSessionIds(useRuntime.getState().taskActivity);
-  const awake = selectLiveTasks(useProjects.getState(), projectId)
-    .map((t) => t.id)
-    .filter((id) => live.includes(id));
+  const candidates = awakeTaskIds(projectId);
   // One awake needs no picking.
-  const lastActive = awake.length > 1 ? await lastActiveOf(awake) : {};
+  const lastActive = candidates.length > 1 ? await lastActiveOf(candidates) : {};
   const state = useProjects.getState();
   const tasks = selectLiveTasks(state, projectId);
-  const task = memoryTaskOf(tasks, state.activeTaskId, awake, lastActive);
+  // Asked again: one may have gone to sleep over the read.
+  const task = memoryTaskOf(tasks, state.activeTaskId, awakeTaskIds(projectId), lastActive);
   if (task) {
     showTaskMemory(task.id);
     return;
   }
   state.showProject(projectId);
   useUi.getState().setMemoryRequestProjectId(projectId);
+}
+
+/** The supervisor's own word that the job is gone: showing its task would start one that resumes it. */
+const jobFailed = (info: ActivityInfo | undefined): boolean =>
+  info?.state === 'error' && info.error?.type === 'supervisor';
+
+/** The project's tasks with a session to show as it is, none started for it. */
+function awakeTaskIds(projectId: string): string[] {
+  const activity = useRuntime.getState().taskActivity;
+  const live = new Set(liveSessionIds(activity));
+  return selectLiveTasks(useProjects.getState(), projectId)
+    .map((t) => t.id)
+    .filter((id) => live.has(id) && !jobFailed(activity[id]));
 }
 
 /** When each task's conversation last changed; empty when main can't say: any awake task will do then. */

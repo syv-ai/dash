@@ -244,32 +244,56 @@
 @utility auto-cols-usage {
   grid-auto-columns: minmax(0, 6rem);
 }
-/* A scrolling list whose section headings stack at its edges, each kept in
-   reach (`DetailSection`'s `stack`): those scrolled past at the top, those
-   still below at the bottom. `--stack-top`/`--stack-bottom` are the room the
-   other headings take there. A list too short for both stacks and some rows
-   between keeps the top one. Give it no padding of its own: a sticky child
-   rests inside that, and rows would show past the stack. */
-@utility stack-list {
-  container: stack-list / size;
+/* A `StackList`'s parts. Its `data-edges` says how its section headings stay
+   in reach: `both`, those scrolled past stacked at the top edge and those
+   still below at the bottom; `top`, too short for that, only the heading of
+   the section it is in. `--stack-step` is a stacked heading's height,
+   `--stack-count` how many there are. */
+@utility stack-section {
+  /* No box of its own: a sticky heading stays within its parent's, so it
+     would leave the stack with its section's end. That is what `top` wants. */
+  display: contents;
+  [data-edges='top'] & {
+    display: block;
+  }
 }
 @utility stack-heading {
   position: sticky;
   z-index: 1;
-  top: var(--stack-top);
-  bottom: var(--stack-bottom);
-  @container stack-list (height < 30rem) {
+  top: calc(var(--stack-index) * var(--stack-step));
+  bottom: calc((var(--stack-count) - var(--stack-index) - 1) * var(--stack-step));
+  /* Dash's zoom puts the stack's 40px steps on fractions of a device pixel,
+     and a sliver of the row behind shows at a heading's edge: its own fill,
+     1px over, covers it. Upwards only at the list's edge, as it would eat
+     into the heading stacked above. */
+  --stack-fill: var(--sheet-bg, var(--color-well));
+  box-shadow: 0 1px 0 var(--stack-fill);
+  &[data-away][data-first],
+  [data-edges='top'] &[data-away] {
+    box-shadow:
+      0 1px 0 var(--stack-fill),
+      0 -1px 0 var(--stack-fill);
+  }
+  [data-edges='top'] & {
+    top: 0;
     bottom: auto;
   }
 }
-/* What scrolls into sight in it (a focused row) stops clear of the stacks. */
+/* What scrolls into sight in the list stops clear of the headings held there:
+   a section gone to under those before it, a focused row between all. */
+@utility stack-place {
+  scroll-margin-top: calc(var(--stack-index) * var(--stack-step));
+  [data-edges='top'] & {
+    scroll-margin-top: 0;
+  }
+}
 @utility stack-clear {
-  &,
   & * {
-    scroll-margin-block: var(--stack-top) var(--stack-bottom);
-    @container stack-list (height < 30rem) {
-      scroll-margin-bottom: 0;
-    }
+    scroll-margin-block: calc(var(--stack-above) * var(--stack-step))
+      calc((var(--stack-count) - var(--stack-above)) * var(--stack-step));
+  }
+  [data-edges='top'] & * {
+    scroll-margin-block: calc(min(var(--stack-above), 1) * var(--stack-step)) 0;
   }
 }
 @utility grid-rows-fill {
