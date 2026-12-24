@@ -15,10 +15,10 @@
 // untracked files included, not the commit's snapshot; so do eslint's type-aware
 // rules, which read the other files from disk. `pnpm verify` is the real gate.
 //
-// With nothing staged the commit is an amend that keeps HEAD's content (its
-// message changed, or nothing after a rebase): HEAD's own files are checked. An
-// amend with something staged can't be told from a new commit, as git passes the
-// hook nothing, so there only what is staged is.
+// With nothing staged (an amend that keeps HEAD's content, a reword in
+// `rebase -i`, `--allow-empty`) HEAD's own files are checked. An amend with
+// something staged can't be told from a new commit, as git passes the hook
+// nothing, so there only what is staged is.
 //
 // Every process is spawned without a shell. pnpm runs from npm_execpath, which
 // pnpm sets for `pnpm exec`, so the hook runs this script through it.
@@ -132,12 +132,15 @@ async function checkScript(script, root) {
   return res.code === 0 ? null : { name: `pnpm ${script}`, output: res.output.trim() };
 }
 
-/** Lists the paths being committed, with git's diff options `opts`. */
+/** What is checked: the staged paths, or with none HEAD's own (`fromHead`). */
 function committing(root) {
-  const staged = (...opts) => gitPaths(['diff', '--cached', '--name-only', ...opts], root);
-  const headsOwn = (...opts) =>
-    gitPaths(['diff-tree', '--root', '--no-commit-id', '--name-only', '-r', ...opts, 'HEAD'], root);
-  return staged().length ? staged : headsOwn;
+  const list = (args) => ({
+    changed: gitPaths([...args, '--name-only'], root),
+    present: gitPaths([...args, '--name-only', '--diff-filter=ACMR'], root),
+  });
+  const staged = list(['diff', '--cached']);
+  if (staged.changed.length) return { ...staged, fromHead: false };
+  return { ...list(['diff-tree', '--root', '--no-commit-id', '-r', 'HEAD']), fromHead: true };
 }
 
 async function main() {
@@ -148,11 +151,9 @@ async function main() {
     );
     return 1;
   }
-  const paths = committing(root);
-  const staged = paths('--diff-filter=ACMR');
-  const changed = paths();
+  const { changed, present, fromHead } = committing(root);
   const unstaged = gitPaths(['diff', '--name-only'], root);
-  const plan = planChecks(staged, unstaged);
+  const plan = planChecks(present, unstaged);
 
   const failures = (
     await Promise.all([
@@ -167,7 +168,7 @@ async function main() {
   if (!failures.length) return 0;
   const report = failures.map((f) => `✖ ${f.name}\n${f.output}`).join('\n\n');
   process.stderr.write(
-    `\nCommit refused by the pre-commit check.\n\n${report}\n\n` +
+    `\nCommit refused by the pre-commit check.${fromHead ? " Nothing is staged, so it checked HEAD's own files." : ''}\n\n${report}\n\n` +
       'Run `pnpm fix` for formatting and fixable lint, fix the rest by hand, stage, and commit again.\n',
   );
   return 1;

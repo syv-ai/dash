@@ -68,6 +68,7 @@ it('checks a commit in a worktree', () => {
   const refused = commit('-m', 'notes');
   expect(refused.code).not.toBe(0);
   expect(refused.said).toContain('notes.md');
+  expect(refused.said).not.toContain('HEAD');
   stage('notes.md', '# Notes\n');
   expect(commit('-m', 'notes').code).toBe(0);
 });
@@ -79,4 +80,5 @@ it("checks HEAD's own files on an amend with nothing staged", () => {
   const { code, said } = commit('--amend', '--no-edit');
   expect(code).not.toBe(0);
   expect(said).toContain('notes.md');
+  expect(said).toContain("HEAD's own files");
 });
