@@ -237,6 +237,8 @@ async function openWhileClosing({ run, check, press }) {
     const atEnter = { motion: useLayout.getState().motionPhase, tabs: tabs() };
     send(${JSON.stringify(ENTER)});
     await wait(1500);
+    // On a slow machine the editor may still be easing open, and the next close would meet that.
+    await until(() => useLayout.getState().motionPhase === null);
     return { atEnter, tabs: tabs(), motion: useLayout.getState().motionPhase };
   `);
   check(
