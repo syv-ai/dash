@@ -40,9 +40,9 @@ describe('maskCredentials', () => {
   });
 
   it('masks a password’s parameter whose short name ends a longer word', () => {
-    expect(maskCredentials('https://h/x?userpass=a&dbpwd=b&dbPass=c&compass=n&passive=1')).toBe(
-      'https://h/x?userpass=***&dbpwd=***&dbPass=***&compass=n&passive=1',
-    );
+    expect(
+      maskCredentials('https://h/x?userpass=a&dbpwd=b&dbPass=c&compass=n&passive=1&multipass=2'),
+    ).toBe('https://h/x?userpass=***&dbpwd=***&dbPass=***&compass=n&passive=1&multipass=2');
   });
 });
 
@@ -79,45 +79,56 @@ it('masks a long command in linear time', () => {
   }
 });
 
-it('masks the headers of a long HTTPie command, or a long cluster, in linear time', () => {
-  for (const [start, part] of [
-    ['-', 'H'],
-    ['x ', '-H'],
-    ['x', ' -c'],
-    ['x', ' a='],
-    ['x', '; http '],
-    ['x ', '/bin/http a-key:b '],
-    ['http ', 'a-key:b '],
-    ['http ', 'Authorization:a '],
-    ['x ', '"'],
-    ['x ', '\\'],
-    ['x "a', '\\'],
-    ['x ', '\\"'],
-    ['x ', '"token":'],
-    ['x ', '"token":"'],
-    ['x ', '"token":"a",'],
-    ['x ', '\\"token\\":\\"a'],
-    ['x {"token":"', '\\'],
-    ['x {"token":"', '\\"'],
-    ['x ', '"--token","'],
-    ['x "a"', ' '],
-    ['x "-', 'a'],
-    ['x -u', 'a'],
-    ['x -u', ' '],
-    ['x ', '-u '],
-    ['x ', '-u a:'],
-    ['x ', '-u "a:'],
-    ['x -', 's'],
-    ['x ', '-a pass:'],
-    ['x ', '-a'],
-    ['x ', 'mysql '],
-    ['x ', 'mysql -p" '],
-    ['mysql ', '-p1:'],
-    ['mysql ', '-pa '],
-    ['mysql -p', '1'],
-  ] as const) {
-    expectLinear((n) => `${start}${part.repeat(n)}`, maskCommandSecrets);
-  }
+it.each([
+  ['-', 'H'],
+  ['x ', '-H'],
+  ['x', ' -c'],
+  ['x', ' a='],
+  ['x', '; http '],
+  ['x ', '/bin/http a-key:b '],
+  ['http ', 'a-key:b '],
+  ['http ', 'Authorization:a '],
+  ['x ', '"'],
+  ['x ', '\\'],
+  ['x "a', '\\'],
+  ['x ', '\\"'],
+  ['x ', '"token":'],
+  ['x ', '"token":"'],
+  ['x ', '"token":"a",'],
+  ['x ', '\\"token\\":\\"a'],
+  ['x {"token":"', '\\'],
+  ['x {"token":"', '\\"'],
+  ['x ', '"--token","'],
+  ['x "a"', ' '],
+  ['x "-', 'a'],
+  ['curl -u', 'a'],
+  ['curl -', 'u'],
+  ['curl -:', 'u'],
+  ['curl ', '-u:'],
+  ['curl ', '-au'],
+  ['curl ', '"-a'],
+  ['curl -u', ' '],
+  ['curl ', '-u '],
+  ['curl ', '-u a:'],
+  ['curl ', '-u "a:'],
+  ['curl ', '-u"a '],
+  ['curl ', '"-u'],
+  ['curl ', '"-u","'],
+  ['curl "-u"', ' '],
+  ['curl ', '\\"-u\\",\\"'],
+  ['curl "-u","', '\\'],
+  ['x ', 'curl '],
+  ['x ', ' && '],
+  ['curl ', '\\012'],
+  ['x ', '-a pass:'],
+  ['x ', '-a'],
+  ['x ', 'mysql '],
+  ['x ', 'mysql -p" '],
+  ['mysql ', '-p1:'],
+  ['mysql ', '-pa '],
+  ['mysql -p', '1'],
+])('masks %j and a long run of %j in linear time', (start, part) => {
+  expectLinear((n) => `${start}${part.repeat(n)}`, maskCommandSecrets);
 });
 
 // Command lines as `ps` prints them: the arguments' own quotes are gone, and only
@@ -281,19 +292,40 @@ describe('maskCommandSecrets', () => {
       'sh -c x "{\\"apiKey\\":\\"***\\",\\"Authorization\\":\\"Bearer ***\\",\\"m\\":\\"n\\"}"',
     ],
     [
-      'x {"args":["-y","srv","--api-key","S3C","-u","me:S3C","--port","3"]}',
-      'x {"args":["-y","srv","--api-key","***","-u","me:***","--port","3"]}',
+      'x {"args":["-y","srv","--api-key","S3C","--port","3"]}',
+      'x {"args":["-y","srv","--api-key","***","--port","3"]}',
     ],
     [
       'x {"//registry.npmjs.org/:_authToken":"S3C"}',
       'x {"//registry.npmjs.org/:_authToken":"***"}',
     ],
-    ['curl -u user:S3C https://h/x', 'curl -u user:*** https://h/x'],
-    ['curl -u me@h.io:S3:C https://h/x', 'curl -u me@h.io:*** https://h/x'],
-    ['curl -uuser:S3C -sSu user:S3C h', 'curl -uuser:*** -sSu user:*** h'],
-    ['curl --user user:1234 --proxy-user=p:S3C h', 'curl --user user:*** --proxy-user=p:*** h'],
-    [`sh -c curl --user me:"S3 C" h`, `sh -c curl --user me:*** h`],
-    [`sh -c curl -u 'user:S3 C' h`, `sh -c curl -u 'user:***' h`],
+    ['curl -u user:S3C https://h/x', 'curl -u *** https://h/x'],
+    ['curl -u :S3Cpat https://dev.azure.com/o', 'curl -u *** https://dev.azure.com/o'],
+    ['curl https://h/x -u sk_live_S3C:', 'curl https://h/x -u ***'],
+    ['curl -u ghp_S3C:x-oauth-basic https://h/x', 'curl -u *** https://h/x'],
+    [
+      '/usr/bin/curl -uuser:S3C -fsSLOu user:S3C -sSuuser:S3C h',
+      '/usr/bin/curl -u*** -fsSLOu *** -sSu*** h',
+    ],
+    [
+      'curl --user 1:2 --proxy-user=p:S3C -U C:\\S3C h',
+      'curl --user *** --proxy-user=*** -U *** h',
+    ],
+    [
+      'curl -A Mozilla/5.0 (Macintosh; Intel) -u me:S3C h',
+      'curl -A Mozilla/5.0 (Macintosh; Intel) -u *** h',
+    ],
+    [`sh -c curl --user me:"S3 C" h`, `sh -c curl --user *** h`],
+    [`sh -c curl -u 'user:S3 C' h`, `sh -c curl -u *** h`],
+    [
+      'sh -c curl \\\\012 -u me:S3C h\\012sudo -u me ls',
+      'sh -c curl \\\\012 -u *** h\\012sudo -u me ls',
+    ],
+    ['x {"args":["curl","-u","me:S\\"3C","h"]}', 'x {"args":["curl","-u","***","h"]}'],
+    [
+      'sh -c "[\\"curl\\",\\"-u\\",\\"me:S3C\\",\\"h\\"]"',
+      'sh -c "[\\"curl\\",\\"-u\\",\\"***\\",\\"h\\"]"',
+    ],
     [
       'openssl pkcs12 -passin pass:S3C -passout pass:S3C -in a.p12',
       'openssl pkcs12 -passin pass:*** -passout pass:*** -in a.p12',
@@ -353,7 +385,17 @@ describe('maskCommandSecrets', () => {
     'x ["--api-key","--port","3","--no-auth","a"]',
     'x "a": "b", "c"',
     'eslint --rule {"key-spacing":"error","sort-keys":"off"}',
-    `sh -c curl -u user: h -u "user:" 'h'`,
+    'docker run -u node:node img',
+    'docker run --name curl -u node:node img',
+    'rsync -u host:/srv /b',
+    'mvn -U clean:clean',
+    'java -url:jdbc:x',
+    'curl -XPUT -HUser-Agent:x --user-agent a:b https://h/x | sudo -u me tee f',
+    'curl h && docker run -u node:node img',
+    'mysql -u root db\\012ssh -p22 h',
+    'go test -run mysql -parallel 4',
+    'find . -name mysql -prune',
+    'ffmpeg -multipass 2 -lowpass 200 --highpass=9',
     'docker run -u 1000:1000 --user 0:0 img',
     'docker run --user node img:latest',
     'sudo -u me ls a:b',

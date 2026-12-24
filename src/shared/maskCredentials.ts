@@ -1,8 +1,8 @@
 /** Takes secrets out of text Dash shows or hands on. */
 
 /** How a password's short name ends a word that runs on from another (`userpass`, `dbpwd`), but for
- *  the words that only end in its letters (`bypass`, `compass`, `GIT_ASKPASS`). */
-const SHORT_PASSWORD = '(?:(?<!ask|by|com)pass|pwd)';
+ *  the words that only end in its letters (`bypass`, `compass`, `lowpass`, `GIT_ASKPASS`). */
+const SHORT_PASSWORD = '(?:(?<!ask|by|com|multi|low|high)pass|pwd)';
 
 /** What a URL parameter that carries a secret is named for, anywhere in its name. `pat` only as a
  *  word of its own, and `pass` and `pwd` only as a word's end: `path` and `passive` hold them. */
@@ -211,31 +211,50 @@ const JSON_NUMBER: NamedValue = {
 
 /** What is left of an argument: up to its closing quote where it has one, else a quoted value or the
  *  rest of its word. */
-const PAIR_VALUE =
-  /(?<="[^\s:'"]+:)[^"]+|(?<='[^\s:'"]+:)[^']+|(?<!["'][^\s:'"]+:)(?:"[^"]*"|'[^']*')|[^\s'"]\S*/y;
+const PASS_VALUE =
+  /(?<="pass:)[^"]+|(?<='pass:)[^']+|(?<!["']pass:)(?:"[^"]*"|'[^']*')|[^\s'"]\S*/y;
 
-/** An argument whose secret follows a colon: the `user:secret` of curl's `-u` (last in a cluster,
- *  or with no space, too), and openssl's `pass:secret`, whichever flag takes it. Two numbers are a
- *  container's `uid:gid`, and a user named `C` with a `\` after it, or any with `//`, is no user. */
-const PAIR: NamedValue = {
-  names:
-    /(?<![^\s'"])(?:(?:-[fgikLnNsSv\d]{0,8}[uU]|--(?:proxy-)?user(?=[\s="\\]))(?:(?:=|\s+|\\{0,7}"\s*,\s*\\{0,7})["']?)?(?!-|\d+:\d+(?![^\s'"])|[A-Za-z]:\\|\w+:\/\/)([^\s:'"()]+)|--?[\w.-]+(?:=|\s+|\\{0,7}"\s*,\s*\\{0,7})["']?pass):/g,
-  valueOf: () => PAIR_VALUE,
+/** openssl's `pass:secret`, whichever flag takes it (`-passin`, `-passout`). */
+const PASS_SOURCE: NamedValue = {
+  names: /(?<![^\s'"])--?[\w.-]+(?:=|\s+|\\{0,7}"\s*,\s*\\{0,7})["']?(pass):/g,
+  valueOf: () => PASS_VALUE,
   isSecret: () => true,
 };
 
-/** A MySQL or MariaDB client, whose `-p` takes a password with no space; the start of the next
- *  command, but for a `;`, as the client's own SQL has those; or a `-p` with something to it that is
- *  no port mapping (`docker run --name mysql -p3306:3306`). */
-const MYSQL_PASSWORD =
-  /(?:(?<![^\s'"])|(?<=bin[/\\]))((?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|pump|binlog|sh))?(?:\.exe)?)(?![^\s'"])|(?<!\S)(?:&&|\|\|?)(?!\S)|(?<![^\s'"])-p(?![\d.:]*\d:\d)(?:(?<="-p)[^"]+|(?<='-p)[^']+|"[^"]*"|'[^']*'|[^\s'"]\S*)/g;
+/** Between a flag and its argument: a space, or what parts the strings of a JSON list. */
+const NEXT_ARGUMENT = String.raw`(?:\s+|\\{0,7}"\s*,\s*\\{0,7}")`;
 
-/** `-p` is a port, a path's or a project's flag elsewhere, so only a MySQL client's is masked. */
-function maskMysqlPasswords(text: string): string {
-  let isMysql = false;
-  return text.replace(MYSQL_PASSWORD, (found, client?: string) => {
-    if (found.startsWith('-p')) return isMysql ? '-p***' : found;
-    isMysql = client !== undefined;
+/** Programs with a flag whose whole argument is a secret, though the flag means something else to
+ *  others: `-u` is a user to `docker`, `-p` a port to `ssh`. */
+const PROGRAM_SECRETS = [
+  // All of `user:secret`: a token is often the user, or stands with no colon. `-u` can end a cluster;
+  // with no space after it, only a colon tells one from `-XPUT`, and `-H` takes a header.
+  {
+    program: 'curl',
+    flag: `-[A-Za-z\\d#]*[uU]${NEXT_ARGUMENT}|-[uU](?=\\S)|-(?=[^\\s:'"]*:)[A-GI-Za-z\\d#]*?[uU](?=\\S)|--(?:proxy-)?user(?:=|${NEXT_ARGUMENT})`,
+  },
+  // With a space after it, `-p` asks for the password. A port mapping is a container's.
+  {
+    program: '(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show|slap|pump|binlog|sh))?',
+    flag: String.raw`-p(?=\S)(?!["']?(?:\s|$)|[\d.:]*\d:\d)`,
+  },
+].map(({ program, flag }) => {
+  // By name or from a `bin` folder, but for what a flag names (`--name mysql`, `go test -run mysql`).
+  const start = String.raw`(?:(?<![^\s'"]|\s(?:--?name|-run)\s)|(?<=bin[/\\]))${program}(?:\.exe)?(?=\\{0,7}["']|\s|$)`;
+  // No `;`, which can be in an argument whose quotes `ps` dropped: SQL, a `User-Agent`.
+  const end = String.raw`(?<!\S)(?:&&|\|\|?)(?!\S)|(?<!\\)\n`;
+  const jsonValue = String.raw`(?<=,\s*")(?:[^"\\]|\\.)+|(?<=,\s*\\+")(?:[^"\\]|\\(?!"))+`;
+  const value = String.raw`(?:${jsonValue}|(?<="-\w+)[^"]+|(?<='-\w+)[^']+|(?:[^\s'"]+:)?(?:"[^"]*"|'[^']*')|\S+)`;
+  return new RegExp(`(${start})|${end}|(?<![^\\s'"])(${flag})${value}`, 'g');
+});
+
+/** `text` with the secret argument of a program's flag masked, from the program's name to where its
+ *  command ends. */
+function maskProgramSecrets(text: string, pattern: RegExp): string {
+  let isRunning = false;
+  return text.replace(pattern, (found, program?: string, flag?: string) => {
+    if (flag !== undefined) return isRunning ? `${flag}***` : found;
+    isRunning = program !== undefined;
     return found;
   });
 }
@@ -274,7 +293,7 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 /**
  * A command line, as `ps` prints it, with the secrets it is known to carry
  * masked: PEM blocks, the value of a header, a flag, an assignment or a JSON key named
- * for a secret, a `user:secret` pair, a MySQL client's `-p`, a Bearer or Basic
+ * for a secret, openssl's `pass:`, curl's `-u`, a MySQL client's `-p`, a Bearer or Basic
  * credential, and its URLs' credentials. macOS's `ps` prints the
  * environment after the command of a process that rewrote its title, so a line can
  * hold every variable it was started with. `ps` drops the quotes round an argument,
@@ -283,11 +302,11 @@ function withControlCharacters(command: string, mask: (command: string) => strin
 export function maskCommandSecrets(command: string): string {
   return withControlCharacters(command, (line) => {
     const blocks = line.replace(PEM_BLOCK, '***').replace(HTTP_CREDENTIAL, '$1 ***');
-    const structured = [JSON_STRING, JSON_NUMBER, PAIR].reduce(maskNamedValues, blocks);
+    const structured = [JSON_STRING, JSON_NUMBER, PASS_SOURCE].reduce(maskNamedValues, blocks);
     return maskUrlCredentials(
       [HEADER, BARE_HEADER, FLAG, ASSIGNMENT].reduce(
         maskNamedValues,
-        maskMysqlPasswords(structured),
+        PROGRAM_SECRETS.reduce(maskProgramSecrets, structured),
       ),
     );
   });
