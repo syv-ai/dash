@@ -719,7 +719,7 @@ describe('the GitHub listings, when gh fails', () => {
     for (const read of failingListings('signed-in', slow).reads()) {
       await expect(read).rejects.toMatchObject({
         code: 'REMOTE',
-        message: /didn't respond in time/,
+        message: expect.stringMatching(/didn't respond in time/),
       });
     }
   });
