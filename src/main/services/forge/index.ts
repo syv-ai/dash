@@ -49,6 +49,7 @@ export {
   getGithubCliStatus,
   getGithubCommitAuthorUrl,
   getGithubPullRequestHead,
+  failedGqlAnswer,
   ghGql,
   ghRest,
   linkGithubBranch,

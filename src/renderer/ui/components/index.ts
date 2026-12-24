@@ -20,6 +20,7 @@ export type { ListRowLookProps } from './ListRow';
 export { Markdown } from './Markdown';
 export { MovableSlot, useMovable } from './Movable';
 export { Overlay } from './Overlay';
+export { PersonLink } from './PersonLink';
 export { ProblemText } from './ProblemText';
 export { ProgressRing } from './ProgressRing';
 export { RAIL_PX, Rail, RailItem } from './Rail';

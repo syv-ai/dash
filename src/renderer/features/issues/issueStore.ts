@@ -1,7 +1,8 @@
 /**
  * What Dash has read of a project's issues or work items, each a resource.
  * Nothing polls: the Issues view lists them as it shows, as its search
- * settles and on its refresh; an item's text each time its row expands.
+ * settles and on its refresh; an item's text each time its row expands, and
+ * a linked item the listing lacks as its card shows.
  *
  * | resource      | key             | from main    |
  * | `issueList`   | project, query  | `issue:list` |
@@ -34,7 +35,7 @@ export interface IssueKey {
   id: number;
 }
 
-/** A listing: the items, newest first, or the fix the person has to make
+/** A listing: the items, in the forge's order, or the fix the person has to make
  *  first (a forge CLI to sign in, a token to reconnect), as the PR lists hold it. */
 export type IssuesListed = IssueSummary[] | { unreachable: ConnectionNeeded };
 
@@ -55,7 +56,7 @@ export const issueList: Resource<IssueListKey, IssuesListed> = createResource({
 export const issueDetail: Resource<IssueKey, IssueDetail> = createResource({
   name: 'issueDetail',
   key: ({ projectId, id }) => `${projectId}\0${id}`,
-  // Read again each time its row expands, the text last read staying meanwhile.
+  // Read again each time a row takes it up, the text last read staying meanwhile.
   staleMs: 0,
   fetch: (key) => request('issue:get', key),
 });
@@ -70,7 +71,8 @@ export async function issueText(key: IssueKey): Promise<IssueDetail> {
   }
 }
 
-/** List the project's items for `query` again, and the text of each item shown. */
+/** List the project's items for `query` again, and read again the text of each
+ *  item whose card takes it: unfolded, or not listed. */
 export function refreshIssues(key: IssueListKey): void {
   void issueList.refresh(key);
   issueDetail.invalidate((item) => item.projectId === key.projectId);
@@ -123,12 +125,16 @@ export const addingIssues = (s: IssueRowsState, taskId: string): readonly number
 const withId = (ids: readonly number[], id: number, on: boolean): readonly number[] =>
   on ? [...ids.filter((i) => i !== id), id] : ids.filter((i) => i !== id);
 
-/** Show or hide an item's text in the task's view. */
-export function toggleIssue(taskId: string, id: number): void {
-  useIssueRows.setState((s) => {
-    const shown = expandedIssues(s, taskId);
-    return { expanded: { ...s.expanded, [taskId]: withId(shown, id, !shown.includes(id)) } };
-  });
+/** Show or hide an item's text in the task's view, read again each time it shows. */
+export function toggleIssue(task: { id: string; projectId: string }, id: number): void {
+  const shown = expandedIssues(useIssueRows.getState(), task.id);
+  const opens = !shown.includes(id);
+  useIssueRows.setState((s) => ({
+    expanded: { ...s.expanded, [task.id]: withId(shown, id, opens) },
+  }));
+  // The card of an item the listing lacks holds its text while folded too, so
+  // opening it doesn't take the text up anew, which is what would read it again.
+  if (opens) issueDetail.invalidate({ projectId: task.projectId, id });
 }
 
 /** Mark an item's text as on its way into the task's prompt, or there (or failed). */

@@ -59,9 +59,10 @@ export function IssuesView({
   const { listing, searching } = shownListing(open, found);
 
   const listed = listing.kind === 'listed' ? listing.issues : null;
+  const openListed = open.data && !('unreachable' in open.data) ? open.data : null;
   const groups = useMemo(
-    () => issueGroups(kind, task.linkedItems, listed ?? []),
-    [kind, task.linkedItems, listed],
+    () => issueGroups(kind, task.linkedItems, listed ?? [], openListed),
+    [kind, task.linkedItems, listed, openListed],
   );
   const rows = useMemo(() => [...groups.linked, ...groups.listed], [groups]);
   const expanded = useIssueRows(useShallow((s) => expandedIssues(s, task.id)));
@@ -70,7 +71,7 @@ export function IssuesView({
     () => rows.map((row) => ({ key: rowKey(row), depth: 0, focusable: true, label: row.title })),
     [rows],
   );
-  const toggleAt = (i: number) => toggleIssue(task.id, rows[i]!.id);
+  const toggleAt = (i: number) => toggleIssue(task, rows[i]!.id);
   const roving = useRovingList({ nodes, selectedIndex: -1, onShow: toggleAt, onOpen: toggleAt });
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -88,7 +89,7 @@ export function IssuesView({
         row={roving.rowProps(rowKey(row))}
         expanded={expanded.includes(row.id)}
         adding={adding.includes(row.id)}
-        onToggle={() => toggleIssue(task.id, row.id)}
+        onToggle={() => toggleIssue(task, row.id)}
         actions={{
           reference: () => void referenceIssue(task, row),
           addToPrompt: () => void addIssueToPrompt(task, row),

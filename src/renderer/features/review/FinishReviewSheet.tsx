@@ -15,6 +15,7 @@ import {
   Textarea,
   ErrorText,
 } from '@renderer/ui/primitives';
+import { PersonLink } from '@renderer/ui/components';
 import {
   CopyButton,
   DetailItem,
@@ -183,13 +184,7 @@ function Sheet({
               </span>
             </DetailItem>
             <DetailItem label="Author">
-              {review.authorUrl ? (
-                <TextLink href={review.authorUrl} title={`${review.author}'s profile`}>
-                  {review.author}
-                </TextLink>
-              ) : (
-                review.author
-              )}
+              <PersonLink name={review.author} url={review.authorUrl} />
             </DetailItem>
             <DetailItem label="Branches">
               <Branch remote={remote} name={review.baseRef} /> ←{' '}

@@ -53,10 +53,14 @@ const three: IssueSummary = {
   id: 3,
   title: 'Crash on start',
   url: 'https://github.com/acme/app/issues/3',
-  open: true,
   state: 'Open',
+  phase: 'active',
+  stateColor: null,
   labels: [],
+  author: null,
   assignees: [],
+  createdAt: '2026-12-01T10:00:00Z',
+  pullRequests: [],
 };
 const detail: IssueDetail = {
   ...three,
@@ -84,6 +88,7 @@ beforeEach(() => {
   });
   issueList.clear();
   issueDetail.clear();
+  useIssueRows.setState({ expanded: {}, adding: {} });
   vi.clearAllMocks();
   stops = [runInit(issuesModule.init)];
 });
@@ -188,13 +193,31 @@ describe('kept in step with the forge connection', () => {
 
 describe('expanded rows', () => {
   it('are kept per task, each toggled on its own', () => {
-    toggleIssue('t1', 3);
-    toggleIssue('t1', 5);
-    toggleIssue('t2', 3);
-    toggleIssue('t1', 3);
+    const other = { id: 't2', projectId: 'p1' };
+    toggleIssue(task, 3);
+    toggleIssue(task, 5);
+    toggleIssue(other, 3);
+    toggleIssue(task, 3);
     expect(expandedIssues(useIssueRows.getState(), 't1')).toEqual([5]);
     expect(expandedIssues(useIssueRows.getState(), 't2')).toEqual([3]);
     expect(expandedIssues(useIssueRows.getState(), 't3')).toEqual([]);
+  });
+});
+
+describe("a row's text", () => {
+  it('is read again as the row opens again, not as it folds, its card holding the text throughout', async () => {
+    api['issue:get'] = vi.fn(() => ok(detail));
+    toggleIssue(task, 3);
+    stops.push(issueDetail.subscribe({ projectId: 'p1', id: 3 }, () => {}));
+    await settle();
+    expect(api['issue:get']).toHaveBeenCalledTimes(1);
+    toggleIssue(task, 3);
+    await settle();
+    expect(api['issue:get']).toHaveBeenCalledTimes(1);
+    toggleIssue(task, 3);
+    expect(issueDetail.get({ projectId: 'p1', id: 3 }).data).toEqual(detail);
+    await settle();
+    expect(api['issue:get']).toHaveBeenCalledTimes(2);
   });
 });
 

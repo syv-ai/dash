@@ -13,7 +13,7 @@ import { ciOfRead, type PrCheck, type PrIssue, type PrReview } from '@shared/pr'
 import type { PrReviewer } from '@shared/prVerdict';
 import { githubProfileUrl } from '@shared/urls';
 import { DetailSection, LineStats } from '@renderer/ui/blocks';
-import { ListRow, Markdown } from '@renderer/ui/components';
+import { ListRow, Markdown, PersonLink } from '@renderer/ui/components';
 import { focusRing, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import {
@@ -31,17 +31,6 @@ import { cn, plural } from '@renderer/lib';
 import type { PrCardReview } from './prList';
 import { Branch } from './ReviewHeader';
 import { openLink } from '@renderer/platform';
-
-/** A person, linked to their page on the forge when it has one. */
-function Person({ name, url }: { name: string; url: string | null }) {
-  return url ? (
-    <TextLink href={url} title={`${name}'s profile`}>
-      {name}
-    </TextLink>
-  ) : (
-    <span>{name}</span>
-  );
-}
 
 /** Each reviewer state's mark: neutral, as where a review stands is neither
  *  the PR's state (GitHub's colours) nor an agent's; its word is the mark's label. */
@@ -86,7 +75,7 @@ function Reviewer({ reviewer: r }: { reviewer: PrReviewer }) {
           <Users size={14} strokeWidth={1.8} className="shrink-0 text-icon" aria-label="Group" />
         </Tooltip>
       )}
-      <Person name={r.name} url={r.url} />
+      <PersonLink name={r.name} url={r.url} />
       {r.required && (
         <Tooltip content="Their review is required to merge">
           <span className="text-ink-3">(required)</span>
@@ -228,7 +217,7 @@ function PrAbout({
             {assignees.map((a, i) => (
               <Fragment key={a}>
                 {i > 0 && ', '}
-                <Person name={a} url={githubProfileUrl(remote, a)} />
+                <PersonLink name={a} url={githubProfileUrl(remote, a)} />
               </Fragment>
             ))}
           </li>
