@@ -632,9 +632,15 @@ export async function railChecks(ctx) {
         await doubleClickHandle(id);
         return { opened, dragged, reset: width(id) };
       };
-      const drawer = { launchedShut: shut, rested: await atRest(), opened: height('task-terminal') };
+      // Of the split's height, which grows when the limits above it lose their
+      // placeholders, at a moment of its own.
+      const split = () => {
+        const [drawer, of] = [height('task-terminal'), Math.round(panel('task-terminal').parentElement.getBoundingClientRect().height)];
+        return { drawer, of, pct: (100 * drawer) / of };
+      };
+      const drawer = { launchedShut: shut, rested: await atRest(), opened: split() };
       await doubleClickHandle('task-terminal');
-      drawer.reset = height('task-terminal');
+      drawer.reset = split();
       const sidebar = await reset('sidebar', 60);
       const changes = await reset('changes', -60);
       await drag('sidebar', ${before.sidebar} - width('sidebar'));
@@ -658,8 +664,8 @@ export async function railChecks(ctx) {
     check(
       seen.drawer.launchedShut &&
         seen.drawer.rested &&
-        seen.drawer.reset > 100 &&
-        Math.abs(seen.drawer.opened - seen.drawer.reset) <= 2,
+        seen.drawer.reset.drawer > 100 &&
+        Math.abs(seen.drawer.opened.pct - seen.drawer.reset.pct) <= 0.5,
       `rails (launch): launched shut, the terminal drawer opens at its default height, and a double-click on its handle leaves it there (${said})`,
     );
 
