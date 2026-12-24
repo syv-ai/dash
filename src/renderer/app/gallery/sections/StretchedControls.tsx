@@ -64,7 +64,8 @@ export function StretchedControls() {
             error={null}
             remote={null}
             row={list.rowProps('pr')}
-            description={described ? 'What the PR does.' : undefined}
+            description="What the PR does."
+            described={described}
             onReview={review}
           />
         </div>

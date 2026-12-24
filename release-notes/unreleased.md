@@ -16,3 +16,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Tabs:** a tab picked from a menu, or while a menu or dialog is open, keeps its selected mark. Nothing to do.
 - **Tasks:** On a custom Azure DevOps process, New task lists the same open work items as the Issues tab. Nothing to do.
 - **dashctl:** `dashctl show` keeps its file in front when a commit was picked with the editor closed. Nothing to do.
+- **Pull requests:** A PR card folds its description out and back in, as the other cards do. Nothing to do.

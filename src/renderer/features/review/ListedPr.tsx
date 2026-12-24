@@ -3,7 +3,16 @@ import type { PrDetails, RelevantPr } from '@shared/pr';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { useNow } from '@renderer/platform';
 import { usePrDetails } from './prHooks';
-import { Badge, Button, Card, Skeleton, TextLink, Tooltip } from '@renderer/ui/primitives';
+import {
+  Badge,
+  Button,
+  Card,
+  Collapsible,
+  CollapsibleContent,
+  Skeleton,
+  TextLink,
+  Tooltip,
+} from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { providerName } from '@shared/types';
 import { prHead, yourStanding } from './prList';
@@ -28,7 +37,7 @@ export function ListedPr({
   /** The project's remote: where branch and people links point. */
   remote: string | null;
   row: RovingRow;
-  /** Its description shown in the card (Space on it). */
+  /** Its description unfolded in the card (Space on it). */
   described: boolean;
   onReview: () => void;
   /** Where a search matched it. */
@@ -42,7 +51,8 @@ export function ListedPr({
       error={error}
       remote={remote}
       row={row}
-      description={described ? (details?.body ?? null) : undefined}
+      description={details?.body ?? null}
+      described={described}
       onReview={onReview}
       match={match}
     />
@@ -78,7 +88,8 @@ export function PrCard({
   remote,
   actions,
   row,
-  description,
+  description = null,
+  described = false,
   onReview,
   match,
 }: {
@@ -91,77 +102,85 @@ export function PrCard({
   actions?: ReactNode;
   /** A row of a roving list (the PRs view): its title is the row. */
   row?: RovingRow;
-  /** Its description, shown under the card's lines; null while it loads;
-   *  undefined: not shown. */
+  /** Its description, which folds out under the card's lines; null while it loads. */
   description?: string | null;
+  /** The description is unfolded. */
+  described?: boolean;
   onReview: () => void;
   /** Where a search matched it: its title marked, and a line saying where else. */
   match?: PrSearchMatch;
 }) {
   const head = prHead(pr, details, remote);
   return (
-    <Card padding="none" interactive className="shrink-0">
-      <div className="grid gap-2.5 px-4 py-3.5">
-        <div className="grid gap-1">
-          <div className="flex items-start gap-2">
-            <Tooltip content={`${head.state} pull request`}>
-              <span className="flex h-5 shrink-0 items-center">
-                <PrStateIcon state={head.state} />
+    <Collapsible asChild open={described}>
+      <Card padding="none" interactive className="shrink-0">
+        <div className="grid gap-2.5 px-4 pt-3.5 pb-2.5">
+          <div className="grid gap-1">
+            <div className="flex items-start gap-2">
+              <Tooltip content={`${head.state} pull request`}>
+                <span className="flex h-5 shrink-0 items-center">
+                  <PrStateIcon state={head.state} />
+                </span>
+              </Tooltip>
+              <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
+                <Button
+                  variant="bare"
+                  stretched
+                  className="text-left"
+                  aria-expanded={row ? described : undefined}
+                  onClick={onReview}
+                  {...row}
+                >
+                  <span className="sr-only">Review </span>
+                  {match ? <Highlight text={head.title} ranges={match.title} /> : head.title}
+                </Button>
+              </h3>
+              {actions && <div className="shrink-0">{actions}</div>}
+            </div>
+            <div className="flex items-center gap-2 pl-5.5">
+              <span className="type-label tabular-nums">
+                <TextLink href={head.url} title={`Open on ${providerName(head.provider)}`}>
+                  #{head.number}
+                </TextLink>
               </span>
-            </Tooltip>
-            <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
-              <Button
-                variant="bare"
-                stretched
-                className="text-left"
-                aria-expanded={row ? description !== undefined : undefined}
-                onClick={onReview}
-                {...row}
-              >
-                <span className="sr-only">Review </span>
-                {match ? <Highlight text={head.title} ranges={match.title} /> : head.title}
-              </Button>
-            </h3>
-            {actions && <div className="shrink-0">{actions}</div>}
+              {pr.verdict && <Badge size="sm">{VERDICT_LABELS[pr.verdict]}</Badge>}
+            </div>
           </div>
-          <div className="flex items-center gap-2 pl-5.5">
-            <span className="type-label tabular-nums">
-              <TextLink href={head.url} title={`Open on ${providerName(head.provider)}`}>
-                #{head.number}
-              </TextLink>
-            </span>
-            {pr.verdict && <Badge size="sm">{VERDICT_LABELS[pr.verdict]}</Badge>}
-          </div>
-        </div>
-        <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
-        {match?.where && (
-          <p className="type-caption truncate">
-            {match.where.label}:{' '}
-            <Highlight text={match.where.snippet.text} ranges={match.where.snippet.ranges} />
-          </p>
-        )}
-        {/* A div: the skeleton is one, which a <p> can't hold. */}
-        <div className="type-body">
-          {details ? (
-            <Standing details={details} />
-          ) : error ? (
-            <span className="type-caption">Couldn't read your part in it: {error}</span>
-          ) : (
-            <Skeleton className="inline-block h-4 w-44 align-middle" />
+          <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
+          {match?.where && (
+            <p className="type-caption truncate">
+              {match.where.label}:{' '}
+              <Highlight text={match.where.snippet.text} ranges={match.where.snippet.ranges} />
+            </p>
           )}
-        </div>
-        {description !== undefined && (
-          <div className="type-body animate-fade-in border-t border-line pt-2.5">
-            {description === null ? (
-              <span className="type-caption">Loading…</span>
-            ) : description.trim() ? (
-              <Markdown text={description} />
+          {/* A div: the skeleton is one, which a <p> can't hold. */}
+          <div className="type-body">
+            {details ? (
+              <Standing details={details} />
+            ) : error ? (
+              <span className="type-caption">Couldn't read your part in it: {error}</span>
             ) : (
-              <span className="type-caption">No description.</span>
+              <Skeleton className="inline-block h-4 w-44 align-middle" />
             )}
           </div>
-        )}
-      </div>
-    </Card>
+        </div>
+        <div className="pb-1">
+          {/* Only a row of the PRs view unfolds; each fold lays out as it mounts. */}
+          {row && (
+            <CollapsibleContent lazy>
+              <div className="type-body mx-4 border-t border-line py-2.5">
+                {description === null ? (
+                  <span className="type-caption">Loading…</span>
+                ) : description.trim() ? (
+                  <Markdown text={description} />
+                ) : (
+                  <span className="type-caption">No description.</span>
+                )}
+              </div>
+            </CollapsibleContent>
+          )}
+        </div>
+      </Card>
+    </Collapsible>
   );
 }
