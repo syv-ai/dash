@@ -41,12 +41,12 @@ const findFolds = ({ until }) =>
 
 /**
  * Click each fold and sample it: its `aria-expanded`, its grid's transition and
- * rows, its chevron's turn, 120ms in and once settled. Each is clicked back.
+ * height, its chevron's turn, 120ms in and once settled. Each is clicked back.
  */
 const sampleFolds = ({ inPage }) =>
   inPage(async () => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const px = (rows) => parseFloat(rows) || 0;
+    const height = (el) => el.getBoundingClientRect().height;
     const turn = (svg) => (svg ? parseFloat(getComputedStyle(svg).rotate) || 0 : null);
     const samples = [];
     for (const t of window.__folds) {
@@ -54,19 +54,19 @@ const sampleFolds = ({ inPage }) =>
       const chevron = t.querySelector('svg');
       const before = {
         expanded: t.getAttribute('aria-expanded'),
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
+        height: grid && height(grid),
         turn: turn(chevron),
       };
       t.click();
       await wait(120);
       const mid = {
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
+        height: grid && height(grid),
         turn: turn(chevron),
       };
       await wait(450);
       const after = {
         expanded: t.getAttribute('aria-expanded'),
-        rows: grid && px(getComputedStyle(grid).gridTemplateRows),
+        height: grid && height(grid),
         turn: turn(chevron),
       };
       t.click();
@@ -83,6 +83,38 @@ const sampleFolds = ({ inPage }) =>
     }
     return samples;
   });
+
+/** Moments in a fold's way, in ms, to hold it at: clear of both ends, where its box is a few pixels or whole. */
+const HELD_AT = [40, 90, 140];
+
+/** Open and shut each fold, held at each of `HELD_AT`: whether its content
+ *  shows just inside its box's lower edge, and just past it. */
+const heldFolds = ({ inPage }) =>
+  inPage(async (moments) => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const held = [];
+    for (const t of window.__folds) {
+      const grid = window.__foldOf(t);
+      if (!grid) continue;
+      t.scrollIntoView({ block: 'center' });
+      for (let turn = 0; turn < 2; turn++) {
+        t.click();
+        await wait(16);
+        const [motion] = grid.getAnimations();
+        motion?.pause();
+        for (const at of motion ? moments : []) {
+          motion.currentTime = at;
+          const { left, width, height, bottom } = grid.getBoundingClientRect();
+          const contentAt = (y) =>
+            grid.firstElementChild.contains(document.elementFromPoint(left + width / 2, y));
+          held.push({ at, height, fills: contentAt(bottom - 2), spills: contentAt(bottom + 2) });
+        }
+        motion?.play();
+        await wait(450);
+      }
+    }
+    return held;
+  }, HELD_AT);
 
 const between = (x, a, b) => x > Math.min(a, b) && x < Math.max(a, b);
 
@@ -109,10 +141,16 @@ export async function galleryFoldChecks(ctx) {
         (s) =>
           s.duration === calm &&
           s.chevronDuration === calm &&
-          between(s.mid.rows, s.before.rows, s.after.rows) &&
+          between(s.mid.height, s.before.height, s.after.height) &&
           between(s.mid.turn, s.before.turn, s.after.turn),
       ),
-    `the fold animates on the calm token (${calm}): rows and chevron mid-way at 120ms (${moving.map((s) => `${s.name}: ${s.duration}, rows ${Math.round(s.before.rows)}→${Math.round(s.mid.rows)}→${Math.round(s.after.rows)}, turn ${s.before.turn}→${Math.round(s.mid.turn)}→${s.after.turn}`).join('; ')})`,
+    `the fold animates on the calm token (${calm}): height and chevron mid-way at 120ms (${moving.map((s) => `${s.name}: ${s.duration}, height ${Math.round(s.before.height)}→${Math.round(s.mid.height)}→${Math.round(s.after.height)}, turn ${s.before.turn}→${Math.round(s.mid.turn)}→${s.after.turn}`).join('; ')})`,
+  );
+  const held = await heldFolds(ctx);
+  const off = held.filter((h) => !h.fills || h.spills);
+  check(
+    held.length === moving.length * 2 * HELD_AT.length && off.length === 0,
+    `a fold's content ends where its box does, all the way open and shut (${held.length} moments; off: ${off.map((h) => `${h.at}ms, ${Math.round(h.height)}px ${h.fills ? 'overrun' : 'part empty'}`).join('; ') || 'none'})`,
   );
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
@@ -125,7 +163,7 @@ export async function galleryFoldChecks(ctx) {
           (s) =>
             s.duration === '0s' &&
             s.chevronDuration === '0s' &&
-            s.mid.rows === s.after.rows &&
+            s.mid.height === s.after.height &&
             s.mid.turn === s.after.turn,
         ),
       `the fold does not animate under reduced motion (${reduced.map((s) => `${s.name}: ${s.duration}`).join('; ')})`,

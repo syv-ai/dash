@@ -903,20 +903,28 @@
 
 /* Height-animated disclosure — expands from 0 to auto without measuring.
    `ui/primitives/collapsible`'s `CollapsibleContent` renders it: the grid
-   around Radix's content, open while that content's `data-state` is; the
-   content is clipped while collapsing. Every drawer folds with it, so all
-   fold alike, its chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
+   around Radix's content, open while that content's `data-state` is. The
+   content keeps its own height and the box clips it. Every drawer folds with
+   it, so all fold alike, its chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`).
+   The height moves, not a row from 0fr to 1fr: a grid as tall as a part of its
+   content gives the row that part of itself, so the content would trail its
+   box. `calc-size()` is an auto that animates; `interpolate-size` is inherited,
+   so whatever is inside would animate too. In a flex column the automatic
+   minimum would hold a moving box at its content's full height, and without it
+   a column short of room would squeeze an open one: hence neither. */
 .collapse-grid {
   display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-calm) var(--ease-settle);
+  flex-shrink: 0;
+  height: 0;
+  min-height: 0;
+  overflow: clip;
+  transition: height var(--motion-calm) var(--ease-settle);
 }
 .collapse-grid:has(> [data-state='open']) {
-  grid-template-rows: 1fr;
+  height: calc-size(auto, size);
 }
 .collapse-grid > * {
   overflow: hidden;
-  min-height: 0;
 }
 /* Shut, the content stays mounted but out of the Tab order and the
    accessibility tree: hidden once the fold has closed, shown at once as it
