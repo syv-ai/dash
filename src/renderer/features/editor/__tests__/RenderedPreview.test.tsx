@@ -68,6 +68,19 @@ describe('the standing choice', () => {
     expect(rendered()).toBe(false);
   });
 
+  it('holds for a link’s file over a commit, unless the link has a line', async () => {
+    await open('a.md');
+    await toggle();
+    await after(() => editorWorkspace.selectView('t1', COMMIT));
+    const link = { preview: true, onDisk: true };
+    await after(() => openTabAt(page.task, 'b.md', undefined, link));
+    expect(source()).toHaveProperty('value', '# On disk');
+    expect(rendered()).toBe(true);
+    await after(() => openTabAt(page.task, 'c.md', LINE, link));
+    expect(source()).toHaveProperty('value', '# On disk');
+    expect(rendered()).toBe(false);
+  });
+
   it('is not HTML’s, whose toggle is its own tab’s', async () => {
     await open('a.html');
     await toggle();

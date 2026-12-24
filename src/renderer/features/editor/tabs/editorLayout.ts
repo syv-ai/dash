@@ -19,6 +19,8 @@ export interface TabState {
   as?: OpenOptions['as'];
   /** The person's own pick, rendered or its source, in the view it was made in. */
   picked?: boolean;
+  /** Its file is shown as it is on disk, whatever the view (`OpenOptions.onDisk`). */
+  onDisk?: boolean;
 }
 
 export interface EditorGroup {
@@ -70,9 +72,13 @@ export function renderTab(
   return { ...layout, groups: withGroup(layout, group, withState(g, path, state)) };
 }
 
-/** What a tab's state is once another view is picked: a pick was made on what the last one showed. */
+/** What a tab's state is once another view is picked: a pick was made on what the last one showed,
+ *  and what was shown over it from the disk is shown in the new one. */
 export function followedState(state: TabState): TabState {
-  return state.picked === undefined ? state : { ...state, picked: undefined };
+  const { picked, onDisk } = state;
+  return picked === undefined && !onDisk
+    ? state
+    : { ...state, picked: undefined, onDisk: undefined };
 }
 
 /** Every tab's state as another view is picked (`followedState`). */
@@ -97,7 +103,7 @@ export function openTab(
   layout: EditorLayout,
   path: string,
   opts: OpenOptions = {},
-  state: TabState = { as: opts.as },
+  state: TabState = { as: opts.as, onDisk: opts.onDisk },
 ): EditorLayout {
   if (opts.background) {
     const group = layout.groups[layout.focused]!;
@@ -201,17 +207,18 @@ export function closeTabs(layout: EditorLayout, group: GroupIndex, paths: string
 }
 
 /** Close every tab `keep` turns down (told whether it is its group's
- *  preview), as `closeTab` would one by one. */
+ *  preview, and its state), as `closeTab` would one by one. */
 export function retainTabs(
   layout: EditorLayout,
-  keep: (path: string, preview: boolean) => boolean,
+  keep: (path: string, preview: boolean, state: TabState | undefined) => boolean,
 ): EditorLayout {
   let next = layout;
   // From the last group, so closing one that empties doesn't shift the rest.
   for (let gi = layout.groups.length - 1; gi >= 0; gi--) {
     const g = layout.groups[gi]!;
     for (const path of g.tabs) {
-      if (!keep(path, g.preview === path)) next = closeTab(next, gi as GroupIndex, path);
+      if (!keep(path, g.preview === path, g.states?.[path]))
+        next = closeTab(next, gi as GroupIndex, path);
     }
   }
   return next;
@@ -233,8 +240,7 @@ export function reopenTab(
 export function splitTab(layout: EditorLayout): EditorLayout {
   const path = activePath(layout);
   if (!path) return layout;
-  const state = layout.groups[layout.focused]!.states?.[path];
-  return openTab(layout, path, { toSide: true }, state);
+  return openTab(layout, path, { toSide: true }, activeState(layout));
 }
 
 export function focusGroup(layout: EditorLayout, group: GroupIndex): EditorLayout {
@@ -245,6 +251,12 @@ export function focusGroup(layout: EditorLayout, group: GroupIndex): EditorLayou
 /** The focused group's active file. */
 export function activePath(layout: EditorLayout): string | null {
   return layout.groups[layout.focused]?.active ?? null;
+}
+
+/** The state of the focused group's active file. */
+export function activeState(layout: EditorLayout): TabState | undefined {
+  const g = layout.groups[layout.focused];
+  return g?.active ? g.states?.[g.active] : undefined;
 }
 
 /** Every open file, once. */

@@ -85,7 +85,8 @@ interface EditorTabsState {
   followView(key: string): void;
   /** The person's own pick for the tab: rendered, or its source. */
   setRendered(key: string, group: GroupIndex, path: string, rendered: boolean): void;
-  retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
+  /** Close the tabs `keep` turns down (`retainTabs`). */
+  retain(key: string, keep: Parameters<typeof retainTabs>[1]): void;
   focusGroup(key: string, group: GroupIndex): void;
   /** Open `path` in the focused group (as its preview unless `opts` say how), and reveal `range` there. */
   openAt(key: string, path: string, range: TextRange, opts?: OpenOptions): void;
@@ -137,6 +138,10 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     }));
     writeStored(key, next);
   };
+  const openIn = (key: string, path: string, opts?: OpenOptions) => {
+    update(key, (l) => openTab(l, path, opts));
+    track('file_opened');
+  };
   // The tabs of `paths` open in `group`, on the closed stack.
   const remember = (key: string, group: GroupIndex, paths: string[]) => {
     const from = get().layouts[key]?.groups[group];
@@ -157,10 +162,7 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
       const layout = persist ? storage.get(editorTabsKey(key)) : EMPTY_LAYOUT;
       set((s) => ({ layouts: { ...s.layouts, [key]: layout } }));
     },
-    open: (key, path, opts) => {
-      update(key, (l) => openTab(l, path, opts));
-      track('file_opened');
-    },
+    open: openIn,
     shown: {},
     show: (key, path, { lines, rendered }) => {
       get().load(key, true);
@@ -215,8 +217,7 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     focusGroup: (key, group) => update(key, (l) => focusGroup(l, group)),
     openAt: (key, path, range, opts = { preview: true }) => {
       // A preview would hide the range.
-      update(key, (l) => openTab(l, path, { ...opts, as: 'source' }));
-      track('file_opened');
+      openIn(key, path, { ...opts, as: 'source' });
       const group = (get().layouts[key] ?? EMPTY_LAYOUT).focused;
       set({ reveal: { key, group, path, range, nonce: ++nonce } });
     },
