@@ -5,6 +5,7 @@ import {
   Button,
   Popover,
   PopoverContent,
+  PopoverScroll,
   PopoverTrigger,
   Tooltip,
   Badge,
@@ -313,12 +314,16 @@ function PrListPopover({
       {trigger}
       <PopoverContent
         align="end"
+        // A list as tall as the room beside the badge stops short of the window's edge.
+        collisionPadding={8}
         aria-label="Pull requests"
         className="min-w-65 max-w-95"
         // The badge sits in rows that select on a click (a task card).
         onClick={(e) => e.stopPropagation()}
       >
-        <PrCards shown={shown} taskId={taskId} onDone={() => setOpen(false)} />
+        <PopoverScroll>
+          <PrCards shown={shown} taskId={taskId} onDone={() => setOpen(false)} />
+        </PopoverScroll>
       </PopoverContent>
     </Popover>
   );

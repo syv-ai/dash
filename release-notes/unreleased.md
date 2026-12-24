@@ -17,3 +17,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Updates:** The update notice and Settings → Updates say which releases a jump includes.
 - **What's new:** After a jump it says which versions it covers, `0.33.0 → 0.36.0 · 3 releases`.
 - **Remote control:** It stays on when a task's session restarts, and Dash tells you when it goes off by itself.
+- **PRs:** The list of PRs behind a PR badge stays within the window and scrolls, however many there are.

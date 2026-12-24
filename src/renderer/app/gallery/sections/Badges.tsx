@@ -47,6 +47,12 @@ const PR_MERGED: PullRequestInfo = {
 
 const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
+/** More PRs than a window shows at once: the badge's list scrolls. */
+const MANY_PRS = Array.from(
+  { length: 40 },
+  (_, i): PullRequestInfo => ({ ...PR_PASSING, number: 540 - i, current: i === 0 }),
+);
+
 /** A PR linked to the task, not from its branch. */
 const PR_LINKED: PullRequestInfo = {
   number: 451,
@@ -105,6 +111,7 @@ export function Badges() {
         <PrBadge prs={[PR_PASSING]} allPrs={PRS} />
         <PrBadge prs={[PR_FAILING]} allPrs={PRS} size="sm" taskId="gallery" />
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
+        <PrBadge prs={MANY_PRS.slice(0, 1)} allPrs={MANY_PRS} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
         <PrBadge prs={[PR_UNREAD]} />
         <PrBadge prs={[PR_UNREAD]} variant="icon" />

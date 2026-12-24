@@ -612,6 +612,12 @@
   --dialog-max-h: 86vh;
 }
 
+/* A popover's list, the same way: short enough to keep the app in view behind it
+   (ui/primitives/popover's `PopoverScroll`). */
+:root {
+  --popover-max-h: min(60vh, 520px);
+}
+
 @layer base {
   * {
     @apply border-line;
