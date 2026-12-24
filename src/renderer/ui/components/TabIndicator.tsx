@@ -3,8 +3,11 @@ import { cn, EASE, reducedMotion } from '@renderer/lib';
 import { observeSize } from '@renderer/ui/hooks';
 import { TAB_SLIDE_MS } from './tabMotion';
 
-/** The selected tab among a strip's: a shown one, not a measuring copy. */
-const SELECTED = '[role="tab"][aria-selected="true"]:not([aria-hidden] *)';
+/**
+ * The strip's selected tab: a measuring copy has no role. Never told by
+ * `aria-hidden`, which an open menu or dialog puts on the whole page.
+ */
+const SELECTED = '[role="tab"][aria-selected="true"]';
 
 export interface Box {
   x: number;

@@ -613,8 +613,8 @@ export async function editorTabChecks({ inPage, check, send }) {
 /**
  * The terminal drawer's strip, held narrow with shells added until some
  * overflow: the tablist holds only tabs; picking from the overflow selects
- * that tab (shown in the strip, under the indicator); the arrows walk the
- * tabs; Delete closes the shells again.
+ * that tab (shown in the strip, under the indicator), and so does selecting
+ * one under an open menu; the arrows walk the tabs; Delete closes the shells again.
  */
 export async function terminalTabChecks({ inPage, check, send }) {
   const run = (body) => inPageWith(inPage, body);
@@ -665,6 +665,30 @@ export async function terminalTabChecks({ inPage, check, send }) {
     check(
       picked.name && picked.selected === picked.name && picked.ok,
       `terminal tabs: picking from the overflow selects that tab, in the strip under the indicator (${JSON.stringify(picked)})`,
+    );
+    // An open menu marks the page aria-hidden, which the indicator must not
+    // mind. Selected without a pointerdown, which closes the menu.
+    const underMenu = await run(`
+      const label = ${JSON.stringify(label)};
+      const strip = group(label).parentElement;
+      const menu = () => document.querySelector('[role=menu]');
+      const at = (t) => covers(strip.firstElementChild, t);
+      press(strip.querySelector('[aria-label="New terminal or wizard"]'));
+      await until(menu);
+      const hidden = !!strip.parentElement.closest('[aria-hidden=true]');
+      const id = tabs(label).find((t) => t.getAttribute('aria-selected') !== 'true')?.dataset.tabId;
+      const next = () => tabs(label).find((t) => t.dataset.tabId === id);
+      next()?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+      next()?.click();
+      await until(() => next()?.getAttribute('aria-selected') === 'true' && at(next()).ok);
+      const out = { hidden, open: !!menu(), selected: next()?.getAttribute('aria-selected') ?? null, ...at(next()) };
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await until(() => !menu());
+      return out;
+    `);
+    check(
+      underMenu.hidden && underMenu.open && underMenu.selected === 'true' && underMenu.ok,
+      `terminal tabs: a tab selected while a menu is open is under the indicator (${JSON.stringify(underMenu)})`,
     );
     // The track (`overflow-hidden`, not positioned) squeezed under one tab's
     // least width, so even the one it keeps overflows, then scrolled with no
