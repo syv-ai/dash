@@ -19,18 +19,21 @@ import { WAIT_NOTIFICATIONS } from './hookPayload';
  * How a hook's curl gets the session's inbox socket and token as headers
  * (HookServer.inboxFromHeaders): `options` among its arguments, `heredoc` after
  * its redirections, the command going on after it on a new line. Never as values
- * in curl's argv, which any process can read with `ps`. Either way curl drops a
- * header whose variable is unset or empty.
+ * in curl's argv, which any process can read with `ps`. Either way a header
+ * whose variable is unset or empty isn't sent.
  */
 function inboxHeaders(): { options: string; heredoc: string } {
   // A Windows curl opens no `/dev/fd/3`: Git Bash rewrites it to a path in its
   // own folder. So curl reads the variables itself, which takes 8.3 or later.
+  // The shell leaves out one that is unset or empty, as curl fails on importing
+  // it, and up to 8.6 takes a default (`%NAME=`) over the variable's value.
   if (process.platform === 'win32') {
+    const header = (name: string, variable: string) =>
+      ` \${${variable}:+--variable %${variable} --expand-header "${name}: {{${variable}}}"}`;
     return {
       options:
-        " --variable '%CLAUDE_CODE_MESSAGING_SOCKET=' --variable '%CLAUDE_CODE_MESSAGING_TOKEN='" +
-        " --expand-header 'X-Dash-Messaging-Socket: {{CLAUDE_CODE_MESSAGING_SOCKET}}'" +
-        " --expand-header 'X-Dash-Messaging-Token: {{CLAUDE_CODE_MESSAGING_TOKEN}}'",
+        header('X-Dash-Messaging-Socket', 'CLAUDE_CODE_MESSAGING_SOCKET') +
+        header('X-Dash-Messaging-Token', 'CLAUDE_CODE_MESSAGING_TOKEN'),
       heredoc: '',
     };
   }
