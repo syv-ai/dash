@@ -46,7 +46,11 @@ export class MemoryDates {
     dir: string,
   ): AddedDates {
     const files = memoryFilesIn(dir);
-    if (!files) return held ?? new Map();
+    if (!files) {
+      // Not made yet, so its first memory will be a new one.
+      if (!held && isNotMadeYet(dir)) repo.save(projectId, dir, new Map());
+      return held ?? new Map();
+    }
     if (!held) {
       const unknown = new Map(files.map((file) => [file, null]));
       repo.save(projectId, dir, unknown);
@@ -101,17 +105,24 @@ export class MemoryDates {
 
 export const memoryDates = new MemoryDates(memoryDatesRepo);
 
-/** The memories' file names in `dir`; null when they can't be told. A folder that isn't there
- *  is empty only while Claude's `projects` folder is: else the whole drive may be away. */
+/** The memories' file names in `dir`; null when they can't be told. A folder that isn't
+ *  there says nothing of its memories: it may be a link, or on a drive, that is away. */
 function memoryFilesIn(dir: string): string[] | null {
   try {
     return fs.readdirSync(dir).filter(isMemoryFileName);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT')
-      return fs.existsSync(path.dirname(path.dirname(dir))) ? [] : null;
-    console.warn('[MemoryDates] cannot read memory folder', dir, err);
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT')
+      console.warn('[MemoryDates] cannot read memory folder', dir, err);
     return null;
   }
+}
+
+/** Whether Claude Code has yet to make the folder, rather than its being away: Claude's
+ *  `projects` folder is there, and nothing, not even a dangling link, is at `dir`. */
+function isNotMadeYet(dir: string): boolean {
+  return (
+    fs.existsSync(path.dirname(path.dirname(dir))) && !fs.lstatSync(dir, { throwIfNoEntry: false })
+  );
 }
 
 /** Null when the file went since it was listed. */

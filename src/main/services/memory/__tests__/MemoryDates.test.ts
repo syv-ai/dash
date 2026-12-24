@@ -123,6 +123,18 @@ describe('when a memory was added', () => {
     expect(look()).toEqual({ 'old.md': null, 'new.md': LATER });
   });
 
+  it('is kept while the memory folder alone is away', () => {
+    write('old.md', LONG_AGO);
+    look();
+    write('new.md', LATER);
+    look();
+    fs.renameSync(dir, `${dir}-aside`);
+    expect(look()).toEqual({ 'old.md': null, 'new.md': LATER });
+    vi.runAllTimers();
+    fs.renameSync(`${dir}-aside`, dir);
+    expect(look()).toEqual({ 'old.md': null, 'new.md': LATER });
+  });
+
   it("is not guessed for a folder that was away with Claude's at the first look", () => {
     write('old.md', LONG_AGO);
     unmount();
