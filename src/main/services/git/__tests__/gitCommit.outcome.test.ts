@@ -148,7 +148,8 @@ describe.skipIf(process.platform === 'win32')('a cancel', () => {
     } finally {
       process.kill(pid());
     }
-  });
+    // A ^C that lands while node is ending is lost on the shell, which the SIGTERM then ends.
+  }, 15_000);
 
   it('stops waiting for what a hook left running, once the commit is made', async () => {
     // Git is the hook's parent; it can be signalled until Dash has read its exit.
