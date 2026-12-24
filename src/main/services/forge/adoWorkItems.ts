@@ -64,25 +64,29 @@ export async function listAdoWorkItems(
   };
 }
 
-/** What the project's work items can be filtered by: its tags and its types.
- *  Azure DevOps has no list of the people in a project's work items. */
+/** What the project's work items can be filtered by: its tags and its types,
+ *  either offered where only the other can't be read. Azure DevOps has no list
+ *  of the people in a project's work items. */
 export async function readAdoIssueFilterOptions(config: AdoAccess): Promise<IssueFilterOptions> {
-  const [tags, states] = await Promise.all([
+  const [tags, states] = await Promise.allSettled([
     adoRequest(config, `${adoProjectSegment(config)}/_apis/wit/tags`) as Promise<{
       value: { name: string }[];
     }>,
     projectStates(config),
   ]);
+  const types = states.status === 'fulfilled' ? states.value?.byType : undefined;
+  if (tags.status === 'rejected' && !types) throw tags.reason;
   const byName = (a: string, b: string) => a.localeCompare(b);
   return {
-    labels: tags.value
+    labels: (tags.status === 'fulfilled' ? tags.value.value : [])
       .map(({ name }) => name)
       // WIQL reads one that starts with @ as a macro, so no query can ask for it.
       .filter((name) => !name.startsWith('@'))
       .sort(byName)
       .map((name) => ({ name, color: null })),
+    ...(tags.status === 'rejected' && { labelsFailed: (tags.reason as Error).message }),
     people: [],
-    kinds: [...(states?.byType.keys() ?? [])].sort(byName),
+    kinds: [...(types?.keys() ?? [])].sort(byName),
   };
 }
 

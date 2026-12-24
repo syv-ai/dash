@@ -273,6 +273,20 @@ describe('listAdoWorkItems', () => {
     expect(await listsOpen('Task', 'Closed')).toBe(false);
   });
 
+  it('leaves room in those characters for the labels and people asked for too', async () => {
+    const value = Array.from({ length: 90 }, (_, i) => ({
+      name: `Type ${i} ${'x'.repeat(100)}`,
+      states: [{ name: `Ended ${i}`, category: 'Completed' }],
+    }));
+    await listing(workItem(3, 'One'), { value });
+    expect(queries[0]).toContain('Type 89');
+    const labels = Array.from({ length: 12 }, (_, i) => `${i}${'y'.repeat(398)}`);
+    const filter: IssueFilter = { ...DEFAULT_ISSUE_FILTER, labels, assignee: 'me', author: 'me' };
+    await listAdoWorkItems(config, { ...OPEN, filter });
+    expect(queries[1]).toContain(labels[11]);
+    expect(queries[1]!.length).toBeLessThan(32_000);
+  });
+
   it("goes by the default processes' closed states, uncoloured, when the types can't be read", async () => {
     const item = await listing(workItem(3, 'x', { 'System.State': 'Done' }), null);
     expect(item).toMatchObject({ phase: 'completed', stateColor: null });
@@ -325,6 +339,20 @@ describe('readAdoIssueFilterOptions', () => {
       people: [],
       kinds: ['Risk', 'Task'],
     });
+  });
+});
+
+describe('readAdoIssueFilterOptions, its tags refused', () => {
+  it('still offers the types, saying why there are no tags', async () => {
+    serve({ 'My%20Proj/_apis/wit/workitemtypes': TYPES });
+    const options = await readAdoIssueFilterOptions(config);
+    expect(options).toMatchObject({ labels: [], kinds: ['Risk', 'Task'] });
+    expect(options.labelsFailed).toBeTruthy();
+  });
+
+  it("fails where the types can't be read either", async () => {
+    serve({});
+    await expect(readAdoIssueFilterOptions(config)).rejects.toMatchObject({ status: 404 });
   });
 });
 

@@ -26,21 +26,21 @@ beforeEach(() => {
 
 describe("a project's filter", () => {
   it('is kept across runs, for that project alone', () => {
-    setIssueFilter('p1', { state: 'closed', labels: ['good "first" issue'] });
-    setIssueFilter('p1', { assignee: 'me', author: { name: 'ana' }, kind: 'Bug' });
-    restart();
-    expect(filterOf('p1')).toEqual({
+    const filter: IssueFilter = {
       state: 'closed',
       assignee: 'me',
       author: { name: 'ana' },
       labels: ['good "first" issue'],
       kind: 'Bug',
-    } satisfies IssueFilter);
+    };
+    setIssueFilter('p1', filter);
+    restart();
+    expect(filterOf('p1')).toEqual(filter);
     expect(filterOf('p2')).toEqual(DEFAULT_ISSUE_FILTER);
   });
 
   it('is forgotten once cleared', () => {
-    setIssueFilter('p1', { state: 'all' });
+    setIssueFilter('p1', { ...DEFAULT_ISSUE_FILTER, state: 'all' });
     clearIssueFilter('p1');
     restart();
     expect(filterOf('p1')).toEqual(DEFAULT_ISSUE_FILTER);

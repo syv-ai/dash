@@ -14,7 +14,13 @@ import { ConnectForgeAction, connectForgeWhy } from '@renderer/features/review/v
 import { addIssueToPrompt, linkIssue, referenceIssue } from './issueActions';
 import { IssueCard } from './IssueCard';
 import { IssueFilterRow } from './IssueFilterRow';
-import { clearIssueFilter, isFiltering, issueFilterOf, useIssueFilters } from './issueFilters';
+import {
+  clearIssueFilter,
+  filterCount,
+  filterFor,
+  issueFilterOf,
+  useIssueFilters,
+} from './issueFilters';
 import { IssuePager } from './IssuePager';
 import {
   ISSUE_WORDS,
@@ -65,12 +71,18 @@ export function IssuesView({
   const { many } = words;
   const { projectId } = task;
   const typed = query.trim();
-  const filter = useIssueFilters((s) => issueFilterOf(s, projectId));
-  const filtering = isFiltering(filter);
-  // Unfolded while a filter is set, and still once its last one is unpicked
-  // there: the row mustn't fold under the pointer.
-  const [filtersShown, setFiltersShown] = useState(filtering);
-  if (filtering && !filtersShown) setFiltersShown(true);
+  const filter = filterFor(
+    kind,
+    useIssueFilters((s) => issueFilterOf(s, projectId)),
+  );
+  const filters = filterCount(filter);
+  const [filtersShown, setFiltersShown] = useState(false);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const clearFilters = () => {
+    clearIssueFilter(projectId);
+    // The button pressed goes with the filters.
+    filterToggle.current?.focus();
+  };
   const turnedTo = useIssueRows((s) => s.turned[task.id]);
   const pageKey = (q: string) => {
     const listing = { projectId, filter, query: q };
@@ -80,7 +92,7 @@ export function IssuesView({
   const asked = pageKey(searching ? typed : '');
   // Several presses in a row ask once, for what they end on, as typing does:
   // GitHub answers thirty searches a minute.
-  const pressed = `${task.id}\0${asked.page}`;
+  const pressed = [task.id, asked.page, JSON.stringify(filter)].join('\0');
   const settled = useSettled(pressed, SEARCH_SETTLE_MS);
   const waiting = settled !== pressed && settled.startsWith(`${task.id}\0`);
   const found = useSearch(issueList, query, (q) => (waiting ? null : pageKey(q)));
@@ -143,16 +155,13 @@ export function IssuesView({
             <IconButton size="sm" title={`Refresh ${many}`} onClick={refresh}>
               <RefreshCw size={14} strokeWidth={1.8} />
             </IconButton>
-            {/* Folding the row clears it, as folding a search does: a filter out of
-                sight would leave items out unsaid. */}
             <IconButton
+              ref={filterToggle}
               size="sm"
-              title={`Filter ${many}`}
+              title={filters > 0 ? `Filter ${many}, ${filters} set` : `Filter ${many}`}
               pressed={filtersShown}
-              onClick={() => {
-                clearIssueFilter(projectId);
-                setFiltersShown(!filtersShown);
-              }}
+              count={filters}
+              onClick={() => setFiltersShown(!filtersShown)}
             >
               <ListFilter size={14} strokeWidth={1.8} />
             </IconButton>
@@ -160,14 +169,20 @@ export function IssuesView({
           </>
         }
       />
-      <IssueFilterRow projectId={projectId} kind={kind} filter={filter} open={filtersShown} />
+      <IssueFilterRow
+        projectId={projectId}
+        kind={kind}
+        filter={filter}
+        open={filtersShown}
+        onClear={clearFilters}
+      />
       <SearchField
         {...keys.field}
         value={query}
         onChange={onQuery}
         placeholder={`Search ${many}`}
         busy={found.busy}
-        count={searching && listed ? listedCount(words, listed, null) : undefined}
+        count={searching && listed ? listedCount(words, listed, filter.state) : undefined}
       />
       <div ref={listRef} className="contents">
         <div
@@ -184,7 +199,7 @@ export function IssuesView({
               projectId={projectId}
               words={words}
               none={noneListed(words, { filter, searching, linkedOnly: !!listed?.total })}
-              onClearFilters={filtering ? () => clearIssueFilter(projectId) : undefined}
+              onClearFilters={filters > 0 && !filtersShown ? clearFilters : undefined}
               onRetry={refresh}
             >
               {groups.listed.map(card)}
@@ -216,7 +231,7 @@ function noneListed(
   }: { filter: IssueFilter; searching: boolean; linkedOnly: boolean },
 ): string {
   if (linkedOnly) return `No other ${many}`;
-  if (isFiltering(filter))
+  if (filterCount(filter) > 0)
     return `No ${many} match ${searching ? 'the search and ' : ''}the filters`;
   return searching ? `No open ${many} match` : `No open ${many}`;
 }
@@ -249,7 +264,7 @@ function Listed({
   words: IssueWords;
   /** What it says where there are none. */
   none: string;
-  /** Given while a filter may be why there are none. */
+  /** Given while a filter may be why there are none, its row folded: that has its own. */
   onClearFilters?: () => void;
   onRetry: () => void;
   children: ReactNode[];

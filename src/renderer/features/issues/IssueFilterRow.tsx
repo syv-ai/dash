@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { IssueFilter, IssueFilterOptions, PersonFilter } from '@shared/issues';
 import { errorText } from '@renderer/lib';
 import { useResource, type ShownState } from '@renderer/platform';
 import {
   BadgeButton,
+  Button,
   Collapsible,
   CollapsibleContent,
   DropdownMenu,
@@ -13,8 +13,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@renderer/ui/primitives';
-import { Dot, PickList } from '@renderer/ui/components';
-import { personChoice, personOf, setIssueFilter } from './issueFilters';
+import { Dot, PickList, TruncatedText } from '@renderer/ui/components';
+import { filterCount, personChoice, personOf, setIssueFilter } from './issueFilters';
 import type { IssueKind } from './issueRows';
 import { issueFilterOptions } from './issueStore';
 
@@ -34,14 +34,16 @@ export function IssueFilterRow({
   kind,
   filter,
   open,
+  onClear,
 }: {
   projectId: string;
   kind: IssueKind;
   filter: IssueFilter;
   open: boolean;
+  onClear: () => void;
 }) {
   const read = useResource(issueFilterOptions, open ? projectId : null);
-  const set = (change: Partial<IssueFilter>) => setIssueFilter(projectId, change);
+  const set = (change: Partial<IssueFilter>) => setIssueFilter(projectId, { ...filter, ...change });
   const ado = kind === 'workItems';
   const people = ado ? null : read;
   return (
@@ -49,6 +51,7 @@ export function IssueFilterRow({
       <CollapsibleContent>
         <div role="group" aria-label="Filters" className="flex flex-wrap gap-1 px-2.5 pt-2 pb-1">
           <MenuFilter
+            name="State"
             text={STATES[filter.state]}
             set={filter.state !== 'open'}
             value={filter.state}
@@ -77,6 +80,7 @@ export function IssueFilterRow({
           />
           {ado && (
             <MenuFilter
+              name="Type"
               text={filter.kind ?? 'Type'}
               set={filter.kind !== null}
               value={filter.kind ?? ANY_KIND}
@@ -88,6 +92,13 @@ export function IssueFilterRow({
               ]}
               onPick={(type) => set({ kind: type === ANY_KIND ? null : type })}
             />
+          )}
+          {filterCount(filter) > 0 && (
+            <span className="type-caption flex items-center px-1">
+              <Button variant="link" onClick={onClear}>
+                Clear filters
+              </Button>
+            </span>
           )}
         </div>
       </CollapsibleContent>
@@ -102,10 +113,12 @@ function withPicked(options: readonly string[], picked: readonly string[]): stri
 }
 
 /** A chip's words, cut short where a name is long, and its chevron. */
-function ChipText({ children }: { children: ReactNode }) {
+function ChipText({ text }: { text: string }) {
   return (
     <>
-      <span className="max-w-40 truncate">{children}</span>
+      <span className="max-w-40 min-w-0">
+        <TruncatedText text={text} />
+      </span>
       <ChevronDown size={12} strokeWidth={1.8} className="text-icon" />
     </>
   );
@@ -116,12 +129,14 @@ const chipTone = (set: boolean) => (set ? 'neutral' : 'outline');
 
 /** One of a few choices, from a menu. */
 function MenuFilter({
+  name,
   text,
   set,
   value,
   choices,
   onPick,
 }: {
+  name: string;
   text: string;
   set: boolean;
   value: string;
@@ -131,15 +146,18 @@ function MenuFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <BadgeButton tone={chipTone(set)}>
-          <ChipText>{text}</ChipText>
+        <BadgeButton
+          tone={chipTone(set)}
+          aria-label={`${name}: ${choices.find((choice) => choice.value === value)?.label}`}
+        >
+          <ChipText text={text} />
         </BadgeButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="max-w-60">
         <DropdownMenuRadioGroup value={value} onValueChange={onPick}>
           {choices.map((choice) => (
             <DropdownMenuRadioItem key={choice.value} value={choice.value}>
-              {choice.label}
+              <span className="truncate">{choice.label}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -177,6 +195,7 @@ function PersonFilterChip({
   if (!people) {
     return (
       <MenuFilter
+        name={name}
         text={text}
         set={set}
         value={value}
@@ -198,8 +217,8 @@ function PersonFilterChip({
       value={[value]}
       onValueChange={([picked]) => onPick(personOf(picked!))}
     >
-      <BadgeButton tone={chipTone(set)}>
-        <ChipText>{text}</ChipText>
+      <BadgeButton tone={chipTone(set)} aria-label={`${name}: ${label}`}>
+        <ChipText text={text} />
       </BadgeButton>
     </PickList>
   );
@@ -231,6 +250,7 @@ function LabelFilter({
       placeholder={`Search ${word.toLowerCase()}s`}
       options={options}
       {...progress(read)}
+      {...(read.data?.labelsFailed && { error: read.data.labelsFailed })}
       multiple
       value={picked}
       onValueChange={onPick}
@@ -242,7 +262,7 @@ function LabelFilter({
       )}
     >
       <BadgeButton tone={chipTone(picked.length > 0)}>
-        <ChipText>{text}</ChipText>
+        <ChipText text={text} />
       </BadgeButton>
     </PickList>
   );

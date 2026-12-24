@@ -160,14 +160,13 @@ export function shownListing(
   return issueListing(data, found.error === undefined ? null : { error: found.error });
 }
 
-/** How many items a listing has, on every page: those in the `state` listed, or
- *  a search's matches (null); past what the forge's pages reach, as "1,000+". */
+/** How many items a listing has, on every page, in the `state` listed; past what the forge's pages reach, as "1,000+". */
 export function listedCount(
   words: IssueWords,
   { total, capped }: Pick<IssuePage, 'total' | 'capped'>,
-  state: IssueFilter['state'] | null,
+  state: IssueFilter['state'],
 ): string {
   const noun = total === 1 ? words.one : words.many;
   const count = `${total.toLocaleString('en')}${capped ? '+' : ''}`;
-  return `${count} ${state === null || state === 'all' ? '' : `${state} `}${noun}`;
+  return `${count} ${state === 'all' ? '' : `${state} `}${noun}`;
 }

@@ -186,6 +186,15 @@ export function turnPage(taskId: string, of: ListingOf, page: number, pages: num
   useIssueRows.setState((s) => ({ turned: { ...s.turned, [taskId]: { of, page, pages } } }));
 }
 
+/** Every view on the project's items starts on the first page again. */
+export function forgetPages(projectId: string): void {
+  useIssueRows.setState((s) => ({
+    turned: Object.fromEntries(
+      Object.entries(s.turned).filter(([, turned]) => turned.of.projectId !== projectId),
+    ),
+  }));
+}
+
 /** Keep `pages`, by an answer for one of its pages, for the views turned in the listing. */
 function countPages(listing: ListingOf, pages: number): void {
   const { turned } = useIssueRows.getState();

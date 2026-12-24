@@ -96,6 +96,8 @@ export const DEFAULT_ISSUE_FILTER: Readonly<IssueFilter> = {
 /** What a project's items can be filtered by. */
 export interface IssueFilterOptions {
   labels: IssueLabel[];
+  /** Why the labels couldn't be read, where the rest could. */
+  labelsFailed?: string;
   /** Who can be picked by name; none on Azure DevOps, which lists nobody. */
   people: string[];
   /** The work item types; none on GitHub. */

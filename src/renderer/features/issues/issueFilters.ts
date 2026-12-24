@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { DEFAULT_ISSUE_FILTER, type IssueFilter, type PersonFilter } from '@shared/issues';
 import { storage, type StorageKey } from '@renderer/platform';
+import type { IssueKind } from './issueRows';
+import { forgetPages } from './issueStore';
 
 type FilterByProject = Record<string, IssueFilter>;
 
@@ -52,12 +54,16 @@ export function loadIssueFilters(): void {
 export const issueFilterOf = (s: IssueFiltersState, projectId: string): IssueFilter =>
   s.byProject[projectId] ?? DEFAULT_ISSUE_FILTER;
 
-/** Change parts of the project's filter, and keep it. */
-export function setIssueFilter(projectId: string, change: Partial<IssueFilter>): void {
-  const state = useIssueFilters.getState();
-  const next = { ...issueFilterOf(state, projectId), ...change };
-  const byProject = { ...state.byProject, [projectId]: next };
-  if (!isFiltering(next)) delete byProject[projectId];
+/** `filter` without what a project's forge has none of: a type, off Azure
+ *  DevOps, kept from when the project's remote was there. */
+export const filterFor = (kind: IssueKind, filter: IssueFilter): IssueFilter =>
+  kind === 'issues' && filter.kind !== null ? { ...filter, kind: null } : filter;
+
+/** Set the project's filter, and keep it. Its listing starts over, on the first page. */
+export function setIssueFilter(projectId: string, filter: IssueFilter): void {
+  const byProject = { ...useIssueFilters.getState().byProject, [projectId]: filter };
+  if (filterCount(filter) === 0) delete byProject[projectId];
+  forgetPages(projectId);
   useIssueFilters.setState({ byProject });
   storage.set(FILTERS, byProject);
 }
@@ -66,15 +72,15 @@ export function setIssueFilter(projectId: string, change: Partial<IssueFilter>):
 export const clearIssueFilter = (projectId: string): void =>
   setIssueFilter(projectId, DEFAULT_ISSUE_FILTER);
 
-/** Whether any part of the filter is off its default. */
-export function isFiltering({ state, assignee, author, labels, kind }: IssueFilter): boolean {
-  return (
-    state !== 'open' ||
-    assignee !== 'anyone' ||
-    author !== 'anyone' ||
-    labels.length > 0 ||
-    kind !== null
-  );
+/** How many parts of the filter are off their default. */
+export function filterCount({ state, assignee, author, labels, kind }: IssueFilter): number {
+  return [
+    state !== 'open',
+    assignee !== 'anyone',
+    author !== 'anyone',
+    labels.length > 0,
+    kind !== null,
+  ].filter(Boolean).length;
 }
 
 /** A person as a menu's row names them, by a value of their own: a login can be "me". */

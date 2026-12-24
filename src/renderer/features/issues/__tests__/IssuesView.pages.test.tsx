@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IssueAsk, IssueSummary } from '@shared/issues';
+import { DEFAULT_ISSUE_FILTER, type IssueAsk, type IssueSummary } from '@shared/issues';
 import type { LinkedItem } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
@@ -11,6 +11,7 @@ vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() })
 
 const { IssuesView } = await import('../IssuesView');
 const { issueDetail, issueList, useIssueRows } = await import('../issueStore');
+const { setIssueFilter, useIssueFilters } = await import('../issueFilters');
 
 const issue = (id: number): IssueSummary => ({
   provider: 'github',
@@ -52,6 +53,7 @@ beforeEach(() => {
   list.mockClear();
   issueList.clear();
   issueDetail.clear();
+  useIssueFilters.setState({ byProject: {} });
   useIssueRows.setState({ expanded: {}, adding: {}, turned: {} });
   window.electronAPI = makeElectronApiMock({
     'issue:list': list,
@@ -166,5 +168,21 @@ describe('IssuesView in pages', () => {
     expect(screen.getByText('Page 3 of 3')).toBeTruthy();
     await settle();
     expect(list.mock.calls.map(([ask]) => ask.page)).toEqual([3]);
+  });
+
+  it('starts a changed filter on its first page, one it was on before too, but not a cleared search', async () => {
+    const { rerender } = render(view());
+    await settle();
+    await press('Next page');
+    rerender(view('crash'));
+    await settle();
+    rerender(view());
+    await settle();
+    expect(screen.getByText('Page 2 of 3')).toBeTruthy();
+    for (const state of ['closed', 'open'] as const) {
+      act(() => setIssueFilter('p1', { ...DEFAULT_ISSUE_FILTER, state }));
+      await settle();
+      expect(screen.getByText('Page 1 of 3')).toBeTruthy();
+    }
   });
 });
