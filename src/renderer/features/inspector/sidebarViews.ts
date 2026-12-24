@@ -1,4 +1,4 @@
-import { ISSUES_VIEW } from '@renderer/features/issues';
+import { HIDEABLE_TAB_LABELS } from '@shared/sidebarTabs';
 
 /** What the task has views for: git (a plain folder has none: no History,
  *  no Issues, no PRs, Files on all files alone), its project's issues (a
@@ -40,7 +40,8 @@ const always = () => true;
 /**
  * The task sidebar's tab views (Details is the row's end button, not a tab), in the
  * order of both modes' tab rows and of the palette's commands. A new view takes:
- * - its entry here;
+ * - its entry here, a normal-mode view's name and that it can be hidden in
+ *   `HIDEABLE_TABS` (`@shared/sidebarTabs`);
  * - its content: a normal-mode view's in `RightInspector`'s content record (the
  *   build fails until it is there); a review-mode view's in `features/review`'s
  *   `ReviewView`, typed by `ReviewLanding`;
@@ -80,7 +81,7 @@ const TABLE = [
   },
   {
     id: 'history',
-    label: 'History',
+    label: HIDEABLE_TAB_LABELS.history,
     mode: 'both',
     needs: ['git'],
     search: ['history'],
@@ -89,7 +90,7 @@ const TABLE = [
   },
   {
     id: 'agent',
-    label: 'Agent',
+    label: HIDEABLE_TAB_LABELS.agent,
     // Not in review mode: the PR is the subject there, not the session.
     mode: 'normal',
     needs: [],
@@ -98,7 +99,7 @@ const TABLE = [
   },
   {
     id: 'issues',
-    label: ISSUES_VIEW,
+    label: HIDEABLE_TAB_LABELS.issues,
     mode: 'normal',
     needs: ['git', 'issues'],
     search: ['issues'],
@@ -106,7 +107,7 @@ const TABLE = [
   },
   {
     id: 'prs',
-    label: 'PRs',
+    label: HIDEABLE_TAB_LABELS.prs,
     mode: 'normal',
     needs: ['git', 'prs'],
     search: ['prs'],

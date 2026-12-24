@@ -1,4 +1,5 @@
 import type { TaskEffort } from './effort';
+import type { TabChoices } from './sidebarTabs';
 import type { AzureDevOpsWorkItemRef } from './ado';
 import type { TaskEnvChange, TaskEnvValue } from './taskEnv';
 import type { TaskTokenTotals } from './tokenStats';
@@ -163,6 +164,8 @@ export interface Task {
   favorite: boolean;
   /** Agents can't archive or delete it (dashctl); a person can, after a confirm. */
   protected: boolean;
+  /** The task sidebar's tabs this task shows or hides, over its project's and the app's choice. */
+  sidebarTabs: TabChoices;
   sortOrder: number;
   /** When the transcript read behind its token total started; null when none covers
    *  every session and transcript path recorded for it. */
@@ -242,6 +245,8 @@ export type TaskPatch = {
   protected?: boolean;
   /** Its session may reach Dash over dashctl; applies at its next session start. */
   dashAccess?: boolean;
+  /** Set whole: a tab it leaves out inherits. */
+  sidebarTabs?: TabChoices;
   launchOptions?: Partial<TaskLaunchOptions>;
 };
 

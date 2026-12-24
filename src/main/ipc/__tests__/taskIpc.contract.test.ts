@@ -295,6 +295,7 @@ describe('registerTaskIpc', () => {
       { dashAccess: true },
       { favorite: true },
       { protected: false },
+      { sidebarTabs: { prs: 'hide' } },
       { launchOptions: { effort: 'high', addDirs: [], env: {} } },
       { favorite: true, protected: true },
     ];
@@ -315,6 +316,7 @@ describe('registerTaskIpc', () => {
       ['an unknown top-level key', { taskId: 't1', patch: { favorite: true }, extra: 1 }],
       ['a flag of the wrong type', { taskId: 't1', patch: { dashAccess: 'on' } }],
       ['a malformed launch option', { taskId: 't1', patch: { launchOptions: { effort: 'loud' } } }],
+      ['a tab that can’t be hidden', { taskId: 't1', patch: { sidebarTabs: { files: 'hide' } } }],
       ['a blank name', { taskId: 't1', patch: { name: '  ' } }],
       ['an unknown model', { taskId: 't1', patch: { model: 'gpt' } }],
       ['an unknown permission mode', { taskId: 't1', patch: { permissionMode: 'yolo' } }],
@@ -334,6 +336,7 @@ describe('registerTaskIpc', () => {
       favorite: true,
       launchOptions: {},
       protected: true,
+      sidebarTabs: {},
     };
     for (const [key, value] of Object.entries(values)) {
       it(`reports a failed ${key} patch as task:update#${key}`, async () => {

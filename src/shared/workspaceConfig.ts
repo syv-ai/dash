@@ -1,3 +1,4 @@
+import type { TabChoices } from './sidebarTabs';
 import type { PermissionMode } from './types';
 
 /*
@@ -75,6 +76,8 @@ export function parseAutoCompactWindow(
 export interface LocalWorkspaceConfig {
   taskDefaults?: LocalTaskDefaults;
   session?: LocalSessionConfig;
+  /** The task sidebar's tabs shown or hidden in this project's tasks. */
+  sidebarTabs?: TabChoices;
 }
 
 export interface WorkspaceConfig {

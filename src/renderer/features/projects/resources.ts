@@ -3,6 +3,7 @@
  * a reply for another project, path or opening lands under its own key.
  */
 import type { PathFacts } from '@shared/pathFacts';
+import type { TabChoices } from '@shared/sidebarTabs';
 import type { Task } from '@shared/types';
 import type { LocalWorkspaceConfig, WorkspaceConfig } from '@shared/workspaceConfig';
 import { createResource, ipc, request } from '@renderer/platform';
@@ -42,6 +43,16 @@ export const projectSettings = createResource<
     ]);
     return { shared, local };
   },
+});
+
+/**
+ * A project's own choice of sidebar tabs, by its path: its tasks' sidebars read
+ * it, and a save in Project settings writes it through.
+ */
+export const projectSidebarTabs = createResource<string, TabChoices>({
+  name: 'projectSidebarTabs',
+  key: (path) => path,
+  fetch: async (path) => (await request('workspaceConfig:readLocal', path)).sidebarTabs ?? {},
 });
 
 let openings = 0;

@@ -5,6 +5,7 @@ import {
   TERMINAL_FONTS,
   resolveTerminalFontValue,
 } from '@renderer/features/terminal';
+import { SidebarTabRows } from '@renderer/features/tasks/views';
 import { useSettings } from '@renderer/state/settings';
 import { Select } from '@renderer/ui/primitives';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
@@ -19,6 +20,8 @@ export function AppearanceTab() {
   const setTerminalTheme = useSettings((s) => s.setTerminalTheme);
   const terminalFontFamily = useSettings((s) => s.terminalFontFamily);
   const setTerminalFontFamily = useSettings((s) => s.setTerminalFontFamily);
+  const sidebarTabs = useSettings((s) => s.taskSidebarTabs);
+  const setSidebarTabs = useSettings((s) => s.setTaskSidebarTabs);
   return (
     <>
       <FormSection>
@@ -40,6 +43,13 @@ export function AppearanceTab() {
             />
           }
         />
+      </FormSection>
+
+      <FormSection
+        title="Task sidebar tabs"
+        hint="Which tabs a task's sidebar shows, Files always among them, where the task has something for them. A project (in its settings) or a task (in its Details) can choose otherwise."
+      >
+        <SidebarTabRows value={sidebarTabs} onChange={setSidebarTabs} />
       </FormSection>
 
       <FormSection title="Terminal">

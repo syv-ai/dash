@@ -18,7 +18,12 @@ import {
 import { LocalDefaultsForm } from './LocalDefaultsForm';
 import { problemOf, request, toast, useResource, type Problem } from '@renderer/platform';
 import { knownBranches } from '@renderer/state/projects';
-import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
+import {
+  nextOpening,
+  projectSettings,
+  projectSidebarTabs,
+  type ProjectSettingsLoad,
+} from './resources';
 
 interface ProjectSettingsModalProps {
   project: Project;
@@ -98,6 +103,7 @@ function ProjectSettingsForm({
         toast.failure('Couldn’t save your own project settings', error);
         return;
       }
+      projectSidebarTabs.set(project.path, own.sidebarTabs);
       toast.success('Project settings saved');
       close();
     } finally {

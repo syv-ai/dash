@@ -267,3 +267,26 @@ describe('local-only session.autoCompactWindow', () => {
     expect(onDisk()).toEqual({ session: { mine: 1 } });
   });
 });
+
+describe('local-only sidebarTabs', () => {
+  it('reads and writes them in config.local.json only, and names shared ones', async () => {
+    const proj = tmpProject();
+    dirs.push(proj);
+    const shared = { sidebarTabs: { prs: 'hide' } };
+    writeDash(proj, 'config.json', shared);
+    expect(loadLocalConfig(proj)).toEqual({});
+    expect(loadSharedWorkspaceConfig(proj)).toEqual({ ignoredLocalOnlyKeys: ['sidebarTabs'] });
+
+    await saveLocalConfig(proj, { session: { autoCompactWindow: 600_000 } });
+    await saveLocalConfig(proj, { sidebarTabs: { history: 'hide', issues: 'show' } });
+    expect(loadLocalConfig(proj)).toEqual({
+      session: { autoCompactWindow: 600_000 },
+      sidebarTabs: { history: 'hide', issues: 'show' },
+    });
+    // A tab left out inherits again.
+    await saveLocalConfig(proj, { sidebarTabs: { issues: 'show' } });
+    expect(loadLocalConfig(proj).sidebarTabs).toEqual({ issues: 'show' });
+    const config = fs.readFileSync(path.join(proj, '.dash', 'config.json'), 'utf-8');
+    expect(JSON.parse(config)).toEqual(shared);
+  });
+});

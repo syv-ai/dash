@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { permissionModeSchema } from '../../schemas/task';
+import { permissionModeSchema, tabChoicesSchema } from '../../schemas/task';
 import {
   isAutoCompactWindow,
   type LocalWorkspaceConfig,
@@ -28,6 +28,7 @@ const localConfigSchema = z.object({
   session: z
     .object({ autoCompactWindow: z.number().refine(isAutoCompactWindow).optional() })
     .optional(),
+  sidebarTabs: tabChoicesSchema.optional(),
 }) satisfies z.ZodType<LocalWorkspaceConfig>;
 
 /** A project's `.dash/config.json` workspace config and its local-only one, by the project's path. */

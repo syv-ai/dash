@@ -321,6 +321,8 @@ export function runMigrations(
   addColumn('tasks', 'remote_control', 'TEXT');
   // A protected task: agents (dashctl) can't archive or delete it.
   addColumn('tasks', 'is_protected', 'INTEGER NOT NULL DEFAULT 0');
+  // The sidebar tabs shown or hidden for one task (schema.ts).
+  addColumn('tasks', 'sidebar_tabs', 'TEXT');
 
   // The PR a task reviews, when the person picked one (else its own open PR is
   // the target): main and dashctl default to it.

@@ -7,6 +7,8 @@ import type { Task } from '@shared/types';
 import { gitStatus } from '@renderer/features/git';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useListFold } from '@renderer/features/editor';
+import { commands } from '@renderer/state/keyboard';
+import { inspectorCommands } from '../commands';
 import { LIST_DEFAULTS } from '../inspectorWidths';
 import { RightInspector } from '../RightInspector';
 
@@ -37,6 +39,7 @@ const TASK: Task = {
   parentTaskId: null,
   favorite: false,
   protected: false,
+  sidebarTabs: {},
   sortOrder: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-20T10:00:00.000Z',
@@ -59,11 +62,11 @@ afterEach(() => {
 });
 
 /** The task sidebar expanded, its list column's share planned at 22%. */
-function renderPlanned() {
+function renderPlanned(task = TASK) {
   const onPlannedListOver = vi.fn();
   render(
     <RightInspector
-      task={TASK}
+      task={task}
       diff={{ cwd: TASK.path, filePath: '' }}
       expanded
       motion={null}
@@ -117,6 +120,15 @@ it('counts a partly staged file once on the Files tab', () => {
   });
   renderPlanned();
   expect(screen.getByRole('tab', { name: /^Files/ }).textContent).toMatch(/\D2$/);
+});
+
+it('has no tab, and no command, for a view the task hides', async () => {
+  onTestFinished(commands.register(inspectorCommands));
+  renderPlanned({ ...TASK, sidebarTabs: { agent: 'hide' } });
+  await frame();
+  expect(screen.queryByRole('tab', { name: 'Agent' })).toBeNull();
+  expect(commands.run('view.agent', null)).toBe(false);
+  expect(commands.run('view.files', null)).toBe(true);
 });
 
 it("gives the list column its mode's default width on a double click of the divider", async () => {

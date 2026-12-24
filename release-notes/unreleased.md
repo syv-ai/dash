@@ -14,3 +14,4 @@ A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitH
 Lengths count the text as shown, without inline code's backticks. `releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Project settings:** set your own auto-compact window for a project's tasks, under Just for you.
+- **Task sidebar:** hide the tabs you don't use: in Settings → Appearance, Project settings or a task's Details.

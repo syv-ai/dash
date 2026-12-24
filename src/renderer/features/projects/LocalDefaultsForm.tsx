@@ -1,5 +1,6 @@
 import React from 'react';
-import { AddDirsField, ExtraArgsField } from '@renderer/features/tasks/views';
+import { AddDirsField, ExtraArgsField, SidebarTabRows } from '@renderer/features/tasks/views';
+import { useSettings } from '@renderer/state/settings';
 import { MIN_AUTO_COMPACT_WINDOW, parseAutoCompactWindow } from '@shared/workspaceConfig';
 import { Field, FormSection, NoteLine } from '@renderer/ui/blocks';
 import { Input, Notice } from '@renderer/ui/primitives';
@@ -9,7 +10,7 @@ const COMPACT_HINT =
   'How full the context gets, in tokens, before Claude Code compacts, in every task of this project: 200000, 500k or 1M, up to the model’s own window. It wins over your Claude Code settings, one saved with /autocompact included. A session takes a change the next time it starts.';
 
 /**
- * A project's personal settings: its compact window and new-task defaults, kept in `.dash/config.local.json`
+ * A project's personal settings: its compact window, sidebar tabs and new-task defaults, kept in `.dash/config.local.json`
  * (out of git), as a section for Project settings. Only this file may set
  * them: a shared config.json value is ignored, and `ignored` names it.
  */
@@ -23,6 +24,7 @@ export function LocalDefaultsForm({
   /** Local-only keys config.json sets anyway (`taskDefaults.extraArgs`). */
   ignored: string[];
 }) {
+  const appTabs = useSettings((s) => s.taskSidebarTabs);
   const compactOk = parseAutoCompactWindow(value.autoCompactWindow).ok;
   return (
     <FormSection
@@ -58,6 +60,17 @@ export function LocalDefaultsForm({
           spellCheck={false}
           placeholder="Claude Code's own setting"
           onChange={(e) => onChange({ ...value, autoCompactWindow: e.target.value })}
+        />
+      </Field>
+      <Field
+        group
+        label="Task sidebar tabs"
+        hint="Which tabs the sidebar of this project's tasks shows, Files always among them. A task's Details can choose otherwise."
+      >
+        <SidebarTabRows
+          value={value.sidebarTabs}
+          inherits={{ app: appTabs }}
+          onChange={(sidebarTabs) => onChange({ ...value, sidebarTabs })}
         />
       </Field>
       {ignored.length > 0 && (

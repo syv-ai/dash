@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { permissionModeSchema, taskEffortSchema, taskModelSchema } from '../../schemas/task';
+import {
+  permissionModeSchema,
+  tabChoicesSchema,
+  taskEffortSchema,
+  taskModelSchema,
+} from '../../schemas/task';
 import type {
   CreateTaskResult,
   LinkedItemsShortfall,
@@ -30,6 +35,7 @@ const updateTaskInputSchema = z.strictObject({
     favorite: z.boolean().optional(),
     protected: z.boolean().optional(),
     dashAccess: z.boolean().optional(),
+    sidebarTabs: tabChoicesSchema.optional(),
     launchOptions: launchOptionsSchema.optional(),
   }),
 });

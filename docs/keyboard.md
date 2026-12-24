@@ -122,7 +122,8 @@ without a chord is still in the palette (`>`), and Settings can bind one.
   with none in the view on screen; Overview and Threads out of review mode;
   Changes without Files' switch: no git, or
   review mode; Agent and Issues in review mode; Issues off GitHub and Azure
-  DevOps; PRs while the branch has none; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
+  DevOps; PRs while the branch has none; History, Agent, Issues or PRs whose tab the
+  person hides; Editor with no file open): ↑↓ pass it, and its letter shakes the row (under reduced motion
   it only stays greyed) and leaves the box open.
 - N turns the box to the notes of the view on screen, the ones ⌥F9 steps
   through and in its order (`scopeNotes`, `features/comments/notesOnScreen.ts`):

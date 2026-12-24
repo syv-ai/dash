@@ -16,6 +16,7 @@ import type {
 import type { RendererSleepReason } from '@shared/pty';
 import type { TokenStatsUpdate, TaskTokenTotals } from '@shared/tokenStats';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
+import type { TabChoices } from '@shared/sidebarTabs';
 import { isOrchestratorProject, isOrchestratorTask, type Orchestrator } from '@shared/orchestrator';
 import {
   confirm,
@@ -168,6 +169,8 @@ export interface ProjectsActions {
   setFavorite: (taskItem: Task, favorite: boolean) => Promise<void>;
   /** Protect the task from agents archiving or deleting it; resolves with the saved task. */
   setProtected: (taskItem: Task, value: boolean) => Promise<Task | null>;
+  /** Show or hide the task's sidebar tabs, set whole (`TabChoices`); resolves with the saved task. */
+  setSidebarTabs: (taskItem: Task, choices: TabChoices) => Promise<Task | null>;
 }
 
 /** A task let go of its terminals: put to sleep (its agent and shells), or
@@ -642,6 +645,8 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     updateTask(taskItem, { launchOptions: patch }, 'Failed to save the task settings'),
   setProtected: (taskItem, value) =>
     updateTask(taskItem, { protected: value }, 'Failed to change the protection'),
+  setSidebarTabs: (taskItem, choices) =>
+    updateTask(taskItem, { sidebarTabs: choices }, 'Failed to change the sidebar’s tabs'),
   setFavorite: async (taskItem, favorite) => {
     const show = (value: boolean) =>
       set((s) => {

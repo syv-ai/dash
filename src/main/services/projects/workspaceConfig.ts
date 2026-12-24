@@ -4,6 +4,7 @@ import { IpcError } from '@main/utils/errors';
 import { ensureGitExcluded, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
+import { HIDEABLE_TABS, parseTabChoices } from '@shared/sidebarTabs';
 import {
   isAutoCompactWindow,
   LOCAL_ONLY_SESSION,
@@ -124,6 +125,7 @@ function parseBaseConfig(obj: Record<string, unknown>, source: string): Workspac
   const ignored = [
     ...localOnlyKeysIn(obj, 'taskDefaults', LOCAL_ONLY_TASK_DEFAULTS),
     ...localOnlyKeysIn(obj, 'session', LOCAL_ONLY_SESSION),
+    ...('sidebarTabs' in obj ? ['sidebarTabs'] : []),
   ];
   if (ignored.length > 0) result.ignoredLocalOnlyKeys = ignored;
   return result;
@@ -176,9 +178,11 @@ export function loadLocalConfig(projectPath: string): LocalWorkspaceConfig {
   if (all?.extraArgs !== undefined) taskDefaults.extraArgs = all.extraArgs;
   if (all?.addDirs !== undefined) taskDefaults.addDirs = all.addDirs;
   const session = parseSession(obj.session, LOCAL_CONFIG_FILE, { local: true });
+  const sidebarTabs = parseTabChoices(obj.sidebarTabs);
   return {
     ...(Object.keys(taskDefaults).length > 0 && { taskDefaults }),
     ...(session && { session }),
+    ...(Object.keys(sidebarTabs).length > 0 && { sidebarTabs }),
   };
 }
 
@@ -220,6 +224,14 @@ export async function saveLocalConfig(
   }
   if (config.session) {
     setInSection(base, 'session', { autoCompactWindow: config.session.autoCompactWindow });
+  }
+  if (config.sidebarTabs) {
+    const { sidebarTabs } = config;
+    setInSection(
+      base,
+      'sidebarTabs',
+      Object.fromEntries(HIDEABLE_TABS.map((tab) => [tab, sidebarTabs[tab]])),
+    );
   }
 
   const dashDir = path.join(projectPath, DASH_DIR);

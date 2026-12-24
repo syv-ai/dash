@@ -56,22 +56,37 @@ describe('appended system prompt', () => {
 });
 
 describe('local-only settings', () => {
-  const own = { extraArgs: '', addDirs: [], autoCompactWindow: '' };
+  const own = { extraArgs: '', addDirs: [], autoCompactWindow: '', sidebarTabs: {} };
 
   it('round-trips them and drops blank ones', () => {
     const config = {
       taskDefaults: { extraArgs: '--chrome', addDirs: ['/a'] },
       session: { autoCompactWindow: 600_000 },
+      sidebarTabs: { prs: 'hide' as const },
     };
-    const values = { extraArgs: '--chrome', addDirs: ['/a'], autoCompactWindow: '600000' };
+    const { sidebarTabs } = config;
+    const values = {
+      extraArgs: '--chrome',
+      addDirs: ['/a'],
+      autoCompactWindow: '600000',
+      sidebarTabs,
+    };
     expect(localToValues(config)).toEqual(values);
     expect(localToValues({})).toEqual(own);
     expect(
-      valuesToLocal({ extraArgs: ' --chrome ', addDirs: [' /a', ''], autoCompactWindow: ' 600k ' }),
+      valuesToLocal({
+        extraArgs: ' --chrome ',
+        addDirs: [' /a', ''],
+        autoCompactWindow: ' 600k ',
+        sidebarTabs,
+      }),
     ).toEqual(config);
-    expect(valuesToLocal({ extraArgs: '  ', addDirs: [''], autoCompactWindow: ' ' })).toEqual({
+    expect(
+      valuesToLocal({ ...own, extraArgs: '  ', addDirs: [''], autoCompactWindow: ' ' }),
+    ).toEqual({
       taskDefaults: { extraArgs: undefined, addDirs: undefined },
       session: { autoCompactWindow: undefined },
+      sidebarTabs: {},
     });
   });
 

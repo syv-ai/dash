@@ -4,6 +4,7 @@ import {
   type LocalWorkspaceConfig,
   type WorkspaceConfig,
 } from '@shared/workspaceConfig';
+import type { TabChoices } from '@shared/sidebarTabs';
 import { validateExtraArgs } from '@shared/extraArgs';
 import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 
@@ -58,6 +59,8 @@ export interface LocalValues {
   addDirs: string[];
   /** As typed (`parseAutoCompactWindow`); empty leaves it to Claude Code's own settings. */
   autoCompactWindow: string;
+  /** The task sidebar's tabs this project shows or hides. */
+  sidebarTabs: TabChoices;
 }
 
 export function localToValues(config: LocalWorkspaceConfig): LocalValues {
@@ -65,6 +68,7 @@ export function localToValues(config: LocalWorkspaceConfig): LocalValues {
     extraArgs: config.taskDefaults?.extraArgs ?? '',
     addDirs: config.taskDefaults?.addDirs ?? [],
     autoCompactWindow: config.session?.autoCompactWindow?.toString() ?? '',
+    sidebarTabs: config.sidebarTabs ?? {},
   };
 }
 
@@ -78,6 +82,7 @@ export function valuesToLocal(value: LocalValues): LocalWorkspaceConfig {
       addDirs: addDirs.length > 0 ? addDirs : undefined,
     },
     session: { autoCompactWindow: compact.ok ? compact.window : undefined },
+    sidebarTabs: value.sidebarTabs,
   };
 }
 
